@@ -1,0 +1,157 @@
+"""What `nightdrive printers` changes (cli.py): print a file, a test page, cancel jobs, set the default printer.
+CUPS's own lp, cancel and lpoptions do it (cups.run); an Office document is turned into a PDF by LibreOffice first.
+
+lp copies the document into CUPS's spool before it returns, so a converted PDF can go as soon as lp is done."""
+import mimetypes
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+
+import cups
+from cups import CupsError
+
+# CUPS's own test page: a banner that cups-filters' bannertopdf fills in with the printer's name, model and options
+TESTPAGE = "/usr/share/cups/data/testprint"
+TESTPAGE_PDF = "/usr/share/cups/data/default-testpage.pdf"  # the same page unfilled, if the banner isn't there
+CONVERT_TIMEOUT = 180  # seconds LibreOffice may take to turn one document into a PDF
+MAX_COPIES = 99        # what printers commonly take (copies-supported 1-99)
+SIDES = {"long": "two-sided-long-edge", "short": "two-sided-short-edge", "off": "one-sided"}
+
+# Printed as they are: CUPS's filters (cups-filters) turn these into what the printer takes
+DIRECT_TYPES = ("application/pdf", "application/postscript", "image/", "text/")
+# Through LibreOffice: documents, spreadsheets and presentations, theirs and Microsoft's
+OFFICE_EXT = {".odt", ".ods", ".odp", ".odg", ".fodt", ".fods", ".doc", ".docx", ".rtf", ".xls", ".xlsx",
+              ".ppt", ".pptx", ".pages", ".numbers", ".key", ".wpd", ".pub", ".vsd", ".vsdx"}
+PAGES_RE = re.compile(r"^\d+(-\d*)?(,\d+(-\d*)?)*$")  # 1-3,5,8- as lp -P takes it
+
+
+def mime_type(path):
+    """By the name first, then by the content (file(1)): a .md or a name without an extension is still text."""
+    kind = mimetypes.guess_type(path)[0]
+    if kind:
+        return kind
+    try:
+        return subprocess.run(["file", "--brief", "--mime-type", path], capture_output=True, text=True,
+                              timeout=10).stdout.strip() or None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def kind(path):
+    """"office", "direct", or None for what can't be printed (an archive, a program)."""
+    if os.path.splitext(path)[1].lower() in OFFICE_EXT:
+        return "office"
+    t = mime_type(path) or ""
+    if t.startswith("application/vnd.oasis.opendocument") or t.startswith("application/vnd.openxmlformats"):
+        return "office"
+    return "direct" if t.startswith(DIRECT_TYPES) else None
+
+
+def libreoffice():
+    for name in ("soffice", "libreoffice"):
+        if shutil.which(name):
+            return name
+    return None
+
+
+def to_pdf(path, outdir):
+    """The document as a PDF in outdir, made by LibreOffice without a window. A profile of its own: with the user's
+    LibreOffice open, a second soffice on the same profile hands the job to it and may never return."""
+    office = libreoffice()
+    if not office:
+        raise CupsError(f"Printing {os.path.basename(path)} needs LibreOffice to turn it into a PDF, and it isn't "
+                        "installed (nightdrive software search libreoffice). PDFs, images and text print without it.")
+    profile = os.path.join(outdir, "profile")
+    args = [office, f"-env:UserInstallation=file://{profile}", "--headless", "--norestore",
+            "--convert-to", "pdf", "--outdir", outdir, path]
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=CONVERT_TIMEOUT, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        raise CupsError(f"LibreOffice didn't turn {os.path.basename(path)} into a PDF in {CONVERT_TIMEOUT} s")
+    pdf = os.path.join(outdir, os.path.splitext(os.path.basename(path))[0] + ".pdf")
+    if not os.path.isfile(pdf):
+        lines = [ln for ln in (r.stderr or r.stdout).splitlines() if ln.strip()]
+        raise CupsError(f"LibreOffice couldn't turn {os.path.basename(path)} into a PDF"
+                        + (f": {lines[-1].strip()}" if lines else ""))
+    return pdf
+
+
+def destination(name):
+    """The queue to print to: the one named (cups.find), else the default. Never a guess between several."""
+    if name:
+        return cups.find(name)
+    default = cups.default_name()
+    if not default:
+        raise CupsError("No default printer: name one with --printer (nightdrive printers list), "
+                        "or set it with nightdrive printers default NAME")
+    return default
+
+
+def lp(dest, path, title, options=()):
+    """Sends one file with lp and returns the job's id (lp says "request id is QUEUE-42 (1 file(s))")."""
+    out = cups.run(["lp", "-d", dest, "-t", title, *options, "--", path], timeout=120)
+    m = re.search(r"request id is (\S+)-(\d+)", out)
+    if not m:
+        raise CupsError(f"lp didn't say which job it made: {out.strip() or 'no output'}")
+    return int(m.group(2))
+
+
+def print_file(path, printer=None, copies=1, duplex=None, pages=None):
+    """Prints a file: {job, printer, file, converted}. duplex: long, short, off or None (the printer's default)."""
+    path = os.path.abspath(os.path.expanduser(path))
+    if not os.path.isfile(path):
+        raise CupsError(f"No file {path}")
+    if not 1 <= copies <= MAX_COPIES:
+        raise CupsError(f"Copies: 1 to {MAX_COPIES}")
+    if pages is not None and not PAGES_RE.match(pages.replace(" ", "")):
+        raise CupsError(f"Pages {pages!r}: give them as 1-3,5 or 8-")
+    if duplex is not None and duplex not in SIDES:
+        raise CupsError(f"Duplex {duplex!r}: long, short or off")
+    what = kind(path)
+    if what is None:
+        raise CupsError(f"{os.path.basename(path)} isn't something to print ({mime_type(path) or 'unknown type'}): "
+                        "PDFs, images, text and Office documents are")
+    dest = destination(printer)
+    options = ["-n", str(copies)]
+    if duplex:
+        options += ["-o", f"sides={SIDES[duplex]}"]
+    if pages:
+        options += ["-P", pages.replace(" ", "")]
+    title = os.path.basename(path)
+    if what == "office":
+        with tempfile.TemporaryDirectory(prefix="nightdrive-print-") as tmp:
+            job = lp(dest, to_pdf(path, tmp), title, options)
+    else:
+        job = lp(dest, path, title, options)
+    return {"job": job, "printer": dest, "file": path, "converted": what == "office"}
+
+
+def testpage(printer=None):
+    """CUPS's test page on the printer: {job, printer}."""
+    dest = destination(printer)
+    page = TESTPAGE if os.path.isfile(TESTPAGE) else TESTPAGE_PDF
+    return {"job": lp(dest, page, "Test page"), "printer": dest}
+
+
+def cancel(job=None, everything=False, printer=None):
+    """Cancels one job (its number, or QUEUE-N as lp prints it) or every waiting one (of one printer): {canceled}."""
+    if everything:
+        dest = cups.find(printer) if printer else None
+        waiting = [j["id"] for j in cups.jobs() if dest is None or j["printer"] == dest]
+        if waiting:
+            cups.run(["cancel", "-a"] + ([dest] if dest else []))
+        return {"canceled": waiting}
+    m = re.fullmatch(r"(?:.+-)?(\d+)", str(job or "").strip())
+    if not m:
+        raise CupsError(f"Job {job!r}: give its number (nightdrive printers jobs)")
+    cups.run(["cancel", m.group(1)])
+    return {"canceled": [int(m.group(1))]}
+
+
+def set_default(name):
+    """Makes the printer this user's default (lpoptions -d, in ~/.cups/lpoptions): {default}."""
+    dest = cups.find(name)
+    cups.run(["lpoptions", "-d", dest])
+    return {"default": dest}

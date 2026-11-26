@@ -1,0 +1,13 @@
+# ipptool request for `nightdrive printers jobs` (cups.py), sent to the local CUPS: lpstat -o's dates follow the
+# locale and its columns hide the state, this is JSON. requesting-user-name: CUPS hides other users' job names.
+{
+	NAME "Jobs"
+	OPERATION Get-Jobs
+	GROUP operation-attributes-tag
+	ATTR charset attributes-charset utf-8
+	ATTR naturalLanguage attributes-natural-language en
+	ATTR uri printer-uri $uri
+	ATTR name requesting-user-name $user
+	ATTR keyword which-jobs $which
+	ATTR keyword requested-attributes job-id,job-name,job-state,job-state-reasons,job-printer-uri,job-originating-user-name,time-at-creation,time-at-completed,job-impressions-completed
+}

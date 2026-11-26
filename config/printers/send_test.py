@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Tests for printing and changing (send.py) and the command (cli.py) against fake lp, cancel, lpoptions and soffice
+(fakecups.py): what lp is given, Office documents through LibreOffice, the default, cancelling, --json and errors."""
+import contextlib
+import io
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cli  # noqa: E402
+import fakecups  # noqa: E402
+import send  # noqa: E402
+from cups import CupsError  # noqa: E402
+from fakecups import BROTHER, BROTHER_URI, HP, HP_URI  # noqa: E402
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.fake = fakecups.Fake()
+        self.fake.network((HP, HP_URI), (BROTHER, BROTHER_URI))
+        self.fake.answer("lpstat", f"system default destination: {HP}\n", when=["-d"])
+        self.fake.answer("lp", f"request id is {HP}-42 (1 file(s))\n")
+        self.files = tempfile.mkdtemp(prefix="print-test-")
+
+    def tearDown(self):
+        self.fake.close()
+        shutil.rmtree(self.files, ignore_errors=True)
+
+    def file(self, name, text="hello\n"):
+        path = os.path.join(self.files, name)
+        with open(path, "w") as f:
+            f.write(text)
+        return path
+
+
+class Print(Base):
+    def test_pdf_to_the_default_with_options(self):
+        pdf = self.file("Report 1.pdf", "%PDF-1.4\n")
+        got = send.print_file(pdf, copies=2, duplex="long", pages="1-3, 5")
+        self.assertEqual(got, {"job": 42, "printer": HP, "file": pdf, "converted": False})
+        self.assertEqual(self.fake.calls("lp"), [["-d", HP, "-t", "Report 1.pdf", "-n", "2",
+                                                  "-o", "sides=two-sided-long-edge", "-P", "1-3,5", "--", pdf]])
+
+    def test_named_printer_by_its_mdns_name(self):
+        send.print_file(self.file("a.txt"), printer="Brother HL-L2350DW", duplex="off")
+        lp = self.fake.calls("lp")[0]
+        self.assertEqual(lp[:2], ["-d", BROTHER])
+        self.assertIn("sides=one-sided", lp)
+
+    def test_no_default_says_what_to_do(self):
+        self.fake.answer("lpstat", "no system default destination\n", when=["-d"])
+        with self.assertRaisesRegex(CupsError, "No default printer: name one with --printer"):
+            send.print_file(self.file("a.txt"))
+        self.assertEqual(self.fake.calls("lp"), [])
+
+    def test_office_through_libreoffice(self):
+        self.fake.answer("soffice", touch=True)
+        doc = self.file("Letter.docx", "PK")
+        got = send.print_file(doc)
+        self.assertTrue(got["converted"])
+        soffice = self.fake.calls("soffice")[0]
+        self.assertIn("--headless", soffice)
+        self.assertTrue(soffice[0].startswith("-env:UserInstallation=file://"))  # a profile of its own
+        lp = self.fake.calls("lp")[0]
+        self.assertEqual(lp[3], "Letter.docx")  # the title is the document's, not the PDF's
+        self.assertTrue(lp[-1].endswith("/Letter.pdf"))
+        self.assertFalse(os.path.exists(os.path.dirname(lp[-1])))  # the PDF went with its folder
+
+    def test_office_without_libreoffice(self):
+        with mock.patch.object(send, "libreoffice", return_value=None):
+            with self.assertRaisesRegex(CupsError, "needs LibreOffice"):
+                send.print_file(self.file("Sheet.xlsx", "PK"))
+
+    def test_conversion_that_fails(self):
+        self.fake.answer("soffice", err="Error: source file could not be loaded\n", rc=1)
+        with self.assertRaisesRegex(CupsError, "could not be loaded"):
+            send.print_file(self.file("Broken.odt", "x"))
+        self.assertEqual(self.fake.calls("lp"), [])
+
+    def test_what_isnt_printed(self):
+        for name, args, error in [
+            ("a.zip", {}, "isn't something to print"),
+            ("a.pdf", {"copies": 0}, "Copies"),
+            ("a.pdf", {"pages": "first"}, "Pages"),
+            ("a.pdf", {"duplex": "both"}, "Duplex"),
+        ]:
+            with self.subTest(name=name, args=args), self.assertRaisesRegex(CupsError, error):
+                send.print_file(self.file(name, "PK"), **args)
+        with self.assertRaisesRegex(CupsError, "No file"):
+            send.print_file(os.path.join(self.files, "missing.pdf"))
+        self.assertEqual(self.fake.calls("lp"), [])
+
+    def test_lp_error(self):
+        self.fake.answer("lp", rc=1, err="lp: The printer or class does not exist.\n")
+        with self.assertRaisesRegex(CupsError, "does not exist"):
+            send.print_file(self.file("a.txt"))
+
+    def test_testpage(self):
+        got = send.testpage("hp laserjet m209dw (545cde)")
+        self.assertEqual(got, {"job": 42, "printer": HP})
+        self.assertIn(self.fake.calls("lp")[0][-1], (send.TESTPAGE, send.TESTPAGE_PDF))
+
+
+class Change(Base):
+    def test_cancel_one_by_either_name(self):
+        self.assertEqual(send.cancel(f"{HP}-12"), {"canceled": [12]})
+        self.assertEqual(send.cancel("13"), {"canceled": [13]})
+        self.assertEqual(self.fake.calls("cancel"), [["12"], ["13"]])
+        with self.assertRaises(CupsError):
+            send.cancel("latest")
+
+    def test_cancel_all_of_one_printer(self):
+        self.fake.answer("ipptool", [
+            {"group-tag": "job-attributes-tag", "job-id": 5, "job-state": 3,
+             "job-printer-uri": f"ipp://localhost/printers/{HP}"},
+            {"group-tag": "job-attributes-tag", "job-id": 6, "job-state": 3,
+             "job-printer-uri": f"ipp://localhost/printers/{BROTHER}"},
+        ], when=["jobs.test"])
+        self.assertEqual(send.cancel(everything=True, printer=HP), {"canceled": [5]})
+        self.assertEqual(self.fake.calls("cancel"), [["-a", HP]])
+
+    def test_cancel_all_with_nothing_waiting(self):
+        self.fake.answer("ipptool", [], when=["jobs.test"])
+        self.assertEqual(send.cancel(everything=True), {"canceled": []})
+        self.assertEqual(self.fake.calls("cancel"), [])
+
+    def test_set_default(self):
+        self.assertEqual(send.set_default("brother hl-l2350dw"), {"default": BROTHER})
+        self.assertEqual(self.fake.calls("lpoptions"), [["-d", BROTHER]])
+
+
+class Command(Base):
+    def run_cli(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_list_json_either_side(self):
+        for argv in (["--json"], ["list", "--json"], ["--json", "list"]):
+            code, out, _ = self.run_cli(*argv)
+            self.assertEqual(code, 0)
+            self.assertEqual([p["name"] for p in json.loads(out)], [HP, BROTHER])
+
+    def test_list_text(self):
+        code, out, _ = self.run_cli()
+        self.assertIn("* HP LaserJet M209dw (545CDE)  (idle · Toner low)", out)
+        self.assertIn("Brother HL-L2350DW  (unreachable)", out)
+
+    def test_error_json_and_exit(self):
+        code, out, err = self.run_cli("print", self.file("a.pdf"), "--printer", "Canon", "--json")
+        self.assertEqual(code, 1)
+        self.assertIn("No printer 'Canon'", json.loads(out)["error"])
+        self.assertIn("nightdrive printers: No printer", err)
+
+    def test_print_duplex_without_value_is_long_edge(self):
+        code, out, _ = self.run_cli("print", self.file("a.pdf"), "--duplex")
+        self.assertEqual((code, out.strip()), (0, f"Job 42 on {HP}"))
+        self.assertIn("sides=two-sided-long-edge", self.fake.calls("lp")[0])
+
+    def test_default_read_and_cancel_needs_one(self):
+        self.assertEqual(self.run_cli("default", "--json")[1].strip(), json.dumps({"default": HP}, indent=1))
+        self.assertEqual(self.run_cli("cancel")[0], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

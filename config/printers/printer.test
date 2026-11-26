@@ -1,0 +1,11 @@
+# ipptool request for `nightdrive printers list` (cups.py): one printer's state, supplies and what it can do.
+# Only these attributes: "all" is a quarter of a megabyte from an HP and takes seconds.
+{
+	NAME "Printer state"
+	OPERATION Get-Printer-Attributes
+	GROUP operation-attributes-tag
+	ATTR charset attributes-charset utf-8
+	ATTR naturalLanguage attributes-natural-language en
+	ATTR uri printer-uri $uri
+	ATTR keyword requested-attributes printer-state,printer-state-reasons,printer-state-message,printer-uuid,printer-dns-sd-name,printer-make-and-model,printer-info,printer-is-accepting-jobs,marker-names,marker-levels,marker-low-levels,marker-high-levels,marker-types,marker-colors,sides-supported,color-supported
+}

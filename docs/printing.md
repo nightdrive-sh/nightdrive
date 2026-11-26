@@ -10,8 +10,9 @@ USB printer that does IPP over USB works the same way.
 - **No default printer yet.** A dialog starts with its own choice (Firefox: Save to PDF): pick the printer there.
 - **Printers that need a driver** (older ones, and models that only take their maker's own format) aren't set up by
   Nightdrive, and the makers' drivers (HPLIP, Brother's) are often for x86 only.
-- `lpstat -e` lists the printers found, `lpstat -o` the jobs waiting, and `cancel -a` cancels them. A printer that
-  `lpstat -e` doesn't list on its own network doesn't print without a driver.
+- `nightdrive printers` lists the printers found, with their state and toner or ink, `printers jobs` the jobs
+  waiting and `printers cancel --all` cancels them; `printers print FILE` prints from the terminal (README › The
+  nightdrive command). A printer it doesn't list on its own network doesn't print without a driver.
 
 Nightdrive installs CUPS, cups-filters (which turns a document into what the printer takes) and ipp-usb; an existing
 install gets them with `nightdrive update`, which asks for sudo once. CUPS runs only when an app asks for a printer.

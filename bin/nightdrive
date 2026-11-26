@@ -39,6 +39,7 @@ usage() {
   row "brightness [PCT]"         "Screen brightness in percent (JSON), set when given"
   row "screenshot [MODE]"        "region, window, full: saved and copied; clip, winclip, fullclip: copied; text: a region's text (OCR)"
   row "network [COMMAND]"        "Wi-Fi and network state as JSON; wifi|all on|off [--keep]"
+  row "printers [COMMAND]"       "The printers on this network (--json): jobs, cancel ID|--all, print FILE, default [NAME], testpage"
   row "bluetooth|battery"        "Bluetooth devices or the battery as JSON"
   row "low-power [on|off|toggle]" "Low Power Mode on a laptop: status (--json); suggest on|off at 10 %"
   row "game-mode [on|off|toggle]" "Game Mode: the CPU at full speed for games; status (--json)"
@@ -151,6 +152,7 @@ case ${1:-} in
   nightlight|appearance) exec "$scripts/$1" "${@:2}" ;;                # Claude's appearance tools use them too
   screenshot) exec "$scripts/screenshot" "${@:2}" ;;                  # launcher › Tools › Screenshot, ⌘⇧S…
   sound|network) exec "$scripts/$1" "${@:2}" ;;                      # also Claude's sound and display tools
+  printers) exec python3 "$repo/config/printers/cli.py" "${@:2}" ;;  # docs/printing.md
   clean) case ${2:-} in                                               # README › Little things (cleaning mode)
            stop|status) exec "$scripts/clean-input" "${@:2}" ;;
            *) exec "$scripts/clean-input" start "${@:2}" ;;
