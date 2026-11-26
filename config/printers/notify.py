@@ -1,0 +1,136 @@
+"""Shows alerts.py's notices as notifications, the way net-watch does (Dashboard #3685): Notify on the session bus with
+a stack tag per notice, so a newer card about the same thing takes the old one's place, and Notifs.qml's removeTag to
+take one away once it no longer holds (CloseNotification would leave its row in the list, as this service has no
+window). A job's Cancel button cancels it with send.cancel. Teller is what service.py holds: the rules, this, the
+memory of low toner told (MEMORY) and the timer for a printer that isn't answering."""
+import json
+import os
+import subprocess
+import tempfile
+import time
+
+import gi
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib  # noqa: E402
+
+import alerts  # noqa: E402  what to tell (alerts.py)
+import send  # noqa: E402  cancel (send.py)
+from cups import CupsError  # noqa: E402
+
+APP = "Printers"
+ICONS = {"done": "lucide:printer-check", "problem": "lucide:printer-x", "low": "lucide:printer"}
+DONE_EXPIRES = 3600   # seconds a "Printed" row stays in the list: it only matters for a while
+MEMORY = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
+                      "nightdrive", "printers-told.json")  # {printer: [low reasons told]}
+NOTIFICATIONS = ("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications")
+
+
+def log(text):
+    print(f"printers: {text}", flush=True)
+
+
+class Notifier:
+    def __init__(self):
+        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        self.shown = {}  # {notification id: notice}, for its buttons
+        self.bus.signal_subscribe(NOTIFICATIONS[0], NOTIFICATIONS[2], "ActionInvoked", NOTIFICATIONS[1], None,
+                                  Gio.DBusSignalFlags.NONE, self._action)
+        self.bus.signal_subscribe(NOTIFICATIONS[0], NOTIFICATIONS[2], "NotificationClosed", NOTIFICATIONS[1], None,
+                                  Gio.DBusSignalFlags.NONE, self._closed)
+
+    def show(self, n):
+        hints = {"x-dunst-stack-tag": GLib.Variant("s", n.key)}
+        if n.kind == "done":
+            # A quiet card: it popped up, nothing went wrong, so no sound, and it leaves the list by itself
+            hints["suppress-sound"] = GLib.Variant("b", True)
+            hints["x-nightdrive-expires"] = GLib.Variant("i", DONE_EXPIRES)
+        actions = [x for a in n.actions for x in a]
+        try:
+            r = self.bus.call_sync(*NOTIFICATIONS, "Notify",
+                                   GLib.Variant("(susssasa{sv}i)", (APP, 0, ICONS[n.kind], n.title, n.body, actions,
+                                                                    hints, -1)),
+                                   GLib.VariantType("(u)"), Gio.DBusCallFlags.NONE, 5000, None)
+        except GLib.Error as e:
+            log(f"couldn't notify ({e.message}): {n.title}")
+            return
+        self.shown[r.unpack()[0]] = n
+        log(f"told: {n.title} – {n.body}")
+
+    def remove(self, key):
+        """Takes a card away, popup and row (`nightdrive notifications remove`), when there is one."""
+        ids = [i for i, n in self.shown.items() if n.key == key]
+        if not ids:
+            return
+        for i in ids:
+            del self.shown[i]
+        subprocess.Popen(["qs", "ipc", "call", "notifications", "removeTag", APP, key], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def _action(self, _bus, _sender, _path, _iface, _signal, params):
+        nid, action = params.unpack()
+        n = self.shown.get(nid)
+        if n and action == "cancel" and n.job:
+            try:
+                send.cancel(str(n.job))
+            except CupsError as e:
+                log(f"couldn't cancel job {n.job}: {e}")
+
+    def _closed(self, _bus, _sender, _path, _iface, _signal, params):
+        self.shown.pop(params.unpack()[0], None)
+
+
+def load():
+    try:
+        with open(MEMORY) as f:
+            got = json.load(f)
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save(memory):
+    os.makedirs(os.path.dirname(MEMORY), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(MEMORY), prefix=".printers-told-")
+    with os.fdopen(fd, "w") as f:
+        json.dump(memory, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, MEMORY)
+
+
+class Teller:
+    """alerts.Alerts with its notifications. Without a session bus (a container) it only logs."""
+
+    def __init__(self):
+        self.rules = alerts.Alerts(load())
+        try:
+            self.notifier = Notifier()
+        except GLib.Error as e:
+            log(f"no session bus, no notifications: {e.message}")
+            self.notifier = None
+        self.timer = 0
+
+    def event(self, member, args):
+        self._apply(*self.rules.event(member, args, time.monotonic()))
+
+    def printers(self, printers):
+        self._apply(*self.rules.printers(printers))
+
+    def _check(self):
+        self.timer = 0
+        self._apply(self.rules.check(time.monotonic()), [])
+        return False  # GLib: once; _apply sets the next
+
+    def _apply(self, show, gone):
+        if self.notifier:
+            for key in gone:
+                self.notifier.remove(key)
+            for n in show:
+                self.notifier.show(n)
+        if self.rules.changed:
+            self.rules.changed = False
+            save(self.rules.memory)
+        if self.timer:
+            GLib.source_remove(self.timer)
+            self.timer = 0
+        wait = self.rules.next_check(time.monotonic())
+        if wait is not None:
+            self.timer = GLib.timeout_add_seconds(max(1, int(wait + 0.999)), self._check)

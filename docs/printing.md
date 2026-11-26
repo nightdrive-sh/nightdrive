@@ -13,6 +13,12 @@ USB printer that does IPP over USB works the same way.
   last of those here, else the only one here. A printer is known by its name and UUID, not its address. The
   background service `nightdrive-printers` does this; a dialog that keeps its own choice (Firefox) still starts
   with it.
+- **Notifications.** A job that printed gets a quiet card (no sound) that leaves the list after an hour. A problem
+  while a job waits is told once when it starts: out of paper, a paper jam, a door open, out of toner or ink, a full
+  output tray, or a printer that hasn't answered for a minute; its card has Cancel job, and goes by itself once the
+  problem clears (paper loaded: printing goes on). A job that couldn't print is told, one you canceled isn't. Low
+  toner or ink is told once per printer, and again only after a new cartridge (by `nightdrive-printers` too). A
+  printer tells CUPS of a problem only while it prints, so an empty tray is told when you print, not before.
 - **Printers that need a driver** (older ones, and models that only take their maker's own format) aren't set up by
   Nightdrive, and the makers' drivers (HPLIP, Brother's) are often for x86 only.
 - `nightdrive printers` lists the printers found, with their state and toner or ink, `printers jobs` the jobs

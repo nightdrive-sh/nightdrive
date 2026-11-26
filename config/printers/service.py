@@ -5,7 +5,8 @@ the network this computer is on, and writes what the top bar and Settings › Pr
 - When the Wi-Fi changes (network.py) or printers come or go (events.Printers), it asks CUPS for the printers here
   (cups.printers) and makes choose.py's choice the default (lpoptions -d). Only then: a default set by hand stays
   until the network or the printers change.
-- When CUPS tells of a job (events.CupsEvents), it reads the jobs again.
+- When CUPS tells of a job (events.CupsEvents), it reads the jobs again, and tells what the user should know (a job
+  printed, out of paper, toner low…: alerts.py, notify.py, #3685).
 - The state file, ~/.cache/nightdrive/printers.json, which QML watches (FileView), is written only when it changes:
   {network: {ssid}, printers: [as `nightdrive printers list --json`], default, chosen: {name, why} or null,
    remembered: the printer remembered for this Wi-Fi ({uuid, dnssd_name, name}) or null, jobs: [as `printers jobs
@@ -26,6 +27,7 @@ import choose  # noqa: E402  which printer (choose.py)
 import cups  # noqa: E402  reading CUPS (cups.py)
 import events  # noqa: E402  Avahi and CUPS's events (events.py)
 import network  # noqa: E402  the Wi-Fi (network.py)
+import notify  # noqa: E402  the notifications (alerts.py, notify.py)
 import send  # noqa: E402  lpoptions -d (send.py)
 from cups import CupsError  # noqa: E402
 
@@ -55,6 +57,7 @@ class Service:
         self.written = None  # the state as last written, without its time
         self.net = network.Watch(self.bus, lambda: self.later("printers"))
         self.avahi = events.Printers(self.bus, lambda: self.later("printers"))
+        self.teller = notify.Teller()
         self.cups = events.CupsEvents(self.bus, self.on_cups)
         # lpoptions -d writes ~/.cups/lpoptions: the default changed, by us, `printers default` or by hand
         lpoptions = Gio.File.new_for_path(os.path.expanduser("~/.cups/lpoptions"))
@@ -62,7 +65,8 @@ class Service:
         self.monitor.connect("changed", lambda *_: self.later("default"))
         self.later("printers")
 
-    def on_cups(self, member, _args):
+    def on_cups(self, member, args):
+        self.teller.event(member, args)  # at once: the rounds below wait SETTLE, and a card shouldn't
         # A printer's own state (out of paper) also changes what the printers list says of it
         self.later("printers" if member.startswith("Printer") else "jobs")
 
@@ -98,6 +102,7 @@ class Service:
     def read_printers(self):
         self.ssid = network.ssid(self.bus)
         self.read("printers", cups.printers, [])
+        self.teller.printers(self.printers)
         here = (self.ssid, frozenset(p["name"] for p in self.printers))
         if here == self.applied:
             return  # e.g. a printer's state changed: the choice stays

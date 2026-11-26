@@ -4,7 +4,7 @@
   printers by. A printer turned on or off, or one coming into reach, calls printers_changed(). Avahi's own
   signals: nothing is asked while nothing changes, and CUPS isn't woken (it starts on demand, cups.socket).
 - Jobs: a CUPS subscription (subscribe.test) whose events CUPS's dbus notifier sends on the system bus
-  (org.cups.cupsd.Notifier: JobQueuedLocal, JobStateChanged, JobCompleted, PrinterStateChanged…). Each calls
+  (org.cups.cupsd.Notifier: JobCreated, JobState, JobCompleted, PrinterStateChanged…; their arguments: alerts.py). Each calls
   cups_event(member, args); the notifications of #3685 listen to the same.
 
 The subscription lasts LEASE seconds and is made anew every RENEW, so one left behind by a service that died ends by
