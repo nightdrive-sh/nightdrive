@@ -47,6 +47,46 @@ HP_IPP = [
      "sides-supported": ["one-sided", "two-sided-short-edge", "two-sided-long-edge"],
      "printer-dns-sd-name": "HP LaserJet M209dw (545CDE)"},
 ]
+# ipptool -j's Get-Jobs answer for three jobs as CUPS 2.4.19 writes it (a stopped queue: one held, two waiting): no
+# separator between the jobs, so not valid JSON (cups.parse_ipptool_json, #3697). Text, as ipptool prints it.
+JOBS_IPP_RAW = """[
+    {
+        "group-tag": "operation-attributes-tag",
+        "attributes-charset": "utf-8",
+        "attributes-natural-language": "en"
+    },
+    {
+        "group-tag": "job-attributes-tag",
+        "job-printer-uri": "ipp://localhost/printers/%(hp)s",
+        "job-originating-user-name": "jari",
+        "job-name": "a.pdf",
+        "time-at-completed": null,
+        "time-at-creation": 1795702699,
+        "job-id": 1,
+        "job-state": 3,
+        "job-state-reasons": "none",
+        "job-impressions-completed": 0
+        "job-printer-uri": "ipp://localhost/printers/%(hp)s",
+        "job-originating-user-name": "jari",
+        "job-name": "b.pdf",
+        "time-at-completed": null,
+        "time-at-creation": 1795702699,
+        "job-id": 2,
+        "job-state": 4,
+        "job-state-reasons": "job-hold-until-specified",
+        "job-impressions-completed": 0
+        "job-printer-uri": "ipp://localhost/printers/%(hp)s",
+        "job-originating-user-name": "jari",
+        "job-name": "c.pdf",
+        "time-at-completed": null,
+        "time-at-creation": 1795702737,
+        "job-id": 3,
+        "job-state": 3,
+        "job-state-reasons": "none",
+        "job-impressions-completed": 0
+    }
+]
+""" % {"hp": HP}
 BROTHER = "Brother_HL_L2350DW"
 BROTHER_URI = "ipp://Brother%20HL-L2350DW._ipp._tcp.local/"
 

@@ -9,6 +9,7 @@ import concurrent.futures
 import getpass
 import json
 import os
+import re
 import subprocess
 from urllib.parse import unquote, urlsplit
 
@@ -85,12 +86,34 @@ def ipp(uri, test, timeout=IPP_TIMEOUT, **variables):
         args += ["-d", f"{k}={v}"]
     try:
         text = run(args + [uri, os.path.join(HERE, test)], timeout=timeout * 3 + 5, check=False)
-        groups = json.loads(text) if text.strip() else None
+        groups = parse_ipptool_json(text) if text.strip() else None
     except (CupsError, ValueError):
         return None
     if not isinstance(groups, list):
         return None
     return [g for g in groups if isinstance(g, dict) and g.get("group-tag") != "operation-attributes-tag"]
+
+
+# ipptool -j (CUPS 2.4) writes two groups of the same tag in a row, as Get-Jobs answers two jobs, as one object with
+# no comma where the second begins: `"job-impressions-completed": 0\n        "job-printer-uri": ...`. Valid JSON
+# always has a comma after a value that another key follows, so a line ending in a value with the next line opening a
+# key is exactly where ipptool left the group separator out.
+_MISSING_GROUP = re.compile(r'(?<=["\d\]}el])[ \t]*\n([ \t]*)(?=")')
+
+
+def parse_ipptool_json(text):
+    """ipptool -j's answer as a list of groups. Its own JSON as such when it is valid; otherwise each place where it
+    ran two groups together is closed and a new group opened, which takes the previous group's tag."""
+    try:
+        return json.loads(text)
+    except ValueError:
+        pass
+    groups = json.loads(_MISSING_GROUP.sub(r"\n\1}, {\n\1", text))  # still broken: ValueError, as before
+    tag = None
+    for g in groups if isinstance(groups, list) else []:
+        if isinstance(g, dict):
+            tag = g.setdefault("group-tag", tag)
+    return groups
 
 
 def as_list(value):

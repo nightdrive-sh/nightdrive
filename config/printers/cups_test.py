@@ -130,6 +130,15 @@ class Jobs(Base):
         self.assertIn(cups.CUPS_URI, call)
         self.assertIn("user=" + __import__("getpass").getuser(), call)
 
+    def test_ipptools_broken_json_for_several_jobs(self):
+        # #3697: two jobs or more came back as "CUPS didn't answer"
+        self.fake.answer("ipptool", fakecups.JOBS_IPP_RAW, when=["jobs.test"])
+        got = cups.jobs()
+        self.assertEqual([(j["id"], j["state"], j["printer"], j["title"]) for j in got],
+                         [(1, "pending", HP, "a.pdf"), (2, "held", HP, "b.pdf"), (3, "pending", HP, "c.pdf")])
+        self.assertEqual(got[1]["reasons"], ["job-hold-until-specified"])
+        self.assertEqual(got[2]["created"], 1795702737)
+
     def test_completed(self):
         self.fake.answer("ipptool", [{"group-tag": "operation-attributes-tag"}], when=["which=completed"])
         self.assertEqual(cups.jobs("completed"), [])
@@ -139,6 +148,24 @@ class Jobs(Base):
         self.fake.answer("lpstat", "scheduler is not running\n", when=["-r"])
         with self.assertRaisesRegex(cups.CupsError, "scheduler is not running"):
             cups.jobs()
+
+
+class IpptoolJson(unittest.TestCase):
+    def test_valid_json_as_such(self):
+        text = '[{"group-tag": "printer-attributes-tag", "a": "x\\n  \\"b\\""}]'
+        self.assertEqual(cups.parse_ipptool_json(text), [{"group-tag": "printer-attributes-tag", "a": 'x\n  "b"'}])
+
+    def test_groups_run_together_after_any_value(self):
+        # a group may end in a string, number, true/false, null or a list of several values
+        for last in ('"x"', "7", "true", "false", "null", '["a", "b"]'):
+            text = f'[\n  {{\n    "group-tag": "job-attributes-tag",\n    "k": {last}\n    "k": 1\n  }}\n]\n'
+            self.assertEqual(cups.parse_ipptool_json(text),
+                             [{"group-tag": "job-attributes-tag", "k": __import__("json").loads(last)},
+                              {"group-tag": "job-attributes-tag", "k": 1}], last)
+
+    def test_still_broken_raises(self):
+        with self.assertRaises(ValueError):
+            cups.parse_ipptool_json('[{"a": 1')
 
 
 if __name__ == "__main__":
