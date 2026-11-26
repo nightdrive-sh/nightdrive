@@ -194,6 +194,11 @@ AREAS = {
                         "on": "Claude may use the files in it.",
                         "off": "Claude can't use its files."},
                    ]},
+    # Printers on this network (#3688, docs/printing.md): printing is an act tool, so it asks on the card whatever
+    # Modify says, as it uses paper and lands on a tray others may see. Its path keeps Apps and files' folders
+    "printing": {"name": "Printers", "glyph": "printer",
+                 "read": "sees the printers on this network, their toner and paper, and the print jobs",
+                 "modify": "prints a file from the folders it may use and cancels a print job, always on the card"},
     "software": {"name": "Software", "glyph": "package",
                  "read": "searches software, its details and what an install would change",
                  "modify": "installs packages, Flatpaks and Nightdrive's plugins",
