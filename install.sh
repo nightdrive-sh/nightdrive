@@ -286,6 +286,9 @@ sudo dnf install -y $(pkgs "$repo/packages.txt")
 # install leaves a package that KDE (or, on Asahi Minimal, initial-setup: the sound) already pulled in marked as a
 # dependency, and removing that would take it along
 sudo dnf mark user -y $(pkgs "$repo/packages.txt") >/dev/null
+# Printing (docs/printing.md): cups' install turns cups.socket on by Fedora's preset but doesn't start it, which would
+# leave the print dialogs without printers until the next boot. --now in case the preset didn't
+sudo systemctl enable --now cups.socket
 if [[ -n $own_pkgs ]]; then
   echo "==> This machine's packages (${own_pkgs##*/})"
   # --skip-unavailable: one this architecture lacks (microcode_ctl is x86 only)

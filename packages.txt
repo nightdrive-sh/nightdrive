@@ -128,3 +128,10 @@ poppler-utils
 liberation-mono-fonts
 open-sans-fonts
 dnf-data
+# Printing (docs/printing.md): CUPS, cups-filters to turn PDFs and images into what a driverless (IPP Everywhere,
+# AirPrint) printer takes, and ipp-usb for a USB one the same way. A network printer is CUPS's temporary queue, there
+# only on its own network; LibreOffice and Firefox list those and print to them by themselves (tested, #3682), so
+# cups-browsed, which comes along as a recommendation, stays off as Fedora's preset leaves it
+cups
+cups-filters
+ipp-usb

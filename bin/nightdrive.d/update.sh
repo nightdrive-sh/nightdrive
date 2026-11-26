@@ -91,6 +91,12 @@ update() {
     echo "    removing nwg-panel (came with Hyprland; the top bar is Nightdrive's own)"
     as_root "New packages" sudo dnf remove -y --setopt=disable_excludes='*' nwg-panel
   fi
+  # Printing (cups, above): installing it turns cups.socket on by Fedora's preset but doesn't start it, so no app saw a
+  # printer before the next boot. Started when on and not listening; one turned off on purpose stays off
+  if [[ $(systemctl is-enabled cups.socket 2>/dev/null) == enabled ]] && ! systemctl -q is-active cups.socket; then
+    echo "    starting cups.socket (printing)"
+    as_root "Printing" sudo systemctl start cups.socket
+  fi
 
   # doubletake (Screen Mirroring, plugins/mirroring): built again when the tested commit in its install.sh changes.
   # Not installed when missing: it was left out at install time (or not added in Install › Plugins).
