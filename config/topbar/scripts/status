@@ -91,6 +91,23 @@ case $kind in
     emit "" "$(~/.config/topbar/scripts/clock)" ;;
   notifications)
     emit menu "" ;;
+  printers)
+    # Only while a job waits or prints, or a printer here has stopped with an error (a jam, a door open), from the
+    # state file nightdrive-printers.service writes (config/printers/service.py). Red while a job's printer is in
+    # trouble; the count when more than one job waits. A printer only out of toner or ink isn't shown without a job:
+    # it stays so for days, and the notification and Settings › Printers tell of it
+    f=${XDG_CACHE_HOME:-$HOME/.cache}/nightdrive/printers.json
+    [[ -f $f ]] || { emit "" ""; exit; }
+    read -r n stuck idle < <(jq -r '
+      def bad: .state == "stopped" or .state == "unreachable" or any(.reasons[]; .severity == "error");
+      def supply: test("^(toner|marker)");
+      ([.jobs[].printer] | unique) as $busy
+      | "\(.jobs | length) \([.printers[] | select((.name | IN($busy[])) and bad)] | length) \(
+          [.printers[] | select(.state == "stopped" or any(.reasons[]; .severity == "error" and (.reason | supply | not)))] | length)"' "$f" 2>/dev/null)
+    if (( ${n:-0} > 0 )); then
+      emit printer "$( (( n > 1 )) && echo "$n")" "$( (( stuck > 0 )) && echo critical)"
+    elif (( ${idle:-0} > 0 )); then emit printer-x "" critical
+    else emit "" ""; fi ;;
   microphone|camera)
     # Only while an app is recording (scripts/privacy), in orange like macOS's dot; the microphone's fills up with the
     # input level (BarModule.qml)

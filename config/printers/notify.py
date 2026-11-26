@@ -1,8 +1,9 @@
-"""Shows alerts.py's notices as notifications, the way net-watch does (Dashboard #3685): Notify on the session bus with
-a stack tag per notice, so a newer card about the same thing takes the old one's place, and Notifs.qml's removeTag to
-take one away once it no longer holds (CloseNotification would leave its row in the list, as this service has no
-window). A job's Cancel button cancels it with send.cancel. Teller is what service.py holds: the rules, this, the
-memory of low toner told (MEMORY) and the timer for a printer that isn't answering."""
+"""Shows alerts.py's notices as notifications, the way net-watch does (Dashboard #3685): Notify on the session bus
+with a stack tag per notice, so a newer card about the same thing takes the old one's place, and Notifs.qml's
+removeTag to take one away once it no longer holds (CloseNotification would leave its row in the list, as this service
+has no window). A job's Cancel button cancels it with send.cancel, Open queue opens Settings › Printers › Jobs. Teller
+is what service.py holds: the rules, this, the memory of low toner told (MEMORY) and the timer for a printer that
+isn't answering."""
 import json
 import os
 import subprocess
@@ -69,7 +70,11 @@ class Notifier:
     def _action(self, _bus, _sender, _path, _iface, _signal, params):
         nid, action = params.unpack()
         n = self.shown.get(nid)
-        if n and action == "cancel" and n.job:
+        if n and action == "queue":
+            # Settings › Printers › Jobs (PrintersLevels.qml): the click asked for it, so the launcher may take the keys
+            subprocess.Popen(["qs", "ipc", "call", "launcher", "openLevel", "printjobs"], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        elif n and action == "cancel" and n.job:
             try:
                 send.cancel(str(n.job))
             except CupsError as e:

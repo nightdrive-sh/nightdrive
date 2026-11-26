@@ -67,7 +67,7 @@ class Problems(unittest.TestCase):
         show, gone = self.a.event("PrinterStateChanged", job(5, "media-empty-error"), 10)
         self.assertEqual([(n.key, n.title, n.job, n.actions) for n in show],
                          [(f"{Q}:media-empty", "HP LaserJet M209dw 545CDE: Out of paper", 4,
-                           [("cancel", "Cancel job")])])
+                           [("cancel", "Cancel job"), ("queue", "Open queue")])])
         # Still out of paper, other reasons coming and going: not again
         self.assertEqual(titles(self.a.event("JobProgress", job(5, "media-empty-error,media-low-warning"), 12)), [])
         # Loaded: the card goes, and the job finishing says it printed

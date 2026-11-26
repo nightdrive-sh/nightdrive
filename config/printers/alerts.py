@@ -22,6 +22,8 @@ import cups  # reasons() and its texts (cups.py)
 
 GRACE = 60          # seconds a job may be connecting to its printer before it "isn't answering"
 REPEAT_GAP = 600    # seconds before the same problem of the same printer is told again
+# A card about a job held up: cancel it, or see the queue in Settings › Printers › Jobs (notify.py, #3686)
+JOB_ACTIONS = [("cancel", "Cancel job"), ("queue", "Open queue")]
 JOB_PRINTING, JOB_STOPPED, JOB_CANCELED, JOB_ABORTED, JOB_COMPLETED = 5, 6, 7, 8, 9
 
 # Reasons that hold a job up until someone does something, with what to do
@@ -143,7 +145,7 @@ class Alerts:
             else:
                 title, hint = f"{self.name(printer)}: {cups.REASON_TEXT.get(r, r)}", PROBLEMS[r]
             show.append(Notice(f"{printer}:{r}", title, hint, "problem", job,
-                               [("cancel", "Cancel job")] if job else []))
+                               JOB_ACTIONS if job else []))
         return show
 
     def _low(self, printer, reasons, supplies=()):
@@ -171,7 +173,7 @@ class Alerts:
             if now - self.told.get(key, -REPEAT_GAP) >= REPEAT_GAP:
                 self.told[key] = now
                 show.append(Notice(f"{printer}:answering", f"{self.name(printer)} isn't answering",
-                                   NOT_ANSWERING_HINT, "problem", c["job"], [("cancel", "Cancel job")]))
+                                   NOT_ANSWERING_HINT, "problem", c["job"], JOB_ACTIONS))
         return show
 
     def next_check(self, now):
