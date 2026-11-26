@@ -41,12 +41,16 @@ if [[ $(git -C "$blesh_src" rev-parse HEAD 2>/dev/null) != "$BLESH_REF" || ! -e 
   make -C "$blesh_src" -s install PREFIX="$HOME/.local"
 fi
 
-echo "==> GTK: no KDE 1.7x text scaling, Papirus icons, the freedesktop sounds (Plasma's ocean is gone with it)"
+echo "==> GTK: no KDE 1.7x text scaling, Papirus icons, the freedesktop sounds (Plasma's ocean is gone with it), no Print to LPR"
 for v in 3.0 4.0; do
   f=$HOME/.config/gtk-$v/settings.ini
   [[ -f $f ]] || { mkdir -p "$(dirname "$f")"; printf '[Settings]\n' > "$f"; }
+  # GTK 3's print dialog, which GTK 4 apps show too (through the portal, xdg-desktop-portal-gtk), without its lpr
+  # backend: "Print to LPR" calls itself the default and came up chosen instead of CUPS' default printer, with no Job
+  # page (two-sided). GTK 4 has no lpr backend, and its CUPS one is built in: no package to add (#3691).
+  print=(); [[ $v == 3.0 ]] && print=('gtk-print-backends=file,cups')
   for kv in 'gtk-xft-dpi=98304' 'gtk-icon-theme-name=Papirus-Dark' 'gtk-decoration-layout=:' 'gtk-cursor-theme-name=breeze_cursors' 'gtk-application-prefer-dark-theme=1' \
-            'gtk-sound-theme-name=freedesktop'; do
+            'gtk-sound-theme-name=freedesktop' "${print[@]}"; do
     k=${kv%%=*}
     if grep -q "^$k=" "$f"; then sed -i "s|^$k=.*|$kv|" "$f"; else echo "$kv" >> "$f"; fi
   done
