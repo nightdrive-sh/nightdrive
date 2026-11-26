@@ -12,6 +12,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import choose  # noqa: E402
 import cli  # noqa: E402
 import fakecups  # noqa: E402
 import send  # noqa: E402
@@ -130,8 +131,26 @@ class Change(Base):
         self.assertEqual(self.fake.calls("cancel"), [])
 
     def test_set_default(self):
-        self.assertEqual(send.set_default("brother hl-l2350dw"), {"default": BROTHER})
-        self.assertEqual(self.fake.calls("lpoptions"), [["-d", BROTHER]])
+        with self.memory(ssid="Home") as path:
+            self.assertEqual(send.set_default("brother hl-l2350dw"), {"default": BROTHER, "network": "Home"})
+            self.assertEqual(self.fake.calls("lpoptions"), [["-d", BROTHER]])
+            m = choose.load(path)
+        # The Brother doesn't answer over IPP here: remembered by its mDNS name, without a UUID
+        self.assertEqual(m["networks"]["Home"], {"uuid": None, "dnssd_name": "Brother HL-L2350DW", "name": BROTHER})
+
+    def test_set_default_remembers_for_this_wifi_and_as_latest(self):
+        with self.memory(ssid=None) as path:  # a cable: only the latest choice
+            send.set_default(HP)
+            m = choose.load(path)
+        self.assertEqual(m["networks"], {})
+        self.assertEqual(m["recent"][0]["uuid"], fakecups.HP_UUID)
+
+    @contextlib.contextmanager
+    def memory(self, ssid):
+        """choose.py's memory in the test's folder, and network.ssid() saying ssid, never the desktop's."""
+        state = os.path.join(self.files, "state")
+        with mock.patch.dict(os.environ, {"XDG_STATE_HOME": state}), mock.patch("network.ssid", return_value=ssid):
+            yield os.path.join(state, "nightdrive", "printers.json")
 
 
 class Command(Base):

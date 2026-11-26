@@ -95,6 +95,12 @@ class Find(Base):
         self.assertEqual(cups.find("urn:uuid:" + HP_UUID.upper()), HP)
         self.assertEqual(cups.find("brother hl-l2350dw"), BROTHER)
 
+    def test_mdns_name_once_cups_made_the_queue(self):
+        # With its queue made (it is the default, or printed to), lpstat gives the printer's address, not its name
+        self.fake.answer("lpstat", f"{HP} network none ipps://NPI545CDE.local:631/ipp/print\n", when=["-l", "-e"])
+        self.fake.answer("ipptool", fakecups.HP_IPP, when=["NPI545CDE", "printer.test"])
+        self.assertEqual(cups.find("HP LaserJet M209dw (545CDE)"), HP)
+
     def test_queue_name_without_asking_the_printers(self):
         cups.find(HP)
         self.assertEqual(self.fake.calls("ipptool"), [])

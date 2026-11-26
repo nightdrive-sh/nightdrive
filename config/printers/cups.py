@@ -175,10 +175,12 @@ def find(name):
     for d in dests:
         if want in (d["name"].casefold(), (dnssd_name(d["uri"]) or "").casefold()):
             return d["name"]
-    if len(want) >= 8:  # a UUID: only the printers themselves know it
+    # A UUID only the printers themselves know; so does the mDNS name, once CUPS has made the queue: lpstat then
+    # gives the address it resolved (ipps://NPI545CDE.local:631/ipp/print), not the name
+    if len(want) >= 8:
         bare = want.removeprefix("urn:uuid:")
         for p in printers():
-            if p["uuid"] and p["uuid"].casefold() == bare:
+            if bare in ((p["uuid"] or "").casefold(), (p["dnssd_name"] or "").casefold()):
                 return p["name"]
     here = ", ".join(d["name"] for d in dests) or "none on this network"
     raise CupsError(f"No printer {name!r} here (printers: {here})")

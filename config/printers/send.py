@@ -9,7 +9,9 @@ import shutil
 import subprocess
 import tempfile
 
+import choose
 import cups
+import network
 from cups import CupsError
 
 # CUPS's own test page: a banner that cups-filters' bannertopdf fills in with the printer's name, model and options
@@ -150,8 +152,18 @@ def cancel(job=None, everything=False, printer=None):
     return {"canceled": [int(m.group(1))]}
 
 
-def set_default(name):
-    """Makes the printer this user's default (lpoptions -d, in ~/.cups/lpoptions): {default}."""
-    dest = cups.find(name)
+def make_default(dest):
+    """Makes a queue this user's default (lpoptions -d, in ~/.cups/lpoptions), without remembering it: what
+    nightdrive-printers.service does when the network changes (service.py)."""
     cups.run(["lpoptions", "-d", dest])
-    return {"default": dest}
+
+
+def set_default(name):
+    """A person's choice: makes the printer the default and remembers it for this Wi-Fi and as the latest choice
+    (choose.py), so nightdrive-printers.service picks it again here: {default, network}."""
+    dest = cups.find(name)
+    make_default(dest)
+    d = next((d for d in cups.destinations() if d["name"] == dest), {"name": dest, "uri": None})
+    ssid = network.ssid()
+    choose.save(choose.remember(choose.load(), ssid, cups.printer(d)))
+    return {"default": dest, "network": ssid}

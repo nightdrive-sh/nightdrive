@@ -1,0 +1,12 @@
+# ipptool request for nightdrive-printers.service (events.py): ends a subscription of subscribe.test, when the service
+# stops or makes a new one.
+{
+	NAME "Unsubscribe"
+	OPERATION Cancel-Subscription
+	GROUP operation-attributes-tag
+	ATTR charset attributes-charset utf-8
+	ATTR naturalLanguage attributes-natural-language en
+	ATTR uri printer-uri $uri
+	ATTR name requesting-user-name $user
+	ATTR integer notify-subscription-id $id
+}

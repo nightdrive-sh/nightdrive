@@ -14,8 +14,10 @@ Settings › Printers, the top bar, Files' Print and Claude's printing tools use
   printers print FILE [--printer NAME] [--copies N] [--duplex [long|short|off]] [--pages 1-3,5] [--json]
                                      PDFs, images and text as they are, Office documents through LibreOffice:
                                      {job, printer, file, converted}
-  printers default [NAME] [--json]   the default printer, or makes NAME it: {default}
+  printers default [NAME] [--json]   the default printer, or makes NAME it and remembers it for this Wi-Fi
+                                     (choose.py): {default, network}
   printers testpage [NAME] [--json]  CUPS's test page: {job, printer}
+  printers serve                     nightdrive-printers.service: the default by network (service.py)
 
 NAME is a queue name as list gives it, the name print dialogs show (its mDNS name) or its UUID, in any case; without
 --printer, the default. Errors go to stderr with exit 1 ({"error": …} on stdout too with --json).
@@ -55,6 +57,7 @@ def parser():
     s.add_argument("name", nargs="?")
     s = sub.add_parser("testpage", parents=[js], help="print CUPS's test page")
     s.add_argument("name", nargs="?")
+    sub.add_parser("serve")  # nightdrive-printers.service (service.py), not for people
     return p
 
 
@@ -95,6 +98,9 @@ def show_jobs(jobs):
 def main(argv=None):
     args = parser().parse_args(argv)
     cmd = args.cmd or "list"
+    if cmd == "serve":
+        import service  # GLib and D-Bus only here, so the other commands run without them
+        return service.main()
     try:
         if cmd == "list":
             out = cups.printers()
@@ -125,6 +131,8 @@ def main(argv=None):
         print(f"Canceled {', '.join(map(str, out['canceled']))}." if out["canceled"] else "No jobs to cancel.")
     elif cmd in ("print", "testpage"):
         print(f"Job {out['job']} on {out['printer']}" + (" (made a PDF with LibreOffice)" if out.get("converted") else ""))
+    elif out.get("network"):
+        print(f"{out['default']}, remembered for {out['network']}")
     else:
         print(out["default"] or "No default printer.")
     return 0

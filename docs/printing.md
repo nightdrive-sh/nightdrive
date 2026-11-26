@@ -7,7 +7,12 @@ USB printer that does IPP over USB works the same way.
 - **Only the printers of the network you're on.** A network printer isn't added for good. CUPS finds it on the network
   (mDNS) and makes a temporary queue for it when something prints, so at home you see the home printer and at work the
   work one. A printer in another subnet, which mDNS doesn't reach, isn't found.
-- **No default printer yet.** A dialog starts with its own choice (Firefox: Save to PDF): pick the printer there.
+- **The default printer follows the network.** `nightdrive printers default NAME` makes a printer the default and
+  remembers it for the Wi-Fi you're on (by its name, so a new router with the same name keeps it). Back on that Wi-Fi,
+  it is the default again. On a cable or a Wi-Fi without a choice of its own, the default is the printer you chose
+  last of those here, else the only one here. A printer is known by its name and UUID, not its address. The
+  background service `nightdrive-printers` does this; a dialog that keeps its own choice (Firefox) still starts
+  with it.
 - **Printers that need a driver** (older ones, and models that only take their maker's own format) aren't set up by
   Nightdrive, and the makers' drivers (HPLIP, Brother's) are often for x86 only.
 - `nightdrive printers` lists the printers found, with their state and toner or ink, `printers jobs` the jobs
