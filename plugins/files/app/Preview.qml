@@ -4,6 +4,7 @@ import Quickshell.Io
 import qs
 import qs.kit
 import "Format.js" as Format
+import "Printable.js" as Printable
 
 // The pane at the right: the picked file's picture, or the start of its text, then what it is (type, size, when it
 // changed, a picture's size, a folder's count, a link's target) and where it is. lib/peek.py reads it, a moment after
@@ -124,6 +125,14 @@ Rectangle {
                     text: modelData
                     color: root.c.dim; font.family: root.c.font; font.pixelSize: 12
                 }
+            }
+            // Print, for what can be (PrintPanel, ⌘P): Files has no menu of a file's own, so the pane is its place
+            AppButton {
+                visible: root.file !== null && !root.file.dir && !root.app.trashShown && !root.app.inArchive
+                         && root.app.marked.length <= 1 && Printable.kind(root.file.name) !== ""
+                Layout.topMargin: 4
+                c: root.c; glyph: "printer"; label: "Print"; tip: "Print it"; keys: "⌘P"; tipAlign: "left"
+                onClicked: root.app.printing.ask()
             }
             // A sound: play it here. Not while the big preview is open, which plays it itself
             AudioPlayer {

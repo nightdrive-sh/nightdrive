@@ -52,6 +52,7 @@ QtObject {
             else if (k === Qt.Key_N && shift) a.acts.askNew(true)
             else if (k === Qt.Key_N) a.newWindow()
             else if (k === Qt.Key_D) a.acts.toggleBookmark()
+            else if (k === Qt.Key_P) a.printing.ask()
             else if (k === Qt.Key_R) a.reload()
             else if (k === Qt.Key_Backspace && shift && a.trashShown) a.acts.askEmpty()
             else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) a.acts.trashPicked()
