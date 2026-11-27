@@ -49,18 +49,7 @@ def fail(text, code=1):
 
 
 def tell_bus():
-    """{"op": "reload"} to the broker, without waiting long: it reads the file itself within a second anyway."""
-    import socket, wire
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    s.settimeout(0.3)
-    try:
-        s.connect(wire.stream_path())
-        s.sendall(b'{"op":"reload"}\n')
-        s.recv(64)
-    except OSError:
-        pass
-    finally:
-        s.close()
+    rules_store.tell_bus()
 
 
 def when(text, now):

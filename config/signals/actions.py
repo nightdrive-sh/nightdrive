@@ -26,6 +26,8 @@ the broker with notify-send; any other is run here, in a unit of its own (system
 waits for the unlock, outlives a restart of the bus. remind, claude and run wait for the screen to be unlocked, as
 schedule's lines do (nothing runs behind the lock); notify and tool don't (the lights go down as you come in, before
 you have unlocked). A once rule is removed here once its actions have run, and an expired one after its on_expire.
+A schedule or remind row's rule (rules_rows.py) is claimed instead, after the unlock and before it acts, so it acts
+once whoever else starts it; a `run` action gets that rule in NIGHTDRIVE_RULE (`schedule fire` runs the row in it).
 
   actions.py      the runner: the job ({rule, signal, why: fired | expired}) in $NIGHTDRIVE_RULE_JOB
 """
@@ -45,7 +47,7 @@ URGENCY = ("low", "normal", "critical")
 TEXT_MAX = 2000
 ICON = "lucide:zap"
 APP = "Nightdrive"
-UNLOCK_POLL = 3              # s between looks at the lock while an action waits for the unlock
+UNLOCK_POLL = float(os.environ.get("NIGHTDRIVE_RULES_POLL") or 3)   # s between looks at the lock while it waits
 UNLOCK_MAX = 24 * 3600       # an action that waited this long for the unlock gives up
 # The tests' buses set it to `true`: a test's rule must not put notifications on the desktop it runs on
 NOTIFY_SEND = os.environ.get("NIGHTDRIVE_RULES_NOTIFY") or "notify-send"
@@ -61,7 +63,7 @@ def problems(a, tools=None):
     out = [f"{t}: unknown key {k!r}" for k in sorted(set(a) - needed - optional - {"type"})]
     out += [f"{t} needs {k}" for k in sorted(needed - set(a))]
     for k in ("title", "body", "text", "note", "to", "icon"):
-        if k in a and (not isinstance(a[k], str) or not a[k].strip() or len(a[k]) > TEXT_MAX):
+        if k in a and (not isinstance(a[k], str) or not (a[k].strip() or k == "note") or len(a[k]) > TEXT_MAX):
             out.append(f"{t}: {k} is text, at most {TEXT_MAX} characters")
     if a.get("urgency", "normal") not in URGENCY:
         out.append(f"notify: urgency {' / '.join(URGENCY)}")
@@ -145,6 +147,8 @@ def log(text):
 
 
 def screen_locked():
+    if os.environ.get("NIGHTDRIVE_RULES_LOCK"):   # the tests' lock: up while that file is there
+        return os.path.exists(os.environ["NIGHTDRIVE_RULES_LOCK"])
     sys.path.insert(0, SCRIPTS)
     import events
     return events.screen_locked()
@@ -181,8 +185,10 @@ def claude(a):
     log(out)
 
 
-def run_argv(a, msg):
+def run_argv(a, msg, rule=None):
     env = {**os.environ, "NIGHTDRIVE_SIGNAL": json.dumps(msg, ensure_ascii=False)}
+    if rule is not None and rule.get("app"):   # a schedule row's `schedule fire ID`: the row it was handed (rules_rows)
+        env["NIGHTDRIVE_RULE"] = json.dumps(rule, ensure_ascii=False)
     local = os.path.expanduser("~/.local/bin")
     if local not in env.get("PATH", "").split(":"):
         env["PATH"] = local + ":" + env.get("PATH", "/usr/bin:/bin")
@@ -227,7 +233,7 @@ def perform(a, rule, msg):
     elif t == "claude":
         claude(a)
     elif t == "run":
-        run_argv(a, msg)
+        run_argv(a, msg, rule)
     elif t == "tool":
         tool(a, rule)
     elif t == "alarm":
@@ -238,15 +244,37 @@ def perform(a, rule, msg):
 
 
 def main():
-    import rules_store
     job = json.loads(os.environ.get("NIGHTDRIVE_RULE_JOB", "{}"))
-    rule, msg, why = job["rule"], job.get("signal", {}), job.get("why", "fired")
+    return run_job(job["rule"], job.get("signal", {}), job.get("why", "fired"))
+
+
+def take_row(rule):
+    """A schedule or remind row's rule (rules_rows.py): its own once and only once. Waits for the unlock with the row
+    marked, then claims it; None when another runner, a restore or a cancel had it first."""
+    import rules_rows
+    waits = any(a["type"] in WAITS_FOR_UNLOCK for a in rule["do"])
+    row = rules_rows.take(rule["app"], rule["row"]["id"], waits=waits)
+    if row is None:
+        log(f"rule {rule['id']}: taken already, cancelled, or the screen stayed locked")
+        return None
+    return {**rule, "row": row}
+
+
+def run_job(rule, msg, why="fired"):
+    """The rule's actions (or on_expire's) one by one → the exit code. The runner's main, and timer_fire.py's when no
+    bus took its timer.fired."""
+    import rules_store
+    row = rule.get("app") and why == "fired"
+    if row:
+        rule = take_row(rule)
+        if rule is None:
+            return 0
     label = rule.get("label") or rule["on"]
     todo = rule.get("on_expire", []) if why == "expired" else rule["do"]
     failed = []
     for a in todo:
-        a = filled(a, msg)
-        if a["type"] in WAITS_FOR_UNLOCK and not wait_for_unlock():
+        a = a if row else filled(a, msg)   # a row's text is the user's own: {braces} in a reminder stay as typed
+        if a["type"] in WAITS_FOR_UNLOCK and not row and not wait_for_unlock():
             failed.append(f"{a['type']}: the screen stayed locked")
             continue
         try:
@@ -255,7 +283,7 @@ def main():
         except Exception as e:      # one action's failure doesn't stop the rest
             failed.append(f"{a['type']}: {e}")
             log(f"rule {rule['id']} ({label}): {a['type']} failed: {e}")
-    if rule.get("once") or why == "expired":
+    if (rule.get("once") or why == "expired") and not row:   # a row's claim took it out already
         rules_store.remove(rule["id"], why=why)
     if failed:
         subprocess.run(notify_argv("A rule failed: " + label, "\n".join(failed)[:TEXT_MAX] +

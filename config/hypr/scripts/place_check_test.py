@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """`places check` (#3277): `python3 config/hypr/scripts/place_check_test.py`. The state kept over checks, the one leave
-timer, and the events sent only to a command that knows `event`. A throwaway HOME (the real places.json is never
-touched), the Wi-Fi from NIGHTDRIVE_PLACES_WIFI, and no systemd: the timer and the commands are replaced."""
+timer, and the events sent to the bus. A throwaway HOME (the real places.json is never touched), the Wi-Fi from
+NIGHTDRIVE_PLACES_WIFI, and no systemd: the timer and the bus are replaced."""
 
 import json
 import os
-import stat
 import subprocess
 import sys
 import tempfile
@@ -24,7 +23,7 @@ PLACES = os.path.join(HOME, ".config/nightdrive/places.json")
 
 class Fake:
     def __init__(self):
-        self.armed, self.disarmed, self.told, self.signals = [], [], [], []
+        self.armed, self.disarmed, self.signals = [], [], []
 
     def arm(self, at):
         self.armed.append(at)
@@ -33,12 +32,8 @@ class Fake:
     def disarm(self, unit):
         self.disarmed.append(unit)
 
-    def tell(self, kind, name):
-        self.told.append((kind, name))
-        return [{"command": ["remind", "event", kind, name], "ok": True, "skipped": None}]
-
     def check(self, wifi, now, event=None):
-        return place_check.check(event, now=now, wifi=wifi, arm=self.arm, disarm=self.disarm, tell=self.tell,
+        return place_check.check(event, now=now, wifi=wifi, arm=self.arm, disarm=self.disarm,
                                  bus=lambda *a: place_check.tell_bus(*a, send=self.send, started=self.started))
 
     started = 0
@@ -95,7 +90,7 @@ class Check(unittest.TestCase):
         self.f.check([], 2000)
         r = self.f.check(["Feature"], 9000)
         self.assertEqual(r["events"], [{"event": "arrive", "place": "work"}, {"event": "leave", "place": "home"}])
-        self.assertEqual(self.f.told, [("arrive", "work"), ("leave", "home")])
+        self.assertEqual([t for t, _ in self.f.signals if t != "place.current"], ["place.arrive", "place.leave"])
 
     def test_one_leave_timer_rearmed_only_on_change(self):
         self.f.check(["Feature"], 1000)
@@ -131,49 +126,6 @@ class Check(unittest.TestCase):
         r = self.f.check([], 2000)
         self.assertIn("Here: work", place_check.text(r))
         self.assertIn("Checks again at", place_check.text(r))
-
-
-def script(folder, name, body):
-    p = os.path.join(folder, name)
-    with open(p, "w") as f:
-        f.write("#!/bin/sh\n" + body)
-    os.chmod(p, os.stat(p).st_mode | stat.S_IXUSR)
-
-
-class Tell(unittest.TestCase):
-    def test_only_commands_that_know_event(self):
-        with tempfile.TemporaryDirectory() as d:
-            log = os.path.join(d, "ran")
-            # remind as it is before #3279 (no event in its choices); schedule with one, logging what it got
-            script(d, "remind", 'echo "usage: nightdrive remind [-h] {add,list,show,cancel,fire,restore} ..."\n'
-                                f'echo "$@" >> {log}\n')
-            script(d, "schedule", 'case "$1" in --help) echo "usage: x [-h] {add,list,event,woke} ..."; exit 0;; esac\n'
-                                  f'echo "$@" >> {log}\n')
-            old = place_check.SCRIPTS
-            place_check.SCRIPTS = d
-            try:
-                ran = place_check.tell("arrive", "work")
-            finally:
-                place_check.SCRIPTS = old
-            with open(log) as f:
-                got = f.read().splitlines()
-        self.assertEqual(got, ["--help", "event arrive work"])   # remind only asked for its usage
-        self.assertEqual(ran, [{"command": ["remind", "event", "arrive", "work"], "ok": False,
-                                "skipped": "no event command"},
-                               {"command": ["schedule", "event", "arrive", "work"], "ok": True, "skipped": None}])
-
-    def test_failing_command_is_reported_not_raised(self):
-        with tempfile.TemporaryDirectory() as d:
-            script(d, "remind", 'case "$1" in --help) echo "{add,event}";; *) echo no >&2; exit 3;; esac\n')
-            script(d, "schedule", 'echo "{add}"\n')
-            old = place_check.SCRIPTS
-            place_check.SCRIPTS = d
-            try:
-                ran = place_check.tell("leave", "home")
-            finally:
-                place_check.SCRIPTS = old
-        self.assertEqual([r["ok"] for r in ran], [False, False])
-        self.assertEqual([r["skipped"] for r in ran], [None, "no event command"])
 
 
 class Command(unittest.TestCase):

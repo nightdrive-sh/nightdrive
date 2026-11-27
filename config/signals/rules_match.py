@@ -7,7 +7,7 @@ A rule (rules_store.py) has
           place.current; history.current()), so "when the computer is unlocked at home" is on unlock, while
           place.current place eq home. A state the bus hasn't seen yet doesn't hold.
 A field is a data field by name (from, percent), a dotted path into one (device.name), or one of the signal's own
-fields: @key, @src, @topic. Missing, it doesn't hold, but for `exists`.
+fields: @key, @src, @topic, @ts (its Unix time: `@ts ge …` is "not before then"). Missing, it doesn't hold, but for `exists`.
 
 ops: eq, ne, contains, glob, in (value a list), lt, le, gt, ge, exists (value true or false). Text compares without
 case (a place, a name as one says it); lt…ge compare numbers, a number in text too. A rule's conditions are checked
@@ -21,7 +21,7 @@ import fnmatch
 import wire
 
 OPS = ("eq", "ne", "contains", "glob", "in", "lt", "le", "gt", "ge", "exists")
-ENVELOPE = {"@key": "key", "@src": "src", "@topic": "t"}
+ENVELOPE = {"@key": "key", "@src": "src", "@topic": "t", "@ts": "ts"}
 MISSING = object()
 
 

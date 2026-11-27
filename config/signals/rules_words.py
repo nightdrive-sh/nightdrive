@@ -18,6 +18,8 @@ def value(v):
 def condition(c):
     """One if or while condition in words: “from contains “matti””, “place.current: place is “home””."""
     field = {"@key": "its key", "@src": "its sender", "@topic": "its topic"}.get(c["field"], c["field"])
+    if c["field"] == "@ts" and c["op"] in ("ge", "gt") and rules_time_ok(c.get("value")):
+        return "not before " + datetime.datetime.fromtimestamp(c["value"]).strftime("%a %Y-%m-%d %H:%M")
     if c["op"] == "exists":
         said = f"{field} is there" if c.get("value", True) else f"{field} isn't there"
     else:
@@ -25,6 +27,10 @@ def condition(c):
     if "topic" in c:
         return f"{c['topic']}{'@' + c['key'] if c.get('key') else ''}: {said}"
     return said
+
+
+def rules_time_ok(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
 def when(rule, catalogue):

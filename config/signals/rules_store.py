@@ -1,15 +1,16 @@
 """The rules, kept in ~/.local/state/nightdrive/rules.json (Dashboard #3747 › Säännöt, #3752).
 
 One store for every rule: what a person or Claude asks for ("when Matti replies, tell me"; "when I'm home and the
-computer is unlocked, play Foo Fighters quietly and dim the living room"), and later what schedule, remind and
-mail_watch keep (#3762, #3763). The broker reads the file (never under its lock: a write is atomic) when it changes;
+computer is unlocked, play Foo Fighters quietly and dim the living room"), schedule's and remind's rows (#3762,
+rules_rows.py), and later what mail_watch keeps (#3763). The broker reads the file (never under its lock: a write is atomic) when it changes;
 the commands (rules_cli.py) and the rule runner (actions.py) write it under the lock.
 
 A rule:
   {"id": "r1a2b3c4", "on": "unlock", "if": […], "while": […] (rules_match.py), and for time (rules_time.py) either
    "on": "clock", "at": "18:00", "days": ["sun"], or "for": 600 (the conditions held that long),
    "do": [action, …] (actions.py), "once": true, "expires": UNIX, "on_expire": [action, …],
-   "by": "user" | "claude", "label": "Foo Fighters at home", "created": UNIX}
+   "by": "user" | "claude", "label": "Foo Fighters at home", "created": UNIX,
+   "app": "schedule" | "remind", "row": {…} (a schedule or remind row kept as this rule: rules_rows.py)}
 once: it is removed once it has fired. expires: it is removed then, running on_expire first (a missed "when I get
 home": "You didn't get home before midnight"). instead: when it fires, the catalogue's default notification
 for that signal doesn't (rules_defaults.py), and a request it fires on is cancelled, its actions done in place of the
@@ -27,8 +28,9 @@ MAX_RULES = 500           # a person's own rules: far more than anyone writes; a
 MAX_ACTIONS = 10
 LABEL_MAX = 120
 BY = ("user", "claude")
+APPS = ("schedule", "remind")   # whose rows a rule may keep (rules_rows.py)
 KEYS = {"id", "on", "if", "while", "do", "once", "expires", "on_expire", "by", "label", "created", "at", "days", "for",
-        "instead"}
+        "instead", "app", "row"}
 
 
 def state_dir():
@@ -68,10 +70,31 @@ def locked(p):
         before = json.dumps(rules)
         yield rules
         if json.dumps(rules) != before:
-            tmp = p + ".tmp"
-            with open(tmp, "w") as f:
-                json.dump({"rules": rules}, f, ensure_ascii=False, indent=1)
-            os.replace(tmp, p)
+            write(p, rules)
+
+
+def write(p, rules):
+    """The file written whole, atomically: the caller holds its lock (locked)."""
+    tmp = p + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump({"rules": rules}, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, p)
+
+
+def tell_bus():
+    """{"op": "reload"} to the broker, without waiting long: it reads the file itself within a second anyway, but a
+    rule written just before its signal (a reminder on waking, set as the lid closes) must already count."""
+    import socket, wire
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(0.3)
+    try:
+        s.connect(wire.stream_path())
+        s.sendall(b'{"op":"reload"}\n')
+        s.recv(64)
+    except OSError:
+        pass
+    finally:
+        s.close()
 
 
 def problems(rule, now=None, tools=None):
@@ -95,6 +118,9 @@ def problems(rule, now=None, tools=None):
     if rule.get("on_expire") and "expires" not in rule:
         out.append("on_expire needs expires")
     out += hold_problems(rule)
+    if ("app" in rule or "row" in rule) and not (rule.get("app") in APPS and isinstance(rule.get("row"), dict)
+                                                 and isinstance(rule["row"].get("id"), str) and rule["row"]["id"]):
+        out.append(f"app and row go together: app {' or '.join(APPS)}, row its row, with an id")
     if rule.get("by", "user") not in BY:
         out.append(f"by: {' or '.join(BY)}")
     if not isinstance(rule.get("label", ""), str) or len(rule.get("label", "")) > LABEL_MAX:

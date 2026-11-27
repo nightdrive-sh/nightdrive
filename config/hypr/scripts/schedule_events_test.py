@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""schedule's events and missed times (#3149): `python3 config/hypr/scripts/schedule_events_test.py`. wake and login
-rows, a time that comes under the lock waiting for the unlock, the first unlock after waking running wake's rows, and a
-login that runs what is under LATE_HOURS late and asks about older ones (Run / Skip). systemd, the lock and the
-notifications are stubbed: a start now runs the row's fire --now in this process."""
+"""schedule's events and missed times (#3149, #3762): `python3 config/hypr/scripts/schedule_events_test.py`. wake and
+login rows, each row a rule the bus's signals fire (rules_match and the rule runner, as the broker runs them), a time
+that comes under the lock waiting for the unlock, and a login that runs what is under LATE_HOURS late and asks about
+older ones (Run / Skip). The rules are in a throwaway folder; systemd, the lock and the notifications are stubbed: a
+start now runs the row's fire --now in this process, and the rule's `schedule fire ID` runs here too."""
 
 import importlib.machinery
 import importlib.util
@@ -19,6 +20,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 loader = importlib.machinery.SourceFileLoader("schedule", os.path.join(HERE, "schedule"))
 schedule = importlib.util.module_from_spec(importlib.util.spec_from_loader("schedule", loader))
 loader.exec_module(schedule)
+import actions  # noqa: E402  config/signals, on the path schedule put it on
+import rules_match  # noqa: E402
+import rules_store  # noqa: E402
 
 HOUR = 3600
 
@@ -43,7 +47,14 @@ class Stubbed(unittest.TestCase):
             self.bodies.append(body)
             return self.answer if actions else ""
 
+        def run_argv(a, msg, rule=None):   # the rule's `schedule fire ID`, here, with the row the runner claimed
+            with mock.patch.dict(os.environ, {"NIGHTDRIVE_RULE": json.dumps(rule)}):
+                schedule.cmd_fire(types.SimpleNamespace(id=a["argv"][2]))
+
+        self.wait = lambda: True               # the runner's wait for the unlock: it came
         for name, stub in [("STATE", os.path.join(self.dir.name, "schedule.json")),
+                           ("RULES", os.path.join(self.dir.name, "rules.json")),   # never the user's own
+                           ("wait_for_unlock", lambda: self.wait()),
                            ("arm", lambda r: (self.armed.append(r["id"]), (True, ""))[1]),
                            ("disarm", self.disarmed.append),
                            ("screen_locked", lambda: self.locked),
@@ -59,8 +70,12 @@ class Stubbed(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         for target, name, stub in [(schedule.timers, "armed", lambda unit: unit in self.timer_up),
-                                   (schedule.event_runs, "WOKE", os.path.join(self.dir.name, "woke")),
-                                   (schedule.event_runs, "ask_later", lambda s, rid: self.asked.append(rid))]:
+                                   (schedule.timers, "disarm", self.disarmed.append),
+                                   (schedule.event_runs, "ask_later", lambda s, rid: self.asked.append(rid)),
+                                   (rules_store, "path", lambda: schedule.RULES),   # the runner's own claim
+                                   (actions, "screen_locked", lambda: self.locked),
+                                   (actions, "wait_for_unlock", lambda: self.wait()),
+                                   (actions, "run_argv", run_argv)]:
             patcher = mock.patch.object(target, name, stub)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -70,16 +85,21 @@ class Stubbed(unittest.TestCase):
         return self.rows()[-1]["id"]
 
     def rows(self):
-        try:
-            with open(schedule.STATE) as f:
-                return json.load(f)["commands"]
-        except FileNotFoundError:
-            return []
+        with schedule.state() as rows:
+            return list(rows)
 
     def put(self, *rows):
         """Rows as a past session left them (times in the past can't be added)."""
-        with open(schedule.STATE, "w") as f:
-            json.dump({"commands": list(rows)}, f)
+        with schedule.state() as kept:
+            kept[:] = list(rows)
+
+    def signal(self, topic, **data):
+        """The bus as the broker runs it: the rules this signal fires (rules_match), each by the rule runner. → ids."""
+        msg = {"t": topic, "kind": "event", "id": "s1", "ts": time.time(), "src": "test", "data": data}
+        fired = rules_match.Index(rules_store.read(schedule.RULES)).fired(msg, lambda topic, key="": None)
+        for r in fired:
+            actions.run_job(r, msg)
+        return [r["id"] for r in fired]
 
     def call(self, name, **kw):
         getattr(schedule, "cmd_" + name)(types.SimpleNamespace(**kw))
@@ -102,32 +122,46 @@ class Events(Stubbed):
     def test_time_under_the_lock_waits_for_the_unlock(self):
         rid = self.add("1", "make")
         self.locked = True
-        self.call("fire", id=rid)
-        self.assertEqual(self.ran, [])
-        self.assertEqual(self.rows()[0]["state"], "unlock")
-        self.locked = False
-        self.call("unlocked")
-        self.call("unlocked")   # a second unlock runs nothing again
+        seen = []
+        self.wait = lambda: (seen.append([r["state"] for r in self.rows()]), self.ran == [])[1]
+        self.assertEqual(self.signal("timer.fired", rule="schedule-" + rid), ["schedule-" + rid])
+        self.assertEqual(seen, [["unlock"]])      # marked while it waits: listed so, and kept over a logout
+        self.signal("timer.fired", rule="schedule-" + rid)   # a second firing runs nothing again
         self.assertEqual(self.ran, ["make"])
         self.assertEqual(self.rows(), [])
+
+    def test_an_old_timer_under_the_lock_waits_too(self):
+        """A timer armed before #3762 runs `schedule fire ID`: it waits for the unlock itself, marked."""
+        rid = self.add("1", "make")
+        self.locked = True
+        seen = []
+        self.wait = lambda: (seen.append(self.rows()[0]["state"]), True)[1]
+        self.call("fire", id=rid)
+        self.assertEqual((seen, self.ran, self.rows()), (["unlock"], ["make"], []))
 
     def test_wake_runs_at_the_first_unlock_after_waking(self):
         self.add("wake", "open-pm")
         self.add("login", "make")
-        self.call("unlocked")   # an unlock without a sleep before it
+        self.signal("unlock")   # an unlock without a sleep before it
         self.assertEqual(self.ran, [])
         self.locked = True
-        self.call("woke")
-        self.assertEqual(self.ran, [])
-        self.locked = False
-        self.call("unlocked")
+        self.signal("wake")
         self.assertEqual(self.ran, ["open-pm"])
         self.assertEqual([r["on"] for r in self.rows()], ["login"])
-        self.assertFalse(os.path.exists(schedule.event_runs.WOKE))
 
     def test_wake_without_a_lock_runs_at_once(self):
         self.add("wake", "open-pm")
-        self.call("woke")
+        self.signal("wake")
+        self.assertEqual(self.ran, ["open-pm"])
+
+    def test_session_ends_under_the_lock_the_next_login_runs_it(self):
+        self.add("wake", "open-pm")
+        self.locked = True
+        self.wait = lambda: False
+        self.signal("wake")
+        self.assertEqual((self.ran, [r["state"] for r in self.rows()]), ([], ["unlock"]))
+        self.locked = False
+        self.call("restore")
         self.assertEqual(self.ran, ["open-pm"])
 
     def test_login_runs_late_ones_and_asks_about_old_ones(self):
@@ -140,15 +174,12 @@ class Events(Stubbed):
                  {"id": "login", "on": "login", "added": now - HOUR, "command": "at-login"},
                  {"id": "wake", "on": "wake", "added": now - HOUR, "command": "on-wake"})
         self.timer_up.add(schedule.UNIT + "up")
-        with open(schedule.event_runs.WOKE, "w"):
-            pass
         self.call("restore")
         self.assertEqual(sorted(self.ran), ["at-login", "late", "slept"])
         self.assertEqual(self.asked, ["old"])
         self.assertEqual(self.armed, ["soon"])   # "up" still has its timer
         left = {r["id"]: r.get("state", "waiting") for r in self.rows()}
         self.assertEqual(left, {"old": "missed", "soon": "waiting", "up": "waiting", "wake": "waiting"})
-        self.assertFalse(os.path.exists(schedule.event_runs.WOKE))   # a wake before the logout isn't this session's
 
     def test_missed_asks_run_or_skip(self):
         old = time.time() - 20 * HOUR
@@ -181,7 +212,7 @@ class Events(Stubbed):
 
 
 class Places(Stubbed):
-    """arrive PLACE and leave PLACE (#3278): places.json in a throwaway home, events as `places check` sends them."""
+    """arrive PLACE and leave PLACE (#3278): places.json in a throwaway home, events as the bus brings them."""
 
     def setUp(self):
         super().setUp()
@@ -199,9 +230,8 @@ class Places(Stubbed):
         return json.loads(out.call_args[0][0])["commands"]
 
     def event(self, kind="arrive", place="work"):
-        with mock.patch("builtins.print") as out:
-            self.call("event", kind=kind, place=place, json=True)
-        return json.loads(out.call_args[0][0])
+        """The bus's place.arrive or place.leave, as `places check` sends it → the rules it fired."""
+        return self.signal("place." + kind, place=place)
 
     def test_added_with_its_place_and_its_week(self):
         rid = self.add("arrive Work", "make", start="05:00")
@@ -230,29 +260,28 @@ class Places(Stubbed):
     def test_its_own_event_runs_it_once(self):
         rid = self.add("arrive work", "make")
         self.add("leave work", "lock-vpn")
-        self.assertEqual(self.event("arrive", "home")["due"], [])
-        self.assertEqual(self.event("arrive", "WORK")["due"], [rid])
-        self.assertEqual(self.event("arrive", "work")["due"], [])   # once
+        self.assertEqual(self.event("arrive", "home"), [])
+        self.assertEqual(self.event("arrive", "WORK"), ["schedule-" + rid])
+        self.assertEqual(self.event("arrive", "work"), [])          # once
         self.assertEqual(self.ran, ["make"])
-        self.assertIn(rid, self.disarmed)                           # its week's timer goes
+        self.assertIn(schedule.UNIT + rid, self.disarmed)           # its week's timer goes
         self.assertEqual([r["on"] for r in self.rows()], ["leave"])
 
     def test_not_before_its_from(self):
         self.add("arrive work", "make", start="2h")
-        self.assertEqual(self.event()["due"], [])
+        self.assertEqual(self.event(), [])
         later = time.time() + 3 * HOUR
-        with mock.patch.object(schedule.event_runs.time, "time", lambda: later):
+        with mock.patch("time.time", lambda: later):
             self.event()
         self.assertEqual(self.ran, ["make"])
 
     def test_under_the_lock_it_waits_for_the_unlock(self):
-        rid = self.add("arrive work", "make")
+        self.add("arrive work", "make")
         self.locked = True
-        self.assertEqual(self.event()["unlock"], [rid])
-        self.assertEqual(self.ran, [])
-        self.locked = False
-        self.call("unlocked")
-        self.assertEqual(self.ran, ["make"])
+        seen = []
+        self.wait = lambda: (seen.append(self.ran[:]), True)[1]
+        self.event()
+        self.assertEqual((seen, self.ran), ([[]], ["make"]))
 
     def test_a_week_without_it_asks(self):
         rid = self.add("arrive work", "make")
@@ -291,20 +320,21 @@ class Places(Stubbed):
         self.assertEqual(self.armed, ["wait"])
         self.assertEqual({r["id"]: r.get("state") for r in self.rows()}, {"wait": None, "old": "missed"})
 
-    def test_login_and_its_arrival_side_by_side_run_it_once(self):
-        """autostart.lua starts `schedule restore` and `places check --wake` together: either order starts it once,
-        and a start that came twice still runs it once."""
-        for steps in (("restore", "event"), ("event", "restore")):
+    def test_login_and_the_bus_side_by_side_run_it_once(self):
+        """A login brings `schedule restore` (autostart.lua) and the bus's login signal: either order runs a login row
+        once, and a start that came twice still runs it once."""
+        for steps in (("restore", "bus"), ("bus", "restore")):
             self.ran.clear()
-            rid = self.add("arrive work", "make")
+            rid = self.add("login", "make")
             starts = []
             with mock.patch.object(schedule, "start_now", starts.append):
                 for step in steps:
-                    self.call("restore") if step == "restore" else self.event()
-            self.assertEqual(starts, [rid], steps)
+                    self.call("restore") if step == "restore" else self.signal("login")
             for _ in range(2):
-                schedule.cmd_fire(types.SimpleNamespace(id=rid, now=True))
+                for started in starts:
+                    schedule.cmd_fire(types.SimpleNamespace(id=started, now=True))
             self.assertEqual((self.ran, self.rows()), (["make"], []), steps)
+            self.assertEqual(starts, [rid] if steps[0] == "restore" else [], steps)   # the bus had it first: none
 
 
 if __name__ == "__main__":

@@ -78,7 +78,7 @@ nightdrive rules add session.status --while 'session.status status eq waiting' -
 | Part | |
 | --- | --- |
 | `ON` | The signal's topic (`mail.new`) or a pattern (`mail.*`). `clock` with `--at HH:MM` and `--days mon,fri` is a time of day that comes again; one the computer slept over comes as it wakes, if less than an hour late |
-| `--if 'FIELD OP VALUE'` | A field of the signal: `from`, `device.name`, or `@key`, `@src`. Ops: `eq`, `ne`, `contains`, `glob`, `in` (a JSON list), `lt`, `le`, `gt`, `ge`, `exists`. Text compares without case |
+| `--if 'FIELD OP VALUE'` | A field of the signal: `from`, `device.name`, or `@key`, `@src`, `@ts` (its Unix time: `@ts ge …` is not before then). Ops: `eq`, `ne`, `contains`, `glob`, `in` (a JSON list), `lt`, `le`, `gt`, `ge`, `exists`. Text compares without case |
 | `--while 'TOPIC[@KEY] FIELD OP VALUE'` | A state that must hold when the signal comes (`place.current place eq home`). One the bus hasn't seen since it started doesn't hold |
 | `--for TIME` | Fires once its conditions have held that long (`90s`, `10m`, `2h`) |
 | `--notify TITLE [--body TEXT]` | A notification. `{field}` in any text is the signal's value |
@@ -98,6 +98,14 @@ and `rules test TOPIC key=value` (which rules would fire now) look after them; `
 Rules lists them too, with the alarms up (Enter acknowledges) and the default notifications (Enter mutes one);
 Enter twice on a rule removes it. The rules are kept
 in `~/.local/state/nightdrive/rules.json`; `rules add --rule JSON` takes one whole, in the form `list --json` shows.
+
+`nightdrive schedule` and `nightdrive remind` keep theirs as rules too (`schedule-ID`, `remind-ID` in `rules list`,
+with the row in `row`): a time as `timer.fired` from the row's own timer, `wake`, `login`, `place.arrive` or
+`place.leave`, and `--from` as `@ts ge`. Make and change them with those commands, which keep their missed ones,
+**Run** or **Skip** and the week's limit; `rules remove ID` takes one away as `cancel` would. Each runs once, whoever
+starts it: it is taken out of the rules before it acts, and under the lock it is marked `unlock` and waits, so a
+session that ends first leaves it for the next login. With the bus down its timer runs it itself, and a login runs
+what is still due; a wake or a place passed while the bus was down waits for the next one.
 
 An alarm is for what a notification isn't enough for ("alarm me when Matti replies"): it sounds under the lock too,
 and its card waits until you are back. `nightdrive alarm TEXT [--title T]` raises one by hand or from a script,

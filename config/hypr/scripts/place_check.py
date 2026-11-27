@@ -1,5 +1,5 @@
-"""`places check`: notices arriving at and leaving places (Dashboard #3277) and tells Remind and Schedule. The rules are
-place_rules.py's; this file keeps their state, arms the timer for a pending leaving, and runs the events.
+"""`places check`: notices arriving at and leaving places (Dashboard #3277) and tells the signal bus. The rules are
+place_rules.py's; this file keeps their state, arms the timer for a pending leaving, and sends the events.
 
 Who calls it: net-watch, when the active connections change and at sleep and waking (--sleep, --wake); autostart.lua at
 login (--wake: the computer may have been shut down elsewhere) and at each unlock; and its own leave timer.
@@ -9,14 +9,13 @@ login (--wake: the computer may have been shut down elsewhere) and at each unloc
 - A pending leaving gets a transient systemd timer (timers.arm) that runs `places check` again at its moment. Its unit
   has the moment in its name: the timer's own check arms the next one while its service still runs, and systemd won't
   start a unit of a name that is running. The one armed before is stopped, so only one waits.
-- An event runs `remind event arrive work` and `schedule event arrive work` (#3278, #3279). A command that doesn't know
-  `event` yet (its usage lists no such choice) is skipped, as is one that fails: said in the journal (tag
-  nightdrive-places), never on screen, as a check runs in the background.
-- The signal bus hears it too (#3758): place.arrive and place.leave {place} for each event, and the state
+- Remind and Schedule hear it from the bus (#3762): their rows are rules on place.arrive and place.leave
+  (config/signals/rules_rows.py). Each event is said in the journal too (tag nightdrive-places).
+- The signal bus (#3758): place.arrive and place.leave {place} for each event, and the state
   place.current {place} ("" at no known place) when it changes, or when the bus started after it was last told (its
   socket is newer), so a restarted bus knows it again at the next check.
 """
-import contextlib, fcntl, json, os, re, subprocess, syslog, time
+import contextlib, fcntl, json, os, syslog, time
 
 import net_signals
 import place_rules
@@ -24,10 +23,8 @@ import places
 import timers
 
 SCRIPTS = os.path.dirname(os.path.realpath(__file__))
-TOLD = ("remind", "schedule")        # the commands an event goes to, in this order (scripts beside this one)
 UNIT = "nightdrive-places-leave"     # the leave timer's units: UNIT-<unix time>
 TAG = "nightdrive-places"            # the journal's tag (journalctl -t nightdrive-places)
-RUN_TIMEOUT = 60                     # s for one command to take an event: a reminder shows itself and returns
 
 
 def state_path():
@@ -59,38 +56,6 @@ def locked_state():
             json.dump(state, f, ensure_ascii=False, indent=1)
             f.write("\n")
         os.replace(tmp, p)
-
-
-def knows_event(script):
-    """Whether the command takes `event` (its argparse usage lists the choice): until #3278 and #3279 add it, a word
-    it doesn't know would be read as a reminder's time or a command's (`remind event …`), so it isn't sent at all."""
-    try:
-        p = subprocess.run([script, "--help"], capture_output=True, text=True, timeout=RUN_TIMEOUT)
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return bool(re.search(r"\{[^}]*\bevent\b[^}]*\}", p.stdout))
-
-
-def tell(kind, name):
-    """Runs the event in each command of TOLD. → [{command, ok, skipped}] (skipped: why it wasn't run, or None)."""
-    out = []
-    for cmd in TOLD:
-        script = os.path.join(SCRIPTS, cmd)
-        argv = [script, "event", kind, name]
-        shown = [cmd, "event", kind, name]
-        if not knows_event(script):
-            log(f"{kind} {name}: {cmd} has no event command yet, skipped")
-            out.append({"command": shown, "ok": False, "skipped": "no event command"})
-            continue
-        try:
-            p = subprocess.run(argv, capture_output=True, text=True, timeout=RUN_TIMEOUT)
-            ok, err = p.returncode == 0, p.stderr.strip()
-        except (OSError, subprocess.TimeoutExpired) as e:
-            ok, err = False, str(e)
-        if not ok:
-            log(f"{kind} {name}: {cmd} failed: {err}")
-        out.append({"command": shown, "ok": ok, "skipped": None})
-    return out
 
 
 def arm(at):
@@ -126,9 +91,9 @@ def tell_bus(state, events, here, now, send=None, started=None):
         state["told"], state["told_at"] = current, now
 
 
-def check(event=None, now=None, wifi=None, arm=arm, disarm=timers.disarm, tell=tell, bus=tell_bus):
-    """One check. event: None, "sleep" or "wake". arm, disarm, tell and bus are the tests' to replace.
-    → {event, wifi, here, events: [{event, place}], next_check, ran: [{command, ok, skipped}]}"""
+def check(event=None, now=None, wifi=None, arm=arm, disarm=timers.disarm, bus=tell_bus):
+    """One check. event: None, "sleep" or "wake". arm, disarm and bus are the tests' to replace.
+    → {event, wifi, here, events: [{event, place}], next_check}"""
     now = int(time.time()) if now is None else now
     wifi = places.current_wifi() if wifi is None else wifi
     rows = places.load()
@@ -145,10 +110,9 @@ def check(event=None, now=None, wifi=None, arm=arm, disarm=timers.disarm, tell=t
         bus(state, events, here, now)
     for kind, name in events:
         log(f"{kind} {name}")
-    ran = [r for kind, name in events for r in tell(kind, name)]
     return {"event": event, "wifi": wifi, "here": here,
             "events": [{"event": k, "place": n} for k, n in events],
-            "next_check": due, "ran": ran}
+            "next_check": due}
 
 
 def text(result):
