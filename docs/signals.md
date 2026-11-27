@@ -23,6 +23,7 @@ nightdrive signals emit user.hello name=Matti count:=3
 | `signals state [PATTERN…] [--json]` | Each state's latest value |
 | `signals list [PATTERN…] [--json]` | The catalogue: every signal Nightdrive sends, what it means and its data |
 | `signals held [--json]`, `signals decide ID go\|cancel` | The requests a rule holds now, and the answer its card would give |
+| `alarm TEXT`, `alarm list`, `alarm ack ID\|all` | Raises an alarm, lists the ones up, acknowledges (Rules, below) |
 | `power sleep\|lock\|logout\|restart\|shutdown` | Does it, as the Power dialog does, asking the rules first (below). `--by WHO` says what asked (a rule can check it), `--dry-run` only asks and prints the answer, `--json` |
 
 Your own scripts use `user.*` topics: `user.backup-done`, `user.build.failed`. A topic is lower case words joined by
@@ -71,6 +72,7 @@ nightdrive rules add session.status --while 'session.status status eq waiting' -
 | `--run 'COMMAND ARGS'` | A command, without a shell; the signal is in `$NIGHTDRIVE_SIGNAL` as JSON |
 | `--tool NAME [--args JSON]` | One of Nightdrive's tools for Claude by its name (`deck_control`, `home_assistant_brightness`, `sound_volume`…), run as its own command, without Claude. Its arguments are checked when the rule is added |
 | `--once`, `--expires WHEN`, `--on-expire TEXT` | Fires once; is removed at WHEN (`2h`, `23:00`, `2026-12-24 18:00`), with a notification if you give one |
+| `--alarm TEXT` | An alarm: a big card on the main display and a sound every 20 s until you acknowledge it, through Do not disturb. Its title is the rule's `--label` |
 | `--hold TEXT` | On a request only: before it happens, a card on the main display shows TEXT with Cancel and the action (Sleep, Lock…); Enter goes on, Esc cancels, and after a minute it goes on by itself |
 | `--instead` | Nightdrive's own notification for that signal doesn't show when this rule fires (below). On a request, the request doesn't happen and the rule's actions do |
 
@@ -79,6 +81,10 @@ notifications and tools don't. A rule fires at most 10 times at once and 10 a mi
 as `rule.fired`, and a failed action leaves a notification. `rules list`, `show ID`, `remove ID` (then `restore ID`)
 and `rules test TOPIC key=value` (which rules would fire now) look after them; `--json` everywhere. The rules are kept
 in `~/.local/state/nightdrive/rules.json`; `rules add --rule JSON` takes one whole, in the form `list --json` shows.
+
+An alarm is for what a notification isn't enough for ("alarm me when Matti replies"): it sounds under the lock too,
+and its card waits until you are back. `nightdrive alarm TEXT [--title T]` raises one by hand or from a script,
+`alarm list` shows the ones up and `alarm ack ID` (or `all`) acknowledges, as the card's button does.
 
 "Before I put the computer to sleep, remind me…" is a hold on `sleep.request`: `nightdrive rules add sleep.request
 --hold 'Phone on the charger'`. Closing the lid or an idle sleep asks nothing, as logind sleeps at once: then the text
@@ -125,5 +131,5 @@ once a period. `nightdrive plugin check` checks the file.
 A sender inside Nightdrive calls `~/.config/hypr/scripts/signals emit …`, or sends a datagram itself to
 `$XDG_RUNTIME_DIR/nightdrive/emit.sock` (one JSON signal; missing fields are filled in). The stream socket
 `signals.sock` takes one JSON command a line, `{"op": "emit" | "watch" | "recent" | "state" | "request" | "decide" |
-"held", …}`
+"held" | "alarm" | "alarms" | "ack", …}`
 (`config/signals/broker.py` has the details).

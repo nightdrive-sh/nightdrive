@@ -12,6 +12,9 @@ An action is one of
   {"type": "tool", "tool": "deck_play_album", "args": {…}}             one of Nightdrive's tools for Claude (an
                                                                        mcp.json's), run as its own command, without
                                                                        Claude (Jari 27.11., log 7201)
+  {"type": "alarm", "text": "Matti replied", "title": "…"}             a big card on the main display and a sound
+                                                                       until acknowledged, through Do not disturb;
+                                                                       the broker's (alarms.py)
   {"type": "hold", "text": "Phone on the charger"}                     a request's only (sleep.request…): its card
                                                                        with Continue / Cancel before it happens; the
                                                                        broker's, not the runner's (holds.py)
@@ -36,7 +39,7 @@ sys.path.insert(0, HERE)
 
 TYPES = {"notify": ({"title"}, {"body", "icon", "urgency", "actions"}), "remind": ({"text"}, {"note"}),
          "claude": ({"text"}, {"to"}), "run": ({"argv"}, set()), "tool": ({"tool"}, {"args"}),
-         "hold": ({"text"}, set())}
+         "hold": ({"text"}, set()), "alarm": ({"text"}, {"title"})}
 WAITS_FOR_UNLOCK = ("remind", "claude", "run")
 URGENCY = ("low", "normal", "critical")
 TEXT_MAX = 2000
@@ -227,6 +230,10 @@ def perform(a, rule, msg):
         run_argv(a, msg)
     elif t == "tool":
         tool(a, rule)
+    elif t == "alarm":
+        # The broker raises alarms itself (alarms.py): here only without one, as a critical notification
+        subprocess.run(notify_argv(a.get("title") or rule.get("label") or "Alarm", a["text"], "lucide:siren",
+                                   "critical", pinned=True), capture_output=True)
     # hold: the broker held the request already (holds.py); nothing to do here
 
 

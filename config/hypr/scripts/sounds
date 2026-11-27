@@ -5,6 +5,8 @@
 #
 #   sounds regular|urgent [NAME]       prints / sets the sound for regular or urgent (critical) notifications
 #   sounds play regular|urgent [NAME]  plays the chosen sound, or NAME (the launcher's preview)
+#   sounds alarm                       an alarm's sound (quickshell/AlarmCard.qml, again until acknowledged): the
+#                                      urgent one chosen, or its default when that is none, as an alarm must be heard
 #   sounds file PATH                   plays a .wav as a notification sound (agent-warn, dictation's tones)
 #   sounds event NAME                  plays the desktop's sound NAME (system/NAME.wav: volume, screenshot, charger,
 #                                      battery-low, error, device-in, device-out, lock, logout, shutdown), unless turned off;
@@ -78,6 +80,11 @@ if [[ ${1:-} == play ]]; then
   name=${3:-$(get "$2")}
   [[ $name == none ]] && exit 0
   play_file "$dir/$2/$name.wav"
+fi
+if [[ ${1:-} == alarm ]]; then
+  name=$(get urgent)
+  [[ $name == none ]] && name=${default[urgent]}
+  play_file "$dir/urgent/$name.wav"
 fi
 [[ ${1:-} == file ]] && play_file "${2:?usage: sounds file PATH}"
 if [[ ${1:-} == event ]]; then

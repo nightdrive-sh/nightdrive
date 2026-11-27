@@ -414,6 +414,38 @@
       "source": "the bus's rules (config/signals/rules_engine.py)"
     },
     {
+      "name": "alarm.raised",
+      "kind": "event",
+      "area": "signals",
+      "summary": "An alarm went up: a card on the main display and a sound until it is acknowledged, through Do not disturb.",
+      "data": {
+        "id": "the alarm's id (nightdrive alarm ack ID)",
+        "title": "its title",
+        "text": "its text",
+        "rule": "the rule that raised it, if one did",
+        "label": "that rule's label",
+        "at": "when (Unix time)"
+      },
+      "examples": [
+        "when an alarm goes off"
+      ],
+      "source": "the bus (config/signals/alarms.py, #3754)"
+    },
+    {
+      "name": "alarm.acked",
+      "kind": "event",
+      "area": "signals",
+      "summary": "An alarm was acknowledged: its card went and its sound stopped.",
+      "data": {
+        "id": "the alarm's id",
+        "by": "card, command or claude"
+      },
+      "examples": [
+        "when I acknowledge the alarm"
+      ],
+      "source": "the bus (config/signals/alarms.py, #3754)"
+    },
+    {
       "name": "user.*",
       "kind": "event",
       "area": "signals",

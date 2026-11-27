@@ -239,6 +239,7 @@ ShellRoot {
             onAskingChanged: if (asking && launcher.open) handOff.restart()
             onDrawn: if (handOff.running) { handOff.stop(); launcher.open = false }
         }
+        AlarmCard {}    // an alarm on the signal bus, until acknowledged (config/signals/alarms.py)
         Osd {}
         RemindToast {}  // a quick reminder that came due (hypr/scripts/remind, launcher › Tools › Remind)
         HoldCard {}     // Sleep, Lock, Shut down… held by a rule on the signal bus (config/signals/holds.py)

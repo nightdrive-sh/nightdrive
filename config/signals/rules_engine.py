@@ -44,8 +44,9 @@ class Rate:
 
 
 class Engine:
-    def __init__(self, deliver, current, log, path=None):
+    def __init__(self, deliver, current, log, path=None, alarm=None):
         self.deliver = deliver        # the broker's: a signal to the history, the watchers and the rules
+        self.alarm = alarm            # alarm(action, rule): the broker's Alarms (alarms.py); None: the runner's
         self.current = current        # History.current(topic, key): what while reads
         self.log = log
         self.path = path or rules_store.path()
@@ -153,11 +154,20 @@ class Engine:
         self.start(r, msg, "fired")
 
     def start(self, rule, msg, why):
-        """The rule's actions on their way; never waits for them. A hold is the broker's (holds.py), not the runner's:
-        a rule of holds alone starts nothing, unless it is once (the runner removes it from the file)."""
-        if why == "fired" and any(a["type"] == "hold" for a in rule["do"]):
-            rule = {**rule, "do": [a for a in rule["do"] if a["type"] != "hold"]}
-            if not rule["do"] and not rule.get("once"):
+        """The rule's actions on their way; never waits for them. A hold and an alarm are the broker's (holds.py,
+        alarms.py), not the runner's: an alarm is raised here at once, with no process, and a rule of those alone
+        starts nothing more, unless it is once or expired (the runner removes it from the file)."""
+        key = "on_expire" if why == "expired" else "do"
+        mine = [a for a in rule.get(key, []) if a["type"] in ("hold", "alarm")]
+        if mine:
+            if self.alarm is not None:
+                for a in mine:
+                    if a["type"] == "alarm":
+                        self.alarm(actions.filled(a, msg), rule)
+            else:
+                mine = [a for a in mine if a["type"] == "hold"]   # no broker (a test): the runner tells of alarms
+            rule = {**rule, key: [a for a in rule[key] if a not in mine]}
+            if not rule[key] and not rule.get("once") and why != "expired":
                 return
         try:
             if why == "fired" and rule["do"] and actions.broker_may_send(rule):

@@ -13,6 +13,9 @@ wait. The sockets (wire.py) and what goes over the stream, one JSON command per 
   {"op": "request", "msg": {…}}               request.py: the answer, and the request passes as a signal too
   {"op": "decide", "id": …, "answer": "go"}   a held request's choice (the card's, or `signals decide`); {"ok": …}
   {"op": "held"}                              {"ok": true, "held": [the requests held now]}: a card catching up
+  {"op": "alarm", "title": …, "text": …}      raises an alarm (alarms.py); {"ok": true, "alarm": {…}}
+  {"op": "alarms"}                            {"ok": true, "alarms": [the alarms up, oldest first]}
+  {"op": "ack", "id": ID | "all"}             acknowledges; {"ok": true, "acked": […]}
   {"op": "reload"}                            the catalogue and the rules read again; {"ok": true}
 A bad line gets {"ok": false, "error": …} and the connection stays.
 
@@ -28,6 +31,7 @@ import wire  # noqa: E402
 import catalog  # noqa: E402
 from history import History  # noqa: E402
 from limits import Coalesce, Flood, FLOOD_RATE, log  # noqa: E402,F401  (FLOOD_RATE: the tests read it here)
+from alarms import Alarms  # noqa: E402
 from holds import Holds  # noqa: E402
 from rules_engine import Engine  # noqa: E402
 
@@ -55,11 +59,13 @@ class Broker:
         self.flood = Flood()
         self.coalesce = Coalesce(self.flood)
         self.load_catalogue()
-        self.rules = Engine(self.deliver, self.history.current, log)     # rules_engine.py: the rules (#3752)
-        self.rules.set_catalogue(self.entries)                           # and the default ones (#3776)
         self.clients = {}
+        self.alarms = Alarms(directory, self.deliver, lambda: self.showing("alarm"), self.notify, log)   # #3754
+        self.rules = Engine(self.deliver, self.history.current, log,     # rules_engine.py: the rules (#3752)
+                            alarm=self.alarms.from_action)
+        self.rules.set_catalogue(self.entries)                           # and the default ones (#3776)
         self.holds = Holds(self.rules, self.deliver, lambda c, obj: self.send(c, dumps(obj)),
-                           lambda: any("hold" in c.shows for c in self.clients.values()), log)
+                           lambda: self.showing("hold"), log)
         self.running = True
 
     def load_catalogue(self):
@@ -73,6 +79,15 @@ class Broker:
             log(f"signals: catalogue: {p}")
         self.index = catalog.Index(entries)
         self.entries = entries
+
+    def showing(self, card):
+        """Whether a client that shows this card (hold, alarm) is connected: Quickshell's HoldCard, AlarmCard."""
+        return any(card in c.shows for c in self.clients.values())
+
+    def notify(self, title, text):
+        """An alarm with no card to show it: a critical notification, pinned, so it isn't lost (alarms.py)."""
+        import actions
+        self.rules.spawn(actions.notify_argv(title, text, "lucide:siren", "critical", pinned=True), {})
 
     # --- sockets -------------------------------------------------------------------------------------------------
 
@@ -245,6 +260,15 @@ class Broker:
             self.send(c, dumps({"ok": True} if why is None else {"ok": False, "error": why}))
         elif op == "held":
             self.send(c, dumps({"ok": True, "held": self.holds.pending()}))
+        elif op == "alarms":
+            self.send(c, dumps({"ok": True, "alarms": self.alarms.up}))
+        elif op == "alarm":
+            a = self.alarms.raise_(cmd.get("title"), cmd.get("text"), label=cmd.get("label"))
+            self.send(c, dumps({"ok": True, "alarm": a} if a else {"ok": False, "error": "an alarm needs a text"}))
+        elif op == "ack":
+            gone = self.alarms.ack(cmd.get("id"), cmd.get("by") or "card")
+            self.send(c, dumps({"ok": True, "acked": gone} if gone else
+                               {"ok": False, "error": f"no alarm {cmd.get('id')!r} is up"}))
         elif op == "reload":
             self.load_catalogue()
             self.rules.set_catalogue(self.entries)
