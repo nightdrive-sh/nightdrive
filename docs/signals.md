@@ -4,8 +4,8 @@ Nightdrive's events go into one stream, the signal bus: the computer is about to
 you, a download finished. You can follow it in a terminal, your scripts can send to it, and rules act on it: "when
 Matti replies, tell me", "when the computer is unlocked at home, play music quietly and dim the living room", "before
 I put the computer to sleep, remind me to put the phone on the charger". So far the desktop sends sleep and wake, lock
-and unlock, the lid, whether you are at the computer, and Sleep, Lock, Log out, Restart and Shut down as requests;
-mail, devices and the rest come in the next steps.
+and unlock, the lid, whether you are at the computer, Sleep, Lock, Log out, Restart and Shut down as requests, and
+Claude Code sessions starting, asking you, finishing and ending; mail, devices and the rest come in the next steps.
 
 ```sh
 nightdrive signals watch                 # every signal from now on, as it comes (Ctrl+C stops)
@@ -91,6 +91,13 @@ and its card waits until you are back. `nightdrive alarm TEXT [--title T]` raise
 comes as a reminder banner after waking, once you have unlocked. With the top bar not running there is no card, so the
 request goes and the text comes as a reminder. A rule on `sleep.before` (the computer is about to sleep, for whatever
 reason) gets a moment, under a second, to start before the sleep; with none the sleep waits for nothing.
+
+Claude Code sessions pass as the sessions bar sees them (whether it shows or not): `session.started`,
+`session.waiting` (`reason` question or permission), `session.done` (its last line signs off with ✅), `session.ended`,
+and the state `session.status` per session; each carries `name`, `dir` and `task`, the Dashboard number in its name.
+"Alarm me when #3747's session is done" is `nightdrive rules add session.done --if 'task eq 3747' --alarm 'Done'`.
+Nightdrive's confirmation card for Claude's tools passes `claude.card.waiting` and `claude.card.answered`, to take it to
+your phone while it waits.
 
 Nightdrive's own notifications about things that happen are rules too, the default ones: `rules list` shows them
 after yours, as `default:TOPIC`. `rules mute default:mail.new` turns one off (`unmute` back on), and a rule of your

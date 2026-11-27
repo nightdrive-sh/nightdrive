@@ -259,60 +259,6 @@
       "source": "Nightdrive Mail's new-mail hook (#3756)"
     },
     {
-      "name": "session.started",
-      "kind": "event",
-      "area": "signals",
-      "summary": "A Claude Code session started.",
-      "data": {
-        "id": "the session's id",
-        "name": "its name",
-        "task": "its Dashboard task, if any"
-      },
-      "source": "the Claude sessions bar (#3757)"
-    },
-    {
-      "name": "session.waiting",
-      "kind": "event",
-      "area": "signals",
-      "summary": "A Claude Code session is waiting for you (a question, a permission).",
-      "data": {
-        "id": "the session's id",
-        "name": "its name",
-        "task": "its Dashboard task, if any"
-      },
-      "examples": [
-        "when a session needs me"
-      ],
-      "source": "the Claude sessions bar (#3757)"
-    },
-    {
-      "name": "session.done",
-      "kind": "event",
-      "area": "signals",
-      "summary": "A Claude Code session finished its task.",
-      "data": {
-        "id": "the session's id",
-        "name": "its name",
-        "task": "its Dashboard task, if any"
-      },
-      "examples": [
-        "when Claude is done"
-      ],
-      "source": "the Claude sessions bar (#3757)"
-    },
-    {
-      "name": "session.ended",
-      "kind": "event",
-      "area": "signals",
-      "summary": "A Claude Code session ended.",
-      "data": {
-        "id": "the session's id",
-        "name": "its name",
-        "task": "its Dashboard task, if any"
-      },
-      "source": "the Claude sessions bar (#3757)"
-    },
-    {
       "name": "download.done",
       "kind": "event",
       "area": "apps-files",

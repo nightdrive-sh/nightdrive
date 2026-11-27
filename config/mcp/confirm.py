@@ -36,6 +36,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.append(str(Path(__file__).resolve().parent.parent / "signals"))   # wire.py, for bus()
 
 import areas  # noqa: E402  (after the path above)
 import invisible  # noqa: E402
@@ -274,8 +275,35 @@ def ask(tool, arguments, timeout=TIMEOUT):
         raise ToolError(f"{tool.name} wasn't run: the call was cancelled.")
     request["id"] = secrets.token_hex(8)
     cid = show(request)
-    said = wait(cid, tool.name, timeout)
-    return True if said == "rest" and not request.get("rest") else said
+    bus("claude.card.waiting", {"id": cid, "tool": tool.name, "area": tool.area})
+    answer = "gone"
+    try:
+        said = wait(cid, tool.name, timeout)
+        answer = {True: "allow", "rest": "all", False: "deny"}[said]
+        return True if said == "rest" and not request.get("rest") else said
+    except ToolError as e:
+        answer = "timeout" if "didn't answer" in str(e) else "gone"
+        raise
+    finally:
+        bus("claude.card.answered", {"id": cid, "tool": tool.name, "area": tool.area,
+                                     "allowed": answer in ("allow", "all"), "answer": answer})
+
+
+def bus(topic, data):
+    """The card on the signal bus (#3757, config/signals/sessions.json): a rule can take it to the phone while it
+    waits. A datagram that never waits; with no bus, nothing."""
+    import socket
+    import wire  # config/signals/wire.py, on the path below only when needed
+    try:
+        line = wire.encode(topic, "event", json.dumps(data, ensure_ascii=False), "mcp", time.time(), wire.new_id())
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        try:
+            s.setblocking(False)
+            s.sendto(line.encode(), wire.emit_path())
+        finally:
+            s.close()
+    except OSError:
+        pass
 
 
 DEMOS = {

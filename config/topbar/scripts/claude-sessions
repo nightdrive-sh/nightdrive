@@ -5,7 +5,7 @@
 # account: the Claude Code account it runs on (claude-accounts: its CLAUDE_CONFIG_DIR, ~/.claude without one), and
 # accountDefault, true for ~/.claude's: the sessions bar tags the others with the account's name.
 # From Claude Code's own record of the session (<its config dir>/sessions/PID.json, missing in an old version: then empty):
-# name (the session's name, /rename), status (busy, idle, waiting: it asks you something) and waitingFor (what), and
+# id (its sessionId, "" without a record), name (the session's name, /rename), status (busy, idle, waiting: it asks you something) and waitingFor (what), and
 # last, the last line of its last reply (its transcript), for the sessions bar's hover (SessionsBar.qml); since, when its
 # status last changed (epoch seconds, 0 if unknown): the bar's time, how long a turn has run or it has waited for you.
 # pm: true for a project manager's session (PM_NAME).
@@ -114,7 +114,7 @@ for pid in $(pgrep -x claude); do
   jq -nc --arg acc "$account" --argjson accdef "$([[ $conf == "$default_dir" ]] && echo true || echo false)" \
      --argjson op "$opid" --arg on "$oname" --arg a "$addr" --argjson pid "$pid" --arg d "$dir" --argjson s "$(( now - ${age:-0} ))" --argjson i "$info" \
      --argjson l "$last" --argjson n "$LAST" --arg tp "$tpath" --arg pm "$PM_NAME" \
-     '{address: $a, pid: $pid, dir: $d, started: $s} + ($i | del(.sid)) + {pm: ($i.name | test($pm; "i"))}
+     '{address: $a, pid: $pid, dir: $d, started: $s, id: $i.sid} + ($i | del(.sid)) + {pm: ($i.name | test($pm; "i"))}
       + {openerPid: $op, openerName: $on, account: $acc, accountDefault: $accdef, transcript: $tp}
       + {last: ($l | gsub("^\\s+|\\s+$"; "") | split("\n") | map(select(test("\\S"))) | last // "" | .[0:$n])}'
 done | jq -sc 'unique_by(.address)'
