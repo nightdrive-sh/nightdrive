@@ -39,6 +39,12 @@ Shopping`, `tasks list-rename Shopping Groceries`, `tasks list-remove Groceries`
 `mon` … `sun` (the next one), `2026-11-05`, `+3d` or a date the way Settings › Region writes it (`5.11.`, `11/5/2027`), the time `9:30`, `930`, `14` or `3pm` (alone: the next such time);
 or `+30m`, `+2h`. `tasks when "fri 930"` shows how one reads. `--json` gives what Claude reads.
 
+## Signals
+
+Tasks sends `task.added`, `task.done`, `task.snoozed` and `task.trashed` (with `by`: `user` or `claude`) and
+`task.due` when a task's time comes, each with the task's `id`, `title`, `list` and `due`, for rules ([Signals](../../docs/signals.md)):
+"when a task in the Home list comes due, turn on the hall light". `nightdrive signals watch 'task.*'` shows them.
+
 ## Where they are
 
 - Each task is a VTODO file (iCalendar, the standard), a folder per list, in `~/.local/share/nightdrive/tasks`: the layout vdirsyncer keeps a CalDAV calendar in, so syncing them with iCloud or another server can come later without a conversion. [Hub](../../docs/hub.md) syncs them between your computers now, a task edited on two of them merged field by field. What another app wrote in a file (alarms, repeats, its own fields) is kept when Tasks changes it. A list's order is each task's `X-APPLE-SORT-ORDER`, which Nextcloud Tasks, tasks.org and Apple's CalDAV Reminders read too; a task moved on two computers before they synced keeps the newer move.

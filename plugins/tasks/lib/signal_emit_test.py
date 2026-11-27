@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Tasks' signals (signal_emit.py, #3770): python3 signal_emit_test.py. Runs the real command against a throwaway
+store, with a socket of its own standing in for the bus's emit socket, so no bus of the user's is touched."""
+
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+
+class Signals(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        (root / "run/nightdrive").mkdir(parents=True)
+        self.bus = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self.bus.bind(str(root / "run/nightdrive/emit.sock"))
+        self.bus.settimeout(2)
+        self.env = {"PATH": os.environ["PATH"], "HOME": str(root), "XDG_RUNTIME_DIR": str(root / "run"),
+                    "NIGHTDRIVE_TASKS_DIR": str(root / "tasks"), "XDG_STATE_HOME": str(root / "state"),
+                    "XDG_DATA_HOME": str(root / "data")}
+
+    def tearDown(self):
+        self.bus.close()
+        self.tmp.cleanup()
+
+    def tasks(self, *args, env=None):
+        out = subprocess.run([sys.executable, str(HERE / "cli.py"), *args, "--json"], env={**self.env, **(env or {})},
+                             capture_output=True, text=True, check=True).stdout
+        return json.loads(out)
+
+    def signal(self):
+        return json.loads(self.bus.recv(65536))
+
+    def test_add_done_snooze_trash(self):
+        t = self.tasks("add", "--list", "Home", "--due", "2030-01-02 10:00", "Buy milk")
+        s = self.signal()
+        self.assertEqual((s["t"], s["kind"], s["src"], s["key"]), ("task.added", "event", "tasks", t["id"]))
+        self.assertEqual(s["data"], {"id": t["id"], "title": "Buy milk", "list": "Home", "due": "2030-01-02T10:00",
+                                     "by": "user"})
+        self.tasks("snooze", "--until", "2030-01-03 9:00", t["id"])
+        self.assertEqual((self.signal()["t"]), "task.snoozed")
+        self.tasks("done", t["id"], env={"NIGHTDRIVE_MCP": "1"})
+        s = self.signal()
+        self.assertEqual((s["t"], s["data"]["by"]), ("task.done", "claude"))
+        self.tasks("trash", t["id"])
+        self.assertEqual(self.signal()["t"], "task.trashed")
+
+    def test_moving_in_the_list_sends_nothing(self):
+        t = self.tasks("add", "A")
+        self.signal()
+        self.tasks("move", "--to", "top", t["id"])
+        self.bus.settimeout(0.2)
+        with self.assertRaises(socket.timeout):
+            self.bus.recv(65536)
+
+    def test_due(self):
+        t = self.tasks("add", "--due", "2000-01-01 9:00", "Old one")
+        self.signal()
+        subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import due; "
+                        "due.spawn = lambda args: None; due.check()", str(HERE)], env=self.env, check=True)
+        s = self.signal()
+        self.assertEqual((s["t"], s["data"]["id"], s["data"]["title"]), ("task.due", t["id"], "Old one"))
+        self.assertNotIn("by", s["data"])
+
+    def test_no_bus_no_failure(self):
+        self.bus.close()
+        os.unlink(Path(self.env["XDG_RUNTIME_DIR"]) / "nightdrive/emit.sock")
+        self.assertEqual(self.tasks("add", "Still works")["title"], "Still works")
+
+
+if __name__ == "__main__":
+    unittest.main()

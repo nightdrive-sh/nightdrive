@@ -20,6 +20,7 @@ from pathlib import Path
 
 import cli
 import ics
+import signal_emit
 import store
 import when
 
@@ -41,17 +42,20 @@ def check():
     now = datetime.now()
     seen = read_seen()
     due, alive = [], {}
-    for _, _, task in store.load():
+    for lst, _, task in store.load():
         uid, at = task.get("UID"), task.time("DUE")
         if not uid or at is None or cli.is_done(task):
             continue
         key = ics.as_text(at)
         if when.due_at(at) <= now and seen.get(uid) != key:
-            due.append(task)
+            due.append((lst, task))
         if when.due_at(at) <= now:
             alive[uid] = key
     # Only the tasks still due are remembered: one done or moved on is notified again if it comes due again
     store.write(SEEN, json.dumps(alive))
+    for lst, task in due:
+        signal_emit.due(cli.row(lst, task, now))
+    due = [task for _, task in due]
     if len(due) > ONE_BY_ONE:
         titles = [t.get("SUMMARY") for t in due]
         body = "\n".join(titles[:5]) + (f"\n…and {len(titles) - 5} more" if len(titles) > 5 else "")

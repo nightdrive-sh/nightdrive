@@ -26,6 +26,7 @@ from datetime import datetime
 import ics
 import lists
 import order
+import signal_emit
 import store
 import when
 
@@ -113,9 +114,12 @@ def text_row(r):
     return f"{mark} {r['title']}{due}  · {r['list']}  {r['id'][:8]}"
 
 
-def changed(lst, task, sid, a, verb):
+def changed(lst, task, sid, a, verb, topic=None):
+    """The change's answer; topic is the signal it sends (signal_emit.py), for the changes a rule may want"""
     store.settle(sid)
     r = dict(row(lst, task, datetime.now().replace(second=0, microsecond=0)), undo=sid)
+    if topic:
+        signal_emit.change(topic, r)
     return r if a.json else f"{verb}: {text_row(r)}"
 
 
@@ -148,7 +152,7 @@ def cmd_add(a):
     path = store.path_for(lst, task)
     sid = store.snapshot([path], made=lst if lst.get("made") else None)
     store.save(path, task)
-    return changed(lst, task, sid, a, "Added")
+    return changed(lst, task, sid, a, "Added", "task.added")
 
 
 def cmd_when(a):
@@ -227,7 +231,7 @@ def cmd_done(a):
     task.put(ics.Line("COMPLETED", {}, ics.stamp()))
     task.put(ics.Line("PERCENT-COMPLETE", {}, "100"))
     store.save(path, task)
-    return changed(lst, task, sid, a, "Done")
+    return changed(lst, task, sid, a, "Done", "task.done")
 
 
 def cmd_undone(a):
@@ -250,14 +254,14 @@ def cmd_snooze(a):
     sid = store.snapshot([path])
     set_due(task, due)
     store.save(path, task)
-    return changed(lst, task, sid, a, "Moved")
+    return changed(lst, task, sid, a, "Moved", "task.snoozed")
 
 
 def cmd_trash(a):
     lst, path, task = store.find(a.id)
     sid = store.snapshot([path])
     store.trash(path)
-    return changed(lst, task, sid, a, "Moved to the trash")
+    return changed(lst, task, sid, a, "Moved to the trash", "task.trashed")
 
 
 def cmd_move(a):
