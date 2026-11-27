@@ -103,6 +103,13 @@ Nightdrive's own notifications about things that happen are rules too, the defau
 after yours, as `default:TOPIC`. `rules mute default:mail.new` turns one off (`unmute` back on), and a rule of your
 own with `--instead` replaces it, say with a louder one for one sender only.
 
+Windows and apps pass as Hyprland sees them: `app.opened` and `app.closed` (an app's first window opened, its last
+closed; `app` its name, `class` the window class), `window.opened`, `window.closed`, `window.urgent`, and the states
+`window.focused`, `window.fullscreen` and `workspace.changed`. "When Zoom closes, turn Do Not Disturb off" is
+`nightdrive rules add app.closed --if 'app eq zoom' --tool notifications_dnd_off`. A window's `title` is Access ›
+What's on screen's, beside Apps and files for the rest, and a window Send to Claude leaves out (a password manager, a
+private browser window) has none on the bus at all.
+
 Claude has tools for all of this (Settings › Claude › Access › Signals and rules): it reads the catalogue and makes
 the rule from your sentence, "when I get home, play Foo Fighters quietly and dim the living room lights" is one rule,
 and Nightdrive's card shows it whole, in words, before it is made. Then it runs without Claude. Claude sees the
