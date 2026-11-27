@@ -81,7 +81,9 @@ nightdrive rules add session.status --while 'session.status status eq waiting' -
 Actions run in the order given. `--remind`, `--claude` and `--run` wait for the screen to be unlocked;
 notifications and tools don't. A rule fires at most 10 times at once and 10 a minute after. Each firing passes the bus
 as `rule.fired`, and a failed action leaves a notification. `rules list`, `show ID`, `remove ID` (then `restore ID`)
-and `rules test TOPIC key=value` (which rules would fire now) look after them; `--json` everywhere. The rules are kept
+and `rules test TOPIC key=value` (which rules would fire now) look after them; `--json` everywhere. The launcher's Tools ›
+Rules lists them too, with the alarms up (Enter acknowledges) and the default notifications (Enter mutes one);
+Enter twice on a rule removes it. The rules are kept
 in `~/.local/state/nightdrive/rules.json`; `rules add --rule JSON` takes one whole, in the form `list --json` shows.
 
 An alarm is for what a notification isn't enough for ("alarm me when Matti replies"): it sounds under the lock too,
@@ -142,6 +144,12 @@ critical at 5 %), `battery.full` (or at the charge limit), and the states `power
 `wifi.ssid`. Places (`nightdrive places`): `place.arrive`, `place.leave` and the state `place.current` (`place`,
 empty at none), so "when the computer is unlocked at home" is `unlock` with `--while 'place.current place eq
 home'`. Keep Awake's state is `keep_awake` (`on`, `until`). `nightdrive signals list` has each one's data.
+
+A download passes as `download.done` (`path`, `name`, `size`, `mime`) once it is whole in the Downloads folder (the
+one in `~/.config/user-dirs.dirs`): when the browser renames its `.part` or `.crdownload` to the real name, or, for a
+file written there straight (wget, an app saving), once it is closed and unchanged for 2 s. A file moved in counts
+too; one renamed inside the folder, an empty or hidden one and what goes into its subfolders don't. "When a PDF
+downloads, open it" is `nightdrive rules add download.done --if 'mime eq application/pdf' --run 'xdg-open {path}'`.
 
 Claude has tools for all of this (Settings › Claude › Access › Signals and rules): it reads the catalogue and makes
 the rule from your sentence, "when I get home, play Foo Fighters quietly and dim the living room lights" is one rule,

@@ -14,6 +14,7 @@ if [[ ${1:-} == signals ]]; then
   [[ ${2:-} == hyprland ]] && exec python3 -I "$repo/config/signals/sensors/hyprland.py" "${@:3}"   # its unit's
   [[ ${2:-} == pipewire ]] && exec python3 -I "$repo/config/signals/sensors/pipewire.py" "${@:3}"   # its unit's
   [[ ${2:-} == devices ]] && exec python3 -I "$repo/config/signals/sensors/devices.py" "${@:3}"     # its unit's
+  [[ ${2:-} == downloads ]] && exec python3 -I "$repo/config/signals/sensors/downloads.py" "${@:3}" # its unit's
   exec "$scripts/signals" "${@:2}"
 fi
 [[ ${1:-} == power ]] && exec "$scripts/power" "${@:2}"

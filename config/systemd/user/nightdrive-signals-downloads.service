@@ -1,0 +1,15 @@
+# Downloads on the signal bus (config/signals/sensors/downloads.py, docs/signals.md): download.done from inotify on the
+# Downloads folder. One idle Python process, woken only by the folder's changes.
+[Unit]
+Description=Nightdrive signals: downloads
+PartOf=nightdrive-session.target
+After=nightdrive-session.target nightdrive-signals.service
+OnFailure=nightdrive-unit-failed@%n.service
+
+[Service]
+ExecStart=%h/.local/bin/nightdrive signals downloads
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=nightdrive-session.target

@@ -118,6 +118,7 @@ AlarmCard 1.0 AlarmCard.qml
 AlarmButton 1.0 AlarmButton.qml
 SignalSocket 1.0 SignalSocket.qml
 ScheduleLevels 1.0 ScheduleLevels.qml
+RulesLevels 1.0 RulesLevels.qml
 PlacesLevels 1.0 PlacesLevels.qml
 SwipeOff 1.0 SwipeOff.qml
 SessionsLevels 1.0 SessionsLevels.qml

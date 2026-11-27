@@ -21,19 +21,6 @@
       "source": "the menus, keys and commands that do it (#3760)"
     },
     {
-      "name": "download.done",
-      "kind": "event",
-      "area": "apps-files",
-      "summary": "A download finished in ~/Downloads.",
-      "data": {
-        "path": "the file"
-      },
-      "examples": [
-        "when the download is done"
-      ],
-      "source": "the Downloads watcher (#3761)"
-    },
-    {
       "name": "screenshot.taken",
       "kind": "event",
       "area": "screen",
