@@ -18,6 +18,52 @@
         "when a recording ends, send it to my phone with Ferry"
       ],
       "source": "Recorder's capture.py save, new and recover (#3760)"
+    },
+    {
+      "name": "recording.started",
+      "kind": "event",
+      "area": "recorder",
+      "summary": "Recorder began a recording (Record, its key, the top bar, recorder record or new), or went on with a paused one (resumed).",
+      "data": {
+        "name": "the recording's name",
+        "resumed": "true when a paused recording goes on, false for a new one"
+      },
+      "examples": [
+        "when I start recording, turn Do Not Disturb on",
+        "when a recording starts, pause the music"
+      ],
+      "source": "Recorder's capture.py record, toggle and new (#3771)"
+    },
+    {
+      "name": "recording.paused",
+      "kind": "event",
+      "area": "recorder",
+      "summary": "A recording was paused in Recorder; it goes on (recording.started, resumed) or is saved (recording.done) later.",
+      "data": {
+        "name": "the recording's name",
+        "seconds": "how long it is so far"
+      },
+      "examples": [
+        "when I pause the recording, resume the music"
+      ],
+      "source": "Recorder's capture.py pause and toggle (#3771)"
+    },
+    {
+      "name": "recording.transcribed",
+      "kind": "event",
+      "area": "recorder",
+      "summary": "A recording's transcript was written (NAME.txt beside its WAV), after a save with Transcribe when saved or Transcribe in the window. The text is in the file, not in the signal.",
+      "data": {
+        "path": "the WAV",
+        "name": "its name, as the recorder tools take it",
+        "transcript": "the transcript's file (.txt)",
+        "model": "the speech model that made it"
+      },
+      "examples": [
+        "when the recording is transcribed, summarise it into a note",
+        "when the transcript is ready, send it to my phone"
+      ],
+      "source": "Recorder's transcribe.py run (#3771)"
     }
   ]
 }

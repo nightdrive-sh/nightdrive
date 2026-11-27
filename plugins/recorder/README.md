@@ -43,7 +43,7 @@ models: `voxtype setup --download --model medium` (or `large-v3-turbo`).
 
 While a recording is made or paused, the top bar shows a microphone and the time: a click pauses or goes on, a right click saves, a middle click opens the window.
 
-A saved recording sends `recording.done` on the signal bus ([docs/signals.md](../../docs/signals.md)): `path`, `name`, `seconds`, and `transcribing` while its transcript is made. So a rule can act on it: `nightdrive rules add recording.done --claude 'Summarise the recording {name} once it is transcribed'`, or ask Claude for it in a sentence.
+A saved recording sends `recording.done` on the signal bus ([docs/signals.md](../../docs/signals.md)): `path`, `name`, `seconds`, and `transcribing` while its transcript is made. `recording.started` and `recording.paused` follow the recording as it is made, and `recording.transcribed` comes when its transcript is written (`transcript`: the .txt). So a rule can act on them: `nightdrive rules add recording.transcribed --claude 'Summarise the recording {name}'`, or ask Claude for it in a sentence.
 
 ## With Claude
 

@@ -7,9 +7,11 @@ I put the computer to sleep, remind me to put the phone on the charger". So far 
 and unlock, the lid, whether you are at the computer, Sleep, Lock, Log out, Restart, Shut down, Do Not Disturb, Game
 mode and Low power as requests, and Claude Code sessions starting, asking you, finishing and ending. Mail sends new
 and sent mail (its README › Notifications). A screenshot asks first too (`screenshot.request`: a rule may stop it) and
-sends `screenshot.taken` with its picture; Recorder sends `recording.done` when a recording is saved. Calendar,
-Tasks, Notes and Contacts send their events' times and their changes (each one's README › Signals). Devices, the
-network and places pass too (below), and the rest comes in the next steps.
+sends `screenshot.taken` with its picture; Recorder sends a recording started, paused, saved (`recording.done`) and
+transcribed; Deck the track, whether it plays, a like and the music running out; Ferry what arrives and what you send
+(never a text's words); Inbox a message new, updated, read and archived. Calendar, Tasks, Notes and Contacts send
+their events' times and their changes (each one's README › Signals). Devices, the network and places pass too (below),
+and the rest comes in the next steps.
 
 Plugins send their own: Garage a VM started, up or stopped and a snapshot taken; Files a long copy or move done;
 Games whether a game runs; LocalSend files received; AirPlay Receiver and Screen Mirroring whether they stream; Network

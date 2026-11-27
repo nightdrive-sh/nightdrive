@@ -45,3 +45,6 @@ the sender's session or task; a run button only with `--yes`. An app names itsel
 
 Files can come from your home folder or `/tmp`, up to 10 per message and 25 MB each, and never hidden ones (`~/.ssh`,
 `.env`). The messages are in `~/.local/share/nightdrive/inbox`, one folder each, the archived ones in its `archive/`.
+
+On the signal bus ([signals.md](signals.md)) a message sends `inbox.new`, `inbox.updated`, `inbox.read` (once) and
+`inbox.archived`, with its id, title, sender and task but never its text, so a rule can act on them.
