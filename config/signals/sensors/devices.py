@@ -10,6 +10,7 @@ What it follows, each by its own signals, never by polling (devices.json has eac
   UDisks2     storage.mounted / unmounted                                           dev_links.py
   pactl       audio.output (state), from `pactl subscribe`                          dev_audio.py
   timedated   time.zone (state)
+  ppd         gamemode, lowpower (state), from the power profile                    dev_modes.py
 
 A service that isn't there (no Bluetooth, no UDisks2) is left out; the rest work. Sending never waits (a datagram),
 and a bus that isn't running loses the signal, nothing else.
@@ -20,11 +21,12 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import wire  # noqa: E402
-import dev_audio, dev_links, dev_power  # noqa: E402
+import dev_audio, dev_links, dev_modes, dev_power  # noqa: E402
 
 UPOWER, UPOWER_PATH = "org.freedesktop.UPower", "/org/freedesktop/UPower"
 BLUEZ, UDISKS = "org.bluez", "org.freedesktop.UDisks2"
 TIMEDATE = "org.freedesktop.timedate1"
+PPD, PPD_PATH = "org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles"
 PROPS, OBJMGR = "org.freedesktop.DBus.Properties", "org.freedesktop.DBus.ObjectManager"
 AUDIO_SETTLE_MS = 300      # a burst of pactl's events (a Bluetooth device arriving) is read once, after it
 PACTL_RETRY_S = 5          # PipeWire restarted: `pactl subscribe` again after this
@@ -206,6 +208,16 @@ def run(directory):
             send("time.zone", {"zone": z}, "state")
 
     subscribe(TIMEDATE, PROPS, "PropertiesChanged", "/org/freedesktop/timedate1", on_time)
+
+    # --- power-profiles-daemon: Game mode and Low power ---
+    modes = dev_modes.Modes(send)
+    profile = get_all(PPD, PPD_PATH, PPD).get("ActiveProfile")
+    if profile is None:
+        print("devices: no power-profiles-daemon: no gamemode or lowpower", flush=True)
+    else:
+        modes.profile(profile)
+        subscribe(PPD, PROPS, "PropertiesChanged", PPD_PATH,
+                  lambda _p, args: "ActiveProfile" in args[1] and modes.profile(args[1]["ActiveProfile"]))
 
     # --- the sound output ---
     audio = dev_audio.Audio(send)

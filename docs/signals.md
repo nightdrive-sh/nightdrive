@@ -4,9 +4,10 @@ Nightdrive's events go into one stream, the signal bus: the computer is about to
 you, a download finished. You can follow it in a terminal, your scripts can send to it, and rules act on it: "when
 Matti replies, tell me", "when the computer is unlocked at home, play music quietly and dim the living room", "before
 I put the computer to sleep, remind me to put the phone on the charger". So far the desktop sends sleep and wake, lock
-and unlock, the lid, whether you are at the computer, Sleep, Lock, Log out, Restart and Shut down as requests, and
-Claude Code sessions starting, asking you, finishing and ending. Mail sends new and sent mail (its README ›
-Notifications); devices, the network and places pass too (below), and the rest comes in the next steps.
+and unlock, the lid, whether you are at the computer, Sleep, Lock, Log out, Restart, Shut down, Do Not Disturb, Game
+mode and Low power as requests, and Claude Code sessions starting, asking you, finishing and ending. Mail sends new
+and sent mail (its README › Notifications); devices, the network and places pass too (below), and the rest comes in
+the next steps.
 
 ```sh
 nightdrive signals watch                 # every signal from now on, as it comes (Ctrl+C stops)
@@ -122,6 +123,14 @@ The microphone and the camera pass as PipeWire sees them: the states `mic.in_use
 what records the speakers' sound don't count; an app that opens the camera itself, not through PipeWire, isn't seen.
 "When I'm in a call, turn Do Not Disturb on" is `nightdrive rules add mic.in_use --if 'on eq true' --for 10s --tool
 notifications_dnd_on`: the microphone on for 10 s, not a voice message's moment.
+
+Do Not Disturb, Game mode and Low power are requests too: `dnd.request`, `gamemode.request` and `lowpower.request`
+(`on`, and `by`: key, menu, launcher, companion, notification, claude or command), from F6, the menus, Settings, the
+companion, Claude's tools and `nightdrive notifications dnd`, `game-mode` and `low-power` (`--by WHO`), so a rule can
+hold or cancel one. The charger turning Low power off asks nothing. Their states `dnd`, `gamemode` and `lowpower`
+(`on`) change whatever changed them, a profile set in another app too. "When Do Not Disturb goes off, tell me what
+came" is `nightdrive rules add dnd --if 'on eq false' --claude 'Do Not Disturb went off: tell me in short what
+notifications came while it was on'`.
 
 Devices and the network pass as they change, never by polling: `display.added` and `.removed` (`name` the
 connector, `description` the model), `bluetooth.connected` and `.disconnected`, `usb.added` and `.removed`,

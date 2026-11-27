@@ -270,7 +270,21 @@ Singleton {
     }
     function appRunning(row) { return ToplevelManager.toplevels.values.some(t => isApp(t.appId, row)) }
     // Through the socket, not a process per notification (the bus's budget); without the bus it is simply not sent
-    SignalSocket { id: bus; watching: false }
+    // The dnd state (#3759), whoever changed it (F6, the menu, Claude). Once through to the bus (a reload, the bus
+    // started after Quickshell) it asks what the bus has and tells only when that differs: the same value again
+    // would set off a rule "when Do Not Disturb turns off" at every reload.
+    SignalSocket {
+        id: bus
+        watching: false
+        onReady: send({ op: "state", patterns: ["dnd"] })
+        onMessage: msg => {
+            if (!msg.ok || !Array.isArray(msg.signals)) return
+            const had = msg.signals.find(m => m.t === "dnd")
+            if (!had || !had.data || had.data.on !== s.dnd) s.tellDnd()
+        }
+    }
+    onDndChanged: tellDnd()
+    function tellDnd() { bus.send({ op: "emit", msg: { t: "dnd", kind: "state", src: "notifications", data: { on: s.dnd } } }) }
     readonly property int signalText: 2000    // characters of a body on the bus: a signal is a small fact
     function announce(row, n, hints) {
         if (hints["x-nightdrive-src"]) return

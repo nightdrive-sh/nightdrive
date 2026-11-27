@@ -64,7 +64,7 @@ Scope {
             const was = w.settledOnBattery
             w.settledOnBattery = UPower.onBattery
             if (was && !UPower.onBattery && w.present)
-                Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/low-power", "off"])
+                Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/low-power", "off", "--by", "charger"])
             if (was && !UPower.onBattery && w.present && Date.now() - w.lastCharger > w.chargerGap) {
                 w.lastCharger = Date.now()
                 w.sound("charger")

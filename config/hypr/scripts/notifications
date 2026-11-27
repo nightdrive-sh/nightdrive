@@ -4,8 +4,12 @@
 
   notifications [list] [--limit N] [--json]   the latest in the history, newest first (default 10). --json:
                                                {dnd, notifications: [{app, summary, body, time}]}, time ISO 8601
-  notifications dnd [on|off|toggle] [--json]  Do Not Disturb: without a state, prints it (on/off); with one, sets it
-                                               and shows it on screen, as F6 does. --json: {"state": "on"}
+  notifications dnd [on|off|toggle] [--json] [--by WHO]
+                                               Do Not Disturb: without a state, prints it (on/off); with one, sets it
+                                               and shows it on screen, as F6 does. --json: {"state": "on"}. A change
+                                               asks the signal bus first (dnd.request {on, by}, #3759): a rule may
+                                               hold or cancel it (exit 1). WHO: key (F6), menu, companion, claude,
+                                               command (default)
   notifications send [--app NAME] [--icon ICON] [--tag TAG] [--json] SUMMARY [BODY]
                                                a notification (notify-send). Its stack tag (default: from the app and
                                                the text) lets `remove` take it away again; --json prints {tag, app,
@@ -17,6 +21,9 @@ Notifications' list, and Mail's notifications of the mail Access › Mail blocks
 and subject (`nightmail blocked-notifications` knows them; when it can't say, Mail's go). left_out counts them.
 """
 import argparse, datetime, hashlib, json, os, subprocess, sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals"))
+import request, wire  # noqa: E402
 
 APP = "Nightdrive"   # send's and remove's app name when none is given
 
@@ -103,7 +110,15 @@ def cmd_list(a):
 
 def cmd_dnd(a):
     if a.state:
-        on = ipc("getDnd") != "true" if a.state == "toggle" else a.state == "on"
+        was = ipc("getDnd") == "true"
+        on = not was if a.state == "toggle" else a.state == "on"
+        if on != was:
+            # The bus's answer (config/signals/request.py): go with no bus or no answer, so it never keeps the switch
+            # from working. The dnd state itself is Notifs.qml's to send, whoever changes it.
+            answer, _ = request.ask("dnd.request", '{"on":%s,"by":%s}' % ("true" if on else "false", wire.json_str(a.by)),
+                                    "notifications")
+            if answer != "go":
+                die(f"Do Not Disturb: a rule cancelled turning it {'on' if on else 'off'}.")
         ipc("setDnd", "true" if on else "false")
         # The same on-screen sign as F6 (hypr/scripts/dnd); not having it doesn't undo the change
         subprocess.run(["qs", "ipc", "call", "osd", "dnd", "true" if on else "false"], capture_output=True)
@@ -143,6 +158,8 @@ def main():
     dnd = sub.add_parser("dnd")
     dnd.add_argument("state", nargs="?", choices=["on", "off", "toggle"])
     dnd.add_argument("--json", action="store_true")
+    # Claude's tools run it with NIGHTDRIVE_MCP=1 (config/mcp/run.py)
+    dnd.add_argument("--by", default="claude" if os.environ.get("NIGHTDRIVE_MCP") == "1" else "command")
     send = sub.add_parser("send")
     send.add_argument("--app", default=APP)
     send.add_argument("--icon", default="")
