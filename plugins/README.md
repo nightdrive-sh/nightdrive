@@ -36,6 +36,7 @@ Only `plugin.conf` and `README.md` are required. The other files are used only w
 | `bin/` | Commands, linked to `~/.local/bin` | — (LocalSend's [localsend](localsend/bin/localsend)) |
 | `nautilus-python/` | Files extensions, linked to `~/.local/share/nautilus-python/extensions` | — (LocalSend's [localsend.py](localsend/nautilus-python/localsend.py)) |
 | `mcp.json` | Its tools for Claude (see [below](#tools-for-claude-mcpjson)) | — |
+| `signals.json` | The signals it sends, for the signal bus's catalogue ([docs/signals.md](../docs/signals.md#for-plugins-and-scripts)) | — |
 | anything else | Whatever it needs, used by its own files | [install.sh](ferry/install.sh) (installs the Ferry release pinned in [release.conf](ferry/release.conf), checked by its sha256), [hook](ferry/hook) (Ferry runs it when its box changes) |
 
 `link.sh` links `bin/`, `systemd/` and `nautilus-python/` whether the plugin is installed or not, so its installer can

@@ -11,7 +11,8 @@ list, the status command is executable), the icons status emits
 before the rows; no hex colours or font names: Theme.* and Theme.font / Icons.family), SHORTCUTS.md (lines the key list
 reads), hyprland.lua (no keys: those go in bindings.lua), the scripts' syntax (bash -n, ast.parse, luac -p if there is
 a luac). A plugins.txt line: its fields, icon, default and group, and
-docs/plugins/<id>.md as a README. Findings as file:line: message, one per line; exit 1 if any, 2 for an unknown id.
+docs/plugins/<id>.md as a README. signals.json: the signal catalogue's rules (config/signals/catalog.py).
+Findings as file:line: message, one per line; exit 1 if any, 2 for an unknown id.
 Warnings (file:line: warning: …, on stderr) don't change the exit: a plugin with commands in bin/ but no mcp.json
 and no mcp=none; a timer's service in systemd/ without the failure notice (OnFailure=nightdrive-unit-failed@%n.service)."""
 import ast, glob, json, os, re, shutil, subprocess, sys
@@ -413,6 +414,20 @@ def check_mcp(d, conf):
         warn(path, 1, f"bin/{cmds[0]} but no mcp.json: give Claude its tools, or mcp=none (plugins/README.md)")
 
 
+# A plugin's signals (signals.json) join the bus's catalogue: the same check as the core's (config/signals/catalog.py)
+def check_signals(d):
+    path = os.path.join(d, "signals.json")
+    if not os.path.isfile(path):
+        return
+    sys.path.insert(0, os.path.join(REPO, "config/signals"))
+    try:
+        import catalog
+    finally:
+        sys.path.pop(0)
+    for name, problem in catalog.check_file(path):
+        find(path, line_of(path, f'"{name}"') if name else 1, f"{name + ': ' if name else ''}{problem} (docs/signals.md)")
+
+
 # A timer's service fails where nobody looks (#3309): it gets the notice when it keeps failing (#3313). Only a warning: a
 # plugin may tell of failures its own way.
 def check_units(d):
@@ -471,6 +486,7 @@ def check_folder(pid, d, src, taken, icons):
     check_shortcuts(d)
     check_hyprland(d)
     check_units(d)
+    check_signals(d)
     check_scripts(d)
 
 

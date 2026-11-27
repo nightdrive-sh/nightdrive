@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""The signal catalogue (#3751): `python3 config/signals/catalog_test.py`. The core's own (core.json) is sound and
+covers the plan's first signals; an entry's mistakes are each told; a plugin's file joins it, a broken one is left out
+without hiding the rest, and a name taken twice keeps the first; families (user.*) count as known."""
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True
+import catalog  # noqa: E402
+
+GOOD = {"name": "localsend.received", "kind": "event", "area": "apps-files", "summary": "A file came."}
+
+
+class CatalogTest(unittest.TestCase):
+    def test_core_is_sound(self):
+        entries, problems = catalog.load(external="/nonexistent")
+        self.assertEqual(problems, [])
+        names = {e["name"] for e in entries}
+        for n in ("sleep.request", "sleep.before", "wake", "mail.new", "session.waiting", "download.done",
+                  "power.ac", "place.current", "user.*"):
+            self.assertIn(n, names)
+        self.assertTrue(all(e["owner"] == "core" for e in entries))
+
+    def test_entry_problems(self):
+        areas = catalog.areas()
+        self.assertEqual(catalog.check_entry(GOOD, areas), [])
+        bad = catalog.check_entry({"name": "Bad", "kind": "x", "area": "nope", "extra": 1, "data": [1]}, areas)
+        for text in ("unknown key 'extra'", "no summary", "name 'Bad'", "kind 'x'", "area 'nope'", "data:"):
+            self.assertTrue(any(text in p for p in bad), (text, bad))
+        req = catalog.check_entry({**GOOD, "kind": "request"}, areas)
+        self.assertTrue(any(".request" in p for p in req))
+
+    def test_plugins_join(self):
+        with tempfile.TemporaryDirectory() as repo:
+            os.makedirs(os.path.join(repo, "config/signals"))
+            for pid, doc in (("good", {"signals": [GOOD, {**GOOD, "name": "mail.new"}]}),
+                             ("broken", "{not json"),
+                             ("half", {"signals": [{**GOOD, "name": "half.ok"}, {**GOOD, "name": "Half.Bad"}]})):
+                os.makedirs(os.path.join(repo, "plugins", pid))
+                with open(os.path.join(repo, "plugins", pid, "signals.json"), "w") as f:
+                    f.write(doc if isinstance(doc, str) else json.dumps(doc))
+            with open(os.path.join(repo, "config/signals/core.json"), "w") as f:
+                json.dump({"signals": [{**GOOD, "name": "mail.new", "area": "mail"}]}, f)
+            entries, problems = catalog.load(repo=repo, external="/nonexistent")
+        self.assertEqual([(e["name"], e["owner"]) for e in entries],
+                         [("half.ok", "half"), ("localsend.received", "good"), ("mail.new", "core")])
+        self.assertTrue(any("broken" in p and "doesn't parse" in p for p in problems))
+        self.assertTrue(any("also in core" in p for p in problems))
+        self.assertTrue(any("Half.Bad" in p for p in problems))
+
+    def test_known(self):
+        known = catalog.known_matcher([{"name": "mail.new"}, {"name": "user.*"}])
+        self.assertTrue(known("mail.new") and known("user.anything.else"))
+        self.assertFalse(known("mail.old") or known("users.x"))
+
+
+if __name__ == "__main__":
+    unittest.main()

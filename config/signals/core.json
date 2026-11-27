@@ -1,0 +1,552 @@
+{
+  "signals": [
+    {
+      "name": "sleep.request",
+      "kind": "request",
+      "area": "signals",
+      "summary": "Someone asked to put the computer to sleep: a rule may hold it (a card: Continue / Cancel) or cancel it; with none, it happens at once.",
+      "data": {
+        "by": "what asked: button, key, command, claude"
+      },
+      "examples": [
+        "before I put the computer to sleep, remind me to…"
+      ],
+      "source": "nightdrive power, the Power menu and dialog (#3753)"
+    },
+    {
+      "name": "lock.request",
+      "kind": "request",
+      "area": "signals",
+      "summary": "Someone asked to lock the screen: a rule may hold it (a card: Continue / Cancel) or cancel it; with none, it happens at once.",
+      "data": {
+        "by": "what asked: button, key, command, claude"
+      },
+      "examples": [
+        "when I lock the screen"
+      ],
+      "source": "nightdrive power, the Power menu and dialog (#3753)"
+    },
+    {
+      "name": "logout.request",
+      "kind": "request",
+      "area": "signals",
+      "summary": "Someone asked to log out: a rule may hold it (a card: Continue / Cancel) or cancel it; with none, it happens at once.",
+      "data": {
+        "by": "what asked: button, key, command, claude"
+      },
+      "examples": [
+        "before I log out"
+      ],
+      "source": "nightdrive power, the Power menu and dialog (#3753)"
+    },
+    {
+      "name": "restart.request",
+      "kind": "request",
+      "area": "signals",
+      "summary": "Someone asked to restart the computer: a rule may hold it (a card: Continue / Cancel) or cancel it; with none, it happens at once.",
+      "data": {
+        "by": "what asked: button, key, command, claude"
+      },
+      "examples": [
+        "before I restart"
+      ],
+      "source": "nightdrive power, the Power menu and dialog (#3753)"
+    },
+    {
+      "name": "shutdown.request",
+      "kind": "request",
+      "area": "signals",
+      "summary": "Someone asked to shut the computer down: a rule may hold it (a card: Continue / Cancel) or cancel it; with none, it happens at once.",
+      "data": {
+        "by": "what asked: button, key, command, claude"
+      },
+      "examples": [
+        "before I shut down, remind me to…"
+      ],
+      "source": "nightdrive power, the Power menu and dialog (#3753)"
+    },
+    {
+      "name": "dnd.request",
+      "kind": "request",
+      "area": "notifications",
+      "summary": "Someone asked to turn Do Not Disturb on or off: a rule may hold or cancel it.",
+      "data": {
+        "on": "true to turn on, false to turn off"
+      },
+      "source": "the menus, keys and commands that do it (#3759)"
+    },
+    {
+      "name": "gamemode.request",
+      "kind": "request",
+      "area": "signals",
+      "summary": "Someone asked to turn Game mode on or off: a rule may hold or cancel it.",
+      "data": {
+        "on": "true to turn on, false to turn off"
+      },
+      "source": "the menus, keys and commands that do it (#3759)"
+    },
+    {
+      "name": "lowpower.request",
+      "kind": "request",
+      "area": "signals",
+      "summary": "Someone asked to turn Low power on or off: a rule may hold or cancel it.",
+      "data": {
+        "on": "true to turn on, false to turn off"
+      },
+      "source": "the menus, keys and commands that do it (#3759)"
+    },
+    {
+      "name": "screenshot.request",
+      "kind": "request",
+      "area": "screen",
+      "summary": "Someone asked to take a screenshot: a rule may hold or cancel it.",
+      "data": {
+        "mode": "region, window or screen"
+      },
+      "source": "the menus, keys and commands that do it (#3760)"
+    },
+    {
+      "name": "recording.request",
+      "kind": "request",
+      "area": "screen",
+      "summary": "Someone asked to start or stop a screen recording: a rule may hold or cancel it.",
+      "data": {
+        "on": "true to turn on, false to turn off"
+      },
+      "source": "the menus, keys and commands that do it (#3760)"
+    },
+    {
+      "name": "sleep.before",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The computer is about to sleep, for whatever reason (Sleep, the lid, idle): held briefly so a reminder can show.",
+      "data": {
+        "why": "request, lid, idle or other"
+      },
+      "examples": [
+        "before the computer sleeps"
+      ],
+      "source": "logind (sensors/logind.py, #3753)"
+    },
+    {
+      "name": "wake",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The computer woke from sleep.",
+      "data": {
+        "slept": "seconds asleep"
+      },
+      "examples": [
+        "when the computer wakes",
+        "in the morning when I open the laptop"
+      ],
+      "source": "logind (sensors/logind.py, #3753)"
+    },
+    {
+      "name": "lock",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The screen locked.",
+      "examples": [
+        "when I lock the screen"
+      ],
+      "source": "logind (sensors/logind.py, #3753)"
+    },
+    {
+      "name": "unlock",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The screen was unlocked.",
+      "examples": [
+        "when I come back",
+        "when I unlock"
+      ],
+      "source": "logind (sensors/logind.py, #3753)"
+    },
+    {
+      "name": "login",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The session started (after logging in).",
+      "examples": [
+        "when I log in"
+      ],
+      "source": "the session's autostart (#3753)"
+    },
+    {
+      "name": "lid.closed",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The laptop's lid was closed.",
+      "examples": [
+        "when I close the lid"
+      ],
+      "source": "logind (sensors/logind.py, #3753)"
+    },
+    {
+      "name": "lid.opened",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The laptop's lid was opened.",
+      "examples": [
+        "when I open the lid"
+      ],
+      "source": "logind (sensors/logind.py, #3753)"
+    },
+    {
+      "name": "display.added",
+      "kind": "event",
+      "area": "sound-display",
+      "summary": "A display was connected.",
+      "data": {
+        "name": "connector, e.g. DP-1",
+        "description": "make and model"
+      },
+      "examples": [
+        "when I plug in the monitor"
+      ],
+      "source": "Hyprland (sensors/hyprland.py, #3758)"
+    },
+    {
+      "name": "display.removed",
+      "kind": "event",
+      "area": "sound-display",
+      "summary": "A display was disconnected.",
+      "data": {
+        "name": "connector"
+      },
+      "examples": [
+        "when I unplug the monitor"
+      ],
+      "source": "Hyprland (sensors/hyprland.py, #3758)"
+    },
+    {
+      "name": "bluetooth.connected",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A Bluetooth device connected.",
+      "data": {
+        "name": "the device's name",
+        "address": "its address"
+      },
+      "examples": [
+        "when my headphones connect"
+      ],
+      "source": "the device sensors (sensors/devices.py, #3758)"
+    },
+    {
+      "name": "bluetooth.disconnected",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A Bluetooth device disconnected.",
+      "data": {
+        "name": "the device's name",
+        "address": "its address"
+      },
+      "examples": [
+        "when my headphones disconnect"
+      ],
+      "source": "the device sensors (sensors/devices.py, #3758)"
+    },
+    {
+      "name": "usb.added",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A USB device was plugged in.",
+      "data": {
+        "name": "vendor and product",
+        "id": "vendor:product"
+      },
+      "examples": [
+        "when I plug in the USB stick"
+      ],
+      "source": "the device sensors (sensors/devices.py, #3758)"
+    },
+    {
+      "name": "usb.removed",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A USB device was unplugged.",
+      "data": {
+        "name": "vendor and product",
+        "id": "vendor:product"
+      },
+      "source": "the device sensors (sensors/devices.py, #3758)"
+    },
+    {
+      "name": "battery.low",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The battery fell below the low level.",
+      "data": {
+        "percent": "charge left"
+      },
+      "examples": [
+        "when the battery runs low"
+      ],
+      "source": "the device sensors (sensors/devices.py, #3758)"
+    },
+    {
+      "name": "battery.full",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The battery is full while charging.",
+      "data": {
+        "percent": "charge"
+      },
+      "examples": [
+        "when the battery is full"
+      ],
+      "source": "the device sensors (sensors/devices.py, #3758)"
+    },
+    {
+      "name": "power.ac",
+      "kind": "state",
+      "area": "signals",
+      "summary": "On mains power or not.",
+      "data": {
+        "on": "true on mains, false on battery"
+      },
+      "examples": [
+        "when I unplug the charger",
+        "only when plugged in"
+      ],
+      "source": "the device sensors (sensors/devices.py, #3758)"
+    },
+    {
+      "name": "network.up",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The computer got a network connection.",
+      "data": {
+        "name": "the connection's name",
+        "type": "wifi, ethernet, …"
+      },
+      "examples": [
+        "when I'm back online"
+      ],
+      "source": "net-watch and places (#3758)"
+    },
+    {
+      "name": "network.down",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The network connection was lost.",
+      "data": {
+        "name": "the connection's name"
+      },
+      "examples": [
+        "when the network drops"
+      ],
+      "source": "net-watch and places (#3758)"
+    },
+    {
+      "name": "place.arrive",
+      "kind": "event",
+      "area": "signals",
+      "summary": "Arrived at a named place (a Wi-Fi network of `nightdrive places`).",
+      "data": {
+        "place": "the place's name"
+      },
+      "examples": [
+        "when I get to work",
+        "when I get home"
+      ],
+      "source": "net-watch and places (#3758)"
+    },
+    {
+      "name": "place.leave",
+      "kind": "event",
+      "area": "signals",
+      "summary": "Left a named place.",
+      "data": {
+        "place": "the place's name"
+      },
+      "examples": [
+        "when I leave the office"
+      ],
+      "source": "net-watch and places (#3758)"
+    },
+    {
+      "name": "place.current",
+      "kind": "state",
+      "area": "signals",
+      "summary": "The named place the computer is at, or none.",
+      "data": {
+        "place": "the place's name, empty when none"
+      },
+      "examples": [
+        "only when I'm at home"
+      ],
+      "source": "net-watch and places (#3758)"
+    },
+    {
+      "name": "mail.new",
+      "kind": "event",
+      "area": "mail",
+      "summary": "New mail arrived in Nightdrive Mail.",
+      "data": {
+        "from": "sender's address",
+        "name": "sender's name",
+        "to": "recipients",
+        "subject": "subject",
+        "thread": "the thread's id",
+        "folder": "the folder it went in"
+      },
+      "examples": [
+        "when Matti replies to my email",
+        "when the invoice arrives"
+      ],
+      "source": "Nightdrive Mail's new-mail hook (#3756)"
+    },
+    {
+      "name": "session.started",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A Claude Code session started.",
+      "data": {
+        "id": "the session's id",
+        "name": "its name",
+        "task": "its Dashboard task, if any"
+      },
+      "source": "the Claude sessions bar (#3757)"
+    },
+    {
+      "name": "session.waiting",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A Claude Code session is waiting for you (a question, a permission).",
+      "data": {
+        "id": "the session's id",
+        "name": "its name",
+        "task": "its Dashboard task, if any"
+      },
+      "examples": [
+        "when a session needs me"
+      ],
+      "source": "the Claude sessions bar (#3757)"
+    },
+    {
+      "name": "session.done",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A Claude Code session finished its task.",
+      "data": {
+        "id": "the session's id",
+        "name": "its name",
+        "task": "its Dashboard task, if any"
+      },
+      "examples": [
+        "when Claude is done"
+      ],
+      "source": "the Claude sessions bar (#3757)"
+    },
+    {
+      "name": "session.ended",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A Claude Code session ended.",
+      "data": {
+        "id": "the session's id",
+        "name": "its name",
+        "task": "its Dashboard task, if any"
+      },
+      "source": "the Claude sessions bar (#3757)"
+    },
+    {
+      "name": "download.done",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "A download finished in ~/Downloads.",
+      "data": {
+        "path": "the file"
+      },
+      "examples": [
+        "when the download is done"
+      ],
+      "source": "the Downloads watcher (#3761)"
+    },
+    {
+      "name": "screenshot.taken",
+      "kind": "event",
+      "area": "screen",
+      "summary": "A screenshot was taken.",
+      "data": {
+        "path": "the image"
+      },
+      "source": "nightdrive screenshot (#3760)"
+    },
+    {
+      "name": "recording.done",
+      "kind": "event",
+      "area": "screen",
+      "summary": "A screen recording was saved.",
+      "data": {
+        "path": "the video"
+      },
+      "examples": [
+        "when the recording is saved"
+      ],
+      "source": "the screen recorder (#3760)"
+    },
+    {
+      "name": "dnd",
+      "kind": "state",
+      "area": "notifications",
+      "summary": "Do Not Disturb: on or off.",
+      "data": {
+        "on": "true or false"
+      },
+      "examples": [
+        "when Do Not Disturb turns off"
+      ],
+      "source": "the Do Not Disturb switch (#3759)"
+    },
+    {
+      "name": "gamemode",
+      "kind": "state",
+      "area": "signals",
+      "summary": "Game mode: on or off.",
+      "data": {
+        "on": "true or false"
+      },
+      "examples": [
+        "when Game mode turns off"
+      ],
+      "source": "the Game mode switch (#3759)"
+    },
+    {
+      "name": "lowpower",
+      "kind": "state",
+      "area": "signals",
+      "summary": "Low power: on or off.",
+      "data": {
+        "on": "true or false"
+      },
+      "examples": [
+        "when Low power turns off"
+      ],
+      "source": "the Low power switch (#3759)"
+    },
+    {
+      "name": "timer.fired",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A rule's timer came due (schedule and remind, as rules).",
+      "data": {
+        "rule": "the rule's id"
+      },
+      "source": "timers.py (#3762)"
+    },
+    {
+      "name": "user.*",
+      "kind": "event",
+      "area": "signals",
+      "summary": "Free for your own scripts: nightdrive signals emit user.NAME [key=value …].",
+      "examples": [
+        "when my backup script finishes"
+      ],
+      "source": "your own scripts"
+    }
+  ]
+}

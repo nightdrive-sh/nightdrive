@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""The signal bus's budgets (Dashboard #3747 › Väylä, #3751): `python3 config/signals/signals_perf_test.py`.
+The bus must never slow the desktop, so each of these is a test, run in CI like any other:
+
+  emit as a process (hypr/scripts/signals emit)      ≤ 10 ms   a script that sends a signal and goes on
+  a request as a process, nothing holding it        ≤ 20 ms   a button that asks before it acts
+  a signal against 200 patterns                     ≤ 1 ms    what the rules of phase 2 will cost each signal
+  the broker passing one signal to 10 watchers      ≤ 1 ms
+
+A process's time is mostly Python starting, and a busy machine (other builds, a CI runner) slows that start by more
+than our whole budget. So each run of the command goes in turn with a run of a bare `python3 -IS -c pass`, and the
+lower quartiles of both are taken (low() says why): where the bare start's is within BARE_SLOW the budget holds as such; past it, the
+machine counts as slow and the budget is our own share, that of (command − bare) pairs (≤ OWN_EMIT,
+≤ OWN_REQUEST). The test prints which it checked. On an idle desktop here Python starts in ~7.5 ms and emit in ~9."""
+import json
+import os
+import statistics
+import subprocess
+import sys
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+import wire  # noqa: E402
+from testbus import Bus, CLI  # noqa: E402
+
+EMIT_MS, REQUEST_MS, MATCH_MS, DELIVER_MS = 10, 20, 1, 1
+BARE_SLOW = 7.0            # ms for `python3 -IS -c pass` past which the machine counts as slow
+OWN_EMIT, OWN_REQUEST = 3.0, 10.0
+RUNS = 21
+PYTHON = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
+
+
+def ms(fn):
+    t = time.perf_counter()
+    fn()
+    return (time.perf_counter() - t) * 1000
+
+
+def low(values):
+    """The lower quartile: what a run takes when the machine lets it, with the stray slow ones left out. A median
+    still swings by milliseconds here when another process wakes at the wrong moment (the broker itself, taking the
+    CPU for the signal just sent), while a regression such as importing json lifts every run alike."""
+    return statistics.quantiles(values, n=4)[0]
+
+
+def paired(fn, bare, runs=RUNS):
+    """(fn's time, bare's time, the pairs' difference), each low(): fn and bare in turn, after a warm-up."""
+    fn(), bare()
+    pairs = [(ms(fn), ms(bare)) for _ in range(runs)]
+    return low([a for a, _ in pairs]), low([b for _, b in pairs]), low([a - b for a, b in pairs])
+
+
+def run(args, env):
+    r = subprocess.run(args, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    assert r.returncode == 0, r.stderr
+
+
+class PerfTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.bus = Bus().start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.bus.stop()
+
+    def check_process(self, what, args, budget, own):
+        took, bare, share = paired(lambda: run(args, self.bus.env), lambda: run([PYTHON, "-IS", "-c", "pass"], {}))
+        print(f"\n{what}: {took:.1f} ms (python3 -IS alone: {bare:.1f} ms; budget {budget} ms)", file=sys.stderr)
+        if bare <= BARE_SLOW:
+            self.assertLessEqual(took, budget, what)
+        else:
+            print(f"  a busy or slow machine: checking our own share, {share:.1f} ms ≤ {own}", file=sys.stderr)
+            self.assertLessEqual(share, own, what)
+
+    def test_emit_process(self):
+        _, w = self.bus.watcher(["user.perf"])
+        self.check_process("emit", [CLI, "emit", "user.perf", "n=1"], EMIT_MS, OWN_EMIT)
+        self.assertEqual(json.loads(w.readline())["t"], "user.perf")       # they did arrive
+
+    def test_request_process(self):
+        self.check_process("request", [CLI, "emit", "sleep.request", "by=perf"], REQUEST_MS, OWN_REQUEST)
+
+    def test_match_200_patterns(self):
+        pats = [f"area{i}.thing{i}" for i in range(150)] + [f"area{i}.*" for i in range(40)] + \
+               [f"*.event{i}" for i in range(10)]
+        match = wire.matcher(pats)
+        topics = ["mail.new", "area39.deep.thing", "x.event9", "nothing.here"] * 250
+        t = time.perf_counter()
+        hits = sum(match(x) for x in topics)
+        per = (time.perf_counter() - t) * 1000 / len(topics)
+        print(f"\nmatch, 200 patterns: {per * 1000:.1f} µs a signal", file=sys.stderr)
+        self.assertEqual(hits, 500)
+        self.assertLessEqual(per, MATCH_MS)
+
+    def test_deliver_to_watchers(self):
+        watchers = [self.bus.watcher(["user.*"])[1] for _ in range(10)]
+        s, f = self.bus.stream()
+        n = 200
+        t = time.perf_counter()
+        for i in range(n):
+            self.bus.send(f, {"op": "emit", "msg": {"t": f"user.d{i}"}})     # one topic each: under the flood limit
+        for w in watchers:
+            for _ in range(n):
+                w.readline()
+        per = (time.perf_counter() - t) * 1000 / n
+        print(f"\ndeliver to 10 watchers: {per:.3f} ms a signal", file=sys.stderr)
+        self.assertLessEqual(per, DELIVER_MS)
+        s.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
