@@ -240,25 +240,6 @@
       "source": "net-watch and places (#3758)"
     },
     {
-      "name": "mail.new",
-      "kind": "event",
-      "area": "mail",
-      "summary": "New mail arrived in Nightdrive Mail.",
-      "data": {
-        "from": "sender's address",
-        "name": "sender's name",
-        "to": "recipients",
-        "subject": "subject",
-        "thread": "the thread's id",
-        "folder": "the folder it went in"
-      },
-      "examples": [
-        "when Matti replies to my email",
-        "when the invoice arrives"
-      ],
-      "source": "Nightdrive Mail's new-mail hook (#3756)"
-    },
-    {
       "name": "download.done",
       "kind": "event",
       "area": "apps-files",

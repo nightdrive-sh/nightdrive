@@ -1,0 +1,61 @@
+{
+  "signals": [
+    {
+      "name": "mail.new",
+      "kind": "event",
+      "area": "mail",
+      "key": "id",
+      "summary": "New mail arrived in Nightdrive Mail, in any folder: once per message, as it is fetched (IMAP IDLE's inbox within seconds, the rest every 5 minutes), before Mail's rules file it. Not mail you sent, not drafts.",
+      "data": {
+        "from": "the sender's address",
+        "name": "the sender's name",
+        "to": "the recipients, as the To header has them",
+        "subject": "the subject",
+        "thread": "the thread's id (thread:…), for mail_thread",
+        "folder": "the folder it came in (INBOX)",
+        "account": "the account's id in Mail",
+        "id": "the message's id"
+      },
+      "examples": [
+        "when Matti replies to my email",
+        "alarm me when the invoice arrives",
+        "when mail comes from my bank"
+      ],
+      "source": "Nightdrive Mail's new-mail hook, nightmail notify (plugins/mail/lib/signal_emit.py, #3756)"
+    },
+    {
+      "name": "mail.sent",
+      "kind": "event",
+      "area": "mail",
+      "key": "id",
+      "summary": "You sent a message from Nightdrive Mail (the window, or Claude's mail_send).",
+      "data": {
+        "to": "the recipients (To and Cc)",
+        "subject": "the subject",
+        "thread": "the thread's id (thread:…): a reply in it later is mail.new with the same thread",
+        "account": "the account it went from",
+        "id": "the message's id"
+      },
+      "examples": [
+        "if they don't answer in 3 days, remind me",
+        "when I send mail to the accountant"
+      ],
+      "source": "Mail's sending, compose.send (#3756)"
+    },
+    {
+      "name": "mail.sync.failed",
+      "kind": "event",
+      "area": "mail",
+      "key": "account",
+      "summary": "Fetching mail failed (mbsync): each round that fails, every 5 minutes while it lasts: a rule that tells you wants --once.",
+      "data": {
+        "account": "what was fetched: all for the full round, else mbsync's channel (an account's inbox)",
+        "error": "mbsync's last error line"
+      },
+      "examples": [
+        "tell me if mail stops coming"
+      ],
+      "source": "nightmail fetch, the sync's service and IMAP IDLE's (#3756)"
+    }
+  ]
+}

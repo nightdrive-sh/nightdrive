@@ -5,7 +5,8 @@ you, a download finished. You can follow it in a terminal, your scripts can send
 Matti replies, tell me", "when the computer is unlocked at home, play music quietly and dim the living room", "before
 I put the computer to sleep, remind me to put the phone on the charger". So far the desktop sends sleep and wake, lock
 and unlock, the lid, whether you are at the computer, Sleep, Lock, Log out, Restart and Shut down as requests, and
-Claude Code sessions starting, asking you, finishing and ending; mail, devices and the rest come in the next steps.
+Claude Code sessions starting, asking you, finishing and ending. Mail sends new and sent mail (its README ›
+Notifications); devices and the rest come in the next steps.
 
 ```sh
 nightdrive signals watch                 # every signal from now on, as it comes (Ctrl+C stops)

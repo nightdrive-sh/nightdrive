@@ -248,7 +248,8 @@ def for_claude(signals):
                                             if isinstance(f, dict) and "area" in f}
     allowed = {x for x in areas if rules.decide("read", x, "read") == "allow"} | {catalog.OWN_AREA}
     index = catalog.Index(entries)
-    return [v for v in (catalog.visible(m, allowed, index) for m in signals) if v is not None]
+    import blocked_mail   # and without the mail Access › Mail keeps from Claude (#3756)
+    return blocked_mail.keep([v for v in (catalog.visible(m, allowed, index) for m in signals) if v is not None])
 
 
 def held(a):

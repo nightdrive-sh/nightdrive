@@ -100,11 +100,21 @@ same way by \"More accounts\", and ask again after each."
 # fail on its locks, and notmuch on its database's. Mail's spinner watches the same lock (app/FetchWatch.qml): once it
 # is taken, `nightmail fetching` tells an open Mail, in the background so the fetch doesn't wait for it. -o: only flock
 # holds the lock, not the commands, so that call can't keep it after the fetch.
+# A failed mbsync is mail.sync.failed on the signal bus (lib/signal_emit.py), with its last error line; its errors still
+# go to stderr (the journal), and the status is mbsync's.
 fetch() {
   mkdir -p "$(dirname "$FETCH_LOCK")"
   (($#)) || set -- -a
-  flock -o "$FETCH_LOCK" sh -c '"$0" fetching >/dev/null 2>&1 & mbsync -q "$@" && notmuch new --quiet' \
-    "$APP_DIR/bin/nightmail" "$@"
+  local what=$* status err
+  [[ $what == -a ]] && what=all
+  err=$(mktemp) || return 1
+  MAIL_ERR=$err MAIL_WHAT=$what flock -o "$FETCH_LOCK" sh -c '"$0" fetching >/dev/null 2>&1 &
+    mbsync -q "$@" 2>"$MAIL_ERR"; s=$?; cat "$MAIL_ERR" >&2
+    if [ $s != 0 ]; then python3 "${0%/bin/*}/lib/signal_emit.py" failed "$MAIL_WHAT" <"$MAIL_ERR"; exit $s; fi
+    notmuch new --quiet' "$APP_DIR/bin/nightmail" "$@"
+  status=$?
+  rm -f "$err"
+  return $status
 }
 
 # Claude's reply shows in the desktop's Claude writes card (quickshell/ClaudeWrite.qml, `qs ipc call write ask`), which
@@ -239,8 +249,8 @@ Usage: nightmail [command]
   sort [--domain] ACCOUNT FOLDER ID…  as a drag into your own folder: the IDs' senders (or their domains) sorted
                  there from now on, and their mail in the inbox moved there; sort --forget ACCOUNT ID… ends it;
                  sort --undo takes back either, given its output on stdin
-  notify         after Claude's mail watches, sort new mail by the rules, then notify of what is left in the
-                 inbox (notmuch's post-new hook)
+  notify         mail.new on the signal bus, Claude's mail watches, sort new mail by the rules, then notify of
+                 what is left in the inbox (notmuch's post-new hook)
   watch add QUERY [--to SESSION] [--timeout WHEN] -- PROMPT
                  wake a Claude session with PROMPT when new mail matches QUERY (mail_watch; --timeout 2h:
                  anyway then); watch list, watch cancel ID
@@ -309,9 +319,11 @@ case ${1:-open} in
     python3 "$APP_DIR/lib/drafts.py" show "${@:2}" ;;
   draft-card)   # mail_send's card: what goes out that Claude saw hidden
     python3 "$APP_DIR/lib/drafts.py" card "${@:2}" ;;
-  # Claude's mail watches first (lib/watch.py), before anything here tags or files the new mail away; then the
-  # rules (lib/classify.py): what they sort into your own folders isn't announced
-  notify)    python3 "$APP_DIR/lib/watch.py" check >/dev/null; python3 "$APP_DIR/lib/classify.py" >/dev/null
+  # mail.new on the signal bus (lib/signal_emit.py) and Claude's mail watches (lib/watch.py) first, before anything
+  # here tags or files the new mail away; then the rules (lib/classify.py): what they sort into your own folders isn't
+  # announced
+  notify)    python3 "$APP_DIR/lib/signal_emit.py" new
+             python3 "$APP_DIR/lib/watch.py" check >/dev/null; python3 "$APP_DIR/lib/classify.py" >/dev/null
              python3 "$APP_DIR/lib/notify.py" ;;
   watch)     python3 "$APP_DIR/lib/watch.py" "${@:2}" ;;
   folders|rules|sort)
@@ -331,6 +343,7 @@ case ${1:-open} in
     exit $status
     ;;
   blocked-notifications) python3 "$APP_DIR/lib/blocked.py" notifications ;;   # `nightdrive notifications` for Claude
+  blocked-signals) python3 "$APP_DIR/lib/blocked.py" signals ;;   # `nightdrive signals recent` for Claude (signals_recent)
   fetch)     fetch "${@:2}" ;;
   fetching)  running && ipc fetching ;;     # fetch()'s, for Mail's spinner
   keyring-locked) python3 "$APP_DIR/app/kit/keyring.py" ;;

@@ -283,7 +283,10 @@ def send(f):
         server.send_message(msg, to_addrs=rcpts)
     file_in(acc["sent"], msg, ["+sent"])
     drop(f.get("draft_id"))
-    return {"ok": True, "id": msg["Message-ID"].strip("<>")}
+    sent_id = msg["Message-ID"].strip("<>")
+    import signal_emit   # mail.sent on the signal bus (#3756); only here, the window's other commands don't need it
+    signal_emit.sent(msg, f.get("account") or next(iter(accounts())), sent_id)
+    return {"ok": True, "id": sent_id}
 
 
 def files_of(msgid):

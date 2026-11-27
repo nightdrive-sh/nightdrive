@@ -23,7 +23,10 @@ class CatalogTest(unittest.TestCase):
         for n in ("sleep.request", "sleep.before", "wake", "mail.new", "session.waiting", "download.done",
                   "power.ac", "place.current", "user.*"):
             self.assertIn(n, names)
-        self.assertTrue(all(e["owner"] == "core" for e in entries))
+        # The repo's plugins describe their own (Mail's mail.*, #3756)
+        owner = {e["name"]: e["owner"] for e in entries}
+        self.assertEqual({owner[n] for n in ("mail.new", "mail.sent", "mail.sync.failed")}, {"mail"})
+        self.assertEqual(owner["sleep.request"], "core")
 
     def test_entry_problems(self):
         areas = catalog.areas()
