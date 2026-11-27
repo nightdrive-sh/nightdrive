@@ -81,7 +81,8 @@ class OnTheBus(unittest.TestCase):
         self.assertIn("|Build is done|from fake|", line)
         self.assertIn("string:x-nightdrive-src:signals", line)
         listed = json.loads(self.rules("list", "--json").stdout)["defaults"]
-        self.assertEqual([(r["id"], r["muted"]) for r in listed], [("default:fake.done", False)])
+        # The core's own (disk.low, #3773) are listed too: only the fake plugin's is this test's
+        self.assertIn(("default:fake.done", False), [(r["id"], r["muted"]) for r in listed])
         self.assertEqual(self.rules("mute", "default:fake.done").returncode, 0)
         self.assertEqual(self.rules("remove", "default:fake.done").returncode, 1)
         self.bus.datagram({"t": "fake.done", "data": {"name": "Muted"}})
