@@ -41,5 +41,17 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual([m["t"] for m in h.state(wire.matcher(["power.*"]))], ["power.ac"])
 
 
+    def test_state_is_kept_per_key(self):
+        h = History()
+        h.add({**sig("audio.output", 1, "state"), "key": "sink-a"})
+        h.add({**sig("audio.output", 2, "state"), "key": "sink-b"})
+        h.add({**sig("audio.output", 3, "state"), "key": "sink-a"})
+        h.add(sig("audio.output", 4, "state"))
+        self.assertEqual([(m.get("key"), m["data"]["i"]) for m in h.state()],
+                         [(None, 4), ("sink-a", 3), ("sink-b", 2)])
+        self.assertEqual(h.current("audio.output", "sink-b")["data"]["i"], 2)
+        self.assertEqual(h.current("audio.output")["data"]["i"], 4)
+        self.assertIsNone(h.current("nothing"))
+
 if __name__ == "__main__":
     unittest.main()

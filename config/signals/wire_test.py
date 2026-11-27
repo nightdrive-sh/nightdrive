@@ -56,5 +56,16 @@ class WireTest(unittest.TestCase):
             self.assertIsNone(wire.normalise(bad, now)[0], bad)
 
 
+    def test_key(self):
+        now = 1764246662.0
+        msg = json.loads(wire.encode("display.added", "event", '{}', "s", now, "ab12cd34", key="DP-1"))
+        self.assertEqual(msg["key"], "DP-1")
+        self.assertNotIn("key", json.loads(wire.encode("user.x", "event", '{}', "s", now, "ab12cd34")))
+        self.assertEqual(wire.normalise({"t": "a", "key": "DP-1"}, now)[0]["key"], "DP-1")
+        self.assertEqual(wire.normalise({"t": "a", "key": 3}, now)[0]["key"], "3")
+        self.assertNotIn("key", wire.normalise({"t": "a", "key": ""}, now)[0])
+        for bad in ([1], "k" * (wire.MAX_KEY + 1), True):
+            self.assertIsNone(wire.normalise({"t": "a", "key": bad}, now)[0], bad)
+
 if __name__ == "__main__":
     unittest.main()

@@ -58,5 +58,32 @@ class CatalogTest(unittest.TestCase):
         self.assertFalse(known("mail.old") or known("users.x"))
 
 
+    def test_key_coalesce_and_field_areas(self):
+        areas = catalog.areas()
+        state = {**GOOD, "name": "window.focused", "kind": "state", "coalesce_ms": 300, "key": "app",
+                 "data": {"app": "its class", "title": {"desc": "the window's title", "area": "screen"}}}
+        self.assertEqual(catalog.check_entry(state, areas), [])
+        for change, text in (({"coalesce_ms": -1}, "coalesce_ms"), ({"coalesce_ms": True}, "coalesce_ms"),
+                             ({"kind": "event"}, "only a state's"), ({"key": "nope"}, "key:"),
+                             ({"data": {"t": {"desc": "x", "area": "nope"}}}, "data:"),
+                             ({"data": {"t": {"area": "screen"}}}, "data:")):
+            got = catalog.check_entry({**state, **change}, areas)
+            self.assertTrue(any(text in p for p in got), (change, got))
+        self.assertEqual(catalog.describe(state["data"]["title"]), "the window's title")
+
+    def test_visible(self):
+        index = catalog.Index([
+            {"name": "window.focused", "area": "apps-files",
+             "data": {"app": "x", "title": {"desc": "x", "area": "screen"}}},
+            {"name": "mail.new", "area": "mail", "data": {"from": "x"}},
+            {"name": "user.*", "area": "signals", "data": {}}])
+        msg = {"t": "window.focused", "data": {"app": "firefox", "title": "Bank"}}
+        self.assertEqual(catalog.visible(msg, {"apps-files"}, index)["data"], {"app": "firefox"})
+        self.assertIs(catalog.visible(msg, {"apps-files", "screen"}, index), msg)
+        self.assertEqual(msg["data"]["title"], "Bank")           # the original stays whole
+        self.assertIsNone(catalog.visible({"t": "mail.new", "data": {}}, {"apps-files"}, index))
+        self.assertIsNotNone(catalog.visible({"t": "user.x.y", "data": {}}, {"signals"}, index))
+        self.assertIsNone(catalog.visible({"t": "nobody.knows", "data": {}}, {"mail"}, index))
+
 if __name__ == "__main__":
     unittest.main()

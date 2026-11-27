@@ -10,27 +10,24 @@ wait. The sockets (wire.py) and what goes over the stream, one JSON command per 
   {"op": "recent", "n": 50, "patterns": […]}  one line back: {"ok": true, "signals": [oldest … newest]}
   {"op": "state", "patterns": […]}            one line back: {"ok": true, "signals": [each state topic's latest]}
   {"op": "request", "msg": {…}}               request.py: the answer, and the request passes as a signal too
+  {"op": "reload"}                            the catalogue read again (a plugin installed); {"ok": true}
 A bad line gets {"ok": false, "error": …} and the connection stays.
 
-Limits, so a broken source can't slow the desktop: each topic passes at most FLOOD_RATE a second (a burst of as
-many), the rest is dropped and told in the journal once in FLOOD_LOG s; a watcher that doesn't read gets MAX_OUT
-bytes queued and is then let go; a line over wire.MAX_DATAGRAM ends its connection. Requests aren't limited: each
+Limits, so a broken source can't slow the desktop (limits.py): an event topic passes at most FLOOD_RATE a second and
+the rest is dropped; a state is coalesced instead, never dropped, its latest value passing once a period; a watcher
+that doesn't read gets MAX_OUT bytes queued and is then let go; a line over wire.MAX_DATAGRAM ends its connection. Requests aren't limited: each
 waits for its answer.
 """
 import argparse, errno, json, os, selectors, signal, socket, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import wire  # noqa: E402
+import catalog  # noqa: E402
 from history import History  # noqa: E402
+from limits import Coalesce, Flood, FLOOD_RATE, log  # noqa: E402,F401  (FLOOD_RATE: the tests read it here)
 from request import Requests  # noqa: E402
 
-FLOOD_RATE = 20          # signals a second per topic
-FLOOD_LOG = 10           # s between the journal's lines about one topic's drops
 MAX_OUT = 1024 * 1024    # bytes queued for one slow watcher before it is dropped
-
-
-def log(text):
-    print(text, file=sys.stderr, flush=True)
 
 
 def dumps(obj):
@@ -45,42 +42,28 @@ class Client:
         self.watch = None       # a matcher once it watches
 
 
-class Flood:
-    """A token bucket per topic: FLOOD_RATE a second, as many at once."""
-
-    def __init__(self, rate=FLOOD_RATE):
-        self.rate = rate
-        self.buckets = {}      # topic → [tokens, last refill]
-        self.dropped = {}      # topic → [count since the last log line, when that line was]
-
-    def allow(self, topic, now):
-        b = self.buckets.get(topic)
-        if b is None:
-            if len(self.buckets) > 10000:     # topics come and go (user.*): forget them rather than grow
-                self.buckets.clear()
-            b = self.buckets[topic] = [self.rate, now]
-        b[0] = min(self.rate, b[0] + (now - b[1]) * self.rate)
-        b[1] = now
-        if b[0] >= 1:
-            b[0] -= 1
-            return True
-        d = self.dropped.setdefault(topic, [0, 0.0])
-        d[0] += 1
-        if now - d[1] >= FLOOD_LOG:
-            log(f"flood: {topic}: {d[0]} dropped (over {self.rate}/s)")
-            d[0], d[1] = 0, now
-        return False
-
-
 class Broker:
     def __init__(self, directory):
         self.dir = directory
         self.sel = selectors.DefaultSelector()
         self.history = History()
         self.flood = Flood()
+        self.coalesce = Coalesce(self.flood)
+        self.load_catalogue()
         self.requests = Requests()
         self.clients = {}
         self.running = True
+
+    def load_catalogue(self):
+        """The catalogue's entries by topic: a signal's key field and a state's coalesce_ms come from there. Read at
+        start and on reload; a broken plugin file leaves only its own entries out (catalog.load)."""
+        try:
+            entries, problems = catalog.load()
+        except Exception as e:      # a broken catalogue must not stop the bus: it runs without one
+            entries, problems = [], [f"the catalogue: {e}"]
+        for p in problems:
+            log(f"signals: catalogue: {p}")
+        self.index = catalog.Index(entries)
 
     # --- sockets -------------------------------------------------------------------------------------------------
 
@@ -129,8 +112,13 @@ class Broker:
         self.bind()
         log(f"signals: listening in {self.dir}")
         while self.running:
-            for key, mask in self.sel.select(timeout=1):
+            due = self.coalesce.next()
+            wait = 1.0 if due is None else min(1.0, max(0.0, due - time.monotonic()))
+            for key, mask in self.sel.select(timeout=wait):
                 key.data(key.fileobj, mask)
+            if due is not None:
+                for msg in self.coalesce.due(time.monotonic()):
+                    self.deliver(msg)
         self.close()
 
     def accept(self, server, mask):
@@ -238,6 +226,9 @@ class Broker:
             self.send(c, dumps({"ok": True, "signals": self.history.state(wire.matcher(pats))}))
         elif op == "request":
             self.request(c, cmd.get("msg"))
+        elif op == "reload":
+            self.load_catalogue()
+            self.send(c, dumps({"ok": True}))
         else:
             self.send(c, dumps({"ok": False, "error": f"unknown op {op!r}"}))
 
@@ -256,7 +247,17 @@ class Broker:
             if reply is not None:
                 self.send(reply, dumps({"ok": False, "error": why}))
             return False
-        if not self.flood.allow(msg["t"], time.monotonic()):
+        entry = self.index.get(msg["t"])
+        if entry is not None and "key" not in msg and entry.get("key") in msg["data"]:
+            v = msg["data"][entry["key"]]       # the catalogue names the field that tells instances apart
+            if isinstance(v, (str, int, float)) and not isinstance(v, bool) and str(v):
+                msg["key"] = str(v)[:wire.MAX_KEY]
+        mono = time.monotonic()
+        if msg["kind"] == "state":
+            period = (entry.get("coalesce_ms", 0) if entry else 0) / 1000
+            if not self.coalesce.offer(msg, period, mono):
+                return True          # held: its latest passes when the period ends
+        elif not self.flood.allow(msg["t"], mono):
             return False
         self.deliver(msg)
         return True

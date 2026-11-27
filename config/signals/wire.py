@@ -2,7 +2,8 @@
 
 A signal is one JSON object on one line (Dashboard #3747 › Viestin muoto):
   {"v": 1, "t": "mail.new", "kind": "event", "id": "a1b2c3d4", "ts": 1764246662.12, "src": "mail", "data": {…}}
-kind is event (it happened), state (a value that holds until the next one: the broker keeps the latest, `retained`)
+and an optional "key": which one of many the signal is about (a display DP-1, a VM, a sound sink, a note), so a state
+is kept per (t, key) and a rule can ask for one (#3767). kind is event (it happened), state (a value that holds until the next one: the broker keeps the latest, `retained`)
 or request (an action that a rule may hold or cancel: request.py).
 
 Two sockets in $XDG_RUNTIME_DIR/nightdrive/, mode 0600:
@@ -20,6 +21,7 @@ VERSION = 1
 KINDS = ("event", "state", "request")
 MAX_TOPIC = 64
 MAX_SRC = 32
+MAX_KEY = 128
 MAX_DATAGRAM = 64 * 1024   # a signal is a small fact, not a payload; a path or a subject fits many times over
 TOPIC_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_-")
 
@@ -100,10 +102,11 @@ def json_str(s):
     return "".join(out)
 
 
-def encode(topic, kind, data_json, src, ts, sid):
+def encode(topic, kind, data_json, src, ts, sid, key=None):
     """One signal as its line, from data already in JSON (an object literal): the emit path doesn't import json."""
-    return ('{"v":%d,"t":%s,"kind":%s,"id":%s,"ts":%.3f,"src":%s,"data":%s}'
-            % (VERSION, json_str(topic), json_str(kind), json_str(sid), ts, json_str(src), data_json))
+    k = ',"key":' + json_str(key) if key else ""
+    return ('{"v":%d,"t":%s,"kind":%s,"id":%s,"ts":%.3f,"src":%s%s,"data":%s}'
+            % (VERSION, json_str(topic), json_str(kind), json_str(sid), ts, json_str(src), k, data_json))
 
 
 def normalise(msg, now):
@@ -129,4 +132,13 @@ def normalise(msg, now):
     ts = float(ts) if isinstance(ts, (int, float)) and not isinstance(ts, bool) and abs(ts - now) < 86400 else now
     sid = msg.get("id")
     sid = sid if isinstance(sid, str) and 0 < len(sid) <= 32 else new_id()
-    return {"v": VERSION, "t": t, "kind": kind, "id": sid, "ts": round(ts, 3), "src": src, "data": data}, None
+    out = {"v": VERSION, "t": t, "kind": kind, "id": sid, "ts": round(ts, 3), "src": src, "data": data}
+    key = msg.get("key")
+    if key is not None:
+        if isinstance(key, (int, float)) and not isinstance(key, bool):
+            key = str(key)
+        if not isinstance(key, str) or len(key) > MAX_KEY:
+            return None, f"bad key {key!r}: text, at most {MAX_KEY} characters"
+        if key:
+            out["key"] = key
+    return out, None

@@ -104,18 +104,32 @@ class BrokerTest(unittest.TestCase):
         self.assertGreaterEqual(len(got), broker.FLOOD_RATE)
         self.assertIn("flood: user.flood", self.bus.stop())
 
+    def test_a_state_flood_ends_on_its_last_value(self):
+        _, w = self.bus.watcher(["user.*"])
+        t = time.monotonic()
+        for i in range(100):
+            self.bus.datagram({"t": "user.level", "kind": "state", "key": "sink", "data": {"i": i}})
+        got = []
+        while not got or got[-1]["data"]["i"] != 99:
+            got.append(read(w)[0])
+        self.assertLess(time.monotonic() - t, 1.5)
+        self.assertLessEqual(len(got), broker.FLOOD_RATE + 3)
+        self.assertEqual(got[-1]["key"], "sink")
+        state = self.bus.ask({"op": "state", "patterns": ["user.level"]})["signals"]
+        self.assertEqual([m["data"]["i"] for m in state], [99])
+        self.assertNotIn("flood", self.bus.stop())
+
+    def test_key_from_the_catalogue(self):
+        _, w = self.bus.watcher(["display.*"])
+        self.bus.datagram({"t": "display.added", "data": {"name": "DP-1"}})
+        self.bus.datagram({"t": "display.added", "key": "own", "data": {"name": "DP-2"}})
+        self.assertEqual([m.get("key") for m in read(w, 2)], ["DP-1", "own"])
+        self.assertEqual(self.bus.ask({"op": "reload"}), {"ok": True})
+
     def test_stop_removes_the_sockets(self):
         self.bus.proc.terminate()
         self.bus.proc.wait(5)
         self.assertEqual(os.listdir(self.bus.dir), [])
-
-
-class FloodTest(unittest.TestCase):
-    def test_refills_over_time(self):
-        f = broker.Flood(rate=2)
-        self.assertEqual([f.allow("a", 0.0) for _ in range(3)], [True, True, False])
-        self.assertTrue(f.allow("b", 0.0))
-        self.assertTrue(f.allow("a", 0.6))
 
 
 class CliTest(unittest.TestCase):
@@ -148,13 +162,14 @@ class CliTest(unittest.TestCase):
         got = read(w)[0]
         self.assertEqual((got["t"], got["src"], got["data"]), ("user.test", "me",
                                                                {"text": "hello world", "n": 5, "q": '"quoted"'}))
-        self.bus.cli("emit", "dnd", "on:=true", "--state")
+        self.bus.cli("emit", "dnd", "on:=true", "--state", "--key", "here")
         self.bus.cli("emit", "user.json", "--json", '{"list": [1, 2]}')
         self.assertEqual(read(w, 2)[1]["data"], {"list": [1, 2]})
         recent = json.loads(self.bus.cli("recent", "-n", "2", "--json").stdout)["signals"]
         self.assertEqual([m["t"] for m in recent], ["dnd", "user.json"])
         state = json.loads(self.bus.cli("state", "--json").stdout)["signals"]
-        self.assertEqual([(m["t"], m["kind"]) for m in state], [("dnd", "state")])
+        self.assertEqual([(m["t"], m["kind"], m["key"]) for m in state], [("dnd", "state", "here")])
+        self.assertIn("dnd [here] [state]", self.bus.cli("state").stdout)
         text = self.bus.cli("recent").stdout
         self.assertIn(" user.test  ", text)       # catalogued: no ?
         self.bus.cli("emit", "nobody.knows")

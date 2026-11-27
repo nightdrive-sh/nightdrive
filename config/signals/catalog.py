@@ -4,9 +4,14 @@ Each owner describes its own, as tools are in mcp.json: the core in config/signa
 plugins/<id>/signals.json (the repo's and the external ones). A file is {"signals": [entry, …]}, an entry
   {"name": "mail.new", "kind": "event", "area": "mail", "summary": "…", "data": {"from": "…"},
    "examples": ["when Matti replies"], "source": "…"}
+and for some, "key": "name" (the data field that tells instances apart: the broker fills a signal's key from it) and
+"coalesce_ms": 300 (a state that changes fast, as focus does: the broker passes its first value at once and then
+the latest once a period, never dropping the last; #3767).
 name is a topic (wire.py), or a family ending in .* (user.*: scripts' own); kind event, state or request (and a
 request's name ends in .request); area the Access area that may read it (config/mcp/areas.py, or "signals" for the
-desktop's own: power, devices, sessions); data each field's meaning; examples what a person would say (Claude reads
+desktop's own: power, devices, sessions); data each field's meaning, as text, or {"desc": …, "area": …} for a field
+more private than its signal (a window's title is screen's, a notification's body notifications'): visible() takes
+it out of what Claude sees unless that area may be read. Rules see every field. examples what a person would say (Claude reads
 them to pick a signal); source what sends it, for the reader.
 
 `nightdrive signals list` shows it, `watch` marks a topic missing from it, `plugin check` checks a plugin's file, and
@@ -17,7 +22,8 @@ import glob, json, os, sys
 HERE = os.path.dirname(os.path.realpath(__file__))
 REPO = os.path.realpath(os.path.join(HERE, "../.."))
 EXTERNAL = os.path.expanduser("~/.local/share/nightdrive/plugins")
-KEYS = {"name", "kind", "area", "summary", "data", "examples", "source"}
+KEYS = {"name", "kind", "area", "summary", "data", "examples", "source", "key", "coalesce_ms"}
+MAX_COALESCE_MS = 60000
 NEEDED = ("name", "kind", "area", "summary")
 OWN_AREA = "signals"      # the desktop's own signals, an Access area of their own (#3755)
 
@@ -64,14 +70,31 @@ def check_entry(e, known_areas):
     if "summary" in e and not isinstance(e["summary"], str):
         out.append("summary: text")
     data = e.get("data", {})
-    if not isinstance(data, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in data.items()):
-        out.append("data: {field: what it is}")
+    if not isinstance(data, dict) or not all(isinstance(k, str) and field_ok(v, known_areas) for k, v in data.items()):
+        out.append('data: {field: what it is, or {"desc": what it is, "area": an Access area}}')
+        data = {}
+    if "key" in e and (not isinstance(e["key"], str) or e["key"] not in data):
+        out.append("key: the name of one of its data fields")
+    if "coalesce_ms" in e:
+        c = e["coalesce_ms"]
+        if kind != "state":
+            out.append("coalesce_ms: only a state's values are coalesced")
+        elif not isinstance(c, int) or isinstance(c, bool) or not 0 <= c <= MAX_COALESCE_MS:
+            out.append(f"coalesce_ms: milliseconds, 0 to {MAX_COALESCE_MS}")
     ex = e.get("examples", [])
     if not isinstance(ex, list) or not all(isinstance(x, str) for x in ex):
         out.append("examples: a list of texts")
     if "source" in e and not isinstance(e["source"], str):
         out.append("source: text")
     return out
+
+
+def field_ok(v, known_areas):
+    """A data field's description: text, or {desc: text, area: a known area}."""
+    if isinstance(v, str):
+        return True
+    return (isinstance(v, dict) and set(v) <= {"desc", "area"} and isinstance(v.get("desc"), str)
+            and v.get("area") in known_areas)
 
 
 def check_file(path, known_areas=None):
@@ -123,3 +146,40 @@ def known_matcher(entries):
     names = {e["name"] for e in entries}
     families = tuple(n[:-1] for n in names if n.endswith(".*"))     # "user."
     return lambda t: t in names or t.startswith(families)
+
+
+def describe(field):
+    """A data field's description as text, whichever form the catalogue gives it in."""
+    return field if isinstance(field, str) else field.get("desc", "")
+
+
+class Index:
+    """Topic → its entry, by name or by family (user.* for user.anything): what the broker and visible() look up for
+    every signal, so a dict lookup and, for the few families, a prefix test."""
+
+    def __init__(self, entries):
+        self.names = {e["name"]: e for e in entries if not e["name"].endswith(".*")}
+        self.families = [(e["name"][:-1], e) for e in entries if e["name"].endswith(".*")]
+
+    def get(self, topic):
+        e = self.names.get(topic)
+        if e is not None:
+            return e
+        for prefix, e in self.families:
+            if topic.startswith(prefix):
+                return e
+        return None
+
+
+def visible(msg, allowed, index):
+    """The signal as Claude may see it, or None: None when its area may not be read (a topic missing from the
+    catalogue counts as the desktop's own, signals), else a copy without the data fields whose own area may not be
+    (#3767). allowed is the set of areas Access lets Claude read; signals_recent (#3755) calls this."""
+    e = index.get(msg.get("t", ""))
+    if (e["area"] if e else OWN_AREA) not in allowed:
+        return None
+    fields = e.get("data", {}) if e else {}
+    hidden = [k for k, v in fields.items() if isinstance(v, dict) and v.get("area") not in allowed]
+    if not hidden or not any(k in msg.get("data", {}) for k in hidden):
+        return msg
+    return {**msg, "data": {k: v for k, v in msg["data"].items() if k not in hidden}}

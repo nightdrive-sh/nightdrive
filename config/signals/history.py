@@ -12,13 +12,17 @@ RING = 1000        # signals kept; at the flood limit (broker.py) that is still 
 class History:
     def __init__(self, size=RING):
         self.ring = collections.deque(maxlen=size)
-        self.retained = {}   # topic → its latest state signal
+        self.retained = {}   # (topic, key or "") → its latest state signal: a display's, a sink's own (#3767)
 
     def add(self, msg):
-        """Every signal goes in the ring; a state one is also the topic's current value."""
+        """Every signal goes in the ring; a state one is also the current value of its topic and key."""
         self.ring.append(msg)
         if msg.get("kind") == "state":
-            self.retained[msg["t"]] = msg
+            self.retained[(msg["t"], msg.get("key", ""))] = msg
+
+    def current(self, topic, key=""):
+        """One state's latest signal, or None: what a rule's while condition reads (rules_match.py)."""
+        return self.retained.get((topic, key))
 
     def recent(self, n, match=None):
         """The last n signals that match (all with no matcher), oldest first, as a log reads."""
@@ -34,5 +38,5 @@ class History:
         return out
 
     def state(self, match=None):
-        """The current value of each state topic that matches, by topic."""
-        return [m for t, m in sorted(self.retained.items()) if match is None or match(t)]
+        """The current value of each state topic (and key) that matches, by topic and key."""
+        return [m for (t, _), m in sorted(self.retained.items()) if match is None or match(t)]

@@ -16,7 +16,7 @@ nightdrive signals emit user.hello name=Matti count:=3
 | Command | |
 | --- | --- |
 | `signals watch [PATTERN…] [--json]` | Every signal from now on: its time, topic, data and sender. `?` before a topic marks one that isn't in the catalogue (a typo, or a script's own). Waits for the bus if it isn't running. `--json`: each signal as a JSON line, for `jq` |
-| `signals emit TOPIC [KEY=VALUE…]` | Sends one. `KEY=VALUE` is text, `KEY:=JSON` a number, `true` or a list; `--json '{…}'` gives the data whole. `--state` makes it a state (below), `--src NAME` says who sent it (`cli`), `-q` stays quiet when the bus isn't running. Never waits: with no bus it fails at once (exit 1) |
+| `signals emit TOPIC [KEY=VALUE…]` | Sends one. `KEY=VALUE` is text, `KEY:=JSON` a number, `true` or a list; `--json '{…}'` gives the data whole. `--state` makes it a state (below), `--key K` says which one it is about (below), `--src NAME` says who sent it (`cli`), `-q` stays quiet when the bus isn't running. Never waits: with no bus it fails at once (exit 1) |
 | `signals recent [-n N] [PATTERN…] [--json]` | The last N (50) the bus remembers |
 | `signals state [PATTERN…] [--json]` | Each state's latest value |
 | `signals list [PATTERN…] [--json]` | The catalogue: every signal Nightdrive sends, what it means and its data |
@@ -37,12 +37,17 @@ One JSON line: `{"v":1,"t":"mail.new","kind":"event","id":"a1b2c3d4","ts":176424
   bus, or no answer in 300 ms, the answer is go, so the bus can never keep a button from working. Until rules come,
   every request goes at once.
 
+A signal may have a `key`: which one of many it is about (the display `DP-1`, a sound output, a VM). The bus keeps a
+state's latest value per key, so two displays don't overwrite each other, and `watch` shows it in brackets.
+
 ## Limits and privacy
 
 The bus is one small process (`nightdrive-signals.service`, in the session) and nothing it does makes a sender wait:
 sending a signal takes under 10 ms as a command. It remembers the last 1000 signals and the latest of each state, in
 memory only: nothing is written to disk, and a restart or logging out forgets them. Each topic passes at most 20 a
-second; a flood beyond that is dropped and told in its log (`journalctl --user -u nightdrive-signals`). Its sockets
+second; a flood beyond that is dropped and told in its log (`journalctl --user -u nightdrive-signals`). A state is
+never dropped: when it changes faster (focus, a slider), its latest value passes a few times a second, so the last
+one always arrives. Its sockets
 in `$XDG_RUNTIME_DIR/nightdrive/` are yours only.
 
 ## For plugins and scripts
@@ -57,7 +62,11 @@ A plugin describes the signals it sends in `signals.json` beside its `mcp.json`,
 ```
 
 `area` is the Access area (Settings › Claude › Access) that may read it, or `signals` for the desktop's own;
-`examples` are what a person would say, so Claude can pick the signal. `nightdrive plugin check` checks the file.
+`examples` are what a person would say, so Claude can pick the signal. A field more private than its signal names its
+own area, `"title": {"desc": "the window's title", "area": "screen"}`, and Claude sees it only when that area may be
+read. `"key": "name"` names the field that tells instances apart (the bus fills the signal's key from it), and a
+state that changes fast says how often it may pass, `"coalesce_ms": 300`: its first value at once, then the latest
+once a period. `nightdrive plugin check` checks the file.
 
 A sender inside Nightdrive calls `~/.config/hypr/scripts/signals emit …`, or sends a datagram itself to
 `$XDG_RUNTIME_DIR/nightdrive/emit.sock` (one JSON signal; missing fields are filled in). The stream socket

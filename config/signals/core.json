@@ -205,7 +205,8 @@
       "examples": [
         "when I plug in the monitor"
       ],
-      "source": "Hyprland (sensors/hyprland.py, #3758)"
+      "source": "Hyprland (sensors/hyprland.py, #3758)",
+      "key": "name"
     },
     {
       "name": "display.removed",
@@ -218,7 +219,8 @@
       "examples": [
         "when I unplug the monitor"
       ],
-      "source": "Hyprland (sensors/hyprland.py, #3758)"
+      "source": "Hyprland (sensors/hyprland.py, #3758)",
+      "key": "name"
     },
     {
       "name": "bluetooth.connected",

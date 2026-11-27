@@ -1,9 +1,9 @@
 """Nightdrive's signal bus from a terminal or a script: `nightdrive signals …` (docs/signals.md, Dashboard #3751).
 hypr/scripts/signals runs it: a module, so Python keeps it compiled (a script is compiled anew on every run).
 
-  signals emit TOPIC [KEY=VALUE…] [KEY:=JSON…] [--json DATA] [--state] [--src NAME] [-q]
+  signals emit TOPIC [KEY=VALUE…] [KEY:=JSON…] [--json DATA] [--state] [--key KEY] [--src NAME] [-q]
         send one signal: data from KEY=VALUE (text) and KEY:=JSON (a number, true, a list) or --json '{…}'.
-        --state: a state (the bus keeps its latest value); --src: who sent it (default cli). Never waits: exit 1 at
+        --state: a state (the bus keeps its latest value, per --key: which display, sink, VM); --src: who sent it (default cli). Never waits: exit 1 at
         once when the bus isn't running (-q: without saying so). A TOPIC ending in .request asks instead
         (request.py): prints go or cancel, exit 0 on go, 1 on cancel; no bus or no answer in 300 ms is go.
         --json-out: the answer as {answer, why}
@@ -36,9 +36,9 @@ def fail(text, code=1):
 # --- emit: kept to _socket and string work ---------------------------------------------------------------------------
 
 def emit_args(argv):
-    """(topic, data as JSON text, kind, src, quiet, json_out) from emit's arguments, parsed by hand: argparse would
-    import re and cost the budget."""
-    topic, pairs, raw, kind, src, quiet, json_out = None, [], None, None, "cli", False, False
+    """(topic, data as JSON text, kind, src, quiet, json_out, key) from emit's arguments, parsed by hand: argparse
+    would import re and cost the budget."""
+    topic, pairs, raw, kind, src, quiet, json_out, key = None, [], None, None, "cli", False, False, None
     it = iter(argv)
     for a in it:
         if a == "--json":
@@ -47,6 +47,10 @@ def emit_args(argv):
                 fail("signals emit: --json needs the data, '{…}'", 2)
         elif a == "--state":
             kind = "state"
+        elif a == "--key":
+            key = next(it, None) or fail("signals emit: --key needs a value (DP-1, a sink's name)", 2)
+            if len(key) > wire.MAX_KEY:
+                fail(f"signals emit: --key: at most {wire.MAX_KEY} characters", 2)
         elif a == "--src":
             src = next(it, None) or fail("signals emit: --src needs a name", 2)
         elif a in ("-q", "--quiet"):
@@ -64,7 +68,8 @@ def emit_args(argv):
         else:
             fail(f"signals emit: {a!r} isn't KEY=VALUE or KEY:=JSON", 2)
     if topic is None:
-        fail("usage: signals emit TOPIC [KEY=VALUE…] [KEY:=JSON…] [--json DATA] [--state] [--src NAME] [-q]", 2)
+        fail("usage: signals emit TOPIC [KEY=VALUE…] [KEY:=JSON…] [--json DATA] [--state] [--key KEY] [--src NAME] [-q]",
+             2)
     if not wire.valid_topic(topic):
         fail(f"signals emit: {topic!r}: lower case words joined by dots (user.backup-done), no wildcards", 2)
     data = raw if raw is not None else "{" + ",".join(pairs) + "}"
@@ -75,11 +80,11 @@ def emit_args(argv):
                 fail("signals emit: --json takes an object, '{…}'", 2)
         except ValueError as e:
             fail(f"signals emit: the data isn't JSON: {e}", 2)
-    return topic, data, kind, src, quiet, json_out
+    return topic, data, kind, src, quiet, json_out, key
 
 
 def emit(argv):
-    topic, data, kind, src, quiet, json_out = emit_args(argv)
+    topic, data, kind, src, quiet, json_out, key = emit_args(argv)
     if topic.endswith(".request"):
         if kind == "state":
             fail("signals emit: a request can't be a --state", 2)
@@ -90,7 +95,7 @@ def emit(argv):
             print(f"({why})", file=sys.stderr)
         sys.exit(0 if answer == "go" else 1)
     import _socket
-    line = wire.encode(topic, kind or "event", data, src, time.time(), wire.new_id()).encode()
+    line = wire.encode(topic, kind or "event", data, src, time.time(), wire.new_id(), key).encode()
     if len(line) > wire.MAX_DATAGRAM:
         fail(f"signals emit: {len(line)} bytes, at most {wire.MAX_DATAGRAM}: a signal is a fact, not a payload", 2)
     s = _socket.socket(_socket.AF_UNIX, _socket.SOCK_DGRAM)
@@ -147,6 +152,8 @@ def show(msg, known, paint):
     topic = msg.get("t", "?")
     mark = " " if known(topic) else paint("33", "?")
     kind = {"state": paint("36", " [state]"), "request": paint("35", " [request]")}.get(msg.get("kind"), "")
+    if msg.get("key"):
+        kind = paint("36", f" [{msg['key']}]") + kind
     data = " ".join(f"{k}={v if isinstance(v, str) and v and ' ' not in v else json.dumps(v, ensure_ascii=False)}"
                     for k, v in (msg.get("data") or {}).items())
     src = paint("2", f"  · {msg.get('src', '')}")
