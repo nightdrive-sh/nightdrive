@@ -75,6 +75,7 @@ check() {
   last=$(cat "$cache/updates-notified" 2>/dev/null || echo 0)
   if (( total > 0 && total != last )); then
     echo "$total" > "$cache/updates-notified"
+    bus_signal update.available update "commits:=$total" "channel=$(channel_name)"
     (( total == 1 )) && what="1 new change" || what="$total new changes"
     action=$(notify-send -a Nightdrive -h string:x-dunst-stack-tag:update -A update=Update "Nightdrive update" "$what waiting" 2>/dev/null)
     # systemd-run: its own unit, so the terminal outlives this oneshot service (whose processes systemd ends)

@@ -15,6 +15,11 @@ Plugins send their own: Garage a VM started, up or stopped and a snapshot taken;
 Games whether a game runs; LocalSend files received; AirPlay Receiver and Screen Mirroring whether they stream; Network
 Drives a drive mounted or failed. `nightdrive signals list` has them all, with their data.
 
+The system sends its own: a program crashed (`app.crashed`, with crash reports off too), a Nightdrive service failed
+or works again (`unit.failed`, `unit.recovered`), a disk is almost full (`disk.low`, checked every 10 minutes, with a
+notification), a backup done or failed, a Nightdrive update waiting or installed, and software or a plugin installed
+or removed through `nightdrive software` and `nightdrive plugins`.
+
 ```sh
 nightdrive signals watch                 # every signal from now on, as it comes (Ctrl+C stops)
 nightdrive signals watch 'mail.*'        # only these: a * stands for a word, the last one for the rest

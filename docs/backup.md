@@ -42,6 +42,8 @@ an agent's approval (1Password's): give the host a key of its own without one (`
   settings). Monthly, 5 % of the data is read back to check it.
 - **The Hub's machine** backs up `~/nightdrive-hub-backup`, the Hub's own nightly copy, rather than its live data
   ([Hub](hub.md) › Backup and restore).
+- **On the signal bus**: `backup.done` and `backup.failed` ([Signals](signals.md)), so a rule can act on them ("after the
+  backup, put the computer to sleep").
 
 ## Commands
 

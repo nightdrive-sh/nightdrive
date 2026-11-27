@@ -36,11 +36,24 @@ def handle(unit):
             entry["notified"] = now
         state[unit] = entry
         uf.save(state)
+    description = uf.show(unit, "Description")
+    if counted:     # every failure that counts, on the signal bus (docs/signals.md, #3773); offline ones aren't news
+        signal("unit.failed", {"unit": unit, "description": description, "streak": entry["count"]})
     if notify:
-        summary, body = uf.message(unit, entry, now, uf.show(unit, "Description"), uf.last_error(unit))
+        summary, body = uf.message(unit, entry, now, description, uf.last_error(unit))
         spawn(["notice", unit, summary, body])
     print(f"{unit}: {entry.get('count', 0)} in a row" + ("" if counted else " (offline: not counted)")
           + (", notified" if notify else ""))
+
+
+def signal(topic, data):
+    """One signal through `signals emit`, which never waits; with no bus it is lost. NIGHTDRIVE_SIGNALS: the tests'."""
+    cmd = os.environ.get("NIGHTDRIVE_SIGNALS") or os.path.join(os.path.dirname(SELF), "signals")
+    try:
+        subprocess.run([cmd, "emit", topic, "--json", json.dumps(data), "--src", "unit-failed", "-q"], timeout=5,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 def spawn(args):

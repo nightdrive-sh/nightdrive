@@ -214,6 +214,12 @@ update() {
     # A picture in the notes (![…](docs/releases/…)) is for the website and GitHub: not shown in a terminal
     echo; echo "==> What's new"; whats_new "$was" | sed -E '/^!\[[^]]*\]\([^)]*\)$/d' | cat -s | sed 's/^/    /'
   fi
+  # On the signal bus when changes came in (system.json): `complete` is false when steps were skipped or failed
+  if [[ $(git -C "$repo" rev-parse HEAD) != "$was" ]]; then
+    local ver; ver=$(git -C "$repo" describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null)
+    bus_signal update.installed update "commits:=$(git -C "$repo" rev-list --count "$was..HEAD" 2>/dev/null || echo 0)" \
+      "version=${ver#v}" "channel=$(channel_name)" "complete:=$( (( ${#missed[@]} )) && echo false || echo true)"
+  fi
   echo
   if (( ${#missed[@]} )); then
     echo "Nightdrive is updated, but these steps were skipped or failed:"

@@ -3,7 +3,7 @@
 
   devices.py [--dir DIR]     DIR: the bus's sockets (wire.runtime_dir() unless given: the tests' and a worktree's own)
 
-What it follows, each by its own signals, never by polling (devices.json has each signal's data):
+What it follows, each by its own signals, never by polling but the disks (devices.json has each signal's data):
   UPower      battery.low, battery.full, power.ac (state)                           dev_power.py
   BlueZ       bluetooth.connected / disconnected                                    dev_links.py
   udev        usb.added / removed                                                   dev_links.py
@@ -11,6 +11,7 @@ What it follows, each by its own signals, never by polling (devices.json has eac
   pactl       audio.output (state), from `pactl subscribe`                          dev_audio.py
   timedated   time.zone (state)
   ppd         gamemode, lowpower (state), from the power profile                    dev_modes.py
+  statvfs     disk.low, every 10 min (/ and the home folder's disk)                 dev_disk.py
 
 A service that isn't there (no Bluetooth, no UDisks2) is left out; the rest work. Sending never waits (a datagram),
 and a bus that isn't running loses the signal, nothing else.
@@ -21,7 +22,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import wire  # noqa: E402
-import dev_audio, dev_links, dev_modes, dev_power  # noqa: E402
+import dev_audio, dev_disk, dev_links, dev_modes, dev_power  # noqa: E402
 
 UPOWER, UPOWER_PATH = "org.freedesktop.UPower", "/org/freedesktop/UPower"
 BLUEZ, UDISKS = "org.bluez", "org.freedesktop.UDisks2"
@@ -251,6 +252,11 @@ def run(directory):
         return False
 
     follow_pactl()
+
+    # --- disk space: disk.low, every CHECK_S in this loop (no timer or process of its own) ---
+    disks = dev_disk.Disks(send)
+    disks.check()
+    GLib.timeout_add_seconds(dev_disk.CHECK_S, lambda: disks.check() or True)
     print(f"devices: following for {directory}", flush=True)
     GLib.MainLoop().run()
 

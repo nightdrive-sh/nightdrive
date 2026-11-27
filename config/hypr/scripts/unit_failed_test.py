@@ -102,7 +102,14 @@ class Command(unittest.TestCase):
                 f.write(body)
             os.chmod(path, 0o755)
         self.notified = os.path.join(self.tmp.name, "notified")
-        self.env = {"HOME": self.tmp.name, "PATH": bindir + ":/usr/bin:/bin", "UF_NOTIFIED": self.notified}
+        # The signals go to a file, never to the desktop's own bus
+        self.signals = os.path.join(self.tmp.name, "signals.log")
+        stub = os.path.join(bindir, "signals-stub")
+        with open(stub, "w") as f:
+            f.write('#!/bin/bash\nprintf "%s\\n" "$2 $4" >> "$UF_SIGNALS"\n')
+        os.chmod(stub, 0o755)
+        self.env = {"HOME": self.tmp.name, "PATH": bindir + ":/usr/bin:/bin", "UF_NOTIFIED": self.notified,
+                    "NIGHTDRIVE_SIGNALS": stub, "UF_SIGNALS": self.signals}
         self.state = os.path.join(self.tmp.name, ".local/state/nightdrive/unit-failed.json")
 
     def tearDown(self):
@@ -146,6 +153,30 @@ class Command(unittest.TestCase):
         self.assertEqual(len(self.notices()), 1)
         units = json.loads(self.run_cmd("list", "--json"))["units"]
         self.assertEqual([(u["unit"], u["count"]) for u in units], [(UNIT, uf.FAILS + 5)])
+
+    def sent(self):
+        try:
+            with open(self.signals) as f:
+                return [(l.split(" ", 1)[0], json.loads(l.split(" ", 1)[1])) for l in f if l.strip()]
+        except OSError:
+            return []
+
+    def test_unit_failed_signal_every_counted_failure(self):
+        self.run_cmd(UNIT)
+        self.run_cmd(UNIT)
+        self.run_cmd(UNIT, UF_AFTER="network-online.target", UF_NET="none")    # offline: not counted, not sent
+        self.assertEqual([(t, d["unit"], d["streak"]) for t, d in self.sent()],
+                         [("unit.failed", UNIT, 1), ("unit.failed", UNIT, 2)])
+        self.assertEqual(self.sent()[0][1]["description"], "Test service")
+
+    def test_recover_ends_the_streak_once(self):
+        path = os.path.join(self.tmp.name, "state.json")
+        uf.save({UNIT: {"count": 4, "since": 100, "last": 200, "notified": 150}}, path)
+        self.assertEqual(uf.recover(UNIT, 150, path), 0)            # a success before its last failure
+        self.assertEqual(uf.recover(UNIT, 300, path), 4)
+        self.assertEqual(uf.recover(UNIT, 400, path), 0)            # told once
+        self.assertEqual(uf.load(path)[UNIT], {"last": 200, "notified": 150})
+        self.assertEqual(uf.recover("other.service", 400, path), 0)
 
     def test_success_resets_the_count(self):
         self.run_cmd(UNIT)
