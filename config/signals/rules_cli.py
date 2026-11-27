@@ -1,0 +1,320 @@
+"""`nightdrive rules …`: the signal bus's rules from a terminal, a script or Claude's tool (docs/signals.md › Rules,
+Dashboard #3752). hypr/scripts/rules runs it.
+
+  rules add ON [--if 'FIELD OP VALUE']… [--while 'TOPIC[@KEY] FIELD OP VALUE']… [--for TIME] ACTION… [--once]
+            [--expires WHEN] [--on-expire TEXT] [--label TEXT] [--check] [--json]
+  rules add clock --at HH:MM [--days mon,fri] [--while …] ACTION…     at that time each day (or those days)
+        --for: it fires once its conditions have held that long (90s, 10m, 2h; rules_time.py).
+        ACTION, one or more, in order: --notify TITLE [--body TEXT], --remind TEXT, --claude TEXT [--to SESSION],
+        --run 'COMMAND ARGS' (split as a shell would, run without one), --tool NAME [--args JSON].
+        WHEN: minutes (90m, 2h), a time of day (23:00: the next one), YYYY-MM-DD HH:MM, @UNIX. --on-expire: a
+        notification then. --check: only checks it and prints it. --json: the rule as kept
+  rules add --rule JSON|- [--check] [--json]
+        the whole rule as JSON (rules_store.py has its form): what Claude's tool gives
+  rules list [--removed] [--json]          the rules (--removed: the last removed ones, for restore)
+  rules show ID [--json]
+  rules remove ID|all [--json]             kept for restore
+  rules restore ID [--json]                a removed one back (the undo of a remove)
+  rules test TOPIC [KEY=VALUE…] [--key K] [--json]
+        which rules a signal like this would fire now, the bus's states counting for while; nothing runs
+
+After a change the bus is told to read the rules again; with no bus running, they wait in the file for it.
+"""
+import argparse, datetime, json, os, re, shlex, sys, time
+
+import rules_match
+import rules_store
+import rules_time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+SCRIPTS = os.path.join(HERE, "../hypr/scripts")
+MCP = os.path.join(HERE, "../mcp")
+MOST_MINUTES = 366 * 24 * 60     # an expiry a year ahead at the most
+
+
+def fail(text, code=1):
+    print(text, file=sys.stderr)
+    sys.exit(code)
+
+
+def tell_bus():
+    """{"op": "reload"} to the broker, without waiting long: it reads the file itself within a second anyway."""
+    import socket, wire
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(0.3)
+    try:
+        s.connect(wire.stream_path())
+        s.sendall(b'{"op":"reload"}\n')
+        s.recv(64)
+    except OSError:
+        pass
+    finally:
+        s.close()
+
+
+def when(text, now):
+    """WHEN → Unix time, or None."""
+    sys.path.insert(0, SCRIPTS)
+    import timers
+    at = timers.when(text, now, MOST_MINUTES)
+    if at is not None:
+        return at
+    try:
+        at = datetime.datetime.fromisoformat(text.strip()).timestamp()
+    except ValueError:
+        return None
+    return at if at > now else None
+
+
+def seconds(text):
+    """90, 90s, 10m, 2h, 1h30m → seconds, or None."""
+    m = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?", text.strip().lower())
+    if not m or not any(m.groups()):
+        return None
+    h, mi, s = (int(x or 0) for x in m.groups())
+    return h * 3600 + mi * 60 + s
+
+
+def condition(text, kind):
+    """'FIELD OP VALUE' (if) or 'TOPIC[@KEY] FIELD OP VALUE' (while) → a condition. VALUE is JSON when it parses as
+    a number, true/false or a list, else text."""
+    words = text.split(None, 3 if kind == "while" else 2)
+    need = 4 if kind == "while" else 3
+    if len(words) == need - 1 and words[-1] == "exists":
+        words.append("true")
+    if len(words) != need:
+        fail(f"rules: --{kind} {text!r}: " + ("'TOPIC[@KEY] FIELD OP VALUE'" if kind == "while" else
+                                               "'FIELD OP VALUE'"), 2)
+    c = {}
+    if kind == "while":
+        topic, _, key = words.pop(0).partition("@")
+        c["topic"] = topic
+        if key:
+            c["key"] = key
+    c["field"], c["op"], raw = words
+    try:
+        c["value"] = json.loads(raw)
+        if isinstance(c["value"], dict):
+            c["value"] = raw
+    except ValueError:
+        c["value"] = raw
+    return c
+
+
+class Act(argparse.Action):
+    """Each action flag adds to one list, in the order given; --body, --to and --args complete the last of theirs."""
+
+    def __call__(self, parser, ns, value, option=None):
+        do = ns.do = ns.do or []
+        kind = option.lstrip("-")
+        if kind in ("body", "to", "args"):
+            owner = {"body": "notify", "to": "claude", "args": "tool"}[kind]
+            last = next((a for a in reversed(do) if a["type"] == owner), None)
+            if last is None:
+                parser.error(f"--{kind} goes after a --{owner}")
+            if kind == "args":
+                try:
+                    value = json.loads(value)
+                except ValueError as e:
+                    parser.error(f"--args: not JSON: {e}")
+            last[kind] = value
+        elif kind == "notify":
+            do.append({"type": "notify", "title": value})
+        elif kind in ("remind", "claude"):
+            do.append({"type": kind, "text": value})
+        elif kind == "run":
+            try:
+                do.append({"type": "run", "argv": shlex.split(value)})
+            except ValueError as e:
+                parser.error(f"--run: {e}")
+        elif kind == "tool":
+            do.append({"type": "tool", "tool": value, "args": {}})
+
+
+def tools_if_needed(rule):
+    if not any(a.get("type") == "tool" for a in rule.get("do", []) + rule.get("on_expire", [])
+               if isinstance(a, dict)):
+        return None
+    sys.path.insert(0, MCP)
+    import registry
+    return registry.all_tools()[0]
+
+
+def describe_cond(c):
+    where = c["topic"] + (f"@{c['key']}" if c.get("key") else "") + " " if "topic" in c else ""
+    return f"{where}{c['field']} {c['op']} {json.dumps(c.get('value'), ensure_ascii=False)}"
+
+
+def describe_act(a):
+    t = a["type"]
+    what = {"notify": a.get("title"), "remind": a.get("text"), "claude": a.get("text"),
+            "run": " ".join(a.get("argv", [])), "tool": a.get("tool", "") + " " +
+            json.dumps(a.get("args", {}), ensure_ascii=False)}[t]
+    return f"{t}: {what}"
+
+
+def describe(r, now=None):
+    """The rule in a few lines, as list and show print it."""
+    now = time.time() if now is None else now
+    head = f"{r['id']}  {r.get('label') or r['on']}"
+    flags = [x for x in ("once" if r.get("once") else "",
+                         "until " + datetime.datetime.fromtimestamp(r["expires"]).strftime("%Y-%m-%d %H:%M")
+                         if r.get("expires") else "", "by Claude" if r.get("by") == "claude" else "") if x]
+    on = r["on"]
+    if on == "clock":
+        days = r.get("days", list(rules_time.DAYS))
+        on = f"clock {r['at']}" + ("" if len(days) == 7 else " on " + ", ".join(days))
+    if r.get("for"):
+        on += f", held for {r['for']} s"
+    lines = [head + (f"  ({', '.join(flags)})" if flags else ""), f"    on {on}"]
+    lines += [f"    if {describe_cond(c)}" for c in r.get("if", [])]
+    lines += [f"    while {describe_cond(c)}" for c in r.get("while", [])]
+    lines += [f"    → {describe_act(a)}" for a in r["do"]]
+    lines += [f"    at expiry → {describe_act(a)}" for a in r.get("on_expire", [])]
+    return "\n".join(lines)
+
+
+def out(obj, as_json, text):
+    print(json.dumps(obj, ensure_ascii=False, indent=2) if as_json else text)
+
+
+def cmd_add(a):
+    now = time.time()
+    if a.rule is not None:
+        raw = sys.stdin.read() if a.rule == "-" else a.rule
+        try:
+            rule = json.loads(raw)
+        except ValueError as e:
+            fail(f"rules add: --rule isn't JSON: {e}", 2)
+        if not isinstance(rule, dict):
+            fail("rules add: --rule is an object", 2)
+    else:
+        if not a.on:
+            fail("rules add: ON, the signal it waits for (mail.new, unlock), or --rule JSON", 2)
+        if not a.do:
+            fail("rules add: what it does: --notify, --remind, --claude, --run or --tool", 2)
+        rule = {"on": a.on, "do": a.do, "if": [condition(c, "if") for c in a.cond],
+                "while": [condition(c, "while") for c in a.during], "once": a.once}
+        if a.label:
+            rule["label"] = a.label
+        if a.at:
+            rule["at"] = a.at
+        if a.days:
+            rule["days"] = [d.strip().lower()[:3] for d in a.days.split(",") if d.strip()]
+        if a.hold:
+            rule["for"] = seconds(a.hold)
+            if not rule["for"]:
+                fail(f"rules add: --for {a.hold!r}: 90s, 10m, 2h", 2)
+        if a.expires:
+            at = when(a.expires, now)
+            if at is None:
+                fail(f"rules add: --expires {a.expires!r}: 90m, 23:00, YYYY-MM-DD HH:MM, still to come", 2)
+            rule["expires"] = int(at)
+        if a.on_expire:
+            rule["on_expire"] = [{"type": "notify", "title": a.on_expire, "body": a.label or a.on}]
+    if a.by:
+        rule["by"] = a.by
+    tools = tools_if_needed(rule)
+    if a.check:
+        r = rules_store.normalise(rule, now)
+        bad = rules_store.problems(r, now, tools)
+        if bad:
+            fail("rules add: " + "; ".join(bad), 2)
+        return out({"rule": r, "ok": True}, a.json, "ok\n" + describe(r, now))
+    r, bad = rules_store.add(rule, tools, now)
+    if r is None:
+        fail("rules add: " + "; ".join(bad), 2)
+    tell_bus()
+    out(r, a.json, describe(r, now))
+
+
+def find(rid):
+    r = next((x for x in rules_store.read() if x["id"] == rid), None)
+    return r or fail(f"rules: no rule {rid} (rules list)")
+
+
+def cmd_list(a):
+    rows = rules_store.removed() if a.removed else rules_store.read()
+    if a.json:
+        return out({"rules": rows}, True, "")
+    print("\n".join(describe(r) + (f"\n    removed: {r.get('why', '')}" if a.removed else "") for r in rows)
+          or ("No removed rules." if a.removed else "No rules."))
+
+
+def cmd_test(a):
+    """Which rules fire for a signal like this, with the bus's states as they are now."""
+    import wire
+    data = {}
+    for kv in a.data:
+        k, sep, v = kv.partition("=")
+        if not sep or not k:
+            fail(f"rules test: {kv!r} isn't KEY=VALUE", 2)
+        data[k] = json.loads(v) if re.fullmatch(r"-?\d+(\.\d+)?|true|false", v) else v
+    msg, why = wire.normalise({"t": a.topic, "data": data, **({"key": a.key} if a.key else {})}, time.time())
+    if msg is None:
+        fail(f"rules test: {why}", 2)
+    states = {}
+    try:
+        from cli import ask_once
+        for m in ask_once({"op": "state", "patterns": ["*"]})["signals"]:
+            states[(m["t"], m.get("key", ""))] = m
+    except SystemExit:
+        print("rules test: the bus isn't running: no states, so no while holds", file=sys.stderr)
+    fired = rules_match.Index(rules_store.read()).fired(msg, lambda t, k="": states.get((t, k)))
+    out({"signal": msg, "fired": fired}, a.json, "\n".join(describe(r) for r in fired) or "None would fire.")
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="nightdrive rules", description="Rules on the signal bus (docs/signals.md)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("add", help="add a rule")
+    p.add_argument("on", nargs="?")
+    p.add_argument("--rule")
+    p.add_argument("--if", dest="cond", action="append", default=[], metavar="'FIELD OP VALUE'")
+    p.add_argument("--while", dest="during", action="append", default=[], metavar="'TOPIC[@KEY] FIELD OP VALUE'")
+    for flag in ("notify", "body", "remind", "claude", "to", "run", "tool", "args"):
+        p.add_argument("--" + flag, action=Act, dest="do", default=None)
+    p.add_argument("--at", metavar="HH:MM")
+    p.add_argument("--days", metavar="mon,fri")
+    p.add_argument("--for", dest="hold", metavar="TIME")
+    p.add_argument("--once", action="store_true")
+    p.add_argument("--expires")
+    p.add_argument("--on-expire")
+    p.add_argument("--label")
+    p.add_argument("--by", choices=rules_store.BY)
+    p.add_argument("--check", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p = sub.add_parser("list", help="the rules")
+    p.add_argument("--removed", action="store_true")
+    p.add_argument("--json", action="store_true")
+    for name in ("show", "remove", "restore"):
+        p = sub.add_parser(name)
+        p.add_argument("id")
+        p.add_argument("--json", action="store_true")
+    p = sub.add_parser("test", help="which rules a signal would fire now")
+    p.add_argument("topic")
+    p.add_argument("data", nargs="*", metavar="KEY=VALUE")
+    p.add_argument("--key")
+    p.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+    if a.cmd == "add":
+        cmd_add(a)
+    elif a.cmd == "list":
+        cmd_list(a)
+    elif a.cmd == "show":
+        r = find(a.id)
+        out(r, a.json, describe(r))
+    elif a.cmd == "remove":
+        gone = rules_store.remove(a.id)
+        if not gone:
+            fail(f"rules: no rule {a.id}")
+        tell_bus()
+        out({"removed": gone}, a.json, "\n".join(f"Removed {r['id']} (rules restore {r['id']})" for r in gone))
+    elif a.cmd == "restore":
+        r, bad = rules_store.restore(a.id)
+        if r is None:
+            fail("rules restore: " + "; ".join(bad))
+        tell_bus()
+        out(r, a.json, describe(r))
+    elif a.cmd == "test":
+        cmd_test(a)

@@ -13,12 +13,14 @@ class Bus:
     def __init__(self):
         self.root = tempfile.mkdtemp(prefix="sig", dir="/tmp")
         self.dir = os.path.join(self.root, "nightdrive")
-        self.env = {**os.environ, "XDG_RUNTIME_DIR": self.root}
+        # HOME too: the rules file is ~/.local/state/nightdrive/rules.json, and the runner starts as a plain child
+        self.env = {**os.environ, "XDG_RUNTIME_DIR": self.root, "HOME": self.root, "NIGHTDRIVE_RULES_DIRECT": "1",
+                    "NIGHTDRIVE_RULES_NOTIFY": "true"}
         self.proc = None
 
     def start(self):
         self.proc = subprocess.Popen([sys.executable, "-I", os.path.join(HERE, "broker.py"), "--dir", self.dir],
-                                     stderr=subprocess.PIPE, text=True)
+                                     stderr=subprocess.PIPE, text=True, env=self.env)
         sock = os.path.join(self.dir, "signals.sock")
         for _ in range(200):
             if os.path.exists(sock) and os.path.exists(os.path.join(self.dir, "emit.sock")):
@@ -63,6 +65,16 @@ class Bus:
         s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
         with s:
             s.sendto(json.dumps(msg).encode(), os.path.join(self.dir, "emit.sock"))
+
+    def rules_file(self):
+        return os.path.join(self.root, ".local/state/nightdrive/rules.json")
+
+    def write_rules(self, rules):
+        """Rules straight into the file, then a reload: what `rules add` does, without its checks."""
+        os.makedirs(os.path.dirname(self.rules_file()), exist_ok=True)
+        with open(self.rules_file(), "w") as f:
+            json.dump({"rules": rules}, f)
+        assert self.ask({"op": "reload"}) == {"ok": True}
 
     def cli(self, *args, **kw):
         return subprocess.run([CLI, *args], env=self.env, capture_output=True, text=True, timeout=10, **kw)

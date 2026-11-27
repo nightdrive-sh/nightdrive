@@ -4,7 +4,8 @@ The bus must never slow the desktop, so each of these is a test, run in CI like 
 
   emit as a process (hypr/scripts/signals emit)      ≤ 10 ms   a script that sends a signal and goes on
   a request as a process, nothing holding it        ≤ 20 ms   a button that asks before it acts
-  a signal against 200 patterns                     ≤ 1 ms    what the rules of phase 2 will cost each signal
+  a signal against 200 patterns                     ≤ 1 ms    watchers' patterns
+  a signal against 200 rules (if and while)         ≤ 1 ms    what the rules cost each signal (#3752)
   the broker passing one signal to 10 watchers      ≤ 1 ms
 
 A process's time is mostly Python starting, and a busy machine (other builds, a CI runner) slows that start by more
@@ -23,6 +24,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
+import rules_match  # noqa: E402
 import wire  # noqa: E402
 from testbus import Bus, CLI  # noqa: E402
 
@@ -94,6 +96,24 @@ class PerfTest(unittest.TestCase):
         per = (time.perf_counter() - t) * 1000 / len(topics)
         print(f"\nmatch, 200 patterns: {per * 1000:.1f} µs a signal", file=sys.stderr)
         self.assertEqual(hits, 500)
+        self.assertLessEqual(per, MATCH_MS)
+
+    def test_match_200_rules(self):
+        cond = [{"field": "from", "op": "contains", "value": "matti"}, {"field": "n", "op": "lt", "value": 5}]
+        during = [{"topic": "place.current", "field": "place", "op": "eq", "value": "home"}]
+        rules = ([{"id": f"a{i}", "on": f"area{i % 50}.thing", "if": cond, "while": during} for i in range(150)] +
+                 [{"id": f"b{i}", "on": f"area{i}.*", "if": cond} for i in range(40)] +
+                 [{"id": f"c{i}", "on": "mail.new", "if": cond, "while": during} for i in range(10)])
+        index = rules_match.Index(rules)
+        state = {"t": "place.current", "data": {"place": "Home"}}
+        current = lambda t, k="": state  # noqa: E731
+        msgs = [{"t": t, "data": {"from": "Matti <m@x>", "n": 3}}
+                for t in ("mail.new", "area3.thing", "area39.deep", "nothing.here")] * 250
+        t = time.perf_counter()
+        hits = sum(len(index.fired(m, current)) for m in msgs)
+        per = (time.perf_counter() - t) * 1000 / len(msgs)
+        print(f"\nmatch, 200 rules: {per * 1000:.1f} µs a signal", file=sys.stderr)
+        self.assertEqual(hits, 250 * (10 + 3 + 1 + 1))
         self.assertLessEqual(per, MATCH_MS)
 
     def test_deliver_to_watchers(self):

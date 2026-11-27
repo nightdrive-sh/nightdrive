@@ -1,0 +1,244 @@
+#!/usr/bin/python3 -I
+"""What a rule does when it fires (Dashboard #3747 › Säännöt, #3752), and the runner that does it.
+
+An action is one of
+  {"type": "notify", "title": "Matti replied", "body": "{subject}", "icon": "lucide:mail", "urgency": "normal"}
+  {"type": "remind", "text": "Take the laundry out", "note": "…"}      the Remind banner (quickshell/RemindToast.qml)
+  {"type": "claude", "text": "Summarise Matti's mail", "to": "SESSION"} a message to a Claude session, or a new one
+                                                                       (schedule_claude.deliver, as schedule sends one)
+  {"type": "run", "argv": ["backup", "--now"]}                         a command, without a shell; the signal is in
+                                                                       NIGHTDRIVE_SIGNAL as JSON
+  {"type": "tool", "tool": "deck_play_album", "args": {…}}             one of Nightdrive's tools for Claude (an
+                                                                       mcp.json's), run as its own command, without
+                                                                       Claude (Jari 27.11., log 7201)
+Text and argv may name the signal's fields, {from}, {device.name}, {@key} (rules_match.field_of): fill() puts the values
+in, never through a shell.
+
+The broker never waits for an action. A rule of notify actions alone, kept nowhere (no once, no expiry), is sent from
+the broker with notify-send; any other is run here, in a unit of its own (systemd-run), so a long command, or one that
+waits for the unlock, outlives a restart of the bus. remind, claude and run wait for the screen to be unlocked, as
+schedule's lines do (nothing runs behind the lock); notify and tool don't (the lights go down as you come in, before
+you have unlocked). A once rule is removed here once its actions have run, and an expired one after its on_expire.
+
+  actions.py      the runner: the job ({rule, signal, why: fired | expired}) in $NIGHTDRIVE_RULE_JOB
+"""
+import json, os, re, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+REPO = os.path.realpath(os.path.join(HERE, "../.."))
+SCRIPTS = os.path.join(REPO, "config/hypr/scripts")
+MCP = os.path.join(REPO, "config/mcp")
+sys.path.insert(0, HERE)
+
+TYPES = {"notify": ({"title"}, {"body", "icon", "urgency"}), "remind": ({"text"}, {"note"}),
+         "claude": ({"text"}, {"to"}), "run": ({"argv"}, set()), "tool": ({"tool"}, {"args"})}
+WAITS_FOR_UNLOCK = ("remind", "claude", "run")
+URGENCY = ("low", "normal", "critical")
+TEXT_MAX = 2000
+ICON = "lucide:zap"
+APP = "Nightdrive"
+UNLOCK_POLL = 3              # s between looks at the lock while an action waits for the unlock
+UNLOCK_MAX = 24 * 3600       # an action that waited this long for the unlock gives up
+# The tests' buses set it to `true`: a test's rule must not put notifications on the desktop it runs on
+NOTIFY_SEND = os.environ.get("NIGHTDRIVE_RULES_NOTIFY") or "notify-send"
+FIELD = re.compile(r"\{(@?[A-Za-z0-9_][A-Za-z0-9_.-]*)\}")
+
+
+def problems(a, tools=None):
+    """What is wrong with one action, as texts. tools (registry's, by name) checks a tool action's arguments."""
+    if not isinstance(a, dict) or a.get("type") not in TYPES:
+        return [f"an action's type is one of {', '.join(TYPES)}"]
+    t = a["type"]
+    needed, optional = TYPES[t]
+    out = [f"{t}: unknown key {k!r}" for k in sorted(set(a) - needed - optional - {"type"})]
+    out += [f"{t} needs {k}" for k in sorted(needed - set(a))]
+    for k in ("title", "body", "text", "note", "to", "icon"):
+        if k in a and (not isinstance(a[k], str) or not a[k].strip() or len(a[k]) > TEXT_MAX):
+            out.append(f"{t}: {k} is text, at most {TEXT_MAX} characters")
+    if a.get("urgency", "normal") not in URGENCY:
+        out.append(f"notify: urgency {' / '.join(URGENCY)}")
+    if t == "run" and not (isinstance(a.get("argv"), list) and a["argv"]
+                           and all(isinstance(x, str) and x for x in a["argv"])):
+        out.append("run: argv is a list of words, the command first (no shell)")
+    if t == "tool":
+        if not isinstance(a.get("args", {}), dict):
+            out.append("tool: args is an object, the tool's arguments")
+        elif tools is not None:
+            out += tool_problems(a, tools)
+    return out
+
+
+def tool_problems(a, tools):
+    import run as mcp_run
+    tool = tools.get(a.get("tool"))
+    if tool is None:
+        return [f"tool: no tool {a.get('tool')!r} (an installed plugin's, as Claude has them)"]
+    if not tool.spec.get("command"):
+        return [f"tool: {tool.name} is the MCP server's own, not a command a rule can run"]
+    try:
+        mcp_run.check(tool, a.get("args", {}))
+        mcp_run.prepare(tool, a.get("args", {}))
+    except mcp_run.ToolError as e:
+        return [f"tool: {e}"]
+    return []
+
+
+def fill(text, msg):
+    """text with each {field} replaced by the signal's value: text as it is, others as JSON; a missing one empty."""
+    import rules_match
+
+    def one(m):
+        v = rules_match.field_of(msg, m.group(1))
+        if v is rules_match.MISSING or v is None:
+            return ""
+        return v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
+    return FIELD.sub(one, text) if "{" in text else text
+
+
+def filled(a, msg):
+    """The action with the signal's fields in its text, argv and string arguments."""
+    out = dict(a)
+    for k in ("title", "body", "text", "note"):
+        if k in out:
+            out[k] = fill(out[k], msg)
+    if "argv" in out:
+        out["argv"] = [fill(x, msg) for x in out["argv"]]
+    if isinstance(out.get("args"), dict):
+        out["args"] = {k: fill(v, msg) if isinstance(v, str) else v for k, v in out["args"].items()}
+    return out
+
+
+def notify_argv(title, body="", icon=None, urgency="normal", pinned=False):
+    """notify-send for a rule's notification. x-nightdrive-src marks it as the bus's own, so it never comes back
+    as a notification.received signal (#3769): no loop."""
+    argv = [NOTIFY_SEND, "-a", APP, "-i", icon or ICON, "-u", urgency, "-h", "string:x-nightdrive-src:signals"]
+    if pinned:
+        argv += ["-h", "boolean:x-nightdrive-pin:true"]
+    return argv + ["--", title, body]
+
+
+def broker_may_send(rule):
+    """Whether the broker sends this rule's actions itself (notify-send, no runner): notify alone, nothing to keep."""
+    return all(a["type"] == "notify" for a in rule["do"]) and not rule.get("once") and "expires" not in rule
+
+
+# --- the runner ------------------------------------------------------------------------------------------------------
+
+def log(text):
+    print(text, flush=True)          # the unit's journal
+
+
+def screen_locked():
+    sys.path.insert(0, SCRIPTS)
+    import events
+    return events.screen_locked()
+
+
+def wait_for_unlock():
+    """True once the screen is unlocked (at once when it is), False when UNLOCK_MAX passed first."""
+    end = time.monotonic() + UNLOCK_MAX
+    while screen_locked():
+        if time.monotonic() > end:
+            return False
+        time.sleep(UNLOCK_POLL)
+    return True
+
+
+def remind(a, rule):
+    rid = "rule-" + rule["id"]
+    try:
+        p = subprocess.run(["qs", "ipc", "call", "remind", "ring", rid, a["text"], a.get("note", rule.get("label", ""))],
+                           capture_output=True, text=True, timeout=10)
+        if p.stdout.strip() == "ok":
+            return
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    subprocess.run(notify_argv(a["text"], a.get("note", ""), "lucide:alarm-clock", pinned=True), capture_output=True)
+
+
+def claude(a):
+    sys.path.insert(0, SCRIPTS)
+    import schedule_claude
+    code, out = schedule_claude.deliver(a.get("to"), a["text"])
+    if code != 0:
+        raise RuntimeError(out or f"exit {code}")
+    log(out)
+
+
+def run_argv(a, msg):
+    env = {**os.environ, "NIGHTDRIVE_SIGNAL": json.dumps(msg, ensure_ascii=False)}
+    local = os.path.expanduser("~/.local/bin")
+    if local not in env.get("PATH", "").split(":"):
+        env["PATH"] = local + ":" + env.get("PATH", "/usr/bin:/bin")
+    p = subprocess.run(a["argv"], env=env, cwd=os.path.expanduser("~"), stdin=subprocess.DEVNULL,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    if p.stdout:
+        log(p.stdout.rstrip())
+    if p.returncode != 0:
+        raise RuntimeError(f"{a['argv'][0]} exited with {p.returncode}: " + p.stdout.strip()[-300:])
+
+
+def tool(a, rule):
+    """A tool as the MCP server would run it, with its area's choices in Access, but without Claude or a card: the
+    rule was allowed as a whole when it was made. One made by Claude stops working when its area is No for Claude."""
+    sys.path.insert(0, MCP)
+    import access, registry, run as mcp_run
+    tools, _ = registry.all_tools()
+    t = tools.get(a["tool"])
+    if t is None:
+        raise RuntimeError(f"no tool {a['tool']} (its plugin removed or off?)")
+    rules = access.load()
+    if rule.get("by") == "claude" and rules.decide(t.cls, t.area, t.right) == "no":
+        raise RuntimeError(f"{t.name}: Access no longer lets Claude use {t.area}")
+    t.keep(rules.options(t.area))
+    t.options_from = {x: rules.options(x) for x in t.spec.get("options_from", [])}
+    args = a.get("args", {})
+    mcp_run.check(t, args)
+    answer = mcp_run.run(t, args)
+    log(f"{t.name}: " + json.dumps(answer, ensure_ascii=False)[:300])
+
+
+def perform(a, rule, msg):
+    t = a["type"]
+    if t == "notify":
+        subprocess.run(notify_argv(a["title"], a.get("body", ""), a.get("icon"), a.get("urgency", "normal")),
+                       capture_output=True)
+    elif t == "remind":
+        remind(a, rule)
+    elif t == "claude":
+        claude(a)
+    elif t == "run":
+        run_argv(a, msg)
+    elif t == "tool":
+        tool(a, rule)
+
+
+def main():
+    import rules_store
+    job = json.loads(os.environ.get("NIGHTDRIVE_RULE_JOB", "{}"))
+    rule, msg, why = job["rule"], job.get("signal", {}), job.get("why", "fired")
+    label = rule.get("label") or rule["on"]
+    todo = rule.get("on_expire", []) if why == "expired" else rule["do"]
+    failed = []
+    for a in todo:
+        a = filled(a, msg)
+        if a["type"] in WAITS_FOR_UNLOCK and not wait_for_unlock():
+            failed.append(f"{a['type']}: the screen stayed locked")
+            continue
+        try:
+            perform(a, rule, msg)
+            log(f"rule {rule['id']} ({label}): {a['type']} done")
+        except Exception as e:      # one action's failure doesn't stop the rest
+            failed.append(f"{a['type']}: {e}")
+            log(f"rule {rule['id']} ({label}): {a['type']} failed: {e}")
+    if rule.get("once") or why == "expired":
+        rules_store.remove(rule["id"], why=why)
+    if failed:
+        subprocess.run(notify_argv("A rule failed: " + label, "\n".join(failed)[:TEXT_MAX] +
+                                   f"\njournalctl --user -u 'nightdrive-rule-{rule['id']}*'", "lucide:zap-off",
+                                   pinned=True), capture_output=True)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

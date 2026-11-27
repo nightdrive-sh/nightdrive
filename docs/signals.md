@@ -1,8 +1,8 @@
 # Signals
 
 Nightdrive's events go into one stream, the signal bus: the computer is about to sleep, mail came, a session waits for
-you, a download finished. You can follow it in a terminal, your scripts can send to it, and rules and Claude will act
-on it ("before I put the computer to sleep, remind me to…"). For now the bus and its commands are here, and nothing
+you, a download finished. You can follow it in a terminal, your scripts can send to it, and rules act on it: "when
+Matti replies, tell me", "when the computer is unlocked at home, play music quietly and dim the living room". Nothing
 sends to it yet but you: the desktop's own signals come in the next steps.
 
 ```sh
@@ -39,6 +39,39 @@ One JSON line: `{"v":1,"t":"mail.new","kind":"event","id":"a1b2c3d4","ts":176424
 
 A signal may have a `key`: which one of many it is about (the display `DP-1`, a sound output, a VM). The bus keeps a
 state's latest value per key, so two displays don't overwrite each other, and `watch` shows it in brackets.
+
+## Rules
+
+A rule waits for a signal and does something when it comes, without Claude: Nightdrive runs it. You can write one
+with `nightdrive rules add`, but the easy way is to ask Claude in a sentence; it knows the signals and makes the rule.
+
+```sh
+nightdrive rules add mail.new --if 'from contains matti' --notify 'Matti replied' --body '{subject}'
+nightdrive rules add unlock --while 'place.current place eq home' --once --expires 23:00 \
+  --tool deck_control --args '{"action": "play"}' --tool home_assistant_brightness \
+  --args '{"entity": "light.living_room", "brightness": 25}'
+nightdrive rules add clock --at 18:00 --days sun --remind 'Bins out tomorrow'
+nightdrive rules add session.status --while 'session.status status eq waiting' --for 10m --notify 'A session waits'
+```
+
+| Part | |
+| --- | --- |
+| `ON` | The signal's topic (`mail.new`) or a pattern (`mail.*`). `clock` with `--at HH:MM` and `--days mon,fri` is a time of day that comes again; one the computer slept over comes as it wakes, if less than an hour late |
+| `--if 'FIELD OP VALUE'` | A field of the signal: `from`, `device.name`, or `@key`, `@src`. Ops: `eq`, `ne`, `contains`, `glob`, `in` (a JSON list), `lt`, `le`, `gt`, `ge`, `exists`. Text compares without case |
+| `--while 'TOPIC[@KEY] FIELD OP VALUE'` | A state that must hold when the signal comes (`place.current place eq home`). One the bus hasn't seen since it started doesn't hold |
+| `--for TIME` | Fires once its conditions have held that long (`90s`, `10m`, `2h`) |
+| `--notify TITLE [--body TEXT]` | A notification. `{field}` in any text is the signal's value |
+| `--remind TEXT` | The Remind banner |
+| `--claude TEXT [--to SESSION]` | A message to a Claude session, or a new one, as `nightdrive schedule` sends one |
+| `--run 'COMMAND ARGS'` | A command, without a shell; the signal is in `$NIGHTDRIVE_SIGNAL` as JSON |
+| `--tool NAME [--args JSON]` | One of Nightdrive's tools for Claude by its name (`deck_control`, `home_assistant_brightness`, `sound_volume`…), run as its own command, without Claude. Its arguments are checked when the rule is added |
+| `--once`, `--expires WHEN`, `--on-expire TEXT` | Fires once; is removed at WHEN (`2h`, `23:00`, `2026-12-24 18:00`), with a notification if you give one |
+
+Actions run in the order given. `--remind`, `--claude` and `--run` wait for the screen to be unlocked;
+notifications and tools don't. A rule fires at most 10 times at once and 10 a minute after. Each firing passes the bus
+as `rule.fired`, and a failed action leaves a notification. `rules list`, `show ID`, `remove ID` (then `restore ID`)
+and `rules test TOPIC key=value` (which rules would fire now) look after them; `--json` everywhere. The rules are kept
+in `~/.local/state/nightdrive/rules.json`; `rules add --rule JSON` takes one whole, in the form `list --json` shows.
 
 ## Limits and privacy
 

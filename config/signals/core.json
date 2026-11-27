@@ -541,6 +541,22 @@
       "source": "timers.py (#3762)"
     },
     {
+      "name": "rule.fired",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A rule fired: which rule, and the signal that fired it (topic clock for a time of day). `signals watch rule.fired` shows what your rules do.",
+      "data": {
+        "rule": "the rule's id (nightdrive rules show ID)",
+        "label": "its label",
+        "signal": "the id of the signal that fired it",
+        "topic": "that signal's topic"
+      },
+      "examples": [
+        "which of my rules went off today?"
+      ],
+      "source": "the bus's rules (config/signals/rules_engine.py)"
+    },
+    {
       "name": "user.*",
       "kind": "event",
       "area": "signals",

@@ -10,7 +10,7 @@ wait. The sockets (wire.py) and what goes over the stream, one JSON command per 
   {"op": "recent", "n": 50, "patterns": […]}  one line back: {"ok": true, "signals": [oldest … newest]}
   {"op": "state", "patterns": […]}            one line back: {"ok": true, "signals": [each state topic's latest]}
   {"op": "request", "msg": {…}}               request.py: the answer, and the request passes as a signal too
-  {"op": "reload"}                            the catalogue read again (a plugin installed); {"ok": true}
+  {"op": "reload"}                            the catalogue and the rules read again; {"ok": true}
 A bad line gets {"ok": false, "error": …} and the connection stays.
 
 Limits, so a broken source can't slow the desktop (limits.py): an event topic passes at most FLOOD_RATE a second and
@@ -26,6 +26,7 @@ import catalog  # noqa: E402
 from history import History  # noqa: E402
 from limits import Coalesce, Flood, FLOOD_RATE, log  # noqa: E402,F401  (FLOOD_RATE: the tests read it here)
 from request import Requests  # noqa: E402
+from rules_engine import Engine  # noqa: E402
 
 MAX_OUT = 1024 * 1024    # bytes queued for one slow watcher before it is dropped
 
@@ -50,6 +51,7 @@ class Broker:
         self.flood = Flood()
         self.coalesce = Coalesce(self.flood)
         self.load_catalogue()
+        self.rules = Engine(self.deliver, self.history.current, log)     # rules_engine.py: the rules (#3752)
         self.requests = Requests()
         self.clients = {}
         self.running = True
@@ -119,6 +121,7 @@ class Broker:
             if due is not None:
                 for msg in self.coalesce.due(time.monotonic()):
                     self.deliver(msg)
+            self.rules.tick()
         self.close()
 
     def accept(self, server, mask):
@@ -228,6 +231,7 @@ class Broker:
             self.request(c, cmd.get("msg"))
         elif op == "reload":
             self.load_catalogue()
+            self.rules.reload()
             self.send(c, dumps({"ok": True}))
         else:
             self.send(c, dumps({"ok": False, "error": f"unknown op {op!r}"}))
@@ -263,12 +267,16 @@ class Broker:
         return True
 
     def deliver(self, msg):
+        """A signal accepted: to the history, the watchers and the rules. The rules' own (rule.fired) come back here."""
+        if "v" not in msg:
+            msg, _ = wire.normalise(msg, time.time())
         self.history.add(msg)
         line = None
         for c in list(self.clients.values()):
             if c.watch is not None and c.watch(msg["t"]):
                 line = line or dumps(msg)
                 self.send(c, line)
+        self.rules.on_signal(msg)
 
     def request(self, c, raw):
         msg, why = wire.normalise(raw, time.time())
