@@ -14,6 +14,7 @@ Item {
     readonly property var parents: ({ install: "system", screenshot: "tools" })
 
     function shot(mode) { return ["bash", "-c", "sleep 0.4; \"$HOME/.config/hypr/scripts/screenshot\" \"$1\"", "_", mode] }
+    function power(action) { return [Quickshell.env("HOME") + "/.config/hypr/scripts/power", action, "--by", "launcher"] }
     // Passwords only with 1Password; the plugins' level files add their own (rootItems: Deck's Music)
     readonly property var rootItems: lv.ask.rootRows().concat([
         { kind: "nav", name: "Apps", glyph: "layout-grid", target: "apps" },
@@ -73,11 +74,12 @@ Item {
             { kind: "nav", name: "Plugins", glyph: "puzzle", target: "plugins", summary: "desktop features" }
         ],
         power: [
-            { kind: "action", name: "Lock", glyph: "lock", cmd: ["loginctl", "lock-session"] },
-            { kind: "action", name: "Sleep", glyph: "moon", cmd: ["systemctl", "suspend"] },
-            { kind: "action", name: "Log out", glyph: "log-out", cmd: [Quickshell.env("HOME") + "/.config/hypr/scripts/session-end", "logout"] },
-            { kind: "action", name: "Restart", glyph: "rotate-cw", confirm: true, cmd: [Quickshell.env("HOME") + "/.config/hypr/scripts/session-end", "reboot"] },
-            { kind: "action", name: "Shut down", glyph: "power", confirm: true, cmd: [Quickshell.env("HOME") + "/.config/hypr/scripts/session-end", "poweroff"] }
+            // Through the signal bus (hypr/scripts/power, #3753): a rule may hold one; with none it happens at once
+            { kind: "action", name: "Lock", glyph: "lock", cmd: power("lock") },
+            { kind: "action", name: "Sleep", glyph: "moon", cmd: power("sleep") },
+            { kind: "action", name: "Log out", glyph: "log-out", cmd: power("logout") },
+            { kind: "action", name: "Restart", glyph: "rotate-cw", confirm: true, cmd: power("restart") },
+            { kind: "action", name: "Shut down", glyph: "power", confirm: true, cmd: power("shutdown") }
         ]
     })
     readonly property var installAliases: ({ "Software": "package dnf rpm flatpak flathub app apps program store",

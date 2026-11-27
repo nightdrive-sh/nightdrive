@@ -27,7 +27,7 @@ _typing = threading.Lock()
 
 # The actions a slot can be without writing a command: id → (label, icon, argv)
 PRESETS = {
-    "lock": ("Lock", "lock", ["loginctl", "lock-session"]),
+    "lock": ("Lock", "lock", [f"{SCRIPTS}/power", "lock", "--by", "companion"]),   # a rule may hold it (#3753)
     "mic": ("Mute mic", "mic-off", ["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"]),
     "dnd": ("Do not disturb", "bell-off", [f"{SCRIPTS}/dnd"]),
     "play": ("Play / pause", "play", [f"{SCRIPTS}/media", "play"]),

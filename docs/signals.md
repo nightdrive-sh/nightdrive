@@ -2,8 +2,10 @@
 
 Nightdrive's events go into one stream, the signal bus: the computer is about to sleep, mail came, a session waits for
 you, a download finished. You can follow it in a terminal, your scripts can send to it, and rules act on it: "when
-Matti replies, tell me", "when the computer is unlocked at home, play music quietly and dim the living room". Nothing
-sends to it yet but you: the desktop's own signals come in the next steps.
+Matti replies, tell me", "when the computer is unlocked at home, play music quietly and dim the living room", "before
+I put the computer to sleep, remind me to put the phone on the charger". So far the desktop sends sleep and wake, lock
+and unlock, the lid, whether you are at the computer, and Sleep, Lock, Log out, Restart and Shut down as requests;
+mail, devices and the rest come in the next steps.
 
 ```sh
 nightdrive signals watch                 # every signal from now on, as it comes (Ctrl+C stops)
@@ -20,6 +22,8 @@ nightdrive signals emit user.hello name=Matti count:=3
 | `signals recent [-n N] [PATTERN…] [--json]` | The last N (50) the bus remembers |
 | `signals state [PATTERN…] [--json]` | Each state's latest value |
 | `signals list [PATTERN…] [--json]` | The catalogue: every signal Nightdrive sends, what it means and its data |
+| `signals held [--json]`, `signals decide ID go\|cancel` | The requests a rule holds now, and the answer its card would give |
+| `power sleep\|lock\|logout\|restart\|shutdown` | Does it, as the Power dialog does, asking the rules first (below). `--by WHO` says what asked (a rule can check it), `--dry-run` only asks and prints the answer, `--json` |
 
 Your own scripts use `user.*` topics: `user.backup-done`, `user.build.failed`. A topic is lower case words joined by
 dots (letters, digits, `-` and `_`).
@@ -32,10 +36,11 @@ One JSON line: `{"v":1,"t":"mail.new","kind":"event","id":"a1b2c3d4","ts":176424
 - **event**: something happened (`wake`, `mail.new`).
 - **state**: a value that holds until the next one (`power.ac`, `dnd`, `place.current`). The bus keeps each one's
   latest, so `signals state` tells how things stand without waiting for a change.
-- **request**: an action asked for that a rule may hold or cancel before it happens (`sleep.request`). `signals emit
-  sleep.request` prints the answer, `go` (exit 0) or `cancel` (exit 1), and only asks: it doesn't sleep. With no
-  bus, or no answer in 300 ms, the answer is go, so the bus can never keep a button from working. Until rules come,
-  every request goes at once.
+- **request**: an action asked for that a rule may hold or cancel before it happens (`sleep.request`). The Power
+  dialog, the launcher's Power, ⌘⌃L, the companion's Lock and `nightdrive power` ask first, then do it themselves on
+  `go`. With no rule that takes ~10 ms; with no bus, or no answer in 300 ms, the answer is go, so the bus can never
+  keep a button from working. `signals emit sleep.request` only asks and prints the answer, `go` (exit 0) or `cancel`
+  (exit 1).
 
 A signal may have a `key`: which one of many it is about (the display `DP-1`, a sound output, a VM). The bus keeps a
 state's latest value per key, so two displays don't overwrite each other, and `watch` shows it in brackets.
@@ -66,13 +71,20 @@ nightdrive rules add session.status --while 'session.status status eq waiting' -
 | `--run 'COMMAND ARGS'` | A command, without a shell; the signal is in `$NIGHTDRIVE_SIGNAL` as JSON |
 | `--tool NAME [--args JSON]` | One of Nightdrive's tools for Claude by its name (`deck_control`, `home_assistant_brightness`, `sound_volume`…), run as its own command, without Claude. Its arguments are checked when the rule is added |
 | `--once`, `--expires WHEN`, `--on-expire TEXT` | Fires once; is removed at WHEN (`2h`, `23:00`, `2026-12-24 18:00`), with a notification if you give one |
-| `--instead` | Nightdrive's own notification for that signal doesn't show when this rule fires (below) |
+| `--hold TEXT` | On a request only: before it happens, a card on the main display shows TEXT with Cancel and the action (Sleep, Lock…); Enter goes on, Esc cancels, and after a minute it goes on by itself |
+| `--instead` | Nightdrive's own notification for that signal doesn't show when this rule fires (below). On a request, the request doesn't happen and the rule's actions do |
 
 Actions run in the order given. `--remind`, `--claude` and `--run` wait for the screen to be unlocked;
 notifications and tools don't. A rule fires at most 10 times at once and 10 a minute after. Each firing passes the bus
 as `rule.fired`, and a failed action leaves a notification. `rules list`, `show ID`, `remove ID` (then `restore ID`)
 and `rules test TOPIC key=value` (which rules would fire now) look after them; `--json` everywhere. The rules are kept
 in `~/.local/state/nightdrive/rules.json`; `rules add --rule JSON` takes one whole, in the form `list --json` shows.
+
+"Before I put the computer to sleep, remind me…" is a hold on `sleep.request`: `nightdrive rules add sleep.request
+--hold 'Phone on the charger'`. Closing the lid or an idle sleep asks nothing, as logind sleeps at once: then the text
+comes as a reminder banner after waking, once you have unlocked. With the top bar not running there is no card, so the
+request goes and the text comes as a reminder. A rule on `sleep.before` (the computer is about to sleep, for whatever
+reason) gets a moment, under a second, to start before the sleep; with none the sleep waits for nothing.
 
 Nightdrive's own notifications about things that happen are rules too, the default ones: `rules list` shows them
 after yours, as `default:TOPIC`. `rules mute default:mail.new` turns one off (`unmute` back on), and a rule of your
@@ -91,7 +103,7 @@ in `$XDG_RUNTIME_DIR/nightdrive/` are yours only.
 ## For plugins and scripts
 
 A plugin describes the signals it sends in `signals.json` beside its `mcp.json`, and they join the catalogue (core:
-`config/signals/core.json`):
+`config/signals/*.json`):
 
 ```json
 {"signals": [{"name": "localsend.received", "kind": "event", "area": "apps-files",
@@ -112,5 +124,6 @@ once a period. `nightdrive plugin check` checks the file.
 
 A sender inside Nightdrive calls `~/.config/hypr/scripts/signals emit …`, or sends a datagram itself to
 `$XDG_RUNTIME_DIR/nightdrive/emit.sock` (one JSON signal; missing fields are filled in). The stream socket
-`signals.sock` takes one JSON command a line, `{"op": "emit" | "watch" | "recent" | "state" | "request", …}`
+`signals.sock` takes one JSON command a line, `{"op": "emit" | "watch" | "recent" | "state" | "request" | "decide" |
+"held", …}`
 (`config/signals/broker.py` has the details).

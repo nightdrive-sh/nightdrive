@@ -6,10 +6,13 @@
 nightdrive-signals.service runs it in the session. One thread, a selectors loop: nothing a client does can make it
 wait. The sockets (wire.py) and what goes over the stream, one JSON command per line:
   {"op": "emit", "msg": {…}}                  a signal, as a datagram on emit.sock carries one; no reply
-  {"op": "watch", "patterns": ["mail.*"]}     from now on, every signal that matches, one line each
+  {"op": "watch", "patterns": ["mail.*"]}     from now on, every signal that matches, one line each; "shows":
+                                              ["hold"] marks a client that shows the hold card (holds.py)
   {"op": "recent", "n": 50, "patterns": […]}  one line back: {"ok": true, "signals": [oldest … newest]}
   {"op": "state", "patterns": […]}            one line back: {"ok": true, "signals": [each state topic's latest]}
   {"op": "request", "msg": {…}}               request.py: the answer, and the request passes as a signal too
+  {"op": "decide", "id": …, "answer": "go"}   a held request's choice (the card's, or `signals decide`); {"ok": …}
+  {"op": "held"}                              {"ok": true, "held": [the requests held now]}: a card catching up
   {"op": "reload"}                            the catalogue and the rules read again; {"ok": true}
 A bad line gets {"ok": false, "error": …} and the connection stays.
 
@@ -25,7 +28,7 @@ import wire  # noqa: E402
 import catalog  # noqa: E402
 from history import History  # noqa: E402
 from limits import Coalesce, Flood, FLOOD_RATE, log  # noqa: E402,F401  (FLOOD_RATE: the tests read it here)
-from request import Requests  # noqa: E402
+from holds import Holds  # noqa: E402
 from rules_engine import Engine  # noqa: E402
 
 MAX_OUT = 1024 * 1024    # bytes queued for one slow watcher before it is dropped
@@ -41,6 +44,7 @@ class Client:
         self.inbuf = b""
         self.out = bytearray()
         self.watch = None       # a matcher once it watches
+        self.shows = ()         # the cards it shows: ("hold",) for Quickshell's HoldCard
 
 
 class Broker:
@@ -53,8 +57,9 @@ class Broker:
         self.load_catalogue()
         self.rules = Engine(self.deliver, self.history.current, log)     # rules_engine.py: the rules (#3752)
         self.rules.set_catalogue(self.entries)                           # and the default ones (#3776)
-        self.requests = Requests()
         self.clients = {}
+        self.holds = Holds(self.rules, self.deliver, lambda c, obj: self.send(c, dumps(obj)),
+                           lambda: any("hold" in c.shows for c in self.clients.values()), log)
         self.running = True
 
     def load_catalogue(self):
@@ -124,6 +129,7 @@ class Broker:
                 for msg in self.coalesce.due(time.monotonic()):
                     self.deliver(msg)
             self.rules.tick()
+            self.holds.tick()
         self.close()
 
     def accept(self, server, mask):
@@ -137,7 +143,8 @@ class Broker:
         return c
 
     def drop(self, c):
-        self.clients.pop(c.sock, None)
+        if self.clients.pop(c.sock, None) is not None:
+            self.holds.gone(c)
         try:
             self.sel.unregister(c.sock)
         except (KeyError, ValueError):
@@ -223,6 +230,8 @@ class Broker:
             self.publish(cmd.get("msg"), reply=c)
         elif op == "watch":
             c.watch = wire.matcher(pats)
+            shows = cmd.get("shows") or ()
+            c.shows = tuple(x for x in shows if isinstance(x, str)) if isinstance(shows, list) else ()
         elif op == "recent":
             n = cmd.get("n", 50)
             n = n if isinstance(n, int) and n > 0 else 50
@@ -231,6 +240,11 @@ class Broker:
             self.send(c, dumps({"ok": True, "signals": self.history.state(wire.matcher(pats))}))
         elif op == "request":
             self.request(c, cmd.get("msg"))
+        elif op == "decide":
+            why = self.holds.decide_op(cmd.get("id"), cmd.get("answer"), cmd.get("by") or "card")
+            self.send(c, dumps({"ok": True} if why is None else {"ok": False, "error": why}))
+        elif op == "held":
+            self.send(c, dumps({"ok": True, "held": self.holds.pending()}))
         elif op == "reload":
             self.load_catalogue()
             self.rules.set_catalogue(self.entries)
@@ -270,7 +284,8 @@ class Broker:
         return True
 
     def deliver(self, msg):
-        """A signal accepted: to the history, the watchers and the rules. The rules' own (rule.fired) come back here."""
+        """A signal accepted: to the history, the watchers and the rules → the rules it fired. The rules' own
+        (rule.fired) and the holds' (request.held) come back here."""
         if "v" not in msg:
             msg, _ = wire.normalise(msg, time.time())
         self.history.add(msg)
@@ -279,7 +294,9 @@ class Broker:
             if c.watch is not None and c.watch(msg["t"]):
                 line = line or dumps(msg)
                 self.send(c, line)
-        self.rules.on_signal(msg)
+        fired = self.rules.on_signal(msg)
+        self.holds.on_signal(msg)
+        return fired
 
     def request(self, c, raw):
         msg, why = wire.normalise(raw, time.time())
@@ -289,8 +306,8 @@ class Broker:
             # The caller goes ahead anyway (request.py): say why, so its log shows a broken source
             self.send(c, dumps({"answer": "go", "error": why}))
             return
-        self.deliver(msg)
-        answer, extra = self.requests.decide(msg)
+        fired = self.deliver(msg)
+        answer, extra = self.holds.decide(msg, fired, c)
         self.send(c, dumps({"answer": answer, "id": msg["id"], **extra}))
 
 

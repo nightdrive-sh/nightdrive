@@ -18,6 +18,10 @@ hypr/scripts/signals runs it: a module, so Python keeps it compiled (a script is
   signals list [PATTERN…] [--json]
         the catalogue (catalog.py): every signal Nightdrive sends. --json: {signals: [{name, kind, area, summary,
         data, examples, source, owner}], problems: […]}
+  signals held [--json]
+        the requests a rule holds now, each waiting for its card's Continue or Cancel (holds.py)
+  signals decide ID go|cancel [--json]
+        answers a held request as its card would: go (it happens) or cancel
 
 `-IS` and the emit path's few imports keep a sent signal ≤ 10 ms as a process (signals_perf_test.py); the other
 commands import what they like.
@@ -230,6 +234,20 @@ def listing(pats, as_json):
         print(f"problem: {p}", file=sys.stderr)
 
 
+def held(a):
+    """signals held / decide: the held requests, and the card's answer from a terminal."""
+    import json
+    if a.cmd == "held":
+        rows = ask_once({"op": "held"})["held"]
+        if a.json:
+            return print(json.dumps({"held": rows}, ensure_ascii=False, indent=2))
+        for h in rows:
+            print(f"{h['id']}  {h['topic']}  {h['seconds']} s left: {h['text']}")
+        return None if rows else print("Nothing is held.")
+    ask_once({"op": "decide", "id": a.id, "answer": a.answer, "by": "command"})
+    print(json.dumps({"id": a.id, "answer": a.answer}) if a.json else f"{a.id}: {a.answer}")
+
+
 def main():
     argv = sys.argv[1:]
     if argv[:1] == ["emit"]:
@@ -246,7 +264,15 @@ def main():
         p.add_argument("--json", action="store_true")
         if name == "recent":
             p.add_argument("-n", type=int, default=50)
+    p = sub.add_parser("held", help="the requests held now")
+    p.add_argument("--json", action="store_true")
+    p = sub.add_parser("decide", help="answer a held request: decide ID go|cancel")
+    p.add_argument("id")
+    p.add_argument("answer", choices=("go", "cancel"))
+    p.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
+    if a.cmd in ("held", "decide"):
+        return held(a)
     pats = patterns_of(a.patterns)
     try:
         if a.cmd == "watch":

@@ -7,7 +7,9 @@ Dashboard #3752). hypr/scripts/rules runs it.
         --for: it fires once its conditions have held that long (90s, 10m, 2h; rules_time.py).
         --instead: when it fires, the default notification for that signal doesn't (rules list shows them).
         ACTION, one or more, in order: --notify TITLE [--body TEXT], --remind TEXT, --claude TEXT [--to SESSION],
-        --run 'COMMAND ARGS' (split as a shell would, run without one), --tool NAME [--args JSON].
+        --run 'COMMAND ARGS' (split as a shell would, run without one), --tool NAME [--args JSON], and on a request
+        (sleep.request…) --hold TEXT: its card with Continue / Cancel before it happens (holds.py). --instead on a
+        request: it doesn't happen, the rule's actions do.
         WHEN: minutes (90m, 2h), a time of day (23:00: the next one), YYYY-MM-DD HH:MM, @UNIX. --on-expire: a
         notification then. --check: only checks it and prints it. --json: the rule as kept
   rules add --rule JSON|- [--check] [--json]
@@ -125,7 +127,7 @@ class Act(argparse.Action):
             last[kind] = value
         elif kind == "notify":
             do.append({"type": "notify", "title": value})
-        elif kind in ("remind", "claude"):
+        elif kind in ("remind", "claude", "hold"):
             do.append({"type": kind, "text": value})
         elif kind == "run":
             try:
@@ -152,7 +154,7 @@ def describe_cond(c):
 
 def describe_act(a):
     t = a["type"]
-    what = {"notify": a.get("title"), "remind": a.get("text"), "claude": a.get("text"),
+    what = {"notify": a.get("title"), "remind": a.get("text"), "claude": a.get("text"), "hold": a.get("text"),
             "run": " ".join(a.get("argv", [])), "tool": a.get("tool", "") + " " +
             json.dumps(a.get("args", {}), ensure_ascii=False)}[t]
     return f"{t}: {what}"
@@ -197,7 +199,7 @@ def cmd_add(a):
         if not a.on:
             fail("rules add: ON, the signal it waits for (mail.new, unlock), or --rule JSON", 2)
         if not a.do:
-            fail("rules add: what it does: --notify, --remind, --claude, --run or --tool", 2)
+            fail("rules add: what it does: --notify, --remind, --claude, --run, --tool or --hold", 2)
         rule = {"on": a.on, "do": a.do, "if": [condition(c, "if") for c in a.cond],
                 "while": [condition(c, "while") for c in a.during], "once": a.once}
         if a.instead:
@@ -208,10 +210,10 @@ def cmd_add(a):
             rule["at"] = a.at
         if a.days:
             rule["days"] = [d.strip().lower()[:3] for d in a.days.split(",") if d.strip()]
-        if a.hold:
-            rule["for"] = seconds(a.hold)
+        if a.duration:
+            rule["for"] = seconds(a.duration)
             if not rule["for"]:
-                fail(f"rules add: --for {a.hold!r}: 90s, 10m, 2h", 2)
+                fail(f"rules add: --for {a.duration!r}: 90s, 10m, 2h", 2)
         if a.expires:
             at = when(a.expires, now)
             if at is None:
@@ -305,11 +307,11 @@ def main():
     p.add_argument("--rule")
     p.add_argument("--if", dest="cond", action="append", default=[], metavar="'FIELD OP VALUE'")
     p.add_argument("--while", dest="during", action="append", default=[], metavar="'TOPIC[@KEY] FIELD OP VALUE'")
-    for flag in ("notify", "body", "remind", "claude", "to", "run", "tool", "args"):
+    for flag in ("notify", "body", "remind", "claude", "to", "run", "tool", "args", "hold"):
         p.add_argument("--" + flag, action=Act, dest="do", default=None)
     p.add_argument("--at", metavar="HH:MM")
     p.add_argument("--days", metavar="mon,fri")
-    p.add_argument("--for", dest="hold", metavar="TIME")
+    p.add_argument("--for", dest="duration", metavar="TIME")
     p.add_argument("--once", action="store_true")
     p.add_argument("--instead", action="store_true")
     p.add_argument("--expires")

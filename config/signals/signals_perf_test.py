@@ -4,6 +4,7 @@ The bus must never slow the desktop, so each of these is a test, run in CI like 
 
   emit as a process (hypr/scripts/signals emit)      ≤ 10 ms   a script that sends a signal and goes on
   a request as a process, nothing holding it        ≤ 20 ms   a button that asks before it acts
+  nightdrive power sleep, nothing holding it        ≤ 20 ms   the Sleep button, before suspend (#3753)
   a signal against 200 patterns                     ≤ 1 ms    watchers' patterns
   a signal against 200 rules (if and while)         ≤ 1 ms    what the rules cost each signal (#3752)
   the broker passing one signal to 10 watchers      ≤ 1 ms
@@ -27,6 +28,8 @@ sys.dont_write_bytecode = True
 import rules_match  # noqa: E402
 import wire  # noqa: E402
 from testbus import Bus, CLI  # noqa: E402
+
+POWER = os.path.realpath(os.path.join(HERE, "../hypr/scripts/power"))
 
 EMIT_MS, REQUEST_MS, MATCH_MS, DELIVER_MS = 10, 20, 1, 1
 BARE_SLOW = 7.0            # ms for `python3 -IS -c pass` past which the machine counts as slow
@@ -85,6 +88,10 @@ class PerfTest(unittest.TestCase):
 
     def test_request_process(self):
         self.check_process("request", [CLI, "emit", "sleep.request", "by=perf"], REQUEST_MS, OWN_REQUEST)
+
+    def test_power_process(self):
+        """The Sleep button's own path (hypr/scripts/power, #3753): asks, and would sleep at once with no rule."""
+        self.check_process("power sleep", [POWER, "sleep", "--dry-run"], REQUEST_MS, OWN_REQUEST)
 
     def test_match_200_patterns(self):
         pats = [f"area{i}.thing{i}" for i in range(150)] + [f"area{i}.*" for i in range(40)] + \

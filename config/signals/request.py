@@ -5,11 +5,12 @@ The Sleep button doesn't put the computer to sleep itself: it asks the bus with 
 
   caller → {"op": "request", "msg": {"t": "sleep.request", "data": {…}}}
   broker → {"answer": "go", "id": …}                  nothing holds it: at once
-           {"answer": "held", "id": …, "by": …, "text": …}, later {"answer": "go"|"cancel", "id": …}
+           {"answer": "cancel", "id": …, "by": "rule", …}     a rule does something else instead
+           {"answer": "held", "id": …, "text": …}, later {"answer": "go"|"cancel", "id": …, "by": …}
 
 The caller runs the default itself, so the bus can never keep the computer awake: no broker, a broken one, or no
-answer in TIMEOUT means go. A hold ends in HOLD_MAX at the latest, with go. Phase 1 (#3751) has no rules yet, so the
-broker always answers go at once; the client already follows held, so phase 3 changes only the broker's side.
+answer in TIMEOUT means go. A hold ends in HOLD_MAX at the latest, with go. What holds one is the broker's
+(holds.py): a rule's hold action, shown as a card, or its instead.
 
 Kept free of json and socket imports (wire.py says why): the answer is one short line of the broker's own making.
 """
@@ -65,19 +66,12 @@ def ask(topic, data_json="{}", src="cli", timeout=TIMEOUT, hold_max=HOLD_MAX, on
                     if on_held:
                         on_held(text)
                 elif word in ("go", "cancel"):
-                    return word, ("held, then " + word) if held else "nothing held it"
+                    if held:
+                        return word, "held, then " + word
+                    return word, "nothing held it" if word == "go" else "a rule does something else instead"
     except (FileNotFoundError, ConnectionRefusedError):
         return "go", "no bus"
     except (TimeoutError, OSError):
         return "go", "no answer"
     finally:
         s.close()
-
-
-class Requests:
-    """The broker's side: what answers a request. Rules that hold one come in phase 3 (#3753); until then nothing
-    holds, and every request is answered go at once (and still passes the bus as a signal, for watchers)."""
-
-    def decide(self, msg):
-        """(answer, extra fields) for a request just received."""
-        return "go", {}

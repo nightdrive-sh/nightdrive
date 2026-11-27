@@ -78,6 +78,17 @@ class ActionsTest(unittest.TestCase):
                         ({"type": "tool", "tool": "x", "args": [1]}, "args is an object")):
             self.assertTrue(any(text in p for p in actions.problems(a)), (a, actions.problems(a)))
 
+    def test_hold_only_on_a_request(self):
+        hold = {"type": "hold", "text": "Phone on the charger"}
+        self.assertEqual(rules_store.problems({"id": "r", "on": "sleep.request", "do": [hold]}), [])
+        for r, text in (({"on": "wake", "do": [hold]}, "only on a request"),
+                        ({"on": "sleep.request", "do": [hold], "instead": True}, "one or the other"),
+                        ({"on": "sleep.request", "do": [hold], "for": 60}, "not with for"),
+                        ({"on": "sleep.request", "do": [NOTIFY], "expires": 2e9, "on_expire": [hold]},
+                         "on_expire: no hold")):
+            self.assertTrue(any(text in p for p in rules_store.problems({"id": "r", **r})),
+                            (r, rules_store.problems({"id": "r", **r})))
+
     def test_tool_against_its_schema(self):
         sys.path.insert(0, os.path.join(HERE, "../mcp"))
         import registry

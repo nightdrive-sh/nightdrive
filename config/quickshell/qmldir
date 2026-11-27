@@ -112,6 +112,8 @@ InstallLevels 1.0 InstallLevels.qml
 ToolsLevels 1.0 ToolsLevels.qml
 RemindLevels 1.0 RemindLevels.qml
 RemindToast 1.0 RemindToast.qml
+HoldCard 1.0 HoldCard.qml
+SignalSocket 1.0 SignalSocket.qml
 ScheduleLevels 1.0 ScheduleLevels.qml
 PlacesLevels 1.0 PlacesLevels.qml
 SwipeOff 1.0 SwipeOff.qml

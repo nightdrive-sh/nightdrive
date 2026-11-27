@@ -127,17 +127,19 @@ class Engine:
     # --- signals -------------------------------------------------------------------------------------------------
 
     def on_signal(self, msg):
+        """Fires the rules this signal fires → those rules (a request's answer depends on them: holds.py)."""
         if msg["t"] == "rule.fired" or not (self.rules or self.defaults):
-            return
+            return []
         self.durations.on_signal(msg, self.current, time.time())
         instead = False
-        for r in self.index.fired(msg, self.current):
-            if r["id"] not in self.spent:
-                self.fire(r, msg)
-                instead = instead or r.get("instead", False)
+        fired = [r for r in self.index.fired(msg, self.current) if r["id"] not in self.spent]
+        for r in fired:
+            self.fire(r, msg)
+            instead = instead or r.get("instead", False)
         default = self.defaults.get(msg["t"])
         if default is not None and not instead:
             self.fire(default, msg)
+        return fired
 
     def fire(self, r, msg):
         if not self.rate.take(r["id"], time.monotonic()):
@@ -151,15 +153,20 @@ class Engine:
         self.start(r, msg, "fired")
 
     def start(self, rule, msg, why):
-        """The rule's actions on their way; never waits for them."""
+        """The rule's actions on their way; never waits for them. A hold is the broker's (holds.py), not the runner's:
+        a rule of holds alone starts nothing, unless it is once (the runner removes it from the file)."""
+        if why == "fired" and any(a["type"] == "hold" for a in rule["do"]):
+            rule = {**rule, "do": [a for a in rule["do"] if a["type"] != "hold"]}
+            if not rule["do"] and not rule.get("once"):
+                return
         try:
-            if why == "fired" and actions.broker_may_send(rule):
+            if why == "fired" and rule["do"] and actions.broker_may_send(rule):
                 for a in rule["do"]:
                     a = actions.filled(a, msg)
                     self.spawn(actions.notify_argv(a["title"], a.get("body", ""), a.get("icon"),
                                                    a.get("urgency", "normal")), {})
                 return
-            env ={"NIGHTDRIVE_RULE_JOB": job(rule, msg, why)}
+            env = {"NIGHTDRIVE_RULE_JOB": job(rule, msg, why)}
             if self.direct:
                 self.spawn([sys.executable, "-I", RUNNER], env)
             else:

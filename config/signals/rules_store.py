@@ -12,7 +12,8 @@ A rule:
    "by": "user" | "claude", "label": "Foo Fighters at home", "created": UNIX}
 once: it is removed once it has fired. expires: it is removed then, running on_expire first (a missed "when I get
 home": "You didn't get home before midnight"). instead: when it fires, the catalogue's default notification
-for that signal doesn't (rules_defaults.py). A removed rule is kept in rules-removed.json, the last KEEP_REMOVED,
+for that signal doesn't (rules_defaults.py), and a request it fires on is cancelled, its actions done in place of the
+default (holds.py). A removed rule is kept in rules-removed.json, the last KEEP_REMOVED,
 for restore (the undo of a remove, Claude's included).
 """
 import contextlib, fcntl, json, os, time
@@ -93,6 +94,7 @@ def problems(rule, now=None, tools=None):
         out.append("expires: already past")
     if rule.get("on_expire") and "expires" not in rule:
         out.append("on_expire needs expires")
+    out += hold_problems(rule)
     if rule.get("by", "user") not in BY:
         out.append(f"by: {' or '.join(BY)}")
     if not isinstance(rule.get("label", ""), str) or len(rule.get("label", "")) > LABEL_MAX:
@@ -100,6 +102,23 @@ def problems(rule, now=None, tools=None):
     for k in ("once", "instead"):
         if not isinstance(rule.get(k, False), bool):
             out.append(f"{k}: true or false")
+    return out
+
+
+def hold_problems(rule):
+    """A hold asks before a request happens (holds.py): only on a request, not with instead, not at expiry."""
+    def holds(key):
+        acts = rule.get(key)
+        return isinstance(acts, list) and any(isinstance(a, dict) and a.get("type") == "hold" for a in acts)
+    out = []
+    if holds("do") and not (isinstance(rule.get("on"), str) and rule["on"].endswith(".request")):
+        out.append("hold: only on a request (sleep.request, lock.request…), which it holds before it happens")
+    if holds("do") and rule.get("instead"):
+        out.append("hold and instead: one or the other (instead cancels the request, hold asks first)")
+    if holds("do") and rule.get("for"):
+        out.append("hold: not with for (a request is answered as it comes)")
+    if holds("on_expire"):
+        out.append("on_expire: no hold (nothing is asked then)")
     return out
 
 

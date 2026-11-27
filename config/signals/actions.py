@@ -12,6 +12,9 @@ An action is one of
   {"type": "tool", "tool": "deck_play_album", "args": {…}}             one of Nightdrive's tools for Claude (an
                                                                        mcp.json's), run as its own command, without
                                                                        Claude (Jari 27.11., log 7201)
+  {"type": "hold", "text": "Phone on the charger"}                     a request's only (sleep.request…): its card
+                                                                       with Continue / Cancel before it happens; the
+                                                                       broker's, not the runner's (holds.py)
 Text and argv may name the signal's fields, {from}, {device.name}, {@key} (rules_match.field_of): fill() puts the values
 in, never through a shell.
 
@@ -32,7 +35,8 @@ MCP = os.path.join(REPO, "config/mcp")
 sys.path.insert(0, HERE)
 
 TYPES = {"notify": ({"title"}, {"body", "icon", "urgency", "actions"}), "remind": ({"text"}, {"note"}),
-         "claude": ({"text"}, {"to"}), "run": ({"argv"}, set()), "tool": ({"tool"}, {"args"})}
+         "claude": ({"text"}, {"to"}), "run": ({"argv"}, set()), "tool": ({"tool"}, {"args"}),
+         "hold": ({"text"}, set())}
 WAITS_FOR_UNLOCK = ("remind", "claude", "run")
 URGENCY = ("low", "normal", "critical")
 TEXT_MAX = 2000
@@ -223,6 +227,7 @@ def perform(a, rule, msg):
         run_argv(a, msg)
     elif t == "tool":
         tool(a, rule)
+    # hold: the broker held the request already (holds.py); nothing to do here
 
 
 def main():

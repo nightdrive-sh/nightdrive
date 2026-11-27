@@ -241,6 +241,7 @@ ShellRoot {
         }
         Osd {}
         RemindToast {}  // a quick reminder that came due (hypr/scripts/remind, launcher › Tools › Remind)
+        HoldCard {}     // Sleep, Lock, Shut down… held by a rule on the signal bus (config/signals/holds.py)
     }
     ToastStack {
         DictationToast { ask: askToast }   // the dictation's card (or the sessions bar's bubble, for Claude)
