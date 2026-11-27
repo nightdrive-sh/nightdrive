@@ -21,6 +21,11 @@ with Join (#3444): kind "join" in the plan, its key the event's and "|join". Not
 that close to the start anyway (with its Join), and not with settings' join_notice off. A reminder of such an event
 has Join too: the plan carries its meeting. It always comes on its own, not in the many-at-once notification: its
 Join is the point of it.
+
+The plan also has each timed event's start and end of today and tomorrow (kinds "start" and "end"), for the signal
+bus (signal_emit.py, #3770): calendar.event.started and .ended at those times, and .starting with each reminder that
+comes from the plan (a snooze's is the notification's own). They are sent with the reminders off too, at most
+EACH_MAX a check, and a start or an end more than LATE old (a computer that was asleep) passes without one.
 """
 
 import datetime as dt
@@ -34,6 +39,7 @@ import alarms
 import calendars
 import events
 import settings
+import signal_emit
 import sources
 import write
 
@@ -44,7 +50,9 @@ AHEAD = 29         # days of events planned: a reminder four weeks before an eve
 ONE_BY_ONE = 3     # more due at once come as one notification
 JOIN_BEFORE = dt.timedelta(minutes=1)     # the join notification: the timer's minute, then a minute to open the call
 JOIN_NEAR = dt.timedelta(minutes=2)       # an own reminder this close to the start has Join already: no second one
-PLAN_FORM = "2"    # in the fingerprint: a plan written before meetings were in it (#3444) is made again
+PLAN_FORM = "3"    # in the fingerprint: a plan of an older form (before meetings #3444, starts and ends #3770) is made again
+MOMENT_DAYS = 2    # days whose events' starts and ends are planned (today and tomorrow): the plan is made each day
+LATE = dt.timedelta(minutes=5)            # a start or end older than this when seen is no news for a rule
 NOTICE = Path(__file__).resolve().with_name("notice.py")
 
 
@@ -108,8 +116,10 @@ def make_plan(cals, today):
             ats = [start - dt.timedelta(minutes=default)]
         base = f"{e['calendar']}|{e['uid']}|{e['start']}|"
         join = join_at(e, start, ats, s["join_notice"])
+        moments = [("start", base + "start", start), ("end", base + "end", end)] if (
+            not e["all_day"] and start.date() < today + dt.timedelta(days=MOMENT_DAYS)) else []
         for kind, key, at in [("reminder", base + at.isoformat(), at) for at in ats] + (
-                [("join", base + "join", join)] if join else []):
+                [("join", base + "join", join)] if join else []) + moments:
             out.append({"key": key, "kind": kind, "at": at.isoformat(), "calendar": e["calendar"],
                         "calendar_name": e["calendar_name"], "uid": e["uid"], "title": e["title"],
                         "location": e["location"], "meeting": e.get("meeting"), "start": start.isoformat(),
@@ -149,15 +159,24 @@ def check(now=None):
     first_run = not SEEN.exists()
     seen = read(SEEN, {})
     snoozed = read(SNOOZED, {})
-    due = []
+    due, signals = [], []
     for a in plan(now):
         at, end = dt.datetime.fromisoformat(a["at"]), dt.datetime.fromisoformat(a["end"])
+        if a.get("kind") in ("start", "end"):
+            # Only for the bus: an end is due at the event's end, so the check below would never pass it
+            if at <= now and a["key"] not in seen:
+                seen[a["key"]] = a["end"]
+                if at >= now - LATE:
+                    signals.append(a)
+            continue
         if at > now or a["key"] in seen or a["key"] in snoozed or end <= now:
             continue
         seen[a["key"]] = a["end"]
         # The very first check knows nothing of what was shown before: only what has just come
         if not (first_run and at < now - dt.timedelta(minutes=2)):
             due.append(a)
+            if a.get("kind") == "reminder":
+                signals.append(a)
     for key, s in list(snoozed.items()):
         if dt.datetime.fromisoformat(s["until"]) <= now:
             del snoozed[key]
@@ -167,6 +186,8 @@ def check(now=None):
     keep = (now - dt.timedelta(days=1)).isoformat()
     store(SEEN, {k: v for k, v in seen.items() if v >= keep})
     store(SNOOZED, snoozed)
+    for a in signals[:signal_emit.EACH_MAX]:
+        signal_emit.moment(a, now)
     if not settings.get()["reminders"] or not due:
         return
     joins = [a for a in due if a.get("kind") == "join"]
@@ -181,7 +202,8 @@ def check(now=None):
 def upcoming(days, now=None):
     now = now or dt.datetime.now().astimezone()
     until = now + dt.timedelta(days=days)
-    return [a for a in plan(now) if now < dt.datetime.fromisoformat(a["at"]) <= until]
+    return [a for a in plan(now) if a.get("kind") in ("reminder", "join", None)
+            and now < dt.datetime.fromisoformat(a["at"]) <= until]
 
 
 def text(result):

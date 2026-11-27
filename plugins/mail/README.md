@@ -86,7 +86,7 @@ Below Trash, after a gap, are the account's own folders, such as Offers for adve
 - New mail in the inbox gets a notification with Reply, Reply with Claude, Archive and Delete, also with Mail closed. More than three at once come as one.
 - Inbox mail arrives within seconds (IMAP IDLE); the other folders, and a server without IDLE, sync every 5 minutes. ⌘R fetches now; a turning icon beside Mail's name shows a fetch in progress.
 - Notmuch's post-new hook runs `nightmail notify`, which sorts new mail by your rules first. A hook of your own is left alone: add `nightmail notify` to it.
-- Mail is on the signal bus ([docs/signals.md](../../docs/signals.md)): `mail.new` for each new message in any folder but Spam and Trash (`from`, `name`, `to`, `subject`, `thread`, `folder`, `account`), `mail.sent` for what you send, `mail.sync.failed` when a fetch fails. So a rule can act on mail: `nightdrive rules add mail.new --if 'from contains matti' --alarm 'Matti replied'`, or ask Claude for it in a sentence. Mail Access › Mail keeps from Claude isn't among the signals Claude reads.
+- Mail is on the signal bus ([docs/signals.md](../../docs/signals.md)): `mail.new` for each new message in any folder but Spam and Trash (`from`, `name`, `to`, `subject`, `thread`, `folder`, `account`), `mail.sent` for what you send, `mail.sync.failed` when a fetch fails, and with Calendar `calendar.invitation` when an invitation comes (its README › Signals). So a rule can act on mail: `nightdrive rules add mail.new --if 'from contains matti' --alarm 'Matti replied'`, or ask Claude for it in a sentence. Mail Access › Mail keeps from Claude isn't among the signals Claude reads.
 
 ## Claude waits for mail
 

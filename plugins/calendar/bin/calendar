@@ -48,6 +48,8 @@ sync_now() {
     caldav=("${want_caldav[@]}") ics=("${want_ics[@]}")
   fi
   ((${#caldav[@]} + ${#ics[@]})) || { echo "No calendars to sync: README.md › Your calendars." >&2; return 1; }
+  # What the server changed goes on the signal bus: the events as they were before, compared after (lib/sync_signals.py)
+  python3 "$LIB/sync_signals.py" before
   if ((${#caldav[@]})); then
     # discover finds an account's calendars (and new ones later); it asks before making their folders, so say yes
     local -a pairs=()
@@ -61,6 +63,7 @@ sync_now() {
     fi
   fi
   ((${#ics[@]})) && { python3 "$LIB/feeds.py" "${ics[@]}" || status=1; }
+  python3 "$LIB/sync_signals.py" after
   return $status
 }
 

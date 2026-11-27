@@ -177,11 +177,22 @@ def new():
                 if not send("mail.new", d, key=d["id"]):
                     break
                 sent += 1
+            if sent:
+                invitations([d["id"] for d in news[-EACH_MAX:]])
             for m in fresh:
                 seen[m["id"]] = int(m.get("timestamp") or now)
         state["seen"] = dict(sorted(((k, v) for k, v in seen.items() if v >= now - KEEP),
                                     key=lambda kv: kv[1])[-SEEN_MAX:])
     return sent
+
+
+def invitations(mids):
+    """calendar.invitation for the new messages that bring one (invitation_signal.py): never in the way of the hook"""
+    try:
+        import invitation_signal
+        invitation_signal.announce(mids, send, clean)
+    except Exception as e:   # noqa: BLE001 - Calendar's answer is a stranger's file read: whatever it does, mail goes on
+        print(f"signal_emit.py: invitations: {e}", file=sys.stderr)
 
 
 def sent(msg, account, msgid):

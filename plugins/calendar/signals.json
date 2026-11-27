@@ -1,0 +1,135 @@
+{
+  "signals": [
+    {
+      "name": "calendar.event.starting",
+      "kind": "event",
+      "area": "calendar",
+      "key": "uid",
+      "summary": "An event's reminder came, as its notification shows (its own reminder, or the default one before a timed event): once per reminder, within a minute, also with the reminders' notifications off.",
+      "data": {
+        "title": "the event's title",
+        "start": "when it starts (YYYY-MM-DDTHH:MM local time, or the day of an all-day event)",
+        "end": "when it ends (an all-day event: its last day)",
+        "minutes": "minutes until it starts (0 once it has)",
+        "calendar": "the calendar's name",
+        "calendar_id": "the calendar's id, for calendar_events",
+        "uid": "the event's uid",
+        "location": "where, when it says",
+        "all_day": "true for an all-day event"
+      },
+      "examples": ["10 minutes before a meeting, turn on Do Not Disturb", "before the dentist, remind me to take the card"],
+      "source": "Calendar's minute timer, calendar remind (lib/remind.py, lib/signal_emit.py, #3770)"
+    },
+    {
+      "name": "calendar.event.started",
+      "kind": "event",
+      "area": "calendar",
+      "key": "uid",
+      "summary": "A timed event's start came, within a minute (not all-day events). One whose start passed while the computer was asleep or off sends nothing.",
+      "data": {
+        "title": "the event's title",
+        "start": "when it started",
+        "end": "when it ends",
+        "calendar": "the calendar's name",
+        "calendar_id": "the calendar's id",
+        "uid": "the event's uid",
+        "location": "where, when it says",
+        "all_day": "false"
+      },
+      "examples": ["when a meeting starts, pause the music", "when my lecture starts, turn on Do Not Disturb"],
+      "source": "Calendar's minute timer (#3770)"
+    },
+    {
+      "name": "calendar.event.ended",
+      "kind": "event",
+      "area": "calendar",
+      "key": "uid",
+      "summary": "A timed event's end came, within a minute (not all-day events). One whose end passed while the computer was asleep or off sends nothing.",
+      "data": {
+        "title": "the event's title",
+        "start": "when it started",
+        "end": "when it ended",
+        "calendar": "the calendar's name",
+        "calendar_id": "the calendar's id",
+        "uid": "the event's uid",
+        "location": "where, when it says",
+        "all_day": "false"
+      },
+      "examples": ["when the meeting ends, turn Do Not Disturb off", "after my last meeting, play some music"],
+      "source": "Calendar's minute timer (#3770)"
+    },
+    {
+      "name": "calendar.event.added",
+      "kind": "event",
+      "area": "calendar",
+      "key": "uid",
+      "summary": "An event was added to a calendar: in the window or by Claude's calendar_add (by user or claude), or on the server and brought by a sync (by sync: the phone, someone sharing the calendar). A calendar seen for the first time doesn't count.",
+      "data": {
+        "title": "the event's title",
+        "start": "when it starts (YYYY-MM-DDTHH:MM local time, or a day)",
+        "end": "when it ends (an all-day event: its last day)",
+        "calendar": "the calendar's name",
+        "calendar_id": "the calendar's id",
+        "uid": "the event's uid",
+        "by": "user, claude or sync"
+      },
+      "examples": ["when someone adds an event to the family calendar", "when an event is added for tomorrow"],
+      "source": "Calendar's write.py and calendar sync (lib/sync_signals.py, #3770)"
+    },
+    {
+      "name": "calendar.event.changed",
+      "kind": "event",
+      "area": "calendar",
+      "key": "uid",
+      "summary": "An event was changed (its time, title, place or calendar): in the window, by Claude's calendar_update, or on the server and brought by a sync.",
+      "data": {
+        "title": "the event's title",
+        "start": "when it starts now",
+        "end": "when it ends now",
+        "calendar": "the calendar it is in",
+        "calendar_id": "the calendar's id",
+        "uid": "the event's uid",
+        "by": "user, claude or sync"
+      },
+      "examples": ["when a meeting is moved, tell me"],
+      "source": "Calendar's change.py and calendar sync (#3770)"
+    },
+    {
+      "name": "calendar.event.removed",
+      "kind": "event",
+      "area": "calendar",
+      "key": "uid",
+      "summary": "An event was deleted (or one time of a recurring one): in the window, by Claude's calendar_delete, or on the server and brought by a sync.",
+      "data": {
+        "title": "the event's title",
+        "start": "when it was to start",
+        "end": "\"\"",
+        "calendar": "the calendar it was in",
+        "calendar_id": "the calendar's id",
+        "uid": "the event's uid",
+        "by": "user, claude or sync"
+      },
+      "examples": ["when a meeting is cancelled"],
+      "source": "Calendar's write.py and calendar sync (#3770)"
+    },
+    {
+      "name": "calendar.invitation",
+      "kind": "event",
+      "area": "calendar",
+      "key": "uid",
+      "summary": "An invitation to an event came in the mail (Nightdrive Mail, as it fetches), or an event offered to add (a ticket, a booking): a new one, or a change to one already in a calendar. Not cancellations or answers to yours.",
+      "data": {
+        "title": "the event's title",
+        "from": "the organiser's address",
+        "name": "the organiser's name",
+        "start": "when it starts (YYYY-MM-DDTHH:MM local time, or a day)",
+        "state": "new (in no calendar yet) or changed (in one, and this is newer)",
+        "method": "REQUEST (an invitation, to answer) or PUBLISH (an event to add, such as a ticket)",
+        "uid": "the event's uid",
+        "mail": "the message's id, for mail_invitation"
+      },
+      "examples": ["when I get a meeting invitation, tell me", "when Matti invites me to something"],
+      "source": "Nightdrive Mail's new-mail hook (plugins/mail/lib/signal_emit.py) with calendar invite (#3770)"
+    }
+  ]
+}
