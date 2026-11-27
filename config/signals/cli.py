@@ -1,12 +1,13 @@
 """Nightdrive's signal bus from a terminal or a script: `nightdrive signals …` (docs/signals.md, Dashboard #3751).
 hypr/scripts/signals runs it: a module, so Python keeps it compiled (a script is compiled anew on every run).
 
-  signals emit TOPIC [KEY=VALUE…] [KEY:=JSON…] [--json DATA] [--state] [--key KEY] [--src NAME] [-q]
+  signals emit TOPIC [KEY=VALUE…] [KEY:=JSON…] [--json DATA] [--state] [--key KEY] [--src NAME] [-q] [--or-notify]
         send one signal: data from KEY=VALUE (text) and KEY:=JSON (a number, true, a list) or --json '{…}'.
         --state: a state (the bus keeps its latest value, per --key: which display, sink, VM); --src: who sent it (default cli). Never waits: exit 1 at
         once when the bus isn't running (-q: without saying so). A TOPIC ending in .request asks instead
         (request.py): prints go or cancel, exit 0 on go, 1 on cancel; no bus or no answer in 300 ms is go.
-        --json-out: the answer as {answer, why}
+        --json-out: the answer as {answer, why}. --or-notify: with no bus, show the catalogue's notification for it
+        here (rules_defaults.fallback, #3776), so a source's notification is never lost
   signals watch [PATTERN…] [--json]
         every signal from now on (mail.*, *.request; all without one): time, topic, data, and a ? for a topic
         missing from the catalogue. --json: each as its JSON line. Waits for the bus when it isn't running
@@ -26,6 +27,7 @@ import sys, time
 import wire  # the launcher put this folder on sys.path
 
 NO_BUS = "signals: the bus isn't running (systemctl --user start nightdrive-signals)"
+OR_NOTIFY = False     # emit --or-notify
 
 
 def fail(text, code=1):
@@ -39,6 +41,7 @@ def emit_args(argv):
     """(topic, data as JSON text, kind, src, quiet, json_out, key) from emit's arguments, parsed by hand: argparse
     would import re and cost the budget."""
     topic, pairs, raw, kind, src, quiet, json_out, key = None, [], None, None, "cli", False, False, None
+    global OR_NOTIFY
     it = iter(argv)
     for a in it:
         if a == "--json":
@@ -53,6 +56,8 @@ def emit_args(argv):
                 fail(f"signals emit: --key: at most {wire.MAX_KEY} characters", 2)
         elif a == "--src":
             src = next(it, None) or fail("signals emit: --src needs a name", 2)
+        elif a == "--or-notify":
+            OR_NOTIFY = True
         elif a in ("-q", "--quiet"):
             quiet = True
         elif a == "--json-out":
@@ -102,14 +107,20 @@ def emit(argv):
     s.setblocking(False)     # never wait: a full queue drops this one rather than hold up the sender
     try:
         s.sendto(line, wire.emit_path())
+        return
     except (FileNotFoundError, ConnectionRefusedError):
-        sys.exit(1) if quiet else fail(NO_BUS)
+        why = NO_BUS
     except BlockingIOError:
-        sys.exit(1) if quiet else fail("signals: the bus is busy: this one was dropped")
+        why = "signals: the bus is busy: this one was dropped"
     except OSError as e:
-        sys.exit(1) if quiet else fail(f"signals: {e}")
+        why = f"signals: {e}"
     finally:
         s.close()
+    if OR_NOTIFY:
+        import json, rules_defaults
+        if rules_defaults.fallback(topic, json.loads(data), src, key) and not quiet:
+            print(why + ": its notification shown here", file=sys.stderr)
+    sys.exit(1) if quiet else fail(why)
 
 
 # --- the stream: watch, recent, state ----------------------------------------------------------------------------------

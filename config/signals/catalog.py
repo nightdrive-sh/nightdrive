@@ -6,7 +6,10 @@ plugins/<id>/signals.json (the repo's and the external ones). A file is {"signal
    "examples": ["when Matti replies"], "source": "…"}
 and for some, "key": "name" (the data field that tells instances apart: the broker fills a signal's key from it) and
 "coalesce_ms": 300 (a state that changes fast, as focus does: the broker passes its first value at once and then
-the latest once a period, never dropping the last; #3767).
+the latest once a period, never dropping the last; #3767), and "notify": {"title": "Mail from {from}", "body":
+"{subject}", "icon": "lucide:mail", "urgency": "normal", "actions": [{"label": "Open", "run": ["nightdrive", "mail",
+"{thread}"]}]}: the notification Nightdrive shows for it, as a default rule the user may mute or replace
+(rules_defaults.py, #3776). {field}s are the signal's.
 name is a topic (wire.py), or a family ending in .* (user.*: scripts' own); kind event, state or request (and a
 request's name ends in .request); area the Access area that may read it (config/mcp/areas.py, or "signals" for the
 desktop's own: power, devices, sessions); data each field's meaning, as text, or {"desc": …, "area": …} for a field
@@ -22,7 +25,9 @@ import glob, json, os, sys
 HERE = os.path.dirname(os.path.realpath(__file__))
 REPO = os.path.realpath(os.path.join(HERE, "../.."))
 EXTERNAL = os.path.expanduser("~/.local/share/nightdrive/plugins")
-KEYS = {"name", "kind", "area", "summary", "data", "examples", "source", "key", "coalesce_ms"}
+KEYS = {"name", "kind", "area", "summary", "data", "examples", "source", "key", "coalesce_ms", "notify"}
+NOTIFY_KEYS = {"title", "body", "icon", "urgency", "actions"}
+MAX_BUTTONS = 3
 MAX_COALESCE_MS = 60000
 NEEDED = ("name", "kind", "area", "summary")
 OWN_AREA = "signals"      # the desktop's own signals, an Access area of their own (#3755)
@@ -75,6 +80,8 @@ def check_entry(e, known_areas):
         data = {}
     if "key" in e and (not isinstance(e["key"], str) or e["key"] not in data):
         out.append("key: the name of one of its data fields")
+    if "notify" in e:
+        out += notify_problems(e["notify"], kind, family)
     if "coalesce_ms" in e:
         c = e["coalesce_ms"]
         if kind != "state":
@@ -86,6 +93,27 @@ def check_entry(e, known_areas):
         out.append("examples: a list of texts")
     if "source" in e and not isinstance(e["source"], str):
         out.append("source: text")
+    return out
+
+
+def notify_problems(n, kind, family):
+    """What is wrong with an entry's notification template."""
+    if not isinstance(n, dict) or not isinstance(n.get("title"), str) or not n["title"].strip():
+        return ["notify: {title, body, icon, urgency, actions}, a title at least"]
+    out = [f"notify: unknown key {k!r}" for k in sorted(set(n) - NOTIFY_KEYS)]
+    if kind == "request" or family:
+        out.append("notify: only for one event or state, not a request or a family")
+    for k in ("body", "icon"):
+        if k in n and not isinstance(n[k], str):
+            out.append(f"notify: {k} is text")
+    if n.get("urgency", "normal") not in ("low", "normal", "critical"):
+        out.append("notify: urgency low, normal or critical")
+    buttons = n.get("actions", [])
+    if not isinstance(buttons, list) or len(buttons) > MAX_BUTTONS or not all(
+            isinstance(b, dict) and set(b) == {"label", "run"} and isinstance(b["label"], str) and b["label"]
+            and isinstance(b["run"], list) and b["run"] and all(isinstance(w, str) and w for w in b["run"])
+            for b in buttons):
+        out.append(f'notify: actions are at most {MAX_BUTTONS} {{"label": …, "run": [command, args…]}}')
     return out
 
 

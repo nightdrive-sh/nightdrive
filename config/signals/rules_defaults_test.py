@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Nightdrive's own notifications as default rules (#3776): `python3 config/signals/rules_defaults_test.py`. A
+catalogue entry's notify template is checked; on a bus it shows its notification with the signal's fields, unless
+muted or a rule of the user's says instead; with no bus, `signals emit --or-notify` shows the same one itself. The
+notifications go to a stand-in for notify-send that writes its arguments down, never to the desktop."""
+import json
+import os
+import subprocess
+import sys
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+import catalog  # noqa: E402
+import rules_defaults  # noqa: E402
+from testbus import Bus, CLI  # noqa: E402
+
+RULES_CLI = os.path.realpath(os.path.join(HERE, "../hypr/scripts/rules"))
+ENTRY = {"name": "fake.done", "kind": "event", "area": "apps-files", "summary": "A fake thing finished.",
+         "data": {"name": "what"}, "notify": {"title": "{name} is done", "body": "from {@src}", "icon": "lucide:check"}}
+
+
+class TemplateTest(unittest.TestCase):
+    def test_problems(self):
+        areas = catalog.areas()
+        self.assertEqual(catalog.check_entry(ENTRY, areas), [])
+        for n, text in (({"body": "x"}, "a title"), ({"title": "x", "urgency": "loud"}, "urgency"),
+                        ({"title": "x", "actions": [{"label": "Open"}]}, "actions"),
+                        ({"title": "x", "sound": 1}, "unknown key")):
+            got = catalog.check_entry({**ENTRY, "notify": n}, areas)
+            self.assertTrue(any(text in p for p in got), (n, got))
+        self.assertTrue(catalog.check_entry({**ENTRY, "name": "fake.request", "kind": "request"}, areas))
+
+    def test_rules(self):
+        entries = [ENTRY, {"name": "other", "summary": "x"}]
+        got = rules_defaults.rules(entries)
+        self.assertEqual(list(got), ["fake.done"])
+        r = got["fake.done"]
+        self.assertEqual((r["id"], r["by"], r["do"][0]["type"]), ("default:fake.done", "default", "notify"))
+        self.assertEqual(rules_defaults.rules(entries, {"default:fake.done"}), {})
+
+
+class OnTheBus(unittest.TestCase):
+    def setUp(self):
+        self.bus = Bus()
+        plugin = os.path.join(self.bus.root, ".local/share/nightdrive/plugins/fake")
+        os.makedirs(plugin)
+        with open(os.path.join(plugin, "signals.json"), "w") as f:
+            json.dump({"signals": [ENTRY]}, f)
+        # notify-send's stand-in: one line of its arguments per notification
+        self.shown = os.path.join(self.bus.root, "shown")
+        stand_in = os.path.join(self.bus.root, "notify")
+        with open(stand_in, "w") as f:
+            f.write('#!/bin/sh\nprintf "%s|" "$@" >> "$(dirname "$0")/shown"\necho >> "$(dirname "$0")/shown"\n')
+        os.chmod(stand_in, 0o755)
+        self.bus.env["NIGHTDRIVE_RULES_NOTIFY"] = stand_in
+
+    def tearDown(self):
+        self.bus.stop()
+
+    def lines(self, n, timeout=5):
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            if os.path.exists(self.shown):
+                with open(self.shown) as f:
+                    got = f.read().splitlines()
+                if len(got) >= n:
+                    return got
+            time.sleep(0.02)
+        return got if os.path.exists(self.shown) else []
+
+    def rules(self, *args):
+        return subprocess.run([RULES_CLI, *args], env=self.bus.env, capture_output=True, text=True, timeout=20)
+
+    def test_shown_muted_and_instead(self):
+        self.bus.start()
+        self.bus.datagram({"t": "fake.done", "src": "fake", "data": {"name": "Build"}})
+        line, = self.lines(1)
+        self.assertIn("|Build is done|from fake|", line)
+        self.assertIn("string:x-nightdrive-src:signals", line)
+        listed = json.loads(self.rules("list", "--json").stdout)["defaults"]
+        self.assertEqual([(r["id"], r["muted"]) for r in listed], [("default:fake.done", False)])
+        self.assertEqual(self.rules("mute", "default:fake.done").returncode, 0)
+        self.assertEqual(self.rules("remove", "default:fake.done").returncode, 1)
+        self.bus.datagram({"t": "fake.done", "data": {"name": "Muted"}})
+        self.assertEqual(self.rules("unmute", "default:fake.done").returncode, 0)
+        r = self.rules("add", "fake.done", "--instead", "--notify", "Mine: {name}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.bus.datagram({"t": "fake.done", "data": {"name": "Again"}})
+        got = self.lines(2)
+        self.assertEqual(len(got), 2, got)
+        self.assertIn("|Mine: Again|", got[1])
+        self.assertNotIn("Muted", "".join(got))
+
+    def test_fallback_without_a_bus(self):
+        r = subprocess.run([CLI, "emit", "fake.done", "name=Offline", "--src", "fake", "--or-notify"],
+                           env=self.bus.env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("shown here", r.stderr)
+        line, = self.lines(1)
+        self.assertIn("|Offline is done|from fake|", line)
+
+
+if __name__ == "__main__":
+    unittest.main()

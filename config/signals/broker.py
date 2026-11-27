@@ -52,6 +52,7 @@ class Broker:
         self.coalesce = Coalesce(self.flood)
         self.load_catalogue()
         self.rules = Engine(self.deliver, self.history.current, log)     # rules_engine.py: the rules (#3752)
+        self.rules.set_catalogue(self.entries)                           # and the default ones (#3776)
         self.requests = Requests()
         self.clients = {}
         self.running = True
@@ -66,6 +67,7 @@ class Broker:
         for p in problems:
             log(f"signals: catalogue: {p}")
         self.index = catalog.Index(entries)
+        self.entries = entries
 
     # --- sockets -------------------------------------------------------------------------------------------------
 
@@ -231,6 +233,7 @@ class Broker:
             self.request(c, cmd.get("msg"))
         elif op == "reload":
             self.load_catalogue()
+            self.rules.set_catalogue(self.entries)
             self.rules.reload()
             self.send(c, dumps({"ok": True}))
         else:

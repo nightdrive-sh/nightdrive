@@ -5,13 +5,17 @@ Dashboard #3752). hypr/scripts/rules runs it.
             [--expires WHEN] [--on-expire TEXT] [--label TEXT] [--check] [--json]
   rules add clock --at HH:MM [--days mon,fri] [--while …] ACTION…     at that time each day (or those days)
         --for: it fires once its conditions have held that long (90s, 10m, 2h; rules_time.py).
+        --instead: when it fires, the default notification for that signal doesn't (rules list shows them).
         ACTION, one or more, in order: --notify TITLE [--body TEXT], --remind TEXT, --claude TEXT [--to SESSION],
         --run 'COMMAND ARGS' (split as a shell would, run without one), --tool NAME [--args JSON].
         WHEN: minutes (90m, 2h), a time of day (23:00: the next one), YYYY-MM-DD HH:MM, @UNIX. --on-expire: a
         notification then. --check: only checks it and prints it. --json: the rule as kept
   rules add --rule JSON|- [--check] [--json]
         the whole rule as JSON (rules_store.py has its form): what Claude's tool gives
-  rules list [--removed] [--json]          the rules (--removed: the last removed ones, for restore)
+  rules list [--removed] [--json]          the rules, then the default ones: the notifications the catalogue gives
+                                           (--removed: the last removed ones, for restore). --json: {rules, defaults:
+                                           [rule + muted]}
+  rules mute|unmute default:TOPIC [--json] a default notification off, or back on (rules_defaults.py)
   rules show ID [--json]
   rules remove ID|all [--json]             kept for restore
   rules restore ID [--json]                a removed one back (the undo of a remove)
@@ -22,6 +26,7 @@ After a change the bus is told to read the rules again; with no bus running, the
 """
 import argparse, datetime, json, os, re, shlex, sys, time
 
+import rules_defaults
 import rules_match
 import rules_store
 import rules_time
@@ -157,7 +162,7 @@ def describe(r, now=None):
     """The rule in a few lines, as list and show print it."""
     now = time.time() if now is None else now
     head = f"{r['id']}  {r.get('label') or r['on']}"
-    flags = [x for x in ("once" if r.get("once") else "",
+    flags = [x for x in ("once" if r.get("once") else "", "instead of the default" if r.get("instead") else "",
                          "until " + datetime.datetime.fromtimestamp(r["expires"]).strftime("%Y-%m-%d %H:%M")
                          if r.get("expires") else "", "by Claude" if r.get("by") == "claude" else "") if x]
     on = r["on"]
@@ -195,6 +200,8 @@ def cmd_add(a):
             fail("rules add: what it does: --notify, --remind, --claude, --run or --tool", 2)
         rule = {"on": a.on, "do": a.do, "if": [condition(c, "if") for c in a.cond],
                 "while": [condition(c, "while") for c in a.during], "once": a.once}
+        if a.instead:
+            rule["instead"] = True
         if a.label:
             rule["label"] = a.label
         if a.at:
@@ -228,17 +235,41 @@ def cmd_add(a):
     out(r, a.json, describe(r, now))
 
 
+def defaults():
+    """The default rules, each with muted: true or false."""
+    import catalog
+    entries, _ = catalog.load()
+    muted = rules_defaults.read_muted()
+    return entries, [{**r, "muted": r["id"] in muted} for r in rules_defaults.rules(entries).values()]
+
+
 def find(rid):
-    r = next((x for x in rules_store.read() if x["id"] == rid), None)
+    rows = rules_store.read() + (defaults()[1] if rid.startswith(rules_defaults.PREFIX) else [])
+    r = next((x for x in rows if x["id"] == rid), None)
     return r or fail(f"rules: no rule {rid} (rules list)")
 
 
 def cmd_list(a):
-    rows = rules_store.removed() if a.removed else rules_store.read()
+    if a.removed:
+        rows = rules_store.removed()
+        return out({"rules": rows}, a.json, "\n".join(f"{describe(r)}\n    removed: {r.get('why', '')}"
+                                                      for r in rows) or "No removed rules.")
+    rows, (_, defs) = rules_store.read(), defaults()
     if a.json:
-        return out({"rules": rows}, True, "")
-    print("\n".join(describe(r) + (f"\n    removed: {r.get('why', '')}" if a.removed else "") for r in rows)
-          or ("No removed rules." if a.removed else "No rules."))
+        return out({"rules": rows, "defaults": defs}, True, "")
+    print("\n".join(describe(r) for r in rows) or "No rules of your own.")
+    if defs:
+        print("\nDefault notifications (rules mute ID):")
+        print("\n".join(describe(r) + ("  [muted]" if r["muted"] else "") for r in defs))
+
+
+def cmd_mute(a):
+    entries, _ = defaults()
+    why = rules_defaults.set_muted(a.id, a.cmd == "mute", entries)
+    if why:
+        fail("rules: " + why)
+    tell_bus()
+    out({"id": a.id, "muted": a.cmd == "mute"}, a.json, f"{a.id}: {'muted' if a.cmd == 'mute' else 'on again'}")
 
 
 def cmd_test(a):
@@ -261,6 +292,8 @@ def cmd_test(a):
     except SystemExit:
         print("rules test: the bus isn't running: no states, so no while holds", file=sys.stderr)
     fired = rules_match.Index(rules_store.read()).fired(msg, lambda t, k="": states.get((t, k)))
+    if not any(r.get("instead") for r in fired):
+        fired += [r for r in defaults()[1] if r["on"] == msg["t"] and not r["muted"]]
     out({"signal": msg, "fired": fired}, a.json, "\n".join(describe(r) for r in fired) or "None would fire.")
 
 
@@ -278,6 +311,7 @@ def main():
     p.add_argument("--days", metavar="mon,fri")
     p.add_argument("--for", dest="hold", metavar="TIME")
     p.add_argument("--once", action="store_true")
+    p.add_argument("--instead", action="store_true")
     p.add_argument("--expires")
     p.add_argument("--on-expire")
     p.add_argument("--label")
@@ -287,7 +321,7 @@ def main():
     p = sub.add_parser("list", help="the rules")
     p.add_argument("--removed", action="store_true")
     p.add_argument("--json", action="store_true")
-    for name in ("show", "remove", "restore"):
+    for name in ("show", "remove", "restore", "mute", "unmute"):
         p = sub.add_parser(name)
         p.add_argument("id")
         p.add_argument("--json", action="store_true")
@@ -304,7 +338,11 @@ def main():
     elif a.cmd == "show":
         r = find(a.id)
         out(r, a.json, describe(r))
+    elif a.cmd in ("mute", "unmute"):
+        cmd_mute(a)
     elif a.cmd == "remove":
+        if a.id.startswith(rules_defaults.PREFIX):
+            fail(f"rules: {a.id} comes from the catalogue: rules mute {a.id}")
         gone = rules_store.remove(a.id)
         if not gone:
             fail(f"rules: no rule {a.id}")

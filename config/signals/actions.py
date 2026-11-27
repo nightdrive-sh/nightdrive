@@ -2,7 +2,8 @@
 """What a rule does when it fires (Dashboard #3747 › Säännöt, #3752), and the runner that does it.
 
 An action is one of
-  {"type": "notify", "title": "Matti replied", "body": "{subject}", "icon": "lucide:mail", "urgency": "normal"}
+  {"type": "notify", "title": "Matti replied", "body": "{subject}", "icon": "lucide:mail", "urgency": "normal",
+   "actions": [{"label": "Open", "run": ["nightdrive", "mail", "{thread}"]}]}   buttons: their command runs on a click
   {"type": "remind", "text": "Take the laundry out", "note": "…"}      the Remind banner (quickshell/RemindToast.qml)
   {"type": "claude", "text": "Summarise Matti's mail", "to": "SESSION"} a message to a Claude session, or a new one
                                                                        (schedule_claude.deliver, as schedule sends one)
@@ -30,7 +31,7 @@ SCRIPTS = os.path.join(REPO, "config/hypr/scripts")
 MCP = os.path.join(REPO, "config/mcp")
 sys.path.insert(0, HERE)
 
-TYPES = {"notify": ({"title"}, {"body", "icon", "urgency"}), "remind": ({"text"}, {"note"}),
+TYPES = {"notify": ({"title"}, {"body", "icon", "urgency", "actions"}), "remind": ({"text"}, {"note"}),
          "claude": ({"text"}, {"to"}), "run": ({"argv"}, set()), "tool": ({"tool"}, {"args"})}
 WAITS_FOR_UNLOCK = ("remind", "claude", "run")
 URGENCY = ("low", "normal", "critical")
@@ -57,6 +58,9 @@ def problems(a, tools=None):
             out.append(f"{t}: {k} is text, at most {TEXT_MAX} characters")
     if a.get("urgency", "normal") not in URGENCY:
         out.append(f"notify: urgency {' / '.join(URGENCY)}")
+    if t == "notify" and "actions" in a:
+        import catalog
+        out += catalog.notify_problems({"title": "-", "actions": a["actions"]}, "event", False)
     if t == "run" and not (isinstance(a.get("argv"), list) and a["argv"]
                            and all(isinstance(x, str) and x for x in a["argv"])):
         out.append("run: argv is a list of words, the command first (no shell)")
@@ -103,23 +107,28 @@ def filled(a, msg):
             out[k] = fill(out[k], msg)
     if "argv" in out:
         out["argv"] = [fill(x, msg) for x in out["argv"]]
+    if "actions" in out:
+        out["actions"] = [{**b, "run": [fill(x, msg) for x in b["run"]]} for b in out["actions"]]
     if isinstance(out.get("args"), dict):
         out["args"] = {k: fill(v, msg) if isinstance(v, str) else v for k, v in out["args"].items()}
     return out
 
 
-def notify_argv(title, body="", icon=None, urgency="normal", pinned=False):
+def notify_argv(title, body="", icon=None, urgency="normal", pinned=False, buttons=()):
     """notify-send for a rule's notification. x-nightdrive-src marks it as the bus's own, so it never comes back
     as a notification.received signal (#3769): no loop."""
     argv = [NOTIFY_SEND, "-a", APP, "-i", icon or ICON, "-u", urgency, "-h", "string:x-nightdrive-src:signals"]
     if pinned:
         argv += ["-h", "boolean:x-nightdrive-pin:true"]
+    if buttons:      # waits for the click: only the runner sends these, never the broker
+        argv += ["-w", *[f"--action={i}={b['label']}" for i, b in enumerate(buttons)]]
     return argv + ["--", title, body]
 
 
 def broker_may_send(rule):
     """Whether the broker sends this rule's actions itself (notify-send, no runner): notify alone, nothing to keep."""
-    return all(a["type"] == "notify" for a in rule["do"]) and not rule.get("once") and "expires" not in rule
+    return (all(a["type"] == "notify" and not a.get("actions") for a in rule["do"]) and not rule.get("once")
+            and "expires" not in rule)
 
 
 # --- the runner ------------------------------------------------------------------------------------------------------
@@ -201,8 +210,11 @@ def tool(a, rule):
 def perform(a, rule, msg):
     t = a["type"]
     if t == "notify":
-        subprocess.run(notify_argv(a["title"], a.get("body", ""), a.get("icon"), a.get("urgency", "normal")),
-                       capture_output=True)
+        p = subprocess.run(notify_argv(a["title"], a.get("body", ""), a.get("icon"), a.get("urgency", "normal"),
+                                       buttons=a.get("actions", ())), capture_output=True, text=True)
+        key = p.stdout.strip()
+        if key.isdigit() and int(key) < len(a.get("actions", ())):
+            run_argv({"argv": a["actions"][int(key)]["run"]}, msg)
     elif t == "remind":
         remind(a, rule)
     elif t == "claude":

@@ -11,7 +11,8 @@ A rule:
    "do": [action, …] (actions.py), "once": true, "expires": UNIX, "on_expire": [action, …],
    "by": "user" | "claude", "label": "Foo Fighters at home", "created": UNIX}
 once: it is removed once it has fired. expires: it is removed then, running on_expire first (a missed "when I get
-home": "You didn't get home before midnight"). A removed rule is kept in rules-removed.json, the last KEEP_REMOVED,
+home": "You didn't get home before midnight"). instead: when it fires, the catalogue's default notification
+for that signal doesn't (rules_defaults.py). A removed rule is kept in rules-removed.json, the last KEEP_REMOVED,
 for restore (the undo of a remove, Claude's included).
 """
 import contextlib, fcntl, json, os, time
@@ -25,7 +26,8 @@ MAX_RULES = 500           # a person's own rules: far more than anyone writes; a
 MAX_ACTIONS = 10
 LABEL_MAX = 120
 BY = ("user", "claude")
-KEYS = {"id", "on", "if", "while", "do", "once", "expires", "on_expire", "by", "label", "created", "at", "days", "for"}
+KEYS = {"id", "on", "if", "while", "do", "once", "expires", "on_expire", "by", "label", "created", "at", "days", "for",
+        "instead"}
 
 
 def state_dir():
@@ -95,8 +97,9 @@ def problems(rule, now=None, tools=None):
         out.append(f"by: {' or '.join(BY)}")
     if not isinstance(rule.get("label", ""), str) or len(rule.get("label", "")) > LABEL_MAX:
         out.append(f"label: text, at most {LABEL_MAX} characters")
-    if not isinstance(rule.get("once", False), bool):
-        out.append("once: true or false")
+    for k in ("once", "instead"):
+        if not isinstance(rule.get(k, False), bool):
+            out.append(f"{k}: true or false")
     return out
 
 

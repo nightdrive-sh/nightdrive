@@ -66,12 +66,17 @@ nightdrive rules add session.status --while 'session.status status eq waiting' -
 | `--run 'COMMAND ARGS'` | A command, without a shell; the signal is in `$NIGHTDRIVE_SIGNAL` as JSON |
 | `--tool NAME [--args JSON]` | One of Nightdrive's tools for Claude by its name (`deck_control`, `home_assistant_brightness`, `sound_volume`…), run as its own command, without Claude. Its arguments are checked when the rule is added |
 | `--once`, `--expires WHEN`, `--on-expire TEXT` | Fires once; is removed at WHEN (`2h`, `23:00`, `2026-12-24 18:00`), with a notification if you give one |
+| `--instead` | Nightdrive's own notification for that signal doesn't show when this rule fires (below) |
 
 Actions run in the order given. `--remind`, `--claude` and `--run` wait for the screen to be unlocked;
 notifications and tools don't. A rule fires at most 10 times at once and 10 a minute after. Each firing passes the bus
 as `rule.fired`, and a failed action leaves a notification. `rules list`, `show ID`, `remove ID` (then `restore ID`)
 and `rules test TOPIC key=value` (which rules would fire now) look after them; `--json` everywhere. The rules are kept
 in `~/.local/state/nightdrive/rules.json`; `rules add --rule JSON` takes one whole, in the form `list --json` shows.
+
+Nightdrive's own notifications about things that happen are rules too, the default ones: `rules list` shows them
+after yours, as `default:TOPIC`. `rules mute default:mail.new` turns one off (`unmute` back on), and a rule of your
+own with `--instead` replaces it, say with a louder one for one sender only.
 
 ## Limits and privacy
 
@@ -95,7 +100,11 @@ A plugin describes the signals it sends in `signals.json` beside its `mcp.json`,
 ```
 
 `area` is the Access area (Settings › Claude › Access) that may read it, or `signals` for the desktop's own;
-`examples` are what a person would say, so Claude can pick the signal. A field more private than its signal names its
+`examples` are what a person would say, so Claude can pick the signal. `"notify": {"title": "{name} is done", "body":
+…, "icon": "lucide:check", "urgency": "normal", "actions": [{"label": "Open", "run": ["xdg-open", "{path}"]}]}` is the
+notification Nightdrive shows for it, as a default rule the user can mute or replace: send the signal with `signals
+emit … --or-notify` (or `rules_defaults.emit_or_notify` from Python) instead of calling `notify-send`, and with no
+bus running the same notification shows anyway. A field more private than its signal names its
 own area, `"title": {"desc": "the window's title", "area": "screen"}`, and Claude sees it only when that area may be
 read. `"key": "name"` names the field that tells instances apart (the bus fills the signal's key from it), and a
 state that changes fast says how often it may pass, `"coalesce_ms": 300`: its first value at once, then the latest

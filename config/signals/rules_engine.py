@@ -17,6 +17,7 @@ import json, os, subprocess, sys, time
 
 import actions
 import rules_match
+import rules_defaults
 import rules_store
 from rules_time import Clock, Durations
 
@@ -50,6 +51,7 @@ class Engine:
         self.path = path or rules_store.path()
         self.rules, self.index = [], rules_match.Index([])
         self.clock, self.durations = Clock(), Durations()     # rules_time.py: on clock, and for
+        self.entries, self.defaults, self.muted_mtime = [], {}, None   # rules_defaults.py: the catalogue's
         self.spent = set()            # ids fired once or expired, until the file no longer has them
         self.rate = Rate()
         self.children = []
@@ -58,6 +60,19 @@ class Engine:
         self.reload()
 
     # --- the file ---------------------------------------------------------------------------------------------------
+
+    def set_catalogue(self, entries):
+        """The catalogue's entries (the broker's): the default notification rules come from them."""
+        self.entries = entries
+        self.load_defaults()
+
+    def load_defaults(self):
+        p = rules_defaults.path()
+        try:
+            self.muted_mtime = os.stat(p).st_mtime_ns
+        except OSError:
+            self.muted_mtime = None
+        self.defaults = rules_defaults.rules(self.entries, rules_defaults.read_muted(p))
 
     def reload(self):
         try:
@@ -86,6 +101,12 @@ class Engine:
                 m = None
             if m != self.mtime:
                 self.reload()
+            try:
+                m = os.stat(rules_defaults.path()).st_mtime_ns
+            except OSError:
+                m = None
+            if m != self.muted_mtime:
+                self.load_defaults()
             now = time.time() if now is None else now
             self.expire(now)
             for r, msg in self.clock.tick(now) + self.durations.tick(now):
@@ -106,12 +127,17 @@ class Engine:
     # --- signals -------------------------------------------------------------------------------------------------
 
     def on_signal(self, msg):
-        if msg["t"] == "rule.fired" or not self.rules:
+        if msg["t"] == "rule.fired" or not (self.rules or self.defaults):
             return
         self.durations.on_signal(msg, self.current, time.time())
+        instead = False
         for r in self.index.fired(msg, self.current):
             if r["id"] not in self.spent:
                 self.fire(r, msg)
+                instead = instead or r.get("instead", False)
+        default = self.defaults.get(msg["t"])
+        if default is not None and not instead:
+            self.fire(default, msg)
 
     def fire(self, r, msg):
         if not self.rate.take(r["id"], time.monotonic()):
