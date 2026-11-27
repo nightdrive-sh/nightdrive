@@ -14,6 +14,7 @@ import threading
 import time
 import urllib.request
 
+import received_signal
 from codes import Codes
 from common import (GROUP, PORT, certificate, clean, client_context, close_notification, follow, human, info, notify,
                     port_of, remember)
@@ -266,6 +267,7 @@ class Receiver:
                    f"{len(done)} of {len(s.files)} files received" if done else "Nothing was saved", urgency="normal",
                    replace=s.nid)
             return
+        received_signal.told(s.sender, [f for f in s.files.values() if f["done"]], self.dest)
         if len(done) == 1:
             title, target = f"Received {os.path.basename(done[0])}", done[0]
         else:

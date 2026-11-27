@@ -80,4 +80,6 @@ it closes (the launcher and the bar's menus still take it).
     files disable                # folders open in Nautilus again, under its own name
     files picker on              # Files as the apps' Open and Save window (off: GTK's again; remove; status [--json])
 
+A copy or move that took 5 seconds or more sends `files.transfer.done` on the signal bus (`op`, `to`, `count`, `ok`; [docs/signals.md](../../docs/signals.md)), so a rule can tell you when the copy to the NAS is done.
+
 Needs: nothing to set up (Python, GObject, GdkPixbuf, wl-clipboard, poppler-utils and fd-find, which its installer adds)

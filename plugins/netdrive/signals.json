@@ -1,0 +1,36 @@
+{
+  "signals": [
+    {
+      "name": "netdrive.mounted",
+      "kind": "event",
+      "area": "netdrive",
+      "summary": "A network drive is mounted: its folder shows the server's files (at login, after netdrive start, or when its host answers again).",
+      "data": {
+        "name": "the drive's name",
+        "path": "its folder"
+      },
+      "key": "name",
+      "examples": [
+        "when the NAS drive is mounted, start my backup",
+        "tell me when the Photos drive is back"
+      ],
+      "source": "the drive's service, once rclone is mounted (plugins/netdrive/lib/drive_signal.py, #3772)"
+    },
+    {
+      "name": "netdrive.failed",
+      "kind": "event",
+      "area": "netdrive",
+      "summary": "A network drive failed: it couldn't mount, or its mount ended badly. Told once until it mounts again, though it tries every 30 s; a drive waiting for its host to answer hasn't failed.",
+      "data": {
+        "name": "the drive's name",
+        "reason": "why, in words (its status line, or how rclone ended)"
+      },
+      "key": "name",
+      "examples": [
+        "when a network drive fails, tell me",
+        "if the NAS drive fails, raise an alarm"
+      ],
+      "source": "the drive's service as it stops (plugins/netdrive/lib/drive_signal.py, #3772)"
+    }
+  ]
+}

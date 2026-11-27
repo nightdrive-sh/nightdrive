@@ -9,6 +9,7 @@
     netdrive key NAME|all [--off]          log in with Network Drives' own key, not 1Password's (lib/sshkey.py)
     netdrive bar                           the top bar's line (status): ICON CLASS [TEXT], or nothing
     netdrive run NAME | release NAME       the service's own (nightdrive-netdrive@.service)
+    netdrive mounted NAME                  the service's own: netdrive.mounted on the signal bus (drive_signal.py)
     netdrive init                          an empty list (the installer)
 """
 import argparse
@@ -18,6 +19,7 @@ import socket
 import subprocess
 import sys
 
+import drive_signal
 import drives
 import mountcmd
 import sshkey
@@ -221,6 +223,7 @@ def main(argv=None):
     sub.add_parser("bar", help="the top bar's line")
     sub.add_parser("run", help="the service: mount it (in the foreground)").add_argument("name")
     sub.add_parser("release", help="the service: take a leftover mount away").add_argument("name")
+    sub.add_parser("mounted", help="the service: tell the signal bus it is mounted").add_argument("name")
     sub.add_parser("init", help="an empty list, if there is none")
     a = p.parse_args(argv)
 
@@ -239,7 +242,13 @@ def main(argv=None):
         if a.cmd == "run":
             run(a.name)                           # becomes rclone
         if a.cmd == "release":
+            # The status line still holds what the run said last: the failure's reason, if it was one
+            status = systemctl("show", "-p", "StatusText", "--value", UNIT.format(a.name)).stdout.strip()
+            drive_signal.stopped(a.name, status_text=status)
             unmount(drives.mountpoint(drives.get(a.name)))
+            return 0
+        if a.cmd == "mounted":
+            drive_signal.mounted(a.name, str(drives.mountpoint(drives.get(a.name))))
             return 0
         out = {"add": cmd_add, "remove": cmd_remove, "start": cmd_switch, "stop": cmd_switch,
                "restart": cmd_switch, "refresh": cmd_refresh, "key": cmd_key, "init": lambda _: drives.init()}[a.cmd](a)

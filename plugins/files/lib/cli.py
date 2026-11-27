@@ -29,11 +29,11 @@ done exits 1 with the reason on stderr, in words for the toast.
   executable PATH on|off       the execute bit (x wherever r is; off: for no one)   undo: set-mode
   set-mode PATH MODE           a file's mode back as it was (octal)
 """
-import argparse, json, os, sys
+import argparse, json, os, sys, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I leaves the script's folder out
-import fsops, info, members, pack, peek, pinned, places, trash, unpack        # noqa: E402
+import fsops, info, members, pack, peek, pinned, places, trash, transfer_signal, unpack   # noqa: E402
 from fsops import Refused                                  # noqa: E402
 
 
@@ -56,6 +56,19 @@ def with_undo(result):
     return result
 
 
+def transfer(op, a):
+    """A copy or move, and files.transfer.done when it took long (transfer_signal.py), failed or not"""
+    fsops.watch_stop()
+    started = time.monotonic()
+    try:
+        result = (fsops.copy if op == "copy" else fsops.move)(a.paths, a.into, progress)
+    except (Refused, OSError):
+        transfer_signal.told(op, a.into, started, {}, failed=True)
+        raise
+    transfer_signal.told(op, a.into, started, result)
+    return with_undo(result)
+
+
 def pairs(flat):
     if len(flat) % 2:
         raise Refused("move-back takes NEW OLD pairs.")
@@ -64,12 +77,8 @@ def pairs(flat):
 
 def run(a):
     v = a.verb
-    if v == "copy":
-        fsops.watch_stop()
-        return with_undo(fsops.copy(a.paths, a.into, progress))
-    if v == "move":
-        fsops.watch_stop()
-        return with_undo(fsops.move(a.paths, a.into, progress))
+    if v in ("copy", "move"):
+        return transfer(v, a)
     if v == "compress":
         fsops.watch_stop()
         return with_undo(pack.compress(a.paths, a.into, a.name, a.format, progress))

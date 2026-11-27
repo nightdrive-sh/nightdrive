@@ -1,0 +1,21 @@
+{
+  "signals": [
+    {
+      "name": "files.transfer.done",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "A copy or move in Files that took 5 seconds or more is over: done, stopped or failed. A quicker one isn't told.",
+      "data": {
+        "op": "copy or move",
+        "to": "the folder it went into",
+        "count": "how many of the items were copied or moved",
+        "ok": "true when all of it was done; false when it was stopped or failed"
+      },
+      "examples": [
+        "when the copy to the NAS is done, tell me",
+        "when the big move finishes, put the computer to sleep"
+      ],
+      "source": "Files' copy and move (plugins/files/lib/transfer_signal.py, #3772)"
+    }
+  ]
+}

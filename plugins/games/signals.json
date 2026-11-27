@@ -1,0 +1,21 @@
+{
+  "signals": [
+    {
+      "name": "game.running",
+      "kind": "state",
+      "area": "apps-files",
+      "summary": "Whether a game from the Games library is running: its window opened, or its last one closed. A game is told by its window class, or by its process having been started for it (Games, the launcher, Steam).",
+      "data": {
+        "on": "true while a game runs",
+        "game": "the game's name, empty when none runs (the most recently used one when two do)",
+        "id": "its id in Games (steam:1145360, desktop:org.godotengine.Game), empty when none runs"
+      },
+      "examples": [
+        "when a game starts, turn Game mode and Do Not Disturb on",
+        "when I quit the game, turn them off again",
+        "only while no game is running"
+      ],
+      "source": "Hyprland's openwindow and closewindow with the Games library (config/signals/sensors/hypr_games.py, #3772)"
+    }
+  ]
+}

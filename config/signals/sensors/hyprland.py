@@ -5,8 +5,8 @@
 
 It reads Hyprland's event socket (socket2): one line per event, EVENT>>DATA. Windows and apps (window.opened, app.closed,
 window.focused, workspace.changed…) are hypr_windows.py's, windows.json has their data; displays plugged in and out
-(display.added, display.removed) are hypr_displays.py's, devices.json has theirs. Another handler goes beside them
-in run().
+(display.added, display.removed) are hypr_displays.py's, devices.json has theirs; whether a game runs (game.running)
+is hypr_games.py's, plugins/games/signals.json has its. Another handler goes beside them in run().
 
 At the start, and again when Hyprland restarts, the open windows come from hyprctl without an event each: only the
 states (the focused window and workspace) are sent then. Without Hyprland it waits for one, RETRY_S apart.
@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import wire  # noqa: E402
-import hypr_apps, hypr_displays, hypr_windows  # noqa: E402
+import hypr_apps, hypr_displays, hypr_games, hypr_windows  # noqa: E402
 
 RETRY_S = 2            # s between tries to reach Hyprland's socket
 HYPRCTL_TIMEOUT = 5    # s
@@ -98,10 +98,12 @@ def follow(sdir, handlers):
 
 def run(directory):
     send = Sender(directory)
-    handlers = [hypr_windows.Windows(send, hypr_apps.AppNames(), hypr_apps.Private()), hypr_displays.Displays(send)]
+    now = {"sdir": None}   # the Hyprland followed now, for a handler that reads its windows again (games)
+    handlers = [hypr_windows.Windows(send, hypr_apps.AppNames(), hypr_apps.Private()), hypr_displays.Displays(send),
+                hypr_games.Games(send, lambda: hyprctl(now["sdir"], "clients"))]
     said = None            # the last error told, so a stale socket doesn't fill the journal every RETRY_S
     while True:
-        sdir = socket_dir()
+        sdir = now["sdir"] = socket_dir()
         if sdir:
             try:
                 follow(sdir, handlers)

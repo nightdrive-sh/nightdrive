@@ -11,6 +11,9 @@ StartLimitIntervalSec=0
 [Service]
 Type=notify
 ExecStart=%h/.local/bin/netdrive run %i
+# netdrive.mounted and netdrive.failed on the signal bus (lib/drive_signal.py): after READY (mounted), and from the
+# stop's SERVICE_RESULT (release)
+ExecStartPost=-%h/.local/bin/netdrive mounted %i
 # rclone unmounts on SIGTERM; a program still in the folder can keep it from that, so the release takes it lazily
 ExecStopPost=-%h/.local/bin/netdrive release %i
 TimeoutStartSec=infinity

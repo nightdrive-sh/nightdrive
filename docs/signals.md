@@ -10,6 +10,10 @@ and sent mail (its README › Notifications). A screenshot asks first too (`scre
 sends `screenshot.taken` with its picture; Recorder sends `recording.done` when a recording is saved. Devices, the
 network and places pass too (below), and the rest comes in the next steps.
 
+Plugins send their own: Garage a VM started, up or stopped and a snapshot taken; Files a long copy or move done;
+Games whether a game runs; LocalSend files received; AirPlay Receiver and Screen Mirroring whether they stream; Network
+Drives a drive mounted or failed. `nightdrive signals list` has them all, with their data.
+
 ```sh
 nightdrive signals watch                 # every signal from now on, as it comes (Ctrl+C stops)
 nightdrive signals watch 'mail.*'        # only these: a * stands for a word, the last one for the rest

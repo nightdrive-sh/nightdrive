@@ -24,5 +24,7 @@ Send files, photos and links between your phone and this computer with the free 
 | `localsend devices` | Lists the devices on the network |
 | `localsend forget` | Forgets the trusted devices: the next send to each asks again |
 
+Files received send `localsend.received` on the signal bus (`name`, `from`, `size`, `count`, `path`; [docs/signals.md](../../docs/signals.md)); a text doesn't.
+
 Homepage: https://localsend.org
 Needs: the LocalSend app on the phone, both on the same network
