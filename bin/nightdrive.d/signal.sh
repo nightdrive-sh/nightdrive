@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# shellcheck disable=SC2154  # repo and scripts are bin/nightdrive's, which sources this file
 # Part of the nightdrive command (sourced by bin/nightdrive): its own signals on the bus (docs/signals.md, #3773), for
 # update, update check and plugins install/remove. The catalogue entries are in config/signals/system.json.
 
