@@ -111,6 +111,12 @@ closed; `app` its name, `class` the window class), `window.opened`, `window.clos
 What's on screen's, beside Apps and files for the rest, and a window Send to Claude leaves out (a password manager, a
 private browser window) has none on the bus at all.
 
+The microphone and the camera pass as PipeWire sees them: the states `mic.in_use` and `camera.in_use`, one per app
+(`app`, `on`), true while it records and false once it stops. Nightdrive's own level meters, sound filters and
+what records the speakers' sound don't count; an app that opens the camera itself, not through PipeWire, isn't seen.
+"When I'm in a call, turn Do Not Disturb on" is `nightdrive rules add mic.in_use --if 'on eq true' --for 10s --tool
+notifications_dnd_on`: the microphone on for 10 s, not a voice message's moment.
+
 Claude has tools for all of this (Settings › Claude › Access › Signals and rules): it reads the catalogue and makes
 the rule from your sentence, "when I get home, play Foo Fighters quietly and dim the living room lights" is one rule,
 and Nightdrive's card shows it whole, in words, before it is made. Then it runs without Claude. Claude sees the
