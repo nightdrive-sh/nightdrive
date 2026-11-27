@@ -1,0 +1,71 @@
+"""dev_power.py: battery.low, battery.full and power.ac from UPower's values."""
+import os, sys, unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dev_power as p  # noqa: E402
+
+
+class PowerTest(unittest.TestCase):
+    def setUp(self):
+        self.t = 0.0
+        self.sent = []
+        self.p = p.Power(lambda t, d, k="event": self.sent.append((t, d, k)), now=lambda: self.t)
+
+    def test_ac_first_at_once_then_settled(self):
+        self.p.on_battery(True, first=True)
+        self.assertEqual(self.sent, [("power.ac", {"on": False}, "state")])
+        self.p.on_battery(False)
+        self.p.tick()
+        self.assertEqual(len(self.sent), 1)
+        self.t += p.SETTLE_S
+        self.p.tick()
+        self.assertEqual(self.sent[-1], ("power.ac", {"on": True}, "state"))
+        self.assertIsNone(self.p.due())
+
+    def test_ac_flap_sends_nothing(self):
+        self.p.on_battery(True, first=True)
+        self.p.on_battery(False)
+        self.t += 0.3
+        self.p.on_battery(True)
+        self.t += 5
+        self.p.tick()
+        self.assertEqual(len(self.sent), 1)
+
+    def test_low_once_per_level_and_rearm(self):
+        self.p.battery(50, p.DISCHARGING, first=True)
+        for pct in (11, 10, 9, 8):
+            self.p.battery(pct, p.DISCHARGING)
+        self.p.battery(5, p.DISCHARGING)
+        self.p.battery(4, p.DISCHARGING)
+        self.assertEqual([d for _, d, _ in self.sent], [{"percent": 10, "level": "low"},
+                                                         {"percent": 5, "level": "critical"}])
+        self.p.battery(6, p.CHARGING)
+        self.p.battery(9, p.DISCHARGING)
+        self.assertEqual(self.sent[-1][1], {"percent": 9, "level": "low"})
+
+    def test_start_low_is_not_news(self):
+        self.p.battery(8, p.DISCHARGING, first=True)
+        self.p.battery(7, p.DISCHARGING)
+        self.assertEqual(self.sent, [])
+        self.p.battery(5, p.DISCHARGING)
+        self.assertEqual(self.sent[-1][1]["level"], "critical")
+
+    def test_full_and_charge_limit(self):
+        self.p.battery(70, p.CHARGING, 80, first=True)
+        self.p.battery(79, p.CHARGING, 80)
+        self.p.battery(80, p.PENDING_CHARGE, 80)
+        self.p.battery(80, p.PENDING_CHARGE, 80)
+        self.assertEqual(self.sent, [("battery.full", {"percent": 80}, "event")])
+        self.p.battery(79, p.DISCHARGING, 80)
+        self.p.battery(100, p.FULL)
+        self.assertEqual(len(self.sent), 2)
+
+    def test_pending_below_the_limit_is_not_full(self):
+        self.p.battery(60, p.CHARGING, 80, first=True)
+        self.p.battery(60, p.PENDING_CHARGE, 80)
+        self.p.battery(60, p.PENDING_CHARGE, 0)
+        self.assertEqual(self.sent, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

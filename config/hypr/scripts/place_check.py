@@ -12,9 +12,13 @@ login (--wake: the computer may have been shut down elsewhere) and at each unloc
 - An event runs `remind event arrive work` and `schedule event arrive work` (#3278, #3279). A command that doesn't know
   `event` yet (its usage lists no such choice) is skipped, as is one that fails: said in the journal (tag
   nightdrive-places), never on screen, as a check runs in the background.
+- The signal bus hears it too (#3758): place.arrive and place.leave {place} for each event, and the state
+  place.current {place} ("" at no known place) when it changes, or when the bus started after it was last told (its
+  socket is newer), so a restarted bus knows it again at the next check.
 """
 import contextlib, fcntl, json, os, re, subprocess, syslog, time
 
+import net_signals
 import place_rules
 import places
 import timers
@@ -101,8 +105,29 @@ def arm(at):
     return unit
 
 
-def check(event=None, now=None, wifi=None, arm=arm, disarm=timers.disarm, tell=tell):
-    """One check. event: None, "sleep" or "wake". arm, disarm and tell are the tests' to replace.
+def bus_started():
+    """When the bus's stream socket was made: its start, or 0 when it isn't running."""
+    base = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    try:
+        return os.stat(os.path.join(base, "nightdrive", "signals.sock")).st_mtime
+    except OSError:
+        return 0
+
+
+def tell_bus(state, events, here, now, send=None, started=None):
+    """The events and place.current to the bus; what it was told is kept in the state (told, told_at)."""
+    send = send or (lambda t, d, k="event": net_signals.send(t, d, k, src="places"))
+    for kind, name in events:
+        send("place." + kind, {"place": name})
+    current = here[0] if here else ""
+    started = bus_started() if started is None else started
+    if current != state.get("told") or started > state.get("told_at", 0):
+        send("place.current", {"place": current}, "state")
+        state["told"], state["told_at"] = current, now
+
+
+def check(event=None, now=None, wifi=None, arm=arm, disarm=timers.disarm, tell=tell, bus=tell_bus):
+    """One check. event: None, "sleep" or "wake". arm, disarm, tell and bus are the tests' to replace.
     → {event, wifi, here, events: [{event, place}], next_check, ran: [{command, ok, skipped}]}"""
     now = int(time.time()) if now is None else now
     wifi = places.current_wifi() if wifi is None else wifi
@@ -117,6 +142,7 @@ def check(event=None, now=None, wifi=None, arm=arm, disarm=timers.disarm, tell=t
             unit = arm(due) if due is not None else None
         state["timer"] = unit
         here = place_rules.here(state)
+        bus(state, events, here, now)
     for kind, name in events:
         log(f"{kind} {name}")
     ran = [r for kind, name in events for r in tell(kind, name)]

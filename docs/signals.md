@@ -6,7 +6,7 @@ Matti replies, tell me", "when the computer is unlocked at home, play music quie
 I put the computer to sleep, remind me to put the phone on the charger". So far the desktop sends sleep and wake, lock
 and unlock, the lid, whether you are at the computer, Sleep, Lock, Log out, Restart and Shut down as requests, and
 Claude Code sessions starting, asking you, finishing and ending. Mail sends new and sent mail (its README ›
-Notifications); devices and the rest come in the next steps.
+Notifications); devices, the network and places pass too (below), and the rest comes in the next steps.
 
 ```sh
 nightdrive signals watch                 # every signal from now on, as it comes (Ctrl+C stops)
@@ -122,6 +122,17 @@ The microphone and the camera pass as PipeWire sees them: the states `mic.in_use
 what records the speakers' sound don't count; an app that opens the camera itself, not through PipeWire, isn't seen.
 "When I'm in a call, turn Do Not Disturb on" is `nightdrive rules add mic.in_use --if 'on eq true' --for 10s --tool
 notifications_dnd_on`: the microphone on for 10 s, not a voice message's moment.
+
+Devices and the network pass as they change, never by polling: `display.added` and `.removed` (`name` the
+connector, `description` the model), `bluetooth.connected` and `.disconnected`, `usb.added` and `.removed`,
+`storage.mounted` and `.unmounted` (a disk or card, not the computer's own), `battery.low` (`level` low at 10 %,
+critical at 5 %), `battery.full` (or at the charge limit), and the states `power.ac` (`on`), `audio.output`
+(`device`, `kind` speakers, headphones, bluetooth or airplay) and `time.zone`. The network: `network.up` and
+`.down` (the internet works or doesn't; a drop counts after 10 s, never at sleep or just after waking),
+`network.portal` (a sign-in page wants you), `vpn.up` and `.down`, `tailscale.up` and `.down`, and the state
+`wifi.ssid`. Places (`nightdrive places`): `place.arrive`, `place.leave` and the state `place.current` (`place`,
+empty at none), so "when the computer is unlocked at home" is `unlock` with `--while 'place.current place eq
+home'`. Keep Awake's state is `keep_awake` (`on`, `until`). `nightdrive signals list` has each one's data.
 
 Claude has tools for all of this (Settings › Claude › Access › Signals and rules): it reads the catalogue and makes
 the rule from your sentence, "when I get home, play Foo Fighters quietly and dim the living room lights" is one rule,

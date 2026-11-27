@@ -14,6 +14,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = tempfile.mkdtemp(prefix="place-check-test-")
 os.environ["HOME"] = HOME
+os.environ["XDG_RUNTIME_DIR"] = HOME   # no signal reaches the real bus
 sys.path.insert(0, HERE)
 import place_check  # noqa: E402
 from place_rules import LEAVE_HOLD  # noqa: E402
@@ -23,7 +24,7 @@ PLACES = os.path.join(HOME, ".config/nightdrive/places.json")
 
 class Fake:
     def __init__(self):
-        self.armed, self.disarmed, self.told = [], [], []
+        self.armed, self.disarmed, self.told, self.signals = [], [], [], []
 
     def arm(self, at):
         self.armed.append(at)
@@ -37,13 +38,45 @@ class Fake:
         return [{"command": ["remind", "event", kind, name], "ok": True, "skipped": None}]
 
     def check(self, wifi, now, event=None):
-        return place_check.check(event, now=now, wifi=wifi, arm=self.arm, disarm=self.disarm, tell=self.tell)
+        return place_check.check(event, now=now, wifi=wifi, arm=self.arm, disarm=self.disarm, tell=self.tell,
+                                 bus=lambda *a: place_check.tell_bus(*a, send=self.send, started=self.started))
+
+    started = 0
+
+    def send(self, topic, data, kind="event"):
+        self.signals.append((topic, data))
 
 
 def write_places(rows):
     os.makedirs(os.path.dirname(PLACES), exist_ok=True)
     with open(PLACES, "w") as f:
         json.dump({"places": rows}, f)
+
+
+class Bus(unittest.TestCase):
+    """The signals: arrive and leave as they happen, place.current when it changes or the bus is newer (#3758)."""
+
+    def setUp(self):
+        for p in (PLACES, place_check.state_path()):
+            if os.path.exists(p):
+                os.remove(p)
+        write_places([{"name": "work", "wifi": ["Feature"]}])
+        self.f = Fake()
+
+    def test_arrive_current_once_and_after_a_bus_restart(self):
+        self.f.check([], 900)                       # the first check: nowhere, told as the state
+        self.assertEqual(self.f.signals, [("place.current", {"place": ""})])
+        self.f.signals.clear()
+        self.f.check(["Feature"], 1000)
+        self.f.check(["Feature"], 1100)
+        self.assertEqual(self.f.signals, [("place.arrive", {"place": "work"}), ("place.current", {"place": "work"})])
+        self.f.started = 1150
+        self.f.check(["Feature"], 1200)
+        self.assertEqual(self.f.signals[-1], ("place.current", {"place": "work"}))
+        self.assertEqual(len(self.f.signals), 3)
+        self.f.check([], 1300)
+        self.f.check([], 1300 + LEAVE_HOLD)
+        self.assertEqual(self.f.signals[3:], [("place.leave", {"place": "work"}), ("place.current", {"place": ""})])
 
 
 class Check(unittest.TestCase):

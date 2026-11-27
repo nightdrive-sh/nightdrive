@@ -11,8 +11,8 @@ the latest once a period, never dropping the last; #3767), and "notify": {"title
 "{thread}"]}]}: the notification Nightdrive shows for it, as a default rule the user may mute or replace
 (rules_defaults.py, #3776). {field}s are the signal's.
 name is a topic (wire.py), or a family ending in .* (user.*: scripts' own); kind event, state or request (and a
-request's name ends in .request); area the Access area that may read it (config/mcp/areas.py, or "signals" for the
-desktop's own: power, devices, sessions); data each field's meaning, as text, or {"desc": …, "area": …} for a field
+request's name ends in .request); area the Access area that may read it (config/mcp/areas.py, "signals" for the
+desktop's own: power, devices, sessions, or a plugin's own id, as for its tools); data each field's meaning, as text, or {"desc": …, "area": …} for a field
 more private than its signal (a window's title is screen's, a notification's body notifications'): visible() takes
 it out of what Claude sees unless that area may be read. Rules see every field. examples what a person would say (Claude reads
 them to pick a signal); source what sends it, for the reader.
@@ -71,7 +71,7 @@ def check_entry(e, known_areas):
     if kind and isinstance(name, str) and not family and (kind == "request") != name.endswith(".request"):
         out.append("a request's name ends in .request, and only a request's")
     if e.get("area") and e["area"] not in known_areas:
-        out.append(f"area {e['area']!r}: an Access area (config/mcp/areas.py) or {OWN_AREA}")
+        out.append(f"area {e['area']!r}: an Access area (config/mcp/areas.py), {OWN_AREA}, or the plugin's own id")
     if "summary" in e and not isinstance(e["summary"], str):
         out.append("summary: text")
     data = e.get("data", {})
@@ -128,6 +128,9 @@ def field_ok(v, known_areas):
 def check_file(path, known_areas=None):
     """[(name or None, problem)] for one file: it parses, its entries are sound, no name twice."""
     known_areas = known_areas if known_areas is not None else areas()
+    if os.path.basename(path) == "signals.json":
+        # A plugin's own area is its id, as for its tools in mcp.json (keep-awake's keep_awake, #3758)
+        known_areas = set(known_areas) | {os.path.basename(os.path.dirname(os.path.realpath(path)))}
     try:
         with open(path) as f:
             doc = json.load(f)
