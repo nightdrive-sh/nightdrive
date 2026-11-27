@@ -6,11 +6,13 @@ import Quickshell.Io
 // message(msg), the bus's own answers ({ok, …}) among them. `shows` tells the bus which cards this client puts on
 // screen ("hold": a request a rule holds waits only while such a client is connected, holds.py). Without the bus it
 // tries again every RETRY ms, and says ready() each time it is through, so a card can ask what it missed.
+// watching: false only sends (Notifs.qml's notification.received): no watch, so the bus sends it nothing back.
 // Talks to the socket itself: no process is started for a signal (the bus's budget, Dashboard #3747 › Väylä).
 Socket {
     id: sock
     property var patterns: ["*"]
     property var shows: []
+    property bool watching: true
     signal message(var msg)
     signal ready()
 
@@ -26,7 +28,7 @@ Socket {
 
     onConnectedChanged: {
         if (!connected) return
-        send({ op: "watch", patterns: sock.patterns, shows: sock.shows })
+        if (sock.watching) send({ op: "watch", patterns: sock.patterns, shows: sock.shows })
         sock.ready()
     }
 

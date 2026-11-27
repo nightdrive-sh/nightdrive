@@ -104,6 +104,12 @@ Nightdrive's own notifications about things that happen are rules too, the defau
 after yours, as `default:TOPIC`. `rules mute default:mail.new` turns one off (`unmute` back on), and a rule of your
 own with `--instead` replaces it, say with a louder one for one sender only.
 
+Every notification an app shows passes as `notification.received` (`app`, `summary` the title, `body` the text,
+`urgency`), so "when Slack mentions Nightdrive, alarm me" is `nightdrive rules add notification.received --if 'app eq
+slack' --if 'body contains nightdrive' --alarm 'Slack: {summary}'`. Nightdrive's own from rules and alarms don't pass,
+so a rule can't set itself off. Claude sees it as Access › Notifications lets it read the notifications themselves,
+without the apps hidden there and Mail's blocked mail.
+
 Windows and apps pass as Hyprland sees them: `app.opened` and `app.closed` (an app's first window opened, its last
 closed; `app` its name, `class` the window class), `window.opened`, `window.closed`, `window.urgent`, and the states
 `window.focused`, `window.fullscreen` and `workspace.changed`. "When Zoom closes, turn Do Not Disturb off" is

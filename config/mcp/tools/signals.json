@@ -24,7 +24,7 @@
     {
       "name": "signals_recent",
       "title": "What happened lately",
-      "description": "The latest signals on the bus (it remembers 1000, in memory, since it started), oldest first: {signals: [{t (topic), kind, ts (Unix time), src, key?, data}]}. Only what Access lets you read: a signal of an area whose Read isn't Allow (Mail's on Normal) is left out, as is a field of one, and mail Access › Mail keeps from you; read those with the area's own tools. state: true gives each state's latest value instead (place.current, presence: what a while would see now).",
+      "description": "The latest signals on the bus (it remembers 1000, in memory, since it started), oldest first: {signals: [{t (topic), kind, ts (Unix time), src, key?, data}]}. Only what Access lets you read: a signal of an area whose Read isn't Allow (Mail's on Normal) is left out, as is a field of one, and mail Access › Mail keeps from you, and the notifications Access › Notifications does; read those with the area's own tools. state: true gives each state's latest value instead (place.current, presence: what a while would see now).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -56,10 +56,10 @@
         ["--state", "{state}"],
         ["--", "{patterns}"]
       ],
-      "mask": ["signals.data.subject", "signals.data.body", "signals.data.text", "signals.data.title"],
+      "mask": ["signals.data.subject", "signals.data.body", "signals.data.text", "signals.data.title", "signals.data.summary"],
       "class": "read",
       "area": "signals",
-      "options_from": ["mail"]
+      "options_from": ["mail", "notifications"]
     },
     {
       "name": "rules_list",
