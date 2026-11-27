@@ -29,8 +29,10 @@ UNTITLED = "Untitled"  # notes.py's new note's file name until refile names it
 
 
 def runtime_dir():
-    base = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
-    return Path(base) / "nightdrive"
+    """$XDG_RUNTIME_DIR/nightdrive, or None without it: the session and its units always have it, a test's bare
+    environment doesn't, and must not reach the user's bus through /run/user/UID"""
+    base = os.environ.get("XDG_RUNTIME_DIR")
+    return Path(base) / "nightdrive" if base else None
 
 
 def pending_path():
@@ -46,6 +48,8 @@ def send(topic, data, key=None):
     """One event to the bus; False when it isn't running"""
     msg = {"v": 1, "t": topic, "kind": "event", "id": uuid.uuid4().hex[:8], "ts": time.time(), "src": SRC,
            "data": data, **({"key": key} if key else {})}
+    if runtime_dir() is None:
+        return False
     s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     s.setblocking(False)
     try:
@@ -100,6 +104,9 @@ def after(command, result):
 def pending(make=True):
     """The pending saves, read and written under a lock: a save and its waiter both change the file. Only a save
     makes it: for a waiter whose runtime dir is gone (a logout, a test's) this gives None instead."""
+    if runtime_dir() is None:   # only a waiter gets here then: its session is gone
+        yield None
+        return
     path = pending_path()
     try:
         if make:
@@ -133,6 +140,8 @@ def alive(pid):
 
 def saved(note):
     """A save: its time noted, and a waiter started for the note unless one is already waiting"""
+    if runtime_dir() is None:
+        return
     with pending() as state:
         entry = state.get(note["id"]) or {}
         entry.update(at=time.time(), by=by(), name=note.get("title") or "", folder=note.get("folder", ""))
