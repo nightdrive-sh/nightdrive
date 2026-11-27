@@ -16,6 +16,7 @@ wait. The sockets (wire.py) and what goes over the stream, one JSON command per 
   {"op": "alarm", "title": …, "text": …}      raises an alarm (alarms.py); {"ok": true, "alarm": {…}}
   {"op": "alarms"}                            {"ok": true, "alarms": [the alarms up, oldest first]}
   {"op": "ack", "id": ID | "all"}             acknowledges; {"ok": true, "acked": […]}
+  {"op": "unack", "ids": [ID, …]}             the undo of an ack: up again as they were
   {"op": "reload"}                            the catalogue and the rules read again; {"ok": true}
 A bad line gets {"ok": false, "error": …} and the connection stays.
 
@@ -265,6 +266,11 @@ class Broker:
         elif op == "alarm":
             a = self.alarms.raise_(cmd.get("title"), cmd.get("text"), label=cmd.get("label"))
             self.send(c, dumps({"ok": True, "alarm": a} if a else {"ok": False, "error": "an alarm needs a text"}))
+        elif op == "unack":
+            ids = cmd.get("ids") if isinstance(cmd.get("ids"), list) else []
+            back = self.alarms.unack(ids)
+            self.send(c, dumps({"ok": True, "alarms": back} if back else
+                               {"ok": False, "error": "none of them was acknowledged just now"}))
         elif op == "ack":
             gone = self.alarms.ack(cmd.get("id"), cmd.get("by") or "card")
             self.send(c, dumps({"ok": True, "acked": gone} if gone else

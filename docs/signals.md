@@ -96,6 +96,12 @@ Nightdrive's own notifications about things that happen are rules too, the defau
 after yours, as `default:TOPIC`. `rules mute default:mail.new` turns one off (`unmute` back on), and a rule of your
 own with `--instead` replaces it, say with a louder one for one sender only.
 
+Claude has tools for all of this (Settings › Claude › Access › Signals and rules): it reads the catalogue and makes
+the rule from your sentence, "when I get home, play Foo Fighters quietly and dim the living room lights" is one rule,
+and Nightdrive's card shows it whole, in words, before it is made. Then it runs without Claude. Claude sees the
+latest signals only of the areas it may read without asking, can remove rules and acknowledge alarms; a rule that
+runs a command asks each time.
+
 ## Limits and privacy
 
 The bus is one small process (`nightdrive-signals.service`, in the session) and nothing it does makes a sender wait:

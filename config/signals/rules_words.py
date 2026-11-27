@@ -1,0 +1,83 @@
+"""A rule in words, for the card Claude's rules_add shows before the rule is made (Dashboard #3755): the whole rule,
+nothing left out, as the user reads it ("When the screen is unlocked, while you are at home"). `nightdrive rules add
+--card --rule JSON` prints these rows as a JSON object, label → text (config/mcp/confirm.py › facts); the card shows
+the rule's JSON under them too.
+"""
+import datetime, json
+
+import rules_time
+
+OPS = {"eq": "is", "ne": "is not", "contains": "contains", "glob": "matches", "in": "is one of", "lt": "is below",
+       "le": "is at most", "gt": "is above", "ge": "is at least"}
+
+
+def value(v):
+    return json.dumps(v, ensure_ascii=False) if not isinstance(v, str) else f"“{v}”"
+
+
+def condition(c):
+    """One if or while condition in words: “from contains “matti””, “place.current: place is “home””."""
+    field = {"@key": "its key", "@src": "its sender", "@topic": "its topic"}.get(c["field"], c["field"])
+    if c["op"] == "exists":
+        said = f"{field} is there" if c.get("value", True) else f"{field} isn't there"
+    else:
+        said = f"{field} {OPS[c['op']]} {value(c.get('value'))}"
+    if "topic" in c:
+        return f"{c['topic']}{'@' + c['key'] if c.get('key') else ''}: {said}"
+    return said
+
+
+def when(rule, catalogue):
+    """What fires it: the signal and what it means, or the time of day."""
+    if rule["on"] == "clock":
+        days = rule.get("days", list(rules_time.DAYS))
+        return f"At {rule['at']} " + ("every day" if len(days) == 7 else "on " + ", ".join(days))
+    e = catalogue.get(rule["on"])
+    if e is None:
+        return f"{rule['on']} (not in the catalogue: a pattern, or a script's own)"
+    meaning = e["summary"][:1].lower() + e["summary"][1:].rstrip(".")
+    return f"{rule['on']} ({meaning})"
+
+
+def action(a, tools):
+    t = a["type"]
+    if t == "notify":
+        return f"Notification: {a['title']}" + (f" — {a['body']}" if a.get("body") else "")
+    if t == "alarm":
+        return f"Alarm (a card and a sound until acknowledged): {a.get('title', '') + ': ' if a.get('title') else ''}" \
+               f"{a['text']}"
+    if t == "remind":
+        return f"Reminder banner: {a['text']}"
+    if t == "claude":
+        return f"Message to Claude ({'session ' + a['to'] if a.get('to') else 'a new session'}): {a['text']}"
+    if t == "run":
+        return "Runs the command: " + " ".join(a["argv"])
+    if t == "hold":
+        return f"Holds it with a card, Continue or Cancel: {a['text']}"
+    if t == "tool":
+        tool = (tools or {}).get(a["tool"])
+        title = f"{tool.spec.get('title') or a['tool']} ({a['tool']})" if tool else a["tool"]
+        args = ", ".join(f"{k} {value(v)}" for k, v in a.get("args", {}).items())
+        return f"{title}" + (f": {args}" if args else "")
+    return json.dumps(a, ensure_ascii=False)
+
+
+def rows(rule, catalogue, tools=None, now=None):
+    """The card's rows for a rule (made whole by rules_store.normalise): label → text."""
+    out = {"Name": rule.get("label") or rule["on"], "When": when(rule, catalogue)}
+    if rule.get("if"):
+        out["Only if"] = "\n".join(condition(c) for c in rule["if"])
+    if rule.get("while"):
+        out["While"] = "\n".join(condition(c) for c in rule["while"])
+    if rule.get("for"):
+        out["Held for"] = f"{rule['for']} s, the conditions true all along"
+    out["Does"] = "\n".join(f"{i}. {action(a, tools)}" for i, a in enumerate(rule["do"], 1))
+    if rule.get("instead"):
+        out["Instead"] = ("The request doesn't happen: these do instead" if rule["on"].endswith(".request") else
+                          "Nightdrive's own notification for it doesn't show")
+    out["How often"] = "Once, then the rule is removed" if rule.get("once") else "Every time it comes"
+    if rule.get("expires"):
+        at = datetime.datetime.fromtimestamp(rule["expires"]).strftime("%a %Y-%m-%d %H:%M")
+        out["Until"] = at + (": then " + "; ".join(action(a, tools) for a in rule["on_expire"])
+                             if rule.get("on_expire") else ", then it is removed")
+    return out

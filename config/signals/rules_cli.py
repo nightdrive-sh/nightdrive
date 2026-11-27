@@ -13,8 +13,11 @@ Dashboard #3752). hypr/scripts/rules runs it.
         request: it doesn't happen, the rule's actions do.
         WHEN: minutes (90m, 2h), a time of day (23:00: the next one), YYYY-MM-DD HH:MM, @UNIX. --on-expire: a
         notification then. --check: only checks it and prints it. --json: the rule as kept
-  rules add --rule JSON|- [--check] [--json]
-        the whole rule as JSON (rules_store.py has its form): what Claude's tool gives
+  rules add --rule JSON|- [--check] [--card] [--by claude [--allow-run]] [--json]
+        the whole rule as JSON (rules_store.py has its form): what Claude's tool gives. Its expires and for may be
+        text as above (23:00, 10m). --card: the rule in words as the card's rows (rules_words.py), JSON. --by claude:
+        made by Claude (#3755): a tool whose area Access closes to Claude is refused, and a run action too unless
+        --allow-run (rules_add_command, which always asks on the card)
   rules list [--removed] [--json]          the rules, then the default ones: the notifications the catalogue gives
                                            (--removed: the last removed ones, for restore). --json: {rules, defaults:
                                            [rule + muted]}
@@ -224,7 +227,21 @@ def cmd_add(a):
             rule["on_expire"] = [{"type": "notify", "title": a.on_expire, "body": a.label or a.on}]
     if a.by:
         rule["by"] = a.by
+    rule = timed(rule, now)
     tools = tools_if_needed(rule)
+    if rule.get("by") == "claude":
+        bad = claude_problems(rule, tools, a.allow_run)
+        if bad:
+            fail("rules add: " + "; ".join(bad), 2)
+    if a.card:
+        import catalog
+        import rules_words
+        r = rules_store.normalise(rule, now)
+        bad = rules_store.problems(r, now, tools)
+        if bad:
+            fail("rules add: " + "; ".join(bad), 2)
+        entries, _ = catalog.load()
+        return out(rules_words.rows(r, catalog.Index(entries), tools, now), True, "")
     if a.check:
         r = rules_store.normalise(rule, now)
         bad = rules_store.problems(r, now, tools)
@@ -236,6 +253,39 @@ def cmd_add(a):
         fail("rules add: " + "; ".join(bad), 2)
     tell_bus()
     out(r, a.json, describe(r, now))
+
+
+def timed(rule, now):
+    """A rule given whole (Claude's) may say expires and for as the flags do: 23:00, 2h; 10m."""
+    if isinstance(rule.get("expires"), str):
+        at = when(rule["expires"], now)
+        if at is None:
+            fail(f"rules add: expires {rule['expires']!r}: 90m, 23:00, YYYY-MM-DD HH:MM, still to come", 2)
+        rule = {**rule, "expires": int(at)}
+    if isinstance(rule.get("for"), str):
+        n = seconds(rule["for"])
+        if not n:
+            fail(f"rules add: for {rule['for']!r}: 90s, 10m, 2h", 2)
+        rule = {**rule, "for": n}
+    return rule
+
+
+def claude_problems(rule, tools, allow_run):
+    """What a rule Claude makes may not have: a tool whose area Access closes to Claude (it would run there later
+    without Claude asking), or a command unless the tool that always asks made it."""
+    acts = [a for a in rule.get("do", []) + rule.get("on_expire", []) if isinstance(a, dict)]
+    out = []
+    if not allow_run and any(a.get("type") == "run" for a in acts):
+        out.append("a run action is rules_add_command's (it asks on the card each time)")
+    if tools:
+        sys.path.insert(0, MCP)
+        import access
+        rules = access.load()
+        for a in acts:
+            t = tools.get(a.get("tool")) if a.get("type") == "tool" else None
+            if t is not None and rules.decide(t.cls, t.area, t.right) == "no":
+                out.append(f"{t.name}: Access doesn't let Claude use {t.area}")
+    return out
 
 
 def defaults():
@@ -320,6 +370,8 @@ def main():
     p.add_argument("--label")
     p.add_argument("--by", choices=rules_store.BY)
     p.add_argument("--check", action="store_true")
+    p.add_argument("--card", action="store_true")
+    p.add_argument("--allow-run", action="store_true")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("list", help="the rules")
     p.add_argument("--removed", action="store_true")

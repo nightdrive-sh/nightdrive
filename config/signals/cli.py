@@ -15,6 +15,8 @@ hypr/scripts/signals runs it: a module, so Python keeps it compiled (a script is
         the last N (50) the bus remembers (the last 1000, in memory only). --json: {signals: [oldest … newest]}
   signals state [PATTERN…] [--json]
         each state topic's latest value (power.ac, dnd, place.current). --json: {signals: […]}
+        --for-claude (recent, state): only what Access lets Claude read (catalog.visible): a signal whose area's Read
+        isn't Allow is left out, and a field whose own area's isn't is taken out (signals_recent, #3755)
   signals list [PATTERN…] [--json]
         the catalogue (catalog.py): every signal Nightdrive sends. --json: {signals: [{name, kind, area, summary,
         data, examples, source, owner}], problems: […]}
@@ -234,6 +236,21 @@ def listing(pats, as_json):
         print(f"problem: {p}", file=sys.stderr)
 
 
+def for_claude(signals):
+    """The signals as Claude may see them: each area's Read as Access has it now, Allow only (Ask can't ask here)."""
+    import os
+    import catalog
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "../mcp"))
+    import access
+    entries, _ = catalog.load()
+    rules = access.load()
+    areas = {e["area"] for e in entries} | {f["area"] for e in entries for f in e.get("data", {}).values()
+                                            if isinstance(f, dict) and "area" in f}
+    allowed = {x for x in areas if rules.decide("read", x, "read") == "allow"} | {catalog.OWN_AREA}
+    index = catalog.Index(entries)
+    return [v for v in (catalog.visible(m, allowed, index) for m in signals) if v is not None]
+
+
 def held(a):
     """signals held / decide: the held requests, and the card's answer from a terminal."""
     import json
@@ -264,6 +281,10 @@ def main():
         p.add_argument("--json", action="store_true")
         if name == "recent":
             p.add_argument("-n", type=int, default=50)
+        if name in ("recent", "state"):
+            p.add_argument("--for-claude", action="store_true")
+        if name == "recent":
+            p.add_argument("--state", action="store_true", help="each state's latest instead (Claude's one tool)")
     p = sub.add_parser("held", help="the requests held now")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("decide", help="answer a held request: decide ID go|cancel")
@@ -280,8 +301,11 @@ def main():
         elif a.cmd == "list":
             listing(pats, a.json)
         else:
-            cmd = {"op": a.cmd, "patterns": pats, **({"n": a.n} if a.cmd == "recent" else {})}
+            op = "state" if getattr(a, "state", False) else a.cmd
+            cmd = {"op": op, "patterns": pats, **({"n": a.n} if op == "recent" else {})}
             got = ask_once(cmd)["signals"]
+            if getattr(a, "for_claude", False):
+                got = for_claude(got)
             if a.json:
                 print(json.dumps({"signals": got}, ensure_ascii=False, indent=2))
             else:

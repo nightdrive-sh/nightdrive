@@ -32,6 +32,7 @@ class Alarms:
         self.notify = notify          # notify(title, text): the critical notification with no card
         self.log = log
         self.up = self.load()         # [alarm], oldest first
+        self.acked = []               # the last ones acknowledged, for unack (an undo), in memory only
 
     def load(self):
         try:
@@ -78,10 +79,23 @@ class Alarms:
         if not gone:
             return []
         self.up = [a for a in self.up if a not in gone]
+        self.acked = (self.acked + gone)[-MAX_ALARMS:]
         self.save()
         for a in gone:
             self.deliver({"t": "alarm.acked", "kind": "event", "src": "signals", "data": {"id": a["id"], "by": by}})
         return gone
+
+    def unack(self, ids):
+        """Acknowledged ones up again, as they were (the undo of an ack, Claude's alarm_ack) → those back."""
+        back = [a for a in self.acked if a["id"] in ids]
+        if not back:
+            return []
+        self.acked = [a for a in self.acked if a not in back]
+        self.up = (self.up + back)[-MAX_ALARMS:]
+        self.save()
+        for a in back:
+            self.deliver({"t": "alarm.raised", "kind": "event", "src": "signals", "data": dict(a, again=True)})
+        return back
 
     def from_action(self, action, rule):
         """A rule's alarm action, its fields already filled (actions.filled)."""
