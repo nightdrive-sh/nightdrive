@@ -6,8 +6,9 @@ Matti replies, tell me", "when the computer is unlocked at home, play music quie
 I put the computer to sleep, remind me to put the phone on the charger". So far the desktop sends sleep and wake, lock
 and unlock, the lid, whether you are at the computer, Sleep, Lock, Log out, Restart, Shut down, Do Not Disturb, Game
 mode and Low power as requests, and Claude Code sessions starting, asking you, finishing and ending. Mail sends new
-and sent mail (its README › Notifications); devices, the network and places pass too (below), and the rest comes in
-the next steps.
+and sent mail (its README › Notifications). A screenshot asks first too (`screenshot.request`: a rule may stop it) and
+sends `screenshot.taken` with its picture; Recorder sends `recording.done` when a recording is saved. Devices, the
+network and places pass too (below), and the rest comes in the next steps.
 
 ```sh
 nightdrive signals watch                 # every signal from now on, as it comes (Ctrl+C stops)

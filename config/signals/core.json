@@ -1,49 +1,6 @@
 {
   "signals": [
     {
-      "name": "screenshot.request",
-      "kind": "request",
-      "area": "screen",
-      "summary": "Someone asked to take a screenshot: a rule may hold or cancel it.",
-      "data": {
-        "mode": "region, window or screen"
-      },
-      "source": "the menus, keys and commands that do it (#3760)"
-    },
-    {
-      "name": "recording.request",
-      "kind": "request",
-      "area": "screen",
-      "summary": "Someone asked to start or stop a screen recording: a rule may hold or cancel it.",
-      "data": {
-        "on": "true to turn on, false to turn off"
-      },
-      "source": "the menus, keys and commands that do it (#3760)"
-    },
-    {
-      "name": "screenshot.taken",
-      "kind": "event",
-      "area": "screen",
-      "summary": "A screenshot was taken.",
-      "data": {
-        "path": "the image"
-      },
-      "source": "nightdrive screenshot (#3760)"
-    },
-    {
-      "name": "recording.done",
-      "kind": "event",
-      "area": "screen",
-      "summary": "A screen recording was saved.",
-      "data": {
-        "path": "the video"
-      },
-      "examples": [
-        "when the recording is saved"
-      ],
-      "source": "the screen recorder (#3760)"
-    },
-    {
       "name": "timer.fired",
       "kind": "event",
       "area": "signals",

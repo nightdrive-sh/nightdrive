@@ -13,7 +13,7 @@ Item {
                                      install: "System › Install", power: "Power", tools: "Tools" })
     readonly property var parents: ({ install: "system", screenshot: "tools" })
 
-    function shot(mode) { return ["bash", "-c", "sleep 0.4; \"$HOME/.config/hypr/scripts/screenshot\" \"$1\"", "_", mode] }
+    function shot(mode) { return ["bash", "-c", "sleep 0.4; \"$HOME/.config/hypr/scripts/screenshot\" \"$1\" --by launcher", "_", mode] }
     function power(action) { return [Quickshell.env("HOME") + "/.config/hypr/scripts/power", action, "--by", "launcher"] }
     // Passwords only with 1Password; the plugins' level files add their own (rootItems: Deck's Music)
     readonly property var rootItems: lv.ask.rootRows().concat([

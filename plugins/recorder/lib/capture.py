@@ -38,6 +38,7 @@ from pathlib import Path
 
 import bluetooth
 import recordings
+import signal_emit
 import settings
 import transcribe
 import voxtype
@@ -333,6 +334,11 @@ def main(argv):
                 return 2
             out = dict(status(), **out)
         transcribe_saved(out)
+        # After the transcript has started: a rule that reads it (or waits for it) knows one is coming
+        if out.get("recovered"):
+            signal_emit.done(out["recovered"], recovered=True)
+        if out.get("saved"):
+            signal_emit.done(out["saved"], transcribing=out.get("transcribing"))
     except (CaptureError, recordings.RecordingError) as e:
         print(e, file=sys.stderr)
         return 1

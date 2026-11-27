@@ -1,0 +1,23 @@
+{
+  "signals": [
+    {
+      "name": "recording.done",
+      "kind": "event",
+      "area": "recorder",
+      "summary": "A recording was saved in Recorder (Save, New, the top bar), or came back after a crash as \"NAME (recovered)\".",
+      "data": {
+        "path": "the WAV",
+        "name": "its name, as the recorder tools take it",
+        "seconds": "how long it is",
+        "kind": "audio (a microphone recording)",
+        "recovered": "true when it came back after a crash",
+        "transcribing": "true when it is being transcribed now (Settings › Transcribe when saved)"
+      },
+      "examples": [
+        "when the recording is saved, transcribe it",
+        "when a recording ends, send it to my phone with Ferry"
+      ],
+      "source": "Recorder's capture.py save, new and recover (#3760)"
+    }
+  ]
+}
