@@ -36,6 +36,13 @@ Your notes as Markdown files in `~/Notes`, in a window to read and write them: y
 
 In Settings › Claude › Access, the Notes row lets Claude list (also by folder or tag), search and read your notes, and, with reads and changes, write a new note (in a folder too), add to the end of one, rename one, move one to another folder and move one to the trash. Each change shows a notification with Undo; nothing is deleted for good.
 
+## Signals
+
+Notes sends `note.created`, `note.renamed`, `note.moved` and `note.trashed`, and `note.saved` 30 s after the last
+save (so typing doesn't flood), each with the note's id (`note`), title (`name`), `folder` and `by` (`user` or
+`claude`), for rules ([Signals](../../docs/signals.md)): "when I've written in the meeting notes, back them up".
+Only changes made through Notes count, not saves in Apostrophe or another editor.
+
 ## In a terminal
 
 | Command | What it does |

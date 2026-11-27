@@ -4,13 +4,20 @@ the note's own folder, never over another note; unrename puts back exactly what 
 still what rename left. refile (#2049): the file follows a title changed in the window, when it was named after the
 old one."""
 
+import atexit
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+# notes.py sends its changes as signals (signal_emit.py): to a runtime dir of the tests' own, never the user's bus
+RUN = tempfile.mkdtemp(prefix="nrun", dir="/tmp")
+os.environ["XDG_RUNTIME_DIR"] = RUN
+atexit.register(shutil.rmtree, RUN, True)
 
 HERE = Path(__file__).resolve().parent
 

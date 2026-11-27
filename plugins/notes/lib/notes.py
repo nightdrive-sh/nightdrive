@@ -41,6 +41,7 @@ from pathlib import Path
 
 import folders
 import rename as renaming
+import signal_emit
 import store
 import tags as tagging
 from store import NoteError
@@ -270,7 +271,7 @@ def hashed(rest):
     return " ".join(plain), hashes
 
 
-def renamed(command, rest, as_json):
+def renamed(command, rest, as_json, output=output):
     """rename's, unrename's and refile's words: whole arguments, not joined as the others' are, since a note and its title both
     may have spaces. A -- before them lets either begin with a dash."""
     words = [a for a in rest if a != "--json"]
@@ -297,51 +298,63 @@ def renamed(command, rest, as_json):
         output(renaming.unrename(*words, expect), as_json, lambda n: f"Renamed it back to {n['id']}")
 
 
+def signalled(command):
+    """output, then the change's signal (signal_emit.py): only once the change is made and told"""
+    def out(result, as_json, text):
+        output(result, as_json, text)
+        try:
+            signal_emit.after(command, result)
+        except Exception:   # noqa: BLE001 - the change is made: a signal that can't go never makes it fail
+            pass
+    return out
+
+
 def main(argv):
     if not argv:
         sys.exit(__doc__)
     command, rest = argv[0], argv[1:]
+    out = signalled(command)
     if command in ("folders", "mkdir", "rmdir", "move"):
-        return folders.main(command, rest, output)
+        return folders.main(command, rest, out)
     # list's filters and create's folder: taken out before the rest is read as the note or its title
     rest = list(rest)
     folder, tag = (valued(rest, "--folder"), valued(rest, "--tag")) if command in ("list", "create") else ("", "")
     as_json, limit, arg = options(rest, SEARCH_LIMIT if command == "search" else LIST_LIMIT)
     if command == "list":
-        output(list_notes(limit, folder, tag), as_json, text_list)
+        out(list_notes(limit, folder, tag), as_json, text_list)
     elif command == "search":
         if not arg:
             raise NoteError("Usage: notes search WORDS…")
-        output(search(arg, limit or SEARCH_LIMIT), as_json, text_search)
+        out(search(arg, limit or SEARCH_LIMIT), as_json, text_search)
     elif command in ("rename", "unrename", "refile"):
-        renamed(command, rest, as_json)
+        renamed(command, rest, as_json, out)
     elif command == "create" and arg == "--untitled":
-        output(create("", "", untitled=True, folder=folder), as_json, lambda n: f"Created {n['path']}")
+        out(create("", "", untitled=True, folder=folder), as_json, lambda n: f"Created {n['path']}")
     elif not arg:
         raise NoteError(f"Usage: notes {command} {'TITLE' if command == 'create' else 'NOTE'} (see notes help)")
     elif command == "read":
-        output(read(arg), as_json, lambda n: n["text"].rstrip("\n"))
+        out(read(arg), as_json, lambda n: n["text"].rstrip("\n"))
     elif command == "create":
-        output(create(arg, stdin_text(), folder=folder), as_json, lambda n: f"Created {n['path']}")
+        out(create(arg, stdin_text(), folder=folder), as_json, lambda n: f"Created {n['path']}")
     elif command == "append":
-        output(append(arg, stdin_text()), as_json, lambda n: f"Added to {n['id']}")
+        out(append(arg, stdin_text()), as_json, lambda n: f"Added to {n['id']}")
     elif command == "unappend":
         try:
             plain = [a for a in rest if a != "--json"]
             who, before, after = plain[0], int(plain[1]), int(plain[2])
         except (IndexError, ValueError):
             raise NoteError("Usage: notes unappend NOTE BEFORE AFTER (sizes in bytes, as append --json gives them)")
-        output(unappend(who, before, after), as_json, lambda n: f"Took the added text off {n['id']}")
+        out(unappend(who, before, after), as_json, lambda n: f"Took the added text off {n['id']}")
     elif command == "write":
         nid, hashes = hashed(rest)
-        output(write(nid, stdin_text(exact=True), **hashes), as_json, lambda n: f"Wrote {n['id']}")
+        out(write(nid, stdin_text(exact=True), **hashes), as_json, lambda n: f"Wrote {n['id']}")
     elif command == "discard":
         nid, hashes = hashed(rest)
         if "expect" not in hashes:
             raise NoteError("Usage: notes discard --expect MD5 NOTE: only a note still as the window left it goes.")
-        output(discard(nid, hashes["expect"]), as_json, lambda n: f"Deleted {n['id']}")
+        out(discard(nid, hashes["expect"]), as_json, lambda n: f"Deleted {n['id']}")
     elif command == "trash":
-        output(trash(arg), as_json, lambda n: f"Moved {n['id']} to the trash")
+        out(trash(arg), as_json, lambda n: f"Moved {n['id']} to the trash")
     else:
         sys.exit(__doc__)
 
