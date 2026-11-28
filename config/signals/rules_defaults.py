@@ -32,6 +32,12 @@ def read_muted(p=None):
     return {m for m in muted if isinstance(m, str)}
 
 
+def muted(topic):
+    """Whether the user muted TOPIC's default notification: a source's own many-at-once notification (Mail's "5 new
+    messages", which is no signal) follows its topic's choice (#3777)."""
+    return PREFIX + topic in read_muted()
+
+
 @contextlib.contextmanager
 def locked_muted():
     p = path()
@@ -53,9 +59,9 @@ def rule_of(entry):
     n = entry.get("notify")
     if not n or entry["name"].endswith(".*"):
         return None
-    act = {"type": "notify", **{k: v for k, v in n.items() if k in ("title", "body", "icon", "urgency", "actions")}}
+    act = {"type": "notify", **{k: v for k, v in n.items() if k in actions.TYPES["notify"][1] | {"title"}}}
     return {"id": PREFIX + entry["name"], "on": entry["name"], "do": [act], "by": "default",
-            "label": entry.get("summary", entry["name"])[:120], "created": 0}
+            "label": entry.get("summary", entry["name"])[:120], "created": 0, **({"if": n["when"]} if n.get("when") else {})}
 
 
 def rules(entries, muted=None):
@@ -82,21 +88,34 @@ def set_muted(rid, on, entries):
 def fallback(topic, data, src="unknown", key=None):
     """The source's own notification when the bus can't take the signal: the default rule's, run as the bus would
     (actions.py, detached, so a button's wait doesn't hold the source). False when the topic has no template."""
-    import catalog, subprocess
+    import catalog, shutil, subprocess
     entries, _ = catalog.load()
     r = rules(entries).get(topic)
     if r is None:
         return False
     msg = {"t": topic, "kind": "event", "src": src, "data": data, **({"key": key} if key else {})}
+    import rules_match
+    if not rules_match.matches(r, msg, lambda topic, key="": None):   # its when, as the bus would check it
+        return True
     if actions.broker_may_send(r):
-        a = actions.filled(r["do"][0], msg)
-        subprocess.run(actions.notify_argv(a["title"], a.get("body", ""), a.get("icon"), a.get("urgency", "normal")),
-                       capture_output=True)
+        subprocess.run(actions.notify_of(actions.filled(r["do"][0], msg)), capture_output=True)
         return True
     job = json.dumps({"rule": r, "signal": msg, "why": "fired"}, ensure_ascii=False)
-    subprocess.Popen([sys.executable, "-I", actions.__file__], env={**os.environ, "NIGHTDRIVE_RULE_JOB": job},
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     start_new_session=True)
+    runner = [sys.executable, "-I", actions.__file__]
+    quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # In a unit of its own, as the bus starts one: many sources are oneshot units (Mail's fetch, the minute timers),
+    # and systemd ends a unit's whole cgroup with its main process, so a child waiting for the click would go too.
+    # systemd-run is waited for (it returns once the unit is there); without it (a container, the tests) a process
+    if os.environ.get("NIGHTDRIVE_RULES_DIRECT") != "1" and shutil.which("systemd-run"):
+        try:
+            if subprocess.run(["systemd-run", "--user", "--quiet", "--collect", f"--setenv=NIGHTDRIVE_RULE_JOB={job}",
+                               "--", *runner], timeout=20, **quiet).returncode == 0:
+                return True
+        except subprocess.TimeoutExpired:
+            return True   # started, probably: a second one would show it twice
+        except OSError:
+            pass
+    subprocess.Popen(runner, env={**os.environ, "NIGHTDRIVE_RULE_JOB": job}, start_new_session=True, **quiet)
     return True
 
 

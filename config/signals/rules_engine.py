@@ -138,7 +138,8 @@ class Engine:
             self.fire(r, msg)
             instead = instead or r.get("instead", False)
         default = self.defaults.get(msg["t"])
-        if default is not None and not instead:
+        # A template's "when" is its default rule's if: Tasks' one by one only when few came at once
+        if default is not None and not instead and rules_match.matches(default, msg, self.current):
             self.fire(default, msg)
         return fired
 
@@ -173,8 +174,7 @@ class Engine:
             if why == "fired" and rule["do"] and actions.broker_may_send(rule):
                 for a in rule["do"]:
                     a = actions.filled(a, msg)
-                    self.spawn(actions.notify_argv(a["title"], a.get("body", ""), a.get("icon"),
-                                                   a.get("urgency", "normal")), {})
+                    self.spawn(actions.notify_of(a), {})
                 return
             env = {"NIGHTDRIVE_RULE_JOB": job(rule, msg, why)}
             if self.direct:

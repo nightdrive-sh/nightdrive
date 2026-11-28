@@ -9,7 +9,11 @@ and for some, "key": "name" (the data field that tells instances apart: the brok
 the latest once a period, never dropping the last; #3767), and "notify": {"title": "Mail from {from}", "body":
 "{subject}", "icon": "lucide:mail", "urgency": "normal", "actions": [{"label": "Open", "run": ["nightdrive", "mail",
 "{thread}"]}]}: the notification Nightdrive shows for it, as a default rule the user may mute or replace
-(rules_defaults.py, #3776). {field}s are the signal's.
+(rules_defaults.py, #3776). {field}s are the signal's. So that a source's notification looks as it did before it moved
+onto the bus (#3777): "app" is the name it shows under (Mail, not Nightdrive), "tag" its stack tag (the next one with
+the same tag takes its place), "desktop_entry" the app's .desktop entry; a button with "click": true is the click on
+the card rather than a button, one with "if": "field" shows only when that field is there and not empty or false; and
+"when": [{field, op, value}] (rules_match's conditions) says when it shows at all ("batch le 3").
 name is a topic (wire.py), or a family ending in .* (user.*: scripts' own); kind event, state or request (and a
 request's name ends in .request); area the Access area that may read it (config/mcp/areas.py, "signals" for the
 desktop's own: power, devices, sessions, or a plugin's own id, as for its tools); data each field's meaning, as text, or {"desc": …, "area": …} for a field
@@ -26,8 +30,9 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 REPO = os.path.realpath(os.path.join(HERE, "../.."))
 EXTERNAL = os.path.expanduser("~/.local/share/nightdrive/plugins")
 KEYS = {"name", "kind", "area", "summary", "data", "examples", "source", "key", "coalesce_ms", "notify"}
-NOTIFY_KEYS = {"title", "body", "icon", "urgency", "actions"}
-MAX_BUTTONS = 3
+NOTIFY_KEYS = {"title", "body", "icon", "urgency", "actions", "app", "tag", "desktop_entry", "when"}
+BUTTON_KEYS = {"label", "run", "click", "if"}
+MAX_BUTTONS = 4     # Mail's Reply, Reply with Claude, Archive and Delete; the click on the card isn't one
 MAX_COALESCE_MS = 60000
 NEEDED = ("name", "kind", "area", "summary")
 OWN_AREA = "signals"      # the desktop's own signals, an Access area of their own (#3755)
@@ -103,18 +108,29 @@ def notify_problems(n, kind, family):
     out = [f"notify: unknown key {k!r}" for k in sorted(set(n) - NOTIFY_KEYS)]
     if kind == "request" or family:
         out.append("notify: only for one event or state, not a request or a family")
-    for k in ("body", "icon"):
+    for k in ("body", "icon", "app", "tag", "desktop_entry"):
         if k in n and not isinstance(n[k], str):
             out.append(f"notify: {k} is text")
     if n.get("urgency", "normal") not in ("low", "normal", "critical"):
         out.append("notify: urgency low, normal or critical")
     buttons = n.get("actions", [])
-    if not isinstance(buttons, list) or len(buttons) > MAX_BUTTONS or not all(
-            isinstance(b, dict) and set(b) == {"label", "run"} and isinstance(b["label"], str) and b["label"]
-            and isinstance(b["run"], list) and b["run"] and all(isinstance(w, str) and w for w in b["run"])
-            for b in buttons):
-        out.append(f'notify: actions are at most {MAX_BUTTONS} {{"label": …, "run": [command, args…]}}')
+    if not isinstance(buttons, list) or not all(button_ok(b) for b in buttons) or len(
+            [b for b in buttons if not b.get("click")]) > MAX_BUTTONS or len([b for b in buttons if b.get("click")]) > 1:
+        out.append(f'notify: actions are at most {MAX_BUTTONS} {{"label": …, "run": [command, args…]}} (and "if": '
+                   '"field"), and one with "click": true')
+    if "when" in n:
+        import rules_match
+        if not isinstance(n["when"], list):
+            out.append("notify: when is a list of conditions")
+        else:
+            out += [f"notify: {p}" for c in n["when"] for p in rules_match.condition_problems(c, "when")]
     return out
+
+
+def button_ok(b):
+    return (isinstance(b, dict) and {"label", "run"} <= set(b) <= BUTTON_KEYS and isinstance(b["label"], str)
+            and b["label"] and isinstance(b["run"], list) and b["run"] and all(isinstance(w, str) and w for w in b["run"])
+            and isinstance(b.get("click", False), bool) and isinstance(b.get("if", "x"), str) and b.get("if", "x"))
 
 
 def field_ok(v, known_areas):

@@ -39,7 +39,8 @@ SCRIPTS = os.path.join(REPO, "config/hypr/scripts")
 MCP = os.path.join(REPO, "config/mcp")
 sys.path.insert(0, HERE)
 
-TYPES = {"notify": ({"title"}, {"body", "icon", "urgency", "actions"}), "remind": ({"text"}, {"note"}),
+NOTIFY_LOOK = ("app", "tag", "desktop_entry")    # how a source's notification looked before the bus (catalog.py)
+TYPES = {"notify": ({"title"}, {"body", "icon", "urgency", "actions", *NOTIFY_LOOK}), "remind": ({"text"}, {"note"}),
          "claude": ({"text"}, {"to"}), "run": ({"argv"}, set()), "tool": ({"tool"}, {"args"}),
          "hold": ({"text"}, set()), "alarm": ({"text"}, {"title"})}
 WAITS_FOR_UNLOCK = ("remind", "claude", "run")
@@ -62,7 +63,7 @@ def problems(a, tools=None):
     needed, optional = TYPES[t]
     out = [f"{t}: unknown key {k!r}" for k in sorted(set(a) - needed - optional - {"type"})]
     out += [f"{t} needs {k}" for k in sorted(needed - set(a))]
-    for k in ("title", "body", "text", "note", "to", "icon"):
+    for k in ("title", "body", "text", "note", "to", "icon", *NOTIFY_LOOK):
         if k in a and (not isinstance(a[k], str) or not (a[k].strip() or k == "note") or len(a[k]) > TEXT_MAX):
             out.append(f"{t}: {k} is text, at most {TEXT_MAX} characters")
     if a.get("urgency", "normal") not in URGENCY:
@@ -108,30 +109,56 @@ def fill(text, msg):
     return FIELD.sub(one, text) if "{" in text else text
 
 
+def present(msg, field):
+    import rules_match
+    v = rules_match.field_of(msg, field)
+    return v is not rules_match.MISSING and v not in (None, "", False, 0, [], {})
+
+
 def filled(a, msg):
     """The action with the signal's fields in its text, argv and string arguments."""
     out = dict(a)
-    for k in ("title", "body", "text", "note"):
+    for k in ("title", "body", "text", "note", "icon", "tag"):
         if k in out:
             out[k] = fill(out[k], msg)
     if "argv" in out:
         out["argv"] = [fill(x, msg) for x in out["argv"]]
     if "actions" in out:
-        out["actions"] = [{**b, "run": [fill(x, msg) for x in b["run"]]} for b in out["actions"]]
+        # A button with "if": "field" only when the signal has that field, not empty (Calendar's Join, with a link)
+        out["actions"] = [{k: v for k, v in b.items() if k != "if"} | {"run": [fill(x, msg) for x in b["run"]]}
+                          for b in out["actions"] if "if" not in b or present(msg, b["if"])]
     if isinstance(out.get("args"), dict):
         out["args"] = {k: fill(v, msg) if isinstance(v, str) else v for k, v in out["args"].items()}
     return out
 
 
-def notify_argv(title, body="", icon=None, urgency="normal", pinned=False, buttons=()):
+def notify_argv(title, body="", icon=None, urgency="normal", pinned=False, buttons=(), look=None):
     """notify-send for a rule's notification. x-nightdrive-src marks it as the bus's own, so it never comes back
-    as a notification.received signal (#3769): no loop."""
-    argv = [NOTIFY_SEND, "-a", APP, "-i", icon or ICON, "-u", urgency, "-h", "string:x-nightdrive-src:signals"]
+    as a notification.received signal (#3769): no loop. look: a template's app, tag and desktop_entry (catalog.py),
+    so a source's notification keeps its app's name and replaces its own as before. A button with click is the
+    click on the card (the action "default"), the others are numbered."""
+    look = look or {}
+    argv = [NOTIFY_SEND, "-a", look.get("app") or APP, "-i", icon or ICON, "-u", urgency,
+            "-h", "string:x-nightdrive-src:signals"]
+    if look.get("tag"):
+        argv += ["-h", f"string:x-dunst-stack-tag:{look['tag']}"]
+    if look.get("desktop_entry"):
+        argv += ["-h", f"string:desktop-entry:{look['desktop_entry']}"]
     if pinned:
         argv += ["-h", "boolean:x-nightdrive-pin:true"]
     if buttons:      # waits for the click: only the runner sends these, never the broker
-        argv += ["-w", *[f"--action={i}={b['label']}" for i, b in enumerate(buttons)]]
+        argv += ["-w", *[f"--action={button_key(i, b)}={b['label']}" for i, b in enumerate(buttons)]]
     return argv + ["--", title, body]
+
+
+def button_key(i, b):
+    return "default" if b.get("click") else str(i)
+
+
+def notify_of(a):
+    """notify_argv for a filled notify action."""
+    return notify_argv(a["title"], a.get("body", ""), a.get("icon"), a.get("urgency", "normal"),
+                       buttons=a.get("actions", ()), look={k: a[k] for k in NOTIFY_LOOK if a.get(k)})
 
 
 def broker_may_send(rule):
@@ -223,11 +250,11 @@ def tool(a, rule):
 def perform(a, rule, msg):
     t = a["type"]
     if t == "notify":
-        p = subprocess.run(notify_argv(a["title"], a.get("body", ""), a.get("icon"), a.get("urgency", "normal"),
-                                       buttons=a.get("actions", ())), capture_output=True, text=True)
+        p = subprocess.run(notify_of(a), capture_output=True, text=True)
         key = p.stdout.strip()
-        if key.isdigit() and int(key) < len(a.get("actions", ())):
-            run_argv({"argv": a["actions"][int(key)]["run"]}, msg)
+        pressed = [b for i, b in enumerate(a.get("actions", ())) if button_key(i, b) == key]
+        if pressed:
+            run_argv({"argv": pressed[0]["run"]}, msg)
     elif t == "remind":
         remind(a, rule)
     elif t == "claude":
