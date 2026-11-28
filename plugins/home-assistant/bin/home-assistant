@@ -33,6 +33,8 @@
   home-assistant home add|not      this network is a home network (plain http addresses get the token here) | isn't
   home-assistant home forget [UUID]  forgets this network's answer (or every network of that connection)
   home-assistant ask-home          the notification "Is this your home network?" (lib/client.py runs it)
+  home-assistant signals           the states of the entities a rule names, on Nightdrive's signal bus as
+                                   home_assistant.state (lib/state_signals.py; nightdrive-home-assistant-signals.service)
 
 Config: ~/.config/nightdrive/home-assistant (KEY=value, mode 600):
   HA_URLS="http://homeassistant.local:8123 http://ha:8123 https://xxxx.ui.nabu.casa"   tried in order, like the
@@ -93,15 +95,9 @@ SERVICE_DATA = {("automation", "trigger"): {"skip_condition": False}}
 # What each of Access's Home Assistant choices allows Claude (config/mcp/areas.py): (domain, state) → option
 NEEDS = {("lock", "unlock"): "unlock", ("cover", "open"): "unlock",
          ("automation", "on"): "automations", ("automation", "off"): "automations"}
-# What tells whether anyone is home, which Claude gets only with the presence choice: binary sensors of these classes,
-# and the sensors of Home Assistant's phone app that say where a phone is (its street address, its distance from
-# home, the Wi-Fi it's on, whether its owner walks or drives), by the ids the app gives them
-PRESENCE = {"presence", "occupancy", "motion"}
-WHEREABOUTS = re.compile(r"_(geocoded_location|distance|ssid|bssid|activity|direction_of_travel)(_\d+)?$")
-# …and those that say it by their name, without a class: a template binary_sensor.jari_home, "Someone home" (#1866).
-# A word of the id or the name; a sensor's "home" is a place's (sensor.home_temperature), so not counted there
-PRESENCE_WORDS = {"presence", "occupancy", "occupied", "motion", "away", "location", "whereabouts", "someone",
-                  "anyone", "nobody", "läsnä", "läsnäolo", "kotona", "poissa", "liike", "paikalla", "sijainti"}
+# What tells whether anyone is home (lib/presence.py), which Claude gets only with the presence choice
+from presence import presence, words_of  # noqa: E402
+
 # What a script, button or switch that may open something says in its id or name: no state shows what it does, so the
 # card says it. Whole words, or a word's start or end (etuovi, autotallinovi, garagedoor)
 OPENING_WORDS = {"lock", "unlock", "door", "garage", "gate", "latch", "opener", "ovi", "lukko", "autotalli", "portti",
@@ -127,20 +123,6 @@ def claude_options():
 def allowed(option):
     options = claude_options()
     return options is None or options.get(option) is True
-
-
-def words_of(eid, attrs):
-    name = attrs.get("friendly_name") if isinstance(attrs.get("friendly_name"), str) else ""
-    return set(re.split(r"[\W_]+", f"{eid.partition('.')[2]} {name}".lower())) - {""}
-
-
-def presence(domain, eid, attrs):
-    """Whether this says if anyone is home. An input_boolean too: input_boolean.someone_home, away_mode, kotona (#1880),
-    which the user's automations keep and Claude could otherwise list"""
-    words = words_of(eid, attrs)
-    if domain in ("binary_sensor", "input_boolean"):
-        return attrs.get("device_class") in PRESENCE or bool(words & (PRESENCE_WORDS | {"home"}))
-    return domain == "sensor" and (bool(WHEREABOUTS.search(eid)) or bool(words & PRESENCE_WORDS))
 
 
 def opening(eid, attrs):
@@ -502,6 +484,9 @@ def main():
         home(a[1:])
     elif cmd == "ask-home" and len(a) == 1:
         client.ask_home()
+    elif cmd == "signals" and len(a) == 1:
+        import state_signals
+        state_signals.main()
     else:
         die(__doc__.split("\n\n")[1], 2)
 

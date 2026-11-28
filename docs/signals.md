@@ -16,7 +16,8 @@ with the battery's charge (`battery.level`, at most once a minute), each sound o
 
 Plugins send their own: Garage a VM started, up or stopped and a snapshot taken; Files a long copy or move done;
 Games whether a game runs; LocalSend files received; AirPlay Receiver and Screen Mirroring whether they stream; Network
-Drives a drive mounted or failed. `nightdrive signals list` has them all, with their data.
+Drives a drive mounted or failed; Home Assistant the states of the entities a rule names, and only those (its
+README › Signals). `nightdrive signals list` has them all, with their data.
 
 The system sends its own: a program crashed (`app.crashed`, with crash reports off too), a Nightdrive service failed
 or works again (`unit.failed`, `unit.recovered`), a disk is almost full (`disk.low`, checked every 10 minutes, with a

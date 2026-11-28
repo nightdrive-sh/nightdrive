@@ -199,6 +199,10 @@ systemctl --user enable --now nightdrive-signals.service nightdrive-signals-logi
   nightdrive-signals-hyprland.service nightdrive-signals-devices.service \
   nightdrive-signals-pipewire.service nightdrive-signals-downloads.service \
   nightdrive-signals-journal.service 2>/dev/null || true
+# Home Assistant's states on the bus (#3775) came after its installer had run for some: on where it is set up, unless
+# the plugin is off. Idle while no rule names an entity.
+[[ -f $HOME/.config/nightdrive/home-assistant && ! -e $HOME/.local/state/nightdrive/plugins-off/home-assistant ]] &&
+  { systemctl --user enable --now nightdrive-home-assistant-signals.service 2>/dev/null || true; }
 for u in "${reenable[@]}"; do
   [[ -e $HOME/.config/systemd/user/$u ]] && systemctl --user enable "$u" 2>/dev/null && echo "enabled     $u (again)"
 done
