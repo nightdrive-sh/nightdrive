@@ -16,7 +16,11 @@
         "when the photos arrive from my phone, open the folder",
         "when a file comes over LocalSend, tell me on the speaker"
       ],
-      "source": "LocalSend's receiver (plugins/localsend/lib/received_signal.py, #3772)"
+      "source": "LocalSend's receiver (plugins/localsend/lib/received_signal.py, #3772)",
+      "notify": {"title": "Received {name}", "body": "From {from}", "app": "LocalSend", "icon": "smartphone",
+                 "actions": [{"label": "Open", "run": ["xdg-open", "{path}"], "click": true},
+                             {"label": "Show in Files", "run": ["nautilus", "--select", "{path}"]}],
+                 "shown_by": "LocalSend's receiver (lib/receiver.py): it takes the place of the progress notification"}
     }
   ]
 }

@@ -1,8 +1,10 @@
 """localsend.received on Nightdrive's signal bus (docs/signals.md, Dashboard #3772): files came over LocalSend, so a rule
 can act on them ("when the photos arrive from my phone, open the folder"). The catalogue entry is in ../signals.json.
 
-Sent once per send, when all its files are in (receiver.py's end), beside the Received notification, which stays as
-it was. A text isn't sent: it can be anything (a password copied on the phone), and it only shows in its notification.
+Sent once per send, when all its files are in (receiver.py's end). The Received notification stays LocalSend's own (it
+takes the place of the progress one, and its buttons answer the receiver), but it is the signal's default rule all the
+same (#3777, the template's "shown_by"): shows() asks `signals shows` first, so `nightdrive rules mute
+default:localsend.received`, or a rule of the user's with --instead, keeps it away. A text isn't sent: it can be anything (a password copied on the phone), and it only shows in its notification.
 Through `signals emit`, which never waits: with no bus (or no Nightdrive) nothing happens. NIGHTDRIVE_SIGNALS names
 another command (the tests' own).
 """
@@ -35,3 +37,15 @@ def told(sender, done, dest):
     except (OSError, subprocess.SubprocessError):
         pass
     return True
+
+
+def shows(sender, done, dest):
+    """Whether the Received notification shows: not when its default rule is muted or a rule replaces it. Only a clear
+    no (exit 1) keeps it away: without Nightdrive's signals it shows, as before."""
+    try:
+        return subprocess.run([command(), "shows", "localsend.received", "--json",
+                               json.dumps(data(sender, done, dest), ensure_ascii=False)],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              timeout=5).returncode != 1
+    except (OSError, subprocess.SubprocessError):
+        return True

@@ -267,7 +267,11 @@ class Receiver:
                    f"{len(done)} of {len(s.files)} files received" if done else "Nothing was saved", urgency="normal",
                    replace=s.nid)
             return
-        received_signal.told(s.sender, [f for f in s.files.values() if f["done"]], self.dest)
+        received = [f for f in s.files.values() if f["done"]]
+        received_signal.told(s.sender, received, self.dest)
+        if not received_signal.shows(s.sender, received, self.dest):   # muted, or a rule of the user's instead
+            close_notification(s.nid)
+            return
         if len(done) == 1:
             title, target = f"Received {os.path.basename(done[0])}", done[0]
         else:

@@ -37,6 +37,23 @@ class Received(unittest.TestCase):
         finally:
             shutil.rmtree(tmp)
 
+    def test_shows_asks_the_rules(self):
+        """The Received notification is localsend.received's default rule, shown by LocalSend (#3777): only a clear no
+        from `signals shows` (muted, or replaced) keeps it away"""
+        tmp = tempfile.mkdtemp()
+        try:
+            cmd = os.path.join(tmp, "signals")
+            for code, shown in ((0, True), (1, False), (2, True)):
+                with open(cmd, "w") as f:
+                    f.write(f'#!/bin/sh\n[ "$1 $2" = "shows localsend.received" ] || exit 9\nexit {code}\n')
+                os.chmod(cmd, 0o755)
+                with mock.patch.dict(os.environ, {"NIGHTDRIVE_SIGNALS": cmd}):
+                    self.assertEqual(rs.shows("iPhone", [{"path": "/d/a", "size": 1}], "/d"), shown, code)
+            with mock.patch.dict(os.environ, {"NIGHTDRIVE_SIGNALS": os.path.join(tmp, "none")}):
+                self.assertTrue(rs.shows("iPhone", [{"path": "/d/a", "size": 1}], "/d"))
+        finally:
+            shutil.rmtree(tmp)
+
 
 if __name__ == "__main__":
     unittest.main()
