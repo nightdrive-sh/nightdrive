@@ -64,7 +64,8 @@ The first event Claude adds to a calendar asks on the card, and once you allow i
 ## Signals
 
 Calendar sends, for rules ([Signals](../../docs/signals.md)): `calendar.event.starting` with each reminder (`minutes`
-until the start), `calendar.event.started` and `calendar.event.ended` at a timed event's start and end, and
+until the start; also with the notifications off), `calendar.reminder` with each reminder notification that shows (its
+`text`, `meeting`, `kind`: `reminder` or `join`), `calendar.event.started` and `calendar.event.ended` at a timed event's start and end, and
 `calendar.event.added`, `changed` and `removed` with `by`: `user`, `claude`, or `sync` for what came from the server.
 Each has the event's `title`, `start`, `end`, `calendar` and `uid`. With Mail, `calendar.invitation` (`title`, `from`,
 `start`) when an invitation comes. "10 minutes before a meeting, turn on Do Not Disturb", "when a meeting is moved,

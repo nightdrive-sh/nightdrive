@@ -70,6 +70,16 @@ def send(topic, data, key=None):
         s.close()
 
 
+def muted(topic):
+    """Whether the user muted TOPIC's default notification (`nightdrive rules mute default:TOPIC`): Nightdrive's
+    rules_defaults.muted, read here so Mail needs nothing more of Nightdrive's"""
+    try:
+        with open(os.path.expanduser("~/.local/state/nightdrive/rules-defaults.json"), encoding="utf-8") as f:
+            return "default:" + topic in json.load(f).get("muted", [])
+    except (OSError, ValueError, AttributeError, TypeError):
+        return False
+
+
 def clean(text):
     text = CONTROL.sub(" ", str(text or "")).strip()
     return text if len(text) <= FIELD_MAX else text[:FIELD_MAX].rstrip() + "…"

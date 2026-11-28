@@ -25,6 +25,31 @@
       "source": "Nightdrive Mail's new-mail hook, nightmail notify (plugins/mail/lib/signal_emit.py, #3756)"
     },
     {
+      "name": "mail.inbox",
+      "kind": "event",
+      "area": "mail",
+      "key": "id",
+      "summary": "New mail Nightdrive Mail notifies you of: unread in an inbox after Mail's rules filed theirs away, the newest of each thread, at most 3 at once (more come as one notification of Mail's own, no signal). mail.new comes for every arrival, before the rules.",
+      "data": {
+        "name": "the sender's name, as the notification shows it",
+        "from": "the sender's address",
+        "subject": "the subject ((no subject) without one)",
+        "thread": "the thread's id (thread:…), for mail_thread",
+        "id": "the message's id"
+      },
+      "examples": [
+        "instead of the notification, alarm me when Matti's mail comes",
+        "no new-mail notifications"
+      ],
+      "source": "Nightdrive Mail's new-mail hook, nightmail notify (plugins/mail/lib/notify.py, #3777)",
+      "notify": {"title": "{name}", "body": "{subject}", "app": "Mail", "icon": "nightmail", "desktop_entry": "nightmail",
+                 "actions": [{"label": "Open", "run": ["nightmail", "show", "{id}"], "click": true},
+                             {"label": "Reply", "run": ["nightmail", "reply", "{id}"]},
+                             {"label": "Reply with Claude", "run": ["nightmail", "claude", "{id}"]},
+                             {"label": "Archive", "run": ["nightmail", "archive", "{id}"]},
+                             {"label": "Delete", "run": ["nightmail", "delete", "{id}"]}]}
+    },
+    {
       "name": "mail.sent",
       "kind": "event",
       "area": "mail",

@@ -130,7 +130,7 @@ Nightdrive's confirmation card for Claude's tools passes `claude.card.waiting` a
 your phone while it waits.
 
 Nightdrive's own notifications about things that happen are rules too, the default ones: `rules list` shows them
-after yours, as `default:TOPIC`. `rules mute default:mail.new` turns one off (`unmute` back on), and a rule of your
+after yours, as `default:TOPIC`. `rules mute default:mail.inbox` turns one off (`unmute` back on), and a rule of your
 own with `--instead` replaces it, say with a louder one for one sender only. The desktop's are among them: Bluetooth
 (`bluetooth.connected`, `.disconnected`), the internet (`network.down`, `network.portal`), the battery (`battery.low`),
 a service that keeps failing (`unit.failed`), a sleep that failed (`sleep.failed`), a Nightdrive update
