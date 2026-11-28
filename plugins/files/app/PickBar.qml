@@ -87,6 +87,11 @@ Rectangle {
                     color: bar.c.text; font.family: bar.c.font; font.pixelSize: 13
                     selectionColor: bar.c.sel; selectByMouse: true
                     Keys.onPressed: e => {
+                        // ⌘C ⌘X (Ctrl+Insert, Ctrl+X): the field copies it itself, after this; the picker keeps it
+                        // on the clipboard once it quits (picker.qml copied)
+                        if ((e.matches(StandardKey.Copy) || e.matches(StandardKey.Cut)) && input.selectedText !== ""
+                            && "copied" in bar.app.manager)
+                            bar.app.manager.copied = input.selectedText
                         if (TextKeys.key(e, input)) return
                         const k = e.key
                         if (k === Qt.Key_Return || k === Qt.Key_Enter) { bar.accept(); e.accepted = true }
