@@ -90,6 +90,39 @@ class WindowsTest(unittest.TestCase):
         self.assertEqual([d["title"] for _, d, _ in self.sent], ["◐ claude"])
         self.assertIsNone(self.w.due())
 
+    def test_spinner_with_hyprlands_activewindow_lines_ignored(self):
+        # Hyprland follows a focused window's new title with activewindow and activewindowv2 (#3807: a Claude
+        # session's spinner sent window.focused about once a second through them).
+        def title(t):
+            return [f"windowtitle>>a1", f"windowtitlev2>>a1,{t}", f"activewindow>>kitty,{t}", "activewindowv2>>a1"]
+        self.feed(*title("◐ #3795 Signals: the bus"))
+        self.assertEqual([d["title"] for _, d, _ in self.sent], ["◐ #3795 Signals: the bus"])
+        for i, t in enumerate(["◑ #3795 Signals: the bus", "◒ #3795 Signals: the bus", "◓ #3795 Signals: the bus",
+                               "✳ #3795 Signals: the bus", "◐ #3795 Signals: the bus"]):
+            self.t = 101.0 + i
+            self.feed(*title(t))
+            self.assertEqual(self.sent, [], t)
+            self.assertIsNone(self.w.due(), t)
+        self.t = 110.0
+        self.w.tick()
+        self.assertEqual(self.sent, [])
+        # A real change still goes, and the busy-title limit holds through activewindowv2 too.
+        self.feed(*title("◑ #3795 Signals: done"))
+        self.assertEqual([d["title"] for _, d, _ in self.sent], ["◑ #3795 Signals: done"])
+        self.t = 110.5
+        self.feed(*title("◒ #3795 Signals: done 2"))
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.w.due(), 112.0)
+        self.feed(*title("◓ #3795 Signals: done"))
+        self.t = 112.0
+        self.w.tick()
+        self.assertEqual(self.sent, [], "the held-back title differs from the sent one only in its spinner")
+
+    def test_focus_to_another_window_goes_at_once(self):
+        self.feed("openwindow>>b1,1,kitty,◐ b")
+        self.feed("windowtitlev2>>a1,x", "activewindowv2>>b1")
+        self.assertEqual([d["title"] for _, d, _ in self.sent], ["x", "◐ b"])
+
     def test_unfocused_title_sends_nothing(self):
         self.feed("openwindow>>b1,1,x,a")
         self.feed("windowtitlev2>>b1,b")

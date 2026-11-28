@@ -12,6 +12,8 @@ A title can say much (a mail's subject, a private tab): its field belongs to Acc
 and a window Send to Claude leaves out (a password manager, a private browser window: private.py) has none at all, so
 it never reaches the bus. A focused window's title changing passes at most once per TITLE_EVERY s, its latest at the
 end, and a change only in leading symbols (a terminal's spinner) not at all, so a busy title doesn't fill the bus.
+Hyprland follows a focused window's new title with activewindow and activewindowv2 too, so focus() tells a title-only
+change by what changed, not by the line that brought it (#3807).
 """
 import re, time
 
@@ -38,6 +40,7 @@ class Windows:
         self.wins = {}            # address: {class, title, workspace}
         self.focused = None       # address, or None
         self.focus_sent = None    # the window.focused data last sent
+        self.focus_addr = None    # whose it was
         self.title_due = None     # when a held-back title change goes, or None
         self.title_at = 0.0       # when the last title-only change went
         self.fullscreen = None
@@ -53,7 +56,7 @@ class Windows:
                                                "workspace": (c.get("workspace") or {}).get("name", "")}
                      for c in clients if c.get("mapped", True)}
         self.focused = addr(active) or None
-        self.focus_sent = None
+        self.focus_sent = self.focus_addr = None
         self.workspace, self.monitor = None, monitor or ""
         self.focus(force=True)
         self.workspace_is(workspace, monitor)
@@ -104,7 +107,7 @@ class Windows:
             return
         w["title"] = title
         if a == self.focused:
-            self.focus(title_only=True)
+            self.focus()
 
     def on_movewindowv2(self, data):
         a, _, rest = data.partition(",")
@@ -161,19 +164,28 @@ class Windows:
             out["address"] = a
         return out
 
-    def focus(self, force=False, title_only=False):
+    def title_only(self, data):
+        """Whether data is the window last sent with only its title changed."""
+        sent = self.focus_sent
+        return bool(sent and data) and self.focused == self.focus_addr and \
+            {**data, "title": ""} == {**sent, "title": ""}
+
+    def same_but_spinner(self, data):
+        return SPINNER.sub("", data["title"]) == SPINNER.sub("", self.focus_sent["title"])
+
+    def focus(self, force=False):
         data = self.public(self.focused, workspace=True) if self.focused in self.wins else {}
         if data == self.focus_sent and not force:
             return
-        if title_only and self.focus_sent:
-            if SPINNER.sub("", data["title"]) == SPINNER.sub("", self.focus_sent.get("title", "")):
+        if not force and self.title_only(data):
+            if self.same_but_spinner(data):
                 return
             if self.now() - self.title_at < TITLE_EVERY:
                 self.title_due = self.title_due or self.title_at + TITLE_EVERY
                 return
             self.title_at = self.now()
         self.title_due = None
-        self.focus_sent = data
+        self.focus_sent, self.focus_addr = data, self.focused
         self.send("window.focused", data, "state")
 
     def due(self):
@@ -186,6 +198,6 @@ class Windows:
             self.title_due = None
             self.title_at = self.now()
             data = self.public(self.focused, workspace=True) if self.focused in self.wins else {}
-            if data != self.focus_sent:
-                self.focus_sent = data
+            if data != self.focus_sent and not (self.title_only(data) and self.same_but_spinner(data)):
+                self.focus_sent, self.focus_addr = data, self.focused
                 self.send("window.focused", data, "state")
