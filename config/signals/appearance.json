@@ -32,6 +32,36 @@
         "when I turn night light off"
       ],
       "source": "nightdrive nightlight (config/hypr/scripts/nightlight, #3774)"
+    },
+    {
+      "name": "sun.rise",
+      "kind": "event",
+      "area": "appearance",
+      "summary": "The sun rose, at the time zone's city (Europe/Helsinki: Helsinki): Nightdrive knows no location of its own, so in a wide zone it may be many minutes off the sky. A zone without a city (UTC) and polar days send none; a sunrise missed while the computer slept isn't sent late.",
+      "data": {
+        "at": "the time, HH:MM local",
+        "zone": "the time zone the place comes from"
+      },
+      "examples": [
+        "at sunrise, turn night light off",
+        "when the sun comes up"
+      ],
+      "source": "the device sensor (config/signals/sensors/dev_sun.py, #3774): the clock and zone1970.tab"
+    },
+    {
+      "name": "sun.set",
+      "kind": "event",
+      "area": "appearance",
+      "summary": "The sun set, at the time zone's city, as sun.rise.",
+      "data": {
+        "at": "the time, HH:MM local",
+        "zone": "the time zone the place comes from"
+      },
+      "examples": [
+        "at sunset, turn night light on",
+        "dim the lights when the sun goes down"
+      ],
+      "source": "the device sensor (config/signals/sensors/dev_sun.py, #3774): the clock and zone1970.tab"
     }
   ]
 }

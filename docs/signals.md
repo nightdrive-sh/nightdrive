@@ -24,7 +24,8 @@ notification), a backup done or failed, a Nightdrive update waiting or installed
 (`reboot.required`), and software or a plugin installed or removed through `nightdrive software` and `nightdrive plugins`.
 
 The desktop tells how it is set, too: the keyboard layout in use (`keyboard.layout`), a theme you change
-(`theme.changed`) and Night Light (`nightlight`). A dictation sends `dictation.done` with its length, never its words,
+(`theme.changed`) and Night Light (`nightlight`), and the sun rising and setting (`sun.rise`, `sun.set`) at your time
+zone's city, as Nightdrive knows no location of its own. A dictation sends `dictation.done` with its length, never its words,
 and an Ask Claude turn `askclaude.answered` as it ends.
 
 ```sh
