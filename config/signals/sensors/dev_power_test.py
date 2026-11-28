@@ -8,8 +8,12 @@ import dev_power as p  # noqa: E402
 class PowerTest(unittest.TestCase):
     def setUp(self):
         self.t = 0.0
-        self.sent = []
-        self.p = p.Power(lambda t, d, k="event": self.sent.append((t, d, k)), now=lambda: self.t)
+        self.sent, self.levels = [], []
+        self.p = p.Power(self.record, now=lambda: self.t)
+
+    def record(self, topic, data, kind="event"):
+        # battery.level comes with every move of the charge: kept apart, so the other tests see only theirs
+        (self.levels if topic == "battery.level" else self.sent).append((topic, data, kind))
 
     def test_ac_first_at_once_then_settled(self):
         self.p.on_battery(True, first=True)
@@ -65,6 +69,15 @@ class PowerTest(unittest.TestCase):
         self.p.battery(60, p.PENDING_CHARGE, 80)
         self.p.battery(60, p.PENDING_CHARGE, 0)
         self.assertEqual(self.sent, [])
+
+    def test_level_each_percent_and_charging(self):
+        self.p.battery(50.2, p.DISCHARGING, first=True)
+        self.p.battery(50.4, p.DISCHARGING)
+        self.p.battery(49.6, p.DISCHARGING)
+        self.p.battery(50.0, p.CHARGING)
+        self.assertEqual([d for _, d, _ in self.levels], [{"percent": 50, "charging": False},
+                                                          {"percent": 50, "charging": True}])
+        self.assertTrue(all(k == "state" for _, _, k in self.levels))
 
 
 if __name__ == "__main__":

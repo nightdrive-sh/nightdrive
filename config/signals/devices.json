@@ -47,6 +47,42 @@
       "source": "the device sensor (config/signals/sensors/devices.py, #3758): pactl subscribe"
     },
     {
+      "name": "audio.volume",
+      "kind": "state",
+      "area": "sound-display",
+      "summary": "A sound output's volume, per output (speakers, headphones, an AirPlay speaker). A slider's moves pass a few times a second, the last one always.",
+      "data": {
+        "sink": "the output as the Sound menu names it",
+        "percent": "volume, 0–100 (over 100 when boosted)",
+        "default": "true when it is the output in use"
+      },
+      "key": "sink",
+      "coalesce_ms": 250,
+      "examples": [
+        "when the volume goes over 80 %",
+        "if I turn the living room speaker up"
+      ],
+      "source": "the device sensor (config/signals/sensors/dev_volume.py, #3774): pactl subscribe"
+    },
+    {
+      "name": "audio.muted",
+      "kind": "state",
+      "area": "sound-display",
+      "summary": "A sound output muted or not, per output.",
+      "data": {
+        "sink": "the output as the Sound menu names it",
+        "on": "true when muted",
+        "default": "true when it is the output in use"
+      },
+      "key": "sink",
+      "coalesce_ms": 250,
+      "examples": [
+        "when I mute the speakers",
+        "when the sound comes back on"
+      ],
+      "source": "the device sensor (config/signals/sensors/dev_volume.py, #3774): pactl subscribe"
+    },
+    {
       "name": "bluetooth.connected",
       "kind": "event",
       "area": "signals",
@@ -188,6 +224,22 @@
         "tell me when it has charged"
       ],
       "source": "the device sensor (config/signals/sensors/devices.py, #3758): UPower"
+    },
+    {
+      "name": "battery.level",
+      "kind": "state",
+      "area": "signals",
+      "summary": "The battery's charge, each whole percent it moves, and whether it charges. Passes at most once a minute (the latest). A computer without a battery sends none.",
+      "data": {
+        "percent": "charge, 0–100",
+        "charging": "true while it charges"
+      },
+      "coalesce_ms": 60000,
+      "examples": [
+        "when the battery drops under 20 % at home",
+        "when it has charged to 80 %"
+      ],
+      "source": "the device sensor (config/signals/sensors/dev_power.py, #3774): UPower"
     },
     {
       "name": "power.ac",

@@ -4,11 +4,12 @@
   devices.py [--dir DIR]     DIR: the bus's sockets (wire.runtime_dir() unless given: the tests' and a worktree's own)
 
 What it follows, each by its own signals, never by polling but the disks (devices.json has each signal's data):
-  UPower      battery.low, battery.full, power.ac (state)                           dev_power.py
+  UPower      battery.low, battery.full, battery.level, power.ac (state)            dev_power.py
   BlueZ       bluetooth.connected / disconnected                                    dev_links.py
   udev        usb.added / removed                                                   dev_links.py
   UDisks2     storage.mounted / unmounted                                           dev_links.py
   pactl       audio.output (state), from `pactl subscribe`                          dev_audio.py
+              audio.volume, audio.muted (state) per sink, from the same reads          dev_volume.py
   timedated   time.zone (state)
   ppd         gamemode, lowpower (state), from the power profile                    dev_modes.py
   statvfs     disk.low, every 10 min (/ and the home folder's disk)                 dev_disk.py
@@ -22,7 +23,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import wire  # noqa: E402
-import dev_audio, dev_disk, dev_links, dev_modes, dev_power  # noqa: E402
+import dev_audio, dev_disk, dev_links, dev_modes, dev_power, dev_volume  # noqa: E402
 
 UPOWER, UPOWER_PATH = "org.freedesktop.UPower", "/org/freedesktop/UPower"
 BLUEZ, UDISKS = "org.bluez", "org.freedesktop.UDisks2"
@@ -222,11 +223,14 @@ def run(directory):
 
     # --- the sound output ---
     audio = dev_audio.Audio(send)
+    volume = dev_volume.Volume(send)
     pending = {"id": 0}
 
     def read_audio():
         pending["id"] = 0
-        audio.update(*dev_audio.read())
+        default, sinks = dev_audio.read()
+        audio.update(default, sinks)
+        volume.update(default, sinks)
         return False
 
     def follow_pactl():

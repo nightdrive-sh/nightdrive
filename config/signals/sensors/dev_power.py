@@ -4,6 +4,8 @@
                                  BatteryWatch.qml warns): charging, or rising past REARM_AT %, arms them again
   battery.full {percent}         charging done: UPower's fully-charged, or pending-charge at the charge limit (a Mac
                                  holds the battery at its end threshold, 80 %, and never says fully charged)
+  battery.level (state)          the charge, each whole percent it moves, and whether it charges (#3774): sent at the
+    {percent, charging}          start too, as a state is how things stand; the catalogue lets it pass once a minute
   power.ac (state) {on}          on mains or not: UPower's OnBattery, after it has held SETTLE_S (a Mac's power
                                  controller flaps for a moment as the plug goes in) and once at the start
 
@@ -30,6 +32,7 @@ class Power:
         self.ac_pending = None    # (value, since) not settled yet
         self.warned = 0           # the battery.low level given this discharge: 0, WARN_AT or LAST_AT
         self.full_sent = False
+        self.level = None         # the battery.level last sent: (percent, charging)
 
     # --- mains ---------------------------------------------------------------------------------------------------------
 
@@ -65,6 +68,10 @@ class Power:
             self.warned = 0
         if draining:
             self.full_sent = False
+        charging = state == CHARGING
+        if (pct, charging) != self.level:
+            self.level = (pct, charging)
+            self.send("battery.level", {"percent": pct, "charging": charging}, "state")
         level = LAST_AT if pct <= LAST_AT else WARN_AT if pct <= WARN_AT else 0
         if first:
             self.warned = level if draining else 0
