@@ -69,6 +69,25 @@
       "source": "Mail's sending, compose.send (#3756)"
     },
     {
+      "name": "mail.filed",
+      "kind": "event",
+      "area": "mail",
+      "summary": "Your sorting rules moved a new message from the inbox into one of your folders (dragging a sender's mail there made the rule). It comes without a notification and stays unread there.",
+      "data": {
+        "from": "the sender's address",
+        "name": "the sender's name",
+        "subject": "the subject",
+        "folder": "the folder it went to",
+        "account": "the account's id in Mail",
+        "id": "the message's id"
+      },
+      "examples": [
+        "when a newsletter is sorted away",
+        "tell me when something lands in Receipts"
+      ],
+      "source": "Mail's sorting (plugins/mail/lib/classify.py, filed_signal.py, #3774), in notmuch's post-new hook"
+    },
+    {
       "name": "mail.sync.failed",
       "kind": "event",
       "area": "mail",

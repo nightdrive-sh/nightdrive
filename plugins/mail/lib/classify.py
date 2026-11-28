@@ -8,6 +8,7 @@ A message is new while it has no `notified` tag (notify.py gives it one). One th
 account's INBOX to the folder (move.py, so the next sync moves it on the server and a phone sees it there), loses
 the inbox tag and gets `notified`: no notification, but it stays unread, and the folder's count shows it. Then the
 inbox and the folder are synced at once, not at the timer's round, so the phone's inbox doesn't keep it for minutes.
+Each message moved sends mail.filed on the signal bus (filed_signal.py, #3774).
 Prints {"sorted": N, "folders": {"account/folder": N}}.
 """
 
@@ -20,6 +21,7 @@ from collections import defaultdict
 
 import browse
 import compose
+import filed_signal
 import ids
 import isync
 import rules
@@ -34,8 +36,9 @@ def notmuch(*args):
     return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
 
 
-def plan(root, current, accounts):
-    """{(maildir, folder): [message ids]} for the new inbox messages a rule sorts."""
+def plan(root, current, accounts, heads=None):
+    """{(maildir, folder): [message ids]} for the new inbox messages a rule sorts. heads, when given, gets each one's
+    (account, From, Subject), for mail.filed."""
     if not current:
         return {}
     by_dir = {a["maildir"]: k for k, a in accounts.items() if a.get("maildir")}
@@ -54,6 +57,8 @@ def plan(root, current, accounts):
         # A rule into a folder that is gone (deleted elsewhere) sorts nothing
         if folder and os.path.isdir(os.path.join(root, top, folder, "cur")):
             found[(top, folder)].append(m["id"])
+            if heads is not None:
+                heads[m["id"]] = (account, m["headers"].get("From", ""), m["headers"].get("Subject", ""))
     return found
 
 
@@ -90,8 +95,9 @@ def main():
         accounts = compose.accounts()
     except SystemExit:
         return
-    found = plan(root, current, accounts)
-    done = {}
+    heads = {}
+    found = plan(root, current, accounts, heads)
+    done, filed = {}, []
     for (top, folder), mids in found.items():
         exact = ids.messages(mids)
         out = subprocess.run([sys.executable, os.path.join(HERE, "move.py"), "--sexp", "--unread", folder, exact, f"{top}/INBOX"],
@@ -100,6 +106,8 @@ def main():
             continue
         sorting.tag(["-inbox", "+notified"], exact)
         done[f"{top}/{folder}"] = len(mids)
+        filed += [(heads[m][0], folder, m, heads[m][1], heads[m][2]) for m in mids]
+    filed_signal.send(filed)
     if done:
         sync_now({(k.split("/")[0], box) for k in done for box in ("INBOX", k.split("/", 1)[1])})
     print(json.dumps({"sorted": sum(done.values()), "folders": done}, ensure_ascii=False))
