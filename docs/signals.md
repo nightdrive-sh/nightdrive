@@ -24,7 +24,7 @@ notification), a backup done or failed, a Nightdrive update waiting or installed
 or removed through `nightdrive software` and `nightdrive plugins`.
 
 The desktop tells how it is set, too: the keyboard layout in use (`keyboard.layout`), a theme you change
-(`theme.changed`) and Night Light (`nightlight`).
+(`theme.changed`) and Night Light (`nightlight`). A dictation sends `dictation.done` with its length, never its words.
 
 ```sh
 nightdrive signals watch                 # every signal from now on, as it comes (Ctrl+C stops)

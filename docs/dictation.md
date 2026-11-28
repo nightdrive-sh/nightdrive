@@ -35,6 +35,10 @@ or iPhone ([Companion](companion.md)): the card names the device instead of show
 An executable `~/.config/voxtype/post-process` (not in the repo) gets each dictation on stdin before it's typed and returns
 the text to type on stdout, e.g. a script that puts product names right (Hyperland → Hyprland). Voxtype's own
 `[text] replacements` match whole words only, so an inflected form slips past them. It's picked up at the next login.
+It has 2 seconds; when it fails or returns nothing, the text is typed as heard.
+
+Each dictation sends `dictation.done` on the signal bus (docs/signals.md) with how many characters and words it had,
+never the words.
 
 ## A key on a PC
 
