@@ -253,7 +253,7 @@ def for_claude(signals):
     index = catalog.Index(entries)
     import blocked_mail   # and without the mail Access › Mail keeps from Claude (#3756)
     import hidden_notifications   # and the notifications Access › Notifications and Mail keep from it (#3769)
-    seen = [v for v in (catalog.visible(m, allowed, index) for m in signals) if v is not None]
+    seen = [v for v in (catalog.visible(m, allowed, index, rules.option) for m in signals) if v is not None]
     return hidden_notifications.keep(blocked_mail.keep(seen))
 
 

@@ -88,5 +88,23 @@ class CatalogTest(unittest.TestCase):
         self.assertIsNotNone(catalog.visible({"t": "user.x.y", "data": {}}, {"signals"}, index))
         self.assertIsNone(catalog.visible({"t": "nobody.knows", "data": {}}, {"mail"}, index))
 
+    def test_hide_unless(self):
+        """A Home Assistant signal that tells whether anyone is home reaches Claude only with Access's presence (#3775)"""
+        e = {**GOOD, "name": "home_assistant.state", "kind": "state", "area": "home-assistant",
+             "data": {"entity": "x", "presence": "x"}, "hide_unless": {"field": "presence", "option": "presence"}}
+        self.assertEqual(catalog.check_entry(e, catalog.areas()), [])
+        for bad in ({"field": "nope", "option": "presence"}, {"field": "presence", "option": "nope"}, "presence"):
+            self.assertTrue(any("hide_unless" in p for p in catalog.check_entry({**e, "hide_unless": bad},
+                                                                                catalog.areas())), bad)
+        index = catalog.Index([e])
+        home = {"t": "home_assistant.state", "data": {"entity": "person.matti", "presence": True}}
+        door = {"t": "home_assistant.state", "data": {"entity": "binary_sensor.door", "presence": False}}
+        on = lambda area, option: (area, option) == ("home-assistant", "presence")   # noqa: E731
+        off = lambda area, option: False   # noqa: E731
+        self.assertIsNone(catalog.visible(home, {"home-assistant"}, index, off))
+        self.assertIsNone(catalog.visible(home, {"home-assistant"}, index))
+        self.assertIs(catalog.visible(home, {"home-assistant"}, index, on), home)
+        self.assertIs(catalog.visible(door, {"home-assistant"}, index, off), door)
+
 if __name__ == "__main__":
     unittest.main()

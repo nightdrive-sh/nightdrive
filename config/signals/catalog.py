@@ -20,7 +20,9 @@ name is a topic (wire.py), or a family ending in .* (user.*: scripts' own); kind
 request's name ends in .request); area the Access area that may read it (config/mcp/areas.py, "signals" for the
 desktop's own: power, devices, sessions, or a plugin's own id, as for its tools); data each field's meaning, as text, or {"desc": …, "area": …} for a field
 more private than its signal (a window's title is screen's, a notification's body notifications'): visible() takes
-it out of what Claude sees unless that area may be read. Rules see every field. examples what a person would say (Claude reads
+it out of what Claude sees unless that area may be read. "hide_unless": {"field": F, "option": O} keeps a signal whose
+field F is true from Claude unless its area's own choice O is on (Home Assistant's presence entities, Access › Home
+Assistant › Presence, #3775). Rules see every field and signal. examples what a person would say (Claude reads
 them to pick a signal); source what sends it, for the reader.
 
 `nightdrive signals list` shows it, `watch` marks a topic missing from it, `plugin check` checks a plugin's file, and
@@ -31,7 +33,7 @@ import glob, json, os, sys
 HERE = os.path.dirname(os.path.realpath(__file__))
 REPO = os.path.realpath(os.path.join(HERE, "../.."))
 EXTERNAL = os.path.expanduser("~/.local/share/nightdrive/plugins")
-KEYS = {"name", "kind", "area", "summary", "data", "examples", "source", "key", "coalesce_ms", "notify"}
+KEYS = {"name", "kind", "area", "summary", "data", "examples", "source", "key", "coalesce_ms", "notify", "hide_unless"}
 NOTIFY_KEYS = {"title", "body", "icon", "urgency", "actions", "app", "tag", "desktop_entry", "when", "shown_by"}
 BUTTON_KEYS = {"label", "run", "click", "if"}
 MAX_BUTTONS = 4     # Mail's Reply, Reply with Claude, Archive and Delete; the click on the card isn't one
@@ -49,6 +51,16 @@ def areas():
     try:
         import areas as a
         return set(a.AREAS) | {OWN_AREA}
+    finally:
+        sys.path.pop(0)
+
+
+def area_options(area):
+    """The ids of an Access area's own choices (Home Assistant's presence): hide_unless names one."""
+    sys.path.insert(0, os.path.join(REPO, "config/mcp"))
+    try:
+        import areas as a
+        return {o.get("id") for o in a.options(area)}
     finally:
         sys.path.pop(0)
 
@@ -87,6 +99,11 @@ def check_entry(e, known_areas):
         data = {}
     if "key" in e and (not isinstance(e["key"], str) or e["key"] not in data):
         out.append("key: the name of one of its data fields")
+    if "hide_unless" in e:
+        h = e["hide_unless"]
+        if not (isinstance(h, dict) and set(h) == {"field", "option"} and h["field"] in data
+                and h["option"] in area_options(e.get("area"))):
+            out.append("hide_unless: {\"field\": one of its data fields, \"option\": one of its area's own choices}")
     if "notify" in e:
         out += notify_problems(e["notify"], kind, family)
     if "coalesce_ms" in e:
@@ -220,12 +237,16 @@ class Index:
         return None
 
 
-def visible(msg, allowed, index):
+def visible(msg, allowed, index, option=None):
     """The signal as Claude may see it, or None: None when its area may not be read (a topic missing from the
-    catalogue counts as the desktop's own, signals), else a copy without the data fields whose own area may not be
-    (#3767). allowed is the set of areas Access lets Claude read; signals_recent (#3755) calls this."""
+    catalogue counts as the desktop's own, signals), or when its hide_unless field is true and option(area, choice)
+    isn't (#3775), else a copy without the data fields whose own area may not be (#3767). allowed is the set of areas
+    Access lets Claude read; signals_recent (#3755) calls this."""
     e = index.get(msg.get("t", ""))
     if (e["area"] if e else OWN_AREA) not in allowed:
+        return None
+    h = e.get("hide_unless") if e else None
+    if h and (msg.get("data") or {}).get(h["field"]) is True and not (option and option(e["area"], h["option"])):
         return None
     fields = e.get("data", {}) if e else {}
     hidden = [k for k, v in fields.items() if isinstance(v, dict) and v.get("area") not in allowed]

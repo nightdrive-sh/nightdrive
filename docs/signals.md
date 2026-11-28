@@ -215,7 +215,9 @@ A plugin describes the signals it sends in `signals.json` beside its `mcp.json`,
 ```
 
 `area` is the Access area (Settings › Claude › Access) that may read it, or `signals` for the desktop's own;
-`examples` are what a person would say, so Claude can pick the signal. `"notify": {"title": "{name} is done", "body":
+`examples` are what a person would say, so Claude can pick the signal. `"hide_unless": {"field": "presence", "option":
+"presence"}` keeps a signal whose field is true from Claude unless the area's own choice is on in Access (Home
+Assistant's presence). `"notify": {"title": "{name} is done", "body":
 …, "icon": "lucide:check", "urgency": "normal", "actions": [{"label": "Open", "run": ["xdg-open", "{path}"]}]}` is the
 notification Nightdrive shows for it, as a default rule the user can mute or replace: send the signal with `signals
 emit … --or-notify` (or `rules_defaults.emit_or_notify` from Python) instead of calling `notify-send`, and with no
