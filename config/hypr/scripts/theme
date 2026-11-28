@@ -410,6 +410,24 @@ def reload():
         run("systemctl", "--user", "try-restart", "hyprpolkitagent")
 
 
+def changed(what):
+    """theme.changed on the signal bus (docs/signals.md, #3774) once a change of the user's is applied: one datagram to
+    the bus's emit.sock, which never waits; with no bus nothing happens. `theme apply` alone (autostart) is no change."""
+    import socket
+    tid = theme_name()
+    data = {"what": what, "theme": tid, "name": themes().get(tid, ({}, False))[0].get("name", tid),
+            "color": current(), "background": look().get("background", "")}
+    if what == "font":
+        data["font"] = font() or "JetBrains Mono"
+    run_dir = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
+            s.sendto(json.dumps({"t": "theme.changed", "kind": "event", "src": "theme", "data": data}).encode(),
+                     os.path.join(run_dir, "nightdrive", "emit.sock"))
+    except OSError:
+        pass
+
+
 args = sys.argv[1:]
 if args[:1] == ["apply"]:
     apply()
@@ -437,6 +455,7 @@ elif args[:1] == ["set"] and len(args) == 3:
     write(LOOK_STATE, json.dumps(mine, indent=1) + "\n")
     apply()
     reload_look()
+    changed("look")
 elif args == ["themes", "--json"]:
     print(json.dumps({"colors": list(THEMES), "themes": [
         {"id": tid, "name": t.get("name", tid), "color": t.get("color", "violet"), "own": mine}
@@ -462,6 +481,7 @@ elif args[:1] == ["restore"] and len(args) == 4:
     write(NAME_STATE, args[3] + "\n")
     apply()
     reload()
+    changed("theme")
 elif args[:1] == ["themes"]:
     cur, lk, col = theme_name(), look(), current()
     for tid, (t, mine) in themes().items():
@@ -474,6 +494,7 @@ elif args[:1] == ["use"] and len(args) == 2:
     if args[1] not in themes():
         sys.exit(f"unknown theme: {args[1]} ({', '.join(themes())})")
     use(args[1])
+    changed("theme")
 elif args[:1] == ["save"] and len(args) == 2 and args[1].strip():
     name, tid = args[1].strip(), slug(args[1])
     if not tid:
@@ -493,6 +514,7 @@ elif args[:1] == ["delete"] and len(args) == 2:
         os.remove(NAME_STATE)       # the values stay: they just aren't a saved theme any more
 elif args[:1] == ["reset"]:
     use("default")
+    changed("theme")
 elif args == ["fonts"]:
     have, cur = installed_fonts(), font() or FONTS[0]
     for f in FONTS:
@@ -511,6 +533,7 @@ elif args[:1] == ["font"] and len(args) <= 2:
             os.makedirs(os.path.dirname(FONT_STATE), exist_ok=True)
             write(FONT_STATE, args[1] + "\n")
         apply()      # Quickshell watches theme.json: the menus, launcher and apps change at once
+        changed("font")
 elif args[:1] == ["color"]:
     if len(args) == 1:
         print(current())
@@ -519,6 +542,7 @@ elif args[:1] == ["color"]:
         write(STATE, args[1] + "\n")
         apply()
         reload()
+        changed("color")
     else:
         sys.exit("unknown theme: " + args[1] + " (" + ", ".join(THEMES) + ")")
 else:

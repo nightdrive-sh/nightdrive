@@ -1,0 +1,26 @@
+{
+  "signals": [
+    {
+      "name": "localsend.received",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "Files came over LocalSend (a phone, another computer) and are all in Downloads. A text sent over LocalSend isn't a signal: it only shows in its notification.",
+      "data": {
+        "name": "the file's name, or \"3 files\"",
+        "from": "the sender's name, as it calls itself (or its address)",
+        "size": "bytes, all the files together",
+        "count": "how many files",
+        "path": "the file's whole path, or the folder they went to when several came"
+      },
+      "examples": [
+        "when the photos arrive from my phone, open the folder",
+        "when a file comes over LocalSend, tell me on the speaker"
+      ],
+      "source": "LocalSend's receiver (plugins/localsend/lib/received_signal.py, #3772)",
+      "notify": {"title": "Received {name}", "body": "From {from}", "app": "LocalSend", "icon": "smartphone",
+                 "actions": [{"label": "Open", "run": ["xdg-open", "{path}"], "click": true},
+                             {"label": "Show in Files", "run": ["nautilus", "--select", "{path}"]}],
+                 "shown_by": "LocalSend's receiver (lib/receiver.py): it takes the place of the progress notification"}
+    }
+  ]
+}

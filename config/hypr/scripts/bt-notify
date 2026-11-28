@@ -9,8 +9,14 @@ Replaces Blueman's own notifications (its ConnectionNotifier plugin), which can'
 plugin off in Blueman's settings at start, so there are never two. The rest of Blueman (its tray icon, pairing) stays.
 Like Blueman's, the battery is added to Connected once the device reports it ("Connected 80%").
 Started by hyprland.lua; listens to BlueZ on the system bus. One instance only (flock).
+These are bluetooth.connected's and .disconnected's default rules (config/signals/devices.json, #3778), shown here
+rather than by the bus (shown_by: the battery joins the card later, and its button acts on the device): each asks
+rules_shown first, so `rules mute default:bluetooth.connected`, or a rule of the user's that says instead, keeps it away.
 """
 import fcntl, os, sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals"))
+import rules_shown  # noqa: E402
 
 import dbus, dbus.mainloop.glib
 from gi.repository import Gio, GLib
@@ -47,6 +53,15 @@ def icon_for(bluez_icon):
     return "lucide:bluetooth"
 
 
+def shown(topic, data):
+    """Whether the default rule wants it shown; a broken catalogue or rule file mustn't silence Bluetooth."""
+    try:
+        return rules_shown.shows(topic, data)
+    except Exception as e:  # noqa: BLE001
+        print("rules:", e, file=sys.stderr)
+        return True
+
+
 class Notifier:
     def __init__(self, system, session):
         self.system = system
@@ -71,6 +86,10 @@ class Notifier:
         dev = self.props(path, DEVICE)
         name = str(dev.get("Alias") or dev.get("Name") or "")
         if not name:
+            return 0
+        topic = "bluetooth.connected" if button else "bluetooth.disconnected"
+        # Not for the battery's update (replaces): the card is there, so it was allowed
+        if not replaces and not shown(topic, {"name": name, "address": str(dev.get("Address", ""))}):
             return 0
         actions = ["disconnect", "Disconnect"] if button else []
         try:

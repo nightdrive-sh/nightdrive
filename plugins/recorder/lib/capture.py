@@ -38,6 +38,7 @@ from pathlib import Path
 
 import bluetooth
 import recordings
+import signal_emit
 import settings
 import transcribe
 import voxtype
@@ -285,6 +286,15 @@ def transcribe_saved(out):
         pass   # the recording is saved: Transcribe in the window tries again, and says why
 
 
+def moved(before, after):
+    """recording.started and recording.paused from the state before a command and after it: one place, whatever the
+    command (record, toggle, pause, new), and nothing when it changed nothing (record while recording)."""
+    if after["state"] == "recording" and (before["state"] != "recording" or after.get("saved")):
+        signal_emit.started(after["name"], resumed=before["state"] == "paused" and not after.get("saved"))
+    elif after["state"] == "paused" and before["state"] == "recording":
+        signal_emit.paused(after["name"], after["elapsed"])
+
+
 # --- the command line -------------------------------------------------------------------------------------------------
 
 def option(args, flag):
@@ -314,6 +324,7 @@ def main(argv):
             recovered = recover()
             if recovered:
                 out["recovered"] = recovered
+            before = status()
             if cmd == "status":
                 pass
             elif cmd == "record":
@@ -333,6 +344,12 @@ def main(argv):
                 return 2
             out = dict(status(), **out)
         transcribe_saved(out)
+        # After the transcript has started: a rule that reads it (or waits for it) knows one is coming
+        if out.get("recovered"):
+            signal_emit.done(out["recovered"], recovered=True)
+        if out.get("saved"):
+            signal_emit.done(out["saved"], transcribing=out.get("transcribing"))
+        moved(before, out)
     except (CaptureError, recordings.RecordingError) as e:
         print(e, file=sys.stderr)
         return 1

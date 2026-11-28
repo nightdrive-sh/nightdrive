@@ -23,6 +23,7 @@ until you choose a code editor there). Several files open side by side, listed o
 - ⌘W closes the window without asking: what wasn't saved is kept, and the files open again with it, still unsaved, the next time Text opens.
 - Saving keeps what the file is: a link stays a link (the file it points at is written), a script stays executable, and a file with Windows line ends keeps them.
 - It edits UTF-8 text up to 8 MB; anything else (binary, another encoding) is refused with the reason, not opened half-read.
+- Each save sends `text.saved` on the signal bus (`path`, `name`, `lines`; [docs/signals.md](../../docs/signals.md)), never the text.
 
 ## Commands
 

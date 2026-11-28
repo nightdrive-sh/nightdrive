@@ -38,5 +38,7 @@ A Hetzner Storage Box's sub-account as an ssh Host (port 23, then `ssh-copy-id -
 
 Each drive is a user service, `nightdrive-netdrive@NAME.service`: `journalctl --user -u nightdrive-netdrive@Files` shows its log. The list is in `~/.config/nightdrive/netdrive.json`, the cache in `~/.cache/netdrive` (at most 20 GB a drive, a file kept 7 days after its last use). Drives aren't in `nightdrive backup`: it stays on the computer's own disk.
 
+A drive sends `netdrive.mounted` (`name`, `path`) when it is mounted and `netdrive.failed` (`name`, `reason`) when it fails, once until it mounts again, on the signal bus ([docs/signals.md](../../docs/signals.md)).
+
 Homepage: https://rclone.org
 Needs: rclone and fuse3 (installed with it), and a server or an rclone remote

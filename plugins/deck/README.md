@@ -50,6 +50,8 @@ Deck's first start offers Set up with Claude: Claude Code goes through what is m
 
 With Nightdrive's tools for Claude on (Settings › Claude › Access › Deck), Claude can tell what plays, search Spotify, play or queue an album or a song, play a genre radio, pause and skip, like a track and Pick for me. Each change shows a notification with Undo, which goes back to what played before. The tools need Deck 0.1.2 or newer: an older one asks you to update.
 
+On the signal bus ([docs/signals.md](../../docs/signals.md)) Deck sends `deck.track` (artist, album, title), `deck.state` (playing, paused, stopped), `deck.liked` and `deck.queue.ended` when the music runs out, so a rule can act on them. They follow the player started from Nightdrive (the window, the Launcher, Hyper M), not `deck tui`.
+
 ## In a terminal
 
 | Command | What it does |

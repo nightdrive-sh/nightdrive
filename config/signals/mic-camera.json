@@ -1,0 +1,36 @@
+{
+  "signals": [
+    {
+      "name": "mic.in_use",
+      "kind": "state",
+      "area": "sound-display",
+      "summary": "An app started or stopped using the microphone (recording it through PipeWire). One state per app; Nightdrive's own level meters, sound filters and what records the speakers' sound don't count.",
+      "data": {
+        "app": "the app's name as PipeWire knows it (Zoom, Firefox, pw-record)",
+        "on": "true while it records, false once it stops"
+      },
+      "key": "app",
+      "examples": [
+        "when I'm in a call, turn Do Not Disturb on",
+        "when the microphone has been on for 10 seconds, hold my alarms"
+      ],
+      "source": "PipeWire's graph from pw-dump --monitor (config/signals/sensors/pipewire.py, #3768)"
+    },
+    {
+      "name": "camera.in_use",
+      "kind": "state",
+      "area": "sound-display",
+      "summary": "An app started or stopped using the camera through PipeWire. An app that opens the camera itself, not through PipeWire, isn't seen.",
+      "data": {
+        "app": "the app's name, or unknown for a moment before PipeWire links it",
+        "on": "true while the camera is on for it, false once it stops"
+      },
+      "key": "app",
+      "examples": [
+        "when the camera turns on, dim the lights behind me",
+        "when the camera turns off, tell me"
+      ],
+      "source": "PipeWire's graph from pw-dump --monitor (config/signals/sensors/pipewire.py, #3768)"
+    }
+  ]
+}

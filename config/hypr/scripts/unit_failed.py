@@ -160,3 +160,18 @@ def message(unit, entry, now, description, error):
         body += f"\n{error}"
     body += f"\nThe log: journalctl --user -u {unit}"
     return f"{name} keeps failing", body
+
+
+def recover(unit, ts, path=None):
+    """UNIT ran well at ts (the journal's job-done message, seen by the signal bus's journal sensor, #3773): its streak
+    ends here rather than at its next failure, so `unit-failed list` and unit.recovered tell it at once. Returns the
+    streak's length, or 0 when it had none (or failed again after ts)."""
+    with locked(path):
+        state = load(path)
+        e = state.get(unit)
+        if not e or not e.get("count") or e.get("last", 0) > ts:
+            return 0
+        n = e.pop("count")
+        e.pop("since", None)
+        save(state, path)
+        return n

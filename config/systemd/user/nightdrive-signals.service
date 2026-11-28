@@ -1,0 +1,15 @@
+# The signal bus (config/signals/broker.py, docs/signals.md): Nightdrive's events in one stream that scripts, rules and
+# `nightdrive signals watch` follow. On for everyone (link.sh enables it): one idle Python process, a few MB.
+[Unit]
+Description=Nightdrive signal bus
+PartOf=nightdrive-session.target
+After=nightdrive-session.target
+OnFailure=nightdrive-unit-failed@%n.service
+
+[Service]
+ExecStart=%h/.local/bin/nightdrive signals broker
+Restart=on-failure
+RestartSec=1
+
+[Install]
+WantedBy=nightdrive-session.target

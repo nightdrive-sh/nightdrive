@@ -56,5 +56,7 @@ Virtual machines from a ready-made Fedora image or any ISO, fast enough to forge
 
 Claude can list your VMs and their snapshots, take a snapshot of a stopped VM (a notification with Undo, which deletes it), and start or shut down a VM only after you allow it on Nightdrive's card (Settings › Claude › Access › Garage). It doesn't restore or delete snapshots or VMs.
 
+Signals ([docs/signals.md](../../docs/signals.md)): `garage.vm.started`, `garage.vm.ready` (its guest answered), `garage.vm.stopped` (however it ended) and `garage.snapshot.done`, each with the VM's `name`, so a rule can act on them: `nightdrive rules add garage.vm.ready --notify '{name} is up'`.
+
 Needs: qemu with KVM and UEFI firmware (its installer puts them in)
 Keys: Hyper G

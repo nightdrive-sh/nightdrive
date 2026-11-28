@@ -1,0 +1,126 @@
+{
+  "signals": [
+    {
+      "name": "mail.new",
+      "kind": "event",
+      "area": "mail",
+      "key": "id",
+      "summary": "New mail arrived in Nightdrive Mail, in any folder: once per message, as it is fetched (IMAP IDLE's inbox within seconds, the rest every 5 minutes), before Mail's rules file it. Not mail you sent, not drafts.",
+      "data": {
+        "from": "the sender's address",
+        "name": "the sender's name",
+        "to": "the recipients, as the To header has them",
+        "subject": "the subject",
+        "thread": "the thread's id (thread:…), for mail_thread",
+        "folder": "the folder it came in (INBOX)",
+        "account": "the account's id in Mail",
+        "id": "the message's id",
+        "watches": "the mail watches (Claude's mail_watch) it wakes, by rule id; missing when none"
+      },
+      "examples": [
+        "when Matti replies to my email",
+        "alarm me when the invoice arrives",
+        "when mail comes from my bank"
+      ],
+      "source": "Nightdrive Mail's new-mail hook, nightmail notify (plugins/mail/lib/signal_emit.py, #3756)"
+    },
+    {
+      "name": "mail.inbox",
+      "kind": "event",
+      "area": "mail",
+      "key": "id",
+      "summary": "New mail Nightdrive Mail notifies you of: unread in an inbox after Mail's rules filed theirs away, the newest of each thread, at most 3 at once (more come as one notification of Mail's own, no signal). mail.new comes for every arrival, before the rules.",
+      "data": {
+        "name": "the sender's name, as the notification shows it",
+        "from": "the sender's address",
+        "subject": "the subject ((no subject) without one)",
+        "thread": "the thread's id (thread:…), for mail_thread",
+        "id": "the message's id"
+      },
+      "examples": [
+        "instead of the notification, alarm me when Matti's mail comes",
+        "no new-mail notifications"
+      ],
+      "source": "Nightdrive Mail's new-mail hook, nightmail notify (plugins/mail/lib/notify.py, #3777)",
+      "notify": {"title": "{name}", "body": "{subject}", "app": "Mail", "icon": "nightmail", "desktop_entry": "nightmail",
+                 "actions": [{"label": "Open", "run": ["nightmail", "show", "{id}"], "click": true},
+                             {"label": "Reply", "run": ["nightmail", "reply", "{id}"]},
+                             {"label": "Reply with Claude", "run": ["nightmail", "claude", "{id}"]},
+                             {"label": "Archive", "run": ["nightmail", "archive", "{id}"]},
+                             {"label": "Delete", "run": ["nightmail", "delete", "{id}"]}]}
+    },
+    {
+      "name": "mail.sent",
+      "kind": "event",
+      "area": "mail",
+      "key": "id",
+      "summary": "You sent a message from Nightdrive Mail (the window, or Claude's mail_send).",
+      "data": {
+        "to": "the recipients (To and Cc)",
+        "subject": "the subject",
+        "thread": "the thread's id (thread:…): a reply in it later is mail.new with the same thread",
+        "account": "the account it went from",
+        "id": "the message's id"
+      },
+      "examples": [
+        "if they don't answer in 3 days, remind me",
+        "when I send mail to the accountant"
+      ],
+      "source": "Mail's sending, compose.send (#3756)"
+    },
+    {
+      "name": "mail.send.failed",
+      "kind": "event",
+      "area": "mail",
+      "summary": "A message you sent from Nightdrive Mail (the window, or Claude's mail_send) didn't go: the server refused it or couldn't be reached. The window keeps it in Drafts with Retry and Open.",
+      "data": {
+        "to": "the recipients (To and Cc)",
+        "subject": "the subject ((no subject) without one)",
+        "account": "the account it was to go from",
+        "error": "why it didn't go, as Mail says it"
+      },
+      "examples": [
+        "alarm me if my mail doesn't go",
+        "instead of the notification, tell me on the headphones when sending fails"
+      ],
+      "source": "Mail's sending, compose.send (#3799)",
+      "notify": {"title": "Not sent: {subject}", "body": "{error}\nIt is kept in Drafts.", "app": "Mail", "icon": "nightmail",
+                 "desktop_entry": "nightmail", "urgency": "critical",
+                 "shown_by": "Mail's sending (app/Outbox.qml), with only the writing window open: its Retry and Open answer the message waiting there"}
+    },
+    {
+      "name": "mail.filed",
+      "kind": "event",
+      "area": "mail",
+      "summary": "Your sorting rules moved a new message from the inbox into one of your folders (dragging a sender's mail there made the rule). It comes without a notification and stays unread there.",
+      "data": {
+        "from": "the sender's address",
+        "name": "the sender's name",
+        "subject": "the subject",
+        "folder": "the folder it went to",
+        "account": "the account's id in Mail",
+        "id": "the message's id"
+      },
+      "examples": [
+        "when a newsletter is sorted away",
+        "tell me when something lands in Receipts"
+      ],
+      "source": "Mail's sorting (plugins/mail/lib/classify.py, filed_signal.py, #3774), in notmuch's post-new hook"
+    },
+    {
+      "name": "mail.sync.failed",
+      "kind": "event",
+      "area": "mail",
+      "key": "account",
+      "summary": "Fetching mail failed (mbsync): each round that fails, every 5 minutes while it lasts: a rule that tells you wants --once.",
+      "data": {
+        "account": "what was fetched: all for the full round, else mbsync's channel (an account's inbox)",
+        "error": "mbsync's last error line"
+      },
+      "examples": [
+        "tell me if mail stops coming"
+      ],
+      "source": "nightmail fetch, the sync's service and IMAP IDLE's (#3756)"
+    }
+  ]
+}

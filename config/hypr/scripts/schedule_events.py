@@ -1,36 +1,32 @@
-"""schedule's events (Dashboard #3149, #3278): what runs a row other than its own timer. Split from `schedule` so the
-command stays small; it runs these as its subcommands (restore, woke, unlocked, event, expire, ask).
+"""schedule's events (Dashboard #3149, #3278, #3762): what runs a row other than the bus. Split from `schedule` so the
+command stays small; it runs these as its subcommands (restore, expire, ask).
 
-- restore: at login, timers armed again, login's rows run, missed times run or asked (Run / Skip).
-- woke / unlocked: wake's rows wait for the first unlock after sleep; what came due under the lock runs at the unlock.
-- event: `places check` saw this computer arrive at or leave a place: the rows waiting for it run, or under the lock
-  wait for the unlock (as a time does). A row's --from (events.py) keeps it from an event before then.
+- restore: at login, timers armed again, login's rows run, missed times run or asked (Run / Skip). Also the safety net
+  when the bus was down: a row still in the rules past its time, or marked to wait for an unlock the last session
+  never had, runs or asks now.
 - expire: an arrival or a leaving not seen in a week (its timer, events.deadline): the row turns missed and asks, Run
   or Skip (Jari 19.11.: it mustn't go quietly). Until answered, the arrival may still come and run it.
 - ask: a missed row's question.
 
-Each row runs once whoever starts it: due() marks it under the state's lock, and `fire` takes it out under that lock
-before running it, so the login's restore and its `places check --wake` (started side by side, autostart.lua) can't
-run one twice, nor lose one: neither needs the other first, as the rows are in the state file.
+Wake, the unlock and places come over the signal bus now (#3762): each row is a rule (config/signals/rules_rows.py),
+whose runner waits for the unlock and claims the row. Each row runs once whoever starts it: due() marks it under the
+rules' lock, and `fire` takes it out under that lock before running it, so the login's restore and the bus's login
+rule can't run one twice, nor lose one: neither needs the other first, as the rows are in the rules.
 
 Each function takes `s`, the schedule script as a namespace (its state, notify, start_now, screen_locked, what…), looked
 up at each use, so a test's patch of schedule.X reaches here too.
 """
-import os, subprocess, sys, time
+import subprocess, sys, time
 
 import events
 import timers
 
 LATE_HOURS = 12                     # missed over a logout: run at login under this late, else asked (Jari 19.11.)
-# Set by `woke` while the lock is up: the next unlock is the first after waking. In the runtime dir, so a logout or a
-# restart drops it with the session it belongs to.
-WOKE = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "nightdrive-schedule-woke")
 
 
 def due(s, pick):
     """The rows pick(row) chooses become due and start now, each in its own service. They are marked first, under the
-    lock, so a second caller (two unlocks close together) starts none twice; one whose start failed stays due, and the
-    next unlock or login starts it."""
+    lock, so a second caller starts none twice; one whose start failed stays due, and the next login starts it."""
     with s.state() as rows:
         ids = [r["id"] for r in rows if pick(r)]
         for r in rows:
@@ -45,10 +41,6 @@ def restore(s):
     """At login: a timer that went with the last session is armed again; login's rows run; a time missed meanwhile runs
     if it is under LATE_HOURS late, an older one asks. Wake's rows wait for a wake."""
     now = time.time()
-    try:
-        os.remove(WOKE)   # a wake before the logout isn't this session's
-    except OSError:
-        pass
 
     def runs(r):
         if "on" in r:   # login's; and an arrival or a leaving that came under the last session's lock
@@ -103,47 +95,6 @@ def ask(s, rid):
     elif answer == "skip":
         with s.state() as rows:
             rows[:] = [x for x in rows if x["id"] != r["id"]]
-
-
-def woke(s):
-    """After sleep: wake's rows run at the first unlock. Under no lock (none came before the sleep) that is now."""
-    if s.screen_locked():
-        with open(WOKE, "w"):
-            pass
-    else:
-        now = time.time()
-        due(s, lambda r: r.get("on") == "wake" and events.ready(r, now))
-
-
-def unlocked(s):
-    """At an unlock: what came due under the lock runs, and wake's rows if this is the first unlock after waking."""
-    woken = os.path.exists(WOKE)
-    if woken:
-        os.remove(WOKE)
-    now = time.time()
-    due(s, lambda r: r.get("state") in ("unlock", "due") or woken and r.get("on") == "wake" and events.ready(r, now))
-
-
-def event(s, kind, place):
-    """arrive or leave PLACE happened: its rows run now, or wait for the unlock under the lock. A missed one (its week
-    passed, its question unanswered) runs too: the arrival came after all. → {event, place, due, unlock}: ids."""
-    now = time.time()
-
-    def pick(r):
-        return r.get("state") in (None, "missed") and events.matches(r, kind, place, now)
-
-    if s.screen_locked():
-        with s.state() as rows:
-            waits = [r["id"] for r in rows if pick(r)]
-            for r in rows:
-                if r["id"] in waits:
-                    r["state"] = "unlock"
-        ran = []
-    else:
-        waits, ran = [], due(s, pick)
-    for rid in waits + ran:
-        s.disarm(rid)   # its week's timer: it came
-    return {"event": kind, "place": place, "due": ran, "unlock": waits}
 
 
 def expire(s, rid):

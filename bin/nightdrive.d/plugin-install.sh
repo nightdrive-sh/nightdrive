@@ -33,6 +33,8 @@ plugin_install() {
   fi
   plugins_installed >/dev/null
   qs ipc call bar refresh >/dev/null 2>&1 || true
+  (( rc == 0 )) && bus_signal plugin.installed plugins "name=$id" "title=$name" \
+    "source=$([[ $dir == "$external/"* ]] && echo external || echo nightdrive)"
   return $rc
 }
 
@@ -113,5 +115,6 @@ plugin_remove() {
   systemctl --user daemon-reload 2>/dev/null
   plugins_installed >/dev/null
   qs ipc call bar refresh >/dev/null 2>&1 || true
+  bus_signal plugin.removed plugins "name=$id" "title=$name" source=external
   echo "Removed $name ($dir). What its installer set up elsewhere (packages, settings) stays."
 }

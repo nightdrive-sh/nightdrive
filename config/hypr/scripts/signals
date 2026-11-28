@@ -1,0 +1,8 @@
+#!/usr/bin/python3 -IS
+"""`nightdrive signals …`: the signal bus's command line, config/signals/cli.py (its usage there, docs/signals.md).
+Only a launcher: the code is a module so that Python keeps it compiled, and -IS keeps the start short (≤ 10 ms to
+send a signal, config/signals/signals_perf_test.py)."""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals"))
+import cli  # noqa: E402
+cli.main()

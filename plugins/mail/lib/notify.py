@@ -7,8 +7,15 @@
 A notification has Reply, Reply with Claude, Archive and Delete buttons, and a click opens the message in Mail. More than MAX_EACH new messages at
 once get one notification that counts them. Messages are tagged `notified` so each is announced once; mail older
 than RECENT (an inbox synced for the first time) is tagged without a notification.
+
+On Nightdrive's signal bus (#3777) each message announced one by one is a mail.inbox signal (inbox_data), and the
+bus shows its notification: the catalogue's default rule (../signals.json), the same text and buttons, which the user
+can mute or replace. `wait` shows it here only when no bus took the signal. Many at once are no signal of their own:
+their notification is Mail's, and follows the mute of default:mail.inbox. mail.new is another signal: every arrival,
+before Mail's rules file it (signal_emit.py).
 """
 
+import email.utils
 import json
 import os
 import shutil
@@ -16,6 +23,7 @@ import subprocess
 import sys
 
 import ids
+import signal_emit
 
 NEW = "folder:/INBOX$/ and tag:inbox and tag:unread and not tag:notified"
 # Mail sent from one of your accounts to another: its Message-ID is the Sent copy's, so notmuch adds the received file
@@ -67,25 +75,43 @@ def announce():
     new = json.loads(notmuch("search", "--format=json", "--output=summary", "--sort=oldest-first",
                              f"({NEW}) and {RECENT}") or "[]")
     if len(new) > MAX_EACH:
-        detached("many", str(len(new)))
+        if not signal_emit.muted("mail.inbox"):
+            detached("many", str(len(new)))
     else:
         for thread in new:
             # The thread's newest unread message in the inbox: the one that is new.
             msg = notmuch("search", "--output=messages", "--sort=newest-first", "--limit=1",
                           f"thread:{thread['thread']} and ({NEW})").split()
-            if msg:
+            if msg and not tell(msg[0].removeprefix("id:")):
                 detached("wait", msg[0].removeprefix("id:"))
     # Everything new is announced now, older mail stays quiet.
     if notmuch("count", NEW).strip() != "0":
         notmuch("tag", "+notified", "--", NEW)
 
 
-def wait(msgid):
+def headers(msgid):
     # A stranger's Message-ID may hold a quote: quoted, it stays one message's id (ids.py)
     m = json.loads(notmuch("show", "--format=json", "--body=false", "--query=sexp", ids.message(msgid)))
     while isinstance(m, list):
         m = m[0]
-    h = m["headers"]
+    return m["headers"]
+
+
+def inbox_data(msgid, h, thread=""):
+    """mail.inbox's data: what the notification shows (the sender's name, the subject) and its buttons need (the id)"""
+    return {"name": signal_emit.clean(name(h.get("From", ""))),
+            "from": signal_emit.clean(email.utils.parseaddr(h.get("From", ""))[1] or h.get("From", "")),
+            "subject": signal_emit.clean(h.get("Subject", "") or "(no subject)"), "id": msgid, "thread": thread}
+
+
+def tell(msgid):
+    """The message as mail.inbox, for the bus to show its notification; False when no bus took it"""
+    thread = notmuch("search", "--output=threads", "--query=sexp", ids.message(msgid)).split()
+    return signal_emit.send("mail.inbox", inbox_data(msgid, headers(msgid), thread[0] if thread else ""), key=msgid)
+
+
+def wait(msgid):
+    h = headers(msgid)
     summary = name(h.get("From", ""))
     body = h.get("Subject", "") or "(no subject)"
     out = subprocess.run(["notify-send", "--app-name=" + APP, "--icon=" + ICON, "--hint=string:desktop-entry:nightmail",

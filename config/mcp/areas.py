@@ -158,6 +158,13 @@ AREAS = {
                            "on": "Claude doesn't see its notifications.",
                            "off": "Claude sees its notifications."},
                       ]},
+    # The signal bus (config/signals, #3755): the catalogue, what happened lately (only what the other areas let it
+    # read: catalog.visible), the rules and the alarms. A rule always shows whole on a card before it is made
+    "signals": {"name": "Signals and rules", "glyph": "zap",
+                "read": "reads the signals Nightdrive sends, the latest of those the other areas let it read, your rules "
+                        "and the alarms up",
+                "modify": "makes rules, each shown whole on a card first (one that runs a command asks each time), "
+                          "removes them, acknowledges alarms"},
     "appearance": {"name": "Appearance", "glyph": "palette",
                    "read": "sees your wallpaper and theme",
                    "modify": "changes the wallpaper, theme, colour, night light and bar style"},

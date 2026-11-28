@@ -3,6 +3,8 @@
 # is the one #1527 got Fedora booting with on Asahi (an M2 Max); what differs on a PC (#1572) comes from lib/arch.sh.
 
 MONITOR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/monitor.py
+# Sends garage.vm.stopped when qemu goes, however it ends (one per start: resume doesn't run it again)
+VMWATCH=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vmwatch.py
 # "Resizing…" over a VM's window while its screen catches up (overlay/shell.qml): one for all VMs, it quits after the last
 OVERLAY=$(cd "$(dirname "${BASH_SOURCE[0]}")/../overlay" && pwd)
 
@@ -109,7 +111,9 @@ start() {
   setsid -f "${QEMU_CMD[@]}" > "$d/qemu.log" 2>&1
   for _ in $(seq 50); do
     if running "$name"; then
+      signal garage.vm.started name="$name"
       boot_watch "$name"
+      setsid -f python3 -I "$VMWATCH" "$d" >/dev/null 2>&1 < /dev/null
       [[ -n ${GARAGE_HEADLESS:-} ]] || setsid -f flock -n "${XDG_RUNTIME_DIR:-/run/user/$UID}/nightdrive-garage-resizing.lock" \
         qs -p "$OVERLAY" >/dev/null 2>&1 || true
       return 0

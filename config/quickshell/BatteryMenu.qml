@@ -100,7 +100,7 @@ Column {
         function navActivate() { toggle() }
         function toggle() {
             m.low = m.low === "on" ? "off" : "on"
-            Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/low-power", m.low])
+            Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/low-power", m.low, "--by", "menu"])
         }
         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: lowRow.toggle() }
         Text {

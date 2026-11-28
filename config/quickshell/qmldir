@@ -45,6 +45,7 @@ AskClaudeGlyph 1.0 AskClaudeGlyph.qml
 AskClaudeSendButton 1.0 AskClaudeSendButton.qml
 SessionsAsk 1.0 SessionsAsk.qml
 SessionsSound 1.0 SessionsSound.qml
+SessionsSignals 1.0 SessionsSignals.qml
 KeyFooter 1.0 KeyFooter.qml
 Picker 1.0 Picker.qml
 PowerDialog 1.0 PowerDialog.qml
@@ -112,7 +113,12 @@ InstallLevels 1.0 InstallLevels.qml
 ToolsLevels 1.0 ToolsLevels.qml
 RemindLevels 1.0 RemindLevels.qml
 RemindToast 1.0 RemindToast.qml
+HoldCard 1.0 HoldCard.qml
+AlarmCard 1.0 AlarmCard.qml
+AlarmButton 1.0 AlarmButton.qml
+SignalSocket 1.0 SignalSocket.qml
 ScheduleLevels 1.0 ScheduleLevels.qml
+RulesLevels 1.0 RulesLevels.qml
 PlacesLevels 1.0 PlacesLevels.qml
 SwipeOff 1.0 SwipeOff.qml
 SessionsLevels 1.0 SessionsLevels.qml

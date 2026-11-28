@@ -83,17 +83,18 @@ Below Trash, after a gap, are the account's own folders, such as Offers for adve
 
 ## Notifications
 
-- New mail in the inbox gets a notification with Reply, Reply with Claude, Archive and Delete, also with Mail closed. More than three at once come as one.
+- New mail in the inbox gets a notification with Reply, Reply with Claude, Archive and Delete, also with Mail closed. More than three at once come as one. The notification is Nightdrive's default rule for `mail.inbox`: `nightdrive rules mute default:mail.inbox` turns it off, and a rule of your own with `--instead` replaces it, say an alarm for one sender (docs/signals.md).
 - Inbox mail arrives within seconds (IMAP IDLE); the other folders, and a server without IDLE, sync every 5 minutes. ⌘R fetches now; a turning icon beside Mail's name shows a fetch in progress.
 - Notmuch's post-new hook runs `nightmail notify`, which sorts new mail by your rules first. A hook of your own is left alone: add `nightmail notify` to it.
+- Mail is on the signal bus ([docs/signals.md](../../docs/signals.md)): `mail.new` for each new message in any folder but Spam and Trash (`from`, `name`, `to`, `subject`, `thread`, `folder`, `account`), `mail.inbox` for each one Mail notifies you of (unread in an inbox after your rules, `name`, `from`, `subject`, `thread`), `mail.sent` for what you send, `mail.filed` when your sorting rules move a new message into a folder (`from`, `subject`, `folder`), `mail.sync.failed` when a fetch fails, `mail.send.failed` when a message you send doesn't go (`to`, `subject`, `account`, `error`; its notification, with only the writing window open, is a default rule: `nightdrive rules mute default:mail.send.failed`, or a rule of yours with `--instead`), and with Calendar `calendar.invitation` when an invitation comes (its README › Signals). So a rule can act on mail: `nightdrive rules add mail.new --if 'from contains matti' --alarm 'Matti replied'`, or ask Claude for it in a sentence. Mail Access › Mail keeps from Claude isn't among the signals Claude reads.
 
 ## Claude waits for mail
 
 - Tell Claude what it is waiting for ("wake me when Liisa answers, or in 2 hours anyway"). Its `mail_watch` tool registers the mail it waits for, any notmuch query: a reply in a thread, mail from an address, a HelpScout or Slack notification. When that mail arrives, the session is woken with what Claude asked for and what came. The session can be closed meanwhile.
 - Nightdrive's card asks you to allow each watch, and shows which session it wakes and its time-out.
 - A watch is checked after each fetch, so it wakes within seconds. It wakes once and is then gone. Mail that was there already, your own sent mail and mail Access › Mail keeps from Claude never wake it.
-- The waking is a `nightdrive schedule` message to Claude: a running session gets it typed into its window, a closed one is resumed, and nothing runs while the screen is locked. A time-out waits in `nightdrive schedule list`.
-- `nightmail watch list` shows the watches, and `nightmail watch cancel ID` stops one.
+- The waking is a message to Claude as `nightdrive schedule` sends one: a running session gets it typed into its window, a closed one is resumed, and nothing runs while the screen is locked. Mail in Spam or Trash doesn't wake it.
+- `nightmail watch list` shows the watches, and `nightmail watch cancel ID` stops one. Each is a rule on `mail.new` (`mail-ID` in `nightdrive rules list`), its time-out the rule's expiry: whichever comes first acts, once.
 
 ## Settings
 

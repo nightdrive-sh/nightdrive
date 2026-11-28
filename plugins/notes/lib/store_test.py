@@ -4,14 +4,21 @@ file it shares with another name, which may be ~/.ssh/id_ed25519: Claude's tools
 own use (the window, the `notes` command) is as before. A dangling symlink with a new note's name isn't followed (#1930).
 The window's editor saves through `notes write`: whole, never over a save made elsewhere, never a text cut short (#2012)."""
 
+import atexit
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+# notes.py sends its changes as signals (signal_emit.py): to a runtime dir of the tests' own, never the user's bus
+RUN = tempfile.mkdtemp(prefix="nrun", dir="/tmp")
+os.environ["XDG_RUNTIME_DIR"] = RUN
+atexit.register(shutil.rmtree, RUN, True)
 
 HERE = Path(__file__).resolve().parent
 

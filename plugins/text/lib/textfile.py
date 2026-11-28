@@ -15,10 +15,15 @@ Windows file stays one. md5 is of the text as the window has it (LF), so the win
 A save keeps what the file is: through a symlink (the dotfiles' config is links into the repo) the file it points at is
 written, and the new file takes the old one's mode (a script stays executable). It is written beside and renamed over,
 so a crash never leaves half a file.
+
+Each save sends text.saved on Nightdrive's signal bus (../signals.json, Dashboard #3774), with the file's path, never
+its text: through `signals emit`, which never waits; with no bus nothing happens. NIGHTDRIVE_SIGNALS names another
+command (the tests' own).
 """
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import tempfile
 
@@ -116,6 +121,17 @@ def fail(message, code=1):
     sys.exit(code)
 
 
+def saved_signal(path, out):
+    """text.saved {path, name, lines} once a save went through."""
+    data = {"path": path, "name": os.path.basename(path), "lines": out.get("text", "").count("\n")}
+    cmd = os.environ.get("NIGHTDRIVE_SIGNALS") or os.path.expanduser("~/.config/hypr/scripts/signals")
+    try:
+        subprocess.run([cmd, "emit", "text.saved", "--json", json.dumps(data, ensure_ascii=False), "--src", "text",
+                        "-q"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def main(args):
     if len(args) < 2 or args[0] not in ("read", "write", "new"):
         fail(__doc__.strip(), 2)
@@ -138,6 +154,7 @@ def main(args):
             out = write(path, text, expect, "--crlf" in opts)
             if out is None:
                 fail(f"{name} was changed elsewhere meanwhile", 3)
+            saved_signal(path, out)
     except NotText as e:
         fail(f"Can't open {name}: {e}", 2)
     except FileNotFoundError:

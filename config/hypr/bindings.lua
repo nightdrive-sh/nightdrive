@@ -177,17 +177,18 @@ end)
 hl.bind(mod .. " + CTRL + C",    hl.dsp.exec_cmd(scripts .. "/send-capture sendclaude"))
 -- Shelf (quickshell/Shelf.qml): no key, a file dragged to the top edge of the screen opens it (qs ipc call shelf toggle)
 hl.bind(mod .. " + ESCAPE",      hl.dsp.exec_cmd("qs ipc call menu toggle notifications"))
-hl.bind(mod .. " + CTRL + L",    hl.dsp.exec_cmd("loginctl lock-session"))
+-- Through the signal bus (scripts/power, #3753): a rule may hold it; with none it is loginctl lock-session at once
+hl.bind(mod .. " + CTRL + L",    hl.dsp.exec_cmd(scripts .. "/power lock --by key"))
 -- ⌃⌥F3 brings back a lock that died (Hyprland's "lockscreen app died" screen, still locked): that screen says to switch to
 -- a text console with Ctrl+Alt+F3, but a Mac keyboard's F3 is Mission Control without Fn, so this key starts the lock
 -- again instead. --replace: the lock that broke may still be running (alive, but with no surface on a screen), and plain
 -- scripts/lock does nothing while one is up; the new one takes over and closes it once it is secure (#2342). Unlocked,
 -- it locks. Where F3 is F3, Hyprland switches to the console first.
 hl.bind("CTRL + ALT + XF86LaunchA", hl.dsp.exec_cmd(scripts .. "/lock --replace"), { locked = true })
-hl.bind(mod .. " + SHIFT + S",   hl.dsp.exec_cmd(scripts .. "/screenshot clip"))   -- region screenshot to clipboard
-hl.bind(mod .. " + ALT + S",     hl.dsp.exec_cmd(scripts .. "/screenshot winclip"))   -- window screenshot to clipboard
-hl.bind(mod .. " + ALT + SHIFT + S", hl.dsp.exec_cmd(scripts .. "/screenshot fullclip"))   -- whole screen to clipboard
-hl.bind(mod .. " + CTRL + S",    hl.dsp.exec_cmd(scripts .. "/screenshot text"))   -- a region's text to clipboard (OCR)
+hl.bind(mod .. " + SHIFT + S",   hl.dsp.exec_cmd(scripts .. "/screenshot clip --by key"))   -- region screenshot to clipboard
+hl.bind(mod .. " + ALT + S",     hl.dsp.exec_cmd(scripts .. "/screenshot winclip --by key"))   -- window screenshot to clipboard
+hl.bind(mod .. " + ALT + SHIFT + S", hl.dsp.exec_cmd(scripts .. "/screenshot fullclip --by key"))   -- whole screen to clipboard
+hl.bind(mod .. " + CTRL + S",    hl.dsp.exec_cmd(scripts .. "/screenshot text --by key"))   -- a region's text to clipboard (OCR)
 hl.bind(mod .. " + SHIFT + SPACE", hl.dsp.exec_cmd("qs ipc call menu nav"))   -- top bar via keyboard: ←/→ menu, ↑/↓ row, Enter, Esc
 hl.bind(mod .. " + SHIFT + K",     hl.dsp.exec_cmd(scripts .. "/terminal --class floating-help -- sh -c '" .. scripts .. "/shortcuts | less'"))   -- SHORTCUTS.md for the installed parts
 
@@ -531,7 +532,7 @@ hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(scripts .. "/brightness screen 
 hl.bind(mod .. " + XF86MonBrightnessUp",   hl.dsp.exec_cmd(scripts .. "/brightness kbd up"),   { locked = true, repeating = true })   -- ⌘F2: keyboard backlight (10 % steps)
 hl.bind(mod .. " + XF86MonBrightnessDown", hl.dsp.exec_cmd(scripts .. "/brightness kbd down"), { locked = true, repeating = true })   -- ⌘F1
 hl.bind("XF86PowerOff", hl.dsp.exec_cmd("qs ipc call power toggle"))   -- power button (Touch ID key): power dialog (PowerDialog.qml) instead of an instant shutdown; logind must be set to ignore the key, see config/system/logind-power-key.conf
-hl.bind("XF86Sleep", hl.dsp.exec_cmd(scripts .. "/dnd"), { locked = true })   -- F6 (Apple keyboard sends KEY_SLEEP): do not disturb (Quickshell notifications + toast); logind must be set to ignore the key, see config/system/logind-ignore-sleep-key.conf
+hl.bind("XF86Sleep", hl.dsp.exec_cmd(scripts .. "/dnd --by key"), { locked = true })   -- F6 (Apple keyboard sends KEY_SLEEP): do not disturb (Quickshell notifications + toast); logind must be set to ignore the key, see config/system/logind-ignore-sleep-key.conf
 -- The player that is playing, else the one that played last (hypr/scripts/media), not the first one playerctl lists
 hl.bind("XF86AudioNext",  hl.dsp.exec_cmd(scripts .. "/media next"),     { locked = true })
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd(scripts .. "/media pause"),    { locked = true })   -- always pause, never toggle: Bluetooth headphones send PAUSE when taken off

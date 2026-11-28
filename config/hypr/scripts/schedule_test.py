@@ -64,6 +64,7 @@ class Rows(unittest.TestCase):
         self.result = (0, "")
         # Each stub undone after the test: RunCommand below needs the real run_command
         for name, stub in [("STATE", os.path.join(self.dir.name, "schedule.json")),
+                           ("RULES", os.path.join(self.dir.name, "rules.json")),   # never the user's own
                            ("arm", lambda r: (self.armed.append(r["id"]), (True, ""))[1]),
                            ("disarm", self.disarmed.append),
                            ("notify", lambda rid, summary, body="", pinned=False: self.notes.append((summary, body, pinned))),
@@ -85,8 +86,8 @@ class Rows(unittest.TestCase):
         schedule.cmd_add(types.SimpleNamespace(json=True, when=when, command=list(command), run=run))
 
     def rows(self):
-        with open(schedule.STATE) as f:
-            return json.load(f)["commands"]
+        with schedule.state() as rows:
+            return list(rows)
 
     def test_add_list_cancel(self):
         self.add("10", "notify-send", "Tea is ready")
@@ -105,7 +106,7 @@ class Rows(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 self.add(when, *command, run=True)   # a broken line not said to be a command is a message
         self.assertEqual(self.armed, [])
-        self.assertFalse(os.path.exists(schedule.STATE))
+        self.assertEqual(self.rows(), [])
 
     def test_dry_run_adds_nothing(self):
         """The launcher's look before Enter: how the line is read, or why not, and nothing armed or saved."""
@@ -120,7 +121,7 @@ class Rows(unittest.TestCase):
         self.assertEqual((when_only["when"], when_only["kind"], when_only["command"]), ("wake", None, None))
         self.assertIn("error", refused)
         self.assertEqual(self.armed, [])
-        self.assertFalse(os.path.exists(schedule.STATE))
+        self.assertEqual(self.rows(), [])
         self.assertTrue(schedule.parse_add(["--dry-run", "--json", "15", "--", "x"]).dry_run)
 
     def test_put_back_at_its_time(self):
@@ -147,7 +148,7 @@ class Rows(unittest.TestCase):
         self.assertTrue(pinned)
         self.assertIn("two\nthree\nfour", body)
         self.assertNotIn("one", body)
-        self.assertIn("journalctl", body)
+        self.assertIn("journalctl --user -u 'nightdrive-*schedule-", body)
 
     def test_cancelled_never_runs(self):
         self.add("1", "make")
@@ -155,6 +156,30 @@ class Rows(unittest.TestCase):
         schedule.cmd_cancel(types.SimpleNamespace(json=True, id="all"))
         schedule.cmd_fire(types.SimpleNamespace(id=rid))
         self.assertEqual((self.ran, self.notes), ([], []))
+
+    def test_the_runner_hands_its_row_over(self):
+        """The rule's runner claimed the row after the unlock and runs `schedule fire ID` with it: it runs that row,
+        and a second fire (the old timer) finds nothing to run."""
+        self.add("1", "make")
+        rid = self.rows()[0]["id"]
+        rule = schedule.rules_rows.find("schedule", rid, schedule.RULES)
+        self.assertEqual(rule["do"], [{"type": "run", "argv": [os.path.join(HERE, "schedule"), "fire", rid]}])
+        row = schedule.rules_rows.claim("schedule", rid, schedule.RULES)
+        with mock.patch.dict(os.environ, {"NIGHTDRIVE_RULE": json.dumps({**rule, "row": row})}):
+            schedule.cmd_fire(types.SimpleNamespace(id=rid))
+        schedule.cmd_fire(types.SimpleNamespace(id=rid))
+        self.assertEqual(self.ran, ["make"])
+
+    def test_old_file_moved_into_the_rules(self):
+        at = int(time.time()) + 600
+        with open(schedule.STATE, "w") as f:
+            json.dump({"commands": [{"id": "aa", "at": at, "command": "make", "by": "claude"}]}, f)
+        self.assertEqual([(r["id"], r["by"]) for r in self.rows()], [("aa", "claude")])
+        with open(schedule.RULES) as f:
+            rule = json.load(f)["rules"][0]
+        self.assertEqual((rule["id"], rule["on"], rule["by"], rule["label"]),
+                         ("schedule-aa", "timer.fired", "claude", "Schedule: make"))
+        self.assertTrue(os.path.exists(schedule.STATE + ".migrated"))
 
     def test_broken_state_file(self):
         with open(schedule.STATE, "w") as f:

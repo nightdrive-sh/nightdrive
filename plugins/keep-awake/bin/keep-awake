@@ -21,7 +21,16 @@ STATE=${XDG_RUNTIME_DIR:-/run/user/$UID}/nightdrive/keep-awake
 SELF=$(realpath "$0")
 
 # --any-display: from the end timer's unit qs doesn't see the session's display, and finds no bar without it
-refresh() { qs ipc --any-display call bar refreshModule keep-awake >/dev/null 2>&1 || true; }
+# and the state on the signal bus (docs/signals.md, ../signals.json): keep_awake {on, until}, after every change
+refresh() {
+  qs ipc --any-display call bar refreshModule keep-awake >/dev/null 2>&1 || true
+  local st on end
+  st=$("$SELF" status)
+  [[ $st == *'"on": true'* ]] && on=true || on=false
+  end=${st#*\"until\": }; end=${end%%,*}
+  "$HOME/.config/hypr/scripts/signals" emit keep_awake --state --src keep-awake -q on:="$on" until:="$end" \
+    >/dev/null 2>&1 || true
+}
 
 stop() {
   systemctl --user stop "$END.timer" "$UNIT.service" 2>/dev/null

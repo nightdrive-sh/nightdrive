@@ -5,7 +5,8 @@ import Quickshell.Io
 // Sending in the background: Send closes the writing window at once and the message goes from here. Each job is
 // { f (the writing window's fields), heading, replyId, forwardId, state "sending" or "failed", error }. A message that
 // fails is saved in Drafts, so it isn't lost if Mail quits; the main window's sidebar (SendStatus.qml) offers Retry and
-// Open, and with only the writing window (a mailto: link, `nightmail new`) a notification does.
+// Open, and with only the writing window (a mailto: link, `nightmail new`) a notification does: mail.send.failed's
+// default rule, which the user can mute or replace (compose.py sends the signal).
 QtObject {
     id: box
     required property QtObject nm
@@ -48,7 +49,7 @@ QtObject {
             nm.compose(["draft", JSON.stringify(get(id).f)], d => {
                 if (!get(id)) return
                 update(id, { state: "failed", error: r.error, f: d.error ? get(id).f : Object.assign({}, get(id).f, { draft_id: d.id }) })
-                if (notifyFailures) notify(get(id))
+                if (notifyFailures) ask(get(id))
             })
         })
     }
@@ -80,4 +81,27 @@ QtObject {
         }
     }
     function notify(job) { notice.createObject(box, { job: job }) }
+
+    // The notification is mail.send.failed's default rule, shown here (the catalogue's shown_by: its buttons answer the
+    // job): muted, or replaced by a rule of the user's (`signals shows` exits 1), it doesn't come and the job is dropped
+    // as if dismissed (it waits in Drafts). The script is the one of the Nightdrive Mail came with, whose catalogue
+    // has the entry; any other answer (no Nightdrive, an error) shows it, so a failure is never silent (#3799).
+    readonly property string signals: Quickshell.shellDir + "/../../../config/hypr/scripts/signals"
+    readonly property Component asking: Component {
+        Process {
+            id: q
+            property var job
+            running: true
+            command: ["bash", "-c", 's=$1; [ -x "$s" ] || s=$HOME/.config/hypr/scripts/signals; '
+                      + '"$s" shows mail.send.failed --json "$2" >/dev/null 2>&1; [ $? != 1 ]',
+                      "shows", box.signals, JSON.stringify({ to: [q.job.f.to, q.job.f.cc].filter(t => t).join(", "),
+                          subject: q.job.f.subject || "(no subject)", account: q.job.f.account || "", error: q.job.error })]
+            onExited: code => {
+                if (code === 0) box.notify(q.job)
+                else box.drop(q.job.id)
+                q.destroy()
+            }
+        }
+    }
+    function ask(job) { asking.createObject(box, { job: job }) }
 }

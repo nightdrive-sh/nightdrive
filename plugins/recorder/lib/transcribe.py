@@ -29,6 +29,7 @@ from pathlib import Path
 
 import recordings
 import settings
+import signal_emit
 import voxtype
 import wav
 
@@ -174,6 +175,7 @@ def run(name, progress=None):
             part.write_text("\n\n".join(paragraphs) + ("\n" if paragraphs else ""), encoding="utf-8")
             part.replace(out)
             job_file(name).unlink(missing_ok=True)
+            signal_emit.transcribed(path, out, job["model"])
             # Which model made it: the log (start's stderr) and a terminal's --wait say so
             print(f"{datetime.now():%Y-%m-%d %H:%M} {name}: {job['model']}, {len(pieces)} pieces", file=sys.stderr)
             return out

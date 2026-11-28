@@ -36,12 +36,15 @@ player_running() {
   { [[ -e $RUNTIME/deck.lock ]] && ! flock -n "$RUNTIME/deck.lock" true; } || player_ready
 }
 
-# Starts the player if none runs, then waits until it answers, so a command right after (deck-ctl) reaches it
+# Starts the player if none runs, then waits until it answers, so a command right after (deck-ctl) reaches it. Its
+# signals (deck.track, deck.state…: lib/deck_signals.py) start with it, or with the window of a player that runs
+# without them; the script keeps to one at a time and ends with the player.
 start_player() {
   if ! player_running; then
     mkdir -p "$(dirname "$SERVE_LOG")"
     setsid -f "$DECK" serve >"$SERVE_LOG" 2>&1 </dev/null
   fi
+  setsid -f "$APP_DIR/lib/deck_signals.py" >/dev/null 2>&1 </dev/null
   for _ in $(seq "$START_WAIT"); do
     player_ready && return 0
     sleep 0.2

@@ -1,36 +1,28 @@
-"""remind's events (Dashboard #3279): what tells a reminder other than its own timer. Split from `remind` so the
-command stays small, as schedule_events.py is from `schedule`; it runs these as its subcommands (restore, woke,
-unlocked, event, expire).
+"""remind's events (Dashboard #3279, #3762): what tells a reminder other than the bus. Split from `remind` so the
+command stays small, as schedule_events.py is from `schedule`; it runs these as its subcommands (restore, expire).
 
 - restore: at login, timers armed again, missed times told, login's reminders told, an arrival's or a leaving's week
-  timer armed again (or, past it, told as not seen).
-- woke / unlocked: wake's reminders come at the first unlock after sleep; what came under the lock comes at the unlock.
-- event: `places check` saw this computer arrive at or leave a place: the reminders waiting for it come now, or under
-  the lock at the unlock (a banner behind the lock would ring for nobody). A row's --from (events.py) keeps it from an
-  event before then.
+  timer armed again (or, past it, told as not seen). Also the safety net when the bus was down: whatever is still in
+  the rules past its time, or marked to wait for an unlock the last session never had, is told now.
 - expire: an arrival or a leaving not seen in a week (its timer, events.deadline): the reminder comes anyway, with the
   note "Didn't arrive at work" (Jari 19.11.: it mustn't go quietly). Told, it is gone, as any reminder that came.
 
-Each reminder is told once whoever comes first: it is taken out of the state file under its lock before it is told, so
-the login's restore and its `places check --wake` (started side by side, autostart.lua) can't tell one twice, and
-neither needs the other first.
+Wake, the unlock and places come over the signal bus now (#3762): each reminder is a rule (config/signals/
+rules_rows.py), and the rule's runner waits for the unlock. Each reminder is told once whoever comes first: it is
+taken out of the rules under their lock before it is told, so the login's restore and the bus's login rule can't tell
+one twice, and neither needs the other first.
 
-Each function takes `s`, the remind script as a namespace (its state, arm, armed, disarm, tell, screen_locked…), looked
-up at each use, so a test's patch of remind.X reaches here too.
+Each function takes `s`, the remind script as a namespace (its state, arm, armed, disarm, tell, take_row…), looked up
+at each use, so a test's patch of remind.X reaches here too.
 """
-import os, sys, time
+import sys, time
 
 import events
 import timers
 
-# Set by `woke` while the lock is up: the next unlock is the first after waking. In the runtime dir, so a logout or a
-# restart drops it with the session it belongs to. Remind's own: schedule's `unlocked` removes its own flag.
-WOKE = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "nightdrive-remind-woke")
-TRIES = 3                          # an event's banner: Quickshell may still be starting at a login's `places check`
-
 
 def take(s, pick):
-    """The rows pick(row) chooses, out of the state file (under its lock), so no other caller tells them again."""
+    """The rows pick(row) chooses, out of the rules (under their lock), so no other caller tells them again."""
     with s.state() as rows:
         out = [r for r in rows if pick(r)]
         rows[:] = [r for r in rows if r not in out]
@@ -60,10 +52,6 @@ def restore(s):
     """At login: missed times and login's reminders told, an arrival that came under the last session's lock too; the
     timers that went with the last session armed again. Wake's reminders wait for a wake."""
     now = time.time()
-    try:
-        os.remove(WOKE)   # a wake before the logout isn't this session's
-    except OSError:
-        pass
 
     def due(r):
         if "on" not in r:
@@ -82,65 +70,19 @@ def restore(s):
     tell_all(s, told, tries=10)
 
 
-def woke(s):
-    """After sleep: wake's reminders come at the first unlock. Under no lock (none came before the sleep) that is now."""
-    if s.screen_locked():
-        with open(WOKE, "w"):
-            pass
-        return
-    now = time.time()
-    tell_all(s, take(s, lambda r: r.get("on") == "wake" and events.ready(r, now)), TRIES)
-
-
-def unlocked(s):
-    """At an unlock: what came under the lock, and wake's reminders if this is the first unlock after waking."""
-    woken = os.path.exists(WOKE)
-    if woken:
-        os.remove(WOKE)
-    now = time.time()
-    tell_all(s, take(s, lambda r: r.get("state") == "unlock" or
-                     woken and r.get("on") == "wake" and r.get("state") is None and events.ready(r, now)), TRIES)
-
-
-def event(s, kind, place):
-    """arrive or leave PLACE happened: its reminders come now, or wait for the unlock under the lock.
-    → {event, place, told, unlock}: ids."""
-    now = time.time()
-
-    def pick(r):
-        return r.get("state") is None and events.matches(r, kind, place, now)
-
-    if s.screen_locked():
-        with s.state() as rows:
-            waits = [r["id"] for r in rows if pick(r)]
-            for r in rows:
-                if r["id"] in waits:
-                    r["state"] = "unlock"
-        for rid in waits:
-            s.disarm(rid)   # it came: its week no longer counts
-        return {"event": kind, "place": place, "told": [], "unlock": waits}
-    told = take(s, pick)
-    tell_all(s, told, TRIES)
-    return {"event": kind, "place": place, "told": [r["id"] for r in told], "unlock": []}
-
-
 def expire(s, rid):
     """An arrival's or a leaving's week is over and it still waits: told now, with why (note). Under the lock it waits
-    for the unlock, as an arrival would."""
-    def pick(r):
-        return r["id"] == rid and r.get("state") is None and (events.deadline(r) or float("inf")) <= time.time() + 60
-
-    if s.screen_locked():
-        with s.state() as rows:
-            for r in rows:
-                if pick(r):
-                    r["state"] = "unlock"
-                    r["expired"] = True
+    for the unlock (marked, and expired, so a login's restore tells it the same way if the session ends first); an
+    arrival meanwhile tells it as such instead, and this nothing."""
+    with s.state() as rows:
+        r = next((r for r in rows if r["id"] == rid and r.get("state") is None
+                  and (events.deadline(r) or float("inf")) <= time.time() + 60), None)
+    if r is None:   # came, cancelled, or not its week yet
         return
-    rows = take(s, pick)
-    for r in rows:
+    r = s.take_row(rid, expired=True)
+    if r is not None:
         r["expired"] = True
-    tell_all(s, rows)
+        tell_all(s, [r])
 
 
 if __name__ == "__main__":

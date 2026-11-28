@@ -119,7 +119,9 @@ link "$repo/config/systemd/user/nightdrive-session.target" "$HOME/.config/system
 units=(nightdrive-update-check.service nightdrive-update-check.timer nightdrive-snippets.service
        nightdrive-crash-reports.service nightdrive-companion.service nightdrive-unit-failed@.service
        nightdrive-hub-sync.service nightdrive-hub-sync.timer nightdrive-backup.service nightdrive-backup.timer
-       nightdrive-gamepad.service)
+       nightdrive-gamepad.service nightdrive-signals.service nightdrive-signals-logind.service
+       nightdrive-signals-hyprland.service nightdrive-signals-devices.service
+       nightdrive-signals-pipewire.service nightdrive-signals-downloads.service nightdrive-signals-journal.service)
 for u in "${units[@]}"; do link "$repo/config/systemd/user/$u" "$HOME/.config/systemd/user/$u"; done
 
 # ⌘Enter (terminal) and ⌘⌃Enter (Claude Code) open in ~/Projects, and kitty fails to start in a folder that doesn't exist
@@ -192,6 +194,15 @@ systemctl --user daemon-reload 2>/dev/null || true
 systemctl --user enable --now nightdrive-update-check.timer 2>/dev/null || true
 # The controller's Xbox button opens Games (hypr/scripts/gamepad-home): on for everyone, idle without a controller
 systemctl --user enable --now nightdrive-gamepad.service 2>/dev/null || true
+# The signal bus (docs/signals.md): on for everyone, as sources and rules come to rely on it (Dashboard #3747)
+systemctl --user enable --now nightdrive-signals.service nightdrive-signals-logind.service \
+  nightdrive-signals-hyprland.service nightdrive-signals-devices.service \
+  nightdrive-signals-pipewire.service nightdrive-signals-downloads.service \
+  nightdrive-signals-journal.service 2>/dev/null || true
+# Home Assistant's states on the bus (#3775) came after its installer had run for some: on where it is set up, unless
+# the plugin is off. Idle while no rule names an entity.
+[[ -f $HOME/.config/nightdrive/home-assistant && ! -e $HOME/.local/state/nightdrive/plugins-off/home-assistant ]] &&
+  { systemctl --user enable --now nightdrive-home-assistant-signals.service 2>/dev/null || true; }
 for u in "${reenable[@]}"; do
   [[ -e $HOME/.config/systemd/user/$u ]] && systemctl --user enable "$u" 2>/dev/null && echo "enabled     $u (again)"
 done

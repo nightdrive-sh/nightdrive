@@ -1,0 +1,249 @@
+{
+  "signals": [
+    {
+      "name": "sleep.request",
+      "kind": "request",
+      "area": "signals",
+      "summary": "Someone asked to put the computer to sleep: a rule may hold it (a card: Continue / Cancel, a minute at most) or do something else instead; with none, it happens at once. A lid or idle sleep asks nothing: a hold on sleep.request shows as a reminder after waking.",
+      "data": {
+        "by": "what asked: button (the Power dialog), launcher, key (⌘⌃L), command, companion, claude"
+      },
+      "examples": [
+        "before I put the computer to sleep, remind me to…"
+      ],
+      "source": "nightdrive power (config/hypr/scripts/power), the Power dialog and the launcher's Power, ⌘⌃L, the companion (#3753)"
+    },
+    {
+      "name": "lock.request",
+      "kind": "request",
+      "area": "signals",
+      "summary": "Someone asked to lock the screen: a rule may hold it (a card: Continue / Cancel, a minute at most) or do something else instead; with none, it happens at once.",
+      "data": {
+        "by": "what asked: button (the Power dialog), launcher, key (⌘⌃L), command, companion, claude"
+      },
+      "examples": [
+        "when I lock the screen"
+      ],
+      "source": "nightdrive power (config/hypr/scripts/power), the Power dialog and the launcher's Power, ⌘⌃L, the companion (#3753)"
+    },
+    {
+      "name": "logout.request",
+      "kind": "request",
+      "area": "signals",
+      "summary": "Someone asked to log out: a rule may hold it (a card: Continue / Cancel, a minute at most) or do something else instead; with none, it happens at once.",
+      "data": {
+        "by": "what asked: button (the Power dialog), launcher, key (⌘⌃L), command, companion, claude"
+      },
+      "examples": [
+        "before I log out"
+      ],
+      "source": "nightdrive power (config/hypr/scripts/power), the Power dialog and the launcher's Power, ⌘⌃L, the companion (#3753)"
+    },
+    {
+      "name": "restart.request",
+      "kind": "request",
+      "area": "signals",
+      "summary": "Someone asked to restart the computer: a rule may hold it (a card: Continue / Cancel, a minute at most) or do something else instead; with none, it happens at once.",
+      "data": {
+        "by": "what asked: button (the Power dialog), launcher, key (⌘⌃L), command, companion, claude"
+      },
+      "examples": [
+        "before I restart"
+      ],
+      "source": "nightdrive power (config/hypr/scripts/power), the Power dialog and the launcher's Power, ⌘⌃L, the companion (#3753)"
+    },
+    {
+      "name": "shutdown.request",
+      "kind": "request",
+      "area": "signals",
+      "summary": "Someone asked to shut the computer down: a rule may hold it (a card: Continue / Cancel, a minute at most) or do something else instead; with none, it happens at once.",
+      "data": {
+        "by": "what asked: button (the Power dialog), launcher, key (⌘⌃L), command, companion, claude"
+      },
+      "examples": [
+        "before I shut down, remind me to…"
+      ],
+      "source": "nightdrive power (config/hypr/scripts/power), the Power dialog and the launcher's Power, ⌘⌃L, the companion (#3753)"
+    },
+    {
+      "name": "sleep.failed",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The computer couldn't go to sleep: a driver refused to suspend, so it stays awake even with the lid closed. Once per run of failed tries.",
+      "data": {
+        "device": "the device that refused, as the kernel names it",
+        "error": "its error number",
+        "text": "what happened and what clears it, in words"
+      },
+      "examples": [
+        "when the laptop can't sleep"
+      ],
+      "source": "config/system/nightdrive-sleep, through hypr/scripts/sleep-failed (#2033, #3778)",
+      "notify": {
+        "title": "The computer can't sleep",
+        "body": "{text}",
+        "icon": "lucide:moon",
+        "urgency": "critical",
+        "app": "Nightdrive",
+        "tag": "sleep-failed",
+        "actions": [
+          {
+            "label": "Show the log",
+            "click": true,
+            "run": [
+              "nightdrive",
+              "terminal",
+              "--class",
+              "floating-tui",
+              "--",
+              "journalctl",
+              "-b",
+              "-k",
+              "-e",
+              "-g",
+              "PM: |failed to suspend"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "sleep.before",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The computer is about to sleep, for whatever reason (Sleep, the lid, idle). While a rule waits for it, the sleep waits a moment for that rule to start.",
+      "data": {
+        "why": "lid (closed), idle, or other (Sleep comes after its sleep.request)"
+      },
+      "examples": [
+        "before the computer sleeps"
+      ],
+      "source": "logind (config/signals/sensors/logind.py, #3753)"
+    },
+    {
+      "name": "wake",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The computer woke from sleep.",
+      "data": {
+        "slept": "seconds asleep"
+      },
+      "examples": [
+        "when the computer wakes",
+        "in the morning when I open the laptop"
+      ],
+      "source": "logind (config/signals/sensors/logind.py, #3753)"
+    },
+    {
+      "name": "lock",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The screen locked (the lock is up on every screen).",
+      "examples": [
+        "when I lock the screen"
+      ],
+      "source": "logind (config/signals/sensors/logind.py, #3753)"
+    },
+    {
+      "name": "unlock",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The screen was unlocked.",
+      "examples": [
+        "when I come back",
+        "when I unlock"
+      ],
+      "source": "logind (config/signals/sensors/logind.py, #3753)"
+    },
+    {
+      "name": "login",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The session started (after logging in), once per session.",
+      "examples": [
+        "when I log in"
+      ],
+      "source": "logind (config/signals/sensors/logind.py, #3753)",
+      "data": {
+        "session": "logind's session id"
+      }
+    },
+    {
+      "name": "lid.closed",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The laptop's lid was closed.",
+      "examples": [
+        "when I close the lid"
+      ],
+      "source": "logind (config/signals/sensors/logind.py, #3753)"
+    },
+    {
+      "name": "lid.opened",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The laptop's lid was opened.",
+      "examples": [
+        "when I open the lid"
+      ],
+      "source": "logind (config/signals/sensors/logind.py, #3753)"
+    },
+    {
+      "name": "presence",
+      "kind": "state",
+      "area": "signals",
+      "summary": "Whether you are at the computer: idle after a minute without input, active again at the next key or move.",
+      "data": {
+        "state": "idle or active",
+        "since": "when it became so (Unix time)"
+      },
+      "examples": [
+        "when I come back to the computer",
+        "when I've been away for 10 minutes"
+      ],
+      "source": "logind (config/signals/sensors/logind.py, #3753)"
+    },
+    {
+      "name": "day.first_unlock",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The first unlock of the day (or the session's start, if that is first).",
+      "data": {
+        "date": "YYYY-MM-DD"
+      },
+      "examples": [
+        "in the morning, first thing when I sit down",
+        "the first time I open the computer today"
+      ],
+      "source": "logind (config/signals/sensors/logind.py, #3753)"
+    },
+    {
+      "name": "request.held",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A rule holds a request (sleep, lock, shut down…): its card shows the text with Continue and Cancel, for a minute at most.",
+      "data": {
+        "id": "the request's id (signals decide ID go|cancel)",
+        "topic": "the request (sleep.request)",
+        "text": "the card's text",
+        "labels": "the rules' labels",
+        "seconds": "how long it waits before it goes anyway",
+        "by": "what asked"
+      },
+      "source": "the bus (config/signals/holds.py)"
+    },
+    {
+      "name": "request.decided",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A held or replaced request ended: go (it happens) or cancel, and by what.",
+      "data": {
+        "id": "the request's id",
+        "topic": "the request",
+        "answer": "go or cancel",
+        "by": "card, command, time (a minute passed), rule (one did something else instead) or gone (the caller went)"
+      },
+      "source": "the bus (config/signals/holds.py)"
+    }
+  ]
+}

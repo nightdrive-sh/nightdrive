@@ -75,6 +75,9 @@ fallback() {
   local st=$?
   (( st == 0 )) || { logger -t lock "hyprlock failed too (exit $st): ⌃⌥F3 starts the lock again"; exit 1; }
   "$HOME/.config/screensaver/stop" >/dev/null 2>&1
+  # Unlocked: the hint lock.qml would clear (config/signals/sensors/logind.py reads it)
+  busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session \
+    SetLockedHint b false >/dev/null 2>&1 &
   hyprctl eval 'hl.config({ cursor = { invisible = false } })' >/dev/null
   hyprctl eval 'NightdriveCornersHidden(false)' >/dev/null
   hyprctl eval 'NightdriveLocked(); NightdriveUnlocked()' >/dev/null

@@ -1,0 +1,242 @@
+"""The broker's side of the rules (Dashboard #3747 › Säännöt, #3752): each signal against the rules, and the fired ones
+started without waiting for them.
+
+- The rules are read from rules_store's file at start, when it changes (looked at once a second, and at once on the
+  stream's {"op": "reload"}, which the rules command sends after a write).
+- A signal fires the rules whose on, if and while hold (rules_match.py); each firing passes the bus as rule.fired
+  {rule, label, signal, topic}, so `signals watch` shows what fired and why. rule.fired itself fires nothing (no loop).
+- A rule fires at most RULE_BURST times at once and RULE_PER_MIN a minute after: a rule on a busy topic, or one
+  whose own command sends the signal it waits for, can't fill the machine with processes. Over it, a firing is
+  dropped and told in the journal.
+- A once rule fires once: it is spent here at once, before the runner removes it from the file. An expired one is
+  spent as its time comes (checked each second, so a suspend over it counts too) and its on_expire runs.
+- A rule with unless (rules_wait.py) starts a wait as it fires, written here under the rules lock; the wait's own
+  signal coming cancels it here too (rule.wait.started, rule.wait.cancelled), and its expiry runs the rule's actions
+  with the signal that started it, passing rule.fired then.
+- Starting is actions.py's choice: notify-send from here for a rule of notifications alone; otherwise the runner,
+  in a unit of its own (systemd-run), or as a plain child where there is no systemd (tests, NIGHTDRIVE_RULES_DIRECT).
+"""
+import json, os, subprocess, sys, time
+
+import actions
+import rules_match
+import rules_defaults
+import rules_store
+import rules_wait
+from rules_time import Clock, Durations
+
+RULE_BURST = 10
+RULE_PER_MIN = 10
+QUIET = ("rule.fired", "rule.wait.started", "rule.wait.cancelled")   # the rules' own: they fire nothing (no loop)
+STAT_EVERY = 1.0          # s between looks at the rules file's time
+RUNNER = os.path.join(os.path.dirname(os.path.realpath(__file__)), "actions.py")
+
+
+class Rate:
+    """A token bucket per rule: RULE_BURST at once, RULE_PER_MIN a minute after."""
+
+    def __init__(self):
+        self.buckets = {}
+
+    def take(self, rid, now):
+        b = self.buckets.setdefault(rid, [RULE_BURST, now])
+        b[0] = min(RULE_BURST, b[0] + (now - b[1]) * RULE_PER_MIN / 60)
+        b[1] = now
+        if b[0] >= 1:
+            b[0] -= 1
+            return True
+        return False
+
+
+class Engine:
+    def __init__(self, deliver, current, log, path=None, alarm=None):
+        self.deliver = deliver        # the broker's: a signal to the history, the watchers and the rules
+        self.alarm = alarm            # alarm(action, rule): the broker's Alarms (alarms.py); None: the runner's
+        self.current = current        # History.current(topic, key): what while reads
+        self.log = log
+        self.path = path or rules_store.path()
+        self.rules, self.index = [], rules_match.Index([])
+        self.clock, self.durations = Clock(), Durations()     # rules_time.py: on clock, and for
+        self.entries, self.defaults, self.muted_mtime = [], {}, None   # rules_defaults.py: the catalogue's
+        self.spent = set()            # ids fired once or expired, until the file no longer has them
+        self.rate = Rate()
+        self.children = []
+        self.mtime, self.looked = None, 0.0
+        self.direct = os.environ.get("NIGHTDRIVE_RULES_DIRECT") == "1"
+        self.reload()
+
+    # --- the file ---------------------------------------------------------------------------------------------------
+
+    def set_catalogue(self, entries):
+        """The catalogue's entries (the broker's): the default notification rules come from them."""
+        self.entries = entries
+        self.load_defaults()
+
+    def load_defaults(self):
+        p = rules_defaults.path()
+        try:
+            self.muted_mtime = os.stat(p).st_mtime_ns
+        except OSError:
+            self.muted_mtime = None
+        self.defaults = rules_defaults.rules(self.entries, rules_defaults.read_muted(p))
+
+    def reload(self):
+        try:
+            self.mtime = os.stat(self.path).st_mtime_ns
+        except OSError:
+            self.mtime = None
+        self.rules = rules_store.read(self.path)
+        self.spent &= {r["id"] for r in self.rules}
+        self.live()
+
+    def live(self):
+        """The index, clock and durations from the rules not spent."""
+        live = [r for r in self.rules if r["id"] not in self.spent]
+        self.index = rules_match.Index(live)
+        self.clock.load(live, time.time())
+        self.durations.load(live)
+
+    def tick(self, mono=None, now=None):
+        """Once a loop: the file looked at now and then, expired rules run, finished children reaped."""
+        mono = time.monotonic() if mono is None else mono
+        if mono - self.looked >= STAT_EVERY:
+            self.looked = mono
+            try:
+                m = os.stat(self.path).st_mtime_ns
+            except OSError:
+                m = None
+            if m != self.mtime:
+                self.reload()
+            try:
+                m = os.stat(rules_defaults.path()).st_mtime_ns
+            except OSError:
+                m = None
+            if m != self.muted_mtime:
+                self.load_defaults()
+            now = time.time() if now is None else now
+            self.expire(now)
+            for r, msg in self.clock.tick(now) + self.durations.tick(now):
+                if r["id"] not in self.spent:
+                    self.fire(r, msg)
+        self.children = [p for p in self.children if p.poll() is None]
+
+    def expire(self, now):
+        for r in self.rules:
+            if r["id"] not in self.spent and r.get("expires") is not None and r["expires"] <= now:
+                self.spend(r)
+                msg = {}
+                if rules_wait.is_wait(r):     # nothing came: the rule fires, with the signal that started the wait
+                    row = r["row"]
+                    msg = row.get("signal") or {}
+                    self.deliver({"t": "rule.fired", "kind": "event", "src": "signals",
+                                  "data": {"rule": row["rule"], "label": row.get("label", ""),
+                                           "signal": msg.get("id", ""), "topic": msg.get("t", ""), "wait": r["id"]}})
+                self.start(r, msg, "expired")
+
+    def spend(self, r):
+        self.spent.add(r["id"])
+        self.live()
+
+    # --- signals -------------------------------------------------------------------------------------------------
+
+    def on_signal(self, msg):
+        """Fires the rules this signal fires → those rules (a request's answer depends on them: holds.py)."""
+        if msg["t"] in QUIET or not (self.rules or self.defaults):
+            return []
+        self.durations.on_signal(msg, self.current, time.time())
+        instead = False
+        fired = [r for r in self.index.fired(msg, self.current) if r["id"] not in self.spent]
+        for r in fired:
+            self.fire(r, msg)
+            instead = instead or r.get("instead", False)
+        default = self.defaults.get(msg["t"])
+        # A template's "when" is its default rule's if: Tasks' one by one only when few came at once
+        # One with shown_by is its source's to show (rules_shown.py): Bluetooth's, the internet's, the battery's
+        if (default is not None and not instead and not default.get("shown_by")
+                and rules_match.matches(default, msg, self.current)):
+            self.fire(default, msg)
+        return fired
+
+    def fire(self, r, msg):
+        if not self.rate.take(r["id"], time.monotonic()):
+            self.log(f"rules: {r['id']} fired too often: {msg['t']} dropped")
+            return
+        if r.get("once"):
+            self.spend(r)
+        if "unless" in r or rules_wait.is_wait(r):
+            return self.wait(r, msg)
+        self.deliver({"t": "rule.fired", "kind": "event", "src": "signals",
+                      "data": {"rule": r["id"], "label": r.get("label", ""), "signal": msg.get("id", ""),
+                               "topic": msg["t"]}})
+        self.start(r, msg, "fired")
+
+    def wait(self, r, msg):
+        """An unless rule fired: its wait begins. A wait woke: it is cancelled. Both in the file, under its lock (a
+        moment's write), and read back at once, so the next signal already sees it."""
+        try:
+            if rules_wait.is_wait(r):
+                if rules_wait.cancel(self.path, r["id"]):
+                    self.deliver({"t": "rule.wait.cancelled", "kind": "event", "src": "signals",
+                                  "data": {"rule": r["row"]["rule"], "label": r["row"].get("label", ""),
+                                           "wait": r["id"], "signal": msg.get("id", ""), "topic": msg["t"]}})
+            else:
+                w, _ = rules_wait.begin(self.path, r, msg, time.time())
+                if w is None:
+                    self.log(f"rules: {r['id']} has {rules_wait.WAITS_MAX} waits already: {msg['t']} dropped")
+                else:
+                    self.deliver({"t": "rule.wait.started", "kind": "event", "src": "signals",
+                                  "data": {"rule": r["id"], "label": r.get("label", ""), "wait": w["id"],
+                                           "until": w["expires"], "topic": msg["t"]}})
+        except OSError as e:
+            self.log(f"rules: {r['id']}: couldn't keep its wait: {e!r}")
+        self.reload()
+
+    def start(self, rule, msg, why):
+        """The rule's actions on their way; never waits for them. A hold and an alarm are the broker's (holds.py,
+        alarms.py), not the runner's: an alarm is raised here at once, with no process, and a rule of those alone
+        starts nothing more, unless it is once or expired (the runner removes it from the file)."""
+        key = "on_expire" if why == "expired" else "do"
+        mine = [a for a in rule.get(key, []) if a["type"] in ("hold", "alarm")]
+        if mine:
+            if self.alarm is not None:
+                for a in mine:
+                    if a["type"] == "alarm":
+                        self.alarm(actions.filled(a, msg), rule)
+            else:
+                mine = [a for a in mine if a["type"] == "hold"]   # no broker (a test): the runner tells of alarms
+            rule = {**rule, key: [a for a in rule[key] if a not in mine]}
+            if not rule[key] and not rule.get("once") and why != "expired":
+                return
+        try:
+            if why == "fired" and rule["do"] and actions.broker_may_send(rule):
+                for a in rule["do"]:
+                    a = actions.filled(a, msg)
+                    self.spawn(actions.notify_of(a), {})
+                return
+            env = {"NIGHTDRIVE_RULE_JOB": job(rule, msg, why)}
+            if self.direct:
+                self.spawn([sys.executable, "-I", RUNNER], env)
+            else:
+                unit = f"nightdrive-rule-{rule['id']}-{msg.get('id') or why}"
+                self.spawn(["systemd-run", "--user", "--quiet", "--collect", "--unit", unit,
+                            "--description", "Nightdrive rule: " + (rule.get("label") or rule["on"]),
+                            f"--setenv=NIGHTDRIVE_RULE_JOB={env['NIGHTDRIVE_RULE_JOB']}", "--",
+                            sys.executable, "-I", RUNNER], {}, fallback=([sys.executable, "-I", RUNNER], env))
+        except Exception as e:      # a rule that can't start mustn't take the bus down
+            self.log(f"rules: {rule.get('id')}: couldn't start: {e!r}")
+
+    def spawn(self, argv, env, fallback=None):
+        try:
+            p = subprocess.Popen(argv, env={**os.environ, **env}, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL if argv[0] == actions.NOTIFY_SEND else None,
+                                 stderr=subprocess.DEVNULL if argv[0] == actions.NOTIFY_SEND else None,
+                                 start_new_session=True)
+        except FileNotFoundError:
+            if fallback is None:
+                raise
+            return self.spawn(*fallback)
+        self.children.append(p)
+
+
+def job(rule, msg, why):
+    return json.dumps({"rule": rule, "signal": msg, "why": why}, ensure_ascii=False, separators=(",", ":"))

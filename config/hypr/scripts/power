@@ -1,0 +1,84 @@
+#!/usr/bin/python3 -IS
+"""Sleep, lock, log out, restart and shut down as requests (Dashboard #3747 › Pyynnöt, #3753):
+
+  power sleep|lock|logout|restart|shutdown [--by WHO] [--dry-run] [--json]
+
+asks the signal bus first (ACTION.request, config/signals/request.py), then does it, the same as before the bus:
+  sleep     systemctl suspend           lock      loginctl lock-session (hypridle's lock_cmd: scripts/lock)
+  logout    session-end logout          restart   session-end reboot          shutdown  session-end poweroff
+A rule may hold the request (a card: Continue / Cancel, at most a minute) or do something else instead (cancel).
+With no rule it goes at once (~10 ms). With no bus, or no answer in 300 ms, it goes anyway: the bus can never keep
+the computer from sleeping or shutting down, as this script runs the default itself, not the bus.
+
+The Power dialog and the launcher's Power rows (--by button), ⌘⌃L (--by key), the companion's Lock (--by companion)
+run it. WHO is what asked (button, key, command, companion, launcher, claude: command when not given); a rule can
+ask for it (--if 'by eq key'). --dry-run asks and prints the answer without doing it (exit 0 go, 1 cancel); --json
+prints {action, answer, why} first. -IS and no json or socket imports keep the start short (request.py says why).
+"""
+import os, sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(HERE, "../../signals"))
+import request, wire  # noqa: E402
+
+SESSION_END = os.path.join(HERE, "session-end")
+DEFAULTS = {
+    "sleep": ["systemctl", "suspend"],
+    "lock": ["loginctl", "lock-session"],
+    "logout": [SESSION_END, "logout"],
+    "restart": [SESSION_END, "reboot"],
+    "shutdown": [SESSION_END, "poweroff"],
+}
+BY = ("button", "key", "command", "companion", "launcher", "claude")
+USAGE = "usage: power sleep|lock|logout|restart|shutdown [--by WHO] [--dry-run] [--json]"
+
+
+def fail(text, code=2):
+    print(text, file=sys.stderr)
+    sys.exit(code)
+
+
+def main(argv):
+    action, by, dry, as_json = None, "command", False, False
+    args = iter(argv)
+    for a in args:
+        if a in ("-h", "--help"):
+            print(USAGE)
+            return 0
+        if a == "--by":
+            by = next(args, "")
+            if by not in BY:
+                fail(f"power: --by is one of {', '.join(BY)}")
+        elif a == "--dry-run":
+            dry = True
+        elif a == "--json":
+            as_json = True
+        elif action is None and a in DEFAULTS:
+            action = a
+        else:
+            fail(USAGE)
+    if action is None:
+        fail(USAGE)
+    topic = action + ".request"
+    held = lambda line: print(f"power: {action} is held by a rule: Continue or Cancel on its card", file=sys.stderr)
+    answer, why = request.ask(topic, '{"by":%s}' % wire.json_str(by), "power", on_held=held)
+    if as_json:
+        print('{"action":%s,"answer":%s,"why":%s,"dry_run":%s}' % (
+            wire.json_str(action), wire.json_str(answer), wire.json_str(why), "true" if dry else "false"), flush=True)
+    if answer != "go":
+        if not as_json:
+            print(f"power: {action} cancelled ({why})", file=sys.stderr)
+        return 1
+    if dry:
+        if not as_json:
+            print(f"go ({why})")
+        return 0
+    cmd = DEFAULTS[action]
+    try:
+        os.execvp(cmd[0], cmd)
+    except OSError as e:
+        fail(f"power: {' '.join(cmd)}: {e}", 1)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

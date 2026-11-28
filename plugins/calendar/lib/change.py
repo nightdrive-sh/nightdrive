@@ -38,6 +38,7 @@ import alarms
 import calendars
 import repeat
 import series
+import signal_emit
 import sources
 import write
 
@@ -162,8 +163,9 @@ def edit(calendar_id, uid, data):
     put(dest, content)
     if moved:
         path.unlink()
-    synced = all([write.sync(cal)] + ([write.sync(target)] if moved else []))
     last = end - dt.timedelta(days=1) if not isinstance(start, dt.datetime) else end
+    signal_emit.change("calendar.event.changed", title, write.shown(start), write.shown(last), target, uid)
+    synced = all([write.sync(cal)] + ([write.sync(target)] if moved else []))
     return {"uid": uid, "calendar": target["id"], "calendar_name": target["name"], "title": title,
             "start": write.shown(start), "end": write.shown(last), "all_day": not isinstance(start, dt.datetime),
             "when": write.span(start, last), "moved": moved, "synced": synced, "undo": sid,

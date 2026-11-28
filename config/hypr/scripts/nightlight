@@ -11,6 +11,10 @@ set_to() {
   echo "$1" > "$state"
   hyprctl eval 'NightdriveShaderRefresh()' >/dev/null 2>&1 || hyprctl reload >/dev/null
   qs ipc call bar refreshModule display >/dev/null 2>&1   # the bar icon (monitor-dot while on)
+  # nightlight (state) on the signal bus (docs/signals.md, #3774): never waits, and with no bus nothing happens
+  local on=false; [[ $1 == on ]] && on=true
+  "${NIGHTDRIVE_SIGNALS:-${BASH_SOURCE[0]%/*}/signals}" emit nightlight on:=$on --state --src nightlight -q \
+    >/dev/null 2>&1 || true
 }
 status() { [[ $(cat "$state" 2>/dev/null) == on ]] && echo on || echo off; }
 case ${1:-} in

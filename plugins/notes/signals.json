@@ -1,0 +1,81 @@
+{
+  "signals": [
+    {
+      "name": "note.created",
+      "kind": "event",
+      "area": "notes",
+      "key": "note",
+      "summary": "A note was made in Nightdrive Notes: by Claude's notes_create or the notes command at once, a new note in the window once it has its title (when you leave it; one left empty is discarded and sends nothing).",
+      "data": {
+        "note": "the note's id (its path in ~/Notes, Travel/Plan.md), for notes_read",
+        "name": "the note's title",
+        "folder": "its folder in ~/Notes, \"\" at the top",
+        "by": "who made it: user, or claude for Claude's tools"
+      },
+      "examples": ["when Claude writes a note", "when a note is made in the Work folder"],
+      "source": "Notes' changes, notes.py (plugins/notes/lib/signal_emit.py, #3770)"
+    },
+    {
+      "name": "note.saved",
+      "kind": "event",
+      "area": "notes",
+      "key": "note",
+      "summary": "A note was written to (the window, or Claude's notes_append), sent once the writing stops: 30 s after its last save, so typing doesn't flood. Not saves made in another editor.",
+      "data": {
+        "note": "the note's id",
+        "name": "the note's title",
+        "folder": "its folder, \"\" at the top",
+        "by": "who wrote last: user, or claude"
+      },
+      "examples": ["when I've written in the meeting notes, back them up", "when Claude adds to my journal"],
+      "source": "Notes' saves, notes.py write and append (#3770)"
+    },
+    {
+      "name": "note.renamed",
+      "kind": "event",
+      "area": "notes",
+      "key": "note",
+      "summary": "A note got a new title, and its file the name with it (the window, or Claude's notes_rename).",
+      "data": {
+        "note": "the note's new id",
+        "name": "its new title",
+        "folder": "its folder, \"\" at the top",
+        "was": "its title before",
+        "by": "who renamed it: user, or claude"
+      },
+      "examples": ["when a note is renamed"],
+      "source": "Notes' changes, notes.py rename and refile (#3770)"
+    },
+    {
+      "name": "note.moved",
+      "kind": "event",
+      "area": "notes",
+      "key": "note",
+      "summary": "A note was moved to another folder (the window, or Claude's notes_move).",
+      "data": {
+        "note": "the note's new id",
+        "name": "the note's title",
+        "folder": "the folder it went to, \"\" for the top",
+        "was": "the folder it came from",
+        "by": "who moved it: user, or claude"
+      },
+      "examples": ["when a note goes to the Done folder"],
+      "source": "Notes' changes, notes.py move (#3770)"
+    },
+    {
+      "name": "note.trashed",
+      "kind": "event",
+      "area": "notes",
+      "key": "note",
+      "summary": "A note was moved to the desktop's trash (the window, or Claude's notes_trash); Files can put it back.",
+      "data": {
+        "note": "the id it had",
+        "name": "the note's title",
+        "folder": "the folder it was in",
+        "by": "who did it: user, or claude"
+      },
+      "examples": ["when a note is thrown away"],
+      "source": "Notes' changes, notes.py trash (#3770)"
+    }
+  ]
+}
