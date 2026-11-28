@@ -33,7 +33,7 @@ import argparse, json, os, sys, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I leaves the script's folder out
-import fsops, info, members, pack, peek, pinned, places, trash, transfer_signal, unpack   # noqa: E402
+import fsops, info, members, pack, peek, pinned, places, trash, trash_signal, transfer_signal, unpack   # noqa: E402
 from fsops import Refused                                  # noqa: E402
 
 
@@ -103,7 +103,9 @@ def run(a):
     if v == "new":
         return with_undo(fsops.new(a.folder, a.name, a.dir))
     if v == "trash":
-        return with_undo(trash.trash(a.paths))
+        result = trash.trash(a.paths)
+        trash_signal.told(a.paths, result)      # files.trashed (trash_signal.py, #3774)
+        return with_undo(result)
     if v == "move-back":
         return fsops.move_back(pairs(a.paths))
     if v == "restore":

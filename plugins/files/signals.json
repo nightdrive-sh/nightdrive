@@ -16,6 +16,22 @@
         "when the big move finishes, put the computer to sleep"
       ],
       "source": "Files' copy and move (plugins/files/lib/transfer_signal.py, #3772)"
+    },
+    {
+      "name": "files.trashed",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "Files or folders went to the trash, from Files or from Claude (files_trash). Restoring and emptying the trash send nothing.",
+      "data": {
+        "count": "how many went",
+        "names": "their names (the first 10)",
+        "folder": "the folder they were in, or empty when they came from several"
+      },
+      "examples": [
+        "when I delete something from Downloads",
+        "after files go to the trash"
+      ],
+      "source": "Files' trash (plugins/files/lib/trash_signal.py) and nightdrive files trash (config/hypr/scripts/files), #3774"
     }
   ]
 }
