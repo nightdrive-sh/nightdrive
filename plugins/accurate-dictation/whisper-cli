@@ -9,6 +9,8 @@ set -uo pipefail
 VOXTYPE="$HOME/.local/bin/voxtype-onnx"
 FALLBACK_MODEL=parakeet-tdt-0.6b-v3-int8
 TIMEOUT=30   # the server's own Whisper timeout is 20 s
+WAIT=5       # seconds to wait for a server that is still loading its models
+SERVICE=nightdrive-accurate-dictation.service
 run=${XDG_RUNTIME_DIR:-}
 sock=${NIGHTDRIVE_DICTATION_SOCK:-$run/nightdrive/dictation.sock}
 
@@ -23,6 +25,13 @@ while (($#)); do
 done
 [[ -n $file && -n $out ]] || { echo "usage: whisper-cli --file WAV --output-file BASE" >&2; exit 2; }
 
+# `dictate start` started the server when the key went down; its socket appears once the models are loaded (~1 s).
+# A dictation shorter than that waits for it rather than get the fallback's text, as long as the server is starting.
+for ((i = 0; i < WAIT * 10; i++)); do
+  [[ -z $run || -S $sock ]] && break
+  systemctl --user -q is-active "$SERVICE" 2>/dev/null || break
+  sleep 0.1
+done
 if [[ -n $run && -S $sock ]] && curl -sf --max-time "$TIMEOUT" --unix-socket "$sock" \
      -H 'Content-Type: audio/wav' --data-binary "@$file" -o "$out.json" http://localhost/transcribe; then
   exit 0

@@ -54,7 +54,9 @@ Its installer (`plugins/accurate-dictation/install.sh`) does this, and each step
    `nightdrive-whisper-server.service` too), then `~/.config/hypr/scripts/dictate restart`.
 
 While the plugin is on, `dictate daemon` gives Voxtype's Whisper engine the plugin's `whisper-cli`, which sends each
-recording to the server, and transcribes it with the int8 Parakeet itself when the server doesn't answer.
+recording to the server, and transcribes it with the int8 Parakeet itself when the server doesn't answer. The models
+(~4.5 GB of memory) are loaded only around dictation: `dictate start` starts the server, which loads them in ~1 s while
+you speak, and it exits 30 s after the last dictation (`IDLE_SECS` in `lib/server.py`).
 
 ## Your own corrections
 

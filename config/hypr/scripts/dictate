@@ -61,6 +61,15 @@ remote_text() {
   if [[ -e $claude_txt ]]; then done_signal "$text" claude; rm -f "$claude_txt"; to_claude "$text"
   elif [[ -n ${text//[[:space:]]/} ]]; then done_signal "$text" typed; wtype -- "$text"; fi
 }
+# Accurate Dictation (#3817), when the running daemon uses it: its server keeps its models in memory only around
+# dictation. hold: the key is down, start it (the models load while you speak) and keep it up while recording;
+# release: the key is up. In the background, never holding the key's own work up.
+accurate() {
+  grep -q '^mode = "cli"' "$run/voxtype-config.toml" 2>/dev/null || return 0
+  ( [[ $1 == hold ]] && systemctl --user start --no-block nightdrive-accurate-dictation.service
+    curl -s --max-time 2 --unix-socket "$run/nightdrive/dictation.sock" -X POST "http://localhost/$1"
+  ) </dev/null >/dev/null 2>&1 &
+}
 case $1 in
   daemon)
     # A daemon that is killed (pkill, an update) leaves its OSD running: each restart added one more Quickshell. Its OSD
@@ -132,6 +141,7 @@ case $1 in
       # Ask Claude's toast opens listening (#1996), before the recording starts, so the dictation's own small card
       # doesn't show first
       [[ -e $claude_txt ]] && qs ipc call askClaude dictating >/dev/null 2>&1
+      accurate hold
       "$vt" record start "${file[@]}" >/dev/null 2>&1
     fi ;;
   stop)
@@ -142,9 +152,10 @@ case $1 in
       # The app's: it stops and sends its words, which the server hands over here
       remote_text "$("$companion" mic stop 2>/dev/null)"
     elif [[ -e $claude_txt ]]; then
+      accurate release
       # --wait returns once the text is in the file (or it gave up: no text, nothing asked)
       "$vt" record stop --wait --timeout 60 >/dev/null 2>&1
       text=$(<"$claude_txt"); rm -f "$claude_txt"
       to_claude "$text"
-    else "$vt" record stop >/dev/null 2>&1; fi ;;
+    else accurate release; "$vt" record stop >/dev/null 2>&1; fi ;;
 esac

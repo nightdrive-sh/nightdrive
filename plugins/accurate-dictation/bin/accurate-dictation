@@ -1,7 +1,7 @@
 #!/bin/bash
 # accurate-dictation: Accurate Dictation's command (plugins/accurate-dictation, README.md; link.sh links it).
 #   accurate-dictation serve            the dictation server (lib/server.py), as nightdrive-accurate-dictation.service runs it
-#   accurate-dictation status [--json]  whether it is on: the server, Whisper on the GPU, and whether Voxtype uses them
+#   accurate-dictation status [--json]  whether it is on, its models loaded (only around dictation), Voxtype using it
 #   accurate-dictation whisper-cli      the path Voxtype's whisper_cli_path gets (`dictate daemon` asks for it)
 set -uo pipefail
 here=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
@@ -28,9 +28,11 @@ status() {
   fi
   if ! $enabled; then echo "Not installed (nightdrive plugins install accurate-dictation)"
   elif $off; then echo "Off (nightdrive plugins on accurate-dictation)"
-  elif ! $server; then echo "Server not running: dictation uses Parakeet alone (journalctl --user -u $SERVICE)"
+  elif ! $server && systemctl --user -q is-failed "$SERVICE" 2>/dev/null; then
+    echo "Server failed: dictation uses Parakeet alone (journalctl --user -u $SERVICE)"
+  elif ! $server; then echo "On, models unloaded: they load when you start dictating, and leave 30 s after"
   elif ! $whisper; then echo "Whisper not running: Finnish uses Parakeet (journalctl --user -u $WHISPER)"
-  else echo "On: Parakeet full and Whisper on the GPU"; fi
+  else echo "On, models loaded: Parakeet full and Whisper on the GPU"; fi
   if $enabled && ! $off && ! $voxtype; then
     echo "Voxtype doesn't use it yet: ~/.config/hypr/scripts/dictate restart (or log in again)"
   fi
