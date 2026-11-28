@@ -2,7 +2,7 @@
 
 One store for every rule: what a person or Claude asks for ("when Matti replies, tell me"; "when I'm home and the
 computer is unlocked, play Foo Fighters quietly and dim the living room"), schedule's and remind's rows (#3762,
-rules_rows.py), and later what mail_watch keeps (#3763). The broker reads the file (never under its lock: a write is atomic) when it changes;
+rules_rows.py), and Mail's watches (#3763, plugins/mail/lib/watch_rules.py). The broker reads the file (never under its lock: a write is atomic) when it changes;
 the commands (rules_cli.py) and the rule runner (actions.py) write it under the lock.
 
 A rule:
@@ -10,7 +10,7 @@ A rule:
    "on": "clock", "at": "18:00", "days": ["sun"], or "for": 600 (the conditions held that long),
    "do": [action, …] (actions.py), "once": true, "expires": UNIX, "on_expire": [action, …],
    "by": "user" | "claude", "label": "Foo Fighters at home", "created": UNIX,
-   "app": "schedule" | "remind", "row": {…} (a schedule or remind row kept as this rule: rules_rows.py)}
+   "app": "schedule" | "remind" | "mail", "row": {…} (a row kept as this rule, claimed before it acts: rules_rows.py)}
 once: it is removed once it has fired. expires: it is removed then, running on_expire first (a missed "when I get
 home": "You didn't get home before midnight"). instead: when it fires, the catalogue's default notification
 for that signal doesn't (rules_defaults.py), and a request it fires on is cancelled, its actions done in place of the
@@ -28,7 +28,7 @@ MAX_RULES = 500           # a person's own rules: far more than anyone writes; a
 MAX_ACTIONS = 10
 LABEL_MAX = 120
 BY = ("user", "claude")
-APPS = ("schedule", "remind")   # whose rows a rule may keep (rules_rows.py)
+APPS = ("schedule", "remind", "mail")   # whose rows a rule may keep (rules_rows.py; mail: its watches)
 KEYS = {"id", "on", "if", "while", "do", "once", "expires", "on_expire", "by", "label", "created", "at", "days", "for",
         "instead", "app", "row"}
 

@@ -40,7 +40,8 @@ class NewMail(unittest.TestCase):
                 (self.root / "acc" / folder / sub).mkdir(parents=True)
         (self.dir / "notmuch").write_text(f"[database]\npath={self.root}\n[new]\ntags=inbox;unread;\n"
                                           "[search]\nexclude_tags=deleted;spam;\n")
-        env = {"NOTMUCH_CONFIG": str(self.dir / "notmuch"), "XDG_RUNTIME_DIR": str(self.dir)}
+        # HOME too: the sender moves Mail's old watches into the rules (watch_migrate.py), both under HOME
+        env = {"NOTMUCH_CONFIG": str(self.dir / "notmuch"), "XDG_RUNTIME_DIR": str(self.dir), "HOME": str(self.dir)}
         for p in (mock.patch.dict(os.environ, env), mock.patch.object(signal_emit, "STATE", str(self.dir / "s.json")),
                   mock.patch.object(signal_emit, "accounts", lambda: {"acc": "Work"})):
             p.start()

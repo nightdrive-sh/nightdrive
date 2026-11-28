@@ -319,11 +319,11 @@ case ${1:-open} in
     python3 "$APP_DIR/lib/drafts.py" show "${@:2}" ;;
   draft-card)   # mail_send's card: what goes out that Claude saw hidden
     python3 "$APP_DIR/lib/drafts.py" card "${@:2}" ;;
-  # mail.new on the signal bus (lib/signal_emit.py) and Claude's mail watches (lib/watch.py) first, before anything
-  # here tags or files the new mail away; then the rules (lib/classify.py): what they sort into your own folders isn't
-  # announced
+  # mail.new on the signal bus (lib/signal_emit.py), which also wakes Claude's mail watches (lib/watch_rules.py),
+  # first, before anything here tags or files the new mail away; then the rules (lib/classify.py): what they sort into
+  # your own folders isn't announced
   notify)    python3 "$APP_DIR/lib/signal_emit.py" new
-             python3 "$APP_DIR/lib/watch.py" check >/dev/null; python3 "$APP_DIR/lib/classify.py" >/dev/null
+             python3 "$APP_DIR/lib/classify.py" >/dev/null
              python3 "$APP_DIR/lib/notify.py" ;;
   watch)     python3 "$APP_DIR/lib/watch.py" "${@:2}" ;;
   folders|rules|sort)

@@ -107,6 +107,11 @@ starts it: it is taken out of the rules before it acts, and under the lock it is
 session that ends first leaves it for the next login. With the bus down its timer runs it itself, and a login runs
 what is still due; a wake or a place passed while the bus was down waits for the next one.
 
+Mail's watches (Claude's `mail_watch`) are rules too, `mail-ID` on `mail.new`: Mail resolves the watch's notmuch query
+as it sends the signal and names the watches a message wakes in its `watches`, and the time-out is the rule's expiry.
+They are claimed as schedule's rows are, so the waking and the time-out act once between them. With the bus down Mail
+runs the rule itself. Make and stop them with `nightmail watch` or Claude's tools.
+
 An alarm is for what a notification isn't enough for ("alarm me when Matti replies"): it sounds under the lock too,
 and its card waits until you are back. `nightdrive alarm TEXT [--title T]` raises one by hand or from a script,
 `alarm list` shows the ones up and `alarm ack ID` (or `all`) acknowledges, as the card's button does.

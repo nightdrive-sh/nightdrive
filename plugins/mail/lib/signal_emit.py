@@ -13,6 +13,9 @@ it changed since the last run (lastmod), is dated at most SLACK ago, isn't yours
 wasn't announced before (the state keeps the ids of the last days). The first run only takes note of what is there:
 an inbox synced for the first time doesn't flood the bus.
 
+A message that wakes Claude's mail watches carries their rule ids in `watches` (watch_rules.py, #3763): their rules
+fire on it, and with no bus to take it they are run from here.
+
 Sending never waits: one datagram per message to the bus's emit socket, and with no bus nothing is sent but the
 messages still count as seen, so they don't come later when they are read. The hook runs inside the fetch's lock, so
 this is two notmuch calls, whatever came.
@@ -155,6 +158,7 @@ def data_of(m, thread, root, accs):
 
 def new():
     now = int(time.time())
+    watches()     # the old watches into the rules, caught up, before this run's state (the first one sends nothing)
     with store() as state:
         rev, last = revision(), state.get("rev")
         state["rev"] = rev
@@ -173,17 +177,56 @@ def new():
             accs = accounts()
             news = [d for d in (data_of(m, tids.get(m["id"], ""), root, accs) for m in fresh)
                     if d["folder"] not in NOT_NEWS]
-            for d in news[-EACH_MAX:]:
-                if not send("mail.new", d, key=d["id"]):
-                    break
-                sent += 1
+            news = news[-EACH_MAX:]
+            mark_watches(news)
+            bus = True
+            for d in news:
+                bus = bus and send("mail.new", d, key=d["id"])
+                if bus:
+                    sent += 1
+                elif d.get("watches"):
+                    run_watches(d)
             if sent:
-                invitations([d["id"] for d in news[-EACH_MAX:]])
+                invitations([d["id"] for d in news])
             for m in fresh:
                 seen[m["id"]] = int(m.get("timestamp") or now)
         state["seen"] = dict(sorted(((k, v) for k, v in seen.items() if v >= now - KEEP),
                                     key=lambda kv: kv[1])[-SEEN_MAX:])
     return sent
+
+
+def watches():
+    """watch_rules, with the old watches moved in first (watch_migrate.py); None when they can't be read: mail.new
+    goes on without them."""
+    try:
+        import watch_migrate
+        import watch_rules
+        watch_migrate.run()
+        return watch_rules
+    except Exception as e:   # noqa: BLE001 - the hook's signals go on whatever the watches' files hold
+        print(f"signal_emit.py: watches: {e}", file=sys.stderr)
+        return None
+
+
+def mark_watches(news):
+    """Each new message's `watches`: the rule ids of the mail watches it wakes (watch_rules.py, #3763)."""
+    w = watches()
+    if w is None:
+        return
+    for mid, rids in w.matching([d["id"] for d in news]).items():
+        for d in news:
+            if d["id"] == mid:
+                d["watches"] = rids
+
+
+def run_watches(d):
+    """A watched message the bus didn't take (it isn't running): its watches' rules run from here, claimed as the
+    bus's runner claims them, so each still wakes once."""
+    import watch_rules
+    by_id = {r["id"]: r for r in watch_rules.rules()}
+    for rid in d["watches"]:
+        if rid in by_id:
+            watch_rules.run_here(by_id[rid], d)
 
 
 def invitations(mids):

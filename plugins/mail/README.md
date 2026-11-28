@@ -93,8 +93,8 @@ Below Trash, after a gap, are the account's own folders, such as Offers for adve
 - Tell Claude what it is waiting for ("wake me when Liisa answers, or in 2 hours anyway"). Its `mail_watch` tool registers the mail it waits for, any notmuch query: a reply in a thread, mail from an address, a HelpScout or Slack notification. When that mail arrives, the session is woken with what Claude asked for and what came. The session can be closed meanwhile.
 - Nightdrive's card asks you to allow each watch, and shows which session it wakes and its time-out.
 - A watch is checked after each fetch, so it wakes within seconds. It wakes once and is then gone. Mail that was there already, your own sent mail and mail Access › Mail keeps from Claude never wake it.
-- The waking is a `nightdrive schedule` message to Claude: a running session gets it typed into its window, a closed one is resumed, and nothing runs while the screen is locked. A time-out waits in `nightdrive schedule list`.
-- `nightmail watch list` shows the watches, and `nightmail watch cancel ID` stops one.
+- The waking is a message to Claude as `nightdrive schedule` sends one: a running session gets it typed into its window, a closed one is resumed, and nothing runs while the screen is locked. Mail in Spam or Trash doesn't wake it.
+- `nightmail watch list` shows the watches, and `nightmail watch cancel ID` stops one. Each is a rule on `mail.new` (`mail-ID` in `nightdrive rules list`), its time-out the rule's expiry: whichever comes first acts, once.
 
 ## Settings
 

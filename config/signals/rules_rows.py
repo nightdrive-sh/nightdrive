@@ -90,10 +90,10 @@ def path():
 
 
 def migrate(app, rules, legacy):
-    """The old state file's rows into `rules` (rules.json, under its lock), then the file renamed *.migrated. A row
-    already there (a crash between the two writes) isn't added twice."""
+    """The old state file's rows into `rules` (rules.json, under its lock) → True when there was one, for the caller to
+    write and rename *.migrated. A row already there (a crash between the two writes) isn't added twice."""
     if not legacy or not os.path.exists(legacy):
-        return
+        return False
     have = {r.get("id") for r in rules}
     with timers.locked_rows(legacy, LEGACY_KEY[app]) as rows:
         for row in rows:
@@ -103,28 +103,44 @@ def migrate(app, rules, legacy):
 
 
 @contextlib.contextmanager
-def locked(app, p=None, legacy=None):
-    """The app's rows, as a list to change in place (as timers.locked_rows gave them from the old file): a row added
-    becomes a rule, one removed goes, one changed has its rule made again. legacy: the old file, moved in first."""
+def locked_file(p=None, legacy=None):
+    """The whole rules file as a list to change in place, under its lock, each old file of legacy ({app: path}) moved
+    in first: for a migration that touches more than one app's rows at once (Mail's watches, plugins/mail/lib)."""
     p = p or path()
     before = mtime(p)
     with rules_store.locked(p) as rules:
-        if migrate(app, rules, legacy):
-            # Written and renamed under the one lock: no claim can come between and see a row the old file gives back
-            rules_store.write(p, rules)
-            os.replace(legacy, legacy + ".migrated")
+        for app, old in (legacy or {}).items():
+            if migrate(app, rules, old):
+                # Written and renamed under the one lock: no claim can come between and see a row the old file gives
+                # back
+                rules_store.write(p, rules)
+                os.replace(old, old + ".migrated")
+        yield rules
+    if mtime(p) != before:
+        rules_store.tell_bus()   # after the lock: the broker reads the file at once
+
+
+@contextlib.contextmanager
+def locked(app, p=None, legacy=None):
+    """The app's rows, as a list to change in place (as timers.locked_rows gave them from the old file): a row added
+    becomes a rule, one removed goes, one changed has its rule made again. legacy: the old file, moved in first.
+    Another app's rows (Mail's watches: rules_store.APPS) are added as whole rules by the app itself; here a changed
+    one keeps its rule with the row replaced (claim, mark)."""
+    with locked_file(p, {app: legacy} if legacy else None) as rules:
         mine = {r["row"]["id"]: r for r in rules if r.get("app") == app and isinstance(r.get("row"), dict)}
         rows = [copy.deepcopy(r["row"]) for r in mine.values()]
         yield rows
         kept = []
         for row in rows:
             old = mine.get(row.get("id"))
-            if not row.get("id") or not (isinstance(row.get("at"), (int, float)) or isinstance(row.get("on"), str)):
+            if app not in APPS:
+                if old:
+                    kept.append(old if old["row"] == row else {**old, "row": row})
+            elif not row.get("id") or not (isinstance(row.get("at"), (int, float)) or isinstance(row.get("on"), str)):
                 continue      # as locked_rows did: a row with neither a time nor an event can never run
-            kept.append(old if old and old["row"] == row else as_rule(app, row, old and old.get("created")))
+            else:
+                kept.append(old if old and old["row"] == row else as_rule(app, row, old and old.get("created")))
         rules[:] = [r for r in rules if r.get("app") != app] + kept
-    if mtime(p) != before:
-        rules_store.tell_bus()   # after the lock: the broker reads the file at once
 
 
 def mtime(p):

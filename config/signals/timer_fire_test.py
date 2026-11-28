@@ -130,7 +130,7 @@ class Rows(unittest.TestCase):
                                    {"field": "@ts", "op": "ge", "value": 1800000000}])
         import rules_store
         self.assertEqual(rules_store.problems(r), [])
-        self.assertTrue(rules_store.problems({**r, "app": "mail"}))
+        self.assertTrue(rules_store.problems({**r, "app": "deck"}))
 
     def test_claim_once(self):
         with rules_rows.locked("remind", self.p) as rows:

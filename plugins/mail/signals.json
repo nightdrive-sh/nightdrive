@@ -14,7 +14,8 @@
         "thread": "the thread's id (thread:…), for mail_thread",
         "folder": "the folder it came in (INBOX)",
         "account": "the account's id in Mail",
-        "id": "the message's id"
+        "id": "the message's id",
+        "watches": "the mail watches (Claude's mail_watch) it wakes, by rule id; missing when none"
       },
       "examples": [
         "when Matti replies to my email",

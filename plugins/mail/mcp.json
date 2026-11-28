@@ -514,7 +514,7 @@
     {
       "name": "mail_watch",
       "title": "Wake me when mail comes",
-      "description": "Wait for an email without staying open: when new mail matching a notmuch query arrives (a reply in a thread: thread:… from mail_search; or from:, to:, subject:, words; HelpScout's or Slack's notification mail too), Nightdrive wakes a Claude Code session with prompt and what came (sender, subject, ids): typed into its window if it runs, else resumed. Default: this session; to: another session's name or id, as Nightdrive's list of sessions gives it, e.g. a project manager's name. One-shot: the first match wakes it and the watch is gone. Mail already matching, your own sent mail and drafts never wake it, nor mail Access › Mail keeps from you. timeout (90m, 2h, 14:45; within a week) wakes the session anyway then, saying no mail came. Nightdrive checks after each fetch (seconds with IMAP IDLE); nothing runs while the screen is locked: it waits for the unlock. Write prompt as the woken session will read it with nothing else to go on: what you were waiting for, what to do, and to bother the user only for a decision (Inbox or a notification). The user allows it on Nightdrive's card. Returns the watch: id, query, to, timeout, timeout_row (its row in Nightdrive's schedule).",
+      "description": "Wait for an email without staying open: when new mail matching a notmuch query arrives (a reply in a thread: thread:… from mail_search; or from:, to:, subject:, words; HelpScout's or Slack's notification mail too), Nightdrive wakes a Claude Code session with prompt and what came (sender, subject, ids): typed into its window if it runs, else resumed. Default: this session; to: another session's name or id, as Nightdrive's list of sessions gives it, e.g. a project manager's name. One-shot: the first match wakes it and the watch is gone. Mail already matching, your own sent mail and drafts never wake it, nor mail Access › Mail keeps from you. timeout (90m, 2h, 14:45; within a week) wakes the session anyway then, saying no mail came. Nightdrive checks after each fetch (seconds with IMAP IDLE); nothing runs while the screen is locked: it waits for the unlock. Write prompt as the woken session will read it with nothing else to go on: what you were waiting for, what to do, and to bother the user only for a decision (Inbox or a notification). The user allows it on Nightdrive's card. Returns the watch: id, rule (its rule in Nightdrive's rules, mail-ID), query, to, timeout.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -561,7 +561,7 @@
     {
       "name": "mail_watches",
       "title": "Mail Claude waits for",
-      "description": "The mail watches waiting (mail_watch's): id, query, prompt, to (the session it wakes, null for a new one), created, timeout (ISO 8601, or null) and timeout_row.",
+      "description": "The mail watches waiting (mail_watch's): id, query, prompt, to (the session it wakes, null for a new one), created, timeout (ISO 8601, or null), rule (mail-ID in Nightdrive's rules) and waiting_unlock (its mail came and it wakes the session once the screen is unlocked).",
       "inputSchema": {
         "type": "object",
         "properties": {},

@@ -26,8 +26,8 @@ the broker with notify-send; any other is run here, in a unit of its own (system
 waits for the unlock, outlives a restart of the bus. remind, claude and run wait for the screen to be unlocked, as
 schedule's lines do (nothing runs behind the lock); notify and tool don't (the lights go down as you come in, before
 you have unlocked). A once rule is removed here once its actions have run, and an expired one after its on_expire.
-A schedule or remind row's rule (rules_rows.py) is claimed instead, after the unlock and before it acts, so it acts
-once whoever else starts it; a `run` action gets that rule in NIGHTDRIVE_RULE (`schedule fire` runs the row in it).
+A row's rule (rules_rows.py: schedule, remind, a mail watch) is claimed instead, after the unlock and before it acts
+(its expiry too), so it acts once whoever else starts it; a `run` action gets that rule in NIGHTDRIVE_RULE (`schedule fire` runs the row in it).
 
   actions.py      the runner: the job ({rule, signal, why: fired | expired}) in $NIGHTDRIVE_RULE_JOB
 """
@@ -248,11 +248,12 @@ def main():
     return run_job(job["rule"], job.get("signal", {}), job.get("why", "fired"))
 
 
-def take_row(rule):
-    """A schedule or remind row's rule (rules_rows.py): its own once and only once. Waits for the unlock with the row
-    marked, then claims it; None when another runner, a restore or a cancel had it first."""
+def take_row(rule, todo):
+    """A row's rule (rules_rows.py: schedule, remind, Mail's watches): its own once and only once. Waits for the unlock
+    with the row marked, then claims it; None when another runner, a restore or a cancel had it first. A watch's
+    expiry is claimed too, so of its waking and its time-out only one ever acts."""
     import rules_rows
-    waits = any(a["type"] in WAITS_FOR_UNLOCK for a in rule["do"])
+    waits = any(a["type"] in WAITS_FOR_UNLOCK for a in todo)
     row = rules_rows.take(rule["app"], rule["row"]["id"], waits=waits)
     if row is None:
         log(f"rule {rule['id']}: taken already, cancelled, or the screen stayed locked")
@@ -264,13 +265,13 @@ def run_job(rule, msg, why="fired"):
     """The rule's actions (or on_expire's) one by one → the exit code. The runner's main, and timer_fire.py's when no
     bus took its timer.fired."""
     import rules_store
-    row = rule.get("app") and why == "fired"
+    row = bool(rule.get("app"))
+    todo = rule.get("on_expire", []) if why == "expired" else rule["do"]
     if row:
-        rule = take_row(rule)
+        rule = take_row(rule, todo)
         if rule is None:
             return 0
     label = rule.get("label") or rule["on"]
-    todo = rule.get("on_expire", []) if why == "expired" else rule["do"]
     failed = []
     for a in todo:
         a = a if row else filled(a, msg)   # a row's text is the user's own: {braces} in a reminder stay as typed
