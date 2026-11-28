@@ -1,0 +1,47 @@
+#!/bin/bash
+# accurate-dictation: Accurate Dictation's command (plugins/accurate-dictation, README.md; link.sh links it).
+#   accurate-dictation serve            the dictation server (lib/server.py), as nightdrive-accurate-dictation.service runs it
+#   accurate-dictation status [--json]  whether it is on: the server, Whisper on the GPU, and whether Voxtype uses them
+#   accurate-dictation whisper-cli      the path Voxtype's whisper_cli_path gets (`dictate daemon` asks for it)
+set -uo pipefail
+here=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+VENV="$HOME/.local/share/nightdrive/dictation/venv"
+SERVICE=nightdrive-accurate-dictation.service
+WHISPER=nightdrive-whisper-server.service
+run=${XDG_RUNTIME_DIR:-}
+sock="$run/nightdrive/dictation.sock"
+
+status() {
+  local enabled=false off=false server=false whisper=false voxtype=false st
+  systemctl --user -q is-enabled "$SERVICE" 2>/dev/null && enabled=true
+  [[ -e $HOME/.local/state/nightdrive/plugins-off/accurate-dictation ]] && off=true
+  if [[ -n $run && -S $sock ]] && st=$(curl -sf --max-time 3 --unix-socket "$sock" http://localhost/status); then
+    server=true
+    [[ $st == *'"whisper": true'* ]] && whisper=true
+  fi
+  # The running daemon's config says whether it sends dictations here (it is written at its start)
+  grep -q '^mode = "cli"' "$run/voxtype-config.toml" 2>/dev/null && voxtype=true
+  if [[ ${1:-} == --json ]]; then
+    printf '{"enabled": %s, "off": %s, "server": %s, "whisper": %s, "voxtype": %s}\n' \
+      "$enabled" "$off" "$server" "$whisper" "$voxtype"
+    return
+  fi
+  if ! $enabled; then echo "Not installed (nightdrive plugins install accurate-dictation)"
+  elif $off; then echo "Off (nightdrive plugins on accurate-dictation)"
+  elif ! $server; then echo "Server not running: dictation uses Parakeet alone (journalctl --user -u $SERVICE)"
+  elif ! $whisper; then echo "Whisper not running: Finnish uses Parakeet (journalctl --user -u $WHISPER)"
+  else echo "On: Parakeet full and Whisper on the GPU"; fi
+  if $enabled && ! $off && ! $voxtype; then
+    echo "Voxtype doesn't use it yet: ~/.config/hypr/scripts/dictate restart (or log in again)"
+  fi
+}
+
+case ${1:-} in
+  serve)
+    [[ -x $VENV/bin/python ]] || { echo "No venv at $VENV: run the plugin's install.sh" >&2; exit 1; }
+    # -I: no PYTHON* variables or user site; server.py puts lib/ on the path itself
+    exec "$VENV/bin/python" -I "$here/lib/server.py" ;;
+  status) status "${2:-}" ;;
+  whisper-cli) echo "$here/whisper-cli" ;;
+  *) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+esac

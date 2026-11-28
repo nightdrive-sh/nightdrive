@@ -30,6 +30,32 @@ starts the daemon with the best model installed, and handles the keys and the mu
 own on a Mac, and the default one elsewhere. With the lid closed it is Nightdrive's iOS app, when it is open on an iPad
 or iPhone ([Companion](companion.md)): the card names the device instead of showing the level.
 
+## Accurate dictation
+
+The [Accurate Dictation](../plugins/accurate-dictation/README.md) plugin halves the errors in Finnish: Parakeet (the
+full model) hears each dictation and decides its language, and Finnish goes to Whisper large-v3-turbo on the GPU (about
+1.2 s a dictation instead of 0.4 s). It needs a Vulkan GPU: without one, dictation stays Parakeet alone.
+
+    nightdrive plugins install accurate-dictation  # or Launcher › System › Install › Plugins
+
+Its installer (`plugins/accurate-dictation/install.sh`) does this, and each step can be run by hand on another machine:
+
+1. `sudo dnf install cmake gcc-c++ git vulkan-headers vulkan-loader-devel glslc vulkan-tools`, then check that
+   `vulkaninfo --summary` lists a `PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU` or `_DISCRETE_GPU` (llvmpipe, Mesa's software
+   Vulkan, is the CPU: Whisper takes ~24 s a dictation there).
+2. `plugins/accurate-dictation/build-whisper.sh` builds whisper.cpp's `whisper-server` with `-DGGML_VULKAN=ON` from a
+   pinned tag into `~/.local/share/nightdrive/whisper.cpp` (Fedora's `whisper-cpp` package has neither Vulkan nor the
+   server).
+3. The models `parakeet-tdt-0.6b-v3` and `large-v3-turbo` into `~/.local/share/voxtype/models` (`voxtype-onnx -c
+   /tmp/x.toml setup --download --model …`: a throwaway config, as `setup` writes the model into the one it's given).
+4. A venv at `~/.local/share/nightdrive/dictation/venv` with `onnx-asr`, `onnxruntime` and `numpy` (the versions are
+   in install.sh).
+5. `systemctl --user enable --now plugins/accurate-dictation/systemd/nightdrive-accurate-dictation.service` (it starts
+   `nightdrive-whisper-server.service` too), then `~/.config/hypr/scripts/dictate restart`.
+
+While the plugin is on, `dictate daemon` gives Voxtype's Whisper engine the plugin's `whisper-cli`, which sends each
+recording to the server, and transcribes it with the int8 Parakeet itself when the server doesn't answer.
+
 ## Your own corrections
 
 An executable `~/.config/voxtype/post-process` (not in the repo) gets each dictation on stdin before it's typed and returns

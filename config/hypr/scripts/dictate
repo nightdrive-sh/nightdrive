@@ -1,6 +1,7 @@
 #!/bin/bash
 # dictate <start|stop>: F5 (speech to text). If the mic is muted, don't start recording; show a "MIC MUTED" toast instead.
-# dictate daemon: started at login (hyprland.lua) with config.toml's Parakeet model (int8).
+# dictate daemon: started at login (hyprland.lua) with config.toml's Parakeet model (int8), or Accurate Dictation's
+#   server while that plugin is on (#3817). dictate restart: a new daemon, once no dictation is going on.
 # dictate <fn-down|fn-up>: Fn held. Starts only after 0.3 s so that Fn combos (Fn+arrows, Fn+Backspace …) don't trigger dictation.
 # dictate claude-start, claude-fn-down: ⌘⌥ + the key (Dashboard #1908): the text goes to Ask Claude instead of being
 #   typed (quickshell/AskClaudeToast.qml), which sends it at once, "say and forget" (#3122), or puts it in its field
@@ -74,10 +75,33 @@ case $1 in
     # The post-process (`dictate post-process`: your cleanup, then dictation.done) goes into a copy of the config:
     # Voxtype's config has no include. Its own timeout is above cleanup's 2 s; on any failure Voxtype types the text
     # as it heard it.
-    { cat "$HOME/.config/voxtype/config.toml"
+    # Accurate Dictation (plugins/accurate-dictation, #3817), while installed and on: Voxtype's whisper engine in cli
+    # mode, whose whisper-cli sends each recording to the plugin's server (Parakeet full + Whisper on the GPU), and
+    # falls back to the int8 Parakeet by itself when the server is down.
+    cli=""
+    if systemctl --user -q is-enabled nightdrive-accurate-dictation.service 2>/dev/null \
+       && [[ ! -e $HOME/.local/state/nightdrive/plugins-off/accurate-dictation ]]; then
+      cli=$("$HOME/.local/bin/accurate-dictation" whisper-cli 2>/dev/null)
+      [[ -x $cli ]] || cli=""
+    fi
+    { if [[ -n $cli ]]; then
+        sed -e 's/^engine = .*/engine = "whisper"/' \
+          -e "/^\[whisper\]/a mode = \"cli\"\nwhisper_cli_path = \"$cli\"" "$HOME/.config/voxtype/config.toml"
+      else cat "$HOME/.config/voxtype/config.toml"; fi
       printf '\n[output.post_process]\ncommand = "%s post-process"\ntimeout_ms = 3000\n' "$HOME/.config/hypr/scripts/dictate"
     } > "$run/voxtype-config.toml"
     exec "$vt" -c "$run/voxtype-config.toml" daemon ;;
+  restart)
+    # A new daemon, e.g. after Accurate Dictation is turned on or off: once no dictation is recording or being
+    # transcribed (at most 30 s), and through Hyprland, so it has the session's environment as at login
+    for _ in {1..60}; do
+      [[ $(cat "$run/voxtype/state" 2>/dev/null) == recording || $(cat "$run/voxtype/state" 2>/dev/null) == transcribing ]] \
+        || break
+      sleep 0.5
+    done
+    pkill -u "$USER" -f "[v]oxtype-onnx -c $run/voxtype-config.toml daemon"
+    for _ in {1..20}; do pgrep -u "$USER" -f '[v]oxtype-onnx -c .* daemon' >/dev/null || break; sleep 0.25; done
+    hyprctl dispatch "hl.dsp.exec_cmd(\"env PATH=$HOME/.local/bin:$PATH $HOME/.config/hypr/scripts/dictate daemon\")" >/dev/null ;;
   post-process)
     text=$(cleanup "$(cat)")
     printf '%s' "$text"
