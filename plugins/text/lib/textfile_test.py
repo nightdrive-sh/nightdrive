@@ -15,8 +15,10 @@ import textfile  # noqa: E402
 SCRIPT = os.path.join(HERE, "textfile.py")
 
 
-def run(*args, stdin=b""):
-    return subprocess.run([sys.executable, "-I", SCRIPT, *args], input=stdin, capture_output=True)
+def run(*args, stdin=b"", env=None):
+    # text.saved goes to `true`, never the desktop's bus, unless a test gives a command of its own
+    env = {**os.environ, "NIGHTDRIVE_SIGNALS": "true", **(env or {})}
+    return subprocess.run([sys.executable, "-I", SCRIPT, *args], input=stdin, capture_output=True, env=env)
 
 
 class TextFileTest(unittest.TestCase):
@@ -88,6 +90,17 @@ class TextFileTest(unittest.TestCase):
             f.write("kept")
         self.assertEqual(run("new", path).returncode, 3)
         self.assertEqual(open(path).read(), "kept")
+
+    def test_save_sends_text_saved(self):
+        path = self.file("notes.txt", b"one\n")
+        log = os.path.join(self.dir, "signals.log")
+        cmd = os.path.join(self.dir, "signals")
+        with open(cmd, "w") as f:
+            f.write(f'#!/bin/sh\nprintf "%s\\n" "$4" >> {log}\n')
+        os.chmod(cmd, 0o755)
+        self.assertEqual(run("write", path, stdin=b"one\ntwo\n", env={"NIGHTDRIVE_SIGNALS": cmd}).returncode, 0)
+        with open(log) as f:
+            self.assertEqual(json.loads(f.read()), {"path": path, "name": "notes.txt", "lines": 2})
 
 
 if __name__ == "__main__":
