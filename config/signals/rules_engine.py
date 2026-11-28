@@ -10,6 +10,9 @@ started without waiting for them.
   dropped and told in the journal.
 - A once rule fires once: it is spent here at once, before the runner removes it from the file. An expired one is
   spent as its time comes (checked each second, so a suspend over it counts too) and its on_expire runs.
+- A rule with unless (rules_wait.py) starts a wait as it fires, written here under the rules lock; the wait's own
+  signal coming cancels it here too (rule.wait.started, rule.wait.cancelled), and its expiry runs the rule's actions
+  with the signal that started it, passing rule.fired then.
 - Starting is actions.py's choice: notify-send from here for a rule of notifications alone; otherwise the runner,
   in a unit of its own (systemd-run), or as a plain child where there is no systemd (tests, NIGHTDRIVE_RULES_DIRECT).
 """
@@ -19,10 +22,12 @@ import actions
 import rules_match
 import rules_defaults
 import rules_store
+import rules_wait
 from rules_time import Clock, Durations
 
 RULE_BURST = 10
 RULE_PER_MIN = 10
+QUIET = ("rule.fired", "rule.wait.started", "rule.wait.cancelled")   # the rules' own: they fire nothing (no loop)
 STAT_EVERY = 1.0          # s between looks at the rules file's time
 RUNNER = os.path.join(os.path.dirname(os.path.realpath(__file__)), "actions.py")
 
@@ -119,7 +124,14 @@ class Engine:
         for r in self.rules:
             if r["id"] not in self.spent and r.get("expires") is not None and r["expires"] <= now:
                 self.spend(r)
-                self.start(r, {}, "expired")
+                msg = {}
+                if rules_wait.is_wait(r):     # nothing came: the rule fires, with the signal that started the wait
+                    row = r["row"]
+                    msg = row.get("signal") or {}
+                    self.deliver({"t": "rule.fired", "kind": "event", "src": "signals",
+                                  "data": {"rule": row["rule"], "label": row.get("label", ""),
+                                           "signal": msg.get("id", ""), "topic": msg.get("t", ""), "wait": r["id"]}})
+                self.start(r, msg, "expired")
 
     def spend(self, r):
         self.spent.add(r["id"])
@@ -129,7 +141,7 @@ class Engine:
 
     def on_signal(self, msg):
         """Fires the rules this signal fires → those rules (a request's answer depends on them: holds.py)."""
-        if msg["t"] == "rule.fired" or not (self.rules or self.defaults):
+        if msg["t"] in QUIET or not (self.rules or self.defaults):
             return []
         self.durations.on_signal(msg, self.current, time.time())
         instead = False
@@ -151,10 +163,33 @@ class Engine:
             return
         if r.get("once"):
             self.spend(r)
+        if "unless" in r or rules_wait.is_wait(r):
+            return self.wait(r, msg)
         self.deliver({"t": "rule.fired", "kind": "event", "src": "signals",
                       "data": {"rule": r["id"], "label": r.get("label", ""), "signal": msg.get("id", ""),
                                "topic": msg["t"]}})
         self.start(r, msg, "fired")
+
+    def wait(self, r, msg):
+        """An unless rule fired: its wait begins. A wait woke: it is cancelled. Both in the file, under its lock (a
+        moment's write), and read back at once, so the next signal already sees it."""
+        try:
+            if rules_wait.is_wait(r):
+                if rules_wait.cancel(self.path, r["id"]):
+                    self.deliver({"t": "rule.wait.cancelled", "kind": "event", "src": "signals",
+                                  "data": {"rule": r["row"]["rule"], "label": r["row"].get("label", ""),
+                                           "wait": r["id"], "signal": msg.get("id", ""), "topic": msg["t"]}})
+            else:
+                w, _ = rules_wait.begin(self.path, r, msg, time.time())
+                if w is None:
+                    self.log(f"rules: {r['id']} has {rules_wait.WAITS_MAX} waits already: {msg['t']} dropped")
+                else:
+                    self.deliver({"t": "rule.wait.started", "kind": "event", "src": "signals",
+                                  "data": {"rule": r["id"], "label": r.get("label", ""), "wait": w["id"],
+                                           "until": w["expires"], "topic": msg["t"]}})
+        except OSError as e:
+            self.log(f"rules: {r['id']}: couldn't keep its wait: {e!r}")
+        self.reload()
 
     def start(self, rule, msg, why):
         """The rule's actions on their way; never waits for them. A hold and an alarm are the broker's (holds.py,

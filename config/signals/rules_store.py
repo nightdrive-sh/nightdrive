@@ -10,27 +10,30 @@ A rule:
    "on": "clock", "at": "18:00", "days": ["sun"], or "for": 600 (the conditions held that long),
    "do": [action, …] (actions.py), "once": true, "expires": UNIX, "on_expire": [action, …],
    "by": "user" | "claude", "label": "Foo Fighters at home", "created": UNIX,
-   "app": "schedule" | "remind" | "mail", "row": {…} (a row kept as this rule, claimed before it acts: rules_rows.py)}
+   "app": "schedule" | "remind" | "mail" | "wait", "row": {…} (a row kept as this rule, claimed before it acts:
+   rules_rows.py), "unless": {on, if, within} (it fires when that doesn't come in time: rules_wait.py)}
 once: it is removed once it has fired. expires: it is removed then, running on_expire first (a missed "when I get
 home": "You didn't get home before midnight"). instead: when it fires, the catalogue's default notification
 for that signal doesn't (rules_defaults.py), and a request it fires on is cancelled, its actions done in place of the
 default (holds.py). A removed rule is kept in rules-removed.json, the last KEEP_REMOVED,
-for restore (the undo of a remove, Claude's included).
+for restore (the undo of a remove, Claude's included); the waits an unless rule started go and come back with it.
 """
 import contextlib, fcntl, json, os, time
 
 import actions
 import rules_match
 import rules_time
+import rules_wait
 
 KEEP_REMOVED = 20
 MAX_RULES = 500           # a person's own rules: far more than anyone writes; a runaway script stops here
 MAX_ACTIONS = 10
 LABEL_MAX = 120
 BY = ("user", "claude")
-APPS = ("schedule", "remind", "mail")   # whose rows a rule may keep (rules_rows.py; mail: its watches)
+APPS = ("schedule", "remind", "mail", rules_wait.APP)   # whose rows a rule may keep (rules_rows.py; mail: its watches;
+                                                        # wait: an unless rule's waits, rules_wait.py)
 KEYS = {"id", "on", "if", "while", "do", "once", "expires", "on_expire", "by", "label", "created", "at", "days", "for",
-        "instead", "app", "row"}
+        "instead", "app", "row", "unless"}
 
 
 def state_dir():
@@ -103,9 +106,12 @@ def problems(rule, now=None, tools=None):
     out = [f"unknown key {k!r}" for k in sorted(set(rule) - KEYS)]
     out += rules_match.problems(rule)
     out += rules_time.problems(rule)
+    out += rules_wait.problems(rule)
     for key in ("do", "on_expire"):
         acts = rule.get(key, [] if key == "on_expire" else None)
-        if not isinstance(acts, list) or (key == "do" and not acts) or len(acts) > MAX_ACTIONS:
+        # A wait's do is empty: its waking is its cancel (rules_wait.py)
+        empty_ok = key == "on_expire" or rules_wait.is_wait(rule)
+        if not isinstance(acts, list) or (not empty_ok and not acts) or len(acts) > MAX_ACTIONS:
             out.append(f"{key}: a list of 1 to {MAX_ACTIONS} actions" if key == "do" else
                        f"on_expire: a list of at most {MAX_ACTIONS} actions")
             continue
@@ -180,15 +186,19 @@ def add(rule, tools=None, now=None):
 
 
 def remove(rid, why="removed", now=None):
-    """Takes rule rid (or every rule, "all") away, keeping each for restore → the rules removed."""
+    """Takes rule rid (or every rule, "all") away, keeping each for restore → the rules removed. An unless rule's
+    waits go with it (kept as "with RID", for its restore) and aren't counted among the removed."""
     now = time.time() if now is None else now
     with locked(path()) as rules:
         gone = [r for r in rules if rid in (r["id"], "all")]
-        rules[:] = [r for r in rules if r not in gone]
+        waits = [w for g in gone for w in rules_wait.of_rule(rules, g["id"]) if w not in gone]
+        rules[:] = [r for r in rules if r not in gone and r not in waits]
     if gone:
         with locked(removed_path()) as kept:
-            kept[:] = [k for k in kept if k["id"] not in {g["id"] for g in gone}]
+            out = gone + waits
+            kept[:] = [k for k in kept if k["id"] not in {g["id"] for g in out}]
             kept += [{**g, "removed": round(now, 3), "why": why} for g in gone]
+            kept += [{**w, "removed": round(now, 3), "why": "with " + w["row"]["rule"]} for w in waits]
             del kept[:-KEEP_REMOVED]
     return gone
 
@@ -205,9 +215,14 @@ def restore(rid, now=None):
         if bad:
             return None, bad
         kept.remove(r)
+        # Its waits, unless their time ran out meanwhile (their reminder is lost with the remove, as asked)
+        waits = [k for k in kept if k.get("why") == "with " + rid]
+        kept[:] = [k for k in kept if k not in waits]
+        waits = [{k: v for k, v in w.items() if k in KEYS} for w in waits]
+        waits = [w for w in waits if not problems(w, now)]
     with locked(path()) as rules:
-        if not any(x["id"] == rid for x in rules):
-            rules.append(rule)
+        have = {x["id"] for x in rules}
+        rules += [x for x in [rule] + waits if x["id"] not in have]
     return rule, []
 
 

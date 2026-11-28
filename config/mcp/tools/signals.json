@@ -64,7 +64,7 @@
     {
       "name": "rules_list",
       "title": "Rules",
-      "description": "The rules on the signal bus, the user's and yours (by: claude), then the default ones: Nightdrive's own notifications for its signals, each muted or not. {rules: [{id, on, if, while, at, days, for, do, once, expires, on_expire, instead, label, by, created}], defaults: [… muted]}.",
+      "description": "The rules on the signal bus, the user's and yours (by: claude), then the default ones: Nightdrive's own notifications for its signals, each muted or not. {rules: [{id, on, if, while, at, days, for, unless, do, once, expires, on_expire, instead, label, by, created}], defaults: [… muted]}. An unless rule's waits are rules too (app wait, wait-ID; row.rule is the rule): removing one cancels that wait.",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
       "command": ["nightdrive", "rules", "list", "--json"],
       "class": "read",
@@ -73,7 +73,7 @@
     {
       "name": "rules_add",
       "title": "Make a rule",
-      "description": "Makes a rule that Nightdrive runs by itself, without you, when its signal comes: the way to do what the user asks for \"when …\", \"before …\", \"every Sunday at 18 …\". Look the signal up in signals_catalog first (its examples are what people say), and the tools you'd use. One sentence is one rule: \"before I put the computer to sleep, remind me to put the phone on the charger\" is {on: sleep.request, do: [{type: hold, text: …}]} (a lid or idle sleep then shows it after waking); \"alarm me when Matti replies\" is {on: mail.new, if: [{field: from, op: contains, value: matti}], do: [{type: alarm, text: \"Matti replied: {subject}\"}], once: true}; \"when I get home (the computer is unlocked at home), play Foo Fighters quietly and dim the living room lights\" is {on: unlock, while: [{topic: place.current, field: place, op: eq, value: home}], do: [three tool actions: Deck's that plays an album, the one that sets the volume (20), the one that dims a light (25 %)], once: true, expires: \"23:59\"}: find the album, the light's id and the place first with their tools, and put what they are in the label. The user always allows it on Nightdrive's card first, which shows the whole rule in words. A command (run) is rules_add_command's. A tool whose area Access closes to you is refused. Returns the rule as kept, with its id.",
+      "description": "Makes a rule that Nightdrive runs by itself, without you, when its signal comes: the way to do what the user asks for \"when …\", \"before …\", \"every Sunday at 18 …\". Look the signal up in signals_catalog first (its examples are what people say), and the tools you'd use. One sentence is one rule: \"before I put the computer to sleep, remind me to put the phone on the charger\" is {on: sleep.request, do: [{type: hold, text: …}]} (a lid or idle sleep then shows it after waking); \"alarm me when Matti replies\" is {on: mail.new, if: [{field: from, op: contains, value: matti}], do: [{type: alarm, text: \"Matti replied: {subject}\"}], once: true}; \"when I get home (the computer is unlocked at home), play Foo Fighters quietly and dim the living room lights\" is {on: unlock, while: [{topic: place.current, field: place, op: eq, value: home}], do: [three tool actions: Deck's that plays an album, the one that sets the volume (20), the one that dims a light (25 %)], once: true, expires: \"23:59\"}: find the album, the light's id and the place first with their tools, and put what they are in the label. \"If they don't answer in 3 days, remind me\" is {on: mail.sent, if: [the recipient], unless: {on: mail.new, if: [{field: thread, op: eq, value: \"{thread}\"}], within: \"3d\"}, do: [{type: remind, text: \"No reply: {subject}\"}]}. The user always allows it on Nightdrive's card first, which shows the whole rule in words. A command (run) is rules_add_command's. A tool whose area Access closes to you is refused. Returns the rule as kept, with its id.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -139,6 +139,31 @@
               "for": {
                 "type": "string",
                 "description": "It fires once its conditions have held this long (90s, 10m, 2h)"
+              },
+              "unless": {
+                "type": "object",
+                "properties": {
+                  "on": {
+                    "type": "string",
+                    "description": "The signal that, coming in time, means nothing is done (mail.new)"
+                  },
+                  "if": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Its conditions, as if's; {field} in a value is the first signal's (thread eq {thread})"
+                  },
+                  "within": {
+                    "type": "string",
+                    "description": "How long to wait (3d, 2h, 90m)"
+                  }
+                },
+                "required": [
+                  "on",
+                  "within"
+                ],
+                "description": "It fires when this does NOT come in time after on: each on starts a wait, the next one from the same rule and the same thread starts it again"
               },
               "do": {
                 "type": "array",
@@ -209,7 +234,7 @@
           "rule": {
             "type": "object",
             "title": "Rule",
-            "description": "As rules_add's rule (on, if, while, at, days, for, do, once, expires, on_expire, instead, label), with {type: run, argv: [command, args…]} among do's actions"
+            "description": "As rules_add's rule (on, if, while, at, days, for, unless, do, once, expires, on_expire, instead, label), with {type: run, argv: [command, args…]} among do's actions"
           }
         },
         "required": ["rule"],

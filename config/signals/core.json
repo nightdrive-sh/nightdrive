@@ -19,12 +19,44 @@
         "rule": "the rule's id (nightdrive rules show ID)",
         "label": "its label",
         "signal": "the id of the signal that fired it",
-        "topic": "that signal's topic"
+        "topic": "that signal's topic",
+        "wait": "for a rule with unless: the wait whose time ran out (the signal is then the one that started it)"
       },
       "examples": [
         "which of my rules went off today?"
       ],
       "source": "the bus's rules (config/signals/rules_engine.py)"
+    },
+    {
+      "name": "rule.wait.started",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A rule with unless began to wait: unless its other signal comes in time, it fires then (\"if they don't answer in 3 days\"). A wait the same rule had for the same thing starts again.",
+      "data": {
+        "rule": "the rule's id",
+        "label": "its label",
+        "wait": "the wait's id (nightdrive rules remove ID cancels it)",
+        "until": "when it fires unless the other comes (Unix time)",
+        "topic": "the signal that started it"
+      },
+      "source": "the bus's rules (config/signals/rules_wait.py, #3793)"
+    },
+    {
+      "name": "rule.wait.cancelled",
+      "kind": "event",
+      "area": "signals",
+      "summary": "What a rule with unless waited for came in time, so it won't fire (the reply came).",
+      "data": {
+        "rule": "the rule's id",
+        "label": "its label",
+        "wait": "the wait's id",
+        "signal": "the id of the signal that came",
+        "topic": "its topic"
+      },
+      "examples": [
+        "did Matti answer before my reminder?"
+      ],
+      "source": "the bus's rules (config/signals/rules_wait.py, #3793)"
     },
     {
       "name": "alarm.raised",

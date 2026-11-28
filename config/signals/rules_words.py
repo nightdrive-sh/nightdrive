@@ -68,6 +68,14 @@ def action(a, tools):
     return json.dumps(a, ensure_ascii=False)
 
 
+def span(n):
+    """Seconds as one says them: 3 days, 2 h, 90 s."""
+    for unit, size in (("days", 86400), ("h", 3600), ("min", 60)):
+        if n >= size and n % size == 0:
+            return f"{n // size} {unit if n != size or unit != 'days' else 'day'}"
+    return f"{n} s"
+
+
 def rows(rule, catalogue, tools=None, now=None):
     """The card's rows for a rule (made whole by rules_store.normalise): label → text."""
     out = {"Name": rule.get("label") or rule["on"], "When": when(rule, catalogue)}
@@ -77,7 +85,13 @@ def rows(rule, catalogue, tools=None, now=None):
         out["While"] = "\n".join(condition(c) for c in rule["while"])
     if rule.get("for"):
         out["Held for"] = f"{rule['for']} s, the conditions true all along"
-    out["Does"] = "\n".join(f"{i}. {action(a, tools)}" for i, a in enumerate(rule["do"], 1))
+    if rule.get("unless"):
+        u = rule["unless"]
+        said = when({"on": u["on"]}, catalogue) + "".join(f"\n  where {condition(c)}" for c in u.get("if", []))
+        out["Unless"] = (f"{said}\ncomes within {span(u['within'])}: then nothing happens. "
+                         "{fields} are the first signal's")
+    out["Does"] = "\n".join(f"{i}. {action(a, tools)}" for i, a in enumerate(rule["do"], 1)) + (
+        f"\n(only after {span(rule['unless']['within'])} without it)" if rule.get("unless") else "")
     if rule.get("instead"):
         out["Instead"] = ("The request doesn't happen: these do instead" if rule["on"].endswith(".request") else
                           "Nightdrive's own notification for it doesn't show")

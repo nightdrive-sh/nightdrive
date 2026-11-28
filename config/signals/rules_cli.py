@@ -5,6 +5,8 @@ Dashboard #3752). hypr/scripts/rules runs it.
             [--expires WHEN] [--on-expire TEXT] [--label TEXT] [--check] [--json]
   rules add clock --at HH:MM [--days mon,fri] [--while …] ACTION…     at that time each day (or those days)
         --for: it fires once its conditions have held that long (90s, 10m, 2h; rules_time.py).
+        --unless 'TOPIC [FIELD OP VALUE]'… --within TIME: it fires when that signal doesn't come in TIME (3d) after
+        its own (rules_wait.py); a {field} in VALUE is its own signal's. Several --unless: more conditions, one topic.
         --instead: when it fires, the default notification for that signal doesn't (rules list shows them).
         ACTION, one or more, in order: --notify TITLE [--body TEXT], --remind TEXT, --claude TEXT [--to SESSION],
         --alarm TEXT (a card and a sound until acknowledged, its title the label; alarms.py),
@@ -67,12 +69,26 @@ def when(text, now):
 
 
 def seconds(text):
-    """90, 90s, 10m, 2h, 1h30m → seconds, or None."""
-    m = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?", text.strip().lower())
+    """90, 90s, 10m, 2h, 1h30m, 3d → seconds, or None."""
+    m = re.fullmatch(r"(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?", text.strip().lower())
     if not m or not any(m.groups()):
         return None
-    h, mi, s = (int(x or 0) for x in m.groups())
-    return h * 3600 + mi * 60 + s
+    d, h, mi, s = (int(x or 0) for x in m.groups())
+    return d * 86400 + h * 3600 + mi * 60 + s
+
+
+def unless(texts, within):
+    """--unless 'TOPIC [FIELD OP VALUE]'… and --within → the rule's unless."""
+    topics = {t.split(None, 1)[0] for t in texts if t.strip()}
+    if len(topics) != 1:
+        fail("rules add: --unless names one signal: 'TOPIC [FIELD OP VALUE]', the same TOPIC in each", 2)
+    if not within:
+        fail("rules add: --unless needs --within TIME (3d, 2h)", 2)
+    n = seconds(within)
+    if not n:
+        fail(f"rules add: --within {within!r}: 90s, 10m, 2h, 3d", 2)
+    conds = [condition(rest[1], "if") for rest in (t.split(None, 1) for t in texts) if len(rest) > 1]
+    return {"on": topics.pop(), **({"if": conds} if conds else {}), "within": n}
 
 
 def condition(text, kind):
@@ -166,6 +182,12 @@ def describe(r, now=None):
         on = f"clock {r['at']}" + ("" if len(days) == 7 else " on " + ", ".join(days))
     if r.get("for"):
         on += f", held for {r['for']} s"
+    if r.get("unless"):
+        u = r["unless"]
+        on += f", unless {u['on']} comes within {u['within']} s" + "".join(
+            f" ({describe_cond(c)})" for c in u.get("if", []))
+    if r.get("app") == "wait":
+        on += f"  (waiting for rule {r['row']['rule']})"
     lines = [head + (f"  ({', '.join(flags)})" if flags else ""), f"    on {on}"]
     lines += [f"    if {describe_cond(c)}" for c in r.get("if", [])]
     lines += [f"    while {describe_cond(c)}" for c in r.get("while", [])]
@@ -212,6 +234,8 @@ def cmd_add(a):
             if at is None:
                 fail(f"rules add: --expires {a.expires!r}: 90m, 23:00, YYYY-MM-DD HH:MM, still to come", 2)
             rule["expires"] = int(at)
+        if a.unless or a.within:
+            rule["unless"] = unless(a.unless, a.within)
         if a.on_expire:
             rule["on_expire"] = [{"type": "notify", "title": a.on_expire, "body": a.label or a.on}]
     if a.by:
@@ -256,6 +280,11 @@ def timed(rule, now):
         if not n:
             fail(f"rules add: for {rule['for']!r}: 90s, 10m, 2h", 2)
         rule = {**rule, "for": n}
+    if isinstance(rule.get("unless"), dict) and isinstance(rule["unless"].get("within"), str):
+        n = seconds(rule["unless"]["within"])
+        if not n:
+            fail(f"rules add: unless within {rule['unless']['within']!r}: 90s, 10m, 2h, 3d", 2)
+        rule = {**rule, "unless": {**rule["unless"], "within": n}}
     return rule
 
 
@@ -352,6 +381,8 @@ def main():
     p.add_argument("--at", metavar="HH:MM")
     p.add_argument("--days", metavar="mon,fri")
     p.add_argument("--for", dest="duration", metavar="TIME")
+    p.add_argument("--unless", action="append", default=[], metavar="'TOPIC [FIELD OP VALUE]'")
+    p.add_argument("--within", metavar="TIME")
     p.add_argument("--once", action="store_true")
     p.add_argument("--instead", action="store_true")
     p.add_argument("--expires")
