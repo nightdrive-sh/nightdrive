@@ -80,6 +80,8 @@ nightdrive rules add unlock --while 'place.current place eq home' --once --expir
   --args '{"entity": "light.living_room", "brightness": 25}'
 nightdrive rules add clock --at 18:00 --days sun --remind 'Bins out tomorrow'
 nightdrive rules add session.status --while 'session.status status eq waiting' --for 10m --notify 'A session waits'
+nightdrive rules add mail.sent --if 'to contains matti' --unless 'mail.new thread eq {thread}' --within 3d \
+  --remind 'No reply from Matti: {subject}'
 ```
 
 | Part | |
@@ -88,6 +90,7 @@ nightdrive rules add session.status --while 'session.status status eq waiting' -
 | `--if 'FIELD OP VALUE'` | A field of the signal: `from`, `device.name`, or `@key`, `@src`, `@ts` (its Unix time: `@ts ge …` is not before then). Ops: `eq`, `ne`, `contains`, `glob`, `in` (a JSON list), `lt`, `le`, `gt`, `ge`, `exists`. Text compares without case |
 | `--while 'TOPIC[@KEY] FIELD OP VALUE'` | A state that must hold when the signal comes (`place.current place eq home`). One the bus hasn't seen since it started doesn't hold |
 | `--for TIME` | Fires once its conditions have held that long (`90s`, `10m`, `2h`) |
+| `--unless 'TOPIC [FIELD OP VALUE]' --within TIME` | Fires only when that signal doesn't come within TIME (`3d`) after its own (below). `{field}` in VALUE is its own signal's |
 | `--notify TITLE [--body TEXT]` | A notification. `{field}` in any text is the signal's value |
 | `--remind TEXT` | The Remind banner |
 | `--claude TEXT [--to SESSION]` | A message to a Claude session, or a new one, as `nightdrive schedule` sends one |
@@ -118,6 +121,14 @@ Mail's watches (Claude's `mail_watch`) are rules too, `mail-ID` on `mail.new`: M
 as it sends the signal and names the watches a message wakes in its `watches`, and the time-out is the rule's expiry.
 They are claimed as schedule's rows are, so the waking and the time-out act once between them. With the bus down Mail
 runs the rule itself. Make and stop them with `nightmail watch` or Claude's tools.
+
+A rule with `--unless` fires when something does *not* happen: "if Matti doesn't answer in 3 days, remind me" is the
+example above. Each `mail.sent` starts a wait (`rule.wait.started`); a `mail.new` in the same thread within 3 days
+cancels it (`rule.wait.cancelled`), and otherwise the rule's actions run then, with the sent message's fields. A wait is
+kept in the rules file (`wait-ID` in `rules list`), so it outlives a restart; one whose time passed while the bus was
+down fires as it starts, but a signal that passed meanwhile doesn't cancel it. Another start for the same thing
+starts its wait again: a rule on `backup.done` unless `backup.done` within `3d` tells you when backups stop.
+`rules remove wait-ID` cancels one; removing the rule removes its waits too (`restore` brings them back).
 
 An alarm is for what a notification isn't enough for ("alarm me when Matti replies"): it sounds under the lock too,
 and its card waits until you are back. `nightdrive alarm TEXT [--title T]` raises one by hand or from a script,
