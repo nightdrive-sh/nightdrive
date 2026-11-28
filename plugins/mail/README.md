@@ -75,9 +75,9 @@ Below Trash, after a gap, are the account's own folders, such as Offers for adve
 
 - Drag mail into one of them, and that sender's mail goes there from then on: what is in the inbox from them now moves along, and new mail from them goes straight there as it arrives, unread but without a notification. ⌘Z takes back the move and the rule.
 - Dragged back to the inbox, the sender's mail comes to the inbox again. Into another of your folders, it goes there instead. Archive and Trash leave the rule as it is.
-- In one of your folders, a line under the subject says why a message is there, with Stop. A right click on a thread, or `m`, moves it with the keyboard (Inbox too) and has All mail from its domain (shop.fi takes mail.shop.fi too; not for gmail.com and the like) and Stop sorting.
-- A double click on one of your folders, its right click › Rename…, or F2 on it after Tab renames it, on the server too; its rules follow the new name.
-- A right click on a folder, or ⌫ on it after Tab, deletes it, after asking: its mail goes back to the inbox, unannounced, its rules end, and it is deleted on the server too.
+- In one of your folders, a line under the subject says why a message is there, with Stop. `m` moves the open thread (or the selected ones) to one of your folders, a new one or the inbox and has All mail from its domain (shop.fi takes mail.shop.fi too; not for gmail.com and the like) and Stop sorting.
+- A double click on one of your folders, or F2 on it after Tab, renames it, on the server too; its rules follow the new name.
+- ⌫ on one of your folders after Tab deletes it, after asking: its mail goes back to the inbox, unannounced, its rules end, and it is deleted on the server too.
 - Settings (⌘,) lists the account's rules, each with ✕ (or ⌫).
 - Mail sorts new mail on this computer, as it arrives: while it is off, new mail waits in the inbox, on your phone too, and is sorted at the next sync. The rules are kept in `~/.config/nightmail/rules.json`.
 - An account whose `isyncrc` syncs each folder by a channel of its own (Gmail, iCloud) gets a channel for each new folder, after a comment saying Mail added it; renaming the folder renames it, deleting the folder takes it away again. One with `Patterns *` and `Create Both` needs none.
