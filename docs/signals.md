@@ -189,7 +189,9 @@ critical at 5 %), `battery.full` (or at the charge limit), and the states `power
 (`device`, `kind` speakers, headphones, bluetooth or airplay) and `time.zone`. The network: `network.up` and
 `.down` (the internet works or doesn't; a drop counts after 10 s, never at sleep or just after waking),
 `network.portal` (a sign-in page wants you), `vpn.up` and `.down`, `tailscale.up` and `.down`, and the state
-`wifi.ssid`. Places (`nightdrive places`): `place.arrive`, `place.leave` and the state `place.current` (`place`,
+`wifi.ssid`. Companion: `companion.connected` and `.disconnected` (`device` its Tailscale name: ipad,
+iphone) and the state `companion.active` (`on`) per device; a device back within 2 minutes of a drop (a network change,
+the app in the background) was never away, and one never seen before (`new`) shows a notification. Places (`nightdrive places`): `place.arrive`, `place.leave` and the state `place.current` (`place`,
 empty at none), so "when the computer is unlocked at home" is `unlock` with `--while 'place.current place eq
 home'`. Keep Awake's state is `keep_awake` (`on`, `until`). `nightdrive signals list` has each one's data.
 

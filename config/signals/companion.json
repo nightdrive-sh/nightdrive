@@ -1,0 +1,78 @@
+{
+  "signals": [
+    {
+      "name": "companion.connected",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A device (an iPad, an iPhone) opened Companion. One back within 2 minutes of a drop was never away.",
+      "data": {
+        "device": "the device's Tailscale name (ipad, iphone), as tailscale.peer.online calls it",
+        "name": "the name it gives itself, or device",
+        "kind": "ipad, iphone, or the device's OS in lower case (macos, android)",
+        "new": "true for a device never seen with Companion before"
+      },
+      "key": "device",
+      "examples": [
+        "when the iPad connects to Companion, turn Do Not Disturb on",
+        "tell me when a new device opens Companion"
+      ],
+      "source": "Companion's server (config/companion/lib/devices.py, #3815)",
+      "notify": {
+        "title": "Companion: a new device",
+        "body": "{name} opened Companion: it can type into your Claude sessions",
+        "icon": "lucide:tablet-smartphone",
+        "app": "Companion",
+        "when": [
+          {
+            "field": "new",
+            "op": "eq",
+            "value": true
+          }
+        ],
+        "actions": [
+          {
+            "label": "Turn Companion off",
+            "run": [
+              "nightdrive",
+              "companion",
+              "off"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "companion.disconnected",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A device closed Companion and didn't come back within 2 minutes.",
+      "data": {
+        "device": "the device's Tailscale name (ipad, iphone)",
+        "name": "the name it gives itself, or device",
+        "kind": "ipad, iphone, or the device's OS in lower case"
+      },
+      "key": "device",
+      "examples": [
+        "when I close Companion on the iPad, lock the computer"
+      ],
+      "source": "Companion's server (config/companion/lib/devices.py, #3815)"
+    },
+    {
+      "name": "companion.active",
+      "kind": "state",
+      "area": "signals",
+      "summary": "Whether a device has Companion open now, one state per device; it changes with companion.connected and companion.disconnected, so short drops don't show.",
+      "data": {
+        "device": "the device's Tailscale name (ipad, iphone)",
+        "name": "the name it gives itself, or device",
+        "kind": "ipad, iphone, or the device's OS in lower case",
+        "on": "true while it has Companion open"
+      },
+      "key": "device",
+      "examples": [
+        "while the iPad has Companion open, send session questions there and not as notifications"
+      ],
+      "source": "Companion's server (config/companion/lib/devices.py, #3815)"
+    }
+  ]
+}

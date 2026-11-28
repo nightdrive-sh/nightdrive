@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import access
 import control
+import devices
 import inbox
 import media
 import mic
@@ -78,6 +79,7 @@ class State:
         self.inbox = inbox.Demo() if demo else inbox.Inbox()
         self.cond = threading.Condition()
         self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
+        self.devices = None if demo else devices.Devices()  # which devices have it open, on the signal bus (devices.py)
         self.actions = control.DEMO_CONFIG if demo else control.CONFIG
         self.json = "{}"
         self.version = 0
@@ -253,6 +255,7 @@ class Handler(BaseHTTPRequestHandler):
         seen = -1
         came = time.time()
         self.state.watch(1)
+        dev = self.state.devices and self.state.devices.opened(self.headers)
         m = self.state.mic
         token = m.open(device) if device else None
         try:
@@ -277,6 +280,8 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             if device:
                 m.close(device, token)
+            if dev:
+                self.state.devices.closed(dev)
             self.state.watch(-1)
 
     def do_POST(self):
