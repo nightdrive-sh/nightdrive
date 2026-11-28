@@ -69,6 +69,26 @@
       "source": "Mail's sending, compose.send (#3756)"
     },
     {
+      "name": "mail.send.failed",
+      "kind": "event",
+      "area": "mail",
+      "summary": "A message you sent from Nightdrive Mail (the window, or Claude's mail_send) didn't go: the server refused it or couldn't be reached. The window keeps it in Drafts with Retry and Open.",
+      "data": {
+        "to": "the recipients (To and Cc)",
+        "subject": "the subject ((no subject) without one)",
+        "account": "the account it was to go from",
+        "error": "why it didn't go, as Mail says it"
+      },
+      "examples": [
+        "alarm me if my mail doesn't go",
+        "instead of the notification, tell me on the headphones when sending fails"
+      ],
+      "source": "Mail's sending, compose.send (#3799)",
+      "notify": {"title": "Not sent: {subject}", "body": "{error}\nIt is kept in Drafts.", "app": "Mail", "icon": "nightmail",
+                 "desktop_entry": "nightmail", "urgency": "critical",
+                 "shown_by": "Mail's sending (app/Outbox.qml), with only the writing window open: its Retry and Open answer the message waiting there"}
+    },
+    {
       "name": "mail.filed",
       "kind": "event",
       "area": "mail",

@@ -262,7 +262,33 @@ def file_in(folder, msg, tags):
                    input=msg.as_bytes(), check=True)
 
 
+def failure(e):
+    """A sending error's text, as the window and mail_send show it; None for an error that isn't sending's."""
+    if isinstance(e, subprocess.CalledProcessError):
+        return f"{e.cmd[0]} failed: {(e.stderr or '').strip() or e.returncode}"
+    if isinstance(e, ssl.SSLCertVerificationError):
+        return f"Not sent: the mail server's certificate is not valid ({e.verify_message})"
+    if isinstance(e, (smtplib.SMTPException, OSError)):
+        return f"Sending failed: {e}"
+    return None
+
+
 def send(f):
+    """Sends and files the message; a failure is mail.send.failed on the signal bus (#3799) and raised on, so the
+    window (main) and mail_send (drafts.py) each say it their own way. Once the server has taken it, an error filing
+    the Sent copy is no failure to send: it went."""
+    gone = []
+    try:
+        return sending(f, gone)
+    except Exception as e:
+        error = None if gone else failure(e)
+        if error:
+            import signal_emit
+            signal_emit.send_failed(f, f.get("account") or next(iter(accounts()), ""), error)
+        raise
+
+
+def sending(f, gone):
     acc = account(f.get("account"))
     msg = build(acc, f)
     rcpts = recipients.addresses([f.get("to", ""), f.get("cc", "")])
@@ -281,6 +307,7 @@ def send(f):
     with server:
         server.login(acc.get("user", acc["address"]), password)
         server.send_message(msg, to_addrs=rcpts)
+        gone.append(True)
     file_in(acc["sent"], msg, ["+sent"])
     drop(f.get("draft_id"))
     sent_id = msg["Message-ID"].strip("<>")
@@ -438,16 +465,12 @@ def main():
             result = draft(json.loads(args[0]))
         else:
             result = {"error": "Unknown command " + cmd}
-    except subprocess.CalledProcessError as e:
-        result = {"error": f"{e.cmd[0]} failed: {(e.stderr or '').strip() or e.returncode}"}
     except StopIteration:
         result = {"error": "The message's file is missing: sync, then try again"}
     except subprocess.TimeoutExpired:
         result = {"error": "Claude took too long"}
-    except ssl.SSLCertVerificationError as e:
-        result = {"error": f"Not sent: the mail server's certificate is not valid ({e.verify_message})"}
-    except (smtplib.SMTPException, OSError) as e:
-        result = {"error": f"Sending failed: {e}"}
+    except (subprocess.CalledProcessError, smtplib.SMTPException, OSError) as e:
+        result = {"error": failure(e)}
     print(json.dumps(result))
 
 

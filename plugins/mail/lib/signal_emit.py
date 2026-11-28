@@ -6,7 +6,7 @@ watch` see of mail. The catalogue entries are in ../signals.json.
                             post-new hook, runs it first: before #3733's rules file mail away and notify.py tags it)
     signal_emit.py failed ACCOUNT < ERRORS    mail.sync.failed (nightmail's fetch, when mbsync fails: its stderr)
 
-mail.sent comes from compose.send through sent() below.
+mail.sent and mail.send.failed come from compose.send through sent() and send_failed() below.
 
 What "new" means is watch.py's: notmuch has no arrival time and lastmod changes with any tag, so a message is new when
 it changed since the last run (lastmod), is dated at most SLACK ago, isn't yours, a draft or in Spam or Trash, and
@@ -257,6 +257,17 @@ def sent(msg, account, msgid):
                            "subject": clean(msg.get("Subject", "")), "thread": thread[0] if thread else "",
                            "account": account, "id": msgid}, key=msgid)
     except (OSError, subprocess.CalledProcessError, ValueError):
+        pass
+
+
+def send_failed(f, account, error):
+    """mail.send.failed for a message that didn't go (compose.send, the window's or mail_send's): never in the way of
+    saying so. Mail's notification of it is its own (app/Outbox.qml, the catalogue's shown_by)."""
+    try:
+        send("mail.send.failed", {"to": clean(", ".join(filter(None, [f.get("to", ""), f.get("cc", "")]))),
+                                  "subject": clean(f.get("subject", "") or "(no subject)"), "account": clean(account),
+                                  "error": clean(error)})
+    except (OSError, ValueError, TypeError):
         pass
 
 

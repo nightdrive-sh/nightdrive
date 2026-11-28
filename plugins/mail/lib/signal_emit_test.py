@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mail's signals (#3756): `python3 plugins/mail/lib/signal_emit_test.py`. A throwaway notmuch database, and a datagram
 socket of the test's own in place of the bus's emit.sock: what counts as new mail and what doesn't, what a signal
-says, mail.sync.failed, and Access › Mail's blocked list for signals_recent (blocked.py signals)."""
+says, mail.sync.failed and mail.send.failed, and Access › Mail's blocked list for signals_recent (blocked.py signals)."""
 
 import email.utils
 import json
@@ -151,6 +151,37 @@ class NewMail(unittest.TestCase):
         # A domain is a whole one: bank.fin isn't bank.fi
         self.assertFalse(blocked.addressed({"from": "x@bank.fin"}, ["bank.fi"]))
         self.assertTrue(blocked.addressed({"from": "x@mail.bank.fi"}, ["@bank.fi"]))
+
+
+class SendFailed(unittest.TestCase):
+    """mail.send.failed (#3799): compose.send to a closed port says why on the bus, and raises on for the caller."""
+
+    def test_send_failed(self):
+        d = Path(tempfile.mkdtemp(prefix="nightmail-sf-", dir="/tmp"))   # a socket path is short
+        self.addCleanup(shutil.rmtree, d)
+        (d / ".config" / "nightmail").mkdir(parents=True)
+        (d / ".config" / "nightmail" / "account.conf").write_text(
+            "[account work]\naddress = me@x.y\nsmtp = 127.0.0.1:1\npassword-cmd = echo x\nsent = work/Sent\n"
+            "drafts = work/Drafts\n")
+        (d / "nightdrive").mkdir()
+        bus = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        bus.bind(str(d / "nightdrive" / "emit.sock"))
+        bus.setblocking(False)
+        self.addCleanup(bus.close)
+        import compose
+        # CONFIG is read as compose is imported: patched, or the test would send from the real account (it did once)
+        with mock.patch.dict(os.environ, {"HOME": str(d), "XDG_RUNTIME_DIR": str(d), "XDG_CONFIG_HOME": str(d / ".config")}), \
+                mock.patch.object(compose, "CONFIG", str(d / ".config" / "nightmail" / "account.conf")):
+            self.assertEqual(compose.account("work")["smtp"], "127.0.0.1:1")   # never a real server
+            with self.assertRaises(OSError) as e:
+                compose.send({"account": "work", "to": "Matti <matti@b.c>", "cc": "c@b.c", "body": "Hi"})
+        sig = json.loads(bus.recv(65536))
+        self.assertEqual((sig["t"], sig["src"]), ("mail.send.failed", "mail"))
+        self.assertEqual(sig["data"], {"to": "Matti <matti@b.c>, c@b.c", "subject": "(no subject)", "account": "work",
+                                       "error": compose.failure(e.exception)})
+        self.assertTrue(sig["data"]["error"].startswith("Sending failed: "))
+        # Access › Mail's blocked list hides it by its recipients, as it does mail.sent
+        self.assertEqual(blocked.signals([sig], ["b.c"]), [True])
 
 
 if __name__ == "__main__":
