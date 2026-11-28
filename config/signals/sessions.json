@@ -120,6 +120,24 @@
         "answer": "allow, all (Allow all), deny, timeout or gone (cancelled, the card closed)"
       },
       "source": "Nightdrive's MCP server (config/mcp/confirm.py, #3757)"
+    },
+    {
+      "name": "askclaude.answered",
+      "kind": "event",
+      "area": "nightdrive",
+      "summary": "An Ask Claude turn ended (⌘⌥Space, ⌘⌥Enter, a dictated question): how it ended, never the question or the answer.",
+      "data": {
+        "id": "the conversation's id (ask-claude list)",
+        "via": "toast (Ask Claude's window) or notification (asked in the background)",
+        "name": "the conversation's name, when it has one",
+        "status": "done, error, timeout or cancelled",
+        "chars": "the answer's length (0 unless done)"
+      },
+      "examples": [
+        "when Claude has answered",
+        "if Ask Claude fails"
+      ],
+      "source": "Ask Claude's turn (config/hypr/scripts/ask-claude.d/run.sh, #3774)"
     }
   ]
 }
