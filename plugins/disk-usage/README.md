@@ -41,6 +41,8 @@ What takes up the space on your disk, folder by folder, biggest first: a bar sho
 | `disk-usage install`, `uninstall` | Disk Usage among your apps, or out of them |
 | `disk-usage restart`, `quit`, `log` | After a change to Disk Usage, and its QML errors |
 
+A Clean up that freed space sends `disk.cleaned` on the signal bus (`freed`, `kinds`; [docs/signals.md](../../docs/signals.md)).
+
 ## Claude
 
 Claude can tell how full your disks are, what takes the space in a folder and what Clean up could free
