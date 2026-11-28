@@ -16,7 +16,9 @@ FloatingWindow {
     id: win
     required property var manager        // shell.qml: the windows, the cut they share, the one IPC goes to
     required property int key            // this window's in manager.windows
-    property string startPath: ""         // where it opens (home when empty), and the file picked there
+    property string startPath: ""         // where it opens, and the file picked there
+    // Opened without a folder (Hyper F, the Launcher, ⌘N from the trash): the sidebar's first one, once Places has read it
+    property bool startFirst: false
     property string startSelect: ""
     property bool startOpen: false        // and opened as ⏎ would (`files open-file`, no-app's: says no app opens it)
     property bool startExtract: false     // or unpacked beside itself (`files extract`: an archive from another app)
@@ -31,6 +33,16 @@ FloatingWindow {
         if (startPath) enter(startPath, startSelect)
         if (startOpen && startSelect) launch.open(startSelect)
         if (startExtract && startSelect) ops.extract(startSelect)
+    }
+    // The first read of the sidebar settles where a window opened without a folder starts; a read that failed falls to home
+    Connections {
+        target: places
+        enabled: win.startFirst
+        function onRead() {
+            // enter() first: startFirst false would set path's binding to home, and so to "a folder came first"
+            if (!win.path && !win.trashShown) win.enter(places.firstFolder(), "")
+            win.startFirst = false
+        }
     }
     function openFile(p) { launch.open(p) }
     function extractFile(p) { ops.extract(p) }
@@ -83,7 +95,8 @@ FloatingWindow {
     readonly property int headerPad: 12
 
     // Where the window is: a folder, or the trash (its own rows, from cli.py trash-list)
-    property string path: home
+    // Empty until the first folder is known, when startFirst: home shown first would flash by (#3819)
+    property string path: startFirst ? "" : home
     property bool trashShown: false
     property var trashRows: []
     property var history: []             // folders before this one, for ⌥← (⌃⌘←)
@@ -123,7 +136,8 @@ FloatingWindow {
     function go(p, select) {
         if (!p) return
         if (!trashShown && p === path) { if (select) pick(select); return }
-        history = history.concat([trashShown ? "" : path]).slice(-100)
+        // No path yet (startFirst, a folder from IPC came first) is no step back: "" there is the trash
+        if (trashShown || path) history = history.concat([trashShown ? "" : path]).slice(-100)
         future = []
         enter(p, select)
     }

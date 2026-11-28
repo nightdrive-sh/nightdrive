@@ -72,6 +72,7 @@ ShellRoot {
             manager: shell
             key: modelData.id
             startPath: modelData.path
+            startFirst: !modelData.path && !modelData.select
             startSelect: modelData.select
             startOpen: modelData.launch || false
             startExtract: modelData.unpack || false
@@ -80,7 +81,7 @@ ShellRoot {
 
     IpcHandler {
         target: "files"
-        // A new window, home or the folder given (`files`, `files DIR` while Files runs)
+        // A new window, the sidebar's first folder or the folder given (`files`, `files DIR` while Files runs)
         function newWindow(path: string): void { shell.open(path, "") }
         // A new window on the folder a file is in, the file picked (`files show FILE`, FileManager1's ShowItems)
         function newWindowShowing(path: string): void { shell.open(Format.parent(path), path) }

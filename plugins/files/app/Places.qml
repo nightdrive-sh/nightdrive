@@ -22,11 +22,18 @@ QtObject {
     }
     readonly property var entries: pinnedRows.concat(bookmarkRows, otherRows)
     function bookmarked(path) { return data.bookmarks.some(b => b.path === path) }
+    // Where a window opened without a folder starts (#3819): the sidebar's first folder in the user's order, one that is
+    // there (a network drive away, a folder deleted: the next); home when none is
+    function firstFolder() {
+        const f = data.pinned.concat(data.bookmarks).find(p => p.path && !p.missing)
+        return f ? f.path : app.home
+    }
+    signal read()
 
     readonly property Process reader: Process {
         command: ["python3", root.app.helper, "places"]
         stdout: StdioCollector {
-            onStreamFinished: { try { root.data = JSON.parse(text) } catch (e) { console.warn("places: " + e) } }
+            onStreamFinished: { try { root.data = JSON.parse(text) } catch (e) { console.warn("places: " + e) }; root.read() }
         }
     }
     function refresh() { if (!reader.running) reader.running = true }
