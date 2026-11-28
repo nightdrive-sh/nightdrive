@@ -158,6 +158,7 @@ Usage: calendar [command]
                  a timed event without a reminder of its own gets one MINUTES before (0, 5, 10, 15, 30, 60)
   reminders join on|off
                  a notification with Join a minute before an event with a meeting link (on by default)
+  snooze KEY     a reminder back in 5 minutes (its Snooze; KEY from its calendar.reminder signal)
   remind         notify the reminders whose time has come (the timer runs it every minute)
   sync [NAME…]   sync every account's calendars (or these: an account, or a calendar as ACCOUNT/ID) now
                  (--force-delete first: a calendar emptied here empties the server's too)
@@ -185,6 +186,8 @@ case ${1:-open} in
     (($# >= 3)) || { echo "Usage: calendar open-event CALENDAR UID [DAY]" >&2; exit 2; }
     open_ready; ipc showEvent "$2" "$3" "${4:-}" ;;
   remind)    exec python3 "$LIB/remind.py" check ;;
+  snooze)    (($# == 2)) || { echo "Usage: calendar snooze KEY" >&2; exit 2; }
+             exec python3 "$LIB/notice.py" snooze "$2" ;;   # a reminder's Snooze on the bus's notification
   reminders)
     python3 "$LIB/remind.py" "${@:2}"; status=$?
     # on, off and default change what the window's Settings show

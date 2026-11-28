@@ -89,3 +89,18 @@ def moment(a, now):
     data = event(a.get("title"), a["day"] if a.get("all_day") else short(a["start"]), short(end),
                  a.get("calendar_name"), a.get("calendar"), a.get("uid"), all_day=bool(a.get("all_day")), **extra)
     return send(topic, data, key=a.get("uid"))
+
+
+def reminder(data):
+    """A reminder's notification, as calendar.reminder (notice.data): the bus shows it from the catalogue's template"""
+    return send("calendar.reminder", data, key=data.get("uid"))
+
+
+def muted(topic):
+    """Whether the user muted TOPIC's default notification (`nightdrive rules mute default:TOPIC`): Nightdrive's
+    rules_defaults.muted, read here so Calendar needs nothing of Nightdrive's"""
+    try:
+        with open(os.path.expanduser("~/.local/state/nightdrive/rules-defaults.json"), encoding="utf-8") as f:
+            return "default:" + topic in json.load(f).get("muted", [])
+    except (OSError, ValueError, AttributeError, TypeError):
+        return False

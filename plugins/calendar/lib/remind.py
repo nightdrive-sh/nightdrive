@@ -192,11 +192,20 @@ def check(now=None):
         return
     joins = [a for a in due if a.get("kind") == "join"]
     rest = [a for a in due if a.get("kind") != "join"]
+    # Each as calendar.reminder: the bus shows its notification (the catalogue's default rule, #3777), one by one
+    # when no more than ONE_BY_ONE came (batch). With no bus to take them, they are shown here, as before
+    import notice   # here: it imports this file
+    told = [signal_emit.reminder(notice.data(a, len(rest) if a in rest else 1, now))
+            for a in (rest + joins)[:signal_emit.EACH_MAX]]
+    on_bus = all(told)
     if len(rest) > ONE_BY_ONE:
-        spawn(["many", json.dumps(rest, ensure_ascii=False)])
+        # Many at once are no signal of their own: shown here, unless calendar.reminder's notification is muted
+        if not (on_bus and signal_emit.muted("calendar.reminder")):
+            spawn(["many", json.dumps(rest, ensure_ascii=False)])
         rest = []
-    for a in rest + joins:
-        spawn(["one", json.dumps(a, ensure_ascii=False)])
+    if not on_bus:
+        for a in rest + joins:
+            spawn(["one", json.dumps(a, ensure_ascii=False)])
 
 
 def upcoming(days, now=None):

@@ -21,6 +21,36 @@
       "source": "Calendar's minute timer, calendar remind (lib/remind.py, lib/signal_emit.py, #3770)"
     },
     {
+      "name": "calendar.reminder",
+      "kind": "event",
+      "area": "calendar",
+      "key": "uid",
+      "summary": "Calendar's reminder notification for an event: its reminder's time, a snoozed one back, or the Join one a minute before a meeting. Only with the reminders' notifications on (calendar.event.starting comes either way). More than 3 at once come as one notification of Calendar's own.",
+      "data": {
+        "title": "the event's title",
+        "text": "the notification's text: when it starts, and where",
+        "calendar": "the calendar's name",
+        "calendar_id": "the calendar's id, for calendar_events",
+        "uid": "the event's uid",
+        "day": "the day of this time of it (YYYY-MM-DD)",
+        "start": "when it starts (ISO time)",
+        "kind": "reminder, or join for the one a minute before a meeting",
+        "meeting": "the meeting's web address, \"\" without one",
+        "snooze": "true when it has Snooze (not the join one)",
+        "key": "the reminder's own key, for calendar snooze",
+        "tag": "the notification's stack tag: a snoozed reminder back takes its row's place",
+        "batch": "how many reminders came at once"
+      },
+      "examples": ["when a meeting's reminder comes, alarm me instead", "make the reminders before the dentist louder"],
+      "source": "Calendar's minute timer, calendar remind (lib/remind.py, lib/notice.py, #3777)",
+      "notify": {"title": "{title}", "body": "{text}", "app": "Calendar", "icon": "lucide:calendar", "tag": "calendar-{tag}",
+                 "when": [{"field": "batch", "op": "le", "value": 3}],
+                 "actions": [{"label": "Open", "run": ["calendar", "open-event", "{calendar_id}", "{uid}", "{day}"], "click": true},
+                             {"label": "Join", "run": ["xdg-open", "{meeting}"], "if": "meeting"},
+                             {"label": "Open", "run": ["calendar", "open-event", "{calendar_id}", "{uid}", "{day}"]},
+                             {"label": "Snooze", "run": ["calendar", "snooze", "{key}"], "if": "snooze"}]}
+    },
+    {
       "name": "calendar.event.started",
       "kind": "event",
       "area": "calendar",
