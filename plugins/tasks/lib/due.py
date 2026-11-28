@@ -8,6 +8,10 @@ come gets a notification with Done and Later, once for each due time it has (Lat
 A task due on a day without a time comes at when.MORNING. Many at once (a computer that was off) come as one
 notification that opens the window, not a wall of them. Each notification waits in a unit of its own (spawn): the
 timer's service ends at once, and would take a child of its own with it.
+
+On Nightdrive's signal bus (#3777) each is a task.due signal, and the bus shows its notification: the catalogue's
+default rule (../signals.json), the same one with the same buttons, which the user can mute or replace. Here only
+when the bus didn't take them, or many came at once (that one follows the mute of default:task.due).
 """
 
 import json
@@ -53,16 +57,23 @@ def check():
             alive[uid] = key
     # Only the tasks still due are remembered: one done or moved on is notified again if it comes due again
     store.write(SEEN, json.dumps(alive))
-    for lst, task in due:
-        signal_emit.due(cli.row(lst, task, now))
+    # Each as task.due: the bus shows its notification (the catalogue's default rule, #3777), one by one when no
+    # more than ONE_BY_ONE came. With no bus to take them, the notifications are shown here, as before
+    told = [signal_emit.due(cli.row(lst, task, now), len(due)) for lst, task in due]
     due = [task for _, task in due]
+    on_bus = bool(due) and all(told)
     if len(due) > ONE_BY_ONE:
-        titles = [t.get("SUMMARY") for t in due]
-        body = "\n".join(titles[:5]) + (f"\n…and {len(titles) - 5} more" if len(titles) > 5 else "")
-        spawn(["many", f"{len(due)} tasks are due", body])
-    else:
+        # Many at once are no signal of their own: shown here, unless task.due's notification is muted
+        if not (on_bus and signal_emit.muted("task.due")):
+            spawn(["many", f"{len(due)} tasks are due", many_body(due)])
+    elif not on_bus:
         for task in due:
             spawn(["notice", task.get("UID")])
+
+
+def many_body(due):
+    titles = [t.get("SUMMARY") for t in due]
+    return "\n".join(titles[:5]) + (f"\n…and {len(titles) - 5} more" if len(titles) > 5 else "")
 
 
 def spawn(args):

@@ -59,5 +59,48 @@ class Spawn(unittest.TestCase):
         popen.assert_not_called()
 
 
+class FakeTask:
+    def __init__(self, uid):
+        self.uid = uid
+
+    def get(self, k):
+        return {"UID": self.uid, "SUMMARY": "Task " + self.uid}.get(k, "")
+
+    def time(self, k):
+        return due.datetime(2026, 1, 1, 9, 0) if k == "DUE" else None
+
+
+class OnTheBus(unittest.TestCase):
+    """With the bus taking task.due, its default rule shows the notification (#3777): Tasks shows only many at once,
+    and that not when the user muted default:task.due. With no bus, Tasks shows them itself, as before."""
+
+    def check(self, n, bus=True, muted=False):
+        tasks = [({"name": "L"}, None, FakeTask(f"u{i}")) for i in range(n)]
+        row = lambda lst, t, now: {"id": t.uid, "title": t.get("SUMMARY"), "note": "Note\nmore", "list": "L",
+                                   "due": "2026-01-01T09:00", "due_label": "Today 9:00"}
+        with mock.patch.object(due.store, "load", return_value=tasks), mock.patch.object(due.store, "write"), \
+                mock.patch.object(due, "read_seen", return_value={}), mock.patch.object(due.cli, "row", row), \
+                mock.patch.object(due.cli, "is_done", return_value=False), \
+                mock.patch.object(due.signal_emit, "send", return_value=bus) as send, \
+                mock.patch.object(due.signal_emit, "muted", return_value=muted), \
+                mock.patch.object(due, "spawn") as spawn:
+            due.check()
+        return send, [c.args[0][0] for c in spawn.call_args_list]
+
+    def test_few_are_the_bus_own(self):
+        send, spawned = self.check(2)
+        self.assertEqual(spawned, [])
+        data = send.call_args.args[1]
+        self.assertEqual((data["text"], data["batch"]), ("Today 9:00\nNote", 2))
+
+    def test_many_shown_here_unless_muted(self):
+        self.assertEqual(self.check(4)[1], ["many"])
+        self.assertEqual(self.check(4, muted=True)[1], [])
+
+    def test_no_bus(self):
+        self.assertEqual(self.check(2, bus=False)[1], ["notice", "notice"])
+        self.assertEqual(self.check(4, bus=False, muted=True)[1], ["many"])
+
+
 if __name__ == "__main__":
     unittest.main()

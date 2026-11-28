@@ -58,6 +58,20 @@ def change(topic, r):
     return send(topic, data_of(r, by()), key=r["id"])
 
 
-def due(r):
-    """A task whose time has come (due.check), once per due time as its notification"""
-    return send("task.due", data_of(r), key=r["id"])
+def due(r, batch=1):
+    """A task whose time has come (due.check), once per due time. Its notification is the catalogue's default rule
+    (../signals.json, #3777): text is its body (when it was due, the note's first line), batch how many came due in
+    the same minute (more than due.ONE_BY_ONE come as one notification, due.py's own)."""
+    note = (r.get("note") or "").split("\n")[0][:FIELD_MAX]
+    text = "\n".join(x for x in [r.get("due_label") or "", note] if x)
+    return send("task.due", {**data_of(r), "text": text, "batch": batch}, key=r["id"])
+
+
+def muted(topic):
+    """Whether the user muted TOPIC's default notification (`nightdrive rules mute default:TOPIC`): Nightdrive's
+    rules_defaults.muted, read here so Tasks needs nothing of Nightdrive's"""
+    try:
+        with open(os.path.expanduser("~/.local/state/nightdrive/rules-defaults.json"), encoding="utf-8") as f:
+            return "default:" + topic in json.load(f).get("muted", [])
+    except (OSError, ValueError, AttributeError, TypeError):
+        return False

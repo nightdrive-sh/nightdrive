@@ -26,10 +26,17 @@
         "id": "the task's id",
         "title": "the task's title",
         "list": "the list it is in",
-        "due": "the time it was due"
+        "due": "the time it was due",
+        "text": "the notification's text: when it was due, and the first line of its note",
+        "batch": "how many tasks came due in the same minute: more than 3 come as one notification of Tasks' own"
       },
       "examples": ["when a task in the Home list comes due, turn on the hall light", "alarm me when the invoice task is due"],
-      "source": "Tasks' minute timer, tasks due (lib/due.py, #3770)"
+      "source": "Tasks' minute timer, tasks due (lib/due.py, #3770)",
+      "notify": {"title": "{title}", "body": "{text}", "app": "Tasks", "icon": "lucide:list-checks", "tag": "tasks-{id}",
+                 "when": [{"field": "batch", "op": "le", "value": 3}],
+                 "actions": [{"label": "Open", "run": ["tasks", "open"], "click": true},
+                             {"label": "Done", "run": ["tasks", "done", "{id}"]},
+                             {"label": "Later", "run": ["tasks", "snooze", "{id}"]}]}
     },
     {
       "name": "task.done",
