@@ -23,6 +23,8 @@ or works again (`unit.failed`, `unit.recovered`), a disk is almost full (`disk.l
 notification), a backup done or failed, a Nightdrive update waiting or installed, and software or a plugin installed
 or removed through `nightdrive software` and `nightdrive plugins`.
 
+The desktop tells how it is set, too: the keyboard layout in use (`keyboard.layout`).
+
 ```sh
 nightdrive signals watch                 # every signal from now on, as it comes (Ctrl+C stops)
 nightdrive signals watch 'mail.*'        # only these: a * stands for a word, the last one for the rest

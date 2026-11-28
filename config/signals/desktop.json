@@ -1,0 +1,18 @@
+{
+  "signals": [
+    {
+      "name": "keyboard.layout",
+      "kind": "state",
+      "area": "nightdrive",
+      "summary": "The keyboard layout in use, as Hyprland names it. Changes when you switch layouts; known from the start too.",
+      "data": {
+        "layout": "the layout's name (Finnish (Macintosh, ajatusviivat), English (US))"
+      },
+      "examples": [
+        "when I switch to the English layout",
+        "if the layout changes"
+      ],
+      "source": "the Hyprland sensor (config/signals/sensors/hypr_keyboard.py, #3774): activelayout"
+    }
+  ]
+}
