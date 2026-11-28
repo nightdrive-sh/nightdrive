@@ -674,6 +674,26 @@
       "area": "mail"
     },
     {
+      "name": "mail_folder_rename",
+      "title": "Rename a mail folder",
+      "description": "Rename one of the user's own folders in Nightdrive Mail (mail_folders): on the server too, with its mail, and its sorting rules follow the new name. The user can undo it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "account": {"type": "string", "title": "Account", "description": "The account's id, from mail_accounts"},
+          "name": {"type": "string", "title": "Folder", "description": "The folder's name now, from mail_folders"},
+          "to": {"type": "string", "title": "New name", "maxLength": 60, "description": "Its new name; not one of Mail's own"}
+        },
+        "required": ["account", "name", "to"],
+        "additionalProperties": false
+      },
+      "command": ["nightmail", "folders", "rename", "{account}", "{name}", "{to}"],
+      "class": "change",
+      "undo": ["nightmail", "folders", "rename", "{account}", "{folder}", "{was}"],
+      "notice": "Renamed in Mail: {was} → {folder}",
+      "area": "mail"
+    },
+    {
       "name": "mail_folder_delete",
       "title": "Delete a mail folder",
       "description": "Delete one of the user's own folders in Nightdrive Mail (mail_folders): its mail goes back to the inbox (unannounced), its sorting rules end, and the folder is deleted here, on the server and in isyncrc. It can't be undone. The user allows it on Nightdrive's card. Delete only when the user asked to.",

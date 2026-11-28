@@ -109,7 +109,11 @@ ShellRoot {
             const i = folders.findIndex(f => f.dir === folderDir)
             if (i !== folder) folder = Math.max(0, i)
         }
-        Sorting { id: sorting }
+        Sorting {
+            id: sorting
+            // The folder on show keeps showing under its new name (onFoldersChanged finds it by folderDir)
+            onRenamed: (acc, was, now) => { if (acc === win.account.id && win.folderDir === was) win.folderDir = now }
+        }
         readonly property QtObject sorter: sorting
         readonly property int arrowStep: 80     // px an arrow key scrolls the message
         readonly property int headerHeight: 22  // the folders' title line and the list's search line
@@ -551,7 +555,7 @@ ShellRoot {
                                      ["⏎", "Continue a draft (in Drafts)"], ["⌘⇧C", "Claude writes the reply"], ["⌘⇧C", "…from the selected text"],
                                      ["⌘⇧A", "Attach files"], ["⌘V", "Paste: copied files are attached"],
                                      ["Ctrl ⏎", "Send"], ["⌘S", "Save in Drafts"], ["Esc", "Close (Esc Esc: throw away)"]] },
-            { title: "Folders", keys: [["Ctrl ↑ ↓", "Previous, next"], ["1 – 9", "Go to a folder"], ["↑ ↓", "In the folders: previous, next"], ["Tab ⇧Tab", "To the folders, and back"], ["Ctrl Tab  Ctrl ⇧Tab", "Next, previous account"], ["⌘⇧⌫", "Empty Trash (in Spam: Spam)"], ["⌫", "In the folders: delete your own folder"], ["⌘B", "Hide or show"], ["⌘,", "Settings"]] }
+            { title: "Folders", keys: [["Ctrl ↑ ↓", "Previous, next"], ["1 – 9", "Go to a folder"], ["↑ ↓", "In the folders: previous, next"], ["Tab ⇧Tab", "To the folders, and back"], ["Ctrl Tab  Ctrl ⇧Tab", "Next, previous account"], ["⌘⇧⌫", "Empty Trash (in Spam: Spam)"], ["⌫", "In the folders: delete your own folder"], ["F2", "In the folders: rename your own folder"], ["⌘B", "Hide or show"], ["⌘,", "Settings"]] }
         ]
 
         KeySheet { id: sheet; c: win.look; groups: win.keyHelp }

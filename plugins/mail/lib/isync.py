@@ -4,7 +4,7 @@
 
 An account whose channel takes every folder (`Patterns *`, `Create Both`: Runbox, Fastmail) needs nothing: mbsync
 makes the new folder on the server and moves its mail there. Elsewhere Mail appends a channel after a marked comment,
-and takes away only what it added, when the folder is deleted. The rest of the file is yours and stays as it is.
+and takes away only what it added, when the folder is deleted, or makes it again for the folder's new name. The rest of the file is yours and stays as it is.
 """
 
 import os
@@ -134,3 +134,30 @@ def remove(maildir, box, path=PATH):
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines[:start] + lines[end:]))
     return True
+
+
+def marked(maildir, box, path=PATH):
+    """True if the folder's channel is one ensure() added."""
+    head = f"{MARK}{maildir}/{box} "
+    try:
+        with open(path, encoding="utf-8") as f:
+            return any(line.startswith(head) for line in f)
+    except OSError:
+        return False
+
+
+def check_rename(maildir, box, path=PATH, root=None):
+    """ValueError if a channel of your own in isyncrc syncs the folder: Mail changes only what it added, and the
+    channel would bring the old name back."""
+    channel = channel_for(maildir, box, path, root) if os.path.exists(path) else None
+    if channel and ":" not in channel and not marked(maildir, box, path):
+        raise ValueError(f"isyncrc's channel {channel} syncs {box}: rename it there")
+
+
+def rename(maildir, old, new, path=PATH, root=None):
+    """The channel ensure() added for the folder, made again for its new name (None where it had none: Patterns *
+    takes the new name as it took the old). The new channel's name."""
+    if not marked(maildir, old, path):
+        return None
+    remove(maildir, old, path)
+    return ensure(maildir, new, path, root)

@@ -129,6 +129,18 @@ def remove_where(test):
     return gone
 
 
+def rename_folder(account, old, new):
+    """The folder's rules follow its new name, each kept where it was in the list. How many there were."""
+    rules = load()
+    n = 0
+    for r in rules:
+        if r["account"] == account and r["folder"] == old:
+            r["folder"], n = new, n + 1
+    if n:
+        save(rules)
+    return n
+
+
 def restore(added, removed):
     """Takes back a change: the rules it added go, the ones it removed come back."""
     keys = [(r["account"], kind_of(r), r[kind_of(r)]) for r in added + removed]

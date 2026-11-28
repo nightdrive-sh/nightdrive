@@ -92,6 +92,23 @@ class Channels(unittest.TestCase):
         self.assertEqual(self.rc.read_text(), before)
         self.assertFalse(isync.remove("work", "Big Offers", str(self.rc)))
 
+    def test_rename(self):
+        before = self.rc.read_text()
+        isync.ensure("work", "Offers", str(self.rc), self.root)
+        isync.check_rename("work", "Offers", str(self.rc), self.root)
+        self.assertEqual(isync.rename("work", "Offers", "Big Deals", str(self.rc), self.root), "gmail-big-deals")
+        text = self.rc.read_text()
+        self.assertNotIn("Offers", text)
+        self.assertIn('Far ":gmail-remote:Big Deals"', text)
+        self.assertTrue(isync.remove("work", "Big Deals", str(self.rc)))
+        self.assertEqual(self.rc.read_text(), before)
+        # Patterns * takes the new name by itself
+        self.assertIsNone(isync.rename("home", "Offers", "Deals", str(self.rc), self.root))
+        self.assertEqual(self.rc.read_text(), before)
+        # A channel of your own isn't Mail's to change
+        with self.assertRaises(ValueError):
+            isync.check_rename("work", "Trash", str(self.rc), self.root)
+
     def test_no_isyncrc(self):
         self.rc.unlink()
         self.assertIsNone(isync.channel_for("home", "Offers", str(self.rc), self.root))

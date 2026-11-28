@@ -2,7 +2,7 @@ import QtQuick
 import qs.kit
 
 // Your own folders' menus and questions (#3733): a thread's menu (a right click on a row) and m's, a folder's menu
-// (a right click on one of yours), and the name of a new folder. Moving into one of your folders sorts the sender
+// (a right click on one of yours), the name of a new folder and a new name for one (#3791). Moving into one of your folders sorts the sender
 // there from now on, as a drag does (Actions.sortInto); there is no "always move" of its own. Apart from Actions.qml,
 // which does the moving, and shell.qml, which holds the menu and the prompt (menu, prompt).
 QtObject {
@@ -62,7 +62,8 @@ QtObject {
         if (!f || !f.own) return
         menu.title = f.name
         menu.hint = ""
-        menu.open(anchor, [{ text: "Delete folder…", run: () => askDelete(i) },
+        menu.open(anchor, [{ text: "Rename…", run: () => askRename(i) },
+                           { text: "Delete folder…", run: () => askDelete(i) },
                            { text: "New folder…", run: () => newFolder() }])
     }
     function askDelete(i) {
@@ -85,6 +86,21 @@ QtObject {
                     })
                 }
             }
+        })
+    }
+
+    // A new name for one of your folders (a double click on it, or its menu): on the server too, and its rules follow
+    function askRename(i) {
+        const f = win.folders[i], acc = win.account
+        if (!f || !f.own) return
+        prompt.ask("Rename " + f.name + " (" + acc.address + ")", f.name, name => {
+            if (!name || name === f.dir) return
+            win.say("Renaming " + f.name + "…", { sticky: true })
+            sorter.rename(acc.id, f.dir, name, r => {
+                if (r.error) { win.say(r.error, { danger: true }); return }
+                win.reload(true)
+                win.say("Renamed " + r.was + " to " + r.folder + (r.rules ? ": its rules follow" : ""))
+            })
         })
     }
 
