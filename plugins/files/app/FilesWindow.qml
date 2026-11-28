@@ -31,6 +31,9 @@ FloatingWindow {
     onClosed: { archive.leave(); manager.closed(win) }
     Component.onCompleted: {
         if (startPath) enter(startPath, startSelect)
+        // The sidebar's last read, and so its first folder, at once (Places' cache); the fresh read checks it (onRead)
+        places.loadCache()
+        if (startFirst && places.cached) { cachedFirst = places.firstFolder(); enter(cachedFirst, "") }
         if (startOpen && startSelect) launch.open(startSelect)
         if (startExtract && startSelect) ops.extract(startSelect)
     }
@@ -40,10 +43,13 @@ FloatingWindow {
         enabled: win.startFirst
         function onRead() {
             // enter() first: startFirst false would set path's binding to home, and so to "a folder came first"
-            if (!win.path && !win.trashShown) win.enter(places.firstFolder(), "")
+            // From the cache: another first folder now (the one before taken away) only while the window is still there
+            const first = places.firstFolder()
+            if (!win.trashShown && (!win.path || (win.path === win.cachedFirst && first !== win.path))) win.enter(first, "")
             win.startFirst = false
         }
     }
+    property string cachedFirst: ""      // the first folder the cache gave, while the window is still in it
     function openFile(p) { launch.open(p) }
     function extractFile(p) { ops.extract(p) }
 
