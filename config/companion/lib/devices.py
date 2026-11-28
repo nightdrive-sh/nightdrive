@@ -35,13 +35,18 @@ WHOIS_KEEP = 600        # seconds a tailnet address's node is kept before asking
 SRC = "companion"
 ACTIVE_FILE = os.path.join(RUNTIME, "nightdrive", "companion-devices.json")
 KNOWN_FILE = os.path.expanduser("~/.local/state/nightdrive/companion-known.json")
-EMIT = os.path.join(RUNTIME, "nightdrive", "emit.sock")
+# Only with XDG_RUNTIME_DIR, not access.RUNTIME's /run/user/UID: a test's bare environment must not reach the user's
+# bus (#3816); the server's unit always has it.
+EMIT = (os.path.join(os.environ["XDG_RUNTIME_DIR"], "nightdrive", "emit.sock")
+        if os.environ.get("XDG_RUNTIME_DIR") else None)
 
 
 def send(topic, kind, data, key):
     """One signal to the bus as a datagram; never waits, and with no bus nothing is sent and nothing fails."""
     msg = {"v": 1, "t": topic, "kind": kind, "id": uuid.uuid4().hex[:8], "ts": time.time(), "src": SRC,
            "data": data, "key": key}
+    if EMIT is None:
+        return
     s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     s.setblocking(False)
     try:

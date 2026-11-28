@@ -27,8 +27,12 @@ TOPIC_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_-")
 
 
 def runtime_dir():
-    """$XDG_RUNTIME_DIR/nightdrive (/run/user/UID/nightdrive): gone at logout, which suits a bus without history."""
-    base = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    """$XDG_RUNTIME_DIR/nightdrive: gone at logout, which suits a bus without history. Without XDG_RUNTIME_DIR there is
+    no bus (FileNotFoundError, which every client reads as "no bus"): the session and its units always have it, and a
+    test's bare environment must not reach the user's bus through /run/user/UID (#3816)."""
+    base = os.environ.get("XDG_RUNTIME_DIR")
+    if not base:
+        raise FileNotFoundError("no XDG_RUNTIME_DIR: no signal bus")
     return os.path.join(base, "nightdrive")
 
 

@@ -52,7 +52,9 @@ class Peers:
 
 def send(topic, data, kind="event"):
     """One datagram to the bus (wire.py's format); with no bus it is lost, nothing else."""
-    base = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    base = os.environ.get("XDG_RUNTIME_DIR")
+    if not base:   # a test's bare environment: never the user's bus through /run/user/UID (#3816)
+        return
     msg = {"t": topic, "kind": kind, "src": "net-watch", "ts": round(time.time(), 3), "data": data}
     with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
         try:

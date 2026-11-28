@@ -51,18 +51,23 @@ def notmuch(*args):
 
 
 def socket_path():
-    base = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
-    return os.path.join(base, "nightdrive", "emit.sock")
+    """The bus's emit socket, or None without XDG_RUNTIME_DIR: the session and its units always have it, a test's bare
+    environment doesn't, and must not reach the user's bus through /run/user/UID (#3816)"""
+    base = os.environ.get("XDG_RUNTIME_DIR")
+    return os.path.join(base, "nightdrive", "emit.sock") if base else None
 
 
 def send(topic, data, key=None):
     """One signal to the bus; False when it isn't running. The broker fills in what is missing (v, ts)."""
     msg = {"v": 1, "t": topic, "kind": "event", "id": uuid.uuid4().hex[:8], "ts": time.time(), "src": SRC,
            "data": data, **({"key": key} if key else {})}
+    path = socket_path()
+    if path is None:
+        return False
     s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     s.setblocking(False)
     try:
-        s.sendto(json.dumps(msg, ensure_ascii=False).encode(), socket_path())
+        s.sendto(json.dumps(msg, ensure_ascii=False).encode(), path)
         return True
     except OSError:
         return False

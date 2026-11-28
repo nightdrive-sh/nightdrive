@@ -6,6 +6,7 @@
   check.py --secrets          gitleaks over the whole history as well
   check.py --no-tests         without the unit tests
   check.py --tests-only       only the unit tests (tests.py says how they run)
+  check.py --test FILE…       only these test files, as the whole run has them: the way to run one by hand
   check.py --update-baseline  write the shellcheck findings there are now as the baseline
 
 Shellcheck runs at severity warning against a baseline (shellcheck-baseline.txt): the findings that were there when
@@ -133,7 +134,11 @@ def main():
     ap.add_argument("--update-baseline", action="store_true", help="accept the shellcheck findings there are now")
     ap.add_argument("--no-tests", action="store_true", help="leave out the unit tests")
     ap.add_argument("--tests-only", action="store_true", help="run only the unit tests")
+    ap.add_argument("--test", nargs="+", metavar="FILE", help="run only these *_test.py files")
     args = ap.parse_args()
+    if args.test:
+        only = [os.path.relpath(os.path.abspath(f), ROOT) for f in args.test]
+        return 1 if tests.run(ROOT, only=only) else 0
     if args.tests_only:
         return 1 if tests.run(ROOT) else 0
     if not shutil.which("shellcheck"):

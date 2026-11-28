@@ -419,7 +419,9 @@ def changed(what):
             "color": current(), "background": look().get("background", "")}
     if what == "font":
         data["font"] = font() or "JetBrains Mono"
-    run_dir = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    run_dir = os.environ.get("XDG_RUNTIME_DIR")
+    if not run_dir:   # a test's bare environment: never the user's bus through /run/user/UID (#3816)
+        return
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
             s.sendto(json.dumps({"t": "theme.changed", "kind": "event", "src": "theme", "data": data}).encode(),
