@@ -152,6 +152,10 @@ update() {
 
   echo "==> System update"
   as_root "System update" sudo dnf upgrade --refresh -y
+  # reboot.required on the signal bus (#3774), and a word here when a core package (the kernel, glibc…) came
+  if [[ $("$repo/config/hypr/scripts/reboot-required" --emit 2>/dev/null) == on ]]; then
+    echo "    restart the computer to use the new kernel and system libraries"
+  fi
 
   echo "==> Flatpak apps"
   flatpaks=$(grep -vE '^\s*(#|$)' "$repo/flatpaks.txt" 2>/dev/null)   # the core ones; optional apps are plugins

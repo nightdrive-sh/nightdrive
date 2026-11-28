@@ -20,11 +20,12 @@ Drives a drive mounted or failed. `nightdrive signals list` has them all, with t
 
 The system sends its own: a program crashed (`app.crashed`, with crash reports off too), a Nightdrive service failed
 or works again (`unit.failed`, `unit.recovered`), a disk is almost full (`disk.low`, checked every 10 minutes, with a
-notification), a backup done or failed, a Nightdrive update waiting or installed, and software or a plugin installed
-or removed through `nightdrive software` and `nightdrive plugins`.
+notification), a backup done or failed, a Nightdrive update waiting or installed, whether a restart is needed after one
+(`reboot.required`), and software or a plugin installed or removed through `nightdrive software` and `nightdrive plugins`.
 
 The desktop tells how it is set, too: the keyboard layout in use (`keyboard.layout`), a theme you change
-(`theme.changed`) and Night Light (`nightlight`). A dictation sends `dictation.done` with its length, never its words, and an Ask Claude turn\n`askclaude.answered` as it ends.
+(`theme.changed`) and Night Light (`nightlight`). A dictation sends `dictation.done` with its length, never its words,
+and an Ask Claude turn `askclaude.answered` as it ends.
 
 ```sh
 nightdrive signals watch                 # every signal from now on, as it comes (Ctrl+C stops)

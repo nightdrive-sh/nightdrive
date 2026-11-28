@@ -203,6 +203,21 @@
       "source": "nightdrive update (bin/nightdrive.d/update.sh, #3773)"
     },
     {
+      "name": "reboot.required",
+      "kind": "state",
+      "area": "software",
+      "summary": "Whether the computer needs a restart to use what nightdrive update installed: a new kernel, glibc, systemd, D-Bus, the firmware or OpenSSL since this boot. Checked after each update's system upgrade; a restart forgets it.",
+      "data": {
+        "on": "true when a restart is needed",
+        "packages": "the core packages installed since the boot"
+      },
+      "examples": [
+        "when the computer needs a restart after an update",
+        "remind me to restart when an update needs it"
+      ],
+      "source": "reboot-required, run by nightdrive update (config/hypr/scripts/reboot-required, bin/nightdrive.d/update.sh, #3774)"
+    },
+    {
       "name": "software.installed",
       "kind": "event",
       "area": "software",
