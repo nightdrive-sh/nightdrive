@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """A notification when a service keeps failing (#3313): `python3 config/hypr/scripts/unit_failed_test.py`. The rules
 (unit_failed.py) on their own, then `unit-failed UNIT` as its OnFailure= unit runs it, with journalctl, systemctl,
-nmcli, systemd-run and notify-send stubbed: a throwaway home, no notification shows and nothing of systemd's is asked."""
+nmcli and the signal bus stubbed: a throwaway home, no notification shows and nothing of systemd's is asked. The
+notification is unit.failed's default rule (#3778): a signal with notify true, and the catalogue's template for it."""
 
 import json
 import os
@@ -37,10 +38,6 @@ case "$*" in
   *"-p Description"*) echo "Test service" ;;
 esac""",
     "nmcli": "#!/bin/bash\necho \"${UF_NET:-full}\"",
-    # runs the notice here, as the unit of its own would
-    "systemd-run": "#!/bin/bash\nwhile [[ $1 == -* ]]; do [[ $1 == -- ]] && { shift; break; }; shift; done\nexec \"$@\"",
-    # keeps its arguments, then closes as if dismissed
-    "notify-send": "#!/bin/bash\nprintf '%s\\n' \"$@\" >> \"$UF_NOTIFIED\"\necho ---- >> \"$UF_NOTIFIED\"",
 }
 
 
@@ -101,14 +98,13 @@ class Command(unittest.TestCase):
             with open(path, "w") as f:
                 f.write(body)
             os.chmod(path, 0o755)
-        self.notified = os.path.join(self.tmp.name, "notified")
         # The signals go to a file, never to the desktop's own bus
         self.signals = os.path.join(self.tmp.name, "signals.log")
         stub = os.path.join(bindir, "signals-stub")
         with open(stub, "w") as f:
             f.write('#!/bin/bash\nprintf "%s\\n" "$2 $4" >> "$UF_SIGNALS"\n')
         os.chmod(stub, 0o755)
-        self.env = {"HOME": self.tmp.name, "PATH": bindir + ":/usr/bin:/bin", "UF_NOTIFIED": self.notified,
+        self.env = {"HOME": self.tmp.name, "PATH": bindir + ":/usr/bin:/bin",
                     "NIGHTDRIVE_SIGNALS": stub, "UF_SIGNALS": self.signals}
         self.state = os.path.join(self.tmp.name, ".local/state/nightdrive/unit-failed.json")
 
@@ -121,17 +117,9 @@ class Command(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         return p.stdout
 
-    def notices(self, wait=True):
-        """The notifications sent so far (each its notify-send argv). The notice runs detached: wait for it."""
-        end = time.time() + (10 if wait else 0.5)
-        while time.time() < end and not os.path.exists(self.notified):
-            time.sleep(0.05)
-        try:
-            with open(self.notified) as f:
-                text = f.read()
-        except OSError:
-            return []
-        return [n.strip("\n").split("\n") for n in text.split("----\n") if n.strip()]
+    def notices(self, wait=None):
+        """The notifications: the unit.failed signals sent with notify true (the default rule shows only those)."""
+        return [d for t, d in self.sent() if t == "unit.failed" and d["notify"]]
 
     def test_one_notice_for_a_unit_failing_every_minute(self):
         for _ in range(uf.FAILS - 1):
@@ -140,19 +128,35 @@ class Command(unittest.TestCase):
         self.assertIn("notified", self.run_cmd(UNIT))
         notes = self.notices()
         self.assertEqual(len(notes), 1)
-        argv = notes[0]
-        self.assertIn("Test service keeps failing", argv)
-        text = "\n".join(argv)
-        self.assertIn(f"Failed {uf.FAILS} times in a row", text)
-        self.assertIn("KeyError: default_reminder", text)   # its own last line, not systemd's
-        self.assertIn(f"journalctl --user -u {UNIT}", text)
-        self.assertIn("default=Show the log", argv)
+        n = notes[0]
+        self.assertEqual(n["summary"], "Test service keeps failing")
+        self.assertIn(f"Failed {uf.FAILS} times in a row", n["message"])
+        self.assertIn("KeyError: default_reminder", n["message"])   # its own last line, not systemd's
+        self.assertIn(f"journalctl --user -u {UNIT}", n["message"])
+        self.assertTrue(all(d["notify"] is False for t, d in self.sent()[:uf.FAILS - 1]))
+        self.assert_template(n)
         for _ in range(5):                                   # and none more today
             self.assertNotIn("notified", self.run_cmd(UNIT))
         time.sleep(0.3)
         self.assertEqual(len(self.notices()), 1)
         units = json.loads(self.run_cmd("list", "--json"))["units"]
         self.assertEqual([(u["unit"], u["count"]) for u in units], [(UNIT, uf.FAILS + 5)])
+
+    def assert_template(self, data):
+        """The catalogue's default rule shows it as unit-failed did itself: its texts, tag and Show the log."""
+        sys.path.insert(0, os.path.join(HERE, "../../signals"))
+        import actions, catalog, rules_defaults, rules_match
+        entries, _ = catalog.load()
+        rule = rules_defaults.rules(entries)["unit.failed"]
+        msg = {"t": "unit.failed", "data": data}
+        self.assertTrue(rules_match.matches(rule, msg, lambda *_: None))
+        self.assertFalse(rules_match.matches(rule, {"t": "unit.failed", "data": {**data, "notify": False}},
+                                             lambda *_: None))
+        a = actions.filled(rule["do"][0], msg)
+        self.assertEqual((a["title"], a["body"], a["app"], a["tag"]),
+                         (data["summary"], data["message"], "Nightdrive", f"unit-failed-{UNIT}"))
+        self.assertEqual(a["actions"][0]["label"], "Show the log")
+        self.assertEqual(a["actions"][0]["run"][-1], UNIT)
 
     def sent(self):
         try:

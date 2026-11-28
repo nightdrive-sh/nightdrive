@@ -139,7 +139,9 @@ class Engine:
             instead = instead or r.get("instead", False)
         default = self.defaults.get(msg["t"])
         # A template's "when" is its default rule's if: Tasks' one by one only when few came at once
-        if default is not None and not instead and rules_match.matches(default, msg, self.current):
+        # One with shown_by is its source's to show (rules_shown.py): Bluetooth's, the internet's, the battery's
+        if (default is not None and not instead and not default.get("shown_by")
+                and rules_match.matches(default, msg, self.current)):
             self.fire(default, msg)
         return fired
 

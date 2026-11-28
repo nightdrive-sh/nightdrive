@@ -78,17 +78,21 @@ Scope {
         const body = pct + " % left" + (mins > 0 ? ", about " + left : "") + ". "
             + (last ? "Plug in the charger now." : "Time to plug in the charger.")
         const summary = last ? "Battery almost empty" : "Battery low"
-        sound("battery-low")
-        if (!last) {   // waits for the answer in the background
-            Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/low-power", "offer", summary, body, String(pct)])
-            return
-        }
-        // Straight over D-Bus like hypr/scripts/screenshot: notify-send -i sets the picture, not the app's icon
-        Quickshell.execDetached(["gdbus", "call", "--session", "--dest", "org.freedesktop.Notifications",
-            "--object-path", "/org/freedesktop/Notifications", "--method", "org.freedesktop.Notifications.Notify",
-            "Battery", "0", "lucide:battery-warning", summary, body, "[]",
-            "{'urgency': <byte 2>, 'x-dunst-stack-tag': <'" + tag + "'>, 'value': <int32 " + pct + ">, 'suppress-sound': <true>}",
-            "int32 -1"])
+        const scripts = Quickshell.env("HOME") + "/.config/hypr/scripts/"
+        // At 10 % low-power offers Low Power Mode on it, waiting for the answer in the background
+        const cmd = !last ? [scripts + "low-power", "offer", summary, body, String(pct)]
+            // Straight over D-Bus like hypr/scripts/screenshot: notify-send -i sets the picture, not the app's icon
+            : ["gdbus", "call", "--session", "--dest", "org.freedesktop.Notifications",
+               "--object-path", "/org/freedesktop/Notifications", "--method", "org.freedesktop.Notifications.Notify",
+               "Battery", "0", "lucide:battery-warning", summary, body, "[]",
+               "{'urgency': <byte 2>, 'x-dunst-stack-tag': <'" + tag + "'>, 'value': <int32 " + pct + ">, 'suppress-sound': <true>}",
+               "int32 -1"]
+        // battery.low's default rule, shown here (shown_by: the charger takes it back, its button answers low-power):
+        // muted, or replaced by a rule of the user's, neither the card nor its sound comes (#3778)
+        const data = JSON.stringify({ percent: pct, level: last ? "critical" : "low" })
+        const chime = !Notifs.dnd && !Notifs.locked ? "1" : ""
+        Quickshell.execDetached(["bash", "-c", '"$1/signals" shows battery.low --json "$2" || exit 0; '
+            + '[ -n "$3" ] && { "$1/sounds" event battery-low & }; shift 3; exec "$@"', "_", scripts, data, chime].concat(cmd))
     }
 
     // Re-arms the warnings (and drops the kept windows) once the charger has held for `rearmMs`. On a Mac at low charge

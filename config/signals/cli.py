@@ -24,6 +24,9 @@ hypr/scripts/signals runs it: a module, so Python keeps it compiled (a script is
         the requests a rule holds now, each waiting for its card's Continue or Cancel (holds.py)
   signals decide ID go|cancel [--json]
         answers a held request as its card would: go (it happens) or cancel
+  signals shows TOPIC [--json DATA]
+        for a source that shows its own notification (a template's shown_by: Bluetooth, the internet, the battery):
+        exit 0 when it should, 1 when its default rule is muted or a rule of the user's replaces it (rules_shown.py)
 
 `-IS` and the emit path's few imports keep a sent signal ≤ 10 ms as a process (signals_perf_test.py); the other
 commands import what they like.
@@ -294,7 +297,17 @@ def main():
     p.add_argument("id")
     p.add_argument("answer", choices=("go", "cancel"))
     p.add_argument("--json", action="store_true")
+    p = sub.add_parser("shows", help="whether a source shows its own notification for TOPIC (exit 0) or not (1)")
+    p.add_argument("topic")
+    p.add_argument("--json", dest="data", default="{}", help="the signal's data, for the rules' if")
     a = ap.parse_args(argv)
+    if a.cmd == "shows":
+        import rules_shown
+        try:
+            data = json.loads(a.data)
+        except ValueError:
+            fail("signals shows: --json takes the data as a JSON object", 2)
+        sys.exit(0 if rules_shown.shows(a.topic, data if isinstance(data, dict) else {}) else 1)
     if a.cmd in ("held", "decide"):
         return held(a)
     pats = patterns_of(a.patterns)

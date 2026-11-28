@@ -61,7 +61,8 @@ def rule_of(entry):
         return None
     act = {"type": "notify", **{k: v for k, v in n.items() if k in actions.TYPES["notify"][1] | {"title"}}}
     return {"id": PREFIX + entry["name"], "on": entry["name"], "do": [act], "by": "default",
-            "label": entry.get("summary", entry["name"])[:120], "created": 0, **({"if": n["when"]} if n.get("when") else {})}
+            "label": entry.get("summary", entry["name"])[:120], "created": 0, **({"if": n["when"]} if n.get("when") else {}),
+            **({"shown_by": n["shown_by"]} if n.get("shown_by") else {})}
 
 
 def rules(entries, muted=None):
@@ -91,7 +92,7 @@ def fallback(topic, data, src="unknown", key=None):
     import catalog, shutil, subprocess
     entries, _ = catalog.load()
     r = rules(entries).get(topic)
-    if r is None:
+    if r is None or r.get("shown_by"):   # one a source shows itself (rules_shown.py) has no fallback here
         return False
     msg = {"t": topic, "kind": "event", "src": src, "data": data, **({"key": key} if key else {})}
     import rules_match

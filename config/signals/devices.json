@@ -59,7 +59,14 @@
       "examples": [
         "when my headphones connect"
       ],
-      "source": "the device sensor (config/signals/sensors/devices.py, #3758): BlueZ"
+      "source": "the device sensor (config/signals/sensors/devices.py, #3758): BlueZ",
+      "notify": {
+        "title": "{name}",
+        "body": "Connected",
+        "icon": "lucide:bluetooth",
+        "app": "Bluetooth",
+        "shown_by": "bt-notify (config/hypr/scripts/bt-notify): the battery joins it, its Disconnect button drops the device"
+      }
     },
     {
       "name": "bluetooth.disconnected",
@@ -74,7 +81,14 @@
       "examples": [
         "when my headphones disconnect"
       ],
-      "source": "the device sensor (config/signals/sensors/devices.py, #3758): BlueZ"
+      "source": "the device sensor (config/signals/sensors/devices.py, #3758): BlueZ",
+      "notify": {
+        "title": "{name}",
+        "body": "Disconnected",
+        "icon": "lucide:bluetooth",
+        "app": "Bluetooth",
+        "shown_by": "bt-notify (config/hypr/scripts/bt-notify)"
+      }
     },
     {
       "name": "usb.added",
@@ -150,7 +164,16 @@
       "examples": [
         "when the battery runs low"
       ],
-      "source": "the device sensor (config/signals/sensors/devices.py, #3758): UPower"
+      "source": "the device sensor (config/signals/sensors/devices.py, #3758): UPower",
+      "notify": {
+        "title": "Battery low",
+        "body": "{percent} % left. Time to plug in the charger.",
+        "icon": "lucide:battery-warning",
+        "urgency": "critical",
+        "app": "Battery",
+        "tag": "battery-low",
+        "shown_by": "the battery warning (config/quickshell/BatteryWatch.qml): the charger takes it back, its button turns on Low Power Mode"
+      }
     },
     {
       "name": "battery.full",

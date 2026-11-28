@@ -16,7 +16,14 @@
         "when an app crashes",
         "if Firefox crashes, tell me"
       ],
-      "source": "the journal's coredump messages (config/signals/sensors/journal.py, #3773)"
+      "source": "the journal's coredump messages (config/signals/sensors/journal.py, #3773)",
+      "notify": {
+        "title": "{name} crashed",
+        "body": "{exe} ({signal})",
+        "icon": "dialog-warning",
+        "app": "Crash reports",
+        "shown_by": "crash-report (config/hypr/scripts/crash-report), when crash reports are on: Ask Claude and Mute answer it"
+      }
     },
     {
       "name": "unit.failed",
@@ -26,14 +33,51 @@
       "data": {
         "unit": "the systemd user unit (nightdrive-mail-sync.service)",
         "description": "what it does, in words",
-        "streak": "failures in a row, this one included"
+        "streak": "failures in a row, this one included",
+        "notify": "true when this is the failure Nightdrive tells you of: it keeps failing (the notification's)",
+        "summary": "the notification's title, \"… keeps failing\" (only with notify)",
+        "message": "how often since when, its last error and the log's command (only with notify)"
       },
       "key": "unit",
       "examples": [
         "when a sync fails",
         "when the mail sync has failed three times in a row"
       ],
-      "source": "unit-failed, from each unit's OnFailure= (config/hypr/scripts/unit-failed, #3773)"
+      "source": "unit-failed, from each unit's OnFailure= (config/hypr/scripts/unit-failed, #3773)",
+      "notify": {
+        "title": "{summary}",
+        "body": "{message}",
+        "icon": "lucide:alert-triangle",
+        "app": "Nightdrive",
+        "tag": "unit-failed-{unit}",
+        "when": [
+          {
+            "field": "notify",
+            "op": "eq",
+            "value": true
+          }
+        ],
+        "actions": [
+          {
+            "label": "Show the log",
+            "click": true,
+            "run": [
+              "nightdrive",
+              "terminal",
+              "--class",
+              "floating-tui",
+              "--",
+              "journalctl",
+              "--user",
+              "-e",
+              "-n",
+              "500",
+              "-u",
+              "{unit}"
+            ]
+          }
+        ]
+      }
     },
     {
       "name": "unit.recovered",
@@ -112,12 +156,35 @@
       "summary": "New Nightdrive changes are waiting (the update check, every 6 h): once per new count, as its notification.",
       "data": {
         "commits": "changes waiting (system files that differ count too)",
-        "channel": "stable, dev or custom"
+        "channel": "stable, dev or custom",
+        "changes": "the same in words, \"3 new changes\""
       },
       "examples": [
         "when there is a Nightdrive update"
       ],
-      "source": "nightdrive update check (bin/nightdrive.d/repos.sh, #3773)"
+      "source": "nightdrive update check (bin/nightdrive.d/repos.sh, #3773)",
+      "notify": {
+        "title": "Nightdrive update",
+        "body": "{changes} waiting",
+        "icon": "lucide:download",
+        "app": "Nightdrive",
+        "tag": "update",
+        "actions": [
+          {
+            "label": "Update",
+            "run": [
+              "nightdrive",
+              "terminal",
+              "--class",
+              "floating-tui",
+              "--",
+              "bash",
+              "-c",
+              "nightdrive update; echo; read -rp 'Done. Press Enter to close…'"
+            ]
+          }
+        ]
+      }
     },
     {
       "name": "update.installed",

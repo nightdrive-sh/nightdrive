@@ -131,7 +131,11 @@ your phone while it waits.
 
 Nightdrive's own notifications about things that happen are rules too, the default ones: `rules list` shows them
 after yours, as `default:TOPIC`. `rules mute default:mail.new` turns one off (`unmute` back on), and a rule of your
-own with `--instead` replaces it, say with a louder one for one sender only.
+own with `--instead` replaces it, say with a louder one for one sender only. The desktop's are among them: Bluetooth
+(`bluetooth.connected`, `.disconnected`), the internet (`network.down`, `network.portal`), the battery (`battery.low`),
+a service that keeps failing (`unit.failed`), a sleep that failed (`sleep.failed`), a Nightdrive update
+(`update.available`) and, with crash reports on, a crash (`app.crashed`). What only answers something you just did (Copied, a setting that couldn't change) and a question
+waiting for your answer (Claude's permission requests, Bluetooth pairing) stay plain notifications.
 
 Every notification an app shows passes as `notification.received` (`app`, `summary` the title, `body` the text,
 `urgency`), so "when Slack mentions Nightdrive, alarm me" is `nightdrive rules add notification.received --if 'app eq
@@ -209,7 +213,9 @@ A plugin describes the signals it sends in `signals.json` beside its `mcp.json`,
 …, "icon": "lucide:check", "urgency": "normal", "actions": [{"label": "Open", "run": ["xdg-open", "{path}"]}]}` is the
 notification Nightdrive shows for it, as a default rule the user can mute or replace: send the signal with `signals
 emit … --or-notify` (or `rules_defaults.emit_or_notify` from Python) instead of calling `notify-send`, and with no
-bus running the same notification shows anyway. A field more private than its signal names its
+bus running the same notification shows anyway. A notification that lives on after it shows (taken back, updated, its
+button answering the source) names its source, `"shown_by": "my-watcher"`: the bus leaves it to the source, which shows
+its own only when `signals shows TOPIC [--json DATA]` exits 0 (not muted, not replaced). A field more private than its signal names its
 own area, `"title": {"desc": "the window's title", "area": "screen"}`, and Claude sees it only when that area may be
 read. `"key": "name"` names the field that tells instances apart (the bus fills the signal's key from it), and a
 state that changes fast says how often it may pass, `"coalesce_ms": 300`: its first value at once, then the latest

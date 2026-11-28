@@ -13,7 +13,9 @@ the latest once a period, never dropping the last; #3767), and "notify": {"title
 onto the bus (#3777): "app" is the name it shows under (Mail, not Nightdrive), "tag" its stack tag (the next one with
 the same tag takes its place), "desktop_entry" the app's .desktop entry; a button with "click": true is the click on
 the card rather than a button, one with "if": "field" shows only when that field is there and not empty or false; and
-"when": [{field, op, value}] (rules_match's conditions) says when it shows at all ("batch le 3").
+"when": [{field, op, value}] (rules_match's conditions) says when it shows at all ("batch le 3"). "shown_by": "…"
+names a source that shows the notification itself, as it lives on after it shows (Bluetooth's gains the battery, "No
+internet" is taken back): still a default rule to mute or replace, but the bus doesn't show it (rules_shown.py, #3778).
 name is a topic (wire.py), or a family ending in .* (user.*: scripts' own); kind event, state or request (and a
 request's name ends in .request); area the Access area that may read it (config/mcp/areas.py, "signals" for the
 desktop's own: power, devices, sessions, or a plugin's own id, as for its tools); data each field's meaning, as text, or {"desc": …, "area": …} for a field
@@ -30,7 +32,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 REPO = os.path.realpath(os.path.join(HERE, "../.."))
 EXTERNAL = os.path.expanduser("~/.local/share/nightdrive/plugins")
 KEYS = {"name", "kind", "area", "summary", "data", "examples", "source", "key", "coalesce_ms", "notify"}
-NOTIFY_KEYS = {"title", "body", "icon", "urgency", "actions", "app", "tag", "desktop_entry", "when"}
+NOTIFY_KEYS = {"title", "body", "icon", "urgency", "actions", "app", "tag", "desktop_entry", "when", "shown_by"}
 BUTTON_KEYS = {"label", "run", "click", "if"}
 MAX_BUTTONS = 4     # Mail's Reply, Reply with Claude, Archive and Delete; the click on the card isn't one
 MAX_COALESCE_MS = 60000
@@ -108,7 +110,7 @@ def notify_problems(n, kind, family):
     out = [f"notify: unknown key {k!r}" for k in sorted(set(n) - NOTIFY_KEYS)]
     if kind == "request" or family:
         out.append("notify: only for one event or state, not a request or a family")
-    for k in ("body", "icon", "app", "tag", "desktop_entry"):
+    for k in ("body", "icon", "app", "tag", "desktop_entry", "shown_by"):
         if k in n and not isinstance(n[k], str):
             out.append(f"notify: {k} is text")
     if n.get("urgency", "normal") not in ("low", "normal", "critical"):

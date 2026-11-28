@@ -66,6 +66,48 @@
       "source": "nightdrive power (config/hypr/scripts/power), the Power dialog and the launcher's Power, ⌘⌃L, the companion (#3753)"
     },
     {
+      "name": "sleep.failed",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The computer couldn't go to sleep: a driver refused to suspend, so it stays awake even with the lid closed. Once per run of failed tries.",
+      "data": {
+        "device": "the device that refused, as the kernel names it",
+        "error": "its error number",
+        "text": "what happened and what clears it, in words"
+      },
+      "examples": [
+        "when the laptop can't sleep"
+      ],
+      "source": "config/system/nightdrive-sleep, through hypr/scripts/sleep-failed (#2033, #3778)",
+      "notify": {
+        "title": "The computer can't sleep",
+        "body": "{text}",
+        "icon": "lucide:moon",
+        "urgency": "critical",
+        "app": "Nightdrive",
+        "tag": "sleep-failed",
+        "actions": [
+          {
+            "label": "Show the log",
+            "click": true,
+            "run": [
+              "nightdrive",
+              "terminal",
+              "--class",
+              "floating-tui",
+              "--",
+              "journalctl",
+              "-b",
+              "-k",
+              "-e",
+              "-g",
+              "PM: |failed to suspend"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "sleep.before",
       "kind": "event",
       "area": "signals",

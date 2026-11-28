@@ -8,7 +8,10 @@ change of the link; when it finds trouble, it checks again every few seconds unt
   net-watch on|off     turn the notifications on or off; the bar's icon shows the state either way
 When it tells is net_watch_rules.py's: a drop that holds 10 s, none for a while after login or waking, nothing when a
 connection is turned off. Lost: "No internet" (a card that stays in the list); back: a transient that takes its
-place; a captive portal: "Sign in to …", whose click opens the portal's page.
+place; a captive portal: "Sign in to …", whose click opens the portal's page. These are network.down's and
+network.portal's default rules (config/signals/network.json, #3778), shown here rather than by the bus (shown_by: the
+card is taken back when the internet returns): each asks rules_shown first, so `rules mute default:network.down`, or a
+rule of the user's that says instead, keeps it away, as the setting above does.
 It also starts `places check` (#3277) when the connections change and at sleep and waking: arriving at and leaving
 places is place_check.py's, and only the call is here, as this already listens to both.
 The network's signals on the bus (network.up/down, wifi.ssid, network.portal, vpn.*, tailscale.*: #3758) are
@@ -28,6 +31,17 @@ from gi.repository import Gio, GLib  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from net_watch_rules import CONNECTED_LOCAL, PORTAL, Watch  # noqa: E402
 from net_signals import NetSignals, kind_of  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals"))
+import rules_shown  # noqa: E402
+
+
+def shown(topic, data):
+    """Whether the default rule wants it shown; a broken catalogue or rule file mustn't silence it."""
+    try:
+        return rules_shown.shows(topic, data)
+    except Exception as e:  # noqa: BLE001
+        print("net-watch: rules:", e, file=sys.stderr)
+        return True
 from spawn import spawn  # noqa: E402  reaps its children: no <defunct> qs or places (#3657)
 
 PREFS = Path.home() / ".local/state/nightdrive/net-watch"   # "off" turns the notifications off
@@ -183,17 +197,18 @@ class Daemon:
         return r.unpack()[0]
 
     def do_lost(self):
-        if not enabled():
-            return
         name = self.network_name()
+        if not enabled() or not shown("network.down", {"name": name}):
+            return
         body = (f"Connected to “{name}”, but the internet isn't answering." if name
                 else "The network is connected, but the internet isn't answering.")
         self.note_id = self.notify("lucide:globe-off", "No internet", body)
 
     def do_portal(self):
-        if not enabled():
-            return
         name = self.network_name()
+        if not enabled() or not shown("network.portal", {
+                "url": self.prop("ConnectivityCheckUri", "") or PORTAL_FALLBACK}):
+            return
         self.note_id = self.notify("lucide:log-in", f"Sign in to “{name}”" if name else "Sign in to the network",
                                    "This network wants you to sign in before the internet works. Click to open its page.",
                                    actions=("default", "Sign in"))

@@ -27,7 +27,14 @@
       "examples": [
         "when the network drops"
       ],
-      "source": "net-watch (config/hypr/scripts/net_signals.py, #3758)"
+      "source": "net-watch (config/hypr/scripts/net_signals.py, #3758)",
+      "notify": {
+        "title": "No internet",
+        "body": "Connected to “{name}”, but the internet isn't answering.",
+        "icon": "lucide:globe-off",
+        "app": "Network",
+        "shown_by": "net-watch (config/hypr/scripts/net-watch): taken back as the internet returns; Settings › Notifications › Internet connection too"
+      }
     },
     {
       "name": "wifi.ssid",
@@ -54,7 +61,14 @@
       "examples": [
         "when the hotel Wi-Fi wants me to sign in"
       ],
-      "source": "net-watch (config/hypr/scripts/net_signals.py, #3758)"
+      "source": "net-watch (config/hypr/scripts/net_signals.py, #3758)",
+      "notify": {
+        "title": "Sign in to the network",
+        "body": "This network wants you to sign in before the internet works. Click to open its page.",
+        "icon": "lucide:log-in",
+        "app": "Network",
+        "shown_by": "net-watch (config/hypr/scripts/net-watch)"
+      }
     },
     {
       "name": "vpn.up",
