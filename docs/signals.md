@@ -11,8 +11,8 @@ sends `screenshot.taken` with its picture; Recorder sends a recording started, p
 transcribed; Deck the track, whether it plays, a like and the music running out; Ferry what arrives and what you send
 (never a text's words); Inbox a message new, updated, read and archived. Calendar, Tasks, Notes and Contacts send
 their events' times and their changes (each one's README › Signals). Devices, the network and places pass too (below),
-with the battery's charge (`battery.level`, at most once a minute) and each sound output's volume and mute
-(`audio.volume`, `audio.muted`).
+with the battery's charge (`battery.level`, at most once a minute), each sound output's volume and mute
+(`audio.volume`, `audio.muted`) and each Tailscale device online or not (`tailscale.peer.online`, asked every minute).
 
 Plugins send their own: Garage a VM started, up or stopped and a snapshot taken; Files a long copy or move done;
 Games whether a game runs; LocalSend files received; AirPlay Receiver and Screen Mirroring whether they stream; Network

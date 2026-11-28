@@ -15,7 +15,8 @@ rule of the user's that says instead, keeps it away, as the setting above does.
 It also starts `places check` (#3277) when the connections change and at sleep and waking: arriving at and leaving
 places is place_check.py's, and only the call is here, as this already listens to both.
 The network's signals on the bus (network.up/down, wifi.ssid, network.portal, vpn.*, tailscale.*: #3758) are
-net_signals.py's; this reads NM for them on the same changes.
+net_signals.py's; this reads NM for them on the same changes. Tailscale's peers (tailscale.peer.online) are
+ts_peers.py's, which asks tailscale every minute in this loop.
 """
 import fcntl
 import os
@@ -31,6 +32,7 @@ from gi.repository import Gio, GLib  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from net_watch_rules import CONNECTED_LOCAL, PORTAL, Watch  # noqa: E402
 from net_signals import NetSignals, kind_of  # noqa: E402
+import ts_peers  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals"))
 import rules_shown  # noqa: E402
 
@@ -80,6 +82,7 @@ class Daemon:
         self.signals = NetSignals(now=time.monotonic())
         self.signals_timer = 0
         self.read()
+        self.peers = ts_peers.Poller(Gio, GLib)    # tailscale.peer.online, asked every minute (ts_peers.py)
 
     def prop(self, name, default=None):
         v = self.nm.get_cached_property(name)
@@ -149,6 +152,7 @@ class Daemon:
         asleep = params.unpack()[0]
         self.places("--sleep" if asleep else "--wake")
         self.emit(asleep=asleep)
+        self.peers.asleep(asleep)
         self.apply(*self.watch.step(time.monotonic(), asleep=asleep))
 
     def tick(self):

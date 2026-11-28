@@ -127,6 +127,24 @@
       "source": "net-watch (config/hypr/scripts/net_signals.py, #3758)"
     },
     {
+      "name": "tailscale.peer.online",
+      "kind": "state",
+      "area": "signals",
+      "summary": "A device on your Tailscale network online or not, per device. Asked every minute while Tailscale runs, so a change may take a minute or two to show.",
+      "data": {
+        "peer": "its MagicDNS name's first part (ipad, feature-dev), as tailscale ping takes it",
+        "name": "its host name",
+        "os": "its system (linux, macOS, iOS, windows)",
+        "online": "true while Tailscale reaches it"
+      },
+      "key": "peer",
+      "examples": [
+        "when the home server goes offline",
+        "when my iPad comes online"
+      ],
+      "source": "net-watch (config/hypr/scripts/ts_peers.py, #3774): tailscale status --json"
+    },
+    {
       "name": "place.arrive",
       "kind": "event",
       "area": "signals",
