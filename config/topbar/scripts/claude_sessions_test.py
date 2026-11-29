@@ -241,5 +241,33 @@ class Background(unittest.TestCase):
         self.assertEqual((self.sessions()["name"], self.sessions()["pid"]), ("Another", self.agents.pid))
 
 
+class TasksRuns(unittest.TestCase):
+    """Tasks' runs reach the bar however the shell running claude-sessions was started (#3891): the bar's Quickshell
+    had a PATH without ~/.local/bin, so `tasks` wasn't found and no run showed. Two runs started the same second (as
+    `tasks run` twice in a row) are both listed."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.home = os.path.join(self.tmp, "home")
+        stubs = os.path.join(self.tmp, "bin")
+        local = os.path.join(self.home, ".local", "bin")
+        for d in (stubs, local, os.path.join(self.home, ".claude")):
+            os.makedirs(d)
+        run = {"address": "", "pid": 0, "dir": self.tmp, "started": 1795987896, "status": "busy", "task": 1}
+        runs = [dict(run, id=FIRST, name="#1 one"), dict(run, id=SECOND, name="#2 two", task=2, status="waiting")]
+        # No windows, no claude processes: only the runs; tasks only in ~/.local/bin, as link.sh puts it
+        for path, body in ((os.path.join(stubs, "hyprctl"), "echo '[]'"), (os.path.join(stubs, "pgrep"), "exit 1"),
+                           (os.path.join(local, "tasks"), f"echo '{json.dumps(runs)}'")):
+            with open(path, "w") as f:
+                f.write(f"#!/bin/sh\n{body}\n")
+            os.chmod(path, 0o755)
+        self.env = {"HOME": self.home, "PATH": f"{stubs}:/usr/local/bin:/usr/bin:/bin"}
+
+    def test_runs_without_local_bin_on_path(self):
+        out = subprocess.run([SCRIPT], env=self.env, capture_output=True, text=True, timeout=60, check=True).stdout
+        self.assertEqual(sorted(r["id"] for r in json.loads(out)), [FIRST, SECOND], out)
+
+
 if __name__ == "__main__":
     unittest.main()

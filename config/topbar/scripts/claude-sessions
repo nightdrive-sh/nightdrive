@@ -28,11 +28,14 @@ readonly HOPS=20     # continued-in links followed at most, so a loop of them ca
 readonly PM_NAME='\s+(project\s+manager|pm)\s*$'
 
 # The rows of Tasks' runs added to the windows' (stdin, a JSON array), when the Tasks plugin is installed; a session
-# both run in Tasks and shown in a terminal is listed once, by its window
+# both run in Tasks and shown in a terminal is listed once, by its window.
+# tasks is found where link.sh links it, not only on PATH: the shell that runs this for the bar may have been started
+# with a PATH without ~/.local/bin, and then no run reached the bar at all (#3891)
 with_tasks_runs() {
-  local windows runs
+  local windows runs tasks=$HOME/.local/bin/tasks
   windows=$(cat)
-  runs=$(command -v tasks >/dev/null 2>&1 && tasks runs --sessions --json 2>/dev/null) || runs='[]'
+  [[ -x $tasks ]] || tasks=$(command -v tasks 2>/dev/null) || tasks=
+  runs=$([[ -n $tasks ]] && "$tasks" runs --sessions --json 2>/dev/null) || runs='[]'
   jq -c --argjson r "${runs:-[]}" '. as $w | $w + ($r | map(select(.id as $i | ($w | map(.id) | index($i)) == null)))' \
     <<<"$windows" 2>/dev/null || printf '%s\n' "$windows"
 }
