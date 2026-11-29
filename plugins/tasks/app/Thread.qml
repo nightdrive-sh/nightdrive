@@ -3,7 +3,8 @@ import qs
 import qs.kit
 
 // The right side of a task's page: its Claude session's conversation (cli.py thread: your prompts, Claude's replies,
-// its tool calls as one faint line each), the newest at the bottom, and a field under it. What you write goes to the
+// its tool calls folded into one faint line per run of them: "3 steps · Bash, Read", a click opens them, Jari #3885),
+// the newest at the bottom, and a field under it. What you write goes to the
 // session: typed into its window while it runs, else the session is resumed with it (work.say).
 Rectangle {
     id: thread
@@ -16,6 +17,32 @@ Rectangle {
     property var ask: null            // what the turn waits to be allowed (PermitCard)
     signal answered(bool allow, var chosen)   // chosen: a question's answers (PermitCard)
     function focusField() { field.forceActiveFocus() }
+
+    // The tool calls between two messages as one row { kind: "tools", key, steps }; key: its first line's place, which
+    // stays as lines are added, so a run opened stays open
+    function grouped(all) {
+        const out = []
+        all.forEach((l, i) => {
+            const last = out[out.length - 1]
+            if (l.kind !== "tool") out.push(l)
+            else if (last && last.kind === "tools") last.steps.push(l)
+            else out.push({ kind: "tools", key: i, steps: [l] })
+        })
+        return out
+    }
+    property var opened: ({})
+    function toggle(key) { const o = Object.assign({}, opened); o[key] = !o[key]; opened = o }
+    // "3 steps · Bash, Read, Edit": the tools by name, each once, in the order they came
+    function summary(steps) {
+        const names = []
+        for (const st of steps) {
+            const n = (st.text || "").split(":")[0].trim()
+            if (n && names.indexOf(n) < 0) names.push(n)
+        }
+        const failed = steps.filter(st => st.status === "error" || st.status === "denied").length
+        return steps.length + (steps.length === 1 ? " step" : " steps") + (names.length ? "  ·  " + names.join(", ") : "")
+             + (failed ? "  ·  " + failed + " failed" : "")
+    }
 
     radius: 14
     color: Qt.rgba(c.raised.r, c.raised.g, c.raised.b, 0.6)
@@ -34,14 +61,14 @@ Rectangle {
         id: list
         anchors.top: head.bottom; anchors.topMargin: 12
         anchors.left: parent.left; anchors.right: parent.right
-        anchors.bottom: permit.top; anchors.bottomMargin: 12
+        anchors.bottom: permit.top; anchors.bottomMargin: 22     // 10 more over the field (Jari, #3885)
         anchors.leftMargin: 22; anchors.rightMargin: 22
         clip: true
         spacing: 14
         // As a chat: laid out from the bottom, the newest first in the model, so the newest is in sight and stays
         // there as lines come; scrolling up reads back
         verticalLayoutDirection: ListView.BottomToTop
-        model: thread.lines.slice().reverse()
+        model: thread.grouped(thread.lines).reverse()
         boundsBehavior: Flickable.StopAtBounds
         // A conversation that fits doesn't scroll: laid out from the bottom, the touchpad's scroll would pull it to
         // the top and the view put it back, a jump each time
@@ -51,17 +78,41 @@ Rectangle {
             id: said
             required property var modelData
             readonly property bool mine: modelData.role === "user"
-            readonly property bool tool: modelData.kind === "tool"
+            readonly property bool tool: modelData.kind === "tools"
+            readonly property bool open: tool && !!thread.opened[modelData.key]
             width: list.width
-            height: tool ? toolLine.implicitHeight : bubble.height
-            Text {
-                id: toolLine
+            // Steps sit closer under the message they follow than the list's spacing: the row is 7 px lower than its
+            // lines, which reach up into the gap (Jari, #3885); indented, as they belong to that message
+            height: tool ? steps.implicitHeight - 7 : bubble.height
+            Column {
+                id: steps
                 visible: said.tool
-                width: parent.width
-                text: "›  " + said.modelData.text
-                elide: Text.ElideRight
-                font.family: thread.c.mono; font.pixelSize: 12
-                color: said.modelData.status === "error" || said.modelData.status === "denied" ? thread.c.danger : thread.c.faint
+                anchors.bottom: parent.bottom
+                x: 12
+                width: parent.width - 12
+                spacing: 6
+                Text {
+                    width: parent.width
+                    text: (said.open ? "⌄  " : "›  ") + (said.tool ? thread.summary(said.modelData.steps) : "")
+                    elide: Text.ElideRight
+                    font.family: thread.c.mono; font.pixelSize: 12
+                    // Quiet even when a step failed: "1 failed" says so, the opened steps show which in red
+                    color: stepsHover.hovered ? thread.c.dim : thread.c.faint
+                    HoverHandler { id: stepsHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: thread.toggle(said.modelData.key) }
+                }
+                Repeater {
+                    model: said.open ? said.modelData.steps : []
+                    Text {
+                        required property var modelData
+                        width: steps.width
+                        leftPadding: 18
+                        text: modelData.text
+                        elide: Text.ElideRight
+                        font.family: thread.c.mono; font.pixelSize: 12
+                        color: modelData.status === "error" || modelData.status === "denied" ? thread.c.danger : thread.c.faint
+                    }
+                }
             }
             Rectangle {
                 id: bubble
@@ -89,7 +140,7 @@ Rectangle {
                     visible: !said.mine
                     width: parent.width
                     c: thread.c
-                    text: said.mine ? "" : said.modelData.text
+                    text: said.mine || said.tool ? "" : said.modelData.text || ""
                 }
                 // The pictures a reply names (/tmp/… screenshots), shown big on a click (#3893)
                 FileRefs {
@@ -149,7 +200,9 @@ Rectangle {
             selectionColor: thread.c.sel
             Text {
                 visible: !field.text && !field.activeFocus
-                text: thread.hasSession ? "Message Claude…" : "Message Claude: starts the session…"
+                // A question waiting: what is written answers it (shell.qml send)
+                text: thread.ask && thread.ask.tool === "AskUserQuestion" ? "Or write your answer…"
+                    : thread.hasSession ? "Message Claude…" : "Message Claude: starts the session…"
                 font: field.font
                 color: thread.c.faint
             }

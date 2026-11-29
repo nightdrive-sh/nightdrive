@@ -3,8 +3,8 @@ import qs
 
 // What Claude waits for in a turn (permit.py), over the message field. Something its auto mode would ask: the tool
 // and what it would run, with Allow and Deny. A question with choices (AskUserQuestion, #3868): each question with
-// its options as buttons; one question is answered by its option's click, several by Send once each has one. Skip
-// lets Claude go on without a choice (the user may write instead). The turn waits until one is pressed.
+// its options as buttons; one question is answered by its option's click, several by Send once each has one, or by
+// what is written in the message field (shell.qml send). The turn waits until one is pressed.
 Rectangle {
     id: card
     required property var c
@@ -13,15 +13,28 @@ Rectangle {
 
     readonly property var questions: ask && ask.tool === "AskUserQuestion" ? ((ask.input || {}).questions || []) : []
     property var picked: []             // per question: the labels picked
-    onAskChanged: picked = questions.map(() => [])
+    // Nothing starts picked: a recommended option shown filled looked chosen, so it was clicked again (Jari, #3885).
+    // Filled is what is picked; the recommended one has the theme colour's edge until then
+    // Pressed, the card answers at once (Jari, #3885): Send turns into a spinner and the buttons rest until the turn
+    // takes the answer and the card goes (a new ask starts it afresh)
+    property bool sending: false
+    function reply(allow, chosen) { if (sending) return; sending = true; answered(allow, chosen) }
+    // A new ask, not the same one read again: the runs are read every 2 s and each read gives a new object, which reset
+    // the picks (and would reset the spinner) while the user was choosing
+    readonly property string askKey: ask ? JSON.stringify(ask) : ""
+    onAskKeyChanged: {
+        sending = false
+        picked = questions.map(() => [])
+    }
 
     visible: ask !== null
     height: visible ? col.implicitHeight + 28 : 0
     radius: 12
-    color: Qt.rgba(tone.r, tone.g, tone.b, 0.1)
+    // In the theme's colour, not its accent, which some themes make nearly grey (Jari, #3885: more colourful)
+    color: Qt.rgba(tone.r, tone.g, tone.b, 0.08)      // a touch darker than 0.14 (Jari)
     border.width: 1
-    border.color: Qt.rgba(tone.r, tone.g, tone.b, 0.45)
-    readonly property color tone: questions.length ? c.accent : c.warning
+    border.color: Qt.rgba(tone.r, tone.g, tone.b, 0.6)
+    readonly property color tone: questions.length ? c.primary : c.warning
 
     // The part of the input that says what it does: a command, a file, a page; else the input itself, short
     function what(a) {
@@ -39,7 +52,7 @@ Rectangle {
         if (questions.length === 1 && !q.multiSelect) send()
     }
     function ready() { return questions.length > 0 && picked.every(p => p.length > 0) }
-    function send() { if (ready()) answered(true, picked.map(p => p.join(", "))) }
+    function send() { if (ready()) reply(true, picked.map(p => p.join(", "))) }
 
     Column {
         id: col
@@ -79,13 +92,14 @@ Rectangle {
                 required property var modelData
                 required property int index
                 width: col.width
-                spacing: 6
+                spacing: 12                     // the question apart from its buttons (Jari, #3885)
                 Text {
                     width: parent.width
                     text: q.modelData.question || ""
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
-                    font.family: card.c.font; font.pixelSize: 13
+                    font.family: card.c.font; font.pixelSize: 14     // a step up from 13 (Jari, #3885)
+                    lineHeight: 1.3
                     color: card.c.text
                 }
                 // The pictures it names (/tmp/… screenshots), shown big on a click (#3893)
@@ -99,7 +113,15 @@ Rectangle {
                             required property var modelData
                             c: card.c
                             text: modelData.label || ""
+                            // The one picked filled; the rest tinted, the recommended one edged in the theme's colour
                             strong: (card.picked[q.index] || []).includes(modelData.label)
+                            tinted: !strong
+                            border.width: !strong && /\(Recommended\)/.test(modelData.label || "") ? 1.5 : 0
+                            border.color: card.c.primary
+                            // A one-question card sends on the click: the picked option spins as Send does
+                            glyph: card.sending && strong ? "loader-circle" : ""
+                            busy: card.sending && strong
+                            enabled: !card.sending
                             onClicked: card.pick(q.index, modelData.label)
                         }
                     }
@@ -108,17 +130,25 @@ Rectangle {
         }
         Row {
             spacing: 10
+            topPadding: card.questions.length ? 10 : 0     // Send apart from the last question's options (Jari, #3885)
             Button {
                 visible: !card.questions.length
-                c: card.c; strong: true; glyph: "check"; text: "Allow"; onClicked: card.answered(true, [])
+                c: card.c; strong: true; glyph: card.sending ? "loader-circle" : "check"; busy: card.sending
+                text: "Allow"; enabled: !card.sending; onClicked: card.reply(true, [])
             }
             Button {
                 visible: card.questions.length > 1 || card.questions.some(q => q.multiSelect)
-                c: card.c; strong: card.ready(); glyph: "send"; text: "Send"; onClicked: card.send()
+                c: card.c; strong: card.ready(); glyph: card.sending ? "loader-circle" : "send"; busy: card.sending
+                text: card.sending ? "Sending…" : "Send"; onClicked: card.send()
             }
+            // Deny for a permission; a question has none (Jari, #3885): Skip only said no, and what is written in the
+            // message field answers it (shell.qml send)
             Button {
-                c: card.c; glyph: "x"; text: card.questions.length ? "Skip" : "Deny"
-                onClicked: card.answered(false, [])
+                visible: !card.questions.length
+                c: card.c; glyph: "x"; text: "Deny"
+                // c.hover is the card's own shade nearly: the theme colour, stronger, shows on it (Jari, #3885)
+                hoverColor: Qt.rgba(card.tone.r, card.tone.g, card.tone.b, 0.28)
+                enabled: !card.sending; onClicked: card.reply(false, [])
             }
         }
     }

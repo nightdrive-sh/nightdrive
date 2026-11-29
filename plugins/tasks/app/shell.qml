@@ -64,6 +64,7 @@ ShellRoot {
         }
         readonly property var sources: Status.sources(tasks, lists, states, today)
         property int source: 1
+        property bool opened: false             // the first read has picked where the window opens
         // The search shows in place of the view picked, which comes back when it ends (SearchBar)
         property bool searching: false
         property string query: ""
@@ -98,6 +99,11 @@ ShellRoot {
                 lists = d.lists
                 today = d.now.slice(0, 10)
                 arranged = null
+                // The window opens on Needs you when something waits there, else Today (Jari, #3885); only the first read
+                if (!opened) {
+                    opened = true
+                    if (sources.length && sources[0].kind === "needs" && sources[0].count > 0) { pickSource(0); return }
+                }
                 if (keptList) {
                     const i = sources.findIndex(x => x.kind === "list" && x.id === keptList)
                     keptList = ""
@@ -262,6 +268,13 @@ ShellRoot {
         TaskKeys { id: taskKeys; app: win }
         function send(text) {
             const t = openTask, st = states[t.id] || {}
+            // While Claude's question waits, what is written answers it (as an option written in), rather than waiting
+            // in a queue behind the question it can't get past (Jari, #3885); the card has no Skip since
+            const ask = st.ask
+            if (ask && ask.tool === "AskUserQuestion") {
+                permit(true, ((ask.input || {}).questions || []).map(() => text))
+                return
+            }
             cli.run(["say", "--json"].concat(st.address ? ["--address", st.address] : []).concat(["--", t.id, text]),
                     (d, err) => {
                         if (!d) { toast.show(err, { danger: true }); return }
@@ -386,7 +399,8 @@ ShellRoot {
                 onWork: win.start("do")
                 onTerminal: win.terminal(win.openTask)
                 onPermit: (allow, chosen) => win.permit(allow, chosen)
-                onToggleDone: taskEdits.toggleDone(win.openTask)
+                // Done goes back to the list, the task finished with (Jari, #3885); Open again stays on the page
+                onToggleDone: { const t = win.openTask; taskEdits.toggleDone(t); if (t && !t.done) win.openId = "" }
                 onToggleBox: k => taskEdits.toggleBox(win.openTask, k)
                 onOpenNumber: n => win.openNumber(n)
                 onOpenTask: t => win.open(t)

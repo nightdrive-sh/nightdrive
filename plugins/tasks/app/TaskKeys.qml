@@ -38,7 +38,7 @@ QtObject {
             if (k === Qt.Key_Escape || k === Qt.Key_Left || k === Qt.Key_Backspace || t === "h") a.openId = ""
             else if (enter) a.start("do")              // the strong button: Do task, Continue, Go to session or Stop
             else if (t === "p") a.start("plan")
-            else if (t === "x") a.edits.toggleDone(task)
+            else if (t === "x") { a.edits.toggleDone(task); if (!task.done) a.openId = "" }    // as the Done button
             else if (t === "m" || t === "i") a.focusMessage()
             else return common(e, task)
             return true

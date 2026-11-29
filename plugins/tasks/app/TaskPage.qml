@@ -61,7 +61,14 @@ Item {
     // task doesn't shift the edges (Jari, #3881)
     readonly property int side: c.pad + 16
     readonly property Item dueItem: duePick     // where w's menu (DueMenu) hangs from
-    readonly property real leftWidth: (width - 2 * side) * 0.52
+    // The number's line without the status, and the room it has (Note/Claude takes its right end when not wide): the
+    // status goes on that line only when it fits (the parts' own widths, not the line's, which the status would change)
+    readonly property real metaUsed: [numChip, projectText, duePick, priorityPick].filter(i => i.visible)
+                                         .reduce((w, i) => w + i.width + 12, 0)
+    readonly property real metaRoom: head.width - (panes.visible ? panes.width + 16 : 0)
+    readonly property bool statusFits: metaUsed + statusInRow.implicitWidth <= metaRoom
+    // Half and half, the 36 px between them taken out first (Jari, #3885; the note's side was 52 %)
+    readonly property real leftWidth: (width - 2 * side - 36) / 2
     property int pane: 0                    // narrow: 0 the note, 1 Claude
     onTaskChanged: if (task.id !== shownId) { shownId = task.id || ""; pane = 0; editing = false }
     property string shownId: ""
@@ -150,6 +157,7 @@ Item {
             id: metaRow
             spacing: 12
             NumberChip {
+                id: numChip
                 c: page.c
                 big: true
                 number: page.task.number || 0
@@ -159,6 +167,7 @@ Item {
             // compact month with the time under it (DuePopup), the priority a menu of three; w is still the whole panel
             // Not when the page was opened from that project: the sidebar and Back say it already (Jari, #3881)
             Text {
+                id: projectText
                 visible: page.task.list !== page.backTo
                 anchors.verticalCenter: parent.verticalCenter
                 text: page.task.list || ""
@@ -169,7 +178,9 @@ Item {
                 id: duePick
                 visible: !!page.task.due_label || !page.task.done
                 label: page.task.due_label || "Add a due"
-                tint: page.task.overdue ? page.c.danger : page.task.due_label ? page.c.dim : page.c.faint
+                // Today in the theme's colour, as late is in red (Jari, #3885)
+                tint: page.task.overdue ? page.c.danger : /^Today/.test(page.task.due_label || "") ? page.c.primary
+                    : page.task.due_label ? page.c.dim : page.c.faint
                 onPicked: page.pickDue(duePick)
             }
             Pick {
@@ -178,6 +189,33 @@ Item {
                 label: page.task.priority === "high" ? "High priority" : page.task.priority === "low" ? "Low priority" : "Priority"
                 tint: page.task.priority === "high" ? page.c.accent : page.task.priority === "low" ? page.c.dim : page.c.faint
                 onPicked: page.pickPriority(priorityPick)
+            }
+            // What its session is doing, on the same line when it fits beside Note/Claude (Jari, #3885), else on its own
+            Row {
+                id: statusInRow
+                visible: page.st.kind !== "" && page.statusFits
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 8
+                StatusMark { c: page.c; kind: page.st.kind; anchors.verticalCenter: parent.verticalCenter }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Status.label(page.st.kind)
+                    font.family: page.c.font; font.pixelSize: 13; font.weight: Font.Medium
+                    color: page.st.kind === "asking" ? page.c.danger : page.st.kind === "permission" ? page.c.warning
+                         : page.st.kind === "closed" ? page.c.dim : page.c.primary
+                }
+            }
+        }
+        Row {
+            visible: page.st.kind !== "" && !page.statusFits
+            spacing: 8
+            StatusMark { c: page.c; kind: page.st.kind; anchors.verticalCenter: parent.verticalCenter }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Status.label(page.st.kind)
+                font.family: page.c.font; font.pixelSize: 13; font.weight: Font.Medium
+                color: page.st.kind === "asking" ? page.c.danger : page.st.kind === "permission" ? page.c.warning
+                     : page.st.kind === "closed" ? page.c.dim : page.c.primary
             }
         }
         // One of the line's targets: its own ground under the pointer, so it reads as a thing to click apart from its
@@ -200,18 +238,6 @@ Item {
             }
             HoverHandler { id: pickHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: pick.picked() }
-        }
-        Row {
-            visible: page.st.kind !== ""
-            spacing: 10
-            StatusMark { c: page.c; kind: page.st.kind; anchors.verticalCenter: parent.verticalCenter }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: Status.label(page.st.kind)
-                font.family: page.c.font; font.pixelSize: 13; font.weight: Font.Medium
-                color: page.st.kind === "asking" ? page.c.danger : page.st.kind === "permission" ? page.c.warning
-                     : page.st.kind === "closed" ? page.c.dim : page.c.primary
-            }
         }
         // Why it waits for you, as a session said (track.py): the decision or the yes it needs
         Row {

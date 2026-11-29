@@ -33,7 +33,7 @@ Rectangle {
     // the theme colour's block cursor, at this sidebar's size
     Text {
         id: name
-        x: side.c.compact ? 24 : 28; y: side.c.top
+        x: side.c.compact ? 24 : 28; y: side.c.top - (side.c.compact ? 0 : 2)     // a big window: 2 px higher (Jari)
         text: "Tasks"
         font.family: side.c.mono
         font.pixelSize: 17

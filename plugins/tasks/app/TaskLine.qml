@@ -100,7 +100,7 @@ Item {
             visible: text !== ""
             text: line.task.due_label || ""
             font.family: line.c.font; font.pixelSize: 13; font.weight: Font.Medium
-            color: line.task.overdue ? line.c.danger : line.c.dim
+            color: line.task.overdue ? line.c.danger : /^Today/.test(line.task.due_label || "") ? line.c.primary : line.c.dim   // today in the theme's colour (#3885)
         }
         Text {
             visible: due.visible && (what.visible || rest.text !== "")
