@@ -69,7 +69,7 @@ Rectangle {
                 anchors.right: said.mine ? parent.right : undefined
                 width: said.mine ? Math.min(parent.width * 0.85, words.implicitWidth + 28) : parent.width
                 // Yours: 10 above, 8 below (the line height leaves room under the text); Claude's: its MessageText
-                height: said.mine ? words.implicitHeight + 18 : reply.implicitHeight
+                height: said.mine ? words.implicitHeight + 18 : reply.implicitHeight + (pics.visible ? pics.height + 10 : 0)
                 radius: 12
                 color: said.mine ? Qt.rgba(thread.c.primary.r, thread.c.primary.g, thread.c.primary.b, 0.16) : "transparent"
                 Text {
@@ -90,6 +90,14 @@ Rectangle {
                     width: parent.width
                     c: thread.c
                     text: said.mine ? "" : said.modelData.text
+                }
+                // The pictures a reply names (/tmp/… screenshots), shown big on a click (#3893)
+                FileRefs {
+                    id: pics
+                    y: reply.implicitHeight + 10
+                    width: parent.width
+                    c: thread.c
+                    text: said.mine || said.tool ? "" : said.modelData.text || ""
                 }
             }
         }

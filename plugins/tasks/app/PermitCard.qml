@@ -88,6 +88,8 @@ Rectangle {
                     font.family: card.c.font; font.pixelSize: 13
                     color: card.c.text
                 }
+                // The pictures it names (/tmp/… screenshots), shown big on a click (#3893)
+                FileRefs { width: parent.width; c: card.c; text: q.modelData.question || "" }
                 Flow {
                     width: parent.width
                     spacing: 8

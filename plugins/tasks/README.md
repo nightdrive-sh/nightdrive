@@ -13,6 +13,8 @@ work. Claude works inside the window, turn by turn, without a terminal, in the f
 first time; `tasks folder LIST PATH`), and goes on when the window closes. What its auto mode would still ask waits on
 the page with Allow and Deny (a question with choices, with its options), and the task shows in Needs you until you
 answer. The field under the conversation writes to the session (written while a turn runs, it waits for the next). The sessions bar lists the runs; a click opens the task.
+Pictures a question or a reply names by its path (a screenshot in `/tmp`, say) show as thumbnails under it; a click
+shows one big over the screen (← → through the others, Esc closes).
 
 Claude's sessions hand work on the same way: `tasks_run` starts one on a task (a first message, plan mode, effort,
 model, another folder such as a worktree; Opus at medium unless given, kept for the turns after; `terminal` opens it in
