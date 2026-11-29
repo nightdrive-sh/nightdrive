@@ -19,6 +19,7 @@ Flickable {
     contentHeight: col.implicitHeight + 40
     clip: true
     boundsBehavior: Flickable.StopAtBounds
+    TouchScroll { view: view }          // the touchpad as the other apps scroll (kit/Scroll.js); a wheel is Qt's own
 
     // A task's number in the text (#3174, not inside a word or a link) as a link to it
     function linked(html) {

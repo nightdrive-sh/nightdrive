@@ -13,13 +13,34 @@ Item {
     property var states: ({})
     property string folder: ""
     property int current: 0
+
+    // Every read of the files gives a new array, and a ListView given a new model starts from the top again: in the same
+    // view the scroll is kept through it (as the old window's ScrollHold, #3249); another view starts at its top
+    readonly property string viewKey: (view.kind || "") + ":" + (view.id || "")
+    property string modelKey: ""
+    onTasksChanged: {
+        const keep = viewKey === modelKey ? list.contentY : null
+        modelKey = viewKey
+        list.model = tasks
+        if (keep === null) return
+        list.forceLayout()
+        const top = list.originY - list.topMargin
+        const end = list.originY + list.contentHeight + list.bottomMargin - list.height
+        list.contentY = Math.max(top, Math.min(keep, Math.max(top, end)))
+    }
     signal opened(var task)
     signal newTask()
     signal setFolder()
 
+    // The heading's capitals start where the sidebar's "Tasks" does (Sidebar.qml: y 30, 17 px), so the window's top
+    // edge reads as one line whatever the font: a capital's top is its ascent less the room above it in the font
+    FontMetrics { id: sideName; font.family: page.c.font; font.pixelSize: 17; font.weight: Font.DemiBold }
+    FontMetrics { id: headName; font: heading.font }
+    readonly property real sideCapTop: sideName.ascent + sideName.tightBoundingRect("T").y
+    readonly property real headCapTop: headName.ascent + headName.tightBoundingRect("T").y
     Text {
         id: heading
-        x: page.c.pad + 16; y: 34
+        x: page.c.pad + 16; y: 30 + page.sideCapTop - page.headCapTop
         text: page.view.name || ""
         font.family: page.c.font
         font.pixelSize: page.c.titleSize
@@ -57,12 +78,17 @@ Item {
         id: list
         anchors.top: sub.bottom; anchors.topMargin: 22
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        anchors.leftMargin: page.c.pad - 16; anchors.rightMargin: page.c.pad - 16
+        // Out to the left by the row's inset: the status ring lines up with the heading's letters, and the row's
+        // highlight hangs out past them
+        anchors.leftMargin: page.c.pad - 22; anchors.rightMargin: page.c.pad - 16
         clip: true
-        model: page.tasks
         currentIndex: page.current
         boundsBehavior: Flickable.StopAtBounds
         bottomMargin: 24
+        TouchScroll { view: list }
+        // The picked row stays in sight as the keys move it
+        onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+        Component.onCompleted: model = page.tasks
         delegate: TaskLine {
             required property var modelData
             required property int index

@@ -57,8 +57,14 @@ function shown(view, tasks, states, today) {
             .sort((a, b) => a.due.localeCompare(b.due))
     const ids = {}
     for (const t of tasks) ids[t.id] = true
-    return open.filter(t => t.list_id === view.id && !(t.parent && ids[t.parent]))
-               .sort((a, b) => cmp(a.order, b.order) || (a.number || 0) - (b.number || 0))
+    return open.filter(t => t.list_id === view.id && !(t.parent && ids[t.parent])).sort(byDue)
+}
+
+// A project's tasks: the soonest due first (an overdue one before them all), those without a due after, each group by
+// number. Jari 29.11.: a due says what comes next better than an order kept by hand
+function byDue(a, b) {
+    if (!!a.due !== !!b.due) return a.due ? -1 : 1
+    return (a.due && b.due ? a.due.localeCompare(b.due) : 0) || (a.number || 0) - (b.number || 0)
 }
 
 // The list's own order (order.py's key: a number or a string), as Python sorts it

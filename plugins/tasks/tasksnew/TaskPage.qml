@@ -25,6 +25,10 @@ Item {
     signal openTask(var task)
     signal addInside()
     signal send(string text)
+    signal leaveField()            // Esc in the message field: the keys go back to the window
+
+    // m: the keys into the message field, on the conversation's side of a narrow page
+    function focusMessage() { pane = 1; thread.focusField() }
 
     readonly property string workLabel: st.address ? "Go to session" : task.session ? "Continue" : "Do task"
     // A narrow page: Back, Create plan and Done keep their glyphs alone, the heading is smaller, and the note and the
@@ -152,6 +156,7 @@ Item {
         onAddInside: page.addInside()
     }
     Thread {
+        id: thread
         c: page.c
         lines: page.lines
         kind: page.st.kind
@@ -162,5 +167,6 @@ Item {
         width: page.wide ? parent.width - x - page.c.pad : note.width
         height: parent.height - y - 24
         onSend: text => page.send(text)
+        onLeave: page.leaveField()
     }
 }

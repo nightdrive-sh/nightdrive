@@ -2,9 +2,9 @@ import QtQuick
 import qs
 import "Status.js" as Status
 
-// A task in a list: a thick row with room around it. Its status mark (StatusMark), the number (a click copies it),
-// the title, when it's due, and under them Claude's last line or the note's first (Status.subline); a task with tasks
-// in it says how many are done. A click opens its page.
+// A task in a list: a thick row with room around it. Its status mark (StatusMark), the title, the number after it
+// (a click copies it), when it's due, and under them Claude's last line or the note's first (Status.subline); a task
+// with tasks in it says how many are done. A click opens its page.
 Item {
     id: line
     required property var c
@@ -18,7 +18,7 @@ Item {
 
     // Two lines when there is something to say under the title, else one: a list of bare titles stays light
     readonly property bool twoLines: Status.subline(task, st) !== "" || st.kind !== "" || showList || inner.total > 0
-    implicitHeight: twoLines ? 84 : 62
+    implicitHeight: twoLines ? 80 : 58
 
     Rectangle {
         anchors.fill: parent
@@ -32,7 +32,7 @@ Item {
     StatusMark {
         id: mark
         c: line.c
-        x: 36; y: 22
+        x: 36; y: 16               // 2 px over the title's centre: the ring sits with its letters' bodies
         kind: line.st.kind
         done: line.task.done
     }
@@ -41,14 +41,10 @@ Item {
         id: top
         anchors.left: mark.right; anchors.leftMargin: 16
         anchors.right: due.left; anchors.rightMargin: 16
-        y: 22
+        y: 18
         spacing: 10
-        NumberChip {
-            id: chip
-            c: line.c
-            number: line.task.number || 0
-            anchors.verticalCenter: parent.verticalCenter
-        }
+        // The title first, the number after it: the title is what a row is read by, and it elides before the
+        // number, so the number stays in sight to copy
         Text {
             width: Math.min(implicitWidth, top.width - (chip.visible ? chip.width + top.spacing : 0))
             anchors.verticalCenter: parent.verticalCenter
@@ -59,6 +55,12 @@ Item {
             font.weight: Font.Medium
             font.strikeout: line.task.done
             color: line.task.done ? line.c.dim : line.c.title
+        }
+        NumberChip {
+            id: chip
+            c: line.c
+            number: line.task.number || 0
+            anchors.verticalCenter: parent.verticalCenter
         }
     }
     Text {

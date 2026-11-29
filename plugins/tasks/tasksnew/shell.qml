@@ -60,7 +60,6 @@ ShellRoot {
         readonly property int sidebarMin: 640
         property var sidebarChoice: null
         readonly property bool sidebarShown: sidebarChoice !== null ? sidebarChoice : width >= sidebarMin
-        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
 
         // The task whose page is open ("" for the list), and its conversation
         property string openId: ""
@@ -120,15 +119,70 @@ ShellRoot {
                          if (then) then()
                      }))
         }
-        function toggleDone() {
-            const t = openTask
+        function toggleDone(task) {
+            const t = task || openTask
             if (!t) return
             cli.run([t.done ? "undone" : "done", "--json", t.id], (d, err) => {
                 if (!d) { toast.show(err, { danger: true }); return }
-                toast.show((t.done ? "Opened #" : "Done: #") + (t.number || ""))
+                undoId = d.undo || ""
+                toast.show((t.done ? "Opened #" : "Done: #") + (t.number || ""), { action: "Undo", run: undo })
                 load()
             })
         }
+
+        // The keys' work (TaskKeys.qml): the picked row, moving in the list and the sidebar, and what changes a task
+        property string pane: "list"            // where the keys are: the list or the sidebar (Tab)
+        property string undoId: ""              // the last change's snapshot (cli.py's undo), for ⌘Z
+        function picked() { return keys ? shown[current] || null : null }
+        // The first key shows the picked row where it is; the next ones move it
+        function move(n) {
+            if (!keys) { keys = true; return }
+            current = Math.max(0, Math.min(shown.length - 1, current + n))
+        }
+        function moveTo(i) { keys = true; current = Math.max(0, Math.min(shown.length - 1, i)) }
+        function page() { return 6 }
+        function switchPane() { pane = pane === "side" || !sidebarShown ? "list" : "side" }
+        function sideMove(n) { pickSource(Math.max(0, Math.min(sources.length - 1, source + n))) }
+        function newTask() {
+            if (view.kind === "list") addTask("", view.id)
+            else toast.show("Pick a project first: a new task goes into one.")
+        }
+        function copyNumber(t) {
+            if (!t || !t.number) return
+            Quickshell.execDetached(["wl-copy", "--", "#" + t.number])
+            toast.show("Copied #" + t.number)
+        }
+        function rename(t) {
+            if (!t) return
+            ask.open("Rename #" + (t.number || ""), "", t.title, title =>
+                cli.run(["edit", "--json", "--title=" + title, t.id], (d, err) => d ? load() : toast.show(err, { danger: true })))
+        }
+        function trash(t) {
+            if (!t) return
+            cli.run(["trash", "--json", t.id], (d, err) => {
+                if (!d) { toast.show(err, { danger: true }); return }
+                undoId = d.undo || ""
+                if (openId === t.id) openId = ""
+                toast.show("#" + (t.number || "") + " to the trash", { action: "Undo", run: undo })
+                load()
+            })
+        }
+        function undo() {
+            if (!undoId) return
+            const id = undoId
+            undoId = ""
+            cli.run(["restore", "--json", id], (d, err) => d ? load() : toast.show(err, { danger: true }))
+        }
+        // The task's session in a terminal of its own (resumed there), for what the window doesn't do
+        function terminal(t) {
+            if (!t) return
+            if (!t.session) { toast.show("#" + (t.number || "") + " has no session yet: Do task or Create plan starts one."); return }
+            if (openId !== t.id) open(t)
+            start("do")
+        }
+        function focusMessage() { taskPage.focusMessage() }
+        function keysBack() { keyRoot.forceActiveFocus() }
+        TaskKeys { id: taskKeys; app: win }
         // The K-th checkbox of the note, as Markdown.js counts them (list items, not inside code)
         function toggleBox(k) {
             const t = openTask
@@ -178,23 +232,14 @@ ShellRoot {
         }
 
         Item {
+            id: keyRoot
             anchors.fill: parent
             focus: true
             Keys.onPressed: e => {
                 if (ask.visible) return
-                if (win.openId) {
-                    if (e.key === Qt.Key_Escape) { win.openId = ""; e.accepted = true }
-                    return
-                }
-                const n = win.shown.length
-                win.keys = true
-                if (e.key === Qt.Key_Down || e.key === Qt.Key_J) win.current = Math.min(n - 1, win.current + 1)
-                else if (e.key === Qt.Key_Up || e.key === Qt.Key_K) win.current = Math.max(0, win.current - 1)
-                else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && n) win.open(win.shown[win.current])
-                else if (e.key === Qt.Key_N && win.view.kind === "list") win.addTask("", win.view.id)
-                else if (e.key >= Qt.Key_1 && e.key <= Qt.Key_9 && e.key - Qt.Key_1 < win.sources.length) win.pickSource(e.key - Qt.Key_1)
-                else return
-                e.accepted = true
+                sheet.pressed(e)
+                if (e.accepted) return
+                if (taskKeys.press(e)) e.accepted = true
             }
 
             Sidebar {
@@ -225,6 +270,7 @@ ShellRoot {
                 onSetFolder: win.askFolder(win.view.id, win.view.name, null)
             }
             TaskPage {
+                id: taskPage
                 anchors.left: side.right; anchors.leftMargin: 1
                 anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
                 visible: win.openTask !== null
@@ -245,8 +291,11 @@ ShellRoot {
                 onOpenTask: t => win.open(t)
                 onAddInside: win.addTask(win.openTask.id, "")
                 onSend: text => win.send(text)
+                onLeaveField: win.keysBack()
             }
-            Ask { id: ask; c: win.look; anchors.fill: parent }
+            KeySheet { id: sheet; c: win.look; groups: taskKeys.groups }
+            // The keys come back to the window once a question closes
+            Ask { id: ask; c: win.look; anchors.fill: parent; onVisibleChanged: if (!visible) win.keysBack() }
             AppToast { id: toast; c: win.look }
         }
     }

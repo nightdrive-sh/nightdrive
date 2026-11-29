@@ -15,7 +15,9 @@ Rectangle {
     implicitWidth: label.implicitWidth + (big ? 18 : 12)
     implicitHeight: big ? 26 : 20
     radius: height / 2
-    color: hover.hovered ? c.hover : Qt.rgba(c.primary.r, c.primary.g, c.primary.b, 0.12)
+    // Under the pointer a lighter shade of its own tint, so it reads as the thing to click (the row's hover is darker)
+    color: Qt.rgba(c.primary.r, c.primary.g, c.primary.b, hover.hovered ? 0.3 : 0.12)
+    Behavior on color { ColorAnimation { duration: 90 } }
 
     Text {
         id: label
@@ -23,7 +25,7 @@ Rectangle {
         text: chip.copied ? "Copied" : "#" + chip.number
         font.family: chip.copied ? chip.c.font : chip.c.mono
         font.pixelSize: chip.big ? 13 : 11.5
-        color: chip.c.accent
+        color: hover.hovered ? chip.c.title : chip.c.accent
     }
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler {

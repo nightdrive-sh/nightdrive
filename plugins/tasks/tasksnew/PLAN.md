@@ -21,7 +21,7 @@ task's steps are tasks in it or checkboxes in its note, and the log is the git h
 
 ## The window
 
-Kit-based, but a look of its own: Inter, light weight, lots of room, few lines.
+Kit-based, but a look of its own: the desktop's font (Inter suits it), light weight, lots of room, few lines.
 
 - **Sidebar**: *Needs you* (asking, or finished and not yet read), *Today*, then the projects (lists), then *Done*.
 - **List**: a thick row per task, with no checkbox. The row shows:

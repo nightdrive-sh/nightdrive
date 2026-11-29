@@ -1,16 +1,14 @@
 import QtQuick
 import qs
 
-// TasksNew's look (PLAN.md › The window): the desktop's theme colours as the kit's AppLook has them, but Inter
-// instead of the desktop's monospace, and more room. It has AppLook's names, so the kit's parts and Markdown.js take
-// it as their `c`.
+// TasksNew's look (PLAN.md › The window): the desktop's theme colours as the kit's AppLook has them, the desktop's
+// font, and more room. It has AppLook's names, so the kit's parts and Markdown.js take it as their `c`.
 QtObject {
-    // Inter: Fedora's rsms-inter-fonts names the family "Inter"; the variable one is "Inter Variable"
-    readonly property string font: {
-        const all = Qt.fontFamilies()
-        return all.indexOf("Inter") >= 0 ? "Inter" : all.indexOf("Inter Variable") >= 0 ? "Inter Variable" : Theme.font
-    }
-    readonly property string mono: Theme.font   // numbers and code keep the desktop's monospace
+    // Nightdrive's own monospace, for numbers and code: the theme has one font, which may be a proportional one (Inter)
+    readonly property string monoFamily: "JetBrains Mono"
+
+    readonly property string font: Theme.font   // the desktop's: `nightdrive theme font`, Settings › Theme › Font
+    readonly property string mono: monoFamily
 
     readonly property color bg: Theme.launcherBg
     readonly property color solid: Qt.rgba(bg.r, bg.g, bg.b, 1)
@@ -36,7 +34,7 @@ QtObject {
     readonly property bool tags: false
 
     // The room
-    readonly property int pad: 32           // the pages' sides
+    readonly property int pad: 24           // the pages' sides (the list's rows and the task's page)
     readonly property int radius: 10
     readonly property int textSize: 14
     readonly property int titleSize: 26     // a page's heading

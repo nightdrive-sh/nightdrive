@@ -55,6 +55,8 @@ To try it apart from your own tasks, give it a tasks folder of its own: `NIGHTDR
 XDG_STATE_HOME=~/.local/state/tasks-test NIGHTDRIVE_TASKS_NO_SIGNALS=1 tasksnew` (and the same for `tasks`). The Hub syncs only
 `~/.local/share/nightdrive/tasks` and its trash, and the last variable keeps its changes off the signal bus and your rules.
 A narrow window hides the sidebar (⌘B shows it) and puts the note and Claude's conversation on a switch.
+Its keys are Files' (`?` lists them): `j` `k` move, ⏎ opens a task and on its page does Do task, `p` Create plan, `x` done,
+`m` writes to the session, `y` copies the number, `r` renames, `d` trashes (with Undo), `T` the session in a terminal.
 
 ## Signals
 

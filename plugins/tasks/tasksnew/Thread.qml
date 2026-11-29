@@ -13,6 +13,8 @@ Rectangle {
     property string kind: ""          // Status.state's kind
     property bool hasSession: false
     signal send(string text)
+    signal leave()                    // Esc in the field
+    function focusField() { field.forceActiveFocus() }
 
     radius: 14
     color: Qt.rgba(c.raised.r, c.raised.g, c.raised.b, 0.6)
@@ -40,6 +42,7 @@ Rectangle {
         verticalLayoutDirection: ListView.BottomToTop
         model: thread.lines.slice().reverse()
         boundsBehavior: Flickable.StopAtBounds
+        TouchScroll { view: list }
         delegate: Item {
             id: said
             required property var modelData
@@ -120,6 +123,7 @@ Rectangle {
             // ⏎ sends, ⇧⏎ a new line
             Keys.onPressed: e => {
                 if (TextKeys.key(e, field)) return
+                if (e.key === Qt.Key_Escape) { field.focus = false; thread.leave(); e.accepted = true; return }
                 if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && !(e.modifiers & Qt.ShiftModifier)) {
                     const text = field.text.trim()
                     if (text) { thread.send(text); field.text = "" }
