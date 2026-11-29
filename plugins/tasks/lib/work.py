@@ -28,7 +28,8 @@ from ics import Line
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
-TERMINAL = REPO / "config/hypr/scripts/terminal-or-claude"
+# terminal-or-claude opens a session in a terminal; a test puts one here that only writes down how it was called
+TERMINAL = Path(os.environ.get("NIGHTDRIVE_TASKS_TERMINAL") or REPO / "config/hypr/scripts/terminal-or-claude")
 COMPANION = REPO / "config/companion/lib"
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "nightdrive/tasks"
 FOLDERS = CONFIG / "folders.json"
@@ -147,17 +148,35 @@ def prompt(kind, n, task):
 
 
 GO_ON = "Go on with task #{n}."   # Continue with nothing written
+HEAD = "Task #{n} of Nightdrive Tasks: {title} (`tasks show {n}` gives it whole, with the tasks inside it)."
 
 
-def session_of(ref):
-    """The task, its number and its session id (given now if it has none), in a project with a folder"""
-    lst, path, task = store.find(ref)
+def place(lst, sid, given):
+    """Where the session works: the folder given, else the one it was started in (a conversation is found only from
+    there), else its project's. A given one can't move a conversation that has begun elsewhere."""
+    kept = runs.settings(sid).get("dir", "") if sid else ""
+    if given:
+        full = os.path.abspath(os.path.expanduser(given))
+        if not os.path.isdir(full):
+            raise ValueError(f"No such folder: {given}")
+        if kept and kept != full and transcript(sid):
+            raise ValueError(f"Its session works in {kept}: Claude Code finds the conversation only there.")
+        return full
+    if kept and os.path.isdir(kept):
+        return kept
     where = folder(lst)
     if not where:
         raise ValueError(f"{lst['name']} has no folder for Claude to work in on this computer: "
                          f"tasks folder {lst['name']!r} PATH sets one.")
-    n = numbering.give(task)
+    return where
+
+
+def session_of(ref, given=""):
+    """The task, its number, its session id (given now if it has none) and the folder it works in"""
+    lst, path, task = store.find(ref)
     sid = task.get(SESSION)
+    where = place(lst, sid, given)
+    n = numbering.give(task)
     if not sid:
         sid = str(uuid.uuid4())
         task.put(Line(SESSION, {}, sid))
@@ -166,33 +185,53 @@ def session_of(ref):
     return task, n, sid, where
 
 
-def start(ref, kind="do", text=None):
-    """A turn of the task's session inside Tasks (runs.py): the first with the task as its prompt, a later one with
-    text, else Create plan's prompt again or "go on". kind: do or plan. Returns what was done."""
-    task, n, sid, where = session_of(ref)
+def brief(n, task, text):
+    """A first message someone else wrote (tasks_run's), with the line that says which task it is"""
+    return HEAD.format(n=n, title=task.get("SUMMARY")) + "\n\n" + text
+
+
+def start(ref, kind="do", text=None, model="", effort="", given="", opener=""):
+    """A turn of the task's session inside Tasks (runs.py): the first with the task as its prompt (or text, with
+    the task's line before it), a later one with text, else Create plan's prompt again or "go on". kind: do or plan.
+    model, effort, the folder and the opener are what is given, else what the session was started with
+    (runs.remember): a reply from the window keeps them.
+    Returns what was done."""
+    task, n, sid, where = session_of(ref, given)
+    kept = runs.remember(sid, dir=where, model=model, effort=effort, opener=opener)
     resumed = bool(transcript(sid))
     if text is not None:
-        said = text
+        said = text if resumed else brief(n, task, text)
     elif resumed and kind == "do":
         said = GO_ON.format(n=n)
     else:
         said = prompt(kind, n, task)
-    runs.launch(sid, n, f"#{n} {task.get('SUMMARY')}"[:NAME_CHARS], where, kind, said)
-    return {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind}
+    runs.launch(sid, n, f"#{n} {task.get('SUMMARY')}"[:NAME_CHARS], where, kind, said,
+                kept.get("model", ""), kept.get("effort", ""), kept.get("opener", ""))
+    return {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,
+            "model": kept.get("model", ""), "effort": kept.get("effort", "")}
 
 
-def terminal(ref):
+def terminal(ref, kind="do", text=None, model="", effort="", given="", background=False):
     """The task's session in a terminal of its own (hypr/scripts/terminal-or-claude), resumed there: what the window
-    doesn't do. Not while a turn runs inside Tasks: two of them would write one conversation."""
-    task, n, sid, where = session_of(ref)
+    doesn't do, or tasks_run's terminal. Not while a turn runs inside Tasks: two of them would write one
+    conversation. background: without the keyboard, as `nightdrive ask --background` (another session opened it)."""
+    task, n, sid, where = session_of(ref, given)
     if runs.running(sid):
         raise ValueError(f"#{n} has a turn running here: Stop it first, or wait for it to end.")
+    kept = runs.remember(sid, dir=where, model=model, effort=effort)
     resumed = bool(transcript(sid))
     argv = [str(TERMINAL), "--dir", where, "--name", f"#{n} {task.get('SUMMARY')}"[:NAME_CHARS], "--task", str(n)]
-    argv += ["--resume", sid] if resumed else ["--session-id", sid, "--", prompt("do", n, task)]
+    argv += [x for k in ("model", "effort") if kept.get(k) for x in (f"--{k}", kept[k])]
+    argv += ["--background"] if background else []
+    argv += ["--plan"] if kind == "plan" else []
+    if resumed:
+        argv += ["--resume", sid] + (["--", text] if text else [])
+    else:
+        argv += ["--session-id", sid, "--", brief(n, task, text) if text is not None else prompt(kind, n, task)]
     subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      start_new_session=True)
-    return {"number": n, "session": sid, "resumed": resumed, "dir": where}
+    return {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,
+            "model": kept.get("model", ""), "effort": kept.get("effort", "")}
 
 
 def say(ref, text, address=""):
@@ -222,13 +261,13 @@ def last_mode(sid):
         return "do"
 
 
-def permit(ref, allow):
-    """Allow or Deny what the task's turn waits for (permit.py's question)"""
+def permit(ref, allow, chosen=()):
+    """Allow or Deny what the task's turn waits for (permit.py's question); chosen: a question's answers"""
     _, _, task = store.find(ref)
     sid = task.get(SESSION)
     if not sid:
         raise ValueError(f"#{numbering.number(task)} has no session.")
-    ask = runs.answer(sid, allow)
+    ask = runs.answer(sid, allow, chosen)
     return {"number": numbering.number(task), "tool": ask["tool"], "allowed": allow}
 
 

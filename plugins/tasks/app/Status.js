@@ -12,9 +12,10 @@ function state(task, sessions, runs) {
     const live = sessions.find(s => s.id === task.session)
     const run = (runs || {})[task.session]
     const last0 = task.last || ""
-    // A turn running here: working, or waiting for Allow or Deny (run.ask: permit.py's question)
+    // A turn running here: working, or waiting for Allow or Deny (run.ask: permit.py's question), or for the
+    // answer to a question with choices (AskUserQuestion: asking, as a terminal session's)
     if (run && run.running)
-        return { kind: run.ask ? "permission" : "working", address: live ? live.address : "", last: last0,
+        return { kind: !run.ask ? "working" : run.ask.tool === "AskUserQuestion" ? "asking" : "permission", address: live ? live.address : "", last: last0,
                  running: true, queued: run.queued, ask: run.ask || null }
     if (!live) {
         const kind = /^✅/.test(last0) ? "done" : !run ? "closed" : run.status === "error" ? "failed"

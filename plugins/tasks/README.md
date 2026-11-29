@@ -11,8 +11,13 @@ A task's page has its note (Markdown, its checkboxes tick with a click), the tas
 on it. **Create plan** has Claude look and ask first (plan mode) and write the plan into the note; **Do task** starts the
 work. Claude works inside the window, turn by turn, without a terminal, in the folder you give the project (asked the
 first time; `tasks folder LIST PATH`), and goes on when the window closes. What its auto mode would still ask waits on
-the page with Allow and Deny, and the task shows in Needs you until you answer. The field under the conversation writes
-to the session (written while a turn runs, it waits for the next). The sessions bar lists the runs; a click opens the task.
+the page with Allow and Deny (a question with choices, with its options), and the task shows in Needs you until you
+answer. The field under the conversation writes to the session (written while a turn runs, it waits for the next). The sessions bar lists the runs; a click opens the task.
+
+Claude's sessions hand work on the same way: `tasks_run` starts one on a task (a first message, plan mode, effort,
+model, another folder such as a worktree; Opus at medium unless given, kept for the turns after; `terminal` opens it in
+a terminal instead), shown beside the session that started it in the sessions bar, and `tasks_message` writes to a
+task's session, a line before it saying who wrote. Access asks the first time per project.
 
 | Keys | |
 | --- | --- |
@@ -55,9 +60,10 @@ inside another (`tasks edit ID --parent ""` takes it out); `tasks edit ID --note
 long note, `--note-append TEXT` adds to its end. `--waiting WHY` (add or edit; `""` clears it, done too) says why a task
 waits for you: Claude's sessions set it, and it shows in Needs you. `tasks list --since 2026-11-29` gives the tasks done
 since then, `--note-chars N` cuts the notes. `tasks task 42` opens the window at a task. Claude's sessions: `tasks start ID` runs a turn (`--plan`: Create
-plan), `tasks say ID TEXT` writes to it, `tasks stop ID` ends a turn, `tasks permit ID allow|deny` answers it, `tasks
-terminal ID` opens it in a terminal, `tasks thread ID` shows what was said and `tasks runs` what runs. `tasks
-import-dashboard FILE` takes a Dashboard `todo_list` JSON in as a list of its own (`--list NAME`), with its numbers.
+plan), `tasks say ID TEXT` writes to it, `tasks stop ID` ends a turn, `tasks permit ID allow|deny` answers it (`--answer TEXT`
+once per question with choices), `tasks terminal ID` opens it in a terminal, `tasks thread ID` shows what was said and
+`tasks runs` what runs. `tasks run ID` and `tasks message ID TEXT` are Claude's `tasks_run` and `tasks_message` (`tasks
+help`). `tasks import-dashboard FILE` takes a Dashboard `todo_list` JSON in as a list of its own (`--list NAME`), with its numbers.
 
 To try something apart from your own tasks, give it a tasks folder of its own:
 `NIGHTDRIVE_TASKS_DIR=~/.local/share/nightdrive/tasks-test XDG_STATE_HOME=~/.local/state/tasks-test

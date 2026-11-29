@@ -12,6 +12,8 @@ Per session, in Tasks' state folder (runs/):
 - SID.queue    what was written while a turn ran, one JSON string a line: the next turn's prompt
 - SID.ask.json what Claude wants to run and its auto mode would ask about (permit.py), until the window answers
                in SID.answer.json (answer())
+- SID.settings.json  how the session was started (its folder, model, effort, opener), so a later turn, Continue or a terminal
+               goes on alike (#3868): Claude Code finds a conversation only from the folder it was started in
 The conversation itself is read from Claude Code's transcript, as before (work.thread).
 """
 
@@ -38,7 +40,8 @@ PASS = ("NIGHTDRIVE_TASKS_DIR", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "NIGHTDRIVE
 
 def files(sid):
     return {k: RUNS / f"{sid}{s}" for k, s in (("spec", ".json"), ("events", ".jsonl"), ("pid", ".pid"),
-                                             ("queue", ".queue"), ("ask", ".ask.json"), ("answer", ".answer.json"))}
+                                             ("queue", ".queue"), ("ask", ".ask.json"), ("answer", ".answer.json"),
+                                             ("settings", ".settings.json"))}
 
 
 def unit(sid):
@@ -63,13 +66,31 @@ def running(sid):
     return pid_of(sid) > 0
 
 
-def launch(sid, number, name, folder, mode, prompt):
-    """A turn of session sid: a new conversation the first time, resumed after. mode: do or plan"""
+def settings(sid):
+    """{dir, model, effort, opener} the session was started with, as far as given; {} for one Tasks hasn't started"""
+    try:
+        return json.loads(files(sid)["settings"].read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def remember(sid, **given):
+    """Keeps what is given (empty values leave the kept ones) and returns them all"""
+    kept = {**settings(sid), **{k: v for k, v in given.items() if v}}
+    RUNS.mkdir(parents=True, exist_ok=True)
+    store.write(files(sid)["settings"], json.dumps(kept, ensure_ascii=False) + "\n")
+    return kept
+
+
+def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener=""):
+    """A turn of session sid: a new conversation the first time, resumed after. mode: do or plan. model and effort
+    as claude takes them ("": Claude Code's own); opener, the session that started it, for the sessions bar"""
     if running(sid):
         raise ValueError(f"#{number} has a turn running: what you write waits for it, or Stop ends it.")
     RUNS.mkdir(parents=True, exist_ok=True)
     f = files(sid)
     spec = {"sid": sid, "number": number, "name": name, "dir": folder, "mode": mode, "prompt": prompt,
+            "model": model, "effort": effort, "opener": opener,
             "claude": str(CLAUDE), "env": {k: os.environ[k] for k in PASS if k in os.environ}}
     store.write(f["spec"], json.dumps(spec, ensure_ascii=False, indent=1) + "\n")
     argv = [sys.executable, str(TURN), sid]
@@ -115,13 +136,33 @@ def asking(sid):
     return ask if running(sid) else None
 
 
-def answer(sid, allow):
+def questions(ask):
+    """The questions of an AskUserQuestion, in order; [] for anything else Claude asks to run"""
+    if (ask or {}).get("tool") != "AskUserQuestion":
+        return []
+    return [q.get("question", "") for q in (ask.get("input") or {}).get("questions") or []]
+
+
+def answer(sid, allow, chosen=()):
+    """Allow or Deny what the turn waits for; chosen: an AskUserQuestion's answers, one per question in order (a
+    label, or the user's own words), which allow it"""
     ask = asking(sid)
     if not ask:
         raise ValueError("Claude isn't asking anything now.")
+    asked = questions(ask)
+    if chosen and not allow:
+        raise ValueError("Answers go with allow.")
+    if chosen and len(chosen) != len(asked):
+        raise ValueError(f"Claude asks {len(asked)} question(s): give one answer each." if asked
+                         else "Claude isn't asking a question with choices.")
+    if asked and allow and not chosen:
+        raise ValueError("Claude asks a question: give the answer (--answer), or deny it.")
     path = files(sid)["answer"]
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"id": ask["id"], "answer": "allow" if allow else "deny"}), encoding="utf-8")
+    out = {"id": ask["id"], "answer": "allow" if allow else "deny"}
+    if chosen:
+        out["answers"] = dict(zip(asked, chosen))
+    tmp.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, path)
     return ask
 

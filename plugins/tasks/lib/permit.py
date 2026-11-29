@@ -6,6 +6,11 @@ stdio for the turn.
 The tool writes the question to Tasks' runs folder (SID.ask.json: what Claude wants to run) and waits for the answer
 the window writes (SID.answer.json, runs.answer: allow or deny), then tells Claude. The protocol is Nightdrive's MCP
 server's (config/mcp/server.py), with this one tool and no instructions of its own.
+
+A question Claude asks with choices (AskUserQuestion) comes here too, as Claude Code has no one to show it to in a
+turn without a terminal. Its answer carries the choices (`answers`, {question: the label picked, or what was
+written}), which go back in the tool's input as the Agent SDK's hosts answer it (#3868); a plain allow would let it
+through with nothing chosen.
 """
 
 import json
@@ -53,10 +58,10 @@ class Permit:
         qid = uuid.uuid4().hex[:12]
         tool, given = arguments.get("tool_name", ""), arguments.get("input") or {}
         write(self.ask_path, {"id": qid, "tool": tool, "input": given, "at": int(time.time() * 1000)})
-        answer = self.wait(qid)
+        answer, answers = self.wait(qid)
         self.ask_path.unlink(missing_ok=True)
         if answer == "allow":
-            verdict = {"behavior": "allow", "updatedInput": given}
+            verdict = {"behavior": "allow", "updatedInput": dict(given, answers=answers) if answers else given}
         else:
             verdict = {"behavior": "deny", "message": "The user said no on the task's page." if answer == "deny"
                        else "Nobody answered on the task's page in time."}
@@ -71,9 +76,9 @@ class Permit:
                 a = {}
             if a.get("id") == qid:
                 self.answer_path.unlink(missing_ok=True)
-                return a.get("answer")
+                return a.get("answer"), a.get("answers") or {}
             time.sleep(POLL)
-        return None
+        return None, {}
 
 
 class Quiet(server.Server):

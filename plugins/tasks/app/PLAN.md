@@ -44,22 +44,31 @@ Kit-based, but a look of its own: the desktop's font (Inter suits it), light wei
   does (`lib/runs.py`, `lib/turn.py`): each turn is `claude -p --output-format stream-json`, the first with
   `--session-id`, the rest with `--resume`, in a transient systemd user unit, so it goes on when the window closes.
   Auto permission mode, as the terminal sessions; what it would still ask becomes Allow and Deny on the task's page
-  (`lib/permit.py`, the turn's `--permission-prompt-tool`). Its state shows in the task's row and view.
+  (`lib/permit.py`, the turn's `--permission-prompt-tool`). A question with choices (AskUserQuestion) comes there too and
+  shows its options; the answers go back in its input, as the Agent SDK's hosts answer it (#3868). Its state shows in
+  the task's row and view.
 - **Sessions bar**: shows the runs run in Tasks (`tasks runs --sessions`, which claude-sessions adds to the
   terminals' sessions), and a click opens the task, not a terminal.
 
 ## Sessions talking to each other
 
 A session knows its task (`NIGHTDRIVE_TASK=N` in its environment, and the prompt says it). Tools for Claude
-(`mcp.json`):
+(`mcp.json`, `lib/handoff.py`, #3868):
 
-- `tasks_get N`: the task whole, with its tasks and its session's last reply.
-- `tasks_message N TEXT`: to the session of task N, as a message from the session of the caller's task. It is typed
-  in if the session is running (not while it waits for an answer), and the session is resumed with it if closed:
-  `schedule_claude.deliver`, which `nightdrive schedule --to` uses.
-- `tasks_run N [--plan]`: opens a session for task N (in the background: the project manager's space puts it as a tab
-  beside it).
-- `tasks_add --parent N`, and `tasks_edit` for the note. Both exist already except `--parent`.
+- `tasks_get N`: the task whole, with its tasks and its session's last reply (#3878).
+- `tasks_run N`: starts work on task N as a run inside Tasks, or goes on with its ended session. It takes the first
+  message (the task's number and title go before it; without one, Do task's prompt), plan mode, effort and model
+  (Opus at medium unless given, as `nightdrive ask`), a folder other than the project's (a worktree), and `terminal`:
+  the same session in a terminal, without the keyboard. A session keeps its folder, model and effort
+  (`runs/SID.settings.json`): Claude Code finds a conversation only from the folder it began in, so Continue and a
+  message resume it there. The run's opener (the caller's session name) groups it beside the caller in the sessions bar.
+- `tasks_message N TEXT`: to task N's session, a line before it saying who wrote and how to answer (the caller's task,
+  else its Claude Code session's name, found up the process tree), so it isn't taken for the user's. Kept for the next
+  turn while one runs, typed into its terminal when one shows it (schedule_claude's way, not while it waits for an
+  answer), else a turn with it.
+- Both are `act` with `asks_if first LIST`: Access asks the first time per project, then not again (Jari 29.11.).
+  `nightdrive ask` and the Terminal button stay for working in a terminal.
+- `tasks_add --parent N`, and `tasks_edit` for the note.
 
 ## Project manager
 
@@ -88,8 +97,8 @@ attachments, people and sharing (the Lab projects are yours only), runs on anoth
 
 1. **Prototype** (this branch): the data (number, parent, session, folder), a test import from the Dashboard, the
    new window (`tasks`), and Create plan and Do task opening sessions, with the conversation in the view.
-2. Tools for Claude (`tasks_get`, `tasks_message`, `tasks_run`, `--parent`), the PM's prompt, and the reply field
-   typing into a running session.
+2. Tools for Claude (`tasks_get`, `tasks_message`, `tasks_run`, `--parent`; done in #3868, #3878), the PM's prompt,
+   and the reply field typing into a running session. A project's own PM run ("#N title PM", above) is still to come.
 3. Hub: numbers kept unique across computers (a number taken on two computers before they synced: the newer task
    gets the next free one, and its note says it was renumbered). Also a short copy of the conversation for other computers and Companion.
 4. Moving over: Nightdrive and Cold Start '74 from the Dashboard, then the new window becomes Tasks.

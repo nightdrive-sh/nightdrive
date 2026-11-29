@@ -14,7 +14,7 @@ Rectangle {
     signal send(string text)
     signal leave()                    // Esc in the field
     property var ask: null            // what the turn waits to be allowed (PermitCard)
-    signal answered(bool allow)
+    signal answered(bool allow, var chosen)   // chosen: a question's answers (PermitCard)
     function focusField() { field.forceActiveFocus() }
 
     radius: 14
@@ -113,7 +113,7 @@ Rectangle {
         ask: thread.ask
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: box.top
         anchors.leftMargin: 14; anchors.rightMargin: 14; anchors.bottomMargin: visible ? 10 : 0
-        onAnswered: allow => thread.answered(allow)
+        onAnswered: (allow, chosen) => thread.answered(allow, chosen)
     }
     Rectangle {
         id: box

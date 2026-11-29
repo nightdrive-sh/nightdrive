@@ -208,12 +208,15 @@ ShellRoot {
             Qt.callLater(taskPage.editNote)
         }
         function editDue(t) { if (t) duePanel.open(t) }
-        function permit(allow) {
+        // chosen: the answers to a question Claude asks (AskUserQuestion), one per question, which allow it
+        function permit(allow, chosen) {
             const t = openTask
             if (!t) return
-            cli.run(["permit", "--json", t.id, allow ? "allow" : "deny"], (d, err) => {
+            const answers = []                  // no flatMap in Quickshell's JavaScript
+            for (const a of chosen || []) answers.push("--answer", a)
+            cli.run(["permit", "--json"].concat(answers, [t.id, allow ? "allow" : "deny"]), (d, err) => {
                 if (!d) { toast.show(err, { danger: true }); return }
-                toast.show((allow ? "Allowed: " : "Denied: ") + d.tool)
+                toast.show(answers.length ? "Answered" : (allow ? "Allowed: " : "Denied: ") + d.tool)
                 readRuns.running = true
             })
         }
@@ -343,7 +346,7 @@ ShellRoot {
                 onPlan: win.start("plan")
                 onWork: win.start("do")
                 onTerminal: win.terminal(win.openTask)
-                onPermit: allow => win.permit(allow)
+                onPermit: (allow, chosen) => win.permit(allow, chosen)
                 onToggleDone: taskEdits.toggleDone(win.openTask)
                 onToggleBox: k => taskEdits.toggleBox(win.openTask, k)
                 onOpenNumber: n => win.openNumber(n)

@@ -7,8 +7,13 @@ conversation, a project's folder, and the test import from the Dashboard.
     cli.py say [--json] [--address A] ID TEXT    to its session: the next turn (kept while one runs), or typed into
                                              the terminal that shows it (A)
     cli.py stop [--json] ID                  ends the turn running
-    cli.py permit [--json] ID allow|deny     answers what the turn waits to be allowed
+    cli.py permit [--json] [--answer TEXT]... ID allow|deny     answers what the turn waits to be allowed; a
+                                             question with choices (AskUserQuestion): --answer for each, in order
     cli.py terminal [--json] ID              its session in a terminal of its own
+    cli.py run [--json] [--message TEXT] [--plan] [--effort L] [--model M] [--dir D] [--terminal] ID
+                                             Claude's tasks_run (handoff.py): another session starts work on it
+    cli.py message [--json] ID TEXT          Claude's tasks_message: to its session, with who wrote it
+    cli.py asks ID                           those two's Access key: `first LIST` (the MCP's asks_if)
     cli.py runs [--json] [--sessions]        the sessions run inside Tasks: running, queued, how the last turn ended
                                              (--sessions: as the sessions bar's rows, runs_bar.py)
     cli.py thread [--json] ID                its session's conversation
@@ -20,6 +25,7 @@ import json
 from datetime import datetime
 
 import dashboard_import
+import handoff
 import numbering
 import runs
 import runs_bar
@@ -65,13 +71,35 @@ def cmd_stop(a):
 
 
 def cmd_permit(a):
-    out = work.permit(a.id, a.answer == "allow")
+    chosen = a.chosen or []
+    out = work.permit(a.id, a.answer == "allow", chosen)
     return out if a.json else f"#{out['number']}: {out['tool']} " + ("allowed." if out["allowed"] else "denied.")
 
 
 def cmd_terminal(a):
     out = work.terminal(a.id)
     return out if a.json else f"#{out['number']}: in a terminal, in {out['dir']}"
+
+
+def cmd_run(a):
+    out = handoff.run(a.id, a.message, a.plan, a.model or "", a.effort or "", a.dir or "", a.terminal)
+    if a.json:
+        return out
+    how = "in a terminal" if out["terminal"] else "inside Tasks"
+    return f"#{out['number']}: " + ("its session goes on" if out["resumed"] else "a new session") + f" {how}, in {out['dir']}"
+
+
+def cmd_message(a):
+    text = " ".join(a.text).strip()
+    if not text:
+        raise ValueError("Nothing to say.")
+    out = handoff.message(a.id, text)
+    return out if a.json else {"queued": "Kept for its next turn.", "typed": "Typed into its terminal.",
+                               "turn": "A turn with it."}[out["delivered"]]
+
+
+def cmd_asks(a):
+    return handoff.asks(a.id)
 
 
 def cmd_runs(a):
@@ -117,9 +145,22 @@ def add_commands(command):
     c.add_argument("text", nargs="+")
     command("stop", cmd_stop).add_argument("id")
     c = command("permit", cmd_permit)
+    c.add_argument("--answer", dest="chosen", action="append")
     c.add_argument("id")
     c.add_argument("answer", choices=["allow", "deny"])
     command("terminal", cmd_terminal).add_argument("id")
+    c = command("run", cmd_run)
+    c.add_argument("--message")
+    c.add_argument("--plan", action="store_true")
+    c.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"])
+    c.add_argument("--model")
+    c.add_argument("--dir")
+    c.add_argument("--terminal", action="store_true")
+    c.add_argument("id")
+    c = command("message", cmd_message)
+    c.add_argument("id")
+    c.add_argument("text", nargs="+")
+    command("asks", cmd_asks).add_argument("id")
     command("runs", cmd_runs).add_argument("--sessions", action="store_true")
     command("thread", cmd_thread).add_argument("id")
     c = command("folder", cmd_folder)

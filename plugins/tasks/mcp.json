@@ -252,6 +252,53 @@
       "class": "change",
       "area": "tasks",
       "deletes": true
+    },
+    {
+      "name": "tasks_run",
+      "title": "Start work on a task",
+      "description": "Starts Claude working on a task of Nightdrive Tasks, in place of opening a session in a terminal: a session run inside Tasks, shown on the task's page and in the sessions bar beside yours, in its project's folder; what its auto mode would still ask waits there for the user's Allow or Deny. A task whose session has ended goes on with it. number: the task's number. message: the first message (the task's number and title go before it; without one, Do task's own prompt from its title and note). plan: plan mode (Create plan: it looks and asks before changing anything). effort and model: the session's, else medium and opus. dir: another folder to work in, such as a worktree (a session keeps the folder it began in). terminal: the same session in a terminal window instead, opened without the keyboard. Not while a turn of it runs, nor while a terminal shows it: tasks_message writes to it. The user allows it once per project. Returns number, session, resumed, dir, model, effort.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "number": {"type": "string", "title": "Task", "description": "Its number (3868 or #3868)", "pattern": "^#?[0-9]+$"},
+          "message": {"type": "string", "title": "First message", "description": "What to do first, as you would write it to a new session"},
+          "plan": {"type": "boolean", "title": "Plan first", "description": "true: plan mode, nothing changes until the plan is agreed"},
+          "effort": {"type": "string", "enum": ["low", "medium", "high", "xhigh", "max"], "title": "Effort", "description": "Default medium; high when a mistake is costly or the cause is unknown"},
+          "model": {"type": "string", "title": "Model", "description": "An alias (opus, sonnet) or a model id; default opus", "pattern": "^[A-Za-z0-9][A-Za-z0-9._\\[\\]-]*$"},
+          "dir": {"type": "string", "title": "Folder", "description": "Where it works, if not its project's folder"},
+          "terminal": {"type": "boolean", "title": "In a terminal", "description": "true: the session in a terminal window of its own"}
+        },
+        "required": ["number"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "run", "--json", ["--message", "{message}"], ["--plan", "{plan}"], ["--effort", "{effort}"], ["--model", "{model}"], ["--dir", "{dir}"], ["--terminal", "{terminal}"], "--", "{number}"],
+      "asks_if": ["tasks", "asks", "--", "{number}"],
+      "first_note": "Once you allow it, Claude starts and writes to sessions on {key}'s tasks without asking from now on.",
+      "timeout": 60,
+      "mask": ["title"],
+      "class": "act",
+      "area": "tasks"
+    },
+    {
+      "name": "tasks_message",
+      "title": "Write to a task's session",
+      "description": "Writes to the Claude session of a task of Nightdrive Tasks (tasks_run started it, or Do task): a line before your text says who wrote it and how to answer, so it isn't taken for the user's. While a turn of it runs, the text waits for the next; when a terminal shows it, it is typed in there (not while it waits for the user's answer: try later); when it has ended, it goes on with your text, inside Tasks. A report to a project's session, a question to another task's. The user allows it once per project. Returns number, session and delivered: queued, typed or turn.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "number": {"type": "string", "title": "Task", "description": "Its number (3868 or #3868)", "pattern": "^#?[0-9]+$"},
+          "text": {"type": "string", "title": "Message", "minLength": 1}
+        },
+        "required": ["number", "text"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "message", "--json", "--", "{number}", "{text}"],
+      "asks_if": ["tasks", "asks", "--", "{number}"],
+      "first_note": "Once you allow it, Claude starts and writes to sessions on {key}'s tasks without asking from now on.",
+      "timeout": 60,
+      "mask": ["title"],
+      "class": "act",
+      "area": "tasks"
     }
   ]
 }

@@ -2,7 +2,8 @@
 """Tasks' runs for the sessions bar (#3869): `tasks runs --sessions --json`, in the shape of claude-sessions'
 rows (config/topbar/scripts/claude-sessions), which adds them to the sessions it finds by their terminal windows. A
 run has no window: its address is empty and `task` is its task's number, so the bar opens the task in Tasks
-instead of focusing a window (Claude.qml).
+instead of focusing a window (Claude.qml). A run another session started (tasks_run) has its name as openerName,
+so the bar groups it beside that session.
 
 Listed: a turn running (busy, or waiting when it asks Allow or Deny), and a turn that ended in the last RECENT hours
 on a task still open (idle: your turn, as a terminal session waiting at its prompt). Older ones are left to the window.
@@ -26,8 +27,10 @@ def row(sid, st, spec, task):
     since = int((ask or {}).get("at", 0) / 1000) or int(st.get("at", 0) / 1000) or started
     return {"address": "", "pid": runs.pid_of(sid), "dir": spec.get("dir", ""), "started": started, "id": sid,
             "name": spec.get("name", ""), "status": status,
-            "waitingFor": f"permission: {ask.get('tool', '')}" if ask else "",
-            "since": since, "pm": False, "openerPid": 0, "openerName": "", "account": "", "accountDefault": True,
+            "waitingFor": ("input needed" if ask.get("tool") == "AskUserQuestion"   # a question, as claude-sessions'
+                           else f"permission: {ask.get('tool', '')}") if ask else "",
+            "since": since, "pm": False, "openerPid": 0, "openerName": spec.get("opener", ""),
+            "account": "", "accountDefault": True,
             "transcript": work.transcript(sid), "last": work.last_line(task)[:300],
             "task": numbering.number(task) or 0}
 

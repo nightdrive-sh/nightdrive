@@ -51,6 +51,10 @@ def take_queue(path):
 def argv(spec, prompt, resume):
     a = [spec["claude"], "-p", "--output-format", "stream-json", "--verbose"]
     a += ["--resume", spec["sid"]] if resume else ["--session-id", spec["sid"], "-n", spec["name"]]
+    # Given on every turn: a resumed conversation takes Claude Code's defaults otherwise (#3868)
+    for flag in ("model", "effort"):
+        if spec.get(flag):
+            a += [f"--{flag}", spec[flag]]
     # Auto as the user's terminal sessions, or plan for Create plan (Claude looks and asks before it changes
     # anything). What auto would still ask goes to permit.py: Allow and Deny on the task's page
     mode = (spec.get("env") or {}).get("NIGHTDRIVE_TASKS_PERMISSION_MODE") or MODE

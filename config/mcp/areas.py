@@ -99,7 +99,8 @@ AREAS = {
                  "options": [SECRETS]},
     "tasks": {"name": "Tasks", "glyph": "list-checks", "app": True,
               "read": "reads your lists and tasks",
-              "modify": "adds tasks, marks them done, moves them later",
+              "modify": "adds tasks, marks them done, moves them later; starts and writes to Claude's sessions on "
+                        "them (asked once per project)",
               "delete": "moves tasks to the trash",
               "options": [SECRETS]},   # a task's title or note is a door code or a PIN as often as a note is (#1884)
     "notes": {"name": "Notes", "glyph": "notebook-pen", "app": True,

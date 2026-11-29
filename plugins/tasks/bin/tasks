@@ -69,8 +69,11 @@ Usage: tasks [command]
   start ID       Claude works on the task: a turn of its session inside Tasks (--plan: Create plan)
   say ID TEXT    to the task's session: the next turn (kept while one runs)
   stop ID        end the turn running
-  permit ID allow|deny   answer what the turn waits to be allowed
+  permit ID allow|deny   answer what the turn waits to be allowed (--answer TEXT: one per question asked)
   terminal ID    the task's session in a terminal of its own
+  run ID         another session starts work on the task (Claude's tasks_run): --message TEXT, --plan,
+                 --effort L, --model M (Opus at medium unless given), --dir D, --terminal
+  message ID TEXT   to the task's session from another one (Claude's tasks_message), with who wrote it
   runs           the sessions run inside Tasks (--sessions: as the sessions bar's rows)
   thread ID      the task's session's conversation
   folder LIST [PATH]   where Claude works on a list's tasks, on this computer
@@ -93,8 +96,8 @@ case ${1:-open} in
   task)       [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }; open_ready; ipc open "${2#\#}" ;;
   new)        open_ready; ipc newTask "${2:-}" ;;
   search)     open_ready; shift; ipc search "$*" ;;
-  lists|list|when|show|thread|runs) cli "$@" ;;
-  add|edit|done|undone|snooze|move|trash|restore|list-new|list-rename|list-remove|start|say|stop|permit|terminal|folder|import-dashboard) change "$@" ;;
+  lists|list|when|show|thread|runs|asks) cli "$@" ;;
+  add|edit|done|undone|snooze|move|trash|restore|list-new|list-rename|list-remove|start|say|run|message|stop|permit|terminal|folder|import-dashboard) change "$@" ;;
   due)        python3 "$APP_DIR/lib/due.py" check ;;
   enable)     enable ;;
   disable)    disable ;;
