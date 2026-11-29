@@ -37,7 +37,8 @@ ShellRoot {
             function back(): void { win.openId = "" }
         }
 
-        readonly property string sessionsScript: Quickshell.env("HOME") + "/.config/topbar/scripts/claude-sessions"
+        // This checkout's own (its sessionId), not ~/.config's: a worktree of a branch runs beside the live desktop
+        readonly property string sessionsScript: Quickshell.shellDir + "/../../../config/topbar/scripts/claude-sessions"
         property var tasks: []
         property var lists: []
         property string today: ""
