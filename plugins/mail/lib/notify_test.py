@@ -4,6 +4,7 @@
 as a child could be stopped before it had made the notification's unit (#3326: Tasks lost 5 of 10 that way). So
 systemd-run is waited for, and only without one does the notification get a process of its own."""
 
+import json
 import subprocess
 import sys
 import unittest
@@ -49,6 +50,45 @@ class Detached(unittest.TestCase):
     def test_slow_systemd_run_shows_it_once(self):
         _, popen = self.detached(run=mock.Mock(side_effect=subprocess.TimeoutExpired("systemd-run", 20)))
         popen.assert_not_called()
+
+
+class OnTheBus(unittest.TestCase):
+    """A message announced one by one is mail.inbox, and the bus shows its notification (#3777): Mail shows its own
+    only when no bus took it, and many at once unless default:mail.inbox is muted."""
+
+    def announce(self, n, bus=True, muted=False):
+        threads = json.dumps([{"thread": f"t{i}"} for i in range(n)])
+
+        def notmuch(*args):
+            if args[0] == "count":
+                return "0"
+            if args[0] == "search" and "--output=summary" in args:
+                return threads
+            if args[0] == "search" and "--output=threads" in args:
+                return "thread:t0"
+            if args[0] == "search":
+                return "id:m-" + args[-1].split()[0]
+            return json.dumps([[{"headers": {"From": "Matti Meik\u00e4l\u00e4inen <matti@example.com>", "Subject": ""}}]])
+        with mock.patch.object(notify, "notmuch", notmuch), mock.patch.object(notify, "detached") as detached, \
+                mock.patch.object(notify.signal_emit, "send", return_value=bus) as send, \
+                mock.patch.object(notify.signal_emit, "muted", return_value=muted):
+            notify.announce()
+        return send, [c.args[0] for c in detached.call_args_list]
+
+    def test_one_by_one_is_the_bus_own(self):
+        send, shown = self.announce(2)
+        self.assertEqual(shown, [])
+        topic, data = send.call_args.args
+        self.assertEqual(topic, "mail.inbox")
+        self.assertEqual((data["name"], data["from"], data["subject"], data["thread"]),
+                         ("Matti Meik\u00e4l\u00e4inen", "matti@example.com", "(no subject)", "thread:t0"))
+
+    def test_no_bus_shows_its_own(self):
+        self.assertEqual(self.announce(2, bus=False)[1], ["wait", "wait"])
+
+    def test_many_unless_muted(self):
+        self.assertEqual(self.announce(4)[1], ["many"])
+        self.assertEqual(self.announce(4, muted=True)[1], [])
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ Ferry is an app of its own, for Linux, the Mac and the iPhone, and comes with Ni
 - What arrives goes to Downloads, with a notification. The phone's Send Clipboard lands on the clipboard too.
 - Everything leaves the box after 7 days, a code or a password after 15 minutes or as soon as it's copied. Codes and passwords stay out of notifications and the clipboard history.
 - **Settings** (beside Clear) forgets a device on all your devices: click it twice. Add it back with Add Device.
+- What arrives and what you send pass on the signal bus as `ferry.received` and `ferry.sent` (kind, file name, device; never a text's words), so a rule can act on them ([docs/signals.md](../../docs/signals.md)).
 
 ## On the phone
 

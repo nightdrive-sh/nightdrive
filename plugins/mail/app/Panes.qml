@@ -25,6 +25,7 @@ QtObject {
         else if (k === Qt.Key_Escape || k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right) pane = "list"
         // One of your own folders: ⌫ deletes it, after asking (SortMenus.qml), as its menu does
         else if ((k === Qt.Key_Backspace || k === Qt.Key_Delete) && win.folders[win.folder].own) win.menus.askDelete(win.folder)
+        else if (k === Qt.Key_F2 && win.folders[win.folder].own) win.menus.askRename(win.folder)
         else return false
         return true
     }

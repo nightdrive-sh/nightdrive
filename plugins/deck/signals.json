@@ -1,0 +1,56 @@
+{
+  "signals": [
+    {
+      "name": "deck.track",
+      "kind": "event",
+      "area": "deck",
+      "summary": "Deck began a new track (the album or the queue went on, a skip, a song or an album played).",
+      "data": {
+        "artist": "the track's artist",
+        "album": "its album",
+        "title": "its title",
+        "uri": "its Spotify URI (spotify:track:…), for deck_play_song"
+      },
+      "examples": ["when Deck plays something by Destroyer, dim the lights", "when the song changes, show it on the speaker's display"],
+      "source": "Deck's state file, followed by plugins/deck/lib/deck_signals.py (#3771)"
+    },
+    {
+      "name": "deck.state",
+      "kind": "state",
+      "area": "deck",
+      "summary": "Whether Deck plays: playing, paused, or stopped (nothing loaded, or the player quit). Where the sound goes is audio.output.",
+      "data": {
+        "state": "playing, paused or stopped"
+      },
+      "examples": ["when the music stops, turn the speaker off", "when I pause Deck, raise the lights"],
+      "source": "Deck's state file, plugins/deck/lib/deck_signals.py (#3771)"
+    },
+    {
+      "name": "deck.liked",
+      "kind": "event",
+      "area": "deck",
+      "summary": "The playing track was liked in Deck (♥, deck ctl like, Claude's deck_like).",
+      "data": {
+        "artist": "the track's artist",
+        "title": "its title",
+        "uri": "its Spotify URI"
+      },
+      "examples": ["when I like a song, add it to my notes"],
+      "source": "Deck's state file, plugins/deck/lib/deck_signals.py (#3771)"
+    },
+    {
+      "name": "deck.queue.ended",
+      "kind": "event",
+      "area": "deck",
+      "summary": "Deck ran out of music: the album, the queue and the radio were played to the end. Quitting Deck doesn't send it.",
+      "data": {
+        "artist": "the last track's artist",
+        "album": "its album",
+        "title": "its title",
+        "uri": "its Spotify URI"
+      },
+      "examples": ["when the album ends, put on the jazz radio", "when the music runs out, turn off the speaker"],
+      "source": "Deck's state file, plugins/deck/lib/deck_signals.py (#3771)"
+    }
+  ]
+}

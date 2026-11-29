@@ -146,7 +146,7 @@ Item {
             l.keepSelection()
             const on = it.kind === "lowpower" ? low.state !== "on" : !low.suggest
             low = Object.assign({}, low, it.kind === "lowpower" ? { state: on ? "on" : "off" } : { suggest: on })
-            Quickshell.execDetached(it.kind === "lowpower" ? [scripts + "/low-power", on ? "on" : "off"]
+            Quickshell.execDetached(it.kind === "lowpower" ? [scripts + "/low-power", on ? "on" : "off", "--by", "launcher"]
                                                            : [scripts + "/low-power", "suggest", on ? "on" : "off"])
             return true
         }
@@ -154,7 +154,7 @@ Item {
             l.keepSelection()
             const on = game.state !== "on"
             game = Object.assign({}, game, { state: on ? "on" : "off" })
-            Quickshell.execDetached([scripts + "/game-mode", on ? "on" : "off"])
+            Quickshell.execDetached([scripts + "/game-mode", on ? "on" : "off", "--by", "launcher"])
             return true
         }
         if (it.kind === "arrange") {      // the Displays window comes next

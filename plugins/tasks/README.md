@@ -28,7 +28,7 @@ Claude › Access › Tasks).
 
 - A new task's due is a day and a time, either may stay empty: `today`, `fri`, `+3d` or a date the way Settings › Region writes it (`5.11.2026`, `11/5/2026`), and `9:30`, `930`, `14` or `3pm` (`3:30 PM`). A click into the day, its calendar glyph or ↓ opens a month to pick from: ← → a day, ↑ ↓ a week, PgUp PgDn a month, ⏎ picks, Esc closes it. The panel says how it reads them as you type. A new task goes in the list you're looking at, else the one you used last. In an edit, another list moves the task there, and only what you changed is written: what another app set (a low priority, its own fields) stays.
 - A list shows its tasks in your own order: a new one comes last, and ⌥↑ ⌥↓ or a drag puts one elsewhere. Today has what is due today and what is late (in red); Upcoming every task with a date, under the next 7 days one by one, then Later; Done the last 100 done. The window, the notifications and `tasks list` write when a task is due the way Settings › Region does (`Fri 6.11. 9:30`; `Fri 11/6 9:30 AM` in the US).
-- A task due on a day without a time is notified at 9:00 that day. Later moves it on an hour, or a day without a time, and it comes again then. Done ticks it off.
+- A task due on a day without a time is notified at 9:00 that day. Later moves it on an hour, or a day without a time, and it comes again then. Done ticks it off. The notification is Nightdrive's default rule for `task.due`: `nightdrive rules mute default:task.due` turns it off, and a rule of your own can replace it (docs/signals.md).
 - Ask Claude: "remind me to call the dentist tomorrow at 10", "what's due this week?", "move the bread to Saturday", "make a list for the trip". Every change Claude makes shows a notification with Undo. A code, PIN or password in a task reaches Claude hidden (`[code hidden]`), unless Access › Tasks › *Codes, card numbers and passwords* is on.
 
 ## In a terminal
@@ -50,6 +50,12 @@ does in sessions of the sessions bar, their conversation on the task's page. `ta
 this computer, `tasks start ID` opens its session (`--plan`: Create plan), `tasks say ID TEXT` writes to it, `tasks
 thread ID` shows what was said. `tasks import-dashboard FILE` takes a Dashboard `todo_list` JSON in as a list of its own
 (`--list NAME`, Dashboard by default), with its numbers, to try it on real work.
+
+## Signals
+
+Tasks sends `task.added`, `task.done`, `task.snoozed` and `task.trashed` (with `by`: `user` or `claude`) and
+`task.due` when a task's time comes, each with the task's `id`, `title`, `list` and `due`, for rules ([Signals](../../docs/signals.md)):
+"when a task in the Home list comes due, turn on the hall light". `nightdrive signals watch 'task.*'` shows them.
 
 ## Where they are
 

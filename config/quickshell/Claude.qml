@@ -17,6 +17,7 @@ Singleton {
     id: c
 
     property var found: []             // claude-sessions: [{ address, pid, dir, started, openerPid, openerName, … }]
+    property bool scanned: false       // claude-sessions has answered once: found is what runs, not a start's []
     property var wants: ({})           // address → true: finished while you were elsewhere
     property var lastState: ({})       // address → "working" | "waiting", to see the change
     property var changedAt: ({})       // address → epoch seconds its title's state last changed, as seen here
@@ -131,7 +132,7 @@ Singleton {
             // And its place there, for the order inside a workspace (SessionGroups.place): Hyprland gives no tiling
             // order, only the position, which the Timer below keeps fresh (moves and swaps send no event)
             const at = (t.lastIpcObject && t.lastIpcObject.at) || [0, 0]
-            out.push({ address: addr(f.address), dir: f.dir, project: f.dir.replace(/\/+$/, "").split("/").pop() || "/",
+            out.push({ address: addr(f.address), id: f.id || "", dir: f.dir, project: f.dir.replace(/\/+$/, "").split("/").pop() || "/",
                        topic: m && !/[A-Za-z0-9\u00C0-\u024F]/.test(m[1]) ? m[2] : title, state: state, started: f.started,
                        name: f.name || "", status: f.status || "", waitingFor: f.waitingFor || "", last: last,
                        ws: ws, x: at[0], y: at[1], since: f.since || 0, pid: f.pid || 0, openerPid: f.openerPid || 0, openerName: f.openerName || "",
@@ -196,6 +197,8 @@ Singleton {
 
     // A sound as a session asks you or finishes, while the bar shows (#3743)
     readonly property SessionsSound sound: SessionsSound { claude: c }
+    // And to the signal bus, as session.started / waiting / done / ended (#3757)
+    readonly property SessionsSignals toBus: SessionsSignals { claude: c }
 
     // Claude Code's Notification hook (hypr/scripts/claude-notify): it asked for you, from a window you're not in
     IpcHandler {
@@ -282,6 +285,7 @@ Singleton {
             let v = []
             try { v = JSON.parse(text) || [] } catch (e) { return }
             if (JSON.stringify(v) !== JSON.stringify(c.found)) c.found = v
+            c.scanned = true
         }
     }
     // A new window or a closed one: look again at once; otherwise every few seconds (a claude started in an open terminal)

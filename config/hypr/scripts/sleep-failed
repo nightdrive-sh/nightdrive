@@ -4,10 +4,9 @@
 # config/system/nightdrive-sleep runs it in the user's systemd at the first failed sleep of a run: a driver refused to
 # suspend (DEVICE as /sys/power/suspend_stats names it, ERRNO negative), so the machine came back at once, and logind
 # keeps trying while the lid is closed. Without this it stayed awake for hours in a bag, unseen. The notification is
-# critical, so it waits for the user when they open the lid; its button shows the kernel's log of this boot's sleeps.
+# sleep.failed's default rule (config/signals/power.json, #3778): critical, so it waits for the user when they open the
+# lid, and its Show the log opens the kernel's log of this boot's sleeps. With no bus it shows anyway (--or-notify).
 HERE=$(dirname "$(readlink -f "$0")")
-TERMINAL=$HERE/terminal
-ICON=lucide:moon
 
 dev=$1 errno=$2
 who=${dev:-A device} fix="Restarting usually clears it."
@@ -15,8 +14,6 @@ who=${dev:-A device} fix="Restarting usually clears it."
 [[ $dev == *display-subsystem* ]] && who="The display driver" fix="Plugging the display back in, or restarting, clears it."
 body="$who refused to sleep${errno:+ (error $errno)}, so the computer is staying awake, even with the lid closed. $fix"
 
-pressed=$(notify-send -a Nightdrive -u critical -i "$ICON" -h string:x-dunst-stack-tag:sleep-failed \
-  -w -A "default=Show the log" -- "The computer can't sleep" "$body" </dev/null)
-[[ $pressed == default ]] &&
-  setsid -f "$TERMINAL" --class floating-tui -- journalctl -b -k -e -g 'PM: |failed to suspend' >/dev/null 2>&1
+"${NIGHTDRIVE_SIGNALS:-$HERE/signals}" emit sleep.failed "device=$dev" "error=$errno" "text=$body" --src nightdrive-sleep \
+  -q --or-notify </dev/null >/dev/null 2>&1
 exit 0

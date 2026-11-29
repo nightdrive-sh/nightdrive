@@ -1,0 +1,231 @@
+"""The rules, kept in ~/.local/state/nightdrive/rules.json (Dashboard #3747 › Säännöt, #3752).
+
+One store for every rule: what a person or Claude asks for ("when Matti replies, tell me"; "when I'm home and the
+computer is unlocked, play Foo Fighters quietly and dim the living room"), schedule's and remind's rows (#3762,
+rules_rows.py), and Mail's watches (#3763, plugins/mail/lib/watch_rules.py). The broker reads the file (never under its lock: a write is atomic) when it changes;
+the commands (rules_cli.py) and the rule runner (actions.py) write it under the lock.
+
+A rule:
+  {"id": "r1a2b3c4", "on": "unlock", "if": […], "while": […] (rules_match.py), and for time (rules_time.py) either
+   "on": "clock", "at": "18:00", "days": ["sun"], or "for": 600 (the conditions held that long),
+   "do": [action, …] (actions.py), "once": true, "expires": UNIX, "on_expire": [action, …],
+   "by": "user" | "claude", "label": "Foo Fighters at home", "created": UNIX,
+   "app": "schedule" | "remind" | "mail" | "wait", "row": {…} (a row kept as this rule, claimed before it acts:
+   rules_rows.py), "unless": {on, if, within} (it fires when that doesn't come in time: rules_wait.py)}
+once: it is removed once it has fired. expires: it is removed then, running on_expire first (a missed "when I get
+home": "You didn't get home before midnight"). instead: when it fires, the catalogue's default notification
+for that signal doesn't (rules_defaults.py), and a request it fires on is cancelled, its actions done in place of the
+default (holds.py). A removed rule is kept in rules-removed.json, the last KEEP_REMOVED,
+for restore (the undo of a remove, Claude's included); the waits an unless rule started go and come back with it.
+"""
+import contextlib, fcntl, json, os, time
+
+import actions
+import rules_match
+import rules_time
+import rules_wait
+
+KEEP_REMOVED = 20
+MAX_RULES = 500           # a person's own rules: far more than anyone writes; a runaway script stops here
+MAX_ACTIONS = 10
+LABEL_MAX = 120
+BY = ("user", "claude")
+APPS = ("schedule", "remind", "mail", rules_wait.APP)   # whose rows a rule may keep (rules_rows.py; mail: its watches;
+                                                        # wait: an unless rule's waits, rules_wait.py)
+KEYS = {"id", "on", "if", "while", "do", "once", "expires", "on_expire", "by", "label", "created", "at", "days", "for",
+        "instead", "app", "row", "unless"}
+
+
+def state_dir():
+    return os.path.expanduser("~/.local/state/nightdrive")
+
+
+def path():
+    return os.path.join(state_dir(), "rules.json")
+
+
+def removed_path():
+    return os.path.join(state_dir(), "rules-removed.json")
+
+
+def read(p=None):
+    """The rules as the file has them now, without the lock: the broker's read. Broken or missing: none."""
+    try:
+        with open(p or path()) as f:
+            rules = json.load(f).get("rules", [])
+    except (OSError, ValueError, AttributeError):
+        return []
+    return [r for r in rules if isinstance(r, dict) and not problems(r)]
+
+
+@contextlib.contextmanager
+def locked(p):
+    """The rules in file p as a list to change in place, written back atomically if it changed."""
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p + ".lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            with open(p) as f:
+                rules = json.load(f).get("rules", [])
+        except (OSError, ValueError, AttributeError):
+            rules = []
+        rules = [r for r in rules if isinstance(r, dict) and r.get("id")]
+        before = json.dumps(rules)
+        yield rules
+        if json.dumps(rules) != before:
+            write(p, rules)
+
+
+def write(p, rules):
+    """The file written whole, atomically: the caller holds its lock (locked)."""
+    tmp = p + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump({"rules": rules}, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, p)
+
+
+def tell_bus():
+    """{"op": "reload"} to the broker, without waiting long: it reads the file itself within a second anyway, but a
+    rule written just before its signal (a reminder on waking, set as the lid closes) must already count."""
+    import socket, wire
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(0.3)
+    try:
+        s.connect(wire.stream_path())
+        s.sendall(b'{"op":"reload"}\n')
+        s.recv(64)
+    except OSError:
+        pass
+    finally:
+        s.close()
+
+
+def problems(rule, now=None, tools=None):
+    """What is wrong with a rule, as texts: [] when it may be kept. tools: registry's tools, to check a tool action's
+    name and arguments (only when adding: the broker doesn't load them)."""
+    out = [f"unknown key {k!r}" for k in sorted(set(rule) - KEYS)]
+    out += rules_match.problems(rule)
+    out += rules_time.problems(rule)
+    out += rules_wait.problems(rule)
+    for key in ("do", "on_expire"):
+        acts = rule.get(key, [] if key == "on_expire" else None)
+        # A wait's do is empty: its waking is its cancel (rules_wait.py)
+        empty_ok = key == "on_expire" or rules_wait.is_wait(rule)
+        if not isinstance(acts, list) or (not empty_ok and not acts) or len(acts) > MAX_ACTIONS:
+            out.append(f"{key}: a list of 1 to {MAX_ACTIONS} actions" if key == "do" else
+                       f"on_expire: a list of at most {MAX_ACTIONS} actions")
+            continue
+        for a in acts:
+            out += [f"{key}: {p}" for p in actions.problems(a, tools)]
+    if "expires" in rule and not (isinstance(rule["expires"], (int, float)) and not isinstance(rule["expires"], bool)):
+        out.append("expires: a Unix time")
+    elif now is not None and rule.get("expires") is not None and rule["expires"] <= now:
+        out.append("expires: already past")
+    if rule.get("on_expire") and "expires" not in rule:
+        out.append("on_expire needs expires")
+    out += hold_problems(rule)
+    if ("app" in rule or "row" in rule) and not (rule.get("app") in APPS and isinstance(rule.get("row"), dict)
+                                                 and isinstance(rule["row"].get("id"), str) and rule["row"]["id"]):
+        out.append(f"app and row go together: app {' or '.join(APPS)}, row its row, with an id")
+    if rule.get("by", "user") not in BY:
+        out.append(f"by: {' or '.join(BY)}")
+    if not isinstance(rule.get("label", ""), str) or len(rule.get("label", "")) > LABEL_MAX:
+        out.append(f"label: text, at most {LABEL_MAX} characters")
+    for k in ("once", "instead"):
+        if not isinstance(rule.get(k, False), bool):
+            out.append(f"{k}: true or false")
+    return out
+
+
+def hold_problems(rule):
+    """A hold asks before a request happens (holds.py): only on a request, not with instead, not at expiry."""
+    def holds(key):
+        acts = rule.get(key)
+        return isinstance(acts, list) and any(isinstance(a, dict) and a.get("type") == "hold" for a in acts)
+    out = []
+    if holds("do") and not (isinstance(rule.get("on"), str) and rule["on"].endswith(".request")):
+        out.append("hold: only on a request (sleep.request, lock.request…), which it holds before it happens")
+    if holds("do") and rule.get("instead"):
+        out.append("hold and instead: one or the other (instead cancels the request, hold asks first)")
+    if holds("do") and rule.get("for"):
+        out.append("hold: not with for (a request is answered as it comes)")
+    if holds("on_expire"):
+        out.append("on_expire: no hold (nothing is asked then)")
+    return out
+
+
+def normalise(rule, now):
+    """A rule as given, made whole: do as a list, an id, created, by. Not checked: problems() is."""
+    r = dict(rule)
+    for key in ("do", "on_expire"):
+        if isinstance(r.get(key), dict):
+            r[key] = [r[key]]
+    r.setdefault("id", "r" + os.urandom(4).hex())
+    r.setdefault("by", "user")
+    r["created"] = r.get("created") if isinstance(r.get("created"), (int, float)) else round(now, 3)
+    for key in ("if", "while", "on_expire"):
+        if key in r and not r[key]:
+            del r[key]
+    return r
+
+
+def add(rule, tools=None, now=None):
+    """Adds a rule → (the rule as kept, []) or (None, problems)."""
+    now = time.time() if now is None else now
+    r = normalise(rule, now)
+    bad = problems(r, now, tools)
+    if bad:
+        return None, bad
+    with locked(path()) as rules:
+        if len(rules) >= MAX_RULES:
+            return None, [f"there are {MAX_RULES} rules already: remove some first"]
+        if any(x["id"] == r["id"] for x in rules):
+            return None, [f"a rule {r['id']} is there already"]
+        rules.append(r)
+    return r, []
+
+
+def remove(rid, why="removed", now=None):
+    """Takes rule rid (or every rule, "all") away, keeping each for restore → the rules removed. An unless rule's
+    waits go with it (kept as "with RID", for its restore) and aren't counted among the removed."""
+    now = time.time() if now is None else now
+    with locked(path()) as rules:
+        gone = [r for r in rules if rid in (r["id"], "all")]
+        waits = [w for g in gone for w in rules_wait.of_rule(rules, g["id"]) if w not in gone]
+        rules[:] = [r for r in rules if r not in gone and r not in waits]
+    if gone:
+        with locked(removed_path()) as kept:
+            out = gone + waits
+            kept[:] = [k for k in kept if k["id"] not in {g["id"] for g in out}]
+            kept += [{**g, "removed": round(now, 3), "why": why} for g in gone]
+            kept += [{**w, "removed": round(now, 3), "why": "with " + w["row"]["rule"]} for w in waits]
+            del kept[:-KEEP_REMOVED]
+    return gone
+
+
+def restore(rid, now=None):
+    """A removed rule back as it was → (rule, []) or (None, problems): not one that has expired since."""
+    now = time.time() if now is None else now
+    with locked(removed_path()) as kept:
+        r = next((k for k in kept if k["id"] == rid), None)
+        if r is None:
+            return None, [f"no removed rule {rid} (the last {KEEP_REMOVED} are kept)"]
+        rule = {k: v for k, v in r.items() if k in KEYS}
+        bad = problems(rule, now)
+        if bad:
+            return None, bad
+        kept.remove(r)
+        # Its waits, unless their time ran out meanwhile (their reminder is lost with the remove, as asked)
+        waits = [k for k in kept if k.get("why") == "with " + rid]
+        kept[:] = [k for k in kept if k not in waits]
+        waits = [{k: v for k, v in w.items() if k in KEYS} for w in waits]
+        waits = [w for w in waits if not problems(w, now)]
+    with locked(path()) as rules:
+        have = {x["id"] for x in rules}
+        rules += [x for x in [rule] + waits if x["id"] not in have]
+    return rule, []
+
+
+def removed():
+    with locked(removed_path()) as kept:
+        return list(kept)

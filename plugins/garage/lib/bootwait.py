@@ -4,9 +4,10 @@
     bootwait.py VMDIR SSH_PORT LIMIT
 
 Up is its sshd greeting on the forwarded port (SSH-2.0-…) or its guest agent answering a guest-sync, whichever comes
-first. Then the VM's state file, while it still says booting, goes: the VM is running. It gives up, leaving the file,
-when qemu has gone, the state has become something else (a shutdown asked for meanwhile) or LIMIT seconds have passed
-(state.sh counts a boot that old as up).
+first. Then the VM's state file, while it still says booting, goes: the VM is running, and garage.vm.ready goes on
+the signal bus (via: ssh or agent). It gives up, leaving the file, when qemu has gone, the state has become something
+else (a shutdown asked for meanwhile) or LIMIT seconds have passed: state.sh counts a boot that old as up, so
+garage.vm.ready goes then too (via: wait), once.
 
 The guest agent's socket takes one client at a time: a look at it is short, and only every few rounds, so that a
 Shut down then (its guest-shutdown) rarely finds it taken.
@@ -18,6 +19,9 @@ import random
 import socket
 import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # -I leaves the script's folder out
+import sigemit  # noqa: E402
 
 ROUND = 2           # seconds between looks
 AGENT_EVERY = 2     # rounds between looks at the guest agent
@@ -72,11 +76,18 @@ def agent_up(vmdir):
 
 
 def clear(vmdir):
-    """The state file goes only if it still says booting: under state.lock, as garage-ctl stop may write meanwhile"""
+    """The state file goes only if it still says booting: under state.lock, as garage-ctl stop may write meanwhile.
+    True when it did (the boot is over now, not paused or stopping)."""
     with open(os.path.join(vmdir, "state.lock"), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if booting(vmdir):
             os.remove(os.path.join(vmdir, "state"))
+            return True
+    return False
+
+
+def ready(vmdir, via):
+    sigemit.emit("garage.vm.ready", {"name": sigemit.vm_name(vmdir), "via": via})
 
 
 def main():
@@ -86,11 +97,17 @@ def main():
     end = time.monotonic() + limit
     n = 0
     while time.monotonic() < end and alive(vmdir) and booting(vmdir):
-        if ssh_up(port) or (n % AGENT_EVERY == 0 and agent_up(vmdir)):
-            clear(vmdir)
+        via = "ssh" if ssh_up(port) else "agent" if n % AGENT_EVERY == 0 and agent_up(vmdir) else None
+        if via:
+            if clear(vmdir):
+                ready(vmdir, via)
             return
         n += 1
         time.sleep(ROUND)
+    # Past LIMIT and still booting: up as far as state.sh is concerned (a guest with neither, an installer)
+    if alive(vmdir) and booting(vmdir):
+        ready(vmdir, "wait")
 
 
-main()
+if __name__ == "__main__":
+    main()

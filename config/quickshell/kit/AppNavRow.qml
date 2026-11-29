@@ -17,6 +17,7 @@ Rectangle {
     property bool active: false         // the keyboard is in the sidebar (Tab): the picked row has a frame of the accent
     readonly property bool hovered: hover.hovered && !c.pointerAway
     signal clicked()
+    signal doubleClicked()      // after clicked: the second tap of the two clicks too
     Layout.fillWidth: true
     Layout.leftMargin: 12
     Layout.rightMargin: 12
@@ -27,7 +28,7 @@ Rectangle {
     border.color: dropTarget ? c.primary : selected && active ? c.frame : "transparent"
     border.width: selected && active && !dropTarget ? 2 : 1
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: root.clicked() }
+    TapHandler { onTapped: root.clicked(); onDoubleTapped: root.doubleClicked() }
     Text {
         id: glyphText
         anchors.left: parent.left; anchors.leftMargin: 14; anchors.verticalCenter: parent.verticalCenter

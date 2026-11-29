@@ -104,6 +104,8 @@ curl -sfL -m 5 -o "$icon" "$web/static/icons/favicon-192x192.png" || icon=
 "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
 
 qs ipc call bar refresh >/dev/null 2>&1 || true
+# The states of the entities a rule names, on the signal bus (lib/state_signals.py): idle while no rule names one
+systemctl --user enable --now "$here/systemd/nightdrive-home-assistant-signals.service" >/dev/null 2>&1 || true
 cat <<'MSG'
 
 Done. Home is in the launcher (⌘Space › Home) and in the top bar.

@@ -19,26 +19,29 @@ launcher's Tools › Remind (quickshell/RemindLevels.qml) and Claude's tools (co
   remind uncancel ID [--json]          a cancelled one back as it was (the undo of Claude's remind_cancel), unless its
                                        time or its week of waiting has passed
   remind restore                       at login (hypr/autostart.lua): sets the timers again, tells the missed ones and
-                                       login's (remind_events.py: also woke, unlocked, event, expire)
-  remind event arrive|leave PLACE [--json]
-                                       `places check` saw it: its reminders come, or wait for the unlock. --json:
-                                       {event, place, told, unlock}: ids
-  remind fire ID                       the timer's own call: the banner (quickshell/RemindToast.qml), with a sound;
-                                       a notification instead where Quickshell can't show it
+                                       login's (remind_events.py: also expire)
+  remind fire ID                       a timer armed before #3762's: the banner (quickshell/RemindToast.qml), with a
+                                       sound, once the screen is unlocked; a notification where Quickshell can't show it
 
-Each one is a transient systemd user timer (nightdrive-remind-ID.timer) on the wall clock, so a suspend doesn't push it
-later: after waking, a due one comes at once. Such a timer goes with the user's systemd at logout (no lingering) and at
-a reboot, so the reminders are kept in a state file too, and `restore` arms them again at the next login; one that came
-due meanwhile is told then, as missed. A plain one-shot timer, not a task: it needs no Tasks app (Jari's call in #3118).
+Each reminder is a rule (#3762, config/signals/rules_rows.py): the signal bus tells it, on its timer's timer.fired, on
+wake, login, place.arrive or place.leave, and its banner waits for the unlock. The timer is a transient systemd user
+timer (nightdrive-remind-ID.timer) on the wall clock, so a suspend doesn't push it later: after waking, a due one comes
+at once; with the bus down the timer tells it itself (timer_fire.py). Such a timer goes with the user's systemd at
+logout (no lingering) and at a reboot, so `restore` arms them again at the next login from the rules; one that came due
+meanwhile is told then, as missed. Each is told once, whoever comes first: it is claimed out of the rules under their
+lock before it is told. A plain one-shot timer, not a task: it needs no Tasks app (Jari's call in #3118).
 """
 import argparse, json, os, secrets, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import timers  # noqa: E402  the timer base shared with schedule (timers.py)
 import events  # noqa: E402  the event WHENs shared with schedule: wake, login, arrive PLACE, leave PLACE (events.py)
-import remind_events as event_runs  # noqa: E402  restore, woke, unlocked, event, expire: what tells one but its timer
+import remind_events as event_runs  # noqa: E402  restore, expire: what tells one but the bus
+sys.path.insert(1, os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals")))
+import rules_rows  # noqa: E402  the reminders kept as rules (config/signals/rules_rows.py)
 
-STATE = os.path.expanduser("~/.local/state/nightdrive/reminders.json")
+STATE = os.path.expanduser("~/.local/state/nightdrive/reminders.json")   # before #3762: moved into the rules once
+RULES = None                        # the rules file (rules_store.path()); the tests point it elsewhere
 CANCELLED = os.path.expanduser("~/.local/state/nightdrive/reminders-cancelled.json")   # for uncancel, the last KEEP
 KEEP_CANCELLED = 20
 UNIT = "nightdrive-remind-"         # + the id: the timer and its service
@@ -63,8 +66,8 @@ def parse_minutes(text):
 
 
 def state():
-    # STATE read at each call: the tests point it elsewhere
-    return timers.locked_rows(STATE, "reminders")
+    # STATE and RULES read at each call: the tests point them elsewhere
+    return rules_rows.locked("remind", RULES, STATE)
 
 
 def cancelled():
@@ -84,7 +87,8 @@ def arm(r):
     if "on" in r:
         return timers.arm(UNIT + r["id"], events.deadline(r), "Nightdrive reminder: still waiting for " + label(r),
                           [SELF, "expire", r["id"]])
-    return timers.arm(UNIT + r["id"], r["at"], "Nightdrive reminder: " + r["message"][:60], [SELF, "fire", r["id"]])
+    return timers.arm(UNIT + r["id"], r["at"], "Nightdrive reminder: " + r["message"][:60],
+                      rules_rows.timer_argv("remind", r["id"]))
 
 
 def disarm(rid):
@@ -93,6 +97,17 @@ def disarm(rid):
 
 def screen_locked():
     return events.screen_locked()   # here by name: the tests patch remind.screen_locked
+
+
+def wait_for_unlock():
+    import actions
+    return actions.wait_for_unlock()
+
+
+def take_row(rid, **marks):
+    """The row claimed for telling, after the unlock (rules_rows.take): None when another had it first."""
+    return rules_rows.take("remind", rid, p=RULES, locked_now=screen_locked, wait=wait_for_unlock, disarm=disarm,
+                           **marks)
 
 
 def label(r):
@@ -244,10 +259,7 @@ def cmd_uncancel(a):
 
 
 def cmd_fire(a):
-    with state() as rows:
-        r = next((r for r in rows if r["id"] == a.id), None)
-        if r:
-            rows.remove(r)
+    r = take_row(a.id)
     if r:   # one cancelled meanwhile has no row: nothing to say
         tell(r["id"], r["message"], "")   # the message alone: it's due now, its time needs no saying
 
@@ -262,26 +274,12 @@ def cmd_restore(a):
     event_runs.restore(Host())
 
 
-def cmd_woke(a):
-    event_runs.woke(Host())
-
-
-def cmd_unlocked(a):
-    event_runs.unlocked(Host())
-
-
 def cmd_expire(a):
     event_runs.expire(Host(), a.id)
 
 
-def cmd_event(a):
-    out = event_runs.event(Host(), a.kind, a.place)
-    if a.json:
-        print(json.dumps(out, ensure_ascii=False))
-    elif out["told"] or out["unlock"]:
-        print(f"Told {len(out['told'])}" + (f", {len(out['unlock'])} at the unlock" if out["unlock"] else ""))
-    else:
-        print(f"Nothing waits for {a.kind} {a.place}")
+def cmd_nothing(a):
+    """woke and unlocked: the bus tells those now (#3762); kept for a session whose hypridle read the old config."""
 
 
 def main():
@@ -306,10 +304,6 @@ def main():
     fire.add_argument("id")
     for name in ("restore", "woke", "unlocked"):
         sub.add_parser(name)
-    ev = sub.add_parser("event")
-    ev.add_argument("kind", choices=events.PLACED)
-    ev.add_argument("place")
-    ev.add_argument("--json", action="store_true")
     sub.add_parser("expire").add_argument("id")
     argv = sys.argv[1:]
     words = [w for i, w in enumerate(argv) if not w.startswith("-") and (i == 0 or argv[i - 1] != "--from")]
@@ -326,7 +320,8 @@ def main():
         argv = join_place(argv)
     a = p.parse_args(argv)
     {"add": cmd_add, "list": cmd_list, "show": cmd_show, "cancel": cmd_cancel, "uncancel": cmd_uncancel,
-     "fire": cmd_fire, "restore": cmd_restore, "woke": cmd_woke, "unlocked": cmd_unlocked, "event": cmd_event, "expire": cmd_expire}[a.cmd](a)
+     "fire": cmd_fire, "restore": cmd_restore, "woke": cmd_nothing, "unlocked": cmd_nothing,
+     "expire": cmd_expire}[a.cmd](a)
 
 
 def join_place(argv):

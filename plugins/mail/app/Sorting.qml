@@ -48,6 +48,15 @@ QtObject {
     // done comes once the folders have been read again, so the window's list holds the change
     function create(account, name, done) { call("folders.py", ["create", account, name], r => load(() => done(r))) }
     function remove(account, name, done) { call("folders.py", ["delete", account, name], r => load(() => done(r))) }
+    // Renamed here, on the server, in isyncrc and in its rules (#3791); renamed() before the folders are read again,
+    // so the window keeps showing the folder by its new name
+    signal renamed(string account, string was, string now)
+    function rename(account, name, to, done) {
+        call("folders.py", ["rename", account, name, to], r => {
+            if (!r.error && r.folder !== r.was) renamed(account, r.was, r.folder)
+            load(() => done(r))
+        })
+    }
 
     // A drag into a folder (learn), one back out of it to the inbox (forget), and ⌘Z for either (undo: the step as
     // learn or forget gave it). ids: "thread:…" or message ids.

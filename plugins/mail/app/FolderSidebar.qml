@@ -4,7 +4,7 @@ import qs.kit
 
 // The folders, with each one's unread count (in Drafts, every draft: they are read), ✓ under the pointer marking them all
 // read, and in Spam and Trash a bin beside it emptying them; after a gap the account's own folders, which sort by sender
-// (#3733: a right click deletes one), and New folder; the accounts at the foot and the fetch and outbox signs by the
+// (#3733: a double click or F2 renames one, #3791, ⌫ deletes it; the right button does nothing in Mail, #3825), and New folder; the accounts at the foot and the fetch and outbox signs by the
 // title. Apart from shell.qml, which places it first in the window's row.
 //
 // The title's line and the search's are as high (headerHeight) and as far from the top, so the first
@@ -46,7 +46,7 @@ AppSidebar {
             countColor: c.dim
             active: panes.at === "folders"     // Tab's (Panes.qml)
             onClicked: win.pickFolder(index)
-            TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.menus.folderMenu(folderRow, folderRow.index) }
+            onDoubleClicked: if (modelData.own) win.menus.askRename(index)
             // Under the pointer, the unread count gives way to ✓: mark all read. In Spam and Trash the bin beside it
             // empties the folder (it asks first), so the two lie side by side, the bin outermost.
             AppIconButton {

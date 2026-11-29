@@ -74,6 +74,7 @@ class Rows(unittest.TestCase):
         self.addCleanup(self.dir.cleanup)
         self.armed, self.notes = [], []
         for name, stub in [("STATE", os.path.join(self.dir.name, "schedule.json")),
+                           ("RULES", os.path.join(self.dir.name, "rules.json")),   # never the user's own
                            ("CANCELLED", os.path.join(self.dir.name, "schedule-cancelled.json")),
                            ("arm", lambda r: (self.armed.append(r["id"]), (True, ""))[1]),
                            ("disarm", lambda rid: None),
@@ -125,7 +126,7 @@ class Rows(unittest.TestCase):
         self.assertIn("07:30", said["When"])
         self.assertIn("new Claude Code session", said["What happens"])
         self.assertEqual(self.armed, [])
-        self.assertFalse(os.path.exists(schedule.STATE))
+        self.assertFalse(os.path.exists(schedule.RULES))
 
     def test_cancel_undone_gives_the_same_row(self):
         r = self.add("90m", "--", "check CI", mcp=True)

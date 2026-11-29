@@ -5,6 +5,20 @@
 set -uo pipefail
 repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 scripts="$repo/config/hypr/scripts"
+# The signal bus before the rest is even read: a script that sends a signal shouldn't wait for this file's ~5 ms of
+# functions (docs/signals.md, signals_perf_test.py). `signals broker` is nightdrive-signals.service's own, and
+# `power` asks the bus before it sleeps or shuts down (≤ 20 ms there too).
+if [[ ${1:-} == signals ]]; then
+  [[ ${2:-} == broker ]] && exec python3 -I "$repo/config/signals/broker.py" "${@:3}"
+  [[ ${2:-} == logind ]] && exec python3 -I "$repo/config/signals/sensors/logind.py" "${@:3}"   # its unit's
+  [[ ${2:-} == hyprland ]] && exec python3 -I "$repo/config/signals/sensors/hyprland.py" "${@:3}"   # its unit's
+  [[ ${2:-} == pipewire ]] && exec python3 -I "$repo/config/signals/sensors/pipewire.py" "${@:3}"   # its unit's
+  [[ ${2:-} == devices ]] && exec python3 -I "$repo/config/signals/sensors/devices.py" "${@:3}"     # its unit's
+  [[ ${2:-} == downloads ]] && exec python3 -I "$repo/config/signals/sensors/downloads.py" "${@:3}" # its unit's
+  [[ ${2:-} == journal ]] && exec python3 -I "$repo/config/signals/sensors/journal.py" "${@:3}"     # its unit's
+  exec "$scripts/signals" "${@:2}"
+fi
+[[ ${1:-} == power ]] && exec "$scripts/power" "${@:2}"
 cache="$HOME/.cache/nightdrive"
 external="$HOME/.local/share/nightdrive/plugins"     # plugins from elsewhere (plugins add), one folder each
 off="$HOME/.local/state/nightdrive/plugins-off"      # an empty file per plugin that is off (plugins off)
@@ -51,6 +65,10 @@ usage() {
   row "files COMMAND"            "Newest in Downloads, Pictures, Documents: recent (--json); open PATH, trash PATH…, restore NAME…"
   row "remind WHEN [MESSAGE]"    "A reminder banner in minutes (15, 1h30m), at a time (22:45), on wake, at login or on \"arrive|leave PLACE\" (--from 05:00): list, cancel ID|all (--json)"
   row "schedule WHEN COMMAND"    "Run a command once in minutes (15, 1h30m), at a time (14:45), on wake, at login or on \"arrive|leave PLACE\" (--from 05:00), with a notification: list, run ID, cancel ID|all (--json); other text is a message to Claude (--to SESSION, --run, --claude)"
+  row "signals emit|watch|…"     "The signal bus (docs/signals.md): emit TOPIC [KEY=VALUE…], watch [PATTERN], recent [-n N], state, list (--json)"
+  row "alarm TEXT"               "An alarm: a card on the main display and a sound until acknowledged, through Do not disturb; list, ack ID|all (--json)"
+  row "power ACTION"             "Sleep, lock, logout, restart or shutdown, asking the signal bus's rules first (--by WHO, --dry-run, --json)"
+  row "rules add|list|…"         "Rules on the signal bus (docs/signals.md › Rules): add ON … --notify/--tool/…, list, show, remove, restore, test"
   row "places [COMMAND]"         "Places: names for Wi-Fi networks (work, home): list, here, add NAME [SSID…], remove NAME, forget NAME SSID, check (--json)"
   row "clean [SECONDS]"          "Lock the keyboard and touchpad to clean them, 15 s or 5–60 (stop, status --json)"
   row "restart"                  "Restart the top bar, menus and notifications (Quickshell), e.g. after it crashed"
@@ -156,7 +174,10 @@ case ${1:-} in
            *) exec "$scripts/clean-input" start "${@:2}" ;;
          esac ;;
   remind) exec "$scripts/remind" "${@:2}" ;;                          # launcher › Tools › Remind
-  schedule) exec "$scripts/schedule" "${@:2}" ;;                      # commands at a time (timers.py, as remind)
+  schedule) exec "$scripts/schedule" "${@:2}" ;;
+  alarm) exec "$scripts/alarm" "${@:2}" ;;                            # docs/signals.md › Rules
+  rules) exec "$scripts/rules" "${@:2}" ;;                            # docs/signals.md › Rules
+  signals) exec "$scripts/signals" "${@:2}" ;;                        # handled at the top, for speed; docs/signals.md                      # commands at a time (timers.py, as remind)
   places) exec "$scripts/places" "${@:2}" ;;                          # names for Wi-Fi networks (places.py)
   restart) exec "$scripts/desktop-shell" restart ;;                   # Quickshell, the supervised way (AGENTS.md)
   brightness) exec "$scripts/brightness" screen "${@:2}" ;;

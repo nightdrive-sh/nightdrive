@@ -27,6 +27,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import conf  # noqa: E402
 import restic  # noqa: E402
+import backup_signal  # noqa: E402
 
 DUE_HOURS = 20          # a backup a day, a little early so it doesn't drift later each day
 FIRST_WAIT_HOURS = 1    # the timer's first backup waits this long after setup (a run by hand starts at once)
@@ -176,9 +177,11 @@ def cmd_run(a):
     elif not a.quiet or st.get("state") == "error" or (st.get("state") != "ok" and stale(st)):
         if not st.get("skipped"):
             print(line(st), file=sys.stderr if st.get("state") != "ok" else sys.stdout)
+    failed = st.get("state") == "error" or (st.get("state") != "ok" and stale(st))
+    backup_signal.send(st, failed)
     if st.get("skipped"):
         return 0
-    return 1 if st.get("state") == "error" or (st.get("state") != "ok" and stale(st)) else 0
+    return 1 if failed else 0
 
 
 def cmd_status(a):

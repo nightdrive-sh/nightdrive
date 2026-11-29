@@ -34,7 +34,12 @@ Item {
     Connections {
         target: model
         function onCountChanged() { later.restart() }
-        function onStatusChanged() { later.restart() }
+        // Read through: the lot at once, not 40 ms on, so a new window's first frame has its files (#3822). Only for
+        // this path's read: just after a step the model is still Ready with the folder before's rows
+        function onStatusChanged() {
+            if (model.status === FolderListModel.Ready && root.path && Format.path(model.folder) === root.path) root.rebuild()
+            else later.restart()
+        }
         function onDataChanged() { later.restart() }
     }
     onFilterChanged: rebuild()
@@ -51,7 +56,8 @@ Item {
         if (model.status !== FolderListModel.Ready && readPath === path && rows.length) return
         readPath = model.status === FolderListModel.Ready ? path : ""
         const out = []
-        if (model.status === FolderListModel.Ready) {
+        // No path (a window waiting for its first folder): no rows, not the working directory's, which "" lists
+        if (model.status === FolderListModel.Ready && root.path) {
             for (let i = 0; i < model.count; i++) {
                 const name = model.get(i, "fileName")
                 if (name === "." || name === "..") continue

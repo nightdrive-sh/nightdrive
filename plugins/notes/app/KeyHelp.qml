@@ -18,8 +18,8 @@ QtObject {
             ["⇧⏎", "Open in Apostrophe"],
             ["Space  ⇧Space", "Scroll the note"],
             ["⌘B", "Show or hide the sidebars"],
-            ["Click a #tag", "Its notes"],
-            ["Click a box", "Tick or untick the task"],
+            ["{Click a #tag}", "Its notes"],
+            ["{Click a box}", "Tick or untick the task"],
             ["Esc", "Narrow window: the notes"]] },
         { title: "Writing", keys: [
             ["Esc", "Back to reading"],

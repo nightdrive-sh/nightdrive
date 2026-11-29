@@ -1,0 +1,188 @@
+{
+  "signals": [
+    {
+      "name": "network.up",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The internet works again, or for the first time on a network. Not at every waking: what was there before a sleep and comes back after it isn't news.",
+      "data": {
+        "name": "the connection's name",
+        "type": "wifi, ethernet, mobile, …"
+      },
+      "key": "name",
+      "examples": [
+        "when I'm back online"
+      ],
+      "source": "net-watch (config/hypr/scripts/net_signals.py, #3758)"
+    },
+    {
+      "name": "network.down",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The internet stopped working, and stayed so 10 s. Never at sleep, nor in the half minute after waking.",
+      "data": {
+        "name": "the connection's name"
+      },
+      "key": "name",
+      "examples": [
+        "when the network drops"
+      ],
+      "source": "net-watch (config/hypr/scripts/net_signals.py, #3758)",
+      "notify": {
+        "title": "No internet",
+        "body": "Connected to “{name}”, but the internet isn't answering.",
+        "icon": "lucide:globe-off",
+        "app": "Network",
+        "shown_by": "net-watch (config/hypr/scripts/net-watch): taken back as the internet returns; Settings › Notifications › Internet connection too"
+      }
+    },
+    {
+      "name": "wifi.ssid",
+      "kind": "state",
+      "area": "signals",
+      "summary": "The Wi-Fi network joined, empty when none.",
+      "data": {
+        "ssid": "its name"
+      },
+      "examples": [
+        "when I join the office Wi-Fi",
+        "only on my home network"
+      ],
+      "source": "net-watch (config/hypr/scripts/net_signals.py, #3758)"
+    },
+    {
+      "name": "network.portal",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The network wants a sign-in before the internet works (a hotel's or a train's page).",
+      "data": {
+        "url": "a page that leads to the sign-in"
+      },
+      "examples": [
+        "when the hotel Wi-Fi wants me to sign in"
+      ],
+      "source": "net-watch (config/hypr/scripts/net_signals.py, #3758)",
+      "notify": {
+        "title": "Sign in to the network",
+        "body": "This network wants you to sign in before the internet works. Click to open its page.",
+        "icon": "lucide:log-in",
+        "app": "Network",
+        "shown_by": "net-watch (config/hypr/scripts/net-watch)"
+      }
+    },
+    {
+      "name": "vpn.up",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A VPN (or WireGuard) connection came up.",
+      "data": {
+        "name": "its name"
+      },
+      "key": "name",
+      "examples": [
+        "when the work VPN connects"
+      ],
+      "source": "net-watch (config/hypr/scripts/net_signals.py, #3758)"
+    },
+    {
+      "name": "vpn.down",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A VPN connection went, and stayed down 10 s.",
+      "data": {
+        "name": "its name"
+      },
+      "key": "name",
+      "examples": [
+        "when the VPN drops"
+      ],
+      "source": "net-watch (config/hypr/scripts/net_signals.py, #3758)"
+    },
+    {
+      "name": "tailscale.up",
+      "kind": "event",
+      "area": "signals",
+      "summary": "Tailscale connected.",
+      "data": {
+        "name": "its interface (tailscale0)"
+      },
+      "key": "name",
+      "examples": [
+        "when Tailscale comes up"
+      ],
+      "source": "net-watch (config/hypr/scripts/net_signals.py, #3758)"
+    },
+    {
+      "name": "tailscale.down",
+      "kind": "event",
+      "area": "signals",
+      "summary": "Tailscale disconnected, and stayed so 10 s.",
+      "data": {
+        "name": "its interface"
+      },
+      "key": "name",
+      "examples": [
+        "when Tailscale goes down"
+      ],
+      "source": "net-watch (config/hypr/scripts/net_signals.py, #3758)"
+    },
+    {
+      "name": "tailscale.peer.online",
+      "kind": "state",
+      "area": "signals",
+      "summary": "A device on your Tailscale network online or not, per device. Asked every minute while Tailscale runs, so a change may take a minute or two to show.",
+      "data": {
+        "peer": "its MagicDNS name's first part (ipad, feature-dev), as tailscale ping takes it",
+        "name": "its host name",
+        "os": "its system (linux, macOS, iOS, windows)",
+        "online": "true while Tailscale reaches it"
+      },
+      "key": "peer",
+      "examples": [
+        "when the home server goes offline",
+        "when my iPad comes online"
+      ],
+      "source": "net-watch (config/hypr/scripts/ts_peers.py, #3774): tailscale status --json"
+    },
+    {
+      "name": "place.arrive",
+      "kind": "event",
+      "area": "signals",
+      "summary": "Arrived at a named place: one of its Wi-Fi networks (nightdrive places) joined.",
+      "data": {
+        "place": "the place's name"
+      },
+      "examples": [
+        "when I get to work",
+        "when I get home"
+      ],
+      "source": "places check (config/hypr/scripts/place_check.py, #3758)"
+    },
+    {
+      "name": "place.leave",
+      "kind": "event",
+      "area": "signals",
+      "summary": "Left a named place: its networks have been gone a while (not at sleep).",
+      "data": {
+        "place": "the place's name"
+      },
+      "examples": [
+        "when I leave the office"
+      ],
+      "source": "places check (config/hypr/scripts/place_check.py, #3758)"
+    },
+    {
+      "name": "place.current",
+      "kind": "state",
+      "area": "signals",
+      "summary": "The named place the computer is at, or none.",
+      "data": {
+        "place": "the place's name, empty when none"
+      },
+      "examples": [
+        "only when I'm at home"
+      ],
+      "source": "places check (config/hypr/scripts/place_check.py, #3758)"
+    }
+  ]
+}

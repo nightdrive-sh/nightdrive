@@ -1,0 +1,281 @@
+{
+  "signals": [
+    {
+      "name": "app.crashed",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "A program of yours crashed (systemd-coredump kept its core). Sent with crash reports off too; Nightdrive's sandbox and crashes known to be harmless (Quickshell's on qs kill) are left out, and one program's crash loop at most once a minute.",
+      "data": {
+        "name": "the process name, as coredumpctl lists it (firefox, qs)",
+        "exe": "the program's path",
+        "signal": "what ended it: SIGSEGV, SIGABRT…",
+        "container": "the podman container it ran in, or empty on the desktop itself"
+      },
+      "key": "name",
+      "examples": [
+        "when an app crashes",
+        "if Firefox crashes, tell me"
+      ],
+      "source": "the journal's coredump messages (config/signals/sensors/journal.py, #3773)",
+      "notify": {
+        "title": "{name} crashed",
+        "body": "{exe} ({signal})",
+        "icon": "dialog-warning",
+        "app": "Crash reports",
+        "shown_by": "crash-report (config/hypr/scripts/crash-report), when crash reports are on: Ask Claude and Mute answer it"
+      }
+    },
+    {
+      "name": "unit.failed",
+      "kind": "event",
+      "area": "nightdrive",
+      "summary": "One of Nightdrive's services failed (a sync, a backup, a sensor): every failure, with how many in a row. A sync that fails while the computer is offline isn't counted or sent. The notification still comes only once it keeps failing.",
+      "data": {
+        "unit": "the systemd user unit (nightdrive-mail-sync.service)",
+        "description": "what it does, in words",
+        "streak": "failures in a row, this one included",
+        "notify": "true when this is the failure Nightdrive tells you of: it keeps failing (the notification's)",
+        "summary": "the notification's title, \"… keeps failing\" (only with notify)",
+        "message": "how often since when, its last error and the log's command (only with notify)"
+      },
+      "key": "unit",
+      "examples": [
+        "when a sync fails",
+        "when the mail sync has failed three times in a row"
+      ],
+      "source": "unit-failed, from each unit's OnFailure= (config/hypr/scripts/unit-failed, #3773)",
+      "notify": {
+        "title": "{summary}",
+        "body": "{message}",
+        "icon": "lucide:alert-triangle",
+        "app": "Nightdrive",
+        "tag": "unit-failed-{unit}",
+        "when": [
+          {
+            "field": "notify",
+            "op": "eq",
+            "value": true
+          }
+        ],
+        "actions": [
+          {
+            "label": "Show the log",
+            "click": true,
+            "run": [
+              "nightdrive",
+              "terminal",
+              "--class",
+              "floating-tui",
+              "--",
+              "journalctl",
+              "--user",
+              "-e",
+              "-n",
+              "500",
+              "-u",
+              "{unit}"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "unit.recovered",
+      "kind": "event",
+      "area": "nightdrive",
+      "summary": "A Nightdrive service that had failed ran well again: its failure streak ended.",
+      "data": {
+        "unit": "the systemd user unit",
+        "streak": "how many times in a row it had failed"
+      },
+      "key": "unit",
+      "examples": [
+        "when the sync works again"
+      ],
+      "source": "the user manager's job-done message for a unit in unit-failed's streaks (config/signals/sensors/journal.py, #3773)"
+    },
+    {
+      "name": "disk.low",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A disk of this computer (the system's, the home folder's when apart) is almost full: under 10% free and under 10 GB. Checked every 10 minutes; told once, and again only after it had room again.",
+      "data": {
+        "mount": "where it is mounted (/, /home)",
+        "free": "bytes free",
+        "free_text": "the same in words (4.2 GB)",
+        "size": "the disk's size in bytes"
+      },
+      "key": "mount",
+      "examples": [
+        "when the disk is getting full",
+        "if I run out of space, clean the downloads"
+      ],
+      "notify": {
+        "title": "The disk is almost full",
+        "body": "{free_text} free on {mount}",
+        "icon": "lucide:hard-drive",
+        "urgency": "normal"
+      },
+      "source": "the devices sensor, every 10 min (config/signals/sensors/dev_disk.py, #3773)"
+    },
+    {
+      "name": "backup.done",
+      "kind": "event",
+      "area": "nightdrive",
+      "summary": "A backup went through (nightdrive backup run, the hourly timer's when one is due).",
+      "data": {
+        "size": "bytes new in this backup",
+        "files": "files it went through",
+        "unreadable": "files it couldn't read",
+        "seconds": "how long it took"
+      },
+      "examples": [
+        "when the backup is done",
+        "after the backup, put the computer to sleep"
+      ],
+      "source": "nightdrive backup run (config/backup/lib/backup_signal.py, #3773)"
+    },
+    {
+      "name": "backup.failed",
+      "kind": "event",
+      "area": "nightdrive",
+      "summary": "A backup failed: restic gave an error, or the repository has been out of reach for 3 days. Out of reach for a while, or a locked keyring, isn't a failure yet.",
+      "data": {
+        "state": "error, offline or waiting",
+        "error": "why, in words"
+      },
+      "examples": [
+        "if the backup fails"
+      ],
+      "source": "nightdrive backup run (config/backup/lib/backup_signal.py, #3773)"
+    },
+    {
+      "name": "update.available",
+      "kind": "event",
+      "area": "software",
+      "summary": "New Nightdrive changes are waiting (the update check, every 6 h): once per new count, as its notification.",
+      "data": {
+        "commits": "changes waiting (system files that differ count too)",
+        "channel": "stable, dev or custom",
+        "changes": "the same in words, \"3 new changes\""
+      },
+      "examples": [
+        "when there is a Nightdrive update"
+      ],
+      "source": "nightdrive update check (bin/nightdrive.d/repos.sh, #3773)",
+      "notify": {
+        "title": "Nightdrive update",
+        "body": "{changes} waiting",
+        "icon": "lucide:download",
+        "app": "Nightdrive",
+        "tag": "update",
+        "actions": [
+          {
+            "label": "Update",
+            "run": [
+              "nightdrive",
+              "terminal",
+              "--class",
+              "floating-tui",
+              "--",
+              "bash",
+              "-c",
+              "nightdrive update; echo; read -rp 'Done. Press Enter to close…'"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "update.installed",
+      "kind": "event",
+      "area": "software",
+      "summary": "nightdrive update brought in new Nightdrive changes.",
+      "data": {
+        "commits": "how many came in",
+        "version": "the release it is at now (0.7.0), or empty",
+        "channel": "stable, dev or custom",
+        "complete": "false when some steps were skipped or failed (the update listed them)"
+      },
+      "examples": [
+        "after Nightdrive updates"
+      ],
+      "source": "nightdrive update (bin/nightdrive.d/update.sh, #3773)"
+    },
+    {
+      "name": "reboot.required",
+      "kind": "state",
+      "area": "software",
+      "summary": "Whether the computer needs a restart to use what nightdrive update installed: a new kernel, glibc, systemd, D-Bus, the firmware or OpenSSL since this boot. Checked after each update's system upgrade; a restart forgets it.",
+      "data": {
+        "on": "true when a restart is needed",
+        "packages": "the core packages installed since the boot"
+      },
+      "examples": [
+        "when the computer needs a restart after an update",
+        "remind me to restart when an update needs it"
+      ],
+      "source": "reboot-required, run by nightdrive update (config/hypr/scripts/reboot-required, bin/nightdrive.d/update.sh, #3774)"
+    },
+    {
+      "name": "software.installed",
+      "kind": "event",
+      "area": "software",
+      "summary": "A program was installed with nightdrive software install (or Claude's software_install).",
+      "data": {
+        "name": "the package or Flatpak app id",
+        "source": "dnf or flatpak"
+      },
+      "examples": [
+        "when an app is installed"
+      ],
+      "source": "software-apply (config/hypr/scripts/software-apply, #3773)"
+    },
+    {
+      "name": "software.removed",
+      "kind": "event",
+      "area": "software",
+      "summary": "A program was removed with nightdrive software remove (or Claude's software_remove).",
+      "data": {
+        "name": "the package or Flatpak app id",
+        "source": "dnf or flatpak"
+      },
+      "examples": [
+        "when an app is removed"
+      ],
+      "source": "software-apply (config/hypr/scripts/software-apply, #3773)"
+    },
+    {
+      "name": "plugin.installed",
+      "kind": "event",
+      "area": "software",
+      "summary": "A plugin's installer finished well (Launcher › Install, nightdrive plugins install, apps install).",
+      "data": {
+        "name": "the plugin's id",
+        "title": "its name as shown",
+        "source": "nightdrive (one of its own) or external (plugins add)"
+      },
+      "key": "name",
+      "examples": [
+        "when a plugin is installed"
+      ],
+      "source": "nightdrive plugins install (bin/nightdrive.d/plugin-install.sh, #3773)"
+    },
+    {
+      "name": "plugin.removed",
+      "kind": "event",
+      "area": "software",
+      "summary": "An external plugin was removed (nightdrive plugins remove). Nightdrive's own are only turned off.",
+      "data": {
+        "name": "the plugin's id",
+        "title": "its name as shown",
+        "source": "external"
+      },
+      "key": "name",
+      "examples": [
+        "when a plugin is removed"
+      ],
+      "source": "nightdrive plugins remove (bin/nightdrive.d/plugin-install.sh, #3773)"
+    }
+  ]
+}

@@ -5,10 +5,22 @@
 # with a battery. Plugging in the charger turns it off (BatteryWatch.qml), back to the profile from before; tuned-ppd
 # itself picks balanced-battery for balanced while on battery.
 #   low-power status [--json]           on | off  ({state, available, suggest})
-#   low-power on|off|toggle [--json]
+#   low-power on|off|toggle [--json] [--by WHO]
 #   low-power suggest [on|off] [--json] whether the 10 % warning offers it (default on)
 #   low-power offer SUMMARY BODY PCT    the 10 % warning (BatteryWatch.qml), with Turn On when it may offer it
+# on, off and toggle ask the signal bus first (lowpower.request {on, by}, docs/signals.md, #3759): a rule may hold or
+# cancel it (exit 1). WHO is what asked: launcher, menu (the battery menu), notification (the 10 % warning's button),
+# claude, command (default); charger (BatteryWatch.qml turning it off as the charger goes in) asks nothing, as a lid's
+# sleep doesn't. The lowpower state comes from ppd's profile itself (config/signals/sensors/devices.py).
 set -uo pipefail
+by=command as_json=
+[[ ${NIGHTDRIVE_MCP:-} == 1 ]] && by=claude   # one of Claude's tools runs it (config/mcp/run.py)
+args=()
+while (($#)); do
+  case $1 in --by) by=${2:-}; shift ;; --json) as_json=1 ;; *) args+=("$1") ;; esac
+  shift
+done
+set -- "${args[@]}"
 state="$HOME/.local/state/nightdrive"
 before="$state/low-power-before"       # the profile to go back to (balanced, performance)
 nosuggest="$state/low-power-nosuggest" # there when the warning shouldn't offer it
@@ -17,6 +29,13 @@ nosuggest="$state/low-power-nosuggest" # there when the warning shouldn't offer 
 ppd=(org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles)
 profile() { busctl --system get-property "${ppd[@]}" ActiveProfile 2>/dev/null | sed -E 's/^s "(.*)"$/\1/'; }
 set_profile() { busctl --system set-property "${ppd[@]}" ActiveProfile s "$1"; }
+# The bus's answer (config/signals/request.py): go with no bus or no answer, so it never keeps the switch from working
+ask() {
+  [[ $by == charger ]] && return
+  "${0%/*}/signals" emit lowpower.request "on:=$1" "by=$by" --src low-power >/dev/null 2>&1 && return
+  echo "Low Power Mode: a rule cancelled turning it $([[ $1 == true ]] && echo on || echo off)." >&2
+  exit 1
+}
 
 # The machine's own battery, as topbar/scripts/status finds it (not a Bluetooth mouse's: scope Device)
 has_battery() {
@@ -43,6 +62,7 @@ bar() { qs ipc call bar refreshModule battery >/dev/null 2>&1; }   # its icon tu
 
 turn_on() {
   [[ $(status) == on ]] && return
+  ask true
   mkdir -p "$state"
   profile > "$before"
   set_profile power-saver || exit 1
@@ -50,6 +70,7 @@ turn_on() {
 }
 turn_off() {
   [[ $(status) == off ]] && return
+  ask false
   local to; to=$(cat "$before" 2>/dev/null)
   [[ $to == balanced || $to == performance ]] || to=balanced
   set_profile "$to" || exit 1
@@ -66,10 +87,10 @@ case ${1:-} in
     case ${2:-} in
       on) rm -f "$nosuggest" ;;
       off) mkdir -p "$state"; : > "$nosuggest" ;;
-      ""|--json) ;;
-      *) sed -n '7,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+      "") ;;
+      *) sed -n '7,14p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
     esac
-    [[ " $* " == *" --json "* ]] && json || suggesting
+    if [[ -n $as_json ]]; then json; else suggesting; fi
     exit 0 ;;
   offer)
     # The low battery warning itself, with the button (Notifs.qml shows actions as buttons): critical, so it stays;
@@ -81,13 +102,14 @@ case ${1:-} in
     if [[ $(status) == on || $(suggesting) == off ]] || ! available; then notify-send "${hints[@]}" "$2" "$3"; exit 0; fi
     answer=$(notify-send "${hints[@]}" -w -A on="Turn On Low Power Mode" "$2" "$3")
     # Still on battery when the answer comes: a click after the charger went in would turn it on for nothing
+    by=notification
     if [[ $answer == on ]] && [[ $(busctl --system get-property org.freedesktop.UPower /org/freedesktop/UPower \
          org.freedesktop.UPower OnBattery 2>/dev/null) == "b true" ]]; then
       available && turn_on
     fi
     exit 0 ;;
-  *) sed -n '7,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '7,14p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
 # status prints the state; the others only with --json (Claude's tool: config/mcp/tools/sound-display.json)
-if [[ ${2:-} == --json ]]; then json
+if [[ -n $as_json ]]; then json
 elif [[ $1 == status ]]; then status; fi

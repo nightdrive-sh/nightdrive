@@ -2,8 +2,9 @@
 and `schedule` share, beside timers.py (which keeps the times), so neither grows its own copy.
 
 - WHEN as an event: wake (the first unlock after the computer next wakes), login (the next login), arrive PLACE and
-  leave PLACE (a place of places.py: its Wi-Fi comes or goes; `places check` notices it and runs `… event arrive
-  PLACE`). An unknown place is refused with the places there are, so a typo never waits for ever.
+  leave PLACE (a place of places.py: its Wi-Fi comes or goes; `places check` notices it and sends place.arrive, which
+  the row's rule waits for: config/signals/rules_rows.py). An unknown place is refused with the places there are, so a
+  typo never waits for ever.
 - --from WHEN: not before then (a time of day: the next one, minutes, @UNIX or an ISO date and time). "When I arrive at
   work in the morning", said in the evening, is `arrive work --from 05:00`: being at work already doesn't count.
 - A row: {on, place?, from?, added}. An arrival may never come (a day at home): the row waits, and after WAIT_DAYS the

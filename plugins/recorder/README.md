@@ -43,6 +43,8 @@ models: `voxtype setup --download --model medium` (or `large-v3-turbo`).
 
 While a recording is made or paused, the top bar shows a microphone and the time: a click pauses or goes on, a right click saves, a middle click opens the window.
 
+A saved recording sends `recording.done` on the signal bus ([docs/signals.md](../../docs/signals.md)): `path`, `name`, `seconds`, and `transcribing` while its transcript is made. `recording.started` and `recording.paused` follow the recording as it is made, and `recording.transcribed` comes when its transcript is written (`transcript`: the .txt). So a rule can act on them: `nightdrive rules add recording.transcribed --claude 'Summarise the recording {name}'`, or ask Claude for it in a sentence.
+
 ## With Claude
 
 In Settings › Claude › Access, the Recorder row lets Claude list your recordings and read their transcripts (on the Normal level it asks each time, as for notes), and transcribe one or rename it, with Undo in the notification. Claude doesn't record, play or delete.

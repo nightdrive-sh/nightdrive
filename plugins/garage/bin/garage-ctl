@@ -54,6 +54,13 @@ umask 077
 mkdir -p "$ROOT" && chmod 700 "$ROOT"
 
 die() { echo "$*" >&2; exit 1; }
+# A signal on Nightdrive's bus (docs/signals.md; the catalogue: ../signals.json): never waits, and without the bus (or
+# Nightdrive) nothing happens. NIGHTDRIVE_SIGNALS: another command, the tests' own
+signal() {
+  local cmd=${NIGHTDRIVE_SIGNALS:-$HOME/.config/hypr/scripts/signals}
+  [[ -x $cmd ]] && "$cmd" emit "$@" --src garage -q >/dev/null 2>&1 < /dev/null
+  return 0
+}
 # A VM's name is its folder's: not . or .. (nor a hidden one), not an option (-x), and not images/, the images' folder
 good_name() { [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && $1 != images ]]; }
 dir() { good_name "$1" || die "Bad name: $1 (letters, digits, - . _, starting with a letter or digit)"; echo "$ROOT/$1"; }
@@ -304,7 +311,8 @@ case ${1:-} in
   rename-vm) rename_vm "$2" "${3:-}" ;;
   ssh-sync) ssh_sync ;;
   ssh-key)  ssh_key ;;
-  snapshot) snap "$@"; qemu-img snapshot -c "$3" "$(dir "$2")/disk.qcow2"; [[ -z ${4:-} ]] || label "$2" "$3" "$4" ;;
+  snapshot) snap "$@"; qemu-img snapshot -c "$3" "$(dir "$2")/disk.qcow2"; [[ -z ${4:-} ]] || label "$2" "$3" "$4"
+            signal garage.snapshot.done name="$2" snapshot="${4:-$3}" tag="$3" ;;
   restore)  snap "$@"; qemu-img snapshot -a "$3" "$(dir "$2")/disk.qcow2" ;;
   unsnap)   snap "$@"; qemu-img snapshot -d "$3" "$(dir "$2")/disk.qcow2"; label "$2" "$3" "" ;;
   duplicate) duplicate "$@" ;;

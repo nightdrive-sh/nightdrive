@@ -15,7 +15,7 @@ and ⌘Enter goes on with it in Claude Code in a terminal, where it has its usua
 tools read came along, so each tool asks first until you change the mode (⇧Tab). Esc, or a click beside the
 toast, closes it without stopping Claude. The speech bubble then says Claude is working (its dots hop) and turns red
 once it has answered, until you look (the row says so too); without the sessions bar the bubble is in the top bar. A
-click on it opens the toast again, as ⌘⌥Space does (⌘⌥Space anywhere opens it to write in). When Claude finishes with the toast closed, a notification says so, and its Open brings the conversation back. A
+click on it opens the toast again, as ⌘⌥Space does (⌘⌥Space anywhere opens it to write in). When Claude finishes with the toast closed, a notification says so, and its Open brings the conversation back. Each turn's end sends `askclaude.answered` on the [signal bus](signals.md) (how it ended, never the words). A
 request runs on its own, so it carries on through a restart of the desktop, which picks it up again.
 ⌘H in the toast lists the conversations of the last 7 days in it, newest first: ↑↓ or J K move, Enter (or L) brings one back with
 its cards, and what you write there goes on with it; Esc (or H) goes back. **Ask Claude History** in the Launcher (search for it) is the
@@ -272,6 +272,7 @@ calendar_add "Family (icloud/family)"` one calendar, `forget open_address github
 | Home Assistant | devices and sensors (presence and location: a choice) | switch a device, dim a light (with Undo), lock, close, run a scene or an automation † (unlock, open, an automation on or off: choices) | |
 | Notifications | **the latest** (without the apps you list, nor Mail's of blocked mail), reminders waiting | send one, Do Not Disturb off, set a reminder (in minutes, at a time, on waking, at login, on arriving at or leaving a place) or cancel one; Do Not Disturb on † | |
 | Inbox | the messages in [Inbox](inbox.md) | leave you a message, add to one it left | |
+| Signals and rules | the [signals](signals.md) there are, the latest of those the other areas let it read (Allow only), your rules, the alarms up | make a rule † (the card shows it whole; a command among its actions: †), remove one, acknowledge an alarm | |
 | Appearance | wallpaper and theme now | wallpaper, theme, colour, night light, bar style | |
 | Sound and display | volume, outputs, screens, network, places, Bluetooth, battery | volume, output (a speaker on the network: †), brightness; a screen's scale or resolution, Low Power Mode, Wi-Fi or networking off †; add a place | a place |
 | What's on screen | **a picture of a window** (the apps you tick: without asking) | | |

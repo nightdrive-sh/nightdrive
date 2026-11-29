@@ -7,7 +7,11 @@
 Only what an app makes again by itself, or what you already threw away (the Trash), and only these named folders: never
 the whole of ~/.cache, where some apps keep what isn't a cache (Spotify's offline songs, Poetry's environments,
 Playwright's browsers, Nightdrive's own theme and plugin lists). A folder is emptied, not removed, and never through a
-link: one that is a link to elsewhere is left alone."""
+link: one that is a link to elsewhere is left alone.
+
+A run that freed space sends disk.cleaned on Nightdrive's signal bus (../signals.json, Dashboard #3774), from the
+window, `disk-usage clean` and Claude's disk_usage_clean alike: through `signals emit`, which never waits; with no
+bus nothing happens. NIGHTDRIVE_SIGNALS names another command (the tests' own)."""
 
 import glob
 import json
@@ -107,6 +111,19 @@ def run(ids):
     return {"freed": freed, "failed": failed[:10]}
 
 
+def cleaned_signal(ids, r):
+    """disk.cleaned {freed, kinds, failed}, when anything was freed."""
+    if r["freed"] <= 0:
+        return
+    data = {"freed": r["freed"], "kinds": sorted(ids), "failed": len(r["failed"])}
+    cmd = os.environ.get("NIGHTDRIVE_SIGNALS") or HOME + "/.config/hypr/scripts/signals"
+    try:
+        subprocess.run([cmd, "emit", "disk.cleaned", "--json", json.dumps(data), "--src", "disk-usage", "-q"],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def human(n):
     for unit in ("B", "kB", "MB", "GB", "TB"):
         if n < 1000 or unit == "TB":
@@ -133,6 +150,7 @@ def main(argv):
             print(f"Unknown: {' '.join(bad)} (clean.py list names them)", file=sys.stderr)
             return 2
         r = run(set(ids))
+        cleaned_signal(ids, r)
         if text:
             print(f"Freed {human(r['freed'])}")
             for f in r["failed"]:

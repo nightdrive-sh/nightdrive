@@ -1,0 +1,34 @@
+{
+  "signals": [
+    {
+      "name": "keyboard.layout",
+      "kind": "state",
+      "area": "nightdrive",
+      "summary": "The keyboard layout in use, as Hyprland names it. Changes when you switch layouts; known from the start too.",
+      "data": {
+        "layout": "the layout's name (Finnish (Macintosh, ajatusviivat), English (US))"
+      },
+      "examples": [
+        "when I switch to the English layout",
+        "if the layout changes"
+      ],
+      "source": "the Hyprland sensor (config/signals/sensors/hypr_keyboard.py, #3774): activelayout"
+    },
+    {
+      "name": "dictation.done",
+      "kind": "event",
+      "area": "nightdrive",
+      "summary": "A dictation was typed or went to Ask Claude: how much was said, never the words. Nothing heard sends nothing.",
+      "data": {
+        "chars": "characters in the text, after your own corrections",
+        "words": "words in it",
+        "to": "typed (where you were typing) or claude (Ask Claude)"
+      },
+      "examples": [
+        "when I have dictated something",
+        "after I dictate to Claude"
+      ],
+      "source": "dictate post-process, Voxtype's post-process (config/hypr/scripts/dictate, #3774); the iOS app's dictation too"
+    }
+  ]
+}

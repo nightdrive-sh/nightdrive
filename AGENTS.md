@@ -8,10 +8,14 @@ save valid, then check:
 - CI (`.github/workflows/ci.yml`) runs these on every push and pull request, with shellcheck, `nightdrive plugin
   check` (in a throwaway home too), a secret scan and the unit tests (every `*_test.py`, each as `python3 -I` with a
   throwaway home and no desktop variables): `.github/ci/check.py [--secrets]` runs the same locally (`dnf install ShellCheck gitleaks`; `--tests-only`,
-  `--no-tests`). A test that needs a missing tool skips itself with the reason (`skipUnless`); one that can't pass in
+  `--no-tests`, `--test FILE…`). A test that needs a missing tool skips itself with the reason (`skipUnless`); one that can't pass in
   CI goes in `SKIP` in `.github/ci/tests.py` with its reason. A new test's packages go in ci.yml's install line.
   A shellcheck warning not in its baseline fails it: fix it, or add a `# shellcheck disable=SCxxxx` with the reason. A
   made-up key in a test goes in a `_test.py` or `.gitleaks.toml`; a harmless finding's fingerprint in `.gitleaksignore`.
+- No test reaches the user's signal bus, where a signal sets off their rules (#3816). Run a test only through
+  `check.py --test FILE`, never as `python3 FILE`: by hand it has the desktop's `XDG_RUNTIME_DIR`, and so the bus. A
+  sender finds the bus only through `$XDG_RUNTIME_DIR` (or `signals emit`), never a `/run/user/UID` fallback, and
+  sends nothing without it; a new one goes in `.github/ci/bus_isolation_test.py`, which fails until it is listed there.
 
 Test over IPC (`qs ipc show`, e.g. `qs ipc call launcher openLevel settings`) and take screenshots with `grim`. `launcher rows`
 returns the open level's title, footer and rows as JSON: compare it before and after a change to the launcher.

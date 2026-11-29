@@ -40,6 +40,7 @@ import alarms   # it imports this file too: each uses the other's functions only
 import calendars
 import repeat   # the same
 import series   # the same: it uses shown() and when()
+import signal_emit
 
 COMMAND = Path(__file__).resolve().parents[1] / "bin/calendar"
 PRODID = "-//Nightdrive//Calendar//EN"
@@ -155,8 +156,10 @@ def add(data):
     tmp = path.with_suffix(".tmp")
     tmp.write_bytes(ics.to_ical())
     tmp.replace(path)
-    synced = sync(cal)
     last = end - dt.timedelta(days=1) if all_day else end
+    # Before the sync, which may take a while on the network: the event is in the calendar now
+    signal_emit.change("calendar.event.added", title, shown(start), shown(last), cal, uid)
+    synced = sync(cal)
     return {"uid": uid, "calendar": cal["id"], "calendar_name": cal["name"], "title": title, "start": shown(start),
             "end": shown(last), "all_day": all_day, "when": span(start, last), "synced": synced,
             **({"repeat": repeat.read(event)["text"]} if "rrule" in event else {}),
@@ -224,6 +227,7 @@ def delete(calendar_id, uid, check, scope=None, occurrence=None):
         tmp.replace(path)
     else:
         path.unlink()
+    signal_emit.change("calendar.event.removed", title, start, "", cal, uid)
     synced = sync(cal)
     return {"deleted": uid, "calendar": cal["id"], "title": title, "start": start, "synced": synced,
             **({"scope": which} if which else {})}

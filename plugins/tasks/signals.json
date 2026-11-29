@@ -1,0 +1,90 @@
+{
+  "signals": [
+    {
+      "name": "task.added",
+      "kind": "event",
+      "area": "tasks",
+      "key": "id",
+      "summary": "A task was added in Nightdrive Tasks (the window, the tasks command or Claude's tasks_add).",
+      "data": {
+        "id": "the task's id, for tasks_done and the rest",
+        "title": "the task's title",
+        "list": "the list it is in",
+        "due": "when it is due (YYYY-MM-DD, or YYYY-MM-DDTHH:MM local time), \"\" for none",
+        "by": "who added it: user, or claude for Claude's tools"
+      },
+      "examples": ["when a task is added to the Work list", "when Claude adds a task"],
+      "source": "Tasks' changes, cli.py (plugins/tasks/lib/signal_emit.py, #3770)"
+    },
+    {
+      "name": "task.due",
+      "kind": "event",
+      "area": "tasks",
+      "key": "id",
+      "summary": "A task's time came, as its notification shows (a due date without a time: at 9:00): once per due time, within a minute. A task snoozed comes due again at its new time.",
+      "data": {
+        "id": "the task's id",
+        "title": "the task's title",
+        "list": "the list it is in",
+        "due": "the time it was due",
+        "text": "the notification's text: when it was due, and the first line of its note",
+        "batch": "how many tasks came due in the same minute: more than 3 come as one notification of Tasks' own"
+      },
+      "examples": ["when a task in the Home list comes due, turn on the hall light", "alarm me when the invoice task is due"],
+      "source": "Tasks' minute timer, tasks due (lib/due.py, #3770)",
+      "notify": {"title": "{title}", "body": "{text}", "app": "Tasks", "icon": "lucide:list-checks", "tag": "tasks-{id}",
+                 "when": [{"field": "batch", "op": "le", "value": 3}],
+                 "actions": [{"label": "Open", "run": ["tasks", "open"], "click": true},
+                             {"label": "Done", "run": ["tasks", "done", "{id}"]},
+                             {"label": "Later", "run": ["tasks", "snooze", "{id}"]}]}
+    },
+    {
+      "name": "task.done",
+      "kind": "event",
+      "area": "tasks",
+      "key": "id",
+      "summary": "A task was ticked off in Nightdrive Tasks (the window, its notification's Done, or Claude's tasks_done).",
+      "data": {
+        "id": "the task's id",
+        "title": "the task's title",
+        "list": "the list it is in",
+        "due": "when it was due, \"\" for none",
+        "by": "who ticked it: user, or claude"
+      },
+      "examples": ["when I finish the last task of the day", "when the backup task is done, tell me"],
+      "source": "Tasks' changes, cli.py (#3770)"
+    },
+    {
+      "name": "task.snoozed",
+      "kind": "event",
+      "area": "tasks",
+      "key": "id",
+      "summary": "A task was moved on to a later time (its notification's Later, or Claude's tasks_snooze).",
+      "data": {
+        "id": "the task's id",
+        "title": "the task's title",
+        "list": "the list it is in",
+        "due": "its new due time",
+        "by": "who moved it: user, or claude"
+      },
+      "examples": ["when I put a task off"],
+      "source": "Tasks' changes, cli.py (#3770)"
+    },
+    {
+      "name": "task.trashed",
+      "kind": "event",
+      "area": "tasks",
+      "key": "id",
+      "summary": "A task was moved to the trash in Nightdrive Tasks (kept 30 days).",
+      "data": {
+        "id": "the task's id",
+        "title": "the task's title",
+        "list": "the list it was in",
+        "due": "when it was due, \"\" for none",
+        "by": "who did it: user, or claude"
+      },
+      "examples": ["when a task is thrown away"],
+      "source": "Tasks' changes, cli.py (#3770)"
+    }
+  ]
+}

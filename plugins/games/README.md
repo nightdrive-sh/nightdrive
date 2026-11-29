@@ -20,5 +20,6 @@ screen and the controller.
 - The Launcher has the same games without the covers: Launcher › Games, and searching finds Steam's games by name. Without this app, the Xbox button opens that page instead.
 - `nightdrive games` lists the games (`--json`) and `nightdrive games launch ID` starts one. Claude can list them and, once you allow it, start one. `games` opens the window, `games quit` closes it.
 - **A controller that does nothing** though Bluetooth shows it connected was paired without its key kept, often after moving it from another computer: the Bluetooth menu says **pair again** on it; click it with the controller in pairing mode (its pair button held until the light flashes fast).
+- **Rules:** whether a game runs is on the signal bus as the state `game.running` (`on`, `game`, `id`; [docs/signals.md](../../docs/signals.md)): "when a game starts, turn Game mode on".
 
 Needs: nothing to set up; a controller for the Xbox button

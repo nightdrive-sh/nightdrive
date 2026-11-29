@@ -28,4 +28,5 @@ If Tailscale refuses (*Run once: sudo tailscale set --operator=$USER*), run that
 - A page that didn't load whole (a file lost on the way) loads once more by itself; when that fails too, it says so, with *Reload*.
 - Dictation uses the browser's speech recognition (Apple's). Where there is none, a tap opens a box to write in.
 - Only your own Tailscale user gets in, from their own devices (not a tagged one, not over Funnel); nothing else on the computer reaches the server. Anyone with that login's device in hand can type into your sessions, and a command in a slot runs on the computer as you: keep the iPad locked.
+- A device that opens Companion for the first time (by its Tailscale name) shows a notification, with *Turn Companion off*: `nightdrive rules mute default:companion.connected` stops it. Devices connecting and leaving pass on the signal bus ([signals.md](signals.md)).
 - How the page and the server talk: [config/companion/protocol.md](../config/companion/protocol.md).

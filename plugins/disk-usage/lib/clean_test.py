@@ -2,6 +2,7 @@
 """clean.py: Clean up empties only its named folders' contents, never the folders themselves, never through a link,
 never anything beside them in ~/.cache, and never a folder that holds home."""
 
+import json
 import os
 import sys
 import tempfile
@@ -11,6 +12,12 @@ import unittest
 TMP = tempfile.TemporaryDirectory()
 HOME = os.path.realpath(TMP.name)
 os.environ.update(HOME=HOME, XDG_CACHE_HOME=HOME + "/.cache", XDG_DATA_HOME=HOME + "/.local/share")
+# disk.cleaned goes to a command of the test's own, never the desktop's bus: it records what it was given
+SIGNALS = HOME + "/signals"
+with open(SIGNALS, "w") as f:
+    f.write('#!/bin/sh\nprintf "%s\\n" "$*" >> "$0.log"\n')
+os.chmod(SIGNALS, 0o755)
+os.environ["NIGHTDRIVE_SIGNALS"] = SIGNALS
 
 # CI runs the tests with python3 -I, which leaves the script's own folder off the path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -101,6 +108,28 @@ class Clean(unittest.TestCase):
         clean.run({"packages"})
         self.assertTrue(os.path.isfile(f"{CACHE}/thumbnails/a.png"))
         self.assertEqual(os.listdir(CACHE + "/pip"), [])
+
+    def test_cleaned_signal_when_freed(self):
+        log = SIGNALS + ".log"
+        if os.path.exists(log):
+            os.remove(log)
+        write(f"{CACHE}/thumbnails/a.png", 2000)
+        clean.KINDS = kinds(thumbnails=[CACHE + "/thumbnails"])
+        with open(os.devnull, "w") as null:
+            out, sys.stdout = sys.stdout, null
+            try:
+                clean.main(["clean.py", "run", "thumbnails"])
+                clean.main(["clean.py", "run", "thumbnails"])     # nothing left: no signal
+            finally:
+                sys.stdout = out
+        with open(log) as f:
+            lines = f.read().splitlines()
+        self.assertEqual(len(lines), 1)
+        words = lines[0].split(" ", 3)        # emit disk.cleaned --json {…} --src disk-usage -q
+        self.assertEqual(words[:3], ["emit", "disk.cleaned", "--json"])
+        data = json.loads(words[3].rsplit(" --src ", 1)[0])
+        self.assertGreater(data.pop("freed"), 0)       # in disk blocks, as Clean up counts it
+        self.assertEqual(data, {"kinds": ["thumbnails"], "failed": 0})
 
     def test_unknown_id_refused(self):
         clean.KINDS = kinds(thumbnails=[CACHE + "/thumbnails"])

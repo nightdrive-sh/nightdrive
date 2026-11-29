@@ -136,12 +136,13 @@ class Paced(unittest.TestCase):
         return tool
 
     def ask(self, tool, said):
-        real = confirm.show, confirm.wait
+        real = confirm.show, confirm.wait, confirm.bus
         confirm.show, confirm.wait = (lambda request: request["id"]), (lambda cid, name, timeout: said)
+        confirm.bus = lambda topic, data: None   # not to the desktop's bus (confirm_signals_test.py has its own)
         try:
             return confirm.ask(tool, {})
         finally:
-            confirm.show, confirm.wait = real
+            confirm.show, confirm.wait, confirm.bus = real
 
     def test_card_says_why(self):
         card = confirm.card(self.tool({"count": 20, "pace": 20, "burst": 100}), {})

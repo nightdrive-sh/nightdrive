@@ -66,6 +66,15 @@ class Rules(unittest.TestCase):
         self.assertEqual(rules.address("news@shop.fi"), "news@shop.fi")
         self.assertEqual(rules.address("undisclosed"), "")
 
+    def test_rename_folder(self):
+        rules.add("acc", "Offers", "sender", "a@b.c")
+        rules.add("acc", "News", "sender", "d@e.f")
+        rules.add("other", "Offers", "sender", "g@h.i")
+        self.assertEqual(rules.rename_folder("acc", "Offers", "Deals"), 1)
+        self.assertEqual([(r["account"], r["folder"]) for r in rules.load()],
+                         [("acc", "Deals"), ("acc", "News"), ("other", "Offers")])
+        self.assertEqual(rules.rename_folder("acc", "Nothing", "X"), 0)
+
     def test_broken_file(self):
         Path(rules.PATH).write_text("{not json")
         self.assertEqual(rules.load(), [])

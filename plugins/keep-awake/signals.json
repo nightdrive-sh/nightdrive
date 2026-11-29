@@ -1,0 +1,19 @@
+{
+  "signals": [
+    {
+      "name": "keep_awake",
+      "kind": "state",
+      "area": "keep-awake",
+      "summary": "Keep Awake on or off: while on, no screensaver, lock, screen-off or sleep, closing the lid included.",
+      "data": {
+        "on": "true while it keeps the computer awake",
+        "until": "Unix time it turns off by itself, 0 = until turned off"
+      },
+      "examples": [
+        "when Keep Awake turns off",
+        "only while Keep Awake is on"
+      ],
+      "source": "the keep-awake command, after every change (#3758)"
+    }
+  ]
+}

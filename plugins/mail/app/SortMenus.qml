@@ -1,8 +1,9 @@
 import QtQuick
 import qs.kit
 
-// Your own folders' menus and questions (#3733): a thread's menu (a right click on a row) and m's, a folder's menu
-// (a right click on one of yours), and the name of a new folder. Moving into one of your folders sorts the sender
+// Your own folders' menu and questions (#3733): m's menu of the open or picked threads, deleting a folder (⌫ in the
+// folders), the name of a new folder and a new name for one (#3791). The right button does nothing in Mail (#3825):
+// every one of these has a key, and a new folder has its row in the sidebar. Moving into one of your folders sorts the sender
 // there from now on, as a drag does (Actions.sortInto); there is no "always move" of its own. Apart from Actions.qml,
 // which does the moving, and shell.qml, which holds the menu and the prompt (menu, prompt).
 QtObject {
@@ -22,7 +23,7 @@ QtObject {
         return theirs.length ? theirs[0] : ""
     }
 
-    // ts: the threads it acts on (the picked ones, or the one under the pointer); home: the folder they are in. The
+    // ts: the threads it acts on (the picked ones, or the open one); home: the folder they are in. The
     // thread is read for its sender without being opened, so nothing is marked read.
     function threadMenu(anchor, ts) {
         if (!ts.length) return
@@ -56,15 +57,6 @@ QtObject {
         threadMenu(win.list.itemAtIndex(win.current) || win.list, ts)
     }
 
-    // A right click on one of your folders
-    function folderMenu(anchor, i) {
-        const f = win.folders[i]
-        if (!f || !f.own) return
-        menu.title = f.name
-        menu.hint = ""
-        menu.open(anchor, [{ text: "Delete folder…", run: () => askDelete(i) },
-                           { text: "New folder…", run: () => newFolder() }])
-    }
     function askDelete(i) {
         const f = win.folders[i], acc = win.account
         const rules = sorter.rules.filter(r => r.account === acc.id && r.folder === f.dir)
@@ -85,6 +77,21 @@ QtObject {
                     })
                 }
             }
+        })
+    }
+
+    // A new name for one of your folders (a double click on it, or F2 in the folders): on the server too, and its rules follow
+    function askRename(i) {
+        const f = win.folders[i], acc = win.account
+        if (!f || !f.own) return
+        prompt.ask("Rename " + f.name + " (" + acc.address + ")", f.name, name => {
+            if (!name || name === f.dir) return
+            win.say("Renaming " + f.name + "…", { sticky: true })
+            sorter.rename(acc.id, f.dir, name, r => {
+                if (r.error) { win.say(r.error, { danger: true }); return }
+                win.reload(true)
+                win.say("Renamed " + r.was + " to " + r.folder + (r.rules ? ": its rules follow" : ""))
+            })
         })
     }
 

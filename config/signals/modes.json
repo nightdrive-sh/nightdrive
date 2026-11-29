@@ -1,0 +1,88 @@
+{
+  "signals": [
+    {
+      "name": "dnd.request",
+      "kind": "request",
+      "area": "notifications",
+      "summary": "Someone asked to turn Do Not Disturb on or off: a rule may hold it (a card: Continue / Cancel, a minute at most) or cancel it; with none, it happens at once.",
+      "data": {
+        "on": "true to turn it on, false to turn it off",
+        "by": "what asked: key (F6), menu (the notification menu), companion, claude, command"
+      },
+      "examples": [
+        "don't let anyone turn Do Not Disturb off during my focus time"
+      ],
+      "source": "nightdrive notifications dnd (config/hypr/scripts/notifications), F6, the notification menu, the companion, Claude (#3759)"
+    },
+    {
+      "name": "gamemode.request",
+      "kind": "request",
+      "area": "signals",
+      "summary": "Someone asked to turn Game mode on or off: a rule may hold it (a card: Continue / Cancel, a minute at most) or cancel it; with none, it happens at once.",
+      "data": {
+        "on": "true to turn it on, false to turn it off",
+        "by": "what asked: launcher (Settings), claude, command"
+      },
+      "examples": [
+        "when I turn Game mode on, turn Do Not Disturb on too"
+      ],
+      "source": "nightdrive game-mode (config/hypr/scripts/game-mode), Settings › Hardware, Claude (#3759)"
+    },
+    {
+      "name": "lowpower.request",
+      "kind": "request",
+      "area": "signals",
+      "summary": "Someone asked to turn Low power on or off: a rule may hold it (a card: Continue / Cancel, a minute at most) or cancel it; with none, it happens at once. The charger turning it off asks nothing.",
+      "data": {
+        "on": "true to turn it on, false to turn it off",
+        "by": "what asked: launcher (Settings), menu (the battery menu), notification (the 10 % warning's button), claude, command"
+      },
+      "examples": [
+        "ask me before Low power is turned off on battery"
+      ],
+      "source": "nightdrive low-power (config/hypr/scripts/low-power), Settings › Battery, the battery menu, the 10 % warning, Claude (#3759)"
+    },
+    {
+      "name": "dnd",
+      "kind": "state",
+      "area": "notifications",
+      "summary": "Do Not Disturb: on or off, whatever changed it.",
+      "data": {
+        "on": "true or false"
+      },
+      "examples": [
+        "when Do Not Disturb turns off, tell me what came",
+        "while Do Not Disturb is on"
+      ],
+      "source": "the notification server (config/quickshell/Notifs.qml, #3759)"
+    },
+    {
+      "name": "gamemode",
+      "kind": "state",
+      "area": "signals",
+      "summary": "Game mode: on or off (power-profiles-daemon's performance profile), whatever changed it.",
+      "data": {
+        "on": "true or false"
+      },
+      "examples": [
+        "when Game mode turns off",
+        "while Game mode is on"
+      ],
+      "source": "power-profiles-daemon (config/signals/sensors/dev_modes.py, #3759)"
+    },
+    {
+      "name": "lowpower",
+      "kind": "state",
+      "area": "signals",
+      "summary": "Low power: on or off (power-profiles-daemon's power-saver profile), whatever changed it, the charger too.",
+      "data": {
+        "on": "true or false"
+      },
+      "examples": [
+        "when Low power turns on, dim the screen",
+        "while Low power is on"
+      ],
+      "source": "power-profiles-daemon (config/signals/sensors/dev_modes.py, #3759)"
+    }
+  ]
+}

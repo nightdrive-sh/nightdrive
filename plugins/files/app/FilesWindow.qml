@@ -16,7 +16,9 @@ FloatingWindow {
     id: win
     required property var manager        // shell.qml: the windows, the cut they share, the one IPC goes to
     required property int key            // this window's in manager.windows
-    property string startPath: ""         // where it opens (home when empty), and the file picked there
+    property string startPath: ""         // where it opens, and the file picked there
+    // Opened without a folder (Hyper F, the Launcher, ⌘N from the trash): the sidebar's first one, once Places has read it
+    property bool startFirst: false
     property string startSelect: ""
     property bool startOpen: false        // and opened as ⏎ would (`files open-file`, no-app's: says no app opens it)
     property bool startExtract: false     // or unpacked beside itself (`files extract`: an archive from another app)
@@ -29,9 +31,25 @@ FloatingWindow {
     onClosed: { archive.leave(); manager.closed(win) }
     Component.onCompleted: {
         if (startPath) enter(startPath, startSelect)
+        // The sidebar's last read, and so its first folder, at once (Places' cache); the fresh read checks it (onRead)
+        places.loadCache()
+        if (startFirst && places.cached) { cachedFirst = places.firstFolder(); enter(cachedFirst, "") }
         if (startOpen && startSelect) launch.open(startSelect)
         if (startExtract && startSelect) ops.extract(startSelect)
     }
+    // The first read of the sidebar settles where a window opened without a folder starts; a read that failed falls to home
+    Connections {
+        target: places
+        enabled: win.startFirst
+        function onRead() {
+            // enter() first: startFirst false would set path's binding to home, and so to "a folder came first"
+            // From the cache: another first folder now (the one before taken away) only while the window is still there
+            const first = places.firstFolder()
+            if (!win.trashShown && (!win.path || (win.path === win.cachedFirst && first !== win.path))) win.enter(first, "")
+            win.startFirst = false
+        }
+    }
+    property string cachedFirst: ""      // the first folder the cache gave, while the window is still in it
     function openFile(p) { launch.open(p) }
     function extractFile(p) { ops.extract(p) }
 
@@ -83,7 +101,8 @@ FloatingWindow {
     readonly property int headerPad: 12
 
     // Where the window is: a folder, or the trash (its own rows, from cli.py trash-list)
-    property string path: home
+    // Empty until the first folder is known, when startFirst: home shown first would flash by (#3819)
+    property string path: startFirst ? "" : home
     property bool trashShown: false
     property var trashRows: []
     property var history: []             // folders before this one, for ⌥← (⌃⌘←)
@@ -123,7 +142,8 @@ FloatingWindow {
     function go(p, select) {
         if (!p) return
         if (!trashShown && p === path) { if (select) pick(select); return }
-        history = history.concat([trashShown ? "" : path]).slice(-100)
+        // No path yet (startFirst, a folder from IPC came first) is no step back: "" there is the trash
+        if (trashShown || path) history = history.concat([trashShown ? "" : path]).slice(-100)
         future = []
         enter(p, select)
     }
@@ -440,11 +460,11 @@ FloatingWindow {
         id: sheet
         c: win.look
         groups: [
-            { title: "Moving", keys: [["↑ ↓  j k", "Previous, next"], ["→ ⏎  l  o", "Open: into a folder, a file in its app"], ["→  l on an archive", "Look into it, read-only (⏎ extracts it)"], ["⏎ on a program", "Asks: Run, Run in Terminal (⌘⏎)"], ["O", "Open with: pick the app (⌘⏎: always)"], ["← ⌫  h", "Up a folder"], ["gg  G", "First, last"], ["⌥← ⌥→", "Back, forward"], ["~  gh  gd", "Home, home, Downloads"], ["⌘L", "Go to a folder by its path"]] },
+            { title: "Moving", keys: [["↑ ↓  j k", "Previous, next"], ["→ ⏎  l  o", "Open: into a folder, a file in its app"], ["→  l {on an archive}", "Look into it, read-only (⏎ extracts it)"], ["⏎ {on a program}", "Asks: Run, Run in Terminal (⌘⏎)"], ["O", "Open with: pick the app (⌘⏎: always)"], ["← ⌫  h", "Up a folder"], ["gg  G", "First, last"], ["⌥← ⌥→", "Back, forward"], ["~  gh  gd", "Home, home, Downloads"], ["⌘L", "Go to a folder by its path"]] },
             { title: "Looking", keys: [["Space", "The big preview (↑ ↓ through the files, Space closes)"], ["p  ←  →", "In it, a sound: play or pause, 5 s back or on"], ["i", "The preview at the right"], ["I  ⌘I", "Info: whose it is, who may read or run it"], ["/  ⌘F", "Filter by name (Esc: all again)"], ["f  Tab", "Search all of home (Tab: back to this folder)"], [".", "Hidden files"], ["s  S", "Sort by name, time, size, type; turn round"], ["t", "Thumbnails in a grid, columns, the list again"], ["+  −", "Larger, smaller thumbnails"], ["⌘B", "The sidebar"], ["⌘,", "Settings: Normal or Compact rows"]] },
             { title: "Marking", keys: [["v", "Mark, and on to the next"], ["⇧↑ ⇧↓", "Mark on the way"], ["⌘A", "Mark all"], ["Ctrl-click", "Mark one (⌘-click moves the window)"], ["⇧-click  ⌘⇧-click", "Mark up to it, add up to it"], ["Esc", "No marks"]] },
-            { title: "Changing", keys: [["y  ⌘C", "Copy (pastes as the paths in a terminal)"], ["x  ⌘X", "Cut"], ["p  ⌘V", "Paste here"], ["d  ⌘⌫", "To the trash, after asking (⏎ yes, Esc no)"], ["r  F2", "Rename"], ["a", "New file (end with / for a folder)"], ["⌘⇧N", "New folder"], ["c", "Compress: zip, tar.gz, tar.xz, tar"], ["m", "Mail: attached to a new message"], ["⏎  e", "Extract an archive here (⌘O: open it in its app)"], ["y, then p", "In an archive: take files out, into a folder"], ["⌘Z", "Undo"]] },
-            { title: "Places", keys: [["Tab", "Sidebar, list"], ["⌘N", "A new window, in this folder"], ["T", "A terminal in this folder"], ["b  ⌘D", "Bookmark the picked folder, or not"], ["Drag", "Onto a folder or the sidebar: moved; from another app: copied"], ["Drag in the sidebar", "A folder to another place, or to the other group"]] },
+            { title: "Changing", keys: [["y  ⌘C", "Copy (pastes as the paths in a terminal)"], ["x  ⌘X", "Cut"], ["p  ⌘V", "Paste here"], ["d  ⌘⌫", "To the trash, after asking (⏎ yes, Esc no)"], ["r  F2", "Rename"], ["a", "New file (end with / for a folder)"], ["⌘⇧N", "New folder"], ["c", "Compress: zip, tar.gz, tar.xz, tar"], ["m", "Mail: attached to a new message"], ["⏎  e", "Extract an archive here (⌘O: open it in its app)"], ["y {then} p", "In an archive: take files out, into a folder"], ["⌘Z", "Undo"]] },
+            { title: "Places", keys: [["Tab", "Sidebar, list"], ["⌘N", "A new window, in this folder"], ["T", "A terminal in this folder"], ["b  ⌘D", "Bookmark the picked folder, or not"], ["{Drag}", "Onto a folder or the sidebar: moved; from another app: copied"], ["{Drag in the sidebar}", "A folder to another place, or to the other group"]] },
             { title: "Trash", keys: [["u", "Put back"], ["d", "Delete for good"], ["⌘⇧⌫", "Empty the trash"]] }
         ]
     }

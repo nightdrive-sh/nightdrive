@@ -1,0 +1,272 @@
+{
+  "signals": [
+    {
+      "name": "display.added",
+      "kind": "event",
+      "area": "sound-display",
+      "summary": "A display was plugged in (a flicker of the cable, out and back within 3 s, isn't one).",
+      "data": {
+        "name": "its connector (DP-1, HDMI-A-1)",
+        "description": "its make and model"
+      },
+      "key": "name",
+      "examples": [
+        "when I plug in the monitor",
+        "when I connect the TV"
+      ],
+      "source": "Hyprland's monitoraddedv2 / monitorremovedv2 (config/signals/sensors/hypr_displays.py, #3758)"
+    },
+    {
+      "name": "display.removed",
+      "kind": "event",
+      "area": "sound-display",
+      "summary": "A display was unplugged, and stayed out 3 s.",
+      "data": {
+        "name": "its connector",
+        "description": "its make and model"
+      },
+      "key": "name",
+      "examples": [
+        "when I unplug the monitor"
+      ],
+      "source": "Hyprland's monitoraddedv2 / monitorremovedv2 (config/signals/sensors/hypr_displays.py, #3758)"
+    },
+    {
+      "name": "audio.output",
+      "kind": "state",
+      "area": "sound-display",
+      "summary": "The sound output in use: the default one, as the Sound menu shows it. Changes when another output is chosen or a device takes over (headphones connecting).",
+      "data": {
+        "device": "the output's name (MacBook Pro Speakers, AirPods, Sonos Living Room)",
+        "kind": "speakers, headphones, bluetooth or airplay"
+      },
+      "examples": [
+        "when the sound goes to my headphones",
+        "only when playing on the speakers"
+      ],
+      "source": "the device sensor (config/signals/sensors/devices.py, #3758): pactl subscribe"
+    },
+    {
+      "name": "audio.volume",
+      "kind": "state",
+      "area": "sound-display",
+      "summary": "A sound output's volume, per output (speakers, headphones, an AirPlay speaker). A slider's moves pass a few times a second, the last one always.",
+      "data": {
+        "sink": "the output as the Sound menu names it",
+        "percent": "volume, 0–100 (over 100 when boosted)",
+        "default": "true when it is the output in use"
+      },
+      "key": "sink",
+      "coalesce_ms": 250,
+      "examples": [
+        "when the volume goes over 80 %",
+        "if I turn the living room speaker up"
+      ],
+      "source": "the device sensor (config/signals/sensors/dev_volume.py, #3774): pactl subscribe"
+    },
+    {
+      "name": "audio.muted",
+      "kind": "state",
+      "area": "sound-display",
+      "summary": "A sound output muted or not, per output.",
+      "data": {
+        "sink": "the output as the Sound menu names it",
+        "on": "true when muted",
+        "default": "true when it is the output in use"
+      },
+      "key": "sink",
+      "coalesce_ms": 250,
+      "examples": [
+        "when I mute the speakers",
+        "when the sound comes back on"
+      ],
+      "source": "the device sensor (config/signals/sensors/dev_volume.py, #3774): pactl subscribe"
+    },
+    {
+      "name": "bluetooth.connected",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A Bluetooth device connected.",
+      "data": {
+        "name": "the device's name",
+        "address": "its address"
+      },
+      "key": "address",
+      "examples": [
+        "when my headphones connect"
+      ],
+      "source": "the device sensor (config/signals/sensors/devices.py, #3758): BlueZ",
+      "notify": {
+        "title": "{name}",
+        "body": "Connected",
+        "icon": "lucide:bluetooth",
+        "app": "Bluetooth",
+        "shown_by": "bt-notify (config/hypr/scripts/bt-notify): the battery joins it, its Disconnect button drops the device"
+      }
+    },
+    {
+      "name": "bluetooth.disconnected",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A Bluetooth device disconnected.",
+      "data": {
+        "name": "the device's name",
+        "address": "its address"
+      },
+      "key": "address",
+      "examples": [
+        "when my headphones disconnect"
+      ],
+      "source": "the device sensor (config/signals/sensors/devices.py, #3758): BlueZ",
+      "notify": {
+        "title": "{name}",
+        "body": "Disconnected",
+        "icon": "lucide:bluetooth",
+        "app": "Bluetooth",
+        "shown_by": "bt-notify (config/hypr/scripts/bt-notify)"
+      }
+    },
+    {
+      "name": "usb.added",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A USB device was plugged in (hubs aren't told).",
+      "data": {
+        "name": "its vendor and product (SanDisk Corp. Cruzer Blade)",
+        "id": "vendor:product (0781:5567)"
+      },
+      "key": "name",
+      "examples": [
+        "when I plug in the USB stick",
+        "when the drawing tablet is connected"
+      ],
+      "source": "the device sensor (config/signals/sensors/devices.py, #3758): udev"
+    },
+    {
+      "name": "usb.removed",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A USB device was unplugged.",
+      "data": {
+        "name": "its vendor and product",
+        "id": "vendor:product"
+      },
+      "key": "name",
+      "examples": [
+        "when I unplug the keyboard"
+      ],
+      "source": "the device sensor (config/signals/sensors/devices.py, #3758): udev"
+    },
+    {
+      "name": "storage.mounted",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "A disk or memory card was mounted (the computer's own disks aren't told).",
+      "data": {
+        "label": "its label, or the folder's name",
+        "path": "where it is mounted (/run/media/me/BACKUP)"
+      },
+      "key": "path",
+      "examples": [
+        "when I plug in the backup disk",
+        "when the camera's card is in"
+      ],
+      "source": "the device sensor (config/signals/sensors/devices.py, #3758): UDisks2"
+    },
+    {
+      "name": "storage.unmounted",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "A disk was unmounted or pulled out.",
+      "data": {
+        "label": "its label",
+        "path": "where it was mounted"
+      },
+      "key": "path",
+      "examples": [
+        "when the backup disk is ejected"
+      ],
+      "source": "the device sensor (config/signals/sensors/devices.py, #3758): UDisks2"
+    },
+    {
+      "name": "battery.low",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The battery ran low while draining: at 10 % (low) and again at 5 % (critical), once each per discharge, as Nightdrive's own warning.",
+      "data": {
+        "percent": "charge left",
+        "level": "low or critical"
+      },
+      "examples": [
+        "when the battery runs low"
+      ],
+      "source": "the device sensor (config/signals/sensors/devices.py, #3758): UPower",
+      "notify": {
+        "title": "Battery low",
+        "body": "{percent} % left. Time to plug in the charger.",
+        "icon": "lucide:battery-warning",
+        "urgency": "critical",
+        "app": "Battery",
+        "tag": "battery-low",
+        "shown_by": "the battery warning (config/quickshell/BatteryWatch.qml): the charger takes it back, its button turns on Low Power Mode"
+      }
+    },
+    {
+      "name": "battery.full",
+      "kind": "event",
+      "area": "signals",
+      "summary": "Charging is done: the battery is full, or at its charge limit (Settings › Battery).",
+      "data": {
+        "percent": "charge"
+      },
+      "examples": [
+        "when the battery is full",
+        "tell me when it has charged"
+      ],
+      "source": "the device sensor (config/signals/sensors/devices.py, #3758): UPower"
+    },
+    {
+      "name": "battery.level",
+      "kind": "state",
+      "area": "signals",
+      "summary": "The battery's charge, each whole percent it moves, and whether it charges. Passes at most once a minute (the latest). A computer without a battery sends none.",
+      "data": {
+        "percent": "charge, 0–100",
+        "charging": "true while it charges"
+      },
+      "coalesce_ms": 60000,
+      "examples": [
+        "when the battery drops under 20 % at home",
+        "when it has charged to 80 %"
+      ],
+      "source": "the device sensor (config/signals/sensors/dev_power.py, #3774): UPower"
+    },
+    {
+      "name": "power.ac",
+      "kind": "state",
+      "area": "signals",
+      "summary": "On mains power or on battery (a computer without a battery is always on mains).",
+      "data": {
+        "on": "true on mains, false on battery"
+      },
+      "examples": [
+        "when I unplug the charger",
+        "only when plugged in"
+      ],
+      "source": "the device sensor (config/signals/sensors/devices.py, #3758): UPower"
+    },
+    {
+      "name": "time.zone",
+      "kind": "state",
+      "area": "signals",
+      "summary": "The time zone the computer's clock is in.",
+      "data": {
+        "zone": "its name (Europe/Helsinki)"
+      },
+      "examples": [
+        "when I land in another time zone"
+      ],
+      "source": "the device sensor (config/signals/sensors/devices.py, #3758): timedated"
+    }
+  ]
+}

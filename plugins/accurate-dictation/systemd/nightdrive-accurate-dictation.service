@@ -1,0 +1,18 @@
+# Accurate Dictation (plugins/accurate-dictation, README.md): Parakeet full kept loaded, asking Whisper on the GPU for
+# Finnish (lib/server.py). Voxtype reaches it through the plugin's whisper-cli, which falls back to Voxtype's own int8
+# Parakeet while this isn't running. Off until its installer enables it. Runs only around dictation: `dictate start`
+# starts it, and it exits by itself (status 0, so no restart) 30 s after the last dictation, to free the models' memory.
+[Unit]
+Description=Nightdrive Accurate Dictation
+PartOf=nightdrive-session.target
+After=nightdrive-session.target
+Wants=nightdrive-whisper-server.service
+OnFailure=nightdrive-unit-failed@%n.service
+
+[Service]
+ExecStart=%h/.local/bin/accurate-dictation serve
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=nightdrive-session.target

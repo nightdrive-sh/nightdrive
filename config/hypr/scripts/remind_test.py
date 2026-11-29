@@ -48,6 +48,8 @@ class Timers(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         remind.STATE = os.path.join(self.dir.name, "reminders.json")
         remind.CANCELLED = os.path.join(self.dir.name, "reminders-cancelled.json")   # never the user's own
+        remind.RULES = os.path.join(self.dir.name, "rules.json")                      # nor their rules
+        remind.screen_locked = lambda: False
         self.armed, self.disarmed, self.told, self.active = [], [], [], set()
         remind.arm = lambda r: (self.armed.append(r["id"]), (True, ""))[1]
         remind.disarm = self.disarmed.append
@@ -61,8 +63,8 @@ class Timers(unittest.TestCase):
         fn(types.SimpleNamespace(json=True, **kw))
 
     def rows(self):
-        with open(remind.STATE) as f:
-            return json.load(f)["reminders"]
+        with remind.state() as rows:
+            return list(rows)
 
     def test_add_list_cancel(self):
         self.run_cmd(remind.cmd_add, when="10", message=["Tea", "is", "ready"])
@@ -134,6 +136,36 @@ class Timers(unittest.TestCase):
         self.assertIn("Missed", self.told[0][1])
         self.assertEqual(self.armed, ["bb"])
         self.assertEqual([r["id"] for r in self.rows()], ["bb", "cc"])
+
+    def test_old_file_moved_into_the_rules_once(self):
+        """A machine that updates (#3762): reminders.json's rows become rules, the file *.migrated, nothing twice."""
+        at = int(time.time()) + 600
+        with open(remind.STATE, "w") as f:
+            json.dump({"reminders": [{"id": "aa", "at": at, "message": "Tea"},
+                                     {"id": "bb", "on": "wake", "added": at - 900, "message": "Stretch"}]}, f)
+        self.assertEqual([r["id"] for r in self.rows()], ["aa", "bb"])
+        self.assertFalse(os.path.exists(remind.STATE))
+        self.assertTrue(os.path.exists(remind.STATE + ".migrated"))
+        with open(remind.RULES) as f:
+            rules = json.load(f)["rules"]
+        self.assertEqual([(r["id"], r["on"], r["once"]) for r in rules],
+                         [("remind-aa", "timer.fired", True), ("remind-bb", "wake", True)])
+        self.assertEqual(rules[0]["if"], [{"field": "rule", "op": "eq", "value": "remind-aa"}])
+        self.assertEqual(rules[0]["do"], [{"type": "remind", "text": "Tea", "note": ""}])
+        os.replace(remind.STATE + ".migrated", remind.STATE)     # a crash before the rename: no row twice
+        self.assertEqual([r["id"] for r in self.rows()], ["aa", "bb"])
+
+    def test_fire_waits_for_the_unlock(self):
+        """A timer armed before #3762 runs `remind fire`: under the lock it is marked, told only once unlocked."""
+        self.run_cmd(remind.cmd_add, when="1", message=["Locked"])
+        rid = self.rows()[0]["id"]
+        remind.screen_locked = lambda: True
+        seen = []
+        remind.wait_for_unlock = lambda: (seen.append(self.rows()[0]["state"]), True)[1]
+        self.run_cmd(remind.cmd_fire, id=rid)
+        self.assertEqual(seen, ["unlock"])
+        self.assertEqual([t[0] for t in self.told], ["Locked"])
+        self.assertEqual(self.rows(), [])
 
     def test_broken_state_file(self):
         with open(remind.STATE, "w") as f:

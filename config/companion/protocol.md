@@ -11,6 +11,10 @@ which adding it to the home screen needs. tailscale serve drops a `Tailscale-Use
 own; the server answers only the machine's own Tailscale user's. A request without one (a tagged device, Funnel) is
 refused. No other user of the computer, and no web page in a browser on it, reaches the API (`lib/access.py`).
 
+An open `GET /api/events` is a device connected: its `X-Forwarded-For` (set by tailscale serve) and `tailscale whois`
+name the device for the signal bus, `companion.connected` / `.disconnected` after 2 minutes without one
+(`lib/devices.py`).
+
 The demo (`companion demo`) is on `127.0.0.1:8746`, answers only that Host, and does nothing on the desktop.
 
 Pages carry a Content-Security-Policy of their own files only, and can't be framed.

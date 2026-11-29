@@ -7,6 +7,7 @@ mail back in the inbox. Needs notmuch; reaches no server (NIGHTMAIL_NO_SYNC, and
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -134,8 +135,17 @@ class Sorting(unittest.TestCase):
         self.deliver("n3@shop.fi", "Shop <NEWS@shop.fi>", "Last chance")
         self.deliver("a2@b.c", "Anna <anna@b.c>", "Tomorrow?")
         self.notmuch("new", "--quiet", "--no-hooks")
+        bus = self.dir / "run" / "nightdrive"          # a bus's emit socket of the test's own: mail.filed (#3774)
+        bus.mkdir(parents=True, exist_ok=True)
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        sock.bind(str(bus / "emit.sock"))
+        sock.setblocking(False)
         out = self.run_lib("classify.py")
         self.assertEqual(out, {"sorted": 1, "folders": {"acc/Offers": 1}})
+        sig = json.loads(sock.recv(65536))
+        sock.close()
+        self.assertEqual((sig["t"], sig["data"]["from"], sig["data"]["folder"], sig["data"]["subject"]),
+                         ("mail.filed", "NEWS@shop.fi", "Offers", "Last chance"))
         self.assertEqual(self.folder_of("n3@shop.fi"), ["Offers"])
         self.assertTrue({"notified", "unread"} <= self.tags("n3@shop.fi"))
         self.assertNotIn("inbox", self.tags("n3@shop.fi"))

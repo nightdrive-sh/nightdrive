@@ -103,6 +103,12 @@ ShellRoot {
         if (!pam.start()) fail("Can't check the password")
     }
     function fail(msg) { busy = false; pending = ""; message = msg }
+    // logind's LockedHint, as GNOME and KDE set it: the signal bus's lock and unlock come from it
+    // (config/signals/sensors/logind.py, #3753). A relock sets true again, which logind takes as no change.
+    function lockedHint(on) {
+        Quickshell.execDetached(["busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1/session/auto",
+                                 "org.freedesktop.login1.Session", "SetLockedHint", "b", on ? "true" : "false"])
+    }
     function unlock() {
         if (preview) { root.endPreview(); return }
         lock.locked = false
@@ -110,6 +116,7 @@ ShellRoot {
         Quickshell.execDetached([root.saverStop])
         Quickshell.execDetached(["hyprctl", "eval", "NightdriveCornersHidden(false)"])
         Quickshell.execDetached(["hyprctl", "eval", "NightdriveUnlocked()"])
+        root.lockedHint(false)
         quit.start()
     }
 
@@ -139,6 +146,7 @@ ShellRoot {
             pointerAgain.start()
             Quickshell.execDetached(["hyprctl", "eval", "NightdriveCornersHidden(true)"])
             Quickshell.execDetached(["hyprctl", "eval", "NightdriveLocked()"])
+            root.lockedHint(true)
         }
 
         WlSessionLockSurface {

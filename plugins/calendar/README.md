@@ -28,7 +28,7 @@ Your iCloud calendars, and Google calendars by their private address, on your co
 | ⌘B | Hide or show the sidebar |
 
 - A new or edited event: `Tab` moves between its fields, `Enter` or Ctrl+Enter saves it, `Esc` leaves it. Days and times are shown and typed the way Launcher › Settings › Region writes them (5.11.2026 and 9:30, or 11/5/2026 and 9:30 AM); 2026-11-05 and 930 are read too, and a day without its year (5.11.) is this year's. A click into a day's field, or `↓` there, opens the month to pick from: the arrows move a day or a week, `PgUp`/`PgDn` a month, `Enter` picks, `Esc` closes it. The end moves with the start. Weeks start on the region's day (Sunday in the US). It goes in a calendar that isn't read only (below), the one you used last.
-- **Reminders**: an event's reminder (its alarm, set here or on the phone) comes as a notification at its time, also with the window closed: Open shows the event, Snooze brings it back in 5 minutes, and Join, for an event with a meeting link, opens the call. Such an event also gets a notification with Join a minute before it starts, unless its own reminder comes then; Settings turns it off. One missed while the computer slept or was off comes when it wakes, if the event hasn't ended yet; more than three at once come as one notification. A new or edited event's Reminder picks one (an all-day event's: 9:00 on the day or the day before); changing it replaces the alarms the event had, even two the phone set. Settings (⌘,) turns them off, or gives a timed event without one a reminder before it (none by default).
+- **Reminders**: an event's reminder (its alarm, set here or on the phone) comes as a notification at its time, also with the window closed: Open shows the event, Snooze brings it back in 5 minutes, and Join, for an event with a meeting link, opens the call. Such an event also gets a notification with Join a minute before it starts, unless its own reminder comes then; Settings turns it off. One missed while the computer slept or was off comes when it wakes, if the event hasn't ended yet; more than three at once come as one notification. A new or edited event's Reminder picks one (an all-day event's: 9:00 on the day or the day before); changing it replaces the alarms the event had, even two the phone set. Settings (⌘,) turns them off, or gives a timed event without one a reminder before it (none by default). The notification is Nightdrive's default rule for `calendar.reminder`: `nightdrive rules mute default:calendar.reminder` turns it off, and a rule of your own can replace it (docs/signals.md).
 - The top bar's clock menu lists today's events under the month; a click opens one in Calendar.
 - The Launcher's search (⌘Space) finds the next 30 days' events by title or place, and `Enter` opens one here; its New event row starts one. Settings › Launcher › Include calendar events leaves the events out.
 - **Invitations** in Mail (an `.ics` in a message) show as a card there, with Add to calendar; an update to one you added offers Update, a cancellation Remove (Mail's README › Reading). Only the event's own fields are kept: not the sender's alarms (your reminder, or the default in Settings, applies), attachments or links. An update keeps the reminder you gave the event, and the calendar it is in. Accept, Maybe and Decline on the card answer the organiser, and the event keeps your answer.
@@ -61,6 +61,16 @@ With Nightdrive's tools for Claude on (Settings › Claude › Access › Calend
 
 The first event Claude adds to a calendar asks on the card, and once you allow it, Claude adds to that calendar without asking; a `shared` one asks every time, and a refusal remembers nothing. `nightdrive mcp access allowed` lists the calendars allowed so, and `nightdrive mcp access forget calendar_add` makes them all ask again (or `forget calendar_add "Family (icloud/family)"`, one of them).
 
+## Signals
+
+Calendar sends, for rules ([Signals](../../docs/signals.md)): `calendar.event.starting` with each reminder (`minutes`
+until the start; also with the notifications off), `calendar.reminder` with each reminder notification that shows (its
+`text`, `meeting`, `kind`: `reminder` or `join`), `calendar.event.started` and `calendar.event.ended` at a timed event's start and end, and
+`calendar.event.added`, `changed` and `removed` with `by`: `user`, `claude`, or `sync` for what came from the server.
+Each has the event's `title`, `start`, `end`, `calendar` and `uid`. With Mail, `calendar.invitation` (`title`, `from`,
+`start`) when an invitation comes. "10 minutes before a meeting, turn on Do Not Disturb", "when a meeting is moved,
+tell me". A start or end that passed while the computer slept sends nothing.
+
 ## In a terminal
 
 | Command | What it does |
@@ -79,6 +89,7 @@ The first event Claude adds to a calendar asks on the card, and once you allow i
 | `calendar reminders on`, `off` | The reminders' notifications on or off (also Settings, ⌘,) |
 | `calendar reminders default none\|MINUTES` | A timed event without a reminder of its own gets one MINUTES before (0, 5, 10, 15, 30, 60) |
 | `calendar reminders join on`, `off` | The notification with Join a minute before an event with a meeting link (on by default) |
+| `calendar snooze KEY` | A reminder back in 5 minutes, as its Snooze does (KEY from its `calendar.reminder` signal) |
 | `calendar open-event CALENDAR UID [DAY]` | Opens Calendar on an event (a reminder's Open) |
 | `calendar color [ID [COLOR]]` | The calendars' colours, or one's set to COLOR: a name `calendar color` lists, `#RRGGBB`, or `reset` for its server's (`--json`) |
 | `calendar subscribe NAME [TITLE]` | A Google (or other) calendar by its private ICS address |

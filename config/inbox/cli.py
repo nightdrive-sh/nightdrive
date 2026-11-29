@@ -28,6 +28,7 @@ import attach              # noqa: E402
 import press as button     # noqa: E402
 import query               # noqa: E402
 import sender as who       # noqa: E402
+import signal_emit as sig  # noqa: E402
 import store               # noqa: E402
 from store import InboxError   # noqa: E402
 
@@ -113,6 +114,7 @@ def cmd_post(a):
     buttons = act.check_all(data.get("actions") or [], base)
     files = attach.checked(data.get("attachments") or [], base)
     msg = store.create(title, body, sender, task, buttons, attach.copier(files))
+    sig.message("inbox.new", msg, who.label)
     emit(a, {**summary(msg), "folder": str(store.folder(msg["id"]))}, f"Left {msg['id']}: {msg['title']}")
 
 
@@ -146,6 +148,7 @@ def cmd_update(a):
         msg["attachments"] = attach.copier(files)(path, msg.get("attachments") or [])
 
     msg, rev = store.update(mid, change)
+    sig.message("inbox.updated", msg, who.label)
     emit(a, {**summary(msg), "rev": rev}, f"Updated {mid} (update {rev}): {msg['title']}")
 
 
@@ -176,7 +179,7 @@ def cmd_list(a):
 
 def cmd_show(a):
     mid = store.resolve(a.id)
-    msg = store.set_read(mid) if a.mark_read else store.load(store.folder(mid))
+    msg = mark_read(mid) if a.mark_read else store.load(store.folder(mid))
     out = full(msg)
     lines = [out["title"], f"from {who.label(out.get('from') or {})}, {out['at']}"
              + (f", task #{out['task']}" if out.get("task") else ""), "", out.get("body") or ""]
@@ -185,17 +188,36 @@ def cmd_show(a):
     emit(a, out, "\n".join(lines).rstrip())
 
 
+def mark_read(mid):
+    """Marks it read; inbox.read only when it wasn't, so opening a message again sends nothing"""
+    was = store.load(store.folder(mid)).get("read")
+    msg = store.set_read(mid)
+    if not was:
+        sig.message("inbox.read", msg, who.label)
+    return msg
+
+
+def archive(mid):
+    """Archives it; inbox.archived only when it was in the inbox"""
+    was = store.load(store.folder(mid)).get("archived")
+    msg = store.set_archived(mid)
+    if not was:
+        sig.message("inbox.archived", msg, who.label)
+    return msg
+
+
 def cmd_read(a):
     ids = [m["id"] for m in store.messages(False) if bool(m.get("read")) == a.unread] if a.all else \
         [store.resolve(i) for i in a.ids]
     if not ids and not a.all:
         raise InboxError("which messages? Give their ids, or --all")
-    done = [summary(store.set_read(i, not a.unread)) for i in ids]
+    done = [summary(mark_read(i) if not a.unread else store.set_read(i, False)) for i in ids]
     emit(a, {"messages": done}, f"Marked {len(done)} {'unread' if a.unread else 'read'}.")
 
 
 def cmd_archive(a):
-    done = [summary(store.set_archived(store.resolve(i), not a.undo)) for i in a.ids]
+    done = [summary(archive(store.resolve(i)) if not a.undo else store.set_archived(store.resolve(i), False))
+            for i in a.ids]
     emit(a, {"messages": done}, f"{'Back in the inbox' if a.undo else 'Archived'}: {len(done)}.")
 
 

@@ -1,0 +1,19 @@
+{
+  "signals": [
+    {
+      "name": "mirroring.active",
+      "kind": "state",
+      "area": "sound-display",
+      "summary": "Whether this computer's screen is mirrored to an Apple TV or AirPlay TV (Screen Mirroring). On once it streams, off when stopped here; when the TV ends it, the state stays on until the next stop or connect.",
+      "data": {
+        "on": "true while it mirrors",
+        "receiver": "the TV's name; empty when on is false"
+      },
+      "examples": [
+        "while I mirror to the TV, turn Do Not Disturb on",
+        "when mirroring starts, dim the living room lights"
+      ],
+      "source": "the mirroring command (plugins/mirroring/bin/mirroring, #3772)"
+    }
+  ]
+}

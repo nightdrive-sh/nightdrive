@@ -21,4 +21,6 @@ It's a systemd inhibitor: `systemd-inhibit --list` shows it as Keep Awake.
 
 Claude can tell whether it's on, and turn it on or off (Settings › Claude › Access › Keep awake): a notification with Undo, which goes back to how it was.
 
+Its state is on the signal bus as `keep_awake` (`on`, `until`; [docs/signals.md](../../docs/signals.md)), so a rule can act when it turns off: `nightdrive rules add keep_awake --if 'on eq false' --notify 'Keep Awake is off'`.
+
 Needs: nothing to install (systemd-inhibit comes with systemd)

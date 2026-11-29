@@ -29,6 +29,9 @@ import "NotifGroups.js" as Groups
 //   notifications when they quit, and those rows stay.
 // - Expired: hint x-nightdrive-expires (int, seconds: `-h int:x-nightdrive-expires:3600`) removes the row that long after.
 // - Transient (`notify-send -e`, "Copied" and the like): only the popup, never a row.
+// Each one also goes to the signal bus as notification.received (docs/signals.md, #3769), for rules ("when Slack mentions
+// Nightdrive → alarm"): not the bus's own (hint x-nightdrive-src, its rules' and alarms' notifications: no loop), and
+// not one handed over again with the same text (a reload, a replacement that changed nothing).
 //   qs ipc call notifications toggleDnd     → "true" when do not disturb is now on (hypr/scripts/dnd, F6)
 //   qs ipc call notifications dismissAll | clear | count | rows | removeTag APP TAG   (nightdrive notifications)
 Singleton {
@@ -266,6 +269,31 @@ Singleton {
         return !!t && t.activated && isApp(t.appId, row)
     }
     function appRunning(row) { return ToplevelManager.toplevels.values.some(t => isApp(t.appId, row)) }
+    // Through the socket, not a process per notification (the bus's budget); without the bus it is simply not sent
+    // The dnd state (#3759), whoever changed it (F6, the menu, Claude). Once through to the bus (a reload, the bus
+    // started after Quickshell) it asks what the bus has and tells only when that differs: the same value again
+    // would set off a rule "when Do Not Disturb turns off" at every reload.
+    SignalSocket {
+        id: bus
+        watching: false
+        onReady: send({ op: "state", patterns: ["dnd"] })
+        onMessage: msg => {
+            if (!msg.ok || !Array.isArray(msg.signals)) return
+            const had = msg.signals.find(m => m.t === "dnd")
+            if (!had || !had.data || had.data.on !== s.dnd) s.tellDnd()
+        }
+    }
+    onDndChanged: tellDnd()
+    function tellDnd() { bus.send({ op: "emit", msg: { t: "dnd", kind: "state", src: "notifications", data: { on: s.dnd } } }) }
+    readonly property int signalText: 2000    // characters of a body on the bus: a signal is a small fact
+    function announce(row, n, hints) {
+        if (hints["x-nightdrive-src"]) return
+        const urgency = n.urgency === NotificationUrgency.Critical ? "critical" : n.urgency === NotificationUrgency.Low ? "low" : "normal"
+        bus.send({ op: "emit", msg: { t: "notification.received", kind: "event", src: "notifications",
+                   data: { app: row.app, summary: String(row.summary || "").slice(0, 500),
+                           body: String(row.body || "").slice(0, s.signalText), urgency: urgency } } })
+    }
+
     function chime(row, n) {
         // suppress-sound: the standard hint for a sender that plays its own sound
         if (n.urgency === NotificationUrgency.Low || appFocused(row) || (n.hints || {})["suppress-sound"]) return
@@ -339,6 +367,7 @@ Singleton {
             // (twin's notification closes as its row goes: onHistoryChanged)
             s.history = n.transient ? others : [row].concat(others).slice(0, s.maxHistory)
             if (twin && s.live[twin.uid] && s.live[twin.uid].transient) s.live[twin.uid].expire()
+            if (!same) s.announce(row, n, hints)
             if (!s.dnd && !s.locked && !old && !prev && !(twin && row.tag)) s.chime(row, n)
             n.tracked = true
             if (!old) {

@@ -59,8 +59,9 @@ version() {
   else echo "Nightdrive ${tag#v}, and $n change$( (( n == 1 )) || echo s) since ($ch channel, ${d##*-g})"; fi
 }
 
-# update check: fetch only, count the new commits; notifies once per new count, and the notification's Update button runs
-# the update in a terminal (nightdrive-update-check.timer, every 6 h)
+# update check: fetch only, count the new commits; notifies once per new count (nightdrive-update-check.timer, every 6 h).
+# The notification is update.available's default rule (config/signals/system.json, #3778): its Update button runs the
+# update in a terminal. With no bus it shows anyway (--or-notify).
 check() {
   total=0
   while read -r r; do
@@ -76,9 +77,6 @@ check() {
   if (( total > 0 && total != last )); then
     echo "$total" > "$cache/updates-notified"
     (( total == 1 )) && what="1 new change" || what="$total new changes"
-    action=$(notify-send -a Nightdrive -h string:x-dunst-stack-tag:update -A update=Update "Nightdrive update" "$what waiting" 2>/dev/null)
-    # systemd-run: its own unit, so the terminal outlives this oneshot service (whose processes systemd ends)
-    [[ $action == update ]] && systemd-run --user --collect -q "$repo/config/hypr/scripts/terminal" --class floating-tui -- bash -c \
-      '"$1" update; echo; read -rp "Done. Press Enter to close…"' _ "$repo/bin/nightdrive"
+    bus_signal update.available update "commits:=$total" "channel=$(channel_name)" "changes=$what" --or-notify
   fi
 }

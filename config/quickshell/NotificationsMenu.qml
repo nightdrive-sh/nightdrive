@@ -77,7 +77,7 @@ Column {
             anchors { left: parent.left; right: parent.right; leftMargin: 17; rightMargin: 17; verticalCenter: parent.verticalCenter }
             title: "Notifications"
             showToggle: true; checked: !Notifs.dnd
-            onToggled: Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/dnd"])
+            onToggled: Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/dnd", "--by", "menu"])
         }
         Rectangle {
             id: clear

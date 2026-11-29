@@ -1,0 +1,16 @@
+# logind's events on the signal bus (config/signals/sensors/logind.py, docs/signals.md): sleep and wake, lock and
+# unlock, the lid, idle or at the computer. One idle Python process; it holds a sleep delay only while a rule waits
+# for sleep.before.
+[Unit]
+Description=Nightdrive signals: logind
+PartOf=nightdrive-session.target
+After=nightdrive-session.target nightdrive-signals.service
+OnFailure=nightdrive-unit-failed@%n.service
+
+[Service]
+ExecStart=%h/.local/bin/nightdrive signals logind
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=nightdrive-session.target

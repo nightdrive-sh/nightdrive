@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 
 // The sidebar's rows (lib/cli.py places): Files' own group (pinned.py: home and home's folders until the user changes
@@ -22,11 +23,38 @@ QtObject {
     }
     readonly property var entries: pinnedRows.concat(bookmarkRows, otherRows)
     function bookmarked(path) { return data.bookmarks.some(b => b.path === path) }
+    // Where a window opened without a folder starts (#3819): the sidebar's first folder in the user's order, one that is
+    // there (a network drive away, a folder deleted: the next); home when none is
+    function firstFolder() {
+        const f = data.pinned.concat(data.bookmarks).find(p => p.path && !p.missing)
+        return f ? f.path : app.home
+    }
+    signal read()
+
+    // The last read kept, so a new window's first frame has its sidebar and its first folder: reading the places is a
+    // Python start (~130 ms) after Quickshell's own, and the window showed empty, then home, then the sidebar and the
+    // folder it opens in (#3822). The fresh read follows at once and puts right what changed meanwhile (a disk gone).
+    property bool cached: false
+    readonly property FileView cache: FileView {
+        path: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/nightdrive/files-places.json"
+        blockLoading: true                // read at the window's start, before its first frame
+        printErrors: false                // none before the first read
+    }
+    // From the window's Component.onCompleted: every part is made by then, and the cache's path set
+    function loadCache() {
+        try { data = JSON.parse(cache.text()); cached = true } catch (e) {}
+    }
 
     readonly property Process reader: Process {
         command: ["python3", root.app.helper, "places"]
         stdout: StdioCollector {
-            onStreamFinished: { try { root.data = JSON.parse(text) } catch (e) { console.warn("places: " + e) } }
+            onStreamFinished: {
+                try {
+                    root.data = JSON.parse(text)
+                    if (text !== root.cache.text()) root.cache.setText(text)
+                } catch (e) { console.warn("places: " + e) }
+                root.read()
+            }
         }
     }
     function refresh() { if (!reader.running) reader.running = true }
