@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """TasksNew's data (tasksnew/PLAN.md): `python3 plugins/tasks/lib/work_test.py`. A task gets a number and is found by
 it, goes inside another, the Dashboard's tasks come in with their numbers once, a project has a folder, and Do task
-starts the session it records, in that folder, with the task's number in its name."""
+runs a turn of the session it records inside Tasks (runs.py, turn.py), in that folder, with a fake Claude."""
 
 import json
 import os
@@ -70,34 +70,88 @@ class Work(unittest.TestCase):
         self.assertEqual(self.tasks("import-dashboard", "--json", str(f))["added"], 0)   # again: nothing twice
         self.assertEqual(self.tasks("add", "--json", "--", "New")["number"], 3184)       # new ones carry on above
 
-    def test_start_records_the_session(self):
+    # Claude Code replaced by one that writes down how it was called, says one stream-json line, starts the
+    # conversation's transcript (so the next turn resumes it), and takes FAKE_SLEEP seconds
+    def fake_claude(self):
+        fake = self.home / "claude"
+        log = self.home / "calls.jsonl"
+        fake.write_text(f"""#!{sys.executable}
+import json, os, sys, time, pathlib
+a = sys.argv[1:]
+open({str(log)!r}, "a").write(json.dumps({{"argv": a, "cwd": os.getcwd(), "task": os.environ.get("NIGHTDRIVE_TASK")}}) + "\\n")
+sid = a[a.index("--resume") + 1] if "--resume" in a else a[a.index("--session-id") + 1]
+t = pathlib.Path(os.environ["HOME"], ".claude/projects/-x", sid + ".jsonl")
+t.parent.mkdir(parents=True, exist_ok=True)
+t.open("a").write(json.dumps({{"type": "assistant", "message": {{"content": [{{"type": "text", "text": "ok"}}]}}}}) + "\\n")
+print(json.dumps({{"type": "result", "result": "ok"}}), flush=True)
+time.sleep(float(os.environ.get("FAKE_SLEEP", "0")))
+""")
+        fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+        self.env["NIGHTDRIVE_CLAUDE"] = str(fake)
+        return log
+
+    def calls(self, log, n):
+        for _ in range(100):
+            rows = [json.loads(l) for l in log.read_text().splitlines()] if log.exists() else []
+            if len(rows) >= n:
+                return rows
+            __import__("time").sleep(0.1)
+        self.fail(f"Claude was called {len(rows)} times, not {n}")
+
+    def until(self, test):
+        for _ in range(100):
+            out = test()
+            if out:
+                return out
+            __import__("time").sleep(0.1)
+        self.fail("Never happened")
+
+    def project(self):
         self.tasks("add", "--list", "Nightdrive", "--", "Redesign Tasks")
         self.assertIn("no folder", self.tasks("start", "1", ok=False).stderr)
         project = self.home / "dotfiles"
         project.mkdir()
         self.tasks("folder", "Nightdrive", str(project))
-        # terminal-or-claude replaced by one that writes down how it was called
-        fake = self.home / "terminal"
-        log = self.home / "argv.json"
-        fake.write_text(f"#!{sys.executable}\nimport json, sys\njson.dump(sys.argv[1:], open({str(log)!r}, 'w'))\n")
-        fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
-        code = ("import sys, runpy, pathlib; sys.path.insert(0, %r); import work; work.TERMINAL = pathlib.Path(%r); "
-                "sys.argv = ['cli.py'] + sys.argv[1:]; import cli; cli.main(sys.argv[1:])") % (str(HERE), str(fake))
-        p = subprocess.run([sys.executable, "-c", code, "start", "--json", "--plan", "1"], capture_output=True,
-                           text=True, env=self.env, timeout=30)
-        self.assertEqual(p.returncode, 0, p.stderr)
-        out = json.loads(p.stdout)
-        for _ in range(50):
-            if log.exists():
-                break
-            __import__("time").sleep(0.1)
-        argv = json.loads(log.read_text())
-        self.assertEqual(argv[argv.index("--dir") + 1], str(project))
-        self.assertEqual(argv[argv.index("--name") + 1], "#1 Redesign Tasks")
-        self.assertEqual(argv[argv.index("--session-id") + 1], out["session"])
-        self.assertIn("--plan", argv)
-        self.assertIn("Plan task #1", argv[-1])
+        return project
+
+    def test_a_turn_inside_tasks(self):
+        project = self.project()
+        log = self.fake_claude()
+        out = self.tasks("start", "--json", "--plan", "1")
+        first = self.calls(log, 1)[0]
+        a = first["argv"]
+        self.assertEqual((first["cwd"], first["task"]), (str(project), "1"))
+        self.assertEqual(a[a.index("--session-id") + 1], out["session"])
+        self.assertEqual(a[a.index("-n") + 1], "#1 Redesign Tasks")
+        self.assertEqual(a[a.index("--permission-mode") + 1], "plan")
+        self.assertEqual(a[a.index("--output-format") + 1], "stream-json")
+        self.assertIn("Plan task #1", a[-1])
         self.assertEqual(self.tasks("show", "--json", "1")["session"], out["session"])
+        done = self.until(lambda: (r := self.tasks("runs", "--json").get(out["session"])) and r["status"] and r)
+        self.assertEqual((done["status"], done["running"]), ("done", False))
+        # An answer after a plan's turn: the next turn resumes it, still in plan mode
+        self.assertFalse(self.tasks("say", "--json", "1", "Yes, like that")["queued"])
+        a = self.calls(log, 2)[1]["argv"]
+        self.assertEqual((a[a.index("--resume") + 1], a[-1]), (out["session"], "Yes, like that"))
+        self.assertEqual(a[a.index("--permission-mode") + 1], "plan")
+
+    def test_written_while_running_waits_and_stop_ends_it(self):
+        self.project()
+        log = self.fake_claude()
+        self.env["FAKE_SLEEP"] = "1.5"
+        sid = self.tasks("start", "--json", "1")["session"]
+        self.calls(log, 1)
+        self.assertTrue(self.tasks("say", "--json", "1", "One more thing")["queued"])
+        self.assertEqual(self.tasks("runs", "--json")[sid]["queued"], 1)
+        self.assertIn("turn running", self.tasks("terminal", "1", ok=False).stderr)
+        a = self.calls(log, 2)[1]["argv"]
+        self.assertEqual((a[a.index("--resume") + 1], a[-1]), (sid, "One more thing"))
+        self.assertEqual(a[a.index("--permission-mode") + 1], "auto")
+        self.until(lambda: self.tasks("runs", "--json")[sid]["running"])
+        self.tasks("stop", "1")
+        r = self.until(lambda: (r := self.tasks("runs", "--json")[sid]) and not r["running"] and r)
+        self.assertEqual(r["status"], "cancelled")
+        self.assertIn("no turn running", self.tasks("stop", "1", ok=False).stderr)
 
     def test_thread_from_the_transcript(self):
         self.tasks("add", "--", "Talk")

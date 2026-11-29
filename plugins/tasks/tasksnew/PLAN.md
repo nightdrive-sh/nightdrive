@@ -33,13 +33,18 @@ Kit-based, but a look of its own: the desktop's font (Inter suits it), light wei
   - **Header**: the number chip (a click copies it), the title, the project and the due.
   - **Buttons**:
     - **Create plan**: Claude discusses first. It runs in plan mode in the project's folder and asks you questions. Once you agree, the plan goes into the note, and big work becomes tasks inside this one.
-    - **Do task**: starts the work. With a session it becomes **Continue** (it resumes the session), or **Go to session** while the session's window is open.
+    - **Do task**: starts the work. With a session it becomes **Continue** (it goes on with the session), **Stop** while a turn runs, or **Go to session** while a terminal shows the session.
+    - **Terminal**: the session in a terminal of its own, for what the window doesn't do (not while a turn runs here).
     - **Done**.
   - **Left**: the note (Markdown) and the tasks inside it.
   - **Right**: the conversation (your prompts, Claude's replies, its tool calls as one dim line each), with a field
-    below it: what you write goes into the session (typed into its window, or the session is resumed with it).
-- **Sessions bar**: a session is a real terminal (`terminal-or-claude`), named `#N title`, so the sessions bar, its
-  sound and Companion show it as any other. Its state shows in the task's row and view.
+    below it: what you write goes into the session (the next turn; written while one runs, it waits for that one).
+- **Runs** (Jari 29.11.: no terminal, everything in Tasks): a session runs inside Tasks, turn by turn as Ask Claude
+  does (`lib/runs.py`, `lib/turn.py`): each turn is `claude -p --output-format stream-json`, the first with
+  `--session-id`, the rest with `--resume`, in a transient systemd user unit, so it goes on when the window closes.
+  Auto permission mode, as the terminal sessions; what it would still ask becomes Allow and Deny on the task's page
+  (next). Its state shows in the task's row and view.
+- **Sessions bar** (next): shows the runs open in TasksNew, and a click opens the task, not a terminal.
 
 ## Sessions talking to each other
 

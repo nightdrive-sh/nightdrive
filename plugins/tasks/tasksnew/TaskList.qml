@@ -34,7 +34,7 @@ Item {
 
     // The heading's capitals start where the sidebar's "Tasks" does (Sidebar.qml: y 30, 17 px), so the window's top
     // edge reads as one line whatever the font: a capital's top is its ascent less the room above it in the font
-    FontMetrics { id: sideName; font.family: page.c.font; font.pixelSize: 17; font.weight: Font.DemiBold }
+    FontMetrics { id: sideName; font.family: page.c.mono; font.pixelSize: 17; font.weight: Font.DemiBold }
     FontMetrics { id: headName; font: heading.font }
     readonly property real sideCapTop: sideName.ascent + sideName.tightBoundingRect("T").y
     readonly property real headCapTop: headName.ascent + headName.tightBoundingRect("T").y

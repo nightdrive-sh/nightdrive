@@ -46,9 +46,11 @@ A task has a number (`#42`) once it is added, and every command takes it in plac
 ## TasksNew (in the works)
 
 `tasksnew` opens the new window being built beside this one (`tasksnew/PLAN.md`): the same tasks, which Claude plans and
-does in sessions of the sessions bar, their conversation on the task's page. `tasks folder LIST PATH` sets where Claude works on a list's tasks on
-this computer, `tasks start ID` opens its session (`--plan`: Create plan), `tasks say ID TEXT` writes to it, `tasks
-thread ID` shows what was said. `tasks import-dashboard FILE` takes a Dashboard `todo_list` JSON in as a list of its own
+does inside the window, without a terminal, their conversation on the task's page. `tasks folder LIST PATH` sets where
+Claude works on a list's tasks on this computer, `tasks start ID` runs a turn of its session (`--plan`: Create plan; a
+systemd unit, so it goes on when the window closes), `tasks say ID TEXT` writes to it (while a turn runs, for the next
+one), `tasks stop ID` ends a turn, `tasks terminal ID` opens the session in a terminal, `tasks thread ID` shows what
+was said and `tasks runs` what runs. Claude works in auto permission mode; what it would still ask is denied for now. `tasks import-dashboard FILE` takes a Dashboard `todo_list` JSON in as a list of its own
 (`--list NAME`, Dashboard by default), with its numbers, to try it on real work.
 
 To try it apart from your own tasks, give it a tasks folder of its own: `NIGHTDRIVE_TASKS_DIR=~/.local/share/nightdrive/tasks-test

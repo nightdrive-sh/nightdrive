@@ -18,7 +18,8 @@ Item {
     property bool starting: false
     signal back()
     signal plan()
-    signal work()          // Do task, Continue or Go to session, by the state
+    signal work()          // Do task, Continue, Go to session or Stop, by the state
+    signal terminal()      // the session in a terminal of its own
     signal toggleDone()
     signal toggleBox(int k)
     signal openNumber(int n)
@@ -30,7 +31,8 @@ Item {
     // m: the keys into the message field, on the conversation's side of a narrow page
     function focusMessage() { pane = 1; thread.focusField() }
 
-    readonly property string workLabel: st.address ? "Go to session" : task.session ? "Continue" : "Do task"
+    // A turn running inside Tasks: Stop; a terminal showing the session: Go to session
+    readonly property string workLabel: st.running ? "Stop" : st.address ? "Go to session" : task.session ? "Continue" : "Do task"
     // A narrow page: Back, Create plan and Done keep their glyphs alone, the heading is smaller, and the note and the
     // conversation take turns (a switch) instead of squeezing each other
     readonly property bool narrow: width < 620
@@ -57,17 +59,27 @@ Item {
             c: page.c
             glyph: "lightbulb"
             text: page.narrow ? "" : "Create plan"
-            enabled: !page.task.done && !page.st.address
+            enabled: !page.task.done && !page.st.address && !page.st.running
             onClicked: page.plan()
         }
         Button {
             c: page.c
             strong: true
-            glyph: page.st.address ? "square-arrow-out-up-right" : "play"
+            glyph: page.st.running ? "square" : page.st.address ? "square-arrow-out-up-right" : "play"
             text: page.workLabel
             busy: page.starting
-            enabled: !page.task.done
+            enabled: !page.task.done || page.st.running
             onClicked: page.work()
+        }
+        // What the window doesn't do: the session in a terminal (T), once it has one and no turn runs here
+        Button {
+            visible: !!page.task.session && !page.st.address
+            c: page.c
+            quiet: true
+            glyph: "square-terminal"
+            text: page.narrow || !page.wide ? "" : "Terminal"
+            enabled: !page.st.running
+            onClicked: page.terminal()
         }
         Button {
             c: page.c

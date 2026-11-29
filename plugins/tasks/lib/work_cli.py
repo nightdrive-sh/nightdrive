@@ -3,8 +3,12 @@
 conversation, a project's folder, and the test import from the Dashboard.
 
     cli.py show [--json] ID                  the task, its note whole, and the tasks inside it
-    cli.py start [--json] [--plan] ID        Do task (or Create plan): its session in a terminal, new or resumed
-    cli.py say [--json] [--address A] ID TEXT    to its session: typed into its window (A), else resumed with it
+    cli.py start [--json] [--plan] ID        Do task (or Create plan): a turn of its session inside Tasks (runs.py)
+    cli.py say [--json] [--address A] ID TEXT    to its session: the next turn (kept while one runs), or typed into
+                                             the terminal that shows it (A)
+    cli.py stop [--json] ID                  ends the turn running
+    cli.py terminal [--json] ID              its session in a terminal of its own
+    cli.py runs [--json]                     the sessions run inside Tasks: running, queued, how the last turn ended
     cli.py thread [--json] ID                its session's conversation
     cli.py folder [--json] LIST [PATH]       where a project's sessions run on this computer (--clear: none)
     cli.py import-dashboard [--json] [--list NAME] FILE    a Dashboard todo_list JSON, as a list of its own
@@ -15,6 +19,7 @@ from datetime import datetime
 
 import dashboard_import
 import numbering
+import runs
 import store
 import work
 
@@ -40,7 +45,7 @@ def cmd_show(a):
 
 def cmd_start(a):
     out = work.start(a.id, "plan" if a.plan else "do")
-    return out if a.json else f"#{out['number']}: " + ("resumed" if out["resumed"] else "a new session") + f" in {out['dir']}"
+    return out if a.json else f"#{out['number']}: a turn of " + ("its session" if out["resumed"] else "a new session") + f" in {out['dir']}"
 
 
 def cmd_say(a):
@@ -48,7 +53,22 @@ def cmd_say(a):
     if not text:
         raise ValueError("Nothing to say.")
     out = work.say(a.id, text, a.address or "")
-    return out if a.json else ("Typed in." if out["typed"] else "Resumed with it.")
+    return out if a.json else ("Typed in." if out["typed"] else "Kept for the next turn." if out["queued"] else "A turn with it.")
+
+
+def cmd_stop(a):
+    out = work.stop(a.id)
+    return out if a.json else f"#{out['number']}: stopped."
+
+
+def cmd_terminal(a):
+    out = work.terminal(a.id)
+    return out if a.json else f"#{out['number']}: in a terminal, in {out['dir']}"
+
+
+def cmd_runs(a):
+    out = runs.every()
+    return out if a.json else "\n".join(f"{sid}  " + ("running" if r["running"] else r["status"] or "-") for sid, r in out.items())
 
 
 def cmd_thread(a):
@@ -84,6 +104,9 @@ def add_commands(command):
     c.add_argument("--address")
     c.add_argument("id")
     c.add_argument("text", nargs="+")
+    command("stop", cmd_stop).add_argument("id")
+    command("terminal", cmd_terminal).add_argument("id")
+    command("runs", cmd_runs)
     command("thread", cmd_thread).add_argument("id")
     c = command("folder", cmd_folder)
     c.add_argument("--clear", action="store_true")

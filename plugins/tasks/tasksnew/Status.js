@@ -1,29 +1,39 @@
 .pragma library
 
 // What TasksNew shows of a task's Claude session, and which tasks a view has. Pure functions over cli.py's rows
-// (list --json: number, parent, session, last) and claude-sessions' (id, status, waitingFor, last, address).
+// (list --json: number, parent, session, last), its runs (runs --json: the turns run inside Tasks, runs.py) and
+// claude-sessions' (id, status, waitingFor, last, address: a terminal that shows the session).
 
-// The session's state: "" (none), working, asking, permission, replied (it ended its turn: your move), done (its last
-// line is the ✅ the task's prompt asks for), closed (no window: the conversation stays, Continue resumes it)
-function state(task, sessions) {
-    if (!task.session) return { kind: "", address: "", last: "" }
+// The session's state: "" (none), working (a turn runs, here or in a terminal), asking, permission, replied (it ended
+// its turn: your move), done (its last line is the ✅ the task's prompt asks for), failed (the turn broke off),
+// stopped (Stop ended it), closed (nothing runs: the conversation stays, Continue goes on with it)
+function state(task, sessions, runs) {
+    if (!task.session) return { kind: "", address: "", last: "", running: false }
     const live = sessions.find(s => s.id === task.session)
-    if (!live) return { kind: /^✅/.test(task.last || "") ? "done" : "closed", address: "", last: task.last || "" }
+    const run = (runs || {})[task.session]
+    const last0 = task.last || ""
+    if (run && run.running)
+        return { kind: "working", address: live ? live.address : "", last: last0, running: true, queued: run.queued }
+    if (!live) {
+        const kind = /^✅/.test(last0) ? "done" : !run ? "closed" : run.status === "error" ? "failed"
+                   : run.status === "cancelled" ? "stopped" : run.status === "done" ? "replied" : "closed"
+        return { kind: kind, address: "", last: kind === "failed" && run.message ? run.message : last0, running: false }
+    }
     const last = live.last || task.last || ""
     let kind = "replied"
     if (live.status === "busy") kind = "working"
     else if (live.status === "waiting") kind = live.waitingFor && live.waitingFor !== "input needed" ? "permission" : "asking"
     else if (/^✅/.test(last)) kind = "done"
-    return { kind: kind, address: live.address, last: last }
+    return { kind: kind, address: live.address, last: last, running: false }
 }
 
 const LABELS = { working: "Working", asking: "Asks you", permission: "Wants permission", replied: "Your turn",
-                 done: "Finished", closed: "Session closed", "": "" }
+                 done: "Finished", failed: "Didn't finish", stopped: "Stopped", closed: "Session closed", "": "" }
 function label(kind) { return LABELS[kind] || "" }
 
 // Claude waits for the user: an open task whose session asks or has ended its turn
 function needsYou(task, st) {
-    return !task.done && ["asking", "permission", "replied", "done"].indexOf(st.kind) >= 0
+    return !task.done && ["asking", "permission", "replied", "done", "failed"].indexOf(st.kind) >= 0
 }
 
 function children(task, tasks) {

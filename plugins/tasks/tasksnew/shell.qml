@@ -43,9 +43,10 @@ ShellRoot {
         property var lists: []
         property string today: ""
         property var sessions: []
+        property var runs: ({})                 // the turns run inside Tasks (cli.py runs: runs.py), by session
         readonly property var states: {
             const out = {}
-            for (const t of tasks) out[t.id] = Status.state(t, sessions)
+            for (const t of tasks) out[t.id] = Status.state(t, sessions, runs)
             return out
         }
         readonly property var sources: Status.sources(tasks, lists, states, today)
@@ -93,11 +94,17 @@ ShellRoot {
             if (t) open(t); else toast.show("No task #" + n + " here.")
         }
 
-        // Create plan and Do task: a session in a terminal (work.start). A project without a folder asks for one first.
+        // Create plan and Do task: a turn of the task's session inside Tasks (work.start, runs.py), no terminal. While
+        // a turn runs the same button stops it; a terminal that shows the session is brought forward. A project
+        // without a folder asks for one first.
         function start(kind) {
             const t = openTask
             if (!t) return
             const st = states[t.id] || {}
+            if (kind === "do" && st.running) {
+                cli.run(["stop", "--json", t.id], (d, err) => d ? readRuns.running = true : toast.show(err, { danger: true }))
+                return
+            }
             if (kind === "do" && st.address) {
                 Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.focus({window="address:${st.address}"})`])
                 return
@@ -105,7 +112,7 @@ ShellRoot {
             starting = true
             cli.run(["start", "--json"].concat(kind === "plan" ? ["--plan"] : []).concat([t.id]), (d, err) => {
                 starting = false
-                if (d) { toast.show((d.resumed ? "Continuing" : kind === "plan" ? "Planning" : "Starting") + " #" + d.number + " in a terminal"); load(); return }
+                if (d) { toast.show((kind === "plan" ? "Planning #" : d.resumed ? "Going on with #" : "Working on #") + d.number); load(); readRuns.running = true; return }
                 if (/no folder/.test(err)) askFolder(t.list_id, t.list, () => start(kind))
                 else toast.show(err, { danger: true })
             })
@@ -177,8 +184,7 @@ ShellRoot {
         function terminal(t) {
             if (!t) return
             if (!t.session) { toast.show("#" + (t.number || "") + " has no session yet: Do task or Create plan starts one."); return }
-            if (openId !== t.id) open(t)
-            start("do")
+            cli.run(["terminal", "--json", t.id], (d, err) => d ? toast.show("#" + d.number + " in a terminal") : toast.show(err, { danger: true }))
         }
         function focusMessage() { taskPage.focusMessage() }
         function keysBack() { keyRoot.forceActiveFocus() }
@@ -204,7 +210,11 @@ ShellRoot {
         function send(text) {
             const t = openTask, st = states[t.id] || {}
             cli.run(["say", "--json"].concat(st.address ? ["--address", st.address] : []).concat(["--", t.id, text]),
-                    (d, err) => { if (d) { readThread(); load() } else toast.show(err, { danger: true }) })
+                    (d, err) => {
+                        if (!d) { toast.show(err, { danger: true }); return }
+                        if (d.queued) toast.show("Claude gets it once this turn ends")
+                        readThread(); load(); readRuns.running = true
+                    })
         }
 
         Component.onCompleted: { load(); readFolder(); readSessions.running = true }
@@ -225,6 +235,22 @@ ShellRoot {
             }
         }
         Timer { interval: 4000; running: true; repeat: true; onTriggered: if (!readSessions.running) readSessions.running = true }
+        // The turns run inside Tasks, a little more often: a running one's end shows soon. A turn that ended reads the
+        // tasks again, for its last line
+        Process {
+            id: readRuns
+            command: ["python3", Quickshell.shellDir + "/../lib/cli.py", "runs", "--json"]
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    let r = {}
+                    try { r = JSON.parse(text) } catch (e) { return }
+                    const ended = Object.keys(r).some(k => (win.runs[k] || {}).at !== r[k].at || (win.runs[k] || {}).running !== r[k].running)
+                    win.runs = r
+                    if (ended) { win.load(); win.readThread() }
+                }
+            }
+        }
+        Timer { interval: 2000; running: true; repeat: true; triggeredOnStart: true; onTriggered: if (!readRuns.running) readRuns.running = true }
         Timer {
             interval: 3000; repeat: true
             running: win.openTask !== null && !!win.openTask.session
@@ -285,6 +311,7 @@ ShellRoot {
                 onBack: win.openId = ""
                 onPlan: win.start("plan")
                 onWork: win.start("do")
+                onTerminal: win.terminal(win.openTask)
                 onToggleDone: win.toggleDone()
                 onToggleBox: k => win.toggleBox(k)
                 onOpenNumber: n => win.openNumber(n)

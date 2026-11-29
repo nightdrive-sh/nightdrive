@@ -12,20 +12,23 @@ Rectangle {
 
     color: Qt.rgba(c.raised.r, c.raised.g, c.raised.b, 0.55)
 
+    // The name as the other apps have it (the kit's AppTitle: Nightdrive's wordmark, "Mail█"), in the monospace and
+    // the theme colour's block cursor, at this sidebar's size
     Text {
         id: name
         x: 28; y: 30
         text: "Tasks"
-        font.family: side.c.font
+        font.family: side.c.mono
         font.pixelSize: 17
         font.weight: Font.DemiBold
-        font.letterSpacing: -0.2
+        font.letterSpacing: -0.8        // the monospace's wide cells drawn a little closer at this size
         color: side.c.title
     }
-    Text {
-        anchors.left: name.right; anchors.leftMargin: 6; anchors.baseline: name.baseline
-        text: "new"
-        font.family: side.c.font; font.pixelSize: 11; font.weight: Font.Medium
+    Rectangle {
+        id: cursor
+        anchors.left: name.right; anchors.leftMargin: Math.round(name.font.pixelSize / 4)
+        anchors.verticalCenter: name.verticalCenter
+        width: Math.round(name.font.pixelSize * 7 / 13); height: Math.round(name.font.pixelSize * 14 / 13)
         color: side.c.primary
     }
 

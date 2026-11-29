@@ -32,7 +32,7 @@ QtObject {
         // A task's page: its buttons' keys, and back to the list
         if (a.openTask) {
             if (k === Qt.Key_Escape || k === Qt.Key_Left || k === Qt.Key_Backspace || t === "h") a.openId = ""
-            else if (enter) a.start("do")              // the strong button: Do task, Continue or Go to session
+            else if (enter) a.start("do")              // the strong button: Do task, Continue, Go to session or Stop
             else if (t === "p") a.start("plan")
             else if (t === "x") a.toggleDone(task)
             else if (t === "m" || t === "i") a.focusMessage()
@@ -88,8 +88,8 @@ QtObject {
                                   ["→ ⏎  l  o", "Open the task's page"], ["← ⌫  h  Esc", "Back to the list"],
                                   ["Tab", "Sidebar, tasks (j k pick a view there)"], ["1 … 9", "Needs you, Today, the projects, Done"],
                                   ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"]] },
-        { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue or Go to session"], ["p", "Create plan: Claude asks first"],
-                                  ["m  i", "Write to the session (Esc: back to the keys)"], ["T", "The session in a terminal"]] },
+        { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works"], ["p", "Create plan: Claude asks first"],
+                                  ["m  i", "Write to the session (Esc: back to the keys)"], ["T", "The session in a terminal of its own"]] },
         { title: "Changing", keys: [["a  n", "New task in this project"], ["x", "Done, or open again"],
                                     ["y  ⌘C", "Copy the number (#42)"], ["r  F2", "Rename"],
                                     ["d  ⌘⌫", "To the trash (Undo in the message)"], ["⌘Z", "Undo"]] }

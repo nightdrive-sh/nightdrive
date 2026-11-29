@@ -7,8 +7,9 @@ of its project (list), and the session started, continued or written to from the
   task knows its session before it has written anything, and the sessions bar's data (claude-sessions' sid) finds it.
 - **Folder:** where a project's sessions run. A path is this computer's (another has its checkout elsewhere), so it
   isn't in the synced files but in ~/.config/nightdrive/tasks/folders.json, {list id: path}.
-- **Start:** a real terminal (hypr/scripts/terminal-or-claude), so the session is one of the sessions bar's, named
-  "#N title". Create plan starts it in plan mode: Claude asks before anything changes.
+- **Start:** inside Tasks, without a terminal (runs.py, #3869): Do task, Create plan and what is written on the task's
+  page are turns of its session, named "#N title". Create plan runs in plan mode: Claude asks before anything changes.
+  A terminal is a separate action (terminal()), for what the window doesn't do.
 - **Conversation:** read from the session's transcript by Companion's reader (config/companion/lib/transcript.py).
 """
 
@@ -21,6 +22,7 @@ import uuid
 from pathlib import Path
 
 import numbering
+import runs
 import store
 from ics import Line
 
@@ -143,9 +145,11 @@ def prompt(kind, n, task):
     return (PLAN if kind == "plan" else DO).format(n=n, title=task.get("SUMMARY"), note=note + "\n" if note else "")
 
 
-def start(ref, kind="do", text=None):
-    """Opens the task's session in a terminal: a new one (with the task as its prompt), or its own again (resumed,
-    with text as the next prompt when given). kind: do or plan. Returns what was done."""
+GO_ON = "Go on with task #{n}."   # Continue with nothing written
+
+
+def session_of(ref):
+    """The task, its number and its session id (given now if it has none), in a project with a folder"""
     lst, path, task = store.find(ref)
     where = folder(lst)
     if not where:
@@ -153,37 +157,74 @@ def start(ref, kind="do", text=None):
                          f"tasks folder {lst['name']!r} PATH sets one.")
     n = numbering.give(task)
     sid = task.get(SESSION)
-    resumed = bool(transcript(sid))
     if not sid:
         sid = str(uuid.uuid4())
         task.put(Line(SESSION, {}, sid))
     if path.read_text(encoding="utf-8") != str(task):   # a number or a session given now
         store.save(path, task)
-    name = f"#{n} {task.get('SUMMARY')}"[:NAME_CHARS]
-    argv = [str(TERMINAL), "--dir", where, "--name", name, "--task", str(n)]
-    if kind == "plan":
-        argv.append("--plan")
-    if resumed:
-        argv += ["--resume", sid]
-        said = text if text is not None else (prompt(kind, n, task) if kind == "plan" else None)
+    return task, n, sid, where
+
+
+def start(ref, kind="do", text=None):
+    """A turn of the task's session inside Tasks (runs.py): the first with the task as its prompt, a later one with
+    text, else Create plan's prompt again or "go on". kind: do or plan. Returns what was done."""
+    task, n, sid, where = session_of(ref)
+    resumed = bool(transcript(sid))
+    if text is not None:
+        said = text
+    elif resumed and kind == "do":
+        said = GO_ON.format(n=n)
     else:
-        argv += ["--session-id", sid]
-        said = text if text is not None else prompt(kind, n, task)
-    if said:
-        argv += ["--", said]
-    subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     start_new_session=True)
+        said = prompt(kind, n, task)
+    runs.launch(sid, n, f"#{n} {task.get('SUMMARY')}"[:NAME_CHARS], where, kind, said)
     return {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind}
 
 
+def terminal(ref):
+    """The task's session in a terminal of its own (hypr/scripts/terminal-or-claude), resumed there: what the window
+    doesn't do. Not while a turn runs inside Tasks: two of them would write one conversation."""
+    task, n, sid, where = session_of(ref)
+    if runs.running(sid):
+        raise ValueError(f"#{n} has a turn running here: Stop it first, or wait for it to end.")
+    resumed = bool(transcript(sid))
+    argv = [str(TERMINAL), "--dir", where, "--name", f"#{n} {task.get('SUMMARY')}"[:NAME_CHARS], "--task", str(n)]
+    argv += ["--resume", sid] if resumed else ["--session-id", sid, "--", prompt("do", n, task)]
+    subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+    return {"number": n, "session": sid, "resumed": resumed, "dir": where}
+
+
 def say(ref, text, address=""):
-    """What the user wrote in the task's view, to its session: typed into its window when it runs (address, from the
-    sessions bar's data), else the session resumed with it"""
+    """What the user wrote in the task's view, to its session: typed into its terminal when one shows it (address,
+    from the sessions bar's data), kept for the next turn while one runs inside Tasks, else a turn with it"""
     _, _, task = store.find(ref)
+    sid = task.get(SESSION)
+    if sid and runs.running(sid):
+        runs.say(sid, text)
+        return {"number": numbering.number(task), "typed": False, "queued": True}
     if address:
         if str(COMPANION) not in sys.path:
             sys.path.insert(0, str(COMPANION))
         import control
         control.type_text(address, text, True)
         return {"number": numbering.number(task), "typed": True}
-    return dict(start(ref, "do", text), typed=False)
+    return dict(start(ref, last_mode(sid), text), typed=False, queued=False)
+
+
+def last_mode(sid):
+    """The mode of the session's last turn inside Tasks (an answer in a plan's talk stays in plan mode); do else"""
+    if not sid:
+        return "do"
+    try:
+        return json.loads(runs.files(sid)["spec"].read_text(encoding="utf-8")).get("mode", "do")
+    except (OSError, ValueError):
+        return "do"
+
+
+def stop(ref):
+    _, _, task = store.find(ref)
+    sid = task.get(SESSION)
+    if not sid or not runs.running(sid):
+        raise ValueError(f"#{numbering.number(task)} has no turn running.")
+    runs.stop(sid)
+    return {"number": numbering.number(task), "stopped": True}
