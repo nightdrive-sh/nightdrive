@@ -2,11 +2,13 @@
 """The `tasks` command's work (bin/tasks runs it): reading the tasks, and the changes Claude makes too (mcp.json).
 
     cli.py lists [--json]
-    cli.py list [--json] [--list NAME] [--view open|today|upcoming|done|all] [--query TEXT]
-    cli.py add [--json] [--list NAME] [--due WHEN] [--note TEXT] [--priority high|normal|low] TITLE
+    cli.py list [--json] [--list NAME] [--view open|today|upcoming|done|all] [--query TEXT] [--since WHEN]
+                [--note-chars N]
+    cli.py add [--json] [--list NAME] [--due WHEN] [--note TEXT] [--priority high|normal|low] [--waiting WHY] TITLE
     cli.py add --json --stdin       the same as JSON on stdin: {title, list, day, time, note, priority} (the window)
     cli.py when [--json] [--day DAY] [--time TIME] [WHEN]     how a due reads: {due, label}
-    cli.py edit [--json] [--title T] [--due WHEN | --no-due] [--note T] [--list NAME] [--priority P] ID
+    cli.py edit [--json] [--title T] [--due WHEN | --no-due] [--note T] [--note-append T] [--list NAME] [--priority P]
+                [--waiting WHY] ID
     cli.py edit --json --stdin      the same as JSON: {id, and what changes of title, day, time, list, note, priority}
     cli.py done [--json] ID         cli.py undone [--json] ID       cli.py snooze [--json] [--until WHEN] ID
     cli.py trash [--json] ID        cli.py restore [--json] UNDO
@@ -17,6 +19,8 @@
 
 A task is named by its UID (or the start of one) or by its number (#42 or 42, numbering.py). add and edit take
 --parent ID: the task it goes in (work.py); edit --note-file FILE (- for stdin) takes a long note, a plan.
+--waiting WHY says why a task waits for the user ("" when it no longer does), --note-append adds to the end of the note,
+list --since keeps the tasks done since then and --note-chars cuts the notes (track.py: what sessions track, #3878).
 
 Each change prints, with --json, the task as `list` gives it and `undo`: the id `restore` takes to put back what the
 change changed (Claude's undo, config/mcp/undo.py). Errors go to stderr, written for a reader, with exit status 1.
@@ -33,6 +37,7 @@ import numbering
 import order
 import signal_emit
 import store
+import track
 import when
 import work
 import work_cli
@@ -67,7 +72,7 @@ def row(lst, task, now):
             "priority": priority(task), "done": done, "completed": ics.as_text(task.time("COMPLETED")),
             "created": ics.as_text(task.time("CREATED")), "order": order.key(task),
             "number": numbering.number(task), "parent": work.parent(task), "session": task.get(work.SESSION),
-            "last": work.last_line(task) if task.get(work.SESSION) else ""}
+            "last": work.last_line(task) if task.get(work.SESSION) else "", "waiting": track.waiting(task)}
 
 
 def by_due(r):
@@ -107,8 +112,11 @@ def cmd_list(a):
     rows = [row(l, t, now) for l, _, t in store.load(lst)]
     words = (a.query or "").lower().split()
     rows = [r for r in rows if all(w in (r["title"] + "\n" + r["note"]).lower() for w in words)]
-    rows = view(rows, a.view, now)
-    if lst and a.view in ("open", "all"):
+    rows = track.done_since(rows, track.since(a.since)) if a.since else view(rows, a.view, now)
+    if a.note_chars is not None:
+        for r in rows:
+            r["note"] = track.cut(r["note"], max(0, a.note_chars))
+    if lst and a.view in ("open", "all") and not a.since:
         # One list's own: in the user's order, as the window shows it (order.py), the done ones after
         rows.sort(key=lambda r: (r["done"], r["order"], r["created"] or "", r["id"]))
     if a.json:
@@ -157,6 +165,7 @@ def cmd_add(a):
         task.set_time("DUE", due)
     task.set("DESCRIPTION", a.note or "")
     task.set("PRIORITY", PRIORITY[a.priority])
+    track.set_waiting(task, a.waiting)
     if a.parent:
         up_list, _, up = store.find(a.parent)
         work.set_parent(task, up.get("UID"))
@@ -197,6 +206,7 @@ def edit_stdin(a):
     a.note = d.get("note")
     a.list = d.get("list")
     a.priority = d.get("priority")
+    a.waiting = d.get("waiting")    # "" when the user says it no longer waits
     if "day" in d or "time" in d:
         a.due_value = when.at(d.get("day"), d.get("time"))
         a.due_set = True
@@ -213,8 +223,11 @@ def cmd_edit(a):
     if a.note_file:
         a.note = sys.stdin.read() if a.note_file == "-" else open(a.note_file, encoding="utf-8").read()
     if a.title is None and a.note is None and a.list is None and a.priority is None and not a.due_set \
-            and a.parent is None:
-        raise ValueError("Nothing to change: give --title, --due (or --no-due), --note, --list, --priority or --parent.")
+            and a.parent is None and a.waiting is None and a.note_append is None:
+        raise ValueError("Nothing to change: give --title, --due (or --no-due), --note, --note-append, --list, "
+                         "--priority, --parent or --waiting.")
+    if a.note is not None and a.note_append is not None:
+        raise ValueError("Give the whole note (--note) or what to add to it (--note-append), not both.")
     lst, path, task = store.find(a.id)
     if a.parent is not None:
         up = store.find(a.parent)[2] if a.parent else None
@@ -227,6 +240,10 @@ def cmd_edit(a):
         task.set("SUMMARY", a.title.strip())
     if a.note is not None:
         task.set("DESCRIPTION", a.note.strip())
+    if a.note_append is not None:
+        track.append_note(task, a.note_append)
+    if a.waiting is not None:
+        track.set_waiting(task, a.waiting)
     if a.priority is not None:
         task.set("PRIORITY", PRIORITY[a.priority])
     if a.due_set:
@@ -252,6 +269,7 @@ def cmd_done(a):
     task.set("STATUS", "COMPLETED")
     task.put(ics.Line("COMPLETED", {}, ics.stamp()))
     task.put(ics.Line("PERCENT-COMPLETE", {}, "100"))
+    track.set_waiting(task, "")     # done waits for nothing
     store.save(path, task)
     return changed(lst, task, sid, a, "Done", "task.done")
 
@@ -330,12 +348,15 @@ def parser():
     c.add_argument("--list")
     c.add_argument("--view", choices=VIEWS, default="open")
     c.add_argument("--query")
+    c.add_argument("--since", help="the tasks done since then: YYYY-MM-DD or YYYY-MM-DDTHH:MM, the newest first")
+    c.add_argument("--note-chars", type=int, help="each note cut to this many characters")
     c = command("add", cmd_add)
     c.add_argument("--list")
     c.add_argument("--due")
     c.add_argument("--note")
     c.add_argument("--priority", choices=tuple(PRIORITY), default="normal")
     c.add_argument("--parent")
+    c.add_argument("--waiting", default="")
     c.add_argument("--stdin", action="store_true")
     c.add_argument("title", nargs="*")
     c = command("when", cmd_when)
@@ -351,6 +372,8 @@ def parser():
     c.add_argument("--priority", choices=tuple(PRIORITY))
     c.add_argument("--parent", help="the task it goes in; empty: out of any")
     c.add_argument("--note-file")
+    c.add_argument("--note-append")
+    c.add_argument("--waiting", help="why it waits for the user; empty: it no longer does")
     c.add_argument("--stdin", action="store_true")
     c.add_argument("id", nargs="?", default="")
     command("done", cmd_done).add_argument("id")

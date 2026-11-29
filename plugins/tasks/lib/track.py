@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""What a session tells about its task as it works (#3878), the little the Dashboard's tracking still needs here:
+
+- **Waiting:** X-NIGHTDRIVE-WAITING, why the task waits for the user ("the commit waits for your yes"); none when it
+  doesn't. A session in a terminal sets it, so the window's Needs you shows it beside the sessions run in Tasks, and
+  the project manager finds what waits. Done clears it: a finished task waits for nothing.
+- **Note added to:** the why and the decisions go at the end of the task's note (there is no log: the git history
+  and the note keep them), without reading and writing back the whole note, which may be long (a release's lines).
+- **Since:** the tasks done since a moment, for the project manager's "what finished since X".
+
+Working isn't a field: a session that works shows itself (the sessions bar, Tasks' runs).
+"""
+
+import re
+
+WAITING = "X-NIGHTDRIVE-WAITING"
+WAITING_MAX = 255   # characters: a row's second line, not a note
+SINCE = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$")
+
+
+def waiting(task):
+    return task.get(WAITING).strip()
+
+
+def set_waiting(task, text):
+    """Why the task waits, or "" when it no longer does"""
+    text = " ".join((text or "").split())
+    if len(text) > WAITING_MAX:
+        raise ValueError(f"Why it waits is at most {WAITING_MAX} characters.")
+    if text:
+        task.set(WAITING, text)
+    else:
+        task.remove(WAITING)
+
+
+def append_note(task, text):
+    """text at the end of the note, after a blank line (a Markdown paragraph, a list's line, a decision)"""
+    text = (text or "").strip("\n")
+    if not text.strip():
+        raise ValueError("Nothing to add to the note.")
+    note = task.get("DESCRIPTION").rstrip()
+    # A checkbox line after another stays in the same list; anything else starts a paragraph of its own
+    joint = "\n" if is_item(note.rsplit("\n", 1)[-1]) and is_item(text) else "\n\n"
+    task.set("DESCRIPTION", note + joint + text if note else text)
+
+
+def is_item(line):
+    return bool(re.match(r"^\s*[-*] ", line))
+
+
+def since(value):
+    """The moment --since names, as the rows' completed is written (YYYY-MM-DD or YYYY-MM-DDTHH:MM)"""
+    if not SINCE.match(value or ""):
+        raise ValueError(f"Since when? {value!r}: write it as 2026-11-29 or 2026-11-29T14:00.")
+    return value
+
+
+def done_since(rows, moment):
+    """The rows done at or after moment, the newest first"""
+    rows = [r for r in rows if r["done"] and (r["completed"] or "")[:len(moment)] >= moment]
+    return sorted(rows, key=lambda r: r["completed"] or "", reverse=True)
+
+
+def cut(note, chars):
+    """The note's start, for a list of many tasks; tasks show gives it whole"""
+    return note if chars is None or len(note) <= chars else note[:chars].rstrip() + "…"

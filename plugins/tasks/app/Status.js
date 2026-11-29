@@ -33,9 +33,16 @@ const LABELS = { working: "Working", asking: "Asks you", permission: "Wants perm
                  done: "Finished", failed: "Didn't finish", stopped: "Stopped", closed: "Session closed", "": "" }
 function label(kind) { return LABELS[kind] || "" }
 
-// Claude waits for the user: an open task whose session asks or has ended its turn
+// Claude waits for the user: an open task whose session asks or has ended its turn, or one a session said waits for
+// them (task.waiting, track.py: a session in a terminal, which Tasks doesn't see otherwise)
 function needsYou(task, st) {
-    return !task.done && ["asking", "permission", "replied", "done", "failed"].indexOf(st.kind) >= 0
+    return !task.done && (!!task.waiting || ["asking", "permission", "replied", "done", "failed"].indexOf(st.kind) >= 0)
+}
+
+// The word before the line under a title: the session's state, or Waits for you for a task waiting with no session here
+function kindLabel(task, st) {
+    if (st.kind && st.kind !== "closed") return label(st.kind)
+    return task.waiting && !task.done ? "Waits for you" : ""
 }
 
 function children(task, tasks) {
@@ -119,8 +126,9 @@ function days(today, day) { return Math.round((new Date(day + "T12:00") - new Da
 // The list's own order (order.py's key: a number or a string), as Python sorts it
 function cmp(a, b) { return a === b ? 0 : a === undefined || a === null ? 1 : b === undefined || b === null ? -1 : a < b ? -1 : 1 }
 
-// The line under a title: Claude's last line when there is a session, else the note's first line of words
+// The line under a title: why it waits, Claude's last line when there is a session, else the note's first line of words
 function subline(task, st) {
+    if (task.waiting && !task.done) return task.waiting
     if (st.last) return st.last
     const first = (task.note || "").split("\n").map(l => l.replace(/^[#>*\-\s]+|\[[ x]\]\s*/g, "").trim()).find(l => l)
     return first || ""

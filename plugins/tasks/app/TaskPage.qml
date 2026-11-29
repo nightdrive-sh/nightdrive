@@ -174,6 +174,26 @@ Item {
                      : page.st.kind === "closed" ? page.c.dim : page.c.primary
             }
         }
+        // Why it waits for you, as a session said (track.py): the decision or the yes it needs
+        Row {
+            visible: !!page.task.waiting && !page.task.done
+            width: parent.width
+            spacing: 10
+            Text {
+                id: waitsLabel
+                text: "Waits for you"
+                font.family: page.c.font; font.pixelSize: 13; font.weight: Font.Medium
+                color: page.c.primary
+            }
+            Text {
+                width: parent.width - waitsLabel.width - parent.spacing
+                text: page.task.waiting || ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.family: page.c.font; font.pixelSize: 13
+                color: page.c.dim
+            }
+        }
     }
 
     // Not wide: the note and the conversation take turns

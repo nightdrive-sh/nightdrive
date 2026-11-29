@@ -99,12 +99,12 @@ Item {
         Text {
             id: what
             visible: text !== ""
-            text: [line.st.kind && line.st.kind !== "closed" ? Status.label(line.st.kind) : "",
+            text: [Status.kindLabel(line.task, line.st),
                    line.showList ? line.task.list : "",
                    line.inner.total ? line.inner.done + "/" + line.inner.total : ""].filter(x => x).join("  ·  ")
             font.family: line.c.font; font.pixelSize: 13; font.weight: Font.Medium
             color: line.st.kind === "asking" ? line.c.danger : line.st.kind === "permission" ? line.c.warning
-                 : line.st.kind && line.st.kind !== "closed" ? line.c.primary : line.c.dim
+                 : Status.kindLabel(line.task, line.st) ? line.c.primary : line.c.dim
         }
         Text {
             id: rest

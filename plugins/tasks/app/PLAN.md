@@ -16,6 +16,7 @@ task's steps are tasks in it or checkboxes in its note, and the log is the git h
 | **Title, note** | The note is Markdown: Claude's plans are long. Checkboxes in it (`- [ ]`) tick in the view. |
 | **Tasks in it** | `RELATED-TO;RELTYPE=PARENT` (the standard: other apps read it). One level is enough to begin with. |
 | **List** | A project. Its folder is where Claude works. It is set per computer (`~/.config/nightdrive/tasks/folders.json`), since paths differ between computers. |
+| **Waiting** | `X-NIGHTDRIVE-WAITING`: why the task waits for you, set by a session (in a terminal too) and cleared when it goes on or the task is done. It puts the task in Needs you (#3878). |
 | **Session** | `X-NIGHTDRIVE-SESSION`: the Claude Code session that works on it. Tasks gives the id (`claude --session-id`), so it is known before the session starts. |
 | Due, done | As before. A due is optional. |
 
@@ -76,7 +77,10 @@ space, and the sessions it opens become tabs beside it. The rules, from the Dash
 
 ## What the Dashboard did that this leaves out, for now
 
-Phases (order is the PM's), items (tasks in a task, or checkboxes), the log (git history and the conversation),
+Phases (order is the PM's), items (tasks in a task, or checkboxes; a release's lines are checkboxes in its note, added
+with `--note-append`), the log (Jari 29.11., #3878: none; the why and the decisions go in the task's note and the
+commit message, and the PM reads Tasks' done tasks and the git log), a stage other than waiting (a session that works
+shows itself), dues on every task (the Dashboard wanted one),
 attachments, people and sharing (the Lab projects are yours only), runs on another computer, `startAt` (use
 `nightdrive schedule`), push to the phone (Companion and the sessions bar cover it).
 

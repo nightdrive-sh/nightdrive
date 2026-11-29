@@ -1,7 +1,7 @@
 # Tasks
 
-Your tasks, kept on your computer, and the work Claude does on them. The sidebar has *Needs you* (Claude asking, or
-finished and not yet read), Today, Upcoming, your projects (lists) and Done. A task has a number (`#42`): you and
+Your tasks, kept on your computer, and the work Claude does on them. The sidebar has *Needs you* (Claude asking,
+finished and not yet read, or a task a session says waits for you, and why), Today, Upcoming, your projects (lists) and Done. A task has a number (`#42`): you and
 Claude refer to it by that, in commits too. A notification comes when one is due, with Done and Later. Claude adds and
 changes tasks with its tools too (Settings › Claude › Access › Tasks).
 
@@ -52,7 +52,9 @@ or `+30m`, `+2h`. `tasks when "fri 930"` shows how one reads. `--json` gives wha
 
 Every command takes a task's number in place of its ID (`tasks show 42`). `tasks add --parent 42 TITLE` puts a task
 inside another (`tasks edit ID --parent ""` takes it out); `tasks edit ID --note-file FILE` (`-` for stdin) writes a
-long note. `tasks task 42` opens the window at a task. Claude's sessions: `tasks start ID` runs a turn (`--plan`: Create
+long note, `--note-append TEXT` adds to its end. `--waiting WHY` (add or edit; `""` clears it, done too) says why a task
+waits for you: Claude's sessions set it, and it shows in Needs you. `tasks list --since 2026-11-29` gives the tasks done
+since then, `--note-chars N` cuts the notes. `tasks task 42` opens the window at a task. Claude's sessions: `tasks start ID` runs a turn (`--plan`: Create
 plan), `tasks say ID TEXT` writes to it, `tasks stop ID` ends a turn, `tasks permit ID allow|deny` answers it, `tasks
 terminal ID` opens it in a terminal, `tasks thread ID` shows what was said and `tasks runs` what runs. `tasks
 import-dashboard FILE` takes a Dashboard `todo_list` JSON in as a list of its own (`--list NAME`), with its numbers.
