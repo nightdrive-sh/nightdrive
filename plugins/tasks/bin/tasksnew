@@ -18,6 +18,8 @@ Usage: tasksnew [command]
 
   (none), open   open TasksNew, or bring it forward if it is open
   task N         open TasksNew at task #N
+  new [LIST]     a new task, in that project when one is named
+  search WORDS   the search over every project (words in a title or note, or #N)
   restart, quit, log
   help           this text
 
@@ -27,6 +29,8 @@ USAGE
 
 case ${1:-open} in
   task)       [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }; open_ready; ipc open "${2#\#}" ;;
+  new)        open_ready; ipc newTask "${2:-}" ;;
+  search)     open_ready; shift; ipc search "$*" ;;
   help|-h|--help) usage ;;
   *)
     app_command "$@"; status=$?        # open (the default), restart, quit, log

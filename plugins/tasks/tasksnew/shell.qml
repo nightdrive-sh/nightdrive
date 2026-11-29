@@ -23,9 +23,13 @@ ShellRoot {
         readonly property QtObject look: c
         Cli { id: cli }
         readonly property string helper: cli.helper
-        // The note, the due, the priority and Later (#3874)
-        TaskEdits { id: taskEdits; app: win; cli: cli; toast: toast }
+        // A task's changes (title, note, due, priority, Later, done, trash) and their ⌘Z, as the old window's (#3874)
+        UndoSteps { id: undoSteps; app: win; cli: cli; toast: toast }
+        TaskEdits { id: taskEdits; app: win; cli: cli; toast: toast; undos: undoSteps; ask: ask }
         readonly property var edits: taskEdits
+        readonly property var undos: undoSteps
+        readonly property var mover: reorder
+        readonly property var listOps: listEdits
 
         IpcHandler {
             target: "tasksnew"
@@ -39,6 +43,10 @@ ShellRoot {
                 if (i >= 0) win.pickSource(i)
             }
             function back(): void { win.openId = "" }
+            // `tasks new [LIST]`: a new task, in that project (its name or id) when there is one, else the one on show
+            function newTask(list: string): void { win.newTask(list) }
+            // `tasks search WORDS`: the search with these words, as / and typing them would
+            function search(words: string): void { win.openSearch(words) }
         }
 
         // This checkout's own, not ~/.config's: a worktree of a branch runs beside the live desktop
@@ -55,8 +63,15 @@ ShellRoot {
         }
         readonly property var sources: Status.sources(tasks, lists, states, today)
         property int source: 1
-        readonly property var view: sources[Math.min(source, sources.length - 1)] || ({})
-        readonly property var shown: Status.shown(view, tasks, states, today, day => taskEdits.dayLabel(day, today))
+        // The search shows in place of the view picked, which comes back when it ends (SearchBar)
+        property bool searching: false
+        property string query: ""
+        readonly property var view: searching ? { kind: "search", name: "Search", query: query }
+                                              : sources[Math.min(source, sources.length - 1)] || ({})
+        // A move's rows before the files say so (Reorder): the next read puts the files' own back
+        property var arranged: null
+        readonly property var shown: arranged || Status.shown(view, tasks, states, today, day => taskEdits.dayLabel(day, today))
+        function arrange(rows, index) { arranged = rows; current = index; keys = true }
         property int current: 0
         property bool keys: false           // the keys have moved in the list: its picked row shows
         property string folder: ""
@@ -74,14 +89,25 @@ ShellRoot {
         onOpenIdChanged: { lines = []; Qt.callLater(readThread) }
 
         function load() {
+            if (reorder.busy) return            // its last move reads again
             cli.run(["list", "--json", "--view", "all"], (d, err) => {
                 if (!d) { toast.show(err, { danger: true }); return }
+                if (reorder.busy) return
                 tasks = d.tasks
                 lists = d.lists
                 today = d.now.slice(0, 10)
+                arranged = null
+                if (keptList) {
+                    const i = sources.findIndex(x => x.kind === "list" && x.id === keptList)
+                    keptList = ""
+                    if (i >= 0) { pickSource(i); return }
+                }
                 current = Math.max(0, Math.min(current, shown.length - 1))
             })
         }
+        // A list made, renamed or brought back (ListEdits, UndoSteps) is picked once the window has read again
+        property string keptList: ""
+        function keepList(id) { keptList = id }
         function readFolder() {
             if (view.kind !== "list") { folder = ""; return }
             cli.run(["folder", "--json", view.id], d => folder = d ? d.folder : "")
@@ -94,7 +120,20 @@ ShellRoot {
                 if (d && openTask && openTask.id === t.id && JSON.stringify(d.thread) !== JSON.stringify(lines)) lines = d.thread
             })
         }
-        function pickSource(i) { source = i; current = 0; openId = ""; readFolder() }
+        function pickSource(i) { endSearch(); source = i; current = 0; openId = ""; readFolder() }
+
+        // The search (/, ⌘F, `tasks search`): the field takes the keys; words given are searched at once
+        function openSearch(words) {
+            openId = ""
+            if (!searching) { searching = true; current = 0 }
+            if (words) query = words
+            keys = false
+            pane = "list"
+            Qt.callLater(() => taskList.searchBar.focusField())
+        }
+        function endSearch() { searching = false; query = "" }
+        function closeSearch() { endSearch(); current = 0; keysBack() }
+        function searchToList() { keysBack(); if (shown.length) moveTo(0) }
         function open(t) { openId = t.id }
         function openNumber(n) {
             const t = tasks.find(x => x.number === n)
@@ -133,20 +172,8 @@ ShellRoot {
                          if (then) then()
                      }))
         }
-        function toggleDone(task) {
-            const t = task || openTask
-            if (!t) return
-            cli.run([t.done ? "undone" : "done", "--json", t.id], (d, err) => {
-                if (!d) { toast.show(err, { danger: true }); return }
-                undoId = d.undo || ""
-                toast.show((t.done ? "Opened #" : "Done: #") + (t.number || ""), { action: "Undo", run: undo })
-                load()
-            })
-        }
-
         // The keys' work (TaskKeys.qml): the picked row, moving in the list and the sidebar, and what changes a task
         property string pane: "list"            // where the keys are: the list or the sidebar (Tab)
-        property string undoId: ""              // the last change's snapshot (cli.py's undo), for ⌘Z
         function picked() { return keys ? shown[current] || null : null }
         // The first key shows the picked row where it is; the next ones move it
         function move(n) {
@@ -157,35 +184,15 @@ ShellRoot {
         function page() { return 6 }
         function switchPane() { pane = pane === "side" || !sidebarShown ? "list" : "side" }
         function sideMove(n) { pickSource(Math.max(0, Math.min(sources.length - 1, source + n))) }
-        function newTask() {
-            if (view.kind === "list") addTask("", view.id)
-            else toast.show("Pick a project first: a new task goes into one.")
-        }
-        function copyNumber(t) {
-            if (!t || !t.number) return
-            Quickshell.execDetached(["wl-copy", "--", "#" + t.number])
-            toast.show("Copied #" + t.number)
-        }
-        function rename(t) {
-            if (!t) return
-            ask.open("Rename #" + (t.number || ""), "", t.title, title =>
-                cli.run(["edit", "--json", "--title=" + title, t.id], (d, err) => d ? load() : toast.show(err, { danger: true })))
-        }
-        function trash(t) {
-            if (!t) return
-            cli.run(["trash", "--json", t.id], (d, err) => {
-                if (!d) { toast.show(err, { danger: true }); return }
-                undoId = d.undo || ""
-                if (openId === t.id) openId = ""
-                toast.show("#" + (t.number || "") + " to the trash", { action: "Undo", run: undo })
-                load()
-            })
-        }
-        function undo() {
-            if (!undoId) return
-            const id = undoId
-            undoId = ""
-            cli.run(["restore", "--json", id], (d, err) => d ? load() : toast.show(err, { danger: true }))
+        // A new task in the project named (`tasks new LIST`), else the one on show, else the list a task goes in
+        // when none is named (cli.py: Tasks)
+        function newTask(name) {
+            const n = (name || "").toLowerCase()
+            const l = n ? lists.find(x => x.id.toLowerCase() === n || x.name.toLowerCase() === n) : null
+            if (n && !l) toast.show("No project called " + name + ": the new task goes in " + (view.kind === "list" ? view.name : "Tasks"))
+            if (l) taskEdits.add("", l.id, l.name)
+            else if (view.kind === "list") taskEdits.add("", view.id, view.name)
+            else taskEdits.add("", "", "")
         }
         // The task's session in a terminal of its own (resumed there), for what the window doesn't do
         function terminal(t) {
@@ -211,25 +218,15 @@ ShellRoot {
             })
         }
         function keysBack() { keyRoot.forceActiveFocus() }
+        // A project's menu: the ⋯ by its name, or a right click on it in the sidebar
+        function projectMenu(anchor, list) {
+            menuList = list
+            projectMenuBox.open(anchor, [{ text: "Rename…", act: "rename" },
+                                         { text: "Folder for Claude…", act: "folder" },
+                                         { text: "Delete…", act: "delete" }])
+        }
+        property var menuList: null
         TaskKeys { id: taskKeys; app: win }
-        // The K-th checkbox of the note, as Markdown.js counts them (list items, not inside code)
-        function toggleBox(k) {
-            const t = openTask
-            let n = -1, code = false
-            const note = t.note.split("\n").map(l => {
-                if (/^\s*```/.test(l)) code = !code
-                if (code) return l
-                const m = l.match(/^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\](\s+.*)$/)
-                if (!m || ++n !== k) return l
-                return m[1] + (m[2] === " " ? "[x]" : "[ ]") + m[3]
-            }).join("\n")
-            cli.run(["edit", "--json", "--note-file", "-", t.id], (d, err) => d ? load() : toast.show(err, { danger: true }), note)
-        }
-        function addTask(parentId, listId) {
-            ask.open(parentId ? "A task inside #" + (openTask.number || "") : "New task in " + view.name, "", "", title =>
-                cli.run(["add", "--json"].concat(parentId ? ["--parent", parentId] : ["--list", listId]).concat(["--", title]),
-                        (d, err) => { if (d) { toast.show("Added #" + d.number); load() } else toast.show(err, { danger: true }) }))
-        }
         function send(text) {
             const t = openTask, st = states[t.id] || {}
             cli.run(["say", "--json"].concat(st.address ? ["--address", st.address] : []).concat(["--", t.id, text]),
@@ -285,7 +282,8 @@ ShellRoot {
             anchors.fill: parent
             focus: true
             Keys.onPressed: e => {
-                if (ask.visible || duePanel.visible || taskPage.editing) return
+                if (ask.visible || duePanel.visible || taskPage.editing || listEdits.busy || projectMenuBox.shown
+                    || taskList.searchBar.typing) return
                 sheet.pressed(e)
                 if (e.accepted) return
                 if (taskKeys.press(e)) e.accepted = true
@@ -298,12 +296,15 @@ ShellRoot {
                 width: visible ? (win.width < 900 ? 208 : 248) : 0
                 anchors.top: parent.top; anchors.bottom: parent.bottom
                 sources: win.sources
-                current: win.source
+                current: win.searching ? -1 : win.source
                 onPicked: i => win.pickSource(i)
+                onNewList: listEdits.create()
+                onMenu: (i, anchor) => win.projectMenu(anchor, win.sources[i])
             }
             Rectangle { visible: side.visible; anchors.left: side.right; width: 1; height: parent.height; color: c.divider }
 
             TaskList {
+                id: taskList
                 anchors.left: side.right; anchors.leftMargin: 1
                 anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
                 visible: !win.openTask
@@ -315,9 +316,16 @@ ShellRoot {
                 folder: win.folder
                 current: win.keys ? win.current : -1
                 onOpened: t => win.open(t)
-                onNewTask: win.addTask("", win.view.id)
+                mover: reorder
+                query: win.query
+                onNewTask: win.newTask("")
                 onSetFolder: win.askFolder(win.view.id, win.view.name, null)
+                onProjectMenu: anchor => win.projectMenu(anchor, win.view)
+                onSearchEdited: text => { win.query = text; win.current = 0 }
+                onSearchToList: win.searchToList()
+                onSearchClosed: win.closeSearch()
             }
+            Reorder { id: reorder; view: taskList.listView; app: win; cli: cli; toast: toast; undos: undoSteps; c: win.look }
             TaskPage {
                 id: taskPage
                 anchors.left: side.right; anchors.leftMargin: 1
@@ -336,11 +344,11 @@ ShellRoot {
                 onWork: win.start("do")
                 onTerminal: win.terminal(win.openTask)
                 onPermit: allow => win.permit(allow)
-                onToggleDone: win.toggleDone()
-                onToggleBox: k => win.toggleBox(k)
+                onToggleDone: taskEdits.toggleDone(win.openTask)
+                onToggleBox: k => taskEdits.toggleBox(win.openTask, k)
                 onOpenNumber: n => win.openNumber(n)
                 onOpenTask: t => win.open(t)
-                onAddInside: win.addTask(win.openTask.id, "")
+                onAddInside: taskEdits.add(win.openTask.id, "", "")
                 onSend: text => win.send(text)
                 onLeaveField: win.keysBack()
                 onEditDue: win.editDue(win.openTask)
@@ -348,6 +356,22 @@ ShellRoot {
                 onSaveNote: text => taskEdits.saveNote(win.openTask, text, ok => taskPage.noteSaved(ok))
             }
             DuePanel { id: duePanel; c: win.look; app: win; edits: taskEdits; onVisibleChanged: if (!visible) win.keysBack() }
+            ListEdits {
+                id: listEdits
+                c: win.look; app: win; cli: cli; toast: toast; undos: undoSteps; ask: ask
+                behind: null
+            }
+            AppMenu {
+                id: projectMenuBox
+                c: win.look
+                title: win.menuList ? win.menuList.name : ""
+                onPicked: item => {
+                    const l = win.menuList
+                    if (item.act === "rename") listEdits.rename(l)
+                    else if (item.act === "delete") listEdits.remove(l)
+                    else if (item.act === "folder") win.askFolder(l.id, l.name, null)
+                }
+            }
             KeySheet { id: sheet; c: win.look; groups: taskKeys.groups }
             // The keys come back to the window once a question closes
             Ask { id: ask; c: win.look; anchors.fill: parent; onVisibleChanged: if (!visible) win.keysBack() }

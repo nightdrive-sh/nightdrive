@@ -63,6 +63,10 @@ A narrow window hides the sidebar (⌘B shows it) and puts the note and Claude's
 On a task (or the picked one in a list), `e` writes the note as Markdown (⌘S saves), `w` sets its due and priority
 (typed as in Tasks, or picked from the month), `!` makes it high priority, and `z` is Later; Upcoming has every task
 with a date, the next 7 days one by one, then Later.
+`/` or ⌘F searches every project (words in a title or note, or `#42`; `tasksnew search WORDS` from a terminal), and
+`tasksnew new [LIST]` asks for a new task. `N` (or the + by Projects) makes a project; in the sidebar `r` renames it and
+`d` deletes it with its tasks (Undo), as does its ⋯ menu or a right click. A project's tasks with a due go by date;
+those without one follow in your own order: ⌥↑ ⌥↓ or a drag. `c` copies the note, and ⌘Z undoes the last changes one by one.
 Its keys are Files' (`?` lists them): `j` `k` move, ⏎ opens a task and on its page does Do task, `p` Create plan, `x` done,
 `m` writes to the session, `y` copies the number, `r` renames, `d` trashes (with Undo), `T` the session in a terminal.
 

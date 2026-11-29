@@ -1,14 +1,18 @@
 import QtQuick
 import qs
+import qs.kit
 
 // The sidebar: the app's name, Needs you and Today, the projects under their heading, and Done at the foot
-// (Status.sources). A click picks one; ⌃↑ ⌃↓ and 1–9 do it from the keys (shell.qml).
+// (Status.sources). A click picks one; ⌃↑ ⌃↓ and 1–9 do it from the keys (shell.qml). The + by PROJECTS makes a new
+// one, a right click on a project offers its menu (ListEdits: Rename, Delete).
 Rectangle {
     id: side
     required property var c
     property var sources: []
     property int current: 0
     signal picked(int index)
+    signal newList()
+    signal menu(int index, Item anchor)
 
     color: Qt.rgba(c.raised.r, c.raised.g, c.raised.b, 0.55)
 
@@ -47,7 +51,9 @@ Rectangle {
                 width: rows.width
                 // The projects' heading before the first list, and a gap before Done
                 Text {
+                    id: heading
                     visible: entry.modelData.kind === "list" && (entry.index === 0 || side.sources[entry.index - 1].kind !== "list")
+                    width: rows.width
                     height: visible ? 40 : 0
                     leftPadding: 14
                     verticalAlignment: Text.AlignBottom
@@ -55,6 +61,13 @@ Rectangle {
                     text: "PROJECTS"
                     font.family: side.c.font; font.pixelSize: 11; font.weight: Font.DemiBold; font.letterSpacing: 1.1
                     color: side.c.faint
+                    AppIconButton {
+                        anchors.right: parent.right; anchors.rightMargin: 4
+                        anchors.bottom: parent.bottom; anchors.bottomMargin: 2
+                        c: side.c; glyph: "plus"; glyphSize: 14
+                        tip: "New project"; keys: "N"; tipAlign: "right"
+                        onClicked: side.newList()
+                    }
                 }
                 Item { width: 1; height: entry.modelData.kind === "done" ? 18 : 0 }
                 Rectangle {
@@ -91,6 +104,11 @@ Rectangle {
                     }
                     HoverHandler { id: hover }
                     TapHandler { onTapped: side.picked(entry.index) }
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        enabled: entry.modelData.kind === "list"
+                        onTapped: side.menu(entry.index, parent)
+                    }
                 }
             }
         }

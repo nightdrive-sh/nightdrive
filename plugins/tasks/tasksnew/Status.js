@@ -75,18 +75,40 @@ function shown(view, tasks, states, today, dayLabel) {
     if (view.kind === "upcoming") return lateFirst(open.filter(t => t.due).sort(byDue)).map(t => Object.assign({}, t, {
         section: t.overdue ? "Overdue" : days(today, t.due.slice(0, 10)) < UPCOMING_DAYS ? dayLabel(t.due.slice(0, 10)) : "Later"
     }))
+    if (view.kind === "search") return found(tasks, view.query)
     const ids = {}
     for (const t of tasks) ids[t.id] = true
-    return open.filter(t => t.list_id === view.id && !(t.parent && ids[t.parent])).sort(byDue)
+    return open.filter(t => t.list_id === view.id && !(t.parent && ids[t.parent])).sort(inProject)
 }
 
-// A project's tasks: the soonest due first (an overdue one before them all), those without a due after, each group by
-// priority (high, normal, low), then number. Jari 29.11.: a due says what comes next better than an order kept by hand
+// A project's tasks: the soonest due first (an overdue one before them all), by priority (high, normal, low) on the
+// same due, then number. Jari 29.11.: a due says what comes next better than an order kept by hand. Those without a
+// due come after them in the user's own order (order.py: ⌥↑ ⌥↓ and a drag, Reorder.qml), as the old window's list
 const RANK = { high: 0, "": 1, normal: 1, low: 2 }
 function byDue(a, b) {
     if (!!a.due !== !!b.due) return a.due ? -1 : 1
     return (a.due && b.due ? a.due.localeCompare(b.due) : 0) || RANK[a.priority || ""] - RANK[b.priority || ""]
         || (a.number || 0) - (b.number || 0)
+}
+function inProject(a, b) {
+    if (!a.due && !b.due) return cmp(a.order, b.order) || (a.number || 0) - (b.number || 0)
+    return byDue(a, b)
+}
+
+// The search (/, ⌘F, `tasks search`): every word in the title or the note, as `tasks list --query` (cli.py) and
+// Claude's search find them, or a number (#42 or 42). Every project's, done ones too, under their project's name
+// (`section`), the open first and Done last
+function words(query) { return (query || "").toLowerCase().split(/\s+/).filter(w => w) }
+function matches(t, ws) {
+    const text = (t.title + "\n" + (t.note || "")).toLowerCase()
+    return ws.every(w => text.indexOf(w) >= 0 || (/^#?\d+$/.test(w) && t.number === parseInt(w.replace("#", ""))))
+}
+function found(tasks, query) {
+    const ws = words(query)
+    if (!ws.length) return []
+    const hit = tasks.filter(t => matches(t, ws)).map(t => Object.assign({}, t, { section: t.done ? "Done" : t.list }))
+    const open = hit.filter(t => !t.done).sort((a, b) => a.list.localeCompare(b.list) || byDue(a, b))
+    return open.concat(hit.filter(t => t.done).sort((a, b) => (b.completed || "").localeCompare(a.completed || "")))
 }
 
 // Late ones together at the top: a timed one from this morning sorts after today's all-day ones otherwise

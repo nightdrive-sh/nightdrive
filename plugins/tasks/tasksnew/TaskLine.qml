@@ -13,6 +13,8 @@ Item {
     property var inner: ({ total: 0, done: 0 })
     property bool selected: false
     property bool showList: false     // a view that mixes projects names the task's
+    property var mover: null          // Reorder: in a project, a row without a due is dragged to another place
+    property int row: -1              // its index in the list, for the mover
     signal opened()
     signal picked()
 
@@ -109,4 +111,19 @@ Item {
 
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: line.opened() }
+    // Up or down only, with the mouse or touchpad: a touch screen's drag scrolls the list. The list mustn't take the
+    // drag over once it has started (as the old window's rows)
+    DragHandler {
+        target: null
+        enabled: line.mover !== null && line.mover.movable(line.row)
+        xAxis.enabled: false
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        grabPermissions: PointerHandler.TakeOverForbidden
+        cursorShape: Qt.ClosedHandCursor
+        onActiveChanged: {
+            line.opacity = active ? 0.45 : 1
+            if (active) line.mover.start(line.row); else line.mover.end()
+        }
+        onCentroidChanged: if (active) line.mover.over(centroid.scenePosition)
+    }
 }

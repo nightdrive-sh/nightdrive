@@ -1,30 +1,84 @@
 import QtQuick
+import Quickshell
 import qs.kit
 
-// The changes to a task that aren't Claude's (#3874): its note, its due and priority (DuePanel), and Later, each
-// through lib/cli.py as Claude's tools and the `tasks` command change them, so the rules are in one place. Every one
-// answers with an Undo in the toast and leaves its snapshot for ⌘Z (the window's undoId).
+// The changes to a task that aren't Claude's (#3874): its title, note, checkboxes, due and priority (DuePanel), Later,
+// done, the trash and a new task, each through lib/cli.py as Claude's tools and the `tasks` command change them, so the
+// rules are in one place. Every one answers with an Undo in the toast and a step for ⌘Z (UndoSteps).
 QtObject {
     id: edits
-    required property var app           // the window: load(), undo(), undoId
+    required property var app           // the window: load(), open(), openId, openTask, view
     required property var cli
     required property var toast
+    required property var undos         // UndoSteps
+    required property var ask           // Ask: a title asked for
 
-    // cli.py's answer to a change: its snapshot for ⌘Z, the words in the toast, the tasks read again
-    function done(d, err, words) {
-        if (!d) { toast.show(err, { danger: true }); return false }
-        app.undoId = d.undo || ""
-        toast.show(words(d), { action: "Undo", run: app.undo })
-        app.load()
-        return true
+    function done(d, err, words) { return undos.took(d, err, words) }
+    function num(t) { return "#" + (t.number || "") }
+
+    function rename(t) {
+        if (!t) return
+        ask.open("Rename " + num(t), "", t.title, title =>
+            cli.run(["edit", "--json", "--title=" + title, t.id], (d, err) => done(d, err, () => "Renamed " + num(t))))
+    }
+
+    // Done, or open again (Done's rows)
+    function toggleDone(t) {
+        if (!t) return
+        cli.run([t.done ? "undone" : "done", "--json", t.id],
+                (d, err) => done(d, err, () => (t.done ? "Opened " : "Done: ") + num(t)))
+    }
+
+    function trash(t) {
+        if (!t) return
+        cli.run(["trash", "--json", t.id], (d, err) => {
+            if (d && app.openId === t.id) app.openId = ""
+            done(d, err, () => num(t) + " to the trash")
+        })
+    }
+
+    // A new task in a list (its id), or inside a task (parentId); neither: the list a task goes in when none is named
+    function add(parentId, listId, listName) {
+        const where = parentId ? "A task inside " + num(app.openTask) : listName ? "New task in " + listName : "New task"
+        ask.open(where, "", "", title =>
+            cli.run(["add", "--json"].concat(parentId ? ["--parent", parentId] : listId ? ["--list", listId] : [])
+                    .concat(["--", title]), (d, err) => done(d, err, r => "Added #" + r.number)))
+    }
+
+    function copyNumber(t) {
+        if (!t || !t.number) return
+        Quickshell.execDetached(["wl-copy", "--", num(t)])
+        toast.show("Copied " + num(t))
+    }
+    // c: the note as written (Markdown), as the old window's c and its copy button
+    function copyNote(t) {
+        if (!t) return
+        if (!t.note) { toast.show(num(t) + " has no note to copy"); return }
+        Quickshell.execDetached(["wl-copy", "--", t.note])
+        toast.show("Copied the note of " + num(t))
     }
 
     // The note, whole (Markdown as typed); then(ok) lets the editor close only once it is saved
     function saveNote(t, text, then) {
         cli.run(["edit", "--json", "--note-file", "-", t.id], (d, err) => {
-            const ok = done(d, err, () => "Saved the note of #" + (t.number || ""))
+            const ok = done(d, err, () => "Saved the note of " + num(t))
             if (then) then(ok)
         }, text)
+    }
+
+    // The K-th checkbox of the note, as Markdown.js counts them (list items, not inside code)
+    function toggleBox(t, k) {
+        let n = -1, code = false, ticked = false
+        const note = t.note.split("\n").map(l => {
+            if (/^\s*```/.test(l)) code = !code
+            if (code) return l
+            const m = l.match(/^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\](\s+.*)$/)
+            if (!m || ++n !== k) return l
+            ticked = m[2] === " "
+            return m[1] + (ticked ? "[x]" : "[ ]") + m[3]
+        }).join("\n")
+        cli.run(["edit", "--json", "--note-file", "-", t.id],
+                (d, err) => done(d, err, () => (ticked ? "Ticked a box in " : "Unticked a box in ") + num(t)), note)
     }
 
     // DuePanel's fields that were changed, as the old window's editor sent them (cli.py edit --stdin): day and time as
@@ -41,20 +95,20 @@ QtObject {
         if (!t) return
         const to = t.priority === "high" ? "normal" : "high"
         cli.run(["edit", "--json", "--priority", to, t.id],
-                (d, err) => done(d, err, () => "#" + (t.number || "") + (to === "high" ? " is high priority" : ": normal priority")))
+                (d, err) => done(d, err, () => num(t) + (to === "high" ? " is high priority" : ": normal priority")))
     }
 
     // Later, as the notification's (cli.py snooze): an hour from now, or tomorrow for a task due on a day; until: a
     // due as `tasks` reads it (tomorrow, mon, +1h)
     function later(t, until) {
         if (!t) return
-        if (t.done) { toast.show("#" + (t.number || "") + " is done."); return }
+        if (t.done) { toast.show(num(t) + " is done."); return }
         cli.run(["snooze", "--json"].concat(until ? ["--until", until] : []).concat([t.id]),
                 (d, err) => done(d, err, r => "#" + (r.number || "") + " later: " + r.due_label))
     }
 
     function clearDue(t) {
-        cli.run(["edit", "--json", "--no-due", t.id], (d, err) => done(d, err, () => "#" + (t.number || "") + ": no due"))
+        cli.run(["edit", "--json", "--no-due", t.id], (d, err) => done(d, err, () => num(t) + ": no due"))
     }
 
     // A day's heading in Upcoming, the region's way, as the old window's: Today, Tomorrow, "Fri 4.12." this week
