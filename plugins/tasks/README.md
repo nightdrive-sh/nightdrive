@@ -48,7 +48,8 @@ task's session, a line before it saying who wrote. Access asks the first time pe
 
 - Today has what is due today and what is late; Upcoming every task with a date, the next 7 days one by one, then Later; a project the same, with its tasks without a due last, under No due. Dues are written the way Settings › Region does (`Fri 6.11. 9:30`; `Fri 11/6 9:30 AM` in the US).
 - A narrow window hides the sidebar and puts the note and Claude's conversation on a switch.
-- A task due on a day without a time is notified at 9:00 that day. The notification is Nightdrive's default rule for `task.due`: `nightdrive rules mute default:task.due` turns it off, and a rule of your own can replace it (docs/signals.md).
+- A task due on a day without a time is notified at 9:00 that day; one made after 9:00 for that same day isn't, as its time had passed when it was made. The notification is Nightdrive's default rule for `task.due`: `nightdrive rules mute default:task.due` turns it off, and a rule of your own can replace it (docs/signals.md).
+- A task Claude adds (its tools, or the `tasks` command in a Claude session) shows a notification with Open, **Do task**, which starts Claude on it (or opens its page when it can't start yet, such as a list without a folder), and Undo. Yours show none. `nightdrive rules mute default:task.added` turns it off.
 - Ask Claude: "remind me to call the dentist tomorrow at 10", "what's due this week?", "move the bread to Saturday", "make a list for the trip". Every change Claude makes shows a notification with Undo. A code, PIN or password in a task reaches Claude hidden (`[code hidden]`), unless Access › Tasks › *Codes, card numbers and passwords* is on.
 
 ## In a terminal
@@ -63,7 +64,7 @@ Every command takes a task's number in place of its ID (`tasks show 42`). `tasks
 inside another (`tasks edit ID --parent ""` takes it out); `tasks edit ID --note-file FILE` (`-` for stdin) writes a
 long note, `--note-append TEXT` adds to its end. `--waiting WHY` (add or edit; `""` clears it, done too) says why a task
 waits for you: Claude's sessions set it, and it shows in Needs you. `tasks list --since 2026-11-29` gives the tasks done
-since then, `--note-chars N` cuts the notes. `tasks task 42` opens the window at a task. Claude's sessions: `tasks start ID` runs a turn (`--plan`: Create
+since then, `--note-chars N` cuts the notes. `tasks task 42` opens the window at a task. `tasks do 42` is a notification's Do task. Claude's sessions: `tasks start ID` runs a turn (`--plan`: Create
 plan), `tasks say ID TEXT` writes to it, `tasks stop ID` ends a turn, `tasks permit ID allow|deny` answers it (`--answer TEXT`
 once per question with choices), `tasks terminal ID` opens it in a terminal, `tasks thread ID` shows what was said and
 `tasks runs` what runs. `tasks run ID` and `tasks message ID TEXT` are Claude's `tasks_run` and `tasks_message` (`tasks

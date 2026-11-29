@@ -5,7 +5,7 @@ come gets a notification with Done and Later, once for each due time it has (Lat
     due.py check        notify what has come due since the last check (the timer's)
     due.py notice ID    one task's notification, waiting for its buttons (a process of its own)
 
-A task due on a day without a time comes at when.MORNING. Many at once (a computer that was off) come as one
+A task due on a day without a time comes at when.MORNING, unless it was made after that (made_too_late). Many at once (a computer that was off) come as one
 notification that opens the window, not a wall of them. Each notification waits in a unit of its own (spawn): the
 timer's service ends at once, and would take a child of its own with it.
 
@@ -51,6 +51,8 @@ def check():
         if not uid or at is None or cli.is_done(task):
             continue
         key = ics.as_text(at)
+        if made_too_late(task, at):
+            continue
         if when.due_at(at) <= now and seen.get(uid) != key:
             due.append((lst, task))
         if when.due_at(at) <= now:
@@ -69,6 +71,20 @@ def check():
     elif not on_bus:
         for task in due:
             spawn(["notice", task.get("UID")])
+
+
+def made_too_late(task, at):
+    """A task due on a day without a time, made after that day's MORNING (a new task in the window is due today): its
+    reminder is for a time ahead of it, not for the moment it was made, so it gets none (#3889). One with a time, or
+    made before its morning, comes as ever; Later moves it to a day ahead, which comes."""
+    if isinstance(at, datetime):
+        return False
+    made = task.time("CREATED")
+    if made is None:
+        return False
+    if not isinstance(made, datetime):
+        made = datetime.combine(made, datetime.min.time())
+    return made >= when.due_at(at)
 
 
 def many_body(due):

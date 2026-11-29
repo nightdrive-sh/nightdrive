@@ -102,5 +102,47 @@ class OnTheBus(unittest.TestCase):
         self.assertEqual(self.check(4, bus=False, muted=True)[1], ["many"])
 
 
+class Made:
+    def __init__(self, due_, created):
+        self.t = {"DUE": due_, "CREATED": created}
+
+    def time(self, k):
+        return self.t.get(k)
+
+
+class MadeTooLate(unittest.TestCase):
+    """A task due on a day without a time, made after that day's 9:00, gets no reminder at once (#3889): a new task in
+    the window is due today, and its notification came the moment it was made."""
+    day = due.datetime(2026, 11, 29).date()
+
+    def late(self, at, created):
+        return due.made_too_late(Made(at, created), at)
+
+    def test_made_after_its_morning(self):
+        self.assertTrue(self.late(self.day, due.datetime(2026, 11, 29, 23, 26)))
+
+    def test_made_before_its_morning(self):
+        self.assertFalse(self.late(self.day, due.datetime(2026, 11, 29, 8, 0)))
+        self.assertFalse(self.late(self.day, due.datetime(2026, 11, 28, 22, 0)))
+
+    def test_a_time_comes_as_ever(self):
+        # A time of its own was set on purpose, even one already past
+        self.assertFalse(self.late(due.datetime(2026, 11, 29, 10, 0), due.datetime(2026, 11, 29, 23, 0)))
+
+    def test_without_created(self):
+        self.assertFalse(self.late(self.day, None))
+
+    def test_check_skips_it(self):
+        task = Made(self.day, due.datetime(2026, 11, 29, 23, 26))
+        task.get = lambda k: {"UID": "u1", "SUMMARY": "New"}.get(k, "")
+        with mock.patch.object(due.store, "load", return_value=[({"name": "L"}, None, task)]), \
+                mock.patch.object(due.store, "write"), mock.patch.object(due, "read_seen", return_value={}), \
+                mock.patch.object(due.cli, "is_done", return_value=False), \
+                mock.patch.object(due.signal_emit, "send") as send, mock.patch.object(due, "spawn") as spawn:
+            due.check()
+        send.assert_not_called()
+        spawn.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

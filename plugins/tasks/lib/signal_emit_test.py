@@ -43,8 +43,8 @@ class Signals(unittest.TestCase):
         t = self.tasks("add", "--list", "Home", "--due", "2030-01-02 10:00", "Buy milk")
         s = self.signal()
         self.assertEqual((s["t"], s["kind"], s["src"], s["key"]), ("task.added", "event", "tasks", t["id"]))
-        self.assertEqual(s["data"], {"id": t["id"], "title": "Buy milk", "list": "Home", "due": "2030-01-02T10:00",
-                                     "by": "user"})
+        self.assertEqual(s["data"], {"id": t["id"], "number": t["number"], "title": "Buy milk", "list": "Home",
+                                     "due": "2030-01-02T10:00", "by": "user", "undo": t["undo"]})
         self.tasks("snooze", "--until", "2030-01-03 9:00", t["id"])
         self.assertEqual((self.signal()["t"]), "task.snoozed")
         self.tasks("done", t["id"], env={"NIGHTDRIVE_MCP": "1"})
@@ -52,6 +52,21 @@ class Signals(unittest.TestCase):
         self.assertEqual((s["t"], s["data"]["by"]), ("task.done", "claude"))
         self.tasks("trash", t["id"])
         self.assertEqual(self.signal()["t"], "task.trashed")
+
+    def test_who_added_it(self):
+        # A Claude Code session's own `tasks add` is Claude's (#3889); the window says user itself, even when it was
+        # started from such a session's shell and has its CLAUDECODE
+        for env, who in (({"CLAUDECODE": "1"}, "claude"), ({"NIGHTDRIVE_MCP": "1"}, "claude"),
+                         ({"CLAUDECODE": "1", "NIGHTDRIVE_TASKS_BY": "user"}, "user"), ({}, "user")):
+            self.tasks("add", "T", env=env)
+            self.assertEqual(self.signal()["data"]["by"], who, env)
+
+    def test_the_window_says_is_not_inherited(self):
+        # A Claude session the window's Do task starts must not take the window's "user" along
+        env = {**self.env, "NIGHTDRIVE_TASKS_BY": "user"}
+        out = subprocess.run([sys.executable, "-c", "import os, signal_emit; print(os.environ.get('NIGHTDRIVE_TASKS_BY'))"],
+                             cwd=str(HERE), env=env, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(out.strip(), "None")
 
     def test_moving_in_the_list_sends_nothing(self):
         t = self.tasks("add", "A")

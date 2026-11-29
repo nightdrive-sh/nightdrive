@@ -13,6 +13,9 @@ import uuid
 
 SRC = "tasks"
 FIELD_MAX = 300   # characters of a title in a signal: a fact, not the whole note
+# Who the window says it is (app/Cli.qml), taken out of the environment at once: a Claude session the window's Do task
+# starts (work.py, runs.py) must not inherit "user" for its own tasks_add and `tasks add`
+SAID = os.environ.pop("NIGHTDRIVE_TASKS_BY", "")
 
 
 def socket_path():
@@ -27,8 +30,13 @@ def socket_path():
 
 
 def by():
-    """Who made the change: Claude's tools run the command with NIGHTDRIVE_MCP set (config/mcp), else the user"""
-    return "claude" if os.environ.get("NIGHTDRIVE_MCP") else "user"
+    """Who made the change: Claude's tools run the command with NIGHTDRIVE_MCP set (config/mcp), and a Claude Code
+    session's own shell (its `tasks add`) has CLAUDECODE; else the user. The window says user itself
+    (NIGHTDRIVE_TASKS_BY, app/Cli.qml): one started from a Claude session's shell inherits its CLAUDECODE, and the
+    user's own changes there would read as Claude's (#3889)"""
+    if SAID in ("user", "claude"):
+        return SAID
+    return "claude" if os.environ.get("NIGHTDRIVE_MCP") or os.environ.get("CLAUDECODE") else "user"
 
 
 def send(topic, data, key=None):
@@ -50,16 +58,19 @@ def send(topic, data, key=None):
 
 
 def data_of(r, who=None):
-    """A task's signal data from its row (cli.row): {id, title, list, due, by}"""
-    d = {"id": r["id"], "title": (r["title"] or "")[:FIELD_MAX], "list": r["list"], "due": r["due"] or ""}
+    """A task's signal data from its row (cli.row): {id, number, title, list, due, by}. number names it to a person
+    and to `tasks task N` (task.added's notification opens it there, #3889)"""
+    d = {"id": r["id"], "number": r.get("number") or 0, "title": (r["title"] or "")[:FIELD_MAX], "list": r["list"],
+         "due": r["due"] or ""}
     if who:
         d["by"] = who
     return d
 
 
 def change(topic, r):
-    """A change made through cli.py; the id is the key, so a rule can follow one task"""
-    return send(topic, data_of(r, by()), key=r["id"])
+    """A change made through cli.py; the id is the key, so a rule can follow one task. undo is the change's own
+    (tasks restore UNDO): task.added's notification offers it, in place of the Undo Claude's tools showed (#3889)"""
+    return send(topic, {**data_of(r, by()), **({"undo": r["undo"]} if r.get("undo") else {})}, key=r["id"])
 
 
 def due(r, batch=1):

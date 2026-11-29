@@ -26,6 +26,9 @@ Item {
 
     Process {
         id: proc
+        // The window's changes are the user's (signal_emit.by), even when it was started from a Claude session's
+        // shell and has its CLAUDECODE (#3889)
+        environment: ({ NIGHTDRIVE_TASKS_BY: "user" })
         stdout: StdioCollector { id: out }
         stderr: StdioCollector { id: err }
         onStarted: if (cli.job && cli.job.input !== null) { write(cli.job.input); stdinEnabled = false }
