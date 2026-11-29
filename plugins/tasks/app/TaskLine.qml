@@ -3,8 +3,8 @@ import qs
 import "Status.js" as Status
 
 // A task in a list: a thick row with room around it. Its status mark (StatusMark), the title, the number after it
-// (a click copies it), when it's due, and under them Claude's last line or the note's first (Status.subline); a task
-// with tasks in it says how many are done; a high priority has a flag. A click opens its page.
+// (a click copies it), and under them when it's due, then Claude's last line or the note's first (Status.subline); a
+// task with tasks in it says how many are done; a high priority has a flag. A click opens its page.
 Item {
     id: line
     required property var c
@@ -20,6 +20,7 @@ Item {
 
     // Two lines when there is something to say under the title, else one: a list of bare titles stays light
     readonly property bool twoLines: Status.subline(task, st) !== "" || st.kind !== "" || showList || inner.total > 0
+                                     || !!task.due_label
     implicitHeight: twoLines ? 80 : 58
 
     Rectangle {
@@ -41,8 +42,8 @@ Item {
 
     Row {
         id: top
-        anchors.left: mark.right; anchors.leftMargin: 16
-        anchors.right: flag.visible ? flag.left : due.left; anchors.rightMargin: 16
+        anchors.left: mark.right; anchors.leftMargin: 12
+        anchors.right: flag.visible ? flag.left : parent.right; anchors.rightMargin: flag.visible ? 16 : 40
         y: 18
         spacing: 10
         // The title first, the number after it: the title is what a row is read by, and it elides before the
@@ -65,23 +66,15 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
         }
     }
-    // A high priority's flag, before the due (DuePanel, !)
+    // A high priority's flag at the row's end (DuePanel, !)
     Text {
         id: flag
         visible: line.task.priority === "high" && !line.task.done
-        anchors.right: due.left; anchors.rightMargin: due.text ? 8 : 0
+        anchors.right: parent.right; anchors.rightMargin: 40
         anchors.verticalCenter: top.verticalCenter
         text: Icons.g("flag")
         font.family: Icons.familyLight; font.pixelSize: 14
         color: line.c.accent
-    }
-    Text {
-        id: due
-        anchors.right: parent.right; anchors.rightMargin: 40
-        anchors.verticalCenter: top.verticalCenter
-        text: line.task.due_label || ""
-        font.family: line.c.font; font.pixelSize: 13
-        color: line.task.overdue ? line.c.danger : line.c.dim
     }
 
     Row {
@@ -89,6 +82,20 @@ Item {
         anchors.right: parent.right; anchors.rightMargin: 40
         anchors.top: top.bottom; anchors.topMargin: 9
         spacing: 10
+        // When it's due first, under the title (Jari, #3875): read with the title, not at the far end of a wide row
+        Text {
+            id: due
+            visible: text !== ""
+            text: line.task.due_label || ""
+            font.family: line.c.font; font.pixelSize: 13; font.weight: Font.Medium
+            color: line.task.overdue ? line.c.danger : line.c.dim
+        }
+        Text {
+            visible: due.visible && (what.visible || rest.text !== "")
+            text: "·"
+            font.family: line.c.font; font.pixelSize: 13
+            color: line.c.faint
+        }
         Text {
             id: what
             visible: text !== ""
@@ -100,7 +107,9 @@ Item {
                  : line.st.kind && line.st.kind !== "closed" ? line.c.primary : line.c.dim
         }
         Text {
-            width: parent.width - (what.visible ? what.width + parent.spacing : 0)
+            id: rest
+            width: Math.max(0, parent.width - (what.visible ? what.width + parent.spacing : 0)
+                                            - (due.visible ? due.width + 2 * parent.spacing + 6 : 0))
             text: Status.subline(line.task, line.st)
             elide: Text.ElideRight
             maximumLineCount: 1
