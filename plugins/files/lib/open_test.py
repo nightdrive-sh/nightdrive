@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The `files` command's opening (bin/files, #3427): every open is a new window on the workspace the user is on, never
-the one Files has open elsewhere brought forward. While Files runs: `files` asks its IPC for a new window home, `files
-DIR` for one on DIR, `files FILE` and `files show FILE` for one on FILE's folder with FILE picked, and nothing goes to
-the kit's focus (hyprctl). Not running: Quickshell starts (its first window is the new one), and a folder or file then
+the one Files has open elsewhere brought forward. While Files runs: `files` asks its IPC for a new window with no path
+(it opens in the sidebar's first folder, #3819), `files DIR` for one on DIR, `files FILE` and `files show FILE` for one
+on FILE's folder with FILE picked, and nothing goes to the kit's focus (hyprctl). Not running: Quickshell starts (its first window is the new one), and a folder or file then
 goes into that window. Runs bin/files against a fake qs, setsid and hyprctl that only log what they were asked."""
 import os, subprocess, tempfile, unittest
 from pathlib import Path
@@ -52,10 +52,11 @@ class FilesOpenTest(unittest.TestCase):
     def calls(self, lines):
         return [l.split(" call files ", 1)[1] for l in lines if " call files " in l]
 
-    def test_running_open_is_a_new_window_home(self):
+    def test_running_open_is_a_new_window_without_a_path(self):
+        # No path, not home: the window picks the sidebar's first folder itself (#3819)
         for args in ((), ("open",)):
             lines = self.run_files(*args)
-            self.assertEqual(self.calls(lines), [f"newWindow {self.home}"])
+            self.assertEqual(self.calls(lines), ["newWindow "])
             self.assertFalse([l for l in lines if l.startswith(("hyprctl", "setsid"))], lines)
 
     def test_running_folder_is_a_new_window_there(self):
