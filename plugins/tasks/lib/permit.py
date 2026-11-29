@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Allow and Deny for a task's turn (#3869): the MCP server a turn's Claude asks when its auto permission mode would
-ask the user (`--permission-prompt-tool mcp__tasksnew__ask`, turn.py). `permit.py SID`, started by Claude Code over
+ask the user (`--permission-prompt-tool mcp__tasks__ask`, turn.py). `permit.py SID`, started by Claude Code over
 stdio for the turn.
 
 The tool writes the question to Tasks' runs folder (SID.ask.json: what Claude wants to run) and waits for the answer
@@ -82,7 +82,7 @@ class Quiet(server.Server):
     def initialize(self, params):
         out = super().initialize(params)
         out.pop("instructions", None)
-        out["serverInfo"] = {"name": "tasksnew", "title": "Tasks", "version": server.version()}
+        out["serverInfo"] = {"name": "tasks", "title": "Tasks", "version": server.version()}
         return out
 
     METHODS = {**server.Server.METHODS, "initialize": initialize}

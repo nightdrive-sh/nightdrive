@@ -1,7 +1,7 @@
-# TasksNew: tasks that Claude works on
+# Tasks: tasks that Claude works on
 
-The working name of the new Tasks while it is built beside the old one. It reads and writes the same files
-(`~/.local/share/nightdrive/tasks`, the old window's lib), so both show the same tasks until TasksNew replaces it.
+The plan of the Tasks window (built as TasksNew beside the old window, which it replaced in #3872). It reads and writes
+the files the old one did (`~/.local/share/nightdrive/tasks`, lib/), so nothing moved when it took over.
 Later, the Nightdrive and Cold Start '74 projects move here from the Dashboard, so it has to carry their kind of work:
 tasks that Claude plans and does, in sessions you can see.
 
@@ -44,7 +44,7 @@ Kit-based, but a look of its own: the desktop's font (Inter suits it), light wei
   `--session-id`, the rest with `--resume`, in a transient systemd user unit, so it goes on when the window closes.
   Auto permission mode, as the terminal sessions; what it would still ask becomes Allow and Deny on the task's page
   (`lib/permit.py`, the turn's `--permission-prompt-tool`). Its state shows in the task's row and view.
-- **Sessions bar**: shows the runs open in TasksNew (`tasks runs --sessions`, which claude-sessions adds to the
+- **Sessions bar**: shows the runs run in Tasks (`tasks runs --sessions`, which claude-sessions adds to the
   terminals' sessions), and a click opens the task, not a terminal.
 
 ## Sessions talking to each other

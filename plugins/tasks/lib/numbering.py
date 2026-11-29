@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A task's number (TasksNew, tasksnew/PLAN.md): #N, how the user and Claude refer to a task, in commits too.
+"""A task's number (app/PLAN.md): #N, how the user and Claude refer to a task, in commits too.
 
 It is X-NIGHTDRIVE-NUMBER in the VTODO. The next one is the highest number known + 1, counting the trash, so a
 trashed task's number isn't given again while its file is kept. A task imported from the Dashboard keeps the

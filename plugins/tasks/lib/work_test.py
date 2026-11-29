@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TasksNew's data (tasksnew/PLAN.md): `python3 plugins/tasks/lib/work_test.py`. A task gets a number and is found by
+"""Tasks' data (app/PLAN.md): `python3 plugins/tasks/lib/work_test.py`. A task gets a number and is found by
 it, goes inside another, the Dashboard's tasks come in with their numbers once, a project has a folder, and Do task
 runs a turn of the session it records inside Tasks (runs.py, turn.py), in that folder, with a fake Claude."""
 

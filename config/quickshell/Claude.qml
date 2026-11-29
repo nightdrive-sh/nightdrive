@@ -267,9 +267,9 @@ Singleton {
     }
 
     function focus(s) {
-        // A Tasks run opens its task in Tasks (tasksnew while it is built beside the old window, tasks after)
+        // A Tasks run has no window: it opens its task in Tasks
         if (s.task) {
-            Quickshell.execDetached(["sh", "-c", 'command -v tasksnew >/dev/null && exec tasksnew task "$1"; exec tasks task "$1"', "sh", String(s.task)])
+            Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/tasks", "task", String(s.task)])
             return
         }
         Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.focus({ window = "address:0x' + s.address + '" })'])

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TasksNew's commands in cli.py's parser (tasksnew/PLAN.md): a task whole, its session started or written to, its
+"""Tasks' commands in cli.py's parser (app/PLAN.md): a task whole, its session started or written to, its
 conversation, a project's folder, and the test import from the Dashboard.
 
     cli.py show [--json] ID                  the task, its note whole, and the tasks inside it

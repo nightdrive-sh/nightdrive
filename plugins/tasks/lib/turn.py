@@ -55,10 +55,10 @@ def argv(spec, prompt, resume):
     # anything). What auto would still ask goes to permit.py: Allow and Deny on the task's page
     mode = (spec.get("env") or {}).get("NIGHTDRIVE_TASKS_PERMISSION_MODE") or MODE
     a += ["--permission-mode", "plan" if spec["mode"] == "plan" else mode]
-    permit = {"mcpServers": {"tasksnew": {"command": sys.executable, "args": [str(PERMIT), spec["sid"]],
+    permit = {"mcpServers": {"tasks": {"command": sys.executable, "args": [str(PERMIT), spec["sid"]],
                                           "env": {"NIGHTDRIVE_RUNS": str(RUNS)}}}}
     a += ["--mcp-config", json.dumps(permit), "--permission-prompts", "host",
-          "--permission-prompt-tool", "mcp__tasksnew__ask"]
+          "--permission-prompt-tool", "mcp__tasks__ask"]
     return a + ["--", prompt]
 
 

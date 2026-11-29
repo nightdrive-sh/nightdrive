@@ -1,6 +1,7 @@
 #!/bin/bash
 # tasks: Nightdrive Tasks, the tasks kept as VTODO files on this computer (plugins/tasks, README.md): the window, the
-# commands Claude's tools run (mcp.json), and the notifications of tasks that come due.
+# commands Claude's tools run (mcp.json), the Claude sessions that work on tasks inside it (lib/runs.py), and the
+# notifications of tasks that come due.
 set -u
 
 APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
@@ -48,8 +49,9 @@ usage() {
 Usage: tasks [command]
 
   (none), open   open Tasks, or bring it forward if it is open
-  new [LIST]     open Tasks with a new task in LIST (its name; the list it shows, or the one used last, without one)
-  search [WORDS] open Tasks with the search over every list (WORDS in a task's title or note)
+  task N         open Tasks at task #N (the sessions bar's click on a run)
+  new [LIST]     open Tasks with a new task, in that list when one is named
+  search [WORDS] open Tasks with the search over every list (words in a title or note, or #N)
   lists          the lists and how many open tasks each has (--json)
   when WHEN      how a due reads ("fri 930": Fri 6 Nov 09:30)
   list           the open tasks (--json; --list NAME; --view today|upcoming|done|all; --query TEXT)
@@ -72,7 +74,7 @@ Usage: tasks [command]
   runs           the sessions run inside Tasks (--sessions: as the sessions bar's rows)
   thread ID      the task's session's conversation
   folder LIST [PATH]   where Claude works on a list's tasks, on this computer
-  import-dashboard FILE   a Dashboard todo_list JSON as a list of its own (--list NAME; to try TasksNew)
+  import-dashboard FILE   a Dashboard todo_list JSON as a list of its own (--list NAME)
   list-new NAME          a new list
   list-rename LIST NAME  give a list another name (LIST: its name or id)
   list-remove LIST       remove a list (--with-tasks: its tasks go to the trash with it, else one with tasks stays)
@@ -88,6 +90,7 @@ USAGE
 }
 
 case ${1:-open} in
+  task)       [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }; open_ready; ipc open "${2#\#}" ;;
   new)        open_ready; ipc newTask "${2:-}" ;;
   search)     open_ready; shift; ipc search "$*" ;;
   lists|list|when|show|thread|runs) cli "$@" ;;

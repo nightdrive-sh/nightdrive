@@ -13,7 +13,7 @@
     cli.py move [--json] (--to up|down|top|bottom | --before ID | --after ID) ID      the list's order (order.py)
     cli.py list-new [--json] NAME   cli.py list-rename [--json] LIST NAME
     cli.py list-remove [--json] [--with-tasks] LIST       (lists.py)
-    cli.py show | start | say | thread | folder | import-dashboard     TasksNew's (work_cli.py)
+    cli.py show | start | say | thread | folder | import-dashboard     Tasks' (work_cli.py)
 
 A task is named by its UID (or the start of one) or by its number (#42 or 42, numbering.py). add and edit take
 --parent ID: the task it goes in (work.py); edit --note-file FILE (- for stdin) takes a long note, a plan.

@@ -71,7 +71,7 @@ class Signals(unittest.TestCase):
         self.assertNotIn("by", s["data"])
 
     def test_a_test_window_sends_nothing(self):
-        # TasksNew's test window on a tasks dir of its own has the desktop's XDG_RUNTIME_DIR, but its tasks aren't real
+        # Tasks' test window on a tasks dir of its own has the desktop's XDG_RUNTIME_DIR, but its tasks aren't real
         self.tasks("add", "Imported", env={"NIGHTDRIVE_TASKS_NO_SIGNALS": "1"})
         self.bus.settimeout(0.2)
         with self.assertRaises(socket.timeout):

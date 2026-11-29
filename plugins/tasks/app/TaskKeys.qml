@@ -1,6 +1,6 @@
 import QtQuick
 
-// TasksNew's keys, as Files has them (plugins/files/app/FileKeys.qml): yazi's letters and the desktop's ⌘ keys side by
+// Tasks's keys, as Files has them (plugins/files/app/FileKeys.qml): yazi's letters and the desktop's ⌘ keys side by
 // side, so the same fingers work in both apps. g starts a pair (gg: the first task). press(e) does what e asks and
 // answers whether it was one of these; the window passes on the rest. In the sidebar (Tab) the moving keys pick its
 // views and change the projects (ListEdits); on a task's page the keys act on that task, and m puts them in the field

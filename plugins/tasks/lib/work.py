@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A task Claude works on (TasksNew, tasksnew/PLAN.md): the task a task is in, its Claude Code session, the folder
+"""A task Claude works on (app/PLAN.md): the task a task is in, its Claude Code session, the folder
 of its project (list), and the session started, continued or written to from the window.
 
 - **In a task:** RELATED-TO;RELTYPE=PARENT, the standard way, which other apps read too. One level for now.

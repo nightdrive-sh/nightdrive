@@ -1,7 +1,7 @@
 import QtQuick
 import qs
 
-// TasksNew's look (PLAN.md › The window): the desktop's theme colours as the kit's AppLook has them, the desktop's
+// Tasks's look (PLAN.md › The window): the desktop's theme colours as the kit's AppLook has them, the desktop's
 // font, and more room. It has AppLook's names, so the kit's parts and Markdown.js take it as their `c`.
 QtObject {
     // Nightdrive's own monospace, for numbers and code: the theme has one font, which may be a proportional one (Inter)

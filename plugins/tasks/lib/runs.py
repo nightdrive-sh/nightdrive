@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A task's Claude session run inside Tasks, without a terminal (TasksNew, #3869; Jari 29.11.: turn by turn, as Ask
+"""A task's Claude session run inside Tasks, without a terminal (#3869; Jari 29.11.: turn by turn, as Ask
 Claude). Each turn is `claude -p --output-format stream-json`, the first with --session-id and the rest with --resume,
 in a transient systemd user unit (turn.py), so it goes on when the window or Quickshell closes. Without a user manager
 (the sandbox) the turn runs under setsid instead.

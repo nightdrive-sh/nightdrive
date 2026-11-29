@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""The Dashboard's tasks, imported to try TasksNew with real work (tasksnew/PLAN.md › The test import). The input is
+"""The Dashboard's tasks, imported to try Tasks with real work (app/PLAN.md › The test import). The input is
 the JSON the Dashboard's todo_list gives ({"tasks": [...]}): the compact rows (id, title, status, deadline, parent),
 or whole tasks (description, items, stage_note too), or both mixed. Nothing goes back to the Dashboard.
 
 - Each task keeps its Dashboard number (numbering.py), so "#3743" means the same task in both. A number already in
   Tasks is skipped, so the same file can be imported again after a fuller one, or after a first try.
 - Items (the Dashboard's steps in a task) become checkboxes at the end of the note, which the window ticks.
-- A link to another task ([#3174](task:3174)) becomes plain #3174, which TasksNew shows as a number.
+- A link to another task ([#3174](task:3174)) becomes plain #3174, which Tasks shows as a number.
 - A parent becomes RELATED-TO (work.py), once every task of the file has its UID.
 - Everything goes into one list ("Dashboard" by default), so `tasks list-remove Dashboard --with-tasks` takes it away.
 """

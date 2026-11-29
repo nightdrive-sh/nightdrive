@@ -34,7 +34,7 @@ Item {
             cli.job = null
             let d = null
             if (code === 0) try { d = JSON.parse(out.text) } catch (e) {}
-            done.then(d, code === 0 ? "" : (err.text.trim().split("\n").pop() || "That didn't work: tasksnew log says why."))
+            done.then(d, code === 0 ? "" : (err.text.trim().split("\n").pop() || "That didn't work: tasks log says why."))
             cli.next()
         }
     }

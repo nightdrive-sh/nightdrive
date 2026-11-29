@@ -1,7 +1,7 @@
 import QtQuick
 import qs
 
-// A button of TasksNew: a glyph and a word in a soft pill. strong: filled with the theme colour (Do task), the one
+// A button of Tasks: a glyph and a word in a soft pill. strong: filled with the theme colour (Do task), the one
 // the page leads to; quiet: no ground until the pointer is on it (Back, Done).
 Rectangle {
     id: b

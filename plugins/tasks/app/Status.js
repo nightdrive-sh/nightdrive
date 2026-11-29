@@ -1,6 +1,6 @@
 .pragma library
 
-// What TasksNew shows of a task's Claude session, and which tasks a view has. Pure functions over cli.py's rows
+// What Tasks shows of a task's Claude session, and which tasks a view has. Pure functions over cli.py's rows
 // (list --json: number, parent, session, last), its runs (runs --json: the turns run inside Tasks, runs.py) and
 // claude-sessions' (id, status, waitingFor, last, address: a terminal that shows the session).
 

@@ -81,8 +81,9 @@ narrower, the sidebar steps aside; narrower still, the list and the message take
   .json, saved only when you say so
 - **[Calendar](plugins/calendar/README.md)**: your iCloud, Google and CalDAV calendars by month, week, day or agenda,
   with reminders as notifications, invitations from Mail and repeating events; the Launcher finds what's coming
-- **[Tasks](plugins/tasks/README.md)**: new, and simple for now. Its window shows your tasks (a notification when one
-  comes due), and you add and change them with its command or by asking Claude ([Claude and your desktop](docs/claude.md))
+- **[Tasks](plugins/tasks/README.md)**: your tasks and the work Claude does on them: Create plan and Do task run a Claude
+  session inside the window, its conversation on the task's page. Today, Upcoming, your projects, and a notification when
+  one comes due; Claude adds and changes them too ([Claude and your desktop](docs/claude.md))
 - **[Games](plugins/games/README.md)**: your games with their covers, Steam's too; the controller's Xbox button opens it,
   and the d-pad and A play one
 

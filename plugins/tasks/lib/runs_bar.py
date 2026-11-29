@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""TasksNew's runs for the sessions bar (#3869): `tasks runs --sessions --json`, in the shape of claude-sessions'
+"""Tasks' runs for the sessions bar (#3869): `tasks runs --sessions --json`, in the shape of claude-sessions'
 rows (config/topbar/scripts/claude-sessions), which adds them to the sessions it finds by their terminal windows. A
-run has no window: its address is empty and `task` is its task's number, so the bar opens the task in TasksNew
+run has no window: its address is empty and `task` is its task's number, so the bar opens the task in Tasks
 instead of focusing a window (Claude.qml).
 
 Listed: a turn running (busy, or waiting when it asks Allow or Deny), and a turn that ended in the last RECENT hours
