@@ -336,8 +336,10 @@ Singleton {
                 // The app's icon; the notification's own picture (an avatar, a cover) goes to the right, and so does
                 // a device icon (blueman's headphones). Any other app_icon is the app's own icon again: shown once.
                 // A Lucide glyph asked for by name (lucide:<name>) wins over an icon named like the app ("Battery")
-                icon: own.startsWith("lucide:") ? own : appIcon || own,
-                image: (n.image && !named ? n.image : "") || (appIcon && s.ownIconNames.indexOf(n.appIcon || named) >= 0 ? own : ""),
+                // Claude is always Lucide's bot, never its vendor logo: not a file a sender passes, nor a "claude" icon
+                // an installed app (Claude Desktop) or icon theme brings (#3888)
+                icon: lower === "claude" ? "lucide:bot" : own.startsWith("lucide:") ? own : appIcon || own,
+                image: lower === "claude" ? "" : (n.image && !named ? n.image : "") || (appIcon && s.ownIconNames.indexOf(n.appIcon || named) >= 0 ? own : ""),
                 // A picture to show under the text, not as a square (screenshots: hypr/scripts/screenshot; a photo
                 // Ferry received: the standard transfer.complete)
                 preview: !!n.image && !named && (hints.category === "x-nightdrive.preview" || hints.category === "transfer.complete"),

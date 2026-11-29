@@ -143,7 +143,6 @@ fi
 # (Ghostty's single instance) escapes the exec rule: the window is moved there then, silently. The same icon as
 # claude-notify's, and its stack (x-nightdrive-group sessions, quickshell/Notifs.qml).
 icon=lucide:bot
-for f in "$HOME"/.config/nightdrive/agent-icon.{svg,png}; do [[ -f $f ]] && { icon=$f; break; }; done
 prompt=$*; prompt=${prompt%%$'\n'*}; (( ${#prompt} > 120 )) && prompt="${prompt:0:120}…"
 project=${dir/#$HOME/\~}
 export BG_CLASS BG_WAIT before icon ws asked
