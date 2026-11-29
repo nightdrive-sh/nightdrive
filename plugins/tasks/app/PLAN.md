@@ -1,6 +1,6 @@
 # Tasks: tasks that Claude works on
 
-The plan of the Tasks window (built as TasksNew beside the old window, which it replaced in #3872). It reads and writes
+The plan of the Tasks window (built beside the old one, which it replaced in #3872). It reads and writes
 the files the old one did (`~/.local/share/nightdrive/tasks`, lib/), so nothing moved when it took over.
 Later, the Nightdrive and Cold Start '74 projects move here from the Dashboard, so it has to carry their kind of work:
 tasks that Claude plans and does, in sessions you can see.
@@ -83,12 +83,12 @@ attachments, people and sharing (the Lab projects are yours only), runs on anoth
 ## Steps
 
 1. **Prototype** (this branch): the data (number, parent, session, folder), a test import from the Dashboard, the
-   TasksNew window (`tasksnew`), and Create plan and Do task opening sessions, with the conversation in the view.
+   new window (`tasks`), and Create plan and Do task opening sessions, with the conversation in the view.
 2. Tools for Claude (`tasks_get`, `tasks_message`, `tasks_run`, `--parent`), the PM's prompt, and the reply field
    typing into a running session.
 3. Hub: numbers kept unique across computers (a number taken on two computers before they synced: the newer task
    gets the next free one, and its note says it was renumbered). Also a short copy of the conversation for other computers and Companion.
-4. Moving over: Nightdrive and Cold Start '74 from the Dashboard, then TasksNew becomes Tasks.
+4. Moving over: Nightdrive and Cold Start '74 from the Dashboard, then the new window becomes Tasks.
 
 ## The test import
 

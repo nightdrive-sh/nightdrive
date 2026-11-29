@@ -12,7 +12,7 @@
 # --resume ID: goes on with that conversation instead (claude --resume), PROMPT its next one; give its --dir and
 # --account, where Claude Code finds it (schedule's message to a closed session, schedule_claude.py).
 # --session-id ID: a new conversation with that id (claude --session-id), so whoever started it knows its transcript
-# before it is written (TasksNew's task, plugins/tasks/lib/work.py). --plan: in plan mode (claude --permission-mode
+# before it is written (a Tasks task, plugins/tasks/lib/work.py). --plan: in plan mode (claude --permission-mode
 # plan), Claude looking and asking before it changes anything. --task N: the session works on task #N of Tasks
 # (NIGHTDRIVE_TASK in its environment, for Claude's tools and the sessions bar).
 # --account NAME: on that Claude Code account (topbar/scripts/claude-accounts; the Claude menu's New session · NAME).
