@@ -7,6 +7,7 @@ conversation, a project's folder, and the test import from the Dashboard.
     cli.py say [--json] [--address A] ID TEXT    to its session: the next turn (kept while one runs), or typed into
                                              the terminal that shows it (A)
     cli.py stop [--json] ID                  ends the turn running
+    cli.py permit [--json] ID allow|deny     answers what the turn waits to be allowed
     cli.py terminal [--json] ID              its session in a terminal of its own
     cli.py runs [--json]                     the sessions run inside Tasks: running, queued, how the last turn ended
     cli.py thread [--json] ID                its session's conversation
@@ -61,6 +62,11 @@ def cmd_stop(a):
     return out if a.json else f"#{out['number']}: stopped."
 
 
+def cmd_permit(a):
+    out = work.permit(a.id, a.answer == "allow")
+    return out if a.json else f"#{out['number']}: {out['tool']} " + ("allowed." if out["allowed"] else "denied.")
+
+
 def cmd_terminal(a):
     out = work.terminal(a.id)
     return out if a.json else f"#{out['number']}: in a terminal, in {out['dir']}"
@@ -105,6 +111,9 @@ def add_commands(command):
     c.add_argument("id")
     c.add_argument("text", nargs="+")
     command("stop", cmd_stop).add_argument("id")
+    c = command("permit", cmd_permit)
+    c.add_argument("id")
+    c.add_argument("answer", choices=["allow", "deny"])
     command("terminal", cmd_terminal).add_argument("id")
     command("runs", cmd_runs)
     command("thread", cmd_thread).add_argument("id")

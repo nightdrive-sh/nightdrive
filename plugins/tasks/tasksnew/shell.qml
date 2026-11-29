@@ -190,6 +190,15 @@ ShellRoot {
             cli.run(["terminal", "--json", t.id], (d, err) => d ? toast.show("#" + d.number + " in a terminal") : toast.show(err, { danger: true }))
         }
         function focusMessage() { taskPage.focusMessage() }
+        function permit(allow) {
+            const t = openTask
+            if (!t) return
+            cli.run(["permit", "--json", t.id, allow ? "allow" : "deny"], (d, err) => {
+                if (!d) { toast.show(err, { danger: true }); return }
+                toast.show((allow ? "Allowed: " : "Denied: ") + d.tool)
+                readRuns.running = true
+            })
+        }
         function keysBack() { keyRoot.forceActiveFocus() }
         TaskKeys { id: taskKeys; app: win }
         // The K-th checkbox of the note, as Markdown.js counts them (list items, not inside code)
@@ -315,6 +324,7 @@ ShellRoot {
                 onPlan: win.start("plan")
                 onWork: win.start("do")
                 onTerminal: win.terminal(win.openTask)
+                onPermit: allow => win.permit(allow)
                 onToggleDone: win.toggleDone()
                 onToggleBox: k => win.toggleBox(k)
                 onOpenNumber: n => win.openNumber(n)

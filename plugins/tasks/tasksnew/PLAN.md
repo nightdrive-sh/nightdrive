@@ -43,7 +43,7 @@ Kit-based, but a look of its own: the desktop's font (Inter suits it), light wei
   does (`lib/runs.py`, `lib/turn.py`): each turn is `claude -p --output-format stream-json`, the first with
   `--session-id`, the rest with `--resume`, in a transient systemd user unit, so it goes on when the window closes.
   Auto permission mode, as the terminal sessions; what it would still ask becomes Allow and Deny on the task's page
-  (next). Its state shows in the task's row and view.
+  (`lib/permit.py`, the turn's `--permission-prompt-tool`). Its state shows in the task's row and view.
 - **Sessions bar** (next): shows the runs open in TasksNew, and a click opens the task, not a terminal.
 
 ## Sessions talking to each other

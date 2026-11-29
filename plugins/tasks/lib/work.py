@@ -39,14 +39,15 @@ NOTE_CHARS = 6000   # of the note in the first prompt: a longer one is read with
 DO = """Do task #{n}: {title}
 
 {note}
-This is task #{n} of Nightdrive Tasks (`tasks show {n}` gives it again, with the tasks inside it). Commit the way this
-project does, with (#{n}) at the end of the message. When it is done, end your reply with a line starting with ✅;
-I mark the task done."""
+This is task #{n} of Nightdrive Tasks (`tasks show {n}` gives it again, with the tasks inside it), kept there and
+nowhere else: don't look for its number in another tracker or log it there. Commit the way this project does, with
+(#{n}) at the end of the message. When it is done, end your reply with a line starting with ✅; I mark the task done."""
 
 PLAN = """Plan task #{n} with me: {title}
 
 {note}
-This is task #{n} of Nightdrive Tasks (`tasks show {n}`). Change nothing yet: look into it, then ask me what you
+This is task #{n} of Nightdrive Tasks (`tasks show {n}`), kept there and nowhere else: don't look for its number in
+another tracker or log it there. Change nothing yet: look into it, then ask me what you
 need to know, one question at a time. When I approve the plan, write it as the task's note
 (`tasks edit {n} --note-file FILE`). If the work is big, split it into tasks inside this one
 (`tasks add --parent {n} --note "what done looks like" TITLE`), each one a piece a session can finish."""
@@ -219,6 +220,16 @@ def last_mode(sid):
         return json.loads(runs.files(sid)["spec"].read_text(encoding="utf-8")).get("mode", "do")
     except (OSError, ValueError):
         return "do"
+
+
+def permit(ref, allow):
+    """Allow or Deny what the task's turn waits for (permit.py's question)"""
+    _, _, task = store.find(ref)
+    sid = task.get(SESSION)
+    if not sid:
+        raise ValueError(f"#{numbering.number(task)} has no session.")
+    ask = runs.answer(sid, allow)
+    return {"number": numbering.number(task), "tool": ask["tool"], "allowed": allow}
 
 
 def stop(ref):

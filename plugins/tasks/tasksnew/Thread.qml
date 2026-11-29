@@ -13,6 +13,8 @@ Rectangle {
     property bool hasSession: false
     signal send(string text)
     signal leave()                    // Esc in the field
+    property var ask: null            // what the turn waits to be allowed (PermitCard)
+    signal answered(bool allow)
     function focusField() { field.forceActiveFocus() }
 
     radius: 14
@@ -32,7 +34,7 @@ Rectangle {
         id: list
         anchors.top: head.bottom; anchors.topMargin: 12
         anchors.left: parent.left; anchors.right: parent.right
-        anchors.bottom: box.top; anchors.bottomMargin: 12
+        anchors.bottom: permit.top; anchors.bottomMargin: 12
         anchors.leftMargin: 22; anchors.rightMargin: 22
         clip: true
         spacing: 14
@@ -105,6 +107,14 @@ Rectangle {
         color: thread.c.faint
     }
 
+    PermitCard {
+        id: permit
+        c: thread.c
+        ask: thread.ask
+        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: box.top
+        anchors.leftMargin: 14; anchors.rightMargin: 14; anchors.bottomMargin: visible ? 10 : 0
+        onAnswered: allow => thread.answered(allow)
+    }
     Rectangle {
         id: box
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom

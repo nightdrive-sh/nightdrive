@@ -10,6 +10,8 @@ Per session, in Tasks' state folder (runs/):
                and after it ({"type": "nightdrive_end", "status": done|error|cancelled})
 - SID.pid      turn.py's pid while a turn runs
 - SID.queue    what was written while a turn ran, one JSON string a line: the next turn's prompt
+- SID.ask.json what Claude wants to run and its auto mode would ask about (permit.py), until the window answers
+               in SID.answer.json (answer())
 The conversation itself is read from Claude Code's transcript, as before (work.thread).
 """
 
@@ -31,13 +33,12 @@ RUNS = store.STATE / "runs"
 CLAUDE = Path(os.environ.get("NIGHTDRIVE_CLAUDE") or Path.home() / ".local/bin/claude")
 # What a turn needs of the caller's environment: a systemd unit starts with the user manager's, not the window's
 PASS = ("NIGHTDRIVE_TASKS_DIR", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "NIGHTDRIVE_TASKS_NO_SIGNALS", "NIGHTDRIVE_CLAUDE",
-        "PATH", "CLAUDE_CONFIG_DIR")
+        "PATH", "CLAUDE_CONFIG_DIR", "NIGHTDRIVE_TASKS_PERMISSION_MODE")
 
 
 def files(sid):
-    base = RUNS / sid
-    return {k: base.with_suffix(s) for k, s in (("spec", ".json"), ("events", ".jsonl"), ("pid", ".pid"),
-                                               ("queue", ".queue"))}
+    return {k: RUNS / f"{sid}{s}" for k, s in (("spec", ".json"), ("events", ".jsonl"), ("pid", ".pid"),
+                                             ("queue", ".queue"), ("ask", ".ask.json"), ("answer", ".answer.json"))}
 
 
 def unit(sid):
@@ -104,6 +105,27 @@ def stop(sid):
         os.kill(pid, signal.SIGTERM)
 
 
+def asking(sid):
+    """What Claude waits to be allowed: {id, tool, input, at}, or None. Only while its turn runs: a stopped one's
+    question is no longer anyone's"""
+    try:
+        ask = json.loads(files(sid)["ask"].read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return ask if running(sid) else None
+
+
+def answer(sid, allow):
+    ask = asking(sid)
+    if not ask:
+        raise ValueError("Claude isn't asking anything now.")
+    path = files(sid)["answer"]
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"id": ask["id"], "answer": "allow" if allow else "deny"}), encoding="utf-8")
+    os.replace(tmp, path)
+    return ask
+
+
 def events(sid):
     try:
         lines = files(sid)["events"].read_text(encoding="utf-8").splitlines()
@@ -131,11 +153,11 @@ def state(sid):
     except OSError:
         queued = 0
     return {"running": running(sid), "queued": queued, "status": last.get("status", ""),
-            "message": last.get("message", ""), "at": last.get("at", 0)}
+            "message": last.get("message", ""), "at": last.get("at", 0), "ask": asking(sid)}
 
 
 def every():
     """Each session that has run inside Tasks: {sid: state}"""
     if not RUNS.is_dir():
         return {}
-    return {p.stem: state(p.stem) for p in RUNS.glob("*.json")}
+    return {p.stem: state(p.stem) for p in RUNS.glob("*.json") if "." not in p.stem}   # SID.json, not SID.ask.json

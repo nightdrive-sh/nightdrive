@@ -20,6 +20,7 @@ Item {
     signal plan()
     signal work()          // Do task, Continue, Go to session or Stop, by the state
     signal terminal()      // the session in a terminal of its own
+    signal permit(bool allow)   // Allow or Deny what the turn waits for
     signal toggleDone()
     signal toggleBox(int k)
     signal openNumber(int n)
@@ -182,5 +183,7 @@ Item {
         height: parent.height - y - 24
         onSend: text => page.send(text)
         onLeave: page.leaveField()
+        ask: page.st.ask || null
+        onAnswered: allow => page.permit(allow)
     }
 }

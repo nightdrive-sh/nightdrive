@@ -153,6 +153,36 @@ time.sleep(float(os.environ.get("FAKE_SLEEP", "0")))
         self.assertEqual(r["status"], "cancelled")
         self.assertIn("no turn running", self.tasks("stop", "1", ok=False).stderr)
 
+    def test_allow_and_deny_from_the_page(self):
+        # permit.py as Claude Code runs it for a turn: it asks, the window answers with `permit`, Claude hears it
+        self.project()
+        log = self.fake_claude()
+        self.env["FAKE_SLEEP"] = "8"                       # a turn running, as a question only lives in one
+        sid = self.tasks("start", "--json", "1")["session"]
+        self.calls(log, 1)
+        runs = Path(self.env["XDG_STATE_HOME"]) / "nightdrive/tasks/runs"
+        mcp = subprocess.Popen([sys.executable, str(HERE / "permit.py"), sid], stdin=subprocess.PIPE,
+                               stdout=subprocess.PIPE, text=True, env={**self.env, "NIGHTDRIVE_RUNS": str(runs)})
+        def rpc(mid, method, params):
+            mcp.stdin.write(json.dumps({"jsonrpc": "2.0", "id": mid, "method": method, "params": params}) + "\n")
+            mcp.stdin.flush()
+        rpc(1, "initialize", {"protocolVersion": "2025-06-18"})
+        self.assertNotIn("instructions", json.loads(mcp.stdout.readline())["result"])
+        for mid, answer in ((2, "allow"), (3, "deny")):
+            rpc(mid, "tools/call", {"name": "ask", "arguments": {"tool_name": "Bash", "input": {"command": "rm x"}}})
+            ask = self.until(lambda: self.tasks("runs", "--json")[sid]["ask"])
+            self.assertEqual((ask["tool"], ask["input"]), ("Bash", {"command": "rm x"}))
+            self.tasks("permit", "1", answer)
+            verdict = json.loads(json.loads(mcp.stdout.readline())["result"]["content"][0]["text"])
+            self.assertEqual(verdict["behavior"], answer)
+            if answer == "allow":
+                self.assertEqual(verdict["updatedInput"], {"command": "rm x"})
+        self.assertIsNone(self.tasks("runs", "--json")[sid]["ask"])
+        self.assertIn("isn't asking", self.tasks("permit", "1", "allow", ok=False).stderr)
+        mcp.stdin.close()
+        mcp.wait(timeout=10)
+        self.tasks("stop", "1")
+
     def test_thread_from_the_transcript(self):
         self.tasks("add", "--", "Talk")
         sid = "0b0b0b0b-1111-2222-3333-444444444444"
