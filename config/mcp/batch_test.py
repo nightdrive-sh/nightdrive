@@ -150,6 +150,37 @@ class Batches(unittest.TestCase):
         self.assertIn(f"changes {first['id']}–{first['id'] + 1}", body)
 
 
+    def test_the_same_change_twice_is_one_line(self):
+        # The PM changing one task twice: one line with its count, not the same long line twice (#3890)
+        first = self.add("A")
+        self.add("A")
+        text, body, _ = batch.row(changes.batch(first["id"]))
+        self.assertEqual((text, body), ("Added the task A", "(2 changes)"))
+        self.add("B")
+        text, body, _ = batch.row(changes.batch(first["id"]))
+        self.assertEqual(text, "Added 2 tasks")
+        self.assertEqual(body.splitlines(), ["Added the task A (2×)", "Added the task B"])
+
+    def test_a_long_notice_is_one_line(self):
+        first = self.add("x" * 200)
+        self.add("B")
+        text, body, _ = batch.row(changes.batch(first["id"])[:1])
+        self.assertLessEqual(len(text), batch.LINE_MAX)
+        self.assertTrue(text.endswith("…"))
+        self.assertEqual(body, "Added the task " + "x" * 200)   # alone, the body has it whole
+        _, body, _ = batch.row(changes.batch(first["id"]))
+        self.assertTrue(all(len(line) <= batch.LINE_MAX for line in body.splitlines()))
+
+    def test_a_quiet_change_undone_shows_no_row(self):
+        # tasks_edit says notify: false (#3890): logged without a batch, and undo_change brings no row up either
+        entry = changes.add({"tool": "tasks_edit", "notice": "Changed the task A", "state": "undone"})
+        with mock.patch.object(undo, "show") as show:
+            tool = mock.Mock(dir=undo.HERE)
+            tool.name = undo.OWN
+            undo.offer(tool, {}, {"content": [], "structuredContent": {"id": entry["id"]}})
+        self.assertNotIn("batch", entry)
+        show.assert_not_called()
+
 class Spec(unittest.TestCase):
     def test_notice_many_is_checked(self):
         tool = {"name": "x_add", "title": "X", "description": "x", "class": "change", "area": "tasks",

@@ -98,8 +98,9 @@ def offer(tool, arguments, answer, state=None):
     if tool.name == OWN and tool.dir == HERE:
         entry_id = (answer.get("structuredContent") or {}).get("id")
         undone = changes.get(entry_id) if isinstance(entry_id, int) else None
-        if undone is not None:
-            show(undone.get("batch", entry_id), "redo")   # its batch's row, which now says what is left
+        # Its batch's row, which now says what is left; a change that showed none (notify: false) gets none now
+        if undone is not None and "batch" in undone:
+            show(undone["batch"], "redo")
         return
     try:
         argv, stdin = run.prepare(tool, arguments)

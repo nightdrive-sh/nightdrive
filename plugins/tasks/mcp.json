@@ -60,6 +60,7 @@
       "notice": "Added the task {title}",
       "notice_many": "Added {count} tasks",
       "class": "change",
+      "notify": false,
       "area": "tasks"
     },
     {
@@ -80,6 +81,7 @@
       "notice": "Marked {title} done",
       "notice_many": "Marked {count} tasks done",
       "class": "change",
+      "notify": false,
       "area": "tasks"
     },
     {
@@ -100,6 +102,7 @@
       "notice": "Marked {title} not done",
       "notice_many": "Marked {count} tasks not done",
       "class": "change",
+      "notify": false,
       "area": "tasks"
     },
     {
@@ -121,6 +124,7 @@
       "notice": "Moved {title} to {due_label}",
       "notice_many": "Moved {count} tasks to another day",
       "class": "change",
+      "notify": false,
       "area": "tasks"
     },
     {
@@ -150,6 +154,7 @@
       "notice": "Changed the task {title}",
       "notice_many": "Changed {count} tasks",
       "class": "change",
+      "notify": false,
       "area": "tasks"
     },
     {
@@ -173,6 +178,7 @@
       "notice": "Moved the task {title} in its list",
       "notice_many": "Moved {count} tasks in their lists",
       "class": "change",
+      "notify": false,
       "area": "tasks"
     },
     {
@@ -190,7 +196,7 @@
       "command": ["tasks", "trash", "--json", "--", "{id}"],
       "mask": ["title", "note"],
       "undo": ["tasks", "restore", "{undo}"],
-      "notice": "Moved the task {title} to the trash",
+      "notice": "Moved #{number} {title} to the trash",
       "notice_many": "Moved {count} tasks to the trash",
       "class": "change",
       "area": "tasks",
@@ -212,6 +218,7 @@
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Made the task list {name}",
       "class": "change",
+      "notify": false,
       "area": "tasks"
     },
     {
@@ -231,6 +238,7 @@
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Renamed the task list {old} to {name}",
       "class": "change",
+      "notify": false,
       "area": "tasks"
     },
     {

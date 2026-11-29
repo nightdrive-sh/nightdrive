@@ -50,7 +50,7 @@ task's session, a line before it saying who wrote. Access asks the first time pe
 - A narrow window hides the sidebar and puts the note and Claude's conversation on a switch.
 - A task due on a day without a time is notified at 9:00 that day; one made after 9:00 for that same day isn't, as its time had passed when it was made. The notification is Nightdrive's default rule for `task.due`: `nightdrive rules mute default:task.due` turns it off, and a rule of your own can replace it (docs/signals.md).
 - A task Claude adds (its tools, or the `tasks` command in a Claude session) shows a notification with Open, **Do task**, which starts Claude on it (or opens its page when it can't start yet, such as a list without a folder), and Undo. Yours show none. `nightdrive rules mute default:task.added` turns it off.
-- Ask Claude: "remind me to call the dentist tomorrow at 10", "what's due this week?", "move the bread to Saturday", "make a list for the trip". Every change Claude makes shows a notification with Undo. A code, PIN or password in a task reaches Claude hidden (`[code hidden]`), unless Access › Tasks › *Codes, card numbers and passwords* is on.
+- Ask Claude: "remind me to call the dentist tomorrow at 10", "what's due this week?", "move the bread to Saturday", "make a list for the trip". Its changes show no notification of their own (Tasks has ⌘Z), except a task or list moved to the trash or removed, which shows one with Undo; Claude can undo any of them. A code, PIN or password in a task reaches Claude hidden (`[code hidden]`), unless Access › Tasks › *Codes, card numbers and passwords* is on.
 
 ## In a terminal
 
