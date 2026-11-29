@@ -1,0 +1,72 @@
+.pragma library
+
+// What TasksNew shows of a task's Claude session, and which tasks a view has. Pure functions over cli.py's rows
+// (list --json: number, parent, session, last) and claude-sessions' (sessionId, status, waitingFor, last, address).
+
+// The session's state: "" (none), working, asking, permission, replied (it ended its turn: your move), done (its last
+// line is the ✅ the task's prompt asks for), closed (no window: the conversation stays, Continue resumes it)
+function state(task, sessions) {
+    if (!task.session) return { kind: "", address: "", last: "" }
+    const live = sessions.find(s => s.sessionId === task.session)
+    if (!live) return { kind: /^✅/.test(task.last || "") ? "done" : "closed", address: "", last: task.last || "" }
+    const last = live.last || task.last || ""
+    let kind = "replied"
+    if (live.status === "busy") kind = "working"
+    else if (live.status === "waiting") kind = live.waitingFor && live.waitingFor !== "input needed" ? "permission" : "asking"
+    else if (/^✅/.test(last)) kind = "done"
+    return { kind: kind, address: live.address, last: last }
+}
+
+const LABELS = { working: "Working", asking: "Asks you", permission: "Wants permission", replied: "Your turn",
+                 done: "Finished", closed: "Session closed", "": "" }
+function label(kind) { return LABELS[kind] || "" }
+
+// Claude waits for the user: an open task whose session asks or has ended its turn
+function needsYou(task, st) {
+    return !task.done && ["asking", "permission", "replied", "done"].indexOf(st.kind) >= 0
+}
+
+function children(task, tasks) {
+    // The open ones first, in their order, then the done
+    const inner = tasks.filter(t => t.parent && t.parent === task.id)
+                       .sort((a, b) => (a.done - b.done) || cmp(a.order, b.order) || (a.number || 0) - (b.number || 0))
+    return { total: inner.length, done: inner.filter(t => t.done).length, tasks: inner }
+}
+
+// The sidebar: Needs you, Today, the projects (lists), Done
+function sources(tasks, lists, states, today) {
+    const open = tasks.filter(t => !t.done)
+    const rows = [
+        { kind: "needs", name: "Needs you", glyph: "bell-dot", count: open.filter(t => needsYou(t, states[t.id] || {})).length },
+        { kind: "today", name: "Today", glyph: "sun", count: open.filter(t => t.due && t.due.slice(0, 10) <= today).length }
+    ]
+    for (const l of lists) rows.push({ kind: "list", id: l.id, name: l.name, glyph: "folder", count: l.open })
+    rows.push({ kind: "done", name: "Done", glyph: "circle-check", count: "" })
+    return rows
+}
+
+// A view's tasks. A project shows its top level (tasks inside another are in that one's page), the others every
+// task that belongs, inner ones too
+function shown(view, tasks, states, today) {
+    if (!view) return []
+    if (view.kind === "done")
+        return tasks.filter(t => t.done).sort((a, b) => (b.completed || "").localeCompare(a.completed || "")).slice(0, 100)
+    const open = tasks.filter(t => !t.done)
+    if (view.kind === "needs") return open.filter(t => needsYou(t, states[t.id] || {}))
+    if (view.kind === "today") return open.filter(t => t.due && t.due.slice(0, 10) <= today)
+            .sort((a, b) => a.due.localeCompare(b.due))
+    const ids = {}
+    for (const t of tasks) ids[t.id] = true
+    return open.filter(t => t.list_id === view.id && !(t.parent && ids[t.parent]))
+               .sort((a, b) => cmp(a.order, b.order) || (a.number || 0) - (b.number || 0))
+}
+
+// The list's own order (order.py's key: a number or a string), as Python sorts it
+function cmp(a, b) { return a === b ? 0 : a === undefined || a === null ? 1 : b === undefined || b === null ? -1 : a < b ? -1 : 1 }
+
+// The line under a title: Claude's last line when there is a session, else the note's first line of words
+function subline(task, st) {
+    if (st.last) return st.last
+    const first = (task.note || "").split("\n").map(l => l.replace(/^[#>*\-\s]+|\[[ x]\]\s*/g, "").trim()).find(l => l)
+    return first || ""
+}

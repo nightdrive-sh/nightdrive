@@ -13,6 +13,10 @@
     cli.py move [--json] (--to up|down|top|bottom | --before ID | --after ID) ID      the list's order (order.py)
     cli.py list-new [--json] NAME   cli.py list-rename [--json] LIST NAME
     cli.py list-remove [--json] [--with-tasks] LIST       (lists.py)
+    cli.py show | start | say | thread | folder | import-dashboard     TasksNew's (work_cli.py)
+
+A task is named by its UID (or the start of one) or by its number (#42 or 42, numbering.py). add and edit take
+--parent ID: the task it goes in (work.py); edit --note-file FILE (- for stdin) takes a long note, a plan.
 
 Each change prints, with --json, the task as `list` gives it and `undo`: the id `restore` takes to put back what the
 change changed (Claude's undo, config/mcp/undo.py). Errors go to stderr, written for a reader, with exit status 1.
@@ -25,9 +29,12 @@ from datetime import datetime
 
 import ics
 import lists
+import numbering
 import order
 import store
 import when
+import work
+import work_cli
 
 VIEWS = ("open", "today", "upcoming", "scheduled", "done", "all")   # scheduled: upcoming's name until #2023
 DONE_MAX = 50   # the done view's newest: a list someone keeps for years would be long
@@ -57,7 +64,9 @@ def row(lst, task, now):
             "list": lst["name"], "list_id": lst["id"], "due": ics.as_text(due), "due_label": when.label(due, now),
             "overdue": overdue(due, now) and not done,
             "priority": priority(task), "done": done, "completed": ics.as_text(task.time("COMPLETED")),
-            "created": ics.as_text(task.time("CREATED")), "order": order.key(task)}
+            "created": ics.as_text(task.time("CREATED")), "order": order.key(task),
+            "number": numbering.number(task), "parent": work.parent(task), "session": task.get(work.SESSION),
+            "last": work.last_line(task) if task.get(work.SESSION) else ""}
 
 
 def by_due(r):
@@ -144,6 +153,11 @@ def cmd_add(a):
         task.set_time("DUE", due)
     task.set("DESCRIPTION", a.note or "")
     task.set("PRIORITY", PRIORITY[a.priority])
+    if a.parent:
+        up_list, _, up = store.find(a.parent)
+        work.set_parent(task, up.get("UID"))
+        a.list = a.list or up_list["id"]    # inside a task: in its list, unless one is named
+    numbering.give(task)
     lst = store.find_list(a.list, make=True)
     path = store.path_for(lst, task)
     sid = store.snapshot([path], made=lst if lst.get("made") else None)
@@ -192,9 +206,17 @@ def cmd_edit(a):
         a.due_set, a.due_value = True, None if a.no_due else when.parse(a.due)
     if a.priority is not None and a.priority not in PRIORITY:
         raise ValueError(f"No priority {a.priority!r}: high, normal or low.")
-    if a.title is None and a.note is None and a.list is None and a.priority is None and not a.due_set:
-        raise ValueError("Nothing to change: give --title, --due (or --no-due), --note, --list or --priority.")
+    if a.note_file:
+        a.note = sys.stdin.read() if a.note_file == "-" else open(a.note_file, encoding="utf-8").read()
+    if a.title is None and a.note is None and a.list is None and a.priority is None and not a.due_set \
+            and a.parent is None:
+        raise ValueError("Nothing to change: give --title, --due (or --no-due), --note, --list, --priority or --parent.")
     lst, path, task = store.find(a.id)
+    if a.parent is not None:
+        up = store.find(a.parent)[2] if a.parent else None
+        if up is not None and up.get("UID") == task.get("UID"):
+            raise ValueError("A task can't go inside itself.")
+        work.set_parent(task, up.get("UID") if up is not None else "")
     if a.title is not None:
         if not a.title.strip():
             raise ValueError("A task needs a title.")
@@ -309,6 +331,7 @@ def parser():
     c.add_argument("--due")
     c.add_argument("--note")
     c.add_argument("--priority", choices=tuple(PRIORITY), default="normal")
+    c.add_argument("--parent")
     c.add_argument("--stdin", action="store_true")
     c.add_argument("title", nargs="*")
     c = command("when", cmd_when)
@@ -322,6 +345,8 @@ def parser():
     c.add_argument("--note")
     c.add_argument("--list")
     c.add_argument("--priority", choices=tuple(PRIORITY))
+    c.add_argument("--parent", help="the task it goes in; empty: out of any")
+    c.add_argument("--note-file")
     c.add_argument("--stdin", action="store_true")
     c.add_argument("id", nargs="?", default="")
     command("done", cmd_done).add_argument("id")
@@ -338,6 +363,7 @@ def parser():
     where.add_argument("--after")
     c.add_argument("id")
     lists.add_commands(command)
+    work_cli.add_commands(command)
     return p
 
 

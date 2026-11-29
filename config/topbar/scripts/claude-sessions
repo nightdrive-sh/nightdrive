@@ -114,7 +114,7 @@ for pid in $(pgrep -x claude); do
   jq -nc --arg acc "$account" --argjson accdef "$([[ $conf == "$default_dir" ]] && echo true || echo false)" \
      --argjson op "$opid" --arg on "$oname" --arg a "$addr" --argjson pid "$pid" --arg d "$dir" --argjson s "$(( now - ${age:-0} ))" --argjson i "$info" \
      --argjson l "$last" --argjson n "$LAST" --arg tp "$tpath" --arg pm "$PM_NAME" \
-     '{address: $a, pid: $pid, dir: $d, started: $s} + ($i | del(.sid)) + {pm: ($i.name | test($pm; "i"))}
+     '{address: $a, pid: $pid, dir: $d, started: $s} + ($i | del(.sid)) + {sessionId: $i.sid} + {pm: ($i.name | test($pm; "i"))}
       + {openerPid: $op, openerName: $on, account: $acc, accountDefault: $accdef, transcript: $tp}
       + {last: ($l | gsub("^\\s+|\\s+$"; "") | split("\n") | map(select(test("\\S"))) | last // "" | .[0:$n])}'
 done | jq -sc 'unique_by(.address)'

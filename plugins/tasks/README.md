@@ -39,6 +39,18 @@ Shopping`, `tasks list-rename Shopping Groceries`, `tasks list-remove Groceries`
 `mon` … `sun` (the next one), `2026-11-05`, `+3d` or a date the way Settings › Region writes it (`5.11.`, `11/5/2027`), the time `9:30`, `930`, `14` or `3pm` (alone: the next such time);
 or `+30m`, `+2h`. `tasks when "fri 930"` shows how one reads. `--json` gives what Claude reads.
 
+A task has a number (`#42`) once it is added, and every command takes it in place of the ID (`tasks show 42`). `tasks add
+--parent 42 TITLE` puts a task inside another (`tasks edit ID --parent ""` takes it out); `tasks edit ID --note-file FILE`
+(`-` for stdin) writes a long note.
+
+## TasksNew (in the works)
+
+`tasksnew` opens the new window being built beside this one (`tasksnew/PLAN.md`): the same tasks, which Claude plans and
+does in sessions of the sessions bar, their conversation on the task's page. `tasks folder LIST PATH` sets where Claude works on a list's tasks on
+this computer, `tasks start ID` opens its session (`--plan`: Create plan), `tasks say ID TEXT` writes to it, `tasks
+thread ID` shows what was said. `tasks import-dashboard FILE` takes a Dashboard `todo_list` JSON in as a list of its own
+(`--list NAME`, Dashboard by default), with its numbers, to try it on real work.
+
 ## Where they are
 
 - Each task is a VTODO file (iCalendar, the standard), a folder per list, in `~/.local/share/nightdrive/tasks`: the layout vdirsyncer keeps a CalDAV calendar in, so syncing them with iCloud or another server can come later without a conversion. [Hub](../../docs/hub.md) syncs them between your computers now, a task edited on two of them merged field by field. What another app wrote in a file (alarms, repeats, its own fields) is kept when Tasks changes it. A list's order is each task's `X-APPLE-SORT-ORDER`, which Nextcloud Tasks, tasks.org and Apple's CalDAV Reminders read too; a task moved on two computers before they synced keeps the newer move.

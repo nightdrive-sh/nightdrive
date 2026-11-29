@@ -1,0 +1,140 @@
+import QtQuick
+import qs
+import qs.kit
+import "kit/Markdown.js" as Markdown
+
+// The right side of a task's page: its Claude session's conversation (cli.py thread: your prompts, Claude's replies,
+// its tool calls as one faint line each), the newest at the bottom, and a field under it. What you write goes to the
+// session: typed into its window while it runs, else the session is resumed with it (work.say).
+Rectangle {
+    id: thread
+    required property var c
+    property var lines: []
+    property string kind: ""          // Status.state's kind
+    property bool hasSession: false
+    signal send(string text)
+
+    radius: 14
+    color: Qt.rgba(c.raised.r, c.raised.g, c.raised.b, 0.6)
+    border.width: 1
+    border.color: c.divider
+
+    Text {
+        id: head
+        x: 22; y: 18
+        text: "Claude"
+        font.family: thread.c.font; font.pixelSize: 13; font.weight: Font.DemiBold
+        color: thread.c.title
+    }
+
+    ListView {
+        id: list
+        anchors.top: head.bottom; anchors.topMargin: 12
+        anchors.left: parent.left; anchors.right: parent.right
+        anchors.bottom: box.top; anchors.bottomMargin: 12
+        anchors.leftMargin: 22; anchors.rightMargin: 22
+        clip: true
+        spacing: 14
+        // As a chat: laid out from the bottom, the newest first in the model, so the newest is in sight and stays
+        // there as lines come; scrolling up reads back
+        verticalLayoutDirection: ListView.BottomToTop
+        model: thread.lines.slice().reverse()
+        boundsBehavior: Flickable.StopAtBounds
+        delegate: Item {
+            id: said
+            required property var modelData
+            readonly property bool mine: modelData.role === "user"
+            readonly property bool tool: modelData.kind === "tool"
+            width: list.width
+            height: tool ? toolLine.implicitHeight : bubble.height
+            Text {
+                id: toolLine
+                visible: said.tool
+                width: parent.width
+                text: "›  " + said.modelData.text
+                elide: Text.ElideRight
+                font.family: thread.c.mono; font.pixelSize: 12
+                color: said.modelData.status === "error" || said.modelData.status === "denied" ? thread.c.danger : thread.c.faint
+            }
+            Rectangle {
+                id: bubble
+                visible: !said.tool
+                anchors.right: said.mine ? parent.right : undefined
+                width: said.mine ? Math.min(parent.width * 0.85, words.implicitWidth + 28) : parent.width
+                height: words.implicitHeight + (said.mine ? 20 : 0)
+                radius: 12
+                color: said.mine ? Qt.rgba(thread.c.primary.r, thread.c.primary.g, thread.c.primary.b, 0.16) : "transparent"
+                Text {
+                    id: words
+                    x: said.mine ? 14 : 0
+                    y: said.mine ? 10 : 0
+                    width: said.mine ? Math.min(implicitWidth, list.width * 0.85 - 28) : parent.width
+                    text: said.mine ? said.modelData.text : Markdown.html(said.modelData.text, thread.c)
+                    textFormat: said.mine ? Text.PlainText : Text.RichText
+                    wrapMode: Text.Wrap
+                    lineHeight: 1.3
+                    font.family: thread.c.font; font.pixelSize: 14
+                    color: thread.c.body
+                    onLinkActivated: link => Qt.openUrlExternally(link)
+                }
+            }
+        }
+    }
+    Text {
+        anchors.centerIn: list
+        visible: thread.lines.length === 0
+        width: list.width - 20
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.WordWrap
+        lineHeight: 1.35
+        text: thread.hasSession ? "The session has said nothing yet."
+            : "No session yet.\nCreate plan talks it through with you first; Do task starts the work."
+        font.family: thread.c.font; font.pixelSize: 14
+        color: thread.c.faint
+    }
+
+    Rectangle {
+        id: box
+        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+        anchors.margins: 14
+        height: Math.max(46, field.contentHeight + 26)
+        radius: 12
+        color: thread.c.solid
+        border.width: 1
+        border.color: field.activeFocus ? Qt.rgba(thread.c.primary.r, thread.c.primary.g, thread.c.primary.b, 0.6) : thread.c.divider
+        TextEdit {
+            id: field
+            anchors.left: parent.left; anchors.right: sendGlyph.left
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: 16; anchors.rightMargin: 10
+            wrapMode: TextEdit.Wrap
+            font.family: thread.c.font; font.pixelSize: 14
+            color: thread.c.title
+            selectionColor: thread.c.sel
+            Text {
+                visible: !field.text && !field.activeFocus
+                text: thread.hasSession ? "Message Claude…" : "Message Claude: starts the session…"
+                font: field.font
+                color: thread.c.faint
+            }
+            // ⏎ sends, ⇧⏎ a new line
+            Keys.onPressed: e => {
+                if (TextKeys.key(e, field)) return
+                if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && !(e.modifiers & Qt.ShiftModifier)) {
+                    const text = field.text.trim()
+                    if (text) { thread.send(text); field.text = "" }
+                    e.accepted = true
+                }
+            }
+        }
+        Text {
+            id: sendGlyph
+            anchors.right: parent.right; anchors.rightMargin: 14
+            anchors.verticalCenter: parent.verticalCenter
+            text: Icons.g("arrow-up")
+            font.family: Icons.familyMedium; font.pixelSize: 16
+            color: field.text.trim() ? thread.c.primary : thread.c.faint
+            TapHandler { onTapped: { const t = field.text.trim(); if (t) { thread.send(t); field.text = "" } } }
+        }
+    }
+}
