@@ -1,0 +1,146 @@
+import QtQuick
+import QtQuick.Effects
+import qs
+import qs.kit
+
+// A task's due from its page (Jari, #3881): a click on the due under the title opens a compact month (the kit's
+// AppMonthGrid) under it, with the time under the month. A click on a day saves that day with the time in the field (a
+// due's own time is kept); No due takes the date away. The keys start on the month: ← → a day, ↑ ↓ a week, PgUp PgDn a
+// month, ⏎ saves the day they are on, Tab goes to the time (⏎ there saves both, Tab back). Esc or a click outside
+// closes it. It floats as AppMenu does: no scrim, a soft shadow, moved up to the window's content item so
+// nothing on the page covers it. The whole panel (w: DuePanel) still has the words (fri, +3d), Later and priority.
+Item {
+    id: root
+    required property QtObject c
+    required property var edits         // TaskEdits
+    property var task: null
+    property bool shown: false
+    property string cursor: ""          // the month shown: a day of it, "YYYY-MM-DD"
+    property string day: ""             // the day picked: the due's, or one clicked
+    signal closed()
+
+    readonly property Item over: Window.window ? Window.window.contentItem : null
+    property Item anchorItem: null
+    readonly property int edge: 6
+
+    function open(anchor, t) {
+        if (!t) return
+        task = t
+        const due = t.due || ""
+        day = due.slice(0, 10)
+        cursor = day || Regional.iso(new Date())
+        time.text = due.length > 10 ? Regional.time(due.slice(11, 16)) : ""
+        anchorItem = anchor
+        shown = true
+        Qt.callLater(place)
+        keys.forceActiveFocus()
+    }
+    function close() {
+        if (!shown) return
+        time.input.focus = false
+        keys.focus = false
+        shown = false
+        closed()
+    }
+    function save(d) {
+        if (!task) return
+        edits.save(task, { day: d || cursor, time: time.text.trim() })
+        close()
+    }
+    function clear() { if (task) edits.clearDue(task); close() }
+    function step(n) {
+        const d = new Date(cursor + "T12:00")
+        d.setDate(d.getDate() + n)
+        cursor = Regional.iso(d)
+    }
+    // n months on, the day kept where the month has it (31 Jan → 28 Feb)
+    function month(n) {
+        const d = new Date(cursor + "T12:00")
+        const last = new Date(d.getFullYear(), d.getMonth() + n + 1, 0).getDate()
+        cursor = Regional.iso(new Date(d.getFullYear(), d.getMonth() + n, Math.min(d.getDate(), last)))
+    }
+    // Under the due at its left, above it where there's no room below; never past the window's edges
+    function place() {
+        if (!over || !anchorItem) return
+        const a = anchorItem.mapToItem(over, 0, 0)
+        card.x = Math.max(edge, Math.min(a.x - 10, over.width - card.width - edge))
+        const below = a.y + anchorItem.height + 6
+        card.y = below + card.height <= over.height - edge ? below
+               : Math.max(edge, Math.min(a.y - card.height - 6, over.height - card.height - edge))
+    }
+
+    Item {
+        parent: root.shown && root.over ? root.over : root
+        visible: root.shown
+        anchors.fill: parent
+        z: 1000
+        // A click outside closes it, and goes no further
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: root.close() }
+        // The month's keys (the grid holds none: AppMonthGrid shows the cursor's day framed)
+        Item {
+            id: keys
+            Keys.onPressed: e => {
+                const k = e.key
+                if (k === Qt.Key_Left) root.step(-1)
+                else if (k === Qt.Key_Right) root.step(1)
+                else if (k === Qt.Key_Up) root.step(-7)
+                else if (k === Qt.Key_Down) root.step(7)
+                else if (k === Qt.Key_PageUp) root.month(-1)
+                else if (k === Qt.Key_PageDown) root.month(1)
+                else if (k === Qt.Key_Return || k === Qt.Key_Enter) root.save("")
+                else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) time.input.forceActiveFocus()
+                else if (k === Qt.Key_Escape) root.close()
+                else return
+                e.accepted = true
+            }
+        }
+        RectangularShadow {
+            x: card.x; y: card.y; width: card.width; height: card.height
+            radius: card.radius
+            blur: 36
+            offset.y: 10
+            color: Qt.rgba(0, 0, 0, 0.75)
+        }
+        Rectangle {
+            id: card
+            width: grid.implicitWidth
+            height: column.height + 10
+            radius: 10
+            color: root.c.solid
+            MouseArea { anchors.fill: parent }        // a click between its parts stays in it
+            Column {
+                id: column
+                width: parent.width
+                AppMonthGrid {
+                    id: grid
+                    c: root.c
+                    color: "transparent"; border.color: "transparent"
+                    cell: 30
+                    cursor: root.cursor
+                    picked: root.day
+                    onClicked: d => root.save(d)
+                    onMonthMoved: n => root.month(n)
+                }
+                Row {
+                    x: 10
+                    spacing: 8
+                    AppField {
+                        id: time
+                        c: root.c
+                        width: 96
+                        label: "Time"; hint: Regional.h24 ? "930" : "2pm"
+                        keyFilter: e => { if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) { keys.forceActiveFocus(); e.accepted = true } }
+                        onAccepted: root.save("")
+                        onEscaped: root.close()
+                    }
+                    Button {
+                        anchors.bottom: time.bottom
+                        visible: !!root.task && !!root.task.due
+                        c: root.c; quiet: true; glyph: "x"; text: "No due"
+                        onClicked: root.clear()
+                    }
+                }
+            }
+        }
+    }
+}

@@ -29,6 +29,8 @@ Item {
     signal send(string text)
     signal leaveField()            // Esc in the message field: the keys go back to the window
     signal editDue()               // DuePanel: the due and priority
+    signal pickDue(Item anchor)    // DuePopup under the due
+    signal pickPriority(Item anchor)   // the priority's menu under it
     signal later()                 // as the notification's Later
     signal saveNote(string text)
 
@@ -55,7 +57,11 @@ Item {
     readonly property bool narrow: width < 620
     readonly property bool wide: width >= 980
     // Wide: the task's number, title, state and note in the left column, Claude's conversation in the right one
-    readonly property real leftWidth: (width - 2 * c.pad) * 0.52
+    // The page's sides as the list's (TaskList: its heading at pad + 16, New task as far from the right), so opening a
+    // task doesn't shift the edges (Jari, #3881)
+    readonly property int side: c.pad + 16
+    readonly property Item dueItem: duePick     // where w's menu (DueMenu) hangs from
+    readonly property real leftWidth: (width - 2 * side) * 0.52
     property int pane: 0                    // narrow: 0 the note, 1 Claude
     onTaskChanged: if (task.id !== shownId) { shownId = task.id || ""; pane = 0; editing = false }
     property string shownId: ""
@@ -64,14 +70,15 @@ Item {
     Button {
         id: backButton
         c: page.c
-        x: page.c.pad - 8; y: 22
+        x: page.side - (text ? 15 : 10); y: page.c.top - 8      // its glyph over the title's first letter
         quiet: true
         glyph: "chevron-left"
+        glyphSize: text ? 15 : 22       // alone in a small window, the chevron is the whole button: bigger (Jari, #3881)
         text: page.narrow ? "" : page.backTo
         onClicked: page.back()
     }
     Row {
-        anchors.right: parent.right; anchors.rightMargin: page.c.pad
+        anchors.right: parent.right; anchors.rightMargin: page.side
         anchors.verticalCenter: backButton.verticalCenter
         spacing: 10
         Button {
@@ -121,9 +128,9 @@ Item {
     // The heading
     Column {
         id: head
-        x: page.c.pad + 4
+        x: page.side
         anchors.top: backButton.bottom; anchors.topMargin: page.narrow ? 18 : 26
-        width: page.wide ? page.leftWidth : parent.width - 2 * page.c.pad - 8
+        width: page.wide ? page.leftWidth : parent.width - 2 * page.side
         spacing: 12
         Text {
             width: parent.width
@@ -140,6 +147,7 @@ Item {
         }
         // The number, project and due under the title (#3875; was over it)
         Row {
+            id: metaRow
             spacing: 12
             NumberChip {
                 c: page.c
@@ -147,20 +155,51 @@ Item {
                 number: page.task.number || 0
                 anchors.verticalCenter: parent.verticalCenter
             }
-            // The project, the due and a priority that isn't normal; a click (or w) changes the due and priority
+            // The project, then the due and the priority, each a target of its own (Jari, #3881): the due opens a
+            // compact month with the time under it (DuePopup), the priority a menu of three; w is still the whole panel
+            // Not when the page was opened from that project: the sidebar and Back say it already (Jari, #3881)
             Text {
+                visible: page.task.list !== page.backTo
                 anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.StyledText
-                text: [page.task.list,
-                       page.task.due_label ? (page.task.overdue ? `<font color="${page.c.danger}">${page.task.due_label}</font>` : page.task.due_label)
-                                           : page.task.done ? "" : `<font color="${page.c.faint}">Add a due</font>`,
-                       page.task.priority === "high" ? `<font color="${page.c.accent}">High priority</font>`
-                       : page.task.priority === "low" ? "Low priority" : ""].filter(x => x).join("&nbsp;&nbsp;&nbsp;·&nbsp;&nbsp;&nbsp;")   // StyledText would fold plain spaces into one
+                text: page.task.list || ""
                 font.family: page.c.font; font.pixelSize: 13
-                color: dueHover.hovered ? page.c.text : page.c.dim
-                HoverHandler { id: dueHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: page.editDue() }
+                color: page.c.dim
             }
+            Pick {
+                id: duePick
+                visible: !!page.task.due_label || !page.task.done
+                label: page.task.due_label || "Add a due"
+                tint: page.task.overdue ? page.c.danger : page.task.due_label ? page.c.dim : page.c.faint
+                onPicked: page.pickDue(duePick)
+            }
+            Pick {
+                id: priorityPick
+                visible: page.task.priority === "high" || page.task.priority === "low" || !page.task.done
+                label: page.task.priority === "high" ? "High priority" : page.task.priority === "low" ? "Low priority" : "Priority"
+                tint: page.task.priority === "high" ? page.c.accent : page.task.priority === "low" ? page.c.dim : page.c.faint
+                onPicked: page.pickPriority(priorityPick)
+            }
+        }
+        // One of the line's targets: its own ground under the pointer, so it reads as a thing to click apart from its
+        // neighbours
+        component Pick: Rectangle {
+            id: pick
+            property string label
+            property color tint
+            signal picked()
+            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+            width: pickText.implicitWidth + 16; height: pickText.implicitHeight + 8
+            radius: 6
+            color: pickHover.hovered ? page.c.hover : "transparent"
+            Text {
+                id: pickText
+                anchors.centerIn: parent
+                text: pick.label
+                font.family: page.c.font; font.pixelSize: 13
+                color: pickHover.hovered && pick.tint === page.c.faint ? page.c.text : pick.tint
+            }
+            HoverHandler { id: pickHover; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: pick.picked() }
         }
         Row {
             visible: page.st.kind !== ""
@@ -196,13 +235,13 @@ Item {
         }
     }
 
-    // Not wide: the note and the conversation take turns
+    // Not wide: the note and the conversation take turns, the switch at the right of the number's line (Jari, #3881)
     AppSegments {
         id: panes
         visible: !page.wide
         c: page.c
-        x: page.c.pad + 4
-        anchors.top: head.bottom; anchors.topMargin: 22
+        anchors.right: parent.right; anchors.rightMargin: page.side
+        y: head.y + metaRow.y + (metaRow.height - height) / 2
         options: [{ label: "Note", glyph: "notebook-text" }, { label: "Claude", glyph: "message-circle" }]
         current: page.pane
         onPicked: i => page.pane = i
@@ -214,10 +253,10 @@ Item {
         task: page.task
         inner: page.inner
         states: page.states
-        x: page.c.pad + 4
+        x: page.side
         visible: (page.wide || page.pane === 0) && !page.editing
-        anchors.top: page.wide ? head.bottom : panes.bottom; anchors.topMargin: page.wide ? 30 : 20
-        width: page.wide ? page.leftWidth : parent.width - 2 * page.c.pad - 8
+        anchors.top: head.bottom; anchors.topMargin: page.wide ? 30 : 24
+        width: page.wide ? page.leftWidth : parent.width - 2 * page.side
         height: parent.height - y - 24
         onToggleBox: k => page.toggleBox(k)
         onOpenNumber: n => page.openNumber(n)
@@ -243,7 +282,7 @@ Item {
         visible: page.wide || page.pane === 1
         x: page.wide ? note.x + note.width + 36 : note.x
         y: page.wide ? head.y : note.y          // wide: its own column from the top, beside the task's details
-        width: page.wide ? parent.width - x - page.c.pad : note.width
+        width: page.wide ? parent.width - x - page.side : note.width
         height: parent.height - y - 24
         onSend: text => page.send(text)
         onLeave: page.leaveField()

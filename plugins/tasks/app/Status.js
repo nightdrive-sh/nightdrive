@@ -80,13 +80,21 @@ function shown(view, tasks, states, today, dayLabel) {
     if (view.kind === "needs") return open.filter(t => needsYou(t, states[t.id] || {}))
     if (view.kind === "today") return open.filter(t => t.due && t.due.slice(0, 10) <= today)
             .sort((a, b) => a.due.localeCompare(b.due))
-    if (view.kind === "upcoming") return lateFirst(open.filter(t => t.due).sort(byDue)).map(t => Object.assign({}, t, {
-        section: t.overdue ? "Overdue" : days(today, t.due.slice(0, 10)) < UPCOMING_DAYS ? dayLabel(t.due.slice(0, 10)) : "Later"
-    }))
+    if (view.kind === "upcoming") return byDay(open.filter(t => t.due), today, dayLabel)
     if (view.kind === "search") return found(tasks, view.query)
     const ids = {}
     for (const t of tasks) ids[t.id] = true
-    return open.filter(t => t.list_id === view.id && !(t.parent && ids[t.parent])).sort(inProject)
+    // A project under the same headings as Upcoming (Jari, #3881), and those without a due last, in the user's order
+    const mine = open.filter(t => t.list_id === view.id && !(t.parent && ids[t.parent]))
+    return byDay(mine.filter(t => t.due), today, dayLabel)
+        .concat(mine.filter(t => !t.due).sort(inProject).map(t => Object.assign({}, t, { section: "No due" })))
+}
+
+// Upcoming's headings, for a project's tasks too: Overdue, the next days by name, then Later (section)
+function byDay(dated, today, dayLabel) {
+    return lateFirst(dated.sort(byDue)).map(t => Object.assign({}, t, {
+        section: t.overdue ? "Overdue" : days(today, t.due.slice(0, 10)) < UPCOMING_DAYS ? dayLabel(t.due.slice(0, 10)) : "Later"
+    }))
 }
 
 // A project's tasks: the soonest due first (an overdue one before them all), by priority (high, normal, low) on the

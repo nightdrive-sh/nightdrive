@@ -89,6 +89,8 @@ Item {
         }
         slot = Math.max(first, s)
     }
+    // The drag went out of the window (TaskLine: a line of text for another app): the rows stay as they were
+    function cancel() { from = -1; slot = -1 }
     function end() {
         if (!dragging) return
         const f = from, s = slot, rows = app.shown

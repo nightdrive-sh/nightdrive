@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import qs.kit
 import "Status.js" as Status
 
 // A task in a list: a thick row with room around it. Its status mark (StatusMark), the title, the number after it
@@ -12,9 +13,12 @@ Item {
     required property var st          // Status.state
     property var inner: ({ total: 0, done: 0 })
     property bool selected: false
+    property bool marked: false       // the keys' place while they are in the sidebar (AppRow)
+    property bool active: false       // the keys are in the list: the picked row has the kit's frame
     property bool showList: false     // a view that mixes projects names the task's
     property var mover: null          // Reorder: in a project, a row without a due is dragged to another place
     property int row: -1              // its index in the list, for the mover
+    property var dragOut: null        // TaskDrag: out of the window, the task as a line of text
     signal opened()
     signal picked()
 
@@ -23,13 +27,21 @@ Item {
                                      || !!task.due_label
     implicitHeight: twoLines ? 80 : 58
 
-    Rectangle {
+    // The kit's row ground (AppRow), as Files and Mail have it: the picked row's colour and, while the keys move, its
+    // frame; the pointer's colour waits after a key. Inset, as the rows have room around them.
+    AppRow {
+        id: ground
+        c: line.c
         anchors.fill: parent
-        anchors.leftMargin: 16; anchors.rightMargin: 16
+        // The sides' room as the top's (Jari, #3881): the ring is 17 px under the top edge (y 16 + 4 in its box, less 3), so
+        // the ground starts 17 px before the ring (x 40) and ends 17 px after the text and flag (40 from the right)
+        anchors.leftMargin: 23; anchors.rightMargin: 23
         anchors.topMargin: 3; anchors.bottomMargin: 3
         radius: line.c.radius
-        color: line.selected ? line.c.sel : hover.hovered ? line.c.hover : "transparent"
-        Behavior on color { ColorAnimation { duration: 90 } }
+        selected: line.selected
+        marked: line.marked
+        active: line.active
+        // No fade on its colour, as AppRow has none: the frame came at once and the fill after it (Jari, #3881)
     }
 
     StatusMark {
@@ -118,21 +130,43 @@ Item {
         }
     }
 
-    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: line.opened() }
-    // Up or down only, with the mouse or touchpad: a touch screen's drag scrolls the list. The list mustn't take the
-    // drag over once it has started (as the old window's rows)
+    // With the mouse or touchpad: a touch screen's drag scrolls the list. In a project a row without a due moves up or
+    // down (Reorder); out of the window any row goes on as the desktop's drag, a line of text for Claude in a terminal
+    // (TaskDrag.qml, #3881), and a move begun is dropped. The list mustn't take the drag over once it has started
     DragHandler {
+        id: drag
         target: null
-        enabled: line.mover !== null && line.mover.movable(line.row)
-        xAxis.enabled: false
+        enabled: line.dragOut !== null
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         grabPermissions: PointerHandler.TakeOverForbidden
         cursorShape: Qt.ClosedHandCursor
+        property bool moving: false
         onActiveChanged: {
-            line.opacity = active ? 0.45 : 1
-            if (active) line.mover.start(line.row); else line.mover.end()
+            if (active) {
+                line.dragOut.prepare(line.task)
+                moving = line.mover !== null && line.mover.movable(line.row)
+                if (moving) line.mover.start(line.row)
+            } else {
+                // Dropped on a project in the sidebar it goes there, and the reorder begun is dropped
+                if (line.dragOut.drop(line.task)) { if (moving) line.mover.cancel() }
+                else if (moving) line.mover.end()
+                moving = false
+                line.dragOut.release(line)
+            }
+            line.opacity = active && moving ? 0.45 : 1
         }
-        onCentroidChanged: if (active) line.mover.over(centroid.scenePosition)
+        onCentroidChanged: {
+            if (!active) return
+            const p = centroid.scenePosition, w = line.Window.window
+            if (w && (p.x < 0 || p.y < 0 || p.x >= w.width || p.y >= w.height)) {
+                if (moving) { line.mover.cancel(); moving = false; line.opacity = 1 }
+                line.dragOut.leave()
+                line.dragOut.start(line, line.task)
+            } else {
+                line.dragOut.over(p, line.task)
+                if (moving) line.mover.over(p)
+            }
+        }
     }
 }

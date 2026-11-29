@@ -19,7 +19,8 @@ ShellRoot {
         color: c.bg
         onClosed: Qt.quit()
 
-        Look { id: c }
+        // Compact under 900 (a quarter of the screen is ~740): less room around the sidebar and the pages (#3881)
+        Look { id: c; compact: win.width < 900 }
         readonly property QtObject look: c
         Cli { id: cli }
         readonly property string helper: cli.helper
@@ -182,7 +183,13 @@ ShellRoot {
         }
         function moveTo(i) { keys = true; current = Math.max(0, Math.min(shown.length - 1, i)) }
         function page() { return 6 }
-        function switchPane() { pane = pane === "side" || !sidebarShown ? "list" : "side" }
+        // Tab as the arrows: the first one shows the list's picked row (the first task in a window just opened, #3881),
+        // the next one goes to the sidebar; back in the list its row shows again
+        function switchPane() {
+            if (pane === "list" && !keys && shown.length) { keys = true; return }
+            pane = pane === "side" || !sidebarShown ? "list" : "side"
+            if (pane === "list" && shown.length) keys = true
+        }
         function sideMove(n) { pickSource(Math.max(0, Math.min(sources.length - 1, source + n))) }
         // A new task in the project named (`tasks new LIST`), else the one on show, else the list a task goes in
         // when none is named (cli.py: Tasks)
@@ -192,7 +199,8 @@ ShellRoot {
             if (n && !l) toast.show("No project called " + name + ": the new task goes in " + (view.kind === "list" ? view.name : "Tasks"))
             if (l) taskEdits.add("", l.id, l.name)
             else if (view.kind === "list") taskEdits.add("", view.id, view.name)
-            else taskEdits.add("", "", "")
+            else if (n) taskEdits.add("", "", "")       // a name that isn't a project: in Tasks, as the toast says
+            else pickProject()
         }
         // The task's session in a terminal of its own (resumed there), for what the window doesn't do
         function terminal(t) {
@@ -207,7 +215,29 @@ ShellRoot {
             if (openId !== t.id) open(t)
             Qt.callLater(taskPage.editNote)
         }
-        function editDue(t) { if (t) duePanel.open(t) }
+        // w: the quick moves under the due (DueMenu): the page's due, or the picked row in the list; ⇧W the whole panel
+        function editDue(t) {
+            if (!t) return
+            const anchor = openTask ? taskPage.dueItem : taskList.listView.itemAtIndex(current)
+            dueMenu.open(anchor || taskPage, t)
+        }
+        function editDueAll(t) { if (t) duePanel.open(t) }
+        // ⌘K: a jump to another project (Jari, #3881), the kit's menu in the window's middle: typing narrows it, ⏎ goes.
+        // The projects first, as that is what one jumps between, then the views
+        // n outside a project (Today, Upcoming…): its project asked first, in ⌘K's menu with the projects alone, then its
+        // title (Jari, #3881)
+        property bool jumpForNew: false
+        function pickProject() {
+            jumpForNew = true
+            jumpMenu.open(null, sources.map((s, i) => ({ text: s.name, detail: s.count ? String(s.count) : "", index: i,
+                                                         section: "New task in", list: s.kind === "list" })).filter(r => r.list))
+        }
+        function jump() {
+            jumpForNew = false
+            const rows = sources.map((s, i) => ({ text: s.name, detail: s.count ? String(s.count) : "", index: i,
+                                                 section: s.kind === "list" ? "Projects" : "Views", list: s.kind === "list" }))
+            jumpMenu.open(null, rows.filter(r => r.list).concat(rows.filter(r => !r.list)))
+        }
         // chosen: the answers to a question Claude asks (AskUserQuestion), one per question, which allow it
         function permit(allow, chosen) {
             const t = openTask
@@ -225,7 +255,7 @@ ShellRoot {
         function projectMenu(anchor, list) {
             menuList = list
             projectMenuBox.open(anchor, [{ text: "Rename…", act: "rename" },
-                                         { text: "Folder for Claude…", act: "folder" },
+                                         { text: "Set folder for Claude…", act: "folder" },
                                          { text: "Delete…", act: "delete" }])
         }
         property var menuList: null
@@ -285,12 +315,16 @@ ShellRoot {
             anchors.fill: parent
             focus: true
             Keys.onPressed: e => {
-                if (ask.visible || duePanel.visible || taskPage.editing || listEdits.busy || projectMenuBox.shown
+                if (ask.visible || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown || jumpMenu.shown || taskPage.editing
+                    || listEdits.busy || projectMenuBox.shown
                     || taskList.searchBar.typing) return
+                c.moved(e)                      // Tab and the arrows show the keys' frame (AppPointer)
                 sheet.pressed(e)
                 if (e.accepted) return
                 if (taskKeys.press(e)) e.accepted = true
             }
+
+            AppPointer { c: win.look }          // the pointer hides the keys' frame
 
             Sidebar {
                 id: side
@@ -300,6 +334,7 @@ ShellRoot {
                 anchors.top: parent.top; anchors.bottom: parent.bottom
                 sources: win.sources
                 current: win.searching ? -1 : win.source
+                active: win.pane === "side"
                 onPicked: i => win.pickSource(i)
                 onNewList: listEdits.create()
                 onMenu: (i, anchor) => win.projectMenu(anchor, win.sources[i])
@@ -318,8 +353,10 @@ ShellRoot {
                 states: win.states
                 folder: win.folder
                 current: win.keys ? win.current : -1
+                active: win.pane === "list"
                 onOpened: t => win.open(t)
                 mover: reorder
+                dragOut: taskDrag
                 query: win.query
                 onNewTask: win.newTask("")
                 onSetFolder: win.askFolder(win.view.id, win.view.name, null)
@@ -328,6 +365,8 @@ ShellRoot {
                 onSearchToList: win.searchToList()
                 onSearchClosed: win.closeSearch()
             }
+            // A task dragged out of the window, as a line Claude reads it by (TaskDrag.qml, #3881)
+            TaskDrag { id: taskDrag; c: win.look; sidebar: side; edits: taskEdits }
             Reorder { id: reorder; view: taskList.listView; app: win; cli: cli; toast: toast; undos: undoSteps; c: win.look }
             TaskPage {
                 id: taskPage
@@ -355,10 +394,39 @@ ShellRoot {
                 onSend: text => win.send(text)
                 onLeaveField: win.keysBack()
                 onEditDue: win.editDue(win.openTask)
+                onPickDue: anchor => dueMenu.open(anchor, win.openTask)
+                onPickPriority: anchor => {
+                    const p = win.openTask ? win.openTask.priority || "normal" : "normal"
+                    priorityMenu.open(anchor, [{ text: "High", id: "high", detail: p === "high" ? "now" : "" },
+                                               { text: "Normal", id: "normal", detail: p === "normal" ? "now" : "" },
+                                               { text: "Low", id: "low", detail: p === "low" ? "now" : "" }])
+                }
                 onLater: taskEdits.later(win.openTask)
                 onSaveNote: text => taskEdits.saveNote(win.openTask, text, ok => taskPage.noteSaved(ok))
             }
             DuePanel { id: duePanel; c: win.look; app: win; edits: taskEdits; onVisibleChanged: if (!visible) win.keysBack() }
+            // The due and the priority from their own places on a task's page (#3881)
+            DuePopup { id: duePopup; c: win.look; edits: taskEdits; onClosed: win.keysBack() }
+            AppMenu {
+                id: jumpMenu
+                c: win.look
+                placeholder: win.jumpForNew ? "Project for the new task" : "Go to a project"
+                menuWidth: 360
+                onPicked: item => {
+                    const s = win.sources[item.index]
+                    if (win.jumpForNew) taskEdits.add("", s.id, s.name); else win.pickSource(item.index)
+                }
+                onClosed: win.keysBack()
+            }
+            DueMenu { id: dueMenu; c: win.look; edits: taskEdits; popup: duePopup; today: win.today; onClosed: win.keysBack() }
+            AppMenu {
+                id: priorityMenu
+                c: win.look
+                title: "Priority"
+                menuWidth: 220
+                onPicked: item => { if (win.openTask && item.id !== (win.openTask.priority || "normal")) taskEdits.save(win.openTask, { priority: item.id }) }
+                onClosed: win.keysBack()
+            }
             ListEdits {
                 id: listEdits
                 c: win.look; app: win; cli: cli; toast: toast; undos: undoSteps; ask: ask

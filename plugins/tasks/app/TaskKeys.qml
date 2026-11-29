@@ -27,6 +27,7 @@ QtObject {
             else if (k === Qt.Key_F) a.openSearch("")
             else if (k === Qt.Key_R) a.load()
             else if (k === Qt.Key_B) a.sidebarChoice = !a.sidebarShown
+            else if (k === Qt.Key_K) a.jump()
             else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) { if (a.pane === "side" && !a.openTask) a.listOps.remove(a.view); else a.edits.trash(task) }
             else return false
             return true
@@ -84,13 +85,14 @@ QtObject {
     // The same in the list and on a page: what changes the task itself
     function common(e, task) {
         const a = app, k = e.key, t = e.text
-        if (t === "y") a.edits.copyNumber(task)
-        else if (t === "c") a.edits.copyNote(task)
+        if (t === "c") a.edits.copyNumber(task)
+        else if (t === "y") a.edits.copyNote(task)
         else if (t === "r" || k === Qt.Key_F2) a.edits.rename(task)
         else if (t === "d" || k === Qt.Key_Delete) a.edits.trash(task)
         else if (t === "T") a.terminal(task)
         else if (t === "e") a.editNote(task)
         else if (t === "w") a.editDue(task)
+        else if (t === "W") a.editDueAll(task)
         else if (t === "!") a.edits.togglePriority(task)
         else if (t === "z") a.edits.later(task)
         else return false
@@ -99,21 +101,21 @@ QtObject {
 
     // For the key sheet (KeySheet in shell.qml)
     readonly property var groups: [
-        { title: "Moving", keys: [["↑ ↓  j k", "Previous, next task"], ["gg  G", "First, last"],
+        { title: "Moving", keys: [["↑ ↓  j k", "Previous, next task"], ["gg  ⇧G", "First, last"],
                                   ["→ ⏎  l  o", "Open the task's page"], ["← ⌫  h  Esc", "Back to the list"],
                                   ["Tab", "Sidebar, tasks (j k pick a view there)"], ["1 … 9", "Needs you, Today, Upcoming, the projects, Done"],
-                                  ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"]] },
+                                  ["⌘K", "Go to a project (type to find it)"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"]] },
         { title: "Search, order", keys: [["/  ⌘F", "Search every project (#42 finds a number)"], ["⏎  ↓", "To the tasks found"],
                                          ["Esc", "End the search"], ["⌥↑  ⌥↓", "Move a task without a due (or drag it)"]] },
-        { title: "Projects", keys: [["N", "New project"], ["r  F2 {sidebar}", "Rename the project"],
+        { title: "Projects", keys: [["⇧N", "New project"], ["r  F2 {sidebar}", "Rename the project"],
                                     ["d  Del {sidebar}", "Delete it, with its tasks (Undo)"], ["⋯  right click", "Rename, folder, delete"]] },
         { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works"], ["p", "Create plan: Claude asks first"],
-                                  ["m  i", "Write to the session (Esc: back to the keys)"], ["T", "The session in a terminal of its own"]] },
+                                  ["m  i", "Write to the session (Esc: back to the keys)"], ["⇧T", "The session in a terminal of its own"]] },
         { title: "Changing", keys: [["a  n", "New task in this project"], ["x", "Done, or open again"],
-                                    ["y  ⌘C", "Copy the number (#42)"], ["c", "Copy the note (Markdown)"], ["r  F2", "Rename"],
+                                    ["c  ⌘C", "Copy the number (#42)"], ["y", "Copy the note (Markdown)"], ["r  F2", "Rename"],
                                     ["d  ⌘⌫", "To the trash (Undo in the message)"], ["⌘Z", "Undo the last change, and the one before"]] },
         { title: "Note, due", keys: [["e", "Write the note (Markdown; ⌘S saves, Esc leaves)"],
-                                     ["w", "Due and priority (a day typed or picked, ↓ its month)"],
+                                     ["w", "Due: Tomorrow, Next week… or Pick a day (← → ↑ ↓, Tab: time)"], ["⇧W", "Due and priority in one panel (fri, +3d)"],
                                      ["!", "High priority, or back to normal"], ["z", "Later: an hour on, or tomorrow"]] }
     ]
 }

@@ -28,21 +28,25 @@ task's session, a line before it saying who wrote. Access asks the first time pe
 | `n` or `a` | New task, in the project on show (also `tasks new [LIST]`) |
 | `x` | Done |
 | `e` | Write the note (Markdown; ⌘S saves) |
-| `w` | Due and priority: typed as `fri 930`, `+3d` or a date the way Settings › Region writes it, or picked from a month |
+| `w` | Due: Today, Tomorrow, End of week, This weekend, Next week, Next month, or Pick a day… (a month: arrows, ⏎; Tab: the time). A click on the due on a task's page opens the same; its priority has its own menu |
+| `⇧W` | Due and priority in one panel: typed as `fri 930`, `+3d` or a date the way Settings › Region writes it, or picked from a month |
 | `!` | High priority |
 | `z` | Later: an hour on, or a day for a task without a time |
 | `m` on a task's page | Write to the task's session |
-| `y` | Copy the number; `c` copies the note |
+| `c` | Copy the number; `y` copies the note |
 | `r` or F2 | Rename (a project, in the sidebar) |
 | `d` | To the trash (a project, in the sidebar: with its tasks), with Undo |
-| `T` | The task's session in a terminal |
+| `⇧T` | The task's session in a terminal |
 | `/` or ⌘F | Search every project and Done: words in a title or note, or `#42` (also `tasks search WORDS`) |
-| `N` | New project (also the + by Projects) |
+| `⇧N` | New project (also the + by Projects) |
 | ⌥↑ ⌥↓ | Move a task in its project (or drag it): tasks with a due go by date, the rest in your own order |
+| Drag to a project | A task dropped on another project in the sidebar moves there (⌘Z takes it back) |
+| Drag out | A task dragged out of the window, into a terminal with Claude Code, goes as a line: `Task #42: "…" (Nightdrive; read it with tasks_get)` |
 | ⌘Z | Undo the last changes, one by one |
+| ⌘K | Go to a project: type a few letters of its name, ⏎ |
 | `1`–`9`, ⌃↑ ⌃↓ | A row of the sidebar; ⌘B hides or shows it |
 
-- Today has what is due today and what is late; Upcoming every task with a date, the next 7 days one by one, then Later. Dues are written the way Settings › Region does (`Fri 6.11. 9:30`; `Fri 11/6 9:30 AM` in the US).
+- Today has what is due today and what is late; Upcoming every task with a date, the next 7 days one by one, then Later; a project the same, with its tasks without a due last, under No due. Dues are written the way Settings › Region does (`Fri 6.11. 9:30`; `Fri 11/6 9:30 AM` in the US).
 - A narrow window hides the sidebar and puts the note and Claude's conversation on a switch.
 - A task due on a day without a time is notified at 9:00 that day. The notification is Nightdrive's default rule for `task.due`: `nightdrive rules mute default:task.due` turns it off, and a rule of your own can replace it (docs/signals.md).
 - Ask Claude: "remind me to call the dentist tomorrow at 10", "what's due this week?", "move the bread to Saturday", "make a list for the trip". Every change Claude makes shows a notification with Undo. A code, PIN or password in a task reaches Claude hidden (`[code hidden]`), unless Access › Tasks › *Codes, card numbers and passwords* is on.

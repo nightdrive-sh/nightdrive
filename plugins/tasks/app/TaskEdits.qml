@@ -29,6 +29,12 @@ QtObject {
                 (d, err) => done(d, err, () => (t.done ? "Opened " : "Done: ") + num(t)))
     }
 
+    // To another project (a task dragged onto it in the sidebar, TaskDrag.qml); ⌘Z takes it back
+    function moveTo(t, list) {
+        if (!t || !list) return
+        cli.run(["edit", "--json", "--list", list.id, t.id], (d, err) => done(d, err, () => num(t) + " to " + list.name))
+    }
+
     function trash(t) {
         if (!t) return
         cli.run(["trash", "--json", t.id], (d, err) => {

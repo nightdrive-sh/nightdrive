@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import qs.kit
 
 // Tasks's look (PLAN.md › The window): the desktop's theme colours as the kit's AppLook has them, the desktop's
 // font, and more room. It has AppLook's names, so the kit's parts and Markdown.js take it as their `c`.
@@ -16,6 +17,13 @@ QtObject {
     readonly property color line: Qt.lighter(solid, 1.6)
     readonly property color divider: Qt.rgba(line.r, line.g, line.b, 0.55)
     readonly property color sel: Theme.sel
+    // The keys' row as the kit's apps show it (AppRow, AppNavRow, AppPointer): its frame while the keys are in use, the
+    // pointer's colour put away after a key. Kept in AppLook, not copied, so Tasks moves as Files and Mail do.
+    readonly property AppLook kit: AppLook { id: kitLook }
+    property alias keyboard: kitLook.keyboard
+    property alias pointerAway: kitLook.pointerAway
+    readonly property color frame: kitLook.frame
+    function moved(e) { kitLook.moved(e) }
     readonly property color hover: Qt.rgba(sel.r, sel.g, sel.b, 0.45)
     readonly property color text: Theme.text
     readonly property color body: Qt.lighter(text, 1.06)
@@ -33,9 +41,12 @@ QtObject {
     readonly property var headings: [0, 19, 16, 15, 14, 14, 14]
     readonly property bool tags: false
 
-    // The room
-    readonly property int pad: 24           // the pages' sides (the list's rows and the task's page)
+    // The room. Compact (a window a quarter of the screen or less, shell.qml): the sidebar and the pages closer to
+    // their edges (Jari, #3881); a bigger window keeps the roomier spacing
+    property bool compact: false
+    readonly property int pad: compact ? 16 : 24    // the pages' sides (the list's rows and the task's page)
+    readonly property int top: compact ? 22 : 30    // the first line's top: the sidebar's name, a page's heading
     readonly property int radius: 10
     readonly property int textSize: 14
-    readonly property int titleSize: 26     // a page's heading
+    readonly property int titleSize: compact ? 21 : 26     // a page's heading, smaller in a small window (#3881)
 }

@@ -11,6 +11,7 @@ Rectangle {
     property bool strong: false
     property bool quiet: false
     property bool busy: false
+    property int glyphSize: 15
     signal clicked()
 
     implicitWidth: row.implicitWidth + (text ? 30 : 20)
@@ -33,7 +34,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             text: Icons.g(b.glyph)
             font.family: Icons.familyLight
-            font.pixelSize: 15
+            font.pixelSize: b.glyphSize
             color: b.strong ? b.c.solid : b.c.text
             // Turns while busy, and stands straight again after: a stopped animation leaves its angle where it was
             RotationAnimation on rotation {

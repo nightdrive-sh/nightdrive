@@ -15,7 +15,9 @@ Item {
     property var states: ({})
     property string folder: ""
     property int current: 0
+    property bool active: true        // the keys are in the list, not the sidebar: its picked row is framed, else marked
     property var mover: null          // Reorder: a row dragged to another place
+    property var dragOut: null        // TaskDrag: a row dragged out of the window
     property string query: ""
     readonly property alias listView: list
     readonly property alias searchBar: search
@@ -43,7 +45,7 @@ Item {
     signal searchToList()
     signal searchClosed()
 
-    // The heading's capitals start where the sidebar's "Tasks" does (Sidebar.qml: y 30, 17 px), so the window's top
+    // The heading's capitals start where the sidebar's "Tasks" does (Sidebar.qml: y c.top, 17 px), so the window's top
     // edge reads as one line whatever the font: a capital's top is its ascent less the room above it in the font
     FontMetrics { id: sideName; font.family: page.c.mono; font.pixelSize: 17; font.weight: Font.Bold }
     FontMetrics { id: headName; font: heading.font }
@@ -51,7 +53,7 @@ Item {
     readonly property real headCapTop: headName.ascent + headName.tightBoundingRect("T").y
     Text {
         id: heading
-        x: page.c.pad + 16; y: 30 + page.sideCapTop - page.headCapTop
+        x: page.c.pad + 16; y: page.c.top + page.sideCapTop - page.headCapTop
         visible: !page.searching
         text: page.view.name || ""
         font.family: page.c.font
@@ -65,6 +67,9 @@ Item {
         anchors.left: heading.left
         anchors.top: heading.bottom; anchors.topMargin: 6
         visible: !page.searching
+        // A long folder is cut in its middle, so the count and the folder's own name stay in sight (Jari, #3881)
+        width: Math.min(implicitWidth, page.width - x - page.c.pad - 16)
+        elide: Text.ElideMiddle
         text: {
             const n = page.tasks.length
             const count = n === 0 ? "" : n + (n === 1 ? " task" : " tasks")
@@ -98,7 +103,8 @@ Item {
         anchors.verticalCenter: heading.verticalCenter
         visible: page.view.kind === "list"
         glyph: "ellipsis"; glyphSize: 16
-        tip: "Rename, delete, folder"; tipAlign: "right"
+        hitSize: 44         // the touch guidelines' target (Jari, #3881); New task, declared after it, keeps its own edge
+        // No tip (Jari, #3881): the menu it opens says what is in it
         onClicked: page.projectMenu(more)
     }
     Button {
@@ -108,13 +114,14 @@ Item {
         anchors.verticalCenter: heading.verticalCenter
         glyph: "plus"
         text: "New task"
-        visible: page.view.kind === "list"
+        // In Needs you, Today and Upcoming too (Jari, #3881): there it asks for the project first (shell.qml pickProject)
+        visible: page.view.kind !== "done" && !page.searching
         onClicked: page.newTask()
     }
 
     ListView {
         id: list
-        anchors.top: sub.bottom; anchors.topMargin: 22
+        anchors.top: sub.bottom; anchors.topMargin: page.c.compact ? 14 : 22
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         // Out to the left by the row's inset: the status ring lines up with the heading's letters, and the row's
         // highlight hangs out past them
@@ -124,9 +131,10 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         bottomMargin: 24
         TouchScroll { view: list }
-        // Upcoming's headings: Overdue, the next days by name, then Later (Status.shown)
+        // Upcoming's and a project's headings: Overdue, the next days by name, then Later; a project's No due last
+        // (Status.shown)
         // The search's, by project and Done
-        section.property: page.view.kind === "upcoming" || page.searching ? "section" : ""
+        section.property: page.view.kind === "upcoming" || page.view.kind === "list" || page.searching ? "section" : ""
         section.delegate: Text {
             required property string section
             width: list.width
@@ -150,9 +158,12 @@ Item {
             task: modelData
             st: page.states[modelData.id] || { kind: "", last: "" }
             inner: Status.children(modelData, page.every)
-            selected: index === page.current
+            selected: index === page.current && page.active
+            marked: index === page.current && !page.active
+            active: page.active
             showList: page.view.kind !== "list" && !page.searching
             mover: page.mover
+            dragOut: page.dragOut
             row: index
             onOpened: page.opened(modelData)
         }
