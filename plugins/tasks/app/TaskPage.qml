@@ -3,7 +3,7 @@ import qs
 import qs.kit
 import "Status.js" as Status
 
-// A task's own page (PLAN.md › The window): back to the list, the buttons, its number (a click copies it), title and
+// A task's own page (PLAN.md › The window): back to the list, the buttons, its title, number (a click copies it) and
 // what its session is doing; under them the note and the tasks inside it (NoteView) beside Claude's conversation
 // (Thread). Create plan, Do task (Continue, Go to session) and Done are shell.qml's to do.
 Item {
@@ -125,6 +125,20 @@ Item {
         anchors.top: backButton.bottom; anchors.topMargin: page.narrow ? 18 : 26
         width: page.wide ? page.leftWidth : parent.width - 2 * page.c.pad - 8
         spacing: 12
+        Text {
+            width: parent.width
+            text: page.task.title || ""
+            wrapMode: Text.Wrap
+            font.family: page.c.font
+            font.pixelSize: page.narrow ? page.c.titleSize - 6 : page.c.titleSize
+            maximumLineCount: page.wide ? 6 : 3
+            elide: Text.ElideRight
+            font.weight: Font.DemiBold
+            font.letterSpacing: -0.4
+            lineHeight: 1.1
+            color: page.c.title
+        }
+        // The number, project and due under the title (#3875; was over it)
         Row {
             spacing: 12
             NumberChip {
@@ -147,19 +161,6 @@ Item {
                 HoverHandler { id: dueHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: page.editDue() }
             }
-        }
-        Text {
-            width: parent.width
-            text: page.task.title || ""
-            wrapMode: Text.Wrap
-            font.family: page.c.font
-            font.pixelSize: page.narrow ? page.c.titleSize - 6 : page.c.titleSize
-            maximumLineCount: page.wide ? 6 : 3
-            elide: Text.ElideRight
-            font.weight: Font.DemiBold
-            font.letterSpacing: -0.4
-            lineHeight: 1.1
-            color: page.c.title
         }
         Row {
             visible: page.st.kind !== ""
