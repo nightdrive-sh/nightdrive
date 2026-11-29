@@ -5,7 +5,7 @@ the kinds are fixed, so the window knows how to show each one safely:
     {"kind": "url",     "label": …, "url": "https://…"}              opens it in the browser
     {"kind": "run",     "label": …, "argv": ["godot", "--path", …], "dir": "/abs/dir"}
     {"kind": "session", "label": …, "session": "<Claude Code session id>"}   goes to it, or goes on with it
-    {"kind": "task",    "label": …, "task": 3132}                    opens the Dashboard task
+    {"kind": "task",    "label": …, "task": 3132}                    opens the task (in Tasks, press.py)
 
 A run button is running code: it is kept as an argv (never a shell line) with the folder it runs in, and the window
 shows the whole command under the button and runs it only after the user confirms it on a card that shows it again.
@@ -89,7 +89,7 @@ def check(action, base_dir):
     else:
         out["task"] = task_number(action.get("task"))
         if not out["task"]:
-            raise InboxError(f"{out['label']}: a task button takes a Dashboard task number")
+            raise InboxError(f"{out['label']}: a task button takes a task number")
     return out
 
 

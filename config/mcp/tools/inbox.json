@@ -3,7 +3,7 @@
     {
       "name": "inbox_post",
       "title": "Leave a message in Inbox",
-      "description": "Leaves the user a message in Nightdrive Inbox, to look at when they have time: no notification, no sound, it waits until they read or archive it. For \"done, have a look\" with screenshots, a summary of what changed, a checklist to try, a build or a page to open; not for what needs them now (a notification or a question), for an answer to what they just asked in this session, nor for a thing to do by a date (a task). You are named as the sender by yourself (this session, its folder, account, and the Dashboard task number in its name). Markdown in body. attachments: files copied into the message (pictures show large, sound files play in the window), at most 10, 25 MB each, in home or /tmp and not hidden. actions: buttons, at most 8, each {kind, label} plus open: {path} (a file or folder), url: {url} (http/https), run: {command} or {argv}, and {dir} (default: this session's folder; the user sees the whole command and confirms it before it runs: never anything destructive), session: {session} (another session's id), task: {task}. This session and its task get their buttons by themselves. Returns the message's id: inbox_update adds to it later.",
+      "description": "Leaves the user a message in Nightdrive Inbox, to look at when they have time: no notification, no sound, it waits until they read or archive it. For \"done, have a look\" with screenshots, a summary of what changed, a checklist to try, a build or a page to open; not for what needs them now (a notification or a question), for an answer to what they just asked in this session, nor for a thing to do by a date (a task). You are named as the sender by yourself (this session, its folder, account, and the task number in its name). Markdown in body. attachments: files copied into the message (pictures show large, sound files play in the window), at most 10, 25 MB each, in home or /tmp and not hidden. actions: buttons, at most 8, each {kind, label} plus open: {path} (a file or folder), url: {url} (http/https), run: {command} or {argv}, and {dir} (default: this session's folder; the user sees the whole command and confirms it before it runs: never anything destructive), session: {session} (another session's id), task: {task}. This session and its task get their buttons by themselves. Returns the message's id: inbox_update adds to it later.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -11,7 +11,7 @@
           "body": {"type": "string", "maxLength": 100000, "title": "Text", "description": "The message, Markdown"},
           "attachments": {"type": "array", "maxItems": 10, "items": {"type": "string", "minLength": 1}, "title": "Files", "description": "Paths of files to attach: absolute, or relative to this session's folder"},
           "actions": {"type": "array", "maxItems": 8, "items": {"type": "object"}, "title": "Buttons", "description": "[{\"kind\": \"run\", \"label\": \"Start the game\", \"command\": \"godot --path .\"}, {\"kind\": \"open\", \"label\": \"The screenshots\", \"path\": \"shots/\"}]"},
-          "task": {"type": "integer", "minimum": 1, "title": "Task", "description": "The Dashboard task it is about, when it isn't the one in this session's name"}
+          "task": {"type": "integer", "minimum": 1, "title": "Task", "description": "The task (its number, #N in Tasks) it is about, when it isn't the one in this session's name"}
         },
         "required": ["title"],
         "additionalProperties": false

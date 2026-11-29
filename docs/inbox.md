@@ -8,12 +8,12 @@ belongs in Tasks instead.
 Any Claude Code session can leave one, in any project and on any of your Claude accounts, with Nightdrive's tools on
 (`inbox_post`; Settings › Claude › Access › Inbox). You don't have to ask: tell a session "leave the results in my
 Inbox", or let a long piece of work end there. The session is named as the sender by itself, with its folder, its
-account and the Dashboard task number in its name, so you can go back to it. Apps and scripts can leave messages too.
+account and the task number in its name, so you can go back to it. Apps and scripts can leave messages too.
 
 A message has a title, text (Markdown: headings, lists, bold and italic, `code` and code blocks, quotes, links and
 pipe tables), files (pictures, a diff, a log) copied in so they stay as they were, and buttons: open a
-file or folder, open a web address, run a command, go to a session, open a task. A button that runs a command shows
-the whole command and the folder it runs in, and runs only after you confirm it; nothing in Inbox runs by itself. A
+file or folder, open a web address, run a command, go to a session, open a task (in Tasks). A button that runs a command
+shows the whole command and the folder it runs in, and runs only after you confirm it; nothing in Inbox runs by itself. A
 session can add to a message it left (the build is ready, here's its button); it then comes back as unread.
 
 ## The window

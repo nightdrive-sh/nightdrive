@@ -7,7 +7,8 @@ does is decided here once and not again in QML. N is the button's place among th
     run       the argv in its folder, in the background, its output in a log; only with --yes, which the window passes
               after the user has seen the whole command and its folder on its card and confirmed it
     session   the session's terminal brought forward, or the session resumed in one (`nightdrive sessions resume`)
-    task      the Dashboard task, at the address in ~/.config/nightdrive/inbox.json's task_url ("…/tasks/{n}");
+    task      the task opened in Nightdrive Tasks when it has that number (`tasks task N`: tracking is there, #3878);
+              else the Dashboard task, at the address in ~/.config/nightdrive/inbox.json's task_url ("…/tasks/{n}");
               without one, "#N" is copied, to paste where tasks are kept
 
 Each starts its program apart from this one (a session of its own), so the window doesn't wait for it, nor does
@@ -54,6 +55,17 @@ def spawn(argv, cwd=None, log=None):
     return True
 
 
+def in_tasks(n):
+    """Nightdrive Tasks has a task #n: the `tasks` command is installed and finds it"""
+    if not shutil.which("tasks"):
+        return False
+    try:
+        return subprocess.run(["tasks", "show", "--json", str(n)], stdin=subprocess.DEVNULL, capture_output=True,
+                              timeout=10).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def target(msg, which):
     """The action button N stands for, or the sender's own session or task as one."""
     sender = msg.get("from") or {}
@@ -98,6 +110,8 @@ def press(msg, which, yes=False):
         if not spawn([str(HISTORY), "resume", action["session"]]):
             raise InboxError("the sessions' command is missing")
         return {**out, "session": action["session"]}
+    if in_tasks(action["task"]) and spawn(["tasks", "task", str(action["task"])]):
+        return {**out, "opened": f"tasks task {action['task']}"}
     url = str(settings().get("task_url") or "")
     if "{n}" in url:
         spawn(["xdg-open", url.replace("{n}", str(action["task"]))])

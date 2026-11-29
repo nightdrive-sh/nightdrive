@@ -260,7 +260,7 @@ def parser():
         p.add_argument("--attach", action="append", metavar="PATH", help="a file to copy in (again for more)")
         p.add_argument("--action", action="append", nargs=3, metavar=("KIND", "LABEL", "VALUE"),
                        help="a button: open PATH, url URL, run COMMAND, session ID or task N")
-        p.add_argument("--task", help="the Dashboard task it is about (a session's: its name's #N)")
+        p.add_argument("--task", help="the task it is about (a session's: its name's #N)")
         p.add_argument("--app", help="the app that sends it, when it isn't a Claude session")
         p.add_argument("--dir", help="where relative paths start and run buttons run (default: here)")
         p.add_argument("--stdin-json", action="store_true", help="the message as JSON on stdin (Claude's tools)")

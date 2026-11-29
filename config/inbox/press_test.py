@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests for the window's side of nightdrive inbox (#3178): list's senders, --from and --search (query.py), and press
-(press.py): a run button only with --yes, in its folder, its output in a log; a task without task_url copied."""
+(press.py): a run button only with --yes, in its folder, its output in a log; a task in Tasks opened there (#3878), else at task_url, without one copied."""
 import json
 import os
 import subprocess
@@ -88,6 +88,13 @@ class PressTest(unittest.TestCase):
         (conf / "inbox.json").write_text(json.dumps({"task_url": "https://tasks.example/t/{n}"}))
         self.assertEqual(self.jcli("press", mid, "task")["opened"], "https://tasks.example/t/77")
         self.assertIn("no button 3", self.jcli("press", mid, "3", ok=False))
+        # Tasks has #77 (#3878): its button opens it there, not at task_url
+        tasks = self.bin / "tasks"
+        tasks.write_text(f'#!/bin/sh\n[ "$1" = show ] && [ "$3" = 77 ] && exit 0\n'
+                         f'[ "$1" = task ] && echo "$@" > "{self.home}/tasks.out" && exit 0\nexit 1\n')
+        tasks.chmod(0o755)
+        self.assertEqual(self.jcli("press", mid, "task")["opened"], "tasks task 77")
+        self.assertEqual(self.wait_for(self.home / "tasks.out"), "task 77")
         other = self.jcli("post", "Plain", session=None)["id"]
         self.assertIn("isn't from a Claude session", self.jcli("press", other, "session", ok=False))
 
