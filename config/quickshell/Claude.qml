@@ -145,13 +145,15 @@ Singleton {
         return out
     }
     // A Tasks run as the bar's session: its state from Claude Code's record alone (no title to read), after the windows
-    // (ws), keyed by its session id where a window has its address
+    // (ws), keyed by its session id where a window has its address. Its opener's name (runs_bar.py: the session that ran
+    // tasks_run) is kept, so the bar groups it beside that session, a project manager, say (#3892); no PID, the run's
+    // spec records only the name
     function taskRun(f) {
         const last = f.last || ""
         return { address: "task-" + f.id, task: f.task, id: f.id, dir: f.dir, project: f.dir.replace(/\/+$/, "").split("/").pop() || "/",
                  topic: f.name || "", state: f.status === "busy" ? "working" : "waiting", started: f.started,
                  name: f.name || "", status: f.status || "", waitingFor: f.waitingFor || "", last: last,
-                 ws: 2000, x: 0, y: 0, since: f.since || 0, pid: f.pid || 0, openerPid: 0, openerName: "",
+                 ws: 2000, x: 0, y: 0, since: f.since || 0, pid: f.pid || 0, openerPid: 0, openerName: f.openerName || "",
                  account: "", accountDefault: true, asking: f.status === "waiting",
                  done: f.status !== "busy" && f.status !== "waiting" && /^✅/.test(last) }
     }
