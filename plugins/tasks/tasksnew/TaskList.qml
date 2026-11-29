@@ -86,6 +86,19 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         bottomMargin: 24
         TouchScroll { view: list }
+        // Upcoming's headings: Overdue, the next days by name, then Later (Status.shown)
+        section.property: page.view.kind === "upcoming" ? "section" : ""
+        section.delegate: Text {
+            required property string section
+            width: list.width
+            height: section ? (y > 10 ? 52 : 34) : 0
+            leftPadding: 38
+            verticalAlignment: Text.AlignBottom
+            bottomPadding: 6
+            text: section
+            font.family: page.c.font; font.pixelSize: 12; font.weight: Font.DemiBold; font.letterSpacing: 0.4
+            color: section === "Overdue" ? page.c.danger : page.c.faint
+        }
         // The picked row stays in sight as the keys move it
         onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
         Component.onCompleted: model = page.tasks
@@ -112,6 +125,7 @@ Item {
         lineHeight: 1.3
         text: page.view.kind === "needs" ? "Nothing waits for you. Claude's questions and finished work come here."
             : page.view.kind === "today" ? "Nothing due today."
+            : page.view.kind === "upcoming" ? "Nothing has a due. w on a task gives it one."
             : page.view.kind === "done" ? "Nothing done yet."
             : "No tasks here yet. New task (n) adds one."
         font.family: page.c.font; font.pixelSize: 14

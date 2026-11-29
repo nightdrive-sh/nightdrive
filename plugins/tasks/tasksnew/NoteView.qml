@@ -15,6 +15,7 @@ Flickable {
     signal openNumber(int n)
     signal openTask(var task)
     signal addInside()
+    signal editNote()
 
     contentHeight: col.implicitHeight + 40
     clip: true
@@ -32,28 +33,51 @@ Flickable {
         width: view.width
         spacing: 28
 
-        Text {
+        Column {
             width: parent.width
-            visible: (view.task.note || "") !== ""
-            text: view.linked(Markdown.html(view.task.note || "", view.c))
-            textFormat: Text.RichText
-            wrapMode: Text.Wrap
-            lineHeight: 1.35
-            font.family: view.c.font
-            font.pixelSize: view.c.textSize
-            color: view.c.body
-            onLinkActivated: link => {
-                if (/^box:\d+$/.test(link)) view.toggleBox(+link.slice(4))
-                else if (/^task:\d+$/.test(link)) view.openNumber(+link.slice(5))
-                else Qt.openUrlExternally(link)
+            spacing: 12
+            // The note's own heading: Edit (e) writes it as Markdown (NoteEdit)
+            Row {
+                spacing: 12
+                Text {
+                    text: "Note"
+                    font.family: view.c.font; font.pixelSize: 13; font.weight: Font.DemiBold
+                    color: view.c.title
+                }
+                Text {
+                    text: "Edit"
+                    font.family: view.c.font; font.pixelSize: 13
+                    color: editHover.hovered ? view.c.accent : view.c.dim
+                    HoverHandler { id: editHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: view.editNote() }
+                }
             }
-            HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
-        }
-        Text {
-            visible: (view.task.note || "") === ""
-            text: "No note yet. Create plan writes one with you."
-            font.family: view.c.font; font.pixelSize: view.c.textSize
-            color: view.c.faint
+            Text {
+                width: parent.width
+                visible: (view.task.note || "") !== ""
+                text: view.linked(Markdown.html(view.task.note || "", view.c))
+                textFormat: Text.RichText
+                wrapMode: Text.Wrap
+                lineHeight: 1.35
+                font.family: view.c.font
+                font.pixelSize: view.c.textSize
+                color: view.c.body
+                onLinkActivated: link => {
+                    if (/^box:\d+$/.test(link)) view.toggleBox(+link.slice(4))
+                    else if (/^task:\d+$/.test(link)) view.openNumber(+link.slice(5))
+                    else Qt.openUrlExternally(link)
+                }
+                HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
+            }
+            Text {
+                visible: (view.task.note || "") === ""
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: "No note yet. Write one (e), or Create plan writes one with you."
+                font.family: view.c.font; font.pixelSize: view.c.textSize
+                color: view.c.faint
+                TapHandler { onTapped: view.editNote() }
+            }
         }
 
         Column {

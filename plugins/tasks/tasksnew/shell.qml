@@ -22,6 +22,10 @@ ShellRoot {
         Look { id: c }
         readonly property QtObject look: c
         Cli { id: cli }
+        readonly property string helper: cli.helper
+        // The note, the due, the priority and Later (#3874)
+        TaskEdits { id: taskEdits; app: win; cli: cli; toast: toast }
+        readonly property var edits: taskEdits
 
         IpcHandler {
             target: "tasksnew"
@@ -52,7 +56,7 @@ ShellRoot {
         readonly property var sources: Status.sources(tasks, lists, states, today)
         property int source: 1
         readonly property var view: sources[Math.min(source, sources.length - 1)] || ({})
-        readonly property var shown: Status.shown(view, tasks, states, today)
+        readonly property var shown: Status.shown(view, tasks, states, today, day => taskEdits.dayLabel(day, today))
         property int current: 0
         property bool keys: false           // the keys have moved in the list: its picked row shows
         property string folder: ""
@@ -190,6 +194,13 @@ ShellRoot {
             cli.run(["terminal", "--json", t.id], (d, err) => d ? toast.show("#" + d.number + " in a terminal") : toast.show(err, { danger: true }))
         }
         function focusMessage() { taskPage.focusMessage() }
+        // e: the note as Markdown on the task's page (opened first from the list); w: DuePanel
+        function editNote(t) {
+            if (!t) return
+            if (openId !== t.id) open(t)
+            Qt.callLater(taskPage.editNote)
+        }
+        function editDue(t) { if (t) duePanel.open(t) }
         function permit(allow) {
             const t = openTask
             if (!t) return
@@ -274,7 +285,7 @@ ShellRoot {
             anchors.fill: parent
             focus: true
             Keys.onPressed: e => {
-                if (ask.visible) return
+                if (ask.visible || duePanel.visible || taskPage.editing) return
                 sheet.pressed(e)
                 if (e.accepted) return
                 if (taskKeys.press(e)) e.accepted = true
@@ -332,7 +343,11 @@ ShellRoot {
                 onAddInside: win.addTask(win.openTask.id, "")
                 onSend: text => win.send(text)
                 onLeaveField: win.keysBack()
+                onEditDue: win.editDue(win.openTask)
+                onLater: taskEdits.later(win.openTask)
+                onSaveNote: text => taskEdits.saveNote(win.openTask, text, ok => taskPage.noteSaved(ok))
             }
+            DuePanel { id: duePanel; c: win.look; app: win; edits: taskEdits; onVisibleChanged: if (!visible) win.keysBack() }
             KeySheet { id: sheet; c: win.look; groups: taskKeys.groups }
             // The keys come back to the window once a question closes
             Ask { id: ask; c: win.look; anchors.fill: parent; onVisibleChanged: if (!visible) win.keysBack() }

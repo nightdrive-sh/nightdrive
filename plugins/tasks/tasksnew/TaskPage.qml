@@ -28,6 +28,22 @@ Item {
     signal addInside()
     signal send(string text)
     signal leaveField()            // Esc in the message field: the keys go back to the window
+    signal editDue()               // DuePanel: the due and priority
+    signal later()                 // as the notification's Later
+    signal saveNote(string text)
+
+    // The note being written (NoteEdit, #3874) in the place of NoteView; shell.qml's save answers with noteSaved
+    property bool editing: false
+    function editNote() {
+        if (!task.id) return
+        pane = 0
+        editing = true
+        noteEdit.start(task.note || "")
+    }
+    function noteSaved(ok) {
+        noteEdit.busy = false
+        if (ok) { editing = false; leaveField() }
+    }
 
     // m: the keys into the message field, on the conversation's side of a narrow page
     function focusMessage() { pane = 1; thread.focusField() }
@@ -41,7 +57,7 @@ Item {
     // Wide: the task's number, title, state and note in the left column, Claude's conversation in the right one
     readonly property real leftWidth: (width - 2 * c.pad) * 0.52
     property int pane: 0                    // narrow: 0 the note, 1 Claude
-    onTaskChanged: if (task.id !== shownId) { shownId = task.id || ""; pane = 0 }
+    onTaskChanged: if (task.id !== shownId) { shownId = task.id || ""; pane = 0; editing = false }
     property string shownId: ""
 
     // The bar: back on the left, the buttons on the right
@@ -84,6 +100,15 @@ Item {
             enabled: !page.st.running
             onClicked: page.terminal()
         }
+        // Later, as the notification's: an hour on, or tomorrow for a day without a time (z)
+        Button {
+            visible: !page.task.done
+            c: page.c
+            quiet: true
+            glyph: "alarm-clock"
+            text: page.wide ? "Later" : ""
+            onClicked: page.later()
+        }
         Button {
             c: page.c
             quiet: true
@@ -108,11 +133,19 @@ Item {
                 number: page.task.number || 0
                 anchors.verticalCenter: parent.verticalCenter
             }
+            // The project, the due and a priority that isn't normal; a click (or w) changes the due and priority
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: [page.task.list, page.task.due_label].filter(x => x).join("   ·   ")
+                textFormat: Text.StyledText
+                text: [page.task.list,
+                       page.task.due_label ? (page.task.overdue ? `<font color="${page.c.danger}">${page.task.due_label}</font>` : page.task.due_label)
+                                           : page.task.done ? "" : `<font color="${page.c.faint}">Add a due</font>`,
+                       page.task.priority === "high" ? `<font color="${page.c.accent}">High priority</font>`
+                       : page.task.priority === "low" ? "Low priority" : ""].filter(x => x).join("&nbsp;&nbsp;&nbsp;·&nbsp;&nbsp;&nbsp;")   // StyledText would fold plain spaces into one
                 font.family: page.c.font; font.pixelSize: 13
-                color: page.task.overdue ? page.c.danger : page.c.dim
+                color: dueHover.hovered ? page.c.text : page.c.dim
+                HoverHandler { id: dueHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: page.editDue() }
             }
         }
         Text {
@@ -161,7 +194,7 @@ Item {
         inner: page.inner
         states: page.states
         x: page.c.pad + 4
-        visible: page.wide || page.pane === 0
+        visible: (page.wide || page.pane === 0) && !page.editing
         anchors.top: page.wide ? head.bottom : panes.bottom; anchors.topMargin: page.wide ? 30 : 20
         width: page.wide ? page.leftWidth : parent.width - 2 * page.c.pad - 8
         height: parent.height - y - 24
@@ -169,6 +202,16 @@ Item {
         onOpenNumber: n => page.openNumber(n)
         onOpenTask: t => page.openTask(t)
         onAddInside: page.addInside()
+        onEditNote: page.editNote()
+    }
+    NoteEdit {
+        id: noteEdit
+        c: page.c
+        visible: page.editing && (page.wide || page.pane === 0)
+        x: note.x; y: note.y
+        width: note.width; height: note.height
+        onSave: text => page.saveNote(text)
+        onCancel: { page.editing = false; page.leaveField() }
     }
     Thread {
         id: thread

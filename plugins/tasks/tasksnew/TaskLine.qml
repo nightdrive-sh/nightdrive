@@ -4,7 +4,7 @@ import "Status.js" as Status
 
 // A task in a list: a thick row with room around it. Its status mark (StatusMark), the title, the number after it
 // (a click copies it), when it's due, and under them Claude's last line or the note's first (Status.subline); a task
-// with tasks in it says how many are done. A click opens its page.
+// with tasks in it says how many are done; a high priority has a flag. A click opens its page.
 Item {
     id: line
     required property var c
@@ -40,7 +40,7 @@ Item {
     Row {
         id: top
         anchors.left: mark.right; anchors.leftMargin: 16
-        anchors.right: due.left; anchors.rightMargin: 16
+        anchors.right: flag.visible ? flag.left : due.left; anchors.rightMargin: 16
         y: 18
         spacing: 10
         // The title first, the number after it: the title is what a row is read by, and it elides before the
@@ -62,6 +62,16 @@ Item {
             number: line.task.number || 0
             anchors.verticalCenter: parent.verticalCenter
         }
+    }
+    // A high priority's flag, before the due (DuePanel, !)
+    Text {
+        id: flag
+        visible: line.task.priority === "high" && !line.task.done
+        anchors.right: due.left; anchors.rightMargin: due.text ? 8 : 0
+        anchors.verticalCenter: top.verticalCenter
+        text: Icons.g("flag")
+        font.family: Icons.familyLight; font.pixelSize: 14
+        color: line.c.accent
     }
     Text {
         id: due

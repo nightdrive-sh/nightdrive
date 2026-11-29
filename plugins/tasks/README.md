@@ -60,6 +60,9 @@ To try it apart from your own tasks, give it a tasks folder of its own: `NIGHTDR
 XDG_STATE_HOME=~/.local/state/tasks-test NIGHTDRIVE_TASKS_NO_SIGNALS=1 tasksnew` (and the same for `tasks`). The Hub syncs only
 `~/.local/share/nightdrive/tasks` and its trash, and the last variable keeps its changes off the signal bus and your rules.
 A narrow window hides the sidebar (⌘B shows it) and puts the note and Claude's conversation on a switch.
+On a task (or the picked one in a list), `e` writes the note as Markdown (⌘S saves), `w` sets its due and priority
+(typed as in Tasks, or picked from the month), `!` makes it high priority, and `z` is Later; Upcoming has every task
+with a date, the next 7 days one by one, then Later.
 Its keys are Files' (`?` lists them): `j` `k` move, ⏎ opens a task and on its page does Do task, `p` Create plan, `x` done,
 `m` writes to the session, `y` copies the number, `r` renames, `d` trashes (with Undo), `T` the session in a terminal.
 

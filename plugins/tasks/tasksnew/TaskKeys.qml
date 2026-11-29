@@ -78,6 +78,10 @@ QtObject {
         else if (t === "r" || k === Qt.Key_F2) a.rename(task)
         else if (t === "d" || k === Qt.Key_Delete) a.trash(task)
         else if (t === "T") a.terminal(task)
+        else if (t === "e") a.editNote(task)
+        else if (t === "w") a.editDue(task)
+        else if (t === "!") a.edits.togglePriority(task)
+        else if (t === "z") a.edits.later(task)
         else return false
         return true
     }
@@ -86,12 +90,15 @@ QtObject {
     readonly property var groups: [
         { title: "Moving", keys: [["↑ ↓  j k", "Previous, next task"], ["gg  G", "First, last"],
                                   ["→ ⏎  l  o", "Open the task's page"], ["← ⌫  h  Esc", "Back to the list"],
-                                  ["Tab", "Sidebar, tasks (j k pick a view there)"], ["1 … 9", "Needs you, Today, the projects, Done"],
+                                  ["Tab", "Sidebar, tasks (j k pick a view there)"], ["1 … 9", "Needs you, Today, Upcoming, the projects, Done"],
                                   ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"]] },
         { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works"], ["p", "Create plan: Claude asks first"],
                                   ["m  i", "Write to the session (Esc: back to the keys)"], ["T", "The session in a terminal of its own"]] },
         { title: "Changing", keys: [["a  n", "New task in this project"], ["x", "Done, or open again"],
                                     ["y  ⌘C", "Copy the number (#42)"], ["r  F2", "Rename"],
-                                    ["d  ⌘⌫", "To the trash (Undo in the message)"], ["⌘Z", "Undo"]] }
+                                    ["d  ⌘⌫", "To the trash (Undo in the message)"], ["⌘Z", "Undo"]] },
+        { title: "Note, due", keys: [["e", "Write the note (Markdown; ⌘S saves, Esc leaves)"],
+                                     ["w", "Due and priority (a day typed or picked, ↓ its month)"],
+                                     ["!", "High priority, or back to normal"], ["z", "Later: an hour on, or tomorrow"]] }
     ]
 }
