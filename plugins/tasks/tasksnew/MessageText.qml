@@ -1,0 +1,91 @@
+import QtQuick
+import Quickshell
+import qs
+import "kit/Markdown.js" as Markdown
+
+// Claude's reply in the conversation (Thread.qml): its Markdown, with each fenced code block taken out as a block of
+// its own, two sizes under the text, and a copy button in its top right corner. In one rich text a block can't hold a
+// button, so the reply is cut at its fences and each piece shown on its own.
+Column {
+    id: root
+    required property var c
+    property string text: ""
+    property int textSize: 14
+    spacing: 12
+
+    // [{ code, text }] in order: the words between the fences, and each block's lines (an unclosed one to the end)
+    function parts(md) {
+        const out = []
+        let words = [], code = null
+        const flushWords = () => { if (words.join("").trim()) out.push({ code: false, text: words.join("\n") }); words = [] }
+        for (const line of md.replace(/\r\n?/g, "\n").split("\n")) {
+            if (/^\s*(```|~~~)/.test(line)) {
+                if (code === null) { flushWords(); code = [] }
+                else { out.push({ code: true, text: code.join("\n") }); code = null }
+            } else if (code !== null) code.push(line)
+            else words.push(line)
+        }
+        if (code !== null) out.push({ code: true, text: code.join("\n") })
+        flushWords()
+        return out
+    }
+
+    Repeater {
+        model: root.parts(root.text)
+        delegate: Item {
+            id: part
+            required property var modelData
+            width: root.width
+            height: modelData.code ? block.height : words.implicitHeight
+
+            Text {
+                id: words
+                visible: !part.modelData.code
+                width: parent.width
+                text: part.modelData.code ? "" : Markdown.html(part.modelData.text, root.c)
+                textFormat: Text.RichText
+                wrapMode: Text.Wrap
+                lineHeight: 1.3
+                font.family: root.c.font; font.pixelSize: root.textSize
+                color: root.c.body
+                onLinkActivated: link => Qt.openUrlExternally(link)
+            }
+            Rectangle {
+                id: block
+                visible: part.modelData.code
+                width: parent.width
+                height: code.implicitHeight + 24
+                radius: 8
+                color: root.c.code
+                property bool copied: false
+                Text {
+                    id: code
+                    x: 12; y: 12
+                    width: parent.width - 24 - copy.width - 8    // clear of the copy button
+                    text: part.modelData.code ? part.modelData.text : ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WrapAnywhere
+                    lineHeight: 1.3
+                    font.family: root.c.mono; font.pixelSize: root.textSize - 2
+                    color: root.c.accent
+                }
+                Text {
+                    id: copy
+                    anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                    text: Icons.g(block.copied ? "copy-check" : "copy")
+                    font.family: Icons.familyLight; font.pixelSize: 15
+                    color: block.copied ? root.c.primary : copyHover.hovered ? root.c.title : root.c.dim
+                    HoverHandler { id: copyHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler {
+                        onTapped: {
+                            Quickshell.execDetached(["wl-copy", "--", part.modelData.text])
+                            block.copied = true
+                            copiedTimer.restart()
+                        }
+                    }
+                }
+                Timer { id: copiedTimer; interval: 1200; onTriggered: block.copied = false }
+            }
+        }
+    }
+}

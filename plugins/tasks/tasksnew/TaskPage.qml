@@ -37,6 +37,8 @@ Item {
     // conversation take turns (a switch) instead of squeezing each other
     readonly property bool narrow: width < 620
     readonly property bool wide: width >= 980
+    // Wide: the task's number, title, state and note in the left column, Claude's conversation in the right one
+    readonly property real leftWidth: (width - 2 * c.pad) * 0.52
     property int pane: 0                    // narrow: 0 the note, 1 Claude
     onTaskChanged: if (task.id !== shownId) { shownId = task.id || ""; pane = 0 }
     property string shownId: ""
@@ -95,7 +97,7 @@ Item {
         id: head
         x: page.c.pad + 4
         anchors.top: backButton.bottom; anchors.topMargin: page.narrow ? 18 : 26
-        width: parent.width - 2 * page.c.pad - 8
+        width: page.wide ? page.leftWidth : parent.width - 2 * page.c.pad - 8
         spacing: 12
         Row {
             spacing: 12
@@ -160,7 +162,7 @@ Item {
         x: page.c.pad + 4
         visible: page.wide || page.pane === 0
         anchors.top: page.wide ? head.bottom : panes.bottom; anchors.topMargin: page.wide ? 30 : 20
-        width: page.wide ? (parent.width - 2 * page.c.pad) * 0.52 : parent.width - 2 * page.c.pad - 8
+        width: page.wide ? page.leftWidth : parent.width - 2 * page.c.pad - 8
         height: parent.height - y - 24
         onToggleBox: k => page.toggleBox(k)
         onOpenNumber: n => page.openNumber(n)
@@ -175,7 +177,7 @@ Item {
         hasSession: !!page.task.session
         visible: page.wide || page.pane === 1
         x: page.wide ? note.x + note.width + 36 : note.x
-        y: page.wide ? note.y - 6 : note.y
+        y: page.wide ? head.y : note.y          // wide: its own column from the top, beside the task's details
         width: page.wide ? parent.width - x - page.c.pad : note.width
         height: parent.height - y - 24
         onSend: text => page.send(text)

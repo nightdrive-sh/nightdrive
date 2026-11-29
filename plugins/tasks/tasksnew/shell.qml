@@ -85,7 +85,10 @@ ShellRoot {
         function readThread() {
             const t = openTask
             if (!t || !t.session) return
-            cli.run(["thread", "--json", t.id], d => { if (d && openTask && openTask.id === t.id) lines = d.thread })
+            // Only something new replaces it: a new model would put a conversation scrolled back at its end again
+            cli.run(["thread", "--json", t.id], d => {
+                if (d && openTask && openTask.id === t.id && JSON.stringify(d.thread) !== JSON.stringify(lines)) lines = d.thread
+            })
         }
         function pickSource(i) { source = i; current = 0; openId = ""; readFolder() }
         function open(t) { openId = t.id }

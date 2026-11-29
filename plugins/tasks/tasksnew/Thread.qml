@@ -1,7 +1,6 @@
 import QtQuick
 import qs
 import qs.kit
-import "kit/Markdown.js" as Markdown
 
 // The right side of a task's page: its Claude session's conversation (cli.py thread: your prompts, Claude's replies,
 // its tool calls as one faint line each), the newest at the bottom, and a field under it. What you write goes to the
@@ -42,7 +41,10 @@ Rectangle {
         verticalLayoutDirection: ListView.BottomToTop
         model: thread.lines.slice().reverse()
         boundsBehavior: Flickable.StopAtBounds
-        TouchScroll { view: list }
+        // A conversation that fits doesn't scroll: laid out from the bottom, the touchpad's scroll would pull it to
+        // the top and the view put it back, a jump each time
+        interactive: contentHeight > height
+        TouchScroll { view: list; enabled: list.contentHeight > list.height }
         delegate: Item {
             id: said
             required property var modelData
@@ -64,21 +66,28 @@ Rectangle {
                 visible: !said.tool
                 anchors.right: said.mine ? parent.right : undefined
                 width: said.mine ? Math.min(parent.width * 0.85, words.implicitWidth + 28) : parent.width
-                height: words.implicitHeight + (said.mine ? 20 : 0)
+                // Yours: 10 above, 8 below (the line height leaves room under the text); Claude's: its MessageText
+                height: said.mine ? words.implicitHeight + 18 : reply.implicitHeight
                 radius: 12
                 color: said.mine ? Qt.rgba(thread.c.primary.r, thread.c.primary.g, thread.c.primary.b, 0.16) : "transparent"
                 Text {
                     id: words
-                    x: said.mine ? 14 : 0
-                    y: said.mine ? 10 : 0
-                    width: said.mine ? Math.min(implicitWidth, list.width * 0.85 - 28) : parent.width
-                    text: said.mine ? said.modelData.text : Markdown.html(said.modelData.text, thread.c)
-                    textFormat: said.mine ? Text.PlainText : Text.RichText
+                    visible: said.mine
+                    x: 14; y: 10
+                    width: Math.min(implicitWidth, list.width * 0.85 - 28)
+                    text: said.mine ? said.modelData.text : ""
+                    textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     lineHeight: 1.3
                     font.family: thread.c.font; font.pixelSize: 14
                     color: thread.c.body
-                    onLinkActivated: link => Qt.openUrlExternally(link)
+                }
+                MessageText {
+                    id: reply
+                    visible: !said.mine
+                    width: parent.width
+                    c: thread.c
+                    text: said.mine ? "" : said.modelData.text
                 }
             }
         }
@@ -105,6 +114,12 @@ Rectangle {
         color: thread.c.solid
         border.width: 1
         border.color: field.activeFocus ? Qt.rgba(thread.c.primary.r, thread.c.primary.g, thread.c.primary.b, 0.6) : thread.c.divider
+        // The whole box is the field's: a click anywhere in it puts the keys there, at the end of what is written
+        // (the text itself is one line high, a small target)
+        HoverHandler { cursorShape: Qt.IBeamCursor }
+        TapHandler {
+            onTapped: if (!field.activeFocus) { field.forceActiveFocus(); field.cursorPosition = field.length }
+        }
         TextEdit {
             id: field
             anchors.left: parent.left; anchors.right: sendGlyph.left

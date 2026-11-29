@@ -20,7 +20,7 @@ Rectangle {
         text: "Tasks"
         font.family: side.c.mono
         font.pixelSize: 17
-        font.weight: Font.DemiBold
+        font.weight: Font.Bold
         font.letterSpacing: -0.8        // the monospace's wide cells drawn a little closer at this size
         color: side.c.title
     }

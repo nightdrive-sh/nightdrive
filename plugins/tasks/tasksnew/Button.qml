@@ -28,13 +28,18 @@ Rectangle {
         anchors.centerIn: parent
         spacing: 8
         Text {
+            id: glyphText
             visible: b.glyph !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: Icons.g(b.glyph)
             font.family: Icons.familyLight
             font.pixelSize: 15
             color: b.strong ? b.c.solid : b.c.text
-            RotationAnimation on rotation { running: b.busy; from: 0; to: 360; duration: 1100; loops: Animation.Infinite }
+            // Turns while busy, and stands straight again after: a stopped animation leaves its angle where it was
+            RotationAnimation on rotation {
+                running: b.busy; from: 0; to: 360; duration: 1100; loops: Animation.Infinite
+                onRunningChanged: if (!running) glyphText.rotation = 0
+            }
         }
         Text {
             visible: b.text !== ""
