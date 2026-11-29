@@ -50,7 +50,10 @@ CASES = {
     "nested": "1. First\n2. Second\n   - a\n   - b\n3. Third",
     "levels": ("1. One\n   - bullet\n     1. deep\n     2. deeper\n        - deepest\n   - bullet two\n"
                "2. Two\n   1. sub\n   2. sub two\n3. Three"),
-    "boxes": "- [ ] first\n  - [x] nested done\n    1. [ ] numbered box\n- [ ] last",
+    # A plain item in each list keeps them lists: one of boxes alone is a table (only_boxes)
+    "boxes": "- [ ] first\n  - [x] nested done\n  - nested\n    1. [ ] numbered box\n- [ ] last\n- end",
+    "only_boxes": "- [ ] one\n- [x] two",
+    "mixed_boxes": "- [ ] one\n- plain",
     "two_spaces": "1. One\n  - two spaces nest too\n2. Two",
     "tab": "- top\n\t- under a tab\n- next",
     "blank": "1. a\n\n2. b\n\n3. c",
@@ -136,9 +139,16 @@ class Lists(unittest.TestCase):
 
     def test_task_boxes_nested(self):
         self.assertEqual(self.lines("boxes"), [
-            "- ☐ first", "  - ☑ nested done", "    1. ☐ numbered box", "- ☐ last"])
+            "- ☐ first", "  - ☑ nested done", "  - nested", "    1. ☐ numbered box", "- ☐ last", "- end"])
         # In the order ListEdit.boxes counts them, which a click ticks by (TaskBoxes.qml)
         self.assertEqual(re.findall(r'href="box:(\d+)"', self.out["boxes"]["html"]), ["0", "1", "2", "3"])
+
+    def test_a_list_of_boxes_alone_has_no_bullets(self):
+        # The box is the item's mark (#3881); a list with any plain item keeps its bullets
+        # (Qt draws list-style-type: none as a disc, so such a list is a table with the indent as its first column)
+        self.assertNotIn("<ul", self.out["only_boxes"]["html"])
+        self.assertEqual(self.out["only_boxes"]["html"].count("<tr>"), 2)
+        self.assertIn("<ul>", self.out["mixed_boxes"]["html"])
 
     def test_two_spaces_nest_under_a_number(self):
         self.assertEqual(self.lines("two_spaces"), ["1. One", "  - two spaces nest too", "2. Two"])

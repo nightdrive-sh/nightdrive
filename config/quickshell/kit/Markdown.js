@@ -59,16 +59,26 @@ function openItem(lists, out, at, marker, space) {
     const kind = /\d/.test(marker) ? "ol" : "ul"
     const top = lists[lists.length - 1]
     if (top && at < Math.min(top.at + 2, top.text)) {
-        if (top.kind === kind) { out.push("</li>"); return }
+        if (top.kind === kind) { top.ends.push(out.length); out.push("</li>"); return }
         closeList(lists, out)                  // its new list goes where this one was
     }
     // An ordered list starts at its first number ("3." goes on from a list broken by a paragraph)
     const n = parseInt(marker)
     out.push(kind === "ol" && n !== 1 ? `<ol start="${n}">` : `<${kind}>`)
-    lists.push({ kind, at, text: at + marker.length + space })
+    lists.push({ kind, at, text: at + marker.length + space, open: out.length - 1, boxes: true, items: [], ends: [] })
 }
 
-function closeList(lists, out) { out.push(`</li></${lists.pop().kind}>`) }
+// A list of checkboxes alone has no bullets before them (Jari, #3881): the box is the item's mark. Qt's rich text has
+// no bulletless list (list-style-type: none is drawn as a disc), so such a list becomes a table whose first column is
+// the indent. Known only once the list ends, so its tags are changed then; a list with any other item keeps bullets
+function closeList(lists, out) {
+    const l = lists.pop()
+    if (!(l.kind === "ul" && l.boxes)) { out.push(`</li></${l.kind}>`); return }
+    out[l.open] = `<table cellspacing="0" cellpadding="2">`
+    for (const i of l.items) out[i] = out[i].replace(/^<li>/, `<tr><td width="18"></td><td>`)
+    for (const i of l.ends) out[i] = "</td></tr>"
+    out.push("</td></tr></table>")
+}
 
 // The whole note; c is the look, for the colours
 function html(md, c) {
@@ -134,6 +144,8 @@ function html(md, c) {
             // A box is a link to itself ("box:K", the K-th as ListEdit.boxes counts them): a click ticks it (TaskBoxes.qml)
             const mark = box ? `<a href="box:${boxes++}" style="color:${c.primary}; text-decoration:none">${box[1] === " " ? "☐" : "☑"}</a> ` : ""
             if (box) item = box[2]
+            else lists[lists.length - 1].boxes = false
+            lists[lists.length - 1].items.push(out.length)
             out.push(`<li>${mark}${inline(item, c)}`)
             continue
         }

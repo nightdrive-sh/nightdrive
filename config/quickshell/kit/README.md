@@ -24,7 +24,7 @@ Every part takes the app's look as `c`: make one `AppLook { id: c }` in the wind
 | `AppRow` | A list row's ground, for a `ListView` delegate: `selected`, `marked` (the keyboard's place, list not focused), `checked` (marked for what the keys do next, as Files' marked files: a bar in the theme's colour, `c.checked`, stronger when also selected), `active` (the keys are here: a frame) |
 | `AppButton` | A framed button with a glyph and a label (Play, New list); `strong`, `on`, a tip with its key (`tipAlign`) |
 | `AppBarButton` | A frameless button of the bar over a view (Mail's message, Notes' note): glyph and name, dim until hovered; `strong` for what Enter does; `compact` keeps the glyph alone, `glyphSize` (14) for a bar of glyphs alone, a tip with its key (`tipAlign`) |
-| `AppIconButton` | A glyph-only button (Back, Settings) with a tip (`tipSide`, `tipAlign`) |
+| `AppIconButton` | A glyph-only button (Back, Settings) with a tip (`tipSide`, `tipAlign`); `hitSize` makes its pointer target larger than the button drawn (Tasks: 44) |
 | `AppSegments` | One of a few that go together as one framed switch (Week \| Month): `options` `[{ label, glyph, tip, keys }]`, `current`, `picked(i)`; the fill slides to the picked part, `compact` shows the glyphs |
 | `AppSearchField` | The search glyph and a field; Return, ↓ and Esc come out as signals; `keyFilter` sees each key first |
 | `AppPanel` | A card over the dimmed window (settings, a question, a first start); a click outside comes out as a signal. Never taller than the window: its content scrolls, and its last row of `AppPanelButton`s stays in sight under it |
