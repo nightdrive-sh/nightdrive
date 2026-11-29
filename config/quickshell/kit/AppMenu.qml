@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import qs
 
@@ -19,9 +20,12 @@ Item {
     property string hint: ""              // a quiet line under the rows ("the default for every PDF")
     property string hintKeys: ""          // its keys before it as caps, the launcher's way ("⌘⏎": [⌘][⏎])
     property string placeholder: "Search"
-    property int menuWidth: 320
-    property int rowHeight: 30
+    property int menuWidth: 340
+    property int rowHeight: 34
     property int maxRows: 9               // more scroll
+    // A soft shadow lifts it off the window, no edge (#3875): the rows a little roomier, their rounding smaller
+    readonly property int inset: 8        // the card's padding around the rows
+    readonly property int rowRadius: 5
     signal picked(var item, int modifiers)
     signal closed()
 
@@ -93,24 +97,28 @@ Item {
         // A click outside closes it, and goes no further: the row under it isn't picked as well
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: root.close() }
 
+        // It floats over rows of the same colour with no scrim: a shadow under it keeps it apart, as a menu on a Mac (it
+        // had a 2 px edge in the theme's colour, which drew the eye more than the rows did, #3875)
+        RectangularShadow {
+            x: card.x; y: card.y; width: card.width; height: card.height
+            radius: card.radius
+            blur: 36
+            offset.y: 10
+            color: Qt.rgba(0, 0, 0, 0.75)
+        }
         Rectangle {
             id: card
             width: Math.min(root.menuWidth, (root.over ? root.over.width : root.menuWidth) - 2 * root.edge)
-            height: column.height + 12
+            height: column.height + 2 * root.inset
             onHeightChanged: if (root.shown) root.place()
             radius: 10
             color: root.c.solid
-            // It floats over rows of the same colour with no scrim: a 2 px edge in the theme's colour keeps it apart (a
-            // quiet line, as a panel's, let it melt into the list)
-            // Mixed into the card's own colour, not see-through: a row lit under it showed through the edge
-            border.color: Qt.tint(root.c.solid, Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.55))
-            border.width: 2
             MouseArea { anchors.fill: parent }            // a click between the rows stays in the menu
 
             Column {
                 id: column
-                x: 6; y: 6
-                width: parent.width - 12
+                x: root.inset; y: root.inset
+                width: parent.width - 2 * root.inset
                 spacing: 4
                 Text {
                     visible: root.title !== ""
@@ -188,6 +196,7 @@ Item {
                             c: root.c
                             width: rows.width
                             height: root.rowHeight
+                            radius: root.rowRadius
                             selected: entry.index === root.current
                             TapHandler { onTapped: (pt, button) => root.pick(entry.index, pt.modifiers) }
                             Image {
@@ -213,7 +222,7 @@ Item {
                                 x: 36; anchors.verticalCenter: parent.verticalCenter
                                 width: detail.x - x - 8
                                 text: entry.modelData.text || ""; elide: Text.ElideRight
-                                color: root.c.text; font.family: root.c.font; font.pixelSize: 13
+                                color: root.c.text; font.family: root.c.font; font.pixelSize: 14
                             }
                         }
                     }
