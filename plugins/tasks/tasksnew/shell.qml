@@ -37,7 +37,7 @@ ShellRoot {
             function back(): void { win.openId = "" }
         }
 
-        // This checkout's own (its sessionId), not ~/.config's: a worktree of a branch runs beside the live desktop
+        // This checkout's own, not ~/.config's: a worktree of a branch runs beside the live desktop
         readonly property string sessionsScript: Quickshell.shellDir + "/../../../config/topbar/scripts/claude-sessions"
         property var tasks: []
         property var lists: []
@@ -55,6 +55,12 @@ ShellRoot {
         property int current: 0
         property bool keys: false           // the keys have moved in the list: its picked row shows
         property string folder: ""
+
+        // The sidebar gives way in a narrow window (as the old Tasks window's); ⌘B shows or hides it over that
+        readonly property int sidebarMin: 640
+        property var sidebarChoice: null
+        readonly property bool sidebarShown: sidebarChoice !== null ? sidebarChoice : width >= sidebarMin
+        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
 
         // The task whose page is open ("" for the list), and its conversation
         property string openId: ""
@@ -194,13 +200,14 @@ ShellRoot {
             Sidebar {
                 id: side
                 c: win.look
-                width: 248
+                visible: win.sidebarShown
+                width: visible ? (win.width < 900 ? 208 : 248) : 0
                 anchors.top: parent.top; anchors.bottom: parent.bottom
                 sources: win.sources
                 current: win.source
                 onPicked: i => win.pickSource(i)
             }
-            Rectangle { anchors.left: side.right; width: 1; height: parent.height; color: c.divider }
+            Rectangle { visible: side.visible; anchors.left: side.right; width: 1; height: parent.height; color: c.divider }
 
             TaskList {
                 anchors.left: side.right; anchors.leftMargin: 1

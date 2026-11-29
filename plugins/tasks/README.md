@@ -51,6 +51,11 @@ this computer, `tasks start ID` opens its session (`--plan`: Create plan), `task
 thread ID` shows what was said. `tasks import-dashboard FILE` takes a Dashboard `todo_list` JSON in as a list of its own
 (`--list NAME`, Dashboard by default), with its numbers, to try it on real work.
 
+To try it apart from your own tasks, give it a tasks folder of its own: `NIGHTDRIVE_TASKS_DIR=~/.local/share/nightdrive/tasks-test
+XDG_STATE_HOME=~/.local/state/tasks-test NIGHTDRIVE_TASKS_NO_SIGNALS=1 tasksnew` (and the same for `tasks`). The Hub syncs only
+`~/.local/share/nightdrive/tasks` and its trash, and the last variable keeps its changes off the signal bus and your rules.
+A narrow window hides the sidebar (⌘B shows it) and puts the note and Claude's conversation on a switch.
+
 ## Signals
 
 Tasks sends `task.added`, `task.done`, `task.snoozed` and `task.trashed` (with `by`: `user` or `claude`) and

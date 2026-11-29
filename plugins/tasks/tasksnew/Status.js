@@ -1,13 +1,13 @@
 .pragma library
 
 // What TasksNew shows of a task's Claude session, and which tasks a view has. Pure functions over cli.py's rows
-// (list --json: number, parent, session, last) and claude-sessions' (sessionId, status, waitingFor, last, address).
+// (list --json: number, parent, session, last) and claude-sessions' (id, status, waitingFor, last, address).
 
 // The session's state: "" (none), working, asking, permission, replied (it ended its turn: your move), done (its last
 // line is the ✅ the task's prompt asks for), closed (no window: the conversation stays, Continue resumes it)
 function state(task, sessions) {
     if (!task.session) return { kind: "", address: "", last: "" }
-    const live = sessions.find(s => s.sessionId === task.session)
+    const live = sessions.find(s => s.id === task.session)
     if (!live) return { kind: /^✅/.test(task.last || "") ? "done" : "closed", address: "", last: task.last || "" }
     const last = live.last || task.last || ""
     let kind = "replied"

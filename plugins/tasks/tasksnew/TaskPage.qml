@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import qs.kit
 import "Status.js" as Status
 
 // A task's own page (PLAN.md › The window): back to the list, the buttons, its number (a click copies it), title and
@@ -26,6 +27,13 @@ Item {
     signal send(string text)
 
     readonly property string workLabel: st.address ? "Go to session" : task.session ? "Continue" : "Do task"
+    // A narrow page: Back, Create plan and Done keep their glyphs alone, the heading is smaller, and the note and the
+    // conversation take turns (a switch) instead of squeezing each other
+    readonly property bool narrow: width < 620
+    readonly property bool wide: width >= 980
+    property int pane: 0                    // narrow: 0 the note, 1 Claude
+    onTaskChanged: if (task.id !== shownId) { shownId = task.id || ""; pane = 0 }
+    property string shownId: ""
 
     // The bar: back on the left, the buttons on the right
     Button {
@@ -34,7 +42,7 @@ Item {
         x: page.c.pad - 8; y: 22
         quiet: true
         glyph: "chevron-left"
-        text: page.backTo
+        text: page.narrow ? "" : page.backTo
         onClicked: page.back()
     }
     Row {
@@ -44,7 +52,7 @@ Item {
         Button {
             c: page.c
             glyph: "lightbulb"
-            text: "Create plan"
+            text: page.narrow ? "" : "Create plan"
             enabled: !page.task.done && !page.st.address
             onClicked: page.plan()
         }
@@ -61,7 +69,7 @@ Item {
             c: page.c
             quiet: true
             glyph: page.task.done ? "rotate-ccw" : "check"
-            text: page.task.done ? "Open again" : "Done"
+            text: page.narrow ? "" : page.task.done ? "Open again" : "Done"
             onClicked: page.toggleDone()
         }
     }
@@ -70,7 +78,7 @@ Item {
     Column {
         id: head
         x: page.c.pad + 4
-        anchors.top: backButton.bottom; anchors.topMargin: 26
+        anchors.top: backButton.bottom; anchors.topMargin: page.narrow ? 18 : 26
         width: parent.width - 2 * page.c.pad - 8
         spacing: 12
         Row {
@@ -93,7 +101,9 @@ Item {
             text: page.task.title || ""
             wrapMode: Text.Wrap
             font.family: page.c.font
-            font.pixelSize: page.c.titleSize
+            font.pixelSize: page.narrow ? page.c.titleSize - 6 : page.c.titleSize
+            maximumLineCount: page.wide ? 6 : 3
+            elide: Text.ElideRight
             font.weight: Font.DemiBold
             font.letterSpacing: -0.4
             lineHeight: 1.1
@@ -113,8 +123,18 @@ Item {
         }
     }
 
-    // The note beside the conversation; under each other in a narrow window
-    readonly property bool wide: width >= 980
+    // Not wide: the note and the conversation take turns
+    AppSegments {
+        id: panes
+        visible: !page.wide
+        c: page.c
+        x: page.c.pad + 4
+        anchors.top: head.bottom; anchors.topMargin: 22
+        options: [{ label: "Note", glyph: "notebook-text" }, { label: "Claude", glyph: "message-circle" }]
+        current: page.pane
+        onPicked: i => page.pane = i
+    }
+    // The note beside the conversation
     NoteView {
         id: note
         c: page.c
@@ -122,9 +142,10 @@ Item {
         inner: page.inner
         states: page.states
         x: page.c.pad + 4
-        anchors.top: head.bottom; anchors.topMargin: 30
+        visible: page.wide || page.pane === 0
+        anchors.top: page.wide ? head.bottom : panes.bottom; anchors.topMargin: page.wide ? 30 : 20
         width: page.wide ? (parent.width - 2 * page.c.pad) * 0.52 : parent.width - 2 * page.c.pad - 8
-        height: page.wide ? parent.height - y - 24 : Math.min(contentHeight, (parent.height - y) * 0.4)
+        height: parent.height - y - 24
         onToggleBox: k => page.toggleBox(k)
         onOpenNumber: n => page.openNumber(n)
         onOpenTask: t => page.openTask(t)
@@ -135,8 +156,9 @@ Item {
         lines: page.lines
         kind: page.st.kind
         hasSession: !!page.task.session
+        visible: page.wide || page.pane === 1
         x: page.wide ? note.x + note.width + 36 : note.x
-        y: page.wide ? note.y - 6 : note.y + note.height + 20
+        y: page.wide ? note.y - 6 : note.y
         width: page.wide ? parent.width - x - page.c.pad : note.width
         height: parent.height - y - 24
         onSend: text => page.send(text)
