@@ -3,14 +3,16 @@ import qs
 
 // The look of Nightdrive's apps, in one place: the desktop's theme (Theme.qml, linked from Nightdrive's shell), with the
 // terminal's background and opacity behind the window, and a few shades derived from it for lines and quiet text. An app
-// makes one (`AppLook { id: c }`) and hands it to the kit's parts as `c`.
+// makes one (`AppLook { id: c }`) and hands it to the kit's parts as `c`. Its values are Tasks' (#3885: Tasks shows
+// where the kit goes, and its look comes here part by part for every app).
 QtObject {
     readonly property color bg: Theme.launcherBg
     readonly property color solid: Qt.rgba(bg.r, bg.g, bg.b, 1)
-    readonly property color line: Qt.lighter(solid, 1.45)
-    readonly property color divider: Qt.lighter(line, 1.2)     // the lines between the panes
+    readonly property color raised: Qt.lighter(solid, 1.35)     // a sidebar, a card, a message field: a step up
+    readonly property color line: Qt.lighter(solid, 1.6)
+    readonly property color divider: Qt.rgba(line.r, line.g, line.b, 0.55)   // the lines between the panes, quieter
     // Under the pointer: the selected row's colour, fainter, so a row you point at never looks picked
-    readonly property color hover: Qt.rgba(sel.r, sel.g, sel.b, 0.5)
+    readonly property color hover: Qt.rgba(sel.r, sel.g, sel.b, 0.45)
     // A row marked for what the keys do next (AppRow's checked: Files' marked files): a bar in the theme's colour, so a
     // range of them reads at a glance, unlike a tick alone
     readonly property color checked: Qt.rgba(primary.r, primary.g, primary.b, 0.32)
@@ -38,12 +40,24 @@ QtObject {
     readonly property color text: Theme.text
     readonly property color body: Qt.lighter(text, 1.06)        // long text to read (a message), a touch brighter
     readonly property color dim: Theme.dim
-    readonly property color faint: Qt.darker(dim, 1.33)
+    readonly property color faint: Qt.darker(dim, 1.4)
     readonly property color accent: Theme.accent
     readonly property color primary: Theme.primary
     readonly property color title: Theme.title
     readonly property color danger: Theme.danger
+    readonly property color warning: Theme.warning
+    readonly property color ok: Theme.ok
     // Behind a panel over the window (settings, a question, the key sheet): the menus' background, dimmed
     readonly property color scrim: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.7)
     readonly property string font: Theme.font
+    readonly property string mono: "JetBrains Mono"     // Nightdrive's own monospace, for numbers and code
+
+    // The room. Compact (the app binds it, e.g. a window under 900 px: a quarter of the screen): the sidebar and the
+    // pages closer to their edges, a smaller heading; a bigger window keeps the roomier spacing
+    property bool compact: false
+    readonly property int pad: compact ? 16 : 24        // a page's sides
+    readonly property int top: compact ? 22 : 30        // the first line's top: the sidebar's name, a page's heading
+    readonly property int radius: 10                    // a row's, a card's corners
+    readonly property int textSize: 14
+    readonly property int titleSize: compact ? 21 : 26  // a page's heading
 }
