@@ -70,6 +70,13 @@ class Signals(unittest.TestCase):
         self.assertEqual((s["t"], s["data"]["id"], s["data"]["title"]), ("task.due", t["id"], "Old one"))
         self.assertNotIn("by", s["data"])
 
+    def test_a_test_window_sends_nothing(self):
+        # TasksNew's test window on a tasks dir of its own has the desktop's XDG_RUNTIME_DIR, but its tasks aren't real
+        self.tasks("add", "Imported", env={"NIGHTDRIVE_TASKS_NO_SIGNALS": "1"})
+        self.bus.settimeout(0.2)
+        with self.assertRaises(socket.timeout):
+            self.bus.recv(65536)
+
     def test_no_bus_no_failure(self):
         self.bus.close()
         os.unlink(Path(self.env["XDG_RUNTIME_DIR"]) / "nightdrive/emit.sock")

@@ -88,7 +88,11 @@ def is_done(task):
 
 
 def find(uid):
-    """A task by its UID, or by the start of one when only one task's starts so"""
+    """A task by its number (#42 or 42, numbering.py), its UID, or by the start of one when only one task's starts so"""
+    import numbering   # here: numbering.py reads the store
+    by_number = numbering.find(uid)
+    if by_number:
+        return by_number
     every = load()
     exact = [t for t in every if t[2].get("UID") == uid]
     if exact:

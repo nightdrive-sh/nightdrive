@@ -120,6 +120,8 @@ Singleton {
         const tops = Hyprland.toplevels.values
         const out = []
         for (const f of found) {
+            // A run inside the Tasks window has no window (claude-sessions: address "", task its task's number)
+            if (!f.address && f.task) { out.push(taskRun(f)); continue }
             const t = tops.find(t => addr(t.address) === addr(f.address))
             if (!t) continue
             const title = t.title || ""
@@ -141,6 +143,17 @@ Singleton {
                        done: state === "waiting" && f.status !== "waiting" && f.status !== "busy" && /^✅/.test(last) })
         }
         return out
+    }
+    // A Tasks run as the bar's session: its state from Claude Code's record alone (no title to read), after the windows
+    // (ws), keyed by its session id where a window has its address
+    function taskRun(f) {
+        const last = f.last || ""
+        return { address: "task-" + f.id, task: f.task, id: f.id, dir: f.dir, project: f.dir.replace(/\/+$/, "").split("/").pop() || "/",
+                 topic: f.name || "", state: f.status === "busy" ? "working" : "waiting", started: f.started,
+                 name: f.name || "", status: f.status || "", waitingFor: f.waitingFor || "", last: last,
+                 ws: 2000, x: 0, y: 0, since: f.since || 0, pid: f.pid || 0, openerPid: 0, openerName: "",
+                 account: "", accountDefault: true, asking: f.status === "waiting",
+                 done: f.status !== "busy" && f.status !== "waiting" && /^✅/.test(last) }
     }
     // The same with wants, the ones that want you first, then the newest. since: when it started working or waiting
     // (the bar's time), as Claude Code's record says (claude-sessions). But that is read every few seconds and the title
@@ -220,7 +233,7 @@ Singleton {
         function nth(n: int): void { const o = c.order(); if (n >= 1 && n <= o.length) c.focus(o[n - 1]) }
         // The same order as window addresses, one a line: Companion pins its project managers in it
         // (companion/lib/sessions.py), so it doesn't keep an order of its own
-        function order(): string { return c.order().map(s => "0x" + s.address).join("\n") }
+        function order(): string { return c.order().filter(s => !s.task).map(s => "0x" + s.address).join("\n") }   // windows only
         // "true" while the sessions bar is there for you to see (barShown): claude-notify stays quiet then
         function barShown(): string { return c.barShown ? "true" : "false" }
     }
@@ -254,6 +267,11 @@ Singleton {
     }
 
     function focus(s) {
+        // A Tasks run opens its task in Tasks (tasksnew while it is built beside the old window, tasks after)
+        if (s.task) {
+            Quickshell.execDetached(["sh", "-c", 'command -v tasksnew >/dev/null && exec tasksnew task "$1"; exec tasks task "$1"', "sh", String(s.task)])
+            return
+        }
         Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.focus({ window = "address:0x' + s.address + '" })'])
     }
     // A new session in ~/Projects, in the terminal chosen in Default apps (hypr/scripts/terminal-or-claude); on the

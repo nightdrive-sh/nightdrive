@@ -9,6 +9,8 @@
 # last, the last line of its last reply (its transcript), for the sessions bar's hover (SessionsBar.qml); since, when its
 # status last changed (epoch seconds, 0 if unknown): the bar's time, how long a turn has run or it has waited for you.
 # pm: true for a project manager's session (PM_NAME).
+# Tasks' runs come after the windows' sessions: a task's Claude session run inside the Tasks window (plugins/tasks,
+# `tasks runs --sessions`) has no window, so its address is "" and task is its task's number (the bar opens the task).
 # openerPid and openerName: the session that opened it with `nightdrive ask` (terminal-or-claude puts them in its
 # environment), 0 and "" for one you opened; the bar groups a session's openings beside it (SessionGroups.js).
 # transcript: the path of its conversation (<its config dir>/projects/<dir>/<sessionId>.jsonl), "" when not found; Companion
@@ -25,6 +27,15 @@ readonly HOPS=20     # continued-in links followed at most, so a loop of them ca
 # (companion/lib/sessions.py) both read it. Only the name: a topic such as "#3078 Companion PM order" isn't one (#3079).
 readonly PM_NAME='\s+(project\s+manager|pm)\s*$'
 
+# The rows of Tasks' runs added to the windows' (stdin, a JSON array), when the Tasks plugin is installed; a session
+# both run in Tasks and shown in a terminal is listed once, by its window
+with_tasks_runs() {
+  local windows runs
+  windows=$(cat)
+  runs=$(command -v tasks >/dev/null 2>&1 && tasks runs --sessions --json 2>/dev/null) || runs='[]'
+  jq -c --argjson r "${runs:-[]}" '. as $w | $w + ($r | map(select(.id as $i | ($w | map(.id) | index($i)) == null)))' \
+    <<<"$windows" 2>/dev/null || printf '%s\n' "$windows"
+}
 # The transcript being written now. Claude Code may carry a conversation on in a new transcript (a new sessionId) and
 # end the old one with {"type":"continued-in","continuedInSessionId":…}, while the session's record keeps the first id:
 # without following that, the bar's last line and Companion's view stop where the old file ends (#3134).
@@ -117,4 +128,4 @@ for pid in $(pgrep -x claude); do
      '{address: $a, pid: $pid, dir: $d, started: $s, id: $i.sid} + ($i | del(.sid)) + {pm: ($i.name | test($pm; "i"))}
       + {openerPid: $op, openerName: $on, account: $acc, accountDefault: $accdef, transcript: $tp}
       + {last: ($l | gsub("^\\s+|\\s+$"; "") | split("\n") | map(select(test("\\S"))) | last // "" | .[0:$n])}'
-done | jq -sc 'unique_by(.address)'
+done | jq -sc 'unique_by(.address)' | with_tasks_runs
