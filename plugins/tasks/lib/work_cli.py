@@ -9,7 +9,8 @@ conversation, a project's folder, and the test import from the Dashboard.
     cli.py stop [--json] ID                  ends the turn running
     cli.py permit [--json] ID allow|deny     answers what the turn waits to be allowed
     cli.py terminal [--json] ID              its session in a terminal of its own
-    cli.py runs [--json]                     the sessions run inside Tasks: running, queued, how the last turn ended
+    cli.py runs [--json] [--sessions]        the sessions run inside Tasks: running, queued, how the last turn ended
+                                             (--sessions: as the sessions bar's rows, runs_bar.py)
     cli.py thread [--json] ID                its session's conversation
     cli.py folder [--json] LIST [PATH]       where a project's sessions run on this computer (--clear: none)
     cli.py import-dashboard [--json] [--list NAME] FILE    a Dashboard todo_list JSON, as a list of its own
@@ -21,6 +22,7 @@ from datetime import datetime
 import dashboard_import
 import numbering
 import runs
+import runs_bar
 import store
 import work
 
@@ -73,6 +75,9 @@ def cmd_terminal(a):
 
 
 def cmd_runs(a):
+    if a.sessions:
+        out = runs_bar.sessions()
+        return out if a.json else "\n".join(f"#{r['task']} {r['status']}  {r['name']}" for r in out)
     out = runs.every()
     return out if a.json else "\n".join(f"{sid}  " + ("running" if r["running"] else r["status"] or "-") for sid, r in out.items())
 
@@ -115,7 +120,7 @@ def add_commands(command):
     c.add_argument("id")
     c.add_argument("answer", choices=["allow", "deny"])
     command("terminal", cmd_terminal).add_argument("id")
-    command("runs", cmd_runs)
+    command("runs", cmd_runs).add_argument("--sessions", action="store_true")
     command("thread", cmd_thread).add_argument("id")
     c = command("folder", cmd_folder)
     c.add_argument("--clear", action="store_true")

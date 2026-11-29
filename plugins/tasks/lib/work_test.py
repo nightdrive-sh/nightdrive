@@ -153,6 +153,19 @@ time.sleep(float(os.environ.get("FAKE_SLEEP", "0")))
         self.assertEqual(r["status"], "cancelled")
         self.assertIn("no turn running", self.tasks("stop", "1", ok=False).stderr)
 
+    def test_runs_in_the_sessions_bar(self):
+        # As claude-sessions' rows: no window, the task's number; a finished turn stays while the task is open
+        self.project()
+        log = self.fake_claude()
+        sid = self.tasks("start", "--json", "1")["session"]
+        self.calls(log, 1)
+        self.until(lambda: self.tasks("runs", "--json")[sid]["status"])
+        rows = self.tasks("runs", "--sessions", "--json")
+        self.assertEqual([(r["address"], r["task"], r["id"], r["status"], r["name"]) for r in rows],
+                         [("", 1, sid, "idle", "#1 Redesign Tasks")])
+        self.tasks("done", "1")
+        self.assertEqual(self.tasks("runs", "--sessions", "--json"), [])
+
     def test_allow_and_deny_from_the_page(self):
         # permit.py as Claude Code runs it for a turn: it asks, the window answers with `permit`, Claude hears it
         self.project()

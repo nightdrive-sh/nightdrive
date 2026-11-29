@@ -64,8 +64,12 @@ Usage: tasks [command]
   trash ID       move a task to the trash
   restore UNDO   undo a change: UNDO is the id a change's --json gives
   show ID        a task whole: its note and the tasks inside it (ID: also its number, 42 or #42)
-  start ID       Claude works on the task: its session in a terminal, new or resumed (--plan: Create plan)
-  say ID TEXT    to the task's session (resumed with it when it isn't running)
+  start ID       Claude works on the task: a turn of its session inside Tasks (--plan: Create plan)
+  say ID TEXT    to the task's session: the next turn (kept while one runs)
+  stop ID        end the turn running
+  permit ID allow|deny   answer what the turn waits to be allowed
+  terminal ID    the task's session in a terminal of its own
+  runs           the sessions run inside Tasks (--sessions: as the sessions bar's rows)
   thread ID      the task's session's conversation
   folder LIST [PATH]   where Claude works on a list's tasks, on this computer
   import-dashboard FILE   a Dashboard todo_list JSON as a list of its own (--list NAME; to try TasksNew)
@@ -86,8 +90,8 @@ USAGE
 case ${1:-open} in
   new)        open_ready; ipc newTask "${2:-}" ;;
   search)     open_ready; shift; ipc search "$*" ;;
-  lists|list|when|show|thread) cli "$@" ;;
-  add|edit|done|undone|snooze|move|trash|restore|list-new|list-rename|list-remove|start|say|folder|import-dashboard) change "$@" ;;
+  lists|list|when|show|thread|runs) cli "$@" ;;
+  add|edit|done|undone|snooze|move|trash|restore|list-new|list-rename|list-remove|start|say|stop|permit|terminal|folder|import-dashboard) change "$@" ;;
   due)        python3 "$APP_DIR/lib/due.py" check ;;
   enable)     enable ;;
   disable)    disable ;;
