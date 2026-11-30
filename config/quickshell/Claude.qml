@@ -163,7 +163,7 @@ Singleton {
                        topic: m && !/[A-Za-z0-9\u00C0-\u024F]/.test(m[1]) ? m[2] : title, state: state, started: f.started,
                        name: f.name || "", status: f.status || "", waitingFor: f.waitingFor || "", last: last,
                        ws: ws, x: at[0], y: at[1], since: f.since || 0, pid: f.pid || 0, openerPid: f.openerPid || 0, openerName: f.openerName || "",
-                       account: f.account || "", accountDefault: f.accountDefault !== false,
+                       pmName: f.pmName || "", account: f.account || "", accountDefault: f.accountDefault !== false,
                        asking: f.status === "waiting" && state !== "working",
                        done: state === "waiting" && f.status !== "waiting" && f.status !== "busy" && /^✅/.test(last) })
         }
@@ -172,14 +172,14 @@ Singleton {
     // A Tasks run as the bar's session: its state from Claude Code's record alone (no title to read), after the windows
     // (ws), keyed by its session id where a window has its address. Its opener's name (runs_bar.py: the session that ran
     // tasks_run) is kept, so the bar groups it beside that session, a project manager, say (#3892); no PID, the run's
-    // spec records only the name. Its account is the one runs_bar.py read from the run's settings (#3944)
+    // spec records only the name. pmName, its project's PM, groups it there when nobody opened it (#3981). Its account is the one runs_bar.py read from the run's settings (#3944)
     function taskRun(f) {
         const last = f.last || ""
         return { address: "task-" + f.id, task: f.task, pmOf: f.project || "", id: f.id, dir: f.dir, project: f.dir.replace(/\/+$/, "").split("/").pop() || "/",
                  topic: f.name || "", state: f.status === "busy" ? "working" : "waiting", started: f.started,
                  name: f.name || "", status: f.status || "", waitingFor: f.waitingFor || "", last: last,
                  ws: 2000, x: 0, y: 0, since: f.since || 0, pid: f.pid || 0, openerPid: 0, openerName: f.openerName || "",
-                 account: f.account || "", accountDefault: f.accountDefault !== false, asking: f.status === "waiting",
+                 pmName: f.pmName || "", account: f.account || "", accountDefault: f.accountDefault !== false, asking: f.status === "waiting",
                  done: f.status !== "busy" && f.status !== "waiting" && /^✅/.test(last) }
     }
     // The same with wants, the ones that want you first, then the newest. since: when it started working or waiting

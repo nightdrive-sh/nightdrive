@@ -269,5 +269,54 @@ class TasksRuns(unittest.TestCase):
         self.assertEqual(sorted(r["id"] for r in json.loads(out)), [FIRST, SECOND], out)
 
 
+class TaskPms(unittest.TestCase):
+    """A task's session in a window gets its project's PM as pmName (#3981), so the sessions bar groups it beside the PM
+    even when nobody here opened it: known by its session id (Tasks' pms), its NIGHTDRIVE_TASK (terminal-or-claude
+    --task) or its folder, a task's worktree. A session of none of them has "", and taskOf stays inside the script."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.home = os.path.join(self.tmp, "home")
+        self.conf = os.path.join(self.home, ".claude")
+        data = os.path.join(self.tmp, "data")
+        worktree = os.path.join(data, "nightdrive", "worktrees", "repo-8", "sub")
+        stubs = os.path.join(self.tmp, "bin")
+        local = os.path.join(self.home, ".local", "bin")
+        for d in (worktree, stubs, local, os.path.join(self.conf, "sessions")):
+            os.makedirs(d)
+        procs = {"by-id": self.spawn(self.tmp, {}), "by-env": self.spawn(self.tmp, {"NIGHTDRIVE_TASK": "7"}),
+                 "by-worktree": self.spawn(worktree, {}), "none": self.spawn(self.tmp, {})}
+        self.address = {name: f"0x{i + 1}" for i, name in enumerate(procs)}
+        with open(os.path.join(self.conf, "sessions", f"{procs['by-id'].pid}.json"), "w") as f:
+            json.dump({"pid": procs["by-id"].pid, "sessionId": FIRST, "name": "#5 five", "status": "idle"}, f)
+        clients = os.path.join(self.tmp, "clients.json")
+        with open(clients, "w") as f:
+            json.dump([{"address": self.address[n], "pid": p.pid} for n, p in procs.items()], f)
+        pms = {FIRST: "Alpha PM", "#7": "Beta PM", "#8": "Gamma PM"}
+        for path, body in ((os.path.join(stubs, "hyprctl"), f'cat "{clients}"'),
+                           (os.path.join(stubs, "pgrep"), "echo " + " ".join(str(p.pid) for p in procs.values())),
+                           (os.path.join(local, "tasks"), f"echo '{json.dumps({'rows': [], 'pms': pms})}'")):
+            with open(path, "w") as f:
+                f.write(f"#!/bin/sh\n{body}\n")
+            os.chmod(path, 0o755)
+        self.env = {"HOME": self.home, "XDG_DATA_HOME": data, "PATH": f"{stubs}:/usr/local/bin:/usr/bin:/bin"}
+
+    def spawn(self, cwd, env):
+        # Not the caller's NIGHTDRIVE_TASK: a test run from a task's session has one
+        clean = {k: v for k, v in os.environ.items() if not k.startswith("NIGHTDRIVE_")}
+        proc = subprocess.Popen(["sleep", "60"], cwd=cwd, env={**clean, "CLAUDE_CONFIG_DIR": self.conf, **env})
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        return proc
+
+    def test_each_finds_its_pm(self):
+        out = subprocess.run([SCRIPT], env=self.env, capture_output=True, text=True, timeout=60, check=True).stdout
+        rows = {r["address"]: r for r in json.loads(out)}
+        got = {n: rows[a]["pmName"] for n, a in self.address.items()}
+        self.assertEqual(got, {"by-id": "Alpha PM", "by-env": "Beta PM", "by-worktree": "Gamma PM", "none": ""})
+        self.assertFalse(any("taskOf" in r for r in rows.values()), out)
+
+
 if __name__ == "__main__":
     unittest.main()

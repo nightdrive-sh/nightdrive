@@ -17,7 +17,8 @@ conversation, a project's folder, and the test import from the Dashboard.
     cli.py message [--json] ID TEXT          Claude's tasks_message: to its session, with who wrote it
     cli.py asks ID                           those two's Access key: `first LIST` (the MCP's asks_if)
     cli.py runs [--json] [--sessions]        the sessions run inside Tasks: running, queued, how the last turn ended
-                                             (--sessions: as the sessions bar's rows, runs_bar.py)
+                                             (--sessions: as the sessions bar's rows, runs_bar.py; --pms: {rows,
+                                             pms}, with each task session's project manager, #3981)
     cli.py thread [--json] ID                its session's conversation
     cli.py folder [--json] [--worktree on|off] [--land ask|auto] [--account NAME] [--connectors on|off] LIST [PATH]
                                              where a project's sessions run on this computer (--clear: none), whether
@@ -131,6 +132,8 @@ def cmd_asks(a):
 
 
 def cmd_runs(a):
+    if a.sessions and a.pms:
+        return runs_bar.sessions(with_pms=True)
     if a.sessions:
         out = runs_bar.sessions()
         return out if a.json else "\n".join(f"#{r['task']} {r['status']}  {r['name']}" for r in out)
@@ -286,7 +289,9 @@ def add_commands(command):
     c.add_argument("id")
     c.add_argument("text", nargs="+")
     command("asks", cmd_asks).add_argument("id")
-    command("runs", cmd_runs).add_argument("--sessions", action="store_true")
+    c = command("runs", cmd_runs)
+    c.add_argument("--sessions", action="store_true")
+    c.add_argument("--pms", action="store_true")
     command("thread", cmd_thread).add_argument("id")
     c = command("folder", cmd_folder)
     c.add_argument("--clear", action="store_true")

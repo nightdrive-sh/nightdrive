@@ -277,7 +277,9 @@ def message(ref, text):
     if row:
         handoff.type_in(row, said)
         return dict(out, delivered="typed")
-    start(ref, said, handoff.opener(who))
+    # No opener: the PM leads its project's group in the sessions bar, and a task that reports to it would else be
+    # kept as its opener, putting the PM under that task (#3981)
+    start(ref, said)
     return dict(out, delivered="turn")
 
 

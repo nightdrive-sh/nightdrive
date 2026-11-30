@@ -162,7 +162,8 @@ Click an icon and a small menu opens under it:
   As one starts to ask or gets its check, a soft sound (rising for a question, falling when done), never for the window
   you're in nor in Do Not Disturb; Launcher › Settings › Notifications › Sessions bar sound turns it off. A
   session that opened others with `nightdrive ask` (a project manager, say) gets a bot and a bold name, the ones it
-  opened following it; the groups, their sessions and the others go in the order of their workspaces, and on one
+  opened following it. A session of a project's task follows its project manager also when nobody opened it (Do
+  task, a terminal, a resumed one); the groups, their sessions and the others go in the order of their workspaces, and on one
   workspace by window, left to right and top to bottom, a dot between each group or lone session.
   A lead stays one when the sessions it opened have closed. Chips are as wide as their names, and share the bar
   equally only when they don't fit. After the name, once past 5 minutes, how long its turn has run or it has waited

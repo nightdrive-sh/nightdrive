@@ -85,7 +85,8 @@ Usage: tasks [command]
   ask ID...      a question about tasks to Claude, a read-only turn of each one's session (--question KEY,
                  --questions lists them; or --text T): Still relevant?, Next step? … Your own in Settings, or
                  --set-questions FILE|- (a JSON list of {title, prompt}), --reset-questions
-  runs           the sessions run inside Tasks (--sessions: as the sessions bar's rows)
+  runs           the sessions run inside Tasks (--sessions: as the sessions bar's rows; --pms with each
+                 task session's project manager)
   thread ID      the task's session's conversation
   pm ACTION LIST [TEXT]   a project's project manager: show, start [TEXT], say TEXT, stop, permit allow|deny,
                  message TEXT (from another session: Claude's tasks_pm_message)

@@ -6,6 +6,13 @@ instead of focusing a window (Claude.qml). A run another session started (tasks_
 so the bar groups it beside that session. A project manager's run (pm.py) has task 0 and its project's name as
 `project`: the bar opens the project in Tasks, where its conversation is.
 
+pmName (#3981): the name of the project manager of the task's project, when it has one, so the bar groups every
+session of a project's task beside its PM (SessionGroups.js), also one nobody opened (Do task, a terminal, a resumed
+session); a run's own opener goes first. A PM's run has neither: a task reporting to it (tasks_pm_message) used to
+be kept as its opener, and the bar then put the PM under that task. `tasks runs --sessions --pms --json` adds the
+same names for the windows' sessions, by session id and by task number (claude-sessions: a terminal's NIGHTDRIVE_TASK
+or its worktree), as {rows, pms}.
+
 Listed: a turn running (busy, or waiting when it asks Allow or Deny), and a turn that ended in the last RECENT hours
 on a task still open (idle: your turn, as a terminal session waiting at its prompt). Older ones are left to the window.
 An idle run whose task is due after today (snoozed or put off, #3950) is left out too: it waits for that day, not for
@@ -53,7 +60,7 @@ def account_of(sid):
     return account.name_of(conf), False
 
 
-def row(sid, st, spec, task, project="", list_name=""):
+def row(sid, st, spec, task, project="", list_name="", pm_name=""):
     ask = st.get("ask")
     status = "waiting" if ask else "busy" if st["running"] else "idle"
     started = int(runs.files(sid)["spec"].stat().st_mtime)
@@ -63,7 +70,7 @@ def row(sid, st, spec, task, project="", list_name=""):
             "name": spec.get("name", ""), "status": status,
             "waitingFor": ("input needed" if ask.get("tool") == "AskUserQuestion"   # a question, as claude-sessions'
                            else f"permission: {ask.get('tool', '')}") if ask else "",
-            "since": since, "pm": False, "openerPid": 0, "openerName": spec.get("opener", ""),
+            "since": since, "pm": False, "openerPid": 0, "openerName": spec.get("opener", "") if task is not None else "", "pmName": pm_name,
             "account": acc, "accountDefault": acc_default,
             "transcript": work.transcript(sid),
             "last": (work.last_line(task) if task is not None else pm.last_line(pm.lines(sid)))[:300],
@@ -83,10 +90,30 @@ def put_off(task, st, today=None):
     return day > (today or date.today())
 
 
-def sessions():
-    tasks = {t.get(work.SESSION): (lst, t) for lst, _, t in store.load() if t.get(work.SESSION)}
-    names = {l["id"]: l["name"] for l in store.lists()}
-    pms = {sid: names[lid] for lid, sid in pm.every().items() if lid in names}
+def pm_names(loaded, lists, every):
+    """{session id or "#N": its project's PM's name} for every task with a session (sid) or a number (#N) in a
+    project that has a PM"""
+    led = {l["id"]: pm.name(l) for l in lists if l["id"] in every}
+    out = {}
+    for lst, _, t in loaded:
+        name = led.get((lst or {}).get("id"))
+        if not name:
+            continue
+        if t.get(work.SESSION):
+            out[t.get(work.SESSION)] = name
+        if numbering.number(t):
+            out[f"#{numbering.number(t)}"] = name
+    return out
+
+
+def sessions(with_pms=False):
+    """The rows; with_pms: {rows, pms} with pm_names, read from the same load"""
+    loaded = store.load()
+    lists, every = store.lists(), pm.every()
+    tasks = {t.get(work.SESSION): (lst, t) for lst, _, t in loaded if t.get(work.SESSION)}
+    names = {l["id"]: l["name"] for l in lists}
+    pms = {sid: names[lid] for lid, sid in every.items() if lid in names}
+    led = pm_names(loaded, lists, every)
     out, now = [], time.time()
     for sid, st in runs.every().items():
         lst, task = tasks.get(sid, (None, None))
@@ -100,5 +127,6 @@ def sessions():
             spec = json.loads(runs.files(sid)["spec"].read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        out.append(row(sid, st, spec, task, pms.get(sid, ""), (lst or {}).get("name", "")))
-    return out
+        out.append(row(sid, st, spec, task, pms.get(sid, ""), (lst or {}).get("name", ""),
+                       led.get(sid, "") if task is not None else ""))
+    return {"rows": out, "pms": led} if with_pms else out

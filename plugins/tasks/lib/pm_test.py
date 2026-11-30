@@ -80,6 +80,15 @@ class Pm(unittest.TestCase):
         self.assertEqual((a[a.index("--resume") + 1], a[-1]), (pm_sid, "[From the session of task #1 Redesign Tasks: "
                          "answer it with tasks_message 1.]\n\nDone: abc123"))
         self.ended(pm_sid, 2)
+        # The sessions bar (#3981): the report didn't make task #1 the PM's opener (the PM leads, it isn't under the
+        # task), and each task's session names its PM, also #1's, which nobody opened (Do task)
+        bar = self.tasks("runs", "--sessions", "--pms", "--json")
+        rows = {r["id"]: r for r in bar["rows"]}
+        self.assertEqual((rows[pm_sid]["openerName"], rows[pm_sid]["pmName"]), ("", ""))
+        self.assertEqual((rows[task_sid]["openerName"], rows[task_sid]["pmName"]), ("", "Nightdrive PM"))
+        self.assertEqual((bar["pms"][task_sid], bar["pms"]["#1"], bar["pms"]["#2"]), ("Nightdrive PM",) * 3)
+        self.assertNotIn(pm_sid, bar["pms"])
+        self.assertEqual(self.tasks("runs", "--sessions", "--json"), bar["rows"])
         # The PM's own message to a task says it is the PM's; not to itself
         del self.env["NIGHTDRIVE_TASK"]
         self.env["NIGHTDRIVE_PM"] = self.tasks("pm", "--json", "show", "Nightdrive")["id"]

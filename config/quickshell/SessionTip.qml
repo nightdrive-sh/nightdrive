@@ -27,14 +27,15 @@ PopupWindow {
         const h = Quickshell.env("HOME")
         return p && p.indexOf(h) === 0 ? "~" + p.slice(h.length) : (p || "")
     }
-    // "Opened by …" or "Opened 3 sessions", or nothing
+    // "Opened by …" or "Opened 3 sessions", or nothing; a task's session in its PM's group that the PM didn't open
+    // (Do task, #3981) says "With …", and the PM doesn't count it
     function family(x) {
         if (!x.address) return ""
         const all = Claude.sessions
         const o = Groups.openerOf(x, all)
         // by address: the card's copy may be from an earlier look than all's
-        const n = all.filter(k => { const ko = Groups.openerOf(k, all); return ko && ko.address === x.address }).length
-        const by = o ? "Opened by " + (o.name || o.topic || o.project) : ""
+        const n = all.filter(k => { const ko = Groups.openerOf(k, all); return ko && ko.address === x.address && Groups.opened(k, ko) }).length
+        const by = o ? (Groups.opened(x, o) ? "Opened by " : "With ") + (o.name || o.topic || o.project) : ""
         const of = n ? "Opened " + n + (n === 1 ? " session" : " sessions") : ""
         return [by, of].filter(t => t).join(" · ")
     }
