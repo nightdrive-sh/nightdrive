@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // Curated's New list asks first, as it costs a few minutes of the Claude plan: the question over the window, where its
@@ -16,9 +17,9 @@ AppPanel {
         else if (e.key === Qt.Key_Escape) answered(false)
         e.accepted = true
     }
-    Text { text: "A new Curated list?"; color: c.title; font.family: c.font; font.pixelSize: 15; font.weight: Font.Medium }
+    Text { text: "A new Curated list?"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
     Text {
-        width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.text; font.family: c.font; font.pixelSize: 12
+        width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.text; font.family: c.font; font.pixelSize: Theme.size.small
         text: "Claude picks new albums for you in a few minutes, on your Claude plan. It runs on its own: you can close the window, and the list shows up here when it's ready."
     }
     Row {

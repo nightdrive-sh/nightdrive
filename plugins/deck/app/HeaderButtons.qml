@@ -88,7 +88,7 @@ RowLayout {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: "Claude is looking for albums…"
-            color: root.win.look.dim; font.family: root.win.look.font; font.pixelSize: 12
+            color: root.win.look.dim; font.family: root.win.look.font; font.pixelSize: Theme.size.small
         }
     }
 }

@@ -66,7 +66,7 @@ Item {
                 Layout.minimumWidth: Math.min(implicitWidth, 160)
                 Layout.fillWidth: true
                 elide: Text.ElideRight
-                text: root.win.page.heading; color: c.title; font.family: c.font; font.pixelSize: 15; font.weight: Font.DemiBold
+                text: root.win.page.heading; color: c.title; font.family: c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
             }
             // An album's artist: a click opens the artist's albums
             Text {
@@ -89,7 +89,7 @@ Item {
                 readonly property string name: visible ? view.album.artist.replace(/&/g, "&amp;").replace(/</g, "&lt;") : ""
                 text: !visible ? "" : (arh.hovered && linked ? "<u>" + name + "</u>" : name)
                     + (root.win.page.year(view.album) ? "<font color=\"" + c.dim + "\"> · " + root.win.page.year(view.album) + "</font>" : "")
-                color: arh.hovered && linked ? c.text : c.dim; font.family: c.font; font.pixelSize: 12
+                color: arh.hovered && linked ? c.text : c.dim; font.family: c.font; font.pixelSize: Theme.size.small
                 HoverHandler { id: arh; enabled: albumArtist.linked; cursorShape: Qt.PointingHandCursor }
                 TapHandler { enabled: albumArtist.linked; onTapped: root.nav.openAlbumArtist() }
                 Tip { y: parent.height + 8; c: root.c; text: "Open the artist"; hovered: arh.hovered }
@@ -103,7 +103,7 @@ Item {
                 Layout.alignment: Qt.AlignBaseline
                 Layout.leftMargin: albumArtist.visible ? 0 : 10
                 elide: Text.ElideRight
-                text: albumArtist.visible ? "" : root.win.page.subheading; color: c.dim; font.family: c.font; font.pixelSize: 12
+                text: albumArtist.visible ? "" : root.win.page.subheading; color: c.dim; font.family: c.font; font.pixelSize: Theme.size.small
             }
             HeaderButtons { win: root.win }
         }

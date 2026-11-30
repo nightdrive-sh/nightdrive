@@ -34,7 +34,7 @@ Item {
             x: 10; y: 14
             width: parent.width - 20
             spacing: 8
-            Text { leftPadding: 10; text: "Sound output"; color: c.title; font.family: c.font; font.pixelSize: 15; font.weight: Font.DemiBold }
+            Text { leftPadding: 10; text: "Sound output"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold }
             OutputList { active: outputs.visible; width: parent.width }
         }
     }

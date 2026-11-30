@@ -51,7 +51,7 @@ Item {
             Text {
                 width: parent.width; elide: Text.ElideRight
                 text: root.player.info ? root.player.info.title : root.player.alive ? "Nothing playing" : "Deck isn't running"; textFormat: Text.PlainText
-                color: root.player.info ? c.accent : c.dim; font.family: c.font; font.pixelSize: 13; font.weight: Font.DemiBold
+                color: root.player.info ? c.accent : c.dim; font.family: c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold
             }
             Row {
                 width: parent.width
@@ -61,7 +61,7 @@ Item {
                     width: Math.min(implicitWidth, parent.width - (shelfButton.visible ? shelfButton.width + 8 : 0))
                     elide: Text.ElideRight
                     text: root.player.info ? root.player.info.artist + " · " + root.player.info.album : ""; textFormat: Text.PlainText
-                    color: c.dim; font.family: c.font; font.pixelSize: 12
+                    color: c.dim; font.family: c.font; font.pixelSize: Theme.size.body
                 }
                 // The playing album on the shelf, or off it: by the album's name, so it doesn't read as the
                 // heart's (which is the track's). Not for a radio track: Deck knows no album for it.
@@ -87,7 +87,7 @@ Item {
             Text {
                 visible: !root.player.alive
                 text: "Start Deck"
-                color: sth.hovered ? c.primary : c.text; font.family: c.font; font.pixelSize: 12
+                color: sth.hovered ? c.primary : c.text; font.family: c.font; font.pixelSize: Theme.size.small
                 HoverHandler { id: sth; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: root.player.startDeck() }
             }
@@ -122,7 +122,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 10
-                Text { text: root.win.page.fmt(bar.dragAt >= 0 ? bar.dragAt * root.player.duration : root.player.position); color: c.faint; font.family: c.font; font.pixelSize: 10 }
+                Text { text: root.win.page.fmt(bar.dragAt >= 0 ? bar.dragAt * root.player.duration : root.player.position); color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption }
                 // The bar stays 3 px; what takes the pointer is taller, so it is easy to hit
                 Item {
                     id: bar
@@ -147,7 +147,7 @@ Item {
                         onCanceled: bar.dragAt = -1
                     }
                 }
-                Text { text: root.win.page.fmt(root.player.duration); color: c.faint; font.family: c.font; font.pixelSize: 10 }
+                Text { text: root.win.page.fmt(root.player.duration); color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption }
             }
         }
         Item {

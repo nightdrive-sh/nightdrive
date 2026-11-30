@@ -26,7 +26,7 @@ ListView {
     readonly property var row: win.page.rows[currentIndex]
     // The track numbers' column: as wide as the longest number here (12 tracks: two digits), or the
     // playing track's note
-    TextMetrics { id: numberMetrics; font.family: c.font; font.pixelSize: 11; text: String(list.count) }
+    TextMetrics { id: numberMetrics; font.family: c.font; font.pixelSize: Theme.size.caption; text: String(list.count) }
     readonly property real leadWidth: Math.max(Math.ceil(numberMetrics.advanceWidth), 14)
     Keys.onPressed: e => {
         const k = e.key, sheet = win.sheet
@@ -81,7 +81,7 @@ ListView {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             text: emptyNote.cut < 0 ? emptyNote.empty : emptyNote.empty.slice(0, emptyNote.cut)
-            color: c.text; font.family: c.font; font.pixelSize: 13
+            color: c.text; font.family: c.font; font.pixelSize: Theme.size.text
         }
         Text {
             visible: emptyNote.cut >= 0
@@ -89,7 +89,7 @@ ListView {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             text: emptyNote.cut < 0 ? "" : emptyNote.empty.slice(emptyNote.cut + 2).replace(/^./, ch => ch.toUpperCase())
-            color: c.faint; font.family: c.font; font.pixelSize: 12
+            color: c.faint; font.family: c.font; font.pixelSize: Theme.size.body
         }
     }
 }

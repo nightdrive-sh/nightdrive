@@ -101,7 +101,7 @@ Rectangle {
             text: row.detail
             textFormat: Text.PlainText   // as the label: never markup
             color: Theme.dim
-            font { family: Theme.font; pixelSize: 11 }
+            font { family: Theme.font; pixelSize: Theme.size.caption }
             opacity: row.hoverOnly && row.hoverShown ? 0 : 1   // the hover icon comes in its place
             Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
         }

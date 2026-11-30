@@ -84,7 +84,7 @@ AppRow {
                 width: Math.min(implicitWidth, parent.width - (dot.visible ? dot.implicitWidth + 8 : 0) - (star.visible ? star.implicitWidth + 8 : 0) - (byText.visible ? Math.min(byText.implicitWidth, parent.width / 3) : 0))
                 elide: Text.ElideRight
                 text: r.modelData.title; textFormat: Text.PlainText
-                font.family: c.font; font.pixelSize: 13
+                font.family: c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium
                 color: r.now ? c.accent : c.title
             }
             // A track's own artists, when not the album's: after its name, as quiet as a second line
@@ -95,7 +95,7 @@ AppRow {
                 width: Math.min(implicitWidth, parent.width - titleText.width - parent.spacing)
                 elide: Text.ElideRight
                 text: "– " + (r.modelData.by || ""); textFormat: Text.PlainText
-                font.family: c.font; font.pixelSize: 12; color: c.dim
+                font.family: c.font; font.pixelSize: Theme.size.body; color: c.dim
             }
             // On your shelf: the shelf's icon, as the player's button by the playing album
             Text {
@@ -124,14 +124,14 @@ AppRow {
                 width: Math.min(implicitWidth, parent.width - (genreText.visible ? genreText.implicitWidth : 0))
                 elide: Text.ElideRight
                 text: r.modelData.sub || ""; textFormat: Text.PlainText
-                font.family: c.font; font.pixelSize: 12; color: c.dim
+                font.family: c.font; font.pixelSize: Theme.size.body; color: c.dim
             }
             Text {
                 id: genreText
                 visible: !!r.modelData.genre
                 anchors.baseline: subText.baseline
                 text: " · " + (r.modelData.genre || ""); textFormat: Text.PlainText
-                font.family: c.font; font.pixelSize: 11; color: c.faint
+                font.family: c.font; font.pixelSize: Theme.size.small; color: c.faint
             }
         }
         Text {
@@ -142,7 +142,7 @@ AppRow {
             maximumLineCount: r.current ? 6 : 2
             elide: Text.ElideRight
             text: r.modelData.note || ""; textFormat: Text.PlainText
-            font.family: c.font; font.pixelSize: 11; color: c.faint; lineHeight: 1.2
+            font.family: c.font; font.pixelSize: Theme.size.small; color: c.faint; lineHeight: 1.2
         }
     }
     // On the right: a duration or a year, or for the queue's playing track the note the album's
@@ -153,7 +153,7 @@ AppRow {
         anchors.verticalCenter: parent.verticalCenter
         readonly property bool note: r.modelData.kind === "nowplaying"
         text: note ? Icons.g("music") : r.modelData.right || ""; textFormat: Text.PlainText
-        font.family: note ? Icons.family : c.font; font.pixelSize: note ? 13 : 11
+        font.family: note ? Icons.family : c.font; font.pixelSize: note ? 13 : Theme.size.small
         // A Curated album you have listened to, in the theme's colour
         color: note || r.modelData.right === "Listened" ? c.primary : c.faint
     }

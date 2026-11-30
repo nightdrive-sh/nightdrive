@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // The first start: Deck plays as it is; your own Spotify app and Last.fm make the rest work. Enter (or the button)
@@ -17,9 +18,9 @@ AppPanel {
         else if (e.key === Qt.Key_Escape) setup.dismissSetup()
         e.accepted = true
     }
-    Text { text: root.setup.hasApp ? "Curated: albums picked for you" : "Set up Deck"; color: c.title; font.family: c.font; font.pixelSize: 15; font.weight: Font.Medium }
+    Text { text: root.setup.hasApp ? "Curated: albums picked for you" : "Set up Deck"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
     Text {
-        width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.text; font.family: c.font; font.pixelSize: 12
+        width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.text; font.family: c.font; font.pixelSize: Theme.size.small
         text: root.setup.setupStarted
             ? "Claude opens in a terminal and goes through it with you. When it's done, Curated's New list makes your first list here."
             : root.setup.hasApp
@@ -40,7 +41,7 @@ AppPanel {
         }
     }
     Text {
-        width: parent.width; wrapMode: Text.Wrap; color: c.faint; font.family: c.font; font.pixelSize: 11
+        width: parent.width; wrapMode: Text.Wrap; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
         text: "Later: Curated (⌘2) has the same button. To do it yourself: Deck's README, " + (root.setup.hasApp ? "" : "Create your own Spotify app and ") + "Setting up Curated."
     }
 }
