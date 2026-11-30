@@ -1,5 +1,7 @@
 import QtQuick
 import qs.kit
+import Quickshell
+import Quickshell.Io
 
 // A project's folder on this computer and its menu (the ⋯ by its name, or a right click on it in the sidebar): rename,
 // icon and colour, Pin / Unpin (#3908), the folder Claude works in, worktrees (#3905), landing (#3921), its Claude account (#3895), delete. Split from shell.qml (#3932).
@@ -31,16 +33,44 @@ Item {
         })
     }
     // The question starts from the project's own folder, read now: folder above is the project on show's, and the
-    // menu, a run or the PM pane may ask for another (#3946)
+    // menu, a run or the PM pane may ask for another (#3946). It is Files' Open window in its folder mode (`files pick
+    // --folder`, #3901), the project's folder picked in the one above it so ⏎ keeps it; without Files (or when its
+    // window doesn't come up) the typed question as before. A why (a run that waits for the folder) shows as a toast.
     function askFolder(listId, name, then, why) {
-        cli.run(["folder", "--json", listId], cur =>
-            ask.open("Where does Claude work on " + name + "?",
-                     why || "A folder on this computer, e.g. ~/dotfiles. Each computer has its own; it isn't synced.",
-                     cur && cur.folder ? cur.folder : "", path => cli.run(["folder", "--json", listId, path], (d, err) => {
-                         if (!d) { toast.show(err, { danger: true }); return }
-                         readFolder()
-                         if (then) then()
-                     }), "Save"))
+        if (chooser.running) return
+        cli.run(["folder", "--json", listId], cur => {
+            const now = cur && cur.folder ? cur.folder : ""
+            if (why) toast.show(why)
+            chooser.job = { listId: listId, name: name, then: then, why: why, now: now }
+            chooser.command = ["sh", "-c", 'command -v files >/dev/null || exit 127; exec files pick --folder "$@"', "-",
+                               "--title", "Where does Claude work on " + name + "?", now || Quickshell.env("HOME") + "/"]
+            chooser.running = true
+        })
+    }
+    function askTyped(job) {
+        ask.open("Where does Claude work on " + job.name + "?",
+                 job.why || "A folder on this computer, e.g. ~/dotfiles. Each computer has its own; it isn't synced.",
+                 job.now, path => setFolder(job.listId, path, job.then), "Save")
+    }
+    function setFolder(listId, path, then) {
+        cli.run(["folder", "--json", listId, path], (d, err) => {
+            if (!d) { toast.show(err, { danger: true }); return }
+            readFolder()
+            if (then) then()
+        })
+    }
+    // files pick: the folder on stdout and exit 0; 1 is a cancel (nothing changes); anything else, no window
+    Process {
+        id: chooser
+        property var job: null
+        stdout: StdioCollector { id: chosen }
+        onExited: code => {
+            const j = job, path = chosen.text.trim().split("\n")[0]
+            job = null
+            if (!j) return
+            if (code === 0 && path) root.setFolder(j.listId, path, j.then)
+            else if (code !== 1) root.askTyped(j)
+        }
     }
     function open(anchor, list) {
         menuList = list

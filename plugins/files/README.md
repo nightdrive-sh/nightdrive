@@ -79,6 +79,8 @@ it closes (the launcher and the bar's menus still take it).
     files enable                 # Files opens folders for the desktop (the installer runs it)
     files disable                # folders open in Nautilus again, under its own name
     files picker on              # Files as the apps' Open and Save window (off: GTK's again; remove; status [--json])
+    files pick --folder ~/Projects/  # Files' Open window for a script: the picked paths out, one a line (exit 1 cancelled,
+                                 # 2 no window); a path without the / is shown picked; --multiple, --title, --accept, --json
 
 A copy or move that took 5 seconds or more sends `files.transfer.done` on the signal bus (`op`, `to`, `count`, `ok`; [docs/signals.md](../../docs/signals.md)), so a rule can tell you when the copy to the NAS is done. Moving files to the trash sends `files.trashed` (`count`, `names`, `folder`).
 
