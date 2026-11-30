@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The session outside Tasks kept on a task (#3994): `check.py --test plugins/tasks/lib/outside_test.py`. A terminal's
 session is kept; the task's own, another task's, a project manager's and the user's own changes are not; and the caller
-is found up the process tree by Claude Code's sessions/PID.json."""
+is found up the process tree by Claude Code's sessions/PID.json. A line added to another task's note (a release line)
+doesn't keep it, one naming the task's own number does (#4002)."""
 
 import json
 import subprocess
@@ -85,6 +86,16 @@ class Note(unittest.TestCase):
         self.assertEqual(outside.of(t), {"id": "other", "name": ""})
 
 
+class ItsWork(unittest.TestCase):
+    def test_a_line_naming_the_task(self):
+        self.assertTrue(outside.its_work("f1930844 Tasks: a fix (#3994)", 3994))
+        self.assertFalse(outside.its_work("- [ ] A release line (#3994, f1930844)", 3706))
+        self.assertFalse(outside.its_work("about #39940", 3994))     # another number that starts the same
+        self.assertFalse(outside.its_work("", 3994))
+        self.assertFalse(outside.its_work(None, 3994))
+        self.assertFalse(outside.its_work("#0", 0))
+
+
 class Caller(unittest.TestCase):
     def test_found_up_the_process_tree(self):
         with tempfile.TemporaryDirectory() as d:
@@ -130,6 +141,20 @@ class Cli(unittest.TestCase):
         # A change of its title alone isn't work on it: a later session's rename keeps the first
         self.env["CLAUDE_CONFIG_DIR"] = str(Path(self.tmp.name) / "none")
         r = self.ok("edit", "--title", "Brave crashes", str(t["number"]), NIGHTDRIVE_MCP="1")
+        self.assertEqual(r["outside"], TERMINAL)
+
+    def test_a_line_added_to_another_tasks_note_isnt(self):
+        """A release line or a side note on another task doesn't make it the session's (#4002)"""
+        t = self.ok("add", "--list", "Nightdrive", "Nightdrive 0.7.0: julkaisu")
+        n = str(t["number"])
+        r = self.ok("edit", "--note-append", "- [ ] Tasks names a terminal's session (#3994, f1930844)", n,
+                    NIGHTDRIVE_MCP="1")
+        self.assertIsNone(r["outside"])
+        # Its own commit, "(#N)", is its work; and so are its waiting and its done
+        r = self.ok("edit", "--note-append", f"abc1234 Fix the release script (#{n})", n, NIGHTDRIVE_MCP="1")
+        self.assertEqual(r["outside"], TERMINAL)
+        u = self.ok("add", "--list", "Nightdrive", "y")
+        r = self.ok("done", str(u["number"]), NIGHTDRIVE_MCP="1")
         self.assertEqual(r["outside"], TERMINAL)
 
     def test_the_windows_own_done_isnt(self):

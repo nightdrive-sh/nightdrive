@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """The Claude session outside Tasks that works on a task (#3994): a terminal's session (`claude` in a terminal, a
 `terminal-or-claude --task` one) has no X-NIGHTDRIVE-SESSION of its own, so the task's page said "No session yet" while
-that session worked on it and waited for the user's yes. When such a session adds the task, sets why it waits, adds to
+that session worked on it and waited for the user's yes. When such a session adds the task, sets why it waits, writes
 its note or marks it done (tasks_add, tasks_edit, tasks_done), the task keeps its session id and name here, and the
 page's Claude pane shows it with its state (claude-sessions' row of that id) and a button to its terminal.
+
+A line added to the note alone (--note-append) is kept only when it names the task itself, "#N" (its_work, #4002): a
+commit's "(#N)" is the session's work on it, while a release line on the release's task (#3706) or a side note on
+another task names the task it came from, and would make any session that added one "the release's session".
 
 Not kept:
 - the task's own session (the one Tasks started), which the page shows anyway;
@@ -60,6 +64,13 @@ def caller():
             return {"id": rec.get("sessionId") or "", "name": rec.get("name") or ""}
         pid = parent_of(pid)
     return {}
+
+
+def its_work(line, number):
+    """True when a line added to the task's note names the task itself (#N, not #N0): its commit, its own work"""
+    if not line or not number:
+        return False
+    return re.search(rf"#{number}(?!\d)", line) is not None
 
 
 def note(task, number, who=None, own=""):

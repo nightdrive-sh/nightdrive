@@ -287,8 +287,9 @@ def cmd_edit(a):
         track.append_note(task, a.note_append)
     if a.waiting is not None:
         track.set_waiting(task, a.waiting)
-    # A session outside Tasks saying why the task waits or adding to its note works on it (outside.py, #3994)
-    if (a.waiting or a.note_append is not None or a.note is not None):
+    # A session outside Tasks saying why the task waits or writing its note works on it (outside.py, #3994); a line
+    # added to another task's note (a release line, a side note) doesn't, unless it names that task's own work (#4002)
+    if a.waiting or a.note is not None or outside.its_work(a.note_append, numbering.number(task)):
         outside.note(task, numbering.number(task), own=task.get(work.SESSION))
     if a.priority is not None:
         task.set("PRIORITY", PRIORITY[a.priority])
