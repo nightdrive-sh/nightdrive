@@ -42,9 +42,10 @@ Rectangle {
                         : inTerminal && outside.kind !== "ended" ? "Message Claude: starts a session here, beside the terminal's…"
                                                                  : "Message Claude: starts the session…"
     signal send(string text)
-    // A button under the empty pane's words that starts the session without a line written (the PM's Start, #3961);
-    // "": none
+    // Under the empty pane's words, what starts the session without a line written (the PM's Start, #3961): its key as a
+    // cap and the word to click, as the list's "[n] New task" (#4039); "": none
     property string startLabel: ""
+    property string startKey: ""
     property bool starting: false
     signal start()
     property var toast: null
@@ -315,15 +316,14 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: thread.working || thread.inTerminal && thread.outside.kind === "working"
         }
-        AppButton {
+        AppKeyAction {
             id: startButton
             anchors.horizontalCenter: parent.horizontalCenter
             visible: thread.startLabel !== "" && !thread.hasSession
             c: thread.c
-            strong: true
-            glyph: "play"
-            label: thread.startLabel
-            busy: thread.starting
+            keys: thread.startKey
+            label: thread.starting ? "Starting…" : thread.startLabel
+            pixelSize: Theme.size.text
             onClicked: if (!thread.starting) thread.start()
         }
     }

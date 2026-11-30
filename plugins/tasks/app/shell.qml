@@ -114,6 +114,7 @@ ShellRoot {
         readonly property bool pmShown: view.kind === "list" && !openTask && (pmChoice !== null ? pmChoice : pmWide)
         function togglePm() { pmChoice = !pmShown }
         function focusPm() { if (view.kind !== "list") return; pmChoice = true; Qt.callLater(pmPane.focusForward) }
+        function startPm() { if (view.kind !== "list") return; pmChoice = true; pmPane.startKey() }
 
         property string openId: ""
         readonly property var openTask: tasks.find(t => t.id === openId) || null

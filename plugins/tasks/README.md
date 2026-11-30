@@ -81,7 +81,7 @@ task's session, a line before it saying who wrote. Access asks the first time pe
 such a message is a card of its own, *Message from session* and its task's #N, which a click opens, not your bubble.
 
 Each project can have a **Project Manager**: a Claude session beside the project's tasks (on the right; in a narrow
-window, its button by the project's name or `⇧M`). **Start** in its empty pane starts it with a short review of where
+window, its button by the project's name or `⇧M`). **Start** in its empty pane (`s`) starts it with a short review of where
 the project stands (what runs, what waits for you, what is due, where the last session left off) and what it would do
 next; it starts nothing until you answer. Or write to it there: the first line starts it, in the project's folder. It
 plans the work with you, one question at a time, splits it into tasks, starts their sessions and follows
@@ -117,6 +117,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `m` on a task's page | Write to the task's session; in a project's list, to its Project Manager (to its question's buttons first, while it asks) |
 | → on a task's page | To Claude's question: ← → pick a button, ⏎ presses it, ↓ goes to the message field, Esc back; with no question, to the message field. A click on a task takes the keys back from a field, what is written there stays |
 | `⇧M` | Show or hide the Project Manager |
+| `s` | Start the project's Project Manager, while it has no session (as **Start** in its pane) |
 | `c` | Copy the number (a click on it does too); `y` copies the note |
 | `⌘C` | Copy the text selected with the mouse in the conversation, the note or Claude's question; with none, the number |
 | `r` or F2 | Rename (a project, in the sidebar) |
