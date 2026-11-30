@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs
 import qs.kit
 
-// The sidebar: the app's name, Needs you, Running (#3899) and Today, the projects under their heading, and Done at the foot
+// The sidebar: the app's name, Needs you, To review (#3954), Running (#3899) and Today, the projects under their heading, and Done at the foot
 // (Status.sources). A click picks one; ⌃↑ ⌃↓ and 1–9 do it from the keys (shell.qml). The + by PROJECTS makes a new
 // one, a right click on a project offers its menu (ProjectMenu). The kit's sidebar, whose look came from
 // here (#3885): the name level with the page's heading (TaskList), the rows a little further under it.
@@ -96,11 +96,11 @@ AppSidebar {
                 glyph: entry.modelData.glyph
                 label: entry.modelData.name
                 count: entry.modelData.count === 0 ? "" : entry.modelData.count
-                countColor: entry.modelData.kind === "needs" ? side.c.primary : side.c.faint
+                countColor: entry.modelData.kind === "needs" || entry.modelData.kind === "review" ? side.c.primary : side.c.faint
                 opacity: entry.index === side.pinFrom ? 0.45 : 1
                 // A project's own colour (#3882), picked or not: it tells the projects apart at a glance
                 glyphColor: entry.modelData.tint ? entry.modelData.tint
-                          : entry.modelData.kind === "needs" && entry.modelData.count > 0 ? side.c.primary
+                          : (entry.modelData.kind === "needs" || entry.modelData.kind === "review") && entry.modelData.count > 0 ? side.c.primary
                           : entry.picked ? side.c.accent : side.c.dim
                 selected: entry.picked
                 active: side.active

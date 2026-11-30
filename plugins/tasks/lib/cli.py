@@ -12,7 +12,8 @@
     cli.py edit --json --stdin      the same as JSON: {id, and what changes of title, day, time, list, note, priority}
     cli.py done [--json] ID         cli.py undone [--json] ID       cli.py snooze [--json] [--until WHEN] ID
     cli.py trash [--json] ID        cli.py restore [--json] UNDO
-    cli.py seen [--json] [--last TEXT] ID      its reply read: out of Needs you until the next turn (seen.py)
+    cli.py seen [--json] [--last TEXT] ID...   its reply read: out of Needs you and To review until the next turn
+                                    (seen.py); several IDs at once for To review's Mark all seen
     cli.py move [--json] (--to up|down|top|bottom | --before ID | --after ID) ID  among those due when it is (order.py)
     cli.py list-new [--json] NAME   cli.py list-rename [--json] LIST NAME
     cli.py list-remove [--json] [--with-tasks] LIST       (lists.py)
@@ -132,7 +133,8 @@ def cmd_list(a):
     lst = store.find_list(a.list) if a.list else None
     marks = seen.every()
     loaded = store.load(lst)
-    rows = [row(l, t, now, marks) for l, _, t in loaded]
+    # files: its attachments, a done task's report as much as its last line (To review, Status.js toReview, #3954)
+    rows = [dict(row(l, t, now, marks), files=attach.count(p)) for l, p, t in loaded]
     words = (a.query or "").lower().split()
     rows = [r for r in rows if all(w in (r["title"] + "\n" + r["note"]).lower() for w in words)]
     rows = track.done_since(rows, track.since(a.since)) if a.since else view(rows, a.view, now)
@@ -325,12 +327,15 @@ def cmd_snooze(a):
 
 def cmd_seen(a):
     """Its reply read (seen.py): the window's page as it opens; --last is the session's last line the reader saw,
-    the task's own last line when not given"""
-    lst, _, task = store.find(a.id)
-    last = a.last if a.last is not None else (work.last_line(task) if task.get(work.SESSION) else "")
-    seen.mark(task.get("UID"), last)
-    r = row(lst, task, datetime.now().replace(second=0, microsecond=0))
-    return r if a.json else f"Read: {text_row(r)}"
+    the task's own last line when not given. Several IDs: To review's Mark all seen (#3954), each with its own line"""
+    found = [store.find(i) for i in a.id]
+    marks = seen.mark_many({task.get("UID"): a.last if a.last is not None and len(found) == 1
+                            else (work.last_line(task) if task.get(work.SESSION) else "") for _, _, task in found})
+    now = datetime.now().replace(second=0, microsecond=0)
+    rows = [row(lst, task, now, marks) for lst, _, task in found]
+    if a.json:
+        return rows[0] if len(rows) == 1 else {"count": len(rows), "tasks": rows}
+    return "\n".join(f"Read: {text_row(r)}" for r in rows)
 
 
 def cmd_trash(a):
@@ -426,7 +431,7 @@ def parser():
     c.add_argument("id")
     c = command("seen", cmd_seen)
     c.add_argument("--last")
-    c.add_argument("id")
+    c.add_argument("id", nargs="+")
     command("trash", cmd_trash).add_argument("id")
     command("restore", cmd_restore).add_argument("undo")
     c = command("move", cmd_move)

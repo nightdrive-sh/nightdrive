@@ -41,6 +41,14 @@ def listing(path):
     return out
 
 
+def count(path):
+    """How many files the task has, for its row (To review, #3954): one look at a folder most tasks don't have"""
+    d = folder(path)
+    if not d.is_dir():
+        return 0
+    return sum(1 for f in d.iterdir() if not f.name.startswith(".") and f.is_file() and not f.is_symlink())
+
+
 def free_name(d, name):
     """name, or "name 2.png", "name 3.png" … when that is taken: an attachment never replaces another"""
     if not (d / name).exists():

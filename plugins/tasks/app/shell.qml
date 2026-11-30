@@ -57,7 +57,7 @@ ShellRoot {
         readonly property var sources: Status.sources(tasks, lists, states, today, now, projectPins.fold)
         // Each project's icon and colour by its id, for the rows and a task's page (#3882)
         readonly property var looks: { const m = {}; for (const l of lists) m[l.id] = { icon: l.icon, color: l.color }; return m }
-        property int source: 2                  // Today (Status.sources) until the first read picks
+        property int source: 3                  // Today (Status.sources) until the first read picks
         property bool opened: false             // the first read has picked where the window opens
         // The search shows in place of the view picked, which comes back when it ends (SearchBar)
         property bool searching: false
@@ -98,7 +98,7 @@ ShellRoot {
         onOpenIdChanged: { lines = threads.get(openId) || []; taskRuns.trial = []; Qt.callLater(readThread); Qt.callLater(taskRuns.readTrial); Qt.callLater(taskRuns.readAccount) }
 
         // A reply read (#3920): its page open, with the window in front, marks it (cli.py seen, seen.py), so it leaves
-        // Needs you until the next turn. A reply that comes while the page is open and in front is read too
+        // Needs you (a done one To review) until the next turn. A reply that comes while the page is open and in front is read too
         readonly property bool unreadOpen: openTask !== null && keyRoot.Window.active
                                            && Status.unread(openTask, states[openTask.id] || {})
         onUnreadOpenChanged: if (unreadOpen) Qt.callLater(markSeen)
@@ -109,6 +109,12 @@ ShellRoot {
             marking = t.id
             // --last=: a line that starts with a dash isn't an option
             cli.run(["seen", "--json", "--last=" + ((states[t.id] || {}).last || ""), t.id], d => { marking = ""; if (d) load() })
+        }
+
+        // To review's Mark all seen (#3954): every task it shows, in one write
+        function markAllSeen() {
+            const ids = shown.map(t => t.id)
+            if (ids.length) cli.run(["seen", "--json"].concat(ids), d => { if (d) load() })
         }
 
         function load() {
@@ -123,7 +129,8 @@ ShellRoot {
                 loadedText = text
                 // The view on show stays when the rows above it change (a project pinned, made or gone, here or on
                 // another computer): its row is found again by what it is
-                const was = searching ? null : view
+                // Not on the first read: the view then is source's placeholder, which the first read picks itself
+                const was = searching || !opened ? null : view
                 tasks = d.tasks
                 lists = d.lists
                 today = d.now.slice(0, 10)
@@ -388,6 +395,7 @@ ShellRoot {
                 dragOut: taskDrag
                 query: win.query
                 onNewTask: jumpMenu.newTask("")
+                onMarkAllSeen: win.markAllSeen()
                 onSetFolder: win.askFolder(win.view.id, win.view.name, null)
                 onProjectMenu: anchor => projectMenu.open(anchor, win.view)
                 onSearchEdited: text => { win.query = text; win.current = 0 }

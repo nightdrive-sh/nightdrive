@@ -48,6 +48,7 @@ Item {
     signal picked(int index)          // a Ctrl-click picks the row it marks
     signal copyNumber(var task)       // a row's number chip: copied, the row stays shut (#3916)
     signal newTask()
+    signal markAllSeen()              // To review's: every report on show read (#3954)
     signal setFolder()
     signal projectMenu(Item anchor)
     signal togglePm()                 // the project manager beside the list (PmPane, #3886)
@@ -102,6 +103,16 @@ Item {
             // No tip (Jari, #3881): the menu it opens says what is in it
             onClicked: page.projectMenu(more)
         }
+        // To review's (#3954): what the user has looked at elsewhere (a Try, the commits) leaves at once
+        AppButton {
+            large: true
+            c: page.c
+            anchors.verticalCenter: parent.verticalCenter
+            visible: page.view.kind === "review" && page.tasks.length > 0 && !page.searching
+            glyph: "check-check"
+            label: "Mark all seen"
+            onClicked: page.markAllSeen()
+        }
         AppButton {
             large: true
             id: add
@@ -110,7 +121,7 @@ Item {
             glyph: "plus"
             label: "New task"
             // In Needs you, Today and Upcoming too (Jari, #3881): there it asks for the project first (shell.qml pickProject)
-            visible: page.view.kind !== "done" && !page.searching
+            visible: page.view.kind !== "done" && page.view.kind !== "review" && !page.searching
             onClicked: page.newTask()
         }
     }
@@ -174,7 +185,7 @@ Item {
             showList: page.view.kind !== "list" && !page.searching
             look: page.looks[modelData.list_id] || ({})
             dueText: Status.dueText(modelData, page.view.kind)
-            strike: page.view.kind !== "done"
+            strike: page.view.kind !== "done" && page.view.kind !== "review"
             now: page.now
             mover: page.mover
             dragOut: page.dragOut
@@ -193,6 +204,7 @@ Item {
         c: page.c
         text: page.searching ? (page.query.trim() ? "Nothing found for “" + page.query.trim() + "”." : "Words in a task's title or note, or its number.")
             : page.view.kind === "needs" ? "Nothing waits for you. Claude's questions, its finished work and what a session waits on come here."
+            : page.view.kind === "review" ? "Nothing to review. A task done this week whose report (Claude's last line, its attachments) you haven't opened comes here."
             : page.view.kind === "running" ? "No session runs now. A task whose session works or asks you something comes here, from every project."
             : page.view.kind === "today" ? "Nothing due today."
             : page.view.kind === "upcoming" ? "Nothing has a due. w on a task gives it one."

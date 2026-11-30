@@ -106,6 +106,49 @@ class Rules(unittest.TestCase):
                                  ["unread", task(), {"kind": "asking"}]]), [True, False, False])
 
 
+@unittest.skipUnless(NODE, "needs node to run app/Status.js")
+class ToReview(unittest.TestCase):
+    """To review (#3954): a done task's report (its last line, its attachments) until its page is opened"""
+    TODAY = "2026-11-30"
+
+    def review(self, t, st):
+        return status([["toReview", t, st, self.TODAY]])[0]
+
+    def done(self, **kw):
+        return task(**dict({"done": True, "completed": "2026-11-30T11:00", "last": "✅ Valmis: #1"}, **kw))
+
+    def test_done_today_unread(self):
+        st = {"kind": "done", "last": "✅ Valmis: #1", "ended": 1000}
+        self.assertTrue(self.review(self.done(), st))
+        self.assertFalse(self.review(self.done(seen={"last": "", "at": 2000}), st))
+        self.assertFalse(self.review(task(), st))                       # not done: Needs you's
+
+    def test_report_needed(self):
+        none = {"kind": "", "last": ""}
+        self.assertFalse(self.review(self.done(session="", last=""), none))       # done by hand
+        self.assertTrue(self.review(self.done(session="", last="", files=2), none))
+
+    def test_older_ones_left(self):
+        st = {"kind": "done", "last": "✅", "ended": 1000}
+        self.assertTrue(self.review(self.done(completed="2026-11-24T10:00"), st))
+        self.assertFalse(self.review(self.done(completed="2026-11-23T10:00"), st))
+
+    def test_unread_marks_a_done_one(self):
+        st = {"kind": "closed", "last": "✅ Valmis: #1", "ended": 0}
+        self.assertEqual(status([["unread", self.done(), st],
+                                 ["unread", self.done(seen={"last": "✅ Valmis: #1", "at": 5}), st]]), [True, False])
+
+    def test_sidebar_and_view(self):
+        tasks = [self.done(id="a", completed="2026-11-30T10:00"), self.done(id="b", completed="2026-11-30T11:00"),
+                 self.done(id="c", seen={"last": "", "at": 2000})]
+        st = {"kind": "done", "last": "✅", "ended": 1000}
+        states = {t["id"]: st for t in tasks}
+        rows, shown = status([["sources", tasks, [], states, self.TODAY, NOW],
+                              ["shown", {"kind": "review"}, tasks, states, self.TODAY, None, NOW]])
+        self.assertEqual((rows[1]["kind"], rows[1]["name"], rows[1]["count"]), ("review", "To review", 2))
+        self.assertEqual([t["id"] for t in shown], ["b", "a"])         # the newest first
+
+
 class Seen(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -135,6 +178,16 @@ class Seen(unittest.TestCase):
         # In the state folder, not the task's file, which other apps sync
         self.assertTrue((self.state / "nightdrive/tasks/seen.json").is_file())
         self.assertNotIn("dash", "".join(p.read_text() for p in (Path(self.tmp.name) / "tasks").rglob("*.ics")))
+
+    def test_several_at_once(self):
+        # To review's Mark all seen: each its own line, in one write
+        a, b = self.ok("add", "--list", "Deck", "One"), self.ok("add", "--list", "Deck", "Two")
+        out = self.ok("seen", a["id"], str(b["number"]))
+        self.assertEqual(out["count"], 2)
+        self.assertTrue(all(r["seen"] for r in out["tasks"]))
+        rows = {x["id"]: x for x in self.ok("list", "--view", "all")["tasks"]}
+        self.assertTrue(rows[a["id"]]["seen"] and rows[b["id"]]["seen"])
+        self.assertEqual(rows[a["id"]]["files"], 0)
 
     def test_unknown_task(self):
         p = subprocess.run([sys.executable, str(HERE / "cli.py"), "seen", "999"], capture_output=True, text=True,
