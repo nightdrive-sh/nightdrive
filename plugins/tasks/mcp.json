@@ -160,7 +160,7 @@
     {
       "name": "tasks_move",
       "title": "Move a task in its list",
-      "description": "Changes a task's place in its list's own order (the order the user sees in the list, and tasks_list with list gives): to up or down one place, top or bottom, or just before or after another open task of the same list (its id). Only open tasks have a place. Today and Upcoming stay by date.",
+      "description": "Changes a task's place in its list's own order (the order the user sees in the list, and tasks_list with list gives): to up or down one place, top or bottom, or just before or after another open task (its id). A task with a due moves only among those due at the same time (the same day without a time, or the same day and time), of any list, as Today shows them; one without a due among its list's without one. A move never changes a due. Only open tasks have a place.",
       "inputSchema": {
         "type": "object",
         "properties": {

@@ -10,6 +10,10 @@ A move writes the moved task alone, with a value between its new neighbours'. A 
 file field by field (merge.py), so two computers that each moved a different task both keep their move; renumbering
 the whole list on every move would have made every file a conflict. Only when the neighbours leave no integer between
 them is the list renumbered, STEP apart.
+
+A task with a due goes by it (#3941): the order only says which comes first among those due at the same time, the
+same day without a time or the same day and time (group()), and a move never changes the due. In Today those may be
+of several lists: their values are numbers of one scale (seconds from 2001 by default), so they sort together.
 """
 
 from datetime import datetime, timezone
@@ -40,6 +44,17 @@ def sort_key(task):
     """Ties (two made in the same second, or values copied from another app) by CREATED, then the UID, so every
     computer shows the same order"""
     return key(task), ics.as_text(task.time("CREATED")) or "", task.get("UID")
+
+
+def due(task):
+    """The due as its text ("" without one): the tasks a move goes among share it"""
+    return ics.as_text(task.time("DUE")) or ""
+
+
+def group(tasks, task):
+    """The open tasks given that move among each other with `task`: those due at the same time as it, or with no due"""
+    d = due(task)
+    return [t for t in tasks if due(t) == d]
 
 
 def ordered(tasks):

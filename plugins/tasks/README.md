@@ -100,7 +100,7 @@ and where the last one's transcript is. **⋯ › Earlier sessions** takes an en
 | `t` on a task's page | Try its change from its worktree |
 | `/` or ⌘F | Search every project and Done: words in a title or note, or `#42` (also `tasks search WORDS`) |
 | `⇧N` in the list | New project (also the + by Projects) |
-| ⌥↑ ⌥↓ | Move a task in its project (or drag it): tasks with a due go by date, the rest in your own order |
+| ⌥↑ ⌥↓ | Move a task in its project or in Today (or drag it): tasks with a due go by date, and among those due the same day (or at the same time) and those without a due the order is yours; a move never changes a due |
 | Drag to a project | A task dropped on another project in the sidebar moves there (⌘Z takes it back) |
 | Drag out | A task dragged out of the window, into a terminal with Claude Code, goes as a line: `Task #42: "…" (Nightdrive; read it with tasks_get)` |
 | ⌘Z | Undo the last changes, one by one |

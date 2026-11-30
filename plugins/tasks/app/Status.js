@@ -152,8 +152,7 @@ function shown(view, tasks, states, today, dayLabel, now) {
     // Every project's, the longest at work first (its start; an unknown one last), so the rows keep their places
     if (view.kind === "running") return tasks.filter(t => running(t, states[t.id] || {}))
             .sort((a, b) => ((states[a.id].since || Infinity) - (states[b.id].since || Infinity)) || (a.number || 0) - (b.number || 0))
-    if (view.kind === "today") return open.filter(t => t.due && t.due.slice(0, 10) <= today)
-            .sort((a, b) => a.due.localeCompare(b.due))
+    if (view.kind === "today") return open.filter(t => t.due && t.due.slice(0, 10) <= today).sort(byDue)
     if (view.kind === "upcoming") return byDay(open.filter(t => t.due), today, dayLabel)
     if (view.kind === "search") return found(tasks, view.query)
     const ids = {}
@@ -161,7 +160,7 @@ function shown(view, tasks, states, today, dayLabel, now) {
     // A project under the same headings as Upcoming (Jari, #3881), and those without a due last, in the user's order
     const mine = open.filter(t => t.list_id === view.id && !(t.parent && ids[t.parent]))
     return byDay(mine.filter(t => t.due), today, dayLabel)
-        .concat(mine.filter(t => !t.due).sort(inProject).map(t => Object.assign({}, t, { section: "No due" })))
+        .concat(mine.filter(t => !t.due).sort(byDue).map(t => Object.assign({}, t, { section: "No due" })))
 }
 
 // Upcoming's headings, for a project's tasks too: Overdue, the next days by name, then Later (section)
@@ -171,18 +170,13 @@ function byDay(dated, today, dayLabel) {
     }))
 }
 
-// A project's tasks: the soonest due first (an overdue one before them all), by priority (high, normal, low) on the
-// same due, then number. Jari 29.11.: a due says what comes next better than an order kept by hand. Those without a
-// due come after them in the user's own order (order.py: ⌥↑ ⌥↓ and a drag, Reorder.qml), as the old window's list
-const RANK = { high: 0, "": 1, normal: 1, low: 2 }
+// A project's tasks, and Today's: the soonest due first (an overdue one before them all). Jari 29.11.: a due says what
+// comes next better than an order kept by hand. Those due at the same time (the same day without a time, or the same
+// day and time) are in the user's own order (#3941), and those without a due come after them in it (order.py: ⌥↑ ⌥↓
+// and a drag, Reorder.qml), as the old window's list
 function byDue(a, b) {
     if (!!a.due !== !!b.due) return a.due ? -1 : 1
-    return (a.due && b.due ? a.due.localeCompare(b.due) : 0) || RANK[a.priority || ""] - RANK[b.priority || ""]
-        || (a.number || 0) - (b.number || 0)
-}
-function inProject(a, b) {
-    if (!a.due && !b.due) return cmp(a.order, b.order) || (a.number || 0) - (b.number || 0)
-    return byDue(a, b)
+    return (a.due && b.due ? a.due.localeCompare(b.due) : 0) || cmp(a.order, b.order) || (a.number || 0) - (b.number || 0)
 }
 
 // The search (/, ⌘F, `tasks search`): every word in the title or the note, as `tasks list --query` (cli.py) and

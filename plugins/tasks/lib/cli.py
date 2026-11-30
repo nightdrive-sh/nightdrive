@@ -13,7 +13,7 @@
     cli.py done [--json] ID         cli.py undone [--json] ID       cli.py snooze [--json] [--until WHEN] ID
     cli.py trash [--json] ID        cli.py restore [--json] UNDO
     cli.py seen [--json] [--last TEXT] ID      its reply read: out of Needs you until the next turn (seen.py)
-    cli.py move [--json] (--to up|down|top|bottom | --before ID | --after ID) ID      the list's order (order.py)
+    cli.py move [--json] (--to up|down|top|bottom | --before ID | --after ID) ID  among those due when it is (order.py)
     cli.py list-new [--json] NAME   cli.py list-rename [--json] LIST NAME
     cli.py list-remove [--json] [--with-tasks] LIST       (lists.py)
     cli.py list-look [--json] [--icon NAME] [--color NAME] [--pinned yes|no] [--palette] [LIST]   (look.py)
@@ -95,8 +95,9 @@ def row(lst, task, now, marks=None):
 
 
 def by_due(r):
-    rank = {"high": 0, "": 1, "low": 2}[r["priority"]]
-    return (r["due"] is None, (r["due"] or "") + ("" if "T" in (r["due"] or "") else "T00:00"), rank, r["created"] or "")
+    """The soonest due first, those without one last; the same due in the user's order (order.py, #3941), as the
+    window's Status.byDue"""
+    return (r["due"] is None, r["due"] or "", r["order"], r["created"] or "", r["id"])
 
 
 def view(rows, name, now):
@@ -137,8 +138,8 @@ def cmd_list(a):
         for r in rows:
             r["note"] = track.cut(r["note"], max(0, a.note_chars))
     if lst and a.view in ("open", "all") and not a.since:
-        # One list's own: in the user's order, as the window shows it (order.py), the done ones after
-        rows.sort(key=lambda r: (r["done"], r["order"], r["created"] or "", r["id"]))
+        # One list's own, as the window shows it: by due, then in the user's order (order.py), the done ones after
+        rows.sort(key=lambda r: (r["done"],) + by_due(r))
     if a.json:
         return {"now": now.strftime("%Y-%m-%dT%H:%M"), "view": a.view, "list": lst["name"] if lst else None,
                 "lists": lists_json(), "count": len(rows), "tasks": rows}
@@ -338,20 +339,27 @@ def cmd_trash(a):
 
 
 def cmd_move(a):
-    """Another place in its list's order: only the moved task's file is written, unless there is no room (order.py)"""
+    """Another place in its list's order, among the tasks due at the same time as it (order.group): only the moved
+    task's file is written, unless there is no room (order.py). Before or after a task of another list with the same
+    due (Today shows them together), it goes among every list's"""
     lst, path, task = store.find(a.id)
     if is_done(task):
         raise ValueError(f"{task.get('SUMMARY')!r} is done: only open tasks have a place in the list.")
-    rows = order.ordered([t for _, _, t in store.load(lst) if not is_done(t)])
+    near = store.find(a.before or a.after) if (a.before or a.after) else None
+    if near and order.due(near[2]) != order.due(task):
+        raise ValueError(f"{task.get('SUMMARY')!r} moves only among the tasks due when it is: "
+                         "a move never changes the due (tasks edit --due does).")
+    scope = None if near and order.due(task) and near[0]["id"] != lst["id"] else lst
+    loaded = store.load(scope)
+    rows = order.ordered(order.group([t for _, _, t in loaded if not is_done(t)], task))
     uid = task.get("UID")
     at = order.target(rows, uid, **{a.to: True} if a.to else {},
-                      before=a.before and store.find(a.before)[2].get("UID"),
-                      after=a.after and store.find(a.after)[2].get("UID"))
+                      before=a.before and near[2].get("UID"), after=a.after and near[2].get("UID"))
     if at is None:
         return changed(lst, task, store.snapshot([]), a, "Stays")
     others = [t for t in rows if t.get("UID") != uid]
     values = order.place(others, at)
-    files = {t.get("UID"): p for _, p, t in store.load(lst)}
+    files = {t.get("UID"): p for _, p, t in loaded}
     writes = [(path if t is None else files[t.get("UID")], task if t is None else t, v) for t, v in values.items()]
     sid = store.snapshot([p for p, _, _ in writes])
     for p, t, v in writes:

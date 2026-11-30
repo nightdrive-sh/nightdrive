@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """A list's own order (order.py, #3507): `python3 plugins/tasks/lib/order_test.py`. A move writes the moved task
 alone, a list with no room is renumbered, `tasks move` keeps an undo, and two computers that reordered the same list
-merge (merge.py) without a mess or a line in the notes."""
+merge (merge.py) without a mess or a line in the notes. A task with a due moves only among those due at the same
+time, of any list as Today shows them, and keeps its due (#3941); the window (app/Status.js, under Node) sorts them by
+that order."""
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -71,7 +74,9 @@ class Place(unittest.TestCase):
         self.assertEqual(order.target(rows, "a", after="c"), 2)
 
 
-class Command(unittest.TestCase):
+class Cli(unittest.TestCase):
+    """Three tasks in Home with their own places, and cli.py run in a throwaway home"""
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         home = Path(self.tmp.name)
@@ -98,6 +103,8 @@ class Command(unittest.TestCase):
     def titles(self):
         return [t["title"] for t in self.run_cli("list", "--list", "Home")["tasks"]]
 
+
+class Command(Cli):
     def test_move_and_undo(self):
         one, two, three = self.ids
         before = {p: p.read_text() for p in self.home.glob("tasks/*/*.ics")}
@@ -122,6 +129,80 @@ class Command(unittest.TestCase):
         p = self.run_cli("move", "--to", "down", self.ids[0], ok=False)
         self.assertEqual(p.returncode, 1)
         self.assertIn("is done", p.stderr)
+
+
+class Dated(Cli):
+    """Today's tasks (#3941): the same day's, of two lists, in the user's order; another day's stay where they are"""
+
+    def setUp(self):
+        super().setUp()
+        self.a = self.run_cli("add", "--list", "Home", "--due", "2026-11-30", "--", "a")["id"]
+        self.b = self.run_cli("add", "--list", "Work", "--due", "2026-11-30", "--", "b")["id"]
+        self.c = self.run_cli("add", "--list", "Home", "--due", "2026-11-30", "--", "c")["id"]
+        self.late = self.run_cli("add", "--list", "Home", "--due", "2026-11-29", "--", "late")["id"]
+        for i, uid in enumerate((self.a, self.b, self.c, self.late)):
+            p = next(self.home.glob(f"tasks/*/{uid}.ics"))
+            p.write_text(p.read_text().replace("END:VTODO", f"X-APPLE-SORT-ORDER:{i * 10}\r\nEND:VTODO"))
+
+    def today(self):
+        return [t["title"] for t in self.run_cli("list", "--view", "today")["tasks"]]
+
+    def dues(self):
+        return {t["title"]: t["due"] for t in self.run_cli("list", "--view", "all")["tasks"]}
+
+    def test_up_and_before_a_task_of_another_list(self):
+        dues = self.dues()
+        self.assertEqual(self.today(), ["late", "a", "b", "c"])
+        self.run_cli("move", "--before", self.a, self.c)              # dragged over the first of the day
+        self.assertEqual(self.today(), ["late", "c", "a", "b"])
+        self.run_cli("move", "--before", self.c, self.b)              # Work's before Home's
+        self.assertEqual(self.today(), ["late", "b", "c", "a"])
+        self.assertEqual(self.dues(), dues)                           # no due changed
+        # Kept in the files: read again, as the window does when it opens
+        self.assertEqual([t["title"] for t in self.run_cli("list", "--list", "Home")["tasks"]][:3], ["late", "c", "a"])
+
+    def test_up_stays_in_its_day(self):
+        self.run_cli("move", "--to", "up", self.c)                    # ⌥↑ in its list: over a, not over late
+        self.run_cli("move", "--to", "up", self.c)
+        self.assertEqual(self.today(), ["late", "c", "a", "b"])
+
+    def test_another_day_is_refused(self):
+        p = self.run_cli("move", "--before", self.late, self.a, ok=False)
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("never changes the due", p.stderr)
+
+    def test_without_a_due_among_those_without(self):
+        one, two, three = self.ids
+        self.run_cli("move", "--to", "top", three)
+        self.assertEqual([t["title"] for t in self.run_cli("list", "--list", "Home")["tasks"]],
+                         ["late", "a", "c", "three", "one", "two"])
+
+
+NODE = shutil.which("node")
+
+
+@unittest.skipUnless(NODE, "needs node to run app/Status.js")
+class Window(unittest.TestCase):
+    """Status.shown: Today and a project by due, the same due in the user's order, not by priority or number"""
+
+    def shown(self, view, rows):
+        src = (HERE.parent / "app/Status.js").read_text(encoding="utf-8").replace(".pragma library", "")
+        prog = src + f"\nprocess.stdout.write(JSON.stringify(shown({json.dumps(view)}, {json.dumps(rows)}, {{}}, " \
+            + "'2026-11-30', d => d, 0).map(t => t.title)))\n"
+        p = subprocess.run([NODE, "-"], input=prog, capture_output=True, text=True, timeout=30)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return json.loads(p.stdout)
+
+    def row(self, title, due, order, number, priority=""):
+        return {"id": title, "title": title, "due": due, "order": order, "number": number, "priority": priority,
+                "done": False, "list_id": "home", "overdue": False}
+
+    def test_same_day_by_order(self):
+        rows = [self.row("x", "2026-11-30", 30, 1, "high"), self.row("y", "2026-11-30", 10, 2),
+                self.row("t", "2026-11-30T09:00", 0, 3), self.row("z", "2026-11-30", 20, 4),
+                self.row("n", None, 5, 5)]
+        self.assertEqual(self.shown({"kind": "today"}, rows), ["y", "z", "x", "t"])
+        self.assertEqual(self.shown({"kind": "list", "id": "home"}, rows), ["y", "z", "x", "t", "n"])
 
 
 class TwoComputers(unittest.TestCase):

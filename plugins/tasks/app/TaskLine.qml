@@ -19,7 +19,7 @@ Item {
     property bool showList: false     // a view that mixes projects names the task's
     property var look: ({})           // its project's icon and colour (ProjectTag, #3882)
     property real now: 0              // TaskList's clock: how long a working session has worked (#3899)
-    property var mover: null          // Reorder: in a project, a row without a due is dragged to another place
+    property var mover: null          // Reorder: in a project or Today, a row is dragged among those due when it is
     property int row: -1              // its index in the list, for the mover
     property var dragOut: null        // TaskDrag: out of the window, the task as a line of text
     property bool strike: true        // a done title is struck through, but not in Done, where every row is done (#3948)
@@ -171,9 +171,10 @@ Item {
             else if (m & Qt.ControlModifier) line.toggleMark()
         }
     }
-    // With the mouse or touchpad: a touch screen's drag scrolls the list. In a project a row without a due moves up or
-    // down (Reorder); out of the window any row goes on as the desktop's drag, a line of text for Claude in a terminal
-    // (TaskDrag.qml, #3881), and a move begun is dropped. The list mustn't take the drag over once it has started
+    // With the mouse or touchpad: a touch screen's drag scrolls the list. In a project or Today a row moves up or down
+    // among those due when it is (Reorder); out of the window any row goes on as the desktop's drag, a line of text
+    // for Claude in a terminal (TaskDrag.qml, #3881), and a move begun is dropped. The list mustn't take the drag over
+    // once it has started
     DragHandler {
         id: drag
         target: null
