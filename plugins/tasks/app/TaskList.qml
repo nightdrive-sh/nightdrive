@@ -203,18 +203,37 @@ Item {
         }
     }
 
-    AppEmpty {
+    // Empty: what the view says, and where a key fills it, that key as a cap and a word to click (#4038): a list's
+    // "[n] New task", a type filter's "[f] Every type", as the key sheet shows keys, instead of a sentence about the key
+    Column {
+        readonly property bool filtered: page.kindFilter !== "" && (!page.searching || page.query.trim() !== "")
+        readonly property bool plain: !filtered && !page.searching && ["needs", "running", "today", "upcoming", "done"].indexOf(page.view.kind) < 0
         anchors.centerIn: list
         visible: page.tasks.length === 0
-        room: list.width - 40
-        c: page.c
-        text: page.kindFilter && (!page.searching || page.query.trim()) ? "No " + Kinds.of(page.kindFilter).plural.toLowerCase() + " here. f shows every type."
-            : page.searching ? (page.query.trim() ? "Nothing found for “" + page.query.trim() + "”." : "Words in a task's title or note, or its number.")
-            : page.view.kind === "needs" ? "Nothing waits for you. Claude's questions, its finished work and what a session waits on come here."
-            : page.view.kind === "running" ? "No session runs now. A task whose session works or asks you something comes here, from every project."
-            : page.view.kind === "today" ? "Nothing due today."
-            : page.view.kind === "upcoming" ? "Nothing has a due. w on a task gives it one."
-            : page.view.kind === "done" ? "Nothing done yet."
-            : "No tasks here yet. New task (n) adds one."
+        spacing: 14
+
+        AppEmpty {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: text !== ""
+            room: list.width - 40
+            c: page.c
+            text: parent.filtered ? "No " + Kinds.of(page.kindFilter).plural.toLowerCase() + " here."
+                : page.searching ? (page.query.trim() ? "Nothing found for “" + page.query.trim() + "”." : "Words in a task's title or note, or its number.")
+                : page.view.kind === "needs" ? "Nothing waits for you. Claude's questions, its finished work and what a session waits on come here."
+                : page.view.kind === "running" ? "No session runs now. A task whose session works or asks you something comes here, from every project."
+                : page.view.kind === "today" ? "Nothing due today."
+                : page.view.kind === "upcoming" ? "Nothing has a due. w on a task gives it one."
+                : page.view.kind === "done" ? "Nothing done yet."
+                : ""
+        }
+        AppKeyAction {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: parent.filtered || parent.plain
+            c: page.c
+            keys: parent.filtered ? "f" : "n"
+            label: parent.filtered ? "Every type" : "New task"
+            pixelSize: Theme.size.text
+            onClicked: parent.filtered ? page.pickFilter() : page.newTask()
+        }
     }
 }
