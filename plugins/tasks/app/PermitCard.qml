@@ -96,7 +96,7 @@ Rectangle {
                 // Each question with its buttons reads as one group (Jari, #3909): close to its own buttons, well
                 // apart from the previous question's (col's 10 plus this)
                 spacing: 6
-                topPadding: index > 0 ? 16 : 0
+                topPadding: index > 0 ? 10 : 0
                 Text {
                     width: parent.width
                     text: q.modelData.question || ""
