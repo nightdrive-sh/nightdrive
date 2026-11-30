@@ -29,7 +29,7 @@ Item {
     IpcHandler {
         target: "tasks"
         function refresh(): void { root.app.load() }
-        function openSettings(): void {}
+        function openSettings(): void { root.app.openSettings() }
         // A task's page by its number, as a click on #N does
         function open(number: int): void { root.app.openNumber(number) }
         // A row of the sidebar by its name (Needs you, Running, Today, a project, Done)

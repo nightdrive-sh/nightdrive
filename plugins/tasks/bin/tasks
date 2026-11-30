@@ -53,6 +53,7 @@ Usage: tasks [command]
   new [LIST]     open Tasks with a new task, in that list when one is named
   project LIST   open Tasks at a project, its project manager beside its tasks
   search [WORDS] open Tasks with the search over every list (words in a title or note, or #N)
+  settings       open Tasks' settings (Ask's questions)
   lists          the lists and how many open tasks each has (--json)
   when WHEN      how a due reads ("fri 930": Fri 6 Nov 09:30)
   list           the open tasks (--json; --list NAME; --view today|upcoming|done|all; --query TEXT)
@@ -78,7 +79,8 @@ Usage: tasks [command]
                  --effort L, --model M (Opus at medium unless given), --dir D, --terminal
   message ID TEXT   to the task's session from another one (Claude's tasks_message), with who wrote it
   ask ID...      a question about tasks to Claude, a read-only turn of each one's session (--question KEY,
-                 --questions lists them; or --text T): Still relevant?, Next step? …
+                 --questions lists them; or --text T): Still relevant?, Next step? … Your own in Settings, or
+                 --set-questions FILE|- (a JSON list of {title, prompt}), --reset-questions
   runs           the sessions run inside Tasks (--sessions: as the sessions bar's rows)
   thread ID      the task's session's conversation
   pm ACTION LIST [TEXT]   a project's project manager: show, start [TEXT], say TEXT, stop, permit allow|deny,

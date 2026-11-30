@@ -13,7 +13,7 @@ changes tasks with its tools too (Settings › Claude › Access › Tasks).
 A task's page has its note (Markdown, its checkboxes tick with a click), the tasks inside it, and Claude's conversation
 on it. **Create plan** has Claude look and ask first (plan mode) and write the plan into the note; **Do task** starts the
 work; **Ask** (`a`) asks Claude a ready question about it: *Still relevant?*, *Next step?*, *Already done?*, *Split it*,
-*What blocks it?*, *Related tasks*. It only reads (the code, the git log, the other tasks), in the task's
+*What blocks it?*, *Related tasks*, or your own: Settings (`⌘,`, the gear by the name, `tasks settings`) adds, edits, removes and orders them (`~/.config/nightdrive/tasks/ask.json`, Claude's `tasks_ask` asks the same). It only reads (the code, the git log, the other tasks), in the task's
 session or, without one, a new one in the project's folder (no worktree); the answer comes in the thread, and a change
 it proposes (done, split, a note) waits there with Allow and Deny. Do task later begins the work in its worktree,
 told the answer. Claude works inside the window, turn by turn, without a terminal, in the folder you give the project (asked the

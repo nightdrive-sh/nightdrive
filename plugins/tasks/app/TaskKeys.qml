@@ -32,6 +32,7 @@ QtObject {
             else if (k === Qt.Key_R) a.load()
             else if (k === Qt.Key_B) a.sidebarChoice = !a.sidebarShown
             else if (k === Qt.Key_K) a.jumper.jump()
+            else if (k === Qt.Key_Comma) a.openSettings()       // Settings: Ask's questions (#3930)
             else if (k === Qt.Key_N) a.jumper.newTask("")     // as n, the desktop's ⌘N (#3897)
             else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) { if (a.pane === "side" && !a.openTask) a.listOps.remove(a.view); else a.edits.trash(task) }
             else return false
@@ -137,7 +138,7 @@ QtObject {
         { title: "Moving", keys: [["↑ ↓  j k", "Previous, next task"], ["gg  ⇧G", "First, last"],
                                   ["→ ⏎  l  o", "Open the task's page"], ["← ⌫  h  Esc", "Back to the list"],
                                   ["Tab  ←  h", "Sidebar, tasks (j k pick a view there)"], ["1 … 9", "Needs you, Running, Today, Upcoming, the projects, Done (on a page too)"],
-                                  ["⌘K", "Go to a project (type to find it)"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"]] },
+                                  ["⌘K", "Go to a project (type to find it)"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings: Ask's questions"]] },
         { title: "Search, order", keys: [["/  ⌘F", "Search every project (#42 finds a number)"], ["⏎  ↓", "To the tasks found"],
                                          ["Esc", "End the search"], ["⌥↑  ⌥↓", "Move a task without a due (or drag it)"]] },
         { title: "Projects", keys: [["⇧N {in the list}", "New project"], ["r  F2 {sidebar}", "Rename the project"],
@@ -146,7 +147,7 @@ QtObject {
                                     ["Space {sidebar}", "Open or close More: the projects not pinned"]] },
         { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works"], ["⇧⏎", "Do task (or Continue) from the list, which stays"],
                                   ["p", "Create plan: Claude asks first"],
-                                  ["a", "Ask Claude about it: Still relevant?, Next step? … (read only)"],
+                                  ["a", "Ask Claude about it: Still relevant?, Next step? … (read only; your own in ⌘,)"],
                                   ["m  i", "Write to the session (Esc: back to the keys)"], ["⇧T", "The session in a terminal of its own"],
                                   ["m  i {in a project}", "Write to its project manager"], ["⇧M", "Show or hide the project manager"],
                                   ["t {on a page}", "Try its change from its worktree (an app's window, a terminal)"]] },

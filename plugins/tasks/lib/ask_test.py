@@ -43,6 +43,35 @@ class Ask(unittest.TestCase):
         self.assertIn("No question", self.tasks("ask", "--question", "nope", "1", ok=False).stderr)
         self.assertIn("Which question", self.tasks("ask", "1", ok=False).stderr)
 
+    def test_own_questions(self):
+        """Settings' questions (#3930): saved in their order, a new one keyed by its title, asked as the defaults are;
+        the defaults back once reset"""
+        qs = self.tasks("ask", "--json", "--questions")
+        own = [qs[1], {"title": "Who reviews it?", "prompt": "Who should review #{n}?"}, qs[0]]
+        own[0] = dict(own[0], title="Next?")
+        out = self.tasks("ask", "--json", "--set-questions", "-", stdin=json.dumps(own))
+        self.assertTrue(out["custom"])
+        got = self.tasks("ask", "--json", "--questions")
+        self.assertEqual([(q["key"], q["title"]) for q in got],
+                         [("next", "Next?"), ("who-reviews-it", "Who reviews it?"), ("relevant", "Still relevant?")])
+        self.assertEqual(got[0]["glyph"], "footprints")
+        self.assertIn("No question 'split'", self.tasks("ask", "--question", "split", "1", ok=False).stderr)
+
+        log = self.fake_claude()
+        out = self.tasks("ask", "--json", "--question", "who-reviews-it", "1")["asked"][0]
+        self.assertIn("Who should review #1?", self.calls(log, 1)[0]["argv"][-1])
+        self.done(out["session"])
+
+        # A title is needed, and one question at least
+        bad = self.tasks("ask", "--set-questions", "-", stdin=json.dumps([{"prompt": "x"}]), ok=False)
+        self.assertIn("needs a title", bad.stderr)
+        self.assertIn("at least one", self.tasks("ask", "--set-questions", "-", stdin="[]", ok=False).stderr)
+
+        self.assertFalse(self.tasks("ask", "--json", "--reset-questions")["custom"])
+        self.assertEqual(self.tasks("ask", "--json", "--questions"), qs)
+        # The defaults saved as they are keep no file, so a later change to them reaches the user
+        self.assertFalse(self.tasks("ask", "--json", "--set-questions", "-", stdin=json.dumps(qs))["custom"])
+
     def test_a_task_without_a_session_then_do_task(self):
         log = self.fake_claude()
         out = self.tasks("ask", "--json", "--question", "relevant", "1")["asked"][0]

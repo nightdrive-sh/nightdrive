@@ -13,9 +13,15 @@ tasks_ask: is it still relevant, what is the next step, how big is it.
   (two writers of one conversation): those are skipped, with why, and the rest asked. Several tasks at once:
   "Still relevant?" for ten old ones.
 
-    cli.py ask [--json] --questions                    the menu's questions: [{key, title}]
+    cli.py ask [--json] --questions                    the menu's questions: [{key, title, prompt, glyph}]
+    cli.py ask [--json] --set-questions FILE|-          the user's own, in their order (Tasks' Settings, #3930)
+    cli.py ask [--json] --reset-questions               back to the defaults
     cli.py ask [--json] (--question KEY | --text T) ID...   asks each task; skipped ones say why
 """
+
+import json
+import re
+import sys
 
 import account
 import handoff
@@ -25,21 +31,27 @@ import signal_emit
 import store
 import work
 
-# The menu, in its order (Jari 30.11.: Still relevant? and Next step?, and of the PM's proposals the four kept;
-# How big? left out, #3918). {n} is the task's number. Settings for them of the user's own: #3930
+# The menu's defaults, in their order (Jari 30.11.: Still relevant? and Next step?, and of the PM's proposals the four
+# kept; How big? left out, #3918): key, title, prompt, glyph. {n} is the task's number. The user's own replace them
+# once saved in Tasks' Settings (#3930): FILE.
 QUESTIONS = [
     ("relevant", "Still relevant?", "Still relevant? Look at the git log, the code as it is now and the other tasks: "
-                                    "is this done already, overtaken by something else, or no longer needed?"),
-    ("next", "Next step?", "Next step? What is the smallest next step, and can it start right away?"),
+                                    "is this done already, overtaken by something else, or no longer needed?",
+     "circle-help"),
+    ("next", "Next step?", "Next step? What is the smallest next step, and can it start right away?", "footprints"),
     ("done", "Already done?", "Already done? Look in the commits (by its number #{n} and by what it is about) and in "
-                              "the code: has this been done already, wholly or in part?"),
+                              "the code: has this been done already, wholly or in part?", "circle-check"),
     ("split", "Split it", "Split it: if this is big, how would you split it into tasks inside it, each a piece one "
-                          "session can finish?"),
+                          "session can finish?", "split"),
     ("blocks", "What blocks it?", "What blocks it? What is missing, who has to decide something, and which task has "
-                                  "to come first?"),
+                                  "to come first?", "octagon-pause"),
     ("related", "Related tasks", "Related tasks: which other tasks are about the same thing or overlap with this one, "
-                                 "and should some be merged or closed?"),
+                                 "and should some be merged or closed?", "link"),
 ]
+GLYPH = "message-circle-question"   # a question of the user's own
+# This computer's, as the projects' folders are (work.CONFIG): [{key, title, prompt, glyph}], in the menu's order
+FILE = work.CONFIG / "ask.json"
+MAX_TITLE = 60
 
 SYSTEM = """This turn answers a question about task #{n} of Nightdrive Tasks, asked from Tasks' Ask menu. It only \
 reads: look (git log, the code, `tasks show`, `tasks list`, `tasks search`), but change no files, commit nothing, \
@@ -50,15 +62,82 @@ line in a note, a due) you may propose by running its `tasks` command: each one 
 on the task's page, so run only what you recommend, one command per change."""
 
 
+def defaults():
+    return [{"key": k, "title": t, "prompt": said, "glyph": g} for k, t, said, g in QUESTIONS]
+
+
 def questions():
-    return [{"key": k, "title": t} for k, t, _ in QUESTIONS]
+    """The menu's questions: the user's own (FILE) when saved and readable, else the defaults"""
+    try:
+        own = json.loads(FILE.read_text())
+        return clean(own) if isinstance(own, list) else defaults()
+    except (OSError, ValueError):
+        return defaults()
+
+
+def custom():
+    return FILE.exists()
+
+
+def slug(title, taken):
+    """A key for a new question from its title, unlike the others: "Who should review it?" is who-should-review-it"""
+    base = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:30].strip("-") or "question"
+    key, i = base, 2
+    while key in taken:
+        key, i = f"{base}-{i}", i + 1
+    return key
+
+
+def clean(items):
+    """The questions as they are kept: a title and a prompt each (the prompt is the title when left empty), a key
+    unique among them (a new one gets its title's), a glyph (the default's for its key, else GLYPH)"""
+    known = {k: g for k, _, _, g in QUESTIONS}
+    out, taken = [], set()
+    for q in items:
+        if not isinstance(q, dict):
+            raise ValueError("Each question is {title, prompt}.")
+        title = " ".join(str(q.get("title") or "").split())
+        prompt = str(q.get("prompt") or "").strip() or title
+        if not title:
+            raise ValueError("A question needs a title.")
+        if len(title) > MAX_TITLE:
+            raise ValueError(f"{title[:20]}…: a title is at most {MAX_TITLE} characters.")
+        key = str(q.get("key") or "").strip()
+        if not key or key in taken:
+            key = slug(title, taken)
+        taken.add(key)
+        out.append({"key": key, "title": title, "prompt": prompt, "glyph": str(q.get("glyph") or known.get(key, GLYPH))})
+    return out
+
+
+def save(items):
+    """The user's questions saved in their order; [] or the defaults as they are take the file away, so a later
+    change to the defaults reaches them"""
+    out = clean(items)
+    if not out:
+        raise ValueError("Keep at least one question (--reset-questions brings the defaults back).")
+    if out == defaults():
+        reset()
+        return out
+    FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n")
+    tmp.replace(FILE)
+    return out
+
+
+def reset():
+    FILE.unlink(missing_ok=True)
+    return defaults()
 
 
 def text_of(key, n):
-    for k, _, said in QUESTIONS:
-        if k == key:
-            return said.format(n=n)
-    raise ValueError(f"No question {key!r}: " + ", ".join(k for k, _, _ in QUESTIONS))
+    qs = questions()
+    for q in qs:
+        if q["key"] == key:
+            # {n} is the task's number; a brace of the user's own otherwise stays as it is
+            return q["prompt"].replace("{n}", str(n))
+    raise ValueError(f"No question {key!r}: " + ", ".join(q["key"] for q in qs))
 
 
 def ask_one(ref, key="", text="", who=None):
@@ -116,9 +195,19 @@ def ask(refs, key="", text=""):
 # The command, in cli.py's parser
 
 def cmd_ask(a):
+    if a.set_questions or a.reset_questions:
+        if a.ids:
+            raise ValueError("Set the questions or ask about tasks, not both.")
+        if a.reset_questions:
+            out = reset()
+        else:
+            src = sys.stdin.read() if a.set_questions == "-" else open(a.set_questions).read()
+            out = save(json.loads(src))
+        return {"questions": out, "custom": custom()} if a.json else f"{len(out)} questions" + (
+            "" if custom() else " (the defaults)")
     if a.questions:
         out = questions()
-        return out if a.json else "\n".join(f"{q['key']:<10} {q['title']}" for q in out)
+        return out if a.json else "\n".join(f"{q['key']:<20} {q['title']}" for q in out)
     if not a.ids:
         raise ValueError("Which tasks: their numbers.")
     out = ask(a.ids, a.question or "", a.text or "")
@@ -131,7 +220,10 @@ def cmd_ask(a):
 
 def add_commands(command):
     c = command("ask", cmd_ask)
-    c.add_argument("--questions", action="store_true", help="the Ask menu's questions")
+    c.add_argument("--questions", action="store_true", help="the Ask menu's questions: [{key, title, prompt, glyph}]")
+    c.add_argument("--set-questions", metavar="FILE",
+                   help="save the menu's questions, a JSON list of {title, prompt[, key]} in their order (- stdin)")
+    c.add_argument("--reset-questions", action="store_true", help="back to the default questions")
     which = c.add_mutually_exclusive_group()
     which.add_argument("--question", help="a question's key (--questions lists them)")
     which.add_argument("--text", help="a question of your own")

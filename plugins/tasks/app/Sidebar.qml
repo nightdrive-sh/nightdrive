@@ -49,11 +49,25 @@ AppSidebar {
     signal picked(int index)
     signal newList()
     signal menu(int index, Item anchor)
+    signal settings()
 
     title: "Tasks"
     titleY: c.top - (c.compact ? 0 : 2)     // a big window: 2 px higher (Jari)
     contentTop: titleBottom + (c.compact ? 18 : 28)
     bottomMargin: 0
+
+    // Settings' gear at the title's right, only while the pointer is on the line, as Mail's (⌘, opens them too)
+    titleItems: [
+        AppIconButton {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: side.titleHovered
+            implicitWidth: 22
+            c: side.c
+            glyph: "settings"; glyphColor: c.faint
+            tip: "Settings"; keys: "⌘,"; tipAlign: "right"
+            onClicked: side.settings()
+        }
+    ]
 
     Repeater {
         id: repeater

@@ -217,6 +217,8 @@ ShellRoot {
             const anchor = openTask ? taskPage.askItem : taskList.listView.itemAtIndex(current)
             askMenu.open(anchor || taskPage, t)
         }
+        // ⌘,, the sidebar's gear, `tasks settings`, the Ask menu's Edit questions… (SettingsPanel, #3930)
+        function openSettings() { settingsPanel.open() }
         function started() { load(); pollRuns() }     // a turn begun: its state read soon
         function pollRuns() { readRuns.running = true }
         function keysBack() { keyRoot.forceActiveFocus() }
@@ -296,6 +298,7 @@ ShellRoot {
                 active: win.pane === "side"
                 onPicked: i => win.pickSource(i)
                 onNewList: listEdits.create()
+                onSettings: win.openSettings()
                 onMenu: (i, anchor) => projectMenu.open(anchor, win.sources[i])
                 pins: projectPins
             }
@@ -402,6 +405,13 @@ ShellRoot {
             JumpMenu { id: jumpMenu; c: win.look; app: win; edits: taskEdits; toast: toast; onClosed: win.keysBack() }
             DueMenu { id: dueMenu; c: win.look; edits: taskEdits; popup: duePopup; today: win.today; onClosed: win.keysBack() }
             AskMenu { id: askMenu; c: win.look; app: win; cli: cli; toast: toast; onClosed: win.keysBack() }
+            SettingsPanel {
+                id: settingsPanel
+                c: win.look; cli: cli; toast: toast; askMenu: askMenu; editor: questionEdit
+                onClosed: win.keysBack()
+            }
+            // Over the settings, which get the keys back once it closes
+            QuestionEdit { id: questionEdit; c: win.look; onClosed: settingsPanel.forceActiveFocus() }
             AppMenu {
                 id: priorityMenu
                 c: win.look
