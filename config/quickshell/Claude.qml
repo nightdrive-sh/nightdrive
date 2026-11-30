@@ -334,7 +334,10 @@ Singleton {
 
     Sh {
         id: scan
-        command: [Quickshell.env("HOME") + "/.config/topbar/scripts/claude-sessions"]
+        // Through cached with 0: it always scans, and keeps the result for Tasks' window and Companion, which read it
+        // from there rather than scanning again (#3999)
+        command: [Quickshell.env("HOME") + "/.config/topbar/scripts/cached", "claude-sessions", "0",
+                  Quickshell.env("HOME") + "/.config/topbar/scripts/claude-sessions"]
         onResult: text => {
             let v = []
             try { v = JSON.parse(text) || [] } catch (e) { return }

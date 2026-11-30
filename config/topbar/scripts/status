@@ -103,9 +103,10 @@ case $kind in
     emit menu "" ;;
   microphone|camera)
     # Only while an app is recording (scripts/privacy), in orange like macOS's dot; the microphone's fills up with the
-    # input level (BarModule.qml)
+    # input level (BarModule.qml). Both poll every 2 s (modules.jsonc): one scan serves the two (cached, #3999), kept
+    # a little under that so each round still scans afresh
     key=$([[ $kind == microphone ]] && echo mic || echo camera)
-    if [[ $(~/.config/topbar/scripts/privacy | jq ".$key | length") -gt 0 ]]; then
+    if [[ $(~/.config/topbar/scripts/cached privacy 1900 ~/.config/topbar/scripts/privacy | jq ".$key | length") -gt 0 ]]; then
       emit "$([[ $kind == microphone ]] && echo mic || echo video)" "" warning
     else emit "" ""; fi ;;
   *)  # modules of a private overlay: status.local has its own case for them and can use emit

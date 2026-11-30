@@ -54,6 +54,15 @@ Rectangle {
     readonly property bool done: !!session.done
     readonly property bool working: session.state === "working"
     readonly property bool hop: !!session.hop
+    // Working: its icon turns, or breathes for a lead or a PM (ic below), counted in Spin.users once at most
+    readonly property bool moving: working && !asking && visible
+    readonly property bool breathes: lead || own
+    readonly property int period: 1600         // ms a turn, and a breath out and in
+    property bool counted: false
+    function count(on) { if (on !== counted) { counted = on; Spin.users += on ? 1 : -1 } }
+    onMovingChanged: count(moving)
+    Component.onCompleted: count(moving)
+    Component.onDestruction: count(false)
     // What it waits for, from Claude Code's record (claude-sessions): "input needed" is a question (AskUserQuestion),
     // the rest ("permission prompt", "sandbox request", …) want your permission
     readonly property bool permission: asking && !!session.waitingFor && session.waitingFor !== "input needed"
@@ -100,20 +109,11 @@ Rectangle {
             PauseAnimation { duration: Math.max(0, chip.hopEvery - 600) }
             onRunningChanged: if (!running) lift.y = 0
         }
-        // The spinner turns while it works (on the render thread: no cost to the rest)
-        RotationAnimator on rotation {
-            running: chip.working && !chip.asking && !chip.lead && !chip.own && chip.visible
-            from: 0; to: 360; duration: 1600; loops: Animation.Infinite
-            onRunningChanged: if (!running) ic.rotation = 0
-        }
-        // A lead keeps its bot while it works, and a PM its project's icon: it breathes instead
-        SequentialAnimation on opacity {
-            running: chip.working && !chip.asking && (chip.lead || chip.own) && chip.visible
-            loops: Animation.Infinite
-            NumberAnimation { to: 0.35; duration: 800; easing.type: Easing.InOutSine }
-            NumberAnimation { to: 1; duration: 800; easing.type: Easing.InOutSine }
-            onRunningChanged: if (!running) ic.opacity = 1
-        }
+        // The spinner turns while it works; a lead keeps its bot and a PM its project's icon, which breathe instead.
+        // Both on Spin's shared 20-frame clock, not animations at the display's rate: the bar redrew at 120 Hz while
+        // any session worked, nearly always, and Hyprland composited each frame (#3999). Upright and whole when still.
+        rotation: chip.moving && !chip.breathes ? (Spin.now % chip.period) / chip.period * 360 : 0
+        opacity: chip.moving && chip.breathes ? 0.675 + 0.325 * Math.cos(2 * Math.PI * (Spin.now % chip.period) / chip.period) : 1
     }
     // The time follows the name (the bar sizes a chip to fit both; shared, the name is shortened before the time)
     Text {

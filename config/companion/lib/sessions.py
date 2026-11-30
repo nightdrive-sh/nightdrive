@@ -131,7 +131,8 @@ class Sessions:
         self.runs = {}                 # the Tasks runs the last look found: their id → taskruns.Run
 
     def look(self):
-        found = _run_json([SESSIONS], [])
+        # The bar's last scan while it is a few seconds old (topbar/scripts/cached, #3999), else a scan of its own
+        found = _run_json([os.path.join(os.path.dirname(SESSIONS), "cached"), "claude-sessions", "5000", SESSIONS], []) if SESSIONS else []
         clients = {c.get("address"): c for c in _run_json(["hyprctl", "-j", "clients"], [])}
         win = _run_json(["hyprctl", "-j", "activewindow"], {})
         active = win.get("address", "") if isinstance(win, dict) else ""

@@ -310,7 +310,9 @@ ShellRoot {
         // The sessions, as the sessions bar reads them; and the open task's conversation while its session lives
         Process {
             id: readSessions
-            command: [win.sessionsScript]
+            // The sessions bar's own scan (Claude.qml keeps it every 4 s) while it is younger than 6 s, not a second
+            // one: 0.27 s of a core each time (#3999). Without the bar running, this one scans
+            command: [win.sessionsScript.replace(/claude-sessions$/, "cached"), "claude-sessions", "6000", win.sessionsScript]
             stdout: StdioCollector {
                 // Mostly the same as 4 s ago: then nothing is set. A new array, even an equal one, works out every
                 // task's state, the sidebar and the rows again, up to 26 ms in which a key typed doesn't show (#3957)
