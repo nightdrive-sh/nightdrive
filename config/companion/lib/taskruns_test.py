@@ -62,6 +62,8 @@ class TileTest(unittest.TestCase):
         # too long for the row to carry: Deny alone
         big = {"id": "b2", "tool": "Write", "input": {}, "big": True}
         self.assertEqual((taskruns.permission_of(big)["allow"], taskruns.permission_of(big)["review"]), (False, False))
+        whole = {"id": "b3", "tool": "Write", "input": {"content": "x" * (taskruns.MAX_INPUT + 1)}}
+        self.assertFalse(taskruns.permission_of(whole)["allow"])
 
     def test_review_fields_only_for_that_request(self):
         self.assertEqual([f["key"] for f in taskruns.fields(EDIT, "a1b2c3d4e5f6")], ["file_path", "old_string",

@@ -26,6 +26,7 @@ KEYS = ("command", "file_path", "notebook_path", "url", "pattern", "query", "des
 QUICK = {"command", "description", "timeout"}   # a Bash request with no more than these shows all it allows
 ASK = "AskUserQuestion"
 LONG = 6000                        # characters of one text in its view, as transcript.LONG
+MAX_INPUT = 200_000                # characters of an input shown for Review: past it, Deny alone (runs_bar.MAX_ASK)
 
 
 class Run:
@@ -78,7 +79,8 @@ def permission_of(ask):
     if not isinstance(ask, dict) or ask.get("tool") == ASK or not SID.fullmatch(str(ask.get("id", ""))):
         return None
     tool, given = str(ask.get("tool") or "a tool"), ask.get("input") if isinstance(ask.get("input"), dict) else {}
-    big = bool(ask.get("big"))
+    # too long to show (the row dropped it; the fresh ask, for an answer, has it whole): the same Deny alone either way
+    big = bool(ask.get("big")) or len(json.dumps(given, ensure_ascii=False)) > MAX_INPUT
     cmd = given.get("command")
     quick = (tool == "Bash" and isinstance(cmd, str) and set(given) <= QUICK and "\n" not in cmd
              and len(cmd) <= SHOWN and not big)
