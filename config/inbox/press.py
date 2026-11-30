@@ -10,6 +10,9 @@ does is decided here once and not again in QML. N is the button's place among th
     task      the task opened in Nightdrive Tasks when it has that number (`tasks task N`: tracking is there, #3878);
               else the Dashboard task, at the address in ~/.config/nightdrive/inbox.json's task_url ("…/tasks/{n}");
               without one, "#N" is copied, to paste where tasks are kept
+    try       its run's change tried, as its page's Try (task_buttons.py; --target: one of several, #3971)
+    land      its run's branch landed, as tasks_land; only with --yes, which the window passes after the user has
+              seen its commits on a card. Landed already: nothing happens, and the answer says so
 
 Each starts its program apart from this one (a session of its own), so the window doesn't wait for it, nor does
 closing the window end it.
@@ -21,6 +24,7 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
+import task_buttons
 from store import InboxError
 
 REPO = Path(__file__).resolve().parent.parent.parent
@@ -83,7 +87,7 @@ def target(msg, which):
     return actions[int(which)]
 
 
-def press(msg, which, yes=False):
+def press(msg, which, yes=False, pick=""):
     """Does what the button says; returns what happened, for --json."""
     action = target(msg, which)
     kind = action["kind"]
@@ -106,6 +110,10 @@ def press(msg, which, yes=False):
         if not spawn(action["argv"], cwd=action["dir"], log=log):
             raise InboxError(f"{action['argv'][0]}: no such command")
         return {**out, "ran": action["argv"], "dir": action["dir"], "log": str(log)}
+    if kind == "try":
+        return task_buttons.try_it(out, action["task"], pick)
+    if kind == "land":
+        return task_buttons.land(out, action["task"], yes)
     if kind == "session":
         if not spawn([str(HISTORY), "resume", action["session"]]):
             raise InboxError("the sessions' command is missing")

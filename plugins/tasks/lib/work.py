@@ -61,8 +61,8 @@ This is task #{n} of Nightdrive Tasks (`tasks show {n}` gives it again, with the
 nowhere else: don't look for its number in another tracker or log it there. Commit the way this project does, with
 (#{n}) at the end of the message. When it is done, end your reply with a line starting with ✅; I mark the task done.
 With Nightdrive Inbox (inbox_post), a finished run also leaves one message there, to look at when I have time: what was
-done, screenshots before and after where something can be seen, the commits, and buttons (the task, Try); add to it
-later with inbox_update rather than posting again."""
+done, screenshots before and after where something can be seen, the commits, and buttons (the task, and try and land
+with its number while it waits to land); add to it later with inbox_update rather than posting again."""
 
 PLAN = """Plan task #{n} with me: {title}
 
@@ -492,6 +492,22 @@ def card(ref):
     i = worktree.info(wt, n)
     return {"Task": f"#{n} {task.get('SUMMARY')}", "Into": f"{i['base']} in {i['checkout']}",
             "Commits": "\n".join(i["commits"]) or "none"}
+
+
+def land_state(ref):
+    """Where the task's branch stands, for a Land button outside Tasks (Inbox's, #3971): ready (commits its
+    checkout's branch doesn't have yet), landed (none, and a landing not taken back) or nothing (neither), with the
+    commits to land or the landings' heads"""
+    lst, _, task = store.find(ref)
+    n = numbering.number(task)
+    wt = worktree_of(lst, task)
+    i = worktree.info(wt, n) if wt else {}
+    rows = landing.pending(n)
+    ahead = i.get("commits") or []
+    state = "ready" if ahead else "landed" if rows else "nothing"
+    return {"number": n, "state": state, "commits": ahead, "base": i.get("base") or (rows[0]["base"] if rows else ""),
+            "checkout": i.get("checkout") or (rows[0]["checkout"] if rows else ""),
+            "landed": [r["head"][:9] for r in rows], "title": task.get("SUMMARY")}
 
 
 def worktree_state(lst, task):

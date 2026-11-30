@@ -28,8 +28,9 @@ conversation, a project's folder, and the test import from the Dashboard.
                                              the MCP servers its sessions get (#3966, mcp_servers.py): each with its
                                              scope and whether it is on; --reset: Claude Code's own again; --state
                                              and --put: all the choices as one JSON (the PM tool's undo)
-    cli.py land [--json] [--card|--asks] ID  Claude's tasks_land: the task's branch into its project's checkout
-                                             (--card: what the confirmation card shows; --asks: its asks_if)
+    cli.py land [--json] [--card|--asks|--state] ID  Claude's tasks_land: the task's branch into its project's
+                                             checkout (--card: what the confirmation card shows; --asks: its
+                                             asks_if; --state: ready, landed or nothing, for Inbox's Land, #3971)
     cli.py unland [--json] [--card] [--head SHA] ID    Claude's tasks_unland: the task's landings reverted in its
                                              checkout's branch (--head: only the one that ended there)
     cli.py try [--json] [--list] ID [TARGET]   Try: what its worktree has to try (app:X, terminal, sandbox), or
@@ -194,6 +195,9 @@ def cmd_land(a):
     if a.asks:
         _, _, task = store.find(a.id)
         return landing.asks(numbering.number(task))
+    if a.state:
+        out = work.land_state(a.id)
+        return out if a.json else f"#{out['number']}: {out['state']}" + "".join("\n  " + c for c in out["commits"])
     out = work.land(a.id)
     if a.json:
         return out
@@ -302,6 +306,7 @@ def add_commands(command):
     c = command("land", cmd_land)
     c.add_argument("--card", action="store_true")
     c.add_argument("--asks", action="store_true")
+    c.add_argument("--state", action="store_true")
     c.add_argument("id")
     c = command("unland", cmd_unland)
     c.add_argument("--card", action="store_true")

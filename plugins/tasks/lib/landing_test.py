@@ -68,6 +68,22 @@ class Landing(worktree_test.Worktree):
         self.assertEqual(self.git(self.repo, "status", "--porcelain"), "")
         self.assertIn("no landing to take back", self.tasks("unland", "1", ok=False).stderr)
 
+    def test_state_says_ready_landed_or_nothing(self):
+        # Inbox's Land button reads it (#3971): what lands, and whether it has
+        self.started()
+        self.assertEqual(self.tasks("land", "--state", "--json", "1")["state"], "nothing")
+        self.write(self.wt / "a.txt", "two\n")
+        self.commit(self.wt, "Second (#1)")
+        st = self.tasks("land", "--state", "--json", "1")
+        self.assertEqual((st["state"], [c.split(" ", 1)[1] for c in st["commits"]], st["base"]), ("ready", ["Second (#1)"], "dev"))
+        out = self.tasks("land", "--json", "1")
+        st = self.tasks("land", "--state", "--json", "1")
+        self.assertEqual((st["state"], st["landed"]), ("landed", [out["full"][:9]]))
+        self.tasks("unland", "--json", "1")
+        self.write(self.wt / "c.txt", "more\n")
+        self.commit(self.wt, "Third (#1)")
+        self.assertEqual(self.tasks("land", "--state", "--json", "1")["state"], "ready")
+
     def test_a_conflicting_unland_writes_nothing(self):
         self.landed()
         self.write(self.repo / "a.txt", "three\n")

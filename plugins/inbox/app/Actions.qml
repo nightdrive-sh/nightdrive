@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell.Io
 
 // The window's changes to a message and its buttons, each through `nightdrive inbox` as a terminal makes them: archive
-// (and back), read and unread, delete, and press (config/inbox/press.py: open, url, run, session, task). One at a time:
+// (and back), read and unread, delete, and press (config/inbox/press.py: open, url, run, session, task, try, land). One at a time:
 // a key pressed again while one runs does nothing. then gets the command's JSON answer, failed its words for the toast.
 Item {
     id: root
@@ -14,10 +14,12 @@ Item {
     function unarchive(ids, then, failed) { run(["archive", "--json", "--undo"].concat(ids), then, failed) }
     function read(ids, isRead, then, failed) { run(["read", "--json"].concat(ids, isRead ? [] : ["--unread"]), then, failed) }
     function remove(ids, then, failed) { run(["delete", "--json"].concat(ids), then, failed) }
-    // which: the button's place (0 the first), or "session" / "task" for the sender's own. A run button only after
-    // the user confirmed it on RunPanel: yes is that confirmation, and nothing else passes it.
-    function press(id, which, yes, then, failed) {
-        run(["press", "--json", id, String(which)].concat(yes ? ["--yes"] : []), then, failed)
+    // which: the button's place (0 the first), or "session" / "task" for the sender's own. A run or land button only
+    // after the user confirmed it on its card (RunPanel, TaskButtons): yes is that confirmation, and nothing else passes
+    // it. target: a try button's pick of several (TaskButtons).
+    function press(id, which, yes, then, failed, target) {
+        run(["press", "--json", id, String(which)].concat(yes ? ["--yes"] : [], target ? ["--target", target] : []),
+            then, failed)
     }
 
     function run(args, then, failed) {

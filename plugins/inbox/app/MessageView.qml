@@ -17,7 +17,8 @@ Item {
     signal toggleRead()
     signal remove()
     signal press(string which)                 // a button, or the sender's "session" / "task"
-    signal ask(int index)                      // a run button: RunPanel first
+    signal ask(int index)                      // a run button: RunPanel first; try and land: TaskButtons
+    readonly property Item buttons: buttons    // where Try's menu of several opens
     signal viewImage(var images, int index)
     signal fromPicked(string key, string label)
     signal notice(string text, bool danger)
@@ -80,6 +81,7 @@ Item {
                 onPress: which => root.press(which)
             }
             ActionButtons {
+                id: buttons
                 visible: actions.length > 0
                 width: parent.width
                 c: root.c

@@ -2,23 +2,33 @@ import QtQuick
 import qs
 import qs.kit
 
-// The message's own buttons, as its sender named them: open a file or folder, an address, a session, a task, or run a
-// command. A run button shows its whole command while the pointer is on it, in a monospaced card under it laid over
-// what follows (nothing moves), and a click on it only asks (RunPanel), where the command and its folder are shown
-// again in full: it never runs from here. The others do what they say at once (press).
+// The message's own buttons, as its sender named them: open a file or folder, an address, a session, a task, run a
+// command, or try or land a task run's change (#3971: TaskButtons does those; a landed one shows it, greyed, as done).
+// A run button shows its whole command while the pointer is on it, in a monospaced card under it laid over what follows
+// (nothing moves), and a click on it only asks (RunPanel), where the command and its folder are shown again in full: it
+// never runs from here. The others do what they say at once (press).
 Flow {
     id: root
     required property QtObject c
     property var actions: []             // Store.message.actions (a run one with its line: cli.py's full())
     signal press(int index)
-    signal ask(int index)                // a run button: its card first
+    signal ask(int index)                // a run button: its card first; try and land: TaskButtons
     spacing: 10
     z: 3                                 // a command's card over the text under the buttons
     readonly property var glyphs: ({ open: "folder-open", url: "external-link", run: "square-terminal",
-                                     session: "bot", task: "list-checks" })
+                                     session: "bot", task: "list-checks", try: "flask-conical", land: "git-merge" })
+    // A try or land button's task as show read it (task_buttons.py): ready, landed, nothing, or error with its reason
+    function stateOf(a) { return a.state ? a.state.state : "" }
+    function landed(a) { return (a.kind === "land" || a.kind === "try") && stateOf(a) === "landed" }
     function tipOf(a) {
         return a.kind === "open" ? a.path : a.kind === "url" ? a.url : a.kind === "session" ? "Go to the session"
-            : a.kind === "task" ? "Open task #" + a.task : ""
+            : a.kind === "task" ? "Open task #" + a.task
+            : landed(a) ? "#" + a.task + " has landed in " + a.state.base + (a.state.landed.length ? " (" + a.state.landed[0] + ")" : "")
+            : stateOf(a) === "error" ? a.state.reason
+            : a.kind === "try" ? "Try #" + a.task + "'s change from its worktree, beside what runs now"
+            : a.kind === "land" && stateOf(a) === "nothing" ? "#" + a.task + "'s branch has nothing to land"
+            : a.kind === "land" ? "Land #" + a.task + "'s branch" + (a.state && a.state.base ? " in " + a.state.base : "")
+                                  + ": its commits are shown first" : ""
     }
 
     Repeater {
@@ -28,11 +38,18 @@ Flow {
             required property var modelData
             required property int index
             readonly property bool run: modelData.kind === "run"
+            // Asked first, or TaskButtons' (Try may ask which, Land shows its commits)
+            readonly property bool asks: run || modelData.kind === "try" || modelData.kind === "land"
+            readonly property bool landed: root.landed(modelData)
             z: hovered ? 1 : 0
-            c: root.c; glyph: root.glyphs[modelData.kind] || "circle"; label: modelData.label
+            c: root.c; glyph: landed && modelData.kind === "land" ? "check" : root.glyphs[modelData.kind] || "circle"
+            label: landed && modelData.kind === "land" ? "Landed in " + modelData.state.base : modelData.label
+            // Done, or not doable: greyed but not disabled, so its tip says why and a click only says so (TaskButtons)
+            opacity: landed || root.stateOf(modelData) === "error"
+                     || modelData.kind === "land" && root.stateOf(modelData) === "nothing" ? 0.5 : 1
             tip: root.tipOf(modelData); tipAlign: "left"
             keys: index < 8 ? "⌥" + (index + 1) : ""      // shell.qml presses the first eight from the keyboard
-            onClicked: run ? root.ask(index) : root.press(index)
+            onClicked: asks ? root.ask(index) : root.press(index)
 
             // The command, from the button's left edge, as wide as the buttons' row at most (a long one wraps)
             Rectangle {

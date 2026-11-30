@@ -12,8 +12,10 @@ account and the task number in its name, so you can go back to it. Apps and scri
 
 A message has a title, text (Markdown: headings, lists, bold and italic, `code` and code blocks, quotes, links and
 pipe tables), files (pictures, a diff, a log) copied in so they stay as they were, and buttons: open a
-file or folder, open a web address, run a command, go to a session, open a task (in Tasks). A button that runs a command
-shows the whole command and the folder it runs in, and runs only after you confirm it; nothing in Inbox runs by itself. A
+file or folder, open a web address, run a command, go to a session, open a task (in Tasks), and try or land a task
+run's change (Tasks' Try and Land, from its message). A button that runs a command shows the whole command and the
+folder it runs in, and runs only after you confirm it; Land shows the commits and where they go first, and once they
+have landed it says so and does nothing. Nothing in Inbox runs by itself. A
 session can add to a message it left (the build is ready, here's its button); it then comes back as unread.
 
 ## The window
@@ -34,14 +36,15 @@ ends with the same mailbox, which opens Inbox. Nothing more: no sound, no pop-up
 nightdrive inbox post TITLE [--body TEXT|-] [--attach FILE]… [--action KIND LABEL VALUE]… [--task N] [--app NAME]
 nightdrive inbox list [--unread|--archived|--all] [--mine] [--from KEY] [--search WORDS]      show ID      count
 nightdrive inbox read ID…|--all [--unread]      archive ID… [--undo]      update ID …      delete ID…
-nightdrive inbox press ID N|session|task [--yes]
+nightdrive inbox press ID N|session|task [--yes] [--target T]
 ```
 
-Each takes `--json`. An id may be shortened to its last four characters. A button is `--action open|url|run|session|task
+Each takes `--json`. An id may be shortened to its last four characters. A button is `--action open|url|run|session|task|try|land
 LABEL VALUE`, e.g. `--action run "Start the game" "godot --path ."` (run from `--dir`, default the current folder).
 `--from` narrows the list to `session:ID`, `project:NAME`, `app:NAME` or `other`; `list --json` gives each
 message's sender keys and the senders with their counts. `count --json` gives the unread ones and the total. `press` does what a button does (N: 0 the first), or goes to
-the sender's session or task; a run button only with `--yes`. An app names itself with `--app NAME`; a message from neither a Claude session nor an app is marked as such.
+the sender's session or task; a run button only with `--yes`, and a land one too (without it, `press` gives the commits
+that would land); a try one with several things to try lists them, `--target` picks one. An app names itself with `--app NAME`; a message from neither a Claude session nor an app is marked as such.
 
 Files can come from your home folder or `/tmp`, up to 10 per message and 25 MB each, and never hidden ones (`~/.ssh`,
 `.env`). The messages are in `~/.local/share/nightdrive/inbox`, one folder each, the archived ones in its `archive/`.

@@ -11,7 +11,7 @@ buttons actions.py, attachments attach.py, the sender sender.py.
   revert ID REV            undoes update REV (inbox_update's undo)
   list [--unread|--archived|--all] [--mine] [--from KEY] [--search WORDS] [--limit N]
   show ID [--mark-read]    the whole message, with its files' paths
-  press ID N|session|task [--yes]      a button (press.py; run only with --yes)
+  press ID N|session|task [--yes] [--target T]   a button (press.py; run and land only with --yes)
   read ID…|--all [--unread]     archive ID… [--undo]     delete ID     count
 Every command takes --json. post and update take --stdin-json: {title, body, append, attachments, actions, task}.
 """
@@ -28,6 +28,7 @@ import attach              # noqa: E402
 import press as button     # noqa: E402
 import query               # noqa: E402
 import sender as who       # noqa: E402
+import task_buttons        # noqa: E402
 import signal_emit as sig  # noqa: E402
 import store               # noqa: E402
 from store import InboxError   # noqa: E402
@@ -98,6 +99,11 @@ def full(msg):
     out["attachments"] = [{**f, "path": str(path / f["name"]) if path else None} for f in msg.get("attachments", [])]
     # A run button's command as one line, quoted as a shell would need it: what the window shows under it and on its card
     out["actions"] = [{**b, "line": shlex.join(b["argv"])} if b["kind"] == "run" else b for b in msg.get("actions") or []]
+    # A try or land button's task: where its branch stands now (landed: the window shows it done), asked once per task
+    states = {}
+    for b in out["actions"]:
+        if b["kind"] in ("try", "land"):
+            b["state"] = states.get(b["task"]) or states.setdefault(b["task"], task_buttons.state(b["task"]))
     return out
 
 
@@ -232,8 +238,11 @@ def cmd_delete(a):
 
 def cmd_press(a):
     mid = store.resolve(a.id)
-    done = button.press(store.load(store.folder(mid)), a.which, a.yes)
-    what = done.get("opened") or done.get("copied") or done.get("session") or " ".join(done.get("ran") or [])
+    done = button.press(store.load(store.folder(mid)), a.which, a.yes, a.target or "")
+    what = done.get("opened") or done.get("tried") or done.get("copied") or done.get("session") or " ".join(done.get("ran") or []) or (
+        f"landed in {done.get('base')} already" if done.get("already") else
+        f"{len(done.get('commits') or [])} commits into {done.get('base')}" if done.get("landed") else
+        "which? " + ", ".join(t["id"] for t in done.get("choose") or []) if done.get("choose") else done.get("label"))
     emit(a, done, f"{done['label']}: {what}")
 
 
@@ -259,7 +268,7 @@ def parser():
         p.add_argument("--body", help="the text, Markdown (- reads stdin)")
         p.add_argument("--attach", action="append", metavar="PATH", help="a file to copy in (again for more)")
         p.add_argument("--action", action="append", nargs=3, metavar=("KIND", "LABEL", "VALUE"),
-                       help="a button: open PATH, url URL, run COMMAND, session ID or task N")
+                       help="a button: open PATH, url URL, run COMMAND, session ID, task N, try N or land N")
         p.add_argument("--task", help="the task it is about (a session's: its name's #N)")
         p.add_argument("--app", help="the app that sends it, when it isn't a Claude session")
         p.add_argument("--dir", help="where relative paths start and run buttons run (default: here)")
@@ -300,7 +309,8 @@ def parser():
     p = add("press", cmd_press, "do what a button does: N (0 the first), or the sender's session or task")
     p.add_argument("id")
     p.add_argument("which", metavar="N|session|task")
-    p.add_argument("--yes", action="store_true", help="a run button: the command has been seen, run it")
+    p.add_argument("--yes", action="store_true", help="a run or land button: what it does has been seen, do it")
+    p.add_argument("--target", help="a try button: which of the task's things to try (app:NAME, terminal, sandbox)")
     add("count", cmd_count, "how many are unread")
     return ap
 

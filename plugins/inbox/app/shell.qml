@@ -8,7 +8,7 @@ import qs.kit
 // Inbox, Nightdrive's window for the messages Claude's sessions and apps leave to look at later (#3132; kept and acted
 // on by the core's `nightdrive inbox`, config/inbox): Inbox, Archive and who they are from (NavSidebar), the messages
 // newest first (MessageList), and the open one with its text, buttons and pictures (MessageView). A run button asks
-// first (RunPanel), a picture opens over the window (ImageViewer). This file holds the window together: the narrow
+// first (RunPanel), a land one too (TaskButtons), a picture opens over the window (ImageViewer). This file holds the window together: the narrow
 // window's turns, the IPC, the keys (their sheet: KeyHelp.qml) and what the bar's and the message's buttons do.
 ShellRoot {
     FloatingWindow {
@@ -99,6 +99,7 @@ ShellRoot {
             const m = store.message
             const a = m && m.actions ? m.actions[i] : null
             if (!a) return
+            if (a.kind === "try" || a.kind === "land") return taskButtons.press(i)
             if (a.kind !== "run") return press(String(i))
             runPanel.index = i
             runPanel.ask(a, m.sender.label, m.sender.kind === "other")
@@ -119,7 +120,8 @@ ShellRoot {
         }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.toggleSidebar() }
         Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
-        Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: !runPanel.visible && !confirm.visible; onActivated: win.find() }
+        Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: !runPanel.visible && !confirm.visible && !taskButtons.asking
+                   onActivated: win.find() }
         Shortcut { sequences: ["Ctrl+Z", "Meta+Z"]; enabled: !list.field.activeFocus; onActivated: toast.act() }
 
         RowLayout {
@@ -263,6 +265,14 @@ ShellRoot {
             c: win.look
             cardWidth: Math.min(560, win.width - 32)
             onAnswered: ok => { visible = false; if (ok) win.press(String(index), true); view.forceActiveFocus() }
+        }
+        // A run's Try and Land (#3971): Land's card, Try's menu of several
+        TaskButtons {
+            id: taskButtons
+            c: win.look; store: store; actions: actions; toast: toast
+            behind: content
+            anchor: view.buttons
+            onDone: view.forceActiveFocus()
         }
         ImageViewer { id: viewer; c: win.look; behind: content; onClosed: view.forceActiveFocus() }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
