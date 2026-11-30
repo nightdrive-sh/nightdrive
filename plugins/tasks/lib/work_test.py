@@ -143,6 +143,10 @@ time.sleep(float(os.environ.get("FAKE_SLEEP", "0")))
         self.calls(log, 1)
         self.assertTrue(self.tasks("say", "--json", "1", "One more thing")["queued"])
         self.assertEqual(self.tasks("runs", "--json")[sid]["queued"], 1)
+        # In the thread at once (#3926): the running turn's prompt (the fake says no init line) and the queued one
+        said = [(l["pending"], l["text"][:14]) for l in self.tasks("thread", "--json", "1")["thread"] if l.get("pending")]
+        self.assertEqual(said, [("sent", "Do task #1: Re"), ("queued", "One more thing")])
+        self.assertIn("> [queued] One more thing", self.tasks("thread", "1"))
         self.assertIn("turn running", self.tasks("terminal", "1", ok=False).stderr)
         a = self.calls(log, 2)[1]["argv"]
         self.assertEqual((a[a.index("--resume") + 1], a[-1]), (sid, "One more thing"))

@@ -27,6 +27,10 @@ Rectangle {
     signal leave()                    // Esc in the field
     property var ask: null            // what the turn waits to be allowed (PermitCard)
     signal answered(bool allow, var chosen)   // chosen: a question's answers (PermitCard)
+    // A line of yours on its way (pending: sent, queued, failed; lib/pending.py, Outbox.qml, #3926): a failed one's
+    // Retry and Discard
+    signal retry(var line)
+    signal discard(var line)
     function focusField() { field.forceActiveFocus() }
 
     // The tool calls between two messages as one row { kind: "tools", key, steps }; key: its first line's place, which
@@ -91,10 +95,12 @@ Rectangle {
             readonly property bool mine: modelData.role === "user"
             readonly property bool tool: modelData.kind === "tools"
             readonly property bool open: tool && !!thread.opened[modelData.key]
+            readonly property string pending: mine ? modelData.pending || "" : ""
+            readonly property bool failed: pending === "failed"
             width: list.width
             // Steps sit closer under the message they follow than the list's spacing: the row is 7 px lower than its
             // lines, which reach up into the gap (Jari, #3885); indented, as they belong to that message
-            height: tool ? steps.implicitHeight - 7 : bubble.height
+            height: tool ? steps.implicitHeight - 7 : bubble.height + (mark.visible ? mark.height + 6 : 0)
             Column {
                 id: steps
                 visible: said.tool
@@ -133,7 +139,13 @@ Rectangle {
                 // Yours: 10 above, 8 below (the line height leaves room under the text); Claude's: its MessageText
                 height: said.mine ? words.implicitHeight + 18 : reply.implicitHeight + (pics.visible ? pics.height + 10 : 0)
                 radius: 12
-                color: said.mine ? Qt.rgba(thread.c.primary.r, thread.c.primary.g, thread.c.primary.b, 0.16) : "transparent"
+                // On its way: faint until the session has it; one that didn't go, red
+                opacity: said.pending && !said.failed ? 0.5 : 1
+                color: !said.mine ? "transparent"
+                     : said.failed ? Qt.rgba(thread.c.danger.r, thread.c.danger.g, thread.c.danger.b, 0.16)
+                                   : Qt.rgba(thread.c.primary.r, thread.c.primary.g, thread.c.primary.b, 0.16)
+                border.width: said.failed ? 1 : 0
+                border.color: Qt.rgba(thread.c.danger.r, thread.c.danger.g, thread.c.danger.b, 0.5)
                 Text {
                     id: words
                     visible: said.mine
@@ -160,6 +172,34 @@ Rectangle {
                     width: parent.width
                     c: thread.c
                     text: said.mine || said.tool ? "" : said.modelData.text || ""
+                }
+            }
+            // Under a line on its way: Queued (it waits for the session's next turn), or why it didn't go and Retry
+            Row {
+                id: mark
+                visible: said.pending === "queued" || said.failed
+                anchors.right: parent.right; anchors.rightMargin: 4
+                y: bubble.height + 6
+                spacing: 14
+                Text {
+                    width: Math.min(implicitWidth, list.width * 0.85 - (said.failed ? 140 : 0))
+                    elide: Text.ElideRight
+                    text: said.failed ? "Not sent" + (said.modelData.error ? ": " + said.modelData.error : "") : "Queued"
+                    font.family: thread.c.font; font.pixelSize: 12
+                    color: said.failed ? thread.c.danger : thread.c.faint
+                }
+                Repeater {
+                    model: said.failed ? [{ text: "Retry", act: "retry" }, { text: "Discard", act: "discard" }] : []
+                    Text {
+                        required property var modelData
+                        text: modelData.text
+                        font.family: thread.c.font; font.pixelSize: 12; font.weight: Font.DemiBold
+                        color: tap.hovered ? thread.c.title : modelData.act === "retry" ? thread.c.primary : thread.c.dim
+                        HoverHandler { id: tap; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            onTapped: modelData.act === "retry" ? thread.retry(said.modelData) : thread.discard(said.modelData)
+                        }
+                    }
                 }
             }
         }

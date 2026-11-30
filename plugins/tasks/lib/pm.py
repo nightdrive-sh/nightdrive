@@ -27,6 +27,7 @@ import sys
 import uuid
 
 import handoff
+import pending
 import runs
 import store
 import work
@@ -135,7 +136,7 @@ def show(ref, conversation=True):
     sid = session(lst)
     said = lines(sid) if sid else []
     out = {"list": lst["name"], "id": lst["id"], "name": name(lst), "session": sid, "last": last_line(said)}
-    return dict(out, thread=said) if conversation else out
+    return dict(out, thread=pending.lines(sid, said, work.transcript(sid))) if conversation else out
 
 
 def start(ref, text=None, opener=""):
@@ -226,8 +227,8 @@ def cmd_pm(a):
     text = " ".join(a.text).strip()
     if a.action == "show":
         out = show(a.list)
-        return out if a.json else "\n\n".join(("> " if l["role"] == "user" else "") + l["text"]
-                                              for l in out["thread"]) or f"{out['name']} has said nothing yet."
+        return out if a.json else ("\n\n".join(pending.plain(l) for l in out["thread"])
+                                   or f"{out['name']} has said nothing yet.")
     if a.action == "asks":
         return asks(a.list)
     if a.action == "start":

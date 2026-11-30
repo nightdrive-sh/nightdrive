@@ -26,6 +26,7 @@ Item {
         const id = listId
         if (!id) { info = {}; return }
         cli.run(["pm", "--json", "show", "--", id], d => {
+            if (d) outbox.seen(id, d.thread || [])
             // Only something new replaces it: a new model would put a conversation scrolled back at its end again
             if (d && listId === id && JSON.stringify(d) !== JSON.stringify(info)) info = d
         })
@@ -50,26 +51,37 @@ Item {
             return
         }
         busy = true
+        // In the thread at once, faint until it has it, Queued while a turn runs, red if it didn't go (#3926)
+        const sent = outbox.add(id, text, info.thread || [])
         cli.run(["pm", "--json"].concat(st.address ? ["--address", st.address] : []).concat(["--", "say", id, text]),
                 (d, err) => {
                     busy = false
                     if (d) {
-                        if (d.queued) toast.show("The project manager gets it once this turn ends")
+                        outbox.set(id, sent, d.queued ? "queued" : "sent")
                         read(); changed()
                         return
                     }
-                    if (/no folder/.test(err)) app.askFolder(id, name, () => send(text))
-                    else toast.show(err, { danger: true })
+                    if (/no folder/.test(err)) { outbox.drop(id, sent); app.askFolder(id, name, () => send(text)) }
+                    else outbox.set(id, sent, "failed", err)
                 })
     }
     function permit(allow, chosen) {
+        const id = listId
         const answers = []                  // no flatMap in Quickshell's JavaScript
         for (const a of chosen || []) answers.push("--answer", a)
-        cli.run(["pm", "--json"].concat(answers, ["--", "permit", listId, allow ? "allow" : "deny"]), (d, err) => {
-            if (!d) toast.show(err, { danger: true })
+        const sent = answers.length ? outbox.answer(id, info.thread || [], st.ask, chosen) : 0
+        cli.run(["pm", "--json"].concat(answers, ["--", "permit", id, allow ? "allow" : "deny"]), (d, err) => {
+            if (sent) outbox.set(id, sent, d ? "sent" : "failed", err)
+            else if (!d) toast.show(err, { danger: true })
             changed()
         })
     }
+    function retry(line) {
+        const again = outbox.again(listId, line)
+        if (again.chosen) permit(true, again.chosen)
+        else send(again.text)
+    }
+    Outbox { id: outbox }
     function stop() {
         cli.run(["pm", "--json", "--", "stop", listId], (d, err) => {
             if (!d) toast.show(err, { danger: true })
@@ -82,7 +94,7 @@ Item {
         anchors.fill: parent
         c: pane.c
         title: "Project manager"
-        lines: pane.info.thread || []
+        lines: outbox.merged(pane.listId, pane.info.thread || [])
         kind: pane.st.kind
         hasSession: !!pane.info.session
         emptyTitle: hasSession ? "It has said nothing yet." : "No project manager yet."
@@ -92,6 +104,8 @@ Item {
         hint: hasSession ? "Message the project manager…" : "Message it: starts the project manager…"
         ask: pane.st.ask || null
         onSend: text => pane.send(text)
+        onRetry: line => pane.retry(line)
+        onDiscard: line => outbox.discard(pane.listId, line)
         onLeave: pane.app.keysBack()
         onAnswered: (allow, chosen) => pane.permit(allow, chosen)
     }

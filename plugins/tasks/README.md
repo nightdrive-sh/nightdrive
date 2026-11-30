@@ -19,7 +19,9 @@ it proposes (done, split, a note) waits there with Allow and Deny. Do task later
 told the answer. Claude works inside the window, turn by turn, without a terminal, in the folder you give the project (asked the
 first time; `tasks folder LIST PATH`), and goes on when the window closes. What its auto mode would still ask waits on
 the page with Allow and Deny (a question with choices, with its options), and the task shows in Needs you until you
-answer. The field under the conversation writes to the session (written while a turn runs, it waits for the next). The sessions bar lists the runs; a click opens the task.
+answer. The field under the conversation writes to the session (written while a turn runs, it waits for the next). What
+you send shows at once, faint until the session has taken it (*Queued* while it waits for the next turn); one that
+didn't go stays red with Retry. The sessions bar lists the runs; a click opens the task.
 Pictures a question or a reply names by its path (a screenshot in `/tmp`, say) show as thumbnails under it; a click
 shows one big over the screen (← → through the others, Esc closes).
 
@@ -106,7 +108,7 @@ waits for you: Claude's sessions set it, and it shows in Needs you; set by anoth
 it does (out of Needs you until the next turn). `tasks list --since 2026-11-29` gives the tasks done
 since then, `--note-chars N` cuts the notes. `tasks task 42` opens the window at a task. `tasks do 42` is a notification's Do task. Claude's sessions: `tasks start ID` runs a turn (`--plan`: Create
 plan), `tasks say ID TEXT` writes to it, `tasks stop ID` ends a turn, `tasks permit ID allow|deny` answers it (`--answer TEXT`
-once per question with choices), `tasks terminal ID` opens it in a terminal, `tasks thread ID` shows what was said (the whole session, its questions and answers too), `tasks ask --question KEY
+once per question with choices), `tasks terminal ID` opens it in a terminal, `tasks thread ID` shows what was said (the whole session, its questions and answers too; `[queued]`, `[sent]`, `[failed]` what is on its way), `tasks ask --question KEY
 ID…` asks Ask's question (`--questions` lists them, `--text T` one of your own; several tasks at once, the busy ones
 skipped; Claude's `tasks_ask`) and
 `tasks runs` what runs, `tasks land ID` takes a task's branch into its checkout, `tasks unland ID` reverts its landings there (`--head SHA`: one) and `tasks worktrees` lists the worktrees. `tasks run ID` and `tasks message ID TEXT` are Claude's `tasks_run` and `tasks_message` (`tasks

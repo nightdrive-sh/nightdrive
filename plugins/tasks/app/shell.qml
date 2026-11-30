@@ -155,6 +155,7 @@ ShellRoot {
             if (!t || !t.session) return
             // Only something new replaces it: a new model would put a conversation scrolled back at its end again
             cli.run(["thread", "--json", t.id], d => {
+                if (d) outbox.seen(t.id, d.thread)
                 if (d && openTask && openTask.id === t.id && JSON.stringify(d.thread) !== JSON.stringify(lines)) lines = d.thread
             })
         }
@@ -317,9 +318,16 @@ ShellRoot {
             if (!t) return
             const answers = []                  // no flatMap in Quickshell's JavaScript
             for (const a of chosen || []) answers.push("--answer", a)
+            // The answers show in the thread at once, as said, until the conversation has them (#3926)
+            const sent = answers.length ? outbox.answer(t.id, lines, (states[t.id] || {}).ask, chosen) : 0
             cli.run(["permit", "--json"].concat(answers, [t.id, allow ? "allow" : "deny"]), (d, err) => {
-                if (!d) { toast.show(err, { danger: true }); return }
-                toast.show(answers.length ? "Answered" : (allow ? "Allowed: " : "Denied: ") + d.tool)
+                if (!d) {
+                    if (sent) outbox.set(t.id, sent, "failed", err)
+                    else toast.show(err, { danger: true })
+                    return
+                }
+                if (sent) outbox.set(t.id, sent, "sent")
+                else toast.show((allow ? "Allowed: " : "Denied: ") + d.tool)
                 readRuns.running = true
             })
         }
@@ -359,6 +367,7 @@ ShellRoot {
         }
         property var menuList: null
         TaskKeys { id: taskKeys; app: win; toast: toast }
+        Outbox { id: outbox }
         function send(text) {
             const t = openTask, st = states[t.id] || {}
             // While Claude's question waits, what is written answers it (as an option written in), rather than waiting
@@ -368,12 +377,19 @@ ShellRoot {
                 permit(true, ((ask.input || {}).questions || []).map(() => text))
                 return
             }
+            // In the thread at once, faint until the session has it, Queued while a turn runs, red if it didn't go (#3926)
+            const sent = outbox.add(t.id, text, lines)
             cli.run(["say", "--json"].concat(st.address ? ["--address", st.address] : []).concat(["--", t.id, text]),
                     (d, err) => {
-                        if (!d) { toast.show(err, { danger: true }); return }
-                        if (d.queued) toast.show("Claude gets it once this turn ends")
+                        if (!d) { outbox.set(t.id, sent, "failed", err); return }
+                        outbox.set(t.id, sent, d.queued ? "queued" : "sent")
                         readThread(); load(); readRuns.running = true
                     })
+        }
+        function retry(line) {
+            const again = outbox.again(openId, line)
+            if (again.chosen) permit(true, again.chosen)
+            else send(again.text)
         }
 
         Component.onCompleted: { load(); readFolder(); readSessions.running = true }
@@ -505,7 +521,7 @@ ShellRoot {
                 st: win.openTask ? win.states[win.openTask.id] : ({ kind: "", last: "", address: "" })
                 inner: win.openTask ? Status.children(win.openTask, win.tasks).tasks : []
                 states: win.states
-                lines: win.lines
+                lines: outbox.merged(win.openId, win.lines)
                 backTo: win.view.name || ""
                 look: win.openTask ? win.looks[win.openTask.list_id] || ({}) : ({})
                 starting: win.starting
@@ -525,6 +541,8 @@ ShellRoot {
                 onOpenTask: t => win.open(t)
                 onAddInside: taskEdits.add(win.openTask.id, "", "")
                 onSend: text => win.send(text)
+                onRetry: line => win.retry(line)
+                onDiscard: line => outbox.discard(win.openId, line)
                 onLeaveField: win.keysBack()
                 onEditDue: win.editDue(win.openTask)
                 onPickDue: anchor => dueMenu.open(anchor, win.openTask)

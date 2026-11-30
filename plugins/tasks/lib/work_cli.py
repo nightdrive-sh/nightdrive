@@ -37,6 +37,7 @@ import dashboard_import
 import handoff
 import landing
 import numbering
+import pending
 import runs
 import runs_bar
 import store
@@ -127,7 +128,7 @@ def cmd_thread(a):
     lines = work.thread(task)
     if a.json:
         return {"number": numbering.number(task), "session": task.get(work.SESSION), "thread": lines}
-    return "\n\n".join(("> " if l["role"] == "user" else "") + l["text"] for l in lines) or "No conversation yet."
+    return "\n\n".join(pending.plain(l) for l in lines) or "No conversation yet."
 
 
 def cmd_folder(a):

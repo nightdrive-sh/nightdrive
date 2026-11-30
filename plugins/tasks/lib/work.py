@@ -29,6 +29,7 @@ from pathlib import Path
 
 import landing
 import numbering
+import pending
 import rehash
 import runs
 import store
@@ -162,12 +163,13 @@ def thread(task):
     """[{role, kind, text, status?}] of the task's session, oldest first, from its whole transcript (in whichever
     projects folder it is: a worktree's run has its own); [] without one. Not the tail recent() reads: a turn's long
     requests filled it, and after a restart only the last steps showed (#3917). A session set aside after Ask's
-    questions (ASKED) comes first: it was before the work began."""
+    questions (ASKED) comes first: it was before the work began. What is on its way to the session and not in it yet
+    comes last, marked pending (pending.py, #3926)."""
     out = []
     for sid in (task.get(ASKED), task.get(SESSION)):
         path = transcript(sid)
         out += reader().whole(path) if path else []
-    return out
+    return pending.lines(task.get(SESSION), out, path)       # path: the last one's, the session's own
 
 
 def asked_before(task):

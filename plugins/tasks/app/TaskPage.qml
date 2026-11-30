@@ -33,6 +33,8 @@ Item {
     signal openTask(var task)
     signal addInside()
     signal send(string text)
+    signal retry(var line)         // a line of yours that didn't go: again, or put away (Thread, #3926)
+    signal discard(var line)
     signal leaveField()            // Esc in the message field: the keys go back to the window
     signal editDue()               // DuePanel: the due and priority
     signal pickDue(Item anchor)    // DuePopup under the due
@@ -354,6 +356,8 @@ Item {
         width: page.wide ? parent.width - x - page.side : note.width
         height: parent.height - y - 24
         onSend: text => page.send(text)
+        onRetry: line => page.retry(line)
+        onDiscard: line => page.discard(line)
         onLeave: page.leaveField()
         ask: page.st.ask || null
         onAnswered: (allow, chosen) => page.permit(allow, chosen)
