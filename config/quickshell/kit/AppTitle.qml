@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Window
+import "Wordmarks.js" as Wordmarks
 
 // The app's name at the top of its sidebar, with the block cursor of Nightdrive's wordmark after it: "Mail█". Tasks'
 // wordmark (#3885): the monospace, bold, drawn a little closer, as its wide cells look loose at this size. pixelSize
@@ -7,15 +8,16 @@ import QtQuick.Window
 // a sidebar can put the text's top where it wants it (AppSidebar.titleY). NativeRendering (#3978): Qt Quick's default
 // distance-field text drew this bold monospace soft, with colour fringes at the edges on Wayland; the font's own outlines,
 // hinted and antialiased as fontconfig says (as GTK and browsers draw), are crisp. It never scales or animates, which is
-// where native glyphs would look worse. logo (#3978): the name already outlined into an SVG, as Nightdrive's own logo
-// is (logo/app_wordmark.py, made at 17 px), drawn from its curves at its own width (its font may be another: Tasks'
-// is Inter) and the Text's height, so the line stays as high and its top where it was; the Text stays, unseen, for that.
+// where native glyphs would look worse. logo (#3978): a name listed in Wordmarks.js is drawn from its SVG instead,
+// outlined from the same font as Nightdrive's own logo is (logo/app_wordmark.py, at 17 px), scaled to pixelSize at the
+// SVG's own width and in the Text's height, so the line stays as high and its top where it was; any other name (a
+// Notes folder, another plugin's app) stays text. The Text stays, unseen, for that height.
 Row {
     id: root
     required property QtObject c
     property string text
     property int pixelSize: 17
-    property url logo
+    property url logo: Wordmarks.files[text] ? Qt.resolvedUrl("wordmarks/" + Wordmarks.files[text]) : ""
     spacing: Math.round(pixelSize / 4)
     Text {
         id: name
