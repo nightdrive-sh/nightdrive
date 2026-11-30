@@ -56,6 +56,7 @@ Rectangle {
     signal retry(var line)
     signal discard(var line)
     signal openNumber(int n)          // a #N chip in another session's message (SessionMessage)
+    property alias draft: field.text  // what is written, kept over a reload (ViewKeep, #4011)
     function focusField() { field.forceActiveFocus() }
     // A press anywhere in the window outside the field's box (outside the card, while its buttons have the keys) takes
     // the keys from it, so the window's keys work again and what is written stays (#3947: x went into the PM's field)

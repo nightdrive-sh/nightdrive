@@ -105,6 +105,7 @@ Item {
     // Half and half, the 36 px between them taken out first (Jari, #3885; the note's side was 52 %)
     readonly property real leftWidth: (width - 2 * side - 36) / 2
     property int pane: 0                    // narrow: 0 the note, 1 Claude
+    property alias draft: thread.draft      // ViewKeep (#4011)
     onTaskChanged: if (task.id !== shownId) { shownId = task.id || ""; pane = 0; editing = false }
     property string shownId: ""
 

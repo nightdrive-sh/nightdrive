@@ -26,6 +26,7 @@ Item {
     property string picked: ""            // the Claude account picked for a new session; "": the project's default
     readonly property bool picksAccount: (info.accounts || []).length > 1 && !info.session
     readonly property string account: picksAccount && picked ? picked : info.account || ""
+    property alias draft: thread.draft    // ViewKeep (#4011)
     signal hide()
     signal changed()                      // a turn started or stopped: the window reads its runs again
 

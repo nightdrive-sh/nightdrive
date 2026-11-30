@@ -11,6 +11,9 @@ import "Status.js" as Status
 // same files as the old window's); the sessions are the sessions bar's (topbar/scripts/claude-sessions).
 ShellRoot {
     id: shell
+    // The view, the open task and what is written come back after Quickshell's reload on save (#4011). Out here, at
+    // the top: its PersistentProperties inside the window wasn't matched to the old one, and came back empty
+    ViewKeep { id: viewKeep; app: win; history: history; page: taskPage; pm: pmPane }
     FloatingWindow {
         id: win
         title: "Tasks"
@@ -88,7 +91,7 @@ ShellRoot {
         onViewKeyChanged: { markSet.clear(); Qt.callLater(history.note) }
         onQueryChanged: Qt.callLater(history.note)
         // The mouse's back and forward buttons (#3976): the places the window has been, as a browser's
-        History { id: history; app: win }
+        History { id: history; app: win; onMoved: viewKeep.savePlaces() }
         readonly property var places: history          // TasksIpc's step
         // Not while a field holds what is being written (a message, the note): a step would take it from its task
         function stepHistory(d) {
@@ -152,10 +155,12 @@ ShellRoot {
                 today = d.now.slice(0, 10)
                 now = d.now
                 arranged = null
-                // The window opens on Needs you when something waits there, else Today (Jari, #3885); only the first read
+                // The window opens on Needs you when something waits there, else Today (Jari, #3885); only the first read,
+                // and after a reload on save the view it was on instead (ViewKeep, #4011)
                 if (!opened) {
                     opened = true
                     Qt.callLater(afterFirstRead)
+                    if (viewKeep.restore()) return
                     if (sources.length && sources[0].kind === "needs" && sources[0].count > 0) { pickSource(0); return }
                     const todayRow = sources.findIndex(x => x.kind === "today")
                     if (todayRow >= 0) source = todayRow

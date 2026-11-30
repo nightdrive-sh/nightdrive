@@ -12,6 +12,7 @@ QtObject {
     property var places: []
     property int at: -1
     property bool stepping: false       // a step's own changes aren't new places
+    signal moved()                      // places or at changed (ViewKeep keeps them, #4011)
 
     readonly property bool canBack: at > 0
     readonly property bool canForward: at < places.length - 1
@@ -30,11 +31,12 @@ QtObject {
         if (!p.kind) return
         const last = places[at]
         // The same place: only the search's words are kept up to date, so a step back to it finds them
-        if (last && same(last, p)) { if (p.query !== last.query) last.query = p.query; return }
+        if (last && same(last, p)) { if (p.query !== last.query) { last.query = p.query; moved() } return }
         const kept = places.slice(Math.max(0, at + 1 - most + 1), at + 1)
         kept.push(p)
         places = kept
         at = kept.length - 1
+        moved()
     }
 
     // Whether the place can still be shown: its project and its task still there
@@ -53,6 +55,7 @@ QtObject {
         if (i < 0 || i >= places.length) return false
         at = i
         go(places[i])
+        moved()
         return true
     }
 
