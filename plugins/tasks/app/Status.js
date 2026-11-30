@@ -61,7 +61,7 @@ function sources(tasks, lists, states, today) {
         { kind: "today", name: "Today", glyph: "sun", count: open.filter(t => t.due && t.due.slice(0, 10) <= today).length },
         { kind: "upcoming", name: "Upcoming", glyph: "calendar", count: open.filter(t => t.due).length }
     ]
-    for (const l of lists) rows.push({ kind: "list", id: l.id, name: l.name, glyph: "folder", count: l.open })
+    for (const l of lists) rows.push({ kind: "list", id: l.id, name: l.name, glyph: l.icon || "folder", tint: l.color || "", count: l.open })
     rows.push({ kind: "done", name: "Done", glyph: "circle-check", count: "" })
     return rows
 }

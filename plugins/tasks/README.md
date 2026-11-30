@@ -48,6 +48,7 @@ task's session, a line before it saying who wrote. Access asks the first time pe
 | ⌘K | Go to a project: type a few letters of its name, ⏎ |
 | `1`–`9`, ⌃↑ ⌃↓ | A row of the sidebar; ⌘B hides or shows it |
 
+- A project's ⋯ menu (or a right click on it in the sidebar) › **Icon and colour…** gives it an icon and a colour of the theme's, so projects tell apart: in the sidebar, by its name, beside its tasks in Today and Upcoming, and on a task's page (also `tasks list-look LIST --icon NAME --color NAME`; `""` goes back to the plain folder).
 - Today has what is due today and what is late; Upcoming every task with a date, the next 7 days one by one, then Later; a project the same, with its tasks without a due last, under No due. Dues are written the way Settings › Region does (`Fri 6.11. 9:30`; `Fri 11/6 9:30 AM` in the US).
 - A narrow window hides the sidebar and puts the note and Claude's conversation on a switch.
 - A task due on a day without a time is notified at 9:00 that day; one made after 9:00 for that same day isn't, as its time had passed when it was made. The notification is Nightdrive's default rule for `task.due`: `nightdrive rules mute default:task.due` turns it off, and a rule of your own can replace it (docs/signals.md).
@@ -58,7 +59,7 @@ task's session, a line before it saying who wrote. Access asks the first time pe
 
 `tasks help` lists the commands: `tasks add "Buy milk" --due today --list Shopping`, `tasks list --view upcoming`, `tasks list --query milk`, `tasks
 edit ID --due fri --list Home` (`--no-due` takes the date away), `tasks done ID` (`tasks undone ID` opens it again), `tasks move ID --to up` (`down`, `top`, `bottom`, or `--before ID`, `--after ID`), `tasks snooze ID --until "tomorrow 9:00"`, `tasks trash ID`, `tasks list-new
-Shopping`, `tasks list-rename Shopping Groceries`, `tasks list-remove Groceries` (`--with-tasks` for one that has tasks). A due is `[DAY] [TIME]`: the day `today`, `tomorrow`,
+Shopping`, `tasks list-rename Shopping Groceries`, `tasks list-look Groceries --icon shopping-cart --color lime` (`--palette` lists the choices), `tasks list-remove Groceries` (`--with-tasks` for one that has tasks). A due is `[DAY] [TIME]`: the day `today`, `tomorrow`,
 `mon` … `sun` (the next one), `2026-11-05`, `+3d` or a date the way Settings › Region writes it (`5.11.`, `11/5/2027`), the time `9:30`, `930`, `14` or `3pm` (alone: the next such time);
 or `+30m`, `+2h`. `tasks when "fri 930"` shows how one reads. `--json` gives what Claude reads.
 
@@ -85,7 +86,7 @@ Tasks sends `task.added`, `task.done`, `task.snoozed` and `task.trashed` (with `
 
 ## Where they are
 
-- Each task is a VTODO file (iCalendar, the standard), a folder per list, in `~/.local/share/nightdrive/tasks`: the layout vdirsyncer keeps a CalDAV calendar in, so syncing them with iCloud or another server can come later without a conversion. [Hub](../../docs/hub.md) syncs them between your computers now, a task edited on two of them merged field by field. What another app wrote in a file (alarms, repeats, its own fields) is kept when Tasks changes it. A list's order is each task's `X-APPLE-SORT-ORDER`, which Nextcloud Tasks, tasks.org and Apple's CalDAV Reminders read too; a task moved on two computers before they synced keeps the newer move.
+- Each task is a VTODO file (iCalendar, the standard), a folder per list (its name, colour and icon in its `displayname`, `color` and `icon` files), in `~/.local/share/nightdrive/tasks`: the layout vdirsyncer keeps a CalDAV calendar in, so syncing them with iCloud or another server can come later without a conversion. [Hub](../../docs/hub.md) syncs them between your computers now, a task edited on two of them merged field by field. What another app wrote in a file (alarms, repeats, its own fields) is kept when Tasks changes it. A list's order is each task's `X-APPLE-SORT-ORDER`, which Nextcloud Tasks, tasks.org and Apple's CalDAV Reminders read too; a task moved on two computers before they synced keeps the newer move.
 - A task moved to the trash stays in `~/.local/state/nightdrive/tasks/trash` for 30 days.
 - `tasks disable` stops the notifications and takes Tasks out of the apps; your tasks stay.
 

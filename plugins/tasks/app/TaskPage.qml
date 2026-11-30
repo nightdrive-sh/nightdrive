@@ -15,6 +15,7 @@ Item {
     property var states: ({})
     property var lines: []
     property string backTo: ""
+    property var look: ({})           // its project's icon and colour (ProjectTag, #3882)
     property bool starting: false
     signal back()
     signal plan()
@@ -166,13 +167,13 @@ Item {
             // The project, then the due and the priority, each a target of its own (Jari, #3881): the due opens a
             // compact month with the time under it (DuePopup), the priority a menu of three; w is still the whole panel
             // Not when the page was opened from that project: the sidebar and Back say it already (Jari, #3881)
-            Text {
+            ProjectTag {
                 id: projectText
-                visible: page.task.list !== page.backTo
+                c: page.c
+                visible: page.task.list !== page.backTo && name !== ""
                 anchors.verticalCenter: parent.verticalCenter
-                text: page.task.list || ""
-                font.family: page.c.font; font.pixelSize: 13
-                color: page.c.dim
+                name: page.task.list || ""
+                look: page.look
             }
             Pick {
                 id: duePick

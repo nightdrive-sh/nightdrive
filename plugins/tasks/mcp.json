@@ -242,6 +242,27 @@
       "area": "tasks"
     },
     {
+      "name": "tasks_list_look",
+      "title": "Set a task list's icon and colour",
+      "description": "Gives a list (a project) in Nightdrive Tasks its own icon and colour, shown in the sidebar, beside its tasks in Today and Upcoming and on a task's page. Give only what changes; \"\" goes back to the plain folder or no colour. Both sync between the user's computers.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "list": {"type": "string", "title": "List", "description": "The list's name, as tasks_list gives the lists"},
+          "icon": {"type": "string", "title": "Icon", "description": "A lucide icon's name: folder, moon-star, rocket, code, terminal, bot, puzzle, sparkles, disc-3, music, film, camera, palette, gamepad-2, trophy, book, ship, car, plane, house, wrench, leaf, heart, star, briefcase, shopping-cart, utensils… (\"\" for the folder)"},
+          "color": {"type": "string", "title": "Colour", "description": "red, orange, amber, lime, green, teal, blue, violet or graphite, or #RRGGBB (\"\" for none)"}
+        },
+        "required": ["list"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "list-look", "--json", ["--icon", "{icon}"], ["--color", "{color}"], "--", "{list}"],
+      "undo": ["tasks", "restore", "{undo}"],
+      "notice": "Changed the look of the task list {name}",
+      "class": "change",
+      "notify": false,
+      "area": "tasks"
+    },
+    {
       "name": "tasks_list_remove",
       "title": "Remove a task list",
       "description": "Removes a list from Nightdrive Tasks. A list with tasks in it is refused (the error says how many) unless with_tasks is true: then its tasks go to the trash with it (kept for 30 days), and the user can undo the whole removal from the notification. Ask the user before removing a list that has open tasks.",

@@ -13,6 +13,7 @@ Item {
     property var tasks: []            // the view's (Status.shown)
     property var every: []            // all of them, for the counts of tasks inside a task
     property var states: ({})
+    property var looks: ({})          // {list id: {icon, color}} (#3882)
     property string folder: ""
     property int current: 0
     property bool active: true        // the keys are in the list, not the sidebar: its picked row is framed, else marked
@@ -51,9 +52,21 @@ Item {
     FontMetrics { id: headName; font: heading.font }
     readonly property real sideCapTop: sideName.ascent + sideName.tightBoundingRect("T").y
     readonly property real headCapTop: headName.ascent + headName.tightBoundingRect("T").y
+    // A project's own icon in its colour before its name (#3882), the size of the name's capitals
+    readonly property var look: page.view.kind === "list" ? page.looks[page.view.id] || ({}) : ({})
+    Text {
+        id: headIcon
+        visible: !page.searching && !!page.look.icon
+        x: page.c.pad + 16
+        anchors.verticalCenter: heading.verticalCenter
+        text: Icons.g(page.look.icon || "folder")
+        font.family: Icons.familyLight; font.pixelSize: Math.round(page.c.titleSize * 0.95)
+        color: page.look.color || page.c.dim
+    }
     Text {
         id: heading
-        x: page.c.pad + 16; y: page.c.top + page.sideCapTop - page.headCapTop
+        x: page.c.pad + 16 + (headIcon.visible ? headIcon.width + 12 : 0)
+        y: page.c.top + page.sideCapTop - page.headCapTop
         visible: !page.searching
         text: page.view.name || ""
         font.family: page.c.font
@@ -162,6 +175,7 @@ Item {
             marked: index === page.current && !page.active
             active: page.active
             showList: page.view.kind !== "list" && !page.searching
+            look: page.looks[modelData.list_id] || ({})
             mover: page.mover
             dragOut: page.dragOut
             row: index

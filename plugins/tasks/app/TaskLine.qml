@@ -16,6 +16,7 @@ Item {
     property bool marked: false       // the keys' place while they are in the sidebar (AppRow)
     property bool active: false       // the keys are in the list: the picked row has the kit's frame
     property bool showList: false     // a view that mixes projects names the task's
+    property var look: ({})           // its project's icon and colour (ProjectTag, #3882)
     property var mover: null          // Reorder: in a project, a row without a due is dragged to another place
     property int row: -1              // its index in the list, for the mover
     property var dragOut: null        // TaskDrag: out of the window, the task as a line of text
@@ -108,11 +109,23 @@ Item {
             font.family: line.c.font; font.pixelSize: 13
             color: line.c.faint
         }
+        ProjectTag {
+            id: project
+            c: line.c
+            visible: line.showList && name !== ""
+            name: line.task.list || ""
+            look: line.look
+        }
+        Text {
+            visible: project.visible && (what.visible || rest.text !== "")
+            text: "·"
+            font.family: line.c.font; font.pixelSize: 13
+            color: line.c.faint
+        }
         Text {
             id: what
             visible: text !== ""
             text: [Status.kindLabel(line.task, line.st),
-                   line.showList ? line.task.list : "",
                    line.inner.total ? line.inner.done + "/" + line.inner.total : ""].filter(x => x).join("  ·  ")
             font.family: line.c.font; font.pixelSize: 13; font.weight: Font.Medium
             color: line.st.kind === "asking" ? line.c.danger : line.st.kind === "permission" ? line.c.warning
@@ -121,6 +134,7 @@ Item {
         Text {
             id: rest
             width: Math.max(0, parent.width - (what.visible ? what.width + parent.spacing : 0)
+                                            - (project.visible ? project.width + 2 * parent.spacing + 6 : 0)
                                             - (due.visible ? due.width + 2 * parent.spacing + 6 : 0))
             text: Status.subline(line.task, line.st)
             elide: Text.ElideRight

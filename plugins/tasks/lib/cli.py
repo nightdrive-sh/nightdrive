@@ -15,6 +15,7 @@
     cli.py move [--json] (--to up|down|top|bottom | --before ID | --after ID) ID      the list's order (order.py)
     cli.py list-new [--json] NAME   cli.py list-rename [--json] LIST NAME
     cli.py list-remove [--json] [--with-tasks] LIST       (lists.py)
+    cli.py list-look [--json] [--icon NAME] [--color NAME] [--palette] [LIST]   (look.py)
     cli.py show | start | say | run | message | thread | folder | import-dashboard     Tasks' (work_cli.py)
 
 A task is named by its UID (or the start of one) or by its number (#42 or 42, numbering.py). add and edit take
@@ -33,6 +34,7 @@ from datetime import datetime
 
 import ics
 import lists
+import look
 import numbering
 import order
 import signal_emit
@@ -95,7 +97,7 @@ def view(rows, name, now):
 
 def lists_json():
     every = store.load()
-    return [{"id": l["id"], "name": l["name"],
+    return [{"id": l["id"], "name": l["name"], **look.of(l),
              "open": sum(1 for x, _, t in every if x["id"] == l["id"] and not is_done(t))} for l in store.lists()]
 
 
@@ -390,6 +392,7 @@ def parser():
     where.add_argument("--after")
     c.add_argument("id")
     lists.add_commands(command)
+    look.add_commands(command)
     work_cli.add_commands(command)
     return p
 

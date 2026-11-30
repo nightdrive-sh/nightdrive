@@ -101,7 +101,9 @@ Rectangle {
                         x: 12; anchors.verticalCenter: parent.verticalCenter
                         text: Icons.g(entry.modelData.glyph)
                         font.family: Icons.familyLight; font.pixelSize: 16
-                        color: entry.modelData.kind === "needs" && entry.modelData.count > 0 ? side.c.primary
+                        // A project's own colour (#3882), picked or not: it tells the projects apart at a glance
+                        color: entry.modelData.tint ? entry.modelData.tint
+                             : entry.modelData.kind === "needs" && entry.modelData.count > 0 ? side.c.primary
                              : entry.index === side.current ? side.c.accent : side.c.dim
                     }
                     Text {

@@ -63,6 +63,8 @@ ShellRoot {
             return out
         }
         readonly property var sources: Status.sources(tasks, lists, states, today)
+        // Each project's icon and colour by its id, for the rows and a task's page (#3882)
+        readonly property var looks: { const m = {}; for (const l of lists) m[l.id] = { icon: l.icon, color: l.color }; return m }
         property int source: 1
         property bool opened: false             // the first read has picked where the window opens
         // The search shows in place of the view picked, which comes back when it ends (SearchBar)
@@ -261,6 +263,7 @@ ShellRoot {
         function projectMenu(anchor, list) {
             menuList = list
             projectMenuBox.open(anchor, [{ text: "Rename…", act: "rename" },
+                                         { text: "Icon and colour…", act: "look" },
                                          { text: "Set folder for Claude…", act: "folder" },
                                          { text: "Delete…", act: "delete" }])
         }
@@ -329,7 +332,7 @@ ShellRoot {
             focus: true
             Keys.onPressed: e => {
                 if (ask.visible || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown || jumpMenu.shown || taskPage.editing
-                    || listEdits.busy || projectMenuBox.shown
+                    || listEdits.busy || projectMenuBox.shown || projectLook.visible
                     || taskList.searchBar.typing) return
                 c.moved(e)                      // Tab and the arrows show the keys' frame (AppPointer)
                 sheet.pressed(e)
@@ -364,6 +367,7 @@ ShellRoot {
                 tasks: win.shown
                 every: win.tasks
                 states: win.states
+                looks: win.looks
                 folder: win.folder
                 current: win.keys ? win.current : -1
                 active: win.pane === "list"
@@ -393,6 +397,7 @@ ShellRoot {
                 states: win.states
                 lines: win.lines
                 backTo: win.view.name || ""
+                look: win.openTask ? win.looks[win.openTask.list_id] || ({}) : ({})
                 starting: win.starting
                 onBack: win.openId = ""
                 onPlan: win.start("plan")
@@ -446,6 +451,7 @@ ShellRoot {
                 c: win.look; app: win; cli: cli; toast: toast; undos: undoSteps; ask: ask
                 behind: null
             }
+            ProjectLook { id: projectLook; c: win.look; app: win; cli: cli; toast: toast; undos: undoSteps }
             AppMenu {
                 id: projectMenuBox
                 c: win.look
@@ -453,6 +459,7 @@ ShellRoot {
                 onPicked: item => {
                     const l = win.menuList
                     if (item.act === "rename") listEdits.rename(l)
+                    else if (item.act === "look") projectLook.open(l)
                     else if (item.act === "delete") listEdits.remove(l)
                     else if (item.act === "folder") win.askFolder(l.id, l.name, null)
                 }
