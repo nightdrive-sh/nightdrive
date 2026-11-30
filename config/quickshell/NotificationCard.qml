@@ -192,7 +192,7 @@ Rectangle {
                 textFormat: Text.PlainText
                 text: (card.row.app || "Notification").toUpperCase()
                 color: Theme.dim
-                font { family: Theme.font; pixelSize: 10; letterSpacing: 1 }
+                font { family: Theme.font; pixelSize: Theme.px(10); letterSpacing: 1 }
             }
             Text {
                 id: corner
@@ -231,7 +231,7 @@ Rectangle {
                     // :thumbsup: as 👍 (Slack's web notifications send the names)
                     text: Emoji.replace(card.n ? card.n.summary : card.row.summary)
                     color: Theme.title
-                    font { family: Theme.font; pointSize: 9.25; weight: Font.DemiBold }   // 1 px under mako's 10 pt
+                    font { family: Theme.font; pixelSize: Theme.size.body; weight: Theme.weight.demibold }   // was 9.25 pt (12.3 px), small in Inter
                 }
                 Text {
                     id: bodyText
@@ -244,7 +244,7 @@ Rectangle {
                     readonly property string raw: Emoji.replace(card.n ? Notifs.bodyOf(card.n) : card.row.body)
                     text: card.whole.length ? raw : raw.replace(/<[^>]*>/g, "")
                     color: Theme.muted
-                    font { family: Theme.font; pointSize: 8.875 }   // ≈ 11.8 px
+                    font { family: Theme.font; pixelSize: Theme.size.body }   // was 8.875 pt (11.8 px), small in Inter
                 }
             }
             ClippingRectangle {
@@ -370,7 +370,7 @@ Rectangle {
                         anchors.centerIn: parent
                         text: btn.copied ? btn.modelData.done || "Copied" : btn.modelData.text
                         color: btnArea.containsMouse ? Theme.accent : Theme.text
-                        font { family: Theme.font; pixelSize: 11 }
+                        font { family: Theme.font; pixelSize: Theme.size.caption }
                     }
                     MouseArea {
                         id: btnArea
