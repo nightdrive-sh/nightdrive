@@ -1,6 +1,7 @@
 """An app's name as Nightdrive's logo is made (#3978): a font's glyphs outlined into an SVG path, so the sidebar's
 name (kit/AppTitle.qml logo) is drawn from its curves instead of the font's text renderer, crisp at any scale.
-Bold JetBrains Mono with AppTitle's tracking unless --font and --tracking say otherwise (Tasks: Inter SemiBold, -0.015).
+Bold JetBrains Mono with AppTitle's tracking, as the logo, unless --font and --tracking say otherwise (Inter was
+tried for Tasks, which kept the logo's font).
 
     python3 app_wordmark.py TEXT OUT.svg [--size PX] [--fill flat|gradient] [--font FILE] [--tracking EM]
 
