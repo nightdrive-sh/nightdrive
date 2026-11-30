@@ -25,6 +25,10 @@ Rectangle {
     default property alias content: column.data
     property alias titleItems: titleRow.data
     readonly property alias titleHovered: titleHover.hovered
+    // The title items' right edge from the sidebar's: 10 by default; Tasks puts its gear in the rows' button column
+    // (navButtonsRight), under which AppNavSection's + and AppNavRow's counts line up (#4014)
+    property int titleRightMargin: 10
+    readonly property int navButtonsRight: 1 + (c.compact ? 8 : 14) + 4     // the line, AppNavRow's inset, the + button's margin
     Layout.fillHeight: true
     // The raised ground, a little see-through so the window's background (and the wallpaper's tint) still shows
     color: raised ? Qt.rgba(c.raised.r, c.raised.g, c.raised.b, 0.55) : "transparent"
@@ -38,7 +42,7 @@ Rectangle {
         HoverHandler { id: titleHover }
         Row {
             id: titleRow
-            anchors.right: parent.right; anchors.rightMargin: 10
+            anchors.right: parent.right; anchors.rightMargin: root.titleRightMargin
             y: root.title !== "" ? root.titleY + (titleText.height - height) / 2 : (parent.height - height) / 2
             spacing: 2
         }

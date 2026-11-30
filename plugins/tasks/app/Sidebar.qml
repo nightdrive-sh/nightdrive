@@ -56,12 +56,14 @@ AppSidebar {
     contentTop: titleBottom + (c.compact ? 18 : 28)
     bottomMargin: 0
 
-    // Settings' gear at the title's right, only while the pointer is on the line, as Mail's (⌘, opens them too)
+    // Settings' gear at the title's right, only while the pointer is on the line, as Mail's (⌘, opens them too). It sits in
+    // the rows' column, over Projects' + and the counts, at the +'s size, with the touch guidelines' 44 px target (#4014)
+    titleRightMargin: navButtonsRight
     titleItems: [
         AppIconButton {
             anchors.verticalCenter: parent.verticalCenter
             visible: side.titleHovered
-            implicitWidth: 22
+            hitSize: 44
             c: side.c
             glyph: "settings"; glyphColor: c.faint
             tip: "Settings"; keys: "⌘,"; tipAlign: "right"
