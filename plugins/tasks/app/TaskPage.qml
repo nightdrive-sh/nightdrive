@@ -106,13 +106,21 @@ Item {
             enabled: !page.task.done && !page.st.address && !page.st.running
             onClicked: page.plan()
         }
+        // Starting a run (#3925): the list's working mark beside Do task while the run starts, its glyph standing
+        // still. Between the two buttons, so only Create plan moves aside while it shows.
+        Spinner {
+            anchors.verticalCenter: parent.verticalCenter
+            c: page.c
+            running: page.starting
+            glyphSize: 17; glyphColor: page.c.primary
+            tip: "Starting…"
+        }
         AppButton {
             large: true
             c: page.c
             strong: true
             glyph: page.st.running ? "square" : page.st.address ? "square-arrow-out-up-right" : "play"
             label: page.workLabel
-            busy: page.starting
             enabled: !page.task.done || page.st.running
             onClicked: page.work()
         }
