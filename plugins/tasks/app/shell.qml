@@ -296,6 +296,18 @@ ShellRoot {
             if (f && f !== keyRoot) f.focus = false
             keyRoot.forceActiveFocus()
         }
+        // A key a field writing a message (the task's or the PM's) left unused comes up to keyRoot: an arrow at its
+        // first or last line, Backspace in an empty one. Taken as the app's, it changed the task or the view under
+        // the text (#4045). Only Esc leaves the field; ⌘ keys still work from it (⌘K, ⌘F …). Answers whether it was
+        // such a key, now spent.
+        function fieldKey(e) {
+            const f = keyRoot.Window.activeFocusItem
+            if (!f || f === keyRoot || f.readOnly !== false || typeof f.cursorPosition !== "number") return false
+            if (e.key === Qt.Key_Escape) { keysBack(); e.accepted = true; return true }
+            if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) return false
+            e.accepted = true
+            return true
+        }
         TaskKeys { id: taskKeys; app: win; toast: toast }
         // What is written on the open task's page and the question card's answers, shown in its thread at once (#3926)
         TaskTalk {
@@ -365,7 +377,8 @@ ShellRoot {
                 if (ask.visible || askNew.shown || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown || kindMenu.shown || jumpMenu.shown || taskPage.editing
                     || listEdits.busy || projectMenu.shown || projectLook.visible
                     || taskList.searchBar.typing) return
-                c.moved(e)                      // Tab and the arrows show the keys' frame (AppPointer)
+                if (win.fieldKey(e)) return
+                c.moved(e)                     // Tab and the arrows show the keys' frame (AppPointer)
                 sheet.pressed(e)
                 if (e.accepted) return
                 if (taskKeys.press(e)) e.accepted = true
