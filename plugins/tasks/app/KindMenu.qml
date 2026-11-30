@@ -25,7 +25,7 @@ Item {
     }
     function pickFilter(anchor) {
         filterMenu.open(anchor, [{ text: "Every type", id: "", glyph: "list", detail: filter === "" ? "now" : "" }]
-                        .concat(Kinds.all.map(k => ({ text: "Only " + k.plural.toLowerCase(), id: k.id, icon: k.icon,
+                        .concat(Kinds.all.map(k => ({ text: "Only " + k.plural.toLowerCase(), id: k.id, glyph: k.icon,
                                                       detail: filter === k.id ? "now" : "" }))))
     }
 
