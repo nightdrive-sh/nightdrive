@@ -58,6 +58,8 @@ when it hears nothing for 40 s (iOS can leave a dropped connection silent).
       "review": false            // true: Allow only after GET …/permission has shown it whole (below)
     }
   }],
+  // A Tasks run (Do task, tasks_run, a project's PM in Tasks) has no window: its id is "run-<session id>", with
+  // "run": true and "task": its number (0 for a PM, which is pm, its project the list's name). Below.
   "active": { "session": "0x5d1f2a40", "name": "nightdrive", "detail": "Companion proto" },  // the window with the keyboard
   "presence": { "away": false, "why": "", "set": false },  // below
   "actions": [null, { "label": "Lock", "icon": "lock", "preset": "lock" }, null, null, null, null],
@@ -117,7 +119,15 @@ tool's `text` is named to read: `Dashboard: log add` for `mcp__claude_ai_Dashboa
 | `POST /api/sessions/new` | `{ "text": "…" }` | A new session in ~/Projects, the text as its first prompt |
 | `POST /api/send` | `{ "text": "…", "submit": false }` | Types the text in the window that has the keyboard; `"submit": "session"` presses Enter only when that window is a session's |
 
-`ID` must be a session's window from the state: no other window is typed into. Sending and stopping go through the
+`ID` must be a session's window from the state: no other window is typed into.
+
+A Tasks run (`"run": true`, `lib/taskruns.py`, #3919) comes from the same list as the sessions bar's (claude-sessions,
+which adds `tasks runs --sessions --json`), and every request on it goes through the `tasks` command: `send` is `tasks
+say N` (the next turn, kept while one runs; `submit` doesn't matter), `stop` `tasks stop N`, Allow, Deny and a
+question's answers `tasks permit N allow|deny [--answer …]`, its log `tasks thread N` (the whole conversation), and
+`focus` opens the task in Tasks (`tasks task N`); a PM's the same with `tasks pm ACTION LIST`. `close` is refused: there
+is no window. Its `permission` and `question` come from what the turn waits for (Tasks' `ask`), its `request` that
+ask's id, checked afresh before an answer. Sending and stopping go through the
 desktop: its window comes to the front, as with ⌘⌃C (Send to Claude), and nothing is typed until it has the keyboard.
 
 ## Inbox

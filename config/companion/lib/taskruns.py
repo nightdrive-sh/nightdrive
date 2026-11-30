@@ -1,0 +1,178 @@
+"""Tasks' runs as Companion's tiles (#3919): Do task, tasks_run and a project's PM run inside Tasks as `claude -p`
+turns, with no terminal window. claude-sessions lists them after the windows' sessions (its rows from `tasks runs
+--sessions --json`: address "", `task` its number, or `project` for a PM), with `title`, `list` and `ask` (what the
+turn waits to be allowed, or asks with choices: plugins/tasks/lib/runs_bar.py).
+
+Everything done to one goes through the `tasks` command, never Tasks' files: a message is `tasks say N` (the next
+turn, kept while one runs), Stop `tasks stop N`, an answer `tasks permit N allow|deny [--answer …]`, its conversation
+`tasks thread N` (the whole transcript, #3917); a PM's the same through `tasks pm ACTION LIST`. Its tile's tap opens
+the task (or the project) in Tasks on the desktop, as the sessions bar's click does.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+
+import permission
+
+HOME = os.path.expanduser("~")
+# Where link.sh links it, not only PATH: a service's PATH may lack ~/.local/bin (#3891)
+TASKS = next((p for p in (f"{HOME}/.local/bin/tasks",) if os.access(p, os.X_OK)), None) or shutil.which("tasks") or ""
+PREFIX = "run-"                    # a run's id in the state: its session's id after it (a window's is 0x…)
+SID = re.compile(r"[A-Za-z0-9-]{1,64}")
+SHOWN = 160                        # characters of what a permission request runs, on its tile
+KEYS = ("command", "file_path", "notebook_path", "url", "pattern", "query", "description", "prompt", "skill")
+QUICK = {"command", "description", "timeout"}   # a Bash request with no more than these shows all it allows
+ASK = "AskUserQuestion"
+LONG = 6000                        # characters of one text in its view, as transcript.LONG
+
+
+class Run:
+    """What a tile's actions need: the task's number, or the PM's project (its list's name)."""
+
+    def __init__(self, row):
+        self.sid = str(row.get("id", ""))
+        self.task = int(row.get("task") or 0)
+        self.project = str(row.get("project") or "")
+        self.transcript = row.get("transcript") or ""
+
+    def argv(self, action, *rest):
+        if not TASKS:
+            raise ValueError("Tasks isn't installed")
+        if self.task:
+            return [TASKS, action, "--json", str(self.task), *rest]
+        return [TASKS, "pm", action, "--json", self.project, *rest]
+
+
+def run_of(row):
+    """A Run for a row of Tasks' (no window; a task's number or a project), or None"""
+    if row.get("address") or not SID.fullmatch(str(row.get("id", ""))):
+        return None
+    if not row.get("task") and not row.get("project"):
+        return None
+    return Run(row)
+
+
+def _call(argv, timeout=20):
+    out = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+    if out.returncode != 0:
+        said = (out.stderr or out.stdout).strip().splitlines()
+        raise ValueError(said[-1] if said else "Tasks said no")
+    return json.loads(out.stdout) if out.stdout.strip() else {}
+
+
+def _what(tool, given):
+    for k in KEYS:
+        v = given.get(k)
+        if isinstance(v, str) and v.strip():
+            v = " ".join(v.split())
+            v = v.replace(HOME, "~", 1) if v.startswith(HOME) else v
+            return v if len(v) <= SHOWN else v[:SHOWN - 1] + "…"
+    return ""
+
+
+def permission_of(ask):
+    """The state's `permission` for what a run waits to be allowed (not a question), or None. Allow sits beside a
+    short Bash command alone; anything else has Review, the input whole first (permission.fields), as a window's."""
+    if not isinstance(ask, dict) or ask.get("tool") == ASK or not SID.fullmatch(str(ask.get("id", ""))):
+        return None
+    tool, given = str(ask.get("tool") or "a tool"), ask.get("input") if isinstance(ask.get("input"), dict) else {}
+    big = bool(ask.get("big"))
+    cmd = given.get("command")
+    quick = (tool == "Bash" and isinstance(cmd, str) and set(given) <= QUICK and "\n" not in cmd
+             and len(cmd) <= SHOWN and not big)
+    return {"tool": tool, "what": _what(tool, given), "request": ask["id"], "allow": not big,
+            "review": not big and not quick}
+
+
+def question_of(ask):
+    """The state's `question` for a question with choices a run asks, or None"""
+    if not isinstance(ask, dict) or ask.get("tool") != ASK or not SID.fullmatch(str(ask.get("id", ""))):
+        return None
+    out = []
+    for x in ((ask.get("input") or {}).get("questions") or []):
+        if isinstance(x, dict) and x.get("question"):
+            out.append({"question": str(x["question"]), "header": str(x.get("header") or ""),
+                        "multiSelect": x.get("multiSelect") is True,
+                        "options": [{"label": str(o.get("label", "")), "description": str(o.get("description") or "")}
+                                    for o in x.get("options") or [] if isinstance(o, dict) and o.get("label")]})
+    return {"request": ask["id"], "questions": out} if out else None
+
+
+def tile(row):
+    """(state, name, project, permission, question) of a run's row: busy is working; an ask a permission request or a
+    question; else waiting, its turn ended (idle)"""
+    ask = row.get("ask")
+    perm, question = permission_of(ask), question_of(ask)
+    state = "permission" if perm else "working" if row.get("status") == "busy" else "waiting"
+    n, title = int(row.get("task") or 0), str(row.get("title") or "")
+    name = f"#{n} {title}" if n and title else str(row.get("name") or "")
+    return state, name, str(row.get("list") or row.get("project") or "Tasks"), perm, question
+
+
+def fresh_ask(run):
+    """What the run asks now (`tasks runs --json`, by its session), for an answer to check it names this request"""
+    try:
+        got = _call([TASKS, "runs", "--json"], timeout=10) if TASKS else {}
+    except (ValueError, OSError, subprocess.SubprocessError):
+        return None
+    return (got.get(run.sid) or {}).get("ask") if isinstance(got, dict) else None
+
+
+def fields(ask, request):
+    """Its input whole for Review (permission.fields), or None for another request"""
+    if not ask or ask.get("id") != request or not isinstance(ask.get("input"), dict):
+        return None
+    return permission.fields(ask["input"])
+
+
+def say(run, text):
+    text = text.strip()
+    if not text:
+        raise ValueError("Nothing to say")
+    _call(run.argv("say", "--", text))      # "--": words that begin with a dash aren't an option
+
+
+def stop(run):
+    _call(run.argv("stop"))
+
+
+def permit(run, allow, chosen=()):
+    """Allow or Deny; chosen: a question's answers, one per question in order"""
+    extra = [f"--answer={c}" for c in chosen]      # =: an answer that begins with a dash stays an answer
+    if run.task:
+        _call([TASKS, "permit", "--json", *extra, str(run.task), "allow" if allow else "deny"])
+    else:
+        _call([TASKS, "pm", "permit", "--json", *extra, run.project, "allow" if allow else "deny"])
+
+
+def show(run):
+    """The task (or the project, its PM beside it) in Tasks on the desktop: a run has no window to bring up"""
+    if not TASKS:
+        raise ValueError("Tasks isn't installed")
+    argv = [TASKS, "task", str(run.task)] if run.task else [TASKS, "project", run.project]
+    subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+
+
+_threads = {}     # session id → (the transcript's mtime and size, the thread): the view asks every 2 s
+
+
+def thread(run):
+    """Its conversation as the session's view takes it ([{role, kind, text, status?}]): `tasks thread N`, the whole
+    transcript (#3917), or a PM's `tasks pm show`. Read again only when its transcript changed."""
+    try:
+        st = os.stat(run.transcript)
+        key = (st.st_mtime_ns, st.st_size)
+    except (OSError, TypeError):
+        key = None
+    kept = _threads.get(run.sid)
+    if key and kept and kept[0] == key:
+        return kept[1]
+    got = _call(run.argv("thread") if run.task else run.argv("show"), timeout=30)
+    lines = got.get("thread") if isinstance(got, dict) else None
+    lines = [dict(l, text=l["text"][:LONG]) if len(l.get("text", "")) > LONG else l
+             for l in lines or [] if isinstance(l, dict)]
+    _threads[run.sid] = (key, lines)
+    return lines

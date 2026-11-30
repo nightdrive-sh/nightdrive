@@ -8,6 +8,11 @@ so the bar groups it beside that session. A project manager's run (pm.py) has ta
 
 Listed: a turn running (busy, or waiting when it asks Allow or Deny), and a turn that ended in the last RECENT hours
 on a task still open (idle: your turn, as a terminal session waiting at its prompt). Older ones are left to the window.
+
+Companion shows them as tiles of their own (config/companion/lib/taskruns.py, #3919), so a row also has `title` (the
+task's whole title: the name is cut), `list` (its list's name) and `ask` (what the turn waits to be allowed or asks
+with choices, runs.asking's {id, tool, input, at}; its input dropped, `big`, past MAX_ASK characters), which the bar
+leaves alone.
 """
 
 import json
@@ -20,9 +25,19 @@ import store
 import work
 
 RECENT = 8 * 3600       # s a finished turn stays in the bar, on a task still open
+MAX_ASK = 200_000       # characters of an ask's input carried in a row: the bar reads every row often (claude-notify's limit)
 
 
-def row(sid, st, spec, task, project=""):
+def shown_ask(ask):
+    """The ask as a row carries it: its input only while not too long to read (Companion then offers Deny alone)"""
+    if not ask:
+        return None
+    if len(json.dumps(ask.get("input") or {}, ensure_ascii=False)) <= MAX_ASK:
+        return ask
+    return {k: v for k, v in ask.items() if k != "input"} | {"input": {}, "big": True}
+
+
+def row(sid, st, spec, task, project="", list_name=""):
     ask = st.get("ask")
     status = "waiting" if ask else "busy" if st["running"] else "idle"
     started = int(runs.files(sid)["spec"].stat().st_mtime)
@@ -35,16 +50,18 @@ def row(sid, st, spec, task, project=""):
             "account": "", "accountDefault": True,
             "transcript": work.transcript(sid),
             "last": (work.last_line(task) if task is not None else pm.last_line(pm.lines(sid)))[:300],
-            "task": (numbering.number(task) or 0) if task is not None else 0, "project": project}
+            "task": (numbering.number(task) or 0) if task is not None else 0, "project": project,
+            "title": (task.get("SUMMARY") or "") if task is not None else "", "list": list_name or project,
+            "ask": shown_ask(ask)}
 
 
 def sessions():
-    tasks = {t.get(work.SESSION): t for _, _, t in store.load() if t.get(work.SESSION)}
+    tasks = {t.get(work.SESSION): (lst, t) for lst, _, t in store.load() if t.get(work.SESSION)}
     names = {l["id"]: l["name"] for l in store.lists()}
     pms = {sid: names[lid] for lid, sid in pm.every().items() if lid in names}
     out, now = [], time.time()
     for sid, st in runs.every().items():
-        task = tasks.get(sid)
+        lst, task = tasks.get(sid, (None, None))
         if task is None and sid not in pms:
             continue
         done = task is not None and (task.get("STATUS") or "").upper() == "COMPLETED"
@@ -55,5 +72,5 @@ def sessions():
             spec = json.loads(runs.files(sid)["spec"].read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        out.append(row(sid, st, spec, task, pms.get(sid, "")))
+        out.append(row(sid, st, spec, task, pms.get(sid, ""), (lst or {}).get("name", "")))
     return out

@@ -23,6 +23,7 @@ import mic
 import mic_socket
 import presence
 import sessions
+import taskruns
 
 POLL = 1.5          # seconds between looks at the desktop
 USAGE_EVERY = 60    # seconds between asks for the plan's usage (claude-usage caches it for two minutes itself)
@@ -331,15 +332,22 @@ class Handler(BaseHTTPRequestHandler):
                 ses.seen(ses.window(sid))
                 if demo:
                     ses.typed(sid, body.get("text", ""))
+                elif ses.run(sid):
+                    # a Tasks run has no window to type in: the words are its next turn (kept while one runs)
+                    taskruns.say(ses.run(sid), control.clean(str(body.get("text", ""))))
                 else:
                     control.type_text(sid, body.get("text", ""), bool(body.get("submit")))
             case ["sessions", sid, "stop"]:
-                demo or control.stop(ses.window(sid))
+                run = ses.run(ses.window(sid))
+                demo or (taskruns.stop(run) if run else control.stop(sid))
             case ["sessions", sid, "close"]:
-                demo or control.close_window(ses.window(sid))
+                if ses.run(ses.window(sid)):
+                    raise ValueError("A Tasks run has no window to close: Stop ends its turn")
+                demo or control.close_window(sid)
             case ["sessions", sid, "focus"]:
                 ses.seen(ses.window(sid))
-                demo or control.focus(sid)
+                run = ses.run(sid)
+                demo or (taskruns.show(run) if run else control.focus(sid))
             case ["send"]:
                 # "session": Enter only when the window that has the keyboard is a session's (the dictation button)
                 submit = ses.active_is_session() if body.get("submit") == "session" else bool(body.get("submit"))

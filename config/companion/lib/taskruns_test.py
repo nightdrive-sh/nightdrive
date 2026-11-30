@@ -1,0 +1,129 @@
+"""Tasks' runs as Companion's tiles (taskruns.py, #3919): a row of Tasks' becomes a tile with its task's number and
+title, what it asks becomes a permission or a question, and what the page does goes to the `tasks` command.
+
+    .github/ci/check.py --test config/companion/lib/taskruns_test.py
+"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sessions  # noqa: E402
+import taskruns  # noqa: E402
+
+SID = "4f7494ba-9457-4a73-ae00-3286cbd212a9"
+QUESTION = {"id": "22ba95276a81", "tool": "AskUserQuestion", "at": 1, "input": {"questions": [
+    {"question": "Land it?", "header": "Land", "multiSelect": False,
+     "options": [{"label": "Land", "description": "into dev"}, {"label": "Try", "description": ""}]},
+    {"question": "Tell the PM?", "header": "PM", "options": [{"label": "Yes"}]}]}}
+EDIT = {"id": "a1b2c3d4e5f6", "tool": "Edit", "at": 1,
+        "input": {"file_path": os.path.expanduser("~/x.py"), "old_string": "a", "new_string": "b"}}
+
+
+def row(**more):
+    return {"address": "", "id": SID, "dir": "/w/dotfiles-3929", "started": 10, "name": "#3929 Tasks: kysymyskortin",
+            "status": "busy", "task": 3929, "project": "", "title": "Tasks: kysymyskortin vastaus", "list": "Nightdrive",
+            "transcript": "", "last": "", **more}
+
+
+class TileTest(unittest.TestCase):
+    def test_a_windows_session_is_no_run(self):
+        self.assertIsNone(taskruns.run_of(row(address="0xa1")))
+        self.assertIsNone(taskruns.run_of(row(task=0)))             # neither a task nor a project
+        self.assertIsNone(taskruns.run_of(row(id="../x")))
+
+    def test_number_and_title(self):
+        state, name, project, perm, q = taskruns.tile(row())
+        self.assertEqual((state, name, project, perm, q), ("working", "#3929 Tasks: kysymyskortin vastaus",
+                                                           "Nightdrive", None, None))
+        # an older Tasks without title: its row's name
+        self.assertEqual(taskruns.tile(row(title=""))[1], "#3929 Tasks: kysymyskortin")
+        self.assertEqual(taskruns.tile(row(status="idle"))[0], "waiting")
+
+    def test_a_question(self):
+        state, _, _, perm, q = taskruns.tile(row(status="waiting", ask=QUESTION))
+        self.assertEqual((state, perm), ("waiting", None))
+        self.assertEqual(q["request"], "22ba95276a81")
+        self.assertEqual([x["header"] for x in q["questions"]], ["Land", "PM"])
+        self.assertEqual(q["questions"][0]["options"][0], {"label": "Land", "description": "into dev"})
+
+    def test_a_permission_is_reviewed_unless_a_short_command(self):
+        state, _, _, perm, _ = taskruns.tile(row(status="waiting", ask=EDIT))
+        self.assertEqual(state, "permission")
+        self.assertEqual(perm, {"tool": "Edit", "what": "~/x.py", "request": "a1b2c3d4e5f6", "allow": True,
+                                "review": True})
+        bash = {"id": "b1", "tool": "Bash", "input": {"command": "git status", "description": "Status"}}
+        self.assertFalse(taskruns.permission_of(bash)["review"])
+        long = dict(bash, input={"command": "x" * 500})
+        self.assertTrue(taskruns.permission_of(long)["review"])
+        # too long for the row to carry: Deny alone
+        big = {"id": "b2", "tool": "Write", "input": {}, "big": True}
+        self.assertEqual((taskruns.permission_of(big)["allow"], taskruns.permission_of(big)["review"]), (False, False))
+
+    def test_review_fields_only_for_that_request(self):
+        self.assertEqual([f["key"] for f in taskruns.fields(EDIT, "a1b2c3d4e5f6")], ["file_path", "old_string",
+                                                                                      "new_string"])
+        self.assertIsNone(taskruns.fields(EDIT, "another"))
+
+
+class CommandTest(unittest.TestCase):
+    def calls(self, fn, *args, out="{}"):
+        got = []
+
+        def run(argv, **kw):
+            got.append(argv)
+            return mock.Mock(returncode=0, stdout=out, stderr="")
+        with mock.patch.object(taskruns, "TASKS", "/bin/tasks"), mock.patch.object(taskruns.subprocess, "run", run):
+            fn(*args)
+        return got
+
+    def test_task_and_pm(self):
+        task, pm = taskruns.Run(row()), taskruns.Run(row(task=0, project="Nightdrive"))
+        self.assertEqual(self.calls(taskruns.say, task, "-n hello"),
+                         [["/bin/tasks", "say", "--json", "3929", "--", "-n hello"]])
+        self.assertEqual(self.calls(taskruns.say, pm, "hi"),
+                         [["/bin/tasks", "pm", "say", "--json", "Nightdrive", "--", "hi"]])
+        self.assertEqual(self.calls(taskruns.stop, task), [["/bin/tasks", "stop", "--json", "3929"]])
+        self.assertEqual(self.calls(taskruns.permit, task, True, ["Land", "-x"]),
+                         [["/bin/tasks", "permit", "--json", "--answer=Land", "--answer=-x", "3929", "allow"]])
+        self.assertEqual(self.calls(taskruns.permit, pm, False),
+                         [["/bin/tasks", "pm", "permit", "--json", "Nightdrive", "deny"]])
+        with self.assertRaises(ValueError):
+            self.calls(taskruns.say, task, "  ")
+
+    def test_thread_read_again_only_when_changed(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl") as t:
+            run = taskruns.Run(row(transcript=t.name, id="thread-" + SID[:8]))
+            out = json.dumps({"thread": [{"role": "user", "kind": "text", "text": "x" * 7000}]})
+            first = self.calls(lambda: self.assertEqual(len(taskruns.thread(run)[0]["text"]), taskruns.LONG), out=out)
+            again = self.calls(taskruns.thread, run, out=out)
+            self.assertEqual((first, again), ([["/bin/tasks", "thread", "--json", "3929"]], []))
+
+
+class LookTest(unittest.TestCase):
+    def test_a_run_is_a_tile(self):
+        s = sessions.Sessions()
+        runs = {sessions.SESSIONS: [row(status="waiting", ask=QUESTION), row(id="pm-1", task=0, project="Nightdrive",
+                                                                                name="Nightdrive PM", title="")],
+                "clients": [], "activewindow": {}}
+        with mock.patch.object(sessions, "_run_json", lambda argv, d: runs.get(argv[0], runs.get(argv[-1], d))), \
+                mock.patch.object(sessions.transcript, "last", return_value=""), \
+                mock.patch.object(sessions, "_bar_order", return_value=[]), \
+                mock.patch.object(sessions, "STATE", tempfile.mkdtemp()):
+            out = s.look()
+        pm, task = out
+        self.assertEqual((pm["id"], pm["pm"], pm["name"], pm["task"], pm["run"]), ("run-pm-1", True, "Nightdrive PM", 0, True))
+        self.assertEqual((task["id"], task["name"], task["project"], task["asks"]),
+                         ("run-" + SID, "#3929 Tasks: kysymyskortin vastaus", "Nightdrive", ""))
+        self.assertTrue(task["wants"])
+        self.assertEqual(task["question"]["request"], "22ba95276a81")
+        self.assertIs(s.run("run-" + SID).task, 3929)
+        self.assertEqual(s.window("run-" + SID), "run-" + SID)
+        self.assertIsNone(s.run("0xa1"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -129,9 +129,10 @@ function label(s) {
 }
 
 // End first, apart from the rest: it ends the session (its request is close, protocol.md)
-const CLOSE = `<button class="pill quiet danger" data-act="close">${icon("x", 16)}End</button>`;
+const END = `<button class="pill quiet danger" data-act="close">${icon("x", 16)}End</button>`;
 
 function buttons(s) {
+  const CLOSE = s.run ? "" : END;     // a Tasks run has no window to close (#3919)
   if (s.state === "permission") {
     const p = s.permission;
     // Review: the request whole before its Allow (permission.js); none: too long to show here
