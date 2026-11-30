@@ -11,6 +11,7 @@ Rectangle {
     id: root
     required property QtObject c
     property string title
+    property url titleLogo              // the name as an SVG (AppTitle.logo), drawn instead of its text
     property int headerHeight: 62       // as high as the view's header beside it, so the two titles line up
     property int contentTop: headerHeight + 13
     property int bottomMargin: 18
@@ -29,7 +30,7 @@ Rectangle {
     // The raised ground, a little see-through so the window's background (and the wallpaper's tint) still shows
     color: raised ? Qt.rgba(c.raised.r, c.raised.g, c.raised.b, 0.55) : "transparent"
     // Without a title (a second sidebar beside the first, as Notes' list), none: its first item can take the line
-    AppTitle { id: titleText; visible: root.title !== ""; x: root.c.compact ? 24 : 28; y: root.titleY; c: root.c; text: root.title }
+    AppTitle { id: titleText; visible: root.title !== ""; x: root.c.compact ? 24 : 28; y: root.titleY; c: root.c; text: root.title; logo: root.titleLogo }
     // Over the title, the line's full width so the hover covers it all; above the column (z), so a card one of the
     // items opens under it (Mail's "Not sent") lies over the rows
     Item {
