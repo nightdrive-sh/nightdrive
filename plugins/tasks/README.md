@@ -58,6 +58,7 @@ rules come with it; the project's own (a `CLAUDE.md` in the folder) are read too
 | ⏎ on a task's page, `⇧⏎` in the list | Do task (Continue once it has a session); `⇧⏎` leaves the list on show |
 | `p` | Create plan |
 | `n` `⌘N` | New task, in the project on show, or on a task's page in its project (also `tasks new [LIST]`): ⏎ adds it, `⇧⏎` adds it and starts Do task |
+| `⇧N` on a task's page | A task inside it |
 | `a` | Ask Claude about the task: Still relevant?, Next step? … (also `tasks ask --question KEY ID…`) |
 | `x` | Done |
 | `e` | Write the note (Markdown; ⌘S saves) |
@@ -73,7 +74,7 @@ rules come with it; the project's own (a `CLAUDE.md` in the folder) are read too
 | `⇧T` | The task's session in a terminal |
 | `t` on a task's page | Try its change from its worktree |
 | `/` or ⌘F | Search every project and Done: words in a title or note, or `#42` (also `tasks search WORDS`) |
-| `⇧N` | New project (also the + by Projects) |
+| `⇧N` in the list | New project (also the + by Projects) |
 | ⌥↑ ⌥↓ | Move a task in its project (or drag it): tasks with a due go by date, the rest in your own order |
 | Drag to a project | A task dropped on another project in the sidebar moves there (⌘Z takes it back) |
 | Drag out | A task dragged out of the window, into a terminal with Claude Code, goes as a line: `Task #42: "…" (Nightdrive; read it with tasks_get)` |

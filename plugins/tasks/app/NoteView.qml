@@ -138,7 +138,7 @@ Flickable {
             Text {
                 topPadding: 6
                 leftPadding: 12
-                text: "+  Add a task inside"
+                text: "+  Add a task inside (⇧N)"
                 font.family: view.c.font; font.pixelSize: 13
                 color: addHover.hovered ? view.c.accent : view.c.dim
                 HoverHandler { id: addHover; cursorShape: Qt.PointingHandCursor }

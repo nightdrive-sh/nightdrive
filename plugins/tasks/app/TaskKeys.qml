@@ -46,6 +46,7 @@ QtObject {
             else if (t === "t") a.tryIt()               // Try: its worktree's change beside the live one (#3913)
             else if (t === "a") a.askAbout(task)       // Ask: a ready question to Claude (#3918)
             else if (t === "n") a.newTask("")          // New task, in this task's project (#3897)
+            else if (t === "N") a.edits.add(task.id, "", "")   // ⇧N: a task inside this one, as its "Add a task inside" (Jari, #3897)
             // 1–9 as in the list (#3902): the page closes and that view opens (pickSource). Typed in the message or the
             // note, a digit stays text: those fields have the keys then, and this isn't asked
             else if (pick(k)) {}
@@ -135,7 +136,7 @@ QtObject {
                                   ["⌘K", "Go to a project (type to find it)"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"]] },
         { title: "Search, order", keys: [["/  ⌘F", "Search every project (#42 finds a number)"], ["⏎  ↓", "To the tasks found"],
                                          ["Esc", "End the search"], ["⌥↑  ⌥↓", "Move a task without a due (or drag it)"]] },
-        { title: "Projects", keys: [["⇧N", "New project"], ["r  F2 {sidebar}", "Rename the project"],
+        { title: "Projects", keys: [["⇧N {in the list}", "New project"], ["r  F2 {sidebar}", "Rename the project"],
                                     ["d  Del {sidebar}", "Delete it, with its tasks (Undo)"], ["⋯  right click", "Rename, folder, delete"]] },
         { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works"], ["⇧⏎", "Do task (or Continue) from the list, which stays"],
                                   ["p", "Create plan: Claude asks first"],
@@ -143,7 +144,7 @@ QtObject {
                                   ["m  i", "Write to the session (Esc: back to the keys)"], ["⇧T", "The session in a terminal of its own"],
                                   ["m  i {in a project}", "Write to its project manager"], ["⇧M", "Show or hide the project manager"],
                                   ["t {on a page}", "Try its change from its worktree (an app's window, a terminal)"]] },
-        { title: "Changing", keys: [["n  ⌘N", "New task in this project (on a page: the task's)"], ["⇧⏎ {new task}", "Add it and start Do task"],
+        { title: "Changing", keys: [["n  ⌘N", "New task in this project (on a page: the task's)"], ["⇧N {on a page}", "A task inside it"], ["⇧⏎ {new task}", "Add it and start Do task"],
                                     ["x", "Done, or open again"],
                                     ["c  ⌘C", "Copy the number (#42)"], ["y", "Copy the note (Markdown)"], ["r  F2", "Rename"],
                                     ["d  ⌘⌫", "To the trash (Undo in the message)"], ["⌘Z", "Undo the last change, and the one before"]] },
