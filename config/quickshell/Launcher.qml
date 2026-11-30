@@ -38,7 +38,8 @@ PanelWindow {
     readonly property int maxRows: 10         // how many rows are visible at once
     readonly property int cardWidth: 660
     readonly property int fontSize: 17
-    readonly property int fontWeight: Font.Light   // text weight (headers in bold)
+    // Text weight (headers in bold): Light suited JetBrains Mono, but in Inter it read thin (#3977)
+    readonly property int fontWeight: Theme.weight.normal
     readonly property real topPosition: Theme.cardTop  // card top edge as a fraction of screen height (0 = top)
     // A narrow or low screen (a VM's window): the card keeps this far from its edges, narrower, with fewer rows
     readonly property int edge: 12

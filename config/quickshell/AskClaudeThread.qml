@@ -14,7 +14,7 @@ Item {
     id: t
     property int maxHeight: 400
     property int fontSize: 17
-    property int fontWeight: Font.Light
+    property int fontWeight: Theme.weight.normal   // the launcher's (#3977: Light read thin in Inter)
 
     // --- Tunables ---
     readonly property int stepHeight: 30

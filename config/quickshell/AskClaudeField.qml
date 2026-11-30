@@ -10,7 +10,7 @@ import "kit/Words.js" as Words
 Item {
     id: f
     property int baseSize: 17                  // the view's own text size; the field's is a little bigger
-    property int fontWeight: Font.Light
+    property int fontWeight: Theme.weight.normal   // the launcher's (#3977: Light read thin in Inter)
     property int minHeight: 44                 // one line's height, as the launcher's search field
     property string placeholder: "Ask Claude…"
     readonly property alias text: edit.text
