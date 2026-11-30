@@ -103,11 +103,13 @@ Item {
                 onClicked: root.back()
             }
             Text {
-                Layout.maximumWidth: implicitWidth
+                // Whole pixels: the layout rounds a fractional width down, and the name lost its last letters to "…"
+                Layout.maximumWidth: Math.ceil(implicitWidth)
+                Layout.preferredWidth: Math.ceil(implicitWidth)
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 text: root.vm ? root.vm.name : ""
-                color: root.c.title; font.family: root.c.font; font.pixelSize: 15; font.weight: Font.DemiBold
+                color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
             }
             // Renaming, beside the name it changes
             AppIconButton {
@@ -192,7 +194,7 @@ Item {
                         Text {
                             width: 96; anchors.verticalCenter: parent.verticalCenter
                             text: info.modelData.k
-                            color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
+                            color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.body
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
@@ -200,7 +202,7 @@ Item {
                             elide: Text.ElideMiddle
                             rightPadding: info.modelData.eject || info.modelData.copy ? 6 : 0
                             text: info.modelData.v
-                            color: root.c.text; font.family: root.c.font; font.pixelSize: 12
+                            color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
                         }
                         // The ISO comes out while it is stopped, so it boots from its disk from then on
                         AppIconButton {
@@ -224,7 +226,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             leftPadding: 8
                             text: info.modelData.note || ""
-                            color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
+                            color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.body
                         }
                     }
                 }

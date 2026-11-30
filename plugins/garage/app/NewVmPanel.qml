@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import Quickshell
 import qs.kit
 
@@ -63,7 +64,7 @@ AppPanel {
 
     IsoPicker { id: picker }
 
-    Text { text: "New machine"; color: root.c.title; font.family: root.c.font; font.pixelSize: 15; font.weight: Font.Medium }
+    Text { text: "New machine"; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
 
     // Where it comes from: each ready-made image, or an ISO. The picked one has the picked row's ground, as AppButton's
     // on lights only its glyph. A Flow, so a narrow card puts them on two lines rather than past its edge
@@ -90,7 +91,7 @@ AppPanel {
         width: parent.width
         wrapMode: Text.Wrap
         text: visible ? "The last download failed: " + root.image.error : ""
-        color: root.c.danger; font.family: root.c.font; font.pixelSize: 12
+        color: root.c.danger; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
 
     AppField { id: name; c: root.c; width: parent.width; label: "Name"; hint: "letters, digits, - . _"; onAccepted: root.create(); onEscaped: root.done() }
@@ -116,7 +117,7 @@ AppPanel {
             : "ssh: your " + root.sshKey.type + " key" + (root.sshKey.name ? " “" + root.sshKey.name + "”" : "")
               + (root.sshKey.from === "agent" ? " from the ssh agent" : " (" + root.sshKey.from + ")")
               + ", so ssh " + (name.text || "NAME") + " needs no password"
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
     Row {
         visible: !root.fromImage
@@ -148,7 +149,7 @@ AppPanel {
         width: parent.width
         wrapMode: Text.Wrap
         text: root.problem
-        color: root.c.danger; font.family: root.c.font; font.pixelSize: 12
+        color: root.c.danger; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
     // A Flow, so in a narrow card Cancel goes under Download and create rather than out of it
     Flow {

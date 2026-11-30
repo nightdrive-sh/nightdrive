@@ -20,14 +20,14 @@ Column {
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         text: "No VMs yet"
-        color: root.c.title; font.family: root.c.font; font.pixelSize: 15; font.weight: Font.Medium
+        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium
     }
     Text {
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         text: "A computer of its own in a window: try another Linux without touching yours."
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 12; lineHeight: 1.3
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small; lineHeight: 1.3
     }
     Item { width: 1; height: 6 }
     AppButton {

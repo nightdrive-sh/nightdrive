@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import QtQuick.Layouts
 import qs.kit
 
@@ -98,7 +99,7 @@ ColumnLayout {
         z: take.hovered ? 3 : 0
         Text {
             text: "Snapshots"
-            color: root.c.title; font.family: root.c.font; font.pixelSize: 13; font.weight: Font.Medium
+            color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold
         }
         Item { Layout.fillWidth: true; Layout.preferredHeight: 28 }
         AppButton {
@@ -120,12 +121,12 @@ ColumnLayout {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.saving ? root.saving.name : ""
-                color: root.c.text; font.family: root.c.font; font.pixelSize: 12
+                color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Saving snapshot…"
-                color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+                color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
             }
         }
     }
@@ -181,13 +182,13 @@ ColumnLayout {
                     width: Math.min(implicitWidth, tools.x - 40 - about.implicitWidth)
                     elide: Text.ElideRight
                     text: row.modelData.name
-                    color: row.selected ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: 12
+                    color: row.selected ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
                 }
                 Text {
                     id: about
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.when(row.modelData.date) + (row.modelData.size != null ? "  ·  " + root.bytes(row.modelData.size) : "")
-                    color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+                    color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
                 }
             }
             // Under the pointer or picked; kept in place while hidden
@@ -222,12 +223,12 @@ ColumnLayout {
     Text {
         visible: root.snaps.length === 0 && !root.savingHere
         text: "None yet: t saves the disk's current state."
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
 
     Text {
         visible: !!root.copying
         text: "Duplicating " + root.copying + "…"
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
     }
 }
