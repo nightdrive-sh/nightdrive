@@ -145,11 +145,24 @@ def _conversation(path, tail=RECENT_TAIL, keep=RECENT, asks=False):
     (<command-name>, <system-reminder>, which come as a user's text) are left out, but a result's outcome marks its
     call (#3218): "error" (is_error: a command's exit code other than 0, a refused edit), "denied" (you, or a safety
     check, said no), "running" (no result yet: at work, or waiting for your permission); none when it went through.
-    With asks, an AskUserQuestion is Claude's text (_asked) and its answer yours (_answered), as they were said."""
+    With asks, an AskUserQuestion is Claude's text (_asked) and its answer yours (_answered), as they were said.
+    A tail that holds fewer than keep of them is read again twice as long, up to the whole file: a picture read in
+    the session is a line of a megabyte or so (its base64), and two of them filled the tail, leaving the PM pane only
+    its last steps (#3986)."""
+    size = os.path.getsize(path) if tail else 0
+    while True:
+        out = _said(_lines(path, tail), asks)
+        if not tail or len(out) >= keep or tail >= size:
+            return out[-keep:] if keep else out
+        tail *= 2
+
+
+def _said(entries, asks):
+    """_conversation's lines from the transcript's entries, oldest first"""
     out = []
     calls = {}            # tool_use id → its line in out
     asked = {}            # an AskUserQuestion's tool_use id → its line in out, until its answer comes
-    for entry in _lines(path, tail):
+    for entry in entries:
         role = entry.get("type")
         if role == "attachment":
             text = _queued(entry)
@@ -184,8 +197,7 @@ def _conversation(path, tail=RECENT_TAIL, keep=RECENT, asks=False):
             del line["status"]            # a call with no id to match its result by: nothing known, shown as done
     # A question still waiting is on Tasks' card with its buttons (PermitCard): not twice
     unanswered = {id(line) for line in asked.values()}
-    out = [line for line in out if id(line) not in unanswered]
-    return out[-keep:] if keep else out
+    return [line for line in out if id(line) not in unanswered]
 
 
 def _asked(item):

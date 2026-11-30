@@ -238,6 +238,26 @@ class WholeTest(unittest.TestCase):
         self.assertEqual(shown[-3:], [("assistant", "text", "**Pick**: Which one?\n\n- A\n- B"),
                                       ("user", "text", "B"), ("assistant", "text", "Done.")])
 
+    def test_asking_reads_past_pictures_that_fill_the_tail(self):
+        # Two pictures pasted to the PM and read by it (#3986): each Read's result carries the image as base64, a
+        # line of a megabyte or so, and a tail filled with them left only the last steps in the pane, its earlier
+        # messages gone while its question waited
+        fd, path = tempfile.mkstemp(suffix=".jsonl")
+        self.addCleanup(os.remove, path)
+        image = [{"type": "image", "source": {"type": "base64", "data": "A" * (transcript.RECENT_TAIL // 2 + 10)}}]
+        with os.fdopen(fd, "w") as f:
+            for e in [user("Where are we?"), claude({"type": "text", "text": "Two run."}),
+                      user("These two\n\n[Image: /tmp/a.png]\n\n[Image: /tmp/b.png]"),
+                      call("a", "Read", file_path="/tmp/a.png"), result("a", image),
+                      call("b", "Read", file_path="/tmp/b.png"), result("b", image),
+                      call("q", "AskUserQuestion", **self.ASK)]:
+                f.write(json.dumps(e) + "\n")
+        shown = [(e["role"], e["kind"], e["text"], e.get("status")) for e in transcript.asking(path)]
+        self.assertEqual(shown, [("user", "text", "Where are we?", None), ("assistant", "text", "Two run.", None),
+                                 ("user", "text", "These two\n\n[Image: /tmp/a.png]\n\n[Image: /tmp/b.png]", None),
+                                 ("assistant", "tool", "Read: /tmp/a.png", None),
+                                 ("assistant", "tool", "Read: /tmp/b.png", None)])
+
 
 if __name__ == "__main__":
     unittest.main()
