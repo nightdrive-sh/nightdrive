@@ -34,6 +34,8 @@ class Landing(worktree_test.Worktree):
         _, call = self.started()
         self.assertIn("AskUserQuestion, options Try (you run `tasks try 1`", call["argv"][-1])
         self.assertNotIn("card", call["argv"][-1])
+        # A finished run leaves its message in Inbox too (#3970), on top of the PM's report
+        self.assertIn("inbox_post", call["argv"][-1])
         self.assertEqual(self.tasks("folder", "--json", "--land", "auto", "Nightdrive")["land"], "auto")
         self.tasks("add", "--list", "Nightdrive", "--", "Another")
         log = self.fake_claude()

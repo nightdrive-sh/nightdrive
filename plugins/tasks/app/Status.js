@@ -68,22 +68,9 @@ function seen(task, st) {
     return (m.last || "") === (st.last || "")
 }
 
-// The page shows a reply not yet read, or a done task's report (To review): the window marks it (cli.py seen) as it opens
+// The page shows a reply not yet read: the window marks it (cli.py seen) as it opens
 function unread(task, st) {
-    if (!task) return false
-    if (task.done) return report(task, st) && !seen(task, st)
-    return (st.kind === "replied" || st.kind === "done") && !seen(task, st)
-}
-
-// To review (#3954): a done task with a report the user hasn't read, its session's last line or its attachments
-// (files: cli.py's list). Only those done in the last few days: older ones were done before marks were kept (seen.py,
-// #3920), and a report a week old isn't news any more. Opening its page, or Mark all seen, marks it read
-const REVIEW_DAYS = 7
-function report(task, st) { return !!((task.session && (st.last || task.last)) || task.files > 0) }
-function toReview(task, st, today) {
-    if (!task.done || !task.completed || !today) return false
-    if (days(task.completed.slice(0, 10), today) >= REVIEW_DAYS) return false
-    return report(task, st) && !seen(task, st)
+    return !!task && !task.done && (st.kind === "replied" || st.kind === "done") && !seen(task, st)
 }
 
 // Its session runs now (#3899): a turn here or a terminal session, working or asking the user something (#3912),
@@ -115,7 +102,7 @@ function children(task, tasks) {
     return { total: inner.length, done: inner.filter(t => t.done).length, tasks: inner }
 }
 
-// The sidebar: Needs you, To review, Running, Today, Upcoming, the projects (lists), Done
+// The sidebar: Needs you, Running, Today, Upcoming, the projects (lists), Done
 // With more projects than this and one pinned at least, those not pinned fold under More (#3908)
 const FOLD_OVER = 5
 
@@ -141,7 +128,6 @@ function sources(tasks, lists, states, today, now, fold) {
     // Needs you and Running count done tasks too: their sessions may still work or ask (#3904)
     const rows = [
         { kind: "needs", name: "Needs you", glyph: "bell-dot", count: tasks.filter(t => needsYou(t, states[t.id] || {}, now)).length },
-        { kind: "review", name: "To review", glyph: "eye", count: tasks.filter(t => toReview(t, states[t.id] || {}, today)).length },
         { kind: "running", name: "Running", glyph: "activity", count: tasks.filter(t => running(t, states[t.id] || {})).length },
         { kind: "today", name: "Today", glyph: "sun", count: open.filter(t => t.due && t.due.slice(0, 10) <= today).length },
         { kind: "upcoming", name: "Upcoming", glyph: "calendar", count: open.filter(t => t.due).length }
@@ -163,9 +149,6 @@ function shown(view, tasks, states, today, dayLabel, now) {
         return tasks.filter(t => t.done).sort((a, b) => (b.completed || "").localeCompare(a.completed || "")).slice(0, 100)
     const open = tasks.filter(t => !t.done)
     if (view.kind === "needs") return tasks.filter(t => needsYou(t, states[t.id] || {}, now))
-    // The newest done first, as Done's
-    if (view.kind === "review") return tasks.filter(t => toReview(t, states[t.id] || {}, today))
-            .sort((a, b) => (b.completed || "").localeCompare(a.completed || ""))
     // Every project's, the longest at work first (its start; an unknown one last), so the rows keep their places
     if (view.kind === "running") return tasks.filter(t => running(t, states[t.id] || {}))
             .sort((a, b) => ((states[a.id].since || Infinity) - (states[b.id].since || Infinity)) || (a.number || 0) - (b.number || 0))

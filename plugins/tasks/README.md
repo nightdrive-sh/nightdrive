@@ -3,8 +3,7 @@
 Your tasks, kept on your computer, and the work Claude does on them. The sidebar has *Needs you*, what needs you now: Claude
 asking (a done task's session too), a reply or a finish you haven't read (opening the task reads it; the next turn brings
 it back), or a task a session says waits for you, and why. A task moved later (Later, `z`, or a due ahead) stays out of
-it until then, unless it asks or waits. *To review* has the tasks done this week whose report (Claude's last line, its
-attachments) you haven't opened: opening one reads it, and *Mark all seen* reads them all. Then *Running* (every project's tasks whose session runs now, done ones too, with
+it until then, unless it asks or waits. Then *Running* (every project's tasks whose session runs now, done ones too, with
 its last step and how long it has worked; one that asks you is in Needs you too), Today, Upcoming, your projects (lists) and Done. A task has a number (`#42`): you and
 Claude refer to it by that, in commits too. A notification comes when one is due, with Done and Later. Claude adds and
 changes tasks with its tools too (Settings › Claude › Access › Tasks).
@@ -74,7 +73,8 @@ window, its button by the project's name or `⇧M`). **Start** in its empty pane
 the project stands (what runs, what waits for you, what is due, where the last session left off) and what it would do
 next; it starts nothing until you answer. Or write to it there: the first line starts it, in the project's folder. It
 plans the work with you, one question at a time, splits it into tasks, starts their sessions and follows
-them; a task's session reports back to it once done (`tasks_pm_message`). It is this computer's, as the folder is. Its
+them; a task's session reports back to it once done (`tasks_pm_message`), and with Inbox installed leaves you a message
+there too (what was done, screenshots, commits, buttons). It is this computer's, as the folder is. Its
 rules come with it; the project's own (a `CLAUDE.md` in the folder) are read too. It starts on the project's Claude account, or one
 picked by its heading before the first line (`tasks pm --account NAME say|start`), and stays on it. To move it to
 another account (when one's limit is reached), **⋯ › New session** ends its session and empties the pane: pick the account
@@ -87,7 +87,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | --- | --- |
 | `?` | Tasks' keys (they are Files') |
 | `j` `k` or ↑ ↓ | Move in the list; ⏎ opens a task, Esc goes back; ← or `h` in the list goes to the sidebar |
-| `1` … `9` | A view of the sidebar by its place (Needs you, To review, Running, Today …), from a task's page too |
+| `1` … `9` | A view of the sidebar by its place (Needs you, Running, Today …), from a task's page too |
 | ⏎ on a task's page, `⇧⏎` in the list | Do task (Continue once it has a session); `⇧⏎` leaves the list on show |
 | `p` | Create plan |
 | `n` `⌘N` | New task, in the project on show, or on a task's page in its project (also `tasks new [LIST]`): ⏎ adds it, `⇧⏎` adds it and starts Do task. It is due today unless you change it (`Tab`) or pick No due |
@@ -142,8 +142,8 @@ inside another (`tasks edit ID --parent ""` takes it out); `tasks edit ID --note
 long note, `--note-append TEXT` adds to its end. `--kind bug|feature|idea` (add or edit; `none` takes it away) gives its type, and
 `tasks list --kind bug` lists only that type's (`none`: those without one). `--waiting WHY` (add or edit; `""` clears it, done too) says why a task
 waits for you: Claude's sessions set it, and it shows in Needs you; set by another task's session, its page says
-*Asks in #N* and takes you to that one's thread, where the question is. `tasks seen ID…` marks its reply read, as opening
-it does (out of Needs you and To review until the next turn). `tasks list --since 2026-11-29` gives the tasks done
+*Asks in #N* and takes you to that one's thread, where the question is. `tasks seen ID` marks its reply read, as opening
+it does (out of Needs you until the next turn). `tasks list --since 2026-11-29` gives the tasks done
 since then, `--note-chars N` cuts the notes. `tasks task 42` opens the window at a task. `tasks do 42` is a notification's Do task. Claude's sessions: `tasks start ID` runs a turn (`--plan`: Create
 plan), `tasks say ID TEXT` writes to it, `tasks stop ID` ends a turn, `tasks permit ID allow|deny` answers it (`--answer TEXT`
 once per question with choices, or `deny --say TEXT`: your own words in their place), `tasks terminal ID` opens it in a terminal, `tasks thread ID` shows what was said (the whole session, its questions and answers too; `[queued]`, `[sent]`, `[failed]` what is on its way), `tasks ask --question KEY

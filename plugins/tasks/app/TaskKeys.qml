@@ -126,7 +126,7 @@ QtObject {
         return true
     }
 
-    // 1–9: the sidebar's view by its place (Needs you, To review, Running, Today …); false for any other key
+    // 1–9: the sidebar's view by its place (Needs you, Running, Today …); false for any other key
     function pick(k) {
         if (k < Qt.Key_1 || k > Qt.Key_9 || k - Qt.Key_1 >= app.sources.length) return false
         app.pickSource(k - Qt.Key_1)
@@ -155,7 +155,7 @@ QtObject {
     readonly property var groups: [
         { title: "Moving", keys: [["↑ ↓  j k", "Previous, next task"], ["gg  ⇧G", "First, last"],
                                   ["→ ⏎  l  o", "Open the task's page"], ["← ⌫  h  Esc", "Back to the list"],
-                                  ["Tab  ←  h", "Sidebar, tasks (j k pick a view there)"], ["1 … 9", "Needs you, To review, Running, Today, Upcoming, the projects, Done (on a page too)"],
+                                  ["Tab  ←  h", "Sidebar, tasks (j k pick a view there)"], ["1 … 9", "Needs you, Running, Today, Upcoming, the projects, Done (on a page too)"],
                                   ["⌘K", "Go to a project (type to find it)"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings: Ask's questions"]] },
         { title: "Several at once", keys: [["v", "Mark the task, or let it go (then the next)"], ["⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"],
                                            ["Ctrl-click", "Mark one"], ["⇧-click", "Mark from the picked row to it"], ["⌘A", "Mark every task shown"],

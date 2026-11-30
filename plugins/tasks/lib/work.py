@@ -58,7 +58,10 @@ DO = """Do task #{n}: {title}
 {note}
 This is task #{n} of Nightdrive Tasks (`tasks show {n}` gives it again, with the tasks inside it), kept there and
 nowhere else: don't look for its number in another tracker or log it there. Commit the way this project does, with
-(#{n}) at the end of the message. When it is done, end your reply with a line starting with ✅; I mark the task done."""
+(#{n}) at the end of the message. When it is done, end your reply with a line starting with ✅; I mark the task done.
+With Nightdrive Inbox (inbox_post), a finished run also leaves one message there, to look at when I have time: what was
+done, screenshots before and after where something can be seen, the commits, and buttons (the task, Try); add to it
+later with inbox_update rather than posting again."""
 
 PLAN = """Plan task #{n} with me: {title}
 
