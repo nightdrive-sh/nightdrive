@@ -102,6 +102,35 @@ print(json.dumps({{"type": "result", "result": "ok"}}), flush=True)
         out = self.tasks("run", "--json", "1")
         self.assertEqual((out["account"], self.calls(1)[0]["conf"]), ("feature", str(self.feature)))
 
+    def test_project_manager(self):
+        # #3939: a new PM on the project's default, shown before it has a session; one begun stays on its own
+        self.tasks("folder", "--account", "feature", "Nightdrive")
+        shown = self.tasks("pm", "--json", "show", "Nightdrive")
+        self.assertEqual((shown["session"], shown["account"], shown["accounts"]), ("", "feature", ["default", "feature"]))
+        out = self.tasks("pm", "--json", "say", "Nightdrive", "Hi")
+        self.assertEqual((out["account"], self.calls(1)[0]["conf"]), ("feature", str(self.feature)))
+        self.until_ended(out["session"])
+        self.tasks("folder", "--account", "default", "Nightdrive")
+        self.assertEqual(self.tasks("pm", "--json", "show", "Nightdrive")["account"], "feature")
+        self.env["CLAUDE_CONFIG_DIR"] = str(self.home / ".claude")     # a task's report from the other account
+        self.env["NIGHTDRIVE_TASK"] = "1"
+        self.tasks("pm", "message", "Nightdrive", "Done")
+        second = self.calls(2)[1]
+        self.assertEqual(second["conf"], str(self.feature))
+        self.assertIn("--resume", second["argv"])
+        self.until_ended(out["session"])
+        del self.env["NIGHTDRIVE_TASK"], self.env["CLAUDE_CONFIG_DIR"]
+        self.assertIn("feature account", self.tasks("pm", "say", "--account", "default", "Nightdrive", "x",
+                                                    ok=False).stderr)
+
+    def test_project_manager_picked(self):
+        # The account picked in the empty pane beats the project's default
+        self.tasks("folder", "--account", "feature", "Nightdrive")
+        out = self.tasks("pm", "--json", "--account", "default", "start", "Nightdrive")
+        self.assertEqual((out["account"], self.calls(1)[0]["conf"]), ("default", None))
+        self.until_ended(out["session"])
+        self.assertEqual(self.tasks("pm", "--json", "show", "Nightdrive")["account"], "default")
+
     def until_ended(self, sid):
         for _ in range(100):
             r = self.tasks("runs", "--json").get(sid)

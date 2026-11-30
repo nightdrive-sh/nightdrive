@@ -9,13 +9,16 @@ shown beside the project's tasks in the window, which steers the work and starts
 - **Its turns** run inside Tasks as a task's do (runs.py), in the project's folder, so the folder's CLAUDE.md is
   read too: a project's own rules (ndpm's, say) go there. PROMPT, its rules, is added to the system prompt on every
   turn, so the conversation the window shows begins with what the user wrote (or OPENING, without it).
+- **Its Claude account** (account.py, #3939): a new PM starts on the one picked in its empty pane, else the project's
+  default, as a task's run does; one begun stays on its own (Claude Code finds the conversation only there).
 - **Reports** come with `tasks pm message LIST TEXT` (Claude's tasks_pm_message): a task's session, once done, writes
   to its project's PM, with the line that says who wrote (handoff.sender). Do task's prompt asks for it when the
   project has a PM (report_line).
 
     cli.py pm [--json] show LIST              its session, last line and conversation ({} of a project without one)
-    cli.py pm [--json] start LIST [TEXT]      a turn with TEXT (else OPENING the first time, "go on" after)
-    cli.py pm [--json] [--address A] say LIST TEXT    the user's, as `say` (kept, typed, or a turn)
+    cli.py pm [--json] [--account NAME] start LIST [TEXT]   a turn with TEXT (else OPENING the first time, "go on"
+                                              after); a new session on the account given (account.py)
+    cli.py pm [--json] [--address A] [--account NAME] say LIST TEXT    the user's, as `say` (kept, typed, or a turn)
     cli.py pm [--json] stop LIST              cli.py pm [--json] [--answer T]... [--say T] permit LIST allow|deny
     cli.py pm [--json] message LIST TEXT      another session's, with who wrote it
     cli.py pm asks LIST                       tasks_pm_message's Access key: `first LIST`
@@ -26,6 +29,7 @@ import os
 import sys
 import uuid
 
+import account
 import handoff
 import pending
 import runs
@@ -132,33 +136,41 @@ def place(lst, sid):
 # What the window and the tools do
 
 def show(ref, conversation=True):
+    """account: the one its session is on, else the one a new one would start on (the project's default, else the
+    caller's); accounts: their names, for the pane's choice before it has a session"""
     lst = store.find_list(ref)
     sid = session(lst)
     said = lines(sid) if sid else []
-    out = {"list": lst["name"], "id": lst["id"], "name": name(lst), "session": sid, "last": last_line(said)}
+    path = work.transcript(sid)
+    conf = account.choose(lst, sid, "", path) if account.every() else ""
+    out = {"list": lst["name"], "id": lst["id"], "name": name(lst), "session": sid, "last": last_line(said),
+           "account": account.name_of(conf) if conf else "", "accounts": [a["name"] for a in account.every()]}
     return dict(out, thread=pending.lines(sid, said, work.transcript(sid))) if conversation else out
 
 
-def start(ref, text=None, opener=""):
+def start(ref, text=None, opener="", acct=""):
     """A turn of the project's PM: text, else OPENING the first time and "go on" after; PROMPT as its system prompt.
-    In the project's folder (place: none asks for one, as Do task does)."""
+    In the project's folder (place: none asks for one, as Do task does). acct: the Claude account's name for a new
+    session; without it the project's default, as a task's run (account.choose)."""
     lst = store.find_list(ref)
     sid = session(lst)
     where = place(lst, sid)                 # before a session is given: a project without a folder gets none
+    conf = account.choose(lst, sid, acct, work.transcript(sid))     # a wrong name or account: before a session too
     if not sid:
         sid = str(uuid.uuid4())
         set_session(lst, sid)
     if runs.running(sid):
         raise ValueError(f"{name(lst)} has a turn running: what you write waits for it, or Stop ends it.")
-    kept = runs.remember(sid, dir=where, opener=opener)
+    kept = runs.remember(sid, dir=where, opener=opener, config=conf)
     resumed = bool(work.transcript(sid))
     said = text or (GO_ON if resumed else OPENING)
     runs.launch(sid, 0, name(lst), where, "do", said, kept.get("model", ""), kept.get("effort", ""),
-                kept.get("opener", ""), project=lst["id"], system=prompt(lst))
-    return {"list": lst["name"], "name": name(lst), "session": sid, "resumed": resumed, "dir": where}
+                kept.get("opener", ""), project=lst["id"], system=prompt(lst), config=account.env_value(conf) or "")
+    return {"list": lst["name"], "name": name(lst), "session": sid, "resumed": resumed, "dir": where,
+            "account": account.name_of(conf)}
 
 
-def say(ref, text, address=""):
+def say(ref, text, address="", acct=""):
     """The user's, from the window: kept while a turn runs, typed into a terminal that shows it, else a turn"""
     lst = store.find_list(ref)
     sid = session(lst)
@@ -172,7 +184,7 @@ def say(ref, text, address=""):
         import control
         control.type_text(address, text, True)
         return dict(out, session=sid, typed=True, queued=False)
-    return dict(start(ref, text), typed=False, queued=False)
+    return dict(start(ref, text, acct=acct), typed=False, queued=False)
 
 
 def own(lst):
@@ -232,7 +244,7 @@ def cmd_pm(a):
     if a.action == "asks":
         return asks(a.list)
     if a.action == "start":
-        out = start(a.list, text or None)
+        out = start(a.list, text or None, acct=a.account or "")
         return out if a.json else f"{out['name']}: " + ("goes on" if out["resumed"] else "a new session") + f" in {out['dir']}"
     if a.action == "stop":
         out = stop(a.list)
@@ -245,7 +257,7 @@ def cmd_pm(a):
     if not text:
         raise ValueError("Nothing to say.")
     if a.action == "say":
-        out = say(a.list, text, a.address or "")
+        out = say(a.list, text, a.address or "", a.account or "")
         return out if a.json else ("Typed in." if out["typed"] else "Kept for the next turn." if out["queued"] else "A turn with it.")
     out = message(a.list, text)
     return out if a.json else {"queued": "Kept for its next turn.", "typed": "Typed into its terminal.",
@@ -255,6 +267,7 @@ def cmd_pm(a):
 def add_commands(command):
     c = command("pm", cmd_pm)
     c.add_argument("--address")
+    c.add_argument("--account")
     c.add_argument("--answer", dest="chosen", action="append")
     c.add_argument("--say", dest="said")
     c.add_argument("action", choices=("show", "start", "say", "stop", "permit", "message", "asks"))

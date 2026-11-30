@@ -7,6 +7,8 @@ import "Status.js" as Status
 // what it is doing, Stop while it works, and ✕ to put it away (⇧M brings it back). What is written goes to it as on
 // a task's page: the first line starts it, with the PM's prompt before it, in the project's folder (none asks for
 // one, as Do task does). Its data is its own (`tasks pm show`), read here, so shell.qml only places it.
+// With several Claude accounts its own shows on the heading's line (#3939): before it has a session, the one it will
+// start on (the project's default), which a click changes; after, the one it is on, which stays.
 Item {
     id: pane
     required property var c
@@ -18,6 +20,9 @@ Item {
     property var info: ({})               // pm show --json: session, name, last, thread
     readonly property var st: Status.state({ session: info.session || "", last: info.last || "" }, app.sessions, app.runs)
     property bool busy: false
+    property string picked: ""            // the Claude account picked for a new session; "": the project's default
+    readonly property bool picksAccount: (info.accounts || []).length > 1 && !info.session
+    readonly property string account: picksAccount && picked ? picked : info.account || ""
     signal hide()
     signal changed()                      // a turn started or stopped: the window reads its runs again
 
@@ -31,7 +36,7 @@ Item {
             if (d && listId === id && JSON.stringify(d) !== JSON.stringify(info)) info = d
         })
     }
-    onListIdChanged: { info = {}; read() }
+    onListIdChanged: { info = {}; picked = ""; read() }
     // While it has a session and shows: its turns come in as they are written
     Timer { interval: 3000; repeat: true; running: pane.visible && !!pane.info.session; onTriggered: pane.read() }
     // A turn's end changes its last line and state: read then too
@@ -55,7 +60,8 @@ Item {
         busy = true
         // In the thread at once, faint until it has it, Queued while a turn runs, red if it didn't go (#3926)
         const sent = outbox.add(id, text, info.thread || [])
-        cli.run(["pm", "--json"].concat(st.address ? ["--address", st.address] : []).concat(["--", "say", id, text]),
+        const acct = picksAccount && picked ? ["--account", picked] : []
+        cli.run(["pm", "--json"].concat(st.address ? ["--address", st.address] : [], acct, ["--", "say", id, text]),
                 (d, err) => {
                     busy = false
                     if (d) {
@@ -86,6 +92,12 @@ Item {
         else send(again.text)
     }
     Outbox { id: outbox }
+    AppMenu {
+        id: accountMenu
+        c: pane.c
+        title: "Claude account"
+        onPicked: item => pane.picked = item.act
+    }
     function stop() {
         cli.run(["pm", "--json", "--", "stop", listId], (d, err) => {
             if (!d) toast.show(err, { danger: true })
@@ -118,6 +130,20 @@ Item {
         anchors.right: parent.right; anchors.rightMargin: 10
         y: 9
         spacing: 4
+        // Its Claude account: a choice before it has a session, the one it stays on after
+        AppButton {
+            id: accountButton
+            anchors.verticalCenter: parent.verticalCenter
+            visible: pane.account !== "" && (pane.info.accounts || []).length > 1 && !pane.busy
+            c: pane.c
+            quiet: true
+            glyph: "bot"
+            label: pane.account
+            tip: pane.picksAccount ? "The Claude account it starts on" : "Its Claude account: the session stays on it"
+            tipAlign: "right"
+            onClicked: if (pane.picksAccount) accountMenu.open(accountButton, (pane.info.accounts || []).map(
+                n => ({ text: n, act: n, glyph: n === pane.account ? "check" : "bot" })))
+        }
         // The list's mark and colours (#3935), so Working turns in violet here as on its rows and the task's page
         StatusMark {
             anchors.verticalCenter: parent.verticalCenter

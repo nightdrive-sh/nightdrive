@@ -56,7 +56,8 @@ Each project can have a **project manager**: a Claude session beside the project
 window, its button by the project's name or `⇧M`). Write to it there: the first line starts it, in the project's
 folder. It plans the work with you, one question at a time, splits it into tasks, starts their sessions and follows
 them; a task's session reports back to it once done (`tasks_pm_message`). It is this computer's, as the folder is. Its
-rules come with it; the project's own (a `CLAUDE.md` in the folder) are read too.
+rules come with it; the project's own (a `CLAUDE.md` in the folder) are read too. It starts on the project's Claude account, or one
+picked by its heading before the first line (`tasks pm --account NAME say|start`), and stays on it.
 
 | Keys | |
 | --- | --- |
