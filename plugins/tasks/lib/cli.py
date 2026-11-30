@@ -16,7 +16,8 @@
     cli.py move [--json] (--to up|down|top|bottom | --before ID | --after ID) ID      the list's order (order.py)
     cli.py list-new [--json] NAME   cli.py list-rename [--json] LIST NAME
     cli.py list-remove [--json] [--with-tasks] LIST       (lists.py)
-    cli.py list-look [--json] [--icon NAME] [--color NAME] [--palette] [LIST]   (look.py)
+    cli.py list-look [--json] [--icon NAME] [--color NAME] [--pinned yes|no] [--palette] [LIST]   (look.py)
+    cli.py list-pin [--json] [--off] [--to up|down|top|bottom | --before LIST | --after LIST] LIST   (pin.py)
     cli.py show | start | say | run | message | thread | folder | import-dashboard     Tasks' (work_cli.py)
     cli.py pm ACTION LIST [TEXT]    a project's project manager (pm.py)
     cli.py ask (--question KEY | --text T) ID...   Ask's question, a read-only turn (ask.py)
@@ -41,6 +42,7 @@ import ics
 import lists
 import look
 import numbering
+import pin
 import order
 import pm
 import seen
@@ -108,7 +110,7 @@ def view(rows, name, now):
 
 def lists_json():
     every = store.load()
-    return [{"id": l["id"], "name": l["name"], **look.of(l),
+    return [{"id": l["id"], "name": l["name"], **look.of(l), "pinned": pin.of(l),
              "open": sum(1 for x, _, t in every if x["id"] == l["id"] and not is_done(t))} for l in store.lists()]
 
 
@@ -420,6 +422,7 @@ def parser():
     c.add_argument("id")
     lists.add_commands(command)
     look.add_commands(command)
+    pin.add_commands(command)
     work_cli.add_commands(command)
     pm.add_commands(command)
     ask.add_commands(command)

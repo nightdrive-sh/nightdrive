@@ -3,6 +3,7 @@
 and a task's page:
 
     tasks list-look LIST [--icon NAME|""] [--color NAME|#RRGGBB|""]    set them ("" goes back to the plain folder)
+    tasks list-look LIST --pinned yes|no                              pin it to the sidebar or not (pin.py, #3908)
     tasks list-look --palette                                         the colours and icons offered
 
 Both are files in the list's folder beside `displayname`, so the Hub syncs them with the tasks (its tasks_rule takes
@@ -13,6 +14,7 @@ from Icons.qml. A change is a snapshot like a rename's, so ⌘Z and `tasks resto
 
 import re
 
+import pin
 import store
 
 HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -79,28 +81,35 @@ def cmd_look(a):
     if not a.list:
         raise ValueError("Which list? tasks list-look LIST --icon NAME --color NAME")
     lst = store.find_list(a.list)
-    if a.icon is None and a.color is None:
-        now = of(lst)
-        return dict(now, id=lst["id"], name=lst["name"]) if a.json else \
-            f"{lst['name']}: {now['icon'] or 'folder'}, {now['color'] or 'no colour'}"
+    if a.icon is None and a.color is None and a.pinned is None:
+        return said(lst, a, None)
     files = {}
     if a.icon is not None:
-        files["icon"] = parse_icon(a.icon)
+        files[lst["path"] / "icon"] = parse_icon(a.icon)
     if a.color is not None:
-        files["color"] = parse_color(a.color)
-    paths = [lst["path"] / n for n in files]
-    sid = store.snapshot(paths)     # a file not there yet is None in it, so the undo takes it away again
-    for name, value in files.items():
-        p = lst["path"] / name
+        files[lst["path"] / "color"] = parse_color(a.color)
+    pins = {}
+    if a.pinned is not None:
+        if a.pinned.strip().lower() not in ("true", "false", "yes", "no", "on", "off"):
+            raise ValueError("--pinned is yes or no.")
+        pins = pin.plan(lst, on=a.pinned.strip().lower() in ("true", "yes", "on"))
+    sid = store.snapshot(list(files) + list(pins))     # a file not there yet is None in it, so the undo takes it away
+    for p, value in files.items():
         if value:
             store.write(p, value + "\n")
         elif p.is_file():
             p.unlink()
+    pin.apply(pins)
     store.settle(sid, names=True)
-    now = of(lst)
+    return said(lst, a, sid)
+
+
+def said(lst, a, sid):
+    now = dict(of(lst), pinned=pin.of(lst))
     if a.json:
-        return dict(now, id=lst["id"], name=lst["name"], undo=sid)
-    return f"{lst['name']}: {now['icon'] or 'folder'}, {now['color'] or 'no colour'}."
+        return dict(now, id=lst["id"], name=lst["name"], **({"undo": sid} if sid else {}))
+    return (f"{lst['name']}: {now['icon'] or 'folder'}, {now['color'] or 'no colour'}"
+            + (f", pinned {now['pinned']}." if now["pinned"] else ", not pinned."))
 
 
 def add_commands(command):
@@ -108,5 +117,6 @@ def add_commands(command):
     c = command("list-look", cmd_look)
     c.add_argument("--icon")
     c.add_argument("--color")
+    c.add_argument("--pinned")
     c.add_argument("--palette", action="store_true")
     c.add_argument("list", nargs="?")

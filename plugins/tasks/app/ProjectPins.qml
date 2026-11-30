@@ -1,0 +1,76 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// Projects pinned to the sidebar (#3908, lib/pin.py): Pin / Unpin from a project's menu, a pinned one moved among the
+// pinned (⌥↑ ⌥↓ in the sidebar, or dragged there), and More, under which the rest fold once there are many
+// (Status.projectRows). Whether More is open is this computer's, kept in a file of the window's own; the pins are files
+// in the projects' folders, which the Hub syncs.
+// A project not pinned that is on show stays under a closed More (keep): ⌘K went to it, or More was closed over it.
+// It goes when another view is picked.
+QtObject {
+    id: root
+    required property var app           // the window: view, sources, pickSource(), refind(), load()
+    required property var cli
+    required property var toast
+    required property var undos
+    property bool open: false
+    property string keep: ""
+    readonly property var fold: ({ open: open, keep: keep })
+
+    readonly property FileView file: FileView {
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/nightdrive/tasks-sidebar.json"
+        blockLoading: true                  // read before the first frame, so More doesn't open after it
+        printErrors: false                  // none before the first change
+    }
+    Component.onCompleted: { try { open = !!JSON.parse(file.text()).moreOpen } catch (e) {} }
+
+    function toggle() {
+        const was = app.view
+        if (open && was.kind === "list" && !was.pinned) keep = was.id
+        open = !open
+        if (open) keep = ""
+        file.setText(JSON.stringify({ moreOpen: open }) + "\n")
+        app.refind(was)
+    }
+
+    // ⌘K, `tasks open LIST`: a project by its id, shown under a closed More if it is folded there
+    function show(id) {
+        let i = app.sources.findIndex(s => s.kind === "list" && s.id === id)
+        if (i < 0) {
+            keep = id
+            i = app.sources.findIndex(s => s.kind === "list" && s.id === id)
+        }
+        if (i >= 0) app.pickSource(i)
+    }
+    // pickSource's row: another view than the kept one lets it fold again. The row's index after that, as the rows
+    // under it move up
+    function picked(row) {
+        if (!keep || row.kind === "list" && row.id === keep) return -1
+        keep = ""
+        return app.refind(row)
+    }
+
+    function run(args, said) {
+        cli.run(["list-pin", "--json"].concat(args), (d, err) => {
+            if (!d) { toast.show(err, { danger: true }); return }
+            app.load()
+            if (d.undo) undos.push({ sid: d.undo, id: "", list: "" }, said ? said(d) : "")
+        })
+    }
+    function pin(l, on) {
+        run(on ? ["--", l.id] : ["--off", "--", l.id],
+            d => d.name + (on ? " pinned to the sidebar" : " unpinned"))
+    }
+    // ⌥↑ (-1) ⌥↓ (+1) in the sidebar: the project on show, if it is pinned
+    function step(d) {
+        const v = app.view
+        if (v.kind !== "list" || !v.pinned) { toast.show(v.kind === "list" ? "Pin a project to move it (its ⋯ menu)" : "Only pinned projects move"); return }
+        run(["--to", d < 0 ? "up" : "down", "--", v.id], null)
+    }
+    // A pinned project dropped before or after another (Sidebar's drag)
+    function moveTo(id, otherId, after) {
+        if (id === otherId) return
+        run([after ? "--after" : "--before", otherId, "--", id], null)
+    }
+}

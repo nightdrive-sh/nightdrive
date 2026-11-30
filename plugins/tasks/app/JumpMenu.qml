@@ -4,7 +4,7 @@ import qs.kit
 // ⌘K: a jump to another project (Jari, #3881), the kit's menu in the window's middle: typing narrows it, ⏎ goes.
 // The projects first, as that is what one jumps between, then the views. And New task's way to its project: n outside
 // a project (Today, Upcoming…) asks for its project first, in the same menu with the projects alone, then its title
-// (Jari, #3881). Split from shell.qml (#3932).
+// (Jari, #3881). Split from shell.qml (#3932). Every project, those folded under More too (#3908): the pinned first.
 Item {
     id: root
     required property QtObject c
@@ -29,16 +29,20 @@ Item {
         else if (n) edits.add("", "", "")       // a name that isn't a project: in Tasks, as the toast says
         else pickProject()
     }
+    function projects(section) {
+        const pinned = app.lists.filter(l => l.pinned > 0).sort((a, b) => a.pinned - b.pinned)
+        return pinned.concat(app.lists.filter(l => !(l.pinned > 0)))
+            .map(l => ({ text: l.name, detail: l.open ? String(l.open) : "", id: l.id, section: section }))
+    }
     function pickProject() {
         forNew = true
-        menu.open(null, app.sources.map((s, i) => ({ text: s.name, detail: s.count ? String(s.count) : "", index: i,
-                                                     section: "New task in", list: s.kind === "list" })).filter(r => r.list))
+        menu.open(null, projects("New task in"))
     }
     function jump() {
         forNew = false
-        const rows = app.sources.map((s, i) => ({ text: s.name, detail: s.count ? String(s.count) : "", index: i,
-                                                 section: s.kind === "list" ? "Projects" : "Views", list: s.kind === "list" }))
-        menu.open(null, rows.filter(r => r.list).concat(rows.filter(r => !r.list)))
+        const views = app.sources.map((s, i) => ({ text: s.name, detail: s.count ? String(s.count) : "", index: i,
+                                                  section: "Views", kind: s.kind })).filter(r => r.kind !== "list" && r.kind !== "more")
+        menu.open(null, projects("Projects").concat(views))
     }
 
     AppMenu {
@@ -47,8 +51,9 @@ Item {
         placeholder: root.forNew ? "Project for the new task" : "Go to a project"
         menuWidth: 360
         onPicked: item => {
-            const s = root.app.sources[item.index]
-            if (root.forNew) root.edits.add("", s.id, s.name); else root.app.pickSource(item.index)
+            if (root.forNew) root.edits.add("", item.id, item.text)
+            else if (item.id) root.app.pinner.show(item.id)
+            else root.app.pickSource(item.index)
         }
         onClosed: root.closed()
     }

@@ -2,7 +2,7 @@ import QtQuick
 import qs.kit
 
 // A project's folder on this computer and its menu (the ⋯ by its name, or a right click on it in the sidebar): rename,
-// icon and colour, the folder Claude works in, worktrees (#3905), landing (#3921), its Claude account (#3895), delete. Split from shell.qml (#3932).
+// icon and colour, Pin / Unpin (#3908), the folder Claude works in, worktrees (#3905), landing (#3921), its Claude account (#3895), delete. Split from shell.qml (#3932).
 Item {
     id: root
     required property QtObject c
@@ -47,6 +47,7 @@ Item {
             const on = !!(d && d.worktree)
             const items = [{ text: "Rename…", act: "rename" },
                            { text: "Icon and colour…", act: "look" },
+                           list.pinned > 0 ? { text: "Unpin", act: "unpin" } : { text: "Pin", act: "pin" },
                            { text: "Set folder for Claude…", act: "folder" }]
             if (d && d.folder)
                 items.push({ text: on ? "Work in the folder itself" : "A worktree for each task", act: on ? "worktree-off" : "worktree-on" })
@@ -92,6 +93,7 @@ Item {
             const l = root.menuList
             if (item.act === "rename") root.listEdits.rename(l)
             else if (item.act === "look") root.projectLook.open(l)
+            else if (item.act === "pin" || item.act === "unpin") root.app.pinner.pin(l, item.act === "pin")
             else if (item.act === "delete") root.listEdits.remove(l)
             else if (item.act === "folder") root.askFolder(l.id, l.name, null)
             else if (item.act === "worktree-on" || item.act === "worktree-off") root.setWorktree(l, item.act === "worktree-on")

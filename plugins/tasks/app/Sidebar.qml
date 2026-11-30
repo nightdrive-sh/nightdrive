@@ -5,14 +5,36 @@ import qs.kit
 
 // The sidebar: the app's name, Needs you, Running (#3899) and Today, the projects under their heading, and Done at the foot
 // (Status.sources). A click picks one; ⌃↑ ⌃↓ and 1–9 do it from the keys (shell.qml). The + by PROJECTS makes a new
-// one, a right click on a project offers its menu (ListEdits: Rename, Delete). The kit's sidebar, whose look came from
+// one, a right click on a project offers its menu (ProjectMenu). The kit's sidebar, whose look came from
 // here (#3885): the name level with the page's heading (TaskList), the rows a little further under it.
+// With many projects the pinned ones come first, in the user's order, which a drag among them changes, and the rest
+// fold under More (#3908, Status.projectRows, ProjectPins).
 AppSidebar {
     id: side
     property var sources: []
     property int current: 0
     property bool active: false       // the keys are in the sidebar (Tab): the picked row has the kit's frame (AppNavRow)
     property int dropIndex: -1        // a project a dragged task would go to (TaskDrag): AppNavRow's dropTarget look
+    property var pins: null           // ProjectPins: moveTo
+    // A pinned project dragged among the pinned: the row it goes before (or after, the last), where a line shows
+    property int pinFrom: -1
+    property int pinTo: -1
+    property bool pinAfter: false
+    function pinOver(scenePos) {
+        let last = -1
+        for (let i = 0; i < repeater.count; i++) {
+            const s = sources[i], box = repeater.itemAt(i) ? repeater.itemAt(i).box : null
+            if (!box || s.kind !== "list" || !(s.pinned > 0)) continue
+            const p = box.mapFromItem(null, scenePos.x, scenePos.y)
+            if (p.y < box.height / 2) { pinTo = i; pinAfter = false; return }
+            last = i
+        }
+        pinTo = last; pinAfter = true
+    }
+    function pinDrop() {
+        if (pinFrom >= 0 && pinTo >= 0 && pins) pins.moveTo(sources[pinFrom].id, sources[pinTo].id, pinAfter)
+        pinFrom = -1; pinTo = -1
+    }
     // The row under a point of the window, if take(index) says it would take the drop; else -1
     function dropAt(scenePos, take) {
         if (!visible) return -1
@@ -42,11 +64,12 @@ AppSidebar {
             required property int index
             readonly property Item box: row
             readonly property bool picked: index === side.current
+            readonly property bool project: modelData.kind === "list" || modelData.kind === "more"
             Layout.fillWidth: true
             spacing: 0
             // The projects' heading before the first list, and a gap before Done
             AppNavSection {
-                visible: entry.modelData.kind === "list" && (entry.index === 0 || side.sources[entry.index - 1].kind !== "list")
+                visible: entry.project && (entry.index === 0 || ["list", "more"].indexOf(side.sources[entry.index - 1].kind) < 0)
                 c: side.c
                 text: "Projects"
                 glyph: "plus"; tip: "New project"; keys: "⇧N"
@@ -60,6 +83,7 @@ AppSidebar {
                 label: entry.modelData.name
                 count: entry.modelData.count === 0 ? "" : entry.modelData.count
                 countColor: entry.modelData.kind === "needs" ? side.c.primary : side.c.faint
+                opacity: entry.index === side.pinFrom ? 0.45 : 1
                 // A project's own colour (#3882), picked or not: it tells the projects apart at a glance
                 glyphColor: entry.modelData.tint ? entry.modelData.tint
                           : entry.modelData.kind === "needs" && entry.modelData.count > 0 ? side.c.primary
@@ -72,6 +96,25 @@ AppSidebar {
                     acceptedButtons: Qt.RightButton
                     enabled: entry.modelData.kind === "list"
                     onTapped: side.menu(entry.index, row)
+                }
+                // A pinned project dragged to another place among the pinned
+                DragHandler {
+                    target: null
+                    enabled: entry.modelData.kind === "list" && entry.modelData.pinned > 0
+                    xAxis.enabled: false
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    cursorShape: Qt.ClosedHandCursor
+                    onActiveChanged: {
+                        if (active) { side.pinFrom = entry.index; side.pinOver(centroid.scenePosition) }
+                        else side.pinDrop()
+                    }
+                    onCentroidChanged: if (active) side.pinOver(centroid.scenePosition)
+                }
+                Rectangle {
+                    visible: side.pinFrom >= 0 && side.pinTo === entry.index
+                    x: 6; width: parent.width - 12; height: 2; radius: 1
+                    y: side.pinAfter ? parent.height : -2
+                    color: side.c.accent
                 }
             }
         }

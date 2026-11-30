@@ -103,7 +103,27 @@ function children(task, tasks) {
 }
 
 // The sidebar: Needs you, Running, Today, Upcoming, the projects (lists), Done
-function sources(tasks, lists, states, today, now) {
+// With more projects than this and one pinned at least, those not pinned fold under More (#3908)
+const FOLD_OVER = 5
+
+// The sidebar's projects (#3908): none pinned, or a few projects, all of them by name as before (the pinned first, in
+// their order); else the pinned, then More, under which the rest by name when it is open. fold: { open, keep }: keep is
+// a project not pinned that shows under a closed More all the same, the one on show (⌘K went to it, or More closed
+// over it)
+function projectRows(lists, fold) {
+    const row = l => ({ kind: "list", id: l.id, name: l.name, glyph: l.icon || "folder", tint: l.color || "", count: l.open,
+                        pinned: l.pinned || 0 })
+    const pinned = lists.filter(l => l.pinned > 0).sort((a, b) => a.pinned - b.pinned || a.name.localeCompare(b.name))
+    const rest = lists.filter(l => !(l.pinned > 0))
+    if (!pinned.length || lists.length <= FOLD_OVER) return pinned.concat(rest).map(row)
+    const open = !!(fold && fold.open)
+    const out = pinned.map(row)
+    out.push({ kind: "more", name: "More", glyph: open ? "chevron-down" : "chevron-right", count: "", open: open })
+    for (const l of rest) if (open || (fold && l.id === fold.keep)) out.push(row(l))
+    return out
+}
+
+function sources(tasks, lists, states, today, now, fold) {
     const open = tasks.filter(t => !t.done)
     // Needs you and Running count done tasks too: their sessions may still work or ask (#3904)
     const rows = [
@@ -112,7 +132,7 @@ function sources(tasks, lists, states, today, now) {
         { kind: "today", name: "Today", glyph: "sun", count: open.filter(t => t.due && t.due.slice(0, 10) <= today).length },
         { kind: "upcoming", name: "Upcoming", glyph: "calendar", count: open.filter(t => t.due).length }
     ]
-    for (const l of lists) rows.push({ kind: "list", id: l.id, name: l.name, glyph: l.icon || "folder", tint: l.color || "", count: l.open })
+    for (const r of projectRows(lists, fold)) rows.push(r)
     rows.push({ kind: "done", name: "Done", glyph: "circle-check", count: "" })
     return rows
 }

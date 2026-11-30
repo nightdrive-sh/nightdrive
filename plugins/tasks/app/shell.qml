@@ -33,6 +33,7 @@ ShellRoot {
         readonly property var listOps: listEdits
         readonly property var work: taskRuns
         readonly property var jumper: jumpMenu
+        readonly property var pinner: projectPins
         TasksIpc { app: win }
 
         // This checkout's own, not ~/.config's: a worktree of a branch runs beside the live desktop
@@ -48,7 +49,7 @@ ShellRoot {
             for (const t of tasks) out[t.id] = Status.state(t, sessions, runs)
             return out
         }
-        readonly property var sources: Status.sources(tasks, lists, states, today, now)
+        readonly property var sources: Status.sources(tasks, lists, states, today, now, projectPins.fold)
         // Each project's icon and colour by its id, for the rows and a task's page (#3882)
         readonly property var looks: { const m = {}; for (const l of lists) m[l.id] = { icon: l.icon, color: l.color }; return m }
         property int source: 2                  // Today (Status.sources) until the first read picks
@@ -102,6 +103,9 @@ ShellRoot {
             cli.run(["list", "--json", "--view", "all"], (d, err) => {
                 if (!d) { toast.show(err, { danger: true }); return }
                 if (reorder.busy) return
+                // The view on show stays when the rows above it change (a project pinned, made or gone, here or on
+                // another computer): its row is found again by what it is
+                const was = searching ? null : view
                 tasks = d.tasks
                 lists = d.lists
                 today = d.now.slice(0, 10)
@@ -119,6 +123,7 @@ ShellRoot {
                     keptList = ""
                     if (i >= 0) { pickSource(i); return }
                 }
+                if (was && was.kind) refind(was)
                 current = Math.max(0, Math.min(current, shown.length - 1))
             })
         }
@@ -134,7 +139,21 @@ ShellRoot {
                 if (d && openTask && openTask.id === t.id && JSON.stringify(d.thread) !== JSON.stringify(lines)) lines = d.thread
             })
         }
-        function pickSource(i) { endSearch(); source = i; current = 0; openId = ""; projectMenu.readFolder() }
+        function pickSource(i) {
+            const row = sources[i]
+            if (row && row.kind === "more") { projectPins.toggle(); return }      // More folds or unfolds (#3908)
+            const moved = row ? projectPins.picked(row) : -1
+            endSearch(); source = moved >= 0 ? moved : i; current = 0; openId = ""; projectMenu.readFolder()
+        }
+        // The view on show picked again where its row is now, found by its kind and project (a project unpinned
+        // meanwhile stays under a closed More); its index, -1 if it is gone
+        function refind(row) {
+            const at = () => sources.findIndex(s => s.kind === row.kind && (s.id || "") === (row.id || ""))
+            let i = at()
+            if (i < 0 && row.kind === "list" && lists.some(l => l.id === row.id)) { projectPins.keep = row.id; i = at() }
+            if (i >= 0) source = i
+            return i
+        }
 
         // The search (/, ⌘F, `tasks search`): the field takes the keys; words given are searched at once
         function openSearch(words) {
@@ -172,7 +191,12 @@ ShellRoot {
             pane = pane === "side" || !sidebarShown ? "list" : "side"
             if (pane === "list" && shown.length) keys = true
         }
-        function sideMove(n) { pickSource(Math.max(0, Math.min(sources.length - 1, source + n))) }
+        // More isn't a view: the keys pass over it (⏎ on nothing opens it: ⌘K finds every project)
+        function sideMove(n) {
+            let i = Math.max(0, Math.min(sources.length - 1, source + n))
+            if (sources[i] && sources[i].kind === "more") i = i + n >= 0 && i + n < sources.length ? i + n : source
+            pickSource(i)
+        }
         function focusMessage() { taskPage.focusMessage() }
         // e: the note as Markdown on the task's page (opened first from the list); w: DuePanel
         function editNote(t) {
@@ -273,6 +297,7 @@ ShellRoot {
                 onPicked: i => win.pickSource(i)
                 onNewList: listEdits.create()
                 onMenu: (i, anchor) => projectMenu.open(anchor, win.sources[i])
+                pins: projectPins
             }
 
             TaskList {
@@ -392,6 +417,7 @@ ShellRoot {
             }
             ProjectLook { id: projectLook; c: win.look; app: win; cli: cli; toast: toast; undos: undoSteps }
             TaskRuns { id: taskRuns; c: win.look; app: win; cli: cli; toast: toast; page: taskPage }
+            ProjectPins { id: projectPins; app: win; cli: cli; toast: toast; undos: undoSteps }
             ProjectMenu {
                 id: projectMenu
                 c: win.look; app: win; cli: cli; toast: toast; ask: ask; listEdits: listEdits; projectLook: projectLook

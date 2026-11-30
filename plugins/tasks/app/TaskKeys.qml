@@ -66,12 +66,14 @@ QtObject {
 
         // The sidebar: j k pick the view above or below at once, as its rows are few; ⏎ l or Esc go back to the tasks
         if (a.pane === "side") {
-            if (k === Qt.Key_Down || t === "j") a.sideMove(1)
+            if (alt && (k === Qt.Key_Up || k === Qt.Key_Down)) a.pinner.step(k === Qt.Key_Up ? -1 : 1)     // a pinned project (#3908)
+            else if (k === Qt.Key_Down || t === "j") a.sideMove(1)
             else if (k === Qt.Key_Up || t === "k") a.sideMove(-1)
             else if (enter || k === Qt.Key_Right || k === Qt.Key_Escape || t === "l" || t === "h") a.pane = "list"
             else if (t === "r" || k === Qt.Key_F2) a.listOps.rename(a.view)
             else if (t === "d" || k === Qt.Key_Delete) a.listOps.remove(a.view)
             else if (t === "a" || t === "n") a.listOps.create()
+            else if (k === Qt.Key_Space) a.pinner.toggle()        // More, open or closed (#3908)
             else return false
             return true
         }
@@ -139,7 +141,9 @@ QtObject {
         { title: "Search, order", keys: [["/  ⌘F", "Search every project (#42 finds a number)"], ["⏎  ↓", "To the tasks found"],
                                          ["Esc", "End the search"], ["⌥↑  ⌥↓", "Move a task without a due (or drag it)"]] },
         { title: "Projects", keys: [["⇧N {in the list}", "New project"], ["r  F2 {sidebar}", "Rename the project"],
-                                    ["d  Del {sidebar}", "Delete it, with its tasks (Undo)"], ["⋯  right click", "Rename, folder, delete"]] },
+                                    ["d  Del {sidebar}", "Delete it, with its tasks (Undo)"], ["⋯  right click", "Rename, pin, folder, delete"],
+                                    ["⌥↑  ⌥↓ {sidebar}", "Move a pinned project (or drag it)"],
+                                    ["Space {sidebar}", "Open or close More: the projects not pinned"]] },
         { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works"], ["⇧⏎", "Do task (or Continue) from the list, which stays"],
                                   ["p", "Create plan: Claude asks first"],
                                   ["a", "Ask Claude about it: Still relevant?, Next step? … (read only)"],
