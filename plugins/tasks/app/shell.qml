@@ -255,14 +255,16 @@ ShellRoot {
             if (pane === "list" && shown.length) keys = true
         }
         function sideMove(n) { pickSource(Math.max(0, Math.min(sources.length - 1, source + n))) }
-        // A new task in the project named (`tasks new LIST`), else the one on show, else the list a task goes in
-        // when none is named (cli.py: Tasks)
+        // A new task in the project named (`tasks new LIST`), else the open task's (on its page, whatever the view:
+        // Jari, #3897), else the one on show, else the list a task goes in when none is named (cli.py: Tasks).
+        // On a page it goes beside the task, not inside it: "Add a task inside" under its note does that
         function newTask(name) {
             const n = (name || "").toLowerCase()
             const l = n ? lists.find(x => x.id.toLowerCase() === n || x.name.toLowerCase() === n) : null
-            if (n && !l) toast.show("No project called " + name + ": the new task goes in " + (view.kind === "list" ? view.name : "Tasks"))
+            const here = openTask ? { id: openTask.list_id, name: openTask.list } : view.kind === "list" ? view : null
+            if (n && !l) toast.show("No project called " + name + ": the new task goes in " + (here ? here.name : "Tasks"))
             if (l) taskEdits.add("", l.id, l.name)
-            else if (view.kind === "list") taskEdits.add("", view.id, view.name)
+            else if (here) taskEdits.add("", here.id, here.name)
             else if (n) taskEdits.add("", "", "")       // a name that isn't a project: in Tasks, as the toast says
             else pickProject()
         }
@@ -522,6 +524,7 @@ ShellRoot {
                 onOpenNumber: n => win.openNumber(n)
                 onOpenTask: t => win.open(t)
                 onAddInside: taskEdits.add(win.openTask.id, "", "")
+                onNewTask: win.newTask("")
                 onSend: text => win.send(text)
                 onLeaveField: win.keysBack()
                 onEditDue: win.editDue(win.openTask)

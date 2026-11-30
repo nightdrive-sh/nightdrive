@@ -30,6 +30,7 @@ QtObject {
             else if (k === Qt.Key_R) a.load()
             else if (k === Qt.Key_B) a.sidebarChoice = !a.sidebarShown
             else if (k === Qt.Key_K) a.jump()
+            else if (k === Qt.Key_N) a.newTask("")     // as n, the desktop's ⌘N (#3897)
             else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) { if (a.pane === "side" && !a.openTask) a.listOps.remove(a.view); else a.edits.trash(task) }
             else return false
             return true
@@ -44,6 +45,7 @@ QtObject {
             else if (t === "m" || t === "i") a.focusMessage()
             else if (t === "t") a.tryIt()               // Try: its worktree's change beside the live one (#3913)
             else if (t === "a") a.askAbout(task)       // Ask: a ready question to Claude (#3918)
+            else if (t === "n") a.newTask("")          // New task, in this task's project (#3897)
             // 1–9 as in the list (#3902): the page closes and that view opens (pickSource). Typed in the message or the
             // note, a digit stays text: those fields have the keys then, and this isn't asked
             else if (pick(k)) {}
@@ -141,7 +143,7 @@ QtObject {
                                   ["m  i", "Write to the session (Esc: back to the keys)"], ["⇧T", "The session in a terminal of its own"],
                                   ["m  i {in a project}", "Write to its project manager"], ["⇧M", "Show or hide the project manager"],
                                   ["t {on a page}", "Try its change from its worktree (an app's window, a terminal)"]] },
-        { title: "Changing", keys: [["n", "New task in this project"], ["⇧⏎ {new task}", "Add it and start Do task"],
+        { title: "Changing", keys: [["n  ⌘N", "New task in this project (on a page: the task's)"], ["⇧⏎ {new task}", "Add it and start Do task"],
                                     ["x", "Done, or open again"],
                                     ["c  ⌘C", "Copy the number (#42)"], ["y", "Copy the note (Markdown)"], ["r  F2", "Rename"],
                                     ["d  ⌘⌫", "To the trash (Undo in the message)"], ["⌘Z", "Undo the last change, and the one before"]] },
