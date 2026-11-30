@@ -38,7 +38,8 @@ conversation, a project's folder, and the test import from the Dashboard.
     cli.py unland [--json] [--card] [--head SHA] ID    Claude's tasks_unland: the task's landings reverted in its
                                              checkout's branch (--head: only the one that ended there)
     cli.py try [--json] [--list] ID [TARGET]   Try: what its worktree has to try (app:X, terminal, sandbox), or
-                                             one opened (the only one, when none is named)
+                                             one opened (the only one, when none is named); sandbox:menu:NAME,
+                                             :level:NAME, :launcher, :desktop: what opens in the sandbox
     cli.py worktrees [--json] [--tidy]       the tasks' worktrees (--tidy: removes the done, landed ones)
     cli.py import-dashboard [--json] [--list NAME] FILE    a Dashboard todo_list JSON, as a list of its own
 """

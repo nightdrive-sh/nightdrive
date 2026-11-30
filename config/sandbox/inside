@@ -6,7 +6,7 @@
 #                         nightdrive plugin check
 #   inside shot FILE      grim of Hyprland's output
 #   inside vnc start|stop wayvnc on the container's port 5900 (the host publishes it on the tailnet address only), with
-#                         user nd and a password (RSA-AES), which start prints
+#                         user nd and a password (RSA-AES, and TLS once the host gave its certificate), which start prints
 #   inside exec CMD…      a command with the session's environment (hyprctl, qs, …)
 set -u
 export XDG_RUNTIME_DIR=/tmp/xdg
@@ -78,13 +78,24 @@ check() {
 }
 
 VNC_DIR=$HOME/.config/wayvnc
+# wayvnc's config: the password made once per container, the RSA key, and the host's TLS pair (tls_*.new, the sandbox
+# script's vnc_tls) when there is one. Returns 0 when something changed, so a running wayvnc starts again with it.
 vnc_auth() {
-  [[ -s $VNC_DIR/config ]] && return
+  local changed=1 f pw lines
   mkdir -p "$VNC_DIR"; chmod 700 "$VNC_DIR"
   [[ -s $VNC_DIR/rsa_key.pem ]] || ssh-keygen -q -m pem -t rsa -b 3072 -N "" -f "$VNC_DIR/rsa_key.pem" >/dev/null
-  local pw; pw=$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 16)
-  ( umask 077; printf '%s\n' enable_auth=true username=nd "password=$pw" "rsa_private_key_file=$VNC_DIR/rsa_key.pem" \
-      >"$VNC_DIR/config" )
+  for f in key cert; do
+    [[ -s $VNC_DIR/tls_$f.new ]] || continue
+    cmp -s "$VNC_DIR/tls_$f.new" "$VNC_DIR/tls_$f.pem" || changed=0
+    mv -f "$VNC_DIR/tls_$f.new" "$VNC_DIR/tls_$f.pem"
+  done
+  pw=$(sed -n 's/^password=//p' "$VNC_DIR/config" 2>/dev/null)
+  [[ -n $pw ]] || pw=$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 16)
+  lines=(enable_auth=true username=nd "password=$pw" "rsa_private_key_file=$VNC_DIR/rsa_key.pem")
+  [[ -s $VNC_DIR/tls_key.pem && -s $VNC_DIR/tls_cert.pem ]] \
+    && lines+=("private_key_file=$VNC_DIR/tls_key.pem" "certificate_file=$VNC_DIR/tls_cert.pem")
+  [[ $(printf '%s\n' "${lines[@]}") == "$(cat "$VNC_DIR/config" 2>/dev/null)" ]] && return $changed
+  ( umask 077; printf '%s\n' "${lines[@]}" >"$VNC_DIR/config" )
 }
 
 case ${1:-} in
@@ -96,7 +107,7 @@ case ${1:-} in
          # that Hyprland fails on shape changes)
          # A password, with RSA-AES (wayvnc takes one only with encryption): made once per container, printed on each
          # start for the host to show. The tailnet alone let anyone on it in, a shared node or device included (#1930)
-         start) vnc_auth
+         start) vnc_auth && pkill -x wayvnc && sleep 0.5
                 pgrep -x wayvnc >/dev/null || setsid -f wayvnc -C "$VNC_DIR/config" -r -o "$OUTPUT" 0.0.0.0 5900 >/tmp/wayvnc.log 2>&1
                 echo "password: $(sed -n 's/^password=//p' "$VNC_DIR/config")" ;;
          stop) pkill -x wayvnc; true ;;

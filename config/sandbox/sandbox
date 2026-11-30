@@ -7,7 +7,9 @@
 #   nightdrive sandbox shot [NAME] screenshot -> prints the path of NAME.png
 #   nightdrive sandbox ipc ARGS…   qs ipc call ARGS… (or `ipc show`)
 #   nightdrive sandbox exec CMD…   a command in the session (hyprctl, qs, …); `shell` for an interactive one
-#   nightdrive sandbox vnc [stop]  wayvnc on the tailnet address only, prints it and the password; the display drops to the VNC size
+#   nightdrive sandbox vnc [stop]  wayvnc on the tailnet address only, prints it, the password and the TLS certificate;
+#                                  the display drops to the VNC size
+#   nightdrive sandbox vnc size WxH [SCALE]  the display at a viewer's size in pixels and its screen's scale (try-sandbox)
 #   nightdrive sandbox down        removes this checkout's container
 #   nightdrive sandbox list [--json]  every sandbox container: its checkout, state, VNC port, memory; and the images
 #   nightdrive sandbox prune       removes the images no container uses (older Containerfiles)
@@ -22,6 +24,7 @@ set -uo pipefail
 # size with a quarter of the pixels, which a viewer over the tailnet keeps up with.
 SHOT_MODE=3024x1964 SHOT_SCALE=2
 VNC_MODE=1512x982 VNC_SCALE=1
+VNC_MAX=3840x2400   # the largest display `vnc size` sets (a 4K screen): KWin's virtual screen is made to hold it
 VNC_PORT=5901    # on the host's tailnet address (tailscale ip -4); further sandboxes take the next free one
 VNC_PORTS=50     # how far up from VNC_PORT to look for a free one
 MIN_FREE_MB=3000 # up warns below this much available memory: a sandbox takes ~1 GB
@@ -31,7 +34,7 @@ here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 cache=${XDG_CACHE_HOME:-$HOME/.cache}/nightdrive
 inside=/home/nd/nightdrive/config/sandbox/inside   # the same file as $here/inside, through the container's mount
-usage() { sed -n '4,20p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '4,22p' "$0" | sed 's/^# \{0,1\}//'; }
 die() { echo "nightdrive sandbox: $*" >&2; exit 2; }
 
 # Which container is this checkout's. The main checkout keeps the names it always had; a linked worktree is named after
@@ -111,6 +114,20 @@ EOF
 }
 set_mode() { write_local "$1" "$2"; in_box exec hyprctl reload >/dev/null; }
 
+# VNC's TLS key and certificate (#4010): one pair per user, kept on the host and given to every sandbox, so a viewer that
+# trusts the certificate (TigerVNC's -X509CA, as try-sandbox does) checks the server without asking. RSA-AES, which wayvnc
+# offers too, has no known hosts in TigerVNC: it asked to accept the key on every connection, each sandbox's key being new.
+# The viewer also checks the address it connects to: a new certificate (the same key) when the tailnet address isn't in it.
+TLS_DIR=${XDG_DATA_HOME:-$HOME/.local/share}/nightdrive/sandbox-vnc
+vnc_tls() {
+  local ip=$1 key=$TLS_DIR/key.pem crt=$TLS_DIR/cert.pem
+  mkdir -p "$TLS_DIR" && chmod 700 "$TLS_DIR" || return
+  [[ -s $key ]] || ( umask 077; openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$key" ) 2>/dev/null || return
+  openssl x509 -in "$crt" -noout -ext subjectAltName 2>/dev/null | grep -qE "IP Address:${ip//./\\.}(,|\$)" && return
+  openssl req -x509 -new -key "$key" -out "$crt" -days 3650 -subj "/CN=Nightdrive sandbox" \
+    -addext "subjectAltName=IP:$ip" 2>/dev/null
+}
+
 up() {
   command -v podman >/dev/null || die "needs Podman (sudo dnf install podman)"
   local f opts=()
@@ -142,7 +159,7 @@ Remove it from there (nightdrive sandbox down), or use one of your own: nightdri
   done
   # The Hyprland window in KWin's virtual screen: big enough for both display sizes
   local w h kw kh
-  for m in "$SHOT_MODE" "$VNC_MODE"; do
+  for m in "$SHOT_MODE" "$VNC_MODE" "$VNC_MAX"; do
     w=${m%x*} h=${m#*x}; (( w > ${kw:-0} )) && kw=$w; (( h > ${kh:-0} )) && kh=$h
   done
   podman rm -f -t 0 "$NAME" >/dev/null 2>&1   # after it, so its own VNC port counts as free again
@@ -164,6 +181,7 @@ Remove it from there (nightdrive sandbox down), or use one of your own: nightdri
     "$IMAGE:$(inputs)" sleep infinity >/dev/null || die "podman run failed"
   podman exec "$NAME" /home/nd/nightdrive/link.sh >"$state/link.log" 2>&1 \
     || { tail -20 "$state/link.log"; die "link.sh failed in the container (log: $state/link.log)"; }
+  echo "$kw $kh" > "$state/kwin"   # vnc size keeps to it: a container started before VNC_MAX has a smaller one
   in_box start "$kw" "$kh" || die "the session didn't start (logs in the container: /tmp/kwin.log, /tmp/hyprland.log)"
   echo "Sandbox $NAME up: $SHOT_MODE at scale $SHOT_SCALE, repo $repo (read-only)"
 }
@@ -193,8 +211,26 @@ shot() {
   echo "$state/shots/$name.png"
 }
 
+# The display at a viewer's size (try-sandbox follows its window): W x H pixels at the scale of the screen it's on, so the
+# desktop fills the window with the UI at the size it has there. Hyprland wants whole logical pixels, so the size rounds
+# down to some, and to what fits in KWin's virtual screen (with its 100 px of title bar).
+vnc_size() {
+  [[ ${1:-} =~ ^([0-9]+)x([0-9]+)$ ]] || die "a size is WIDTHxHEIGHT in pixels (got: ${1:-})"
+  local w=${BASH_REMATCH[1]} h=${BASH_REMATCH[2]} s=${2:-1} kw kh mode
+  [[ $s =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "a scale is a number (got: $s)"
+  read -r kw kh < "$state/kwin" 2>/dev/null || { kw=${SHOT_MODE%x*}; kh=$(( ${SHOT_MODE#*x} + 100 )); }
+  mode=$(awk -v w="$w" -v h="$h" -v s="$s" -v mw="$kw" -v mh="$((kh - 100))" '
+    function fit(p, max,   l) { if (p > max) p = max; l = int(p / s)
+      while (l > 1 && (l * s - int(l * s + 0.5))^2 > 1e-6) l--; return int(l * s + 0.5) }
+    BEGIN { if (s < 0.5) s = 1; w = fit(w, mw); h = fit(h, mh); if (w < 640 || h < 400) exit 1; print w "x" h }') \
+    || die "too small a display: $1 at scale $s"
+  set_mode "$mode" "$s"
+  echo "$mode at scale $s"
+}
+
 vnc() {
   running || die "not up: nightdrive sandbox up"
+  [[ ${1:-} == size ]] && { vnc_size "${@:2}"; return; }
   if [[ ${1:-} == stop ]]; then
     in_box vnc stop; set_mode "$SHOT_MODE" "$SHOT_SCALE"
     echo "VNC stopped, display back at $SHOT_MODE (scale $SHOT_SCALE)"; return
@@ -203,13 +239,21 @@ vnc() {
   [[ -n $addr ]] || die "VNC is published only on the tailnet address, and there was none when the sandbox started
 (tailscale ip -4). Bring Tailscale up, then nightdrive sandbox up again."
   set_mode "$VNC_MODE" "$VNC_SCALE"
+  # The TLS pair goes in through stdin: a running container has no mount for it, and inside compares it with its copy
+  if vnc_tls "${addr%:*}"; then
+    podman exec -i "$NAME" sh -c 'umask 077; mkdir -p ~/.config/wayvnc; cat > ~/.config/wayvnc/tls_key.new' < "$TLS_DIR/key.pem"
+    podman exec -i "$NAME" sh -c 'umask 077; cat > ~/.config/wayvnc/tls_cert.new' < "$TLS_DIR/cert.pem"
+  else
+    echo "(no TLS certificate: openssl failed in $TLS_DIR; RSA-AES only)" >&2
+  fi
   local auth; auth=$(in_box vnc start) || die "wayvnc didn't start (log in the container: /tmp/wayvnc.log)"
   local zone; zone=$(firewall-cmd --get-zone-of-interface=tailscale0 2>/dev/null)
   echo "VNC: $addr ($VNC_MODE), user nd, ${auth:-password: see ~/.config/wayvnc/config in the container}. Stop: nightdrive sandbox vnc stop"
-  echo "The password needs a viewer with RSA-AES (TigerVNC 1.13 or later)."
+  echo "The password needs a viewer with RSA-AES or TLS (TigerVNC 1.13 or later)."
+  [[ -s $TLS_DIR/cert.pem ]] && echo "TLS certificate: $TLS_DIR/cert.pem (TigerVNC: -SecurityTypes=X509Plain -X509CA=it, no question)"
   echo "If a viewer can't connect, the host's firewall must let $port/tcp in from the tailnet, e.g. (firewalld):"
   echo "  sudo firewall-cmd --permanent --zone=${zone:-<the zone of tailscale0>} --add-port=$port/tcp && sudo firewall-cmd --reload"
-  echo "The size is fixed: a viewer's \"SetDesktopSize failed\" is harmless (TigerVNC: turn off \"Resize remote session\")."
+  echo "A viewer can't resize it (TigerVNC: turn off \"Resize remote session\"): nightdrive sandbox vnc size WxH [SCALE] does."
 }
 
 case ${1:-} in
@@ -226,7 +270,7 @@ case ${1:-} in
        case ${2:-} in show|call|prop|"") in_box exec qs ipc "${@:2}" ;; *) in_box exec qs ipc call "${@:2}" ;; esac ;;
   exec) need_up; in_box exec "${@:2}" ;;
   shell) need_up; exec podman exec -it "$NAME" "$inside" exec bash ;;
-  vnc) vnc "${2:-}" ;;
+  vnc) vnc "${@:2}" ;;
   list) exec "$here/list" "${2:-}" ;;
   prune) exec "$here/list" --prune "$(inputs)" ;;
   ""|help|-h|--help) usage ;;

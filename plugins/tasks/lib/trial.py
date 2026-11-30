@@ -8,11 +8,14 @@ What there is to try comes from the paths the branch changes (committed or not):
 - commands and scripts (bin/, a plugin's lib/ or bin/, anything else): a terminal in the worktree whose PATH has
   the worktree's bin/ (and the changed plugins' bin/) first, so `nightdrive …` or `tasks …` there is the branch's.
 - the shell itself (top bar, launcher, Hyprland, the apps' kit): the worktree's own sandbox (#3914), in a terminal
-  that brings it up and opens TigerVNC at its VNC (try-sandbox). Only a repo with Nightdrive's sandbox has it.
+  that brings it up and opens TigerVNC at its VNC (try-sandbox), with what the change is in open there (sandbox_view:
+  a menu, a launcher level; `sandbox:menu:NAME`, `sandbox:level:NAME`, `sandbox:launcher` or `sandbox:desktop` picks it
+  by hand). Only a repo with Nightdrive's sandbox has it.
 """
 
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -70,6 +73,48 @@ def targets(wt, n):
     return out
 
 
+def first_level(path):
+    """The first of a <Name>Levels.qml's levels (its page), or ''"""
+    try:
+        m = re.search(r'levels\s*:\s*\[\s*"([^"]+)"', Path(path).read_text(encoding="utf-8"))
+    except OSError:
+        return ""
+    return m.group(1) if m else ""
+
+
+def sandbox_view(wt, paths):
+    """What Try opens in the sandbox (#4010), as `qs ipc call` arguments: the menu a change is in (a <Name>Menu.qml in
+    config/quickshell or a plugin), else its launcher level (<Name>Levels.qml: its first page), else the launcher (a
+    Launcher*.qml); [] leaves the desktop as it is (the top bar, Hyprland). The first in the paths' order wins."""
+    def own(p):     # the shell's own QML or a plugin's top level, where menus and levels live
+        d = p.split("/")
+        return (p.startswith("config/quickshell/") and len(d) == 3) or (d[0] == "plugins" and len(d) == 3)
+    qml = [p for p in paths if own(p) and p.endswith(".qml")]
+    for p in qml:
+        name = Path(p).name[:-len("Menu.qml")]
+        if p.endswith("Menu.qml") and name:
+            return ["menu", "toggle", name[0].lower() + name[1:]]
+    for p in qml:
+        level = p.endswith("Levels.qml") and first_level(Path(wt) / p)
+        if level:
+            return ["launcher", "openLevel", level]
+    if any(Path(p).name.startswith("Launcher") for p in qml):
+        return ["launcher", "toggle"]
+    return []
+
+
+def picked_view(how):
+    """`sandbox:…` by hand: menu:NAME, level:NAME, launcher or desktop"""
+    kind, _, name = how.partition(":")
+    if kind == "menu" and name:
+        return ["menu", "toggle", name]
+    if kind == "level" and name:
+        return ["launcher", "openLevel", name]
+    if how in ("launcher", "desktop"):
+        return ["launcher", "toggle"] if how == "launcher" else []
+    raise ValueError(f"Nothing to open in the sandbox as {how!r}: menu:NAME, level:NAME, launcher or desktop.")
+
+
 def env_for(wt, n, paths=()):
     """The environment of what Try opens: the worktree's commands first, and its number"""
     plugins = sorted({p.split("/")[1] for p in paths if p.startswith("plugins/") and p.count("/") > 1})
@@ -112,12 +157,15 @@ def open_target(wt, n, target=""):
         if len(ready) != 1:
             raise ValueError(f"#{n} has more than one thing to try: " + ", ".join(t["id"] for t in every) + ".")
         target = ready[0]["id"]
+    target, _, how = target.partition(":") if target.startswith("sandbox:") else (target, "", "")
+    view = picked_view(how) if how else None
     t = next((t for t in every if t["id"] == target), None)
     if not t:
         raise ValueError(f"Nothing to try as {target!r}: " + ", ".join(x["id"] for x in every) + ".")
     if not t["ready"]:
         raise ValueError(f"{wt} has no Nightdrive sandbox (config/sandbox, bin/nightdrive) to try the shell in.")
-    env = env_for(wt, n, changed(wt, n))
+    paths = changed(wt, n)
+    env = env_for(wt, n, paths)
     if t["kind"] == "app":
         app = Path(wt) / "plugins" / t["id"].split(":", 1)[1] / "app"
         pid = pid_of(app)
@@ -132,7 +180,7 @@ def open_target(wt, n, target=""):
         return dict(t, opened=True)
     argv = [str(TERMINAL), "--dir", str(wt)]
     if t["kind"] == "sandbox":    # the terminal stays open: it has the VNC password
-        argv += ["--hold", "--", str(SANDBOX), str(wt)]
+        argv += ["--hold", "--", str(SANDBOX), str(wt)] + (sandbox_view(wt, paths) if view is None else view)
     subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     return dict(t, opened=True)

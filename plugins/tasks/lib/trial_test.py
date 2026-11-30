@@ -17,6 +17,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # python3 -I leaves the script's folder out
 
+import trial  # noqa: E402
 import worktree_test  # noqa: E402
 
 FAKE = """#!{python}
@@ -118,7 +119,16 @@ class Trial(unittest.TestCase):
         self.assertEqual((out["id"], out["opened"]), ("sandbox", True))
         a = self.opened(1)[0]["argv"]
         self.assertEqual(a[:4], ["--dir", str(self.wt), "--hold", "--"])
-        self.assertEqual((Path(a[4]).name, a[5]), ("try-sandbox", str(self.wt)))
+        self.assertEqual((Path(a[4]).name, a[5], a[6:]), ("try-sandbox", str(self.wt), []))   # the bar: nothing to open
+        # A menu changed: it opens in the sandbox; picked by hand, what was asked
+        (self.wt / "config/quickshell").mkdir(parents=True)
+        self.write(self.wt / "config/quickshell/WifiMenu.qml", "Item {}\n")
+        self.tasks("try", "--json", "1", "sandbox")
+        self.assertEqual(self.opened(2)[1]["argv"][6:], ["menu", "toggle", "wifi"])
+        self.tasks("try", "--json", "1", "sandbox:level:settings")
+        self.assertEqual(self.opened(3)[2]["argv"][6:], ["launcher", "openLevel", "settings"])
+        self.assertIn("Nothing to open", self.tasks("try", "1", "sandbox:nope", ok=False).stderr)
+        (self.wt / "config/quickshell/WifiMenu.qml").unlink()
         # Done and landed: the worktree goes, its sandbox first
         self.commit(self.wt, "Bar (#1)")
         self.tasks("land", "1")
@@ -126,6 +136,20 @@ class Trial(unittest.TestCase):
         self.tasks("done", "1")
         self.assertFalse(self.wt.exists())
         self.assertIn("sandbox down", (self.home / "nightdrive.log").read_text())
+
+    def test_sandbox_view(self):
+        # What the change is in, opened in the sandbox (#4010): a menu first, then a level's first page, then the launcher
+        wt = Path(self.home) / "wt"
+        (wt / "plugins/calendar").mkdir(parents=True)
+        self.write(wt / "plugins/calendar/CalendarLevels.qml", 'Item { readonly property var levels: ["calendar", "event"] }\n')
+        v = trial.sandbox_view
+        self.assertEqual(v(wt, ["config/hypr/bindings.lua", "config/quickshell/LauncherRow.qml"]), ["launcher", "toggle"])
+        self.assertEqual(v(wt, ["plugins/calendar/CalendarLevels.qml", "config/quickshell/LauncherRow.qml"]),
+                         ["launcher", "openLevel", "calendar"])
+        self.assertEqual(v(wt, ["plugins/calendar/CalendarLevels.qml", "plugins/ferry/FerryMenu.qml"]),
+                         ["menu", "toggle", "ferry"])
+        self.assertEqual(v(wt, ["config/quickshell/kit/AppMenu.qml", "config/topbar/modules.jsonc"]), [])
+        self.assertEqual(trial.picked_view("desktop"), [])
 
     def test_no_worktree_nothing_to_try(self):
         self.tasks("folder", "--json", "--worktree", "off", "Nightdrive")

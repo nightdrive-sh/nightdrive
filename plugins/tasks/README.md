@@ -67,8 +67,11 @@ in the same menu has runs work in the folder itself (`tasks folder LIST --worktr
 **Try** on the task's page tries the change before it lands, on your real data: an app it changes opens a second window
 from the worktree beside yours (the open one comes forward the next time), other changes a terminal in the
 worktree, whose `nightdrive` and plugin commands are the branch's, and a change to the shell itself (top bar, launcher,
-Hyprland) the worktree's own [sandbox](../../docs/sandbox.md), watched and clicked in TigerVNC, signed in (`sudo dnf
-install tigervnc`; Remmina can't open it; Yes to a new sandbox's key); it goes down with the worktree (`tasks try ID [app:NAME|terminal|sandbox]`, `--list`).
+Hyprland) the worktree's own [sandbox](../../docs/sandbox.md), watched and clicked in TigerVNC (`sudo dnf install
+tigervnc`; Remmina can't open it), signed in and with no question about its key; its desktop fills the viewer's window
+at your screen's scale, with the menu or launcher level the change is in open, and it goes down with the worktree
+(`tasks try ID [app:NAME|terminal|sandbox]`, `--list`; `sandbox:menu:NAME`, `sandbox:level:NAME`, `sandbox:launcher`,
+`sandbox:desktop` pick what opens).
 
 Claude's sessions hand work on the same way: `tasks_run` starts one on a task (a first message, plan mode, effort,
 model, another folder such as a worktree, a Claude account; Opus at medium unless given, kept for the turns after; `terminal` opens it in
