@@ -45,14 +45,14 @@ Rectangle {
         elide: Text.ElideMiddle
         textFormat: Text.PlainText
         text: row.name
-        font.family: row.c.font; font.pixelSize: 13; color: row.c.text
+        font.family: row.c.font; font.pixelSize: Theme.size.body; color: row.c.text
     }
     Text {
         id: time
         anchors.right: copyButton.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
         visible: row.length > 0
         text: row.loaded ? row.clock(row.position) + " / " + row.clock(row.length) : row.clock(row.length)
-        font.family: row.c.font; font.pixelSize: 11
+        font.family: row.c.font; font.pixelSize: Theme.size.caption
         font.features: { "tnum": 1 }
         color: row.loaded ? row.c.dim : row.c.faint
     }

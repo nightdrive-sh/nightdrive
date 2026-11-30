@@ -67,7 +67,7 @@ Flow {
                     wrapMode: Text.WrapAnywhere
                     textFormat: Text.PlainText
                     text: button.run ? "Run: " + button.modelData.line : ""
-                    font.family: "monospace"; font.pixelSize: 11
+                    font.family: root.c.mono; font.pixelSize: Theme.size.caption
                     color: root.c.text
                 }
             }

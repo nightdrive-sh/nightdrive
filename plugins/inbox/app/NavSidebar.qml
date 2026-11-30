@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import QtQuick.Layouts
 import qs.kit
 
@@ -102,7 +103,7 @@ AppSidebar {
         Layout.fillWidth: true
         Layout.leftMargin: 28; Layout.topMargin: 14; Layout.bottomMargin: 4
         textFormat: Text.PlainText
-        font.family: root.c.font; font.pixelSize: 11; font.weight: Font.Medium
+        font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.medium
         color: root.c.faint
     }
 }

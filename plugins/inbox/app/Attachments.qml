@@ -58,7 +58,7 @@ Column {
                         anchors.centerIn: parent
                         textFormat: Text.PlainText
                         text: "Can't show " + modelData.name
-                        font.family: root.c.font; font.pixelSize: 12; color: root.c.faint
+                        font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.c.faint
                     }
                     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: root.view(index) }
@@ -68,7 +68,7 @@ Column {
                     elide: Text.ElideMiddle
                     textFormat: Text.PlainText
                     text: modelData.name
-                    font.family: root.c.font; font.pixelSize: 11; color: root.c.faint
+                    font.family: root.c.font; font.pixelSize: Theme.size.caption; color: root.c.faint
                 }
             }
         }
@@ -109,13 +109,13 @@ Column {
                     elide: Text.ElideMiddle
                     textFormat: Text.PlainText
                     text: fileRow.modelData.name
-                    font.family: root.c.font; font.pixelSize: 13; color: root.c.text
+                    font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.text
                 }
                 Text {
                     id: sizeText
                     anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
                     text: root.size(fileRow.modelData.size || 0)
-                    font.family: root.c.font; font.pixelSize: 11; color: root.c.faint
+                    font.family: root.c.font; font.pixelSize: Theme.size.caption; color: root.c.faint
                 }
             }
         }

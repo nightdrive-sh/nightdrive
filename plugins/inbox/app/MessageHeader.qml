@@ -22,7 +22,7 @@ Column {
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         text: root.message ? root.message.title : ""
-        font.family: root.c.font; font.pixelSize: 22; font.weight: Font.Medium; font.letterSpacing: -0.2
+        font.family: root.c.font; font.pixelSize: 22; font.weight: Theme.weight.medium; font.letterSpacing: -0.2
         lineHeight: 1.1
         color: root.c.title
     }
@@ -36,7 +36,7 @@ Column {
             elide: Text.ElideRight
             textFormat: Text.PlainText
             text: (root.sender.kind === "other" ? root.sender.short : root.sender.label) || ""
-            font.family: root.c.font; font.pixelSize: 12
+            font.family: root.c.font; font.pixelSize: Theme.size.small
             font.underline: fromHover.hovered
             color: root.sender.kind === "other" ? root.c.danger : root.c.dim
             HoverHandler { id: fromHover; cursorShape: Qt.PointingHandCursor }
@@ -47,7 +47,7 @@ Column {
             text: !root.message ? "" : Regional.format(new Date(root.message.updated || root.message.at), "medium")
                 + "  " + Regional.format(new Date(root.message.updated || root.message.at), "time")
                 + (root.message.updated && root.message.updated !== root.message.at ? "  (added to)" : "")
-            font.family: root.c.font; font.pixelSize: 12; color: root.c.faint
+            font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.c.faint
         }
     }
     Text {
@@ -56,7 +56,7 @@ Column {
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
         text: "Not from a Claude session or an app: look at what its buttons do before you press them."
-        font.family: root.c.font; font.pixelSize: 11; color: root.c.danger
+        font.family: root.c.font; font.pixelSize: Theme.size.caption; color: root.c.danger
     }
     Row {
         visible: !!root.message

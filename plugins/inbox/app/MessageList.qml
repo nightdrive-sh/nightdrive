@@ -42,7 +42,7 @@ AppSidebar {
         Layout.preferredHeight: root.searchHeight        // held to the line's height, as Mail's
         Layout.bottomMargin: root.navShown ? root.firstRow - 16 - root.searchHeight : 10
         c: root.c
-        pixelSize: 13
+        pixelSize: Theme.size.body
         placeholder: "Search " + root.store.scopeName.toLowerCase()
         onEdited: searchDelay.restart()
         onReturnPressed: { root.store.setSearch(text); root.searchDone(false) }
@@ -98,8 +98,8 @@ AppSidebar {
                         anchors.left: parent.left; anchors.right: dateText.left; anchors.rightMargin: 8
                         elide: Text.ElideRight
                         text: row.modelData.title
-                        font.family: root.c.font; font.pixelSize: 13
-                        font.weight: row.unread ? Font.Medium : Font.Normal
+                        font.family: root.c.font; font.pixelSize: Theme.size.text
+                        font.weight: row.unread ? Theme.weight.demibold : Theme.weight.normal
                         color: row.selected || row.unread ? root.c.title : root.c.dim
                     }
                     // Unread: a dot in the row's left padding, as Mail's
@@ -113,7 +113,7 @@ AppSidebar {
                         id: dateText
                         anchors.right: parent.right; anchors.baseline: titleText.baseline
                         text: root.when(row.modelData.updated || row.modelData.at)
-                        font.family: root.c.font; font.pixelSize: 11
+                        font.family: root.c.font; font.pixelSize: Theme.size.small
                         color: row.unread ? root.c.title : root.c.faint
                     }
                 }
@@ -125,7 +125,7 @@ AppSidebar {
                         anchors.left: parent.left; anchors.right: extras.left; anchors.rightMargin: 8
                         elide: Text.ElideRight
                         text: row.modelData.sender.short
-                        font.family: root.c.font; font.pixelSize: 12; color: root.c.faint
+                        font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.faint
                     }
                     // Files and buttons it has, as glyphs: what is in it before it is opened
                     Row {
@@ -158,7 +158,7 @@ AppSidebar {
                 : root.store.view === "archive" ? "Nothing archived yet."
                 : root.store.view === "unread" ? "Nothing unread."
                 : "Nothing here yet."
-            font.family: root.c.font; font.pixelSize: 12; color: root.store.error ? root.c.danger : root.c.faint
+            font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.store.error ? root.c.danger : root.c.faint
         }
     }
 }

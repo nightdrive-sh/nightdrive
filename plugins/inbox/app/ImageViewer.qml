@@ -50,6 +50,6 @@ Rectangle {
         textFormat: Text.PlainText
         text: !root.current ? "" : root.current.name
             + (root.images.length > 1 ? "   " + (root.index + 1) + " / " + root.images.length + "   ← →" : "") + "   Esc"
-        font.family: root.c.font; font.pixelSize: 12; color: root.c.dim
+        font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.c.dim
     }
 }
