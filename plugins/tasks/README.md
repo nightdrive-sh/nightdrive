@@ -24,8 +24,8 @@ task's session, a line before it saying who wrote. Access asks the first time pe
 | Keys | |
 | --- | --- |
 | `?` | Tasks' keys (they are Files') |
-| `j` `k` or ↑ ↓ | Move in the list; ⏎ opens a task, Esc goes back |
-| ⏎ on a task's page | Do task (Continue once it has a session) |
+| `j` `k` or ↑ ↓ | Move in the list; ⏎ opens a task, Esc goes back; ← or `h` in the list goes to the sidebar |
+| ⏎ on a task's page, `⇧⏎` in the list | Do task (Continue once it has a session) |
 | `p` | Create plan |
 | `n` or `a` | New task, in the project on show (also `tasks new [LIST]`) |
 | `x` | Done |
