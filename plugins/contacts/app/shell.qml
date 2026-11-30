@@ -328,7 +328,7 @@ ShellRoot {
                             Layout.fillWidth: true
                             Layout.preferredHeight: win.headerHeight
                             c: win.look
-                            pixelSize: 13
+                            pixelSize: Theme.size.body
                             placeholder: "Search names, numbers, addresses"
                             onEdited: win.filter(win.contact ? win.contact.id : "")
                             onEscapePressed: { text = ""; win.filter(win.contact ? win.contact.id : ""); list.forceActiveFocus() }
@@ -398,13 +398,13 @@ ShellRoot {
                                 required property string section
                                 textFormat: Text.PlainText
                                 leftPadding: 16; topPadding: 10; bottomPadding: 4
-                                text: section; color: c.faint; font.family: c.font; font.pixelSize: 11; font.weight: Font.Medium
+                                text: section; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.medium
                             }
                             delegate: AppRow {
                                 id: row
                                 required property var modelData
                                 required property int index
-                                implicitHeight: 48
+                                implicitHeight: 52
                                 c: win.look
                                 selected: index === win.current
                                 active: list.activeFocus && win.panes.at === "list"     // the kit's frame while the keys are here
@@ -423,14 +423,14 @@ ShellRoot {
                                         textFormat: Text.PlainText
                                         width: parent.width; elide: Text.ElideRight
                                         text: row.modelData.name
-                                        font.family: c.font; font.pixelSize: 13; color: c.title
+                                        font.family: c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium; color: c.title
                                     }
                                     Text {
                                         textFormat: Text.PlainText
                                         visible: text !== ""
                                         width: parent.width; elide: Text.ElideRight
                                         text: row.modelData.org
-                                        font.family: c.font; font.pixelSize: 11; color: c.faint
+                                        font.family: c.font; font.pixelSize: Theme.size.body; color: c.dim
                                     }
                                 }
                             }
@@ -438,7 +438,7 @@ ShellRoot {
                                 visible: win.loaded && win.shown.length === 0 && !win.needsAccount
                                 anchors.centerIn: parent
                                 text: searchField.text ? "No one found" : "No contacts here"
-                                color: c.faint; font.family: c.font; font.pixelSize: 12
+                                color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
                             }
                         }
                     }
@@ -478,9 +478,9 @@ ShellRoot {
                 if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) win.startSetup()
                 e.accepted = true
             }
-            Text { text: "Set up your contacts"; color: c.title; font.family: c.font; font.pixelSize: 15; font.weight: Font.Medium }
+            Text { text: "Set up your contacts"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
             Text {
-                width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.text; font.family: c.font; font.pixelSize: 12
+                width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.text; font.family: c.font; font.pixelSize: Theme.size.small
                 text: win.setupStarted
                     ? "Claude opens in a terminal and goes through it with you. When it's done, your contacts show here."
                     : "Contacts keeps your iCloud or Google contacts on this computer, fetched from the account. Claude can set it up with you in a terminal, a step at a time. Your password goes only into the login keyring, never to Claude."
@@ -491,7 +491,7 @@ ShellRoot {
                 onClicked: win.startSetup()
             }
             Text {
-                width: parent.width; wrapMode: Text.Wrap; color: c.faint; font.family: c.font; font.pixelSize: 11
+                width: parent.width; wrapMode: Text.Wrap; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
                 text: "To do it yourself: Launcher › System › Set up Nightdrive shows the steps one at a time."
             }
         }

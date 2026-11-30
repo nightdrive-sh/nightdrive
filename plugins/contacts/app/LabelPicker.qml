@@ -54,7 +54,7 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             elide: Text.ElideRight
             text: root.label || "label"
-            color: root.label ? root.c.dim : root.c.faint; font.family: root.c.font; font.pixelSize: 12
+            color: root.label ? root.c.dim : root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
         }
         Text {
             id: chevron
@@ -69,7 +69,7 @@ FocusScope {
         visible: root.typing
         anchors.left: parent.left; anchors.leftMargin: 8; anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        color: root.c.text; font.family: root.c.font; font.pixelSize: 12
+        color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
         selectionColor: root.c.sel; clip: true
         onTextEdited: root.target.label = root.label = text
         onActiveFocusChanged: if (!activeFocus) root.typing = false
@@ -104,7 +104,7 @@ FocusScope {
                         textFormat: Text.PlainText
                         x: 8; anchors.verticalCenter: parent.verticalCenter
                         text: parent.modelData
-                        color: parent.index === root.pick ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: 12
+                        color: parent.index === root.pick ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
                     }
                 }
             }

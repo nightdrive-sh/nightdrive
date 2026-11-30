@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // One line of the editor to type in: a quiet line under it, the placeholder in it while it's empty. It edits target[key]
@@ -10,7 +11,7 @@ FocusScope {
     property string key: ""
     property string placeholder: ""
     property bool multiline: false      // the note: Return starts a new line
-    property int pixelSize: 13
+    property int pixelSize: Theme.size.body
     readonly property alias input: loaderItem.item
     signal returnPressed()
     implicitHeight: (loaderItem.item ? loaderItem.item.implicitHeight : 18) + 14

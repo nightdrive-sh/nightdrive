@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // A question before what can't be undone (deleting a contact, leaving the editor without saving): Return does it, Esc
@@ -32,12 +33,12 @@ AppPanel {
         else if (e.key === Qt.Key_Escape) answer(false)
         e.accepted = true
     }
-    Text { textFormat: Text.PlainText; text: root.title; color: c.title; font.family: c.font; font.pixelSize: 15; font.weight: Font.Medium }
+    Text { textFormat: Text.PlainText; text: root.title; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
     Text {
         textFormat: Text.PlainText
         visible: root.text !== ""
         width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2
-        text: root.text; color: c.dim; font.family: c.font; font.pixelSize: 12
+        text: root.text; color: c.dim; font.family: c.font; font.pixelSize: Theme.size.small
     }
     // As Garage's questions: the yes first, filled, each with its key
     Row {

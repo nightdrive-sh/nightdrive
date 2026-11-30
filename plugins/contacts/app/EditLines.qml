@@ -110,7 +110,7 @@ ColumnLayout {
             x: 8; anchors.verticalCenter: parent.verticalCenter
             spacing: 8
             Text { text: Icons.g("plus"); font.family: Icons.family; font.pixelSize: 12; color: root.c.primary; anchors.verticalCenter: parent.verticalCenter }
-            Text { text: root.addText; color: root.c.dim; font.family: root.c.font; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: root.addText; color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small; anchors.verticalCenter: parent.verticalCenter }
         }
     }
 }
