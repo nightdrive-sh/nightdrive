@@ -78,7 +78,9 @@ Item {
         anchors.fill: parent
         z: 1000
         // A click outside closes it, and goes no further
-        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: root.close() }
+        // (on the click, not the press, so the release doesn't reach the row under it either: AppMenu's, #3934)
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: root.close() }
+        PressGuard {}       // nor a click on its parts
         // The month's keys (the grid holds none: AppMonthGrid shows the cursor's day framed)
         Item {
             id: keys

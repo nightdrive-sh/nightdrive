@@ -82,6 +82,8 @@ Rectangle {
     }
     Connections { target: root.Window.window; function onActiveFocusItemChanged() { Qt.callLater(root.showFocus) } }
 
+    // Even with behind set: a press that reached a handler in the card went on to the handlers under the panel (#3934)
+    PressGuard {}
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true

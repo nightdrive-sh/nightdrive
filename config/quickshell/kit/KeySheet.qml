@@ -68,10 +68,12 @@ Rectangle {
         // A click outside the keys closes them; one on them keeps them
         Item {
             width: flick.width; height: flick.contentHeight
-            TapHandler { onTapped: root.shown = false }
+            // The click that closes it isn't also one on the window under it (#3934)
+            MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: root.shown = false }
+            PressGuard {}
             Rectangle {
                 id: card
-                TapHandler {}
+                MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }     // a click on the keys keeps them
                 x: (parent.width - width) / 2
                 y: Math.max(16, (parent.height - height) / 2)
                 width: grid.implicitWidth + 2 * root.pad

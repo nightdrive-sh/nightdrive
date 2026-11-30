@@ -95,8 +95,10 @@ Item {
         visible: root.shown
         anchors.fill: parent
         z: 1000
-        // A click outside closes it, and goes no further: the row under it isn't picked as well
-        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: root.close() }
+        // A click outside closes it, and goes no further: the row under it isn't picked as well (PressGuard, #3934: closed
+        // on the press, the release still reached the row; and a click on a row of the menu reached the row under it)
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: root.close() }
+        PressGuard {}
 
         // It floats over rows of the same colour with no scrim: a shadow under it keeps it apart, as a menu on a Mac (it
         // had a 2 px edge in the theme's colour, which drew the eye more than the rows did, #3875)
