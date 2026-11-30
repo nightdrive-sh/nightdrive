@@ -96,6 +96,10 @@ Item {
                 items.push({ text: "Land without asking", act: auto ? "land-ask" : "land-auto", glyph: "git-merge",
                              checked: auto, note: auto ? "A run lands by itself once its tests pass"
                                                        : "A run asks you before it lands" })
+                // The word of the run's Land option (#3991): the project's own, else made from its branch
+                if (!auto)
+                    items.push({ text: "Land option's word…", act: "land-word", glyph: "type",
+                                 detail: d.land_word || root.defaultWord(d.base) })
             }
             // The account its new sessions start on, with more than one (synced by the Hub, as its icon)
             accounts = d && d.accounts ? d.accounts : []
@@ -150,6 +154,26 @@ Item {
             Qt.callLater(() => root.openMcp(l, at))
         })
     }
+    // As landing.default_word makes it: the run asks with this when the project has no word of its own
+    function defaultWord(base) {
+        return !base ? "Land" : base === "dev" ? "Vie deviin" : "Vie " + base + "-haaraan"
+    }
+    function askWord(l) {
+        cli.run(["folder", "--json", l.id], d => {
+            if (!d) return
+            // ask.ask, not open(): an empty answer is one here, the word made from the branch again
+            ask.okLabel = "Save"
+            ask.ask("The Land option's word in " + l.name, d.land_word || "", text => root.setWord(l, text), -1,
+                    "What a run's last question offers for landing in " + (d.base || "its branch") + ". Empty: "
+                    + root.defaultWord(d.base) + ", made from the branch.")
+        })
+    }
+    function setWord(l, text) {
+        cli.run(["folder", "--json", "--land-word", text, l.id], (d, err) => {
+            if (!d) { toast.show(err, { danger: true }); return }
+            toast.show(l.name + "'s runs offer “" + (d.land_word || root.defaultWord(d.base)) + "”")
+        })
+    }
     function setLand(l, auto) {
         cli.run(["folder", "--json", "--land", auto ? "auto" : "ask", l.id], (d, err) => {
             if (err) { toast.show(err, { danger: true }); return }
@@ -172,6 +196,7 @@ Item {
             else if (item.act === "folder") root.askFolder(l.id, l.name, null)
             else if (item.act === "worktree-on" || item.act === "worktree-off") root.setWorktree(l, item.act === "worktree-on")
             else if (item.act === "land-auto" || item.act === "land-ask") root.setLand(l, item.act === "land-auto")
+            else if (item.act === "land-word") Qt.callLater(() => root.askWord(l))
             else if (item.act === "mcp") Qt.callLater(() => root.openMcp(l, 0))
             else if (item.act === "account")
                 Qt.callLater(() => accountMenu.open(root.menuAnchor, root.accounts.map(n => ({ text: n, act: n, glyph: n === root.account ? "check" : "bot" }))

@@ -8,6 +8,11 @@ its thread, Try or Land (AskUserQuestion), or, where the project's Land is auto,
 checks pass and says so. Another task's branch, or a session that isn't a task's run, still asks on the card.
 
     land.json (~/.config/nightdrive/tasks): {list id: "auto"}, this computer's like the folders; ask when not there
+    land-word.json (the same folder): {list id: word}, the Land option's own word (#3991); else one made from the
+    checkout's branch: "Vie main-haaraan" ("Vie deviin" for dev), "Land in main" in English
+
+Jari 30.11. (#3991): only Nightdrive lands in dev; a project on main asked "Vie deviin" all the same. So the run's first
+prompt names its branch and the option's word, and a project can have a word of its own ("Julkaise").
     landed.json (~/.local/state/nightdrive/tasks): {number: [{checkout, base, before, head, commits, unlanded}]}
 
 Unland reverts a task's landings in its checkout's branch, newest first, one commit each, never pushed. The revert is
@@ -27,6 +32,7 @@ import worktree
 
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "nightdrive/tasks"
 MODES = CONFIG / "land.json"
+WORDS = CONFIG / "land-word.json"
 LANDED = store.STATE / "landed.json"
 ASK, AUTO = "ask", "auto"
 
@@ -53,6 +59,45 @@ def set_mode(lst, value):
     else:
         every.pop(lst["id"], None)
     store.write(MODES, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
+
+
+# The Land option's word (#3991)
+
+def words():
+    try:
+        return json.loads(WORDS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def own_word(lst):
+    """The project's own word for the Land option, "" when it has none"""
+    return str(words().get(lst["id"], "")).strip()
+
+
+def set_word(lst, text):
+    """text "" goes back to the word made from the branch"""
+    text = " ".join(text.split())
+    if len(text) > 40:
+        raise ValueError("The Land option's word is a few words at most (40 characters).")
+    every = words()
+    if text:
+        every[lst["id"]] = text
+    else:
+        every.pop(lst["id"], None)
+    store.write(WORDS, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
+
+
+def default_word(base, lang="fi"):
+    """The option's word made from the branch it lands in: dev's Finnish illative reads naturally, any other branch
+    gets the -haaraan form, which fits every name"""
+    if lang != "fi":
+        return f"Land in {base}"
+    return "Vie deviin" if base == "dev" else f"Vie {base}-haaraan"
+
+
+def word(lst, base, lang="fi"):
+    return (own_word(lst) if lst else "") or default_word(base, lang)
 
 
 # Whether tasks_land asks on the card (the MCP's asks_if)

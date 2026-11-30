@@ -53,7 +53,8 @@ becomes its attachment; a project manager's is kept in `~/.local/state/nightdriv
 In a project whose folder is a git repo, each task's run gets a worktree of its own, so runs don't share one tree and
 nothing reaches your checkout half done: `~/.local/share/nightdrive/worktrees/<repo>-N` on branch `task/N`, made from
 the branch your checkout has out (`dev` in Nightdrive). Claude commits there without asking; landing it is your yes,
-asked once in the run's thread: **Try** or **Land** (Claude's `tasks_land`, no card for a run's own task; another
+asked once in the run's thread: **Try** or **Land** (its option named for the branch, "Vie main-haaraan" / "Land in main";
+the ⋯ menu's **Land option's word…** gives the project one of its own, `tasks folder LIST --land-word TEXT`; Claude's `tasks_land`, no card for a run's own task; another
 task's branch asks on Nightdrive's card). The branch is rebased onto yours and your checkout fast-forwarded to it,
 never pushed. The rebase gives the commits new hashes: a task's note that names one (a release line added before it
 landed) gets its new hash. Landing shows no notification; `tasks unland ID`, or Claude's undo of the change, reverts it there (a commit per landing, on the card). On

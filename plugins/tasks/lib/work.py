@@ -274,7 +274,7 @@ files."""
 LAND = {
     landing.ASK: "Landing it in {base} is the user's yes, asked once: when the work is done and tested, ask with "
                  "AskUserQuestion, options Try (you run `tasks try {n}`, which opens the change beside the live one, "
-                 "then ask again) and Land.",
+                 "then ask again) and Land, which lands in {base}: that option reads \"{word}\"{english}.",
     landing.AUTO: "This project lands by itself: when the work is done and its tests and checks pass, land it in {base} "
                   "with tasks_land without asking, and say so in your reply.",
 }
@@ -352,7 +352,11 @@ def first(n, task, text, kind, where, lst=None):
         return said
     top = worktree.main_of(where)
     base = worktree.base(top)
-    land = LAND[landing.mode(lst) if lst else landing.ASK].format(base=base, n=n)
+    # The option's word is the project's (#3991): its own, else made from its branch, not Nightdrive's "Vie deviin"
+    own = landing.own_word(lst) if lst else ""
+    land = LAND[landing.mode(lst) if lst else landing.ASK].format(
+        base=base, n=n, word=own or landing.default_word(base),
+        english="" if own else f' when you ask in Finnish, "{landing.default_word(base, "en")}" in English')
     return said + WORKTREE.format(wt=where, branch=worktree.BRANCH.format(n=n), base=base, top=top, land=land, n=n)
 
 

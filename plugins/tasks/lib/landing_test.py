@@ -45,6 +45,26 @@ class Landing(worktree_test.Worktree):
         self.assertNotIn("AskUserQuestion", prompt)
         self.assertEqual(self.tasks("folder", "--json", "--land", "ask", "Nightdrive")["land"], "ask")
 
+    def test_the_land_option_is_the_projects_word(self):
+        # Made from the checkout's branch (dev here), else the project's own word (#3991)
+        _, call = self.started()
+        self.assertIn('that option reads "Vie deviin" when you ask in Finnish, "Land in dev" in English',
+                      call["argv"][-1])
+        out = self.tasks("folder", "--json", "--land-word", "  Julkaise ", "Nightdrive")
+        self.assertEqual((out["land_word"], out["base"]), ("Julkaise", "dev"))
+        self.tasks("add", "--list", "Nightdrive", "--", "Another")
+        log = self.fake_claude()
+        self.tasks("start", "--json", "2")
+        prompt = self.calls(log, 2)[1]["argv"][-1]
+        self.assertIn('that option reads "Julkaise".', prompt)
+        self.assertEqual(self.tasks("folder", "--json", "--land-word", "", "Nightdrive")["land_word"], "")
+
+    def test_the_default_word_follows_the_branch(self):
+        import landing
+        self.assertEqual(landing.default_word("main"), "Vie main-haaraan")
+        self.assertEqual(landing.default_word("dev"), "Vie deviin")
+        self.assertEqual(landing.default_word("main", "en"), "Land in main")
+
     def test_only_its_own_run_lands_without_the_card(self):
         self.env.pop("NIGHTDRIVE_TASK", None)
         self.assertEqual(self.tasks("land", "--asks", "1").strip(), "yes")

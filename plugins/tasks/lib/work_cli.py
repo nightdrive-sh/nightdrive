@@ -20,10 +20,11 @@ conversation, a project's folder, and the test import from the Dashboard.
                                              (--sessions: as the sessions bar's rows, runs_bar.py; --pms: {rows,
                                              pms}, with each task session's project manager, #3981)
     cli.py thread [--json] ID                its session's conversation
-    cli.py folder [--json] [--worktree on|off] [--land ask|auto] [--account NAME] [--connectors on|off] LIST [PATH]
+    cli.py folder [--json] [--worktree on|off] [--land ask|auto] [--land-word TEXT] [--account NAME] [--connectors on|off] LIST [PATH]
                                              where a project's sessions run on this computer (--clear: none), whether
                                              each task's run gets a worktree (#3905), whether a run asks before it
-                                             lands (#3921), the Claude account its new sessions run on ("": the
+                                             lands (#3921) and its Land option's word ("": made from the branch,
+                                             #3991), the Claude account its new sessions run on ("": the
                                              caller's, #3895), and whether they get the claude.ai connectors (#3960)
     cli.py mcp [--json] [--on NAME…] [--off NAME…] [--reset] [--put STATE] [--state] LIST
                                              the MCP servers its sessions get (#3966, mcp_servers.py): each with its
@@ -41,6 +42,7 @@ conversation, a project's folder, and the test import from the Dashboard.
 """
 
 import json
+import os
 from datetime import datetime
 
 import account
@@ -157,12 +159,15 @@ def cmd_folder(a):
         work.set_worktree(lst, a.worktree == "on")
     if a.land:
         landing.set_mode(lst, a.land)
+    if a.land_word is not None:
+        landing.set_word(lst, a.land_word)
     if a.account is not None:
         account.set_project(lst, a.account)
     if a.connectors:
         connectors.set_on(lst, a.connectors == "on")
     out = {"list": lst["name"], "folder": work.folder(lst), "worktree": work.worktree_on(lst),
-           "land": landing.mode(lst), "connectors": connectors.on(lst), **account.info(lst)}
+           "land": landing.mode(lst), "land_word": landing.own_word(lst), "base": base_of(work.folder(lst)),
+           "connectors": connectors.on(lst), **account.info(lst)}
     if a.json:
         return out
     if not out["folder"]:
@@ -171,6 +176,15 @@ def cmd_folder(a):
         ", landing by itself" if out["worktree"] and out["land"] == landing.AUTO else "") + (
         f", on the {out['account']} account" if out["account"] else "") + (
         ", with the claude.ai connectors" if out["connectors"] else "")
+
+
+def base_of(folder):
+    """The branch the project's checkout has out, "" when it isn't a git repo with one: the Land option's word is
+    made from it (#3991)"""
+    try:
+        return worktree.base(worktree.main_of(folder)) if folder and os.path.isdir(folder) else ""
+    except Exception:   # noqa: BLE001 - no repo, no branch: no word to show
+        return ""
 
 
 def cmd_mcp(a):
@@ -297,6 +311,7 @@ def add_commands(command):
     c.add_argument("--clear", action="store_true")
     c.add_argument("--worktree", choices=["on", "off"])
     c.add_argument("--land", choices=[landing.ASK, landing.AUTO])
+    c.add_argument("--land-word", help='the Land option\'s word ("" for the one made from the branch)')
     c.add_argument("--account")
     c.add_argument("--connectors", choices=["on", "off"])
     c.add_argument("list")
