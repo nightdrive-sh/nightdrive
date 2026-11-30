@@ -365,6 +365,7 @@ ShellRoot {
                 lines: talk.outbox.merged(win.openId, win.lines)
                 backTo: win.view.name || ""
                 look: win.openTask ? win.looks[win.openTask.list_id] || ({}) : ({})
+                toast: toast
                 starting: taskRuns.starting
                 onBack: win.openId = ""
                 onCopyNumber: taskEdits.copyNumber(win.openTask)

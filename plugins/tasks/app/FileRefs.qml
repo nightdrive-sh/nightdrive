@@ -6,7 +6,7 @@ import qs
 // after: /tmp/n3890/before-crop.png and after-crop.png") that couldn't be opened from Tasks. Pictures only, as a
 // thumbnail with its name; a click shows it big over the screen (ImagePreview: ← → through them, Esc). A bare name
 // right after a path ("…/before.png and after.png") is read in that path's folder. One that doesn't load (gone, or not
-// a file) isn't shown, so a path in a command or a code block costs nothing. Other files: attachments, later (#3893).
+// a file) isn't shown, so a path in a command or a code block costs nothing. A task's own files: Attachments (#3894).
 Flow {
     id: refs
     required property var c

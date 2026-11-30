@@ -68,6 +68,8 @@ Usage: tasks [command]
   trash ID       move a task to the trash
   restore UNDO   undo a change: UNDO is the id a change's --json gives
   show ID        a task whole: its note and the tasks inside it (ID: also its number, 42 or #42)
+  attach ID FILE...   copy files into the task, kept beside it (Claude's tasks_attach); attachments ID lists them,
+                 detach ID NAME... moves them to the trash
   start ID       Claude works on the task: a turn of its session inside Tasks (--plan: Create plan)
   do N           start as the task's Do task does, or open the task's page when it can't (no folder yet)
   say ID TEXT    to the task's session: the next turn (kept while one runs)
@@ -115,8 +117,8 @@ case ${1:-open} in
   do)         [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }
               change start "${2#\#}" >/dev/null 2>&1 || { open_ready; ipc open "${2#\#}"; } ;;
   search)     open_ready; shift; ipc search "$*" ;;
-  lists|list|when|show|thread|runs|asks|try) cli "$@" ;;
-  add|edit|done|undone|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|list-pin|start|say|run|message|ask|stop|permit|terminal|folder|import-dashboard|pm|land|worktrees) change "$@" ;;
+  lists|list|when|show|thread|runs|asks|try|attachments) cli "$@" ;;
+  add|edit|done|undone|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|list-pin|start|say|run|message|ask|stop|permit|terminal|folder|import-dashboard|pm|land|worktrees|attach|detach) change "$@" ;;
   due)        python3 "$APP_DIR/lib/due.py" check ;;
   enable)     enable ;;
   disable)    disable ;;

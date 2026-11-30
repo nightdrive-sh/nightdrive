@@ -165,18 +165,29 @@ def restore(sid):
         if "after" in f and (p.read_text(encoding="utf-8") if p.is_file() else None) != f["after"]:
             raise NotFound("The task has changed since, so the undo would lose that: nothing was changed. "
                            "Change it back by hand if need be.")
-    out = []
+    import attach    # here: attach.py imports this file
+    out, gone, made = [], [], []
     for f, p, trashed in paths:
         if f["before"] is None and p.name == "displayname":
-            # The list the change made, unless a task has gone in it since
-            if p.parent.is_dir() and not any(p.parent.glob("*.ics")):
-                shutil.rmtree(p.parent)
+            made.append(p)              # after the tasks: their attachments leave the list's folder first
         elif f["before"] is None:
             p.unlink(missing_ok=True)
+            gone.append(p)
         else:
             write(p, f["before"])
-            trashed.unlink(missing_ok=True)
+            if trashed.is_file():
+                trashed.unlink()
+                attach.move(trashed, p)     # a trashed task's attachments come back with it
         out.append(p)
+    # A task moved to another list and moved back: its attachments from where the undo took it to where it is again.
+    # A task the undo took away altogether: its attachments to the trash, not lost with it.
+    for p in gone:
+        back = [q for q in out if q.name == p.name and q.is_file()]
+        attach.move(p, back[0] if back else TRASH / p.relative_to(DATA.resolve()))
+    for p in made:
+        # The list the change made, unless a task has gone in it since
+        if p.parent.is_dir() and not any(p.parent.glob("*.ics")) and not any(p.parent.glob("*" + attach.SUFFIX)):
+            shutil.rmtree(p.parent)
     (UNDO / f"{sid}.json").unlink()
     return out
 
@@ -192,10 +203,15 @@ def trash(path):
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(path), dest)
     os.utime(dest)   # the trash's age counts from now
+    import attach    # here: attach.py imports this file
+    attach.move(path, dest)     # its attachments go with it, and come back with it (restore)
+    for f in attach.folder(dest).glob("*"):
+        os.utime(f)
     cutoff = time.time() - KEEP_TRASH
     for old in TRASH.glob("*/*.ics"):
         if old.stat().st_mtime < cutoff:
             old.unlink(missing_ok=True)
+    attach.prune_trash(cutoff)
 
 
 def remove_list(lst):

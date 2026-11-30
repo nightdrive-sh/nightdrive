@@ -37,6 +37,7 @@ import json
 from datetime import datetime
 
 import account
+import attach
 import dashboard_import
 import handoff
 import landing
@@ -55,8 +56,9 @@ def now():
 
 def cmd_show(a):
     import cli   # here: cli imports this file
-    lst, _, task = store.find(a.id)
+    lst, path, task = store.find(a.id)
     out = cli.row(lst, task, now())
+    out["attachments"] = attach.listing(path)
     out["tasks"] = [cli.row(l, t, now()) for l, _, t in store.load() if work.parent(t) == task.get("UID")]
     out["tasks"].sort(key=lambda r: (r["done"], r["order"], r["number"] or 0))
     out["folder"] = work.folder(lst)
@@ -66,7 +68,8 @@ def cmd_show(a):
     head = f"#{out['number']} {out['title']}" if out["number"] else out["title"]
     inner = "\n".join(("[x] " if r["done"] else "[ ] ") + (f"#{r['number']} " if r["number"] else "") + r["title"]
                       for r in out["tasks"])
-    return "\n\n".join(x for x in (head, out["note"], inner) if x)
+    files = "\n".join("Attached: " + f["path"] for f in out["attachments"])
+    return "\n\n".join(x for x in (head, out["note"], inner, files) if x)
 
 
 def cmd_start(a):

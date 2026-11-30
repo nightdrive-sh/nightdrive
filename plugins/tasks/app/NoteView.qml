@@ -5,10 +5,13 @@ import "kit/Markdown.js" as Markdown
 import "Status.js" as Status
 
 // The left side of a task's page: its note as Markdown (the kit's Markdown.js), whose checkboxes tick with a click and
-// whose #numbers open that task, then the tasks inside it, each a row to open, and a line to add one.
+// whose #numbers open that task, then the tasks inside it, each a row to open, and a line to add one, then its
+// attachments (Attachments, #3894).
 Flickable {
     id: view
     required property var c
+    property var toast: null
+    readonly property alias attachments: files
     property var task: ({})
     property var inner: []
     property var states: ({})
@@ -143,6 +146,15 @@ Flickable {
                 HoverHandler { id: addHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: view.addInside() }
             }
+        }
+
+        Attachments {
+            id: files
+            width: parent.width
+            c: view.c
+            toast: view.toast
+            taskId: view.task.id || ""
+            task: view.task
         }
     }
 }

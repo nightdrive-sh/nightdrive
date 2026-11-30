@@ -16,6 +16,7 @@ Item {
     property var lines: []
     property string backTo: ""
     property var look: ({})           // its project's icon and colour (ProjectTag, #3882)
+    property var toast: null
     property bool starting: false
     property var trial: []             // what its worktree has to try (Try, #3913): [{id, kind, label, ready}]
     readonly property Item tryAnchor: tryButton
@@ -344,6 +345,7 @@ Item {
     NoteView {
         id: note
         c: page.c
+        toast: page.toast
         task: page.task
         inner: page.inner
         states: page.states
@@ -386,5 +388,35 @@ Item {
         onLeave: page.leaveField()
         ask: page.st.ask || null
         onAnswered: (allow, chosen) => page.permit(allow, chosen)
+    }
+
+    // Files dropped from Files (or another file manager) anywhere on the page are attached to the task (#3894). The
+    // note's side shows them, so a narrow page turns to it.
+    DropArea {
+        id: drop
+        anchors.fill: parent
+        enabled: !!page.task.id
+        keys: ["text/uri-list"]
+        onDropped: e => {
+            const paths = e.urls.map(u => decodeURIComponent(u.toString().replace(/^file:\/\//, "")))
+                                .filter(p => p.startsWith("/"))
+            if (!paths.length) return
+            e.acceptProposedAction()
+            page.pane = 0
+            note.attachments.attach(paths)
+        }
+    }
+    Rectangle {
+        visible: drop.containsDrag
+        anchors.fill: parent; anchors.margins: 8
+        radius: 12
+        color: Qt.rgba(page.c.primary.r, page.c.primary.g, page.c.primary.b, 0.08)
+        border.color: page.c.primary; border.width: 2
+        Text {
+            anchors.centerIn: parent
+            text: "Drop to attach to " + (page.task.number ? "#" + page.task.number : "the task")
+            font.family: page.c.font; font.pixelSize: 16; font.weight: Font.Medium
+            color: page.c.primary
+        }
     }
 }

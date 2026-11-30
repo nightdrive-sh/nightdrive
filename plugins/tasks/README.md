@@ -29,6 +29,11 @@ you send shows at once, faint until the session has taken it (*Queued* while it 
 didn't go stays red with Retry. The sessions bar lists the runs; a click opens the task, and while Tasks is in front its open task's run (or project's manager) shows as the active one.
 Pictures a question or a reply names by its path (a screenshot in `/tmp`, say) show as thumbnails under it; a click
 shows one big over the screen (← → through the others, Esc closes).
+**Attachments** stay with a task: drop files from Files on its page, or Claude adds them with `tasks_attach` (its before
+and after screenshots, a report), copied beside the task's file (`<list>/<task>.files/`), so a cleaned `/tmp` doesn't
+take them. Pictures show as thumbnails under the note, other files by name (a click opens them); the × under the pointer
+moves one to the trash. They follow the task to another list and to the trash, and the Hub syncs them; at most 50 MB a
+file (`tasks attach ID FILE…`, `tasks attachments ID`, `tasks detach ID NAME…`).
 
 In a project whose folder is a git repo, each task's run gets a worktree of its own, so runs don't share one tree and
 nothing reaches your checkout half done: `~/.local/share/nightdrive/worktrees/<repo>-N` on branch `task/N`, made from

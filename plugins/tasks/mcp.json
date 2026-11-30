@@ -23,7 +23,7 @@
     {
       "name": "tasks_get",
       "title": "Read a task",
-      "description": "One task of Nightdrive Tasks whole: what tasks_list gives of it (number, title, the whole note, its checkboxes, list, due, done, waiting, session and its session's last line) and the tasks inside it (tasks), each the same way, open ones first, and the folder its project's sessions work in. id is a task's number (3878 or #3878) or its id.",
+      "description": "One task of Nightdrive Tasks whole: what tasks_list gives of it (number, title, the whole note, its checkboxes, list, due, done, waiting, session and its session's last line) its attachments (attachments: {name, path, size, image}, files kept with it), and the tasks inside it (tasks), each the same way, open ones first, and the folder its project's sessions work in. id is a task's number (3878 or #3878) or its id.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -201,6 +201,28 @@
       "class": "change",
       "area": "tasks",
       "deletes": true
+    },
+    {
+      "name": "tasks_attach",
+      "title": "Attach files to a task",
+      "description": "Copies files into a task of Nightdrive Tasks, where they stay with it: on its page as thumbnails (pictures) or names, synced by the Hub with the task, and in tasks_get's attachments ({name, path, size, image}). Use it for what the user should see later (before and after screenshots, a report, a log): a file in /tmp goes in a reboot, its copy here doesn't. A name the task has already gets \" 2\" before its suffix. At most 50 MB a file. id is a task's number (3894 or #3894) or its id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "title": "Task", "description": "Its number, or its id from tasks_list"},
+          "files": {"type": "array", "items": {"type": "string", "pattern": "^[/~]"}, "minItems": 1, "title": "Files", "description": "Absolute paths of the files to copy in"}
+        },
+        "required": ["id", "files"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "attach", "--json", "--", "{id}", "{files}"],
+      "mask": ["title", "note"],
+      "undo": ["tasks", "detach", "--json", "--", "{id}", "{attached}"],
+      "notice": "Attached files to #{number} {title}",
+      "notice_many": "Attached files to {count} tasks",
+      "class": "change",
+      "notify": false,
+      "area": "tasks"
     },
     {
       "name": "tasks_list_new",
