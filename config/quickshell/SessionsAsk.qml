@@ -2,7 +2,8 @@ import QtQuick
 
 // The sessions bar's Ask Claude button (#3704), left of Inbox's: Ask Claude's bubble (AskClaudeGlyph). With the bar
 // showing it is where Ask Claude's state is (#3428):
-//   idle       the bubble, in the accent colour as the mailbox beside it
+//   idle       the bubble dim, as Inbox's mailbox is with nothing unread (#3790); in the accent colour, as the mailbox
+//              with mail, while its conversation is open or anything below goes on
 //   listening  a dictation to Claude (⌘⌥ + the dictation key): the button widens, the bubble moving aside for the
 //              microphone's level (DictationMeter) and "Listening", as dictation's own card (DictationToast.qml)
 //   working    the button widens to the left, the bubble moving aside for "Working", its dots hopping
@@ -28,6 +29,7 @@ Rectangle {
     readonly property bool working: AskClaudeSession.busy && !listening
     readonly property bool answered: AskClaudeSession.unseen && !working && !listening
     readonly property bool wide: listening || working
+    readonly property bool idle: !wide && !answered && !AskClaudeSession.toastViewing
 
     width: pad + iconW + (listening ? labelGap + meter.width : 0) + (wide ? labelGap + label.implicitWidth : 0) + pad
     Behavior on width { NumberAnimation { duration: btn.resizeMs; easing.type: Easing.OutCubic } }
@@ -40,7 +42,8 @@ Rectangle {
         id: glyph
         anchors { left: parent.left; leftMargin: btn.pad; verticalCenter: parent.verticalCenter }
         size: btn.iconW
-        color: btn.answered ? Theme.danger : Theme.accent  // as Inbox's mailbox beside it (dim read as grey, out of use)
+        // As Inbox's mailbox beside it: Theme.dim with nothing going on, so the bar's eye goes to what does (#3790)
+        color: btn.answered ? Theme.danger : btn.idle ? Theme.dim : Theme.accent
         running: btn.working && btn.bar.visible
         transform: Translate { id: lift }
         // The knock: two quick hops, then a rest
