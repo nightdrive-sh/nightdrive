@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Quickshell
 import Quickshell.Io
 
@@ -34,13 +35,14 @@ Rectangle {
         sourceSize { width: btn.iconW * 2; height: btn.iconW * 2 }
         source: TopBar.iconUrl(btn.unread ? "mailbox-flag-up" : "mailbox-flag-down", btn.unread ? Theme.accent : Theme.dim)
     }
-    Text {
+    // As the top bar's counts (#3977): its text (BarText: the bar's size, Medium, centred by the digits' ink) and colour
+    BarText {
         id: num
         visible: btn.unread > 0
-        anchors { left: img.right; leftMargin: 6; verticalCenter: parent.verticalCenter }
+        anchors { left: img.right; leftMargin: 6 }
+        dpr: Screen.devicePixelRatio || 1
         text: btn.unread
-        color: Theme.text
-        font { family: Theme.font; pixelSize: Theme.size.small }
+        color: TopBar.c("fg")
     }
     MouseArea {
         id: area
