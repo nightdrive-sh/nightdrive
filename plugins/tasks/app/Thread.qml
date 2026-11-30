@@ -38,6 +38,8 @@ Rectangle {
     signal discard(var line)
     signal openNumber(int n)          // a #N chip in another session's message (SessionMessage)
     function focusField() { field.forceActiveFocus() }
+    // → from the page (#3947): the keys to the question card's first button when one waits, else into the field
+    function focusForward() { if (!permit.takeKeys()) focusField() }
     // ⏎ or the arrow: the words and the pictures under the field, when there is either
     function submit() {
         const text = field.text.trim()
@@ -258,6 +260,8 @@ Rectangle {
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: box.top
         anchors.leftMargin: 14; anchors.rightMargin: 14; anchors.bottomMargin: visible ? 10 : 0
         onAnswered: (allow, chosen) => thread.answered(allow, chosen)
+        onLeave: thread.leave()
+        onToField: thread.focusField()
     }
     Rectangle {
         id: box

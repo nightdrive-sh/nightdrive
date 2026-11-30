@@ -83,7 +83,7 @@ ShellRoot {
         property var pmChoice: null
         readonly property bool pmShown: view.kind === "list" && !openTask && (pmChoice !== null ? pmChoice : pmWide)
         function togglePm() { pmChoice = !pmShown }
-        function focusPm() { if (view.kind !== "list") return; pmChoice = true; Qt.callLater(pmPane.focusField) }
+        function focusPm() { if (view.kind !== "list") return; pmChoice = true; Qt.callLater(pmPane.focusForward) }
 
         property string openId: ""
         readonly property var openTask: tasks.find(t => t.id === openId) || null
@@ -173,7 +173,9 @@ ShellRoot {
         function endSearch() { searching = false; query = "" }
         function closeSearch() { endSearch(); current = 0; keysBack() }
         function searchToList() { keysBack(); if (shown.length) moveTo(0) }
-        function open(t) { openId = t.id }
+        // Opened by a click too: the keys come back from a message field (the PM's, a page's), so x d a act on the
+        // task at once; what was written there stays (#3947)
+        function open(t) { openId = t.id; keysBack() }
         function openNumber(n) {
             const t = tasks.find(x => x.number === n)
             if (t) open(t); else toast.show("No task #" + n + " here.")
@@ -204,6 +206,7 @@ ShellRoot {
             pickSource(i)
         }
         function focusMessage() { taskPage.focusMessage() }
+        function focusForward() { taskPage.focusForward() }
         // e: the note as Markdown on the task's page (opened first from the list); w: DuePanel
         function editNote(t) {
             if (!t) return
@@ -304,7 +307,7 @@ ShellRoot {
                 sources: win.sources
                 current: win.searching ? -1 : win.source
                 active: win.pane === "side"
-                onPicked: i => win.pickSource(i)
+                onPicked: i => { win.keysBack(); win.pickSource(i) }
                 onNewList: listEdits.create()
                 onSettings: win.openSettings()
                 onMenu: (i, anchor) => projectMenu.open(anchor, win.sources[i])
@@ -332,7 +335,7 @@ ShellRoot {
                 active: win.pane === "list"
                 marks: markSet
                 onOpened: t => win.open(t)
-                onPicked: i => win.moveTo(i)
+                onPicked: i => { win.keysBack(); win.moveTo(i) }
                 onCopyNumber: t => taskEdits.copyNumber(t)
                 mover: reorder
                 dragOut: taskDrag

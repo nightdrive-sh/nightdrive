@@ -51,6 +51,7 @@ QtObject {
             else if (t === "p") a.work.start("plan")
             else if (t === "x") { a.edits.toggleDone(task); if (!task.done) a.openId = "" }    // as the Done button
             else if (t === "m" || t === "i") a.focusMessage()
+            else if (k === Qt.Key_Right || t === "l") a.focusForward()    // Claude's question's buttons, else the field (#3947)
             else if (t === "t") a.work.tryIt()               // Try: its worktree's change beside the live one (#3913)
             else if (t === "a") a.askAbout(task)       // Ask: a ready question to Claude (#3918)
             else if (t === "n") a.jumper.newTask("")          // New task, in this task's project (#3897)
@@ -165,8 +166,9 @@ QtObject {
         { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works"], ["⇧⏎", "Do task (or Continue) from the list, which stays"],
                                   ["p", "Create plan: Claude asks first"],
                                   ["a", "Ask Claude about it: Still relevant?, Next step? … (read only; your own in ⌘,)"],
-                                  ["m  i", "Write to the session (Esc: back to the keys)"], ["⇧T", "The session in a terminal of its own"],
-                                  ["m  i {in a project}", "Write to its project manager"], ["⇧M", "Show or hide the project manager"],
+                                  ["m  i", "Write to the session (Esc: back to the keys)"],
+                                  ["→  l {on a page}", "To Claude's question (← → a button, ⏎ picks, ↓ the field, Esc back), else the field"], ["⇧T", "The session in a terminal of its own"],
+                                  ["m  i {in a project}", "Write to its project manager (its question first, when it asks)"], ["⇧M", "Show or hide the project manager"],
                                   ["t {on a page}", "Try its change from its worktree (an app's window, a terminal)"]] },
         { title: "Changing", keys: [["n  ⌘N", "New task in this project (on a page: the task's)"], ["⇧N {on a page}", "A task inside it"], ["⇧⏎ {new task}", "Add it and start Do task"],
                                     ["x", "Done, or open again"],

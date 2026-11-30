@@ -90,7 +90,8 @@ and where the last one's transcript is. **⋯ › Earlier sessions** takes an en
 | `⇧W` | Due and priority in one panel: typed as `fri 930`, `+3d` or a date the way Settings › Region writes it, or picked from a month |
 | `!` | High priority |
 | `z` | Later: an hour on, or a day for a task without a time |
-| `m` on a task's page | Write to the task's session; in a project's list, to its project manager |
+| `m` on a task's page | Write to the task's session; in a project's list, to its project manager (to its question's buttons first, while it asks) |
+| → on a task's page | To Claude's question: ← → pick a button, ⏎ presses it, ↓ goes to the message field, Esc back; with no question, to the message field. A click on a task takes the keys back from a field, what is written there stays |
 | `⇧M` | Show or hide the project manager |
 | `c` | Copy the number (a click on it does too); `y` copies the note |
 | `⌘C` | Copy the text selected with the mouse in the conversation, the note or Claude's question; with none, the number |
