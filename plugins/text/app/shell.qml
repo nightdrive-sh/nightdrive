@@ -240,7 +240,7 @@ ShellRoot {
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: "Open a file from Files, or here"
-                            color: win.look.dim; font.family: win.look.font; font.pixelSize: 14
+                            color: win.look.dim; font.family: win.look.font; font.pixelSize: Theme.size.text
                         }
                         Row {
                             anchors.horizontalCenter: parent.horizontalCenter

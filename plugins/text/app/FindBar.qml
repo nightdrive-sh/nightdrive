@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // Find (⌘F): a field under the bar; typing goes to the first place with the words after the cursor, ⏎ to the next,
@@ -53,6 +54,6 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         text: root.missing ? "Not found" : "⏎ next  ⇧⏎ previous"
         color: root.missing ? root.c.danger : root.c.faint
-        font.family: root.c.font; font.pixelSize: 12
+        font.family: root.c.font; font.pixelSize: Theme.size.small
     }
 }

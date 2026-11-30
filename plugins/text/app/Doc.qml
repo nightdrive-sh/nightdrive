@@ -161,7 +161,8 @@ Item {
             readOnly: !root.writable
             activeFocusOnTab: false             // Tab is a tab in the text
             tabStopDistance: fm.advanceWidth(" ") * 4
-            font.family: root.c.font; font.pixelSize: 14
+            // The monospace, as code editors do: a config file's or a script's indents and a CSV's columns line up
+            font.family: root.c.mono; font.pixelSize: Theme.size.body
             color: root.c.body
             selectionColor: Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.35)
             selectedTextColor: root.c.title

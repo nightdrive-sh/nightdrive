@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import Quickshell
 import qs.kit
 
@@ -39,7 +40,7 @@ Item {
             elide: Text.ElideRight
             textFormat: Text.PlainText
             text: root.doc ? root.doc.name + (root.doc.dirty ? " •" : "") : "No file open"
-            font.family: root.c.font; font.pixelSize: 15; font.weight: Font.Medium
+            font.family: root.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
             color: root.doc ? root.c.title : root.c.dim
         }
         Text {
@@ -48,7 +49,7 @@ Item {
             textFormat: Text.PlainText
             visible: !!root.doc
             text: !root.doc ? "" : root.tilde(root.doc.dir) + (root.doc.status ? "  ·  " + root.doc.status : "")
-            font.family: root.c.font; font.pixelSize: 12
+            font.family: root.c.font; font.pixelSize: Theme.size.small
             color: root.doc && (root.doc.conflicted || root.doc.gone) ? root.c.danger : root.c.faint
         }
     }
