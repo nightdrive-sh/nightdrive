@@ -9,8 +9,11 @@ only in that account's folder, so a later turn, a reply or a terminal goes on th
 - **The project's default:** a file `claude-account` in the list's folder beside `displayname` (look.py's icon and
   colour are there too), so the Hub syncs it. A name, not a folder: another computer has the account elsewhere, or
   not at all, and then its runs go on the caller's account as before.
-- **A session's account:** the folder its transcript is in, else the one it was started on (runs.settings' config,
-  kept before Claude Code has written anything).
+- **A session's account:** the one Tasks started it on (runs.settings' config), else the folder its transcript is in.
+  Not the path first (#3943): accounts may share one projects folder (~/.claude-feature/projects a link to
+  ~/.claude/projects), and then the transcript is found under whichever account is looked in first. In such a shared
+  folder the account whose session-env has the session is the one; and a session there may go on with either
+  account, as Claude Code finds its conversation from both.
 - **Order for a new session:** the account given, the project's default, the caller's (CLAUDE_CONFIG_DIR: tasks_run
   from a session on another account), else the default.
 """
@@ -96,10 +99,32 @@ def set_project(lst, name):
 # A session's
 
 def of_session(sid, transcript=""):
-    """The config folder the session is on: its transcript's, else the one it was started on; "" when not known"""
-    if transcript:
-        return str(Path(transcript).parents[2])     # CONF/projects/FOLDER/SID.jsonl
-    return runs.settings(sid).get("config", "") if sid else ""
+    """The config folder the session is on: the one Tasks started it on, else its transcript's; "" when not known"""
+    kept = runs.settings(sid).get("config", "") if sid else ""
+    if kept:
+        return kept
+    return of_transcript(sid, transcript) if transcript else ""
+
+
+def of_transcript(sid, transcript):
+    """The account of a transcript CONF/projects/FOLDER/SID.jsonl: CONF, unless other accounts share its projects
+    folder, where the path says nothing: then the one with the session's session-env (Claude Code's own, per account)"""
+    conf = str(Path(transcript).parents[2])
+    sharing = sharers(conf)
+    if len(sharing) > 1 and sid:
+        for d in sharing:
+            if os.path.isdir(os.path.join(d, "session-env", sid)):
+                return d
+    return conf
+
+
+def sharers(conf):
+    """The accounts' folders whose projects folder is conf's (conf itself among them)"""
+    real = os.path.realpath(os.path.join(conf, "projects"))
+    dirs = [a["dir"] for a in every() if a.get("dir")]
+    if norm(conf) not in map(norm, dirs):
+        dirs.append(conf)
+    return [d for d in dirs if os.path.realpath(os.path.join(norm(d), "projects")) == real]
 
 
 def choose(lst, sid, given="", transcript=""):
@@ -107,7 +132,8 @@ def choose(lst, sid, given="", transcript=""):
     kept = of_session(sid, transcript)
     if given:
         want = dir_of(given)
-        if kept and norm(kept) != norm(want):
+        # Another account only where it finds the conversation too: one sharing the projects folder
+        if kept and norm(kept) != norm(want) and norm(want) not in map(norm, sharers(kept)):
             raise ValueError(f"Its session is on the {name_of(kept)} account: Claude Code finds the conversation "
                              f"only there.")
         return norm(want)

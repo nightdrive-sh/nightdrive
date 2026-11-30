@@ -131,6 +131,30 @@ print(json.dumps({{"type": "result", "result": "ok"}}), flush=True)
         self.until_ended(out["session"])
         self.assertEqual(self.tasks("pm", "--json", "show", "Nightdrive")["account"], "default")
 
+    def test_shared_projects_folder(self):
+        # #3943: ~/.claude-feature/projects a link to ~/.claude/projects, so a feature session's transcript is found
+        # under ~/.claude first: the account it was started on still says feature
+        (self.home / ".claude/projects").mkdir(parents=True)
+        self.feature.mkdir()
+        (self.feature / "projects").symlink_to(self.home / ".claude/projects")
+        out = self.tasks("pm", "--json", "--account", "feature", "start", "Nightdrive")
+        self.until_ended(out["session"])
+        self.assertTrue((self.home / ".claude/projects/-x" / f"{out['session']}.jsonl").is_file())
+        self.assertEqual(self.tasks("pm", "--json", "show", "Nightdrive")["account"], "feature")
+        # The default account finds the conversation too: no refusal, and it goes on there
+        out = self.tasks("pm", "--json", "say", "--account", "default", "Nightdrive", "Go on")
+        self.assertEqual((out["account"], self.calls(2)[1]["conf"]), ("default", None))
+        self.until_ended(out["session"])
+        # A session Tasks didn't start: the account with its session-env, not the path's
+        sid = "0e5a1e55-0000-4000-8000-000000000000"
+        path = self.home / ".claude/projects/-x" / f"{sid}.jsonl"
+        path.write_text("")
+        (self.feature / "session-env" / sid).mkdir(parents=True)
+        code = f"import account; print(account.name_of(account.of_session({sid!r}, {str(path)!r})))"
+        p = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=self.env, cwd=HERE,
+                           timeout=30)
+        self.assertEqual(p.stdout.strip(), "feature", p.stderr)
+
     def until_ended(self, sid):
         for _ in range(100):
             r = self.tasks("runs", "--json").get(sid)
