@@ -39,7 +39,7 @@ Item {
                 Text {
                     visible: root.app.trail.length > root.shownParts
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "…  ›"; color: root.c.faint; font.family: root.c.font; font.pixelSize: 13
+                    text: "…  ›"; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.text
                 }
                 Repeater {
                     model: root.app.trail.length
@@ -54,14 +54,14 @@ Item {
                             textFormat: Text.PlainText
                             text: part.index === 0 ? root.app.placeName : root.app.trail[part.index].n
                             color: part.last ? root.c.title : partHover.hovered ? root.c.text : root.c.dim
-                            font.family: root.c.font; font.pixelSize: 13
-                            font.weight: part.last ? Font.Medium : Font.Normal
+                            font.family: root.c.font; font.pixelSize: Theme.size.text
+                            font.weight: part.last ? Theme.weight.demibold : Theme.weight.normal
                             HoverHandler { id: partHover; enabled: !part.last; cursorShape: Qt.PointingHandCursor }
                             TapHandler { enabled: !part.last; onTapped: root.app.goTo(part.index) }
                         }
                         Text {
                             visible: !part.last
-                            text: "›"; color: root.c.faint; font.family: root.c.font; font.pixelSize: 13
+                            text: "›"; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.text
                         }
                     }
                 }
@@ -85,12 +85,12 @@ Item {
             spacing: 6
             Text {
                 text: root.app.here ? Fmt.bytes(root.app.hereSize) : ""
-                color: root.c.title; font.family: root.c.font; font.pixelSize: 30; font.weight: Font.Light
+                color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.px(30); font.weight: Theme.w(Font.Light); font.features: { "tnum": 1 }
             }
             Text {
                 width: parent.width; elide: Text.ElideRight
                 text: root.app.summary
-                color: root.c.dim; font.family: root.c.font; font.pixelSize: 12
+                color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
             }
             Item { width: 1; height: 10 }
             SplitBar {
@@ -151,7 +151,7 @@ Item {
                 text: root.app.tree === null ? (root.app.scanner.error || "")
                     : root.app.here && root.app.here.u ? "This folder couldn't be read: it isn't yours"
                     : "Nothing in this folder"
-                color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
+                color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
             }
             ScanView {
                 visible: root.app.scanning
@@ -172,7 +172,7 @@ Item {
             elide: Text.ElideRight
             text: root.app.scanNote
             color: root.c.faint
-            font.family: root.c.font; font.pixelSize: 11
+            font.family: root.c.font; font.pixelSize: Theme.size.caption
         }
     }
 }

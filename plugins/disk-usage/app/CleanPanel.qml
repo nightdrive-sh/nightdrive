@@ -76,11 +76,11 @@ AppPanel {
         }
     }
 
-    Text { text: "Clean up"; color: c.title; font.family: c.font; font.pixelSize: 15; font.weight: Font.Medium }
+    Text { text: "Clean up"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
     Text {
         width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2
         text: "What apps make again by themselves, and what you already threw away. Your own files stay."
-        color: c.dim; font.family: c.font; font.pixelSize: 12
+        color: c.dim; font.family: c.font; font.pixelSize: Theme.size.small
     }
 
     Column {
@@ -120,25 +120,25 @@ AppPanel {
                     Text {
                         id: nameText
                         text: kind.modelData.name
-                        color: kind.empty ? root.c.dim : root.c.title; font.family: root.c.font; font.pixelSize: 13
+                        color: kind.empty ? root.c.dim : root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body
                     }
                     Text {
                         width: parent.width; elide: Text.ElideRight
                         text: kind.modelData.what
-                        color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+                        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
                     }
                 }
                 Text {
                     id: size
                     anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
                     text: kind.empty ? "Empty" : Fmt.bytes(kind.modelData.size)
-                    color: kind.empty ? root.c.faint : root.c.text; font.family: root.c.font; font.pixelSize: 12
+                    color: kind.empty ? root.c.faint : root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
                 }
             }
         }
         Text {
             visible: root.kinds.length === 0
-            text: "Measuring…"; color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
+            text: "Measuring…"; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
         }
     }
 
@@ -146,7 +146,7 @@ AppPanel {
         visible: root.result !== "" || root.working
         width: parent.width; wrapMode: Text.Wrap
         text: root.working ? "Cleaning…" : root.result
-        color: root.c.text; font.family: root.c.font; font.pixelSize: 12
+        color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
 
     Row {

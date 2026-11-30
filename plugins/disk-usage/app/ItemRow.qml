@@ -40,7 +40,7 @@ AppRow {
         elide: Text.ElideMiddle
         text: root.fold ? Fmt.plural(root.item.i, "smaller item", "smaller items") : root.item.n
         color: root.fold ? root.c.dim : root.selected ? root.c.title : root.c.text
-        font.family: root.c.font; font.pixelSize: 13
+        font.family: root.c.font; font.pixelSize: Theme.size.text
     }
     // The bar: a hairline track, the entry's part over it
     Item {
@@ -64,7 +64,7 @@ AppRow {
         width: 72; horizontalAlignment: Text.AlignRight
         text: Fmt.bytes(root.item.s)
         color: root.selected ? root.c.title : root.c.text
-        font.family: root.c.font; font.pixelSize: 12
+        font.family: root.c.font; font.pixelSize: Theme.size.body
     }
     Text {
         id: share
@@ -73,7 +73,7 @@ AppRow {
         width: 54; horizontalAlignment: Text.AlignRight
         text: Fmt.percent(root.item.s, root.total)
         color: root.c.faint
-        font.family: root.c.font; font.pixelSize: 11
+        font.family: root.c.font; font.pixelSize: Theme.size.small
     }
     Text {
         id: chevron

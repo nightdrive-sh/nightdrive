@@ -24,12 +24,12 @@ Column {
         textFormat: Text.PlainText
         width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
         text: (root.scanner.graft ? "Looking closer at " : "Scanning ") + root.what + "…"
-        color: root.c.title; font.family: root.c.font; font.pixelSize: 15; font.weight: Font.Medium
+        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium
     }
     Text {
         width: parent.width; horizontalAlignment: Text.AlignHCenter
         text: Fmt.bytes(root.scanner.bytes) + "  ·  " + Fmt.plural(root.scanner.files, "file", "files")
-        color: root.c.text; font.family: root.c.font; font.pixelSize: 12
+        color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
     Item {
         width: parent.width; height: 4
@@ -53,7 +53,7 @@ Column {
         textFormat: Text.PlainText
         width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideMiddle
         text: root.scanner.folder
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
     }
     Item { width: 1; height: 4 }
     AppButton {
