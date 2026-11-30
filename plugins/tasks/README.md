@@ -79,6 +79,7 @@ and where the last one's transcript is. **⋯ › Earlier sessions** takes an en
 | `⇧N` on a task's page | A task inside it |
 | `a` | Ask Claude about the task: Still relevant?, Next step? … (also `tasks ask --question KEY ID…`) |
 | `x` | Done |
+| `v`, `⇧↓` `⇧↑` (`⇧J` `⇧K`), Ctrl-click, `⇧`-click, `⌘A` | Mark several tasks in the list: `a` then asks about them all (e.g. Still relevant? for ten old ones), `x` marks them done and `d` trashes them, one Undo for all; Esc lets them go |
 | `e` | Write the note (Markdown; ⌘S saves) |
 | `w` | Due: Today, Tomorrow, End of week, This weekend, Next week, Next month, or Pick a day… (a month: arrows, ⏎; Tab: the time). A click on the due on a task's page opens the same; its priority has its own menu |
 | `⇧W` | Due and priority in one panel: typed as `fri 930`, `+3d` or a date the way Settings › Region writes it, or picked from a month |

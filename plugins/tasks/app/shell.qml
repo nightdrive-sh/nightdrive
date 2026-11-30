@@ -65,6 +65,12 @@ ShellRoot {
         function arrange(rows, index) { arranged = rows; current = index; keys = true }
         property int current: 0
         property bool keys: false           // the keys have moved in the list: its picked row shows
+        // Several tasks marked at once (Marks, #3928): another view drops them, a read the ones gone from it
+        Marks { id: markSet; app: win }
+        readonly property var marks: markSet
+        readonly property string viewKey: (view.kind || "") + ":" + (view.id || "")
+        onViewKeyChanged: markSet.clear()
+        onShownChanged: markSet.prune()
 
         // The sidebar gives way in a narrow window (as the old Tasks window's); ⌘B shows or hides it over that
         readonly property int sidebarMin: 640
@@ -212,10 +218,12 @@ ShellRoot {
         }
         function editDueAll(t) { if (t) duePanel.open(t) }
         // a: Ask's questions about the task (AskMenu, #3918), under its page's Ask or its row
+        // the marked ones in the list, when there are any (#3928)
         function askAbout(t) {
-            if (!t) return
+            const ts = !openTask && marks.count ? marks.tasks : t ? [t] : []
+            if (!ts.length) return
             const anchor = openTask ? taskPage.askItem : taskList.listView.itemAtIndex(current)
-            askMenu.open(anchor || taskPage, t)
+            askMenu.open(anchor || taskPage, ts)
         }
         // ⌘,, the sidebar's gear, `tasks settings`, the Ask menu's Edit questions… (SettingsPanel, #3930)
         function openSettings() { settingsPanel.open() }
@@ -322,7 +330,9 @@ ShellRoot {
                 landsItself: projectMenu.landsItself
                 current: win.keys ? win.current : -1
                 active: win.pane === "list"
+                marks: markSet
                 onOpened: t => win.open(t)
+                onPicked: i => win.moveTo(i)
                 onCopyNumber: t => taskEdits.copyNumber(t)
                 mover: reorder
                 dragOut: taskDrag

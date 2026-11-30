@@ -14,6 +14,7 @@ Item {
     property var inner: ({ total: 0, done: 0 })
     property bool selected: false
     property bool marked: false       // the keys' place while they are in the sidebar (AppRow)
+    property bool checked: false      // marked for Ask, x and d (Marks, #3928): the kit's bar
     property bool active: false       // the keys are in the list: the picked row has the kit's frame
     property bool showList: false     // a view that mixes projects names the task's
     property var look: ({})           // its project's icon and colour (ProjectTag, #3882)
@@ -26,6 +27,8 @@ Item {
     signal opened()
     signal copyNumber()               // its number chip was clicked (NumberChip)
     signal picked()
+    signal toggleMark()               // Ctrl-click
+    signal markTo(bool add)           // ⇧-click, ⌘⇧-click: the rows from the anchor to it
 
     // Two lines when there is something to say under the title, else one: a list of bare titles stays light
     readonly property bool twoLines: Status.subline(task, st) !== "" || st.kind !== "" || showList || inner.total > 0
@@ -44,6 +47,7 @@ Item {
         anchors.topMargin: 3; anchors.bottomMargin: 3
         selected: line.selected
         marked: line.marked
+        checked: line.checked
         active: line.active
         // No fade on its colour, as AppRow has none: the frame came at once and the fill after it (Jari, #3881)
     }
@@ -155,7 +159,18 @@ Item {
         }
     }
 
-    TapHandler { onTapped: line.opened() }
+    TapHandler { acceptedModifiers: Qt.NoModifier; onTapped: line.opened() }
+    // Ctrl-click marks or lets go of it, ⇧-click marks the rows from the anchor to it, ⌘⇧-click beside the marks
+    // (Marks, #3928), as in Files (FileRow.qml): not ⌘-click, which is Hyprland's window drag, so Ctrl is the physical
+    // key. One handler for every modifier, as acceptedModifiers wants them exact and ⌘⇧ comes as Meta.
+    TapHandler {
+        acceptedModifiers: Qt.KeyboardModifierMask
+        onTapped: {
+            const m = point.modifiers
+            if (m & Qt.ShiftModifier) line.markTo((m & (Qt.ControlModifier | Qt.MetaModifier)) !== 0)
+            else if (m & Qt.ControlModifier) line.toggleMark()
+        }
+    }
     // With the mouse or touchpad: a touch screen's drag scrolls the list. In a project a row without a due moves up or
     // down (Reorder); out of the window any row goes on as the desktop's drag, a line of text for Claude in a terminal
     // (TaskDrag.qml, #3881), and a move begun is dropped. The list mustn't take the drag over once it has started

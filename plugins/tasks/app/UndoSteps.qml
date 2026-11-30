@@ -9,7 +9,7 @@ QtObject {
     required property var app           // the window: load(), keepList()
     required property var cli
     required property var toast
-    property var steps: []              // [{ sid, id (the task's), list (a list's id, for ListEdits) }]
+    property var steps: []              // [{ sid, sids (several tasks' at once, Marks), id (the task's), list (a list's id, for ListEdits) }]
     readonly property int depth: 20
 
     // A step to keep; said: the toast's words, with its Undo (none: a move, which the rows show by themselves)
@@ -32,10 +32,15 @@ QtObject {
         const step = which || steps[steps.length - 1]
         if (!step) { toast.show("Nothing to undo"); return }
         steps = steps.filter(s => s.sid !== step.sid)
-        cli.run(["restore", "--json", step.sid], (d, err) => {
-            if (d && step.list) app.keepList(step.list)
+        // A change to several marked tasks (#3928) is one step: each snapshot restored, the toast once
+        const sids = step.sids || [step.sid]
+        let left = sids.length, failed = ""
+        for (const sid of sids) cli.run(["restore", "--json", sid], (d, err) => {
+            if (!d) failed = err
+            if (--left) return
+            if (!failed && step.list) app.keepList(step.list)
             app.load()
-            toast.show(d ? "Undone" : err, d ? {} : { danger: true })
+            toast.show(failed || "Undone", failed ? { danger: true } : {})
         })
     }
 }

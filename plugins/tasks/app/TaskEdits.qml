@@ -31,6 +31,30 @@ QtObject {
                 (d, err) => done(d, err, () => (t.done ? "Opened " : "Done: ") + num(t)))
     }
 
+    // The list's marked tasks (Marks, #3928): x marks the open ones done, or opens them all again when all are done;
+    // d moves them to the trash. One after another through cli.py, then one toast and one step for ⌘Z
+    function toggleDoneAll(ts) {
+        const open = ts.filter(t => !t.done)
+        if (open.length) each(open, "done", n => "Done: " + n)
+        else each(ts, "undone", n => "Opened " + n)
+    }
+    function trashAll(ts) { each(ts, "trash", n => n + " to the trash") }
+    function each(ts, verb, words) {
+        const sids = [], failed = []
+        let left = ts.length
+        for (const t of ts) cli.run([verb, "--json", t.id], (d, err) => {
+            if (d && d.undo) sids.push(d.undo)
+            if (!d) failed.push(num(t) + ": " + err)
+            if (d && verb === "trash" && app.openId === t.id) app.openId = ""
+            if (--left) return
+            const said = words(sids.length + (sids.length === 1 ? " task" : " tasks"))
+            if (sids.length) undos.push({ sid: sids[0], sids: sids, id: "", list: "" }, failed.length ? "" : said)
+            if (failed.length) toast.show((sids.length ? said + ". " : "") + failed.join("; "), { danger: true })
+            app.marks.clear()
+            app.load()
+        })
+    }
+
     // To another project (a task dragged onto it in the sidebar, TaskDrag.qml); ⌘Z takes it back
     function moveTo(t, list) {
         if (!t || !list) return

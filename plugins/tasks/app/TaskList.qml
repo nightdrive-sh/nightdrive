@@ -21,6 +21,7 @@ Item {
     property bool active: true        // the keys are in the list, not the sidebar: its picked row is framed, else marked
     property var mover: null          // Reorder: a row dragged to another place
     property var dragOut: null        // TaskDrag: a row dragged out of the window
+    property var marks: null          // Marks: the rows marked for Ask, x and d (#3928)
     property string query: ""
     // The clock for a working row's duration (Status.duration, #3899): a minute's step shows within 10 s
     property real now: Date.now()
@@ -44,6 +45,7 @@ Item {
         list.contentY = Math.max(top, Math.min(keep, Math.max(top, end)))
     }
     signal opened(var task)
+    signal picked(int index)          // a Ctrl-click picks the row it marks
     signal copyNumber(var task)       // a row's number chip: copied, the row stays shut (#3916)
     signal newTask()
     signal setFolder()
@@ -70,7 +72,8 @@ Item {
         // A long folder is cut in its middle, so the count and the folder's own name stay in sight (Jari, #3881)
         subtitle: {
             const n = page.tasks.length
-            const count = n === 0 ? "" : n + (n === 1 ? " task" : " tasks")
+            const m = page.marks ? page.marks.count : 0
+            const count = (n === 0 ? "" : n + (n === 1 ? " task" : " tasks")) + (m ? ", " + m + " marked" : "")
             if (page.view.kind !== "list") return count
             return [count, page.folder ? page.folder.replace(/^\/home\/[^/]+/, "~") : "No folder for Claude yet",
                     page.folder && page.worktree ? "a worktree for each task" + (page.landsItself ? ", landing by itself" : "") : ""]
@@ -166,6 +169,7 @@ Item {
             inner: Status.children(modelData, page.every)
             selected: index === page.current && page.active
             marked: index === page.current && !page.active
+            checked: page.marks !== null && page.marks.ids[modelData.id] === true
             active: page.active
             showList: page.view.kind !== "list" && !page.searching
             look: page.looks[modelData.list_id] || ({})
@@ -177,6 +181,8 @@ Item {
             row: index
             onOpened: page.opened(modelData)
             onCopyNumber: page.copyNumber(modelData)
+            onToggleMark: { page.picked(index); page.marks.toggleAt(index) }
+            onMarkTo: add => page.marks.markTo(index, add)
         }
     }
 

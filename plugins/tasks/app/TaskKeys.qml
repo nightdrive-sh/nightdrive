@@ -34,7 +34,12 @@ QtObject {
             else if (k === Qt.Key_K) a.jumper.jump()
             else if (k === Qt.Key_Comma) a.openSettings()       // Settings: Ask's questions (#3930)
             else if (k === Qt.Key_N) a.jumper.newTask("")     // as n, the desktop's ⌘N (#3897)
-            else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) { if (a.pane === "side" && !a.openTask) a.listOps.remove(a.view); else a.edits.trash(task) }
+            else if (k === Qt.Key_A) { if (!a.openTask && a.pane === "list") a.marks.all() }      // every row marked (#3928)
+            else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) {
+                if (a.pane === "side" && !a.openTask) a.listOps.remove(a.view)
+                else if (!a.openTask && a.marks.count) a.edits.trashAll(a.marks.tasks)
+                else a.edits.trash(task)
+            }
             else return false
             return true
         }
@@ -79,7 +84,16 @@ QtObject {
             return true
         }
 
+        // Marks (#3928), as in Files: v, ⇧↓ ⇧↑ (⇧J ⇧K) on the way; Esc lets them go before it ends a search.
+        // While any are marked, a x d act on them all
+        const marked = a.marks.count > 0
         if (alt && (k === Qt.Key_Up || k === Qt.Key_Down)) a.mover.step(k === Qt.Key_Up ? -1 : 1)
+        else if (t === "v") a.marks.toggle()
+        else if ((k === Qt.Key_Down && shift) || t === "J") a.marks.markMove(1)
+        else if ((k === Qt.Key_Up && shift) || t === "K") a.marks.markMove(-1)
+        else if (k === Qt.Key_Escape && marked) a.marks.clear()
+        else if (marked && t === "x") a.edits.toggleDoneAll(a.marks.tasks)
+        else if (marked && (t === "d" || k === Qt.Key_Delete)) a.edits.trashAll(a.marks.tasks)
         else if (k === Qt.Key_Escape && a.searching) a.closeSearch()
         else if (k === Qt.Key_Down || t === "j") a.move(1)
         else if (k === Qt.Key_Up || t === "k") a.move(-1)
@@ -139,6 +153,9 @@ QtObject {
                                   ["→ ⏎  l  o", "Open the task's page"], ["← ⌫  h  Esc", "Back to the list"],
                                   ["Tab  ←  h", "Sidebar, tasks (j k pick a view there)"], ["1 … 9", "Needs you, Running, Today, Upcoming, the projects, Done (on a page too)"],
                                   ["⌘K", "Go to a project (type to find it)"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings: Ask's questions"]] },
+        { title: "Several at once", keys: [["v", "Mark the task, or let it go (then the next)"], ["⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"],
+                                           ["Ctrl-click", "Mark one"], ["⇧-click", "Mark from the picked row to it"], ["⌘A", "Mark every task shown"],
+                                           ["a  x  d", "Ask about, done, trash the marked ones"], ["Esc", "Let them go"]] },
         { title: "Search, order", keys: [["/  ⌘F", "Search every project (#42 finds a number)"], ["⏎  ↓", "To the tasks found"],
                                          ["Esc", "End the search"], ["⌥↑  ⌥↓", "Move a task without a due (or drag it)"]] },
         { title: "Projects", keys: [["⇧N {in the list}", "New project"], ["r  F2 {sidebar}", "Rename the project"],
