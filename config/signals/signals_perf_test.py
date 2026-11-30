@@ -13,7 +13,7 @@ A process's time is mostly Python starting, and a busy machine (other builds, a 
 than our whole budget. So each run of the command goes in turn with a run of a bare `python3 -IS -c pass`, and the
 lower quartiles of both are taken (low() says why): where the bare start's is within BARE_SLOW the budget holds as such; past it, the
 machine counts as slow and the budget is our own share, that of (command − bare) pairs (≤ OWN_EMIT,
-≤ OWN_REQUEST). The test prints which it checked. On an idle desktop here Python starts in ~7.5 ms and emit in ~9."""
+≤ OWN_REQUEST, each times bare / BARE_SLOW: our share slows down with the machine as well). The test prints which it checked, and measures again, up to ATTEMPTS rounds, while it misses. On an idle desktop here Python starts in ~7.5 ms and emit in ~9."""
 import json
 import os
 import statistics
@@ -35,6 +35,7 @@ EMIT_MS, REQUEST_MS, MATCH_MS, DELIVER_MS = 10, 20, 1, 1
 BARE_SLOW = 7.0            # ms for `python3 -IS -c pass` past which the machine counts as slow
 OWN_EMIT, OWN_REQUEST = 3.0, 10.0
 RUNS = 21
+ATTEMPTS = 3             # rounds of RUNS pairs at most, check_process() says why
 PYTHON = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
 
 
@@ -73,18 +74,28 @@ class PerfTest(unittest.TestCase):
         cls.bus.stop()
 
     def check_process(self, what, args, budget, own):
-        took, bare, share = paired(lambda: run(args, self.bus.env), lambda: run([PYTHON, "-IS", "-c", "pass"], {}))
-        print(f"\n{what}: {took:.1f} ms (python3 -IS alone: {bare:.1f} ms; budget {budget} ms)", file=sys.stderr)
-        if bare <= BARE_SLOW:
-            self.assertLessEqual(took, budget, what)
-        else:
-            print(f"  a busy or slow machine: checking our own share, {share:.1f} ms ≤ {own}", file=sys.stderr)
-            self.assertLessEqual(share, own, what)
+        """Measured again, up to ATTEMPTS times, while a measurement misses: a busy machine (the whole suite at once,
+        #4043) lifts one round's quartiles by milliseconds at random, while a regression lifts every round alike."""
+        for attempt in range(1, ATTEMPTS + 1):
+            took, bare, share = paired(lambda: run(args, self.bus.env), lambda: run([PYTHON, "-IS", "-c", "pass"], {}))
+            print(f"\n{what}: {took:.1f} ms (python3 -IS alone: {bare:.1f} ms; budget {budget} ms)", file=sys.stderr)
+            if bare <= BARE_SLOW:
+                value, limit = took, budget
+            else:
+                # Our own share slows down with the machine too: 3 ms idle is 6 when Python starts twice as slowly
+                value, limit = share, own * bare / BARE_SLOW
+                print(f"  a busy or slow machine: checking our own share, {share:.1f} ms ≤ {limit:.1f} "
+                      f"({own} × {bare:.1f} / {BARE_SLOW})", file=sys.stderr)
+            if value <= limit or attempt == ATTEMPTS:
+                break
+            print(f"  missed it: measuring again ({attempt + 1} of {ATTEMPTS})", file=sys.stderr)
+        self.assertLessEqual(value, limit, what)
 
     def test_emit_process(self):
-        _, w = self.bus.watcher(["user.perf"])
-        self.check_process("emit", [CLI, "emit", "user.perf", "n=1"], EMIT_MS, OWN_EMIT)
-        self.assertEqual(json.loads(w.readline())["t"], "user.perf")       # they did arrive
+        s, w = self.bus.watcher(["user.perf"])
+        with s, w:
+            self.check_process("emit", [CLI, "emit", "user.perf", "n=1"], EMIT_MS, OWN_EMIT)
+            self.assertEqual(json.loads(w.readline())["t"], "user.perf")   # they did arrive
 
     def test_request_process(self):
         self.check_process("request", [CLI, "emit", "sleep.request", "by=perf"], REQUEST_MS, OWN_REQUEST)
@@ -124,8 +135,15 @@ class PerfTest(unittest.TestCase):
         self.assertLessEqual(per, MATCH_MS)
 
     def test_deliver_to_watchers(self):
-        watchers = [self.bus.watcher(["user.*"])[1] for _ in range(10)]
+        # Closed at the end: left open, these unread user.* watchers took every later test's user.perf too (#4043)
+        streams = [self.bus.watcher(["user.*"]) for _ in range(10)]
+        for st in streams:
+            self.addCleanup(st[0].close)
+            self.addCleanup(st[1].close)
+        watchers = [f for _, f in streams]
         s, f = self.bus.stream()
+        self.addCleanup(s.close)
+        self.addCleanup(f.close)
         n = 200
         t = time.perf_counter()
         for i in range(n):
@@ -136,7 +154,6 @@ class PerfTest(unittest.TestCase):
         per = (time.perf_counter() - t) * 1000 / n
         print(f"\ndeliver to 10 watchers: {per:.3f} ms a signal", file=sys.stderr)
         self.assertLessEqual(per, DELIVER_MS)
-        s.close()
 
 
 if __name__ == "__main__":
