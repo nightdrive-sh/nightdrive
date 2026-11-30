@@ -7,7 +7,7 @@ import Quickshell.Wayland
 // a panel the size of the drawer slides up from the bottom and tells how to fill it. With windows in it, Hyprland's
 // own drawer shows alone. The size matches the drawer's workspace rule in hypr/appearance.lua (95 % high, edge to edge).
 Variants {
-    model: Quickshell.screens
+    model: MainScreen.shown   // not on a session's test screen
 
     // One per screen: the drawer opens on the focused screen (activespecial names it); a single panel showed on the first
     // screen whichever one the drawer was on

@@ -114,6 +114,7 @@ usage() {
   section "For developers"
   row "platform [WHAT]"          "What this runs on: arch, name, machine, gpu, keyboard, pagesize"
   row "sandbox COMMAND"          "Nightdrive in a headless container: up, check, shot, ipc, vnc, down, list"
+  row "testwin [--shot FILE] -- CMD" "For coding agents: a test window on a screen out of sight, and its picture (shot, close, list)"
   row "software-catalog"         "Rebuild Install › Software's lists from Flathub"
   row "agent-warn [\"WHAT\"]"    "For coding agents: warn before the Launcher or a menu opens"
   row "release [patch|minor|major]" "Maintainers: release dev into stable, with notes (--dry-run shows what it would do, --preview --notes FILE the website's page)"
@@ -161,6 +162,7 @@ case ${1:-} in
            esac ;;
   agent-warn) exec "$scripts/agent-warn" "${@:2}" ;;                  # AGENTS.md
   sandbox) exec "$repo/config/sandbox/sandbox" "${@:2}" ;;             # docs/sandbox.md
+  testwin) exec "$scripts/testwin" "${@:2}" ;;                        # docs/sandbox.md, AGENTS.md
   minimal) exec "$repo/config/minimal/minimal" "${@:2}" ;;             # README › Install (Installed on Fedora KDE?)
   # topbar adjust: config/topbar/adjust.conf; software-catalog: config/quickshell/data/software.json
   platform|software-catalog|snippets) exec "$scripts/$1" "${@:2}" ;;

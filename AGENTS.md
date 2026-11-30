@@ -27,9 +27,12 @@ The user may be typing on this same desktop, and the launcher and menus take the
 agent-warn "the launcher"` before opening one (once per burst of tests) and open it only after it returns (~5 s countdown
 with sound). Use the full path: an agent's shell may not have `~/.local/bin` in its PATH, and if the command fails, don't
 open anything.
-A window you start from your own shell (a test terminal, an app's preview) opens as a tile without the keyboard, never
-in a tab group (`config/hypr/agent-windows.lua` knows it by `CLAUDECODE=1`, so start it from your shell, not through
-`hyprctl dispatch exec`): it needs no agent-warn, but say it opened, as the user has to click it.
+A test window (an app's test instance, a terminal, a preview for a screenshot) never opens on the user's desktop: open it
+with `nightdrive testwin [--size W[xH]] [--shot FILE] -- CMD` (`--keep`, then `testwin shot NAME FILE` and `close NAME`),
+which puts it on a headless screen out of sight and takes its picture there (widths 1400, 720, 560, 420), or in the
+sandbox. The exceptions are a window the user is meant to see (Try, a demo they asked for): started from your shell, not
+through `hyprctl dispatch exec`, it opens as a tile without the keyboard, never in a tab group (`config/hypr/agent-windows.lua`
+knows it by `CLAUDECODE=1`); it needs no agent-warn, but say it opened, as the user has to click it.
 Don't press Enter over IPC on rows that act on real things (Home Assistant devices, Power).
 On a machine without Hyprland, or to leave the user's desktop alone, use the headless container: `nightdrive sandbox
 check` (exit 1 with the findings) and `nightdrive sandbox shot NAME`, `ipc …` for the rest (docs/sandbox.md; no agent-warn there).

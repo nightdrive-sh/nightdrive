@@ -242,9 +242,17 @@ return function(machine)
     -- A tablet or a phone over VNC: a screen with a workspace of its own (virtual-display.lua). After the rules above, as
     -- its rules take 9, 8… from the external display.
     require("virtual-display")(positions, scales)   -- the desk's screens' places as just set, which it counts from
-    -- A screen that comes or goes: the rules again (reload), then the workspaces
-    hl.on("monitor.added",   function ()
+    -- A session's test screen (nightdrive testwin): far off, with a workspace of its own (test-display.lua)
+    local TestDisplay = require("test-display")
+    TestDisplay.apply()
+    -- A screen that comes or goes: the rules again (reload), then the workspaces. Not for a test screen: it has its
+    -- rules before it comes, and the reload and the arranging moved the desk's focus
+    hl.on("monitor.added",   function (m)
+        if TestDisplay.is(m and m.name) then return end
         hl.exec_cmd("hyprctl reload && hyprctl eval 'NightdriveArrangeWorkspaces(); NightdriveArrangeVirtual()'")
     end)
-    hl.on("monitor.removed", function () hl.exec_cmd("hyprctl reload") end)
+    hl.on("monitor.removed", function (m)
+        if TestDisplay.is(m and m.name) then return end
+        hl.exec_cmd("hyprctl reload")
+    end)
 end

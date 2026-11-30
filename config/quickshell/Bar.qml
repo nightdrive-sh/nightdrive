@@ -7,7 +7,7 @@ import Quickshell.Wayland
 // A left click opens the module's menu (shell.qml); the open menu's module is highlighted.
 Variants {
     id: bar
-    model: Quickshell.screens
+    model: MainScreen.shown   // not on a session's test screen
     property string current: ""         // the open menu
     property var menus: []              // menus that exist (<Name>Menu.qml)
     property bool launcherOpen: false   // the logo is highlighted while it's open
@@ -74,7 +74,7 @@ Variants {
             }
             return out
         }
-        readonly property bool focused: Quickshell.screens.length < 2 || !Hyprland.focusedMonitor
+        readonly property bool focused: MainScreen.shown.length < 2 || !Hyprland.focusedMonitor
                                         || Hyprland.focusedMonitor.name === modelData.name
         function modules() { const out = []; for (let i = 0; i < rep.count; i++) out.push(rep.itemAt(i)); return out }
 

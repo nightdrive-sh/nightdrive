@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""nightdrive testwin: a test window out of the user's sight, and its picture (#3933).
+
+A Claude Code session that opens a window on the user's desktop (a test instance of an app, for a screenshot) puts it
+in front of them and may take their focus. This opens it on a headless output of its own instead, far off, which
+grim draws as any screen: the user sees nothing and keeps the keyboard. One output per window, gone when it closes.
+How the desk stays as it was is in hypr/test-display.lua; the window goes there by NIGHTDRIVE_TESTWIN in its
+environment (hypr/agent-windows.lua), so only a program this starts goes there: not a new window of a program that
+already runs (a browser, Ghostty), which would open its window from the running one.
+
+    nightdrive testwin [--size WxH] [--scale S] [--shot FILE] [--wait SEC] [--keep] [--json] -- CMD [ARG…]
+    nightdrive testwin shot NAME FILE     # another picture of a kept one (after IPC calls to it, say)
+    nightdrive testwin close NAME|--all
+    nightdrive testwin list [--json]
+
+--size takes a width alone too (the height is then DEFAULT_HEIGHT). Without --keep the window is closed once the
+picture is taken; with it, the output's name is printed for shot and close. The shell for a change to the desktop
+itself (the bar, the launcher) is still the sandbox (docs/sandbox.md).
+"""
+import argparse
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+
+PREFIX = "HEADLESS-AGENT-"
+DIR = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "nightdrive", "testwin")
+DEFAULT_WIDTH, DEFAULT_HEIGHT = 1400, 900
+WINDOW_TIMEOUT = 20      # s for the window to come
+OUTPUT_TIMEOUT = 5       # s for the output to come at its size
+DEFAULT_WAIT = 1.5       # s after the window comes, for it to draw before the picture
+CLOSE_GRACE = 3          # s after SIGTERM before SIGKILL
+LOG_LINES = 20           # of the program's output, when no window came
+
+
+def hyprctl(*args):
+    r = subprocess.run(["hyprctl", *args], capture_output=True, text=True, timeout=10)
+    return r.stdout
+
+
+def hypr_json(what):
+    try:
+        return json.loads(hyprctl("-j", what) or "[]")
+    except ValueError:
+        return []
+
+
+def state_path(name):
+    return os.path.join(DIR, name)
+
+
+def read_state(name):
+    """(width, height, scale, pid) of a test screen, or None."""
+    try:
+        with open(state_path(name)) as f:
+            w, h, s, pid = f.read().split()[:4]
+        return int(w), int(h), float(s), int(pid)
+    except (OSError, ValueError):
+        return None
+
+
+def outputs():
+    return {m["name"]: m for m in hypr_json("monitors") if m.get("name", "").startswith(PREFIX)}
+
+
+def clients_on(name):
+    return [c for c in hypr_json("clients") if c.get("workspace", {}).get("name") == name]
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def die(msg, code=1):
+    print(f"testwin: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def parse_size(text):
+    w, _, h = text.lower().partition("x")
+    try:
+        return int(w), int(h) if h else DEFAULT_HEIGHT
+    except ValueError:
+        die(f"--size: WIDTHxHEIGHT or WIDTH, not {text}", 2)
+
+
+def make_output(name, w, h, scale, pid):
+    os.makedirs(DIR, mode=0o700, exist_ok=True)
+    with open(state_path(name), "w") as f:
+        f.write(f"{w} {h} {scale} {pid}\n")
+    # The rules before the output: it comes far off, on its own workspace, without reloading the config
+    if hyprctl("eval", "NightdriveTestDisplays()").strip() != "ok":
+        os.unlink(state_path(name))
+        die("Hyprland's config has no test screens (hypr/test-display.lua): reload it, or update Nightdrive")
+    hyprctl("output", "create", "headless", name)
+    want = (round(w * scale), round(h * scale))
+    end = time.monotonic() + OUTPUT_TIMEOUT
+    while time.monotonic() < end:
+        m = outputs().get(name)
+        if m and (m["width"], m["height"]) == want:
+            return
+        time.sleep(0.1)
+    close(name)
+    die(f"{name} didn't come at {want[0]}x{want[1]} in {OUTPUT_TIMEOUT} s")
+
+
+def close(name):
+    """The program, its windows, the output and its state: in that order, as an output removed with windows on it
+    hands its workspace to a desk screen."""
+    st = read_state(name)
+    if st and st[3] != os.getpid() and alive(st[3]):
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(st[3], sig)
+            except (ProcessLookupError, PermissionError):
+                break
+            end = time.monotonic() + CLOSE_GRACE
+            while time.monotonic() < end and alive(st[3]):
+                time.sleep(0.1)
+            if not alive(st[3]):
+                break
+    for c in clients_on(name):
+        hyprctl("dispatch", f'hl.dsp.window.close({{ window = "address:{c["address"]}" }})')
+    if clients_on(name):
+        time.sleep(0.5)
+    if name in outputs():
+        hyprctl("output", "remove", name)
+    for path in (state_path(name), state_path(name) + ".log"):
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+
+
+def shoot(name, path):
+    """The output whole: the window fills it (fullscreen, and no bar there)."""
+    path = os.path.abspath(path)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    r = subprocess.run(["grim", "-o", name, path], capture_output=True, text=True, timeout=20)
+    if r.returncode != 0:
+        die(f"grim: {r.stderr.strip()}")
+    return path
+
+
+def stale():
+    """Test screens whose program has ended (a session that died before closing its window): closed."""
+    names = set(outputs())
+    if os.path.isdir(DIR):
+        names |= {n for n in os.listdir(DIR) if n.startswith(PREFIX) and not n.endswith(".log")}
+    for name in names:
+        st = read_state(name)
+        if not st or not alive(st[3]):
+            close(name)
+
+
+def run(args):
+    if not args.cmd:
+        die("no command: nightdrive testwin [options] -- CMD [ARG…]", 2)
+    w, h = parse_size(args.size)
+    stale()
+    name = f"{PREFIX}{os.getpid()}"
+    # The output first, so the window has its place as it maps; the program's pid is written over ours once it runs
+    make_output(name, w, h, args.scale, os.getpid())
+    kept = False
+    try:
+        log = open(os.path.join(DIR, f"{name}.log"), "w")
+        try:
+            # A process group of its own, so close() ends all it started
+            proc = subprocess.Popen(args.cmd, env={**os.environ, "NIGHTDRIVE_TESTWIN": name},
+                                    stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+        except OSError as e:
+            die(f"{args.cmd[0]}: {e.strerror}")
+        with open(state_path(name), "w") as f:
+            f.write(f"{w} {h} {args.scale} {proc.pid}\n")
+        end = time.monotonic() + args.timeout
+        while not clients_on(name):
+            if proc.poll() is not None or time.monotonic() > end:
+                why = f"it ended ({proc.returncode})" if proc.returncode is not None else f"none in {args.timeout:g} s"
+                log.flush()
+                with open(log.name, errors="replace") as f:
+                    tail = "".join(f.readlines()[-LOG_LINES:])
+                die(f"no window came to the test screen: {why}. A program that already runs (a browser, Ghostty) "
+                    f"opens its window from there, not on the test screen." + (f" Its output:\n{tail}" if tail else ""))
+            time.sleep(0.1)
+        time.sleep(args.wait)
+        shot = shoot(name, args.shot) if args.shot else None
+        kept = args.keep
+    finally:
+        if not kept:
+            close(name)
+    if args.json:
+        print(json.dumps({"output": name, "pid": proc.pid, "shot": shot, "kept": kept}))
+    else:
+        if shot:
+            print(shot)
+        if kept:
+            print(f"{name} (nightdrive testwin shot {name} FILE; close {name})")
+
+
+def listing(as_json):
+    stale()
+    out = []
+    for name, m in sorted(outputs().items()):
+        st = read_state(name)
+        wins = clients_on(name)
+        out.append({"output": name, "width": m["width"], "height": m["height"], "scale": m["scale"],
+                    "pid": st[3] if st else None, "windows": [c.get("title", "") for c in wins]})
+    if as_json:
+        print(json.dumps(out))
+    else:
+        for o in out:
+            print(f'{o["output"]}  {o["width"]}x{o["height"]}  pid {o["pid"]}  {" | ".join(o["windows"])}')
+
+
+def main(argv):
+    if argv[:1] == ["shot"]:
+        if len(argv) != 3:
+            die("nightdrive testwin shot NAME FILE", 2)
+        if argv[1] not in outputs():
+            die(f"no test screen {argv[1]} (nightdrive testwin list)")
+        print(shoot(argv[1], argv[2]))
+        return
+    if argv[:1] == ["close"]:
+        if argv[1:] == ["--all"]:
+            stale()
+        names = list(outputs()) if argv[1:] == ["--all"] else argv[1:]
+        if not names and argv[1:] != ["--all"]:
+            die("nightdrive testwin close NAME|--all", 2)
+        for n in names:
+            if not n.startswith(PREFIX):
+                die(f"not a test screen: {n}", 2)
+            close(n)
+        return
+    if argv[:1] == ["list"]:
+        listing("--json" in argv)
+        return
+    p = argparse.ArgumentParser(prog="nightdrive testwin", description=__doc__.split("\n\n")[0])
+    p.add_argument("--size", default=str(DEFAULT_WIDTH), help=f"WIDTHxHEIGHT or WIDTH (default {DEFAULT_WIDTH}x"
+                   f"{DEFAULT_HEIGHT}; 1400, 720, 560 and 420 are the widths for screenshots)")
+    p.add_argument("--scale", type=float, default=1.0, help="the output's scale (2 for a Retina picture)")
+    p.add_argument("--shot", metavar="FILE", help="a PNG of the window, once it has drawn")
+    p.add_argument("--wait", type=float, default=DEFAULT_WAIT, help=f"seconds to draw before the picture ({DEFAULT_WAIT})")
+    p.add_argument("--timeout", type=float, default=WINDOW_TIMEOUT, help=f"seconds for the window to come ({WINDOW_TIMEOUT})")
+    p.add_argument("--keep", action="store_true", help="leave it open: shot and close take its name")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("cmd", nargs=argparse.REMAINDER)
+    args = p.parse_args(argv)
+    if args.cmd[:1] == ["--"]:
+        args.cmd = args.cmd[1:]
+    run(args)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

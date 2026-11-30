@@ -40,4 +40,7 @@ Singleton {
             || real.find(s => !/^(eDP|LVDS|DSI)-/.test(s.name)) || real[0] || Quickshell.screens[0] || null
     }
     readonly property string name: screen ? screen.name : ""
+    // The screens someone looks at, for what goes on each (the bar, the drawer): all but a Claude session's test screen,
+    // a headless output out of sight that its test windows open on (nightdrive testwin, hypr/test-display.lua)
+    readonly property var shown: Quickshell.screens.filter(s => !s.name.startsWith("HEADLESS-AGENT-"))
 }

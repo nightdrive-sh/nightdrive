@@ -18,7 +18,7 @@ PanelWindow {
     property var windows: []             // [{ id, cls, title, icon }] from xdph's XDPH_WINDOW_SHARING_LIST
 
     // Tiles: one per display, then Window (when there are windows to share)
-    readonly property var tiles: Quickshell.screens.map(s => ({ kind: "screen", name: Quickshell.screens.length > 1 ? s.name : "Screen", glyph: "monitor", output: s.name }))
+    readonly property var tiles: MainScreen.shown.map(s => ({ kind: "screen", name: MainScreen.shown.length > 1 ? s.name : "Screen", glyph: "monitor", output: s.name }))
         .concat(windows.length > 0 ? [{ kind: "window", name: "Window", glyph: "app-window" }] : [])
     readonly property int count: windowsShown ? windows.length : tiles.length
 
