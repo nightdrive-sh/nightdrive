@@ -110,21 +110,32 @@ const FOLD_OVER = 5
 // their order); else the pinned, then More, under which the rest by name when it is open. fold: { open, keep }: keep is
 // a project not pinned that shows under a closed More all the same, the one on show (⌘K went to it, or More closed
 // over it)
+// An archived project (#3945) is left out, but for the kept one (⌘K went to it), last
 function projectRows(lists, fold) {
     const row = l => ({ kind: "list", id: l.id, name: l.name, glyph: l.icon || "folder", tint: l.color || "", count: l.open,
-                        pinned: l.pinned || 0 })
+                        pinned: l.pinned || 0, archived: !!l.archived })
+    const kept = fold && fold.keep ? lists.filter(l => l.archived && l.id === fold.keep).map(row) : []
+    lists = lists.filter(l => !l.archived)
     const pinned = lists.filter(l => l.pinned > 0).sort((a, b) => a.pinned - b.pinned || a.name.localeCompare(b.name))
     const rest = lists.filter(l => !(l.pinned > 0))
-    if (!pinned.length || lists.length <= FOLD_OVER) return pinned.concat(rest).map(row)
+    if (!pinned.length || lists.length <= FOLD_OVER) return pinned.concat(rest).map(row).concat(kept)
     const open = !!(fold && fold.open)
     const out = pinned.map(row)
     out.push({ kind: "more", name: "More", glyph: open ? "chevron-down" : "chevron-right", count: "", open: open })
     for (const l of rest) if (open || (fold && l.id === fold.keep)) out.push(row(l))
-    return out
+    return out.concat(kept)
+}
+
+// The open tasks Today and Upcoming show: not an archived project's (#3945). Needs you, Running, search and Done show
+// those all the same, as a run there may still ask
+function current(tasks, lists) {
+    const gone = {}
+    for (const l of lists || []) if (l.archived) gone[l.id] = true
+    return tasks.filter(t => !t.done && !gone[t.list_id])
 }
 
 function sources(tasks, lists, states, today, now, fold) {
-    const open = tasks.filter(t => !t.done)
+    const open = current(tasks, lists)
     // Needs you and Running count done tasks too: their sessions may still work or ask (#3904)
     const rows = [
         { kind: "needs", name: "Needs you", glyph: "bell-dot", count: tasks.filter(t => needsYou(t, states[t.id] || {}, now)).length },
@@ -143,7 +154,7 @@ const UPCOMING_DAYS = 7
 // A view's tasks. A project shows its top level (tasks inside another are in that one's page), the others every
 // task that belongs, inner ones too. Upcoming's rows are copies with their heading in `section` (Overdue, a day by
 // dayLabel(day), Later), which the list's sections need side by side
-function shown(view, tasks, states, today, dayLabel, now) {
+function shown(view, tasks, states, today, dayLabel, now, lists) {
     if (!view) return []
     if (view.kind === "done")
         return tasks.filter(t => t.done).sort((a, b) => (b.completed || "").localeCompare(a.completed || "")).slice(0, 100)
@@ -152,8 +163,8 @@ function shown(view, tasks, states, today, dayLabel, now) {
     // Every project's, the longest at work first (its start; an unknown one last), so the rows keep their places
     if (view.kind === "running") return tasks.filter(t => running(t, states[t.id] || {}))
             .sort((a, b) => ((states[a.id].since || Infinity) - (states[b.id].since || Infinity)) || (a.number || 0) - (b.number || 0))
-    if (view.kind === "today") return open.filter(t => t.due && t.due.slice(0, 10) <= today).sort(byDue)
-    if (view.kind === "upcoming") return byDay(open.filter(t => t.due), today, dayLabel)
+    if (view.kind === "today") return current(tasks, lists).filter(t => t.due && t.due.slice(0, 10) <= today).sort(byDue)
+    if (view.kind === "upcoming") return byDay(current(tasks, lists).filter(t => t.due), today, dayLabel)
     if (view.kind === "search") return found(tasks, view.query)
     const ids = {}
     for (const t of tasks) ids[t.id] = true

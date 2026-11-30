@@ -126,6 +126,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 
 - A project's ⋯ menu (or a right click on it in the sidebar) › **Icon and colour…** gives it an icon and a colour of the theme's, so projects tell apart: in the sidebar, by its name, beside its tasks in Today and Upcoming, and on a task's page (also `tasks list-look LIST --icon NAME --color NAME`; `""` goes back to the plain folder).
 - **Pin** in a project's ⋯ menu keeps it in the sidebar: with more than 5 projects and one pinned, the pinned come first in your order (drag them, or ⌥↑ ⌥↓ in the sidebar) and the rest fold under **More** (Space in the sidebar opens it; it stays as you left it). ⌘K finds every project. Also `tasks list-pin LIST` (`--off`, `--to up|down|top|bottom`).
+- **Archive** in a project's ⋯ menu takes it out of the sidebar and its tasks out of Today and Upcoming (Needs you, Running and search still show them). ⌘K finds it under Archived, and its ⋯ menu has Unarchive. Also `tasks list-archive LIST` (`--off`).
 - A task's **type** (bug, feature or idea) is a small fixed set, not free tags: Claude gives one to each task it makes, so bugs, new work and ideas for later tell apart. It is kept in the task's standard `CATEGORIES`, which the Hub and CalDAV sync as they are; another app's categories there stay.
 - Today has what is due today and what is late; Upcoming every task with a date, the next 7 days one by one, then Later; a project the same, with its tasks without a due last, under No due. Dues are written the way Settings › Region does (`Fri 6.11. 9:30`; `Fri 11/6 9:30 AM` in the US).
 - A narrow window hides the sidebar and puts the note and Claude's conversation on a switch.
@@ -137,7 +138,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 
 `tasks help` lists the commands: `tasks add "Buy milk" --due today --list Shopping`, `tasks list --view upcoming`, `tasks list --query milk`, `tasks
 edit ID --due fri --list Home` (`--no-due` takes the date away), `tasks done ID` (`tasks undone ID` opens it again), `tasks move ID --to up` (`down`, `top`, `bottom`, or `--before ID`, `--after ID`), `tasks snooze ID --until "tomorrow 9:00"`, `tasks trash ID`, `tasks list-new
-Shopping`, `tasks list-rename Shopping Groceries`, `tasks list-look Groceries --icon shopping-cart --color lime` (`--palette` lists the choices), `tasks list-pin Groceries` (`--off`; `--to up`, `--before LIST`: its place among the pinned), `tasks list-remove Groceries` (`--with-tasks` for one that has tasks). A due is `[DAY] [TIME]`: the day `today`, `tomorrow`,
+Shopping`, `tasks list-rename Shopping Groceries`, `tasks list-look Groceries --icon shopping-cart --color lime` (`--palette` lists the choices), `tasks list-pin Groceries` (`--off`; `--to up`, `--before LIST`: its place among the pinned), `tasks list-archive Groceries` (`--off`), `tasks list-remove Groceries` (`--with-tasks` for one that has tasks). A due is `[DAY] [TIME]`: the day `today`, `tomorrow`,
 `mon` … `sun` (the next one), `2026-11-05`, `+3d` or a date the way Settings › Region writes it (`5.11.`, `11/5/2027`), the time `9:30`, `930`, `14` or `3pm` (alone: the next such time);
 or `+30m`, `+2h`. `tasks when "fri 930"` shows how one reads. `--json` gives what Claude reads.
 
@@ -170,7 +171,7 @@ Tasks sends `task.added`, `task.done`, `task.snoozed` and `task.trashed` (with `
 
 ## Where they are
 
-- Each task is a VTODO file (iCalendar, the standard), a folder per list (its name, colour, icon and place among the pinned in its `displayname`, `color`, `icon` and `pinned` files), in `~/.local/share/nightdrive/tasks`: the layout vdirsyncer keeps a CalDAV calendar in, so syncing them with iCloud or another server can come later without a conversion. [Hub](../../docs/hub.md) syncs them between your computers now, a task edited on two of them merged field by field. What another app wrote in a file (alarms, repeats, its own fields) is kept when Tasks changes it. A list's order is each task's `X-APPLE-SORT-ORDER`, which Nextcloud Tasks, tasks.org and Apple's CalDAV Reminders read too; a task moved on two computers before they synced keeps the newer move.
+- Each task is a VTODO file (iCalendar, the standard), a folder per list (its name, colour, icon, place among the pinned and archive mark in its `displayname`, `color`, `icon`, `pinned` and `archived` files), in `~/.local/share/nightdrive/tasks`: the layout vdirsyncer keeps a CalDAV calendar in, so syncing them with iCloud or another server can come later without a conversion. [Hub](../../docs/hub.md) syncs them between your computers now, a task edited on two of them merged field by field. What another app wrote in a file (alarms, repeats, its own fields) is kept when Tasks changes it. A list's order is each task's `X-APPLE-SORT-ORDER`, which Nextcloud Tasks, tasks.org and Apple's CalDAV Reminders read too; a task moved on two computers before they synced keeps the newer move.
 - A task moved to the trash stays in `~/.local/state/nightdrive/tasks/trash` for 30 days.
 - `tasks disable` stops the notifications and takes Tasks out of the apps; your tasks stay.
 

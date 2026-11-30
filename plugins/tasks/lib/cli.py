@@ -20,6 +20,7 @@
     cli.py list-remove [--json] [--with-tasks] LIST       (lists.py)
     cli.py list-look [--json] [--icon NAME] [--color NAME] [--pinned yes|no] [--palette] [LIST]   (look.py)
     cli.py list-pin [--json] [--off] [--to up|down|top|bottom | --before LIST | --after LIST] LIST   (pin.py)
+    cli.py list-archive [--json] [--off] LIST      out of the sidebar, Today and Upcoming (archive.py)
     cli.py show | start | say | run | message | thread | folder | import-dashboard     Tasks' (work_cli.py)
     cli.py pm ACTION LIST [TEXT]    a project's project manager (pm.py)
     cli.py ask (--question KEY | --text T) ID...   Ask's question, a read-only turn (ask.py)
@@ -42,6 +43,7 @@ import json
 import sys
 from datetime import datetime
 
+import archive
 import ask
 import attach
 import ics
@@ -120,7 +122,7 @@ def view(rows, name, now):
 def lists_json(every=None):
     """every: store.load() when the caller has read every list already (cmd_list, #3956)"""
     every = store.load() if every is None else every
-    return [{"id": l["id"], "name": l["name"], **look.of(l), "pinned": pin.of(l),
+    return [{"id": l["id"], "name": l["name"], **look.of(l), "pinned": pin.of(l), "archived": archive.of(l),
              "open": sum(1 for x, _, t in every if x["id"] == l["id"] and not is_done(t))} for l in store.lists()]
 
 
@@ -142,6 +144,10 @@ def cmd_list(a):
     if a.kind is not None:
         want = kind.check(a.kind)
         rows = [r for r in rows if r["kind"] == want]
+    if not lst and a.view in ("today", "upcoming", "scheduled"):
+        # An archived project's tasks are out of Today and Upcoming, as in the window (archive.py, #3945)
+        gone = archive.ids()
+        rows = [r for r in rows if r["list_id"] not in gone]
     rows = track.done_since(rows, track.since(a.since)) if a.since else view(rows, a.view, now)
     if a.note_chars is not None:
         for r in rows:
@@ -455,6 +461,7 @@ def parser():
     lists.add_commands(command)
     look.add_commands(command)
     pin.add_commands(command)
+    archive.add_commands(command)
     work_cli.add_commands(command)
     pm.add_commands(command)
     ask.add_commands(command)

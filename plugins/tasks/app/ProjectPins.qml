@@ -7,7 +7,7 @@ import Quickshell.Io
 // (Status.projectRows). Whether More is open is this computer's, kept in a file of the window's own; the pins are files
 // in the projects' folders, which the Hub syncs.
 // A project not pinned that is on show stays under a closed More (keep): ⌘K went to it, or More was closed over it.
-// It goes when another view is picked.
+// It goes when another view is picked. An archived project (#3945) shows the same way when ⌘K goes to it.
 QtObject {
     id: root
     required property var app           // the window: view, sources, pickSource(), refind(), load()
@@ -51,8 +51,8 @@ QtObject {
         return app.refind(row)
     }
 
-    function run(args, said) {
-        cli.run(["list-pin", "--json"].concat(args), (d, err) => {
+    function run(args, said, command) {
+        cli.run([command || "list-pin", "--json"].concat(args), (d, err) => {
             if (!d) { toast.show(err, { danger: true }); return }
             app.load()
             if (d.undo) undos.push({ sid: d.undo, id: "", list: "" }, said ? said(d) : "")
@@ -61,6 +61,16 @@ QtObject {
     function pin(l, on) {
         run(on ? ["--", l.id] : ["--off", "--", l.id],
             d => d.name + (on ? " pinned to the sidebar" : " unpinned"))
+    }
+    // Archive (#3945, lib/archive.py): out of the sidebar, Today and Upcoming, and unpinned. The one on show gives its
+    // place to Today, else it would stay as kept; one brought back stays on show, now in its place
+    function archive(l, on) {
+        if (on && app.view.kind === "list" && app.view.id === l.id) {
+            keep = ""
+            app.pickSource(app.sources.findIndex(s => s.kind === "today"))
+        }
+        run(on ? ["--", l.id] : ["--off", "--", l.id],
+            d => d.name + (on ? " archived: ⌘K finds it under Archived" : " back from the archive"), "list-archive")
     }
     // ⌥↑ (-1) ⌥↓ (+1) in the sidebar: the project on show, if it is pinned
     function step(d) {

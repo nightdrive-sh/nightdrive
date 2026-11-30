@@ -68,7 +68,7 @@ ShellRoot {
         property var arranged: null
         // f shows one type's tasks only (KindMenu, #3898), in every view and the search
         readonly property string kindFilter: kindMenu.filter
-        readonly property var shown: arranged || Status.shown(view, tasks, states, today, day => taskEdits.dayLabel(day, today), now)
+        readonly property var shown: arranged || Status.shown(view, tasks, states, today, day => taskEdits.dayLabel(day, today), now, lists)
                                                      .filter(t => !kindFilter || t.kind === kindFilter)
         function arrange(rows, index) { arranged = rows; current = index; keys = true }
         property int current: 0

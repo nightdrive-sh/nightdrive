@@ -83,7 +83,8 @@ Item {
             const on = !!(d && d.worktree)
             const items = [{ text: "Rename…", act: "rename", glyph: "pencil" },
                            { text: "Icon and colour…", act: "look", glyph: "palette" },
-                           list.pinned > 0 ? { text: "Unpin", act: "unpin", glyph: "pin-off" } : { text: "Pin", act: "pin", glyph: "pin" },
+                           list.archived ? { text: "Unarchive", act: "unarchive", glyph: "archive-restore" }
+                           : list.pinned > 0 ? { text: "Unpin", act: "unpin", glyph: "pin-off" } : { text: "Pin", act: "pin", glyph: "pin" },
                            { text: "Set folder for Claude…", act: "folder", glyph: "folder" }]
             if (d && d.folder)
                 items.push({ text: "A worktree for each task", act: on ? "worktree-off" : "worktree-on", glyph: "git-branch",
@@ -103,6 +104,8 @@ Item {
                 items.push({ text: "Claude account…", act: "account", glyph: "user", detail: account || "not set" })
             // The MCP servers its sessions get (#3966): read when picked, as they come from its folder and account
             items.push({ text: "MCP servers…", act: "mcp", glyph: "plug" })
+            // Out of the sidebar, Today and Upcoming; ⌘K finds it under Archived (#3945)
+            if (!list.archived) items.push({ text: "Archive", act: "archive", glyph: "archive" })
             items.push({ text: "Delete…", act: "delete", glyph: "trash" })
             menu.open(anchor, items)
         })
@@ -164,6 +167,7 @@ Item {
             if (item.act === "rename") root.listEdits.rename(l)
             else if (item.act === "look") root.projectLook.open(l)
             else if (item.act === "pin" || item.act === "unpin") root.app.pinner.pin(l, item.act === "pin")
+            else if (item.act === "archive" || item.act === "unarchive") root.app.pinner.archive(l, item.act === "archive")
             else if (item.act === "delete") root.listEdits.remove(l)
             else if (item.act === "folder") root.askFolder(l.id, l.name, null)
             else if (item.act === "worktree-on" || item.act === "worktree-off") root.setWorktree(l, item.act === "worktree-on")

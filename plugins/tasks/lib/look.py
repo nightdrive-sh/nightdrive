@@ -4,6 +4,7 @@ and a task's page:
 
     tasks list-look LIST [--icon NAME|""] [--color NAME|#RRGGBB|""]    set them ("" goes back to the plain folder)
     tasks list-look LIST --pinned yes|no                              pin it to the sidebar or not (pin.py, #3908)
+    tasks list-look LIST --archived yes|no                            archive it or not (archive.py, #3945)
     tasks list-look --palette                                         the colours and icons offered
 
 Both are files in the list's folder beside `displayname`, so the Hub syncs them with the tasks (its tasks_rule takes
@@ -14,6 +15,7 @@ from Icons.qml. A change is a snapshot like a rename's, so ⌘Z and `tasks resto
 
 import re
 
+import archive
 import pin
 import store
 
@@ -81,7 +83,7 @@ def cmd_look(a):
     if not a.list:
         raise ValueError("Which list? tasks list-look LIST --icon NAME --color NAME")
     lst = store.find_list(a.list)
-    if a.icon is None and a.color is None and a.pinned is None:
+    if a.icon is None and a.color is None and a.pinned is None and a.archived is None:
         return said(lst, a, None)
     files = {}
     if a.icon is not None:
@@ -89,10 +91,14 @@ def cmd_look(a):
     if a.color is not None:
         files[lst["path"] / "color"] = parse_color(a.color)
     pins = {}
+    keep = archive.of(lst) if a.archived is None else yes(a.archived, "--archived")
     if a.pinned is not None:
-        if a.pinned.strip().lower() not in ("true", "false", "yes", "no", "on", "off"):
-            raise ValueError("--pinned is yes or no.")
-        pins = pin.plan(lst, on=a.pinned.strip().lower() in ("true", "yes", "on"))
+        if yes(a.pinned, "--pinned") and keep:
+            raise ValueError(f"{lst['name']} is archived: unarchive it first.")
+        pins = pin.plan(lst, on=yes(a.pinned, "--pinned"), unarchiving=True)
+    if a.archived is not None:
+        # Archiving unpins: archive.plan's pin files after those of --pinned, which then can only say no
+        pins = {**pins, **archive.plan(lst, keep)}
     sid = store.snapshot(list(files) + list(pins))     # a file not there yet is None in it, so the undo takes it away
     for p, value in files.items():
         if value:
@@ -104,12 +110,19 @@ def cmd_look(a):
     return said(lst, a, sid)
 
 
+def yes(value, flag):
+    v = value.strip().lower()
+    if v not in ("true", "false", "yes", "no", "on", "off"):
+        raise ValueError(f"{flag} is yes or no.")
+    return v in ("true", "yes", "on")
+
+
 def said(lst, a, sid):
-    now = dict(of(lst), pinned=pin.of(lst))
+    now = dict(of(lst), pinned=pin.of(lst), archived=archive.of(lst))
     if a.json:
         return dict(now, id=lst["id"], name=lst["name"], **({"undo": sid} if sid else {}))
     return (f"{lst['name']}: {now['icon'] or 'folder'}, {now['color'] or 'no colour'}"
-            + (f", pinned {now['pinned']}." if now["pinned"] else ", not pinned."))
+            + (", archived." if now["archived"] else f", pinned {now['pinned']}." if now["pinned"] else ", not pinned."))
 
 
 def add_commands(command):
@@ -118,5 +131,6 @@ def add_commands(command):
     c.add_argument("--icon")
     c.add_argument("--color")
     c.add_argument("--pinned")
+    c.add_argument("--archived")
     c.add_argument("--palette", action="store_true")
     c.add_argument("list", nargs="?")

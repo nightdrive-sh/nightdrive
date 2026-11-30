@@ -276,20 +276,21 @@
     },
     {
       "name": "tasks_list_look",
-      "title": "Set a task list's icon, colour and pin",
-      "description": "Gives a list (a project) in Nightdrive Tasks its own icon and colour, shown in the sidebar, beside its tasks in Today and Upcoming and on a task's page, and pins it to the sidebar or not. Give only what changes; \"\" goes back to the plain folder or no colour. All sync between the user's computers.",
+      "title": "Set a task list's icon, colour, pin and archive",
+      "description": "Gives a list (a project) in Nightdrive Tasks its own icon and colour, shown in the sidebar, beside its tasks in Today and Upcoming and on a task's page, and pins it to the sidebar or not, or archives it: an archived list leaves the sidebar and its tasks leave Today and Upcoming (Needs you, Running and search still show them). Give only what changes; \"\" goes back to the plain folder or no colour. All sync between the user's computers.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "list": {"type": "string", "title": "List", "description": "The list's name, as tasks_list gives the lists"},
           "icon": {"type": "string", "title": "Icon", "description": "A lucide icon's name: folder, moon-star, rocket, code, terminal, bot, puzzle, sparkles, disc-3, music, film, camera, palette, gamepad-2, trophy, book, ship, car, plane, house, wrench, leaf, heart, star, briefcase, shopping-cart, utensils… (\"\" for the folder)"},
           "color": {"type": "string", "title": "Colour", "description": "red, orange, amber, lime, green, teal, blue, violet or graphite, or #RRGGBB (\"\" for none)"},
-          "pinned": {"type": "string", "enum": ["yes", "no"], "title": "Pinned", "description": "yes pins it to the sidebar (last among the pinned), no unpins it: with many projects the unpinned fold under More"}
+          "pinned": {"type": "string", "enum": ["yes", "no"], "title": "Pinned", "description": "yes pins it to the sidebar (last among the pinned), no unpins it: with many projects the unpinned fold under More"},
+          "archived": {"type": "string", "enum": ["yes", "no"], "title": "Archived", "description": "yes archives it (and unpins it), no brings it back"}
         },
         "required": ["list"],
         "additionalProperties": false
       },
-      "command": ["tasks", "list-look", "--json", ["--icon", "{icon}"], ["--color", "{color}"], ["--pinned", "{pinned}"], "--", "{list}"],
+      "command": ["tasks", "list-look", "--json", ["--icon", "{icon}"], ["--color", "{color}"], ["--pinned", "{pinned}"], ["--archived", "{archived}"], "--", "{list}"],
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Changed the look of the task list {name}",
       "class": "change",

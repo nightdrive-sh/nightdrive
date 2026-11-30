@@ -31,8 +31,12 @@ def pinned(every=None):
     return sorted((l for l in every if of(l)), key=lambda l: (of(l), l["name"].lower()))
 
 
-def plan(lst, on=None, to=None, before=None, after=None):
-    """{path: text or None (no file)} that pins, unpins or moves lst: every pinned list numbered again 1, 2, …"""
+def plan(lst, on=None, to=None, before=None, after=None, unarchiving=False):
+    """{path: text or None (no file)} that pins, unpins or moves lst: every pinned list numbered again 1, 2, …
+    unarchiving: the same change brings it back from the archive (look.py), so it may be pinned"""
+    if on is not False and not unarchiving and (lst["path"] / "archived").is_file():
+        # An archived project is out of the sidebar (archive.py, #3945)
+        raise ValueError(f"{lst['name']} is archived: unarchive it first.")
     order = [l for l in pinned() if l["id"] != lst["id"]]
     here = next((i for i, l in enumerate(pinned()) if l["id"] == lst["id"]), None)
     if on is False:

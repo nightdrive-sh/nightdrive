@@ -4,7 +4,7 @@ import qs.kit
 // ⌘K: a jump to another project (Jari, #3881), the kit's menu in the window's middle: typing narrows it, ⏎ goes.
 // The projects first, as that is what one jumps between, then the views. And New task's way to its project: n outside
 // a project (Today, Upcoming…) asks for its project first, in the same menu with the projects alone, then its title
-// (Jari, #3881). Split from shell.qml (#3932). Every project, those folded under More too (#3908): the pinned first.
+// (Jari, #3881). Split from shell.qml (#3932). Every project, those folded under More too (#3908): the pinned first, the archived last (#3945).
 Item {
     id: root
     required property QtObject c
@@ -29,9 +29,11 @@ Item {
         else if (n) edits.add("", "", "")       // a name that isn't a project: in Tasks, as the toast says
         else pickProject()
     }
-    function projects(section) {
-        const pinned = app.lists.filter(l => l.pinned > 0).sort((a, b) => a.pinned - b.pinned)
-        return pinned.concat(app.lists.filter(l => !(l.pinned > 0)))
+    // The projects not archived (#3945), or with archived those alone
+    function projects(section, archived) {
+        const some = app.lists.filter(l => !!l.archived === !!archived)
+        const pinned = some.filter(l => l.pinned > 0).sort((a, b) => a.pinned - b.pinned)
+        return pinned.concat(some.filter(l => !(l.pinned > 0)))
             .map(l => ({ text: l.name, detail: l.open ? String(l.open) : "", id: l.id, section: section }))
     }
     function pickProject() {
@@ -42,7 +44,7 @@ Item {
         forNew = false
         const views = app.sources.map((s, i) => ({ text: s.name, detail: s.count ? String(s.count) : "", index: i,
                                                   section: "Views", kind: s.kind })).filter(r => r.kind !== "list" && r.kind !== "more")
-        menu.open(null, projects("Projects").concat(views))
+        menu.open(null, projects("Projects").concat(views, projects("Archived", true)))
     }
 
     AppMenu {
