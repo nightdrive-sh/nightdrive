@@ -46,14 +46,14 @@ AppRow {
         x: 44; y: 12
         text: root.task.name
         color: root.stage === "skipped" || root.stage === "needs" && !root.manual ? root.c.dim : root.c.title
-        font.family: root.c.font; font.pixelSize: 13; font.weight: Font.Medium
+        font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
     }
     Text {
         id: about
         x: 44; y: name.y + name.height + 3
         width: root.width - x - sideWidth - 14
         text: root.task.about; wrapMode: Text.Wrap; lineHeight: 1.15
-        color: root.c.dim; font.family: root.c.font; font.pixelSize: 12
+        color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
 
     // The right: Enter's word on the picked row, the state on the others (Running shows its dots on both, Done its word)
@@ -81,7 +81,7 @@ AppRow {
             text: ({ running: "With Claude", done: "Done", needs: root.manual ? "" : "Needs Claude", skipped: "Skipped",
                      started: "Not finished", todo: "" })[root.stage]
             color: root.stage === "done" ? root.c.primary : root.stage === "running" ? root.c.text : root.c.faint
-            font.family: root.c.font; font.pixelSize: 12
+            font.family: root.c.font; font.pixelSize: Theme.size.small
         }
     }
 }
