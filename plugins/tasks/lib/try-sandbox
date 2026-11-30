@@ -2,7 +2,7 @@
 # Try in the sandbox (#3914, trial.py): a change to the shell itself (top bar, launcher, Hyprland, the apps' kit) can't
 # open beside the live one, so it runs in the worktree's own sandbox (docs/sandbox.md: one per checkout, this one named
 # after the worktree's folder, dotfiles-N → N). Runs in a terminal Try opens: brings the sandbox up from the worktree,
-# turns its VNC on and opens TigerVNC's viewer at it; the password `vnc` prints stays on screen to paste. The worktree's tidy
+# turns its VNC on and opens TigerVNC's viewer at it, signed in (the password `vnc` prints stays on screen too). The worktree's tidy
 # takes the sandbox down with it (worktree.remove).
 #   try-sandbox WORKTREE
 set -uo pipefail
@@ -14,10 +14,13 @@ echo "Bringing up the sandbox of $wt (the first time builds its image: a few min
 out=$("$nd" sandbox vnc) || { echo "$out"; exit 1; }
 echo "$out"
 addr=$(sed -nE 's/^VNC: ([0-9.]+:[0-9]+).*/\1/p' <<<"$out" | head -1)
-# TigerVNC's viewer: the sandbox's VNC is RSA-AES, which Remmina doesn't speak ("Unknown authentication scheme 129")
+pw=$(sed -nE 's/.*password: ([A-Za-z0-9]+).*/\1/p' <<<"$out" | head -1)
+# TigerVNC's viewer: the sandbox's VNC is RSA-AES, which Remmina doesn't speak ("Unknown authentication scheme 129").
+# It reads the user and password from its environment (VNC_USERNAME, VNC_PASSWORD), so it connects without asking.
 if [[ -n $addr ]] && command -v vncviewer >/dev/null; then
-  echo; echo "Opening TigerVNC at $addr: user nd, and the password above."
-  setsid -f vncviewer "$addr" >/dev/null 2>&1
+  # The key is the container's own (made with it), so a new sandbox asks once
+  echo; echo "Opening TigerVNC at $addr: it asks once to accept this sandbox's key (Yes)."
+  VNC_USERNAME=nd VNC_PASSWORD=$pw setsid -f vncviewer "$addr" >/dev/null 2>&1
 elif [[ -n $addr ]]; then
   echo; echo "To watch and click it, a VNC viewer with RSA-AES: sudo dnf install tigervnc, then vncviewer $addr"
 fi
