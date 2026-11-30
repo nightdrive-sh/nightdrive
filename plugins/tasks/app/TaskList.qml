@@ -160,6 +160,7 @@ Item {
         // (Status.shown)
         // The search's, by project and Done
         section.property: page.view.kind === "upcoming" || page.view.kind === "list" || page.searching ? "section" : ""
+        // 14 px: a step above the rows' 13 px details, so the days stand out without competing with titles (#3995)
         section.delegate: Text {
             required property string section
             width: list.width
@@ -168,7 +169,7 @@ Item {
             verticalAlignment: Text.AlignBottom
             bottomPadding: 6
             text: section
-            font.family: page.c.font; font.pixelSize: 12; font.weight: Font.DemiBold; font.letterSpacing: 0.4
+            font.family: page.c.font; font.pixelSize: 14; font.weight: Font.DemiBold; font.letterSpacing: 0.3
             color: section === "Overdue" ? page.c.danger : page.c.faint
             elide: Text.ElideRight
         }
