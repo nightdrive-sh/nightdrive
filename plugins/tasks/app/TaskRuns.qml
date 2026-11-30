@@ -14,6 +14,8 @@ Item {
     required property var toast
     required property var page          // TaskPage: Try's menu opens under its button
     property bool starting: false
+    property string startKind: ""      // "plan" or "do" while starting: the pressed button turns its glyph (#4004)
+    property string startId: ""        // and the task's, as ⇧⏎ in the list starts one that isn't the open page's
     property var trial: []
     // The Claude account a new session of the open task starts on (#3895): its project's default, or one picked
     // beside Create plan. Only with several accounts, and only before the task has a session: one begun stays on its own.
@@ -50,9 +52,12 @@ Item {
         }
         armed = ""
         starting = true
+        startKind = kind
+        startId = t.id
         const acct = picksAccount && app.openTask.id === t.id && account ? ["--account", account] : []
         cli.run(["start", "--json"].concat(kind === "plan" ? ["--plan"] : []).concat(acct, [t.id]), (d, err) => {
             starting = false
+            startKind = ""
             if (d) { toast.show((kind === "plan" ? "Planning #" : d.resumed ? "Going on with #" : "Working on #") + d.number); app.started(); return }
             if (/no folder/.test(err) && added) {
                 app.open(t)

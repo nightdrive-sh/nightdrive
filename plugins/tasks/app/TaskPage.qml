@@ -18,7 +18,7 @@ Item {
     property string backTo: ""
     property var look: ({})           // its project's icon and colour (ProjectTag, #3882)
     property var toast: null
-    property bool starting: false
+    property string startKind: ""        // "plan" or "do" while that run of this task starts (TaskRuns)
     property var trial: []             // what its worktree has to try (Try, #3913): [{id, kind, label, ready}]
     readonly property Item tryAnchor: tryButton
     property bool picksAccount: false   // several Claude accounts and no session yet (#3895)
@@ -70,6 +70,18 @@ Item {
     function focusForward() { pane = 1; thread.focusForward() }
     function letGo(scenePoint) { thread.letGo(scenePoint) }
 
+    // Starting a run (#4004): the pressed button's own glyph becomes the list's working mark and turns in its place,
+    // on Spin's shared clock, until the button is Stop. Not a mark beside it (#3925): the row of buttons stayed
+    // put only if nothing came or went. Held at least 800 ms, so a quick start doesn't flicker.
+    property string shownStart: ""
+    onStartKindChanged: if (startKind) { shownStart = startKind; holdStart.restart() } else if (!holdStart.running) shownStart = ""
+    Timer { id: holdStart; interval: 800; onTriggered: if (!page.startKind) page.shownStart = "" }
+    readonly property string turning: st.running ? "" : shownStart
+    // Counted in Spin.users once at most, as StatusMark's marks are, so the clock runs only while it turns
+    property bool spinCounted: false
+    function countSpin(on) { if (on !== spinCounted) { spinCounted = on; Spin.users += on ? 1 : -1 } }
+    onTurningChanged: countSpin(turning !== "")
+    Component.onDestruction: countSpin(false)
     // A turn running inside Tasks: Stop; a terminal showing the session: Go to session
     readonly property string workLabel: st.running ? "Stop" : st.address ? "Go to session" : task.session ? "Continue" : "Do task"
     // A narrow page: Back, Create plan and Done keep their glyphs alone, the heading is smaller, and the note and the
@@ -126,25 +138,18 @@ Item {
         AppButton {
             large: true
             c: page.c
-            glyph: "lightbulb"
+            glyph: page.turning === "plan" ? "loader-circle" : "lightbulb"
+            glyphRotation: page.turning === "plan" ? Spin.angle : 0
             label: page.narrow ? "" : "Create plan"
             enabled: !page.task.done && !page.st.address && !page.st.running
             onClicked: page.plan()
-        }
-        // Starting a run (#3925): the list's working mark beside Do task while the run starts, its glyph standing
-        // still. Between the two buttons, so only Create plan moves aside while it shows.
-        Spinner {
-            anchors.verticalCenter: parent.verticalCenter
-            c: page.c
-            running: page.starting
-            glyphSize: 17; glyphColor: page.c.primary
-            tip: "Starting…"
         }
         AppButton {
             large: true
             c: page.c
             strong: true
-            glyph: page.st.running ? "square" : page.st.address ? "square-arrow-out-up-right" : "play"
+            glyph: page.turning === "do" ? "loader-circle" : page.st.running ? "square" : page.st.address ? "square-arrow-out-up-right" : "play"
+            glyphRotation: page.turning === "do" ? Spin.angle : 0
             label: page.workLabel
             enabled: !page.task.done || page.st.running
             onClicked: page.work()

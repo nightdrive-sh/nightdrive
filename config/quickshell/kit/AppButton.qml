@@ -6,7 +6,8 @@ import qs
 // plain has a raised ground and a thin edge; quiet has no ground until the pointer is on it (Back, Cancel). tinted is a
 // soft ground of the theme colour, for choices on a coloured card (Tasks' question from Claude). large is a page's size
 // (36 px, Tasks); else 28, a toolbar's, so a header keeps its height. on lights the glyph for a state that holds
-// (playing, on the shelf); busy turns it (a spinner glyph: Sending…).
+// (playing, on the shelf); busy turns it (a spinner glyph: Sending…). glyphRotation turns it by a clock of the app's own
+// (Tasks' Spin, 20 frames a second: Do task's starting mark, #4004) instead of an animation at the display's rate.
 //
 // The tip tells what it does and its key, below it and ending at its right edge, as such buttons sit at the window's right
 // (tipAlign "left" for one at its left: it starts at its left edge, so a clipping page doesn't cut it). Under the pointer
@@ -25,6 +26,7 @@ Rectangle {
     property bool busy: false
     property color hoverColor: c.hover      // under the pointer; a coloured card gives its own, which shows on it
     property int glyphSize: large ? 15 : 13
+    property real glyphRotation: 0
     property string tip: ""
     property string keys: ""
     property string tipAlign: "right"      // the tip's edge that lines up with the button's: "right" or "left"
@@ -55,6 +57,8 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             text: Icons.g(root.glyph); font.family: Icons.familyLight; font.pixelSize: root.glyphSize
             color: root.strong ? root.c.solid : root.on ? root.c.primary : root.c.text
+            // A transform, not rotation: busy's animation below owns that property
+            transform: Rotation { origin.x: glyphText.width / 2; origin.y: glyphText.height / 2; angle: root.glyphRotation }
             // Turns while busy, and stands straight again after: a stopped animation leaves its angle where it was
             RotationAnimation on rotation {
                 running: root.busy; from: 0; to: 360; duration: 1100; loops: Animation.Infinite

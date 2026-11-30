@@ -467,7 +467,7 @@ ShellRoot {
                 backTo: win.view.name || ""
                 look: win.openTask ? win.looks[win.openTask.list_id] || ({}) : ({})
                 toast: toast
-                starting: taskRuns.starting
+                startKind: taskRuns.starting && taskRuns.startId === win.openId ? taskRuns.startKind : ""
                 onBack: win.openId = ""
                 onCopyNumber: taskEdits.copyNumber(win.openTask)
                 onPlan: taskRuns.start("plan")
