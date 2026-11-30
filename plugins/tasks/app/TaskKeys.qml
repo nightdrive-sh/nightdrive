@@ -40,6 +40,9 @@ QtObject {
             else if (t === "p") a.start("plan")
             else if (t === "x") { a.edits.toggleDone(task); if (!task.done) a.openId = "" }    // as the Done button
             else if (t === "m" || t === "i") a.focusMessage()
+            // 1–9 as in the list (#3902): the page closes and that view opens (pickSource). Typed in the message or the
+            // note, a digit stays text: those fields have the keys then, and this isn't asked
+            else if (pick(k)) {}
             else return common(e, task)
             return true
         }
@@ -81,8 +84,15 @@ QtObject {
         else if (t === "a" || t === "n") a.newTask("")
         else if (t === "p") { if (task) { a.open(task); a.start("plan") } }
         else if (t === "x") a.edits.toggleDone(task)
-        else if (k >= Qt.Key_1 && k <= Qt.Key_9 && k - Qt.Key_1 < a.sources.length) a.pickSource(k - Qt.Key_1)
+        else if (pick(k)) {}
         else return common(e, task)
+        return true
+    }
+
+    // 1–9: the sidebar's view by its place (Needs you, Running, Today …); false for any other key
+    function pick(k) {
+        if (k < Qt.Key_1 || k > Qt.Key_9 || k - Qt.Key_1 >= app.sources.length) return false
+        app.pickSource(k - Qt.Key_1)
         return true
     }
 
@@ -107,7 +117,7 @@ QtObject {
     readonly property var groups: [
         { title: "Moving", keys: [["↑ ↓  j k", "Previous, next task"], ["gg  ⇧G", "First, last"],
                                   ["→ ⏎  l  o", "Open the task's page"], ["← ⌫  h  Esc", "Back to the list"],
-                                  ["Tab  ←  h", "Sidebar, tasks (j k pick a view there)"], ["1 … 9", "Needs you, Running, Today, Upcoming, the projects, Done"],
+                                  ["Tab  ←  h", "Sidebar, tasks (j k pick a view there)"], ["1 … 9", "Needs you, Running, Today, Upcoming, the projects, Done (on a page too)"],
                                   ["⌘K", "Go to a project (type to find it)"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"]] },
         { title: "Search, order", keys: [["/  ⌘F", "Search every project (#42 finds a number)"], ["⏎  ↓", "To the tasks found"],
                                          ["Esc", "End the search"], ["⌥↑  ⌥↓", "Move a task without a due (or drag it)"]] },
