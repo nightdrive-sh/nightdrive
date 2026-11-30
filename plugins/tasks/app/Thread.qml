@@ -322,6 +322,7 @@ Rectangle {
             visible: thread.startLabel !== "" && !thread.hasSession
             c: thread.c
             strong: true
+            large: true                    // a page's size: its label and glyph read better at the pane's middle (Jari, #4039)
             glyph: "play"
             cap: thread.startKey
             label: thread.startLabel
