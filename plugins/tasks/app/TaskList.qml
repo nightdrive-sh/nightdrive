@@ -16,8 +16,6 @@ Item {
     property var states: ({})
     property var looks: ({})          // {list id: {icon, color}} (#3882)
     property string folder: ""
-    property bool worktree: false
-    property bool landsItself: false    // the project's Land is auto (#3921)
     property int current: 0
     property bool active: true        // the keys are in the list, not the sidebar: its picked row is framed, else marked
     property var mover: null          // Reorder: a row dragged to another place
@@ -79,8 +77,8 @@ Item {
             const m = page.marks ? page.marks.count : 0
             const count = (n === 0 ? "" : n + (n === 1 ? " task" : " tasks")) + (m ? ", " + m + " marked" : "")
             if (page.view.kind !== "list") return count
-            return [count, page.folder ? page.folder.replace(/^\/home\/[^/]+/, "~") : "No folder for Claude yet",
-                    page.folder && page.worktree ? "a worktree for each task" + (page.landsItself ? ", landing by itself" : "") : ""]
+            // The worktree setting stays in the project's menu only: here it was noise (Jari, #3988)
+            return [count, page.folder ? page.folder.replace(/^\/home\/[^/]+/, "~") : "No folder for Claude yet"]
                    .filter(x => x).join("   ·   ")
         }
         // The project's manager (PmPane, #3886): shown, its glyph in the theme's colour

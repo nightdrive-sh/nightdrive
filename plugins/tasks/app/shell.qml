@@ -397,8 +397,6 @@ ShellRoot {
                 states: win.states
                 looks: win.looks
                 folder: projectMenu.folder
-                worktree: projectMenu.worktree
-                landsItself: projectMenu.landsItself
                 current: win.keys ? win.current : -1
                 active: win.pane === "list"
                 marks: markSet
