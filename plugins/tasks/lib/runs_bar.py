@@ -36,6 +36,7 @@ import time
 from datetime import date, datetime
 
 import account
+import heads
 import look
 import numbering
 import pm
@@ -96,41 +97,48 @@ def put_off(task, st, today=None):
     return day > (today or date.today())
 
 
-def pm_names(loaded, lists, every):
+def pm_names(heads, lists, every):
     """{session id or "#N": its project's PM's name} for every task with a session (sid) or a number (#N) in a
-    project that has a PM"""
+    project that has a PM; heads: heads.heads()' (list, path, session, number)"""
     led = {l["id"]: pm.name(l) for l in lists if l["id"] in every}
     out = {}
-    for lst, _, t in loaded:
+    for lst, _, sid, n in heads:
         name = led.get((lst or {}).get("id"))
         if not name:
             continue
-        if t.get(work.SESSION):
-            out[t.get(work.SESSION)] = name
-        if numbering.number(t):
-            out[f"#{numbering.number(t)}"] = name
+        if sid:
+            out[sid] = name
+        if n:
+            out[f"#{n}"] = name
     return out
 
 
 def sessions(with_pms=False):
     """The rows; with_pms: {rows, pms} with pm_names, read from the same load"""
-    loaded = store.load()
+    # Each task's session and number from heads' cache, and only the tasks shown parsed whole (#4003): a full
+    # store.load() took ~0.09 s of every poll
+    every_head = heads.heads()
     lists, every = store.lists(), pm.every()
-    tasks = {t.get(work.SESSION): (lst, t) for lst, _, t in loaded if t.get(work.SESSION)}
+    tasks = {sid: (lst, path) for lst, path, sid, _ in every_head if sid}
     names = {l["id"]: l["name"] for l in lists}
     pms = {sid: names[lid] for lid, sid in every.items() if lid in names}
     # Each PM's project's own icon and colour, by its session id, for its chip (#3979)
     by_id = {l["id"]: l for l in lists}
     looks = {sid: look.of(by_id[lid]) for lid, sid in every.items() if lid in by_id}
-    led = pm_names(loaded, lists, every)
+    led = pm_names(every_head, lists, every)
     out, now = [], time.time()
     for sid, st in runs.every().items():
-        lst, task = tasks.get(sid, (None, None))
-        if task is None and sid not in pms:
+        lst, path = tasks.get(sid, (None, None))
+        if path is None and sid not in pms:
             continue
-        done = task is not None and (task.get("STATUS") or "").upper() == "COMPLETED"
         recent = st["at"] and now - st["at"] / 1000 < RECENT
-        if not (st["running"] or (recent and not done)) or put_off(task, st):
+        if not (st["running"] or recent):
+            continue
+        task = heads.task(path) if path is not None else None
+        if path is not None and task is None:
+            continue    # gone since heads() looked
+        done = task is not None and (task.get("STATUS") or "").upper() == "COMPLETED"
+        if not (st["running"] or not done) or put_off(task, st):
             continue
         try:
             spec = json.loads(runs.files(sid)["spec"].read_text(encoding="utf-8"))
