@@ -47,7 +47,7 @@ Rectangle {
                 width: parent.width
                 color: row.c.text
                 selectionColor: row.c.sel
-                font { family: row.c.font; pixelSize: 13 }
+                font { family: row.c.font; pixelSize: Theme.size.body }
                 onTextEdited: row.tried = false
                 Text {
                     visible: !input.text
@@ -79,7 +79,7 @@ Rectangle {
                 text: "That isn't " + (row.option.item_words || "an entry") + "."
                 wrapMode: Text.Wrap
                 color: row.c.danger
-                font { family: row.c.font; pixelSize: 12 }
+                font { family: row.c.font; pixelSize: Theme.size.small }
             }
         }
     }

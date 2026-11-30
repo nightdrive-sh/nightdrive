@@ -101,7 +101,7 @@ ShellRoot {
                 Layout.margins: 28
                 spacing: 18
 
-                AppTitle { c: win.look; text: "Claude's access"; pixelSize: 20 }
+                AppTitle { c: win.look; text: "Claude's access"; pixelSize: Theme.size.display }
                 LevelBar {
                     Layout.fillWidth: true
                     c: win.look
@@ -116,7 +116,7 @@ ShellRoot {
                                        : store.now ? store.now.problem || "" : ""
                     wrapMode: Text.Wrap
                     color: c.danger
-                    font { family: c.font; pixelSize: 12 }
+                    font { family: c.font; pixelSize: Theme.size.small }
                 }
 
                 Repeater {
@@ -127,7 +127,7 @@ ShellRoot {
                         text: modelData
                         wrapMode: Text.Wrap
                         color: c.danger
-                        font { family: c.font; pixelSize: 12 }
+                        font { family: c.font; pixelSize: Theme.size.small }
                     }
                 }
 
@@ -141,7 +141,7 @@ ShellRoot {
                             width: win.cellWidth
                             text: Words.RIGHT_NAMES[modelData]
                             color: c.dim
-                            font { family: c.font; pixelSize: 12; weight: Font.DemiBold }
+                            font { family: c.font; pixelSize: Theme.size.small; weight: Theme.weight.demibold }
                         }
                     }
                 }
@@ -190,7 +190,7 @@ ShellRoot {
                     Layout.fillWidth: true
                     text: "A dot marks a choice of your own, apart from the level. More ›: an area's tools and its own choices.  ?  keys"
                     color: c.faint
-                    font { family: c.font; pixelSize: 11 }
+                    font { family: c.font; pixelSize: Theme.size.caption }
                 }
             }
         }
@@ -227,7 +227,7 @@ ShellRoot {
                 width: parent.width
                 text: "Use " + ((Words.LEVELS.find(l => l.id === win.askLevel) || {}).name || "") + "?"
                 color: c.title
-                font { family: c.font; pixelSize: 15; weight: Font.DemiBold }
+                font { family: c.font; pixelSize: Theme.size.lead; weight: Theme.weight.demibold }
             }
             Text {
                 width: parent.width
@@ -236,7 +236,7 @@ ShellRoot {
                                 : "Your " + own + " own choices go back to the level's."
                 wrapMode: Text.Wrap
                 color: c.text
-                font { family: c.font; pixelSize: 13 }
+                font { family: c.font; pixelSize: Theme.size.body }
             }
             Row {
                 spacing: 16

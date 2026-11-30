@@ -37,14 +37,14 @@ Rectangle {
                       ? "  (your own; the level's is " + (row.option.preset ? "on" : "off") + ")" : "")
                 elide: Text.ElideRight
                 color: row.c.text
-                font { family: row.c.font; pixelSize: 13; weight: Font.DemiBold }
+                font { family: row.c.font; pixelSize: Theme.size.body; weight: Theme.weight.demibold }
             }
             Text {
                 width: parent.width
                 text: row.option.value ? row.option.on : row.option.off
                 wrapMode: Text.Wrap
                 color: row.c.dim
-                font { family: row.c.font; pixelSize: 12 }
+                font { family: row.c.font; pixelSize: Theme.size.small }
             }
         }
     }

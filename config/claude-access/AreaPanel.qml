@@ -121,7 +121,7 @@ AppPanel {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.area ? root.area.name : ""; color: root.c.title
-                    font { family: root.c.font; pixelSize: 16; weight: Font.DemiBold }
+                    font { family: root.c.font; pixelSize: Theme.size.large; weight: Theme.weight.demibold }
                 }
             }
 
@@ -137,7 +137,7 @@ AppPanel {
                         text: Words.RIGHT_NAMES[right.modelData] + " · " + Words.state(right.modelData, right.info)
                               + (right.info.own ? "  (your own; the level's is " + Words.VALUE_NAMES[right.info.preset] + ")" : "")
                         color: right.info.value === "ask" ? Theme.warning : root.c.text
-                        font { family: root.c.font; pixelSize: 13; weight: Font.DemiBold }
+                        font { family: root.c.font; pixelSize: Theme.size.body; weight: Theme.weight.demibold }
                     }
                     Text {
                         visible: !!right.info.words
@@ -145,7 +145,7 @@ AppPanel {
                         text: "Claude " + right.info.words + "."
                         wrapMode: Text.Wrap
                         color: root.c.dim
-                        font { family: root.c.font; pixelSize: 12 }
+                        font { family: root.c.font; pixelSize: Theme.size.small }
                     }
                     Repeater {
                         model: right.info.tools
@@ -158,7 +158,7 @@ AppPanel {
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
                             color: root.c.text
-                            font { family: root.c.font; pixelSize: 12 }
+                            font { family: root.c.font; pixelSize: Theme.size.small }
                         }
                     }
                 }
@@ -172,7 +172,7 @@ AppPanel {
                 Text {
                     text: "Choices"
                     color: root.c.text
-                    font { family: root.c.font; pixelSize: 13; weight: Font.DemiBold }
+                    font { family: root.c.font; pixelSize: Theme.size.body; weight: Theme.weight.demibold }
                 }
                 Repeater {
                     id: choiceRows
@@ -189,7 +189,7 @@ AppPanel {
                             topPadding: pickRow.index > 0 ? 8 : 0
                             text: pickRow.modelData.heading ? pickRow.modelData.heading.name : ""
                             color: root.c.text
-                            font { family: root.c.font; pixelSize: 13 }
+                            font { family: root.c.font; pixelSize: Theme.size.body }
                         }
                         Text {
                             visible: !!pickRow.modelData.heading && !!pickRow.modelData.heading.words
@@ -198,7 +198,7 @@ AppPanel {
                             text: pickRow.modelData.heading ? pickRow.modelData.heading.words || "" : ""
                             wrapMode: Text.Wrap
                             color: root.c.dim
-                            font { family: root.c.font; pixelSize: 12 }
+                            font { family: root.c.font; pixelSize: Theme.size.small }
                         }
                         Text {
                             visible: !!pickRow.modelData.note
@@ -207,7 +207,7 @@ AppPanel {
                             text: pickRow.modelData.note || ""
                             wrapMode: Text.Wrap
                             color: root.c.faint
-                            font { family: root.c.font; pixelSize: 12 }
+                            font { family: root.c.font; pixelSize: Theme.size.small }
                         }
                         AddItemRow {
                             visible: !!pickRow.modelData.add
@@ -243,7 +243,7 @@ AppPanel {
                 text: "What these read goes to Anthropic with Claude's answer."
                 wrapMode: Text.Wrap
                 color: root.c.dim
-                font { family: root.c.font; pixelSize: 12 }
+                font { family: root.c.font; pixelSize: Theme.size.small }
             }
         }
     }
