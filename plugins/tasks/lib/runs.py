@@ -82,15 +82,17 @@ def remember(sid, **given):
     return kept
 
 
-def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener=""):
+def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener="", project="", system=""):
     """A turn of session sid: a new conversation the first time, resumed after. mode: do or plan. model and effort
-    as claude takes them ("": Claude Code's own); opener, the session that started it, for the sessions bar"""
+    as claude takes them ("": Claude Code's own); opener, the session that started it, for the sessions bar;
+    project: the list whose project manager it is (pm.py), with number 0; system: added to Claude Code's system
+    prompt on every turn (the PM's rules, so they aren't a message in its conversation)"""
     if running(sid):
         raise ValueError(f"#{number} has a turn running: what you write waits for it, or Stop ends it.")
     RUNS.mkdir(parents=True, exist_ok=True)
     f = files(sid)
     spec = {"sid": sid, "number": number, "name": name, "dir": folder, "mode": mode, "prompt": prompt,
-            "model": model, "effort": effort, "opener": opener,
+            "model": model, "effort": effort, "opener": opener, "project": project, "system": system,
             "claude": str(CLAUDE), "env": {k: os.environ[k] for k in PASS if k in os.environ}}
     store.write(f["spec"], json.dumps(spec, ensure_ascii=False, indent=1) + "\n")
     argv = [sys.executable, str(TURN), sid]

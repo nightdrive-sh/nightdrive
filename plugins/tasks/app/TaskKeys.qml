@@ -4,7 +4,8 @@ import QtQuick
 // side, so the same fingers work in both apps. g starts a pair (gg: the first task). press(e) does what e asks and
 // answers whether it was one of these; the window passes on the rest. In the sidebar (Tab) the moving keys pick its
 // views and change the projects (ListEdits); on a task's page the keys act on that task, and m puts them in the field
-// that writes to its session. / and ⌘F search every project (SearchBar).
+// that writes to its session; in a project's list, m writes to its project manager. / and ⌘F search every project
+// (SearchBar).
 QtObject {
     id: root
     required property var app
@@ -83,6 +84,9 @@ QtObject {
         else if (k === Qt.Key_Left || t === "h") { if (a.sidebarShown) a.pane = "side" }     // a step out, as → l go in
         else if (t === "a" || t === "n") a.newTask("")
         else if (t === "p") { if (task) { a.open(task); a.start("plan") } }
+        // A project's manager (PmPane, #3886): m i write to it, ⇧M shows or hides it
+        else if (t === "m" || t === "i") a.focusPm()
+        else if (t === "M") { if (a.view.kind === "list") a.togglePm() }
         else if (t === "x") a.edits.toggleDone(task)
         else if (pick(k)) {}
         else return common(e, task)
@@ -125,7 +129,8 @@ QtObject {
                                     ["d  Del {sidebar}", "Delete it, with its tasks (Undo)"], ["⋯  right click", "Rename, folder, delete"]] },
         { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works"], ["⇧⏎", "Do task (or Continue) straight from the list"],
                                   ["p", "Create plan: Claude asks first"],
-                                  ["m  i", "Write to the session (Esc: back to the keys)"], ["⇧T", "The session in a terminal of its own"]] },
+                                  ["m  i", "Write to the session (Esc: back to the keys)"], ["⇧T", "The session in a terminal of its own"],
+                                  ["m  i {in a project}", "Write to its project manager"], ["⇧M", "Show or hide the project manager"]] },
         { title: "Changing", keys: [["a  n", "New task in this project"], ["x", "Done, or open again"],
                                     ["c  ⌘C", "Copy the number (#42)"], ["y", "Copy the note (Markdown)"], ["r  F2", "Rename"],
                                     ["d  ⌘⌫", "To the trash (Undo in the message)"], ["⌘Z", "Undo the last change, and the one before"]] },

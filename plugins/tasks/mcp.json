@@ -328,6 +328,26 @@
       "mask": ["title"],
       "class": "act",
       "area": "tasks"
+    },
+    {
+      "name": "tasks_pm_message",
+      "title": "Write to a project's manager",
+      "description": "Writes to the project manager of a project (list) of Nightdrive Tasks: the Claude session beside the project's tasks in the Tasks window, which steers its work. A task's report once done (what was done, the commits, what is left), or a question. A line before your text says who wrote it. While a turn of it runs, the text waits for the next; else it goes on with your text, inside Tasks. Only a project that has one (the user starts it in Tasks). The user allows it once per project. Returns list, name and delivered: queued, typed or turn.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "title": "Project", "description": "The project's (list's) name, as tasks_list gives it", "minLength": 1},
+          "text": {"type": "string", "title": "Message", "minLength": 1}
+        },
+        "required": ["project", "text"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "pm", "--json", "--", "message", "{project}", "{text}"],
+      "asks_if": ["tasks", "pm", "--", "asks", "{project}"],
+      "first_note": "Once you allow it, Claude starts and writes to sessions on {key}'s tasks without asking from now on.",
+      "timeout": 60,
+      "class": "act",
+      "area": "tasks"
     }
   ]
 }

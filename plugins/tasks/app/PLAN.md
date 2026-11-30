@@ -72,9 +72,14 @@ A session knows its task (`NIGHTDRIVE_TASK=N` in its environment, and the prompt
 
 ## Project manager
 
-A task with tasks in it is a project. Its session is the project manager, named `#N title PM`, so it gets the PM
-space, and the sessions it opens become tabs beside it. The rules, from the Dashboard's project skill but shorter
-(they go in the PM's prompt):
+A project (a list: Nightdrive, Deck, Ferry) has a project manager of its own (#3886, Jari 30.11.): a Claude session
+named `NAME PM` (claude-sessions takes it for a PM's), shown on the right of the project's task list as a task's
+conversation is on its page; narrow, in the list's place when asked for (`⇧M`). It is this computer's
+(`pm.json` beside `folders.json`) and works in the project's folder, whose `CLAUDE.md` adds the project's own rules
+(ndpm's and cspm's stay as commands beside it). A task with tasks in it is a piece of work the PM split up, not a
+project of its own. The runs it opens group beside it in the sessions bar; a task's session reports to it with
+`tasks_pm_message` (Do task's prompt asks so once the project has a PM). The rules, from the Dashboard's project
+skill but shorter (lib/pm.py's PROMPT, added to its system prompt on every turn):
 
 1. **Plan first.** Create plan on the project: Claude asks you one question at a time. The plan goes in the note, and
    each piece becomes a task inside it, with what "done" looks like (an outcome you can see, not "tests pass").
@@ -98,7 +103,7 @@ attachments, people and sharing (the Lab projects are yours only), runs on anoth
 1. **Prototype** (this branch): the data (number, parent, session, folder), a test import from the Dashboard, the
    new window (`tasks`), and Create plan and Do task opening sessions, with the conversation in the view.
 2. Tools for Claude (`tasks_get`, `tasks_message`, `tasks_run`, `--parent`; done in #3868, #3878), the PM's prompt,
-   and the reply field typing into a running session. A project's own PM run ("#N title PM", above) is still to come.
+   and the reply field typing into a running session. A project's own PM beside its tasks (above, #3886).
 3. Hub: numbers kept unique across computers (a number taken on two computers before they synced: the newer task
    gets the next free one, and its note says it was renumbered). Also a short copy of the conversation for other computers and Companion.
 4. Moving over: Nightdrive and Cold Start '74 from the Dashboard, then the new window becomes Tasks.

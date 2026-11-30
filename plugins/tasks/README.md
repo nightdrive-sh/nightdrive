@@ -22,6 +22,12 @@ model, another folder such as a worktree; Opus at medium unless given, kept for 
 a terminal instead), shown beside the session that started it in the sessions bar, and `tasks_message` writes to a
 task's session, a line before it saying who wrote. Access asks the first time per project.
 
+Each project can have a **project manager**: a Claude session beside the project's tasks (on the right; in a narrow
+window, its button by the project's name or `⇧M`). Write to it there: the first line starts it, in the project's
+folder. It plans the work with you, one question at a time, splits it into tasks, starts their sessions and follows
+them; a task's session reports back to it once done (`tasks_pm_message`). It is this computer's, as the folder is. Its
+rules come with it; the project's own (a `CLAUDE.md` in the folder) are read too.
+
 | Keys | |
 | --- | --- |
 | `?` | Tasks' keys (they are Files') |
@@ -36,7 +42,8 @@ task's session, a line before it saying who wrote. Access asks the first time pe
 | `⇧W` | Due and priority in one panel: typed as `fri 930`, `+3d` or a date the way Settings › Region writes it, or picked from a month |
 | `!` | High priority |
 | `z` | Later: an hour on, or a day for a task without a time |
-| `m` on a task's page | Write to the task's session |
+| `m` on a task's page | Write to the task's session; in a project's list, to its project manager |
+| `⇧M` | Show or hide the project manager |
 | `c` | Copy the number; `y` copies the note |
 | `r` or F2 | Rename (a project, in the sidebar) |
 | `d` | To the trash (a project, in the sidebar: with its tasks), with Undo |
@@ -73,7 +80,8 @@ since then, `--note-chars N` cuts the notes. `tasks task 42` opens the window at
 plan), `tasks say ID TEXT` writes to it, `tasks stop ID` ends a turn, `tasks permit ID allow|deny` answers it (`--answer TEXT`
 once per question with choices), `tasks terminal ID` opens it in a terminal, `tasks thread ID` shows what was said and
 `tasks runs` what runs. `tasks run ID` and `tasks message ID TEXT` are Claude's `tasks_run` and `tasks_message` (`tasks
-help`). `tasks import-dashboard FILE` takes a Dashboard `todo_list` JSON in as a list of its own (`--list NAME`), with its numbers.
+help`). A project manager: `tasks project LIST` opens the window at it, `tasks pm show|start|say|stop|permit LIST` as
+above, `tasks pm message LIST TEXT` is Claude's `tasks_pm_message`. `tasks import-dashboard FILE` takes a Dashboard `todo_list` JSON in as a list of its own (`--list NAME`), with its numbers.
 
 To try something apart from your own tasks, give it a tasks folder of its own:
 `NIGHTDRIVE_TASKS_DIR=~/.local/share/nightdrive/tasks-test XDG_STATE_HOME=~/.local/state/tasks-test

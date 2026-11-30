@@ -120,8 +120,9 @@ Singleton {
         const tops = Hyprland.toplevels.values
         const out = []
         for (const f of found) {
-            // A run inside the Tasks window has no window (claude-sessions: address "", task its task's number)
-            if (!f.address && f.task) { out.push(taskRun(f)); continue }
+            // A run inside the Tasks window has no window (claude-sessions: address "", task its task's number, or
+            // project: a project manager's run, #3886)
+            if (!f.address && (f.task || f.project)) { out.push(taskRun(f)); continue }
             const t = tops.find(t => addr(t.address) === addr(f.address))
             if (!t) continue
             const title = t.title || ""
@@ -150,7 +151,7 @@ Singleton {
     // spec records only the name
     function taskRun(f) {
         const last = f.last || ""
-        return { address: "task-" + f.id, task: f.task, id: f.id, dir: f.dir, project: f.dir.replace(/\/+$/, "").split("/").pop() || "/",
+        return { address: "task-" + f.id, task: f.task, pmOf: f.project || "", id: f.id, dir: f.dir, project: f.dir.replace(/\/+$/, "").split("/").pop() || "/",
                  topic: f.name || "", state: f.status === "busy" ? "working" : "waiting", started: f.started,
                  name: f.name || "", status: f.status || "", waitingFor: f.waitingFor || "", last: last,
                  ws: 2000, x: 0, y: 0, since: f.since || 0, pid: f.pid || 0, openerPid: 0, openerName: f.openerName || "",
@@ -235,7 +236,7 @@ Singleton {
         function nth(n: int): void { const o = c.order(); if (n >= 1 && n <= o.length) c.focus(o[n - 1]) }
         // The same order as window addresses, one a line: Companion pins its project managers in it
         // (companion/lib/sessions.py), so it doesn't keep an order of its own
-        function order(): string { return c.order().filter(s => !s.task).map(s => "0x" + s.address).join("\n") }   // windows only
+        function order(): string { return c.order().filter(s => !s.task && !s.pmOf).map(s => "0x" + s.address).join("\n") }   // windows only
         // "true" while the sessions bar is there for you to see (barShown): claude-notify stays quiet then
         function barShown(): string { return c.barShown ? "true" : "false" }
     }
@@ -269,9 +270,9 @@ Singleton {
     }
 
     function focus(s) {
-        // A Tasks run has no window: it opens its task in Tasks
-        if (s.task) {
-            Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/tasks", "task", String(s.task)])
+        // A Tasks run has no window: it opens its task in Tasks, a project manager's its project (#3886)
+        if (s.task || s.pmOf) {
+            Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/tasks"].concat(s.task ? ["task", String(s.task)] : ["project", s.pmOf]))
             return
         }
         Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.focus({ window = "address:0x' + s.address + '" })'])

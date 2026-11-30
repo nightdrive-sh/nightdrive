@@ -45,6 +45,8 @@ Item {
     signal newTask()
     signal setFolder()
     signal projectMenu(Item anchor)
+    signal togglePm()                 // the project manager beside the list (PmPane, #3886)
+    property bool pmOn: false
     signal searchEdited(string text)
     signal searchToList()
     signal searchClosed()
@@ -111,6 +113,20 @@ Item {
         onEdited: text => page.searchEdited(text)
         onToList: page.searchToList()
         onClosed: page.searchClosed()
+    }
+    // The project's manager (PmPane, #3886): shown, its glyph in the theme's colour
+    AppIconButton {
+        id: pmButton
+        c: page.c
+        anchors.right: more.left
+        anchors.verticalCenter: heading.verticalCenter
+        visible: page.view.kind === "list" && !page.searching
+        glyph: "bot"; glyphSize: 17
+        glyphColor: page.pmOn ? page.c.primary : page.c.dim
+        hitSize: 44
+        tip: page.pmOn ? "Hide the project manager" : "Project manager"
+        keys: "⇧M"
+        onClicked: page.togglePm()
     }
     AppIconButton {
         id: more

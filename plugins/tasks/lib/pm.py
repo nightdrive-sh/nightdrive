@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""A project's own project manager (app/PLAN.md › Project manager, #3886): one Claude session per project (list),
+shown beside the project's tasks in the window, which steers the work and starts the tasks' sessions.
+
+- **Its session** is this computer's, as a project's folder is: ~/.config/nightdrive/tasks/pm.json, {list id: session
+  id}. A conversation lives in one computer's Claude Code, so another computer starts a PM of its own.
+- **Its name** is "NAME PM": claude-sessions takes a name ending " PM" for a project manager's (the PM space,
+  Companion's pinned tiles). Not "#N …", which is a task's.
+- **Its turns** run inside Tasks as a task's do (runs.py), in the project's folder, so the folder's CLAUDE.md is
+  read too: a project's own rules (ndpm's, say) go there. PROMPT, its rules, is added to the system prompt on every
+  turn, so the conversation the window shows begins with what the user wrote (or OPENING, without it).
+- **Reports** come with `tasks pm message LIST TEXT` (Claude's tasks_pm_message): a task's session, once done, writes
+  to its project's PM, with the line that says who wrote (handoff.sender). Do task's prompt asks for it when the
+  project has a PM (report_line).
+
+    cli.py pm [--json] show LIST              its session, last line and conversation ({} of a project without one)
+    cli.py pm [--json] start LIST [TEXT]      a turn with TEXT (else OPENING the first time, "go on" after)
+    cli.py pm [--json] [--address A] say LIST TEXT    the user's, as `say` (kept, typed, or a turn)
+    cli.py pm [--json] stop LIST              cli.py pm [--json] [--answer T]... permit LIST allow|deny
+    cli.py pm [--json] message LIST TEXT      another session's, with who wrote it
+    cli.py pm asks LIST                       tasks_pm_message's Access key: `first LIST`
+"""
+
+import json
+import sys
+import uuid
+
+import handoff
+import runs
+import store
+import work
+
+PMS = work.CONFIG / "pm.json"
+SUFFIX = " PM"          # claude-sessions' pm: a name ending so
+GO_ON = "Go on."
+OPENING = "Look at the project's open tasks and tell me in a few lines where it stands and what you would start first."
+
+PROMPT = """You are the project manager of {name}, a project of Nightdrive Tasks. The user sees this conversation \
+beside the project's task list in the Tasks window and writes to you there.
+
+Its tasks: `tasks list --list {quoted}` (the open ones), `tasks show N` (one whole, with the tasks inside it).
+The rules:
+1. Plan first. A new piece of work: ask the user what you need to know, one question at a time. The plan goes in a
+   task's note (`tasks edit N --note-file FILE`), and each piece becomes a task inside it
+   (`tasks add --parent N --note "what done looks like" TITLE`): an outcome one can see, not "tests pass".
+2. You steer, the tasks do. Change no code yourself: even a fix is a new task. Start one with tasks_run, write to
+   one with tasks_message.
+3. Order. Tasks that touch the same files run one after another; the rest can run side by side.
+4. Reports. A task's session, once done, reports to you with its commits. Check the report against what done looks
+   like, then start the next.
+5. Decisions made here go into the task's note (`tasks edit N --note-append TEXT`), so the next session finds them.
+
+Keep replies short: what runs, what is done, what waits for the user."""
+
+REPORT = """This project has a project manager: once done, report to it with tasks_pm_message {name} (what was done, \
+the commits, what is left)."""
+
+
+# Its session, this computer's
+
+def every():
+    try:
+        return json.loads(PMS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def session(lst):
+    return every().get(lst["id"], "")
+
+
+def set_session(lst, sid):
+    kept = every()
+    if sid:
+        kept[lst["id"]] = sid
+    else:
+        kept.pop(lst["id"], None)
+    store.write(PMS, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+
+
+def name(lst):
+    return lst["name"] + SUFFIX
+
+
+def of_session(sid):
+    """The list whose PM this session is, or None"""
+    for lid, s in every().items():
+        if s == sid:
+            return next((l for l in store.lists() if l["id"] == lid), None)
+    return None
+
+
+def report_line(lst):
+    """Do task's line asking for a report, when the task's project has a PM; "" else"""
+    return REPORT.format(name=lst["name"]) if session(lst) else ""
+
+
+def prompt(lst):
+    quoted = lst["name"] if lst["name"].isalnum() else json.dumps(lst["name"], ensure_ascii=False)
+    return PROMPT.format(name=lst["name"], quoted=quoted)
+
+
+def lines(sid):
+    path = work.transcript(sid)
+    return work.reader().recent(path, "", 0) if path else []
+
+
+def last_line(said):
+    for line in reversed(said):
+        if line["role"] == "assistant" and line["kind"] == "text":
+            parts = [l.strip() for l in line["text"].splitlines() if l.strip()]
+            return parts[-1] if parts else ""
+    return ""
+
+
+# What the window and the tools do
+
+def show(ref, conversation=True):
+    lst = store.find_list(ref)
+    sid = session(lst)
+    said = lines(sid) if sid else []
+    out = {"list": lst["name"], "id": lst["id"], "name": name(lst), "session": sid, "last": last_line(said)}
+    return dict(out, thread=said) if conversation else out
+
+
+def start(ref, text=None, opener=""):
+    """A turn of the project's PM: text, else OPENING the first time and "go on" after; PROMPT as its system prompt.
+    In the project's folder (work.place: none asks for one, as Do task does)."""
+    lst = store.find_list(ref)
+    sid = session(lst)
+    where = work.place(lst, sid, "")        # before a session is given: a project without a folder gets none
+    if not sid:
+        sid = str(uuid.uuid4())
+        set_session(lst, sid)
+    if runs.running(sid):
+        raise ValueError(f"{name(lst)} has a turn running: what you write waits for it, or Stop ends it.")
+    kept = runs.remember(sid, dir=where, opener=opener)
+    resumed = bool(work.transcript(sid))
+    said = text or (GO_ON if resumed else OPENING)
+    runs.launch(sid, 0, name(lst), where, "do", said, kept.get("model", ""), kept.get("effort", ""),
+                kept.get("opener", ""), project=lst["id"], system=prompt(lst))
+    return {"list": lst["name"], "name": name(lst), "session": sid, "resumed": resumed, "dir": where}
+
+
+def say(ref, text, address=""):
+    """The user's, from the window: kept while a turn runs, typed into a terminal that shows it, else a turn"""
+    lst = store.find_list(ref)
+    sid = session(lst)
+    out = {"list": lst["name"], "name": name(lst)}
+    if sid and runs.running(sid):
+        runs.say(sid, text)
+        return dict(out, session=sid, typed=False, queued=True)
+    if sid and address:
+        if str(work.COMPANION) not in sys.path:
+            sys.path.insert(0, str(work.COMPANION))
+        import control
+        control.type_text(address, text, True)
+        return dict(out, session=sid, typed=True, queued=False)
+    return dict(start(ref, text), typed=False, queued=False)
+
+
+def own(lst):
+    sid = session(lst)
+    if not sid:
+        raise ValueError(f"{lst['name']} has no project manager yet: it starts from the project's page in Tasks.")
+    return sid
+
+
+def stop(ref):
+    lst = store.find_list(ref)
+    sid = own(lst)
+    if not runs.running(sid):
+        raise ValueError(f"{name(lst)} has no turn running.")
+    runs.stop(sid)
+    return {"list": lst["name"], "stopped": True}
+
+
+def permit(ref, allow, chosen=()):
+    lst = store.find_list(ref)
+    ask = runs.answer(own(lst), allow, chosen)
+    return {"list": lst["name"], "tool": ask["tool"], "allowed": allow}
+
+
+def message(ref, text):
+    """tasks_pm_message: another session's report or question, with who wrote it (handoff.sender)"""
+    lst = store.find_list(ref)
+    sid = own(lst)
+    who = handoff.caller()
+    if who.get("pm") == lst["id"]:
+        raise ValueError(f"This is {name(lst)} itself.")
+    said = handoff.sender(who) + "\n\n" + text
+    out = {"list": lst["name"], "name": name(lst), "session": sid}
+    if runs.running(sid):
+        runs.say(sid, said)
+        return dict(out, delivered="queued")
+    row = handoff.in_terminal(sid)
+    if row:
+        handoff.type_in(row, said)
+        return dict(out, delivered="typed")
+    start(ref, said, handoff.opener(who))
+    return dict(out, delivered="turn")
+
+
+def asks(ref):
+    return f"first {store.find_list(ref)['name']}"
+
+
+# The command
+
+def cmd_pm(a):
+    text = " ".join(a.text).strip()
+    if a.action == "show":
+        out = show(a.list)
+        return out if a.json else "\n\n".join(("> " if l["role"] == "user" else "") + l["text"]
+                                              for l in out["thread"]) or f"{out['name']} has said nothing yet."
+    if a.action == "asks":
+        return asks(a.list)
+    if a.action == "start":
+        out = start(a.list, text or None)
+        return out if a.json else f"{out['name']}: " + ("goes on" if out["resumed"] else "a new session") + f" in {out['dir']}"
+    if a.action == "stop":
+        out = stop(a.list)
+        return out if a.json else "Stopped."
+    if a.action == "permit":
+        if text not in ("allow", "deny"):
+            raise ValueError("permit takes allow or deny.")
+        out = permit(a.list, text == "allow", a.chosen or [])
+        return out if a.json else f"{out['tool']} " + ("allowed." if out["allowed"] else "denied.")
+    if not text:
+        raise ValueError("Nothing to say.")
+    if a.action == "say":
+        out = say(a.list, text, a.address or "")
+        return out if a.json else ("Typed in." if out["typed"] else "Kept for the next turn." if out["queued"] else "A turn with it.")
+    out = message(a.list, text)
+    return out if a.json else {"queued": "Kept for its next turn.", "typed": "Typed into its terminal.",
+                               "turn": "A turn with it."}[out["delivered"]]
+
+
+def add_commands(command):
+    c = command("pm", cmd_pm)
+    c.add_argument("--address")
+    c.add_argument("--answer", dest="chosen", action="append")
+    c.add_argument("action", choices=("show", "start", "say", "stop", "permit", "message", "asks"))
+    c.add_argument("list")
+    c.add_argument("text", nargs="*")

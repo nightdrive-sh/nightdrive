@@ -55,6 +55,9 @@ def argv(spec, prompt, resume):
     for flag in ("model", "effort"):
         if spec.get(flag):
             a += [f"--{flag}", spec[flag]]
+    # A project manager's rules (pm.py), on every turn: a resumed conversation doesn't keep a system prompt
+    if spec.get("system"):
+        a += ["--append-system-prompt", spec["system"]]
     # Auto as the user's terminal sessions, or plan for Create plan (Claude looks and asks before it changes
     # anything). What auto would still ask goes to permit.py: Allow and Deny on the task's page
     mode = (spec.get("env") or {}).get("NIGHTDRIVE_TASKS_PERMISSION_MODE") or MODE
@@ -69,7 +72,11 @@ def argv(spec, prompt, resume):
 def child_env(spec):
     env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}   # not a child of another session
     env.update(spec.get("env") or {})
-    env["NIGHTDRIVE_TASK"] = str(spec["number"])
+    # Who it is when it writes to another session (handoff.caller): its task, or the project it manages (pm.py)
+    if spec.get("number"):
+        env["NIGHTDRIVE_TASK"] = str(spec["number"])
+    if spec.get("project"):
+        env["NIGHTDRIVE_PM"] = spec["project"]
     env["MCP_TOOL_TIMEOUT"] = str(ASK_MS)      # a question waits for the user, not Claude Code's usual minute
     return env
 

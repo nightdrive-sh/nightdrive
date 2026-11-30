@@ -85,7 +85,14 @@ ShellRoot {
         property var sidebarChoice: null
         readonly property bool sidebarShown: sidebarChoice !== null ? sidebarChoice : width >= sidebarMin
 
-        // The task whose page is open ("" for the list), and its conversation
+        // A project's manager beside its tasks (PmPane, #3886): wide, a column at the right; narrow, in the list's place
+        // when asked for. ⇧M, its button by the project's name and its ✕ show or hide it (pmChoice; null: as wide)
+        readonly property bool pmWide: width - side.width >= 980
+        property var pmChoice: null
+        readonly property bool pmShown: view.kind === "list" && !openTask && (pmChoice !== null ? pmChoice : pmWide)
+        function togglePm() { pmChoice = !pmShown }
+        function focusPm() { if (view.kind !== "list") return; pmChoice = true; Qt.callLater(pmPane.focusField) }
+
         property string openId: ""
         readonly property var openTask: tasks.find(t => t.id === openId) || null
         property var lines: []
@@ -362,10 +369,13 @@ ShellRoot {
             TaskList {
                 id: taskList
                 anchors.left: side.right; anchors.leftMargin: 1
-                anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
-                visible: !win.openTask
+                anchors.right: win.pmShown && win.pmWide ? pmPane.left : parent.right
+                anchors.top: parent.top; anchors.bottom: parent.bottom
+                visible: !win.openTask && !(win.pmShown && !win.pmWide)
                 c: win.look
                 view: win.view
+                pmOn: win.pmShown
+                onTogglePm: win.togglePm()
                 tasks: win.shown
                 every: win.tasks
                 states: win.states
@@ -383,6 +393,21 @@ ShellRoot {
                 onSearchEdited: text => { win.query = text; win.current = 0 }
                 onSearchToList: win.searchToList()
                 onSearchClosed: win.closeSearch()
+            }
+            PmPane {
+                id: pmPane
+                visible: win.pmShown
+                anchors.right: parent.right; anchors.rightMargin: win.look.pad + 16
+                anchors.top: parent.top; anchors.topMargin: win.look.top
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 24
+                // Wide: beside the list, a little under half; narrow: the list's place
+                width: win.pmWide ? Math.round((parent.width - side.width) * 0.42)
+                                  : parent.width - side.width - 1 - 2 * (win.look.pad + 16)
+                c: win.look
+                app: win; cli: cli; toast: toast
+                view: win.view
+                onHide: { win.pmChoice = false; win.keysBack() }
+                onChanged: { win.load(); readRuns.running = true }
             }
             // A task dragged out of the window, as a line Claude reads it by (TaskDrag.qml, #3881)
             TaskDrag { id: taskDrag; c: win.look; sidebar: side; edits: taskEdits }

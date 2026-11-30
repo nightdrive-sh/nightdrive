@@ -51,6 +51,7 @@ Usage: tasks [command]
   (none), open   open Tasks, or bring it forward if it is open
   task N         open Tasks at task #N (the sessions bar's click on a run)
   new [LIST]     open Tasks with a new task, in that list when one is named
+  project LIST   open Tasks at a project, its project manager beside its tasks
   search [WORDS] open Tasks with the search over every list (words in a title or note, or #N)
   lists          the lists and how many open tasks each has (--json)
   when WHEN      how a due reads ("fri 930": Fri 6 Nov 09:30)
@@ -77,6 +78,8 @@ Usage: tasks [command]
   message ID TEXT   to the task's session from another one (Claude's tasks_message), with who wrote it
   runs           the sessions run inside Tasks (--sessions: as the sessions bar's rows)
   thread ID      the task's session's conversation
+  pm ACTION LIST [TEXT]   a project's project manager: show, start [TEXT], say TEXT, stop, permit allow|deny,
+                 message TEXT (from another session: Claude's tasks_pm_message)
   folder LIST [PATH]   where Claude works on a list's tasks, on this computer
   import-dashboard FILE   a Dashboard todo_list JSON as a list of its own (--list NAME)
   list-new NAME          a new list
@@ -97,13 +100,14 @@ USAGE
 case ${1:-open} in
   task)       [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }; open_ready; ipc open "${2#\#}" ;;
   new)        open_ready; ipc newTask "${2:-}" ;;
+  project)    [[ -n ${2:-} ]] || { usage >&2; exit 2; }; open_ready; ipc pick "$2" ;;
   # A notification's Do task (task.added's, #3889): it has no place to say why a start failed or to ask for the
   # list's folder, so the task's page opens instead, where Do task does both
   do)         [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }
               change start "${2#\#}" >/dev/null 2>&1 || { open_ready; ipc open "${2#\#}"; } ;;
   search)     open_ready; shift; ipc search "$*" ;;
   lists|list|when|show|thread|runs|asks) cli "$@" ;;
-  add|edit|done|undone|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|start|say|run|message|stop|permit|terminal|folder|import-dashboard) change "$@" ;;
+  add|edit|done|undone|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|start|say|run|message|stop|permit|terminal|folder|import-dashboard|pm) change "$@" ;;
   due)        python3 "$APP_DIR/lib/due.py" check ;;
   enable)     enable ;;
   disable)    disable ;;

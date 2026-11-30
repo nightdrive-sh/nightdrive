@@ -61,7 +61,8 @@ def session_name():
 
 
 def caller():
-    """{task: M or 0, title, name}: the calling session's task and its session's name, as far as known"""
+    """{task: M or 0, title, pm, project, name}: the calling session's task, or the project it is the project manager
+    of (NIGHTDRIVE_PM, a list id: pm.py's runs), and its session's name, as far as known"""
     m = os.environ.get("NIGHTDRIVE_TASK", "")
     title = ""
     if m.isdigit():
@@ -69,17 +70,25 @@ def caller():
             title = store.find(m)[2].get("SUMMARY")
         except ValueError:
             pass
-    return {"task": int(m) if m.isdigit() else 0, "title": title, "name": session_name()}
+    pm = os.environ.get("NIGHTDRIVE_PM", "")
+    project = next((l["name"] for l in store.lists() if l["id"] == pm), "") if pm else ""
+    return {"task": int(m) if m.isdigit() else 0, "title": title, "pm": pm if project else "", "project": project,
+            "name": session_name()}
 
 
 def opener(who):
-    """The name the sessions bar groups a run beside: its opener's session, or the run of the caller's task"""
+    """The name the sessions bar groups a run beside: its opener's session, or the run of the caller's task or
+    project manager"""
     if who["name"]:
         return who["name"]
+    if who.get("pm"):
+        return who["project"] + " PM"
     return f"#{who['task']} {who['title']}"[:work.NAME_CHARS] if who["task"] else ""
 
 
 def sender(who):
+    if who.get("pm"):
+        return f"[From {who['project']}'s project manager: answer it with tasks_pm_message {who['project']}.]"
     if who["task"]:
         return f"[From the session of task #{who['task']} {who['title']}: answer it with tasks_message {who['task']}.]"
     if who["name"]:

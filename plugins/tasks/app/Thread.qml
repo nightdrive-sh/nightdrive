@@ -12,6 +12,11 @@ Rectangle {
     property var lines: []
     property string kind: ""          // Status.state's kind
     property bool hasSession: false
+    // A project manager's (PmPane, #3886) has its own heading, words before it starts and field's hint
+    property string title: "Claude"
+    property string emptyText: hasSession ? "The session has said nothing yet."
+                                          : "No session yet.\nCreate plan talks it through with you first; Do task starts the work."
+    property string hint: hasSession ? "Message Claude…" : "Message Claude: starts the session…"
     signal send(string text)
     signal leave()                    // Esc in the field
     property var ask: null            // what the turn waits to be allowed (PermitCard)
@@ -52,7 +57,7 @@ Rectangle {
     Text {
         id: head
         x: 22; y: 18
-        text: "Claude"
+        text: thread.title
         font.family: thread.c.font; font.pixelSize: 13; font.weight: Font.DemiBold
         color: thread.c.title
     }
@@ -160,8 +165,7 @@ Rectangle {
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         lineHeight: 1.35
-        text: thread.hasSession ? "The session has said nothing yet."
-            : "No session yet.\nCreate plan talks it through with you first; Do task starts the work."
+        text: thread.emptyText
         font.family: thread.c.font; font.pixelSize: 14
         color: thread.c.faint
     }
@@ -201,8 +205,7 @@ Rectangle {
             Text {
                 visible: !field.text && !field.activeFocus
                 // A question waiting: what is written answers it (shell.qml send)
-                text: thread.ask && thread.ask.tool === "AskUserQuestion" ? "Or write your answer…"
-                    : thread.hasSession ? "Message Claude…" : "Message Claude: starts the session…"
+                text: thread.ask && thread.ask.tool === "AskUserQuestion" ? "Or write your answer…" : thread.hint
                 font: field.font
                 color: thread.c.faint
             }

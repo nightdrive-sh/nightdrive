@@ -140,11 +140,17 @@ def last_line(task):
     return ""
 
 
-def prompt(kind, n, task):
+def prompt(kind, n, task, lst=None):
+    """Do task's or Create plan's first message; Do task's asks for a report when the project has a PM (pm.py)"""
     note = task.get("DESCRIPTION").strip()
     if len(note) > NOTE_CHARS:
         note = note[:NOTE_CHARS] + "…"
-    return (PLAN if kind == "plan" else DO).format(n=n, title=task.get("SUMMARY"), note=note + "\n" if note else "")
+    said = (PLAN if kind == "plan" else DO).format(n=n, title=task.get("SUMMARY"), note=note + "\n" if note else "")
+    if kind == "do" and lst is not None:
+        import pm   # here: pm imports this file
+        report = pm.report_line(lst)
+        said += "\n" + report if report else ""
+    return said
 
 
 GO_ON = "Go on with task #{n}."   # Continue with nothing written
@@ -172,7 +178,7 @@ def place(lst, sid, given):
 
 
 def session_of(ref, given=""):
-    """The task, its number, its session id (given now if it has none) and the folder it works in"""
+    """The task, its number, its session id (given now if it has none), the folder it works in and its list"""
     lst, path, task = store.find(ref)
     sid = task.get(SESSION)
     where = place(lst, sid, given)
@@ -182,7 +188,7 @@ def session_of(ref, given=""):
         task.put(Line(SESSION, {}, sid))
     if path.read_text(encoding="utf-8") != str(task):   # a number or a session given now
         store.save(path, task)
-    return task, n, sid, where
+    return task, n, sid, where, lst
 
 
 def brief(n, task, text):
@@ -196,7 +202,7 @@ def start(ref, kind="do", text=None, model="", effort="", given="", opener=""):
     model, effort, the folder and the opener are what is given, else what the session was started with
     (runs.remember): a reply from the window keeps them.
     Returns what was done."""
-    task, n, sid, where = session_of(ref, given)
+    task, n, sid, where, lst = session_of(ref, given)
     kept = runs.remember(sid, dir=where, model=model, effort=effort, opener=opener)
     resumed = bool(transcript(sid))
     if text is not None:
@@ -204,7 +210,7 @@ def start(ref, kind="do", text=None, model="", effort="", given="", opener=""):
     elif resumed and kind == "do":
         said = GO_ON.format(n=n)
     else:
-        said = prompt(kind, n, task)
+        said = prompt(kind, n, task, lst)
     runs.launch(sid, n, f"#{n} {task.get('SUMMARY')}"[:NAME_CHARS], where, kind, said,
                 kept.get("model", ""), kept.get("effort", ""), kept.get("opener", ""))
     return {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,
@@ -215,7 +221,7 @@ def terminal(ref, kind="do", text=None, model="", effort="", given="", backgroun
     """The task's session in a terminal of its own (hypr/scripts/terminal-or-claude), resumed there: what the window
     doesn't do, or tasks_run's terminal. Not while a turn runs inside Tasks: two of them would write one
     conversation. background: without the keyboard, as `nightdrive ask --background` (another session opened it)."""
-    task, n, sid, where = session_of(ref, given)
+    task, n, sid, where, lst = session_of(ref, given)
     if runs.running(sid):
         raise ValueError(f"#{n} has a turn running here: Stop it first, or wait for it to end.")
     kept = runs.remember(sid, dir=where, model=model, effort=effort)
@@ -227,7 +233,7 @@ def terminal(ref, kind="do", text=None, model="", effort="", given="", backgroun
     if resumed:
         argv += ["--resume", sid] + (["--", text] if text else [])
     else:
-        argv += ["--session-id", sid, "--", brief(n, task, text) if text is not None else prompt(kind, n, task)]
+        argv += ["--session-id", sid, "--", brief(n, task, text) if text is not None else prompt(kind, n, task, lst)]
     subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      start_new_session=True)
     return {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,

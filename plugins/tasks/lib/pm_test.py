@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""A project's own project manager (#3886, pm.py): run with `.github/ci/check.py --test plugins/tasks/lib/pm_test.py`.
+Its turns have the PM's rules as their system prompt and what the user wrote as the message, in the project's folder,
+named "NAME PM"; later ones resume it; it shows in the sessions bar as its project's; Do task asks a task to report to it once it exists; a
+report says who wrote, and the PM's own messages say they are its. Claude Code and the terminals are fakes
+(work_test.py's, handoff_test.py's)."""
+
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))   # python3 -I leaves the script's folder out
+
+import handoff_test  # noqa: E402
+import work_test  # noqa: E402
+
+
+class Pm(unittest.TestCase):
+    # The other tests' helpers, their classes not bound to a name here: unittest would run their tests again
+    setUp, tearDown, tasks, fake_claude, calls, until, project = (getattr(work_test.Work, n) for n in (
+        "setUp", "tearDown", "tasks", "fake_claude", "calls", "until", "project"))
+    fakes, ended, events = (getattr(handoff_test.Handoff, n) for n in ("fakes", "ended", "events"))
+
+    def test_none_until_started(self):
+        self.tasks("add", "--list", "Nightdrive", "--", "Redesign Tasks")
+        self.assertEqual(self.tasks("pm", "--json", "show", "Nightdrive")["session"], "")
+        self.assertIn("no project manager", self.tasks("pm", "message", "Nightdrive", "Hi", ok=False).stderr)
+        self.assertEqual(self.tasks("pm", "asks", "Nightdrive").strip(), "first Nightdrive")
+        # No folder: it says so, and no session is kept for it
+        self.assertIn("no folder", self.tasks("pm", "start", "Nightdrive", ok=False).stderr)
+        self.assertEqual(self.tasks("pm", "--json", "show", "Nightdrive")["session"], "")
+
+    def test_turns_and_the_sessions_bar(self):
+        project = self.project()
+        log = self.fakes()
+        out = self.tasks("pm", "--json", "start", "Nightdrive", "Let's", "plan")
+        self.assertFalse(out["resumed"])
+        first = self.calls(log, 1)[0]
+        a = first["argv"]
+        lid = self.tasks("pm", "--json", "show", "Nightdrive")["id"]
+        self.assertEqual((first["cwd"], first["task"], first["pm"]), (str(project), None, lid))
+        self.assertEqual(a[a.index("-n") + 1], "Nightdrive PM")
+        # Its rules as the system prompt, so the conversation begins with what the user wrote
+        self.assertTrue(a[a.index("--append-system-prompt") + 1].startswith("You are the project manager of Nightdrive"))
+        self.assertEqual(a[-1], "Let's plan")
+        sid = out["session"]
+        self.ended(sid, 1)
+        shown = self.tasks("pm", "--json", "show", "Nightdrive")
+        self.assertEqual((shown["session"], shown["name"], shown["last"]), (sid, "Nightdrive PM", "ok"))
+        self.assertEqual([l["role"] for l in shown["thread"]], ["assistant"])
+        # The user's next line resumes it
+        self.assertFalse(self.tasks("pm", "--json", "say", "Nightdrive", "Next")["queued"])
+        a = self.calls(log, 2)[1]["argv"]
+        self.assertEqual((a[a.index("--resume") + 1], a[-1]), (sid, "Next"))
+        self.assertIn("--append-system-prompt", a)          # on every turn: a resumed one doesn't keep it
+        self.ended(sid, 2)
+        # In the sessions bar as its project's: no task, the project's name
+        rows = self.tasks("runs", "--sessions", "--json")
+        self.assertEqual([(r["task"], r["project"], r["name"], r["id"]) for r in rows],
+                         [(0, "Nightdrive", "Nightdrive PM", sid)])
+
+    def test_reports_both_ways(self):
+        self.project()
+        log = self.fakes()
+        # Do task asks for a report only once the project has a PM
+        task_sid = self.tasks("start", "--json", "1")["session"]
+        self.assertNotIn("tasks_pm_message", self.calls(log, 1)[0]["argv"][-1])
+        self.ended(task_sid, 1)
+        pm_sid = self.tasks("pm", "--json", "start", "Nightdrive")["session"]
+        self.calls(log, 2)
+        self.ended(pm_sid, 1)
+        self.tasks("add", "--list", "Nightdrive", "--", "Second")
+        self.tasks("start", "2")
+        self.assertIn("report to it with tasks_pm_message Nightdrive", self.calls(log, 3)[2]["argv"][-1])
+        # Task #1's report, with who wrote it
+        self.env["NIGHTDRIVE_TASK"] = "1"
+        self.assertEqual(self.tasks("pm", "--json", "message", "Nightdrive", "Done: abc123")["delivered"], "turn")
+        a = self.calls(log, 4)[3]["argv"]
+        self.assertEqual((a[a.index("--resume") + 1], a[-1]), (pm_sid, "[From the session of task #1 Redesign Tasks: "
+                         "answer it with tasks_message 1.]\n\nDone: abc123"))
+        self.ended(pm_sid, 2)
+        # The PM's own message to a task says it is the PM's; not to itself
+        del self.env["NIGHTDRIVE_TASK"]
+        self.env["NIGHTDRIVE_PM"] = self.tasks("pm", "--json", "show", "Nightdrive")["id"]
+        self.assertIn("itself", self.tasks("pm", "message", "Nightdrive", "Hi", ok=False).stderr)
+        self.ended(task_sid, 1)
+        self.tasks("message", "1", "Next, please")
+        a = self.calls(log, 5)[4]["argv"]
+        self.assertEqual(a[-1], "[From Nightdrive's project manager: answer it with tasks_pm_message Nightdrive.]"
+                                "\n\nNext, please")
+
+
+if __name__ == "__main__":
+    unittest.main()

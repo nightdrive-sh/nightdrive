@@ -78,7 +78,7 @@ class Work(unittest.TestCase):
         fake.write_text(f"""#!{sys.executable}
 import json, os, sys, time, pathlib
 a = sys.argv[1:]
-open({str(log)!r}, "a").write(json.dumps({{"argv": a, "cwd": os.getcwd(), "task": os.environ.get("NIGHTDRIVE_TASK")}}) + "\\n")
+open({str(log)!r}, "a").write(json.dumps({{"argv": a, "cwd": os.getcwd(), "task": os.environ.get("NIGHTDRIVE_TASK"), "pm": os.environ.get("NIGHTDRIVE_PM")}}) + "\\n")
 sid = a[a.index("--resume") + 1] if "--resume" in a else a[a.index("--session-id") + 1]
 t = pathlib.Path(os.environ["HOME"], ".claude/projects/-x", sid + ".jsonl")
 t.parent.mkdir(parents=True, exist_ok=True)

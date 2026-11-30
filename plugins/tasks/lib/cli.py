@@ -17,6 +17,7 @@
     cli.py list-remove [--json] [--with-tasks] LIST       (lists.py)
     cli.py list-look [--json] [--icon NAME] [--color NAME] [--palette] [LIST]   (look.py)
     cli.py show | start | say | run | message | thread | folder | import-dashboard     Tasks' (work_cli.py)
+    cli.py pm ACTION LIST [TEXT]    a project's project manager (pm.py)
 
 A task is named by its UID (or the start of one) or by its number (#42 or 42, numbering.py). add and edit take
 --parent ID: the task it goes in (work.py); edit --note-file FILE (- for stdin) takes a long note, a plan.
@@ -37,6 +38,7 @@ import lists
 import look
 import numbering
 import order
+import pm
 import signal_emit
 import store
 import track
@@ -394,6 +396,7 @@ def parser():
     lists.add_commands(command)
     look.add_commands(command)
     work_cli.add_commands(command)
+    pm.add_commands(command)
     return p
 
 
