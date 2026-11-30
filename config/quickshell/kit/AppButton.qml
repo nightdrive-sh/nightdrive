@@ -82,7 +82,7 @@ Rectangle {
             c: root.c; keys: root.cap
             tint: root.strong ? root.c.solid : root.c.text
             ground: root.strong ? Qt.rgba(root.c.solid.r, root.c.solid.g, root.c.solid.b, 0.16) : undefined
-            capSize: root.large ? 22 : 18
+            capSize: root.large ? 19 : 18      // a large pill's cap stays small beside its label (Jari, #4039)
         }
     }
     Tip { x: root.tipAlign === "left" ? 0 : parent.width - width; y: parent.height + 8; c: root.c; text: root.tip; keys: root.keys; hovered: root.hovered }
