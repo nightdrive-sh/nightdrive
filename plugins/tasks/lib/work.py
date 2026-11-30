@@ -11,6 +11,9 @@ of its project (list), and the session started, continued or written to from the
   page are turns of its session, named "#N title". Create plan runs in plan mode: Claude asks before anything changes.
   A terminal is a separate action (terminal()), for what the window doesn't do.
 - **Conversation:** read from the session's transcript by Companion's reader (config/companion/lib/transcript.py).
+- **Worktree** (#3905, worktree.py): a project whose folder is in a git repo runs each task in a worktree of its own,
+  on branch task/N, unless it is switched off (worktrees.json, {list id: false}). The first prompt says so; land()
+  takes the branch into the checkout once the user allows it, and tidy() removes the worktrees of done, landed tasks.
 """
 
 import glob
@@ -24,6 +27,7 @@ from pathlib import Path
 import numbering
 import runs
 import store
+import worktree
 from ics import Line
 
 HERE = Path(__file__).resolve().parent
@@ -33,6 +37,7 @@ TERMINAL = Path(os.environ.get("NIGHTDRIVE_TASKS_TERMINAL") or REPO / "config/hy
 COMPANION = REPO / "config/companion/lib"
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "nightdrive/tasks"
 FOLDERS = CONFIG / "folders.json"
+WORKTREES = CONFIG / "worktrees.json"   # {list id: false}: the projects that run in their checkout itself
 SESSION = "X-NIGHTDRIVE-SESSION"
 NAME_CHARS = 48     # of the title in the session's name: the sessions bar shortens it anyway
 NOTE_CHARS = 6000   # of the note in the first prompt: a longer one is read with `tasks show`
@@ -96,6 +101,30 @@ def set_folder(lst, path):
     store.write(FOLDERS, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
 
 
+def worktree_on(lst, where=""):
+    """Whether the project's runs get worktrees: unless switched off, when its folder is in a git repo"""
+    if worktree_settings().get(lst["id"]) is False:
+        return False
+    where = where or folder(lst)
+    return bool(where) and bool(worktree.toplevel(where))
+
+
+def worktree_settings():
+    try:
+        return json.loads(WORKTREES.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def set_worktree(lst, on):
+    every = worktree_settings()
+    if on:
+        every.pop(lst["id"], None)
+    else:
+        every[lst["id"]] = False
+    store.write(WORKTREES, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
+
+
 # The session
 
 def config_dirs():
@@ -155,11 +184,21 @@ def prompt(kind, n, task, lst=None):
 
 GO_ON = "Go on with task #{n}."   # Continue with nothing written
 HEAD = "Task #{n} of Nightdrive Tasks: {title} (`tasks show {n}` gives it whole, with the tasks inside it)."
+# After the first prompt of a run in a worktree (#3905, Jari 30.11.: commits to its branch unasked, landing asks)
+WORKTREE = """
+
+You work in a git worktree of your own, {wt}, on branch {branch} made from {base}. The project's checkout {top} (the
+live one) doesn't change until your branch lands. Commit to {branch} as you go, without asking. Landing it in {base}
+is the user's yes: when the work is done and tested, the tasks_land tool asks them on Nightdrive's card, then rebases
+{branch} onto {base} and fast-forwards {top} (never `tasks land` from a shell, never a push). On a conflict, resolve
+it here and land again; ask the user when the resolution isn't clear. Run nothing from here that acts on the live
+desktop (link.sh, nightdrive restart, a plugin install): it would take this worktree's files."""
 
 
-def place(lst, sid, given):
+def place(lst, sid, given, n):
     """Where the session works: the folder given, else the one it was started in (a conversation is found only from
-    there), else its project's. A given one can't move a conversation that has begun elsewhere."""
+    there), else its project's, or task n's worktree of it (worktree.py). A given one can't move a conversation that
+    has begun elsewhere. A worktree removed once its task was done is made again at the same place, on its branch."""
     kept = runs.settings(sid).get("dir", "") if sid else ""
     if given:
         full = os.path.abspath(os.path.expanduser(given))
@@ -174,6 +213,8 @@ def place(lst, sid, given):
     if not where:
         raise ValueError(f"{lst['name']} has no folder for Claude to work in on this computer: "
                          f"tasks folder {lst['name']!r} PATH sets one.")
+    if worktree.ours(kept) or (not kept and worktree_on(lst, where)):
+        return worktree.ensure(where, n)
     return where
 
 
@@ -181,8 +222,8 @@ def session_of(ref, given=""):
     """The task, its number, its session id (given now if it has none), the folder it works in and its list"""
     lst, path, task = store.find(ref)
     sid = task.get(SESSION)
-    where = place(lst, sid, given)
     n = numbering.give(task)
+    where = place(lst, sid, given, n)
     if not sid:
         sid = str(uuid.uuid4())
         task.put(Line(SESSION, {}, sid))
@@ -196,6 +237,15 @@ def brief(n, task, text):
     return HEAD.format(n=n, title=task.get("SUMMARY")) + "\n\n" + text
 
 
+def first(n, task, text, kind, where, lst=None):
+    """A new session's first prompt: someone's message or the task's, and where it works when that is a worktree"""
+    said = brief(n, task, text) if text is not None else prompt(kind, n, task, lst)
+    if not worktree.ours(where):
+        return said
+    top = worktree.main_of(where)
+    return said + WORKTREE.format(wt=where, branch=worktree.BRANCH.format(n=n), base=worktree.base(top), top=top)
+
+
 def start(ref, kind="do", text=None, model="", effort="", given="", opener=""):
     """A turn of the task's session inside Tasks (runs.py): the first with the task as its prompt (or text, with
     the task's line before it), a later one with text, else Create plan's prompt again or "go on". kind: do or plan.
@@ -203,14 +253,13 @@ def start(ref, kind="do", text=None, model="", effort="", given="", opener=""):
     (runs.remember): a reply from the window keeps them.
     Returns what was done."""
     task, n, sid, where, lst = session_of(ref, given)
+    tidy()      # the done tasks' worktrees whose turn was still running when they were done
     kept = runs.remember(sid, dir=where, model=model, effort=effort, opener=opener)
     resumed = bool(transcript(sid))
-    if text is not None:
-        said = text if resumed else brief(n, task, text)
-    elif resumed and kind == "do":
-        said = GO_ON.format(n=n)
+    if resumed:
+        said = text if text is not None else GO_ON.format(n=n) if kind == "do" else prompt(kind, n, task)
     else:
-        said = prompt(kind, n, task, lst)
+        said = first(n, task, text, kind, where, lst)
     runs.launch(sid, n, f"#{n} {task.get('SUMMARY')}"[:NAME_CHARS], where, kind, said,
                 kept.get("model", ""), kept.get("effort", ""), kept.get("opener", ""))
     return {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,
@@ -233,7 +282,7 @@ def terminal(ref, kind="do", text=None, model="", effort="", given="", backgroun
     if resumed:
         argv += ["--resume", sid] + (["--", text] if text else [])
     else:
-        argv += ["--session-id", sid, "--", brief(n, task, text) if text is not None else prompt(kind, n, task, lst)]
+        argv += ["--session-id", sid, "--", first(n, task, text, kind, where, lst)]
     subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      start_new_session=True)
     return {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,
@@ -284,3 +333,75 @@ def stop(ref):
         raise ValueError(f"#{numbering.number(task)} has no turn running.")
     runs.stop(sid)
     return {"number": numbering.number(task), "stopped": True}
+
+
+# The worktree (#3905)
+
+def worktree_of(lst, task):
+    """The task's worktree, or None"""
+    return worktree.find(numbering.number(task), folder(lst))
+
+
+def land(ref):
+    """tasks_land: the task's branch into its project's checkout (worktree.land), and the worktree removed when
+    the task is done already"""
+    lst, _, task = store.find(ref)
+    n = numbering.number(task)
+    wt = worktree_of(lst, task)
+    if not wt:
+        raise ValueError(f"#{n} has no worktree: its work is in its project's checkout.")
+    out = worktree.land(wt, n)
+    out["number"] = n
+    out["removed"] = n in tidy(only=n)["removed"] if store.is_done(task) else False
+    return out
+
+
+def card(ref):
+    """What tasks_land's confirmation card shows: the branch, where it goes and its commits"""
+    lst, _, task = store.find(ref)
+    n = numbering.number(task)
+    wt = worktree_of(lst, task)
+    if not wt:
+        raise ValueError(f"#{n} has no worktree: its work is in its project's checkout.")
+    i = worktree.info(wt, n)
+    return {"Task": f"#{n} {task.get('SUMMARY')}", "Into": f"{i['base']} in {i['checkout']}",
+            "Commits": "\n".join(i["commits"]) or "none"}
+
+
+def worktree_state(lst, task):
+    """For tasks show: the worktree, its branch, where it lands and the commits not there yet"""
+    wt = worktree_of(lst, task)
+    if not wt:
+        return None
+    try:
+        return worktree.info(wt, numbering.number(task))
+    except ValueError as e:
+        return {"worktree": str(wt), "error": str(e)}
+
+
+def tidy(only=None):
+    """Removes the worktrees of done tasks whose branch has landed and whose session runs no turn (its folder is
+    the turn's); only: that task's alone. Returns the numbers removed and what was kept, {number: why}."""
+    removed, kept = [], {}
+    for wt, n in worktree.every():
+        if only is not None and n != only:
+            continue
+        try:
+            _, _, task = store.find(str(n))
+        except (ValueError, store.NotFound):
+            continue    # another computer's number, or a task deleted: `tasks worktrees` shows it
+        sid = task.get(SESSION)
+        if not store.is_done(task) or (sid and runs.running(sid)) or not worktree.landed(wt, n):
+            continue
+        import handoff  # here: handoff imports this file
+        if sid and handoff.in_terminal(sid):
+            continue    # a terminal works in it: the next tidy, once it has closed
+        try:
+            why = worktree.remove(wt, n)
+        except ValueError as e:     # its repo moved or broke: left as it is
+            why = str(e)
+        if why:
+            kept[n] = why
+        else:
+            removed.append(n)
+    return {"removed": removed, "kept": kept}

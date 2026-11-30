@@ -14,7 +14,7 @@ Rectangle {
     property bool active: false         // the keys are in this list (Tab moves them between it and the sidebar): a frame
     readonly property bool hovered: hover.hovered && !c.pointerAway
     width: ListView.view ? ListView.view.width : implicitWidth
-    radius: 8
+    radius: c.radius        // Tasks' corners (#3885), as a card's
     color: checked ? (selected ? c.checkedPicked : c.checked) : selected ? c.sel : marked || hovered ? c.hover : "transparent"
     border.color: selected && active ? c.frame : "transparent"
     border.width: selected && active ? 2 : 1

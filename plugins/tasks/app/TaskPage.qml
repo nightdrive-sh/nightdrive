@@ -75,60 +75,66 @@ Item {
     property string shownId: ""
 
     // The bar: back on the left, the buttons on the right
-    Button {
+    AppButton {
+        large: true
         id: backButton
         c: page.c
-        x: page.side - (text ? 15 : 10); y: page.c.top - 8      // its glyph over the title's first letter
+        x: page.side - (label ? 15 : 10); y: page.c.top - 8      // its glyph over the title's first letter
         quiet: true
         glyph: "chevron-left"
-        glyphSize: text ? 15 : 22       // alone in a small window, the chevron is the whole button: bigger (Jari, #3881)
-        text: page.narrow ? "" : page.backTo
+        glyphSize: label ? 15 : 22       // alone in a small window, the chevron is the whole button: bigger (Jari, #3881)
+        label: page.narrow ? "" : page.backTo
         onClicked: page.back()
     }
     Row {
         anchors.right: parent.right; anchors.rightMargin: page.side
         anchors.verticalCenter: backButton.verticalCenter
         spacing: 10
-        Button {
+        AppButton {
+            large: true
             c: page.c
             glyph: "lightbulb"
-            text: page.narrow ? "" : "Create plan"
+            label: page.narrow ? "" : "Create plan"
             enabled: !page.task.done && !page.st.address && !page.st.running
             onClicked: page.plan()
         }
-        Button {
+        AppButton {
+            large: true
             c: page.c
             strong: true
             glyph: page.st.running ? "square" : page.st.address ? "square-arrow-out-up-right" : "play"
-            text: page.workLabel
+            label: page.workLabel
             busy: page.starting
             enabled: !page.task.done || page.st.running
             onClicked: page.work()
         }
         // What the window doesn't do: the session in a terminal (T), once it has one and no turn runs here
-        Button {
+        AppButton {
+            large: true
             visible: !!page.task.session && !page.st.address
             c: page.c
             quiet: true
             glyph: "square-terminal"
-            text: page.narrow || !page.wide ? "" : "Terminal"
+            label: page.narrow || !page.wide ? "" : "Terminal"
             enabled: !page.st.running
             onClicked: page.terminal()
         }
         // Later, as the notification's: an hour on, or tomorrow for a day without a time (z)
-        Button {
+        AppButton {
+            large: true
             visible: !page.task.done
             c: page.c
             quiet: true
             glyph: "alarm-clock"
-            text: page.wide ? "Later" : ""
+            label: page.wide ? "Later" : ""
             onClicked: page.later()
         }
-        Button {
+        AppButton {
+            large: true
             c: page.c
             quiet: true
             glyph: page.task.done ? "rotate-ccw" : "check"
-            text: page.narrow ? "" : page.task.done ? "Open again" : "Done"
+            label: page.narrow ? "" : page.task.done ? "Open again" : "Done"
             onClicked: page.toggleDone()
         }
     }

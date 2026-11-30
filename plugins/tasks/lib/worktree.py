@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""A task's run in a git worktree of its own (#3905, app/PLAN.md › Worktrees): git's side, nothing of Tasks' own.
+
+Every run used to edit the project's one checkout (~/dotfiles), so a commit question showed other sessions' changes
+and unfinished code reached the live desktop at once. Now a run of task N works in
+~/.local/share/nightdrive/worktrees/<repo>-N on branch task/N, made from the branch the project's checkout has out
+(dev here, main in Deck or Ferry). The run commits there without asking; landing it is the user's yes: rebased onto
+that branch and fast-forwarded into the checkout, never pushed. Once the task is done and its branch landed, the
+worktree and the branch go.
+
+The worktree's folder keeps the repo's name before the number, so the sandbox, which names itself after a folder
+without its `dotfiles-` prefix, runs one called N for it.
+"""
+
+import os
+import subprocess
+from pathlib import Path
+
+ROOT = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "nightdrive/worktrees"
+BRANCH = "task/{n}"
+
+
+class Conflict(ValueError):
+    """The rebase stopped on these files: the run resolves them (or asks), then lands again"""
+
+
+def git(where, *argv, check=True):
+    p = subprocess.run(["git", "-C", str(where), *argv], capture_output=True, text=True, timeout=120,
+                       stdin=subprocess.DEVNULL)
+    if check and p.returncode:
+        raise ValueError((p.stderr or p.stdout).strip() or f"git {argv[0]} failed")
+    return p.stdout.strip() if check else p
+
+
+def toplevel(folder):
+    """The repo folder is in, or "" when it is in none"""
+    p = git(folder, "rev-parse", "--show-toplevel", check=False)
+    return p.stdout.strip() if p.returncode == 0 else ""
+
+
+def ours(path):
+    """In a worktree this file makes (in ROOT), whether it is there now or not"""
+    return bool(path) and ROOT.resolve() in Path(path).resolve().parents
+
+
+def path_for(folder, n):
+    """Where task n's worktree of folder's repo goes, and the folder inside it the run works in (the project's
+    folder may be one inside its repo)"""
+    top = toplevel(folder)
+    if not top:
+        raise ValueError(f"{folder} isn't in a git repo.")
+    wt = ROOT / f"{Path(top).name}-{n}"
+    inner = os.path.relpath(os.path.realpath(folder), os.path.realpath(top))
+    return top, wt, (wt if inner == "." else wt / inner)
+
+
+def base(top):
+    """The branch the project's checkout has out: the run's branch is made from it and lands in it"""
+    name = git(top, "symbolic-ref", "--quiet", "--short", "HEAD", check=False).stdout.strip()
+    if not name:
+        raise ValueError(f"{top} has no branch out (a detached HEAD): a task's branch is made from the one it has.")
+    return name
+
+
+def ensure(folder, n):
+    """Task n's worktree of folder's repo, made now when it isn't there: on its branch when it has one (a done task
+    resumed after its worktree went), else on a new task/N from the checkout's branch. Returns the folder to work in."""
+    top, wt, inner = path_for(folder, n)
+    if (wt / ".git").exists():
+        return str(inner)
+    branch = BRANCH.format(n=n)
+    ROOT.mkdir(parents=True, exist_ok=True)
+    git(top, "worktree", "prune")   # one removed by hand would still hold its path
+    if git(top, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False).returncode == 0:
+        git(top, "worktree", "add", str(wt), branch)
+    else:
+        git(top, "worktree", "add", "-b", branch, str(wt), base(top))
+    return str(inner)
+
+
+def main_of(wt):
+    """The project's checkout a worktree belongs to: its repo's common .git folder's parent"""
+    common = git(wt, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return str(Path(common).parent)
+
+
+def info(wt, n):
+    """What land and the cleanup need: the worktree, its checkout, the branch it lands in and its commits not there"""
+    top = main_of(wt)
+    into = base(top)
+    branch = BRANCH.format(n=n)
+    log = git(top, "log", "--format=%h %s", f"{into}..{branch}")
+    return {"worktree": str(wt), "checkout": top, "branch": branch, "base": into,
+            "commits": log.splitlines() if log else []}
+
+
+def find(n, folder=""):
+    """Task n's worktree: the one of folder's repo when folder is given, else the only one with its number"""
+    if folder and toplevel(folder):
+        wt = path_for(folder, n)[1]
+        return wt if (wt / ".git").exists() else None
+    found = sorted(ROOT.glob(f"*-{n}")) if ROOT.is_dir() else []
+    return found[0] if len(found) == 1 else None
+
+
+def land(wt, n):
+    """Task n's branch into its checkout's branch: rebased onto it (merges kept), then fast-forwarded there, never
+    pushed. Stops with what to do when the worktree has uncommitted changes, a rebase stops on a conflict (Conflict,
+    left in progress for the run to resolve), or the checkout's own uncommitted changes are in the way."""
+    i = info(wt, n)
+    if os.path.isdir(git(wt, "rev-parse", "--path-format=absolute", "--git-path", "rebase-merge")):
+        raise ValueError(f"A rebase is in progress in {wt}: resolve it (git rebase --continue) or abort it first.")
+    if git(wt, "status", "--porcelain"):
+        raise ValueError(f"{wt} has uncommitted changes: commit them to {i['branch']} first (or drop them).")
+    if not i["commits"]:
+        return dict(i, landed=False, reason=f"{i['branch']} has nothing that {i['base']} doesn't have.")
+    p = git(wt, "rebase", "--rebase-merges", i["base"], check=False)
+    if p.returncode:
+        files = git(wt, "diff", "--name-only", "--diff-filter=U").splitlines()
+        if not files:   # it stopped for another reason: leave nothing half done
+            git(wt, "rebase", "--abort", check=False)
+            raise ValueError((p.stderr or p.stdout).strip())
+        raise Conflict(f"Rebasing {i['branch']} onto {i['base']} stopped on a conflict in: {', '.join(files)}. "
+                       f"Resolve them in {wt}, `git add` them and `git rebase --continue`, then land again "
+                       f"(or `git rebase --abort`). Ask the user when the right resolution isn't clear.")
+    before = git(i["checkout"], "rev-parse", "HEAD")
+    p = git(i["checkout"], "merge", "--ff-only", i["branch"], check=False)
+    if p.returncode:
+        raise ValueError(f"{i['checkout']} didn't take {i['branch']}: " + (p.stderr or p.stdout).strip())
+    # The rebase gave the commits new hashes: these are the ones now in the checkout
+    log = git(i["checkout"], "log", "--format=%h %s", f"{before}..HEAD")
+    return dict(i, landed=True, commits=log.splitlines(), head=git(i["checkout"], "rev-parse", "--short", "HEAD"))
+
+
+def landed(wt, n):
+    """Its branch has nothing its checkout's branch lacks"""
+    try:
+        return not info(wt, n)["commits"]
+    except ValueError:
+        return False
+
+
+def remove(wt, n):
+    """The worktree and its branch, once landed. A worktree with changes of its own (git refuses) stays: it says so.
+    Returns "" when removed, else why not."""
+    if not landed(wt, n):
+        return f"{BRANCH.format(n=n)} hasn't landed: kept."
+    top = main_of(wt)
+    p = git(top, "worktree", "remove", str(wt), check=False)
+    if p.returncode:
+        return (p.stderr or p.stdout).strip()
+    git(top, "branch", "-d", BRANCH.format(n=n), check=False)
+    return ""
+
+
+def every():
+    """The worktrees in ROOT: [(path, number)]"""
+    out = []
+    for wt in sorted(ROOT.glob("*-*")) if ROOT.is_dir() else []:
+        n = wt.name.rsplit("-", 1)[1]
+        if n.isdigit() and (wt / ".git").exists():
+            out.append((wt, int(n)))
+    return out

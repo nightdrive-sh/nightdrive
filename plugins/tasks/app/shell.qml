@@ -79,6 +79,7 @@ ShellRoot {
         property int current: 0
         property bool keys: false           // the keys have moved in the list: its picked row shows
         property string folder: ""
+        property bool worktree: false       // its tasks run in worktrees of their own (#3905)
 
         // The sidebar gives way in a narrow window (as the old Tasks window's); ⌘B shows or hides it over that
         readonly property int sidebarMin: 640
@@ -127,8 +128,8 @@ ShellRoot {
         property string keptList: ""
         function keepList(id) { keptList = id }
         function readFolder() {
-            if (view.kind !== "list") { folder = ""; return }
-            cli.run(["folder", "--json", view.id], d => folder = d ? d.folder : "")
+            if (view.kind !== "list") { folder = ""; worktree = false; return }
+            cli.run(["folder", "--json", view.id], d => { folder = d ? d.folder : ""; worktree = !!(d && d.worktree) })
         }
         function readThread() {
             const t = openTask
@@ -160,9 +161,9 @@ ShellRoot {
 
         // Create plan and Do task: a turn of the task's session inside Tasks (work.start, runs.py), no terminal. While
         // a turn runs the same button stops it; a terminal that shows the session is brought forward. A project
-        // without a folder asks for one first.
-        function start(kind) {
-            const t = openTask
+        // without a folder asks for one first. A task given (⇧⏎ in the list) starts without opening its page.
+        function start(kind, task) {
+            const t = task || openTask
             if (!t) return
             const st = states[t.id] || {}
             if (kind === "do" && st.running) {
@@ -177,7 +178,7 @@ ShellRoot {
             cli.run(["start", "--json"].concat(kind === "plan" ? ["--plan"] : []).concat([t.id]), (d, err) => {
                 starting = false
                 if (d) { toast.show((kind === "plan" ? "Planning #" : d.resumed ? "Going on with #" : "Working on #") + d.number); load(); readRuns.running = true; return }
-                if (/no folder/.test(err)) askFolder(t.list_id, t.list, () => start(kind))
+                if (/no folder/.test(err)) askFolder(t.list_id, t.list, () => start(kind, t))
                 else toast.show(err, { danger: true })
             })
         }
@@ -271,13 +272,27 @@ ShellRoot {
         // A project's menu: the ⋯ by its name, or a right click on it in the sidebar
         function projectMenu(anchor, list) {
             menuList = list
-            projectMenuBox.open(anchor, [{ text: "Rename…", act: "rename" },
-                                         { text: "Icon and colour…", act: "look" },
-                                         { text: "Set folder for Claude…", act: "folder" },
-                                         { text: "Delete…", act: "delete" }])
+            // Whether its tasks get worktrees is this computer's, read now: the menu says which way it switches it
+            cli.run(["folder", "--json", list.id], d => {
+                const on = !!(d && d.worktree)
+                const items = [{ text: "Rename…", act: "rename" },
+                               { text: "Icon and colour…", act: "look" },
+                               { text: "Set folder for Claude…", act: "folder" }]
+                if (d && d.folder)
+                    items.push({ text: on ? "Work in the folder itself" : "A worktree for each task", act: on ? "worktree-off" : "worktree-on" })
+                items.push({ text: "Delete…", act: "delete" })
+                projectMenuBox.open(anchor, items)
+            })
+        }
+        function setWorktree(l, on) {
+            cli.run(["folder", "--json", "--worktree", on ? "on" : "off", l.id], (d, err) => {
+                if (err) { toast.show(err, { danger: true }); return }
+                toast.show(on ? l.name + "'s tasks run in worktrees of their own" : l.name + "'s tasks run in its folder")
+                readFolder()
+            })
         }
         property var menuList: null
-        TaskKeys { id: taskKeys; app: win }
+        TaskKeys { id: taskKeys; app: win; toast: toast }
         function send(text) {
             const t = openTask, st = states[t.id] || {}
             // While Claude's question waits, what is written answers it (as an option written in), rather than waiting
@@ -355,7 +370,7 @@ ShellRoot {
                 id: side
                 c: win.look
                 visible: win.sidebarShown
-                width: visible ? (win.width < 900 ? 208 : 248) : 0
+                width: visible ? (win.width < 900 ? 209 : 249) : 0      // with the kit's line at its right
                 anchors.top: parent.top; anchors.bottom: parent.bottom
                 sources: win.sources
                 current: win.searching ? -1 : win.source
@@ -364,11 +379,10 @@ ShellRoot {
                 onNewList: listEdits.create()
                 onMenu: (i, anchor) => win.projectMenu(anchor, win.sources[i])
             }
-            Rectangle { visible: side.visible; anchors.left: side.right; width: 1; height: parent.height; color: c.divider }
 
             TaskList {
                 id: taskList
-                anchors.left: side.right; anchors.leftMargin: 1
+                anchors.left: side.right
                 anchors.right: win.pmShown && win.pmWide ? pmPane.left : parent.right
                 anchors.top: parent.top; anchors.bottom: parent.bottom
                 visible: !win.openTask && !(win.pmShown && !win.pmWide)
@@ -381,6 +395,7 @@ ShellRoot {
                 states: win.states
                 looks: win.looks
                 folder: win.folder
+                worktree: win.worktree
                 current: win.keys ? win.current : -1
                 active: win.pane === "list"
                 onOpened: t => win.open(t)
@@ -414,7 +429,7 @@ ShellRoot {
             Reorder { id: reorder; view: taskList.listView; app: win; cli: cli; toast: toast; undos: undoSteps; c: win.look }
             TaskPage {
                 id: taskPage
-                anchors.left: side.right; anchors.leftMargin: 1
+                anchors.left: side.right
                 anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
                 visible: win.openTask !== null
                 c: win.look
@@ -489,11 +504,19 @@ ShellRoot {
                     else if (item.act === "look") projectLook.open(l)
                     else if (item.act === "delete") listEdits.remove(l)
                     else if (item.act === "folder") win.askFolder(l.id, l.name, null)
+                    else if (item.act === "worktree-on" || item.act === "worktree-off") win.setWorktree(l, item.act === "worktree-on")
                 }
             }
             KeySheet { id: sheet; c: win.look; groups: taskKeys.groups }
             // The keys come back to the window once a question closes
-            Ask { id: ask; c: win.look; anchors.fill: parent; onVisibleChanged: if (!visible) win.keysBack() }
+            // A title or a folder asked for: the kit's question, whose look came from here (#3885). open() as the old Ask's:
+            // its hint second, and an empty answer is no answer
+            AppPrompt {
+                id: ask
+                c: win.look
+                onClosed: win.keysBack()
+                function open(title, hint, initial, then) { ask.ask(title, initial, text => { if (text) then(text) }, -1, hint) }
+            }
             AppToast { id: toast; c: win.look }
         }
     }

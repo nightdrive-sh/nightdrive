@@ -133,10 +133,11 @@ Item {
                         onAccepted: root.save("")
                         onEscaped: root.close()
                     }
-                    Button {
+                    AppButton {
+                        large: true
                         anchors.bottom: time.bottom
                         visible: !!root.task && !!root.task.due
-                        c: root.c; quiet: true; glyph: "x"; text: "No due"
+                        c: root.c; quiet: true; glyph: "x"; label: "No due"
                         onClicked: root.clear()
                     }
                 }

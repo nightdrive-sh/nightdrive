@@ -22,6 +22,7 @@ shown beside the project's tasks in the window, which steers the work and starts
 """
 
 import json
+import os
 import sys
 import uuid
 
@@ -113,6 +114,19 @@ def last_line(said):
     return ""
 
 
+def place(lst, sid):
+    """Where it works: the folder it began in (a conversation is found only there), else the project's. Never a
+    task's worktree (work.place's): it changes no code, and reads the project as it is."""
+    kept = runs.settings(sid).get("dir", "") if sid else ""
+    if kept and os.path.isdir(kept):
+        return kept
+    where = work.folder(lst)
+    if not where:
+        raise ValueError(f"{lst['name']} has no folder for Claude to work in on this computer: "
+                         f"tasks folder {lst['name']!r} PATH sets one.")
+    return where
+
+
 # What the window and the tools do
 
 def show(ref, conversation=True):
@@ -125,10 +139,10 @@ def show(ref, conversation=True):
 
 def start(ref, text=None, opener=""):
     """A turn of the project's PM: text, else OPENING the first time and "go on" after; PROMPT as its system prompt.
-    In the project's folder (work.place: none asks for one, as Do task does)."""
+    In the project's folder (place: none asks for one, as Do task does)."""
     lst = store.find_list(ref)
     sid = session(lst)
-    where = work.place(lst, sid, "")        # before a session is given: a project without a folder gets none
+    where = place(lst, sid)                 # before a session is given: a project without a folder gets none
     if not sid:
         sid = str(uuid.uuid4())
         set_session(lst, sid)
