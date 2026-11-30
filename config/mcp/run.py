@@ -392,6 +392,18 @@ def result(out, image=None):
     return answer
 
 
+def brief(answer, fields):
+    """A change tool's answer cut to the fields its `reply` names (#3963): its command prints the whole row, which
+    undo and the notice read, but Claude only needs to know what changed. tasks_edit's note_append to a release task
+    sent its whole note (~50k characters) back every time. Text that isn't a JSON object is left as it is."""
+    data = answer.get("structuredContent")
+    if not isinstance(data, dict):
+        return answer
+    kept = {k: data[k] for k in fields if k in data}
+    text = {"type": "text", "text": json.dumps(kept, ensure_ascii=False)}
+    return dict(answer, content=[text, *answer["content"][1:]], structuredContent=kept)
+
+
 def prepare(tool, arguments):
     """The argv and stdin text (None for none) of a call: what run() runs, and undo.py keeps for redo."""
     spec = tool.spec

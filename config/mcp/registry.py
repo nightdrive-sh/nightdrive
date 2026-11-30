@@ -218,6 +218,9 @@ def problem(spec, plugin, external=False):
     paths = spec.get("mask", [])
     if not isinstance(paths, list) or not all(isinstance(p, str) and p.strip(".") for p in paths):
         return f"{name}: mask must be a list of fields of its output (\"messages.text\")"
+    reply = spec.get("reply", [])
+    if not isinstance(reply, list) or not all(isinstance(f, str) and f for f in reply):
+        return f"{name}: reply must be a list of fields of its output (\"id\", \"title\")"
     if not isinstance(spec.get("image", ""), str):
         return f"{name}: image must be the name of a field in its output"
     timeout = spec.get("timeout", run.TIMEOUT)
@@ -419,7 +422,8 @@ class Registry:
                 self.undo.offer(tool, arguments, answer, state)
             except Exception as e:  # the change is made: a notice that fails mustn't turn it into an error
                 self.log(f"{name}: undo notice failed: {e!r}")
-        return answer
+        # Only now: undo and the notice above read the whole output
+        return run.brief(answer, tool.spec["reply"]) if tool.spec.get("reply") else answer
 
 
 def main():

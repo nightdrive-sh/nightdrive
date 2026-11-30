@@ -59,6 +59,7 @@
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Added the task {title}",
       "notice_many": "Added {count} tasks",
+      "reply": ["id", "number", "title", "undo", "list", "due_label"],
       "class": "change",
       "notify": false,
       "area": "tasks"
@@ -80,6 +81,7 @@
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Marked {title} done",
       "notice_many": "Marked {count} tasks done",
+      "reply": ["id", "number", "title", "undo", "done"],
       "class": "change",
       "notify": false,
       "area": "tasks"
@@ -101,6 +103,7 @@
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Marked {title} not done",
       "notice_many": "Marked {count} tasks not done",
+      "reply": ["id", "number", "title", "undo", "done"],
       "class": "change",
       "notify": false,
       "area": "tasks"
@@ -123,6 +126,7 @@
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Moved {title} to {due_label}",
       "notice_many": "Moved {count} tasks to another day",
+      "reply": ["id", "number", "title", "undo", "due_label"],
       "class": "change",
       "notify": false,
       "area": "tasks"
@@ -130,7 +134,7 @@
     {
       "name": "tasks_edit",
       "title": "Change a task",
-      "description": "Changes a task in Nightdrive Tasks: give only what changes. title; due as [DAY] [TIME] (as tasks_add takes it), or clear_due to take its date away; note replaces the whole note (\"\" empties it), note_append adds to its end without reading it (a decision and its why, a line to a release's list), never both; list moves it to that list (a name that isn't one yet makes a new list); priority; waiting says why it waits for the user (a decision, a yes, a test: it shows in their Needs you), \"\" when it no longer does (done clears it too); set on another task than your session's, it points to yours (waiting_by), where you ask. To give a task a later time as the notification's Later does, tasks_snooze is shorter. id is a task's id from tasks_list, or its number (3878 or #3878).",
+      "description": "Changes a task in Nightdrive Tasks: give only what changes. title; due as [DAY] [TIME] (as tasks_add takes it), or clear_due to take its date away; note replaces the whole note (\"\" empties it), note_append adds to its end without reading it (a decision and its why, a line to a release's list), never both; list moves it to that list (a name that isn't one yet makes a new list); priority; waiting says why it waits for the user (a decision, a yes, a test: it shows in their Needs you), \"\" when it no longer does (done clears it too); set on another task than your session's, it points to yours (waiting_by), where you ask. To give a task a later time as the notification's Later does, tasks_snooze is shorter. id is a task's id from tasks_list, or its number (3878 or #3878). Answers with its id, number and title only: tasks_get reads it whole.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -153,6 +157,7 @@
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Changed the task {title}",
       "notice_many": "Changed {count} tasks",
+      "reply": ["id", "number", "title", "undo"],
       "class": "change",
       "notify": false,
       "area": "tasks"
@@ -177,6 +182,7 @@
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Moved the task {title} in its list",
       "notice_many": "Moved {count} tasks in their lists",
+      "reply": ["id", "number", "title", "undo"],
       "class": "change",
       "notify": false,
       "area": "tasks"
@@ -198,6 +204,7 @@
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Moved #{number} {title} to the trash",
       "notice_many": "Moved {count} tasks to the trash",
+      "reply": ["id", "number", "title", "undo"],
       "class": "change",
       "area": "tasks",
       "deletes": true
@@ -220,6 +227,7 @@
       "undo": ["tasks", "detach", "--json", "--", "{id}", "{attached}"],
       "notice": "Attached files to #{number} {title}",
       "notice_many": "Attached files to {count} tasks",
+      "reply": ["id", "number", "title", "undo", "attached"],
       "class": "change",
       "notify": false,
       "area": "tasks"
