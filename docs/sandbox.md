@@ -39,6 +39,10 @@ own, far off the desk, fullscreen there and without the keyboard, takes its pict
 `--keep` leaves it open (`testwin shot NAME FILE`, `close NAME`, `list`). Only a program it starts goes there: a new
 window of one that already runs (a browser, Ghostty) opens where that one is.
 
+`nightdrive verify` runs `sandbox check` and the shots for a change together with the repo's other checks (size guard,
+syntax, the changed files' tests) and prints only the findings and the pictures' paths, e.g. `nightdrive verify --shot
+'settings=launcher openLevel settings' --win 'tasks=qs -p plugins/tasks/app'`; its `--help` says the rest.
+
 ## One per checkout
 
 Each checkout has a sandbox of its own, so sessions working in different worktrees don't queue on one container or take

@@ -21,6 +21,10 @@ A Tasks run works in a worktree of its own instead (`plugins/tasks/README.md`), 
 with Try on the task's page (an app's second window, a terminal, the sandbox), and run nothing from it that acts on the
 live desktop (`link.sh`, `nightdrive restart`).
 
+To check a change, run `bin/nightdrive verify` from its checkout first: the size guard, syntax and shellcheck, the tests of
+the changed files, the plugin and sandbox checks where they apply, and the shots asked for (`--shot NAME[=IPC…]`,
+`--win NAME=CMD`), printing only the findings and the pictures' paths (`--help`). The commands below are for what it doesn't do.
+
 Test over IPC (`qs ipc show`, e.g. `qs ipc call launcher openLevel settings`) and take screenshots with `grim`. `launcher rows`
 returns the open level's title, footer and rows as JSON: compare it before and after a change to the launcher.
 The user may be typing on this same desktop, and the launcher and menus take the keyboard: run `~/.local/bin/nightdrive

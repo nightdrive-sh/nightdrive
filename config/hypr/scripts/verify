@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""nightdrive verify: one check of a change, printing only what is wrong and the screenshots' paths (#3964).
+
+A session checking its work used to make a dozen calls (size guard, bash -n, check.py --test for each test, sandbox
+check, shots, testwin) and read docs/sandbox.md again to find them. This runs them all on the files the change touches:
+
+  1. size guard: each commit since the base (as its commit-msg hook would, Size-guard: trailers pass) and the working tree
+  2. syntax: bash -n, ast.parse and JSON for the changed scripts and data; shellcheck against check.py's baseline
+  3. tests: the changed *_test.py and the tests of the changed files (X_test.py beside X, or a test naming the file),
+     each as check.py runs it (python3 -I, a throwaway home, no desktop variables, no signal bus)
+  4. plugin check, when a plugin changed (in a throwaway home, as CI)
+  5. sandbox check, when the desktop's config changed (QML, Lua, the bar) or a shot is asked for
+  6. the shots asked for: --shot in the sandbox, --win of an app's window through testwin
+
+  nightdrive verify [--base REV] [--sandbox | --no-sandbox] [--name ID] [--shot NAME[=IPC…]]… [--win NAME=CMD]…
+                    [--win-size W[xH]] [--all-tests] [--json]
+
+The change is what differs from --base, by default where this branch left dev (in a Tasks worktree: the task's commits),
+plus the uncommitted and new files. On dev itself that is only what isn't committed yet.
+  --shot NAME                  a screenshot of the sandbox as it is, NAME.png
+  --shot 'NAME=launcher openLevel settings'   IPC calls first (qs ipc call …; several split by ';'), then the shot
+  --win 'NAME=CMD'             CMD's window on a headless screen (nightdrive testwin), its picture NAME.png
+  --name ID                    the sandbox of that name (nightdrive sandbox --name ID)
+The output is one line per finding, a line per picture (shot: PATH) and a last line "verify: ok …" or
+"verify: N problems …"; exit 1 on a problem. --json gives the same as one object.
+
+Run from a checkout, it checks that checkout (a Tasks worktree too, even through ~/.local/bin/nightdrive): it hands
+over to the checkout's own copy of this script, so the checks are the branch's own.
+"""
+import argparse
+import ast
+import concurrent.futures
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+ME = "config/hypr/scripts/verify"
+# Changes here are the desktop's own config, which only the sandbox loads (Hyprland's Lua, Quickshell, the bar)
+SANDBOX_PATHS = ("config/hypr/", "config/quickshell/", "config/topbar/", "plugins/")
+SANDBOX_SUFFIXES = (".qml", ".lua", ".js", ".jsonc", ".conf")
+SHOT_DIR = os.path.expanduser("~/.cache/nightdrive/verify")   # --win pictures, one folder per checkout
+
+
+def git(root, *args):
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True).stdout
+
+
+def checkout():
+    """The checkout the command runs in when it is a Nightdrive one, else the one this script is in."""
+    top = git(os.getcwd(), "rev-parse", "--show-toplevel").strip()
+    if top and os.path.isfile(os.path.join(top, ME)):
+        return top
+    return os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+
+
+def changed(root, base):
+    """(files changed since base or uncommitted, still on disk; commits since base)."""
+    files = set()
+    if base:
+        files |= set(git(root, "diff", "--name-only", base, "--").split("\n"))
+    files |= set(git(root, "diff", "--name-only", "HEAD", "--").split("\n"))
+    files |= set(git(root, "ls-files", "--others", "--exclude-standard").split("\n"))
+    files = sorted(f for f in files if f and os.path.isfile(os.path.join(root, f)) and not os.path.islink(os.path.join(root, f)))
+    commits = git(root, "rev-list", "--no-merges", f"{base}..HEAD").split() if base else []
+    return files, commits
+
+
+def default_base(root):
+    for ref in ("dev", "origin/dev"):
+        mb = git(root, "merge-base", "HEAD", ref).strip()
+        if mb:
+            return mb
+    return "HEAD"
+
+
+def size_guard(root, commits):
+    guard = os.path.join(root, "config/hypr/scripts/size-guard")
+    out = []
+    for rev in [*commits, None]:
+        args = ["--commit", rev] if rev else []
+        r = subprocess.run([sys.executable, guard, *args, root], capture_output=True, text=True)
+        if r.returncode:
+            where = f" (commit {rev[:8]})" if rev else ""
+            out += [line + where for line in r.stderr.splitlines() if "error:" in line]
+    return list(dict.fromkeys(out))   # a file over the line in several commits once
+
+
+def script_kind(root, f):
+    if f.endswith((".sh", ".bash")):
+        return "sh"
+    if f.endswith(".py"):
+        return "py"
+    if "." in os.path.basename(f):
+        return None
+    try:
+        with open(os.path.join(root, f), "rb") as fh:
+            first = fh.readline(200)
+    except OSError:
+        return None
+    if first.startswith(b"#!"):
+        if b"python" in first:
+            return "py"
+        if any(s in first for s in (b"bash", b"/sh", b" sh")):
+            return "sh"
+    return None
+
+
+def syntax(root, files, check):
+    out, sh = [], []
+    for f in files:
+        kind = script_kind(root, f)
+        if kind == "sh":
+            sh.append(f)
+            r = subprocess.run(["bash", "-n", f], cwd=root, capture_output=True, text=True)
+            if r.returncode:
+                first, *rest = r.stderr.strip().splitlines()
+                out += [f"bash -n: {first}", *("  " + line for line in rest)]
+        elif kind == "py":
+            try:
+                with open(os.path.join(root, f), "rb") as fh:
+                    ast.parse(fh.read(), f)
+            except SyntaxError as e:
+                out.append(f"ast.parse: {f}:{e.lineno}: {e.msg}")
+        elif f.endswith(".json"):
+            try:
+                with open(os.path.join(root, f), encoding="utf-8") as fh:
+                    json.load(fh)
+            except ValueError as e:
+                out.append(f"json: {f}: {e}")
+    if sh and shutil.which("shellcheck"):
+        comments = check.shellcheck(sh)
+        base = check.read_baseline()
+        found = {}
+        for c in comments:
+            found.setdefault((c["file"], f"SC{c['code']}"), []).append(c)
+        for (f, code), cs in sorted(found.items()):
+            if len(cs) > base[(f, code)]:
+                out += [f"shellcheck: {f}:{c['line']}: {code} {c['message']}" for c in cs]
+    elif sh:
+        out.append("shellcheck: not installed (sudo dnf install ShellCheck)")
+    return out
+
+
+def area(f):
+    """The part of the repo a file belongs to: plugins/tasks, config/inbox, bin."""
+    parts = f.split("/")
+    return "/".join(parts[:2]) if parts[0] in ("plugins", "config") and len(parts) > 2 else parts[0]
+
+
+def related_tests(root, files, all_tests):
+    """The tests of the changed files: changed tests, X_test.py beside a changed X, and tests that name a changed file."""
+    tracked = set(all_tests)
+    picked = {f for f in files if f in tracked}
+    wanted = []   # (regex for the file's name, the area a test must be in or None for any)
+    for f in files:
+        if f in tracked or f.endswith(".md"):
+            continue
+        d, b = os.path.split(f)
+        stem = os.path.splitext(b)[0].replace("-", "_")
+        for t in all_tests:
+            td, tb = os.path.split(t)
+            if tb.startswith(stem + "_") and tb.endswith("_test.py") and (td == d or os.path.dirname(td) == d
+                                                                          or td == os.path.dirname(d)):
+                picked.add(t)
+        # A test naming the file, or importing it: anywhere if the name is distinctive (arrange-layout), else only in
+        # the file's own area (plugins/tasks, config/inbox), where cli.py or shell.qml means this one
+        # a bare word (verify, status) only with its folder: scripts/verify
+        name = re.escape(b if re.search(r"[-_.]", b) else f"{os.path.basename(d)}/{b}")
+        if b.endswith(".py"):
+            name += rf"|\b(?:import|from) {re.escape(b[:-3])}\b"
+        wanted.append((re.compile(name), None if re.search(r"[-_]", b) else area(f)))
+    for t in all_tests:
+        if t in picked:
+            continue
+        pats = [p for p, a in wanted if a is None or t.startswith(a + "/")]
+        if not pats:
+            continue
+        try:
+            with open(os.path.join(root, t), encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        except OSError:
+            continue
+        if any(p.search(text) for p in pats):
+            picked.add(t)
+    return sorted(picked)
+
+
+def run_tests(root, todo, tests):
+    out = []
+    todo = [t for t in todo if t not in tests.SKIP]
+    with concurrent.futures.ThreadPoolExecutor(min(8, os.cpu_count() or 2)) as pool:
+        results = list(pool.map(lambda f: tests.run_one(root, f), todo))
+    for f, ok, _, summary, _, text in results:
+        if not ok:
+            lines = [line for line in text.rstrip().splitlines() if not line.endswith(" ... ok")]
+            out.append(f"test FAIL: {f} ({summary})")
+            out += ["  " + line for line in lines[-40:]]
+    return out, len(todo)
+
+
+def plugin_check(root, tests):
+    with tempfile.TemporaryDirectory(prefix="verify-plugins-") as home:
+        r = subprocess.run([sys.executable, "-I", os.path.join(root, "config/hypr/scripts/plugin-check")], cwd=root,
+                           env=tests.isolated_env(home), capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    if not r.returncode:
+        return []
+    return [f"plugin check: {line}" for line in (r.stdout + r.stderr).splitlines() if line.strip()]
+
+
+def sandbox(root, name, *args):
+    cmd = [os.path.join(root, "config/sandbox/sandbox"), *(["--name", name] if name else []), *args]
+    return subprocess.run(cmd, cwd=root, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+
+
+def sandbox_check(root, name):
+    r = sandbox(root, name, "check")
+    lines = [line for line in (r.stdout + r.stderr).splitlines() if line.strip()]
+    # Its findings are sections starting "== what": one finding each, the lines under it indented. What comes before
+    # the first is its start-up talk ("sandbox not up, starting it"), and its size guard is ours already.
+    first = next((i for i, line in enumerate(lines) if line.startswith("== ")), None)
+    if first is None:
+        guard = any(line.startswith("size-guard") for line in lines)
+        if r.returncode and not guard:   # it didn't get as far as checking (Podman, the image, Hyprland)
+            return ["sandbox: check failed", *("  " + line for line in lines[-15:])]
+        return []
+    return [f"sandbox: {line[3:]}" if line.startswith("== ") else "  " + line
+            for line in lines[first:] if not line.startswith(("size-guard", "ok:"))]
+
+
+def shots(root, name, wanted):
+    out, paths = [], []
+    for spec in wanted:
+        shot, _, calls = spec.partition("=")
+        for call in filter(None, (c.strip() for c in calls.split(";"))):
+            r = sandbox(root, name, "ipc", *shlex.split(call))
+            if r.returncode:
+                out.append(f"shot {shot}: ipc {call}: {(r.stdout + r.stderr).strip()}")
+        r = sandbox(root, name, "shot", shot)
+        path = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ""
+        if r.returncode or not path:
+            out.append(f"shot {shot}: {(r.stdout + r.stderr).strip()}")
+        else:
+            paths.append(path)
+    return out, paths
+
+
+def windows(root, wanted, size):
+    out, paths = [], []
+    folder = os.path.join(SHOT_DIR, os.path.basename(root))
+    os.makedirs(folder, exist_ok=True)
+    for spec in wanted:
+        shot, _, cmd = spec.partition("=")
+        if not cmd:
+            out.append(f"win {shot}: no command (--win 'NAME=CMD')")
+            continue
+        path = os.path.join(folder, shot + ".png")
+        args = [os.path.join(root, "config/hypr/scripts/testwin"), *(["--size", size] if size else []),
+                "--shot", path, "--", "sh", "-c", cmd]
+        r = subprocess.run(args, cwd=root, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        if r.returncode or not os.path.isfile(path):
+            out.append(f"win {shot}: {(r.stdout + r.stderr).strip() or 'no picture'}")
+        else:
+            paths.append(path)
+    return out, paths
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="nightdrive verify", description=__doc__.split("\n")[0],
+                                 epilog=__doc__.split("\n", 2)[2], formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--base", help="compare with this commit (default: where the branch left dev)")
+    ap.add_argument("--sandbox", action="store_true", help="run the sandbox check whatever changed")
+    ap.add_argument("--no-sandbox", action="store_true", help="leave the sandbox out (and --shot with it)")
+    ap.add_argument("--name", help="the sandbox's ID (nightdrive sandbox --name)")
+    ap.add_argument("--shot", action="append", default=[], metavar="NAME[=IPC…]", help="a screenshot in the sandbox")
+    ap.add_argument("--win", action="append", default=[], metavar="NAME=CMD", help="an app window's picture (testwin)")
+    ap.add_argument("--win-size", metavar="W[xH]", help="testwin's size for --win")
+    ap.add_argument("--all-tests", action="store_true", help="every unit test, not only the change's")
+    ap.add_argument("--json", action="store_true", help="the result as one JSON object")
+    args = ap.parse_args()
+
+    root = checkout()
+    own = os.path.join(root, ME)
+    if os.path.realpath(own) != os.path.realpath(__file__):
+        os.execv(sys.executable, [sys.executable, own, *sys.argv[1:]])   # the checkout's own checks
+    sys.path.insert(0, os.path.join(root, ".github/ci"))
+    import check   # noqa: E402  (check.py and tests.py: the same syntax, shellcheck and test runs as CI)
+    import tests   # noqa: E402
+
+    base = args.base or default_base(root)
+    files, commits = changed(root, base)
+    problems = size_guard(root, commits)
+    problems += syntax(root, files, check)
+    # new tests count before they are added to git, which discover() goes by
+    all_tests = sorted(set(tests.discover(root)) | {f for f in files if f.endswith("_test.py")})
+    todo = all_tests if args.all_tests else related_tests(root, files, all_tests)
+    failed, ran = run_tests(root, todo, tests) if todo else ([], 0)
+    problems += failed
+    if any(f.startswith("plugins/") or f.startswith("config/hypr/scripts/plugin-") for f in files):
+        problems += plugin_check(root, tests)
+    desktop = any(f.startswith(SANDBOX_PATHS) and f.endswith(SANDBOX_SUFFIXES) for f in files)
+    use_sandbox = not args.no_sandbox and (args.sandbox or desktop or args.shot)
+    if use_sandbox:
+        problems += sandbox_check(root, args.name)
+    paths = []
+    if args.shot and not args.no_sandbox:
+        p, got = shots(root, args.name, args.shot)
+        problems += p; paths += got
+    if args.win:
+        p, got = windows(root, args.win, args.win_size)
+        problems += p; paths += got
+
+    findings = [line for line in problems if not line.startswith("  ")]
+    summary = (f"{len(files)} files, {len(commits)} commits since {base[:8]}, {ran} test files, "
+               f"sandbox {'checked' if use_sandbox else 'not needed'}")
+    if args.json:
+        print(json.dumps({"ok": not findings, "problems": problems, "shots": paths, "files": files,
+                          "commits": commits, "base": base, "tests": todo, "sandbox": bool(use_sandbox)}, indent=1))
+    else:
+        for line in problems:
+            print(line)
+        for p in paths:
+            print(f"shot: {p}")
+        print(f"verify: {'ok' if not findings else f'{len(findings)} problem' + ('s' if len(findings) > 1 else '')} ({summary})")
+    return 1 if findings else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
