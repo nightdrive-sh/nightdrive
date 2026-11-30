@@ -11,6 +11,10 @@ shown beside the project's tasks in the window, which steers the work and starts
   turn, so the conversation the window shows begins with what the user wrote (or OPENING, without it).
 - **Its Claude account** (account.py, #3939): a new PM starts on the one picked in its empty pane, else the project's
   default, as a task's run does; one begun stays on its own (Claude Code finds the conversation only there).
+- **A new session** (#3940): the pane's menu ends the one it has (`pm new`), when its account's limit is reached,
+  say; the next line the user writes starts another, on the account picked then. The one ended is kept among the
+  project's earlier ones (pm-earlier.json, the newest first), and `pm back` takes one of them up again in the pane.
+  A new session's system prompt has where the project stands (pm_brief.py), so it goes on where the last one was.
 - **Reports** come with `tasks pm message LIST TEXT` (Claude's tasks_pm_message): a task's session, once done, writes
   to its project's PM, with the line that says who wrote (handoff.sender). Do task's prompt asks for it when the
   project has a PM (report_line).
@@ -21,6 +25,9 @@ shown beside the project's tasks in the window, which steers the work and starts
     cli.py pm [--json] [--address A] [--account NAME] say LIST TEXT    the user's, as `say` (kept, typed, or a turn)
     cli.py pm [--json] stop LIST              cli.py pm [--json] [--answer T]... [--say T] permit LIST allow|deny
     cli.py pm [--json] message LIST TEXT      another session's, with who wrote it
+    cli.py pm [--json] new LIST               ends its session (kept among the earlier ones): the next line starts one
+    cli.py pm [--json] earlier LIST           its earlier sessions, the newest first: when each ended, its account
+    cli.py pm [--json] back LIST SESSION      an earlier session is its own again (the one it has goes among them)
     cli.py pm asks LIST                       tasks_pm_message's Access key: `first LIST`
 """
 
@@ -28,15 +35,19 @@ import json
 import os
 import sys
 import uuid
+from datetime import datetime
 
 import account
 import handoff
 import pending
+import pm_brief
 import runs
 import store
 import work
 
 PMS = work.CONFIG / "pm.json"
+EARLIER = work.CONFIG / "pm-earlier.json"     # {list id: [{session, ended}]}, the newest first
+EARLIER_MAX = 10
 SUFFIX = " PM"          # claude-sessions' pm: a name ending so
 GO_ON = "Go on."
 OPENING = "Look at the project's open tasks and tell me in a few lines where it stands and what you would start first."
@@ -83,6 +94,25 @@ def set_session(lst, sid):
     else:
         kept.pop(lst["id"], None)
     store.write(PMS, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+
+
+def earlier_of(lst):
+    try:
+        return json.loads(EARLIER.read_text(encoding="utf-8")).get(lst["id"], [])
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def set_earlier(lst, rows):
+    try:
+        kept = json.loads(EARLIER.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        kept = {}
+    if rows:
+        kept[lst["id"]] = rows[:EARLIER_MAX]
+    else:
+        kept.pop(lst["id"], None)
+    store.write(EARLIER, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
 
 
 def name(lst):
@@ -137,14 +167,16 @@ def place(lst, sid):
 
 def show(ref, conversation=True):
     """account: the one its session is on, else the one a new one would start on (the project's default, else the
-    caller's); accounts: their names, for the pane's choice before it has a session"""
+    caller's); accounts: their names, for the pane's choice before it has a session; earlier: how many sessions
+    it had before (pm new)"""
     lst = store.find_list(ref)
     sid = session(lst)
     said = lines(sid) if sid else []
     path = work.transcript(sid)
     conf = account.choose(lst, sid, "", path) if account.every() else ""
     out = {"list": lst["name"], "id": lst["id"], "name": name(lst), "session": sid, "last": last_line(said),
-           "account": account.name_of(conf) if conf else "", "accounts": [a["name"] for a in account.every()]}
+           "account": account.name_of(conf) if conf else "", "accounts": [a["name"] for a in account.every()],
+           "earlier": len(earlier_of(lst))}
     return dict(out, thread=pending.lines(sid, said, work.transcript(sid))) if conversation else out
 
 
@@ -156,16 +188,21 @@ def start(ref, text=None, opener="", acct=""):
     sid = session(lst)
     where = place(lst, sid)                 # before a session is given: a project without a folder gets none
     conf = account.choose(lst, sid, acct, work.transcript(sid))     # a wrong name or account: before a session too
+    brief = ""
     if not sid:
         sid = str(uuid.uuid4())
+        before = (earlier_of(lst) or [{}])[0]
+        brief = pm_brief.brief(lst, before.get("session", ""), before.get("ended", "").replace("T", " "))
         set_session(lst, sid)
     if runs.running(sid):
         raise ValueError(f"{name(lst)} has a turn running: what you write waits for it, or Stop ends it.")
-    kept = runs.remember(sid, dir=where, opener=opener, config=conf)
+    kept = runs.remember(sid, dir=where, opener=opener, config=conf, brief=brief)
     resumed = bool(work.transcript(sid))
     said = text or (GO_ON if resumed else OPENING)
+    # Where the project stood when it began (pm_brief), after its rules: the same on every turn, kept with the session
+    system = prompt(lst) + ("\n\n" + kept["brief"] if kept.get("brief") else "")
     runs.launch(sid, 0, name(lst), where, "do", said, kept.get("model", ""), kept.get("effort", ""),
-                kept.get("opener", ""), project=lst["id"], system=prompt(lst), config=account.env_value(conf) or "")
+                kept.get("opener", ""), project=lst["id"], system=system, config=account.env_value(conf) or "")
     return {"list": lst["name"], "name": name(lst), "session": sid, "resumed": resumed, "dir": where,
             "account": account.name_of(conf)}
 
@@ -229,6 +266,48 @@ def message(ref, text):
     return dict(out, delivered="turn")
 
 
+def new(ref):
+    """Ends its session, kept among the earlier ones: the next line written starts another (start), on the account
+    picked then. Not while a turn runs: Stop it first, so nothing more is written to the one ended."""
+    lst = store.find_list(ref)
+    sid = own(lst)
+    if runs.running(sid):
+        raise ValueError(f"{name(lst)} has a turn running: Stop it first, then start a new session.")
+    ended = datetime.now().strftime("%Y-%m-%dT%H:%M")
+    set_earlier(lst, [{"session": sid, "ended": ended}] + [r for r in earlier_of(lst) if r["session"] != sid])
+    set_session(lst, "")
+    return {"list": lst["name"], "name": name(lst), "session": sid, "ended": ended}
+
+
+def earlier(ref):
+    """Its earlier sessions, the newest first: when each ended, its account and its last line"""
+    lst = store.find_list(ref)
+    out = []
+    for r in earlier_of(lst):
+        path = work.transcript(r["session"])
+        conf = account.choose(lst, r["session"], "", path) if path and account.every() else ""
+        out.append({**r, "account": account.name_of(conf) if conf else "",
+                    "last": last_line(lines(r["session"])) if path else ""})
+    return {"list": lst["name"], "name": name(lst), "sessions": out}
+
+
+def back(ref, sid):
+    """An earlier session is its own again; the one it has, if any, goes among the earlier ones"""
+    lst = store.find_list(ref)
+    rows = earlier_of(lst)
+    if not any(r["session"] == sid for r in rows):
+        raise ValueError(f"{sid} isn't an earlier session of {name(lst)}: `tasks pm earlier {lst['name']}` lists them.")
+    now = session(lst)
+    if now and runs.running(now):
+        raise ValueError(f"{name(lst)} has a turn running: Stop it first.")
+    rows = [r for r in rows if r["session"] != sid]
+    if now:
+        rows = [{"session": now, "ended": datetime.now().strftime("%Y-%m-%dT%H:%M")}] + rows
+    set_earlier(lst, rows)
+    set_session(lst, sid)
+    return {"list": lst["name"], "name": name(lst), "session": sid}
+
+
 def asks(ref):
     return f"first {store.find_list(ref)['name']}"
 
@@ -243,6 +322,16 @@ def cmd_pm(a):
                                    or f"{out['name']} has said nothing yet.")
     if a.action == "asks":
         return asks(a.list)
+    if a.action == "new":
+        out = new(a.list)
+        return out if a.json else f"{out['name']}'s session ended: the next line written starts a new one."
+    if a.action == "earlier":
+        out = earlier(a.list)
+        return out if a.json else ("\n".join(f"{r['ended'].replace('T', ' ')}  {r['session']}  {r['account']}  {r['last']}"
+                                             for r in out["sessions"]) or f"{out['name']} has no earlier sessions.")
+    if a.action == "back":
+        out = back(a.list, text)
+        return out if a.json else f"{out['name']} goes on with {out['session']}."
     if a.action == "start":
         out = start(a.list, text or None, acct=a.account or "")
         return out if a.json else f"{out['name']}: " + ("goes on" if out["resumed"] else "a new session") + f" in {out['dir']}"
@@ -270,6 +359,6 @@ def add_commands(command):
     c.add_argument("--account")
     c.add_argument("--answer", dest="chosen", action="append")
     c.add_argument("--say", dest="said")
-    c.add_argument("action", choices=("show", "start", "say", "stop", "permit", "message", "asks"))
+    c.add_argument("action", choices=("show", "start", "say", "stop", "permit", "message", "asks", "new", "earlier", "back"))
     c.add_argument("list")
     c.add_argument("text", nargs="*")

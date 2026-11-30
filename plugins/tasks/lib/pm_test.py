@@ -90,6 +90,46 @@ class Pm(unittest.TestCase):
         self.assertEqual(a[-1], "[From Nightdrive's project manager: answer it with tasks_pm_message Nightdrive.]"
                                 "\n\nNext, please")
 
+    def test_a_new_session_and_back(self):
+        """#3940: New session ends the one it has, kept among the earlier ones; the next line starts another, whose
+        system prompt says where the project stands and where the last one's transcript is; back takes one up again"""
+        self.project()
+        self.tasks("edit", "--waiting", "Pick a colour", "1")
+        log = self.fakes()
+        old = self.tasks("pm", "--json", "start", "Nightdrive", "Plan it")["session"]
+        self.ended(old, 1)
+        self.env["FAKE_SLEEP"] = "3"
+        self.tasks("pm", "say", "Nightdrive", "More")
+        self.assertIn("Stop it first", self.tasks("pm", "new", "Nightdrive", ok=False).stderr)
+        self.ended(old, 2)
+        self.env["FAKE_SLEEP"] = "0"
+        self.assertEqual(self.tasks("pm", "--json", "new", "Nightdrive")["session"], old)
+        shown = self.tasks("pm", "--json", "show", "Nightdrive")
+        self.assertEqual((shown["session"], shown["earlier"]), ("", 1))
+        self.assertEqual([(r["session"], r["last"]) for r in self.tasks("pm", "--json", "earlier", "Nightdrive")["sessions"]],
+                         [(old, "ok")])
+        # The next line starts a new session: what the user wrote is its message, where things stand its system prompt
+        new = self.tasks("pm", "--json", "say", "Nightdrive", "Hello")["session"]
+        self.assertNotEqual(new, old)
+        a = self.calls(log, 3)[2]["argv"]
+        self.assertNotIn("--resume", a)
+        self.assertEqual(a[-1], "Hello")
+        system = a[a.index("--append-system-prompt") + 1]
+        self.assertTrue(system.startswith("You are the project manager of Nightdrive"))
+        self.assertIn("Waiting for the user:\n- #1 Redesign Tasks: Pick a colour", system)
+        self.assertIn(f"/{old}.jsonl", system)
+        self.ended(new, 1)
+        # The same on its next turn: a resumed conversation doesn't keep a system prompt
+        self.tasks("pm", "say", "Nightdrive", "Next")
+        a = self.calls(log, 4)[3]["argv"]
+        self.assertEqual(a[a.index("--append-system-prompt") + 1], system)
+        self.ended(new, 2)
+        # Back to the old one: the new one goes among the earlier ones
+        self.assertIn("isn't an earlier session", self.tasks("pm", "back", "Nightdrive", new, ok=False).stderr)
+        self.tasks("pm", "back", "Nightdrive", old)
+        self.assertEqual(self.tasks("pm", "--json", "show", "Nightdrive")["session"], old)
+        self.assertEqual([r["session"] for r in self.tasks("pm", "--json", "earlier", "Nightdrive")["sessions"]], [new])
+
 
 if __name__ == "__main__":
     unittest.main()

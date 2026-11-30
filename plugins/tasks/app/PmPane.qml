@@ -9,6 +9,9 @@ import "Status.js" as Status
 // one, as Do task does). Its data is its own (`tasks pm show`), read here, so shell.qml only places it.
 // With several Claude accounts its own shows on the heading's line (#3939): before it has a session, the one it will
 // start on (the project's default), which a click changes; after, the one it is on, which stays.
+// So its ⋯ has New session (#3940): the one it has ends, kept among its earlier ones (Undo in the toast, or the menu's
+// Earlier sessions, takes one up again), and the pane is empty again, its account to pick; the next line written starts
+// a new session, which is told where the project stands (lib/pm_brief.py).
 Item {
     id: pane
     required property var c
@@ -98,6 +101,51 @@ Item {
         title: "Claude account"
         onPicked: item => pane.picked = item.act
     }
+    // ⋯: New session while it has one, and its earlier sessions (read now: each one's last line is its transcript's)
+    function openMenu(anchor) {
+        const id = listId
+        const items = info.session ? [{ text: "New session…", act: "new", glyph: "plus" }] : []
+        if (!info.earlier) { if (items.length) moreMenu.open(anchor, items); return }
+        cli.run(["pm", "--json", "--", "earlier", id], (d, err) => {
+            if (listId !== id) return
+            if (!d) { toast.show(err, { danger: true }); return }
+            moreMenu.open(anchor, items.concat(d.sessions.map(r => ({
+                section: "Earlier sessions", act: "back", session: r.session, glyph: "history",
+                text: r.last || "Nothing said", detail: (r.account ? r.account + " · " : "") + ended(r.ended) }))))
+        })
+    }
+    // "2026-11-30T10:48" the region's way: "30.11. 10:48"
+    function ended(at) {
+        return at ? Regional.format(at.slice(0, 10), "day") + " " + Regional.time(at.slice(11, 16)) : ""
+    }
+    function newSession() {
+        const id = listId, old = info.session
+        cli.run(["pm", "--json", "--", "new", id], (d, err) => {
+            if (!d) { toast.show(err, { danger: true }); return }
+            picked = ""
+            info = {}
+            read()
+            focusField()
+            toast.show("Session ended: what you write starts a new one", { action: "Undo", run: () => back(id, old) })
+        })
+    }
+    function back(id, sid) {
+        cli.run(["pm", "--json", "--", "back", id, sid], (d, err) => {
+            if (!d) { toast.show(err, { danger: true }); return }
+            if (listId === id) { info = {}; read() }
+        })
+    }
+    AppMenu {
+        id: moreMenu
+        c: pane.c
+        title: (pane.view.name || "") + " PM"
+        menuWidth: 380
+        onPicked: item => {
+            if (item.act === "new") pane.newSession()
+            else if (item.act === "back") pane.back(pane.listId, item.session)
+        }
+    }
+
     function stop() {
         cli.run(["pm", "--json", "--", "stop", listId], (d, err) => {
             if (!d) toast.show(err, { danger: true })
@@ -113,8 +161,12 @@ Item {
         lines: outbox.merged(pane.listId, pane.info.thread || [])
         kind: pane.st.kind
         hasSession: !!pane.info.session
-        emptyTitle: hasSession ? "It has said nothing yet." : "No project manager yet."
+        // After New session (#3940): the next line starts one, told where the project stands
+        emptyTitle: hasSession ? "It has said nothing yet." : pane.info.earlier ? "A new session" : "No project manager yet."
         emptyText: hasSession ? ""
+            : pane.info.earlier ? "What you write starts it, on the Claude account above. It is told where "
+                                  + (pane.view.name || "the project") + " stands: what runs, what waits for you, what is "
+                                  + "due. The earlier sessions are under ⋯."
             : "Write what you want done in " + (pane.view.name || "this project")
               + ": it plans it with you, one question at a time, then starts the tasks' sessions and follows them."
         hint: hasSession ? "Message the project manager…" : "Message it: starts the project manager…"
@@ -168,6 +220,13 @@ Item {
             tip: "Stop"
             tipAlign: "right"
             onClicked: pane.stop()
+        }
+        AppIconButton {
+            id: more
+            c: pane.c
+            visible: !!pane.info.session || !!pane.info.earlier
+            glyph: "ellipsis"; glyphSize: 16
+            onClicked: pane.openMenu(more)
         }
         AppIconButton {
             c: pane.c

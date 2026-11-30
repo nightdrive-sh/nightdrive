@@ -57,7 +57,10 @@ window, its button by the project's name or `⇧M`). Write to it there: the firs
 folder. It plans the work with you, one question at a time, splits it into tasks, starts their sessions and follows
 them; a task's session reports back to it once done (`tasks_pm_message`). It is this computer's, as the folder is. Its
 rules come with it; the project's own (a `CLAUDE.md` in the folder) are read too. It starts on the project's Claude account, or one
-picked by its heading before the first line (`tasks pm --account NAME say|start`), and stays on it.
+picked by its heading before the first line (`tasks pm --account NAME say|start`), and stays on it. To move it to
+another account (when one's limit is reached), **⋯ › New session** ends its session and empties the pane: pick the account
+there, and your next line starts a new one, told where the project stands (what runs, what waits for you, what is due)
+and where the last one's transcript is. **⋯ › Earlier sessions** takes an ended one up again (`tasks pm new|earlier|back`).
 
 | Keys | |
 | --- | --- |
@@ -119,7 +122,7 @@ once per question with choices, or `deny --say TEXT`: your own words in their pl
 ID…` asks Ask's question (`--questions` lists them, `--text T` one of your own; several tasks at once, the busy ones
 skipped; Claude's `tasks_ask`) and
 `tasks runs` what runs, `tasks land ID` takes a task's branch into its checkout, `tasks unland ID` reverts its landings there (`--head SHA`: one) and `tasks worktrees` lists the worktrees. `tasks run ID` and `tasks message ID TEXT` are Claude's `tasks_run` and `tasks_message` (`tasks
-help`). A project manager: `tasks project LIST` opens the window at it, `tasks pm show|start|say|stop|permit LIST` as
+help`). A project manager: `tasks project LIST` opens the window at it, `tasks pm show|start|say|stop|permit|new|earlier|back LIST` as
 above, `tasks pm message LIST TEXT` is Claude's `tasks_pm_message`. `tasks import-dashboard FILE` takes a Dashboard `todo_list` JSON in as a list of its own (`--list NAME`), with its numbers.
 
 To try something apart from your own tasks, give it a tasks folder of its own:
