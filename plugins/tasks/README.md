@@ -31,7 +31,8 @@ tools and use the `tasks` command instead. This computer's choice, not synced. T
 until a message names one (`/code-review`) or a workflow: a task's run keeps them from then on, a project manager for
 that turn. What its auto mode would still ask waits on
 the page with Allow and Deny (a question with choices, with its options), and the task shows in Needs you until you
-answer. The field under the conversation writes to the session: written while a turn runs, it waits for the next, or
+answer. While a turn runs, *Working* turns as the conversation's last line (a terminal's session: under its
+card). The field under the conversation writes to the session: written while a turn runs, it waits for the next, or
 comes with Claude's next question; while a question waits, it answers it (several questions: Claude reads it as your
 answer to them all). What
 you send shows at once, faint until the session has taken it (*Queued* while it waits for the next turn); one that

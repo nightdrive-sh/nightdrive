@@ -14,6 +14,9 @@ Rectangle {
     property var lines: []
     property string kind: ""          // Status.state's kind
     property bool hasSession: false
+    // Its turn runs (#4005): Working, turning, as the thread's last line, under what Claude has said so far. A task's
+    // page says it here, not in its heading; the PM's pane keeps its own in its heading and leaves this off.
+    property bool working: false
     property int askedIn: 0           // another task whose session did this one's work and asks there (#3904)
     // A project manager's (PmPane, #3886) has its own heading, words before it starts and field's hint
     property string title: "Claude"
@@ -29,8 +32,9 @@ Rectangle {
                                         : "No session yet."
     property string emptyText: hasSession ? ""
                              : askedIn ? "Asks in #" + askedIn + " → above takes you to it."
-                             : outside ? outside.label + (outside.kind === "ended" ? ": its terminal has closed. Do task starts a session here."
-                                                          : ". Do task would start a second session beside it.")
+                             : outside ? (outside.kind === "ended" ? outside.label + ": its terminal has closed. Do task starts a session here."
+                                          : outside.kind === "working" ? "Do task would start a second session beside it."
+                                                                       : outside.label + ". Do task would start a second session beside it.")
                                        : "Do task starts the work; Ask (a) has Create plan, which talks it through with you first, and questions to Claude about it."
     property string hint: hasSession ? "Message Claude…"
                         : inTerminal && outside.kind !== "ended" ? "Message Claude: starts a session here, beside the terminal's…"
@@ -116,7 +120,7 @@ Rectangle {
         id: list
         anchors.top: head.bottom; anchors.topMargin: 12
         anchors.left: parent.left; anchors.right: parent.right
-        anchors.bottom: permit.top; anchors.bottomMargin: 22     // 10 more over the field (Jari, #3885)
+        anchors.bottom: workingSlot.top
         anchors.leftMargin: 22; anchors.rightMargin: 22
         clip: true
         spacing: 14
@@ -274,6 +278,15 @@ Rectangle {
             }
         }
     }
+    // Working while the turn runs (#4005): the thread's last line, under the list rather than in it, so it stays in
+    // sight as the newest line does (a ListView header there sat below the view's end), and before the first word
+    Item {
+        id: workingSlot
+        anchors.left: list.left; anchors.right: list.right
+        anchors.bottom: permit.top; anchors.bottomMargin: 22     // 10 more over the field (Jari, #3885)
+        height: thread.working && thread.lines.length ? threadWorking.height + 14 : 0
+        WorkingLine { id: threadWorking; visible: parent.height > 0; anchors.bottom: parent.bottom }
+    }
     AppEmpty {
         anchors.centerIn: list
         visible: thread.lines.length === 0
@@ -292,6 +305,13 @@ Rectangle {
             label: "Show terminal"
             onClicked: thread.showOutside()
         }
+        // A terminal's session at work (#3994), or this one's before it has said a word: Working under the card
+        Item { width: 1; height: 14; visible: emptyWorking.visible }
+        WorkingLine {
+            id: emptyWorking
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: thread.working || thread.inTerminal && thread.outside.kind === "working"
+        }
         AppButton {
             id: startButton
             anchors.horizontalCenter: parent.horizontalCenter
@@ -302,6 +322,19 @@ Rectangle {
             label: thread.startLabel
             busy: thread.starting
             onClicked: if (!thread.starting) thread.start()
+        }
+    }
+
+    component WorkingLine: Row {
+        id: wl
+        spacing: 8
+        // working only while shown: a hidden mark would still keep Spin's clock running (StatusMark counts it)
+        StatusMark { c: thread.c; kind: wl.visible ? "working" : ""; anchors.verticalCenter: parent.verticalCenter }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Working"
+            font.family: thread.c.font; font.pixelSize: 13; font.weight: Font.Medium
+            color: thread.c.primary
         }
     }
 

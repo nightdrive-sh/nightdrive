@@ -86,6 +86,8 @@ Item {
     // A narrow page: Back, Ask and Done keep their glyphs alone, the heading is smaller, and the note and the
     // conversation take turns (a switch) instead of squeezing each other
     readonly property bool narrow: width < 620
+    // The heading says what the session is doing, except Working: that is the thread's last line (#4005)
+    readonly property bool headStatus: st.kind !== "" && st.kind !== "working"
     readonly property bool wide: width >= 980
     // Wide: the task's number, title, state and note in the left column, Claude's conversation in the right one
     // The page's sides as the list's (TaskList: its heading at pad + 16, New task as far from the right), so opening a
@@ -270,7 +272,7 @@ Item {
             // What its session is doing, on the same line when it fits beside Note/Claude (Jari, #3885), else on its own
             Row {
                 id: statusInRow
-                visible: page.st.kind !== "" && page.statusFits
+                visible: page.headStatus && page.statusFits
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 8
                 StatusMark { c: page.c; kind: page.st.kind; anchors.verticalCenter: parent.verticalCenter }
@@ -284,7 +286,7 @@ Item {
             }
         }
         Row {
-            visible: page.st.kind !== "" && !page.statusFits
+            visible: page.headStatus && !page.statusFits
             spacing: 8
             StatusMark { c: page.c; kind: page.st.kind; anchors.verticalCenter: parent.verticalCenter }
             Text {
@@ -387,6 +389,7 @@ Item {
         c: page.c
         lines: page.lines
         kind: page.st.kind
+        working: page.st.kind === "working"
         hasSession: !!page.task.session
         askedIn: page.task.waiting && !page.task.done ? page.task.waiting_by || 0 : 0
         outside: page.outside
