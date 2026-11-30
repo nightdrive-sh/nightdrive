@@ -76,6 +76,8 @@ Usage: tasks [command]
   run ID         another session starts work on the task (Claude's tasks_run): --message TEXT, --plan,
                  --effort L, --model M (Opus at medium unless given), --dir D, --terminal
   message ID TEXT   to the task's session from another one (Claude's tasks_message), with who wrote it
+  ask ID...      a question about tasks to Claude, a read-only turn of each one's session (--question KEY,
+                 --questions lists them; or --text T): Still relevant?, Next step? …
   runs           the sessions run inside Tasks (--sessions: as the sessions bar's rows)
   thread ID      the task's session's conversation
   pm ACTION LIST [TEXT]   a project's project manager: show, start [TEXT], say TEXT, stop, permit allow|deny,
@@ -110,7 +112,7 @@ case ${1:-open} in
               change start "${2#\#}" >/dev/null 2>&1 || { open_ready; ipc open "${2#\#}"; } ;;
   search)     open_ready; shift; ipc search "$*" ;;
   lists|list|when|show|thread|runs|asks|try) cli "$@" ;;
-  add|edit|done|undone|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|start|say|run|message|stop|permit|terminal|folder|import-dashboard|pm|land|worktrees) change "$@" ;;
+  add|edit|done|undone|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|start|say|run|message|ask|stop|permit|terminal|folder|import-dashboard|pm|land|worktrees) change "$@" ;;
   due)        python3 "$APP_DIR/lib/due.py" check ;;
   enable)     enable ;;
   disable)    disable ;;

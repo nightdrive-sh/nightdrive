@@ -22,6 +22,16 @@ ERR_CHARS = 300          # of Claude's stderr in a failed turn's message
 # The permission mode of a Do task turn: auto, as the user's terminal sessions (Jari 29.11.). A test asks for another
 # (manual: everything is asked, to see Allow and Deny) through the spec's environment
 MODE = "auto"
+# An Ask turn (ask.py, #3918): Claude Code's default mode, in which what isn't allowed here is asked on the task's
+# page. It reads freely; a file it would write is refused, and a change to the tasks (done, split, a note) is a
+# command the user allows or denies. Claude Code lets its own read-only commands (ls, grep, git status …) through
+ASK_READS = ("Read", "Grep", "Glob", "LS", "Bash(git log:*)", "Bash(git show:*)", "Bash(git diff:*)",
+             "Bash(git grep:*)", "Bash(git branch:*)", "Bash(rg:*)", "Bash(grep:*)", "Bash(tasks show:*)",
+             "Bash(tasks list:*)", "Bash(tasks search:*)", "Bash(tasks thread:*)", "mcp__nightdrive__tasks_get",
+             "mcp__nightdrive__tasks_list", "mcp__nightdrive__docs_search", "mcp__nightdrive__docs_read",
+             # The answer to a session that asked (ask.py's line before the question says how)
+             "mcp__nightdrive__tasks_message", "mcp__nightdrive__tasks_pm_message")
+ASK_WRITES = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 ASK_MS = 3600 * 1000     # how long Claude Code waits for permit.py's answer (MCP_TOOL_TIMEOUT): permit.WAIT
 
 
@@ -61,7 +71,10 @@ def argv(spec, prompt, resume):
     # Auto as the user's terminal sessions, or plan for Create plan (Claude looks and asks before it changes
     # anything). What auto would still ask goes to permit.py: Allow and Deny on the task's page
     mode = (spec.get("env") or {}).get("NIGHTDRIVE_TASKS_PERMISSION_MODE") or MODE
-    a += ["--permission-mode", "plan" if spec["mode"] == "plan" else mode]
+    if spec["mode"] == "ask":
+        a += ["--permission-mode", "default", "--allowedTools", *ASK_READS, "--disallowedTools", *ASK_WRITES]
+    else:
+        a += ["--permission-mode", "plan" if spec["mode"] == "plan" else mode]
     permit = {"mcpServers": {"tasks": {"command": sys.executable, "args": [str(PERMIT), spec["sid"]],
                                           "env": {"NIGHTDRIVE_RUNS": str(RUNS)}}}}
     a += ["--mcp-config", json.dumps(permit), "--permission-prompts", "host",

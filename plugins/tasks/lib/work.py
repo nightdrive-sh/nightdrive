@@ -14,6 +14,9 @@ of its project (list), and the session started, continued or written to from the
 - **Worktree** (#3905, worktree.py): a project whose folder is in a git repo runs each task in a worktree of its own,
   on branch task/N, unless it is switched off (worktrees.json, {list id: false}). The first prompt says so; land()
   takes the branch into the checkout once the user allows it, and tidy() removes the worktrees of done, landed tasks.
+- **Ask** (#3918, ask.py): a question from the Ask menu is a read-only turn of the task's session. A task without one
+  gets a session in its project's folder itself, no worktree, marked `asked` (runs.settings). Do task or Create plan
+  later sets it aside (X-NIGHTDRIVE-ASKED, still in the thread) and starts the real one where it belongs.
 """
 
 import glob
@@ -40,6 +43,8 @@ CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "n
 FOLDERS = CONFIG / "folders.json"
 WORKTREES = CONFIG / "worktrees.json"   # {list id: false}: the projects that run in their checkout itself
 SESSION = "X-NIGHTDRIVE-SESSION"
+ASKED = "X-NIGHTDRIVE-ASKED"    # a session that only answered Ask's questions, set aside when the work began
+ASKED_CHARS = 2000      # of its last answer, in the work's first prompt
 NAME_CHARS = 48     # of the title in the session's name: the sessions bar shortens it anyway
 NOTE_CHARS = 6000   # of the note in the first prompt: a longer one is read with `tasks show`
 
@@ -155,9 +160,22 @@ def reader():
 def thread(task):
     """[{role, kind, text, status?}] of the task's session, oldest first, from its whole transcript (in whichever
     projects folder it is: a worktree's run has its own); [] without one. Not the tail recent() reads: a turn's long
-    requests filled it, and after a restart only the last steps showed (#3917)."""
-    path = transcript(task.get(SESSION))
-    return reader().whole(path) if path else []
+    requests filled it, and after a restart only the last steps showed (#3917). A session set aside after Ask's
+    questions (ASKED) comes first: it was before the work began."""
+    out = []
+    for sid in (task.get(ASKED), task.get(SESSION)):
+        path = transcript(sid)
+        out += reader().whole(path) if path else []
+    return out
+
+
+def asked_before(task):
+    """The last answer of the session set aside after Ask's questions, cut; "" without one"""
+    path = transcript(task.get(ASKED))
+    said = [l["text"] for l in (reader().whole(path) if path else []) if l["role"] == "assistant" and l["kind"] == "text"]
+    if not said:
+        return ""
+    return said[-1] if len(said[-1]) <= ASKED_CHARS else said[-1][:ASKED_CHARS] + "…"
 
 
 def last_line(task):
@@ -204,12 +222,18 @@ LAND = {
     landing.AUTO: "This project lands by itself: when the work is done and its tests and checks pass, land it in {base} "
                   "with tasks_land without asking, and say so in your reply.",
 }
+# After the first prompt of work that began after Ask's questions in a session of their own
+ASKED_NOTE = """
+
+Asked about this task before the work began (Tasks' Ask), the last answer was:
+{answer}"""
 
 
-def place(lst, sid, given, n):
+def place(lst, sid, given, n, ask=False):
     """Where the session works: the folder given, else the one it was started in (a conversation is found only from
     there), else its project's, or task n's worktree of it (worktree.py). A given one can't move a conversation that
-    has begun elsewhere. A worktree removed once its task was done is made again at the same place, on its branch."""
+    has begun elsewhere. A worktree removed once its task was done is made again at the same place, on its branch.
+    ask: a new session for Ask's question, which only reads: the project's folder itself, no worktree made for it."""
     kept = runs.settings(sid).get("dir", "") if sid else ""
     if given:
         full = os.path.abspath(os.path.expanduser(given))
@@ -224,23 +248,36 @@ def place(lst, sid, given, n):
     if not where:
         raise ValueError(f"{lst['name']} has no folder for Claude to work in on this computer: "
                          f"tasks folder {lst['name']!r} PATH sets one.")
-    if worktree.ours(kept) or (not kept and worktree_on(lst, where)):
+    if worktree.ours(kept) or (not kept and not ask and worktree_on(lst, where)):
         return worktree.ensure(where, n)
     return where
 
 
-def session_of(ref, given=""):
-    """The task, its number, its session id (given now if it has none), the folder it works in and its list"""
+def session_of(ref, given="", kind="do"):
+    """The task, its number, its session id (given now if it has none), the folder it works in and its list. Work
+    (do, plan) on a task whose session only answered Ask's questions, somewhere else than the work goes, sets that
+    one aside (set_aside) and begins a new one."""
     lst, path, task = store.find(ref)
     sid = task.get(SESSION)
     n = numbering.give(task)
-    where = place(lst, sid, given, n)
+    if sid and kind != "ask" and runs.settings(sid).get("asked"):
+        fresh = place(lst, "", given, n)
+        if fresh != runs.settings(sid).get("dir") and not runs.running(sid):
+            set_aside(task, sid)
+            sid = ""
+    where = place(lst, sid, given, n, kind == "ask")
     if not sid:
         sid = str(uuid.uuid4())
         task.put(Line(SESSION, {}, sid))
     if path.read_text(encoding="utf-8") != str(task):   # a number or a session given now
         store.save(path, task)
     return task, n, sid, where, lst
+
+
+def set_aside(task, sid):
+    """The Ask session out of the way of the work: kept for the thread (ASKED), no longer the task's session"""
+    task.put(Line(ASKED, {}, sid))
+    task.remove(SESSION)
 
 
 def brief(n, task, text):
@@ -251,6 +288,9 @@ def brief(n, task, text):
 def first(n, task, text, kind, where, lst=None):
     """A new session's first prompt: someone's message or the task's, and where it works when that is a worktree"""
     said = brief(n, task, text) if text is not None else prompt(kind, n, task, lst)
+    before = asked_before(task)
+    if before:
+        said += ASKED_NOTE.format(answer=before)
     if not worktree.ours(where):
         return said
     top = worktree.main_of(where)
@@ -265,9 +305,10 @@ def start(ref, kind="do", text=None, model="", effort="", given="", opener=""):
     model, effort, the folder and the opener are what is given, else what the session was started with
     (runs.remember): a reply from the window keeps them.
     Returns what was done."""
-    task, n, sid, where, lst = session_of(ref, given)
+    task, n, sid, where, lst = session_of(ref, given, kind)
     tidy()      # the done tasks' worktrees whose turn was still running when they were done
     kept = runs.remember(sid, dir=where, model=model, effort=effort, opener=opener)
+    runs.forget(sid, "asked")   # work in the session Ask began, where the work goes too (no worktree)
     resumed = bool(transcript(sid))
     if resumed:
         said = text if text is not None else GO_ON.format(n=n) if kind == "do" else prompt(kind, n, task)

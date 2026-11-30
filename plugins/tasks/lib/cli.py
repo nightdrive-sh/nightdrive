@@ -19,6 +19,7 @@
     cli.py list-look [--json] [--icon NAME] [--color NAME] [--palette] [LIST]   (look.py)
     cli.py show | start | say | run | message | thread | folder | import-dashboard     Tasks' (work_cli.py)
     cli.py pm ACTION LIST [TEXT]    a project's project manager (pm.py)
+    cli.py ask (--question KEY | --text T) ID...   Ask's question, a read-only turn (ask.py)
 
 A task is named by its UID (or the start of one) or by its number (#42 or 42, numbering.py). add and edit take
 --parent ID: the task it goes in (work.py); edit --note-file FILE (- for stdin) takes a long note, a plan.
@@ -35,6 +36,7 @@ import json
 import sys
 from datetime import datetime
 
+import ask
 import ics
 import lists
 import look
@@ -420,6 +422,7 @@ def parser():
     look.add_commands(command)
     work_cli.add_commands(command)
     pm.add_commands(command)
+    ask.add_commands(command)
     return p
 
 

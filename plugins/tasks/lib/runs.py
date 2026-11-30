@@ -5,14 +5,14 @@ in a transient systemd user unit (turn.py), so it goes on when the window or Qui
 (the sandbox) the turn runs under setsid instead.
 
 Per session, in Tasks' state folder (runs/):
-- SID.json     how to run it: the task's number and name, its folder, plan or do, and the environment to pass on
+- SID.json     how to run it: the task's number and name, its folder, do, plan or ask, and the environment to pass on
 - SID.jsonl    Claude's stream-json events, with Nightdrive's own line before each turn ({"type": "nightdrive_turn"})
                and after it ({"type": "nightdrive_end", "status": done|error|cancelled})
 - SID.pid      turn.py's pid while a turn runs
 - SID.queue    what was written while a turn ran, one JSON string a line: the next turn's prompt
 - SID.ask.json what Claude wants to run and its auto mode would ask about (permit.py), until the window answers
                in SID.answer.json (answer())
-- SID.settings.json  how the session was started (its folder, model, effort, opener), so a later turn, Continue or a terminal
+- SID.settings.json  how the session was started (its folder, model, effort, opener; asked: only Ask so far), so a later turn, Continue or a terminal
                goes on alike (#3868): Claude Code finds a conversation only from the folder it was started in
 The conversation itself is read from Claude Code's transcript, as before (work.thread).
 """
@@ -82,8 +82,17 @@ def remember(sid, **given):
     return kept
 
 
+def forget(sid, *keys):
+    """Takes the keys out of what the session was started with (remember keeps a value once given)"""
+    kept = settings(sid)
+    if any(k in kept for k in keys):
+        store.write(files(sid)["settings"], json.dumps({k: v for k, v in kept.items() if k not in keys},
+                                                       ensure_ascii=False) + "\n")
+
+
 def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener="", project="", system=""):
-    """A turn of session sid: a new conversation the first time, resumed after. mode: do or plan. model and effort
+    """A turn of session sid: a new conversation the first time, resumed after. mode: do, plan or ask (ask.py: it
+    reads, and what would change something is asked). model and effort
     as claude takes them ("": Claude Code's own); opener, the session that started it, for the sessions bar;
     project: the list whose project manager it is (pm.py), with number 0; system: added to Claude Code's system
     prompt on every turn (the PM's rules, so they aren't a message in its conversation)"""
