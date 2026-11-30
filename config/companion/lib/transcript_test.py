@@ -68,6 +68,12 @@ class RecentTest(unittest.TestCase):
             {"type": "attachment", "attachment": {"type": "date", "date": "2026-11-19"}},
         ), [])
 
+    def test_not_a_compactions_summary(self):
+        # Claude Code's auto-compact (a project manager's window, Tasks' pm.py) writes its summary as a user's message
+        summary = dict(user("This session is being continued from a previous conversation…"), isCompactSummary=True)
+        self.assertEqual(self.recent(
+            {"type": "system", "subtype": "compact_boundary", "content": "Conversation compacted"},
+            summary, user("Go on")), [("user", "text", "Go on")])
 
     def test_another_sessions_message_apart_from_yours(self):
         # Tasks' handoff.sender's line goes to Claude only: the thread has who, and the message after it (#3938)

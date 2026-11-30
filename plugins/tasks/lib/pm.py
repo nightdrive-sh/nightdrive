@@ -75,6 +75,13 @@ The rules:
 
 Keep replies short: what runs, what is done, what waits for the user."""
 
+# Where Claude Code compacts a PM's conversation (#3965): a PM lives for days, and its context grew to 280–445k tokens,
+# all of it read again on every call. Compacted near 200k (its summary, then the rules and brief of the system
+# prompt) a long PM costs 30–55 % less (#3959). Claude Code's own auto-compact, as the turn's environment: it also
+# compacts within a long turn, and the session goes on as the same one. Measured with claude -p --resume: a 100k
+# window compacted 123k → 27k between turns, and what was said before was kept in the summary
+COMPACT_VAR, COMPACT_WINDOW = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", "200k"
+
 REPORT = """This project has a project manager: once done, report to it with tasks_pm_message {name} (what was done, \
 the commits, what is left)."""
 
@@ -208,7 +215,7 @@ def start(ref, text=None, opener="", acct=""):
     system = prompt(lst) + ("\n\n" + kept["brief"] if kept.get("brief") else "")
     runs.launch(sid, 0, name(lst), where, "do", said, kept.get("model", ""), kept.get("effort", ""),
                 kept.get("opener", ""), project=lst["id"], system=system, config=account.env_value(conf) or "",
-                env=connectors.env(lst))
+                env=dict(connectors.env(lst), **{COMPACT_VAR: COMPACT_WINDOW}))
     return {"list": lst["name"], "name": name(lst), "session": sid, "resumed": resumed, "dir": where,
             "account": account.name_of(conf)}
 

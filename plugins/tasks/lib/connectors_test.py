@@ -26,9 +26,11 @@ class Connectors(unittest.TestCase):
         self.assertFalse(self.tasks("folder", "--json", "Nightdrive")["connectors"])
         out = self.tasks("start", "--json", "1")
         self.assertEqual(self.calls(log, 1)[0]["connectors"], "false")
+        self.assertEqual(self.calls(log, 1)[0]["compact"], "unset")     # a task's run: Claude Code's own window
         self.ended(out["session"], 1)
         pm = self.tasks("pm", "--json", "start", "Nightdrive", "Hi")
         self.assertEqual(self.calls(log, 2)[1]["connectors"], "false")
+        self.assertEqual(self.calls(log, 2)[1]["compact"], "200k")      # a PM's is compacted near 200k (#3965)
         self.ended(pm["session"], 1)
 
         # On: taken away from the caller's environment too, so Claude Code's default (with them) holds

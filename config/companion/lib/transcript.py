@@ -156,7 +156,8 @@ def _conversation(path, tail=RECENT_TAIL, keep=RECENT, asks=False):
             if text:
                 out.append(said_line(text))
             continue
-        if role not in ("user", "assistant") or entry.get("isMeta"):
+        # A compaction's summary (isCompactSummary) comes as a user's message: Claude's context, not something said
+        if role not in ("user", "assistant") or entry.get("isMeta") or entry.get("isCompactSummary"):
             continue
         for item in _items(entry):
             if item.get("type") == "tool_result" and item.get("tool_use_id") in asked:
