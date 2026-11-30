@@ -121,6 +121,13 @@ class Worktree(unittest.TestCase):
         self.assertTrue(self.wt.exists())
         rows = self.tasks("worktrees", "--json", "--tidy")["worktrees"]
         self.assertEqual([(r["number"], r["done"], len(r["commits"])) for r in rows], [(1, True, 1)])
+        # The `tasks` command passes them on too (tasks_land runs it, not cli.py)
+        p = subprocess.run([str(HERE.parent / "bin/tasks"), "worktrees", "--json"], capture_output=True, text=True,
+                           env=self.env, timeout=30)
+        self.assertEqual((p.returncode, json.loads(p.stdout or "{}").get("worktrees", [{}])[0].get("number")), (0, 1), p.stderr)
+        p = subprocess.run([str(HERE.parent / "bin/tasks"), "land", "--card", "--json", "1"], capture_output=True,
+                           text=True, env=self.env, timeout=30)
+        self.assertIn("Mine (#1)", json.loads(p.stdout or "{}").get("Commits", ""), p.stderr)
 
     def test_switched_off_runs_in_the_checkout(self):
         self.assertFalse(self.tasks("folder", "--json", "--worktree", "off", "Nightdrive")["worktree"])
