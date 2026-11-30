@@ -19,10 +19,11 @@ conversation, a project's folder, and the test import from the Dashboard.
     cli.py runs [--json] [--sessions]        the sessions run inside Tasks: running, queued, how the last turn ended
                                              (--sessions: as the sessions bar's rows, runs_bar.py)
     cli.py thread [--json] ID                its session's conversation
-    cli.py folder [--json] [--worktree on|off] [--land ask|auto] [--account NAME] LIST [PATH]    where a project's
-                                             sessions run on this computer (--clear: none), whether each task's run
-                                             gets a worktree (#3905), whether a run asks before it lands (#3921), and
-                                             the Claude account its new sessions run on ("": the caller's, #3895)
+    cli.py folder [--json] [--worktree on|off] [--land ask|auto] [--account NAME] [--connectors on|off] LIST [PATH]
+                                             where a project's sessions run on this computer (--clear: none), whether
+                                             each task's run gets a worktree (#3905), whether a run asks before it
+                                             lands (#3921), the Claude account its new sessions run on ("": the
+                                             caller's, #3895), and whether they get the claude.ai connectors (#3960)
     cli.py land [--json] [--card|--asks] ID  Claude's tasks_land: the task's branch into its project's checkout
                                              (--card: what the confirmation card shows; --asks: its asks_if)
     cli.py unland [--json] [--card] [--head SHA] ID    Claude's tasks_unland: the task's landings reverted in its
@@ -37,6 +38,7 @@ import json
 from datetime import datetime
 
 import account
+import connectors
 import attach
 import dashboard_import
 import handoff
@@ -148,15 +150,18 @@ def cmd_folder(a):
         landing.set_mode(lst, a.land)
     if a.account is not None:
         account.set_project(lst, a.account)
+    if a.connectors:
+        connectors.set_on(lst, a.connectors == "on")
     out = {"list": lst["name"], "folder": work.folder(lst), "worktree": work.worktree_on(lst),
-           "land": landing.mode(lst), **account.info(lst)}
+           "land": landing.mode(lst), "connectors": connectors.on(lst), **account.info(lst)}
     if a.json:
         return out
     if not out["folder"]:
         return f"{lst['name']} has no folder on this computer."
     return out["folder"] + (", a worktree for each task" if out["worktree"] else "") + (
         ", landing by itself" if out["worktree"] and out["land"] == landing.AUTO else "") + (
-        f", on the {out['account']} account" if out["account"] else "")
+        f", on the {out['account']} account" if out["account"] else "") + (
+        ", with the claude.ai connectors" if out["connectors"] else "")
 
 
 def cmd_land(a):
@@ -260,6 +265,7 @@ def add_commands(command):
     c.add_argument("--worktree", choices=["on", "off"])
     c.add_argument("--land", choices=[landing.ASK, landing.AUTO])
     c.add_argument("--account")
+    c.add_argument("--connectors", choices=["on", "off"])
     c.add_argument("list")
     c.add_argument("path", nargs="?")
     c = command("land", cmd_land)

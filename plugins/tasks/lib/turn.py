@@ -84,7 +84,11 @@ def argv(spec, prompt, resume):
 
 def child_env(spec):
     env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}   # not a child of another session
-    env.update(spec.get("env") or {})
+    for k, v in (spec.get("env") or {}).items():
+        if v is None:
+            env.pop(k, None)    # taken away (connectors.env: the claude.ai connectors as Claude Code's default)
+        else:
+            env[k] = v
     # Who it is when it writes to another session (handoff.caller): its task, or the project it manages (pm.py)
     if spec.get("number"):
         env["NIGHTDRIVE_TASK"] = str(spec["number"])

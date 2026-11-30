@@ -66,6 +66,11 @@ for v in $(compgen -e | grep '^CLAUDE'); do unset "$v"; done
 conf=${conf%/}
 if [[ -n $conf && $conf != "$HOME/.claude" ]]; then (( ${#opener[@]} )) || opener=(env); opener+=("CLAUDE_CONFIG_DIR=$conf"); fi
 if [[ -n $task ]]; then (( ${#opener[@]} )) || opener=(env); opener+=("NIGHTDRIVE_TASK=$task"); fi
+# Tasks' choice of the claude.ai connectors (#3960), on the command line: a terminal already running (one instance)
+# would start the window with its own environment, not ours
+if [[ -n ${ENABLE_CLAUDEAI_MCP_SERVERS:-} ]]; then
+  (( ${#opener[@]} )) || opener=(env); opener+=("ENABLE_CLAUDEAI_MCP_SERVERS=$ENABLE_CLAUDEAI_MCP_SERVERS")
+fi
 term="$HOME/.config/hypr/scripts/terminal"   # the terminal chosen in Default apps
 claude=("${opener[@]}" "$HOME/.local/bin/claude")   # env execs into claude: its process keeps the name
 [[ -n $name ]] && claude+=(-n "$name")

@@ -20,7 +20,10 @@ told the answer. Claude works inside the window, turn by turn, without a termina
 first time; `tasks folder LIST PATH`), and goes on when the window closes. With more than one Claude account, the
 project's ⋯ menu › **Claude account** picks the one its new sessions run on (`tasks folder LIST --account NAME`; synced
 by the Hub, by name), and Do task and Create plan can pick another for a task (`tasks start --account NAME ID`); a
-session stays on the account it began on. What its auto mode would still ask waits on
+session stays on the account it began on. Runs and the project manager start without the account's claude.ai
+connectors (Gmail, Drive, Slack…), whose tools and instructions cost tokens on nearly every turn; Nightdrive's own
+tools and the project's `.mcp.json` stay. A project that needs them: `tasks folder LIST --connectors on`, for its
+sessions' next turns. What its auto mode would still ask waits on
 the page with Allow and Deny (a question with choices, with its options), and the task shows in Needs you until you
 answer. The field under the conversation writes to the session: written while a turn runs, it waits for the next, or
 comes with Claude's next question; while a question waits, it answers it (several questions: Claude reads it as your

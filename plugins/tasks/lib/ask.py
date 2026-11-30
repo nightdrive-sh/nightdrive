@@ -24,6 +24,7 @@ import re
 import sys
 
 import account
+import connectors
 import handoff
 import numbering
 import runs
@@ -165,7 +166,7 @@ def ask_one(ref, key="", text="", who=None):
         if not resumed else runs.settings(sid)
     runs.launch(sid, n, f"#{n} {task.get('SUMMARY')}"[:work.NAME_CHARS], where, "ask", said,
                 kept.get("model", ""), kept.get("effort", ""), handoff.opener(who) if who else kept.get("opener", ""),
-                system=SYSTEM.format(n=n), config=account.env_value(conf) or "")
+                system=SYSTEM.format(n=n), config=account.env_value(conf) or "", env=connectors.env(lst))
     return {"number": n, "session": sid, "resumed": resumed, "dir": where, "title": task.get("SUMMARY")}
 
 

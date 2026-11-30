@@ -38,6 +38,7 @@ import uuid
 from datetime import datetime
 
 import account
+import connectors
 import handoff
 import pending
 import pm_brief
@@ -202,7 +203,8 @@ def start(ref, text=None, opener="", acct=""):
     # Where the project stood when it began (pm_brief), after its rules: the same on every turn, kept with the session
     system = prompt(lst) + ("\n\n" + kept["brief"] if kept.get("brief") else "")
     runs.launch(sid, 0, name(lst), where, "do", said, kept.get("model", ""), kept.get("effort", ""),
-                kept.get("opener", ""), project=lst["id"], system=system, config=account.env_value(conf) or "")
+                kept.get("opener", ""), project=lst["id"], system=system, config=account.env_value(conf) or "",
+                env=connectors.env(lst))
     return {"list": lst["name"], "name": name(lst), "session": sid, "resumed": resumed, "dir": where,
             "account": account.name_of(conf)}
 
