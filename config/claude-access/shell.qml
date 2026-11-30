@@ -101,7 +101,7 @@ ShellRoot {
                 Layout.margins: 28
                 spacing: 18
 
-                AppTitle { c: win.look; text: "Claude's access"; pixelSize: Theme.size.display }
+                AppTitle { c: win.look; text: "Claude's access" }     // the apps' wordmark size (17), as Tasks'
                 LevelBar {
                     Layout.fillWidth: true
                     c: win.look
