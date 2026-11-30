@@ -231,7 +231,7 @@ Rectangle {
                     // :thumbsup: as 👍 (Slack's web notifications send the names)
                     text: Emoji.replace(card.n ? card.n.summary : card.row.summary)
                     color: Theme.title
-                    font { family: Theme.font; pixelSize: Theme.size.body; weight: Theme.weight.demibold }   // was 9.25 pt (12.3 px), small in Inter
+                    font { family: Theme.font; pixelSize: Theme.size.text; weight: Theme.weight.demibold }   // a step over the text (#3977); was 9.25 pt (12.3 px), small in Inter
                 }
                 Text {
                     id: bodyText
