@@ -42,8 +42,10 @@ Item {
             const now = cur && cur.folder ? cur.folder : ""
             if (why) toast.show(why)
             chooser.job = { listId: listId, name: name, then: then, why: why, now: now }
-            chooser.command = ["sh", "-c", 'command -v files >/dev/null || exit 127; exec files pick --folder "$@"', "-",
-                               "--title", "Where does Claude work on " + name + "?", now || Quickshell.env("HOME") + "/"]
+            // Files installed (its command on PATH), its picker from this checkout: the same version as Tasks, so a
+            // Tasks newer than the Files on PATH (a Try) still has `pick`
+            chooser.command = ["sh", "-c", 'command -v files >/dev/null || exit 127; exec "$0" pick --folder "$@"',
+                               Quickshell.shellDir + "/../../files/bin/files", "--title", "Where does Claude work on " + name + "?", now || Quickshell.env("HOME") + "/"]
             chooser.running = true
         })
     }
