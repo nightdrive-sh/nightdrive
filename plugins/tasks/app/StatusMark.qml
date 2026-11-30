@@ -35,12 +35,16 @@ Item {
         font.family: Icons.familyLight
         font.pixelSize: 17
         color: m.done ? m.c.dim : m.tint
-        RotationAnimation on rotation {
-            running: m.kind === "working" && !m.done
-            from: 0; to: 360; duration: 1400; loops: Animation.Infinite
-            // A stopped animation leaves rotation where it was, so the next glyph (asking's question mark) would
-            // stand tilted until a restart (#3931): set it upright again.
-            onRunningChanged: if (!running) icon.rotation = 0
-        }
+        // Spin's shared clock, 20 frames a second, not one animation per mark at the display's rate (#3989). Upright
+        // when not turning, so the next glyph (asking's question mark) doesn't stand tilted (#3931).
+        rotation: m.spinning ? Spin.angle : 0
     }
+    // Turning only while the window shows: a hidden one (closing only hides it, #3967) needs no frames
+    readonly property bool spinning: kind === "working" && !done && m.Window.visibility !== Window.Hidden
+    // Counted in Spin.users once at most, whatever order the change and completion come in
+    property bool counted: false
+    function count(on) { if (on !== counted) { counted = on; Spin.users += on ? 1 : -1 } }
+    onSpinningChanged: count(spinning)
+    Component.onCompleted: count(spinning)
+    Component.onDestruction: count(false)
 }
