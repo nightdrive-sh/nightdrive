@@ -8,6 +8,11 @@
 // Optional parts of the look, for a view other than a note's (Ask Claude's answers, AskClaudeMarkdown.js): c.headings,
 // the headings' sizes in px by level (index 1-6); c.code, a background behind code blocks; c.tags false: no #tag links.
 
+// Code's font: c.mono (AppLook's, Theme.mono: JetBrains Mono). Without a family Qt's rich text takes fontconfig's
+// monospace, which is Noto Sans Mono on Fedora, wider and taller beside Inter (#4040). No size of its own: JetBrains
+// Mono's x-height is Inter's (0.55 em), so it reads the same size at the text's px; Qt's rich text has no em sizes anyway.
+function mono(c) { return c.mono ? `font-family:'${c.mono}'; ` : "" }
+
 function escape(s) {
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 }
@@ -29,7 +34,7 @@ function inline(text, c) {
                   (m, p1, a, p2, b) => `${p1 || p2 || ""}<i>${a || b}</i>`)
     s = s.replace(/~~(\S(?:.*?\S)?)~~/g, "<s>$1</s>")
     s = tags(s, c)
-    return s.replace(/\u0000(\d+)\u0000/g, (m, i) => `<code style="color:${c.accent}">${escape(codes[+i])}</code>`)
+    return s.replace(/\u0000(\d+)\u0000/g, (m, i) => `<code style="${mono(c)}color:${c.accent}">${escape(codes[+i])}</code>`)
 }
 
 // A note's #tags as links ("tag:NAME": a click shows the tag's notes, NoteView.qml), by lib/tags.py's pattern: keep the
@@ -92,8 +97,8 @@ function html(md, c) {
     // Drawn for Inter; c.fontScale (AppLook's, from Theme) sizes them for another font as the rest of the window
     const sizes = c.headings || [0, 22, 19, 17, 15, 14, 14].map(n => Math.round(n * (c.fontScale || 1)))
     // On c.code, a block sits in a table's cell: Qt's rich text has no padding for a <pre> of its own
-    const pre = c.code ? `<table width="100%" cellpadding="10" cellspacing="0" bgcolor="${c.code}"><tr><td><pre style="color:${c.accent}">`
-                       : `<pre style="color:${c.accent}">`
+    const pre = c.code ? `<table width="100%" cellpadding="10" cellspacing="0" bgcolor="${c.code}"><tr><td><pre style="${mono(c)}color:${c.accent}">`
+                       : `<pre style="${mono(c)}color:${c.accent}">`
     const endPre = c.code ? "</pre></td></tr></table>" : "</pre>"
     function flushPara() { if (para.length) out.push(`<p>${para.map(l => inline(l, c)).join("<br>")}</p>`); para = [] }
     function flushList() { while (lists.length) closeList(lists, out); gap = false }

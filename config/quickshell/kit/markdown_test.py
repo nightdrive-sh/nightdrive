@@ -2,7 +2,7 @@
 """How Notes reads lists and tables (Markdown.js, MarkdownTable.js; #2056, #3209): `python3 config/quickshell/kit/markdown_test.py`. A numbered list goes on
 counting after a list nested in it (it started again at 1), lists nest at several levels, bullets and numbers mixed,
 task boxes keep their order for TaskBoxes.qml, a blank line between items keeps one list, and "7." starts at 7. A
-#tag is a link to its notes, where lib/tags.py reads one (#2016).
+#tag is a link to its notes, where lib/tags.py reads one (#2016). Code is in the look's monospace (#4040).
 
 Markdown.js is QML's JavaScript, so it runs in Quickshell (offscreen): the HTML it makes is read back here as an
 outline of what Qt shows, and the bug's case is also checked against Qt's own numbering (its document as Markdown)."""
@@ -29,7 +29,7 @@ ShellRoot {
     Timer {
         running: true; interval: 1
         onTriggered: {
-            const c = { primary: Qt.rgba(0, 0, 1, 1), accent: "green", line: "gray", dim: "gray", title: "white" }
+            const c = { primary: Qt.rgba(0, 0, 1, 1), accent: "green", line: "gray", dim: "gray", title: "white", mono: "JetBrains Mono" }
             const out = {}
             for (const [name, md] of Object.entries(%s)) {
                 const html = Markdown.html(md, c)
@@ -68,6 +68,8 @@ CASES = {
     "table": ("Before\n| Task | What | Try |\n| :--- | :---: | ---: |\n| #1 | **bold** | `./play --skip` |\n"
               "| [site](https://a.b) | `a \\| b` and a\\|b | |\nshort | row\n\nAfter"),
     "not_table": "a | b\n\n| x |\n| --- | --- |\n\n---",
+    # #4040: code in the look's monospace, not fontconfig's
+    "code": "Run `fc-match monospace` here.\n\n```\nlet a = 1\n```",
 }
 
 
@@ -207,6 +209,11 @@ class Lists(unittest.TestCase):
         html = self.out["not_table"]["html"]
         self.assertNotIn("<table", html.replace('<table width="100%"', ""))   # a pipe, or a separator that doesn't fit
         self.assertIn("<hr>", html)
+
+    def test_code_in_the_looks_monospace(self):
+        html = self.out["code"]["html"]
+        self.assertIn("<code style=\"font-family:'JetBrains Mono'; ", html)
+        self.assertIn("<pre style=\"font-family:'JetBrains Mono'; ", html)
 
     def test_tags_balance(self):
         for name, result in self.out.items():
