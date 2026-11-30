@@ -45,6 +45,14 @@ Item {
         // A row of the sidebar by its name (Needs you, Running, Today, a project, Done)
         function pick(name: string): void { root.app.whenRead(() => root.pickNow(name)) }
         function back(): void { root.app.openId = "" }
+        // As the mouse's back (-1) and forward (1) buttons (#3976); answers where the window is then and how many places
+        // it has been: "list:ID #42 2/5"
+        function step(d: int): string {
+            root.app.stepHistory(d)
+            const h = root.app.places, v = root.app.view
+            return v.kind + ":" + (v.id || v.query || "") + (root.app.openTask ? " #" + root.app.openTask.number : "")
+                 + " " + (h.at + 1) + "/" + h.places.length
+        }
         // `tasks new [LIST]`: a new task, in that project (its name or id) when there is one, else the one on show
         function newTask(list: string): void { root.app.jumper.newTask(list) }
         // `tasks new [LIST] --inbox ID`: a new task from an Inbox message (#3955), its project asked unless named

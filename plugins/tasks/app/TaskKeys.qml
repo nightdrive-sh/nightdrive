@@ -23,6 +23,9 @@ QtObject {
         const enter = k === Qt.Key_Return || k === Qt.Key_Enter
         const task = a.openTask || a.picked()
 
+        // ⌥← ⌥→: back and forward through the places the window has been, as the mouse's buttons and a browser (#3976)
+        if (alt && !ctrl && (k === Qt.Key_Left || k === Qt.Key_Right)) { a.stepHistory(k === Qt.Key_Left ? -1 : 1); return true }
+
         // ⌘C comes as Ctrl+Insert (bindings.lua: copy in every app, terminals too)
         if (ctrl || (k === Qt.Key_Insert && !shift)) {
             // Text selected in the thread or the note is copied; with none, the task's number (#3936)
@@ -156,7 +159,7 @@ QtObject {
         { title: "Moving", keys: [["↑ ↓  j k", "Previous, next task"], ["gg  ⇧G", "First, last"],
                                   ["→ ⏎  l  o", "Open the task's page"], ["← ⌫  h  Esc", "Back to the list"],
                                   ["Tab  ←  h", "Sidebar, tasks (j k pick a view there)"], ["1 … 9", "Needs you, Running, Today, Upcoming, the projects, Done (on a page too)"],
-                                  ["⌘K", "Go to a project (type to find it)"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings: Ask's questions"]] },
+                                  ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], ["⌘K", "Go to a project (type to find it)"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings: Ask's questions"]] },
         { title: "Several at once", keys: [["v", "Mark the task, or let it go (then the next)"], ["⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"],
                                            ["Ctrl-click", "Mark one"], ["⇧-click", "Mark from the picked row to it"], ["⌘A", "Mark every task shown"],
                                            ["a  x  d  b", "Ask about, done, trash, type the marked ones"], ["Esc", "Let them go"]] },

@@ -85,7 +85,18 @@ ShellRoot {
         Marks { id: markSet; app: win }
         readonly property var marks: markSet
         readonly property string viewKey: (view.kind || "") + ":" + (view.id || "")
-        onViewKeyChanged: markSet.clear()
+        onViewKeyChanged: { markSet.clear(); Qt.callLater(history.note) }
+        onQueryChanged: Qt.callLater(history.note)
+        // The mouse's back and forward buttons (#3976): the places the window has been, as a browser's
+        History { id: history; app: win }
+        readonly property var places: history          // TasksIpc's step
+        // Not while a field holds what is being written (a message, the note): a step would take it from its task
+        function stepHistory(d) {
+            if (taskPage.editing) return
+            const f = keyRoot.Window.activeFocusItem
+            if (f && typeof f.text === "string" && f.text.length && !taskList.searchBar.typing) return
+            if (d < 0) history.back(); else history.forward()
+        }
         onShownChanged: markSet.prune()
 
         // The sidebar gives way in a narrow window (as the old Tasks window's); ⌘B shows or hides it over that
@@ -106,7 +117,7 @@ ShellRoot {
         property var lines: []
         // A page shows the conversation read before, its own, while it is read again (#3956)
         ThreadCache { id: threads; app: win }
-        onOpenIdChanged: { lines = threads.get(openId) || []; taskRuns.trial = []; Qt.callLater(readThread); Qt.callLater(taskRuns.readTrial); Qt.callLater(taskRuns.readAccount) }
+        onOpenIdChanged: { Qt.callLater(history.note); lines = threads.get(openId) || []; taskRuns.trial = []; Qt.callLater(readThread); Qt.callLater(taskRuns.readTrial); Qt.callLater(taskRuns.readAccount) }
 
         // A reply read (#3920): its page open, with the window in front, marks it (cli.py seen, seen.py), so it leaves
         // Needs you until the next turn. A reply that comes while the page is open and in front is read too
@@ -206,7 +217,7 @@ ShellRoot {
         // (~0.4 s), so what it asks waits for the first read instead of finding nothing (#3956)
         property var waiting: null
         function whenRead(f) { if (opened) f(); else waiting = f }
-        function afterFirstRead() { const f = waiting; waiting = null; if (f) f() }
+        function afterFirstRead() { history.note(); const f = waiting; waiting = null; if (f) f() }
         function openNumber(n) {
             const t = tasks.find(x => x.number === n)
             if (t) open(t); else toast.show("No task #" + n + " here.")
@@ -365,6 +376,11 @@ ShellRoot {
                         taskPage.letGo(point.scenePosition)
                         pmPane.letGo(point.scenePosition)
                     }
+                }
+                // Back and forward: only those buttons, so nothing under it misses a click it takes
+                TapHandler {
+                    acceptedButtons: Qt.BackButton | Qt.ForwardButton
+                    onTapped: (point, button) => win.stepHistory(button === Qt.BackButton ? -1 : 1)
                 }
             }
 
