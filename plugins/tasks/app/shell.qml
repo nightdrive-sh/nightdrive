@@ -44,6 +44,8 @@ ShellRoot {
         property string now: ""                 // cli.py's "YYYY-MM-DDTHH:MM": a task moved later leaves Needs you till then
         property var sessions: []
         property var runs: ({})                 // the turns run inside Tasks (cli.py runs: runs.py), by session
+        property string sessionsText: ""       // their outputs as they came: a read the same as the last sets nothing
+        property string runsText: ""
         readonly property var states: {
             const out = {}
             for (const t of tasks) out[t.id] = Status.state(t, sessions, runs)
@@ -106,9 +108,14 @@ ShellRoot {
 
         function load() {
             if (reorder.busy) return            // its last move reads again
-            cli.run(["list", "--json", "--view", "all"], (d, err) => {
+            cli.run(["list", "--json", "--view", "all"], (d, err, text) => {
                 if (!d) { toast.show(err, { danger: true }); return }
                 if (reorder.busy) return
+                // The same as the last read (a run's end, a file written back as it was): nothing to redo. A read
+                // set anew works out every task's state and the rows again, 10–60 ms the window can't draw in: a
+                // hitch in what is being typed (#3957)
+                if (text === loadedText && opened && !arranged && !keptList) return
+                loadedText = text
                 // The view on show stays when the rows above it change (a project pinned, made or gone, here or on
                 // another computer): its row is found again by what it is
                 const was = searching ? null : view
@@ -135,6 +142,7 @@ ShellRoot {
         }
         // A list made, renamed or brought back (ListEdits, UndoSteps) is picked once the window has read again
         property string keptList: ""
+        property string loadedText: ""     // load()'s last output, as it came
         function keepList(id) { keptList = id }
         function readThread() {
             const t = openTask
@@ -261,7 +269,13 @@ ShellRoot {
             id: readSessions
             command: [win.sessionsScript]
             stdout: StdioCollector {
-                onStreamFinished: { try { win.sessions = JSON.parse(text) } catch (e) { win.sessions = [] } }
+                // Mostly the same as 4 s ago: then nothing is set. A new array, even an equal one, works out every
+                // task's state, the sidebar and the rows again, up to 26 ms in which a key typed doesn't show (#3957)
+                onStreamFinished: {
+                    if (text === win.sessionsText) return
+                    win.sessionsText = text
+                    try { win.sessions = JSON.parse(text) } catch (e) { win.sessions = [] }
+                }
             }
         }
         Timer { interval: 4000; running: true; repeat: true; onTriggered: if (!readSessions.running) readSessions.running = true }
@@ -272,8 +286,11 @@ ShellRoot {
             command: ["python3", Quickshell.shellDir + "/../lib/cli.py", "runs", "--json"]
             stdout: StdioCollector {
                 onStreamFinished: {
+                    // As the sessions' (above): only a change is set, which is seldom (#3957)
+                    if (text === win.runsText) return
                     let r = {}
                     try { r = JSON.parse(text) } catch (e) { return }
+                    win.runsText = text
                     const ended = Object.keys(r).some(k => (win.runs[k] || {}).at !== r[k].at || (win.runs[k] || {}).running !== r[k].running)
                     win.runs = r
                     if (ended) { win.load(); win.readThread(); taskRuns.readTrial() }

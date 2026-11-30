@@ -2,9 +2,9 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// lib/cli.py's commands one after another: run(args, then, input). then(data, error) gets the --json output parsed,
-// or the command's own words when it failed (cli.py writes them for a reader, its last line). input goes to stdin
-// (a note: edit --note-file -).
+// lib/cli.py's commands one after another: run(args, then, input). then(data, error, text) gets the --json output parsed,
+// or the command's own words when it failed (cli.py writes them for a reader, its last line), and the output as it
+// came, for a poll to see it is the same as last time (#3957). input goes to stdin (a note: edit --note-file -).
 Item {
     id: cli
     readonly property string helper: Quickshell.shellDir + "/../lib/cli.py"
@@ -37,7 +37,7 @@ Item {
             cli.job = null
             let d = null
             if (code === 0) try { d = JSON.parse(out.text) } catch (e) {}
-            done.then(d, code === 0 ? "" : (err.text.trim().split("\n").pop() || "That didn't work: tasks log says why."))
+            done.then(d, code === 0 ? "" : (err.text.trim().split("\n").pop() || "That didn't work: tasks log says why."), out.text)
             cli.next()
         }
     }
