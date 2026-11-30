@@ -62,7 +62,8 @@ Every part takes the app's look as `c`: make one `AppLook { id: c }` in the wind
 The app's command (`nightmail`, `deck-window`) sources `kit/app.sh` through the same link, after setting `QS_DIR`,
 `APP_TITLE` (the window's title) and `APP_IPC` (its IpcHandler's target): it starts the window or brings it forward,
 waits for it to answer over IPC (`open_ready`, `ipc …`; `open_ipc …` sends the call before an open window comes
-forward, so what it opens is drawn by then), and `app_command` does what every app's command does: open (the
+forward, so what it opens is drawn by then; an app whose closed window only hides, as Tasks, shows it again with
+its IPC `reveal`, which answers "shown", before anything starts it again), and `app_command` does what every app's command does: open (the
 default), restart, quit, log and settings. The app's own commands come first in its case.
 
 The parts hold the look; what the app shows in them, and what its keys do, stay in the app. When an app needs a part to

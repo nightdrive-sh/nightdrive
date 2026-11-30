@@ -37,6 +37,8 @@ Item {
     IpcHandler {
         target: "tasks"
         function refresh(): void { root.app.load() }
+        // "shown" when the window was hidden (closing only hides it, #3967), for the kit's focus() and open_ipc
+        function reveal(): string { if (root.app.visible) return ""; root.app.visible = true; return "shown" }
         function openSettings(): void { root.app.openSettings() }
         // A task's page by its number, as a click on #N does; in a window just started, once its tasks are read
         function open(number: int): void { root.app.whenRead(() => root.app.openNumber(number)) }

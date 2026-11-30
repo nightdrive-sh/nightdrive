@@ -43,14 +43,16 @@ Item {
         })
     }
     onListIdChanged: { info = {}; picked = ""; read() }
-    // While it has a session and shows: its turns come in as they are written
-    Timer { interval: 3000; repeat: true; running: pane.visible && !!pane.info.session; onTriggered: pane.read() }
+    // While it has a session and shows, the window too (closing only hides it, #3967): its turns come in as written
+    Timer { interval: 3000; repeat: true; running: pane.visible && pane.app.visible && !!pane.info.session; onTriggered: pane.read() }
     // A turn's end changes its last line and state: read then too
     Connections {
         target: pane.app
         function onRunsChanged() { if (pane.info.session && pane.st.kind !== "working") pane.read() }
         // A change from elsewhere (`tasks pm` in a terminal, a task's report) comes as a read of the tasks
         function onTasksChanged() { if (pane.visible) pane.read() }
+        // Shown again after a close (#3967): what was written while hidden
+        function onVisibleChanged() { if (pane.visible && pane.app.visible) pane.read() }
     }
 
     function send(text) {

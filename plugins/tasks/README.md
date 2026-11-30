@@ -17,7 +17,8 @@ work; **Ask** (`a`) asks Claude a ready question about it: *Still relevant?*, *N
 session or, without one, a new one in the project's folder (no worktree); the answer comes in the thread, and a change
 it proposes (done, split, a note) waits there with Allow and Deny. Do task later begins the work in its worktree,
 told the answer. Claude works inside the window, turn by turn, without a terminal, in the folder you give the project (asked the
-first time, in Files' Open window when Files is installed, else typed; `tasks folder LIST PATH`), and goes on when the window closes. With more than one Claude account, the
+first time, in Files' Open window when Files is installed, else typed; `tasks folder LIST PATH`), and goes on when the window closes. Closing only hides the window: Tasks stays running (~300 MB, its polling resting), so a
+sessions bar chip opens its page at once; `tasks quit` ends it. With more than one Claude account, the
 project's ⋯ menu › **Claude account** picks the one its new sessions run on (`tasks folder LIST --account NAME`; synced
 by the Hub, by name), and Do task and Create plan can pick another for a task (`tasks start --account NAME ID`); a
 session stays on the account it began on. Runs and the project manager start without the account's claude.ai

@@ -17,7 +17,12 @@ ShellRoot {
         implicitWidth: 1240
         implicitHeight: 820
         color: c.bg
-        onClosed: Qt.quit()
+        // Closing hides the window and Tasks stays (#3967): `tasks task N` from the sessions bar then shows a page in
+        // ~100-150 ms instead of a cold start's ~820 ms. The cost is its memory (~290 MB); its polling (below) rests
+        // while hidden. `tasks quit` ends it; `tasks` shows it again over IPC (TasksIpc reveal, kit/app.sh focus).
+        onClosed: visible = false
+        // Shown again: what rested while hidden is read at once, so the page isn't left behind
+        onVisibleChanged: if (visible && opened) { load(); readSessions.running = true; readRuns.running = true; readThread() }
 
         // Compact under 900 (a quarter of the screen is ~740): less room around the sidebar and the pages (#3881)
         Look { id: c; compact: win.width < 900 }
@@ -289,7 +294,8 @@ ShellRoot {
             stdout: SplitParser { onRead: reread.restart() }
         }
         Timer { id: reread; interval: 150; onTriggered: win.load() }
-        Timer { interval: 60000; running: true; repeat: true; onTriggered: win.load() }
+        // The files' changes are read while hidden too (watch.py above), so a page opened over IPC finds a new task
+        Timer { interval: 60000; running: win.visible; repeat: true; onTriggered: win.load() }
         // The sessions, as the sessions bar reads them; and the open task's conversation while its session lives
         Process {
             id: readSessions
@@ -304,7 +310,7 @@ ShellRoot {
                 }
             }
         }
-        Timer { interval: 4000; running: true; repeat: true; onTriggered: if (!readSessions.running) readSessions.running = true }
+        Timer { interval: 4000; running: win.visible; repeat: true; onTriggered: if (!readSessions.running) readSessions.running = true }
         // The turns run inside Tasks, a little more often: a running one's end shows soon. A turn that ended reads the
         // tasks again, for its last line
         Process {
@@ -323,10 +329,10 @@ ShellRoot {
                 }
             }
         }
-        Timer { interval: 2000; running: true; repeat: true; triggeredOnStart: true; onTriggered: if (!readRuns.running) readRuns.running = true }
+        Timer { interval: 2000; running: win.visible; repeat: true; triggeredOnStart: true; onTriggered: if (!readRuns.running) readRuns.running = true }
         Timer {
             interval: 3000; repeat: true
-            running: win.openTask !== null && !!win.openTask.session
+            running: win.visible && win.openTask !== null && !!win.openTask.session
             onTriggered: win.readThread()
         }
 
