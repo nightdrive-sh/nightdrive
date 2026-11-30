@@ -11,8 +11,10 @@ Nightdrive Tasks' own commands, so Inbox decides nothing about worktrees or bran
               A branch landed already does nothing.
 """
 import json
+import os
 import shutil
 import subprocess
+from pathlib import Path
 
 from store import InboxError
 
@@ -20,12 +22,19 @@ LAND_TIMEOUT = 150      # s: tasks_land's own is 120, and a rebase of a long bra
 TIMEOUT = 20
 
 
+def command():
+    """The tasks command: on PATH, else where link.sh puts it, as the window may start without ~/.local/bin in PATH"""
+    local = Path.home() / ".local/bin/tasks"
+    return shutil.which("tasks") or (str(local) if os.access(local, os.X_OK) else None)
+
+
 def tasks(*args, timeout=TIMEOUT):
     """`tasks ARGS --json`'s answer; its own words when it fails"""
-    if not shutil.which("tasks"):
+    cmd = command()
+    if not cmd:
         raise InboxError("Nightdrive Tasks isn't installed")
     try:
-        p = subprocess.run(["tasks", *args], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+        p = subprocess.run([cmd, *args], stdin=subprocess.DEVNULL, capture_output=True, text=True,
                            timeout=timeout)
     except subprocess.TimeoutExpired:
         raise InboxError(f"tasks {args[0]} took longer than {timeout} s")
