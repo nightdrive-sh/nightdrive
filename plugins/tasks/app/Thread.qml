@@ -118,6 +118,9 @@ Rectangle {
         // A conversation that fits doesn't scroll: laid out from the bottom, the touchpad's scroll would pull it to
         // the top and the view put it back, a jump each time
         interactive: contentHeight > height
+        // No dragging with the mouse: a press and drag selects text (in a message, or from its blank side) instead of
+        // moving the thread. The wheel, the touchpad (TouchScroll) and a finger on a touch screen still scroll (#3998).
+        acceptedButtons: Qt.NoButton
         TouchScroll { view: list; enabled: list.contentHeight > list.height }
         delegate: Item {
             id: said
