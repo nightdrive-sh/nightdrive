@@ -127,5 +127,60 @@ class StepsTest(unittest.TestCase):
             ("Read: src/b.rs", None), ("Bash: cargo build", "running")])
 
 
+class WholeTest(unittest.TestCase):
+    """A task's thread in Tasks (transcript.whole, #3917): all of it, its questions and their answers as said."""
+    def whole(self, *entries):
+        fd, path = tempfile.mkstemp(suffix=".jsonl")
+        self.addCleanup(os.remove, path)
+        with os.fdopen(fd, "w") as f:
+            for e in entries:
+                f.write(json.dumps(e) + "\n")
+        return [(e["role"], e["kind"], e["text"], e.get("status")) for e in transcript.whole(path)]
+
+    ASK = {"questions": [{"question": "Which one?", "header": "Pick", "options": [{"label": "A"}, {"label": "B"}]},
+                         {"question": "And then?", "options": []}]}
+
+    def test_from_the_first_line_past_a_long_request_and_many_steps(self):
+        steps = []
+        for i in range(transcript.RECENT + 10):
+            steps += [call(f"s{i}", "Read", file_path=f"f{i}"), result(f"s{i}")]
+        shown = self.whole(user("Start"), {"type": "api-request-blob", "blob": "x" * (transcript.RECENT_TAIL + 10)},
+                           *steps, claude({"type": "text", "text": "Done."}))
+        self.assertEqual(shown[0], ("user", "text", "Start", None))
+        self.assertEqual(shown[-1], ("assistant", "text", "Done.", None))
+        self.assertEqual(len(shown), transcript.RECENT + 12)
+
+    def test_a_question_and_its_answers(self):
+        answered = dict(result("q", 'Your questions have been answered: "Which one?"="B", "And then?"="stop".'),
+                        toolUseResult={"answers": {"Which one?": "B", "And then?": "stop"},
+                                       "annotations": {"Which one?": {"notes": "the blue one"}}})
+        self.assertEqual(self.whole(call("q", "AskUserQuestion", **self.ASK), answered), [
+            ("assistant", "text", "**Pick**: Which one?\n\n- A\n- B\n\nAnd then?", None),
+            ("user", "text", "Which one? → B (the blue one)\nAnd then? → stop", None)])
+
+    def test_an_answer_only_in_the_results_text(self):
+        self.assertEqual(self.whole(call("q", "AskUserQuestion", questions=self.ASK["questions"][:1]),
+                                    result("q", 'Your questions have been answered: "Which one?"="A". You can now '
+                                                'continue with these answers in mind.'))[-1],
+                         ("user", "text", "A", None))
+
+    def test_a_question_said_no_to_and_one_still_waiting(self):
+        self.assertEqual(self.whole(
+            call("q", "AskUserQuestion", **self.ASK),
+            result("q", "The user doesn't want to proceed with this tool use.", True),
+            user("Do it the other way"),
+            call("w", "AskUserQuestion", **self.ASK),      # on Tasks' card with its buttons: not in the thread too
+        ), [("assistant", "text", "**Pick**: Which one?\n\n- A\n- B\n\nAnd then?", None),
+            ("assistant", "tool", "Question: not answered", "denied"),
+            ("user", "text", "Do it the other way", None)])
+
+    def test_recent_still_shows_a_question_as_a_step(self):
+        fd, path = tempfile.mkstemp(suffix=".jsonl")
+        self.addCleanup(os.remove, path)
+        with os.fdopen(fd, "w") as f:
+            f.write("\n" + json.dumps(call("q", "AskUserQuestion", **self.ASK)) + "\n")
+        self.assertEqual([e["kind"] for e in transcript.recent(path, "/nowhere", time.time())], ["tool"])
+
+
 if __name__ == "__main__":
     unittest.main()

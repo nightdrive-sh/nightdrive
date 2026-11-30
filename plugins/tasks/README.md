@@ -90,7 +90,7 @@ long note, `--note-append TEXT` adds to its end. `--waiting WHY` (add or edit; `
 waits for you: Claude's sessions set it, and it shows in Needs you. `tasks list --since 2026-11-29` gives the tasks done
 since then, `--note-chars N` cuts the notes. `tasks task 42` opens the window at a task. `tasks do 42` is a notification's Do task. Claude's sessions: `tasks start ID` runs a turn (`--plan`: Create
 plan), `tasks say ID TEXT` writes to it, `tasks stop ID` ends a turn, `tasks permit ID allow|deny` answers it (`--answer TEXT`
-once per question with choices), `tasks terminal ID` opens it in a terminal, `tasks thread ID` shows what was said and
+once per question with choices), `tasks terminal ID` opens it in a terminal, `tasks thread ID` shows what was said (the whole session, its questions and answers too) and
 `tasks runs` what runs, `tasks land ID` takes a task's branch into its checkout and `tasks worktrees` lists the worktrees. `tasks run ID` and `tasks message ID TEXT` are Claude's `tasks_run` and `tasks_message` (`tasks
 help`). A project manager: `tasks project LIST` opens the window at it, `tasks pm show|start|say|stop|permit LIST` as
 above, `tasks pm message LIST TEXT` is Claude's `tasks_pm_message`. `tasks import-dashboard FILE` takes a Dashboard `todo_list` JSON in as a list of its own (`--list NAME`), with its numbers.

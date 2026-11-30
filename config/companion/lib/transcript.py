@@ -4,7 +4,7 @@ last text, which is the question when it waits for you.
 Claude Code keeps each conversation in <its config dir>/projects/<its folder, every character but letters and digits
 as ->/<session id>.jsonl, one JSON object a line. claude-sessions finds a session's own by its id and account; without
 that, this takes the folder's newest transcript written since the session started.
-A question asked with AskUserQuestion isn't written here until it is answered: it shows only in the terminal.
+A question asked with AskUserQuestion isn't written here until it is answered: it shows only in the terminal (or on Tasks' card).
 """
 import glob
 import json
@@ -18,6 +18,7 @@ SAID = 1200           # characters of a text: the tile shows the whole lines it 
 RECENT = 60           # things said and done the session's own view shows
 RECENT_TAIL = 1024 * 1024   # bytes read for it
 LONG = 6000           # characters of one text in it
+ASK = "AskUserQuestion"   # a question with choices: whole() shows it, and its answer, as said (#3917)
 # The input key that says what a tool call does, by tool
 KEYS = ("command", "file_path", "notebook_path", "url", "pattern", "query", "description", "prompt", "skill", "to")
 # A tool_result that says you said no, rather than that the tool failed (Claude Code's wording, and its safety check's)
@@ -63,10 +64,12 @@ def _describe(item):
 
 
 def _lines(path, tail):
-    """The transcript's last tail bytes as entries, oldest first (the first line, cut by the seek, left out)."""
+    """The transcript's last tail bytes as entries, oldest first (the first line, cut by the seek, left out); the
+    whole file when tail is 0."""
     with open(path, "rb") as f:
-        f.seek(0, os.SEEK_END)
-        f.seek(max(0, f.tell() - tail))
+        if tail:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - tail))
         lines = f.read().decode("utf-8", "replace").splitlines()
     out = []
     for line in lines:
@@ -112,15 +115,17 @@ def _queued(entry):
     return text if text and not text.startswith("<") else None
 
 
-def _conversation(path):
+def _conversation(path, tail=RECENT_TAIL, keep=RECENT, asks=False):
     """What the session's own view shows (web/detail.js): your prompts, also those given while it worked, Claude's
     texts whole up to LONG, and its tool calls as one line each. Tool results, thinking and Claude Code's own wrappers
     (<command-name>, <system-reminder>, which come as a user's text) are left out, but a result's outcome marks its
     call (#3218): "error" (is_error: a command's exit code other than 0, a refused edit), "denied" (you, or a safety
-    check, said no), "running" (no result yet: at work, or waiting for your permission); none when it went through."""
+    check, said no), "running" (no result yet: at work, or waiting for your permission); none when it went through.
+    With asks, an AskUserQuestion is Claude's text (_asked) and its answer yours (_answered), as they were said."""
     out = []
     calls = {}            # tool_use id → its line in out
-    for entry in _lines(path, RECENT_TAIL):
+    asked = {}            # an AskUserQuestion's tool_use id → its line in out, until its answer comes
+    for entry in _lines(path, tail):
         role = entry.get("type")
         if role == "attachment":
             text = _queued(entry)
@@ -130,6 +135,14 @@ def _conversation(path):
         if role not in ("user", "assistant") or entry.get("isMeta"):
             continue
         for item in _items(entry):
+            if item.get("type") == "tool_result" and item.get("tool_use_id") in asked:
+                del asked[item["tool_use_id"]]
+                out.append(_answered(entry, item))
+                continue
+            if asks and item.get("type") == "tool_use" and item.get("name") == ASK and role == "assistant":
+                out.append({"role": role, "kind": "text", "text": _asked(item)[:LONG]})
+                asked[item.get("id") or id(item)] = out[-1]
+                continue
             if item.get("type") == "tool_result" and item.get("tool_use_id") in calls:
                 _outcome(calls.pop(item["tool_use_id"]), item)
                 continue
@@ -144,7 +157,42 @@ def _conversation(path):
     for line in out:
         if line.get("status") == "running" and id(line) not in waiting:
             del line["status"]            # a call with no id to match its result by: nothing known, shown as done
-    return out[-RECENT:]
+    # A question still waiting is on Tasks' card with its buttons (PermitCard): not twice
+    unanswered = {id(line) for line in asked.values()}
+    out = [line for line in out if id(line) not in unanswered]
+    return out[-keep:] if keep else out
+
+
+def _asked(item):
+    """An AskUserQuestion as Claude's text: each question, its header in bold, and its choices as a list"""
+    parts = []
+    for q in (item.get("input") or {}).get("questions") or []:
+        head = f"**{q['header']}**: " if q.get("header") else ""
+        choices = "".join(f"\n- {o.get('label', '')}" for o in q.get("options") or [] if isinstance(o, dict))
+        parts.append(head + str(q.get("question") or "").strip() + ("\n" + choices if choices else ""))
+    return "\n\n".join(parts) or ASK
+
+
+def _answered(entry, result):
+    """The answer to an AskUserQuestion as your text: the choice picked, or what was written (Claude Code keeps them
+    in the entry's toolUseResult.answers, {question: answer}, and a note in annotations); several questions' answers
+    one a line, each after its question. A question you said no to (Esc, or Deny on Tasks' card) is a denied line."""
+    if result.get("is_error"):
+        return {"role": "assistant", "kind": "tool", "text": "Question: not answered", "status": "denied"}
+    told = entry.get("toolUseResult") if isinstance(entry.get("toolUseResult"), dict) else {}
+    answers = told.get("answers") if isinstance(told.get("answers"), dict) else {}
+    notes = told.get("annotations") if isinstance(told.get("annotations"), dict) else {}
+    lines = []
+    for q, a in answers.items():
+        note = (notes.get(q) or {}).get("notes") if isinstance(notes.get(q), dict) else ""
+        said = str(a) + (f" ({note})" if note else "")
+        lines.append(said if len(answers) == 1 else f"{_short(q, 80)} → {said}")
+    if not lines:             # an older Claude Code: only the result's text, 'Your questions have been answered: "Q"="A"'
+        said = result.get("content")
+        if isinstance(said, list):
+            said = " ".join(str(c.get("text") or "") for c in said if isinstance(c, dict))
+        lines = re.findall(r'"=\"(.*?)\"(?:, \"|\. You can)', str(said or "")) or [str(said or "").strip()]
+    return {"role": "user", "kind": "text", "text": "\n".join(lines)[:LONG]}
 
 
 def _outcome(line, result):
@@ -206,3 +254,12 @@ def last(path, cwd, started):
 def recent(path, cwd, started):
     """The last RECENT things said and done in the session, oldest first."""
     return _cached(_recent_cache, (path, cwd, started), _conversation, [])
+
+
+def whole(path):
+    """Everything said and done in the session, oldest first, its questions and their answers as said: a task's
+    thread in Tasks (#3917). Read from the whole transcript, as a turn's long requests can fill recent()'s tail."""
+    try:
+        return _conversation(path, 0, 0, True)
+    except OSError:
+        return []

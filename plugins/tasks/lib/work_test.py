@@ -212,6 +212,36 @@ time.sleep(float(os.environ.get("FAKE_SLEEP", "0")))
         self.assertEqual([t["role"] for t in thread], ["user", "assistant"])
         self.assertEqual(self.tasks("show", "--json", "1")["last"], "✅ Talked")
 
+    def test_thread_whole_after_a_restart(self):
+        """#3917: the whole conversation, though a turn's long requests and many steps come after its start, from a
+        worktree run's own projects folder, with a question and its answer as said"""
+        self.tasks("add", "--", "Long")
+        sid = "0c0c0c0c-1111-2222-3333-444444444444"
+        ics = next((self.home / "tasks").glob("*/*.ics"))
+        ics.write_text(ics.read_text().replace("END:VTODO", f"X-NIGHTDRIVE-SESSION:{sid}\r\nEND:VTODO"))
+        folder = self.home / ".claude/projects/-home-x--local-share-nightdrive-worktrees-x-1"
+        folder.mkdir(parents=True)
+        ask = {"questions": [{"question": "Commit it?", "header": "Commit",
+                              "options": [{"label": "Commit"}, {"label": "Not yet"}]}]}
+        lines = [{"type": "user", "message": {"content": "Do task #1"}},
+                 {"type": "api-request-blob", "blob": "x" * (2 * 1024 * 1024)}]
+        for i in range(80):
+            lines += [{"type": "assistant", "message": {"content": [
+                          {"type": "tool_use", "id": f"t{i}", "name": "Bash", "input": {"command": f"step {i}"}}]}},
+                      {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{i}"}]}}]
+        lines += [{"type": "assistant", "message": {"content": [
+                      {"type": "tool_use", "id": "q", "name": "AskUserQuestion", "input": ask}]}},
+                  {"type": "user", "toolUseResult": {"questions": ask["questions"], "answers": {"Commit it?": "Commit"}},
+                   "message": {"content": [{"type": "tool_result", "tool_use_id": "q",
+                                            "content": 'Your questions have been answered: "Commit it?"="Commit".'}]}}]
+        (folder / f"{sid}.jsonl").write_text("\n".join(json.dumps(l) for l in lines) + "\n")
+        thread = self.tasks("thread", "--json", "1")["thread"]
+        said = [(t["role"], t["text"]) for t in thread if t["kind"] == "text"]
+        self.assertEqual(said, [("user", "Do task #1"),
+                                ("assistant", "**Commit**: Commit it?\n\n- Commit\n- Not yet"),
+                                ("user", "Commit")])
+        self.assertEqual(len([t for t in thread if t["kind"] == "tool"]), 80)
+
 
 if __name__ == "__main__":
     unittest.main()

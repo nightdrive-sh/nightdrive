@@ -152,9 +152,11 @@ def reader():
 
 
 def thread(task):
-    """[{role, kind, text, status?}] of the task's session, oldest first; [] without one"""
+    """[{role, kind, text, status?}] of the task's session, oldest first, from its whole transcript (in whichever
+    projects folder it is: a worktree's run has its own); [] without one. Not the tail recent() reads: a turn's long
+    requests filled it, and after a restart only the last steps showed (#3917)."""
     path = transcript(task.get(SESSION))
-    return reader().recent(path, "", 0) if path else []
+    return reader().whole(path) if path else []
 
 
 def last_line(task):
