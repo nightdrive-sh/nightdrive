@@ -50,14 +50,14 @@ Item {
         }
     }
 
-    Text {
+    AppEmpty {
         anchors.centerIn: parent
-        width: parent.width - 48
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.Wrap
+        room: parent.width - 48
+        c: list.c
+        size: 12
         visible: list.store.loaded && !list.store.recordings.length || list.store.error !== ""
-        text: list.store.error || "No recordings yet. Space starts one; it goes on with the window closed."
-        font.family: list.c.font; font.pixelSize: 12
-        color: list.store.error ? list.c.danger : list.c.faint
+        danger: list.store.error !== ""
+        title: list.store.error ? "" : "No recordings yet."
+        text: list.store.error || "Space starts one; it goes on with the window closed."
     }
 }

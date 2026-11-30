@@ -128,15 +128,13 @@ Item {
         }
     }
 
-    Text {
+    AppEmpty {
         visible: root.store.loaded && !root.message && !root.store.picked
         anchors.centerIn: parent
-        width: Math.min(parent.width - 48, 400)
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
+        room: parent.width - 48
+        c: root.c
+        size: 13
         text: root.store.messages.length ? "Pick a message to read it."
             : "Claude's sessions leave messages here when they have something for you to look at: tell one \"leave the results in my Inbox\"."
-        font.family: root.c.font; font.pixelSize: 13; color: root.c.faint
     }
 }

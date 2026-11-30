@@ -178,13 +178,11 @@ Item {
         }
     }
 
-    Text {
+    AppEmpty {
         anchors.centerIn: list
         visible: page.tasks.length === 0
-        width: Math.min(420, list.width - 40)
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.WordWrap
-        lineHeight: 1.3
+        room: list.width - 40
+        c: page.c
         text: page.searching ? (page.query.trim() ? "Nothing found for “" + page.query.trim() + "”." : "Words in a task's title or note, or its number.")
             : page.view.kind === "needs" ? "Nothing waits for you. Claude's questions, its finished work and what a session waits on come here."
             : page.view.kind === "running" ? "No session runs now. A task whose session works or asks you something comes here, from every project."
@@ -192,7 +190,5 @@ Item {
             : page.view.kind === "upcoming" ? "Nothing has a due. w on a task gives it one."
             : page.view.kind === "done" ? "Nothing done yet."
             : "No tasks here yet. New task (n) adds one."
-        font.family: page.c.font; font.pixelSize: 14
-        color: page.c.faint
     }
 }

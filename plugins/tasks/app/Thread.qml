@@ -15,9 +15,13 @@ Rectangle {
     property int askedIn: 0           // another task whose session did this one's work and asks there (#3904)
     // A project manager's (PmPane, #3886) has its own heading, words before it starts and field's hint
     property string title: "Claude"
-    property string emptyText: hasSession ? "The session has said nothing yet."
-                             : askedIn ? "No session of its own: #" + askedIn + "'s session did its work and asks there.\nAsks in #" + askedIn + " → above takes you to it."
-                                       : "No session yet.\nCreate plan talks it through with you first; Do task starts the work; Ask (a) asks Claude about it."
+    // What the empty pane says (AppEmpty): its first line, and what to do next under it
+    property string emptyTitle: hasSession ? "The session has said nothing yet."
+                              : askedIn ? "No session of its own: #" + askedIn + "'s session did its work and asks there."
+                                        : "No session yet."
+    property string emptyText: hasSession ? ""
+                             : askedIn ? "Asks in #" + askedIn + " → above takes you to it."
+                                       : "Create plan talks it through with you first; Do task starts the work; Ask (a) asks Claude about it."
     property string hint: hasSession ? "Message Claude…" : "Message Claude: starts the session…"
     signal send(string text)
     signal leave()                    // Esc in the field
@@ -160,16 +164,13 @@ Rectangle {
             }
         }
     }
-    Text {
+    AppEmpty {
         anchors.centerIn: list
         visible: thread.lines.length === 0
-        width: list.width - 20
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.WordWrap
-        lineHeight: 1.35
+        room: list.width - 40
+        c: thread.c
+        title: thread.emptyTitle
         text: thread.emptyText
-        font.family: thread.c.font; font.pixelSize: 14
-        color: thread.c.faint
     }
 
     PermitCard {

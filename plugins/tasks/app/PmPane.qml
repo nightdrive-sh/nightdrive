@@ -85,8 +85,9 @@ Item {
         lines: pane.info.thread || []
         kind: pane.st.kind
         hasSession: !!pane.info.session
-        emptyText: hasSession ? "It has said nothing yet."
-            : "No project manager yet.\nWrite what you want done in " + (pane.view.name || "this project")
+        emptyTitle: hasSession ? "It has said nothing yet." : "No project manager yet."
+        emptyText: hasSession ? ""
+            : "Write what you want done in " + (pane.view.name || "this project")
               + ": it plans it with you, one question at a time, then starts the tasks' sessions and follows them."
         hint: hasSession ? "Message the project manager…" : "Message it: starts the project manager…"
         ask: pane.st.ask || null

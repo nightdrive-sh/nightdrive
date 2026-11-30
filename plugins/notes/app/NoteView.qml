@@ -149,14 +149,15 @@ Item {
         }
     }
 
-    Text {
+    AppEmpty {
+        readonly property bool none: !root.store.error && !root.store.notes.length
         visible: root.store.loaded && !root.note
         anchors.centerIn: parent
-        width: Math.min(parent.width - 48, 380)
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.Wrap
-        text: root.store.error || (root.store.notes.length ? root.store.shown.length ? "Pick a note to read it." : ""
-            : "No notes in " + root.store.folder + " yet.\nNew (n) writes one, and Claude can too.")
-        font.family: root.c.font; font.pixelSize: 13; color: root.c.faint
+        room: parent.width - 48
+        c: root.c
+        size: 13
+        title: none ? "No notes in " + root.store.folder + " yet." : ""
+        text: root.store.error || (none ? "New (n) writes one, and Claude can too."
+            : root.store.shown.length ? "Pick a note to read it." : "")
     }
 }

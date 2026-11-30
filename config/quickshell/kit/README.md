@@ -41,6 +41,7 @@ Every part takes the app's look as `c`: make one `AppLook { id: c }` in the wind
 | `TextKeys` | ⌥ word keys in a text field, as on macOS: ⌥← ⌥→ by word, ⇧ selects, ⌥⌫ ⌥⌦ delete a word (Qt moves by word only with Ctrl). Every `TextInput` and `TextEdit` the user types in hands it its presses first: `if (TextKeys.key(e, field)) return`. The words are `Words.js`'s, the launcher's too |
 | `AppChips` | One of a few as chips in a row (the list a task goes in): `options` `[{ id, name, color? }]`, `picked`; ← → move it |
 | `AppCheck` | A box to tick and its word (Important): `on`, Space or a click turns it (`toggled`), ⏎ `accepted` |
+| `AppEmpty` | What a page or pane says while it has nothing to show, centred: a first line (`title`) and what to do next (`text`, faint; `danger` for an error), wrapped at `most` (400 px) however wide the pane (`room`: the width it may take) |
 | `AppNote` | What went wrong, at the foot of the page, in the danger colour, until ✕; two lines at most |
 | `AppToast` | What just happened, in a rounded card at the top of the window: `show(text, { sticky, danger, duration, action, run })`, or several buttons with `actions: [{ label, run }]` (Open, Show in folder), gone after 4 s (a failure 8 s, one with an action such as Undo 7 s), sticky until the next; a click dismisses it, `act()` runs the first action for a key (⌘Z) |
 | `AppKeyAction` | A key in a box and a word to click: "⏎ Set up with Claude" |
