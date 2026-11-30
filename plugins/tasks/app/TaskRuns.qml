@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.kit
+import "Status.js" as Status
 
 // A task's runs, started from the window (shell.qml: work): Create plan and Do task (or Stop, or the terminal that
 // shows the session), the session in a terminal of its own, and Try, what the task's worktree has to try (#3913).
@@ -8,7 +9,7 @@ import qs.kit
 Item {
     id: root
     required property QtObject c
-    required property var app           // shell.qml: openTask, states, open, load, started, pollRuns, askFolder
+    required property var app           // shell.qml: openTask, states, sessions, open, load, started, pollRuns, askFolder
     required property var cli
     required property var toast
     required property var page          // TaskPage: Try's menu opens under its button
@@ -36,6 +37,18 @@ Item {
             Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.focus({window="address:${st.address}"})`])
             return
         }
+        // A session outside Tasks working on it (a terminal's, #3994): the first press says so instead of starting a
+        // second one beside it; the same again within a few seconds starts it all the same
+        const out = !t.session ? Status.outside(t, app.sessions) : null
+        if (out && out.kind !== "ended" && armed !== t.id + ":" + kind) {
+            armed = t.id + ":" + kind
+            disarm.restart()
+            toast.show("#" + t.number + " is worked on in a terminal (" + (out.name || "a Claude session") + ", "
+                       + out.label.toLowerCase() + "): " + (kind === "plan" ? "Create plan" : "Do task")
+                       + " again starts a second session beside it.")
+            return
+        }
+        armed = ""
         starting = true
         const acct = picksAccount && app.openTask.id === t.id && account ? ["--account", account] : []
         cli.run(["start", "--json"].concat(kind === "plan" ? ["--plan"] : []).concat(acct, [t.id]), (d, err) => {
@@ -49,6 +62,14 @@ Item {
             else if (/no folder/.test(err)) app.askFolder(t.list_id, t.list, () => start(kind, t))
             else toast.show(err, { danger: true })
         })
+    }
+    property string armed: ""           // "id:kind" pressed once while a terminal's session works on it
+    Timer { id: disarm; interval: 6000; onTriggered: root.armed = "" }
+    // The terminal of the session outside Tasks that works on it (#3994), brought forward
+    function showOutside(t) {
+        const out = t ? Status.outside(t, app.sessions) : null
+        if (!out || !out.address) { toast.show("Its terminal isn't open."); return }
+        Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.focus({window="address:${out.address}"})`])
     }
     // The task's session in a terminal of its own (resumed there), for what the window doesn't do
     function terminal(t) {

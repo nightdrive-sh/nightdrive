@@ -53,6 +53,7 @@ import look
 import numbering
 import pin
 import order
+import outside
 import paste
 import pm
 import seen
@@ -97,7 +98,7 @@ def row(lst, task, now, marks=None):
             "created": ics.as_text(task.time("CREATED")), "order": order.key(task),
             "number": numbering.number(task), "parent": work.parent(task), "session": task.get(work.SESSION),
             "last": work.last_line(task) if task.get(work.SESSION) else "", "waiting": track.waiting(task),
-            "waiting_by": track.waiting_by(task), "seen": marks.get(task.get("UID"))}
+            "waiting_by": track.waiting_by(task), "outside": outside.of(task), "seen": marks.get(task.get("UID"))}
 
 
 def by_due(r):
@@ -209,6 +210,7 @@ def cmd_add(a):
         a.list = a.list or up_list["id"]    # inside a task: in its list, unless one is named
     numbering.give(task)
     track.set_waiting(task, a.waiting)      # after its number: a session's own task keeps no waiting-by
+    outside.note(task, numbering.number(task))
     lst = store.find_list(a.list, make=True)
     path = store.path_for(lst, task)
     sid = store.snapshot([path], made=lst if lst.get("made") else None)
@@ -285,6 +287,9 @@ def cmd_edit(a):
         track.append_note(task, a.note_append)
     if a.waiting is not None:
         track.set_waiting(task, a.waiting)
+    # A session outside Tasks saying why the task waits or adding to its note works on it (outside.py, #3994)
+    if (a.waiting or a.note_append is not None or a.note is not None):
+        outside.note(task, numbering.number(task), own=task.get(work.SESSION))
     if a.priority is not None:
         task.set("PRIORITY", PRIORITY[a.priority])
     if a.kind is not None:
@@ -314,6 +319,7 @@ def cmd_done(a):
     task.put(ics.Line("COMPLETED", {}, ics.stamp()))
     task.put(ics.Line("PERCENT-COMPLETE", {}, "100"))
     track.set_waiting(task, "", by=0)     # done waits for nothing
+    outside.note(task, numbering.number(task), own=task.get(work.SESSION))
     store.save(path, task)
     if numbering.number(task):      # its worktree goes once its branch has landed (#3905)
         work.tidy(only=numbering.number(task))

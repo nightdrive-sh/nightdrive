@@ -30,6 +30,8 @@ Item {
     signal plan()
     signal work()          // Do task, Continue, Go to session or Stop, by the state
     signal terminal()      // the session in a terminal of its own
+    property var outside: null     // a session outside Tasks working on it (Status.outside, #3994)
+    signal showOutside()           // its terminal brought forward
     signal tryIt()         // its worktree's change, tried beside the live desktop (t)
     signal ask()           // Ask's questions to Claude about it (a, AskMenu)
     signal permit(bool allow, var chosen)   // Allow or Deny what the turn waits for, or a question's answers
@@ -390,6 +392,8 @@ Item {
         kind: page.st.kind
         hasSession: !!page.task.session
         askedIn: page.task.waiting && !page.task.done ? page.task.waiting_by || 0 : 0
+        outside: page.outside
+        onShowOutside: page.showOutside()
         visible: page.wide || page.pane === 1
         x: page.wide ? note.x + note.width + 36 : note.x
         y: page.wide ? head.y : note.y          // wide: its own column from the top, beside the task's details

@@ -35,6 +35,20 @@ function state(task, sessions, runs) {
              ended: kind === "working" ? 0 : (live.since || 0) * 1000 }
 }
 
+// A session outside Tasks that works on the task (cli.py's outside: a terminal's that set why it waits, added to its
+// note or marked it done, lib/outside.py, #3994), by claude-sessions' row of its id: null when the task has none.
+// kind: working, waiting (it asks you, or ended its turn: your move) or ended (no row: its terminal has closed);
+// address: the window that shows it ("" for none), name: the session's name now, else the one kept
+const OUTSIDE = { working: "Working", waiting: "Waits for you", ended: "Ended" }
+function outside(task, sessions) {
+    const o = task && task.outside
+    if (!o || !o.id) return null
+    const live = (sessions || []).find(s => s.id === o.id)
+    const kind = !live ? "ended" : live.status === "busy" ? "working" : "waiting"
+    return { id: o.id, name: (live && live.name) || o.name || "", kind: kind, address: live ? live.address || "" : "",
+             label: OUTSIDE[kind] }
+}
+
 const LABELS = { working: "Working", asking: "Asks you", permission: "Wants permission", replied: "Your turn",
                  done: "Finished", failed: "Didn't finish", stopped: "Stopped", closed: "Session closed", "": "" }
 function label(kind) { return LABELS[kind] || "" }

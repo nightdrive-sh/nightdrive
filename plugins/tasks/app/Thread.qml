@@ -18,13 +18,23 @@ Rectangle {
     // A project manager's (PmPane, #3886) has its own heading, words before it starts and field's hint
     property string title: "Claude"
     // What the empty pane says (AppEmpty): its first line, and what to do next under it
+    // A session outside Tasks that works on it (Status.outside, #3994: a terminal's), shown in place of "No session
+    // yet" with its state and a button to its terminal: {name, kind, label, address}, null for none
+    property var outside: null
+    signal showOutside()
+    readonly property bool inTerminal: !hasSession && !askedIn && !!outside
     property string emptyTitle: hasSession ? "The session has said nothing yet."
                               : askedIn ? "No session of its own: #" + askedIn + "'s session did its work and asks there."
+                              : outside ? "Worked on in a terminal: " + (outside.name || "a Claude session")
                                         : "No session yet."
     property string emptyText: hasSession ? ""
                              : askedIn ? "Asks in #" + askedIn + " → above takes you to it."
+                             : outside ? outside.label + (outside.kind === "ended" ? ": its terminal has closed. Do task starts a session here."
+                                                          : ". Do task would start a second session beside it.")
                                        : "Create plan talks it through with you first; Do task starts the work; Ask (a) asks Claude about it."
-    property string hint: hasSession ? "Message Claude…" : "Message Claude: starts the session…"
+    property string hint: hasSession ? "Message Claude…"
+                        : inTerminal && outside.kind !== "ended" ? "Message Claude: starts a session here, beside the terminal's…"
+                                                                 : "Message Claude: starts the session…"
     signal send(string text)
     // A button under the empty pane's words that starts the session without a line written (the PM's Start, #3961);
     // "": none
@@ -271,7 +281,17 @@ Rectangle {
         c: thread.c
         title: thread.emptyTitle
         text: thread.emptyText
-        Item { width: 1; height: 8; visible: startButton.visible }
+        Item { width: 1; height: 8; visible: startButton.visible || terminalButton.visible }
+        AppButton {
+            id: terminalButton
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: thread.inTerminal && thread.outside.address !== ""
+            c: thread.c
+            strong: true
+            glyph: "square-terminal"
+            label: "Show terminal"
+            onClicked: thread.showOutside()
+        }
         AppButton {
             id: startButton
             anchors.horizontalCenter: parent.horizontalCenter

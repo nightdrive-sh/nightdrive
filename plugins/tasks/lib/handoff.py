@@ -22,13 +22,13 @@ import sys
 from pathlib import Path
 
 import numbering
+import outside
 import runs
 import store
 import work
 
 MODEL = "opus"          # a session tasks_run starts, unless given: nightdrive ask's
 EFFORT = "medium"
-DEPTH = 12              # processes looked up for the caller's Claude Code
 SCRIPTS = work.REPO / "config/hypr/scripts"
 # The sessions open in a terminal (claude-sessions' rows); a test puts one here that prints its own
 LIVE = Path(os.environ.get("NIGHTDRIVE_TASKS_LIVE") or work.REPO / "config/topbar/scripts/claude-sessions")
@@ -36,28 +36,9 @@ LIVE = Path(os.environ.get("NIGHTDRIVE_TASKS_LIVE") or work.REPO / "config/topba
 
 # Who calls
 
-def parent_of(pid):
-    try:
-        stat = Path(f"/proc/{pid}/stat").read_text()
-        return int(stat[stat.rindex(")") + 2:].split()[1])   # after the name, which may hold spaces: state, ppid
-    except (OSError, ValueError, IndexError):
-        return 0
-
-
 def session_name():
-    """The name of the Claude Code session this runs under (its sessions/PID.json), "" when none is found"""
-    confs = ([os.environ["CLAUDE_CONFIG_DIR"]] if os.environ.get("CLAUDE_CONFIG_DIR") else []) + work.config_dirs()
-    pid = os.getppid()
-    for _ in range(DEPTH):
-        if pid <= 1:
-            break
-        for conf in confs:
-            try:
-                return json.loads((Path(conf) / "sessions" / f"{pid}.json").read_text(encoding="utf-8")).get("name") or ""
-            except (OSError, ValueError):
-                pass
-        pid = parent_of(pid)
-    return ""
+    """The name of the Claude Code session this runs under (outside.caller), "" when none is found"""
+    return outside.caller().get("name") or ""
 
 
 def caller():

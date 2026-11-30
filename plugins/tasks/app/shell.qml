@@ -471,6 +471,8 @@ ShellRoot {
                 onPlan: taskRuns.start("plan")
                 onWork: taskRuns.start("do")
                 onTerminal: taskRuns.terminal(win.openTask)
+                outside: win.openTask ? Status.outside(win.openTask, win.sessions) : null
+                onShowOutside: taskRuns.showOutside(win.openTask)
                 trial: taskRuns.trial
                 onTryIt: taskRuns.tryIt()
                 picksAccount: taskRuns.picksAccount
