@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // Writing a note in the window: its Markdown as it is in the file, in a text field where the reading view was (the
@@ -156,7 +157,7 @@ Item {
             wrapMode: TextEdit.Wrap
             selectByMouse: true
             persistentSelection: true
-            font.family: root.c.font; font.pixelSize: 14
+            font.family: root.c.font; font.pixelSize: Theme.size.text
             color: root.c.body
             selectionColor: Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.35)
             selectedTextColor: root.c.title

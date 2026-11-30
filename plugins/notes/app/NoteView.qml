@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 import "kit/Markdown.js" as Markdown
 
@@ -121,7 +122,8 @@ Item {
             wrapMode: Text.Wrap
             textFormat: Text.RichText
             text: Markdown.mark(Markdown.html(root.body, root.c), root.marks, root.c)
-            font.family: root.c.font; font.pixelSize: 14
+            font.family: root.c.font; font.pixelSize: Theme.size.text
+            lineHeight: 1.35        // Tasks' note's: long text reads easier with room between its lines
             color: root.c.body
             onLinkActivated: link => {
                 if (/^box:\d+$/.test(link)) boxes.toggle(+link.slice(4))
@@ -145,7 +147,7 @@ Item {
             verticalAlignment: Text.AlignVCenter; elide: Text.ElideMiddle
             textFormat: Text.PlainText
             text: page.hoveredLink
-            font.family: root.c.font; font.pixelSize: 11; color: root.c.dim
+            font.family: root.c.font; font.pixelSize: Theme.size.caption; color: root.c.dim
         }
     }
 

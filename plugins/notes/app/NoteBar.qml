@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // The bar over the open note, as Mail's over a message: its buttons and nothing else, the note's title and date being
@@ -103,7 +104,7 @@ Item {
         anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
         text: root.status
-        font.family: root.c.font; font.pixelSize: 12
+        font.family: root.c.font; font.pixelSize: Theme.size.small
         color: root.conflicted ? root.c.danger : root.c.faint
     }
 }

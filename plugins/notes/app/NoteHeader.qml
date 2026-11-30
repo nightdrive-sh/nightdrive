@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // The open note's header, at the top of its text as Mail's message header is (the buttons are NoteBar's): its title,
@@ -17,7 +18,7 @@ Column {
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         text: root.note ? root.note.title : ""
-        font.family: root.c.font; font.pixelSize: 22; font.weight: Font.Medium; font.letterSpacing: -0.2
+        font.family: root.c.font; font.pixelSize: root.c.titleSize; font.weight: Theme.weight.demibold; font.letterSpacing: -0.4
         lineHeight: 1.1
         color: root.c.title
     }
@@ -31,7 +32,7 @@ Column {
             textFormat: Text.PlainText
             text: !root.note ? "" : Regional.format(new Date(root.note.modified), "medium")
                 + "  " + Regional.format(new Date(root.note.modified), "time")
-            font.family: root.c.font; font.pixelSize: 12; color: root.c.faint
+            font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.c.faint
         }
         Text {
             id: pathText
@@ -42,7 +43,7 @@ Column {
             elide: Text.ElideMiddle
             textFormat: Text.PlainText
             text: root.note ? root.folder + "/" + root.note.id : ""
-            font.family: root.c.font; font.pixelSize: 12; color: root.c.faint
+            font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.c.faint
         }
     }
 }

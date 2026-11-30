@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import QtQuick.Layouts
 import qs.kit
 
@@ -47,7 +48,7 @@ AppSidebar {
         Layout.leftMargin: 28; Layout.rightMargin: 20
         Layout.bottomMargin: root.navShown ? 29 : 10    // beside the folders, its first note level with All notes
         c: root.c
-        pixelSize: 13
+        pixelSize: Theme.size.body
         placeholder: "Search notes"
         onEdited: root.search.query = text
         onReturnPressed: root.searchDone(false)
@@ -63,7 +64,7 @@ AppSidebar {
         textFormat: Text.PlainText
         text: !root.search.found ? "" : root.search.error
             || (root.store.shown.length === 1 ? "1 note" : root.store.shown.length + " notes")
-        font.family: root.c.font; font.pixelSize: 11
+        font.family: root.c.font; font.pixelSize: Theme.size.caption
         color: root.search.error ? root.c.danger : root.c.faint
     }
 
@@ -86,7 +87,7 @@ AppSidebar {
             id: row
             required property var modelData
             required property int index
-            implicitHeight: 52
+            implicitHeight: 58
             c: root.c
             selected: index === root.store.index
             active: root.active
@@ -113,14 +114,14 @@ AppSidebar {
                         anchors.left: parent.left; anchors.right: dateText.left; anchors.rightMargin: 8
                         elide: Text.ElideRight
                         text: row.modelData.title
-                        font.family: root.c.font; font.pixelSize: 13
+                        font.family: root.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium
                         color: row.selected ? root.c.title : root.c.text
                     }
                     Text {
                         id: dateText
                         anchors.right: parent.right; anchors.baseline: titleText.baseline
                         text: root.when(row.modelData.modified)
-                        font.family: root.c.font; font.pixelSize: 11; color: root.c.faint
+                        font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.c.faint
                     }
                 }
                 Text {
@@ -130,7 +131,7 @@ AppSidebar {
                     text: (row.modelData.lines && row.modelData.lines.length
                            ? row.modelData.lines[0].replace(/^([-*+>]|\d+[.)]|#{1,6})\s+(\[[ xX]\]\s+)?/, "")
                            : row.modelData.excerpt) || " "
-                    font.family: root.c.font; font.pixelSize: 11; color: root.c.faint
+                    font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.dim
                 }
             }
         }
@@ -146,7 +147,7 @@ AppSidebar {
             text: root.search.active ? "None of them in " + root.store.scopeName
                 : root.store.scopeTag ? "No note has " + root.store.scopeName
                 : "No notes in " + root.store.scopeName + " yet.\nNew (n) writes one here; drag one here from All notes."
-            font.family: root.c.font; font.pixelSize: 12; font.weight: Font.Normal; color: root.c.faint
+            font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.normal; color: root.c.faint
         }
         Text {
             visible: root.search.active && root.search.found !== null && !root.search.found.length && !root.search.error
@@ -156,7 +157,7 @@ AppSidebar {
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
             text: "No note has " + root.search.query.trim()
-            font.family: root.c.font; font.pixelSize: 12; color: root.c.faint
+            font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.c.faint
         }
     }
 }

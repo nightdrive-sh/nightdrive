@@ -89,7 +89,8 @@ function html(md, c) {
     // until the next one at its level, so a list nested in it is inside it and Qt numbers the outer one on after it
     // (with each item closed, every "1." under a nested list started again at 1).
     let lists = [], gap = false
-    const sizes = c.headings || [0, 22, 19, 17, 15, 14, 14]
+    // Drawn for Inter; c.fontScale (AppLook's, from Theme) sizes them for another font as the rest of the window
+    const sizes = c.headings || [0, 22, 19, 17, 15, 14, 14].map(n => Math.round(n * (c.fontScale || 1)))
     // On c.code, a block sits in a table's cell: Qt's rich text has no padding for a <pre> of its own
     const pre = c.code ? `<table width="100%" cellpadding="10" cellspacing="0" bgcolor="${c.code}"><tr><td><pre style="color:${c.accent}">`
                        : `<pre style="color:${c.accent}">`

@@ -56,6 +56,7 @@ QtObject {
     readonly property color scrim: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.7)
     readonly property string font: Theme.font
     readonly property string mono: Theme.mono           // Nightdrive's own monospace, for code, paths and commands
+    readonly property real fontScale: Theme.fontScale   // for sizes given in JS (Markdown.js' headings)
     // Text sizes and weights come by role from Theme.size and Theme.weight (Theme.qml), not as numbers, so the apps read
     // alike and follow the font's scale (another font than Inter: #3861)
 
