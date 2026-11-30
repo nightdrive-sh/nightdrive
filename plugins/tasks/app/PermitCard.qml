@@ -162,6 +162,8 @@ Rectangle {
                     width: parent.width
                     c: card.c
                     content: q.modelData.question || ""
+                    links: true            // its addresses open in the browser (#3984)
+                    onLinkActivated: link => Qt.openUrlExternally(link)
                     font.pixelSize: 14     // a step up from 13 (Jari, #3885)
                     lineHeight: 1.3
                     color: card.c.text

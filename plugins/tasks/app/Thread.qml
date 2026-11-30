@@ -192,6 +192,8 @@ Rectangle {
                     width: Math.min(implicitWidth, list.width * 0.85 - 28)
                     c: thread.c
                     content: said.parts.text
+                    links: true            // an address you wrote opens too (#3984)
+                    onLinkActivated: link => Qt.openUrlExternally(link)
                     lineHeight: 1.3
                     font.pixelSize: 14
                 }
