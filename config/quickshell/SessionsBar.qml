@@ -106,10 +106,10 @@ PanelWindow {
         return m ? m[1].charAt(0).toUpperCase() + m[1].slice(1) : name
     }
 
-    FontMetrics { id: fm; font { family: Theme.font; pixelSize: Theme.size.small; bold: true } }
-    FontMetrics { id: nfm; font { family: Theme.font; pixelSize: Theme.size.small } }   // the others' names
-    FontMetrics { id: tfm; font { family: Theme.font; pixelSize: Theme.px(10); bold: true } }
-    FontMetrics { id: gfm; font { family: Theme.font; pixelSize: Theme.px(10) } }   // the tags
+    FontMetrics { id: fm; font { family: Theme.font; pixelSize: Theme.size.body; weight: Theme.weight.demibold } }   // a lead's name
+    FontMetrics { id: nfm; font { family: Theme.font; pixelSize: Theme.size.body } }   // the others' names
+    FontMetrics { id: tfm; font { family: Theme.font; pixelSize: Theme.size.caption; weight: Theme.weight.demibold } }
+    FontMetrics { id: gfm; font { family: Theme.font; pixelSize: Theme.size.caption } }   // the tags
     // A tag's room after the name: the gap before it and the tag (the gap before the time is counted with the time)
     function tagW(it) {
         const g = tag(it)
