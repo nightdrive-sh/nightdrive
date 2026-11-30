@@ -192,16 +192,16 @@ Rectangle {
                 textFormat: Text.PlainText
                 text: (card.row.app || "Notification").toUpperCase()
                 color: Theme.dim
-                font { family: Theme.font; pixelSize: Theme.px(10); letterSpacing: 1 }
+                font { family: Theme.font; pixelSize: Theme.size.caption; letterSpacing: 1 }   // 11 as the time (#3977)
             }
             Text {
                 id: corner
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 text: card.hovered ? Icons.g("x") : Notifs.ago(card.row.time)
                 color: closeArea.containsMouse ? Theme.accent : Theme.dim
-                // The time 12 (#3977): at 10 it read too small beside the 13 px text
+                // The time 11 (#3977): at 10 it read too small beside the 13 px text, 12 too big beside the app's name
                 font { family: card.hovered ? Icons.family : Theme.font
-                       pixelSize: card.hovered ? 14 : Theme.size.small }
+                       pixelSize: card.hovered ? 14 : Theme.size.caption }
                 MouseArea {
                     id: closeArea
                     anchors { fill: parent; margins: -8 }
