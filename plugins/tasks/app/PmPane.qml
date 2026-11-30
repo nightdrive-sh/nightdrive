@@ -32,6 +32,7 @@ Item {
     function focusField() { thread.focusField() }
     // m: its question card when one waits (#3947), else the field (↓ from the card goes there too)
     function focusForward() { thread.focusForward() }
+    function letGo(scenePoint) { thread.letGo(scenePoint) }
     function read() {
         const id = listId
         if (!id) { info = {}; return }

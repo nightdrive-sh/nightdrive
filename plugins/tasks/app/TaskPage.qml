@@ -64,6 +64,7 @@ Item {
     function focusMessage() { pane = 1; thread.focusField() }
     // →: Claude's question card if one waits, else the message field (#3947)
     function focusForward() { pane = 1; thread.focusForward() }
+    function letGo(scenePoint) { thread.letGo(scenePoint) }
 
     // A turn running inside Tasks: Stop; a terminal showing the session: Go to session
     readonly property string workLabel: st.running ? "Stop" : st.address ? "Go to session" : task.session ? "Continue" : "Do task"

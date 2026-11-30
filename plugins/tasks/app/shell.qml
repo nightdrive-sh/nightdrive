@@ -232,7 +232,12 @@ ShellRoot {
         function openSettings() { settingsPanel.open() }
         function started() { load(); pollRuns() }     // a turn begun: its state read soon
         function pollRuns() { readRuns.running = true }
-        function keysBack() { keyRoot.forceActiveFocus() }
+        // The field that has them lets go first: keyRoot taking the focus alone may leave a field inside it with it
+        function keysBack() {
+            const f = keyRoot.Window.activeFocusItem
+            if (f && f !== keyRoot) f.focus = false
+            keyRoot.forceActiveFocus()
+        }
         TaskKeys { id: taskKeys; app: win; toast: toast }
         // What is written on the open task's page and the question card's answers, shown in its thread at once (#3926)
         TaskTalk {
@@ -297,6 +302,20 @@ ShellRoot {
             }
 
             AppPointer { c: win.look }          // the pointer hides the keys' frame
+            // A press outside a message field (a row, the sidebar, the page, the thread, an empty place) takes the keys
+            // from it (#3947). Over everything, but passive: the press still goes on to what is under it, after this
+            Item {
+                anchors.fill: parent
+                z: 100
+                TapHandler {
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    gesturePolicy: TapHandler.DragThreshold
+                    onPressedChanged: if (pressed) {
+                        taskPage.letGo(point.scenePosition)
+                        pmPane.letGo(point.scenePosition)
+                    }
+                }
+            }
 
             Sidebar {
                 id: side

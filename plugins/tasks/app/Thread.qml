@@ -38,6 +38,16 @@ Rectangle {
     signal discard(var line)
     signal openNumber(int n)          // a #N chip in another session's message (SessionMessage)
     function focusField() { field.forceActiveFocus() }
+    // A press anywhere in the window outside the field's box (outside the card, while its buttons have the keys) takes
+    // the keys from it, so the window's keys work again and what is written stays (#3947: x went into the PM's field)
+    function letGo(scenePoint) {
+        const inside = it => {
+            const p = it.mapFromItem(null, scenePoint.x, scenePoint.y)
+            return p.x >= 0 && p.y >= 0 && p.x < it.width && p.y < it.height
+        }
+        if (field.activeFocus && !inside(box)) { field.focus = false; leave() }
+        else if (permit.keyAt >= 0 && !inside(permit)) leave()
+    }
     // → from the page (#3947): the keys to the question card's first button when one waits, else into the field
     function focusForward() { if (!permit.takeKeys()) focusField() }
     // ⏎ or the arrow: the words and the pictures under the field, when there is either
