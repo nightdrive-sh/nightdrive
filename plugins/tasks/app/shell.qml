@@ -153,9 +153,9 @@ ShellRoot {
 
         // Create plan and Do task: a turn of the task's session inside Tasks (work.start, runs.py), no terminal. While
         // a turn runs the same button stops it; a terminal that shows the session is brought forward. A project
-        // without a folder asks for one first.
-        function start(kind) {
-            const t = openTask
+        // without a folder asks for one first. A task given (⇧⏎ in the list) starts without opening its page.
+        function start(kind, task) {
+            const t = task || openTask
             if (!t) return
             const st = states[t.id] || {}
             if (kind === "do" && st.running) {
@@ -170,7 +170,7 @@ ShellRoot {
             cli.run(["start", "--json"].concat(kind === "plan" ? ["--plan"] : []).concat([t.id]), (d, err) => {
                 starting = false
                 if (d) { toast.show((kind === "plan" ? "Planning #" : d.resumed ? "Going on with #" : "Working on #") + d.number); load(); readRuns.running = true; return }
-                if (/no folder/.test(err)) askFolder(t.list_id, t.list, () => start(kind))
+                if (/no folder/.test(err)) askFolder(t.list_id, t.list, () => start(kind, t))
                 else toast.show(err, { danger: true })
             })
         }
@@ -270,7 +270,7 @@ ShellRoot {
                                          { text: "Delete…", act: "delete" }])
         }
         property var menuList: null
-        TaskKeys { id: taskKeys; app: win }
+        TaskKeys { id: taskKeys; app: win; toast: toast }
         function send(text) {
             const t = openTask, st = states[t.id] || {}
             // While Claude's question waits, what is written answers it (as an option written in), rather than waiting

@@ -8,6 +8,7 @@ import QtQuick
 QtObject {
     id: root
     required property var app
+    required property var toast
     property bool gPending: false
     readonly property Timer gTimer: Timer { interval: 800; onTriggered: root.gPending = false }
 
@@ -76,9 +77,12 @@ QtObject {
         else if (k === Qt.Key_Home) a.moveTo(0)
         else if (k === Qt.Key_End || t === "G") a.moveTo(a.shown.length - 1)
         else if (t === "g") { gPending = true; gTimer.restart() }
-        // ⇧⏎ opens the task and starts it, as p does with Create plan: Do task, or Continue when it has a session. One
-        // that is working only opens, so the key can't stop it from the list.
-        else if (enter && shift) { if (task) { const busy = (a.states[task.id] || {}).running; a.open(task); if (!busy) a.start("do") } }
+        // ⇧⏎ starts the task where it is, the list staying on show (#3910): Do task, or Continue when it has a session.
+        // One that is working is left alone, so the key can't stop it from the list.
+        else if (enter && shift) {
+            if (task && (a.states[task.id] || {}).running) toast.show("#" + task.number + " is already working")
+            else if (task) a.start("do", task)
+        }
         else if (enter || k === Qt.Key_Right || t === "l" || t === "o") { if (task) a.open(task) }
         else if (k === Qt.Key_Left || t === "h") { if (a.sidebarShown) a.pane = "side" }     // a step out, as → l go in
         else if (t === "a" || t === "n") a.newTask("")
@@ -123,7 +127,7 @@ QtObject {
                                          ["Esc", "End the search"], ["⌥↑  ⌥↓", "Move a task without a due (or drag it)"]] },
         { title: "Projects", keys: [["⇧N", "New project"], ["r  F2 {sidebar}", "Rename the project"],
                                     ["d  Del {sidebar}", "Delete it, with its tasks (Undo)"], ["⋯  right click", "Rename, folder, delete"]] },
-        { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works"], ["⇧⏎", "Do task (or Continue) straight from the list"],
+        { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works"], ["⇧⏎", "Do task (or Continue) from the list, which stays"],
                                   ["p", "Create plan: Claude asks first"],
                                   ["m  i", "Write to the session (Esc: back to the keys)"], ["⇧T", "The session in a terminal of its own"]] },
         { title: "Changing", keys: [["a  n", "New task in this project"], ["x", "Done, or open again"],
