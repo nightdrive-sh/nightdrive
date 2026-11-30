@@ -13,11 +13,15 @@ Companion shows them as tiles of their own (config/companion/lib/taskruns.py, #3
 task's whole title: the name is cut), `list` (its list's name) and `ask` (what the turn waits to be allowed or asks
 with choices, runs.asking's {id, tool, input, at}; its input dropped, `big`, past MAX_ASK characters), which the bar
 leaves alone.
+
+Its account (#3944) is the one it was started on (runs.settings' config, kept before Claude Code has written anything),
+named as claude-sessions names a window's, so the bar files it under that account's Claude menu.
 """
 
 import json
 import time
 
+import account
 import numbering
 import pm
 import runs
@@ -37,17 +41,26 @@ def shown_ask(ask):
     return {k: v for k, v in ask.items() if k != "input"} | {"input": {}, "big": True}
 
 
+def account_of(sid):
+    """(name, default?) of the account the run is on: claude-sessions' account and accountDefault"""
+    conf = runs.settings(sid).get("config", "")
+    if not conf or account.norm(conf) == account.norm(account.DEFAULT_DIR):
+        return "", True
+    return account.name_of(conf), False
+
+
 def row(sid, st, spec, task, project="", list_name=""):
     ask = st.get("ask")
     status = "waiting" if ask else "busy" if st["running"] else "idle"
     started = int(runs.files(sid)["spec"].stat().st_mtime)
+    acc, acc_default = account_of(sid)
     since = int((ask or {}).get("at", 0) / 1000) or int(st.get("at", 0) / 1000) or started
     return {"address": "", "pid": runs.pid_of(sid), "dir": spec.get("dir", ""), "started": started, "id": sid,
             "name": spec.get("name", ""), "status": status,
             "waitingFor": ("input needed" if ask.get("tool") == "AskUserQuestion"   # a question, as claude-sessions'
                            else f"permission: {ask.get('tool', '')}") if ask else "",
             "since": since, "pm": False, "openerPid": 0, "openerName": spec.get("opener", ""),
-            "account": "", "accountDefault": True,
+            "account": acc, "accountDefault": acc_default,
             "transcript": work.transcript(sid),
             "last": (work.last_line(task) if task is not None else pm.last_line(pm.lines(sid)))[:300],
             "task": (numbering.number(task) or 0) if task is not None else 0, "project": project,
