@@ -32,7 +32,6 @@ Item {
     signal openNumber(int n)
     signal openTask(var task)
     signal addInside()
-    signal newTask()               // New task in its project, beside it (n ⌘N, #3897)
     signal send(string text)
     signal leaveField()            // Esc in the message field: the keys go back to the window
     signal editDue()               // DuePanel: the due and priority
@@ -166,14 +165,6 @@ Item {
             glyph: page.task.done ? "rotate-ccw" : "check"
             label: page.narrow ? "" : page.task.done ? "Open again" : "Done"
             onClicked: page.toggleDone()
-        }
-        // The list's New task, where it stands there (Jari, #3897): a task in this one's project, not inside it
-        AppButton {
-            large: true
-            c: page.c
-            glyph: "plus"
-            label: page.wide ? "New task" : ""
-            onClicked: page.newTask()
         }
     }
 

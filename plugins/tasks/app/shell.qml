@@ -524,7 +524,6 @@ ShellRoot {
                 onOpenNumber: n => win.openNumber(n)
                 onOpenTask: t => win.open(t)
                 onAddInside: taskEdits.add(win.openTask.id, "", "")
-                onNewTask: win.newTask("")
                 onSend: text => win.send(text)
                 onLeaveField: win.keysBack()
                 onEditDue: win.editDue(win.openTask)
