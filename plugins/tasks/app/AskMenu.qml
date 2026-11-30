@@ -15,7 +15,7 @@ Item {
     property var task: null
     property var questions: []
     readonly property var glyphs: ({ relevant: "circle-help", next: "footprints", done: "circle-check", split: "split",
-                                     blocks: "octagon-pause", related: "link", size: "ruler" })
+                                     blocks: "octagon-pause", related: "link" })
     readonly property bool shown: menu.shown
     signal closed()
 

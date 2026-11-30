@@ -375,12 +375,12 @@
     {
       "name": "tasks_ask",
       "title": "Ask about a task",
-      "description": "Asks Claude a question about a task of Nightdrive Tasks, as the Tasks window's Ask menu does: a read-only turn of the task's own session (a new one in its project's folder when it has none, no worktree), which looks at the code, the git log and the other tasks but changes no files; a change it proposes to the tasks (done, split, a note) waits on the task's page for the user's Allow or Deny. question: one of relevant (Still relevant?), next (Next step?), done (Already done?), split (Split it), blocks (What blocks it?), related (Related tasks), size (How big?); or text: a question of your own. A line before it says who asks, so the answer comes back to you (tasks_message or tasks_pm_message); it is in the task's thread too (`tasks thread N`). Not while a turn of it runs or a terminal shows it. The user allows it once per project. Returns asked: [{number, session, resumed, dir}].",
+      "description": "Asks Claude a question about a task of Nightdrive Tasks, as the Tasks window's Ask menu does: a read-only turn of the task's own session (a new one in its project's folder when it has none, no worktree), which looks at the code, the git log and the other tasks but changes no files; a change it proposes to the tasks (done, split, a note) waits on the task's page for the user's Allow or Deny. question: one of relevant (Still relevant?), next (Next step?), done (Already done?), split (Split it), blocks (What blocks it?), related (Related tasks); or text: a question of your own. A line before it says who asks, so the answer comes back to you (tasks_message or tasks_pm_message); it is in the task's thread too (`tasks thread N`). Not while a turn of it runs or a terminal shows it. The user allows it once per project. Returns asked: [{number, session, resumed, dir}].",
       "inputSchema": {
         "type": "object",
         "properties": {
           "number": {"type": "string", "title": "Task", "description": "Its number (3868 or #3868)", "pattern": "^#?[0-9]+$"},
-          "question": {"type": "string", "title": "Question", "enum": ["relevant", "next", "done", "split", "blocks", "related", "size"], "description": "One of the Ask menu's"},
+          "question": {"type": "string", "title": "Question", "enum": ["relevant", "next", "done", "split", "blocks", "related"], "description": "One of the Ask menu's"},
           "text": {"type": "string", "title": "Your own question", "minLength": 1}
         },
         "required": ["number"],

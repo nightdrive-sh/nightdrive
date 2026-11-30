@@ -99,11 +99,11 @@ class Ask(unittest.TestCase):
         self.env["FAKE_SLEEP"] = "3"
         self.tasks("start", "1")
         self.calls(log, 1)
-        out = self.tasks("ask", "--json", "--question", "size", "1", "2", "3")
+        out = self.tasks("ask", "--json", "--question", "split", "1", "2", "3")
         self.assertEqual([r["number"] for r in out["asked"]], [2])
         self.assertEqual([(s["task"], "working" in s["why"] or "done" in s["why"]) for s in out["skipped"]],
                          [("1", True), ("3", True)])
-        self.assertIn("is working", self.tasks("ask", "--question", "size", "1", ok=False).stderr)
+        self.assertIn("is working", self.tasks("ask", "--question", "split", "1", ok=False).stderr)
         self.tasks("stop", "1")
 
     def test_from_another_session_says_who(self):

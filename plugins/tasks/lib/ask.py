@@ -24,7 +24,8 @@ import signal_emit
 import store
 import work
 
-# The menu, in its order (Jari: Still relevant?, Next step?; the rest the PM's, #3918). {n} is the task's number
+# The menu, in its order (Jari 30.11.: Still relevant? and Next step?, and of the PM's proposals the four kept;
+# How big? left out, #3918). {n} is the task's number. Settings for them of the user's own: #3930
 QUESTIONS = [
     ("relevant", "Still relevant?", "Still relevant? Look at the git log, the code as it is now and the other tasks: "
                                     "is this done already, overtaken by something else, or no longer needed?"),
@@ -37,7 +38,6 @@ QUESTIONS = [
                                   "to come first?"),
     ("related", "Related tasks", "Related tasks: which other tasks are about the same thing or overlap with this one, "
                                  "and should some be merged or closed?"),
-    ("size", "How big?", "How big is it: small, medium or large, and what model and effort would a session need?"),
 ]
 
 SYSTEM = """This turn answers a question about task #{n} of Nightdrive Tasks, asked from Tasks' Ask menu. It only \
