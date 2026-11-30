@@ -348,7 +348,7 @@ ShellRoot {
                 id: side
                 c: win.look
                 visible: win.sidebarShown
-                width: visible ? (win.width < 900 ? 208 : 248) : 0
+                width: visible ? (win.width < 900 ? 209 : 249) : 0      // with the kit's line at its right
                 anchors.top: parent.top; anchors.bottom: parent.bottom
                 sources: win.sources
                 current: win.searching ? -1 : win.source
@@ -357,11 +357,10 @@ ShellRoot {
                 onNewList: listEdits.create()
                 onMenu: (i, anchor) => win.projectMenu(anchor, win.sources[i])
             }
-            Rectangle { visible: side.visible; anchors.left: side.right; width: 1; height: parent.height; color: c.divider }
 
             TaskList {
                 id: taskList
-                anchors.left: side.right; anchors.leftMargin: 1
+                anchors.left: side.right
                 anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
                 visible: !win.openTask
                 c: win.look
@@ -389,7 +388,7 @@ ShellRoot {
             Reorder { id: reorder; view: taskList.listView; app: win; cli: cli; toast: toast; undos: undoSteps; c: win.look }
             TaskPage {
                 id: taskPage
-                anchors.left: side.right; anchors.leftMargin: 1
+                anchors.left: side.right
                 anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
                 visible: win.openTask !== null
                 c: win.look
@@ -468,7 +467,14 @@ ShellRoot {
             }
             KeySheet { id: sheet; c: win.look; groups: taskKeys.groups }
             // The keys come back to the window once a question closes
-            Ask { id: ask; c: win.look; anchors.fill: parent; onVisibleChanged: if (!visible) win.keysBack() }
+            // A title or a folder asked for: the kit's question, whose look came from here (#3885). open() as the old Ask's:
+            // its hint second, and an empty answer is no answer
+            AppPrompt {
+                id: ask
+                c: win.look
+                onClosed: win.keysBack()
+                function open(title, hint, initial, then) { ask.ask(title, initial, text => { if (text) then(text) }, -1, hint) }
+            }
             AppToast { id: toast; c: win.look }
         }
     }

@@ -127,11 +127,12 @@ AppPanel {
     Flow {
         width: parent.width
         spacing: 8
-        Button { c: root.c; glyph: "alarm-clock"; text: "Later"; onClicked: root.now(t => root.edits.later(t)) }
-        Button { c: root.c; glyph: "sunrise"; text: "Tomorrow"; onClicked: root.now(t => root.edits.later(t, "tomorrow")) }
-        Button { c: root.c; glyph: "calendar"; text: "Next week"; onClicked: root.now(t => root.edits.later(t, "mon")) }
-        Button {
-            c: root.c; quiet: true; glyph: "x"; text: "No due"
+        AppButton { large: true; c: root.c; glyph: "alarm-clock"; label: "Later"; onClicked: root.now(t => root.edits.later(t)) }
+        AppButton { large: true; c: root.c; glyph: "sunrise"; label: "Tomorrow"; onClicked: root.now(t => root.edits.later(t, "tomorrow")) }
+        AppButton { large: true; c: root.c; glyph: "calendar"; label: "Next week"; onClicked: root.now(t => root.edits.later(t, "mon")) }
+        AppButton {
+            large: true
+            c: root.c; quiet: true; glyph: "x"; label: "No due"
             visible: !!root.task && !!root.task.due
             onClicked: root.now(t => root.edits.clearDue(t))
         }

@@ -82,7 +82,7 @@ AppSidebar {
                 onClicked: { root.store.pickFolder(""); root.chosen() }
             }
 
-            Section { visible: root.store.folders.length > 0; text: "Folders" }
+            AppNavSection { visible: root.store.folders.length > 0; c: root.c; text: "Folders" }
             Repeater {
                 id: folderRows
                 model: root.store.folders
@@ -92,7 +92,7 @@ AppSidebar {
                     required property var modelData
                     required property int index
                     readonly property string path: modelData.path
-                    Layout.leftMargin: 12 + 14 * modelData.depth      // a subfolder under its parent
+                    Layout.leftMargin: inset + 14 * modelData.depth   // a subfolder under its parent
                     c: root.c
                     glyph: selected ? "folder-open" : "folder"
                     label: modelData.name
@@ -113,7 +113,7 @@ AppSidebar {
                 }
             }
 
-            Section { visible: root.store.tags.length > 0; text: "Tags" }
+            AppNavSection { visible: root.store.tags.length > 0; c: root.c; text: "Tags" }
             Repeater {
                 model: root.store.tags
                 delegate: AppNavRow {
@@ -130,13 +130,5 @@ AppSidebar {
             }
             Item { implicitHeight: 12 }
         }
-    }
-
-    component Section: Text {
-        Layout.fillWidth: true
-        Layout.leftMargin: 28; Layout.topMargin: 14; Layout.bottomMargin: 4
-        textFormat: Text.PlainText
-        font.family: root.c.font; font.pixelSize: 11; font.weight: Font.Medium
-        color: root.c.faint
     }
 }

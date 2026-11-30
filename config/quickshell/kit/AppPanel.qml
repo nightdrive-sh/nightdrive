@@ -35,9 +35,14 @@ Rectangle {
         Qt.callLater(() => { if (back && !Window.activeFocusItem) back.forceActiveFocus() })
     }
 
-    // The card's padding: the old 40 / 36 where there is room, less in a narrow or short window
-    readonly property int padX: width < 480 ? 20 : 40
-    readonly property int padY: height < 480 ? 18 : 36
+    // The card's padding: the old 40 / 36 where there is room, less in a narrow or short window; a panel may set its own
+    // (AppPrompt: Tasks' 28)
+    property int padX: width < 480 ? 20 : 40
+    property int padY: height < 480 ? 18 : 36
+    // Where the card's top sits, as a part of the window's height (AppPrompt: 0.22, Tasks' question, up where the eye is);
+    // below 0 it is in the middle. Never so low that it would leave the window.
+    property real cardTop: -1
+    property int cardRadius: 14
     readonly property int margin: 12    // between the card and the window's edges
 
     // The answers: the last child of the column that is or holds an AppPanelButton (a Row of them, Garage's Item with
@@ -85,12 +90,13 @@ Rectangle {
     }
     Rectangle {
         id: card
-        anchors.centerIn: parent
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.cardTop < 0 ? (root.height - height) / 2 : Math.min(root.height * root.cardTop, root.height - root.margin - height)
         width: Math.min(root.cardWidth, root.width - 2 * root.margin)
         readonly property real footerRoom: footer.height > 0 ? footer.height + column.spacing : 0
         readonly property real fullHeight: column.implicitHeight + footerRoom + 2 * root.padY
         height: Math.min(fullHeight, root.height - 2 * root.margin)
-        radius: 14
+        radius: root.cardRadius
         color: root.c.solid
         border.color: root.c.line
         MouseArea { anchors.fill: parent }      // a click inside keeps it open

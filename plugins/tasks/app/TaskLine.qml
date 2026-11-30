@@ -39,7 +39,6 @@ Item {
         // the ground starts 17 px before the ring (x 40) and ends 17 px after the text and flag (40 from the right)
         anchors.leftMargin: 23; anchors.rightMargin: 23
         anchors.topMargin: 3; anchors.bottomMargin: 3
-        radius: line.c.radius
         selected: line.selected
         marked: line.marked
         active: line.active

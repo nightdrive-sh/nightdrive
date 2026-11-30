@@ -256,7 +256,7 @@ ShellRoot {
                         onClicked: win.pickSource(index)
                         Rectangle {
                             visible: nav.modelData.id !== ""
-                            x: 17; anchors.verticalCenter: parent.verticalCenter
+                            anchors.centerIn: nav.glyphItem
                             width: 9; height: 9; radius: 5
                             color: nav.modelData.color || "transparent"
                         }

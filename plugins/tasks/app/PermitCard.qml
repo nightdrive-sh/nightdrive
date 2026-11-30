@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import qs.kit
 
 // What Claude waits for in a turn (permit.py), over the message field. Something its auto mode would ask: the tool
 // and what it would run, with Allow and Deny. A question with choices (AskUserQuestion, #3868): each question with
@@ -109,10 +110,11 @@ Rectangle {
                     spacing: 8
                     Repeater {
                         model: q.modelData.options || []
-                        delegate: Button {
+                        delegate: AppButton {
+                            large: true
                             required property var modelData
                             c: card.c
-                            text: modelData.label || ""
+                            label: modelData.label || ""
                             // The one picked filled; the rest tinted, the recommended one edged in the theme's colour
                             strong: (card.picked[q.index] || []).includes(modelData.label)
                             tinted: !strong
@@ -131,21 +133,24 @@ Rectangle {
         Row {
             spacing: 10
             topPadding: card.questions.length ? 10 : 0     // Send apart from the last question's options (Jari, #3885)
-            Button {
+            AppButton {
+                large: true
                 visible: !card.questions.length
                 c: card.c; strong: true; glyph: card.sending ? "loader-circle" : "check"; busy: card.sending
-                text: "Allow"; enabled: !card.sending; onClicked: card.reply(true, [])
+                label: "Allow"; enabled: !card.sending; onClicked: card.reply(true, [])
             }
-            Button {
+            AppButton {
+                large: true
                 visible: card.questions.length > 1 || card.questions.some(q => q.multiSelect)
                 c: card.c; strong: card.ready(); glyph: card.sending ? "loader-circle" : "send"; busy: card.sending
-                text: card.sending ? "Sending…" : "Send"; onClicked: card.send()
+                label: card.sending ? "Sending…" : "Send"; onClicked: card.send()
             }
             // Deny for a permission; a question has none (Jari, #3885): Skip only said no, and what is written in the
             // message field answers it (shell.qml send)
-            Button {
+            AppButton {
+                large: true
                 visible: !card.questions.length
-                c: card.c; glyph: "x"; text: "Deny"
+                c: card.c; glyph: "x"; label: "Deny"
                 // c.hover is the card's own shade nearly: the theme colour, stronger, shows on it (Jari, #3885)
                 hoverColor: Qt.rgba(card.tone.r, card.tone.g, card.tone.b, 0.28)
                 enabled: !card.sending; onClicked: card.reply(false, [])

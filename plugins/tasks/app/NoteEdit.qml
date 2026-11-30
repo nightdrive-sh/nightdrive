@@ -91,9 +91,10 @@ Item {
             id: buttons
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
             spacing: 8
-            Button { c: ed.c; quiet: true; text: "Cancel"; onClicked: ed.leave() }
-            Button {
-                c: ed.c; strong: true; glyph: "check"; text: "Save"
+            AppButton { large: true; c: ed.c; quiet: true; label: "Cancel"; onClicked: ed.leave() }
+            AppButton {
+                large: true
+                c: ed.c; strong: true; glyph: "check"; label: "Save"
                 busy: ed.busy
                 onClicked: if (!ed.busy) { ed.busy = true; ed.save(edit.text) }
             }

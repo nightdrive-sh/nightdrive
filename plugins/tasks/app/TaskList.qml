@@ -49,54 +49,48 @@ Item {
     signal searchToList()
     signal searchClosed()
 
-    // The heading's capitals start where the sidebar's "Tasks" does (Sidebar.qml: y c.top, 17 px), so the window's top
-    // edge reads as one line whatever the font: a capital's top is its ascent less the room above it in the font
-    FontMetrics { id: sideName; font.family: page.c.mono; font.pixelSize: 17; font.weight: Font.Bold }
-    FontMetrics { id: headName; font: heading.font }
-    readonly property real sideCapTop: sideName.ascent + sideName.tightBoundingRect("T").y
-    readonly property real headCapTop: headName.ascent + headName.tightBoundingRect("T").y
-    // A project's own icon in its colour before its name (#3882), the size of the name's capitals
+    // The kit's page top, whose look came from here (#3885): the view's name (a project's icon in its colour before it,
+    // #3882), how many and a project's folder under it, ⋯ and New task at the right. The search takes the name's place.
     readonly property var look: page.view.kind === "list" ? page.looks[page.view.id] || ({}) : ({})
-    Text {
-        id: headIcon
-        visible: !page.searching && !!page.look.icon
-        x: page.c.pad + 16
-        anchors.verticalCenter: heading.verticalCenter
-        text: Icons.g(page.look.icon || "folder")
-        font.family: Icons.familyLight; font.pixelSize: Math.round(page.c.titleSize * 0.95)
-        color: page.look.color || page.c.dim
-    }
-    Text {
-        id: heading
-        x: page.c.pad + 16 + (headIcon.visible ? headIcon.width + 12 : 0)
-        y: page.c.top + page.sideCapTop - page.headCapTop
-        visible: !page.searching
-        text: page.view.name || ""
-        font.family: page.c.font
-        font.pixelSize: page.c.titleSize
-        font.weight: Font.DemiBold
-        font.letterSpacing: -0.4
-        color: page.c.title
-    }
-    Text {
-        id: sub
-        anchors.left: heading.left
-        anchors.top: heading.bottom; anchors.topMargin: 6
-        visible: !page.searching
+    AppPageHeader {
+        id: header
+        width: parent.width
+        c: page.c
+        titleShown: !page.searching
+        title: page.view.name || ""
+        glyph: page.look.icon || ""
+        glyphColor: page.look.color || page.c.dim
+        clickableSubtitle: page.view.kind === "list"
+        onSubtitleClicked: page.setFolder()
         // A long folder is cut in its middle, so the count and the folder's own name stay in sight (Jari, #3881)
-        width: Math.min(implicitWidth, page.width - x - page.c.pad - 16)
-        elide: Text.ElideMiddle
-        text: {
+        subtitle: {
             const n = page.tasks.length
             const count = n === 0 ? "" : n + (n === 1 ? " task" : " tasks")
             if (page.view.kind !== "list") return count
             return [count, page.folder ? page.folder.replace(/^\/home\/[^/]+/, "~") : "No folder for Claude yet"]
                    .filter(x => x).join("   ·   ")
         }
-        font.family: page.c.font; font.pixelSize: 13
-        color: page.c.dim
-        TapHandler { enabled: page.view.kind === "list"; onTapped: page.setFolder() }
-        HoverHandler { enabled: page.view.kind === "list"; cursorShape: Qt.PointingHandCursor }
+        AppIconButton {
+            id: more
+            c: page.c
+            anchors.verticalCenter: parent.verticalCenter
+            visible: page.view.kind === "list"
+            glyph: "ellipsis"; glyphSize: 16
+            hitSize: 44         // the touch guidelines' target (Jari, #3881); New task, declared after it, keeps its own edge
+            // No tip (Jari, #3881): the menu it opens says what is in it
+            onClicked: page.projectMenu(more)
+        }
+        AppButton {
+            large: true
+            id: add
+            c: page.c
+            anchors.verticalCenter: parent.verticalCenter
+            glyph: "plus"
+            label: "New task"
+            // In Needs you, Today and Upcoming too (Jari, #3881): there it asks for the project first (shell.qml pickProject)
+            visible: page.view.kind !== "done" && !page.searching
+            onClicked: page.newTask()
+        }
     }
     SearchBar {
         id: search
@@ -104,40 +98,17 @@ Item {
         c: page.c
         x: page.c.pad + 4
         width: Math.min(720, parent.width - 2 * page.c.pad - 8)
-        anchors.verticalCenter: heading.verticalCenter
-        anchors.verticalCenterOffset: 8
+        y: header.y + header.nameItem.y + (header.nameItem.height - height) / 2 + 8   // level with the name it stands for
         query: page.query
         count: page.tasks.length
         onEdited: text => page.searchEdited(text)
         onToList: page.searchToList()
         onClosed: page.searchClosed()
     }
-    AppIconButton {
-        id: more
-        c: page.c
-        anchors.right: add.left; anchors.rightMargin: 6
-        anchors.verticalCenter: heading.verticalCenter
-        visible: page.view.kind === "list"
-        glyph: "ellipsis"; glyphSize: 16
-        hitSize: 44         // the touch guidelines' target (Jari, #3881); New task, declared after it, keeps its own edge
-        // No tip (Jari, #3881): the menu it opens says what is in it
-        onClicked: page.projectMenu(more)
-    }
-    Button {
-        id: add
-        c: page.c
-        anchors.right: parent.right; anchors.rightMargin: page.c.pad + 16
-        anchors.verticalCenter: heading.verticalCenter
-        glyph: "plus"
-        text: "New task"
-        // In Needs you, Today and Upcoming too (Jari, #3881): there it asks for the project first (shell.qml pickProject)
-        visible: page.view.kind !== "done" && !page.searching
-        onClicked: page.newTask()
-    }
 
     ListView {
         id: list
-        anchors.top: sub.bottom; anchors.topMargin: page.c.compact ? 14 : 22
+        anchors.top: header.bottom; anchors.topMargin: page.c.compact ? 14 : 22
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         // Out to the left by the row's inset: the status ring lines up with the heading's letters, and the row's
         // highlight hangs out past them

@@ -176,7 +176,6 @@ ShellRoot {
             id: namePanel
             behind: content
             c: win.look
-            cardWidth: Math.min(440, win.width - 32)      // a narrow window: the card inside it
             onClosed: content.forceActiveFocus()
         }
         ExportPanel {

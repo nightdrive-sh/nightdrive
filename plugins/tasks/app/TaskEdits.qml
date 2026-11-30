@@ -11,7 +11,7 @@ QtObject {
     required property var cli
     required property var toast
     required property var undos         // UndoSteps
-    required property var ask           // Ask: a title asked for
+    required property var ask           // AppPrompt (shell.qml): a title asked for
 
     function done(d, err, words) { return undos.took(d, err, words) }
     function num(t) { return "#" + (t.number || "") }
