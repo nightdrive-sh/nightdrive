@@ -23,7 +23,7 @@ answer. The field under the conversation writes to the session: written while a 
 comes with Claude's next question; while a question waits, it answers it (several questions: Claude reads it as your
 answer to them all). What
 you send shows at once, faint until the session has taken it (*Queued* while it waits for the next turn); one that
-didn't go stays red with Retry. The sessions bar lists the runs; a click opens the task.
+didn't go stays red with Retry. The sessions bar lists the runs; a click opens the task, and while Tasks is in front its open task's run (or project's manager) shows as the active one.
 Pictures a question or a reply names by its path (a screenshot in `/tmp`, say) show as thumbnails under it; a click
 shows one big over the screen (← → through the others, Esc closes).
 

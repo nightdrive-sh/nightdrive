@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 
 // `qs ipc call tasks …`, which the `tasks` command and the launcher use. Split from shell.qml (#3932). An Item round
@@ -6,6 +7,25 @@ import Quickshell.Io
 Item {
     id: root
     required property var app           // shell.qml
+
+    // What's on show, for the sessions bar (#3903): an open task's number, or with none a project (its name), whose
+    // project manager is there. The bar (Claude.qml tasksPage) shows that run's chip as active while this window has
+    // the focus; it checks the focus itself, so a menu of ours taking the keyboard doesn't make the chip blink.
+    readonly property string pageKind: app.openTask ? "task" : app.view.kind === "list" ? "project" : ""
+    readonly property string pageValue: app.openTask ? String(app.openTask.number || "")
+                                      : pageKind === "project" ? app.view.name || "" : ""
+    onPageKindChanged: sendTimer.restart()
+    onPageValueChanged: sendTimer.restart()
+    // Sent again as the window comes to the front: the bar may have restarted since and know nothing
+    Window.onActiveChanged: if (Window.active) sendTimer.restart()
+    // A moment's wait: a change of task changes both, and opening one passes through the list
+    Timer { id: sendTimer; interval: 100; onTriggered: root.sendPage() }
+    Component.onCompleted: sendTimer.restart()
+    // The desktop's own Quickshell (no -p: ~/.config/quickshell), where the bar is
+    function sendPage() {
+        Quickshell.execDetached(["qs", "ipc", "call", "claude", "tasksPage", root.pageKind || "none", root.pageValue || "-"])
+    }
+
     IpcHandler {
         target: "tasks"
         function refresh(): void { root.app.load() }

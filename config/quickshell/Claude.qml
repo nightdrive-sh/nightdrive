@@ -112,7 +112,23 @@ Singleton {
     // A string, but var: on a Quickshell reload this singleton's old copy outlives its context for a moment, and a
     // window change then re-runs its Hyprland bindings to undefined, which a typed property logs as a warning ("Unable
     // to assign [undefined] to QString") that fails sandbox check. A var takes the undefined quietly.
-    readonly property var activeAddr: Hyprland.activeToplevel ? addr(Hyprland.activeToplevel.address) : ""
+    // The Tasks window in front with a run's task (or a project manager's project) open: that run is the active one,
+    // as a terminal's session is when its window has the focus (#3903). Its chip shows active, Hyper ← / → go on from it
+    // and its question counts as seen. A run has no window, so Tasks tells us what's open (tasksPage below).
+    readonly property var activeAddr: {
+        const t = Hyprland.activeToplevel
+        if (!t) return ""
+        const a = addr(t.address)
+        if (t.title !== tasksTitle || !tasksPage.kind) return a
+        const p = tasksPage
+        const run = seen.find(s => p.kind === "task" ? s.task && String(s.task) === p.value
+                                                     : !s.task && s.pmOf && s.pmOf === p.value)
+        return run ? run.address : a
+    }
+    readonly property string tasksTitle: "Tasks"   // its window's title (plugins/tasks/app/shell.qml)
+    // What the Tasks window has open (plugins/tasks/app/TasksIpc.qml sends it): kind "task" with its number, "project"
+    // with its name, or "" for neither
+    property var tasksPage: ({ kind: "", value: "" })
 
     // [{ address, dir, project, topic, state, started }] from the windows' titles. Kept apart from wants: the change
     // handler below writes wants, and a binding that read it would be re-evaluated from its own change (a binding loop).
@@ -237,6 +253,11 @@ Singleton {
         // The same order as window addresses, one a line: Companion pins its project managers in it
         // (companion/lib/sessions.py), so it doesn't keep an order of its own
         function order(): string { return c.order().filter(s => !s.task && !s.pmOf).map(s => "0x" + s.address).join("\n") }   // windows only
+        // The Tasks window's open page (TasksIpc.qml): task NUMBER, project NAME, or none -
+        function tasksPage(kind: string, value: string): void {
+            const p = kind === "task" || kind === "project" ? { kind: kind, value: value } : { kind: "", value: "" }
+            if (p.kind !== c.tasksPage.kind || p.value !== c.tasksPage.value) c.tasksPage = p
+        }
         // "true" while the sessions bar is there for you to see (barShown): claude-notify stays quiet then
         function barShown(): string { return c.barShown ? "true" : "false" }
     }
