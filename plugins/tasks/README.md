@@ -91,7 +91,9 @@ rules come with it; the project's own (a `CLAUDE.md` in the folder) are read too
 picked by its heading before the first line (`tasks pm --account NAME say|start`), and stays on it. To move it to
 another account (when one's limit is reached), **⋯ › New session** ends its session and empties the pane: pick the account
 there, and your next line starts a new one, told where the project stands (what runs, what waits for you, what is due)
-and where the last one's transcript is. **⋯ › Earlier sessions** takes an ended one up again (`tasks pm new|earlier|back`).
+and where the last one's transcript is. **⋯ › End session** closes it: its tile leaves the sessions bar and the pane
+shows Start again (a running turn is stopped, once you say so; `tasks pm [--stop] end LIST`). **⋯ › Earlier sessions**
+takes an ended one up again (`tasks pm new|earlier|back`).
 Its conversation is compacted as it nears 200k tokens (Claude Code's auto-compact): it goes on with a summary of what was
 said, which costs far less on every turn than the whole conversation; the decisions it needs again belong in the tasks' notes.
 

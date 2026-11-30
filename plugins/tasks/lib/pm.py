@@ -26,6 +26,8 @@ shown beside the project's tasks in the window, which steers the work and starts
     cli.py pm [--json] stop LIST              cli.py pm [--json] [--answer T]... [--say T] permit LIST allow|deny
     cli.py pm [--json] message LIST TEXT      another session's, with who wrote it
     cli.py pm [--json] new LIST               ends its session (kept among the earlier ones): the next line starts one
+    cli.py pm [--json] [--stop] end LIST      ends its session as new does, and the pane shows Start (#4041); --stop:
+                                              a running turn too
     cli.py pm [--json] earlier LIST           its earlier sessions, the newest first: when each ended, its account
     cli.py pm [--json] back LIST SESSION      an earlier session is its own again (the one it has goes among them)
     cli.py pm asks LIST                       tasks_pm_message's Access key: `first LIST`
@@ -290,6 +292,26 @@ def new(ref):
     sid = own(lst)
     if runs.running(sid):
         raise ValueError(f"{name(lst)} has a turn running: Stop it first, then start a new session.")
+    return retire(lst, sid)
+
+
+def end(ref, stopping=False):
+    """End session (#4041): the project has no PM until Start or a line written. As New session, kept among the
+    earlier ones (back takes it up again), so the sessions bar's tile goes (runs_bar lists a PM's run only while it is
+    pm.json's); and what it still runs ends with it: a turn only when asked (stopping, the pane's question), a
+    command left in the background always, as nothing would read its end."""
+    lst = store.find_list(ref)
+    sid = own(lst)
+    if runs.running(sid) and not stopping:
+        raise ValueError(f"{name(lst)} has a turn running: Stop it first, or end it with --stop.")
+    stopped = runs.running(sid) or bool(runs.held(sid))
+    if stopped:
+        runs.stop(sid)
+    return dict(retire(lst, sid), stopped=stopped)
+
+
+def retire(lst, sid):
+    """Its session among the earlier ones, the newest first, and none its own"""
     ended = datetime.now().strftime("%Y-%m-%dT%H:%M")
     set_earlier(lst, [{"session": sid, "ended": ended}] + [r for r in earlier_of(lst) if r["session"] != sid])
     set_session(lst, "")
@@ -342,6 +364,10 @@ def cmd_pm(a):
     if a.action == "new":
         out = new(a.list)
         return out if a.json else f"{out['name']}'s session ended: the next line written starts a new one."
+    if a.action == "end":
+        out = end(a.list, a.stop)
+        return out if a.json else (f"{out['name']}'s session ended" + (", its turn stopped" if out["stopped"] else "")
+                                   + f": Start or a line written begins another (`tasks pm earlier {out['list']}`).")
     if a.action == "earlier":
         out = earlier(a.list)
         return out if a.json else ("\n".join(f"{r['ended'].replace('T', ' ')}  {r['session']}  {r['account']}  {r['last']}"
@@ -376,6 +402,8 @@ def add_commands(command):
     c.add_argument("--account")
     c.add_argument("--answer", dest="chosen", action="append")
     c.add_argument("--say", dest="said")
-    c.add_argument("action", choices=("show", "start", "say", "stop", "permit", "message", "asks", "new", "earlier", "back"))
+    c.add_argument("--stop", action="store_true")     # end: a running turn too
+    c.add_argument("action", choices=("show", "start", "say", "stop", "permit", "message", "asks", "new", "end",
+                                      "earlier", "back"))
     c.add_argument("list")
     c.add_argument("text", nargs="*")

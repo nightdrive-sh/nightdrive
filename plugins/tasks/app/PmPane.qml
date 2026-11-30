@@ -11,7 +11,9 @@ import "Status.js" as Status
 // start on (the project's default), which a click changes; after, the one it is on, which stays.
 // So its ⋯ has New session (#3940): the one it has ends, kept among its earlier ones (Undo in the toast, or the menu's
 // Earlier sessions, takes one up again), and the pane is empty again, its account to pick; the next line written starts
-// a new session, which is told where the project stands (lib/pm_brief.py).
+// a new session, which is told where the project stands (lib/pm_brief.py). And End session (#4041): the same end, kept
+// among the earlier ones, but the pane goes back to Start and the sessions bar's tile goes; a running turn is stopped
+// with it only once the user says so (endAsk).
 Item {
     id: pane
     required property var c
@@ -129,7 +131,8 @@ Item {
     // ⋯: New session while it has one, and its earlier sessions (read now: each one's last line is its transcript's)
     function openMenu(anchor) {
         const id = listId
-        const items = info.session ? [{ text: "New session…", act: "new", glyph: "plus" }] : []
+        const items = info.session ? [{ text: "New session…", act: "new", glyph: "plus" },
+                                      { text: "End session", act: "end", glyph: "circle-x" }] : []
         if (!info.earlier) { if (items.length) moreMenu.open(anchor, items); return }
         cli.run(["pm", "--json", "--", "earlier", id], (d, err) => {
             if (listId !== id) return
@@ -154,10 +157,42 @@ Item {
             toast.show("Session ended: what you write starts a new one", { action: "Undo", run: () => back(id, old) })
         })
     }
+    // End session (#4041): at once when nothing runs, else after endAsk
+    property bool endAsking: false
+    function endSession(stopping) {
+        if (!stopping && st.running) { endAsking = true; return }
+        const id = listId, old = info.session, name = view.name || "The project"
+        cli.run(["pm", "--json"].concat(stopping ? ["--stop"] : [], ["--", "end", id]), (d, err) => {
+            if (!d) { toast.show(err, { danger: true }); return }
+            picked = ""
+            if (listId === id) { info = {}; read() }
+            changed()                     // its tile leaves the sessions bar with the window's next read of the runs
+            toast.show(name + "'s Project Manager ended" + (d.stopped ? ", its turn stopped" : ""),
+                       { action: "Undo", run: () => back(id, old) })
+        })
+    }
+    AppConfirm {
+        id: endAsk
+        // Over the whole window, as the window's other questions
+        parent: pane.app.contentItem
+        z: 1000
+        c: pane.c
+        visible: pane.endAsking
+        question: "End " + (pane.view.name || "the project") + "'s Project Manager?"
+        detail: "It is working on a turn: ending the session stops it. Earlier sessions under ⋯ take it up again."
+        action: "End session"
+        glyph: "circle-x"
+        onAnswered: ok => {
+            pane.endAsking = false
+            if (ok) pane.endSession(true)
+            pane.app.keysBack()
+        }
+    }
     function back(id, sid) {
         cli.run(["pm", "--json", "--", "back", id, sid], (d, err) => {
             if (!d) { toast.show(err, { danger: true }); return }
             if (listId === id) { info = {}; read() }
+            changed()
         })
     }
     AppMenu {
@@ -167,6 +202,7 @@ Item {
         menuWidth: 380
         onPicked: item => {
             if (item.act === "new") pane.newSession()
+            else if (item.act === "end") pane.endSession(false)
             else if (item.act === "back") pane.back(pane.listId, item.session)
         }
     }
@@ -186,8 +222,8 @@ Item {
         lines: outbox.merged(pane.listId, pane.info.thread || [])
         kind: pane.st.kind
         hasSession: !!pane.info.session
-        // After New session (#3940): the next line starts one, told where the project stands
-        emptyTitle: hasSession ? "It has said nothing yet." : pane.info.earlier ? "A new session" : "No Project Manager yet."
+        // After New or End session (#3940, #4041): Start or the next line begins one, told where the project stands
+        emptyTitle: hasSession ? "It has said nothing yet." : pane.info.earlier ? "No session now" : "No Project Manager yet."
         // A line or two (#4039): what Start does; writing instead is the field's hint below
         emptyText: hasSession ? ""
             : pane.info.earlier ? "Start it, or write to it: it is told where " + (pane.view.name || "the project")

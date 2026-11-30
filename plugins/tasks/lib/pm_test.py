@@ -139,6 +139,27 @@ class Pm(unittest.TestCase):
         self.assertEqual(self.tasks("pm", "--json", "show", "Nightdrive")["session"], old)
         self.assertEqual([r["session"] for r in self.tasks("pm", "--json", "earlier", "Nightdrive")["sessions"]], [new])
 
+    def test_end_session(self):
+        """#4041: End session leaves the project without a PM (its pane shows Start) and its tile leaves the sessions
+        bar; a running turn ends with it only with --stop; Earlier sessions keeps it"""
+        self.project()
+        log = self.fakes()
+        sid = self.tasks("pm", "--json", "start", "Nightdrive", "Plan it")["session"]
+        self.ended(sid, 1)
+        self.env["FAKE_SLEEP"] = "30"
+        self.tasks("pm", "say", "Nightdrive", "More")
+        self.calls(log, 2)
+        self.assertIn("--stop", self.tasks("pm", "end", "Nightdrive", ok=False).stderr)
+        self.assertEqual(self.tasks("pm", "--json", "show", "Nightdrive")["session"], sid)
+        out = self.tasks("pm", "--json", "--stop", "end", "Nightdrive")
+        self.assertEqual((out["session"], out["stopped"]), (sid, True))
+        shown = self.tasks("pm", "--json", "show", "Nightdrive")
+        self.assertEqual((shown["session"], shown["earlier"]), ("", 1))
+        self.assertEqual(self.tasks("runs", "--sessions", "--json"), [])
+        self.assertIn("no project manager", self.tasks("pm", "end", "Nightdrive", ok=False).stderr)
+        self.tasks("pm", "back", "Nightdrive", sid)
+        self.assertEqual(self.tasks("pm", "--json", "show", "Nightdrive")["session"], sid)
+
 
 if __name__ == "__main__":
     unittest.main()
