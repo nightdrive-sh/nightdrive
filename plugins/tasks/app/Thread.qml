@@ -45,7 +45,7 @@ Rectangle {
     // A button under the empty pane's words that starts the session without a line written (the PM's Start, #3961);
     // "": none
     property string startLabel: ""
-    property string startKey: ""      // its key, as a cap in the button (#4039): "[s] Start", as an empty list's "[n] New task"
+    property string startKey: ""      // its key, as a cap in the button (#4039): "▷ Start [S]"
     property bool starting: false
     signal start()
     property var toast: null
@@ -322,8 +322,7 @@ Rectangle {
             visible: thread.startLabel !== "" && !thread.hasSession
             c: thread.c
             strong: true
-            // The cap takes the play glyph's place; while it starts, a turning loader before it
-            glyph: thread.starting ? "loader-circle" : thread.startKey !== "" ? "" : "play"
+            glyph: "play"
             cap: thread.startKey
             label: thread.startLabel
             busy: thread.starting

@@ -13,7 +13,7 @@ import qs
 // (tipAlign "left" for one at its left: it starts at its left edge, so a clipping page doesn't cut it). Under the pointer
 // it rises over its neighbours, which would otherwise draw over its tip. Without a label (a narrow window) it is the
 // glyph alone, and the tip says the rest.
-// cap shows its key in the pill as the kit's KeyCap, before the label, as an empty view's "[n] New task" (AppKeyAction):
+// cap shows its key in the pill as the kit's KeyCap, after the label ("▷ Start [S]"), the button otherwise as it was:
 // for a button that is the view's one way on, where the key is worth seeing without the pointer (Tasks' PM Start, #4039).
 Rectangle {
     id: root
@@ -68,6 +68,13 @@ Rectangle {
                 onRunningChanged: if (!running) glyphText.rotation = 0
             }
         }
+        Text {
+            visible: root.label !== ""
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.label; font.family: root.c.font; font.pixelSize: root.large ? Theme.size.text : Theme.size.small
+            font.weight: root.strong ? Theme.weight.demibold : Theme.weight.medium
+            color: root.strong ? root.c.solid : root.c.text
+        }
         // In the label's colour, so it reads on strong's fill as on plain's ground; smaller than a hint's, to fit the pill
         KeyCap {
             visible: root.cap !== ""
@@ -76,13 +83,6 @@ Rectangle {
             tint: root.strong ? root.c.solid : root.c.text
             ground: root.strong ? Qt.rgba(root.c.solid.r, root.c.solid.g, root.c.solid.b, 0.16) : undefined
             capSize: root.large ? 22 : 18
-        }
-        Text {
-            visible: root.label !== ""
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.label; font.family: root.c.font; font.pixelSize: root.large ? Theme.size.text : Theme.size.small
-            font.weight: root.strong ? Theme.weight.demibold : Theme.weight.medium
-            color: root.strong ? root.c.solid : root.c.text
         }
     }
     Tip { x: root.tipAlign === "left" ? 0 : parent.width - width; y: parent.height + 8; c: root.c; text: root.tip; keys: root.keys; hovered: root.hovered }
