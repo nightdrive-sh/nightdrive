@@ -52,7 +52,7 @@ AppSidebar {
     signal settings()
 
     title: "Tasks"
-    titleLogo: Qt.resolvedUrl("wordmark.svg")   // logo/app_wordmark.py Tasks … (#3978)
+    titleLogo: Qt.resolvedUrl("wordmark.svg")   // logo/app_wordmark.py Tasks … --font Inter-Bold.ttf --tracking -0.02 (#3978)
     titleY: c.top - (c.compact ? 0 : 2)     // a big window: 2 px higher (Jari)
     contentTop: titleBottom + (c.compact ? 18 : 28)
     bottomMargin: 0
