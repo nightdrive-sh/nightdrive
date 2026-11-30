@@ -22,8 +22,9 @@ Rectangle {
                                       "↑": "Up", "↓": "Down", "←": "Left", "→": "Right", Return: "Enter" })
     readonly property string name: symbols[key] || key
     readonly property string glyph: glyphs[name] || ""
-    // a letter (K) and a function key (F3) stay as they are; Hyper, a modifier with no symbol, is in capitals like the
-    // bar's tags; other names (esc, tab) are small
+    // a letter is a capital, as printed on a keyboard and in a Mac's menus: n and N are both [N], and Shift shows as its
+    // own ⇧ cap, never as the letter's case (#4042); a function key (F3) stays as it is; Hyper, a modifier with no symbol,
+    // is in capitals like the bar's tags; other names (esc, tab) are small
     readonly property bool letter: glyph === "" && (name.length === 1 || /^F\d+$/.test(name))
 
     // A glyph or a single character is a square cap (a glyph is wider than a letter, and would stretch it); a name
@@ -34,7 +35,7 @@ Rectangle {
     Text {
         id: label
         anchors.centerIn: parent
-        text: cap.glyph !== "" ? Icons.g(cap.glyph) : cap.letter ? cap.name : cap.name === "Hyper" ? "HYPER" : cap.name.toLowerCase()
+        text: cap.glyph !== "" ? Icons.g(cap.glyph) : cap.letter ? cap.name.toUpperCase() : cap.name === "Hyper" ? "HYPER" : cap.name.toLowerCase()
         color: cap.ink
         // in proportion to the cap: 12, 13 and 11 at the usual 22; Medium throughout: bold letters stood out beside the
         // glyph caps, whose Lucide icons have one stroke weight whatever the font weight

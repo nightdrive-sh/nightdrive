@@ -2,7 +2,7 @@ import QtQuick
 import qs
 
 // Keys as caps (Key: the launcher's), for an app's hints and key sheet: "⌘N  c" (alternatives two spaces apart) is
-// [⌘][N] [c]. Within an alternative every key is a cap of its own: "⌘⇧C", "Ctrl+B" and "↑ ↓" split into keys, and
+// [⌘][N] [C]. A letter shows as a capital whatever its case (Key), so Shift is written: "⇧G", never "G" (#4042). Within an alternative every key is a cap of its own: "⌘⇧C", "Ctrl+B" and "↑ ↓" split into keys, and
 // what isn't a key ("click", "…", "–") stays text between them. Words in braces are always text: "⏎ {on a program}"
 // is [⏎] on a program, as a word can't be told from a key by its look ("a" the article, a the key; #3820).
 Row {
@@ -33,9 +33,11 @@ Row {
             for (const k of words(w)) out.push({ key: k })
         }
     }
-    // One word's keys: names joined by "+" (Ctrl+Shift+A), or each symbol a key and the rest one name (⌘F2 → ⌘, F2)
+    // One word's keys: names joined by "+" (Ctrl+Shift+A), or each symbol a key and the rest one name (⌘F2 → ⌘, F2).
+    // Two small letters are two presses (gg, gh), each its own cap, now that a cap shows a capital: [gg] read as one key
     function words(w) {
         if (/^[A-Za-z]+\+./.test(w)) return w.split("+").filter(k => k !== "")
+        if (/^[a-z]{2}$/.test(w)) return w.split("")
         const out = []
         let name = ""
         for (const ch of w) {
