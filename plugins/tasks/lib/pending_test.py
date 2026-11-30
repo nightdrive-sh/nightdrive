@@ -66,6 +66,18 @@ class Pending(unittest.TestCase):
         self.turn("Do it", at=2)    # the user's last line already: not twice
         self.assertEqual(self.mine(), [])
 
+    def test_another_sessions_message_once_and_marked(self):
+        # A session's message resumed with: its run's prompt has the line before it, the transcript shows it without
+        # (transcript.said_line, #3938); while on its way it is marked as the session's, and not twice once taken
+        head = "[From the session of task #12 Fix it: answer it with tasks_message 12.]"
+        self.turn(head + "\n\nLanded.")
+        self.running()
+        line = pending.lines(SID, SAID)[-1]
+        self.assertEqual((line["text"], line["pending"], line["from"]), ("Landed.", "sent", {"kind": "task", "task": 12,
+                                                                                            "title": "Fix it"}))
+        said = SAID + [{"role": "user", "kind": "text", "text": "Landed.", "from": line["from"]}]
+        self.assertEqual(pending.lines(SID, said), said)
+
     def test_queued_behind_a_running_turn(self):
         self.turn("Do it")
         self.events({"type": "system", "subtype": "init"})
@@ -99,6 +111,10 @@ class Pending(unittest.TestCase):
     def test_plain(self):
         self.assertEqual(pending.plain({"role": "user", "text": "Hi", "pending": "queued"}), "> [queued] Hi")
         self.assertEqual(pending.plain({"role": "assistant", "text": "Hello"}), "Hello")
+        self.assertEqual(pending.plain({"role": "user", "text": "Landed.", "from": {"kind": "task", "task": 12}}),
+                         "> [from #12] Landed.")
+        self.assertEqual(pending.plain({"role": "user", "text": "Go", "from": {"kind": "pm", "project": "Deck"}}),
+                         "> [from Deck PM] Go")
 
 
 if __name__ == "__main__":

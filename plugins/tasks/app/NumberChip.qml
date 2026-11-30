@@ -4,13 +4,16 @@ import qs.kit
 
 // A task's number, #3183: a click copies it (PLAN.md › The task), to paste into a commit, a message or a session.
 // It only asks (copy): the window copies it as c and ⌘C do (TaskEdits.copyNumber), with the same "Copied #N" toast.
-// A click here never opens the row it sits on (#3916).
+// A click here never opens the row it sits on (#3916). With opens, a click opens the task instead (a session's message
+// in a thread, SessionMessage.qml, #3938).
 Rectangle {
     id: chip
     required property var c
     property int number: 0
     property bool big: false
+    property bool opens: false
     signal copy()
+    signal open()
 
     visible: number > 0
     implicitWidth: label.implicitWidth + (big ? 18 : 12)
@@ -33,10 +36,11 @@ Rectangle {
     // click and opened the task as well
     TapHandler {
         gesturePolicy: TapHandler.ReleaseWithinBounds
-        onTapped: chip.copy()
+        onTapped: chip.opens ? chip.open() : chip.copy()
     }
     Tip {
         x: 0; y: parent.height + 8
-        c: chip.c; text: "Copy #" + chip.number; keys: "C"; hovered: hover.hovered
+        c: chip.c; text: (chip.opens ? "Open #" : "Copy #") + chip.number; keys: chip.opens ? "" : "C"
+        hovered: hover.hovered
     }
 }

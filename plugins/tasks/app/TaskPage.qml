@@ -382,6 +382,7 @@ Item {
         onSend: text => page.send(text)
         onRetry: line => page.retry(line)
         onDiscard: line => page.discard(line)
+        onOpenNumber: n => page.openNumber(n)
         onLeave: page.leaveField()
         ask: page.st.ask || null
         onAnswered: (allow, chosen) => page.permit(allow, chosen)

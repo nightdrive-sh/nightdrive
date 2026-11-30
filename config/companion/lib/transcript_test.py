@@ -69,6 +69,29 @@ class RecentTest(unittest.TestCase):
         ), [])
 
 
+    def test_another_sessions_message_apart_from_yours(self):
+        # Tasks' handoff.sender's line goes to Claude only: the thread has who, and the message after it (#3938)
+        fd, path = tempfile.mkstemp(suffix=".jsonl")
+        self.addCleanup(os.remove, path)
+        with os.fdopen(fd, "w") as f:
+            for e in ("cut by the seek",
+                      user("[From the session of task #3927 Tasks: notes (rebase): answer it with tasks_message 3927.]"
+                           "\n\n#3927 landed in dev.\n\nAll done."),
+                      queued("[From Deck's project manager: answer it with tasks_pm_message Deck.]\n\nGo on."),
+                      user('[From the Claude session "notes": answer it with SendMessage to "notes".]\n\nHi'),
+                      user("[From another Claude session.]\n\nHello"),
+                      user("[From the session of task #5: answer it with tasks_message 6.]\n\nNot its own line"),
+                      user("[From the session of task #5 x: answer it with tasks_message 5.] glued")):
+                f.write((e if isinstance(e, str) else json.dumps(e)) + "\n")
+        self.assertEqual([(e["text"], e.get("from")) for e in transcript.recent(path, "/nowhere", time.time())], [
+            ("#3927 landed in dev.\n\nAll done.", {"kind": "task", "task": 3927, "title": "Tasks: notes (rebase)"}),
+            ("Go on.", {"kind": "pm", "project": "Deck"}),
+            ("Hi", {"kind": "session", "name": "notes"}),
+            ("Hello", {"kind": "session"}),
+            ("[From the session of task #5: answer it with tasks_message 6.]\n\nNot its own line", None),
+            ("[From the session of task #5 x: answer it with tasks_message 5.] glued", None),
+        ])
+
 
 def call(cid, name, **inp):
     return claude({"type": "tool_use", "id": cid, "name": name, "input": inp})

@@ -27,6 +27,15 @@ DENIED = re.compile(r"doesn't want to proceed|tool use was rejected|denied by|pe
 # #3929): their first line, then the words between blank lines, shown as the user's
 THEIR_WORDS = re.compile(r"^(?:The user answered on the task's page in their own words|Written to you while you "
                          r"worked)[^\n]*\n\n(.*)\n\n[^\n]*$", re.S)
+# Another session's message (Tasks' handoff.sender, #3938): the line Claude is told who wrote it and how to answer
+# by, then a blank line and the message. The thread shows who in a heading of its own and the message apart from yours.
+FROM = (
+    ("task", re.compile(r"\[From the session of task #(?P<task>\d+)(?: (?P<title>.*?))?: answer it with tasks_message "
+                        r"(?P=task)\.\]")),
+    ("pm", re.compile(r"\[From (?P<project>.+?)'s project manager: answer it with tasks_pm_message .+?\.\]")),
+    ("session", re.compile(r"\[From the Claude session \"(?P<name>[^\"]*)\": answer it with SendMessage to .*?\.\]")),
+    ("session", re.compile(r"\[From another Claude session\.\]")),
+)
 # A command's own `cd somewhere &&` (or ;) before what it runs: the session's folder is on its tile already
 CD = re.compile(r"^\s*cd\s+(\"[^\"]*\"|'[^']*'|\S+)\s*(&&|;)\s*")
 
@@ -103,6 +112,17 @@ def _from_file(path):
     return ""
 
 
+def said_line(text):
+    """A text of the user's turn as its line: yours, or with "from" ({kind: task|pm|session, task, title, project,
+    name}) another session's message without the line before it, which only Claude needs (#3938)"""
+    for kind, head in FROM:
+        m = head.match(text)
+        if m and (m.end() == len(text) or text[m.end():m.end() + 1] == "\n"):
+            who = {k: (int(v) if k == "task" else v) for k, v in m.groupdict().items() if v}
+            return {"role": "user", "kind": "text", "text": text[m.end():].strip()[:LONG], "from": dict(who, kind=kind)}
+    return {"role": "user", "kind": "text", "text": text[:LONG]}
+
+
 def _queued(entry):
     """A prompt you gave while the session was at work (#3147): Claude Code reads it in with its next tool result and
     writes it not as a user's message but as an attachment, {"type": "attachment", "attachment": {"type":
@@ -134,7 +154,7 @@ def _conversation(path, tail=RECENT_TAIL, keep=RECENT, asks=False):
         if role == "attachment":
             text = _queued(entry)
             if text:
-                out.append({"role": "user", "kind": "text", "text": text[:LONG]})
+                out.append(said_line(text))
             continue
         if role not in ("user", "assistant") or entry.get("isMeta"):
             continue
@@ -152,7 +172,7 @@ def _conversation(path, tail=RECENT_TAIL, keep=RECENT, asks=False):
                 continue
             text = str(item.get("text") or "").strip()
             if item.get("type") == "text" and text and not (role == "user" and text.startswith("<")):
-                out.append({"role": role, "kind": "text", "text": text[:LONG]})
+                out.append(said_line(text) if role == "user" else {"role": role, "kind": "text", "text": text[:LONG]})
             elif item.get("type") == "tool_use" and role == "assistant":
                 out.append({"role": role, "kind": "tool", "text": _describe(item), "status": "running"})
                 if item.get("id"):

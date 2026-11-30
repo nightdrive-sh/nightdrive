@@ -174,6 +174,7 @@ Item {
         onSend: text => pane.send(text)
         onRetry: line => pane.retry(line)
         onDiscard: line => outbox.discard(pane.listId, line)
+        onOpenNumber: n => pane.app.openNumber(n)
         onLeave: pane.app.keysBack()
         onAnswered: (allow, chosen) => pane.permit(allow, chosen)
     }

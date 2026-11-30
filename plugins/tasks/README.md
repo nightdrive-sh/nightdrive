@@ -50,7 +50,8 @@ install tigervnc`; Remmina can't open it; Yes to a new sandbox's key); it goes d
 Claude's sessions hand work on the same way: `tasks_run` starts one on a task (a first message, plan mode, effort,
 model, another folder such as a worktree, a Claude account; Opus at medium unless given, kept for the turns after; `terminal` opens it in
 a terminal instead), shown beside the session that started it in the sessions bar, and `tasks_message` writes to a
-task's session, a line before it saying who wrote. Access asks the first time per project.
+task's session, a line before it saying who wrote. Access asks the first time per project. In a thread (and Companion's)
+such a message is a card of its own, *Message from session* and its task's #N, which a click opens, not your bubble.
 
 Each project can have a **project manager**: a Claude session beside the project's tasks (on the right; in a narrow
 window, its button by the project's name or `⇧M`). Write to it there: the first line starts it, in the project's

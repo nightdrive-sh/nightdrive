@@ -31,6 +31,7 @@ Rectangle {
     // Retry and Discard
     signal retry(var line)
     signal discard(var line)
+    signal openNumber(int n)          // a #N chip in another session's message (SessionMessage)
     function focusField() { field.forceActiveFocus() }
 
     // The tool calls between two messages as one row { kind: "tools", key, steps }; key: its first line's place, which
@@ -92,7 +93,9 @@ Rectangle {
         delegate: Item {
             id: said
             required property var modelData
-            readonly property bool mine: modelData.role === "user"
+            // Another session's message (transcript.said_line's "from", #3938): the user's turn, but not yours
+            readonly property var from: modelData.from || null
+            readonly property bool mine: modelData.role === "user" && !from
             readonly property bool tool: modelData.kind === "tools"
             readonly property bool open: tool && !!thread.opened[modelData.key]
             readonly property string pending: mine ? modelData.pending || "" : ""
@@ -100,7 +103,8 @@ Rectangle {
             width: list.width
             // Steps sit closer under the message they follow than the list's spacing: the row is 7 px lower than its
             // lines, which reach up into the gap (Jari, #3885); indented, as they belong to that message
-            height: tool ? steps.implicitHeight - 7 : bubble.height + (mark.visible ? mark.height + 6 : 0)
+            height: tool ? steps.implicitHeight - 7 : from ? note.implicitHeight
+                 : bubble.height + (mark.visible ? mark.height + 6 : 0)
             Column {
                 id: steps
                 visible: said.tool
@@ -133,7 +137,7 @@ Rectangle {
             }
             Rectangle {
                 id: bubble
-                visible: !said.tool
+                visible: !said.tool && !said.from
                 anchors.right: said.mine ? parent.right : undefined
                 width: said.mine ? Math.min(parent.width * 0.85, words.implicitWidth + 28) : parent.width
                 // Yours: 10 above, 8 below (the line height leaves room under the text); Claude's: its MessageText
@@ -161,7 +165,7 @@ Rectangle {
                     visible: !said.mine
                     width: parent.width
                     c: thread.c
-                    text: said.mine || said.tool ? "" : said.modelData.text || ""
+                    text: said.mine || said.tool || said.from ? "" : said.modelData.text || ""
                 }
                 // The pictures a reply names (/tmp/… screenshots), shown big on a click (#3893)
                 FileRefs {
@@ -169,8 +173,17 @@ Rectangle {
                     y: reply.implicitHeight + 10
                     width: parent.width
                     c: thread.c
-                    text: said.mine || said.tool ? "" : said.modelData.text || ""
+                    text: said.mine || said.tool || said.from ? "" : said.modelData.text || ""
                 }
+            }
+            SessionMessage {
+                id: note
+                visible: !!said.from
+                width: parent.width
+                c: thread.c
+                from: said.from || ({})
+                text: said.from ? said.modelData.text || "" : ""
+                onOpenNumber: n => thread.openNumber(n)
             }
             // Under a line on its way: Queued (it waits for the session's next turn), or why it didn't go and Retry
             Row {

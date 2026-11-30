@@ -179,6 +179,16 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 .msg.you .undelivered span { flex: 1; }
 .msg.you .undelivered .drop { width: 32px; height: 32px; border-radius: 16px; background: var(--hover); border: 1px solid var(--border);
                               color: var(--text); display: flex; align-items: center; justify-content: center; flex: none; }
+/* Another session's message (detail.js fromHTML, #3938): a quiet card with a line down its left, not your bubble */
+.msg.from { background: color-mix(in srgb, var(--primary) 7%, transparent); border-radius: 10px; padding: 10px 14px 10px 16px;
+            box-shadow: inset 3px 0 color-mix(in srgb, var(--primary) 55%, transparent); white-space: normal; }
+.msg.from .from-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; color: var(--dim);
+                       white-space: nowrap; min-width: 0; }
+.msg.from .from-head svg { color: var(--accent); flex: none; }
+.msg.from .from-head b { font-weight: 600; flex: none; }
+.msg.from .chip { flex: none; font-family: ui-monospace, monospace; font-size: 11px; color: var(--accent); border-radius: 10px;
+                  padding: 1px 8px; background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.msg.from .title { overflow: hidden; text-overflow: ellipsis; color: var(--muted); opacity: 0.7; }
 .msg.tool { font-size: 12px; color: var(--dim); background: var(--bg); border-radius: 8px; padding: 6px 10px; white-space: nowrap;
             overflow: hidden; text-overflow: ellipsis; flex: none; }
 /* A turn's work, or a run of steps, as one quiet line opened by a tap (steps.js); a failed or denied step, and the newest at work, show */

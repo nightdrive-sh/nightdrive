@@ -70,9 +70,12 @@ def turn_line(sid, said, path=""):
     text = str(head.get("prompt") or "").strip()
     if not text or any(e.get("type") == "system" and e.get("subtype") == "init" for e in events):
         return None
+    # Read as the transcript reads it: another session's message without the line before it, marked "from" (#3938)
+    import work
+    line = work.reader().said_line(text)
     # The transcript may be a moment ahead of the stream: what it shows last isn't shown twice
     mine = [l for l in said if l.get("role") == "user" and l.get("kind") == "text"]
-    if mine and mine[-1].get("text") == text:
+    if mine and mine[-1].get("text") == line["text"]:
         return None
     end = next((e for e in events if e.get("type") == "nightdrive_end"), None)
     if end is None:
@@ -81,7 +84,7 @@ def turn_line(sid, said, path=""):
         state = "failed" if end.get("status") in ("error", "cancelled") and changed_at(path) <= end.get("at", 0) else ""
     if not state:      # ended well without an init line (a fake Claude, an old turn): nothing is known to be lost
         return None
-    out = {"role": "user", "kind": "text", "text": text, "pending": state, "at": head.get("at", 0)}
+    out = dict(line, pending=state, at=head.get("at", 0))
     if state == "failed" and end.get("message"):
         out["error"] = end["message"]
     return out
@@ -102,4 +105,8 @@ def lines(sid, said, path=""):
 def plain(line):
     """A thread's line as `tasks thread` and `tasks pm show` print it: yours after "> ", on its way marked so"""
     mark = f"[{line['pending']}] " if line.get("pending") else ""
+    who = line.get("from")
+    if who:      # another session's message: who sent it, as the thread's heading says (#3938)
+        mark += "[from " + (f"#{who['task']}" if who.get("task") else f"{who['project']} PM" if who.get("project")
+                            else who.get("name") or "another session") + "] "
     return ("> " if line["role"] == "user" else "") + mark + line["text"]
