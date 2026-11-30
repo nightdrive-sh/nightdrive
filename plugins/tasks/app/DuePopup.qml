@@ -14,6 +14,7 @@ Item {
     required property QtObject c
     required property var edits         // TaskEdits
     property var task: null
+    property var then: null             // a new task's due (NewTaskPrompt, #3911): the pick goes to it, nothing saved
     property bool shown: false
     property string cursor: ""          // the month shown: a day of it, "YYYY-MM-DD"
     property string day: ""             // the day picked: the due's, or one clicked
@@ -23,9 +24,10 @@ Item {
     property Item anchorItem: null
     readonly property int edge: 6
 
-    function open(anchor, t) {
+    function open(anchor, t, then) {
         if (!t) return
         task = t
+        root.then = then || null
         const due = t.due || ""
         day = due.slice(0, 10)
         cursor = day || Regional.iso(new Date())
@@ -44,10 +46,11 @@ Item {
     }
     function save(d) {
         if (!task) return
-        edits.save(task, { day: d || cursor, time: time.text.trim() })
+        const due = { day: d || cursor, time: time.text.trim() }
+        if (then) then(due); else edits.save(task, due)
         close()
     }
-    function clear() { if (task) edits.clearDue(task); close() }
+    function clear() { if (then) then(null); else if (task) edits.clearDue(task); close() }
     function step(n) {
         const d = new Date(cursor + "T12:00")
         d.setDate(d.getDate() + n)

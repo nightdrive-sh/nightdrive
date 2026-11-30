@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.kit
+import "NewTask.js" as NewTask
 
 // The changes to a task that aren't Claude's (#3874): its title, note, checkboxes, due and priority (DuePanel), Later,
 // done, the trash and a new task, each through lib/cli.py as Claude's tools and the `tasks` command change them, so the
@@ -45,13 +46,15 @@ QtObject {
     }
 
     // A new task in a list (its id), or inside a task (parentId); neither: the list a task goes in when none is named.
-    // ⏎ adds it; ⇧⏎ adds it and starts Do task at once, as ⇧⏎ in the list does (#3922), the list staying on show
+    // ⏎ adds it; ⇧⏎ adds it and starts Do task at once, as ⇧⏎ in the list does (#3922), the list staying on show. It
+    // starts due today, or on the view's own day (NewTask.due, #3911); the prompt changes it or takes it away
     function add(parentId, listId, listName) {
         const where = parentId ? "A task inside " + num(app.openTask) : listName ? "New task in " + listName : "New task"
-        const run = (title, then) =>
-            cli.run(["add", "--json"].concat(parentId ? ["--parent", parentId] : listId ? ["--list", listId] : [])
-                    .concat(["--", title]), (d, err) => { if (done(d, err, r => "Added #" + r.number) && then) then(d) })
-        askNew.open(where, title => run(title), title => run(title, t => app.work.start("do", t, true)))
+        const run = (title, due, then) =>
+            cli.run(NewTask.args(parentId), (d, err) => { if (done(d, err, r => "Added #" + r.number) && then) then(d) },
+                    NewTask.input(title, parentId ? "" : listId, due))
+        askNew.open(where, NewTask.due(app.view, app.today), (title, due) => run(title, due),
+                    (title, due) => run(title, due, t => app.work.start("do", t, true)))
     }
 
     function copyNumber(t) {

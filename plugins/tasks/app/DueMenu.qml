@@ -14,6 +14,7 @@ Item {
     required property var popup         // DuePopup
     property string today: ""
     property var task: null
+    property var then: null             // a new task's due (NewTaskPrompt, #3911): {day, time} or null, nothing saved
     property Item anchorItem: null
     readonly property bool shown: menu.shown
     signal closed()
@@ -23,9 +24,10 @@ Item {
     // The next given weekday (0 Sun … 6 Sat) after today
     function next(wd) { const d = plus(0); const n = (wd - d.getDay() + 7) % 7 || 7; return plus(n) }
 
-    function open(anchor, t) {
+    function open(anchor, t, then) {
         if (!t) return
         task = t
+        root.then = then || null
         anchorItem = anchor
         const now = plus(0), wd = now.getDay()
         const first = new Date(now.getFullYear(), now.getMonth() + 1, 1, 12)
@@ -49,10 +51,11 @@ Item {
     function pick(item) {
         const t = task
         if (!t) return
-        if (item.act === "pick") { popup.open(anchorItem, t); return }
-        if (item.act === "clear") { edits.clearDue(t); return }
+        if (item.act === "pick") { popup.open(anchorItem, t, then); return }
+        if (item.act === "clear") { if (then) then(null); else edits.clearDue(t); return }
         const due = t.due || ""
-        edits.save(t, { day: item.day, time: due.length > 10 ? Regional.time(due.slice(11, 16)) : "" })
+        const next = { day: item.day, time: due.length > 10 ? Regional.time(due.slice(11, 16)) : "" }
+        if (then) then(next); else edits.save(t, next)
     }
 
     AppMenu {

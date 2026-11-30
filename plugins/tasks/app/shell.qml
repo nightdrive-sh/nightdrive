@@ -250,7 +250,7 @@ ShellRoot {
             anchors.fill: parent
             focus: true
             Keys.onPressed: e => {
-                if (ask.visible || askNew.visible || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown || jumpMenu.shown || taskPage.editing
+                if (ask.visible || askNew.shown || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown || jumpMenu.shown || taskPage.editing
                     || listEdits.busy || projectMenu.shown || projectLook.visible
                     || taskList.searchBar.typing) return
                 c.moved(e)                      // Tab and the arrows show the keys' frame (AppPointer)
@@ -403,16 +403,8 @@ ShellRoot {
                 onClosed: win.keysBack()
                 function open(title, hint, initial, then) { ask.ask(title, initial, text => { if (text) then(text) }, -1, hint) }
             }
-            // New task's own (TaskEdits.add): ⏎ adds, ⇧⏎ adds and does it (#3922), both as buttons under the field
-            AppPrompt {
-                id: askNew
-                c: win.look
-                altLabel: "Add and do"
-                onClosed: win.keysBack()
-                function open(title, then, alt) {
-                    askNew.ask(title, "", text => { if (text) then(text) }, -1, "", text => { if (text) alt(text) })
-                }
-            }
+            // New task's own (TaskEdits.add): its title and due (#3911), ⏎ adds, ⇧⏎ adds and does it (#3922)
+            NewTaskPrompt { id: askNew; c: win.look; edits: taskEdits; today: win.today; onClosed: win.keysBack() }
             AppToast { id: toast; c: win.look }
         }
     }
