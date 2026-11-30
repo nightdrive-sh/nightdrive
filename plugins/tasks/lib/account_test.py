@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""A task's run on a Claude account of its own (#3895, account.py): the one given, else the project's default, and
+a session stays on the account it began on. A fake claude-accounts lists two; a fake Claude writes its transcript in
+the account's folder, as Claude Code does."""
+
+import json
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+class Account(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name).resolve()
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "NIGHTDRIVE_", "CLAUDE"))}
+        self.env.update(HOME=str(self.home), NIGHTDRIVE_TASKS_DIR=str(self.home / "tasks"),
+                        XDG_STATE_HOME=str(self.home / "state"), XDG_CONFIG_HOME=str(self.home / "config"))
+        self.feature = self.home / ".claude-feature"
+        accounts = self.home / "claude-accounts"
+        listed = json.dumps([{"name": "default", "dir": str(self.home / ".claude"), "default": True},
+                             {"name": "feature", "dir": str(self.feature), "default": False}])
+        accounts.write_text(f"#!/bin/sh\necho '{listed}'\n")
+        accounts.chmod(accounts.stat().st_mode | stat.S_IEXEC)
+        self.env["NIGHTDRIVE_CLAUDE_ACCOUNTS"] = str(accounts)
+        self.log = self.home / "calls.jsonl"
+        fake = self.home / "claude"
+        fake.write_text(f"""#!{sys.executable}
+import json, os, sys, pathlib
+a = sys.argv[1:]
+conf = os.environ.get("CLAUDE_CONFIG_DIR")
+open({str(self.log)!r}, "a").write(json.dumps({{"argv": a, "conf": conf}}) + "\\n")
+sid = a[a.index("--resume") + 1] if "--resume" in a else a[a.index("--session-id") + 1]
+t = pathlib.Path(conf or os.path.join(os.environ["HOME"], ".claude"), "projects/-x", sid + ".jsonl")
+t.parent.mkdir(parents=True, exist_ok=True)
+t.open("a").write(json.dumps({{"type": "assistant", "message": {{"content": [{{"type": "text", "text": "ok"}}]}}}}) + "\\n")
+print(json.dumps({{"type": "result", "result": "ok"}}), flush=True)
+""")
+        fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+        self.env["NIGHTDRIVE_CLAUDE"] = str(fake)
+        (self.home / "dotfiles").mkdir()
+        self.tasks("add", "--list", "Nightdrive", "--", "Redesign Tasks")
+        self.tasks("add", "--list", "Nightdrive", "--", "Thick rows")
+        self.tasks("folder", "--worktree", "off", "Nightdrive", str(self.home / "dotfiles"))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def tasks(self, *argv, ok=True):
+        p = subprocess.run([sys.executable, str(HERE / "cli.py"), *argv], capture_output=True, text=True,
+                           env=self.env, timeout=30)
+        if ok:
+            self.assertEqual(p.returncode, 0, p.stderr)
+            return json.loads(p.stdout) if "--json" in argv else p.stdout
+        return p
+
+    def calls(self, n):
+        for _ in range(100):
+            rows = [json.loads(l) for l in self.log.read_text().splitlines()] if self.log.exists() else []
+            if len(rows) >= n:
+                return rows
+            time.sleep(0.1)
+        self.fail(f"Claude was called {len(rows)} times, not {n}")
+
+    def test_given_account_and_kept_after(self):
+        out = self.tasks("start", "--json", "--account", "feature", "1")
+        self.assertEqual(out["account"], "feature")
+        self.assertEqual(self.calls(1)[0]["conf"], str(self.feature))
+        self.until_ended(out["session"])
+        # A reply, with nothing picked: the same account, resumed from its transcript there
+        self.tasks("say", "--json", "1", "Go on")
+        second = self.calls(2)[1]
+        self.assertEqual(second["conf"], str(self.feature))
+        self.assertIn("--resume", second["argv"])
+        self.until_ended(out["session"])
+        # Another account for a session begun on this one: refused, Claude Code wouldn't find it there
+        p = self.tasks("start", "--account", "default", "1", ok=False)
+        self.assertIn("feature account", p.stderr)
+        self.assertIn("No Claude account", self.tasks("start", "--account", "nope", "2", ok=False).stderr)
+
+    def test_project_default(self):
+        self.assertIn("No Claude account", self.tasks("folder", "--account", "nope", "Nightdrive", ok=False).stderr)
+        shown = self.tasks("folder", "--json", "--account", "feature", "Nightdrive")
+        self.assertEqual((shown["account"], shown["accounts"]), ("feature", ["default", "feature"]))
+        self.assertTrue((self.home / "tasks").glob("*/claude-account"))     # in the list's folder: the Hub syncs it
+        out = self.tasks("start", "--json", "1")
+        self.assertEqual((out["account"], self.calls(1)[0]["conf"]), ("feature", str(self.feature)))
+        # Given beats the project's; the default account runs without CLAUDE_CONFIG_DIR
+        out = self.tasks("start", "--json", "--account", "default", "2")
+        self.assertEqual((out["account"], self.calls(2)[1]["conf"]), ("default", None))
+        self.assertEqual(self.tasks("folder", "--json", "--account", "", "Nightdrive")["account"], "")
+
+    def test_caller_account_without_a_default(self):
+        self.env["CLAUDE_CONFIG_DIR"] = str(self.feature)     # tasks_run from a session on the other account
+        out = self.tasks("run", "--json", "1")
+        self.assertEqual((out["account"], self.calls(1)[0]["conf"]), ("feature", str(self.feature)))
+
+    def until_ended(self, sid):
+        for _ in range(100):
+            r = self.tasks("runs", "--json").get(sid)
+            if r and r.get("status") and not r.get("running"):
+                return
+            time.sleep(0.1)
+        self.fail("The turn never ended")
+
+
+if __name__ == "__main__":
+    unittest.main()

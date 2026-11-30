@@ -285,7 +285,7 @@
     {
       "name": "tasks_run",
       "title": "Start work on a task",
-      "description": "Starts Claude working on a task of Nightdrive Tasks, in place of opening a session in a terminal: a session run inside Tasks, shown on the task's page and in the sessions bar beside yours, in its project's folder; what its auto mode would still ask waits there for the user's Allow or Deny. A task whose session has ended goes on with it. number: the task's number. message: the first message (the task's number and title go before it; without one, Do task's own prompt from its title and note). plan: plan mode (Create plan: it looks and asks before changing anything). effort and model: the session's, else medium and opus. dir: another folder to work in, such as a worktree (a session keeps the folder it began in). terminal: the same session in a terminal window instead, opened without the keyboard. Not while a turn of it runs, nor while a terminal shows it: tasks_message writes to it. The user allows it once per project. Returns number, session, resumed, dir, model, effort.",
+      "description": "Starts Claude working on a task of Nightdrive Tasks, in place of opening a session in a terminal: a session run inside Tasks, shown on the task's page and in the sessions bar beside yours, in its project's folder; what its auto mode would still ask waits there for the user's Allow or Deny. A task whose session has ended goes on with it. number: the task's number. message: the first message (the task's number and title go before it; without one, Do task's own prompt from its title and note). plan: plan mode (Create plan: it looks and asks before changing anything). effort and model: the session's, else medium and opus. dir: another folder to work in, such as a worktree (a session keeps the folder it began in). account: the Claude account a new session runs on (claude-accounts' names: default, feature…), else the project's default account, else yours; a session stays on the account it began on. terminal: the same session in a terminal window instead, opened without the keyboard. Not while a turn of it runs, nor while a terminal shows it: tasks_message writes to it. The user allows it once per project. Returns number, session, resumed, dir, model, effort, account.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -295,12 +295,13 @@
           "effort": {"type": "string", "enum": ["low", "medium", "high", "xhigh", "max"], "title": "Effort", "description": "Default medium; high when a mistake is costly or the cause is unknown"},
           "model": {"type": "string", "title": "Model", "description": "An alias (opus, sonnet) or a model id; default opus", "pattern": "^[A-Za-z0-9][A-Za-z0-9._\\[\\]-]*$"},
           "dir": {"type": "string", "title": "Folder", "description": "Where it works, if not its project's folder"},
+          "account": {"type": "string", "title": "Claude account", "description": "A Claude account's name, for a new session", "pattern": "^[A-Za-z0-9_-]+$"},
           "terminal": {"type": "boolean", "title": "In a terminal", "description": "true: the session in a terminal window of its own"}
         },
         "required": ["number"],
         "additionalProperties": false
       },
-      "command": ["tasks", "run", "--json", ["--message", "{message}"], ["--plan", "{plan}"], ["--effort", "{effort}"], ["--model", "{model}"], ["--dir", "{dir}"], ["--terminal", "{terminal}"], "--", "{number}"],
+      "command": ["tasks", "run", "--json", ["--message", "{message}"], ["--plan", "{plan}"], ["--effort", "{effort}"], ["--model", "{model}"], ["--dir", "{dir}"], ["--account", "{account}"], ["--terminal", "{terminal}"], "--", "{number}"],
       "asks_if": ["tasks", "asks", "--", "{number}"],
       "first_note": "Once you allow it, Claude starts and writes to sessions on {key}'s tasks without asking from now on.",
       "timeout": 60,

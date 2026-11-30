@@ -27,6 +27,7 @@ import sys
 import uuid
 from pathlib import Path
 
+import account
 import landing
 import numbering
 import pending
@@ -302,15 +303,17 @@ def first(n, task, text, kind, where, lst=None):
     return said + WORKTREE.format(wt=where, branch=worktree.BRANCH.format(n=n), base=base, top=top, land=land, n=n)
 
 
-def start(ref, kind="do", text=None, model="", effort="", given="", opener=""):
+def start(ref, kind="do", text=None, model="", effort="", given="", opener="", acct=""):
     """A turn of the task's session inside Tasks (runs.py): the first with the task as its prompt (or text, with
     the task's line before it), a later one with text, else Create plan's prompt again or "go on". kind: do or plan.
     model, effort, the folder and the opener are what is given, else what the session was started with
-    (runs.remember): a reply from the window keeps them.
+    (runs.remember): a reply from the window keeps them. acct: the Claude account's name for a new session
+    (account.py: one begun stays on its own).
     Returns what was done."""
     task, n, sid, where, lst = session_of(ref, given, kind)
+    conf = account.choose(lst, sid, acct, transcript(sid))
     tidy()      # the done tasks' worktrees whose turn was still running when they were done
-    kept = runs.remember(sid, dir=where, model=model, effort=effort, opener=opener)
+    kept = runs.remember(sid, dir=where, model=model, effort=effort, opener=opener, config=conf)
     runs.forget(sid, "asked")   # work in the session Ask began, where the work goes too (no worktree)
     resumed = bool(transcript(sid))
     if resumed:
@@ -318,19 +321,21 @@ def start(ref, kind="do", text=None, model="", effort="", given="", opener=""):
     else:
         said = first(n, task, text, kind, where, lst)
     runs.launch(sid, n, f"#{n} {task.get('SUMMARY')}"[:NAME_CHARS], where, kind, said,
-                kept.get("model", ""), kept.get("effort", ""), kept.get("opener", ""))
+                kept.get("model", ""), kept.get("effort", ""), kept.get("opener", ""),
+                config=account.env_value(conf) or "")
     return {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,
-            "model": kept.get("model", ""), "effort": kept.get("effort", "")}
+            "model": kept.get("model", ""), "effort": kept.get("effort", ""), "account": account.name_of(conf)}
 
 
-def terminal(ref, kind="do", text=None, model="", effort="", given="", background=False):
+def terminal(ref, kind="do", text=None, model="", effort="", given="", background=False, acct=""):
     """The task's session in a terminal of its own (hypr/scripts/terminal-or-claude), resumed there: what the window
     doesn't do, or tasks_run's terminal. Not while a turn runs inside Tasks: two of them would write one
     conversation. background: without the keyboard, as `nightdrive ask --background` (another session opened it)."""
     task, n, sid, where, lst = session_of(ref, given)
     if runs.running(sid):
         raise ValueError(f"#{n} has a turn running here: Stop it first, or wait for it to end.")
-    kept = runs.remember(sid, dir=where, model=model, effort=effort)
+    conf = account.choose(lst, sid, acct, transcript(sid))
+    kept = runs.remember(sid, dir=where, model=model, effort=effort, config=conf)
     resumed = bool(transcript(sid))
     argv = [str(TERMINAL), "--dir", where, "--name", f"#{n} {task.get('SUMMARY')}"[:NAME_CHARS], "--task", str(n)]
     argv += [x for k in ("model", "effort") if kept.get(k) for x in (f"--{k}", kept[k])]
@@ -340,10 +345,14 @@ def terminal(ref, kind="do", text=None, model="", effort="", given="", backgroun
         argv += ["--resume", sid] + (["--", text] if text else [])
     else:
         argv += ["--session-id", sid, "--", first(n, task, text, kind, where, lst)]
+    # terminal-or-claude takes the account from CLAUDE_CONFIG_DIR, the default without it
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
+    if account.env_value(conf):
+        env["CLAUDE_CONFIG_DIR"] = account.env_value(conf)
     subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     start_new_session=True)
+                     start_new_session=True, env=env)
     return {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,
-            "model": kept.get("model", ""), "effort": kept.get("effort", "")}
+            "model": kept.get("model", ""), "effort": kept.get("effort", ""), "account": account.name_of(conf)}
 
 
 def say(ref, text, address=""):

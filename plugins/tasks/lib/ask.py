@@ -17,6 +17,7 @@ tasks_ask: is it still relevant, what is the next step, how big is it.
     cli.py ask [--json] (--question KEY | --text T) ID...   asks each task; skipped ones say why
 """
 
+import account
 import handoff
 import numbering
 import runs
@@ -71,8 +72,9 @@ def ask_one(ref, key="", text="", who=None):
         raise ValueError(f"#{numbering.number(task)} is working: ask once its turn ends.")
     if sid and handoff.in_terminal(sid):
         raise ValueError(f"#{numbering.number(task)}'s session is open in a terminal: ask there.")
-    task, n, sid, where, _ = work.session_of(ref, kind="ask")
+    task, n, sid, where, lst = work.session_of(ref, kind="ask")
     resumed = bool(work.transcript(sid))
+    conf = account.choose(lst, sid, "", work.transcript(sid))     # the project's default account for a new one
     said = text.strip() if text else text_of(key, n)
     if who:
         handoff.not_own(who, n)
@@ -80,11 +82,11 @@ def ask_one(ref, key="", text="", who=None):
     if not resumed:
         said = work.brief(n, task, said)
     # A new session keeps tasks_run's model and effort, which Do task goes on with when it stays in this folder
-    kept = runs.remember(sid, dir=where, model=handoff.MODEL, effort=handoff.EFFORT, asked=True) if not resumed \
-        else runs.settings(sid)
+    kept = runs.remember(sid, dir=where, model=handoff.MODEL, effort=handoff.EFFORT, asked=True, config=conf) \
+        if not resumed else runs.settings(sid)
     runs.launch(sid, n, f"#{n} {task.get('SUMMARY')}"[:work.NAME_CHARS], where, "ask", said,
                 kept.get("model", ""), kept.get("effort", ""), handoff.opener(who) if who else kept.get("opener", ""),
-                system=SYSTEM.format(n=n))
+                system=SYSTEM.format(n=n), config=account.env_value(conf) or "")
     return {"number": n, "session": sid, "resumed": resumed, "dir": where, "title": task.get("SUMMARY")}
 
 

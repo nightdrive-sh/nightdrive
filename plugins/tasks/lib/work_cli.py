@@ -3,7 +3,8 @@
 conversation, a project's folder, and the test import from the Dashboard.
 
     cli.py show [--json] ID                  the task, its note whole, and the tasks inside it
-    cli.py start [--json] [--plan] ID        Do task (or Create plan): a turn of its session inside Tasks (runs.py)
+    cli.py start [--json] [--plan] [--account NAME] ID   Do task (or Create plan): a turn of its session inside
+                                             Tasks (runs.py), a new one on the Claude account given (account.py)
     cli.py say [--json] [--address A] ID TEXT    to its session: the next turn (kept while one runs), or typed into
                                              the terminal that shows it (A)
     cli.py stop [--json] ID                  ends the turn running
@@ -11,16 +12,17 @@ conversation, a project's folder, and the test import from the Dashboard.
                                              allowed; a question with choices (AskUserQuestion): --answer for each,
                                              in order, or deny --say: your own words in their place, which Claude reads
     cli.py terminal [--json] ID              its session in a terminal of its own
-    cli.py run [--json] [--message TEXT] [--plan] [--effort L] [--model M] [--dir D] [--terminal] ID
+    cli.py run [--json] [--message TEXT] [--plan] [--effort L] [--model M] [--dir D] [--account NAME] [--terminal] ID
                                              Claude's tasks_run (handoff.py): another session starts work on it
     cli.py message [--json] ID TEXT          Claude's tasks_message: to its session, with who wrote it
     cli.py asks ID                           those two's Access key: `first LIST` (the MCP's asks_if)
     cli.py runs [--json] [--sessions]        the sessions run inside Tasks: running, queued, how the last turn ended
                                              (--sessions: as the sessions bar's rows, runs_bar.py)
     cli.py thread [--json] ID                its session's conversation
-    cli.py folder [--json] [--worktree on|off] [--land ask|auto] LIST [PATH]    where a project's sessions run on
-                                             this computer (--clear: none), whether each task's run gets a worktree
-                                             (#3905), and whether a run asks before it lands (#3921)
+    cli.py folder [--json] [--worktree on|off] [--land ask|auto] [--account NAME] LIST [PATH]    where a project's
+                                             sessions run on this computer (--clear: none), whether each task's run
+                                             gets a worktree (#3905), whether a run asks before it lands (#3921), and
+                                             the Claude account its new sessions run on ("": the caller's, #3895)
     cli.py land [--json] [--card|--asks] ID  Claude's tasks_land: the task's branch into its project's checkout
                                              (--card: what the confirmation card shows; --asks: its asks_if)
     cli.py unland [--json] [--card] [--head SHA] ID    Claude's tasks_unland: the task's landings reverted in its
@@ -34,6 +36,7 @@ conversation, a project's folder, and the test import from the Dashboard.
 import json
 from datetime import datetime
 
+import account
 import dashboard_import
 import handoff
 import landing
@@ -67,7 +70,7 @@ def cmd_show(a):
 
 
 def cmd_start(a):
-    out = work.start(a.id, "plan" if a.plan else "do")
+    out = work.start(a.id, "plan" if a.plan else "do", acct=a.account or "")
     return out if a.json else f"#{out['number']}: a turn of " + ("its session" if out["resumed"] else "a new session") + f" in {out['dir']}"
 
 
@@ -96,7 +99,7 @@ def cmd_terminal(a):
 
 
 def cmd_run(a):
-    out = handoff.run(a.id, a.message, a.plan, a.model or "", a.effort or "", a.dir or "", a.terminal)
+    out = handoff.run(a.id, a.message, a.plan, a.model or "", a.effort or "", a.dir or "", a.terminal, a.account or "")
     if a.json:
         return out
     how = "in a terminal" if out["terminal"] else "inside Tasks"
@@ -140,14 +143,17 @@ def cmd_folder(a):
         work.set_worktree(lst, a.worktree == "on")
     if a.land:
         landing.set_mode(lst, a.land)
+    if a.account is not None:
+        account.set_project(lst, a.account)
     out = {"list": lst["name"], "folder": work.folder(lst), "worktree": work.worktree_on(lst),
-           "land": landing.mode(lst)}
+           "land": landing.mode(lst), **account.info(lst)}
     if a.json:
         return out
     if not out["folder"]:
         return f"{lst['name']} has no folder on this computer."
     return out["folder"] + (", a worktree for each task" if out["worktree"] else "") + (
-        ", landing by itself" if out["worktree"] and out["land"] == landing.AUTO else "")
+        ", landing by itself" if out["worktree"] and out["land"] == landing.AUTO else "") + (
+        f", on the {out['account']} account" if out["account"] else "")
 
 
 def cmd_land(a):
@@ -218,6 +224,7 @@ def add_commands(command):
     command("show", cmd_show).add_argument("id")
     c = command("start", cmd_start)
     c.add_argument("--plan", action="store_true")
+    c.add_argument("--account")
     c.add_argument("id")
     c = command("say", cmd_say)
     c.add_argument("--address")
@@ -236,6 +243,7 @@ def add_commands(command):
     c.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"])
     c.add_argument("--model")
     c.add_argument("--dir")
+    c.add_argument("--account")
     c.add_argument("--terminal", action="store_true")
     c.add_argument("id")
     c = command("message", cmd_message)
@@ -248,6 +256,7 @@ def add_commands(command):
     c.add_argument("--clear", action="store_true")
     c.add_argument("--worktree", choices=["on", "off"])
     c.add_argument("--land", choices=[landing.ASK, landing.AUTO])
+    c.add_argument("--account")
     c.add_argument("list")
     c.add_argument("path", nargs="?")
     c = command("land", cmd_land)

@@ -12,7 +12,8 @@ Per session, in Tasks' state folder (runs/):
 - SID.queue    what was written while a turn ran, one JSON string a line: the next turn's prompt
 - SID.ask.json what Claude wants to run and its auto mode would ask about (permit.py), until the window answers
                in SID.answer.json (answer())
-- SID.settings.json  how the session was started (its folder, model, effort, opener; asked: only Ask so far), so a later turn, Continue or a terminal
+- SID.settings.json  how the session was started (its folder, model, effort, opener, config: its Claude account's
+               folder, account.py; asked: only Ask so far), so a later turn, Continue or a terminal
                goes on alike (#3868): Claude Code finds a conversation only from the folder it was started in
 The conversation itself is read from Claude Code's transcript, as before (work.thread).
 """
@@ -90,12 +91,13 @@ def forget(sid, *keys):
                                                        ensure_ascii=False) + "\n")
 
 
-def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener="", project="", system=""):
+def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener="", project="", system="", config=None):
     """A turn of session sid: a new conversation the first time, resumed after. mode: do, plan or ask (ask.py: it
     reads, and what would change something is asked). model and effort
     as claude takes them ("": Claude Code's own); opener, the session that started it, for the sessions bar;
     project: the list whose project manager it is (pm.py), with number 0; system: added to Claude Code's system
-    prompt on every turn (the PM's rules, so they aren't a message in its conversation)"""
+    prompt on every turn (the PM's rules, so they aren't a message in its conversation); config: the Claude account's
+    CLAUDE_CONFIG_DIR (account.env_value: "" for the default), None for the caller's"""
     if running(sid):
         raise ValueError(f"#{number} has a turn running: what you write waits for it, or Stop ends it.")
     RUNS.mkdir(parents=True, exist_ok=True)
@@ -103,6 +105,10 @@ def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener=
     spec = {"sid": sid, "number": number, "name": name, "dir": folder, "mode": mode, "prompt": prompt,
             "model": model, "effort": effort, "opener": opener, "project": project, "system": system,
             "claude": str(CLAUDE), "env": {k: os.environ[k] for k in PASS if k in os.environ}}
+    if config is not None:
+        spec["env"].pop("CLAUDE_CONFIG_DIR", None)
+        if config:
+            spec["env"]["CLAUDE_CONFIG_DIR"] = config
     store.write(f["spec"], json.dumps(spec, ensure_ascii=False, indent=1) + "\n")
     argv = [sys.executable, str(TURN), sid]
     env = {**os.environ, "NIGHTDRIVE_RUNS": str(RUNS)}

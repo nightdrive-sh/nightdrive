@@ -17,7 +17,10 @@ work; **Ask** (`a`) asks Claude a ready question about it: *Still relevant?*, *N
 session or, without one, a new one in the project's folder (no worktree); the answer comes in the thread, and a change
 it proposes (done, split, a note) waits there with Allow and Deny. Do task later begins the work in its worktree,
 told the answer. Claude works inside the window, turn by turn, without a terminal, in the folder you give the project (asked the
-first time; `tasks folder LIST PATH`), and goes on when the window closes. What its auto mode would still ask waits on
+first time; `tasks folder LIST PATH`), and goes on when the window closes. With more than one Claude account, the
+project's ⋯ menu › **Claude account** picks the one its new sessions run on (`tasks folder LIST --account NAME`; synced
+by the Hub, by name), and Do task and Create plan can pick another for a task (`tasks start --account NAME ID`); a
+session stays on the account it began on. What its auto mode would still ask waits on
 the page with Allow and Deny (a question with choices, with its options), and the task shows in Needs you until you
 answer. The field under the conversation writes to the session: written while a turn runs, it waits for the next, or
 comes with Claude's next question; while a question waits, it answers it (several questions: Claude reads it as your
@@ -45,7 +48,7 @@ Hyprland) the worktree's own [sandbox](../../docs/sandbox.md), watched and click
 install tigervnc`; Remmina can't open it; Yes to a new sandbox's key); it goes down with the worktree (`tasks try ID [app:NAME|terminal|sandbox]`, `--list`).
 
 Claude's sessions hand work on the same way: `tasks_run` starts one on a task (a first message, plan mode, effort,
-model, another folder such as a worktree; Opus at medium unless given, kept for the turns after; `terminal` opens it in
+model, another folder such as a worktree, a Claude account; Opus at medium unless given, kept for the turns after; `terminal` opens it in
 a terminal instead), shown beside the session that started it in the sessions bar, and `tasks_message` writes to a
 task's session, a line before it saying who wrote. Access asks the first time per project.
 

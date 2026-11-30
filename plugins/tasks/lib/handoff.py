@@ -127,8 +127,9 @@ def type_in(row, text):
 
 # The tools
 
-def run(ref, message=None, plan=False, model="", effort="", given="", terminal=False):
-    """tasks_run: a turn of the task's session (a new one, or the one it has, resumed), or it in a terminal"""
+def run(ref, message=None, plan=False, model="", effort="", given="", terminal=False, acct=""):
+    """tasks_run: a turn of the task's session (a new one, or the one it has, resumed), or it in a terminal.
+    acct: the Claude account a new session runs on (account.py; one begun stays on its own)"""
     _, _, task = store.find(ref)
     n = numbering.number(task)
     who = caller()
@@ -143,9 +144,9 @@ def run(ref, message=None, plan=False, model="", effort="", given="", terminal=F
     effort = effort or kept.get("effort") or EFFORT
     kind = "plan" if plan else "do"
     if terminal:
-        out = work.terminal(ref, kind, message, model, effort, given, background=True)
+        out = work.terminal(ref, kind, message, model, effort, given, background=True, acct=acct)
     else:
-        out = work.start(ref, kind, message, model, effort, given, opener(who))
+        out = work.start(ref, kind, message, model, effort, given, opener(who), acct)
     return dict(out, terminal=terminal, title=task.get("SUMMARY"))
 
 
