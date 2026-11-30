@@ -3,13 +3,15 @@
 
     cli.py lists [--json]
     cli.py list [--json] [--list NAME] [--view open|today|upcoming|done|all] [--query TEXT] [--since WHEN]
-                [--note-chars N]
-    cli.py add [--json] [--list NAME] [--due WHEN] [--note TEXT] [--priority high|normal|low] [--waiting WHY] TITLE
-    cli.py add --json --stdin       the same as JSON on stdin: {title, list, day, time, note, priority} (the window)
+                [--note-chars N] [--kind bug|feature|idea|none]
+    cli.py add [--json] [--list NAME] [--due WHEN] [--note TEXT] [--priority high|normal|low] [--waiting WHY]
+               [--kind bug|feature|idea] TITLE
+    cli.py add --json --stdin       the same as JSON on stdin: {title, list, day, time, note, priority, kind} (the window)
     cli.py when [--json] [--day DAY] [--time TIME] [WHEN]     how a due reads: {due, label}
     cli.py edit [--json] [--title T] [--due WHEN | --no-due] [--note T] [--note-append T] [--list NAME] [--priority P]
-                [--waiting WHY] ID
-    cli.py edit --json --stdin      the same as JSON: {id, and what changes of title, day, time, list, note, priority}
+                [--waiting WHY] [--kind bug|feature|idea|none] ID
+    cli.py edit --json --stdin      the same as JSON: {id, and what changes of title, day, time, list, note, priority,
+                                    kind}
     cli.py done [--json] ID         cli.py undone [--json] ID       cli.py snooze [--json] [--until WHEN] ID
     cli.py trash [--json] ID        cli.py restore [--json] UNDO
     cli.py seen [--json] [--last TEXT] ID...   its reply read: out of Needs you and To review until the next turn
@@ -30,6 +32,7 @@ A task is named by its UID (or the start of one) or by its number (#42 or 42, nu
 --waiting WHY says why a task waits for the user ("" when it no longer does; set from another task's session, the
 row's waiting_by names that task, whose thread has the question), --note-append adds to the end of the note,
 list --since keeps the tasks done since then and --note-chars cuts the notes (track.py: what sessions track, #3878).
+--kind is the task's type, bug, feature or idea (kind.py, #3898); list --kind keeps that type's ("none": the untyped).
 
 Each change prints, with --json, the task as `list` gives it and `undo`: the id `restore` takes to put back what the
 change changed (Claude's undo, config/mcp/undo.py). Errors go to stderr, written for a reader, with exit status 1.
@@ -43,6 +46,7 @@ from datetime import datetime
 import ask
 import attach
 import ics
+import kind
 import lists
 import look
 import numbering
@@ -88,7 +92,7 @@ def row(lst, task, now, marks=None):
     return {"id": task.get("UID"), "title": task.get("SUMMARY") or "(no title)", "note": task.get("DESCRIPTION"),
             "list": lst["name"], "list_id": lst["id"], "due": ics.as_text(due), "due_label": when.label(due, now),
             "overdue": overdue(due, now) and not done,
-            "priority": priority(task), "done": done, "completed": ics.as_text(task.time("COMPLETED")),
+            "priority": priority(task), "kind": kind.of(task), "done": done, "completed": ics.as_text(task.time("COMPLETED")),
             "created": ics.as_text(task.time("CREATED")), "order": order.key(task),
             "number": numbering.number(task), "parent": work.parent(task), "session": task.get(work.SESSION),
             "last": work.last_line(task) if task.get(work.SESSION) else "", "waiting": track.waiting(task),
@@ -137,6 +141,9 @@ def cmd_list(a):
     rows = [dict(row(l, t, now, marks), files=attach.count(p)) for l, p, t in loaded]
     words = (a.query or "").lower().split()
     rows = [r for r in rows if all(w in (r["title"] + "\n" + r["note"]).lower() for w in words)]
+    if a.kind is not None:
+        want = kind.check(a.kind)
+        rows = [r for r in rows if r["kind"] == want]
     rows = track.done_since(rows, track.since(a.since)) if a.since else view(rows, a.view, now)
     if a.note_chars is not None:
         for r in rows:
@@ -177,6 +184,7 @@ def from_stdin(a):
     a.priority = d.get("priority") or "normal"
     if a.priority not in PRIORITY:
         raise ValueError(f"No priority {a.priority!r}: high, normal or low.")
+    a.kind = d.get("kind") or ""
     return when.at(d.get("day"), d.get("time"))
 
 
@@ -190,6 +198,7 @@ def cmd_add(a):
         task.set_time("DUE", due)
     task.set("DESCRIPTION", a.note or "")
     task.set("PRIORITY", PRIORITY[a.priority])
+    kind.set_kind(task, a.kind)
     if a.parent:
         up_list, _, up = store.find(a.parent)
         work.set_parent(task, up.get("UID"))
@@ -232,6 +241,7 @@ def edit_stdin(a):
     a.list = d.get("list")
     a.priority = d.get("priority")
     a.waiting = d.get("waiting")    # "" when the user says it no longer waits
+    a.kind = d.get("kind")          # "" for none
     if "day" in d or "time" in d:
         a.due_value = when.at(d.get("day"), d.get("time"))
         a.due_set = True
@@ -245,12 +255,14 @@ def cmd_edit(a):
         a.due_set, a.due_value = True, None if a.no_due else when.parse(a.due)
     if a.priority is not None and a.priority not in PRIORITY:
         raise ValueError(f"No priority {a.priority!r}: high, normal or low.")
+    if a.kind is not None:
+        a.kind = kind.check(a.kind)     # before anything is written: a wrong type changes nothing
     if a.note_file:
         a.note = sys.stdin.read() if a.note_file == "-" else open(a.note_file, encoding="utf-8").read()
     if a.title is None and a.note is None and a.list is None and a.priority is None and not a.due_set \
-            and a.parent is None and a.waiting is None and a.note_append is None:
+            and a.parent is None and a.waiting is None and a.note_append is None and a.kind is None:
         raise ValueError("Nothing to change: give --title, --due (or --no-due), --note, --note-append, --list, "
-                         "--priority, --parent or --waiting.")
+                         "--priority, --kind, --parent or --waiting.")
     if a.note is not None and a.note_append is not None:
         raise ValueError("Give the whole note (--note) or what to add to it (--note-append), not both.")
     lst, path, task = store.find(a.id)
@@ -271,6 +283,8 @@ def cmd_edit(a):
         track.set_waiting(task, a.waiting)
     if a.priority is not None:
         task.set("PRIORITY", PRIORITY[a.priority])
+    if a.kind is not None:
+        kind.set_kind(task, a.kind)
     if a.due_set:
         set_due(task, a.due_value)
     # Another list is another folder: the same file name there, the old one gone, both in the snapshot so the undo
@@ -398,6 +412,7 @@ def parser():
     c.add_argument("--query")
     c.add_argument("--since", help="the tasks done since then: YYYY-MM-DD or YYYY-MM-DDTHH:MM, the newest first")
     c.add_argument("--note-chars", type=int, help="each note cut to this many characters")
+    c.add_argument("--kind", help="only this type's: bug, feature, idea, or none for the untyped")
     c = command("add", cmd_add)
     c.add_argument("--list")
     c.add_argument("--due")
@@ -405,6 +420,7 @@ def parser():
     c.add_argument("--priority", choices=tuple(PRIORITY), default="normal")
     c.add_argument("--parent")
     c.add_argument("--waiting", default="")
+    c.add_argument("--kind", default="", help="its type: bug, feature or idea")
     c.add_argument("--stdin", action="store_true")
     c.add_argument("title", nargs="*")
     c = command("when", cmd_when)
@@ -422,6 +438,7 @@ def parser():
     c.add_argument("--note-file")
     c.add_argument("--note-append")
     c.add_argument("--waiting", help="why it waits for the user; empty: it no longer does")
+    c.add_argument("--kind", help="its type: bug, feature or idea; none (or empty) takes it away")
     c.add_argument("--stdin", action="store_true")
     c.add_argument("id", nargs="?", default="")
     command("done", cmd_done).add_argument("id")

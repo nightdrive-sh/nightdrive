@@ -56,11 +56,12 @@ Usage: tasks [command]
   settings       open Tasks' settings (Ask's questions)
   lists          the lists and how many open tasks each has (--json)
   when WHEN      how a due reads ("fri 930": Fri 6 Nov 09:30)
-  list           the open tasks (--json; --list NAME; --view today|upcoming|done|all; --query TEXT)
+  list           the open tasks (--json; --list NAME; --view today|upcoming|done|all; --query TEXT;
+                 --kind bug|feature|idea|none)
   add TITLE      a new task (--list NAME, a new list if there is none; --due WHEN; --note TEXT; --priority high|low;
-                 --parent ID: inside that task)
+                 --kind bug|feature|idea; --parent ID: inside that task)
   edit ID        change a task (--title T; --due WHEN or --no-due; --note TEXT or --note-file FILE; --list NAME,
-                 moves it; --priority P; --parent ID, "" out of any)
+                 moves it; --priority P; --kind K, none takes it away; --parent ID, "" out of any)
   done ID        mark a task done (ID: from list, or the start of one)
   undone ID      back among the open ones (a task done)
   snooze ID      move a task on: an hour, or a day without a time (--until WHEN for another time)

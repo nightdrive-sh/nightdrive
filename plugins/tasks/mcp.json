@@ -3,7 +3,7 @@
     {
       "name": "tasks_list",
       "title": "List tasks",
-      "description": "The user's tasks in Nightdrive Tasks (kept on this computer, a list per folder): each task's id, number (#N: how the user, commits and other sessions name it), title, note, list, due (YYYY-MM-DD, or YYYY-MM-DDTHH:MM local time), due_label, overdue, priority (high, low or empty), done, completed, parent (the id of the task it is inside), waiting (why it waits for the user, empty when it doesn't) and waiting_by (the number of the task whose session asks it, 0 when its own). view: open (default: every task not done, soonest due first, those without a due last; with list, in the list's own order, as the user sees it), today (due today or earlier, overdue included), upcoming (every open task with a due), done (the 50 done most recently), all; since gives every task done since then instead, the newest first (what finished since X). note_chars cuts each note, for a long list: tasks_get gives one task whole. Also gives now (the local time, to work out dates from) and the lists with their open counts. Use the ids with tasks_edit, tasks_done, tasks_undone, tasks_snooze, tasks_move and tasks_trash.",
+      "description": "The user's tasks in Nightdrive Tasks (kept on this computer, a list per folder): each task's id, number (#N: how the user, commits and other sessions name it), title, note, list, due (YYYY-MM-DD, or YYYY-MM-DDTHH:MM local time), due_label, overdue, priority (high, low or empty), kind (its type: bug, feature, idea or empty), done, completed, parent (the id of the task it is inside), waiting (why it waits for the user, empty when it doesn't) and waiting_by (the number of the task whose session asks it, 0 when its own). view: open (default: every task not done, soonest due first, those without a due last; with list, in the list's own order, as the user sees it), today (due today or earlier, overdue included), upcoming (every open task with a due), done (the 50 done most recently), all; since gives every task done since then instead, the newest first (what finished since X). note_chars cuts each note, for a long list: tasks_get gives one task whole. Also gives now (the local time, to work out dates from) and the lists with their open counts. Use the ids with tasks_edit, tasks_done, tasks_undone, tasks_snooze, tasks_move and tasks_trash.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -11,11 +11,12 @@
           "list": {"type": "string", "title": "List", "description": "Only this list's, by its name"},
           "query": {"type": "string", "title": "Search", "description": "Words that must all be in the title or the note"},
           "since": {"type": "string", "title": "Done since", "description": "YYYY-MM-DD or YYYY-MM-DDTHH:MM: the tasks done since then, in place of view"},
-          "note_chars": {"type": "integer", "minimum": 0, "title": "Note length", "description": "Each note cut to this many characters (0: none)"}
+          "note_chars": {"type": "integer", "minimum": 0, "title": "Note length", "description": "Each note cut to this many characters (0: none)"},
+          "kind": {"type": "string", "enum": ["bug", "feature", "idea", "none"], "title": "Type", "description": "Only this type's tasks (none: those without a type)"}
         },
         "additionalProperties": false
       },
-      "command": ["tasks", "list", "--json", ["--view", "{view}"], ["--list", "{list}"], ["--query", "{query}"], ["--since", "{since}"], ["--note-chars", "{note_chars}"]],
+      "command": ["tasks", "list", "--json", ["--view", "{view}"], ["--list", "{list}"], ["--query", "{query}"], ["--since", "{since}"], ["--note-chars", "{note_chars}"], ["--kind", "{kind}"]],
       "mask": ["tasks.title", "tasks.note"],
       "class": "read",
       "area": "tasks"
@@ -23,7 +24,7 @@
     {
       "name": "tasks_get",
       "title": "Read a task",
-      "description": "One task of Nightdrive Tasks whole: what tasks_list gives of it (number, title, the whole note, its checkboxes, list, due, done, waiting, session and its session's last line) its attachments (attachments: {name, path, size, image}, files kept with it), and the tasks inside it (tasks), each the same way, open ones first, and the folder its project's sessions work in. id is a task's number (3878 or #3878) or its id.",
+      "description": "One task of Nightdrive Tasks whole: what tasks_list gives of it (number, title, the whole note, its checkboxes, list, due, kind, done, waiting, session and its session's last line) its attachments (attachments: {name, path, size, image}, files kept with it), and the tasks inside it (tasks), each the same way, open ones first, and the folder its project's sessions work in. id is a task's number (3878 or #3878) or its id.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -40,7 +41,7 @@
     {
       "name": "tasks_add",
       "title": "Add a task",
-      "description": "Adds a task to Nightdrive Tasks. With a due, the user gets a notification at that time (a due date without a time: at 9:00 that day) with Done and Later. list is a list's name; a name that isn't one yet makes a new list (tasks_list gives the lists, so check it before making a near-duplicate); without it, the list Tasks. Returns the task with its id.",
+      "description": "Adds a task to Nightdrive Tasks. With a due, the user gets a notification at that time (a due date without a time: at 9:00 that day) with Done and Later. list is a list's name; a name that isn't one yet makes a new list (tasks_list gives the lists, so check it before making a near-duplicate); without it, the list Tasks. Give kind, its type, whenever you make a task: bug (something broken), feature (something new or changed) or idea (a thought for later, not yet work). Returns the task with its id.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -50,12 +51,13 @@
           "note": {"type": "string", "title": "Note", "description": "More about it, as plain text"},
           "priority": {"type": "string", "enum": ["high", "normal", "low"], "title": "Priority"},
           "parent": {"type": "string", "title": "Inside", "description": "A task this one goes inside (its id or its number, e.g. 3183): a step of a bigger task. It goes in that task's list"},
-          "waiting": {"type": "string", "title": "Waits for", "description": "Why it waits for the user (a decision, a yes, a test), at most 255 characters: it shows in their Needs you"}
+          "waiting": {"type": "string", "title": "Waits for", "description": "Why it waits for the user (a decision, a yes, a test), at most 255 characters: it shows in their Needs you"},
+          "kind": {"type": "string", "enum": ["bug", "feature", "idea"], "title": "Type", "description": "bug: something broken; feature: something new or changed; idea: a thought for later, not yet work"}
         },
         "required": ["title"],
         "additionalProperties": false
       },
-      "command": ["tasks", "add", "--json", ["--due", "{due}"], ["--list", "{list}"], ["--note", "{note}"], ["--priority", "{priority}"], ["--parent", "{parent}"], ["--waiting", "{waiting}"], "--", "{title}"],
+      "command": ["tasks", "add", "--json", ["--due", "{due}"], ["--list", "{list}"], ["--note", "{note}"], ["--priority", "{priority}"], ["--parent", "{parent}"], ["--waiting", "{waiting}"], ["--kind", "{kind}"], "--", "{title}"],
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Added the task {title}",
       "notice_many": "Added {count} tasks",
@@ -134,7 +136,7 @@
     {
       "name": "tasks_edit",
       "title": "Change a task",
-      "description": "Changes a task in Nightdrive Tasks: give only what changes. title; due as [DAY] [TIME] (as tasks_add takes it), or clear_due to take its date away; note replaces the whole note (\"\" empties it), note_append adds to its end without reading it (a decision and its why, a line to a release's list), never both; list moves it to that list (a name that isn't one yet makes a new list); priority; waiting says why it waits for the user (a decision, a yes, a test: it shows in their Needs you), \"\" when it no longer does (done clears it too); set on another task than your session's, it points to yours (waiting_by), where you ask. To give a task a later time as the notification's Later does, tasks_snooze is shorter. id is a task's id from tasks_list, or its number (3878 or #3878). Answers with its id, number and title only: tasks_get reads it whole.",
+      "description": "Changes a task in Nightdrive Tasks: give only what changes. title; due as [DAY] [TIME] (as tasks_add takes it), or clear_due to take its date away; note replaces the whole note (\"\" empties it), note_append adds to its end without reading it (a decision and its why, a line to a release's list), never both; list moves it to that list (a name that isn't one yet makes a new list); priority; kind, its type (bug, feature, idea; none takes it away); waiting says why it waits for the user (a decision, a yes, a test: it shows in their Needs you), \"\" when it no longer does (done clears it too); set on another task than your session's, it points to yours (waiting_by), where you ask. To give a task a later time as the notification's Later does, tasks_snooze is shorter. id is a task's id from tasks_list, or its number (3878 or #3878). Answers with its id, number and title only: tasks_get reads it whole.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -147,12 +149,13 @@
           "waiting": {"type": "string", "title": "Waits for", "description": "Why it waits for the user, at most 255 characters; \"\" when it no longer does"},
           "parent": {"type": "string", "title": "Inside", "description": "Move it inside this task (an id or a number)"},
           "list": {"type": "string", "title": "List", "description": "The list's name to move it to"},
-          "priority": {"type": "string", "enum": ["high", "normal", "low"], "title": "Priority"}
+          "priority": {"type": "string", "enum": ["high", "normal", "low"], "title": "Priority"},
+          "kind": {"type": "string", "enum": ["bug", "feature", "idea", "none"], "title": "Type", "description": "bug, feature or idea; none takes the type away"}
         },
         "required": ["id"],
         "additionalProperties": false
       },
-      "command": ["tasks", "edit", "--json", ["--title", "{title}"], ["--due", "{due}"], ["--no-due", "{clear_due}"], ["--note", "{note}"], ["--note-append", "{note_append}"], ["--list", "{list}"], ["--priority", "{priority}"], ["--parent", "{parent}"], ["--waiting", "{waiting}"], "--", "{id}"],
+      "command": ["tasks", "edit", "--json", ["--title", "{title}"], ["--due", "{due}"], ["--no-due", "{clear_due}"], ["--note", "{note}"], ["--note-append", "{note_append}"], ["--list", "{list}"], ["--priority", "{priority}"], ["--parent", "{parent}"], ["--waiting", "{waiting}"], ["--kind", "{kind}"], "--", "{id}"],
       "mask": ["title", "note"],
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Changed the task {title}",
