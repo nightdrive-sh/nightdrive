@@ -23,6 +23,9 @@ ShellRoot {
         Look { id: c; compact: win.width < 900 }
         readonly property QtObject look: c
         Cli { id: cli }
+        // The open task's conversation is read apart from the rest: a page opened from the sessions bar shouldn't wait
+        // behind a read of every list (~0.4 s) or a change on its way (#3956)
+        Cli { id: threadCli }
         readonly property string helper: cli.helper
         // A task's changes (title, note, due, priority, Later, done, trash) and their ⌘Z, as the old window's (#3874)
         UndoSteps { id: undoSteps; app: win; cli: cli; toast: toast }
@@ -90,7 +93,9 @@ ShellRoot {
         property string openId: ""
         readonly property var openTask: tasks.find(t => t.id === openId) || null
         property var lines: []
-        onOpenIdChanged: { lines = []; taskRuns.trial = []; Qt.callLater(readThread); Qt.callLater(taskRuns.readTrial); Qt.callLater(taskRuns.readAccount) }
+        // A page shows the conversation read before, its own, while it is read again (#3956)
+        ThreadCache { id: threads; app: win }
+        onOpenIdChanged: { lines = threads.get(openId) || []; taskRuns.trial = []; Qt.callLater(readThread); Qt.callLater(taskRuns.readTrial); Qt.callLater(taskRuns.readAccount) }
 
         // A reply read (#3920): its page open, with the window in front, marks it (cli.py seen, seen.py), so it leaves
         // Needs you until the next turn. A reply that comes while the page is open and in front is read too
@@ -127,6 +132,7 @@ ShellRoot {
                 // The window opens on Needs you when something waits there, else Today (Jari, #3885); only the first read
                 if (!opened) {
                     opened = true
+                    Qt.callLater(afterFirstRead)
                     if (sources.length && sources[0].kind === "needs" && sources[0].count > 0) { pickSource(0); return }
                     const todayRow = sources.findIndex(x => x.kind === "today")
                     if (todayRow >= 0) source = todayRow
@@ -148,8 +154,8 @@ ShellRoot {
             const t = openTask
             if (!t || !t.session) return
             // Only something new replaces it: a new model would put a conversation scrolled back at its end again
-            cli.run(["thread", "--json", t.id], d => {
-                if (d) talk.outbox.seen(t.id, d.thread)
+            threadCli.run(["thread", "--json", t.id], d => {
+                if (d) { talk.outbox.seen(t.id, d.thread); threads.keep(t.id, d.thread) }
                 if (d && openTask && openTask.id === t.id && JSON.stringify(d.thread) !== JSON.stringify(lines)) lines = d.thread
             })
         }
@@ -184,6 +190,11 @@ ShellRoot {
         // Opened by a click too: the keys come back from a message field (the PM's, a page's), so x d a act on the
         // task at once; what was written there stays (#3947)
         function open(t) { openId = t.id; keysBack() }
+        // `tasks task N` and `tasks project LIST` on a window just started: its IPC answers before the tasks are read
+        // (~0.4 s), so what it asks waits for the first read instead of finding nothing (#3956)
+        property var waiting: null
+        function whenRead(f) { if (opened) f(); else waiting = f }
+        function afterFirstRead() { const f = waiting; waiting = null; if (f) f() }
         function openNumber(n) {
             const t = tasks.find(x => x.number === n)
             if (t) open(t); else toast.show("No task #" + n + " here.")

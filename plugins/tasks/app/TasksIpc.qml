@@ -26,20 +26,22 @@ Item {
         Quickshell.execDetached(["qs", "ipc", "call", "claude", "tasksPage", root.pageKind || "none", root.pageValue || "-"])
     }
 
+    // A project by its name, also one folded under More (#3908); More itself opens or closes it
+    function pickNow(name) {
+        const l = root.app.lists.find(x => x.name.toLowerCase() === name.toLowerCase())
+        const i = root.app.sources.findIndex(s => s.name.toLowerCase() === name.toLowerCase())
+        if (l) root.app.pinner.show(l.id)
+        else if (i >= 0) root.app.pickSource(i)
+    }
+
     IpcHandler {
         target: "tasks"
         function refresh(): void { root.app.load() }
         function openSettings(): void { root.app.openSettings() }
-        // A task's page by its number, as a click on #N does
-        function open(number: int): void { root.app.openNumber(number) }
+        // A task's page by its number, as a click on #N does; in a window just started, once its tasks are read
+        function open(number: int): void { root.app.whenRead(() => root.app.openNumber(number)) }
         // A row of the sidebar by its name (Needs you, Running, Today, a project, Done)
-        function pick(name: string): void {
-            // A project by its name, also one folded under More (#3908); More itself opens or closes it
-            const l = root.app.lists.find(x => x.name.toLowerCase() === name.toLowerCase())
-            const i = root.app.sources.findIndex(s => s.name.toLowerCase() === name.toLowerCase())
-            if (l) root.app.pinner.show(l.id)
-            else if (i >= 0) root.app.pickSource(i)
-        }
+        function pick(name: string): void { root.app.whenRead(() => root.pickNow(name)) }
         function back(): void { root.app.openId = "" }
         // `tasks new [LIST]`: a new task, in that project (its name or id) when there is one, else the one on show
         function newTask(list: string): void { root.app.jumper.newTask(list) }

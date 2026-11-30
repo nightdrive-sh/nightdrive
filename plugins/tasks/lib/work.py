@@ -19,6 +19,7 @@ of its project (list), and the session started, continued or written to from the
   later sets it aside (X-NIGHTDRIVE-ASKED, still in the thread) and starts the real one where it belongs.
 """
 
+import atexit
 import glob
 import json
 import os
@@ -184,15 +185,61 @@ def asked_before(task):
 
 
 def last_line(task):
-    """The last line of the session's last reply, as the sessions bar shows it; "" without a session"""
+    """The last line of the session's last reply, as the sessions bar shows it; "" without a session. Kept on disk by
+    the transcript's size and time (LAST_LINES): `list` reads every session's, and reading each transcript again was
+    half its time (~0.3 s of 0.6), which the window waits for when it opens (#3956)."""
     path = transcript(task.get(SESSION))
     if not path:
         return ""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return ""
+    cache = _last_lines()
+    hit = cache.get(path)
+    if hit and hit[:2] == [st.st_mtime_ns, st.st_size]:
+        return hit[2]
+    found = ""
     for line in reversed(reader().recent(path, "", 0)):
         if line["role"] == "assistant" and line["kind"] == "text":
             lines = [l.strip() for l in line["text"].splitlines() if l.strip()]
-            return lines[-1] if lines else ""
-    return ""
+            found = lines[-1] if lines else ""
+            break
+    cache[path] = [st.st_mtime_ns, st.st_size, found]
+    if not _last_dirty:
+        _last_dirty.append(True)
+        atexit.register(_save_last_lines)     # once, whichever command read them: row() is used by many
+    return found
+
+
+LAST_LINES = store.STATE / "last-lines.json"    # {transcript: [mtime_ns, size, its last line]}
+LAST_LINES_KEPT = 2000
+_last = None
+_last_dirty = []
+
+
+def _last_lines():
+    global _last
+    if _last is None:
+        try:
+            _last = json.loads(LAST_LINES.read_text())
+        except (OSError, ValueError):
+            _last = {}
+        if not isinstance(_last, dict):
+            _last = {}
+    return _last
+
+
+def _save_last_lines():
+    """Written whole through a temporary, as another command may be reading it; the oldest beyond LAST_LINES_KEPT go"""
+    kept = dict(list(_last.items())[-LAST_LINES_KEPT:])
+    try:
+        LAST_LINES.parent.mkdir(parents=True, exist_ok=True)
+        tmp = LAST_LINES.with_name(f".{LAST_LINES.name}.{os.getpid()}")
+        tmp.write_text(json.dumps(kept))
+        os.replace(tmp, LAST_LINES)
+    except OSError:
+        pass
 
 
 def prompt(kind, n, task, lst=None):

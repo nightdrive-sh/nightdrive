@@ -216,6 +216,26 @@ time.sleep(float(os.environ.get("FAKE_SLEEP", "0")))
         self.assertEqual([t["role"] for t in thread], ["user", "assistant"])
         self.assertEqual(self.tasks("show", "--json", "1")["last"], "✅ Talked")
 
+    def test_last_line_kept_until_the_transcript_changes(self):
+        """#3956: `list` keeps each session's last line on disk by its transcript's size and time, and reads it
+        again once the transcript has grown"""
+        self.tasks("add", "--", "Talk")
+        sid = "0c0c0c0c-1111-2222-3333-444444444444"
+        ics = next((self.home / "tasks").glob("*/*.ics"))
+        ics.write_text(ics.read_text().replace("END:VTODO", f"X-NIGHTDRIVE-SESSION:{sid}\r\nEND:VTODO"))
+        folder = self.home / ".claude/projects/-home-x"
+        folder.mkdir(parents=True)
+        said = lambda text: json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}})
+        path = folder / f"{sid}.jsonl"
+        path.write_text(said("First.") + "\n")
+        last = lambda: self.tasks("list", "--json", "--view", "all")["tasks"][0]["last"]
+        self.assertEqual(last(), "First.")
+        kept = json.loads((self.home / "state/nightdrive/tasks/last-lines.json").read_text())
+        self.assertEqual(kept[str(path)][2], "First.")
+        with path.open("a") as f:
+            f.write(said("Then this.") + "\n")
+        self.assertEqual(last(), "Then this.")
+
     def test_thread_whole_after_a_restart(self):
         """#3917: the whole conversation, though a turn's long requests and many steps come after its start, from a
         worktree run's own projects folder, with a question and its answer as said"""

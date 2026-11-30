@@ -113,8 +113,9 @@ def view(rows, name, now):
     return sorted(rows, key=by_due)
 
 
-def lists_json():
-    every = store.load()
+def lists_json(every=None):
+    """every: store.load() when the caller has read every list already (cmd_list, #3956)"""
+    every = store.load() if every is None else every
     return [{"id": l["id"], "name": l["name"], **look.of(l), "pinned": pin.of(l),
              "open": sum(1 for x, _, t in every if x["id"] == l["id"] and not is_done(t))} for l in store.lists()]
 
@@ -130,7 +131,8 @@ def cmd_list(a):
     now = datetime.now().replace(second=0, microsecond=0)
     lst = store.find_list(a.list) if a.list else None
     marks = seen.every()
-    rows = [row(l, t, now, marks) for l, _, t in store.load(lst)]
+    loaded = store.load(lst)
+    rows = [row(l, t, now, marks) for l, _, t in loaded]
     words = (a.query or "").lower().split()
     rows = [r for r in rows if all(w in (r["title"] + "\n" + r["note"]).lower() for w in words)]
     rows = track.done_since(rows, track.since(a.since)) if a.since else view(rows, a.view, now)
@@ -142,7 +144,7 @@ def cmd_list(a):
         rows.sort(key=lambda r: (r["done"],) + by_due(r))
     if a.json:
         return {"now": now.strftime("%Y-%m-%dT%H:%M"), "view": a.view, "list": lst["name"] if lst else None,
-                "lists": lists_json(), "count": len(rows), "tasks": rows}
+                "lists": lists_json(None if lst else loaded), "count": len(rows), "tasks": rows}
     return "\n".join(text_row(r) for r in rows) or "No tasks."
 
 

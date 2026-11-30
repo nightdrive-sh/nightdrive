@@ -109,13 +109,14 @@ USAGE
 }
 
 case ${1:-open} in
-  task)       [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }; open_ready; ipc open "${2#\#}" ;;
+  # The page first, then the window forward (open_ipc): the sessions bar's click shows it drawn (#3956)
+  task)       [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }; open_ipc open "${2#\#}" ;;
   new)        open_ready; ipc newTask "${2:-}" ;;
-  project)    [[ -n ${2:-} ]] || { usage >&2; exit 2; }; open_ready; ipc pick "$2" ;;
+  project)    [[ -n ${2:-} ]] || { usage >&2; exit 2; }; open_ipc pick "$2" ;;
   # A notification's Do task (task.added's, #3889): it has no place to say why a start failed or to ask for the
   # list's folder, so the task's page opens instead, where Do task does both
   do)         [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }
-              change start "${2#\#}" >/dev/null 2>&1 || { open_ready; ipc open "${2#\#}"; } ;;
+              change start "${2#\#}" >/dev/null 2>&1 || { open_ipc open "${2#\#}"; } ;;
   search)     open_ready; shift; ipc search "$*" ;;
   lists|list|when|show|thread|runs|asks|try|attachments) cli "$@" ;;
   add|edit|done|undone|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|list-pin|start|say|run|message|ask|stop|permit|terminal|folder|import-dashboard|pm|land|worktrees|attach|detach) change "$@" ;;
