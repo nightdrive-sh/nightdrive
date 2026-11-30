@@ -1,0 +1,81 @@
+import QtQuick
+import Quickshell
+import qs.kit
+
+// A task's runs, started from the window (shell.qml: work): Create plan and Do task (or Stop, or the terminal that
+// shows the session), the session in a terminal of its own, and Try, what the task's worktree has to try (#3913).
+// Split from shell.qml (#3932); the conversation itself (send, permit) stays there.
+Item {
+    id: root
+    required property QtObject c
+    required property var app           // shell.qml: openTask, states, open, load, started, pollRuns, askFolder
+    required property var cli
+    required property var toast
+    required property var page          // TaskPage: Try's menu opens under its button
+    property bool starting: false
+    property var trial: []
+
+    // Create plan and Do task: a turn of the task's session inside Tasks (work.start, runs.py), no terminal. While
+    // a turn runs the same button stops it; a terminal that shows the session is brought forward. A project
+    // without a folder asks for one first. A task given (⇧⏎ in the list) starts without opening its page; one just
+    // added (New task's ⇧⏎, #3922) whose project has no folder opens, the question over it saying why it waits.
+    function start(kind, task, added) {
+        const t = task || app.openTask
+        if (!t) return
+        const st = app.states[t.id] || {}
+        if (kind === "do" && st.running) {
+            cli.run(["stop", "--json", t.id], (d, err) => d ? app.pollRuns() : toast.show(err, { danger: true }))
+            return
+        }
+        if (kind === "do" && st.address) {
+            Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.focus({window="address:${st.address}"})`])
+            return
+        }
+        starting = true
+        cli.run(["start", "--json"].concat(kind === "plan" ? ["--plan"] : []).concat([t.id]), (d, err) => {
+            starting = false
+            if (d) { toast.show((kind === "plan" ? "Planning #" : d.resumed ? "Going on with #" : "Working on #") + d.number); app.started(); return }
+            if (/no folder/.test(err) && added) {
+                app.open(t)
+                app.askFolder(t.list_id, t.list, () => start(kind, t), "#" + t.number + " is added. Claude can start on it once "
+                              + t.list + " has a folder on this computer to work in, e.g. ~/dotfiles. Each computer has its own; it isn't synced.")
+            }
+            else if (/no folder/.test(err)) app.askFolder(t.list_id, t.list, () => start(kind, t))
+            else toast.show(err, { danger: true })
+        })
+    }
+    // The task's session in a terminal of its own (resumed there), for what the window doesn't do
+    function terminal(t) {
+        if (!t) return
+        if (!t.session) { toast.show("#" + (t.number || "") + " has no session yet: Do task or Create plan starts one."); return }
+        cli.run(["terminal", "--json", t.id], (d, err) => d ? toast.show("#" + d.number + " in a terminal") : toast.show(err, { danger: true }))
+    }
+
+    // Try (#3913): what the open task's worktree has to try, read on opening it and when a turn ends
+    function readTrial() {
+        const t = app.openTask
+        if (!t) return
+        cli.run(["try", "--list", "--json", t.id], d => { if (app.openTask && app.openTask.id === t.id) trial = d ? d.targets : [] })
+    }
+    function tryIt() {
+        const t = app.openTask
+        if (!t) return
+        if (!trial.length) { toast.show("#" + t.number + " has nothing to try: its worktree changes nothing yet."); return }
+        if (trial.length === 1 && trial[0].ready) { tryTarget(trial[0].id); return }
+        tryMenu.open(page.tryAnchor, trial.map(x => ({ text: x.label + (x.ready ? "" : " (later)"), act: x.id })))
+    }
+    function tryTarget(id) {
+        const t = app.openTask
+        cli.run(["try", "--json", t.id, id], (d, err) => {
+            if (!d) { toast.show(err, { danger: true }); return }
+            toast.show(d.opened ? d.label + " from #" + d.number + "'s worktree" : d.label + " of #" + d.number + " is open already")
+        })
+    }
+
+    AppMenu {
+        id: tryMenu
+        c: root.c
+        title: "Try"
+        onPicked: item => root.tryTarget(item.act)
+    }
+}

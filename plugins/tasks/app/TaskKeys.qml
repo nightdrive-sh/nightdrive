@@ -29,8 +29,8 @@ QtObject {
             else if (k === Qt.Key_F) a.openSearch("")
             else if (k === Qt.Key_R) a.load()
             else if (k === Qt.Key_B) a.sidebarChoice = !a.sidebarShown
-            else if (k === Qt.Key_K) a.jump()
-            else if (k === Qt.Key_N) a.newTask("")     // as n, the desktop's ⌘N (#3897)
+            else if (k === Qt.Key_K) a.jumper.jump()
+            else if (k === Qt.Key_N) a.jumper.newTask("")     // as n, the desktop's ⌘N (#3897)
             else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) { if (a.pane === "side" && !a.openTask) a.listOps.remove(a.view); else a.edits.trash(task) }
             else return false
             return true
@@ -39,13 +39,13 @@ QtObject {
         // A task's page: its buttons' keys, and back to the list
         if (a.openTask) {
             if (k === Qt.Key_Escape || k === Qt.Key_Left || k === Qt.Key_Backspace || t === "h") a.openId = ""
-            else if (enter) a.start("do")              // the strong button: Do task, Continue, Go to session or Stop
-            else if (t === "p") a.start("plan")
+            else if (enter) a.work.start("do")              // the strong button: Do task, Continue, Go to session or Stop
+            else if (t === "p") a.work.start("plan")
             else if (t === "x") { a.edits.toggleDone(task); if (!task.done) a.openId = "" }    // as the Done button
             else if (t === "m" || t === "i") a.focusMessage()
-            else if (t === "t") a.tryIt()               // Try: its worktree's change beside the live one (#3913)
+            else if (t === "t") a.work.tryIt()               // Try: its worktree's change beside the live one (#3913)
             else if (t === "a") a.askAbout(task)       // Ask: a ready question to Claude (#3918)
-            else if (t === "n") a.newTask("")          // New task, in this task's project (#3897)
+            else if (t === "n") a.jumper.newTask("")          // New task, in this task's project (#3897)
             else if (t === "N") a.edits.add(task.id, "", "")   // ⇧N: a task inside this one, as its "Add a task inside" (Jari, #3897)
             // 1–9 as in the list (#3902): the page closes and that view opens (pickSource). Typed in the message or the
             // note, a digit stays text: those fields have the keys then, and this isn't asked
@@ -87,14 +87,14 @@ QtObject {
         // One that is working is left alone, so the key can't stop it from the list.
         else if (enter && shift) {
             if (task && (a.states[task.id] || {}).running) toast.show("#" + task.number + " is already working")
-            else if (task) a.start("do", task)
+            else if (task) a.work.start("do", task)
         }
         else if (enter || k === Qt.Key_Right || t === "l" || t === "o") { if (task) a.open(task) }
         else if (k === Qt.Key_Left || t === "h") { if (a.sidebarShown) a.pane = "side" }     // a step out, as → l go in
         // n a new task, a asks Claude about the picked one (Jari, #3918); a with no row shown yet picks the first
-        else if (t === "n") a.newTask("")
+        else if (t === "n") a.jumper.newTask("")
         else if (t === "a") { if (!task && a.shown.length) a.moveTo(a.current); a.askAbout(a.picked()) }
-        else if (t === "p") { if (task) { a.open(task); a.start("plan") } }
+        else if (t === "p") { if (task) { a.open(task); a.work.start("plan") } }
         // A project's manager (PmPane, #3886): m i write to it, ⇧M shows or hides it
         else if (t === "m" || t === "i") a.focusPm()
         else if (t === "M") { if (a.view.kind === "list") a.togglePm() }
@@ -118,7 +118,7 @@ QtObject {
         else if (t === "y") a.edits.copyNote(task)
         else if (t === "r" || k === Qt.Key_F2) a.edits.rename(task)
         else if (t === "d" || k === Qt.Key_Delete) a.edits.trash(task)
-        else if (t === "T") a.terminal(task)
+        else if (t === "T") a.work.terminal(task)
         else if (t === "e") a.editNote(task)
         else if (t === "w") a.editDue(task)
         else if (t === "W") a.editDueAll(task)

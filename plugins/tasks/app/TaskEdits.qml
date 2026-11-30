@@ -51,7 +51,7 @@ QtObject {
         const run = (title, then) =>
             cli.run(["add", "--json"].concat(parentId ? ["--parent", parentId] : listId ? ["--list", listId] : [])
                     .concat(["--", title]), (d, err) => { if (done(d, err, r => "Added #" + r.number) && then) then(d) })
-        askNew.open(where, title => run(title), title => run(title, t => app.start("do", t, true)))
+        askNew.open(where, title => run(title), title => run(title, t => app.work.start("do", t, true)))
     }
 
     function copyNumber(t) {

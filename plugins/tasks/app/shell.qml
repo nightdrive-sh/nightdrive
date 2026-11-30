@@ -31,24 +31,9 @@ ShellRoot {
         readonly property var undos: undoSteps
         readonly property var mover: reorder
         readonly property var listOps: listEdits
-
-        IpcHandler {
-            target: "tasks"
-            function refresh(): void { win.load() }
-            function openSettings(): void {}
-            // A task's page by its number, as a click on #N does
-            function open(number: int): void { win.openNumber(number) }
-            // A row of the sidebar by its name (Needs you, Running, Today, a project, Done)
-            function pick(name: string): void {
-                const i = win.sources.findIndex(s => s.name.toLowerCase() === name.toLowerCase())
-                if (i >= 0) win.pickSource(i)
-            }
-            function back(): void { win.openId = "" }
-            // `tasks new [LIST]`: a new task, in that project (its name or id) when there is one, else the one on show
-            function newTask(list: string): void { win.newTask(list) }
-            // `tasks search WORDS`: the search with these words, as / and typing them would
-            function search(words: string): void { win.openSearch(words) }
-        }
+        readonly property var work: taskRuns
+        readonly property var jumper: jumpMenu
+        TasksIpc { app: win }
 
         // This checkout's own, not ~/.config's: a worktree of a branch runs beside the live desktop
         readonly property string sessionsScript: Quickshell.shellDir + "/../../../config/topbar/scripts/claude-sessions"
@@ -79,9 +64,6 @@ ShellRoot {
         function arrange(rows, index) { arranged = rows; current = index; keys = true }
         property int current: 0
         property bool keys: false           // the keys have moved in the list: its picked row shows
-        property string folder: ""
-        property bool worktree: false       // its tasks run in worktrees of their own (#3905)
-        property bool landsItself: false    // its runs land without asking, once the tests pass (#3921)
 
         // The sidebar gives way in a narrow window (as the old Tasks window's); ⌘B shows or hides it over that
         readonly property int sidebarMin: 640
@@ -99,8 +81,7 @@ ShellRoot {
         property string openId: ""
         readonly property var openTask: tasks.find(t => t.id === openId) || null
         property var lines: []
-        property bool starting: false
-        onOpenIdChanged: { lines = []; trial = []; Qt.callLater(readThread); Qt.callLater(readTrial) }
+        onOpenIdChanged: { lines = []; taskRuns.trial = []; Qt.callLater(readThread); Qt.callLater(taskRuns.readTrial) }
 
         // A reply read (#3920): its page open, with the window in front, marks it (cli.py seen, seen.py), so it leaves
         // Needs you until the next turn. A reply that comes while the page is open and in front is read too
@@ -144,12 +125,6 @@ ShellRoot {
         // A list made, renamed or brought back (ListEdits, UndoSteps) is picked once the window has read again
         property string keptList: ""
         function keepList(id) { keptList = id }
-        function readFolder() {
-            if (view.kind !== "list") { folder = ""; worktree = false; landsItself = false; return }
-            cli.run(["folder", "--json", view.id], d => {
-                folder = d ? d.folder : ""; worktree = !!(d && d.worktree); landsItself = !!(d && d.land === "auto")
-            })
-        }
         function readThread() {
             const t = openTask
             if (!t || !t.session) return
@@ -159,28 +134,7 @@ ShellRoot {
                 if (d && openTask && openTask.id === t.id && JSON.stringify(d.thread) !== JSON.stringify(lines)) lines = d.thread
             })
         }
-        // Try (#3913): what the open task's worktree has to try, read on opening it and when a turn ends
-        property var trial: []
-        function readTrial() {
-            const t = openTask
-            if (!t) return
-            cli.run(["try", "--list", "--json", t.id], d => { if (openTask && openTask.id === t.id) trial = d ? d.targets : [] })
-        }
-        function tryIt() {
-            const t = openTask
-            if (!t) return
-            if (!trial.length) { toast.show("#" + t.number + " has nothing to try: its worktree changes nothing yet."); return }
-            if (trial.length === 1 && trial[0].ready) { tryTarget(trial[0].id); return }
-            tryMenu.open(taskPage.tryAnchor, trial.map(x => ({ text: x.label + (x.ready ? "" : " (later)"), act: x.id })))
-        }
-        function tryTarget(id) {
-            const t = openTask
-            cli.run(["try", "--json", t.id, id], (d, err) => {
-                if (!d) { toast.show(err, { danger: true }); return }
-                toast.show(d.opened ? d.label + " from #" + d.number + "'s worktree" : d.label + " of #" + d.number + " is open already")
-            })
-        }
-        function pickSource(i) { endSearch(); source = i; current = 0; openId = ""; readFolder() }
+        function pickSource(i) { endSearch(); source = i; current = 0; openId = ""; projectMenu.readFolder() }
 
         // The search (/, ⌘F, `tasks search`): the field takes the keys; words given are searched at once
         function openSearch(words) {
@@ -200,44 +154,7 @@ ShellRoot {
             if (t) open(t); else toast.show("No task #" + n + " here.")
         }
 
-        // Create plan and Do task: a turn of the task's session inside Tasks (work.start, runs.py), no terminal. While
-        // a turn runs the same button stops it; a terminal that shows the session is brought forward. A project
-        // without a folder asks for one first. A task given (⇧⏎ in the list) starts without opening its page; one just
-        // added (New task's ⇧⏎, #3922) whose project has no folder opens, the question over it saying why it waits.
-        function start(kind, task, added) {
-            const t = task || openTask
-            if (!t) return
-            const st = states[t.id] || {}
-            if (kind === "do" && st.running) {
-                cli.run(["stop", "--json", t.id], (d, err) => d ? readRuns.running = true : toast.show(err, { danger: true }))
-                return
-            }
-            if (kind === "do" && st.address) {
-                Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.focus({window="address:${st.address}"})`])
-                return
-            }
-            starting = true
-            cli.run(["start", "--json"].concat(kind === "plan" ? ["--plan"] : []).concat([t.id]), (d, err) => {
-                starting = false
-                if (d) { toast.show((kind === "plan" ? "Planning #" : d.resumed ? "Going on with #" : "Working on #") + d.number); load(); readRuns.running = true; return }
-                if (/no folder/.test(err) && added) {
-                    open(t)
-                    askFolder(t.list_id, t.list, () => start(kind, t), "#" + t.number + " is added. Claude can start on it once "
-                              + t.list + " has a folder on this computer to work in, e.g. ~/dotfiles. Each computer has its own; it isn't synced.")
-                }
-                else if (/no folder/.test(err)) askFolder(t.list_id, t.list, () => start(kind, t))
-                else toast.show(err, { danger: true })
-            })
-        }
-        function askFolder(listId, name, then, why) {
-            ask.open("Where does Claude work on " + name + "?",
-                     why || "A folder on this computer, e.g. ~/dotfiles. Each computer has its own; it isn't synced.",
-                     folder, path => cli.run(["folder", "--json", listId, path], (d, err) => {
-                         if (!d) { toast.show(err, { danger: true }); return }
-                         readFolder()
-                         if (then) then()
-                     }))
-        }
+        function askFolder(listId, name, then, why) { projectMenu.askFolder(listId, name, then, why) }
         // The keys' work (TaskKeys.qml): the picked row, moving in the list and the sidebar, and what changes a task
         property string pane: "list"            // where the keys are: the list or the sidebar (Tab)
         function picked() { return keys ? shown[current] || null : null }
@@ -256,25 +173,6 @@ ShellRoot {
             if (pane === "list" && shown.length) keys = true
         }
         function sideMove(n) { pickSource(Math.max(0, Math.min(sources.length - 1, source + n))) }
-        // A new task in the project named (`tasks new LIST`), else the open task's (on its page, whatever the view:
-        // Jari, #3897), else the one on show, else the list a task goes in when none is named (cli.py: Tasks).
-        // On a page it goes beside the task, not inside it: "Add a task inside" under its note does that
-        function newTask(name) {
-            const n = (name || "").toLowerCase()
-            const l = n ? lists.find(x => x.id.toLowerCase() === n || x.name.toLowerCase() === n) : null
-            const here = openTask ? { id: openTask.list_id, name: openTask.list } : view.kind === "list" ? view : null
-            if (n && !l) toast.show("No project called " + name + ": the new task goes in " + (here ? here.name : "Tasks"))
-            if (l) taskEdits.add("", l.id, l.name)
-            else if (here) taskEdits.add("", here.id, here.name)
-            else if (n) taskEdits.add("", "", "")       // a name that isn't a project: in Tasks, as the toast says
-            else pickProject()
-        }
-        // The task's session in a terminal of its own (resumed there), for what the window doesn't do
-        function terminal(t) {
-            if (!t) return
-            if (!t.session) { toast.show("#" + (t.number || "") + " has no session yet: Do task or Create plan starts one."); return }
-            cli.run(["terminal", "--json", t.id], (d, err) => d ? toast.show("#" + d.number + " in a terminal") : toast.show(err, { danger: true }))
-        }
         function focusMessage() { taskPage.focusMessage() }
         // e: the note as Markdown on the task's page (opened first from the list); w: DuePanel
         function editNote(t) {
@@ -295,58 +193,9 @@ ShellRoot {
             const anchor = openTask ? taskPage.askItem : taskList.listView.itemAtIndex(current)
             askMenu.open(anchor || taskPage, t)
         }
-        function started() { load(); readRuns.running = true }     // a turn begun: its state read soon
-        // ⌘K: a jump to another project (Jari, #3881), the kit's menu in the window's middle: typing narrows it, ⏎ goes.
-        // The projects first, as that is what one jumps between, then the views
-        // n outside a project (Today, Upcoming…): its project asked first, in ⌘K's menu with the projects alone, then its
-        // title (Jari, #3881)
-        property bool jumpForNew: false
-        function pickProject() {
-            jumpForNew = true
-            jumpMenu.open(null, sources.map((s, i) => ({ text: s.name, detail: s.count ? String(s.count) : "", index: i,
-                                                         section: "New task in", list: s.kind === "list" })).filter(r => r.list))
-        }
-        function jump() {
-            jumpForNew = false
-            const rows = sources.map((s, i) => ({ text: s.name, detail: s.count ? String(s.count) : "", index: i,
-                                                 section: s.kind === "list" ? "Projects" : "Views", list: s.kind === "list" }))
-            jumpMenu.open(null, rows.filter(r => r.list).concat(rows.filter(r => !r.list)))
-        }
+        function started() { load(); pollRuns() }     // a turn begun: its state read soon
+        function pollRuns() { readRuns.running = true }
         function keysBack() { keyRoot.forceActiveFocus() }
-        // A project's menu: the ⋯ by its name, or a right click on it in the sidebar
-        function projectMenu(anchor, list) {
-            menuList = list
-            // Whether its tasks get worktrees is this computer's, read now: the menu says which way it switches it
-            cli.run(["folder", "--json", list.id], d => {
-                const on = !!(d && d.worktree)
-                const items = [{ text: "Rename…", act: "rename" },
-                               { text: "Icon and colour…", act: "look" },
-                               { text: "Set folder for Claude…", act: "folder" }]
-                if (d && d.folder)
-                    items.push({ text: on ? "Work in the folder itself" : "A worktree for each task", act: on ? "worktree-off" : "worktree-on" })
-                // Land: ask (one question in the run's thread) or auto (lands once its tests pass), #3921
-                if (on)
-                    items.push(d.land === "auto" ? { text: "Ask before landing", act: "land-ask" }
-                                                 : { text: "Land without asking", act: "land-auto" })
-                items.push({ text: "Delete…", act: "delete" })
-                projectMenuBox.open(anchor, items)
-            })
-        }
-        function setWorktree(l, on) {
-            cli.run(["folder", "--json", "--worktree", on ? "on" : "off", l.id], (d, err) => {
-                if (err) { toast.show(err, { danger: true }); return }
-                toast.show(on ? l.name + "'s tasks run in worktrees of their own" : l.name + "'s tasks run in its folder")
-                readFolder()
-            })
-        }
-        function setLand(l, auto) {
-            cli.run(["folder", "--json", "--land", auto ? "auto" : "ask", l.id], (d, err) => {
-                if (err) { toast.show(err, { danger: true }); return }
-                toast.show(auto ? l.name + "'s runs land by themselves once their tests pass" : l.name + "'s runs ask before they land")
-                readFolder()
-            })
-        }
-        property var menuList: null
         TaskKeys { id: taskKeys; app: win; toast: toast }
         // What is written on the open task's page and the question card's answers, shown in its thread at once (#3926)
         TaskTalk {
@@ -356,7 +205,7 @@ ShellRoot {
             onAnswered: readRuns.running = true
         }
 
-        Component.onCompleted: { load(); readFolder(); readSessions.running = true }
+        Component.onCompleted: { load(); projectMenu.readFolder(); readSessions.running = true }
         // A sync, Claude's tools or `tasks` in a terminal change the files: lib/watch.py says when (as the old window)
         Process {
             running: true
@@ -385,7 +234,7 @@ ShellRoot {
                     try { r = JSON.parse(text) } catch (e) { return }
                     const ended = Object.keys(r).some(k => (win.runs[k] || {}).at !== r[k].at || (win.runs[k] || {}).running !== r[k].running)
                     win.runs = r
-                    if (ended) { win.load(); win.readThread(); win.readTrial() }
+                    if (ended) { win.load(); win.readThread(); taskRuns.readTrial() }
                 }
             }
         }
@@ -402,7 +251,7 @@ ShellRoot {
             focus: true
             Keys.onPressed: e => {
                 if (ask.visible || askNew.visible || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown || jumpMenu.shown || taskPage.editing
-                    || listEdits.busy || projectMenuBox.shown || projectLook.visible
+                    || listEdits.busy || projectMenu.shown || projectLook.visible
                     || taskList.searchBar.typing) return
                 c.moved(e)                      // Tab and the arrows show the keys' frame (AppPointer)
                 sheet.pressed(e)
@@ -423,7 +272,7 @@ ShellRoot {
                 active: win.pane === "side"
                 onPicked: i => win.pickSource(i)
                 onNewList: listEdits.create()
-                onMenu: (i, anchor) => win.projectMenu(anchor, win.sources[i])
+                onMenu: (i, anchor) => projectMenu.open(anchor, win.sources[i])
             }
 
             TaskList {
@@ -440,9 +289,9 @@ ShellRoot {
                 every: win.tasks
                 states: win.states
                 looks: win.looks
-                folder: win.folder
-                worktree: win.worktree
-                landsItself: win.landsItself
+                folder: projectMenu.folder
+                worktree: projectMenu.worktree
+                landsItself: projectMenu.landsItself
                 current: win.keys ? win.current : -1
                 active: win.pane === "list"
                 onOpened: t => win.open(t)
@@ -450,9 +299,9 @@ ShellRoot {
                 mover: reorder
                 dragOut: taskDrag
                 query: win.query
-                onNewTask: win.newTask("")
+                onNewTask: jumpMenu.newTask("")
                 onSetFolder: win.askFolder(win.view.id, win.view.name, null)
-                onProjectMenu: anchor => win.projectMenu(anchor, win.view)
+                onProjectMenu: anchor => projectMenu.open(anchor, win.view)
                 onSearchEdited: text => { win.query = text; win.current = 0 }
                 onSearchToList: win.searchToList()
                 onSearchClosed: win.closeSearch()
@@ -488,14 +337,14 @@ ShellRoot {
                 lines: talk.outbox.merged(win.openId, win.lines)
                 backTo: win.view.name || ""
                 look: win.openTask ? win.looks[win.openTask.list_id] || ({}) : ({})
-                starting: win.starting
+                starting: taskRuns.starting
                 onBack: win.openId = ""
                 onCopyNumber: taskEdits.copyNumber(win.openTask)
-                onPlan: win.start("plan")
-                onWork: win.start("do")
-                onTerminal: win.terminal(win.openTask)
-                trial: win.trial
-                onTryIt: win.tryIt()
+                onPlan: taskRuns.start("plan")
+                onWork: taskRuns.start("do")
+                onTerminal: taskRuns.terminal(win.openTask)
+                trial: taskRuns.trial
+                onTryIt: taskRuns.tryIt()
                 onAsk: win.askAbout(win.openTask)
                 onPermit: (allow, chosen) => talk.permit(allow, chosen)
                 // Done goes back to the list, the task finished with (Jari, #3885); Open again stays on the page
@@ -522,17 +371,7 @@ ShellRoot {
             DuePanel { id: duePanel; c: win.look; app: win; edits: taskEdits; onVisibleChanged: if (!visible) win.keysBack() }
             // The due and the priority from their own places on a task's page (#3881)
             DuePopup { id: duePopup; c: win.look; edits: taskEdits; onClosed: win.keysBack() }
-            AppMenu {
-                id: jumpMenu
-                c: win.look
-                placeholder: win.jumpForNew ? "Project for the new task" : "Go to a project"
-                menuWidth: 360
-                onPicked: item => {
-                    const s = win.sources[item.index]
-                    if (win.jumpForNew) taskEdits.add("", s.id, s.name); else win.pickSource(item.index)
-                }
-                onClosed: win.keysBack()
-            }
+            JumpMenu { id: jumpMenu; c: win.look; app: win; edits: taskEdits; toast: toast; onClosed: win.keysBack() }
             DueMenu { id: dueMenu; c: win.look; edits: taskEdits; popup: duePopup; today: win.today; onClosed: win.keysBack() }
             AskMenu { id: askMenu; c: win.look; app: win; cli: cli; toast: toast; onClosed: win.keysBack() }
             AppMenu {
@@ -549,25 +388,10 @@ ShellRoot {
                 behind: null
             }
             ProjectLook { id: projectLook; c: win.look; app: win; cli: cli; toast: toast; undos: undoSteps }
-            AppMenu {
-                id: tryMenu
-                c: win.look
-                title: "Try"
-                onPicked: item => win.tryTarget(item.act)
-            }
-            AppMenu {
-                id: projectMenuBox
-                c: win.look
-                title: win.menuList ? win.menuList.name : ""
-                onPicked: item => {
-                    const l = win.menuList
-                    if (item.act === "rename") listEdits.rename(l)
-                    else if (item.act === "look") projectLook.open(l)
-                    else if (item.act === "delete") listEdits.remove(l)
-                    else if (item.act === "folder") win.askFolder(l.id, l.name, null)
-                    else if (item.act === "worktree-on" || item.act === "worktree-off") win.setWorktree(l, item.act === "worktree-on")
-                    else if (item.act === "land-auto" || item.act === "land-ask") win.setLand(l, item.act === "land-auto")
-                }
+            TaskRuns { id: taskRuns; c: win.look; app: win; cli: cli; toast: toast; page: taskPage }
+            ProjectMenu {
+                id: projectMenu
+                c: win.look; app: win; cli: cli; toast: toast; ask: ask; listEdits: listEdits; projectLook: projectLook
             }
             KeySheet { id: sheet; c: win.look; groups: taskKeys.groups }
             // The keys come back to the window once a question closes
