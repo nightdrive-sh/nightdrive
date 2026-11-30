@@ -40,6 +40,7 @@ from datetime import datetime
 import account
 import connectors
 import handoff
+import mcp_servers
 import pending
 import pm_brief
 import runs
@@ -146,7 +147,7 @@ def report_line(lst):
 
 def prompt(lst):
     quoted = lst["name"] if lst["name"].isalnum() else json.dumps(lst["name"], ensure_ascii=False)
-    return PROMPT.format(name=lst["name"], quoted=quoted)
+    return PROMPT.format(name=lst["name"], quoted=quoted) + mcp_servers.note(lst)
 
 
 def lines(sid):
@@ -215,7 +216,8 @@ def start(ref, text=None, opener="", acct=""):
     system = prompt(lst) + ("\n\n" + kept["brief"] if kept.get("brief") else "")
     runs.launch(sid, 0, name(lst), where, "do", said, kept.get("model", ""), kept.get("effort", ""),
                 kept.get("opener", ""), project=lst["id"], system=system, config=account.env_value(conf) or "",
-                env=dict(connectors.env(lst), **{COMPACT_VAR: COMPACT_WINDOW}))
+                env=dict(connectors.env(lst), **{COMPACT_VAR: COMPACT_WINDOW}),
+                mcp=mcp_servers.servers(lst, conf, work.folder(lst)))
     return {"list": lst["name"], "name": name(lst), "session": sid, "resumed": resumed, "dir": where,
             "account": account.name_of(conf)}
 

@@ -26,6 +26,7 @@ import sys
 import account
 import connectors
 import handoff
+import mcp_servers
 import numbering
 import runs
 import signal_emit
@@ -166,7 +167,8 @@ def ask_one(ref, key="", text="", who=None):
         if not resumed else runs.settings(sid)
     runs.launch(sid, n, f"#{n} {task.get('SUMMARY')}"[:work.NAME_CHARS], where, "ask", said,
                 kept.get("model", ""), kept.get("effort", ""), handoff.opener(who) if who else kept.get("opener", ""),
-                system=SYSTEM.format(n=n), config=account.env_value(conf) or "", env=connectors.env(lst))
+                system=SYSTEM.format(n=n) + mcp_servers.note(lst), config=account.env_value(conf) or "",
+                env=connectors.env(lst), mcp=mcp_servers.servers(lst, conf, work.folder(lst)))
     return {"number": n, "session": sid, "resumed": resumed, "dir": where, "title": task.get("SUMMARY")}
 
 

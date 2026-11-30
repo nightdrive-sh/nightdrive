@@ -24,6 +24,10 @@ conversation, a project's folder, and the test import from the Dashboard.
                                              each task's run gets a worktree (#3905), whether a run asks before it
                                              lands (#3921), the Claude account its new sessions run on ("": the
                                              caller's, #3895), and whether they get the claude.ai connectors (#3960)
+    cli.py mcp [--json] [--on NAME…] [--off NAME…] [--reset] [--put STATE] [--state] LIST
+                                             the MCP servers its sessions get (#3966, mcp_servers.py): each with its
+                                             scope and whether it is on; --reset: Claude Code's own again; --state
+                                             and --put: all the choices as one JSON (the PM tool's undo)
     cli.py land [--json] [--card|--asks] ID  Claude's tasks_land: the task's branch into its project's checkout
                                              (--card: what the confirmation card shows; --asks: its asks_if)
     cli.py unland [--json] [--card] [--head SHA] ID    Claude's tasks_unland: the task's landings reverted in its
@@ -43,6 +47,7 @@ import attach
 import dashboard_import
 import handoff
 import landing
+import mcp_servers
 import numbering
 import pending
 import runs
@@ -164,6 +169,25 @@ def cmd_folder(a):
         ", with the claude.ai connectors" if out["connectors"] else "")
 
 
+def cmd_mcp(a):
+    lst = store.find_list(a.list)
+    if a.state:
+        out = {"list": lst["name"], "previous": mcp_servers.state(lst)}
+        return out if a.json else out["previous"]
+    conf, where = account.choose(lst, ""), work.folder(lst)
+    if a.reset or a.put is not None:
+        mcp_servers.put(lst, {} if a.reset else a.put)
+    for names, on in ((a.on, True), (a.off, False)):
+        if names:
+            mcp_servers.set_on(lst, names, on, conf, where)
+    rows = mcp_servers.listing(lst, conf, where)
+    out = {"list": lst["name"], "own": not mcp_servers.choices(lst), "servers": rows, "folder": where}
+    if a.json:
+        return out
+    head = f"{lst['name']}: " + ("Claude Code's own choice" if out["own"] else "only the servers on, and Tasks' own")
+    return "\n".join([head] + [f"  {'on ' if r['on'] else 'off'}  {r['name']} ({r['scope']})" for r in rows])
+
+
 def cmd_land(a):
     if a.card:
         return work.card(a.id)
@@ -268,6 +292,13 @@ def add_commands(command):
     c.add_argument("--connectors", choices=["on", "off"])
     c.add_argument("list")
     c.add_argument("path", nargs="?")
+    c = command("mcp", cmd_mcp)
+    c.add_argument("--on", nargs="+")
+    c.add_argument("--off", nargs="+")
+    c.add_argument("--reset", action="store_true")
+    c.add_argument("--put")
+    c.add_argument("--state", action="store_true")
+    c.add_argument("list")
     c = command("land", cmd_land)
     c.add_argument("--card", action="store_true")
     c.add_argument("--asks", action="store_true")

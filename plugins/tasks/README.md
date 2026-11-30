@@ -23,7 +23,11 @@ by the Hub, by name), and Do task and Create plan can pick another for a task (`
 session stays on the account it began on. Runs and the project manager start without the account's claude.ai
 connectors (Gmail, Drive, Slack…), whose tools and instructions cost tokens on nearly every turn; Nightdrive's own
 tools and the project's `.mcp.json` stay. A project that needs them: `tasks folder LIST --connectors on`, for its
-sessions' next turns. They start without skills and slash commands too (nor Workflow, ScheduleWakeup, ReportFindings),
+sessions' next turns. The project's ⋯ menu › **MCP servers** picks which servers its runs, Ask and project manager get
+at all (`tasks mcp LIST --on|--off NAME…`, `--reset`; the PM's `tasks_project_mcp_set`): the account's, the folder's
+and its `.mcp.json`'s (one Claude Code hasn't approved starts off), and the connectors. Once a project picks, its
+sessions run with only those (`--strict-mcp-config`) and Tasks' own; without `nightdrive` they have no `tasks_*`
+tools and use the `tasks` command instead. This computer's choice, not synced. They start without skills and slash commands too (nor Workflow, ScheduleWakeup, ReportFindings),
 until a message names one (`/code-review`) or a workflow: a task's run keeps them from then on, a project manager for
 that turn. What its auto mode would still ask waits on
 the page with Allow and Deny (a question with choices, with its options), and the task shows in Needs you until you

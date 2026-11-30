@@ -95,6 +95,10 @@ def argv(spec, prompt, resume, extras=False):
         a += ["--disable-slash-commands"]
     permit = {"mcpServers": {"tasks": {"command": sys.executable, "args": [str(PERMIT), spec["sid"]],
                                           "env": {"NIGHTDRIVE_RUNS": str(RUNS)}}}}
+    # The project's MCP servers, when it picked them (mcp_servers.py, #3966): only those, and Tasks' own
+    if spec.get("mcp") is not None:
+        permit["mcpServers"] = {**spec["mcp"], **permit["mcpServers"]}
+        a += ["--strict-mcp-config"]
     a += ["--mcp-config", json.dumps(permit), "--permission-prompts", "host",
           "--permission-prompt-tool", "mcp__tasks__ask"]
     return a + ["--", prompt]

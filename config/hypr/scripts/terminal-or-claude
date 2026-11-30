@@ -74,6 +74,8 @@ fi
 term="$HOME/.config/hypr/scripts/terminal"   # the terminal chosen in Default apps
 claude=("${opener[@]}" "$HOME/.local/bin/claude")   # env execs into claude: its process keeps the name
 [[ -n $name ]] && claude+=(-n "$name")
+# Tasks' choice of the project's MCP servers (#3966): only these, as one JSON config
+[[ -n ${NIGHTDRIVE_CLAUDE_MCP:-} ]] && claude+=(--strict-mcp-config --mcp-config "$NIGHTDRIVE_CLAUDE_MCP")
 [[ -n $model ]] && claude+=(--model "$model")
 [[ -n $effort ]] && claude+=(--effort "$effort")
 [[ -n $resume ]] && claude+=(--resume "$resume")

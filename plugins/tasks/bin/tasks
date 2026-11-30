@@ -89,6 +89,7 @@ Usage: tasks [command]
   pm ACTION LIST [TEXT]   a project's project manager: show, start [TEXT], say TEXT, stop, permit allow|deny,
                  message TEXT (from another session: Claude's tasks_pm_message)
   folder LIST [PATH]   where Claude works on a list's tasks, on this computer (--worktree on|off: a worktree per task)
+  mcp LIST       the MCP servers a project's sessions get (--on NAME…, --off NAME…; --reset: Claude Code's own)
   land ID        the task's branch into its project's checkout (Claude's tasks_land; --card: what its card shows)
   try ID [TARGET]   its worktree's change tried: an app's window from it, or a terminal there (--list: what there is)
   worktrees      the tasks' worktrees (--tidy: removes those of done tasks whose branch has landed)
@@ -120,7 +121,7 @@ case ${1:-open} in
               change start "${2#\#}" >/dev/null 2>&1 || { open_ipc open "${2#\#}"; } ;;
   search)     open_ready; shift; ipc search "$*" ;;
   lists|list|when|show|thread|runs|asks|try|attachments) cli "$@" ;;
-  add|edit|done|undone|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|list-pin|start|say|run|message|ask|stop|permit|terminal|folder|import-dashboard|pm|land|worktrees|attach|detach) change "$@" ;;
+  add|edit|done|undone|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|list-pin|start|say|run|message|ask|stop|permit|terminal|folder|mcp|import-dashboard|pm|land|worktrees|attach|detach) change "$@" ;;
   due)        python3 "$APP_DIR/lib/due.py" check ;;
   enable)     enable ;;
   disable)    disable ;;

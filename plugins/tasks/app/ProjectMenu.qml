@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Io
 
 // A project's folder on this computer and its menu (the ⋯ by its name, or a right click on it in the sidebar): rename,
-// icon and colour, Pin / Unpin (#3908), the folder Claude works in, worktrees (#3905), landing (#3921), its Claude account (#3895), delete. Split from shell.qml (#3932).
+// icon and colour, Pin / Unpin (#3908), the folder Claude works in, worktrees (#3905), landing (#3921), its Claude account (#3895), its MCP servers (#3966), delete. Split from shell.qml (#3932).
 Item {
     id: root
     required property QtObject c
@@ -101,6 +101,8 @@ Item {
             account = d ? d.account || "" : ""
             if (accounts.length > 1)
                 items.push({ text: "Claude account…", act: "account", glyph: "user", detail: account || "not set" })
+            // The MCP servers its sessions get (#3966): read when picked, as they come from its folder and account
+            items.push({ text: "MCP servers…", act: "mcp", glyph: "plug" })
             items.push({ text: "Delete…", act: "delete", glyph: "trash" })
             menu.open(anchor, items)
         })
@@ -116,6 +118,33 @@ Item {
         cli.run(["folder", "--json", "--account", name, l.id], (d, err) => {
             if (err) { toast.show(err, { danger: true }); return }
             toast.show(name ? l.name + "'s new sessions run on the " + name + " account" : l.name + " has no account of its own")
+        })
+    }
+    // Each server a switch: a pick turns it the other way and opens the menu again on the same row, so several are
+    // set in a row. "Claude Code's own" leaves the choice to Claude Code again (all but unapproved .mcp.json ones).
+    function openMcp(l, at) {
+        cli.run(["mcp", "--json", l.id], (d, err) => {
+            if (!d) { toast.show(err, { danger: true }); return }
+            const scope = { "claude.ai": "connectors (Gmail, Drive…)", user: "your account's", local: "this folder's",
+                            project: "the project's .mcp.json", missing: "not found here" }
+            const items = d.servers.map(s => ({ text: s.name, act: s.name, glyph: "server", checked: s.on,
+                                                note: scope[s.scope] || s.scope }))
+            if (!d.own)
+                items.push({ text: "Claude Code's own choice", act: "", glyph: "rotate-ccw",
+                             note: "Every server Claude Code would load" })
+            mcpMenu.open(root.menuAnchor, items)
+            if (at > 0) mcpMenu.current = Math.min(at, items.length - 1)
+        })
+    }
+    function toggleMcp(l, item) {
+        const at = mcpMenu.items.findIndex(i => i.act === item.act)
+        const args = item.act ? ["mcp", "--json", item.checked ? "--off" : "--on", item.act, "--", l.id]
+                              : ["mcp", "--json", "--reset", "--", l.id]
+        cli.run(args, (d, err) => {
+            if (!d) { toast.show(err, { danger: true }); return }
+            toast.show(item.act ? l.name + "'s sessions " + (item.checked ? "leave out " : "get ") + item.act
+                                : l.name + "'s sessions get what Claude Code loads")
+            Qt.callLater(() => root.openMcp(l, at))
         })
     }
     function setLand(l, auto) {
@@ -139,6 +168,7 @@ Item {
             else if (item.act === "folder") root.askFolder(l.id, l.name, null)
             else if (item.act === "worktree-on" || item.act === "worktree-off") root.setWorktree(l, item.act === "worktree-on")
             else if (item.act === "land-auto" || item.act === "land-ask") root.setLand(l, item.act === "land-auto")
+            else if (item.act === "mcp") Qt.callLater(() => root.openMcp(l, 0))
             else if (item.act === "account")
                 Qt.callLater(() => accountMenu.open(root.menuAnchor, root.accounts.map(n => ({ text: n, act: n, glyph: n === root.account ? "check" : "bot" }))
                     .concat([{ text: "None: the default account", act: "", glyph: root.account ? "circle" : "check" }])))
@@ -150,5 +180,12 @@ Item {
         title: root.menuList ? root.menuList.name + "'s Claude account" : ""
         hint: "New sessions start on it; Do task can pick another"
         onPicked: item => root.setAccount(root.menuList, item.act)
+    }
+    AppMenu {
+        id: mcpMenu
+        c: root.c
+        title: root.menuList ? root.menuList.name + "'s MCP servers" : ""
+        hint: "Its sessions get those on, from their next turn"
+        onPicked: item => root.toggleMcp(root.menuList, item)
     }
 }

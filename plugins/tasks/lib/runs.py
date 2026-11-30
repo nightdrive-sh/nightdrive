@@ -91,20 +91,21 @@ def forget(sid, *keys):
                                                        ensure_ascii=False) + "\n")
 
 
-def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener="", project="", system="", config=None, env=None):
+def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener="", project="", system="", config=None, env=None, mcp=None):
     """A turn of session sid: a new conversation the first time, resumed after. mode: do, plan or ask (ask.py: it
     reads, and what would change something is asked). model and effort
     as claude takes them ("": Claude Code's own); opener, the session that started it, for the sessions bar;
     project: the list whose project manager it is (pm.py), with number 0; system: added to Claude Code's system
     prompt on every turn (the PM's rules, so they aren't a message in its conversation); config: the Claude account's
     CLAUDE_CONFIG_DIR (account.env_value: "" for the default), None for the caller's; env: more for its environment
-    (connectors.env: the claude.ai connectors or not)"""
+    (connectors.env: the claude.ai connectors or not); mcp: the MCP servers it gets, {name: config}, or None for
+    Claude Code's own (mcp_servers.servers)"""
     if running(sid):
         raise ValueError(f"#{number} has a turn running: what you write waits for it, or Stop ends it.")
     RUNS.mkdir(parents=True, exist_ok=True)
     f = files(sid)
     spec = {"sid": sid, "number": number, "name": name, "dir": folder, "mode": mode, "prompt": prompt,
-            "model": model, "effort": effort, "opener": opener, "project": project, "system": system,
+            "model": model, "effort": effort, "opener": opener, "project": project, "system": system, "mcp": mcp,
             "claude": str(CLAUDE), "env": {k: os.environ[k] for k in PASS if k in os.environ}}
     if config is not None:
         spec["env"].pop("CLAUDE_CONFIG_DIR", None)

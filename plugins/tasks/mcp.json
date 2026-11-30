@@ -317,6 +317,44 @@
       "deletes": true
     },
     {
+      "name": "tasks_project_mcp",
+      "title": "A project's MCP servers",
+      "description": "Which MCP servers the sessions of a project in Nightdrive Tasks get (its task runs, Ask and its project manager), on this computer: each server Claude Code would load in the project's folder (scope: user, local, project for its .mcp.json, claude.ai for the claude.ai connectors) and whether it is on. own: true when the project has made no choice (Claude Code's own: every server, the claude.ai connectors as their row says). Tasks' own permission server is always there and isn't listed. Returns list, own, servers [{name, scope, on, chosen}], folder.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "list": {"type": "string", "title": "Project", "description": "The project's list name, as tasks_list gives the lists"}
+        },
+        "required": ["list"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "mcp", "--json", "--", "{list}"],
+      "class": "read",
+      "area": "tasks"
+    },
+    {
+      "name": "tasks_project_mcp_set",
+      "title": "Choose a project's MCP servers",
+      "description": "Turns MCP servers on or off for a project's sessions in Nightdrive Tasks (tasks_project_mcp lists them): a project that needs few saves the tokens their tools cost on every turn. From then on its sessions run with only the servers that are on (Claude Code's --strict-mcp-config), from their next turn. Without nightdrive its sessions lose the tasks_* tools and use the tasks command instead (their prompt says so). reset: back to Claude Code's own choice. Returns the same as tasks_project_mcp.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "list": {"type": "string", "title": "Project", "description": "The project's list name, as tasks_list gives the lists"},
+          "on": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9_.@][A-Za-z0-9_.@:-]*$"}, "minItems": 1, "title": "Turn on", "description": "Server names to turn on (claude.ai: the claude.ai connectors)"},
+          "off": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9_.@][A-Za-z0-9_.@:-]*$"}, "minItems": 1, "title": "Turn off", "description": "Server names to turn off"},
+          "reset": {"type": "boolean", "title": "Claude Code's own", "description": "true: no choice of the project's own, every server Claude Code loads"}
+        },
+        "required": ["list"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "mcp", "--json", ["--reset", "{reset}"], ["--on", "{on}"], ["--off", "{off}"], "--", "{list}"],
+      "before": ["tasks", "mcp", "--json", "--state", "--", "{list}"],
+      "undo": ["tasks", "mcp", "--json", "--put", "{previous}", "--", "{list}"],
+      "notice": "Changed the MCP servers of {list}",
+      "class": "change",
+      "area": "tasks"
+    },
+    {
       "name": "tasks_run",
       "title": "Start work on a task",
       "description": "Starts Claude working on a task of Nightdrive Tasks, in place of opening a session in a terminal: a session run inside Tasks, shown on the task's page and in the sessions bar beside yours, in its project's folder; what its auto mode would still ask waits there for the user's Allow or Deny. A task whose session has ended goes on with it. number: the task's number. message: the first message (the task's number and title go before it; without one, Do task's own prompt from its title and note). plan: plan mode (Create plan: it looks and asks before changing anything). effort and model: the session's, else medium and opus. dir: another folder to work in, such as a worktree (a session keeps the folder it began in). account: the Claude account a new session runs on (claude-accounts' names: default, feature…), else the project's default account, else yours; a session stays on the account it began on. terminal: the same session in a terminal window instead, opened without the keyboard. Not while a turn of it runs, nor while a terminal shows it: tasks_message writes to it. The user allows it once per project. Returns number, session, resumed, dir, model, effort, account.",

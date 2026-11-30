@@ -31,6 +31,7 @@ from pathlib import Path
 import account
 import connectors
 import landing
+import mcp_servers
 import numbering
 import pending
 import rehash
@@ -346,6 +347,7 @@ def first(n, task, text, kind, where, lst=None):
     before = asked_before(task)
     if before:
         said += ASKED_NOTE.format(answer=before)
+    said += mcp_servers.note(lst) if lst else ""
     if not worktree.ours(where):
         return said
     top = worktree.main_of(where)
@@ -373,7 +375,8 @@ def start(ref, kind="do", text=None, model="", effort="", given="", opener="", a
         said = first(n, task, text, kind, where, lst)
     runs.launch(sid, n, f"#{n} {task.get('SUMMARY')}"[:NAME_CHARS], where, kind, said,
                 kept.get("model", ""), kept.get("effort", ""), kept.get("opener", ""),
-                config=account.env_value(conf) or "", env=connectors.env(lst))
+                config=account.env_value(conf) or "", env=connectors.env(lst),
+                mcp=mcp_servers.servers(lst, conf, folder(lst)))
     return {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,
             "model": kept.get("model", ""), "effort": kept.get("effort", ""), "account": account.name_of(conf)}
 
@@ -400,7 +403,7 @@ def terminal(ref, kind="do", text=None, model="", effort="", given="", backgroun
     env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
     if account.env_value(conf):
         env["CLAUDE_CONFIG_DIR"] = account.env_value(conf)
-    connectors.apply(env, connectors.env(lst))
+    connectors.apply(env, mcp_servers.env(lst, conf, folder(lst)))
     subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      start_new_session=True, env=env)
     return {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,
