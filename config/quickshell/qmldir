@@ -44,6 +44,8 @@ DictationToast 1.0 DictationToast.qml
 AskClaudeGlyph 1.0 AskClaudeGlyph.qml
 AskClaudeSendButton 1.0 AskClaudeSendButton.qml
 SessionsAsk 1.0 SessionsAsk.qml
+SessionsNew 1.0 SessionsNew.qml
+SessionsNewPanel 1.0 SessionsNewPanel.qml
 SessionsSound 1.0 SessionsSound.qml
 SessionsSignals 1.0 SessionsSignals.qml
 KeyFooter 1.0 KeyFooter.qml

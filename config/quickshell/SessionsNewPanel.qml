@@ -1,0 +1,163 @@
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import qs.kit as Kit
+
+// What the sessions bar's + (SessionsNew.qml, #3792) opens above it: today's tasks in Tasks (due today and late, as its
+// Today), a click starting one as its Do task does (`tasks do N`: the task's page instead when it can't start, say with no
+// folder yet), and at the bottom a new session in ~/Projects (Claude.newSession, as the Claude menu's New session).
+// A task already in the bar (its run: Claude.sessions' task) opens its page instead, as its chip does: Do task there
+// would write "go on" to a run that may be waiting for you. Without the Tasks plugin, only New session.
+// A card as the top bar's menus (shell.qml), grown upwards: the whole screen but the bar catches the clicks around it
+// (and OutsideClick the other screens'), it has the keyboard (↑/↓, Enter, Esc), and the bar stays clickable, so the +
+// closes it again. Not named …Menu.qml: shell.qml takes those for the top bar's menus.
+PanelWindow {
+    id: p
+    required property var bar             // SessionsBar
+    readonly property int cardW: 460   // wider than the top bar's menus: tasks' titles are long
+    readonly property int edge: 10        // from the screen's sides
+    readonly property int lift: 6         // between the card and the bar
+    readonly property string tasksCmd: Quickshell.env("HOME") + "/.local/bin/tasks"
+
+    property real anchorX: 0              // the +'s centre (show)
+    property var tasks: []                // `tasks list --view today --json`'s tasks
+    property bool hasTasks: false         // the Tasks plugin answered
+    property bool loaded: false
+    property int sel: -1                  // the row picked by the keyboard: a task's index, or tasks.length for New session
+
+    function show(x) { anchorX = x; sel = -1; refresh(); visible = true }
+    function close() { visible = false }
+    function refresh() { proc.running = true }
+
+    // A task's run in the bar (Claude.qml: a run's session has its task's number), or null
+    function runOf(t) { return Claude.sessions.find(s => s.task === t.number) || null }
+    function start(t) {
+        const s = runOf(t)
+        if (s) Claude.focus(s)
+        else Quickshell.execDetached([tasksCmd, "do", String(t.number)])
+        close()
+    }
+    function newSession() { Claude.newSession(""); close() }
+    function activate(i) { if (i >= 0 && i < tasks.length) start(tasks[i]); else if (i === tasks.length) newSession() }
+    // The list is named only when today's tasks come from more than one
+    readonly property bool manyLists: tasks.some(t => t.list_id !== (tasks[0] || {}).list_id)
+    function detail(t) {
+        const s = runOf(t)
+        if (s) return s.state === "working" ? "" : "in the bar"
+        return [t.overdue ? "late" : "", manyLists ? t.list : ""].filter(x => x).join(" · ")
+    }
+    function kindIcon(k) { return k === "bug" ? "bug" : k === "feature" ? "sparkles" : k === "idea" ? "lightbulb" : "circle" }
+
+    Sh {
+        id: proc
+        command: [p.tasksCmd, "list", "--view", "today", "--json", "--note-chars", "0"]
+        onResult: text => {
+            let v = null
+            try { v = JSON.parse(text) } catch (e) {}
+            p.hasTasks = !!(v && v.tasks)
+            const next = p.hasTasks ? v.tasks : []
+            if (JSON.stringify(next) !== JSON.stringify(p.tasks)) p.tasks = next   // the poll rebuilds nothing unchanged
+            p.loaded = true
+        }
+    }
+    // While open: a task started elsewhere or done shows here too
+    Timer { interval: 5000; repeat: true; running: p.visible; onTriggered: p.refresh() }
+
+    // Gone with the bar (a fullscreen drawer, Sessions bar switched off)
+    Connections { target: p.bar; function onVisibleChanged() { if (!p.bar.visible) p.close() } }
+
+    visible: false
+    screen: bar.screen
+    anchors { top: true; bottom: true; left: true; right: true }
+    margins { bottom: bar.height }        // the bar stays clickable
+    color: "transparent"
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.namespace: "nightdrive-menu"
+    // As the top bar's menus: OnDemand gets the keyboard as it maps; Exclusive would take every screen's clicks
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+
+    OutsideClick {
+        active: p.visible
+        exceptScreen: p.screen ? p.screen.name : ""
+        onClicked: p.close()
+    }
+
+    MouseArea { anchors.fill: parent; onClicked: p.close() }
+    Item {
+        anchors.fill: parent
+        focus: true
+        Keys.onEscapePressed: p.close()
+        Keys.onPressed: event => {
+            MenuPointer.moved(event)
+            const n = p.tasks.length + 1
+            if (event.key === Qt.Key_Down) { p.sel = (p.sel + 1) % n; event.accepted = true }
+            else if (event.key === Qt.Key_Up) { p.sel = p.sel <= 0 ? n - 1 : p.sel - 1; event.accepted = true }
+            else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && p.sel >= 0) { p.activate(p.sel); event.accepted = true }
+        }
+    }
+
+    Rectangle {
+        id: card
+        width: Math.min(p.cardW, parent.width - 2 * p.edge)
+        x: Math.max(p.edge, Math.min(parent.width - width - p.edge, p.anchorX - width / 2))
+        readonly property real fullHeight: col.implicitHeight + 26
+        height: Math.min(fullHeight, parent.height - 2 * p.edge)
+        anchors { bottom: parent.bottom; bottomMargin: p.lift }
+        radius: 10
+        color: Theme.bg
+
+        MouseArea { anchors.fill: parent }   // a click inside doesn't close it
+        Kit.AppPointer { c: MenuPointer }
+
+        Flickable {
+            id: flick
+            anchors.fill: parent
+            contentHeight: card.fullHeight
+            interactive: card.fullHeight > card.height + 0.5
+            clip: interactive
+            boundsBehavior: Flickable.StopAtBounds
+            TouchScroll { view: flick; enabled: flick.interactive }
+
+            Column {
+                id: col
+                anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 10; leftMargin: 16; rightMargin: 16 }
+                spacing: 4
+
+                MenuHeader {
+                    width: col.width
+                    visible: p.hasTasks
+                    title: "Today"
+                    action: "Open Tasks"
+                    onActionClicked: { Quickshell.execDetached([p.tasksCmd]); p.close() }
+                }
+                Repeater {
+                    model: p.tasks
+                    delegate: MenuRow {
+                        required property var modelData
+                        required property int index
+                        readonly property var run: p.runOf(modelData)
+                        width: col.width
+                        icon: run && run.state === "working" ? "loader" : p.kindIcon(modelData.kind)
+                        iconColor: run ? Theme.accent : modelData.overdue ? Theme.warning : "transparent"
+                        label: "#" + modelData.number + "  " + modelData.title
+                        detail: p.detail(modelData)
+                        busy: !!run && run.state === "working"
+                        navSelected: p.sel === index
+                        onClicked: p.start(modelData)
+                    }
+                }
+                MenuNote {
+                    text: p.hasTasks && p.loaded && p.tasks.length === 0 ? "Nothing due today" : ""
+                }
+                MenuButton {
+                    gap: p.hasTasks ? 6 : 0
+                    icon: "terminal"
+                    label: "New session"
+                    navSelected: p.sel === p.tasks.length
+                    onClicked: p.newSession()
+                }
+            }
+        }
+    }
+}

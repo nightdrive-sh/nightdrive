@@ -156,6 +156,9 @@ Click an icon and a small menu opens under it:
   (windows make room): one asking you something gets a red question mark and one waiting for your permission an
   orange shield (red after 3 minutes, hopping faster), which hop until you go to its window, one whose last reply
   ends on a ✅ line gets a green check, the mouse over one shows its folder, state and last line, and a click goes to its window.
+  The bar stays while the switch is on, with no sessions too. The **+** after the last session lists today's tasks in
+  Tasks (a click starts one, as its Do task; one already in the bar opens its page) and **New session**
+  (`qs ipc call sessionsbar newMenu` opens it).
   As one starts to ask or gets its check, a soft sound (rising for a question, falling when done), never for the window
   you're in nor in Do Not Disturb; Launcher › Settings › Notifications › Sessions bar sound turns it off. A
   session that opened others with `nightdrive ask` (a project manager, say) gets a bot and a bold name, the ones it

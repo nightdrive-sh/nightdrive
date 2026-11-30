@@ -6,7 +6,7 @@ import "SessionGroups.js" as Groups
 
 // The sessions bar: every Claude Code session (Claude.qml, the Claude menu's own list) in a row at the bottom of the main
 // screen, edge to edge like the top bar, with its exclusive zone so tiled windows make room. On from Claude menu ›
-// Sessions bar (Claude.barOn), off by default; hidden while there are no sessions, and then the room goes back.
+// Sessions bar (Claude.barOn), off by default; there while it's on, sessions or none (#3792).
 // A chip (SessionChip.qml) per session; a click goes to its window, the mouse over one shows more (SessionTip.qml).
 // A session that opened others (nightdrive ask from it: a project manager) leads a group of them, first and
 // in bold (no lines between them: the bar reads quieter). Groups and lone sessions follow each other, a dot between
@@ -20,7 +20,8 @@ import "SessionGroups.js" as Groups
 // ("#2427 8 min" read as one number); the number goes before the name is shortened (SessionChip.tagShown). The number
 // is hidden for now (showTaskTag; #3043).
 // At its right end, Inbox's button (SessionsInbox.qml, #3179): the unread messages, as the top bar's mailbox. Left of
-// it Ask Claude's (SessionsAsk.qml, #3704), which opens its conversation floating above it.
+// it Ask Claude's (SessionsAsk.qml, #3704), which opens its conversation floating above it. After the last chip a +
+// (SessionsNew.qml, #3792): today's tasks to start one, or a new session.
 PanelWindow {
     id: sb
     readonly property int barH: Theme.barHeight   // as tall as the top bar
@@ -81,7 +82,7 @@ PanelWindow {
     Binding { target: Claude; property: "barScreen"; value: sb.mainScreen ? sb.mainScreen.name : "" }
 
     screen: mainScreen
-    visible: Claude.barOn && sessions.length > 0 && mainScreen !== null && !drawerOpen
+    visible: Claude.barOn && mainScreen !== null && !drawerOpen
     anchors { bottom: true; left: true; right: true }
     implicitHeight: barH
     color: TopBar.windowBg
@@ -157,7 +158,7 @@ PanelWindow {
         const widths = items.map(it => it.kind === "dot" ? dotW + dotPad + dotPadR : it.lead ? leadW(it) : ownW(it))
         const own = widths.slice()   // each chip's room for its whole name, before any sharing
         const others = items.map((it, i) => i).filter(i => items[i].kind === "chip" && !items[i].lead)
-        let room = width - 2 * pad - gap * (n - 1) - (inbox.width ? inbox.width + gap : 0) - ask.width - gap
+        let room = width - 2 * pad - gap * n - newBtn.width - (inbox.width ? inbox.width + gap : 0) - ask.width - gap
         items.forEach((it, i) => { if (it.kind === "dot" || it.lead) room -= widths[i] })
         const fits = others.reduce((a, i) => a + widths[i], 0) <= room
         const share = others.length ? Math.max(minChip, Math.floor(room / others.length)) : 0
@@ -223,6 +224,11 @@ PanelWindow {
                     onClicked: { sb.hovered = null; Claude.focus(cell.it.session) }
                 }
             }
+        }
+        SessionsNew {
+            id: newBtn
+            bar: sb
+            height: sb.chipH
         }
     }
 
