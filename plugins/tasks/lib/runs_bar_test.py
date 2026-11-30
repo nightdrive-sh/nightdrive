@@ -63,5 +63,49 @@ print(json.dumps(runs_bar.account_of("s1")))
         self.assertEqual(self.account_of(str(self.home / ".claude-work")), ("work", False))
 
 
+class RunsBarPutOff(unittest.TestCase):
+    """An idle run whose task is due after today (#3950, runs_bar.put_off) is left out of the bar until that day"""
+
+    def put_off(self, due, running=False, ask=None, waiting=""):
+        """runs_bar.put_off on 2026-11-30 for a task due `due` (an ics.time_line value, None: no due)"""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "NIGHTDRIVE_", "CLAUDE"))}
+        env.update(HOME=tmp.name, NIGHTDRIVE_TASKS_DIR=str(Path(tmp.name) / "tasks"),
+                   XDG_STATE_HOME=str(Path(tmp.name) / "state"), XDG_CONFIG_HOME=str(Path(tmp.name) / "config"))
+        code = f"""
+import json, sys
+from datetime import date, datetime
+sys.path.insert(0, {str(HERE)!r})
+import ics, runs_bar, track
+t = ics.Task.new("x")
+if {due!r} is not None:
+    t.put(ics.time_line("DUE", eval({due!r})))
+if {waiting!r}:
+    t.set(track.WAITING, {waiting!r})
+st = {{"running": {running!r}, "ask": {ask!r}, "at": 0}}
+print(json.dumps(runs_bar.put_off(t, st, date(2026, 11, 30))))
+"""
+        p = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, env=env, timeout=30)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return json.loads(p.stdout)
+
+    def test_due_later_is_put_off(self):
+        self.assertTrue(self.put_off("date(2026, 12, 6)"))
+        self.assertTrue(self.put_off("datetime(2026, 12, 1, 0, 5)"))
+
+    def test_due_today_or_before_shows(self):
+        self.assertFalse(self.put_off("date(2026, 11, 30)"))
+        self.assertFalse(self.put_off("datetime(2026, 11, 30, 23, 59)"))
+        self.assertFalse(self.put_off("date(2026, 11, 2)"))
+        self.assertFalse(self.put_off(None))
+
+    def test_turn_ask_or_waiting_shows(self):
+        # Written to (a turn runs), asking, or waiting for the user: shown whatever the due
+        self.assertFalse(self.put_off("date(2026, 12, 6)", running=True))
+        self.assertFalse(self.put_off("date(2026, 12, 6)", ask={"tool": "Bash"}))
+        self.assertFalse(self.put_off("date(2026, 12, 6)", waiting="a commit to approve"))
+
+
 if __name__ == "__main__":
     unittest.main()

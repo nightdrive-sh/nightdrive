@@ -8,6 +8,8 @@ so the bar groups it beside that session. A project manager's run (pm.py) has ta
 
 Listed: a turn running (busy, or waiting when it asks Allow or Deny), and a turn that ended in the last RECENT hours
 on a task still open (idle: your turn, as a terminal session waiting at its prompt). Older ones are left to the window.
+An idle run whose task is due after today (snoozed or put off, #3950) is left out too: it waits for that day, not for
+you, until its task is due again or you write to it (a turn runs). One that asks, or whose task waits for you, stays.
 
 Companion shows them as tiles of their own (config/companion/lib/taskruns.py, #3919), so a row also has `title` (the
 task's whole title: the name is cut), `list` (its list's name) and `ask` (what the turn waits to be allowed or asks
@@ -20,12 +22,14 @@ named as claude-sessions names a window's, so the bar files it under that accoun
 
 import json
 import time
+from datetime import date, datetime
 
 import account
 import numbering
 import pm
 import runs
 import store
+import track
 import work
 
 RECENT = 8 * 3600       # s a finished turn stays in the bar, on a task still open
@@ -68,6 +72,17 @@ def row(sid, st, spec, task, project="", list_name=""):
             "ask": shown_ask(ask)}
 
 
+def put_off(task, st, today=None):
+    """Whether an idle run waits for its task's later due day rather than for the user (#3950)"""
+    if task is None or st["running"] or st.get("ask") or track.waiting(task):
+        return False
+    at = task.time("DUE")
+    if at is None:
+        return False
+    day = at.date() if isinstance(at, datetime) else at
+    return day > (today or date.today())
+
+
 def sessions():
     tasks = {t.get(work.SESSION): (lst, t) for lst, _, t in store.load() if t.get(work.SESSION)}
     names = {l["id"]: l["name"] for l in store.lists()}
@@ -79,7 +94,7 @@ def sessions():
             continue
         done = task is not None and (task.get("STATUS") or "").upper() == "COMPLETED"
         recent = st["at"] and now - st["at"] / 1000 < RECENT
-        if not (st["running"] or (recent and not done)):
+        if not (st["running"] or (recent and not done)) or put_off(task, st):
             continue
         try:
             spec = json.loads(runs.files(sid)["spec"].read_text(encoding="utf-8"))
