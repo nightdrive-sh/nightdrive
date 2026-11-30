@@ -27,6 +27,7 @@ Item {
         border.color: m.kind === "closed" || m.kind === "stopped" ? m.c.dim : m.c.faint
     }
     Text {
+        id: icon
         anchors.centerIn: parent
         visible: m.glyph
         text: Icons.g(m.done ? "check" : m.kind === "working" ? "loader-circle" : m.kind === "failed" ? "circle-alert"
@@ -37,6 +38,9 @@ Item {
         RotationAnimation on rotation {
             running: m.kind === "working" && !m.done
             from: 0; to: 360; duration: 1400; loops: Animation.Infinite
+            // A stopped animation leaves rotation where it was, so the next glyph (asking's question mark) would
+            // stand tilted until a restart (#3931): set it upright again.
+            onRunningChanged: if (!running) icon.rotation = 0
         }
     }
 }
