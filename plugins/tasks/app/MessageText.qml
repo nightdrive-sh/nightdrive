@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs
+import qs.kit
 import "kit/Markdown.js" as Markdown
 
 // Claude's reply in the conversation (Thread.qml): its Markdown, with each fenced code block taken out as a block of
@@ -38,16 +39,16 @@ Column {
             width: root.width
             height: modelData.code ? block.height : words.implicitHeight
 
-            Text {
+            // Selectable, as every text of the thread (AppText, #3936)
+            AppText {
                 id: words
                 visible: !part.modelData.code
                 width: parent.width
-                text: part.modelData.code ? "" : Markdown.html(part.modelData.text, root.c)
-                textFormat: Text.RichText
-                wrapMode: Text.Wrap
+                c: root.c
+                rich: true
+                content: part.modelData.code ? "" : Markdown.html(part.modelData.text, root.c)
                 lineHeight: 1.3
-                font.family: root.c.font; font.pixelSize: root.textSize
-                color: root.c.body
+                font.pixelSize: root.textSize
                 onLinkActivated: link => Qt.openUrlExternally(link)
             }
             Rectangle {
@@ -58,13 +59,13 @@ Column {
                 radius: 8
                 color: root.c.code
                 property bool copied: false
-                Text {
+                AppText {
                     id: code
                     x: 12; y: 12
                     width: parent.width - 24 - copy.width - 8    // clear of the copy button
-                    text: part.modelData.code ? part.modelData.text : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.WrapAnywhere
+                    c: root.c
+                    content: part.modelData.code ? part.modelData.text : ""
+                    wrapMode: TextEdit.WrapAnywhere
                     lineHeight: 1.3
                     font.family: root.c.mono; font.pixelSize: root.textSize - 2
                     color: root.c.accent

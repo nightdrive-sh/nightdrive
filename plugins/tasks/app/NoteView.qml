@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import qs.kit
 import "kit/Markdown.js" as Markdown
 import "Status.js" as Status
 
@@ -52,22 +53,20 @@ Flickable {
                     TapHandler { onTapped: view.editNote() }
                 }
             }
-            Text {
+            // Selectable (AppText, #3936): a click on a link or a box still acts, a drag selects
+            AppText {
                 width: parent.width
                 visible: (view.task.note || "") !== ""
-                text: view.linked(Markdown.html(view.task.note || "", view.c))
-                textFormat: Text.RichText
-                wrapMode: Text.Wrap
+                c: view.c
+                rich: true
+                content: view.linked(Markdown.html(view.task.note || "", view.c))
                 lineHeight: 1.35
-                font.family: view.c.font
                 font.pixelSize: view.c.textSize
-                color: view.c.body
                 onLinkActivated: link => {
                     if (/^box:\d+$/.test(link)) view.toggleBox(+link.slice(4))
                     else if (/^task:\d+$/.test(link)) view.openNumber(+link.slice(5))
                     else Qt.openUrlExternally(link)
                 }
-                HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
             }
             Text {
                 visible: (view.task.note || "") === ""

@@ -74,6 +74,7 @@ rules come with it; the project's own (a `CLAUDE.md` in the folder) are read too
 | `m` on a task's page | Write to the task's session; in a project's list, to its project manager |
 | `⇧M` | Show or hide the project manager |
 | `c` | Copy the number (a click on it does too); `y` copies the note |
+| `⌘C` | Copy the text selected with the mouse in the conversation, the note or Claude's question; with none, the number |
 | `r` or F2 | Rename (a project, in the sidebar) |
 | `d` | To the trash (a project, in the sidebar: with its tasks), with Undo |
 | `⇧T` | The task's session in a terminal |

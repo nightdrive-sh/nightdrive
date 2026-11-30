@@ -1,4 +1,5 @@
 import QtQuick
+import qs.kit
 
 // Tasks's keys, as Files has them (plugins/files/app/FileKeys.qml): yazi's letters and the desktop's ⌘ keys side by
 // side, so the same fingers work in both apps. g starts a pair (gg: the first task). press(e) does what e asks and
@@ -24,7 +25,8 @@ QtObject {
 
         // ⌘C comes as Ctrl+Insert (bindings.lua: copy in every app, terminals too)
         if (ctrl || (k === Qt.Key_Insert && !shift)) {
-            if (k === Qt.Key_C || k === Qt.Key_Insert) a.edits.copyNumber(task)
+            // Text selected in the thread or the note is copied; with none, the task's number (#3936)
+            if (k === Qt.Key_C || k === Qt.Key_Insert) { if (!AppSelection.copy()) a.edits.copyNumber(task) }
             else if (k === Qt.Key_Z) a.undos.undo()
             else if (k === Qt.Key_F) a.openSearch("")
             else if (k === Qt.Key_R) a.load()

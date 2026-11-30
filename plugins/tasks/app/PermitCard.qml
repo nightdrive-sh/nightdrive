@@ -75,16 +75,19 @@ Rectangle {
                 color: card.c.title
             }
         }
-        Text {
+        // Selectable (AppText, #3936), so a command can be copied; six lines at most, cut there (a TextEdit can't elide)
+        AppText {
+            id: command
             visible: !card.questions.length
             width: parent.width
-            text: card.what(card.ask)
-            textFormat: Text.PlainText
-            wrapMode: Text.WrapAnywhere
-            maximumLineCount: 6
-            elide: Text.ElideRight
+            height: Math.min(implicitHeight, 6 * fontMetrics.lineSpacing)
+            clip: true
+            c: card.c
+            content: card.what(card.ask)
+            wrapMode: TextEdit.WrapAnywhere
             font.family: card.c.mono; font.pixelSize: 12
             color: card.c.accent
+            FontMetrics { id: fontMetrics; font: command.font }
         }
         Repeater {
             model: card.questions
@@ -97,12 +100,11 @@ Rectangle {
                 // apart from the previous question's (col's 10 plus this)
                 spacing: 6
                 topPadding: index > 0 ? 10 : 0
-                Text {
+                AppText {
                     width: parent.width
-                    text: q.modelData.question || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    font.family: card.c.font; font.pixelSize: 14     // a step up from 13 (Jari, #3885)
+                    c: card.c
+                    content: q.modelData.question || ""
+                    font.pixelSize: 14     // a step up from 13 (Jari, #3885)
                     lineHeight: 1.3
                     color: card.c.text
                 }

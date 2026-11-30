@@ -146,17 +146,15 @@ Rectangle {
                                    : Qt.rgba(thread.c.primary.r, thread.c.primary.g, thread.c.primary.b, 0.16)
                 border.width: said.failed ? 1 : 0
                 border.color: Qt.rgba(thread.c.danger.r, thread.c.danger.g, thread.c.danger.b, 0.5)
-                Text {
+                AppText {
                     id: words
                     visible: said.mine
                     x: 14; y: 10
                     width: Math.min(implicitWidth, list.width * 0.85 - 28)
-                    text: said.mine ? said.modelData.text : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    c: thread.c
+                    content: said.mine ? said.modelData.text : ""
                     lineHeight: 1.3
-                    font.family: thread.c.font; font.pixelSize: 14
-                    color: thread.c.body
+                    font.pixelSize: 14
                 }
                 MessageText {
                     id: reply
@@ -255,6 +253,8 @@ Rectangle {
             // ⏎ sends, ⇧⏎ a new line
             Keys.onPressed: e => {
                 if (TextKeys.key(e, field)) return
+                // ⌘C with nothing selected here copies what is selected in the thread (AppSelection, #3936)
+                if (field.selectedText === "" && AppSelection.isCopy(e) && AppSelection.copy()) { e.accepted = true; return }
                 if (e.key === Qt.Key_Escape) { field.focus = false; thread.leave(); e.accepted = true; return }
                 if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && !(e.modifiers & Qt.ShiftModifier)) {
                     const text = field.text.trim()
