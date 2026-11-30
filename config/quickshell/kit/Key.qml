@@ -36,6 +36,6 @@ Rectangle {
         // in proportion to the cap: 12, 13 and 11 at the usual 22; Medium throughout: bold letters stood out beside the
         // glyph caps, whose Lucide icons have one stroke weight whatever the font weight
         font { family: cap.glyph !== "" ? Icons.family : Theme.font; pixelSize: Math.round((cap.glyph !== "" ? 12 : cap.letter ? 13 : 11) * cap.size / 22)
-               weight: Font.Medium }
+               weight: Theme.weight.medium }
     }
 }

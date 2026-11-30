@@ -95,7 +95,7 @@ Rectangle {
     visible: shown
     color: root.c.scrim
     onShownChanged: flick.contentY = 0
-    FontMetrics { id: line; font.family: root.c.font; font.pixelSize: 12 }
+    FontMetrics { id: line; font.family: root.c.font; font.pixelSize: Theme.size.small }
     Flickable {
         id: flick
         anchors.fill: parent
@@ -138,7 +138,7 @@ Rectangle {
                             y: root.layout.y[index] ?? 0
                             width: root.narrow ? root.room : (root.layout.cols[col]?.w ?? keyWidth + 20 + textWidth)
                             spacing: 10
-                            Text { text: modelData.title; color: root.c.title; font.family: root.c.font; font.pixelSize: 13; font.weight: Font.Medium; bottomPadding: 4 }
+                            Text { text: modelData.title; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium; bottomPadding: 4 }
                             Repeater {
                                 model: modelData.keys
                                 delegate: Item {
@@ -159,7 +159,7 @@ Rectangle {
                                         width: group.width - x
                                         // Wraps only in one narrow column: a wide one is as wide as its longest
                                         wrapMode: root.narrow ? Text.WordWrap : Text.NoWrap
-                                        text: modelData[1]; color: root.c.dim; font.family: root.c.font; font.pixelSize: 12
+                                        text: modelData[1]; color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
                                         onImplicitWidthChanged: group.textWidth = Math.max(group.textWidth, implicitWidth)
                                         Component.onCompleted: group.textWidth = Math.max(group.textWidth, implicitWidth)
                                     }

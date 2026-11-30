@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 
 // A button's tip: what it does and its key, shown once the pointer has rested on it (delay). Place it with x and y
 // beside the button, and bind hovered to the button's HoverHandler.
@@ -42,7 +43,7 @@ Item {
             id: row
             anchors.centerIn: parent
             spacing: 10
-            Text { anchors.verticalCenter: parent.verticalCenter; text: root.text; color: root.c.text; font.family: root.c.font; font.pixelSize: 12 }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: root.text; color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small }
             KeyCap { anchors.verticalCenter: parent.verticalCenter; visible: root.keys !== ""; c: root.c; keys: root.keys }
         }
     }

@@ -57,7 +57,7 @@ Row {
                 visible: root.or && alt.index > 0
                 anchors.verticalCenter: parent.verticalCenter
                 rightPadding: 4
-                text: "/"; color: Theme.dim; font.family: Theme.font; font.pixelSize: 12
+                text: "/"; color: Theme.dim; font.family: Theme.font; font.pixelSize: Theme.size.small
             }
             Repeater {
                 model: root.parts(alt.modelData)
@@ -72,7 +72,7 @@ Row {
                         id: word
                         visible: !part.modelData.key
                         anchors.verticalCenter: parent.verticalCenter
-                        text: part.modelData.text || ""; color: root.tint; font.family: Theme.font; font.pixelSize: 12
+                        text: part.modelData.text || ""; color: root.tint; font.family: Theme.font; font.pixelSize: Theme.size.small
                     }
                 }
             }

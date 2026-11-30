@@ -31,7 +31,7 @@ Rectangle {
         maximumLineCount: 2
         elide: Text.ElideRight
         text: root.text
-        color: root.c.text; font.family: root.c.font; font.pixelSize: 12
+        color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
     AppIconButton {
         id: close

@@ -55,7 +55,9 @@ QtObject {
     // Behind a panel over the window (settings, a question, the key sheet): the menus' background, dimmed
     readonly property color scrim: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.7)
     readonly property string font: Theme.font
-    readonly property string mono: "JetBrains Mono"     // Nightdrive's own monospace, for numbers and code
+    readonly property string mono: Theme.mono           // Nightdrive's own monospace, for code, paths and commands
+    // Text sizes and weights come by role from Theme.size and Theme.weight (Theme.qml), not as numbers, so the apps read
+    // alike and follow the font's scale (another font than Inter: #3861)
 
     // The room. Compact (the app binds it, e.g. a window under 900 px: a quarter of the screen): the sidebar and the
     // pages closer to their edges, a smaller heading; a bigger window keeps the roomier spacing
@@ -63,6 +65,6 @@ QtObject {
     readonly property int pad: compact ? 16 : 24        // a page's sides
     readonly property int top: compact ? 22 : 30        // the first line's top: the sidebar's name, a page's heading
     readonly property int radius: 10                    // a row's, a card's corners
-    readonly property int textSize: 14
-    readonly property int titleSize: compact ? 21 : 26  // a page's heading
+    readonly property int textSize: Theme.size.text
+    readonly property int titleSize: compact ? Theme.size.titleCompact : Theme.size.title  // a page's heading
 }

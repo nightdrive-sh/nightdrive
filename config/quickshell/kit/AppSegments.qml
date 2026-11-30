@@ -73,7 +73,7 @@ Rectangle {
                     Text {
                         visible: !root.compact || (part.modelData.glyph || "") === ""
                         anchors.verticalCenter: parent.verticalCenter
-                        text: part.modelData.label || ""; font.family: root.c.font; font.pixelSize: 12
+                        text: part.modelData.label || ""; font.family: root.c.font; font.pixelSize: Theme.size.small
                         color: part.picked || hover.hovered ? root.c.title : root.c.text
                     }
                 }

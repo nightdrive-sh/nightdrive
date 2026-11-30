@@ -131,7 +131,7 @@ Item {
                     leftPadding: 8; topPadding: 4
                     text: root.title; elide: Text.ElideMiddle
                     // The title and the headings in capitals in the theme's colour: apart from the rows at a glance
-                    color: root.c.primary; font.family: root.c.font; font.pixelSize: 11
+                    color: root.c.primary; font.family: root.c.font; font.pixelSize: Theme.size.caption
                     font.capitalization: Font.AllUppercase; font.letterSpacing: 0.6
                 }
                 Item {
@@ -145,7 +145,7 @@ Item {
                         id: field
                         anchors.left: glass.right; anchors.leftMargin: 8; anchors.right: parent.right; anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
-                        color: root.c.text; font.family: root.c.font; font.pixelSize: 14
+                        color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text
                         selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText
                         clip: true
                         Text {
@@ -170,7 +170,7 @@ Item {
                 Text {
                     visible: !root.shownItems.length
                     width: parent.width; leftPadding: 8; topPadding: 6; bottomPadding: 6
-                    text: "Nothing matches"; color: root.c.faint; font.family: root.c.font; font.pixelSize: 13
+                    text: "Nothing matches"; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.body
                 }
                 ListView {
                     id: rows
@@ -194,7 +194,7 @@ Item {
                             height: visible ? (entry.index === 0 ? 22 : 34) : 0      // apart from the rows above it
                             leftPadding: 8; verticalAlignment: Text.AlignBottom; bottomPadding: 3
                             text: entry.modelData.section || ""
-                            color: root.c.primary; font.family: root.c.font; font.pixelSize: 11
+                            color: root.c.primary; font.family: root.c.font; font.pixelSize: Theme.size.caption
                             font.capitalization: Font.AllUppercase; font.letterSpacing: 0.6
                         }
                         AppRow {
@@ -225,7 +225,7 @@ Item {
                                 visible: !row.switched
                                 anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
                                 text: entry.modelData.detail || ""
-                                color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
+                                color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
                             }
                             // A setting's state, as a switch: on is the accent's, its knob to the right
                             Rectangle {
@@ -250,13 +250,13 @@ Item {
                                 Text {
                                     width: parent.width
                                     text: entry.modelData.text || ""; elide: Text.ElideRight
-                                    color: root.c.text; font.family: root.c.font; font.pixelSize: 14
+                                    color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text
                                 }
                                 Text {
                                     visible: row.noted
                                     width: parent.width
                                     text: entry.modelData.note || ""; elide: Text.ElideRight
-                                    color: root.c.dim; font.family: root.c.font; font.pixelSize: 11
+                                    color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.caption
                                 }
                             }
                         }
@@ -276,7 +276,7 @@ Item {
                         anchors.leftMargin: 8; anchors.right: parent.right; anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.hint; elide: Text.ElideRight
-                        color: root.c.dim; font.family: root.c.font; font.pixelSize: 11
+                        color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.caption
                     }
                 }
             }

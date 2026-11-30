@@ -68,8 +68,8 @@ Rectangle {
         Text {
             visible: root.label !== ""
             anchors.verticalCenter: parent.verticalCenter
-            text: root.label; font.family: root.c.font; font.pixelSize: root.large ? 14 : 12
-            font.weight: root.strong ? Font.DemiBold : Font.Medium
+            text: root.label; font.family: root.c.font; font.pixelSize: root.large ? Theme.size.text : Theme.size.small
+            font.weight: root.strong ? Theme.weight.demibold : Theme.weight.medium
             color: root.strong ? root.c.solid : root.c.text
         }
     }

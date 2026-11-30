@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // A name asked for in a panel (Garage: a snapshot's, or a VM's to delete it; Tasks: a new task's title): the question
@@ -60,7 +61,7 @@ AppPanel {
         wrapMode: Text.WordWrap
         textFormat: Text.PlainText
         text: root.title
-        font.family: root.c.font; font.pixelSize: 17; font.weight: Font.DemiBold
+        font.family: root.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
         color: root.c.title
     }
     Rectangle {
@@ -77,7 +78,7 @@ AppPanel {
             verticalAlignment: TextInput.AlignVCenter
             clip: true
             selectByMouse: true
-            font.family: root.c.font; font.pixelSize: 15
+            font.family: root.c.font; font.pixelSize: Theme.size.lead
             color: root.c.title
             selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText
             Keys.onPressed: e => {
@@ -96,7 +97,7 @@ AppPanel {
         width: parent.width
         wrapMode: Text.WordWrap
         text: root.hint
-        font.family: root.c.font; font.pixelSize: 13
+        font.family: root.c.font; font.pixelSize: Theme.size.body
         color: root.c.dim
     }
     // The two answers, as AppConfirm's: the strong one is Return's. A Flow, so a narrow card puts the second under it.

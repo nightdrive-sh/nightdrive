@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 
 // A labelled one-line text field in a frame, for the panels (Garage: a new VM's name, its ISO, a snapshot's name).
 // Return comes out as accepted, Esc as escaped (the panel closes). Typing into one that is read-only comes out as
@@ -20,11 +21,11 @@ Column {
     spacing: 6
     Row {
         spacing: 8
-        Text { id: title; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: 13 }
+        Text { id: title; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
         Text {
             visible: root.hint !== ""
             anchors.baseline: title.baseline
-            text: root.hint; color: root.c.dim; font.family: root.c.font; font.pixelSize: 11
+            text: root.hint; color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.caption
         }
     }
     Rectangle {
@@ -36,7 +37,7 @@ Column {
             id: input
             anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10 + root.endRoom
             verticalAlignment: TextInput.AlignVCenter
-            color: root.c.text; font.family: root.c.font; font.pixelSize: 13
+            color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
             selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText; selectByMouse: true
             activeFocusOnTab: true
             clip: true

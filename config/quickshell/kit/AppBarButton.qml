@@ -38,7 +38,7 @@ Rectangle {
         Text {
             visible: !root.compact && root.label !== ""
             anchors.verticalCenter: parent.verticalCenter
-            text: root.label; font.family: root.c.font; font.pixelSize: 12
+            text: root.label; font.family: root.c.font; font.pixelSize: Theme.size.small
             color: root.strong ? root.c.title : root.hovered ? root.c.text : root.c.dim
         }
     }

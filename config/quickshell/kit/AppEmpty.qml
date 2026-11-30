@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 
 // What a page or pane says while it has nothing to show: a short first line ("No session yet.") and under it what to
 // do next, in quiet text, centred. It wraps at a reading width (`most`, ~50 characters) however wide the pane is: a
@@ -11,7 +12,7 @@ Column {
     property string text: ""
     property real most: 400
     property real room: parent ? parent.width - 40 : most
-    property int size: 14
+    property int size: Theme.size.text
     // A danger-coloured body: the backend's error in the empty place (Recorder)
     property bool danger: false
     width: Math.max(0, Math.min(most, room))

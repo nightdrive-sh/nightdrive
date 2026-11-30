@@ -12,6 +12,11 @@ two into its own folder as well (`Theme.qml`, `Icons.qml`), and whatever else of
 Every part takes the app's look as `c`: make one `AppLook { id: c }` in the window, and pass it on (`c: win.look`, with
 `readonly property QtObject look: c` on the window, for parts in files of their own that don't see the window's ids).
 
+Text sizes and weights come by role, never as numbers: `font.pixelSize: Theme.size.body`, `font.weight:
+Theme.weight.medium` (the roles: `Theme.qml`). They are Tasks' sizes, drawn for Inter, the UI's font (`c.font`); another
+font chosen in Settings › Theme › Font gets a scale and a weight shift with them, so it looks the same size. `c.mono`
+(JetBrains Mono) is for what is typed as is or lines up in columns: code, paths, commands. An icon's glyph keeps its pixels.
+
 | Part | What it is |
 |---|---|
 | `AppLook` | The colours (the desktop's theme, the terminal's background behind the window, shades from it: `raised`, `line`, `divider`, `hover`, `faint`; `textSel` and `textSelText` for selected text) and the room: `pad`, `top`, `radius`, `titleSize`, `mono`; `compact: win.width < 900` tightens them for a small window. Tasks' values (#3885) |

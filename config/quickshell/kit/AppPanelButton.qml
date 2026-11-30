@@ -35,14 +35,14 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     text: glyph !== "" ? Icons.g(glyph) : modelData.toLowerCase()
                     color: root.c.primary
-                    font { family: glyph !== "" ? Icons.family : root.c.font; pixelSize: 12; weight: Font.Medium }
+                    font { family: glyph !== "" ? Icons.family : root.c.font; pixelSize: Theme.size.small; weight: Theme.weight.medium }
                 }
             }
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: root.label
-            color: root.strong || root.hovered ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: 13
+            color: root.strong || root.hovered ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
         }
     }
 }

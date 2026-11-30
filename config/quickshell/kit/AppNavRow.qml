@@ -48,15 +48,15 @@ Rectangle {
         anchors.left: glyphText.right; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter
         anchors.right: countText.left; anchors.rightMargin: root.count === "" ? 0 : 8
         elide: Text.ElideRight
-        text: root.label; font.family: root.c.font; font.pixelSize: 14
-        font.weight: root.selected ? Font.DemiBold : Font.Normal
+        text: root.label; font.family: root.c.font; font.pixelSize: Theme.size.text
+        font.weight: root.selected ? Theme.weight.demibold : Theme.weight.normal
         color: root.selected ? root.c.title : root.c.text
     }
     Text {
         id: countText
         anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
         text: root.count
-        font.family: root.c.font; font.pixelSize: 12
+        font.family: root.c.font; font.pixelSize: Theme.size.small
         font.features: { "tnum": 1 }        // figures of one width, so counts line up down the column
         color: root.countColor
     }

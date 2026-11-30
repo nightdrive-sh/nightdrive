@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 
 // One of a few, as chips in a row that wraps, for the panels (the list a new task goes in): a handful people see all at
 // once, where a menu would hide them. Tab reaches it; ← → (h l) move the pick, as the arrows do elsewhere in the apps;
@@ -28,7 +29,7 @@ FocusScope {
         e.accepted = true
     }
 
-    Text { id: title; visible: root.label !== ""; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: 13 }
+    Text { id: title; visible: root.label !== ""; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
     Flow {
         id: flow
         y: title.visible ? title.implicitHeight + 6 : 0
@@ -60,7 +61,7 @@ FocusScope {
                         textFormat: Text.PlainText
                         anchors.verticalCenter: parent.verticalCenter
                         text: chip.modelData.name
-                        color: chip.on ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: 12
+                        color: chip.on ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
                     }
                 }
             }

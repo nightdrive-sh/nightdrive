@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 
 // What a key does, for the mouse too: the key in a box and a word to click ("⏎ Set up with Claude", "esc Cancel").
 Row {
@@ -8,7 +9,7 @@ Row {
     property string label
     property color color: c.dim
     property color hoverColor: c.text
-    property int pixelSize: 12
+    property int pixelSize: Theme.size.small
     signal clicked()
     spacing: 8
     KeyCap { anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: root.keys }

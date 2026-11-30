@@ -14,7 +14,7 @@ Column {
     signal save()
     signal escaped()
     spacing: 6
-    Text { visible: root.label !== ""; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: 13 }
+    Text { visible: root.label !== ""; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
     Rectangle {
         width: root.width; height: root.boxHeight; radius: 7
         color: "transparent"
@@ -36,7 +36,7 @@ Column {
                 width: flick.width
                 textFormat: TextEdit.PlainText
                 wrapMode: TextEdit.Wrap
-                color: root.c.text; font.family: root.c.font; font.pixelSize: 13
+                color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
                 selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText; selectByMouse: true
                 activeFocusOnTab: true
                 onCursorRectangleChanged: flick.follow(cursorRectangle)

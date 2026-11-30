@@ -20,7 +20,7 @@ Text {
     verticalAlignment: Text.AlignBottom
     textFormat: Text.PlainText
     elide: Text.ElideRight
-    font.family: c.font; font.pixelSize: 11; font.weight: Font.DemiBold; font.letterSpacing: 1.1
+    font.family: c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.demibold; font.letterSpacing: 1.1
     font.capitalization: Font.AllUppercase
     color: c.faint
     AppIconButton {

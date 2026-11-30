@@ -48,7 +48,7 @@ Item {
         text: root.title
         font.family: root.c.font
         font.pixelSize: root.c.titleSize
-        font.weight: Font.DemiBold
+        font.weight: Theme.weight.demibold
         font.letterSpacing: -0.4
         color: root.c.title
     }
@@ -62,7 +62,7 @@ Item {
         elide: Text.ElideMiddle
         textFormat: Text.PlainText
         text: root.subtitle
-        font.family: root.c.font; font.pixelSize: 13
+        font.family: root.c.font; font.pixelSize: Theme.size.body
         color: root.c.dim
         TapHandler { enabled: root.clickableSubtitle; onTapped: root.subtitleClicked() }
         HoverHandler { enabled: root.clickableSubtitle; cursorShape: Qt.PointingHandCursor }

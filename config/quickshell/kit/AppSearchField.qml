@@ -9,7 +9,7 @@ FocusScope {
     required property QtObject c
     property string placeholder: "Search"
     property alias text: input.text
-    property int pixelSize: 14
+    property int pixelSize: Theme.size.text
     property int reach: 14      // px around the line where a click still lands in the field, so the whole box takes it
     property var keyFilter: null    // function(e): sees each key before the field (Mail's ⌥F); e.accepted = true takes it
     signal edited()
