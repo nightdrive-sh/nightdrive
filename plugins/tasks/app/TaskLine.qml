@@ -21,6 +21,7 @@ Item {
     property var mover: null          // Reorder: in a project, a row without a due is dragged to another place
     property int row: -1              // its index in the list, for the mover
     property var dragOut: null        // TaskDrag: out of the window, the task as a line of text
+    property bool strike: true        // a done title is struck through, but not in Done, where every row is done (#3948)
     property string dueText: task.due_label || ""   // the due as the view shows it (Status.dueText, #3923)
     signal opened()
     signal copyNumber()               // its number chip was clicked (NumberChip)
@@ -72,7 +73,7 @@ Item {
             font.family: line.c.font
             font.pixelSize: 15
             font.weight: Font.Medium
-            font.strikeout: line.task.done
+            font.strikeout: line.task.done && line.strike
             color: line.task.done ? line.c.dim : line.c.title
         }
         NumberChip {
