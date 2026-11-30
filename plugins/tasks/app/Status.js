@@ -20,7 +20,9 @@ function state(task, sessions, runs) {
     if (!live) {
         const kind = /^✅/.test(last0) ? "done" : !run ? "closed" : run.status === "error" ? "failed"
                    : run.status === "cancelled" ? "stopped" : run.status === "done" ? "replied" : "closed"
-        return { kind: kind, address: "", last: kind === "failed" && run.message ? run.message : last0, running: false }
+        // ended: when its last turn ended (ms; 0 when not known: a terminal's session that has closed), for seen()
+        return { kind: kind, address: "", last: kind === "failed" && run.message ? run.message : last0, running: false,
+                 ended: run && run.at || 0 }
     }
     const last = live.last || task.last || ""
     let kind = "replied", since = 0
@@ -28,19 +30,47 @@ function state(task, sessions, runs) {
     if (live.status === "busy") { kind = "working"; since = (live.since || 0) * 1000 }
     else if (live.status === "waiting") kind = live.waitingFor && live.waitingFor !== "input needed" ? "permission" : "asking"
     else if (/^✅/.test(last)) kind = "done"
-    return { kind: kind, address: live.address, last: last, running: false, since: since }
+    // A terminal's session ended its turn as its status last changed (claude-sessions' since, s)
+    return { kind: kind, address: live.address, last: last, running: false, since: since,
+             ended: kind === "working" ? 0 : (live.since || 0) * 1000 }
 }
 
 const LABELS = { working: "Working", asking: "Asks you", permission: "Wants permission", replied: "Your turn",
                  done: "Finished", failed: "Didn't finish", stopped: "Stopped", closed: "Session closed", "": "" }
 function label(kind) { return LABELS[kind] || "" }
 
-// Claude waits for the user: an open task whose session asks or has ended its turn, or one a session said waits for
-// them (task.waiting, track.py: a session in a terminal, which Tasks doesn't see otherwise). A done task's session
-// that still asks too (#3904: done before its run asked about another task's commit): its question waits all the same
-function needsYou(task, st) {
-    if (task.done) return st.kind === "asking" || st.kind === "permission"
-    return !!task.waiting || ["asking", "permission", "replied", "done", "failed"].indexOf(st.kind) >= 0
+// Needs you is what needs the user now (#3920): a question (asking, permission) always; a task a session said waits for
+// them (task.waiting, track.py: a session in a terminal, which Tasks doesn't see otherwise); and a session that ended
+// its turn (replied, done) or broke off (failed), until its reply is read (seen). A task moved later (Later, or a due
+// ahead) stays out until then, unless it waits or asks. A done task's session that still asks too (#3904: done before
+// its run asked about another task's commit): its question waits all the same. now: cli.py's "YYYY-MM-DDTHH:MM"
+function needsYou(task, st, now) {
+    if (st.kind === "asking" || st.kind === "permission") return true
+    if (task.done) return false
+    if (task.waiting) return true
+    if (later(task, now)) return false
+    if (st.kind === "replied" || st.kind === "done") return !seen(task, st)
+    return st.kind === "failed"
+}
+
+// Its due is ahead: a day after today's, or a time after now's. A task due today without a time isn't
+function later(task, now) {
+    if (!task.due || !now) return false
+    return task.due.length <= 10 ? task.due > now.slice(0, 10) : task.due.slice(0, 16) > now.slice(0, 16)
+}
+
+// The user has read the session's reply (seen.py: the page opened after its turn). A turn that ended after the mark
+// is a new one; when its end isn't known (a closed terminal's session), a last line other than the one read is
+function seen(task, st) {
+    const m = task.seen
+    if (!m) return false
+    if (st.ended) return st.ended <= (m.at || 0)
+    return (m.last || "") === (st.last || "")
+}
+
+// The page shows a reply not yet read: the window marks it (cli.py seen) as it opens
+function unread(task, st) {
+    return !!task && !task.done && (st.kind === "replied" || st.kind === "done") && !seen(task, st)
 }
 
 // Its session runs now (#3899): a turn here or a terminal session, working or asking the user something (#3912),
@@ -73,11 +103,11 @@ function children(task, tasks) {
 }
 
 // The sidebar: Needs you, Running, Today, Upcoming, the projects (lists), Done
-function sources(tasks, lists, states, today) {
+function sources(tasks, lists, states, today, now) {
     const open = tasks.filter(t => !t.done)
     // Needs you and Running count done tasks too: their sessions may still work or ask (#3904)
     const rows = [
-        { kind: "needs", name: "Needs you", glyph: "bell-dot", count: tasks.filter(t => needsYou(t, states[t.id] || {})).length },
+        { kind: "needs", name: "Needs you", glyph: "bell-dot", count: tasks.filter(t => needsYou(t, states[t.id] || {}, now)).length },
         { kind: "running", name: "Running", glyph: "activity", count: tasks.filter(t => running(t, states[t.id] || {})).length },
         { kind: "today", name: "Today", glyph: "sun", count: open.filter(t => t.due && t.due.slice(0, 10) <= today).length },
         { kind: "upcoming", name: "Upcoming", glyph: "calendar", count: open.filter(t => t.due).length }
@@ -93,12 +123,12 @@ const UPCOMING_DAYS = 7
 // A view's tasks. A project shows its top level (tasks inside another are in that one's page), the others every
 // task that belongs, inner ones too. Upcoming's rows are copies with their heading in `section` (Overdue, a day by
 // dayLabel(day), Later), which the list's sections need side by side
-function shown(view, tasks, states, today, dayLabel) {
+function shown(view, tasks, states, today, dayLabel, now) {
     if (!view) return []
     if (view.kind === "done")
         return tasks.filter(t => t.done).sort((a, b) => (b.completed || "").localeCompare(a.completed || "")).slice(0, 100)
     const open = tasks.filter(t => !t.done)
-    if (view.kind === "needs") return tasks.filter(t => needsYou(t, states[t.id] || {}))
+    if (view.kind === "needs") return tasks.filter(t => needsYou(t, states[t.id] || {}, now))
     // Every project's, the longest at work first (its start; an unknown one last), so the rows keep their places
     if (view.kind === "running") return tasks.filter(t => running(t, states[t.id] || {}))
             .sort((a, b) => ((states[a.id].since || Infinity) - (states[b.id].since || Infinity)) || (a.number || 0) - (b.number || 0))

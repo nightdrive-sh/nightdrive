@@ -55,6 +55,7 @@ ShellRoot {
         property var tasks: []
         property var lists: []
         property string today: ""
+        property string now: ""                 // cli.py's "YYYY-MM-DDTHH:MM": a task moved later leaves Needs you till then
         property var sessions: []
         property var runs: ({})                 // the turns run inside Tasks (cli.py runs: runs.py), by session
         readonly property var states: {
@@ -62,7 +63,7 @@ ShellRoot {
             for (const t of tasks) out[t.id] = Status.state(t, sessions, runs)
             return out
         }
-        readonly property var sources: Status.sources(tasks, lists, states, today)
+        readonly property var sources: Status.sources(tasks, lists, states, today, now)
         // Each project's icon and colour by its id, for the rows and a task's page (#3882)
         readonly property var looks: { const m = {}; for (const l of lists) m[l.id] = { icon: l.icon, color: l.color }; return m }
         property int source: 2                  // Today (Status.sources) until the first read picks
@@ -74,7 +75,7 @@ ShellRoot {
                                               : sources[Math.min(source, sources.length - 1)] || ({})
         // A move's rows before the files say so (Reorder): the next read puts the files' own back
         property var arranged: null
-        readonly property var shown: arranged || Status.shown(view, tasks, states, today, day => taskEdits.dayLabel(day, today))
+        readonly property var shown: arranged || Status.shown(view, tasks, states, today, day => taskEdits.dayLabel(day, today), now)
         function arrange(rows, index) { arranged = rows; current = index; keys = true }
         property int current: 0
         property bool keys: false           // the keys have moved in the list: its picked row shows
@@ -100,6 +101,20 @@ ShellRoot {
         property bool starting: false
         onOpenIdChanged: { lines = []; trial = []; Qt.callLater(readThread); Qt.callLater(readTrial) }
 
+        // A reply read (#3920): its page open, with the window in front, marks it (cli.py seen, seen.py), so it leaves
+        // Needs you until the next turn. A reply that comes while the page is open and in front is read too
+        readonly property bool unreadOpen: openTask !== null && keyRoot.Window.active
+                                           && Status.unread(openTask, states[openTask.id] || {})
+        onUnreadOpenChanged: if (unreadOpen) Qt.callLater(markSeen)
+        property string marking: ""
+        function markSeen() {
+            const t = openTask
+            if (!unreadOpen || marking === t.id) return
+            marking = t.id
+            // --last=: a line that starts with a dash isn't an option
+            cli.run(["seen", "--json", "--last=" + ((states[t.id] || {}).last || ""), t.id], d => { marking = ""; if (d) load() })
+        }
+
         function load() {
             if (reorder.busy) return            // its last move reads again
             cli.run(["list", "--json", "--view", "all"], (d, err) => {
@@ -108,6 +123,7 @@ ShellRoot {
                 tasks = d.tasks
                 lists = d.lists
                 today = d.now.slice(0, 10)
+                now = d.now
                 arranged = null
                 // The window opens on Needs you when something waits there, else Today (Jari, #3885); only the first read
                 if (!opened) {

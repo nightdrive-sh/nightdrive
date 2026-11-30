@@ -12,6 +12,7 @@
     cli.py edit --json --stdin      the same as JSON: {id, and what changes of title, day, time, list, note, priority}
     cli.py done [--json] ID         cli.py undone [--json] ID       cli.py snooze [--json] [--until WHEN] ID
     cli.py trash [--json] ID        cli.py restore [--json] UNDO
+    cli.py seen [--json] [--last TEXT] ID      its reply read: out of Needs you until the next turn (seen.py)
     cli.py move [--json] (--to up|down|top|bottom | --before ID | --after ID) ID      the list's order (order.py)
     cli.py list-new [--json] NAME   cli.py list-rename [--json] LIST NAME
     cli.py list-remove [--json] [--with-tasks] LIST       (lists.py)
@@ -40,6 +41,7 @@ import look
 import numbering
 import order
 import pm
+import seen
 import signal_emit
 import store
 import track
@@ -68,7 +70,10 @@ def overdue(due, now):
     return due < now.date() if ics.is_date(due) else due < now
 
 
-def row(lst, task, now):
+def row(lst, task, now, marks=None):
+    """marks: seen.every(), read once for many rows; a task's own is read when none are given"""
+    if marks is None:
+        marks = seen.every()
     due = task.time("DUE")
     done = is_done(task)
     return {"id": task.get("UID"), "title": task.get("SUMMARY") or "(no title)", "note": task.get("DESCRIPTION"),
@@ -78,7 +83,7 @@ def row(lst, task, now):
             "created": ics.as_text(task.time("CREATED")), "order": order.key(task),
             "number": numbering.number(task), "parent": work.parent(task), "session": task.get(work.SESSION),
             "last": work.last_line(task) if task.get(work.SESSION) else "", "waiting": track.waiting(task),
-            "waiting_by": track.waiting_by(task)}
+            "waiting_by": track.waiting_by(task), "seen": marks.get(task.get("UID"))}
 
 
 def by_due(r):
@@ -115,7 +120,8 @@ def cmd_lists(a):
 def cmd_list(a):
     now = datetime.now().replace(second=0, microsecond=0)
     lst = store.find_list(a.list) if a.list else None
-    rows = [row(l, t, now) for l, _, t in store.load(lst)]
+    marks = seen.every()
+    rows = [row(l, t, now, marks) for l, _, t in store.load(lst)]
     words = (a.query or "").lower().split()
     rows = [r for r in rows if all(w in (r["title"] + "\n" + r["note"]).lower() for w in words)]
     rows = track.done_since(rows, track.since(a.since)) if a.since else view(rows, a.view, now)
@@ -305,6 +311,16 @@ def cmd_snooze(a):
     return changed(lst, task, sid, a, "Moved", "task.snoozed")
 
 
+def cmd_seen(a):
+    """Its reply read (seen.py): the window's page as it opens; --last is the session's last line the reader saw,
+    the task's own last line when not given"""
+    lst, _, task = store.find(a.id)
+    last = a.last if a.last is not None else (work.last_line(task) if task.get(work.SESSION) else "")
+    seen.mark(task.get("UID"), last)
+    r = row(lst, task, datetime.now().replace(second=0, microsecond=0))
+    return r if a.json else f"Read: {text_row(r)}"
+
+
 def cmd_trash(a):
     lst, path, task = store.find(a.id)
     sid = store.snapshot([path])
@@ -388,6 +404,9 @@ def parser():
     command("undone", cmd_undone).add_argument("id")
     c = command("snooze", cmd_snooze)
     c.add_argument("--until")
+    c.add_argument("id")
+    c = command("seen", cmd_seen)
+    c.add_argument("--last")
     c.add_argument("id")
     command("trash", cmd_trash).add_argument("id")
     command("restore", cmd_restore).add_argument("undo")

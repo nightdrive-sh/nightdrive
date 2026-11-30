@@ -24,7 +24,7 @@ task's steps are tasks in it or checkboxes in its note, and the log is the git h
 
 Kit-based, but a look of its own: the desktop's font (Inter suits it), light weight, lots of room, few lines.
 
-- **Sidebar**: *Needs you* (asking, or finished and not yet read), *Today*, then the projects (lists), then *Done*.
+- **Sidebar**: *Needs you*, what needs Jari now (#3920): a question (asking, permission) always; a task that waits (Waiting); a reply or a finish not yet read (`seen.py`: the page opened after the turn, kept in the state folder; the next turn brings it back). A task moved later (Later, a due ahead) stays out until then unless it asks or waits. *Today*, then the projects (lists), then *Done*.
 - **List**: a thick row per task, with no checkbox. The row shows:
   - a status mark: nothing, working (spinner), asking (red), finished (dot)
   - the number, the title and the due
