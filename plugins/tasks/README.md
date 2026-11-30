@@ -99,6 +99,8 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `w` | Due: Today, Tomorrow, End of week, This weekend, Next week, Next month, or Pick a day… (a month: arrows, ⏎; Tab: the time). A click on the due on a task's page opens the same; its priority has its own menu |
 | `⇧W` | Due and priority in one panel: typed as `fri 930`, `+3d` or a date the way Settings › Region writes it, or picked from a month |
 | `!` | High priority |
+| `b` | The task's type: Bug, Feature or Idea (or none), shown as a chip on its row; the type on a task's page opens the same. With tasks marked, all of them |
+| `f` | Show only bugs, features or ideas, in every view and the search, until you pick Every type (the button by New task) |
 | `z` | Later: an hour on, or a day for a task without a time |
 | `m` on a task's page | Write to the task's session; in a project's list, to its Project Manager (to its question's buttons first, while it asks) |
 | → on a task's page | To Claude's question: ← → pick a button, ⏎ presses it, ↓ goes to the message field, Esc back; with no question, to the message field. A click on a task takes the keys back from a field, what is written there stays |
@@ -120,6 +122,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 
 - A project's ⋯ menu (or a right click on it in the sidebar) › **Icon and colour…** gives it an icon and a colour of the theme's, so projects tell apart: in the sidebar, by its name, beside its tasks in Today and Upcoming, and on a task's page (also `tasks list-look LIST --icon NAME --color NAME`; `""` goes back to the plain folder).
 - **Pin** in a project's ⋯ menu keeps it in the sidebar: with more than 5 projects and one pinned, the pinned come first in your order (drag them, or ⌥↑ ⌥↓ in the sidebar) and the rest fold under **More** (Space in the sidebar opens it; it stays as you left it). ⌘K finds every project. Also `tasks list-pin LIST` (`--off`, `--to up|down|top|bottom`).
+- A task's **type** (bug, feature or idea) is a small fixed set, not free tags: Claude gives one to each task it makes, so bugs, new work and ideas for later tell apart. It is kept in the task's standard `CATEGORIES`, which the Hub and CalDAV sync as they are; another app's categories there stay.
 - Today has what is due today and what is late; Upcoming every task with a date, the next 7 days one by one, then Later; a project the same, with its tasks without a due last, under No due. Dues are written the way Settings › Region does (`Fri 6.11. 9:30`; `Fri 11/6 9:30 AM` in the US).
 - A narrow window hides the sidebar and puts the note and Claude's conversation on a switch.
 - A task due on a day without a time is notified at 9:00 that day; one made after 9:00 for that same day isn't, as its time had passed when it was made. The notification is Nightdrive's default rule for `task.due`: `nightdrive rules mute default:task.due` turns it off, and a rule of your own can replace it (docs/signals.md).
@@ -136,7 +139,8 @@ or `+30m`, `+2h`. `tasks when "fri 930"` shows how one reads. `--json` gives wha
 
 Every command takes a task's number in place of its ID (`tasks show 42`). `tasks add --parent 42 TITLE` puts a task
 inside another (`tasks edit ID --parent ""` takes it out); `tasks edit ID --note-file FILE` (`-` for stdin) writes a
-long note, `--note-append TEXT` adds to its end. `--waiting WHY` (add or edit; `""` clears it, done too) says why a task
+long note, `--note-append TEXT` adds to its end. `--kind bug|feature|idea` (add or edit; `none` takes it away) gives its type, and
+`tasks list --kind bug` lists only that type's (`none`: those without one). `--waiting WHY` (add or edit; `""` clears it, done too) says why a task
 waits for you: Claude's sessions set it, and it shows in Needs you; set by another task's session, its page says
 *Asks in #N* and takes you to that one's thread, where the question is. `tasks seen ID…` marks its reply read, as opening
 it does (out of Needs you and To review until the next turn). `tasks list --since 2026-11-29` gives the tasks done

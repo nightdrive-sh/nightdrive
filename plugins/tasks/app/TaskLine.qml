@@ -5,7 +5,8 @@ import "Status.js" as Status
 
 // A task in a list: a thick row with room around it. Its status mark (StatusMark), the title, the number after it
 // (a click copies it), and under them when it's due, then Claude's last line or the note's first (Status.subline); a
-// task with tasks in it says how many are done; a high priority has a flag. A click opens its page.
+// task with tasks in it says how many are done; a high priority has a flag, a type its chip (KindChip, #3898). A click
+// opens its page.
 Item {
     id: line
     required property var c
@@ -70,7 +71,8 @@ Item {
         // number, so the number stays in sight to copy
         Text {
             id: title
-            width: Math.min(implicitWidth, top.width - (chip.visible ? chip.width + top.spacing : 0))
+            width: Math.min(implicitWidth, top.width - (chip.visible ? chip.width + top.spacing : 0)
+                                                     - (kindChip.visible ? kindChip.width + top.spacing : 0))
             anchors.verticalCenter: parent.verticalCenter
             text: line.task.title
             elide: Text.ElideRight
@@ -85,6 +87,12 @@ Item {
             c: line.c
             number: line.task.number || 0
             onCopy: line.copyNumber()
+            anchors.verticalCenter: parent.verticalCenter
+        }
+        KindChip {
+            id: kindChip
+            c: line.c
+            kind: line.task.kind || ""
             anchors.verticalCenter: parent.verticalCenter
         }
     }

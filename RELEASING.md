@@ -12,7 +12,8 @@ For the session that makes a release. A release, and pushing, are the user's dec
   the commit messages as such. Write them from the commits (`--dry-run` lists them), let the user read them, also as
   the website's Changelog page (`nightdrive release … --notes FILE --preview`, or with `--dry-run`: built in throwaway
   clones of dotfiles and the website's checkout, served on 127.0.0.1 for 20 minutes and opened in the browser), then
-  `nightdrive release … --notes FILE --yes`. A release with a name (Afterglow) gets `--name NAME`: the heading
+  `nightdrive release … --notes FILE --yes`. The lines go under **New** and **Fixed** by their task's type (`tasks list --view all
+  --kind bug` and `feature`; Tasks' `kind`, #3898): a bug's under Fixed, the rest under New, an untyped one where it reads. A release with a name (Afterglow) gets `--name NAME`: the heading
   `## 0.6.0 Afterglow – date` and the GitHub release "Nightdrive 0.6 Afterglow"; the tag and updates keep the number.
 - When it suits what was released, the notes get a picture of it (a collage of a few redesigned menus, a new window):
   `docs/releases/<version>-<name>.jpg`, on a line of its own `![What it shows](docs/releases/…)`. The website's

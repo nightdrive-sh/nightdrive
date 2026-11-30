@@ -94,6 +94,7 @@ QtObject {
         else if ((k === Qt.Key_Up && shift) || t === "K") a.marks.markMove(-1)
         else if (k === Qt.Key_Escape && marked) a.marks.clear()
         else if (marked && t === "x") a.edits.toggleDoneAll(a.marks.tasks)
+        else if (marked && t === "b") a.pickKind(null)
         else if (marked && (t === "d" || k === Qt.Key_Delete)) a.edits.trashAll(a.marks.tasks)
         else if (k === Qt.Key_Escape && a.searching) a.closeSearch()
         else if (k === Qt.Key_Down || t === "j") a.move(1)
@@ -119,6 +120,7 @@ QtObject {
         else if (t === "m" || t === "i") a.focusPm()
         else if (t === "M") { if (a.view.kind === "list") a.togglePm() }
         else if (t === "x") a.edits.toggleDone(task)
+        else if (t === "f") a.pickKindFilter()        // only bugs, features or ideas (#3898)
         else if (pick(k)) {}
         else return common(e, task)
         return true
@@ -143,6 +145,7 @@ QtObject {
         else if (t === "w") a.editDue(task)
         else if (t === "W") a.editDueAll(task)
         else if (t === "!") a.edits.togglePriority(task)
+        else if (t === "b") a.pickKind(task)          // its type: bug, feature, idea (#3898)
         else if (t === "z") a.edits.later(task)
         else return false
         return true
@@ -156,9 +159,10 @@ QtObject {
                                   ["⌘K", "Go to a project (type to find it)"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings: Ask's questions"]] },
         { title: "Several at once", keys: [["v", "Mark the task, or let it go (then the next)"], ["⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"],
                                            ["Ctrl-click", "Mark one"], ["⇧-click", "Mark from the picked row to it"], ["⌘A", "Mark every task shown"],
-                                           ["a  x  d", "Ask about, done, trash the marked ones"], ["Esc", "Let them go"]] },
+                                           ["a  x  d  b", "Ask about, done, trash, type the marked ones"], ["Esc", "Let them go"]] },
         { title: "Search, order", keys: [["/  ⌘F", "Search every project (#42 finds a number)"], ["⏎  ↓", "To the tasks found"],
-                                         ["Esc", "End the search"], ["⌥↑  ⌥↓", "Move a task without a due (or drag it)"]] },
+                                         ["Esc", "End the search"], ["f", "Only bugs, features or ideas, or every type"],
+                                         ["⌥↑  ⌥↓", "Move a task without a due (or drag it)"]] },
         { title: "Projects", keys: [["⇧N {in the list}", "New project"], ["r  F2 {sidebar}", "Rename the project"],
                                     ["d  Del {sidebar}", "Delete it, with its tasks (Undo)"], ["⋯  right click", "Rename, pin, folder, delete"],
                                     ["⌥↑  ⌥↓ {sidebar}", "Move a pinned project (or drag it)"],
@@ -176,6 +180,7 @@ QtObject {
                                     ["d  ⌘⌫", "To the trash (Undo in the message)"], ["⌘Z", "Undo the last change, and the one before"]] },
         { title: "Note, due", keys: [["e", "Write the note (Markdown; ⌘S saves, Esc leaves)"],
                                      ["w", "Due: Tomorrow, Next week… or Pick a day (← → ↑ ↓, Tab: time)"], ["⇧W", "Due and priority in one panel (fri, +3d)"],
-                                     ["!", "High priority, or back to normal"], ["z", "Later: an hour on, or tomorrow"]] }
+                                     ["!", "High priority, or back to normal"], ["b", "Type: bug, feature or idea"],
+                                     ["z", "Later: an hour on, or tomorrow"]] }
     ]
 }

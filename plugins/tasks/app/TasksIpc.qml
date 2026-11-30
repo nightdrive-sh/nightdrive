@@ -47,5 +47,7 @@ Item {
         function newTask(list: string): void { root.app.jumper.newTask(list) }
         // `tasks search WORDS`: the search with these words, as / and typing them would
         function search(words: string): void { root.app.openSearch(words) }
+        // f's filter (#3898): only bug, feature or idea tasks; "" shows every type again
+        function filter(kind: string): void { root.app.setKindFilter(kind) }
     }
 }

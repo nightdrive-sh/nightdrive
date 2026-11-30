@@ -2,6 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 import "Status.js" as Status
+import "Kinds.js" as Kinds
 
 // A task's own page (PLAN.md › The window): back to the list, the buttons, its title, number (a click copies it) and
 // what its session is doing; under them the note and the tasks inside it (NoteView) beside Claude's conversation
@@ -44,6 +45,7 @@ Item {
     signal editDue()               // DuePanel: the due and priority
     signal pickDue(Item anchor)    // DuePopup under the due
     signal pickPriority(Item anchor)   // the priority's menu under it
+    signal pickKind(Item anchor)       // the type's (KindMenu, #3898)
     signal later()                 // as the notification's Later
     signal saveNote(string text)
 
@@ -77,10 +79,11 @@ Item {
     // task doesn't shift the edges (Jari, #3881)
     readonly property int side: c.pad + 16
     readonly property Item dueItem: duePick     // where w's menu (DueMenu) hangs from
+    readonly property Item kindItem: kindPick   // and b's (KindMenu)
     readonly property Item askItem: askButton   // and a's (AskMenu)
     // The number's line without the status, and the room it has (Note/Claude takes its right end when not wide): the
     // status goes on that line only when it fits (the parts' own widths, not the line's, which the status would change)
-    readonly property real metaUsed: [numChip, projectText, duePick, priorityPick].filter(i => i.visible)
+    readonly property real metaUsed: [numChip, projectText, duePick, priorityPick, kindPick].filter(i => i.visible)
                                          .reduce((w, i) => w + i.width + 12, 0)
     readonly property real metaRoom: head.width - (panes.visible ? panes.width + 16 : 0)
     readonly property bool statusFits: metaUsed + statusInRow.implicitWidth <= metaRoom
@@ -256,6 +259,14 @@ Item {
                 label: page.task.priority === "high" ? "High priority" : page.task.priority === "low" ? "Low priority" : "Priority"
                 tint: page.task.priority === "high" ? page.c.accent : page.task.priority === "low" ? page.c.dim : page.c.faint
                 onPicked: page.pickPriority(priorityPick)
+            }
+            // Its type (#3898): bug, feature or idea in its tint, or a quiet Type to give it one
+            Pick {
+                id: kindPick
+                visible: !!page.task.kind || !page.task.done
+                label: Kinds.label(page.task.kind || "") || "Type"
+                tint: page.task.kind ? Kinds.tint(page.c, page.task.kind) : page.c.faint
+                onPicked: page.pickKind(kindPick)
             }
             // What its session is doing, on the same line when it fits beside Note/Claude (Jari, #3885), else on its own
             Row {

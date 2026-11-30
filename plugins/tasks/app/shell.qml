@@ -66,7 +66,10 @@ ShellRoot {
                                               : sources[Math.min(source, sources.length - 1)] || ({})
         // A move's rows before the files say so (Reorder): the next read puts the files' own back
         property var arranged: null
+        // f shows one type's tasks only (KindMenu, #3898), in every view and the search
+        readonly property string kindFilter: kindMenu.filter
         readonly property var shown: arranged || Status.shown(view, tasks, states, today, day => taskEdits.dayLabel(day, today), now)
+                                                     .filter(t => !kindFilter || t.kind === kindFilter)
         function arrange(rows, index) { arranged = rows; current = index; keys = true }
         property int current: 0
         property bool keys: false           // the keys have moved in the list: its picked row shows
@@ -246,6 +249,14 @@ ShellRoot {
             dueMenu.open(anchor || taskPage, t)
         }
         function editDueAll(t) { if (t) duePanel.open(t) }
+        // b: the type (KindMenu, #3898) of the page's task, else the marked ones or the picked row; f: show one type
+        function pickKind(t) {
+            const ts = !openTask && marks.count ? marks.tasks : t ? [t] : []
+            const anchor = openTask ? taskPage.kindItem : taskList.listView.itemAtIndex(current)
+            kindMenu.pick(anchor || taskPage, ts)
+        }
+        function pickKindFilter() { kindMenu.pickFilter(taskList.filterItem) }
+        function setKindFilter(k) { kindMenu.filter = ["bug", "feature", "idea"].indexOf(k) >= 0 ? k : ""; current = 0 }
         // a: Ask's questions about the task (AskMenu, #3918), under its page's Ask or its row
         // the marked ones in the list, when there are any (#3928)
         function askAbout(t) {
@@ -327,7 +338,7 @@ ShellRoot {
             anchors.fill: parent
             focus: true
             Keys.onPressed: e => {
-                if (ask.visible || askNew.shown || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown || jumpMenu.shown || taskPage.editing
+                if (ask.visible || askNew.shown || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown || kindMenu.shown || jumpMenu.shown || taskPage.editing
                     || listEdits.busy || projectMenu.shown || projectLook.visible
                     || taskList.searchBar.typing) return
                 c.moved(e)                      // Tab and the arrows show the keys' frame (AppPointer)
@@ -394,6 +405,8 @@ ShellRoot {
                 mover: reorder
                 dragOut: taskDrag
                 query: win.query
+                kindFilter: win.kindFilter
+                onPickFilter: win.pickKindFilter()
                 onNewTask: jumpMenu.newTask("")
                 onMarkAllSeen: win.markAllSeen()
                 onSetFolder: win.askFolder(win.view.id, win.view.name, null)
@@ -465,6 +478,7 @@ ShellRoot {
                                                { text: "Normal", id: "normal", detail: p === "normal" ? "now" : "" },
                                                { text: "Low", id: "low", detail: p === "low" ? "now" : "" }])
                 }
+                onPickKind: anchor => kindMenu.pick(anchor, win.openTask ? [win.openTask] : [])
                 onLater: taskEdits.later(win.openTask)
                 onSaveNote: text => taskEdits.saveNote(win.openTask, text, ok => taskPage.noteSaved(ok))
             }
@@ -489,6 +503,7 @@ ShellRoot {
                 onPicked: item => { if (win.openTask && item.id !== (win.openTask.priority || "normal")) taskEdits.save(win.openTask, { priority: item.id }) }
                 onClosed: win.keysBack()
             }
+            KindMenu { id: kindMenu; c: win.look; app: win; edits: taskEdits; onClosed: win.keysBack() }
             ListEdits {
                 id: listEdits
                 c: win.look; app: win; cli: cli; toast: toast; undos: undoSteps; ask: ask

@@ -39,10 +39,11 @@ QtObject {
         else each(ts, "undone", n => "Opened " + n)
     }
     function trashAll(ts) { each(ts, "trash", n => n + " to the trash") }
+    // verb: the command, or the command and its options (["edit", "--kind", "bug"])
     function each(ts, verb, words) {
         const sids = [], failed = []
         let left = ts.length
-        for (const t of ts) cli.run([verb, "--json", t.id], (d, err) => {
+        for (const t of ts) cli.run([].concat(verb, ["--json", t.id]), (d, err) => {
             if (d && d.undo) sids.push(d.undo)
             if (!d) failed.push(num(t) + ": " + err)
             if (d && verb === "trash" && app.openId === t.id) app.openId = ""
@@ -144,6 +145,16 @@ QtObject {
         const to = t.priority === "high" ? "normal" : "high"
         cli.run(["edit", "--json", "--priority", to, t.id],
                 (d, err) => done(d, err, () => num(t) + (to === "high" ? " is high priority" : ": normal priority")))
+    }
+
+    // b: the task's type (KindMenu, #3898); "" takes it away. --kind= so an empty one is still a value
+    function setKind(t, kind) {
+        if (!t) return
+        cli.run(["edit", "--json", "--kind=" + (kind || "none"), t.id],
+                (d, err) => done(d, err, () => num(t) + (kind ? " is " + (kind === "idea" ? "an " : "a ") + kind : " has no type")))
+    }
+    function setKindAll(ts, kind) {
+        each(ts, ["edit", "--kind=" + (kind || "none")], n => n + (kind ? ": " + kind : ": no type"))
     }
 
     // Later, as the notification's (cli.py snooze): an hour from now, or tomorrow for a task due on a day; until: a

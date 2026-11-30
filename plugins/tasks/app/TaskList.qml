@@ -2,6 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 import "Status.js" as Status
+import "Kinds.js" as Kinds
 
 // A view of the sidebar: its name big, a line under it (how many, and a project's folder), New task at the right (and
 // a project's menu: Rename, Delete, its folder), then the tasks as thick rows (TaskLine). ↑ ↓ or j k move, ⏎ opens
@@ -28,6 +29,8 @@ Item {
     Timer { interval: 10000; repeat: true; running: page.visible; onTriggered: page.now = Date.now() }
     readonly property alias listView: list
     readonly property alias searchBar: search
+    readonly property Item filterItem: filterButton    // where f's menu hangs from (KindMenu)
+    property string kindFilter: ""                     // one type's tasks only (#3898): its button says which
     readonly property bool searching: view.kind === "search"
 
     // Every read of the files gives a new array, and a ListView given a new model starts from the top again: in the same
@@ -48,6 +51,7 @@ Item {
     signal picked(int index)          // a Ctrl-click picks the row it marks
     signal copyNumber(var task)       // a row's number chip: copied, the row stays shut (#3916)
     signal newTask()
+    signal pickFilter()
     signal markAllSeen()              // To review's: every report on show read (#3954)
     signal setFolder()
     signal projectMenu(Item anchor)
@@ -102,6 +106,20 @@ Item {
             hitSize: 44         // the touch guidelines' target (Jari, #3881); New task, declared after it, keeps its own edge
             // No tip (Jari, #3881): the menu it opens says what is in it
             onClicked: page.projectMenu(more)
+        }
+        // f (#3898): a quiet glyph while every type shows; the type's name in its tint while only its tasks do
+        AppButton {
+            id: filterButton
+            large: true
+            c: page.c
+            anchors.verticalCenter: parent.verticalCenter
+            quiet: page.kindFilter === ""
+            on: page.kindFilter !== ""
+            glyph: (Kinds.of(page.kindFilter) || {}).icon || "list-filter"
+            label: page.kindFilter ? "Only " + Kinds.of(page.kindFilter).plural.toLowerCase() : ""
+            tip: page.kindFilter ? "" : "Only bugs, features or ideas"
+            keys: page.kindFilter ? "" : "F"
+            onClicked: page.pickFilter()
         }
         // To review's (#3954): what the user has looked at elsewhere (a Try, the commits) leaves at once
         AppButton {
@@ -202,7 +220,8 @@ Item {
         visible: page.tasks.length === 0
         room: list.width - 40
         c: page.c
-        text: page.searching ? (page.query.trim() ? "Nothing found for “" + page.query.trim() + "”." : "Words in a task's title or note, or its number.")
+        text: page.kindFilter && (!page.searching || page.query.trim()) ? "No " + Kinds.of(page.kindFilter).plural.toLowerCase() + " here. f shows every type."
+            : page.searching ? (page.query.trim() ? "Nothing found for “" + page.query.trim() + "”." : "Words in a task's title or note, or its number.")
             : page.view.kind === "needs" ? "Nothing waits for you. Claude's questions, its finished work and what a session waits on come here."
             : page.view.kind === "review" ? "Nothing to review. A task done this week whose report (Claude's last line, its attachments) you haven't opened comes here."
             : page.view.kind === "running" ? "No session runs now. A task whose session works or asks you something comes here, from every project."
