@@ -26,7 +26,7 @@ ShellRoot {
         readonly property string helper: cli.helper
         // A task's changes (title, note, due, priority, Later, done, trash) and their ⌘Z, as the old window's (#3874)
         UndoSteps { id: undoSteps; app: win; cli: cli; toast: toast }
-        TaskEdits { id: taskEdits; app: win; cli: cli; toast: toast; undos: undoSteps; ask: ask }
+        TaskEdits { id: taskEdits; app: win; cli: cli; toast: toast; undos: undoSteps; ask: ask; askNew: askNew }
         readonly property var edits: taskEdits
         readonly property var undos: undoSteps
         readonly property var mover: reorder
@@ -201,8 +201,9 @@ ShellRoot {
 
         // Create plan and Do task: a turn of the task's session inside Tasks (work.start, runs.py), no terminal. While
         // a turn runs the same button stops it; a terminal that shows the session is brought forward. A project
-        // without a folder asks for one first. A task given (⇧⏎ in the list) starts without opening its page.
-        function start(kind, task) {
+        // without a folder asks for one first. A task given (⇧⏎ in the list) starts without opening its page; one just
+        // added (New task's ⇧⏎, #3922) whose project has no folder opens, the question over it saying why it waits.
+        function start(kind, task, added) {
             const t = task || openTask
             if (!t) return
             const st = states[t.id] || {}
@@ -218,13 +219,18 @@ ShellRoot {
             cli.run(["start", "--json"].concat(kind === "plan" ? ["--plan"] : []).concat([t.id]), (d, err) => {
                 starting = false
                 if (d) { toast.show((kind === "plan" ? "Planning #" : d.resumed ? "Going on with #" : "Working on #") + d.number); load(); readRuns.running = true; return }
-                if (/no folder/.test(err)) askFolder(t.list_id, t.list, () => start(kind, t))
+                if (/no folder/.test(err) && added) {
+                    open(t)
+                    askFolder(t.list_id, t.list, () => start(kind, t), "#" + t.number + " is added. Claude can start on it once "
+                              + t.list + " has a folder on this computer to work in, e.g. ~/dotfiles. Each computer has its own; it isn't synced.")
+                }
+                else if (/no folder/.test(err)) askFolder(t.list_id, t.list, () => start(kind, t))
                 else toast.show(err, { danger: true })
             })
         }
-        function askFolder(listId, name, then) {
+        function askFolder(listId, name, then, why) {
             ask.open("Where does Claude work on " + name + "?",
-                     "A folder on this computer, e.g. ~/dotfiles. Each computer has its own; it isn't synced.",
+                     why || "A folder on this computer, e.g. ~/dotfiles. Each computer has its own; it isn't synced.",
                      folder, path => cli.run(["folder", "--json", listId, path], (d, err) => {
                          if (!d) { toast.show(err, { danger: true }); return }
                          readFolder()
@@ -406,7 +412,7 @@ ShellRoot {
             anchors.fill: parent
             focus: true
             Keys.onPressed: e => {
-                if (ask.visible || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown || jumpMenu.shown || taskPage.editing
+                if (ask.visible || askNew.visible || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown || jumpMenu.shown || taskPage.editing
                     || listEdits.busy || projectMenuBox.shown || projectLook.visible
                     || taskList.searchBar.typing) return
                 c.moved(e)                      // Tab and the arrows show the keys' frame (AppPointer)
@@ -579,6 +585,16 @@ ShellRoot {
                 c: win.look
                 onClosed: win.keysBack()
                 function open(title, hint, initial, then) { ask.ask(title, initial, text => { if (text) then(text) }, -1, hint) }
+            }
+            // New task's own (TaskEdits.add): ⏎ adds, ⇧⏎ adds and does it (#3922), both as buttons under the field
+            AppPrompt {
+                id: askNew
+                c: win.look
+                altLabel: "Add and do"
+                onClosed: win.keysBack()
+                function open(title, then, alt) {
+                    askNew.ask(title, "", text => { if (text) then(text) }, -1, "", text => { if (text) alt(text) })
+                }
             }
             AppToast { id: toast; c: win.look }
         }

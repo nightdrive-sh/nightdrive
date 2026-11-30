@@ -12,6 +12,7 @@ QtObject {
     required property var toast
     required property var undos         // UndoSteps
     required property var ask           // AppPrompt (shell.qml): a title asked for
+    required property var askNew        // the same for a new task, with Add and Add and do under it
 
     function done(d, err, words) { return undos.took(d, err, words) }
     function num(t) { return "#" + (t.number || "") }
@@ -43,12 +44,14 @@ QtObject {
         })
     }
 
-    // A new task in a list (its id), or inside a task (parentId); neither: the list a task goes in when none is named
+    // A new task in a list (its id), or inside a task (parentId); neither: the list a task goes in when none is named.
+    // ⏎ adds it; ⇧⏎ adds it and starts Do task at once, as ⇧⏎ in the list does (#3922), the list staying on show
     function add(parentId, listId, listName) {
         const where = parentId ? "A task inside " + num(app.openTask) : listName ? "New task in " + listName : "New task"
-        ask.open(where, "", "", title =>
+        const run = (title, then) =>
             cli.run(["add", "--json"].concat(parentId ? ["--parent", parentId] : listId ? ["--list", listId] : [])
-                    .concat(["--", title]), (d, err) => done(d, err, r => "Added #" + r.number)))
+                    .concat(["--", title]), (d, err) => { if (done(d, err, r => "Added #" + r.number) && then) then(d) })
+        askNew.open(where, title => run(title), title => run(title, t => app.start("do", t, true)))
     }
 
     function copyNumber(t) {

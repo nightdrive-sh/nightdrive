@@ -7,11 +7,19 @@ import qs.kit
 // outside doesn't. ask(title, initial, then, pickTo, hint) opens it; then gets the trimmed text, and closed comes out
 // either way, for the app to take the focus back. pickTo picks only the text's start up to there (a file's name without
 // its ".pdf", as Files' rename does); -1 or none picks it all.
+//
+// A second answer (Tasks' New task: Add and do, #3922): altLabel, set as the panel is made, names it and shows the two
+// answers as buttons under the field, their keys on them, so the keys are seen; alt(text) gets the text on
+// Shift+Return or that button instead of then. Without altLabel, as before, Return alone answers. The field is one
+// line, so Shift+Return is free.
 AppPanel {
     id: root
     property var done: null
+    property var alt: null
     property string title: ""
     property string hint: ""
+    property string okLabel: "Add"
+    property string altLabel: ""
     readonly property alias input: field
     visible: done !== null
     cardWidth: Math.min(560, width - 80)     // Tasks': 40 px from a narrow window's sides
@@ -21,7 +29,8 @@ AppPanel {
     spacing: 14
     onOutsideTapped: answer(false)
 
-    function ask(title, initial, then, pickTo, hint) {
+    function ask(title, initial, then, pickTo, hint, alt) {
+        root.alt = alt || null
         root.title = title
         root.hint = hint || ""
         field.text = initial || ""
@@ -31,9 +40,11 @@ AppPanel {
         else field.selectAll()
     }
     signal closed()
-    function answer(ok) {
-        const d = done
+    // second: the alt answer (Shift+Return), when the panel has one
+    function answer(ok, second) {
+        const d = second && alt ? alt : done        // no alt given: Shift+Return answers as Return
         done = null
+        alt = null
         if (ok && d) d(field.text.trim())
         closed()
     }
@@ -66,7 +77,8 @@ AppPanel {
             Keys.onPressed: e => {
                 if (TextKeys.key(e, field)) return
                 if (e.key === Qt.Key_Escape) root.answer(false)
-                else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) root.answer(true)
+                else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)
+                    root.answer(true, (e.modifiers & Qt.ShiftModifier) !== 0)
                 else return
                 e.accepted = true
             }
@@ -79,5 +91,15 @@ AppPanel {
         text: root.hint
         font.family: root.c.font; font.pixelSize: 13
         color: root.c.dim
+    }
+    // The two answers, as AppConfirm's: the strong one is Return's. A Flow, so a narrow card puts the second under it.
+    // Shown or not for good, by altLabel as the panel is made: AppPanel lifts this into its footer, and buttons shown
+    // there only later stayed blank (#3922), so a prompt with and one without them are two panels.
+    Flow {
+        visible: root.altLabel !== ""
+        width: parent.width
+        spacing: 8
+        AppPanelButton { c: root.c; keys: ["Enter"]; label: root.okLabel; strong: true; onClicked: root.answer(true, false) }
+        AppPanelButton { c: root.c; keys: ["Shift", "Enter"]; label: root.altLabel; onClicked: root.answer(true, true) }
     }
 }
