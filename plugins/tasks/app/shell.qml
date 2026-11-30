@@ -38,7 +38,7 @@ ShellRoot {
             function openSettings(): void {}
             // A task's page by its number, as a click on #N does
             function open(number: int): void { win.openNumber(number) }
-            // A row of the sidebar by its name (Needs you, Today, a project, Done)
+            // A row of the sidebar by its name (Needs you, Running, Today, a project, Done)
             function pick(name: string): void {
                 const i = win.sources.findIndex(s => s.name.toLowerCase() === name.toLowerCase())
                 if (i >= 0) win.pickSource(i)
@@ -65,7 +65,7 @@ ShellRoot {
         readonly property var sources: Status.sources(tasks, lists, states, today)
         // Each project's icon and colour by its id, for the rows and a task's page (#3882)
         readonly property var looks: { const m = {}; for (const l of lists) m[l.id] = { icon: l.icon, color: l.color }; return m }
-        property int source: 1
+        property int source: 2                  // Today (Status.sources) until the first read picks
         property bool opened: false             // the first read has picked where the window opens
         // The search shows in place of the view picked, which comes back when it ends (SearchBar)
         property bool searching: false
@@ -105,6 +105,8 @@ ShellRoot {
                 if (!opened) {
                     opened = true
                     if (sources.length && sources[0].kind === "needs" && sources[0].count > 0) { pickSource(0); return }
+                    const todayRow = sources.findIndex(x => x.kind === "today")
+                    if (todayRow >= 0) source = todayRow
                 }
                 if (keptList) {
                     const i = sources.findIndex(x => x.kind === "list" && x.id === keptList)

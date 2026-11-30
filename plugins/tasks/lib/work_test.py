@@ -147,10 +147,12 @@ time.sleep(float(os.environ.get("FAKE_SLEEP", "0")))
         a = self.calls(log, 2)[1]["argv"]
         self.assertEqual((a[a.index("--resume") + 1], a[-1]), (sid, "One more thing"))
         self.assertEqual(a[a.index("--permission-mode") + 1], "auto")
-        self.until(lambda: self.tasks("runs", "--json")[sid]["running"])
+        r = self.until(lambda: (r := self.tasks("runs", "--json")[sid]) and r["running"] and r)
+        # A running turn's start, for Running's duration (#3899): now, in ms
+        self.assertLess(abs(r["started"] / 1000 - __import__("time").time()), 60)
         self.tasks("stop", "1")
         r = self.until(lambda: (r := self.tasks("runs", "--json")[sid]) and not r["running"] and r)
-        self.assertEqual(r["status"], "cancelled")
+        self.assertEqual((r["status"], r["started"]), ("cancelled", 0))
         self.assertIn("no turn running", self.tasks("stop", "1", ok=False).stderr)
 
     def test_runs_in_the_sessions_bar(self):

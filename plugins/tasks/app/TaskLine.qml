@@ -17,6 +17,7 @@ Item {
     property bool active: false       // the keys are in the list: the picked row has the kit's frame
     property bool showList: false     // a view that mixes projects names the task's
     property var look: ({})           // its project's icon and colour (ProjectTag, #3882)
+    property real now: 0              // TaskList's clock: how long a working session has worked (#3899)
     property var mover: null          // Reorder: in a project, a row without a due is dragged to another place
     property int row: -1              // its index in the list, for the mover
     property var dragOut: null        // TaskDrag: out of the window, the task as a line of text
@@ -126,6 +127,7 @@ Item {
             id: what
             visible: text !== ""
             text: [Status.kindLabel(line.task, line.st),
+                   line.st.kind === "working" ? Status.duration(line.st.since, line.now) : "",
                    line.inner.total ? line.inner.done + "/" + line.inner.total : ""].filter(x => x).join("  ·  ")
             font.family: line.c.font; font.pixelSize: 13; font.weight: Font.Medium
             color: line.st.kind === "asking" ? line.c.danger : line.st.kind === "permission" ? line.c.warning

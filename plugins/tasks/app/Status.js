@@ -16,18 +16,19 @@ function state(task, sessions, runs) {
     // answer to a question with choices (AskUserQuestion: asking, as a terminal session's)
     if (run && run.running)
         return { kind: !run.ask ? "working" : run.ask.tool === "AskUserQuestion" ? "asking" : "permission", address: live ? live.address : "", last: last0,
-                 running: true, queued: run.queued, ask: run.ask || null }
+                 running: true, queued: run.queued, ask: run.ask || null, since: run.started || 0 }
     if (!live) {
         const kind = /^✅/.test(last0) ? "done" : !run ? "closed" : run.status === "error" ? "failed"
                    : run.status === "cancelled" ? "stopped" : run.status === "done" ? "replied" : "closed"
         return { kind: kind, address: "", last: kind === "failed" && run.message ? run.message : last0, running: false }
     }
     const last = live.last || task.last || ""
-    let kind = "replied"
-    if (live.status === "busy") kind = "working"
+    let kind = "replied", since = 0
+    // since: when it started working (claude-sessions' since is the status's change, in s), for Running's duration
+    if (live.status === "busy") { kind = "working"; since = (live.since || 0) * 1000 }
     else if (live.status === "waiting") kind = live.waitingFor && live.waitingFor !== "input needed" ? "permission" : "asking"
     else if (/^✅/.test(last)) kind = "done"
-    return { kind: kind, address: live.address, last: last, running: false }
+    return { kind: kind, address: live.address, last: last, running: false, since: since }
 }
 
 const LABELS = { working: "Working", asking: "Asks you", permission: "Wants permission", replied: "Your turn",
@@ -38,6 +39,19 @@ function label(kind) { return LABELS[kind] || "" }
 // them (task.waiting, track.py: a session in a terminal, which Tasks doesn't see otherwise)
 function needsYou(task, st) {
     return !task.done && (!!task.waiting || ["asking", "permission", "replied", "done", "failed"].indexOf(st.kind) >= 0)
+}
+
+// Claude works on it now (#3899): a turn runs here or its terminal session is busy, and asks nothing. What waits for
+// the user is in Needs you, not here
+function running(task, st) { return !task.done && st.kind === "working" }
+
+// How long it has worked, for Running's rows: "40 s", "12 min", "1 h 5 min"; "" when the start isn't known
+function duration(since, now) {
+    if (!since || !now) return ""
+    const s = Math.max(0, Math.floor((now - since) / 1000))
+    if (s < 60) return s + " s"
+    const m = Math.floor(s / 60)
+    return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "")
 }
 
 // The word before the line under a title: the session's state, or Waits for you for a task waiting with no session here
@@ -53,11 +67,12 @@ function children(task, tasks) {
     return { total: inner.length, done: inner.filter(t => t.done).length, tasks: inner }
 }
 
-// The sidebar: Needs you, Today, Upcoming, the projects (lists), Done
+// The sidebar: Needs you, Running, Today, Upcoming, the projects (lists), Done
 function sources(tasks, lists, states, today) {
     const open = tasks.filter(t => !t.done)
     const rows = [
         { kind: "needs", name: "Needs you", glyph: "bell-dot", count: open.filter(t => needsYou(t, states[t.id] || {})).length },
+        { kind: "running", name: "Running", glyph: "activity", count: open.filter(t => running(t, states[t.id] || {})).length },
         { kind: "today", name: "Today", glyph: "sun", count: open.filter(t => t.due && t.due.slice(0, 10) <= today).length },
         { kind: "upcoming", name: "Upcoming", glyph: "calendar", count: open.filter(t => t.due).length }
     ]
@@ -78,6 +93,9 @@ function shown(view, tasks, states, today, dayLabel) {
         return tasks.filter(t => t.done).sort((a, b) => (b.completed || "").localeCompare(a.completed || "")).slice(0, 100)
     const open = tasks.filter(t => !t.done)
     if (view.kind === "needs") return open.filter(t => needsYou(t, states[t.id] || {}))
+    // Every project's, the longest at work first (its start; an unknown one last), so the rows keep their places
+    if (view.kind === "running") return open.filter(t => running(t, states[t.id] || {}))
+            .sort((a, b) => ((states[a.id].since || Infinity) - (states[b.id].since || Infinity)) || (a.number || 0) - (b.number || 0))
     if (view.kind === "today") return open.filter(t => t.due && t.due.slice(0, 10) <= today)
             .sort((a, b) => a.due.localeCompare(b.due))
     if (view.kind === "upcoming") return byDay(open.filter(t => t.due), today, dayLabel)

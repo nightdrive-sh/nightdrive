@@ -2,7 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 
-// The sidebar: the app's name, Needs you and Today, the projects under their heading, and Done at the foot
+// The sidebar: the app's name, Needs you, Running (#3899) and Today, the projects under their heading, and Done at the foot
 // (Status.sources). A click picks one; ⌃↑ ⌃↓ and 1–9 do it from the keys (shell.qml). The + by PROJECTS makes a new
 // one, a right click on a project offers its menu (ListEdits: Rename, Delete).
 Rectangle {

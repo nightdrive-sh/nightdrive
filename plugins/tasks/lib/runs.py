@@ -185,8 +185,19 @@ def ended_since(sid, at):
     return any(e.get("type") == "nightdrive_end" and e.get("at", 0) >= at for e in events(sid))
 
 
+def started(sid):
+    """When the running turn began (ms; its pid file is written as it starts), 0 when none runs: Running's duration"""
+    if not running(sid):
+        return 0
+    try:
+        return int(files(sid)["pid"].stat().st_mtime * 1000)
+    except OSError:
+        return 0
+
+
 def state(sid):
-    """{running, queued, status (the last turn's: done, error, cancelled, "" before one ended), message, at}"""
+    """{running, queued, status (the last turn's: done, error, cancelled, "" before one ended), message, at, started
+    (the running turn's start, ms)}"""
     ends = [e for e in events(sid) if e.get("type") == "nightdrive_end"]
     last = ends[-1] if ends else {}
     try:
@@ -194,7 +205,8 @@ def state(sid):
     except OSError:
         queued = 0
     return {"running": running(sid), "queued": queued, "status": last.get("status", ""),
-            "message": last.get("message", ""), "at": last.get("at", 0), "ask": asking(sid)}
+            "message": last.get("message", ""), "at": last.get("at", 0), "ask": asking(sid),
+            "started": started(sid)}
 
 
 def every():
