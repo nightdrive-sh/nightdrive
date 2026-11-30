@@ -73,16 +73,18 @@ QtObject {
     // A new task in a list (its id), or inside a task (parentId); neither: the list a task goes in when none is named.
     // ⏎ adds it; ⇧⏎ adds it and starts Do task at once, as ⇧⏎ in the list does (#3922), the list staying on show. It
     // starts due today, or on the view's own day (NewTask.due, #3911); the prompt changes it or takes it away
-    function add(parentId, listId, listName) {
+    // draft: an Inbox message's (InboxDraft, #3955), its text the note; once added, the message gets the number
+    function add(parentId, listId, listName, draft) {
         const where = parentId ? "A task inside " + num(app.openTask) : listName ? "New task in " + listName : "New task"
         const run = (title, due, pics, then) =>
             cli.run(NewTask.args(parentId), (d, err) => {
                 if (!done(d, err, r => "Added #" + r.number)) return
+                if (draft) app.inbox.made(draft.id, d.number, askNew.archive)
                 if (pics.length) attachPasted(d, pics, then)
                 else if (then) then(d)
-            }, NewTask.input(title, parentId ? "" : listId, due))
+            }, NewTask.input(title, parentId ? "" : listId, due, draft ? draft.note : ""))
         askNew.open(where, NewTask.due(app.view, app.today), (title, due, pics) => run(title, due, pics || []),
-                    (title, due, pics) => run(title, due, pics || [], t => app.work.start("do", t, true)))
+                    (title, due, pics) => run(title, due, pics || [], t => app.work.start("do", t, true)), draft)
     }
     // The pictures pasted in New task (#3937): attached to the task it added, then out of Tasks' own folder; before
     // Add and do starts, so its session finds them among the attachments

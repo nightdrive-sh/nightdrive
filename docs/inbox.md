@@ -22,8 +22,10 @@ session can add to a message it left (the build is ready, here's its button); it
 
 Inbox (one of Nightdrive's apps, `inbox`; plugins/inbox/README.md) shows the messages newest first, the unread ones
 marked, grouped by the project, session or app that left them, with their text, pictures large, sound files to play and buttons. The task
-button opens `task_url` from `~/.config/nightdrive/inbox.json` (`{"task_url": "https://…/tasks/{n}"}`), else copies
-the number.
+button opens the task in Tasks, else `task_url` from `~/.config/nightdrive/inbox.json` (`{"task_url": "https://…/tasks/{n}"}`), else copies
+the number. **Make a task** (`⇧T`) opens Tasks' New task with the message's title: pick its project, and the task gets
+the message's text as its note and its pictures as attachments. The message then shows the task's number, and is
+archived too unless you turn off *Archive the message* there.
 
 The top bar shows a mailbox: its flag up and how many while some are unread, its flag down once all are read (Settings › Top bar › Items
 hides it). A click opens its menu: the newest messages, unread ones marked; a click on one opens Inbox on it, and Open
@@ -36,14 +38,15 @@ ends with the same mailbox, which opens Inbox. Nothing more: no sound, no pop-up
 nightdrive inbox post TITLE [--body TEXT|-] [--attach FILE]… [--action KIND LABEL VALUE]… [--task N] [--app NAME]
 nightdrive inbox list [--unread|--archived|--all] [--mine] [--from KEY] [--search WORDS]      show ID      count
 nightdrive inbox read ID…|--all [--unread]      archive ID… [--undo]      update ID …      delete ID…
-nightdrive inbox press ID N|session|task [--yes] [--target T]
+nightdrive inbox press ID N|session|task|make|made [--yes] [--target T]      made ID N [--archive]
 ```
 
 Each takes `--json`. An id may be shortened to its last four characters. A button is `--action open|url|run|session|task|try|land
 LABEL VALUE`, e.g. `--action run "Start the game" "godot --path ."` (run from `--dir`, default the current folder).
 `--from` narrows the list to `session:ID`, `project:NAME`, `app:NAME` or `other`; `list --json` gives each
 message's sender keys and the senders with their counts. `count --json` gives the unread ones and the total. `press` does what a button does (N: 0 the first), or goes to
-the sender's session or task; a run button only with `--yes`, and a land one too (without it, `press` gives the commits
+the sender's session or task, `make` and `made` Make a task and the task made; `made` gives a message the task made from
+it (Tasks does, `--archive` archives it too); a run button only with `--yes`, and a land one too (without it, `press` gives the commits
 that would land); a try one with several things to try lists them, `--target` picks one. An app names itself with `--app NAME`; a message from neither a Claude session nor an app is marked as such.
 
 Files can come from your home folder or `/tmp`, up to 10 per message and 25 MB each, and never hidden ones (`~/.ssh`,

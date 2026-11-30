@@ -6,8 +6,9 @@ account, and any app can leave one without a server running.
     ~/.local/share/nightdrive/inbox/<id>/history/<n>.json  the message before update n, for its undo (revert)
     ~/.local/share/nightdrive/inbox/archive/<id>/          an archived one, as it was
 
-message.json: {v, id, title, body, at, updated, read, from, task, attachments: [{name, type, size}], actions: [...]}
-(actions.py says what an action is, sender.py what from is). at and updated are ISO 8601 with the offset; read is the
+message.json: {v, id, title, body, at, updated, read, from, task, made, attachments: [{name, type, size}], actions: [...]}
+(actions.py says what an action is, sender.py what from is; made: the number of the task made from it in Nightdrive
+Tasks, #3955, absent until then). at and updated are ISO 8601 with the offset; read is the
 time it was read, or null. Every write goes through a temporary file and a rename under one lock, so the window, the
 command and Claude's tools can work on the same message at once without one write eating another's.
 """
@@ -182,6 +183,18 @@ def set_read(mid, read=True):
             raise InboxError(f"no message {mid}")
         msg = load(path)
         msg["read"] = (msg.get("read") or now_iso()) if read else None
+        save(path, msg)
+    return load(path)
+
+
+def set_made(mid, number):
+    """The task made from it (Make a task, #3955): kept as its #N chip. Not news: neither unread again nor on top."""
+    with locked():
+        path = folder(mid)
+        if path is None:
+            raise InboxError(f"no message {mid}")
+        msg = load(path)
+        msg["made"] = number
         save(path, msg)
     return load(path)
 

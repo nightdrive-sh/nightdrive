@@ -7,7 +7,8 @@ import Quickshell.Io
 // came, for a poll to see it is the same as last time (#3957). input goes to stdin (a note: edit --note-file -).
 Item {
     id: cli
-    readonly property string helper: Quickshell.shellDir + "/../lib/cli.py"
+    // Another command of the same kind may be given (InboxDraft: the core's inbox/cli.py)
+    property string helper: Quickshell.shellDir + "/../lib/cli.py"
     property var queue: []
     property var job: null
 

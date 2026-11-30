@@ -36,6 +36,9 @@ ShellRoot {
         readonly property var listOps: listEdits
         readonly property var work: taskRuns
         readonly property var jumper: jumpMenu
+        // A new task from an Inbox message (#3955): the message read, and its #N given back
+        InboxDraft { id: inboxDraft; toast: toast }
+        readonly property var inbox: inboxDraft
         readonly property var pinner: projectPins
         TasksIpc { app: win }
 

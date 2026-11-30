@@ -98,6 +98,25 @@ class PressTest(unittest.TestCase):
         other = self.jcli("post", "Plain", session=None)["id"]
         self.assertIn("isn't from a Claude session", self.jcli("press", other, "session", ok=False))
 
+    def test_make_a_task_and_its_chip(self):
+        # #3955: make opens Tasks' New task on the message; made keeps the number Tasks gives back, quietly, and
+        # with --archive moves it out of the inbox; its chip then opens that task
+        mid = self.jcli("post", "Shots ready", session=None)["id"]
+        self.assertIn("isn't installed", self.jcli("press", mid, "make", ok=False))
+        tasks = self.bin / "tasks"
+        tasks.write_text(f'#!/bin/sh\n[ "$1" = show ] && exit 0\necho "$@" >> "{self.home}/tasks.out"\n')
+        tasks.chmod(0o755)
+        self.assertEqual(self.jcli("press", mid, "make")["kind"], "make")
+        self.assertEqual(self.wait_for(self.home / "tasks.out"), f"new --inbox {mid}")
+        self.assertIn("no task has been made", self.jcli("press", mid, "made", ok=False))
+        self.jcli("read", mid)
+        made = self.jcli("made", mid, "#4021")
+        self.assertEqual((made["made"], bool(made["read"]), made["archived"]), (4021, True, False))
+        self.assertIn("isn't a task number", self.jcli("made", mid, "soon", ok=False))
+        self.assertEqual(self.jcli("press", mid, "made")["opened"], "tasks task 4021")
+        self.assertTrue(self.jcli("made", mid, "4021", "--archive")["archived"])
+        self.assertEqual(self.jcli("show", mid)["made"], 4021)
+
 
 if __name__ == "__main__":
     unittest.main()

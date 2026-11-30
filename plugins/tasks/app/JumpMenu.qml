@@ -12,6 +12,7 @@ Item {
     required property var edits         // TaskEdits: add
     required property var toast
     property bool forNew: false
+    property var draft: null            // New task from an Inbox message (#3955): handed on with the project picked
     readonly property bool shown: menu.shown
     signal closed()
 
@@ -36,12 +37,23 @@ Item {
         return pinned.concat(some.filter(l => !(l.pinned > 0)))
             .map(l => ({ text: l.name, detail: l.open ? String(l.open) : "", id: l.id, section: section }))
     }
-    function pickProject() {
+    // `tasks new [LIST] --inbox ID`: the message read first; its project asked for unless one is named
+    function newFromInbox(id, name) {
+        app.inbox.load(id, d => {
+            const n = (name || "").toLowerCase()
+            const l = n ? app.lists.find(x => x.id.toLowerCase() === n || x.name.toLowerCase() === n) : null
+            if (l) edits.add("", l.id, l.name, d)
+            else pickProject(d)
+        })
+    }
+    function pickProject(d) {
+        draft = d || null
         forNew = true
         menu.open(null, projects("New task in"))
     }
     function jump() {
         forNew = false
+        draft = null
         const views = app.sources.map((s, i) => ({ text: s.name, detail: s.count ? String(s.count) : "", index: i,
                                                   section: "Views", kind: s.kind })).filter(r => r.kind !== "list" && r.kind !== "more")
         menu.open(null, projects("Projects").concat(views, projects("Archived", true)))
@@ -53,7 +65,7 @@ Item {
         placeholder: root.forNew ? "Project for the new task" : "Go to a project"
         menuWidth: 360
         onPicked: item => {
-            if (root.forNew) root.edits.add("", item.id, item.text)
+            if (root.forNew) root.edits.add("", item.id, item.text, root.draft)
             else if (item.id) root.app.pinner.show(item.id)
             else root.app.pickSource(item.index)
         }

@@ -11,7 +11,8 @@ buttons actions.py, attachments attach.py, the sender sender.py.
   revert ID REV            undoes update REV (inbox_update's undo)
   list [--unread|--archived|--all] [--mine] [--from KEY] [--search WORDS] [--limit N]
   show ID [--mark-read]    the whole message, with its files' paths
-  press ID N|session|task [--yes] [--target T]   a button (press.py; run and land only with --yes)
+  press ID N|session|task|make|made [--yes] [--target T]   a button (press.py; run and land only with --yes)
+  made ID N [--archive]    the task #N made from it (Tasks' New task from a message, #3955): its chip; archived too
   read ID…|--all [--unread]     archive ID… [--undo]     delete ID     count
 Every command takes --json. post and update take --stdin-json: {title, body, append, attachments, actions, task}.
 """
@@ -84,7 +85,7 @@ def base_dir(a):
 
 def summary(msg):
     """A message as list gives it: no body, the counts of its files and buttons."""
-    keys = ("id", "title", "at", "updated", "read", "from", "task", "archived")
+    keys = ("id", "title", "at", "updated", "read", "from", "task", "made", "archived")
     out = {k: msg.get(k) for k in keys}
     out["attachments"] = len(msg.get("attachments") or [])
     out["actions"] = len(msg.get("actions") or [])
@@ -246,6 +247,17 @@ def cmd_press(a):
     emit(a, done, f"{done['label']}: {what}")
 
 
+def cmd_made(a):
+    mid = store.resolve(a.id)
+    number = act.task_number(a.number)
+    if not number:
+        raise InboxError(f"{a.number} isn't a task number")
+    msg = store.set_made(mid, number)
+    if a.archive:
+        msg = archive(mid)
+    emit(a, summary(msg), f"#{number} made from {mid}" + (", archived" if a.archive else ""))
+
+
 def cmd_count(a):
     """The bars' number (#3179): every unread message, for the top bar's icon and the sessions bar's button alike
     (one Inbox for all, #3257)."""
@@ -308,9 +320,13 @@ def parser():
     p.add_argument("ids", nargs="+")
     p = add("press", cmd_press, "do what a button does: N (0 the first), or the sender's session or task")
     p.add_argument("id")
-    p.add_argument("which", metavar="N|session|task")
+    p.add_argument("which", metavar="N|session|task|make|made")
     p.add_argument("--yes", action="store_true", help="a run or land button: what it does has been seen, do it")
     p.add_argument("--target", help="a try button: which of the task's things to try (app:NAME, terminal, sandbox)")
+    p = add("made", cmd_made, "the task made from a message (its #N chip)")
+    p.add_argument("id")
+    p.add_argument("number")
+    p.add_argument("--archive", action="store_true", help="and out of the inbox")
     add("count", cmd_count, "how many are unread")
     return ap
 

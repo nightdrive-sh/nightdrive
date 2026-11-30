@@ -15,6 +15,9 @@ function due(view, today) {
 function args(parentId) {
     return ["add", "--json", "--stdin"].concat(parentId ? ["--parent", parentId] : [])
 }
-function input(title, listId, due) {
-    return JSON.stringify({ title: title, list: listId || "", day: due ? due.day : "", time: due ? due.time || "" : "" })
+// note: an Inbox message's text, for a task made from it (#3955)
+function input(title, listId, due, note) {
+    const d = { title: title, list: listId || "", day: due ? due.day : "", time: due ? due.time || "" : "" }
+    if (note) d.note = note
+    return JSON.stringify(d)
 }

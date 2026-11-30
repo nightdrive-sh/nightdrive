@@ -3,7 +3,8 @@ import qs
 import qs.kit
 
 // The open message's header, at the top of what scrolls: its title, large and whole, then who sent it and when, and the
-// sender's own buttons: its session (to go back to it) and its task, which the message needs no button of its own for.
+// sender's own buttons: its session (to go back to it) and its task, which the message needs no button of its own for,
+// then Make a task (#3955: Tasks' New task with its title, text and pictures), which once done is the made task's #N.
 // A click on the sender narrows the list to that session's or app's messages. A message neither from a Claude session
 // nor an app says so in the danger colour: nothing says who left it, so its buttons deserve a second look.
 Column {
@@ -11,7 +12,7 @@ Column {
     required property QtObject c
     property var message: null           // Store.message
     signal fromPicked(string key, string label)
-    signal press(string which)           // "session" or "task": the sender's own (config/inbox/press.py)
+    signal press(string which)           // "session", "task", "make" or "made" (config/inbox/press.py)
     spacing: 8
     readonly property var sender: message ? message.sender || {} : ({})
     readonly property var from: message ? message.from || {} : ({})
@@ -58,7 +59,7 @@ Column {
         font.family: root.c.font; font.pixelSize: 11; color: root.c.danger
     }
     Row {
-        visible: root.from.kind === "claude" || !!(root.message && root.message.task)
+        visible: !!root.message
         spacing: 8
         topPadding: 2
         AppButton {
@@ -72,6 +73,13 @@ Column {
             c: root.c; glyph: "list-checks"; label: root.message && root.message.task ? "#" + root.message.task : ""
             tip: "Open the task"; tipAlign: "left"
             onClicked: root.press("task")
+        }
+        AppButton {
+            readonly property int made: root.message && root.message.made || 0
+            c: root.c; glyph: made ? "square-check" : "list-plus"; label: made ? "Made #" + made : "Make a task"
+            tip: made ? "Open the task made from it" : "A task in Tasks with its title, its text as the note and its pictures attached"
+            keys: "⇧T"; tipAlign: "left"
+            onClicked: root.press(made ? "made" : "make")
         }
     }
 }

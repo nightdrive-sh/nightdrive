@@ -50,7 +50,8 @@ Usage: tasks [command]
 
   (none), open   open Tasks, or bring it forward if it is open
   task N         open Tasks at task #N (the sessions bar's click on a run)
-  new [LIST]     open Tasks with a new task, in that list when one is named
+  new [LIST]     open Tasks with a new task, in that list when one is named (--inbox ID: from an Inbox message, its
+                 title, its text for the note and its pictures to attach; the project picked first unless named)
   project LIST   open Tasks at a project, its project manager beside its tasks
   search [WORDS] open Tasks with the search over every list (words in a title or note, or #N)
   settings       open Tasks' settings (Ask's questions)
@@ -113,7 +114,9 @@ USAGE
 case ${1:-open} in
   # The page first, then the window forward (open_ipc): the sessions bar's click shows it drawn (#3956)
   task)       [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }; open_ipc open "${2#\#}" ;;
-  new)        open_ready; ipc newTask "${2:-}" ;;
+  new)        if [[ ${2:-} == --inbox && -n ${3:-} ]]; then open_ready; ipc newFromInbox "$3" "${4:-}"
+              elif [[ ${3:-} == --inbox && -n ${4:-} ]]; then open_ready; ipc newFromInbox "$4" "$2"
+              else open_ready; ipc newTask "${2:-}"; fi ;;
   project)    [[ -n ${2:-} ]] || { usage >&2; exit 2; }; open_ipc pick "$2" ;;
   # A notification's Do task (task.added's, #3889): it has no place to say why a start failed or to ask for the
   # list's folder, so the task's page opens instead, where Do task does both

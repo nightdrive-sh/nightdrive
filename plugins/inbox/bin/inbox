@@ -40,9 +40,10 @@ uninstall_app() {
 
 # show ID: the window open on that message (an id or its last four characters, as nightdrive inbox takes them)
 show() {
-  local id
-  id=$(python3 "$CLI" show --json "${1:-}" | jq -r .id) || return 1
-  open_ready && ipc pick "$id"
+  local id archived
+  # In the archive it is in, as the README says: a message made into a task is archived with it (#3955)
+  read -r id archived < <(python3 "$CLI" show --json "${1:-}" | jq -r '"\(.id) \(.archived)"') && [[ -n $id ]] || return 1
+  if [[ $archived == true ]]; then open_ready && ipc pickArchived "$id"; else open_ready && ipc pick "$id"; fi
 }
 
 # from KEY: the window open on one sender's messages (nightdrive inbox list --from's keys)

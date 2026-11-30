@@ -92,7 +92,8 @@ ShellRoot {
             const m = store.message
             if (!m) return
             actions.press(m.id, which, !!yes, r => toast.show(
-                r.copied ? "Copied " + r.copied + ": no task address set (docs/inbox.md)"
+                r.kind === "make" ? "New task in Tasks: pick its project"
+                : r.copied ? "Copied " + r.copied + ": no task address set (docs/inbox.md)"
                 : r.ran ? "Started " + r.label : r.session ? "Going to the session" : "Opened " + r.label), failed)
         }
         function ask(i) {
@@ -232,6 +233,8 @@ ShellRoot {
             else if (e.text === "d" || k === Qt.Key_Delete || k === Qt.Key_Backspace) win.askDelete()
             else if (e.text === "s" && store.message && store.message.from.kind === "claude") win.press("session")
             else if (e.text === "t" && store.message && store.message.task) win.press("task")
+            // ⇧T: Make a task from it (#3955), or once made, open that task
+            else if ((e.text === "T" || shift && k === Qt.Key_T) && store.message) win.press(store.message.made ? "made" : "make")
             else if (e.text === "i") win.firstImage()
             // The message's sounds: p plays or pauses, ← → the one before or after (to compare a few quickly)
             else if (e.text === "p" && view.sounds.any) view.sounds.toggle()

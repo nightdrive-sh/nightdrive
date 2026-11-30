@@ -45,6 +45,8 @@ Item {
         function back(): void { root.app.openId = "" }
         // `tasks new [LIST]`: a new task, in that project (its name or id) when there is one, else the one on show
         function newTask(list: string): void { root.app.jumper.newTask(list) }
+        // `tasks new [LIST] --inbox ID`: a new task from an Inbox message (#3955), its project asked unless named
+        function newFromInbox(id: string, list: string): void { root.app.whenRead(() => root.app.jumper.newFromInbox(id, list)) }
         // `tasks search WORDS`: the search with these words, as / and typing them would
         function search(words: string): void { root.app.openSearch(words) }
         // f's filter (#3898): only bug, feature or idea tasks; "" shows every type again

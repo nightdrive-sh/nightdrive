@@ -15,6 +15,7 @@ QtObject {
             ["⌥1 … ⌥8", "Press the message's button (a command asks first)"],
             ["s", "Go to the session that left it"],
             ["t", "Open its task"],
+            ["⇧T", "Make a task of it in Tasks (made: open that task)"],
             ["i", "Its first picture over the window (← → the others)"],
             ["p", "Play or pause its sound file (one at a time)"],
             ["← →", "Play the sound before or after: compare a few quickly"],

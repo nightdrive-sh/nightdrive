@@ -94,7 +94,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `1` … `9` | A view of the sidebar by its place (Needs you, Running, Today …), from a task's page too |
 | ⏎ on a task's page, `⇧⏎` in the list | Do task (Continue once it has a session); `⇧⏎` leaves the list on show |
 | `p` | Create plan |
-| `n` `⌘N` | New task, in the project on show, or on a task's page in its project (also `tasks new [LIST]`): ⏎ adds it, `⇧⏎` adds it and starts Do task. It is due today unless you change it (`Tab`) or pick No due |
+| `n` `⌘N` | New task, in the project on show, or on a task's page in its project (also `tasks new [LIST]`; `tasks new --inbox ID` makes it from an Inbox message, as its Make a task does): ⏎ adds it, `⇧⏎` adds it and starts Do task. It is due today unless you change it (`Tab`) or pick No due |
 | `⇧N` on a task's page | A task inside it |
 | `a` | Ask Claude about the task: Still relevant?, Next step? … (also `tasks ask --question KEY ID…`) |
 | `x` | Done |

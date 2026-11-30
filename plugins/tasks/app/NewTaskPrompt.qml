@@ -7,7 +7,9 @@ import qs.kit
 // quick days of w (DueMenu: Today, Tomorrow…, Pick a day…, No due), Tab too, so it can be changed or taken away before
 // the task is added. Nothing is saved until then: the menu and the month hand their pick back here. A picture pasted
 // (⌘V) in the title's field (#3937) shows under it, kept in Tasks' own folder until the task is added, then attached
-// to it (TaskEdits.add); Esc takes it away again.
+// to it (TaskEdits.add); Esc takes it away again. Made from an Inbox message (#3955, InboxDraft), the field starts with
+// its title and the row with its pictures, its text goes in the note, and Archive it (on unless turned off) archives the
+// message once the task is added.
 Item {
     id: root
     required property QtObject c
@@ -17,18 +19,23 @@ Item {
     property var then: null
     property var alt: null
     property var toast: null
+    property var draft: null            // InboxDraft's: the message the task is made from
+    property bool archive: true         // and that message archived
     property bool answered: false
     readonly property bool shown: prompt.visible
     signal closed()
     anchors.fill: parent
 
-    function open(title, due, then, alt) {
+    function open(title, due, then, alt, draft) {
         root.due = due
         root.then = then
         root.alt = alt
         root.answered = false
-        prompt.ask(title, "", text => { if (text) root.then(text, root.due, root.take()) }, -1, "",
+        root.draft = draft || null
+        root.archive = true
+        prompt.ask(title, draft ? draft.title : "", text => { if (text) root.then(text, root.due, root.take()) }, -1, "",
                    text => { if (text) root.alt(text, root.due, root.take()) })
+        if (draft && draft.pictures.length) pastes.drop(draft.pictures)
     }
     // The pictures' paths go with the new task, the row empties without removing them
     function take() {
@@ -77,6 +84,26 @@ Item {
                 tipAlign: "left"
                 onClicked: root.pickDue()
             }
+            AppButton {
+                visible: !!root.draft
+                c: root.c
+                glyph: root.archive ? "square-check" : "square"
+                label: "Archive the message"
+                quiet: !root.archive
+                tip: "Out of Inbox once the task is added, its #N left on it"
+                tipAlign: "left"
+                onClicked: root.archive = !root.archive
+            }
+        }
+        Text {
+            visible: !!root.draft
+            width: parent.width
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            text: root.draft ? (root.draft.note ? "Its note: the message's text" : "The message has no text for a note")
+                               + (root.draft.pictures.length ? ", its pictures attached" : "") : ""
+            font.family: root.c.font; font.pixelSize: 12
+            color: root.c.dim
         }
         PasteBox {
             id: pastes

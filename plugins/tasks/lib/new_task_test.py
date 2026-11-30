@@ -70,6 +70,8 @@ class NewTask(unittest.TestCase):
     def test_taken_away(self):
         # No due in the prompt: none goes to cli.py
         self.assertEqual(json.loads(self.js("input('x', 'tasks', null)")), {"title": "x", "list": "tasks", "day": "", "time": ""})
+        # Made from an Inbox message (#3955): its text goes as the note
+        self.assertEqual(json.loads(self.js("input('x', '', null, 'The **text**')"))["note"], "The **text**")
 
     def test_shows_in_today(self):
         t = self.add("Buy milk", {"kind": "upcoming"})
