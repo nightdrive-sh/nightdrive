@@ -41,9 +41,9 @@ function needsYou(task, st) {
     return !task.done && (!!task.waiting || ["asking", "permission", "replied", "done", "failed"].indexOf(st.kind) >= 0)
 }
 
-// Claude works on it now (#3899): a turn runs here or its terminal session is busy, and asks nothing. What waits for
-// the user is in Needs you, not here
-function running(task, st) { return !task.done && st.kind === "working" }
+// Its session runs now (#3899): a turn here or a terminal session, working or asking the user something (#3912).
+// The asking ones are in Needs you too; the row's state (Asks you, in its colour) tells them from the working
+function running(task, st) { return !task.done && ["working", "asking", "permission"].indexOf(st.kind) >= 0 }
 
 // How long it has worked, for Running's rows: "40 s", "12 min", "1 h 5 min"; "" when the start isn't known
 function duration(since, now) {

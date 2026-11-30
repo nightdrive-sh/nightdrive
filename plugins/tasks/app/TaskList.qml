@@ -184,7 +184,7 @@ Item {
         lineHeight: 1.3
         text: page.searching ? (page.query.trim() ? "Nothing found for “" + page.query.trim() + "”." : "Words in a task's title or note, or its number.")
             : page.view.kind === "needs" ? "Nothing waits for you. Claude's questions, its finished work and what a session waits on come here."
-            : page.view.kind === "running" ? "Claude works on nothing now. A task whose session is at work comes here, from every project."
+            : page.view.kind === "running" ? "No session runs now. A task whose session works or asks you something comes here, from every project."
             : page.view.kind === "today" ? "Nothing due today."
             : page.view.kind === "upcoming" ? "Nothing has a due. w on a task gives it one."
             : page.view.kind === "done" ? "Nothing done yet."

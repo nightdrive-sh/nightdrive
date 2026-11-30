@@ -1,8 +1,8 @@
 # Tasks
 
 Your tasks, kept on your computer, and the work Claude does on them. The sidebar has *Needs you* (Claude asking,
-finished and not yet read, or a task a session says waits for you, and why), *Running* (every project's tasks Claude
-works on now, with its last step and how long it has worked), Today, Upcoming, your projects (lists) and Done. A task has a number (`#42`): you and
+finished and not yet read, or a task a session says waits for you, and why), *Running* (every project's tasks whose
+session runs now, with its last step and how long it has worked; one that asks you is in Needs you too), Today, Upcoming, your projects (lists) and Done. A task has a number (`#42`): you and
 Claude refer to it by that, in commits too. A notification comes when one is due, with Done and Later. Claude adds and
 changes tasks with its tools too (Settings › Claude › Access › Tasks).
 
