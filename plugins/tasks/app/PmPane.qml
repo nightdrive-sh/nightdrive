@@ -47,7 +47,9 @@ Item {
         // While its question waits, what is written answers it, as on a task's page (shell.qml send)
         const ask = st.ask
         if (ask && ask.tool === "AskUserQuestion") {
-            permit(true, ((ask.input || {}).questions || []).map(() => text))
+            const asked = (ask.input || {}).questions || []
+            if (asked.length === 1) permit(true, [text])
+            else permit(false, [], text)
             return
         }
         busy = true
@@ -65,11 +67,13 @@ Item {
                     else outbox.set(id, sent, "failed", err)
                 })
     }
-    function permit(allow, chosen) {
+    function permit(allow, chosen, said) {
         const id = listId
         const answers = []                  // no flatMap in Quickshell's JavaScript
-        for (const a of chosen || []) answers.push("--answer", a)
-        const sent = answers.length ? outbox.answer(id, info.thread || [], st.ask, chosen) : 0
+        for (const a of chosen || []) answers.push("--answer=" + a)    // = : an answer may begin with -
+        if (said) answers.push("--say=" + said)
+        const sent = said ? outbox.add(id, said, info.thread || [])
+                   : answers.length ? outbox.answer(id, info.thread || [], st.ask, chosen) : 0
         cli.run(["pm", "--json"].concat(answers, ["--", "permit", id, allow ? "allow" : "deny"]), (d, err) => {
             if (sent) outbox.set(id, sent, d ? "sent" : "failed", err)
             else if (!d) toast.show(err, { danger: true })

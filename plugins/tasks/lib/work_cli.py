@@ -7,8 +7,9 @@ conversation, a project's folder, and the test import from the Dashboard.
     cli.py say [--json] [--address A] ID TEXT    to its session: the next turn (kept while one runs), or typed into
                                              the terminal that shows it (A)
     cli.py stop [--json] ID                  ends the turn running
-    cli.py permit [--json] [--answer TEXT]... ID allow|deny     answers what the turn waits to be allowed; a
-                                             question with choices (AskUserQuestion): --answer for each, in order
+    cli.py permit [--json] [--answer TEXT]... [--say TEXT] ID allow|deny     answers what the turn waits to be
+                                             allowed; a question with choices (AskUserQuestion): --answer for each,
+                                             in order, or deny --say: your own words in their place, which Claude reads
     cli.py terminal [--json] ID              its session in a terminal of its own
     cli.py run [--json] [--message TEXT] [--plan] [--effort L] [--model M] [--dir D] [--terminal] ID
                                              Claude's tasks_run (handoff.py): another session starts work on it
@@ -85,7 +86,7 @@ def cmd_stop(a):
 
 def cmd_permit(a):
     chosen = a.chosen or []
-    out = work.permit(a.id, a.answer == "allow", chosen)
+    out = work.permit(a.id, a.answer == "allow", chosen, a.said or "")
     return out if a.json else f"#{out['number']}: {out['tool']} " + ("allowed." if out["allowed"] else "denied.")
 
 
@@ -225,6 +226,7 @@ def add_commands(command):
     command("stop", cmd_stop).add_argument("id")
     c = command("permit", cmd_permit)
     c.add_argument("--answer", dest="chosen", action="append")
+    c.add_argument("--say", dest="said")
     c.add_argument("id")
     c.add_argument("answer", choices=["allow", "deny"])
     command("terminal", cmd_terminal).add_argument("id")

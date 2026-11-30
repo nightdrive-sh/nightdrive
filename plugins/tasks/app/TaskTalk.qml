@@ -17,10 +17,13 @@ Item {
     function send(text) {
         const t = app.openTask, st = app.states[t.id] || {}
         // While Claude's question waits, what is written answers it (as an option written in), rather than waiting
-        // in a queue behind the question it can't get past (Jari, #3885); the card has no Skip since
+        // in a queue behind the question it can't get past (Jari, #3885); the card has no Skip since. One text
+        // isn't each of several questions' answer: Claude gets it as your words, in their place (#3929)
         const ask = st.ask
         if (ask && ask.tool === "AskUserQuestion") {
-            permit(true, ((ask.input || {}).questions || []).map(() => text))
+            const asked = (ask.input || {}).questions || []
+            if (asked.length === 1) permit(true, [text])
+            else permit(false, [], text)
             return
         }
         const id = box.add(t.id, text, app.lines)
@@ -31,14 +34,17 @@ Item {
                     talk.sent()
                 })
     }
-    // chosen: the answers to a question Claude asks (AskUserQuestion), one per question, which allow it
-    function permit(allow, chosen) {
+    // chosen: the answers to a question Claude asks (AskUserQuestion), one per question, which allow it; said:
+    // what was written in their place, which goes with deny and Claude reads (permit.py), shown as a message
+    function permit(allow, chosen, said) {
         const t = app.openTask
         if (!t) return
         const answers = []                  // no flatMap in Quickshell's JavaScript
-        for (const a of chosen || []) answers.push("--answer", a)
-        const id = answers.length ? box.answer(t.id, app.lines, (app.states[t.id] || {}).ask, chosen) : 0
-        cli.run(["permit", "--json"].concat(answers, [t.id, allow ? "allow" : "deny"]), (d, err) => {
+        for (const a of chosen || []) answers.push("--answer=" + a)    // = : an answer may begin with -
+        if (said) answers.push("--say=" + said)
+        const id = said ? box.add(t.id, said, app.lines)
+                 : answers.length ? box.answer(t.id, app.lines, (app.states[t.id] || {}).ask, chosen) : 0
+        cli.run(["permit", "--json"].concat(answers, ["--", t.id, allow ? "allow" : "deny"]), (d, err) => {
             if (!d) {
                 if (id) box.set(t.id, id, "failed", err)
                 else toast.show(err, { danger: true })

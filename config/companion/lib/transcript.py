@@ -23,6 +23,10 @@ ASK = "AskUserQuestion"   # a question with choices: whole() shows it, and its a
 KEYS = ("command", "file_path", "notebook_path", "url", "pattern", "query", "description", "prompt", "skill", "to")
 # A tool_result that says you said no, rather than that the tool failed (Claude Code's wording, and its safety check's)
 DENIED = re.compile(r"doesn't want to proceed|tool use was rejected|denied by|permission .{0,40}denied", re.I)
+# A no to a question that carries the user's own words in place of choices (Tasks' permit.py, WROTE and MEANWHILE,
+# #3929): their first line, then the words between blank lines, shown as the user's
+THEIR_WORDS = re.compile(r"^(?:The user answered on the task's page in their own words|Written to you while you "
+                         r"worked)[^\n]*\n\n(.*)\n\n[^\n]*$", re.S)
 # A command's own `cd somewhere &&` (or ;) before what it runs: the session's folder is on its tile already
 CD = re.compile(r"^\s*cd\s+(\"[^\"]*\"|'[^']*'|\S+)\s*(&&|;)\s*")
 
@@ -176,8 +180,15 @@ def _asked(item):
 def _answered(entry, result):
     """The answer to an AskUserQuestion as your text: the choice picked, or what was written (Claude Code keeps them
     in the entry's toolUseResult.answers, {question: answer}, and a note in annotations); several questions' answers
-    one a line, each after its question. A question you said no to (Esc, or Deny on Tasks' card) is a denied line."""
+    one a line, each after its question. A question you said no to (Esc, or Deny on Tasks' card) is a denied line;
+    one your own words answered (THEIR_WORDS) is them."""
     if result.get("is_error"):
+        said = result.get("content")
+        if isinstance(said, list):
+            said = "\n".join(str(c.get("text") or "") for c in said if isinstance(c, dict))
+        words = THEIR_WORDS.match(str(said or ""))
+        if words:
+            return {"role": "user", "kind": "text", "text": words.group(1)[:LONG]}
         return {"role": "assistant", "kind": "tool", "text": "Question: not answered", "status": "denied"}
     told = entry.get("toolUseResult") if isinstance(entry.get("toolUseResult"), dict) else {}
     answers = told.get("answers") if isinstance(told.get("answers"), dict) else {}

@@ -154,15 +154,18 @@ def questions(ask):
     return [q.get("question", "") for q in (ask.get("input") or {}).get("questions") or []]
 
 
-def answer(sid, allow, chosen=()):
+def answer(sid, allow, chosen=(), said=""):
     """Allow or Deny what the turn waits for; chosen: an AskUserQuestion's answers, one per question in order (a
-    label, or the user's own words), which allow it"""
+    label, or the user's own words), which allow it. said: the user's words in place of the choices (a card of
+    several questions answered from the message field, #3929), which go with deny: Claude reads them (permit.py)"""
     ask = asking(sid)
     if not ask:
         raise ValueError("Claude isn't asking anything now.")
     asked = questions(ask)
     if chosen and not allow:
         raise ValueError("Answers go with allow.")
+    if said and (allow or chosen):
+        raise ValueError("Your own words go with deny, in place of the answers.")
     if chosen and len(chosen) != len(asked):
         raise ValueError(f"Claude asks {len(asked)} question(s): give one answer each." if asked
                          else "Claude isn't asking a question with choices.")
@@ -173,6 +176,8 @@ def answer(sid, allow, chosen=()):
     out = {"id": ask["id"], "answer": "allow" if allow else "deny"}
     if chosen:
         out["answers"] = dict(zip(asked, chosen))
+    if said:
+        out["said"] = said
     tmp.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, path)
     return ask

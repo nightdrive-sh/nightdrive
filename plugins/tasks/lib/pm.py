@@ -16,7 +16,7 @@ shown beside the project's tasks in the window, which steers the work and starts
     cli.py pm [--json] show LIST              its session, last line and conversation ({} of a project without one)
     cli.py pm [--json] start LIST [TEXT]      a turn with TEXT (else OPENING the first time, "go on" after)
     cli.py pm [--json] [--address A] say LIST TEXT    the user's, as `say` (kept, typed, or a turn)
-    cli.py pm [--json] stop LIST              cli.py pm [--json] [--answer T]... permit LIST allow|deny
+    cli.py pm [--json] stop LIST              cli.py pm [--json] [--answer T]... [--say T] permit LIST allow|deny
     cli.py pm [--json] message LIST TEXT      another session's, with who wrote it
     cli.py pm asks LIST                       tasks_pm_message's Access key: `first LIST`
 """
@@ -191,9 +191,9 @@ def stop(ref):
     return {"list": lst["name"], "stopped": True}
 
 
-def permit(ref, allow, chosen=()):
+def permit(ref, allow, chosen=(), said=""):
     lst = store.find_list(ref)
-    ask = runs.answer(own(lst), allow, chosen)
+    ask = runs.answer(own(lst), allow, chosen, said)
     return {"list": lst["name"], "tool": ask["tool"], "allowed": allow}
 
 
@@ -240,7 +240,7 @@ def cmd_pm(a):
     if a.action == "permit":
         if text not in ("allow", "deny"):
             raise ValueError("permit takes allow or deny.")
-        out = permit(a.list, text == "allow", a.chosen or [])
+        out = permit(a.list, text == "allow", a.chosen or [], a.said or "")
         return out if a.json else f"{out['tool']} " + ("allowed." if out["allowed"] else "denied.")
     if not text:
         raise ValueError("Nothing to say.")
@@ -256,6 +256,7 @@ def add_commands(command):
     c = command("pm", cmd_pm)
     c.add_argument("--address")
     c.add_argument("--answer", dest="chosen", action="append")
+    c.add_argument("--say", dest="said")
     c.add_argument("action", choices=("show", "start", "say", "stop", "permit", "message", "asks"))
     c.add_argument("list")
     c.add_argument("text", nargs="*")

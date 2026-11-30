@@ -19,6 +19,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # python3 -I leaves the script's folder out
 
 import work_test  # noqa: E402
+sys.path.insert(0, str(HERE.parents[2] / "config/companion/lib"))
+import transcript  # noqa: E402  (the thread, as work.thread reads it)
 
 
 class Handoff(unittest.TestCase):
@@ -131,7 +133,7 @@ class Handoff(unittest.TestCase):
         # AskUserQuestion comes to permit.py as Allow or Deny would; its answers go back in its input
         self.project()
         log = self.fakes()
-        self.env["FAKE_SLEEP"] = "8"                       # a question only lives while its turn runs
+        self.env["FAKE_SLEEP"] = "30"                      # a question only lives while its turn runs (stopped at the end)
         sid = self.tasks("run", "--json", "1")["session"]
         self.calls(log, 1)
         runs = Path(self.env["XDG_STATE_HOME"]) / "nightdrive/tasks/runs"
@@ -139,19 +141,45 @@ class Handoff(unittest.TestCase):
                                stdout=subprocess.PIPE, text=True, env={**self.env, "NIGHTDRIVE_RUNS": str(runs)})
         asked = {"questions": [{"question": "A or B?", "options": [{"label": "A"}, {"label": "B"}]},
                                {"question": "Colour?", "options": [{"label": "Red"}, {"label": "Blue"}]}]}
-        for mid, method, params in ((1, "initialize", {"protocolVersion": "2025-06-18"}),
-                                    (2, "tools/call", {"name": "ask", "arguments": {"tool_name": "AskUserQuestion",
-                                                                                    "input": asked}})):
+        def rpc(mid, method, params):
             mcp.stdin.write(json.dumps({"jsonrpc": "2.0", "id": mid, "method": method, "params": params}) + "\n")
             mcp.stdin.flush()
+
+        def ask(mid, wait=True):
+            rpc(mid, "tools/call", {"name": "ask", "arguments": {"tool_name": "AskUserQuestion", "input": asked}})
+            if wait:
+                self.until(lambda: self.tasks("runs", "--json")[sid]["ask"])
+        rpc(1, "initialize", {"protocolVersion": "2025-06-18"})
         mcp.stdout.readline()
-        self.until(lambda: self.tasks("runs", "--json")[sid]["ask"])
+        ask(2)
         self.assertEqual(self.tasks("runs", "--sessions", "--json")[0]["waitingFor"], "input needed")
         self.assertIn("give the answer", self.tasks("permit", "1", "allow", ok=False).stderr)
         self.assertIn("one answer each", self.tasks("permit", "--answer", "B", "1", "allow", ok=False).stderr)
         self.tasks("permit", "--answer", "B", "--answer", "Blue", "1", "allow")
         verdict = json.loads(json.loads(mcp.stdout.readline())["result"]["content"][0]["text"])
         self.assertEqual(verdict["updatedInput"], dict(asked, answers={"A or B?": "B", "Colour?": "Blue"}))
+
+        # Written in the message field in place of the two choices (#3929): not each question's answer, but your
+        # words, which Claude reads, and the thread shows as yours
+        def thread_line(v):
+            return transcript._answered({}, {"is_error": True, "content": v["message"]})
+        ask(3)
+        self.assertIn("go with deny", self.tasks("permit", "--say", ".", "1", "allow", ok=False).stderr)
+        self.tasks("permit", "--say=-. wake up", "1", "deny")
+        verdict = json.loads(json.loads(mcp.stdout.readline())["result"]["content"][0]["text"])
+        self.assertEqual((verdict["behavior"], "updatedInput" in verdict), ("deny", False))
+        self.assertIn("\n\n-. wake up\n\n", verdict["message"])
+        self.assertEqual(thread_line(verdict)["text"], "-. wake up")
+
+        # Written while the turn worked, before the question: Claude gets it with the question, not after the turn
+        self.tasks("say", "1", "List them first")
+        self.tasks("say", "1", "then I pick")
+        ask(4, wait=False)
+        verdict = json.loads(json.loads(mcp.stdout.readline())["result"]["content"][0]["text"])
+        self.assertEqual(verdict["behavior"], "deny")
+        self.assertEqual(thread_line(verdict)["text"], "List them first\n\nthen I pick")
+        self.assertEqual(self.tasks("runs", "--json")[sid]["queued"], 0)       # taken: the next turn won't repeat it
+        self.assertIsNone(self.tasks("runs", "--json")[sid]["ask"])            # and no card was shown
         mcp.stdin.close()
         mcp.stdout.close()
         mcp.wait(timeout=10)

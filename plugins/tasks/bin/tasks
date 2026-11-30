@@ -71,7 +71,8 @@ Usage: tasks [command]
   do N           start as the task's Do task does, or open the task's page when it can't (no folder yet)
   say ID TEXT    to the task's session: the next turn (kept while one runs)
   stop ID        end the turn running
-  permit ID allow|deny   answer what the turn waits to be allowed (--answer TEXT: one per question asked)
+  permit ID allow|deny   answer what the turn waits to be allowed (--answer TEXT: one per question asked;
+                 deny --say TEXT: your own words in their place)
   terminal ID    the task's session in a terminal of its own
   run ID         another session starts work on the task (Claude's tasks_run): --message TEXT, --plan,
                  --effort L, --model M (Opus at medium unless given), --dir D, --terminal

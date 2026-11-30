@@ -11,6 +11,13 @@ A question Claude asks with choices (AskUserQuestion) comes here too, as Claude 
 turn without a terminal. Its answer carries the choices (`answers`, {question: the label picked, or what was
 written}), which go back in the tool's input as the Agent SDK's hosts answer it (#3868); a plain allow would let it
 through with nothing chosen.
+
+Two ways the user's own words reach Claude in place of choices (#3929), as a no that carries them (Claude Code gives
+Claude a no's message as it is, and transcript.py shows the words as the user's in the thread):
+- written in the page's message field while a card of several questions waits (runs.answer's said): one text isn't
+  each question's answer (a "." meant to wake Claude came back as both answers);
+- written while the turn worked, before the question came (SID.queue): it would wait behind the question until the
+  turn ends, unread; a question is where Claude waits for the user, so it gets them then, and asks again.
 """
 
 import json
@@ -24,11 +31,18 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "config/mcp"))
 
 import server  # noqa: E402  (after the path above)
+from turn import take_queue  # noqa: E402
 
 RUNS = Path(os.environ.get("NIGHTDRIVE_RUNS") or "")
 WAIT = 3600          # s an answer is waited for: then it is a no, and Claude goes on knowing it
 POLL = 0.25          # s between looks at the answer file
 TOOL = "ask"
+# The words' frame: transcript.py (THEIR_WORDS) knows these first lines and shows what is between the blank lines
+WROTE = ("The user answered on the task's page in their own words, not one choice per question:\n\n{text}\n\n"
+         "Take it as their answer, or as a message if it isn't one, and ask again what it leaves open.")
+MEANWHILE = ("Written to you while you worked, before your question showed (you haven't seen it yet):\n\n{text}\n\n"
+             "Read it first: it may answer or change what you were about to ask. Ask again if your question still "
+             "stands.")
 
 SCHEMA = {
     "type": "object",
@@ -47,6 +61,7 @@ class Permit:
     def __init__(self, sid):
         self.ask_path = RUNS / f"{sid}.ask.json"
         self.answer_path = RUNS / f"{sid}.answer.json"
+        self.queue_path = RUNS / f"{sid}.queue"
 
     def list(self):
         return [{"name": TOOL, "description": "Asks the user on the task's page whether a tool may run.",
@@ -57,15 +72,18 @@ class Permit:
             raise server.UnknownTool(name)
         qid = uuid.uuid4().hex[:12]
         tool, given = arguments.get("tool_name", ""), arguments.get("input") or {}
+        waiting = take_queue(self.queue_path) if tool == "AskUserQuestion" else ""
+        if waiting:
+            return verdict({"behavior": "deny", "message": MEANWHILE.format(text=waiting)})
         write(self.ask_path, {"id": qid, "tool": tool, "input": given, "at": int(time.time() * 1000)})
-        answer, answers = self.wait(qid)
+        answer, answers, said = self.wait(qid)
         self.ask_path.unlink(missing_ok=True)
         if answer == "allow":
-            verdict = {"behavior": "allow", "updatedInput": dict(given, answers=answers) if answers else given}
-        else:
-            verdict = {"behavior": "deny", "message": "The user said no on the task's page." if answer == "deny"
-                       else "Nobody answered on the task's page in time."}
-        return {"content": [{"type": "text", "text": json.dumps(verdict, ensure_ascii=False)}]}
+            return verdict({"behavior": "allow", "updatedInput": dict(given, answers=answers) if answers else given})
+        if answer == "deny" and said:
+            return verdict({"behavior": "deny", "message": WROTE.format(text=said)})
+        return verdict({"behavior": "deny", "message": "The user said no on the task's page." if answer == "deny"
+                        else "Nobody answered on the task's page in time."})
 
     def wait(self, qid):
         end = time.time() + WAIT
@@ -76,9 +94,13 @@ class Permit:
                 a = {}
             if a.get("id") == qid:
                 self.answer_path.unlink(missing_ok=True)
-                return a.get("answer"), a.get("answers") or {}
+                return a.get("answer"), a.get("answers") or {}, a.get("said") or ""
             time.sleep(POLL)
-        return None, {}
+        return None, {}, ""
+
+
+def verdict(v):
+    return {"content": [{"type": "text", "text": json.dumps(v, ensure_ascii=False)}]}
 
 
 class Quiet(server.Server):

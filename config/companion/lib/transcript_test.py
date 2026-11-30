@@ -174,6 +174,16 @@ class WholeTest(unittest.TestCase):
             ("assistant", "tool", "Question: not answered", "denied"),
             ("user", "text", "Do it the other way", None)])
 
+    def test_a_question_answered_in_your_own_words(self):
+        # Tasks' permit.py answers with a no that carries them (#3929): a card of several questions answered from the
+        # message field, or what was written before the question came; they are yours in the thread, blank lines too
+        for lead in ("The user answered on the task's page in their own words, not one choice per question:",
+                     "Written to you while you worked, before your question showed (you haven't seen it yet):"):
+            self.assertEqual(self.whole(
+                call("q", "AskUserQuestion", **self.ASK),
+                result("q", lead + "\n\nList them first.\n\nThen I pick.\n\nAsk again if it still stands.", True),
+            )[-1], ("user", "text", "List them first.\n\nThen I pick.", None))
+
     def test_recent_still_shows_a_question_as_a_step(self):
         fd, path = tempfile.mkstemp(suffix=".jsonl")
         self.addCleanup(os.remove, path)
