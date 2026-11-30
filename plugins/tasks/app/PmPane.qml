@@ -235,16 +235,17 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             visible: text !== ""
             leftPadding: 2; rightPadding: 6
-            text: pane.busy ? "Starting…" : Status.label(pane.st.kind === "closed" ? "" : pane.st.kind)
+            text: pane.busy ? "Starting…" : Status.labelWith(pane.st, pane.st.kind === "closed" ? "" : pane.st.kind)
             font.family: pane.c.font; font.pixelSize: 13; font.weight: Font.Medium
             color: pane.busy ? pane.c.dim : pane.st.kind === "asking" ? pane.c.danger
                  : pane.st.kind === "permission" ? pane.c.warning : pane.c.primary
         }
         AppIconButton {
             c: pane.c
-            visible: pane.st.running
+            // and while it only runs a command in the background between turns (#4009): Stop ends that
+            visible: pane.st.running || (pane.st.background || []).length > 0
             glyph: "square-stop"; glyphSize: 14
-            tip: "Stop"
+            tip: pane.st.running ? "Stop" : "Stop what runs in the background"
             tipAlign: "right"
             onClicked: pane.stop()
         }

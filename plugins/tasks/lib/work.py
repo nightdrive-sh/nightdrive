@@ -461,7 +461,7 @@ def permit(ref, allow, chosen=(), said=""):
 def stop(ref):
     _, _, task = store.find(ref)
     sid = task.get(SESSION)
-    if not sid or not runs.running(sid):
+    if not sid or not (runs.running(sid) or runs.held(sid)):      # held: a command in the background (#4009)
         raise ValueError(f"#{numbering.number(task)} has no turn running.")
     runs.stop(sid)
     return {"number": numbering.number(task), "stopped": True}

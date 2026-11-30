@@ -249,7 +249,7 @@ def own(lst):
 def stop(ref):
     lst = store.find_list(ref)
     sid = own(lst)
-    if not runs.running(sid):
+    if not (runs.running(sid) or runs.held(sid)):                 # held: a command in the background (#4009)
         raise ValueError(f"{name(lst)} has no turn running.")
     runs.stop(sid)
     return {"list": lst["name"], "stopped": True}

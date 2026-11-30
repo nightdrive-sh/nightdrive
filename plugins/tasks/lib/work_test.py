@@ -70,21 +70,53 @@ class Work(unittest.TestCase):
         self.assertEqual(self.tasks("import-dashboard", "--json", str(f))["added"], 0)   # again: nothing twice
         self.assertEqual(self.tasks("add", "--json", "--", "New")["number"], 3184)       # new ones carry on above
 
-    # Claude Code replaced by one that writes down how it was called, says one stream-json line, starts the
-    # conversation's transcript (so the next turn resumes it), and takes FAKE_SLEEP seconds
+    # Claude Code replaced by one that writes down how it was called, a row for each message it is given on stdin
+    # (stream-json, as turn.py gives them: its prompt appended to argv, where a command line's would be), starts the
+    # conversation's transcript (so the next turn resumes it), takes FAKE_SLEEP seconds before its result, and with
+    # FAKE_BACKGROUND leaves a command running that many seconds after its first turn, as a run_in_background Bash
+    # does (#4009): it takes messages meanwhile, and when the command ends starts a turn of its own to say so
     def fake_claude(self):
         fake = self.home / "claude"
         log = self.home / "calls.jsonl"
         fake.write_text(f"""#!{sys.executable}
-import json, os, sys, time, pathlib
+import json, os, sys, time, pathlib, queue, threading
 a = sys.argv[1:]
-open({str(log)!r}, "a").write(json.dumps({{"argv": a, "cwd": os.getcwd(), "task": os.environ.get("NIGHTDRIVE_TASK"), "pm": os.environ.get("NIGHTDRIVE_PM"), "connectors": os.environ.get("ENABLE_CLAUDEAI_MCP_SERVERS", "unset"), "compact": os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW", "unset")}}) + "\\n")
 sid = a[a.index("--resume") + 1] if "--resume" in a else a[a.index("--session-id") + 1]
 t = pathlib.Path(os.environ["HOME"], ".claude/projects/-x", sid + ".jsonl")
 t.parent.mkdir(parents=True, exist_ok=True)
-t.open("a").write(json.dumps({{"type": "assistant", "message": {{"content": [{{"type": "text", "text": "ok"}}]}}}}) + "\\n")
-print(json.dumps({{"type": "result", "result": "ok"}}), flush=True)
-time.sleep(float(os.environ.get("FAKE_SLEEP", "0")))
+bg = float(os.environ.get("FAKE_BACKGROUND", "0"))
+lines = queue.Queue()
+threading.Thread(target=lambda: [lines.put(l) for l in sys.stdin] + [lines.put(None)], daemon=True).start()
+def say(o):
+    print(json.dumps(o), flush=True)
+def turn(prompt):
+    if prompt is not None:
+        open({str(log)!r}, "a").write(json.dumps({{"argv": a + ["--", prompt], "cwd": os.getcwd(), "task": os.environ.get("NIGHTDRIVE_TASK"), "pm": os.environ.get("NIGHTDRIVE_PM"), "connectors": os.environ.get("ENABLE_CLAUDEAI_MCP_SERVERS", "unset"), "compact": os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW", "unset")}}) + "\\n")
+    t.open("a").write(json.dumps({{"type": "assistant", "message": {{"content": [{{"type": "text", "text": "ok"}}]}}}}) + "\\n")
+    time.sleep(float(os.environ.get("FAKE_SLEEP", "0")))
+    say({{"type": "result", "result": "ok"}})
+ends, eof = None, False
+while not eof or ends:
+    try:
+        line = lines.get(timeout=max(0.01, ends - time.monotonic()) if ends else None)
+    except queue.Empty:
+        line = ""
+    if line is None:
+        eof = True                   # as Claude Code: it waits for its background command before it ends
+    elif line:
+        m = json.loads(line)
+        if m.get("type") == "user":
+            if bg and ends is None:      # started within the turn, so before its result
+                ends = time.monotonic() + bg
+                say({{"type": "system", "subtype": "background_tasks_changed", "tasks": [{{"task_id": "b1", "description": "Serve"}}]}})
+            turn(m["message"]["content"])
+        elif m.get("type") == "control_request":
+            open({str(log.with_name("controls.jsonl"))!r}, "a").write(json.dumps(m["request"]) + "\\n")
+    if ends and time.monotonic() >= ends:
+        ends, bg = 0, 0
+        say({{"type": "system", "subtype": "background_tasks_changed", "tasks": []}})
+        say({{"type": "system", "subtype": "init"}})
+        turn(None)
 """)
         fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
         self.env["NIGHTDRIVE_CLAUDE"] = str(fake)

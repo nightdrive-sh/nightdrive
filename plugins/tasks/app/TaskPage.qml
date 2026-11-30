@@ -276,7 +276,7 @@ Item {
                 StatusMark { c: page.c; kind: page.st.kind; anchors.verticalCenter: parent.verticalCenter }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: Status.label(page.st.kind)
+                    text: Status.labelWith(page.st)
                     font.family: page.c.font; font.pixelSize: 13; font.weight: Font.Medium
                     color: page.st.kind === "asking" ? page.c.danger : page.st.kind === "permission" ? page.c.warning
                          : page.st.kind === "closed" ? page.c.dim : page.c.primary
@@ -289,7 +289,7 @@ Item {
             StatusMark { c: page.c; kind: page.st.kind; anchors.verticalCenter: parent.verticalCenter }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: Status.label(page.st.kind)
+                text: Status.labelWith(page.st)
                 font.family: page.c.font; font.pixelSize: 13; font.weight: Font.Medium
                 color: page.st.kind === "asking" ? page.c.danger : page.st.kind === "permission" ? page.c.warning
                      : page.st.kind === "closed" ? page.c.dim : page.c.primary

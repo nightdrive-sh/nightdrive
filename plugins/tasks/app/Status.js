@@ -21,8 +21,9 @@ function state(task, sessions, runs) {
         const kind = /^✅/.test(last0) ? "done" : !run ? "closed" : run.status === "error" ? "failed"
                    : run.status === "cancelled" ? "stopped" : run.status === "done" ? "replied" : "closed"
         // ended: when its last turn ended (ms; 0 when not known: a terminal's session that has closed), for seen()
+        // background: what Claude, between turns, still runs for it (a local server it started, #4009)
         return { kind: kind, address: "", last: kind === "failed" && run.message ? run.message : last0, running: false,
-                 ended: run && run.at || 0 }
+                 ended: run && run.at || 0, background: run && run.background || [] }
     }
     const last = live.last || task.last || ""
     let kind = "replied", since = 0
@@ -52,6 +53,14 @@ function outside(task, sessions) {
 const LABELS = { working: "Working", asking: "Asks you", permission: "Wants permission", replied: "Your turn",
                  done: "Finished", failed: "Didn't finish", stopped: "Stopped", closed: "Session closed", "": "" }
 function label(kind) { return LABELS[kind] || "" }
+
+// The label with what its session still runs in the background between turns (#4009): it takes messages as ever,
+// and Stop ends what runs
+function labelWith(st, kind) {
+    const n = (st.background || []).length
+    const base = label(kind === undefined ? st.kind : kind)
+    return n ? (base ? base + " · " : "") + (n === 1 ? "1 command" : n + " commands") + " in the background" : base
+}
 
 // Needs you is what needs the user now (#3920): a question (asking, permission) always; a task a session said waits for
 // them (task.waiting, track.py: a session in a terminal, which Tasks doesn't see otherwise); and a session that ended

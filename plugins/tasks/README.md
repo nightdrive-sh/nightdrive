@@ -35,7 +35,9 @@ answer. The field under the conversation writes to the session: written while a 
 comes with Claude's next question; while a question waits, it answers it (several questions: Claude reads it as your
 answer to them all). What
 you send shows at once, faint until the session has taken it (*Queued* while it waits for the next turn); one that
-didn't go stays red with Retry. The sessions bar lists the runs (an idle one whose task is due after today stays out until that day or until you write to it); a click opens the task, and while Tasks is in front its open task's run (or project's manager) shows as the active one. Its **+** lists today's tasks: a click starts one as Do task does.
+didn't go stays red with Retry. A command Claude leaves running in the background (a local server) doesn't hold the
+turn: the session takes your next line at once, its state says *1 command in the background*, and Stop (the project
+manager's ■, `tasks stop`) ends it. The sessions bar lists the runs (an idle one whose task is due after today stays out until that day or until you write to it); a click opens the task, and while Tasks is in front its open task's run (or project's manager) shows as the active one. Its **+** lists today's tasks: a click starts one as Do task does.
 Pictures a question or a reply names by its path (a screenshot in `/tmp`, say) show as thumbnails under it; a click
 shows one big over the screen (← → through the others, Esc closes).
 **Attachments** stay with a task: drop files from Files on its page, or Claude adds them with `tasks_attach` (its before

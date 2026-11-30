@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A task's Claude session run inside Tasks, without a terminal (#3869; Jari 29.11.: turn by turn, as Ask
 Claude). Each turn is `claude -p --output-format stream-json`, the first with --session-id and the rest with --resume,
-in a transient systemd user unit (turn.py), so it goes on when the window or Quickshell closes. Without a user manager
+its prompt given on stdin, in a transient systemd user unit (turn.py), so it goes on when the window or Quickshell closes. Without a user manager
 (the sandbox) the turn runs under setsid instead.
 
 Per session, in Tasks' state folder (runs/):
@@ -9,6 +9,8 @@ Per session, in Tasks' state folder (runs/):
 - SID.jsonl    Claude's stream-json events, with Nightdrive's own line before each turn ({"type": "nightdrive_turn"})
                and after it ({"type": "nightdrive_end", "status": done|error|cancelled})
 - SID.pid      turn.py's pid while a turn runs
+- SID.hold     {pid, tasks} while no turn runs but Claude is kept for the commands it left in the background (#4009):
+               the next message goes to it (launch), and the page shows what still runs
 - SID.queue    what was written while a turn ran, one JSON string a line: the next turn's prompt
 - SID.ask.json what Claude wants to run and its auto mode would ask about (permit.py), until the window answers
                in SID.answer.json (answer())
@@ -42,7 +44,7 @@ PASS = ("NIGHTDRIVE_TASKS_DIR", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "NIGHTDRIVE
 def files(sid):
     return {k: RUNS / f"{sid}{s}" for k, s in (("spec", ".json"), ("events", ".jsonl"), ("pid", ".pid"),
                                              ("queue", ".queue"), ("ask", ".ask.json"), ("answer", ".answer.json"),
-                                             ("settings", ".settings.json"), ("extras", ".extras"))}
+                                             ("settings", ".settings.json"), ("extras", ".extras"), ("hold", ".hold"))}
 
 
 def unit(sid):
@@ -65,6 +67,22 @@ def pid_of(sid):
 
 def running(sid):
     return pid_of(sid) > 0
+
+
+def held(sid):
+    """{pid, tasks} of a turn.py that holds Claude for its background commands between turns (#4009), else None"""
+    try:
+        h = json.loads(files(sid)["hold"].read_text(encoding="utf-8"))
+        os.kill(int(h["pid"]), 0)
+        return h
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def background(sid):
+    """What a held session still runs in the background: [description], [] when none"""
+    h = held(sid) or {}
+    return [str(t.get("description") or t.get("task_id") or "") for t in h.get("tasks") or [] if isinstance(t, dict)]
 
 
 def settings(sid):
@@ -113,6 +131,15 @@ def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener=
             spec["env"]["CLAUDE_CONFIG_DIR"] = config
     spec["env"].update(env or {})
     store.write(f["spec"], json.dumps(spec, ensure_ascii=False, indent=1) + "\n")
+    # Claude still runs, kept for a command it left in the background: only it can take the turn, so turn.py takes
+    # it from the queue (its mode and model from the spec just written)
+    if held(sid):
+        say(sid, prompt)
+        for _ in range(30):
+            if running(sid) or not held(sid):
+                return
+            time.sleep(0.05)
+        return
     argv = [sys.executable, str(TURN), sid]
     env = {**os.environ, "NIGHTDRIVE_RUNS": str(RUNS)}
     if systemd_here():
@@ -141,7 +168,7 @@ def stop(sid):
         subprocess.run(["systemctl", "--user", "stop", unit(sid)], stdin=subprocess.DEVNULL,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
         return
-    pid = pid_of(sid)
+    pid = pid_of(sid) or int((held(sid) or {}).get("pid") or 0)
     if pid:
         os.kill(pid, signal.SIGTERM)
 
@@ -243,7 +270,7 @@ def started(sid):
 
 def state(sid):
     """{running, queued, status (the last turn's: done, error, cancelled, "" before one ended), message, at, started
-    (the running turn's start, ms)}"""
+    (the running turn's start, ms), background (what a session between turns still runs, held())}"""
     last = last_end(sid)
     try:
         queued = sum(1 for l in files(sid)["queue"].read_text(encoding="utf-8").splitlines() if l.strip())
@@ -251,7 +278,7 @@ def state(sid):
         queued = 0
     return {"running": running(sid), "queued": queued, "status": last.get("status", ""),
             "message": last.get("message", ""), "at": last.get("at", 0), "ask": asking(sid),
-            "started": started(sid)}
+            "started": started(sid), "background": background(sid)}
 
 
 def every():

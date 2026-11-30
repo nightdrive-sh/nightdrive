@@ -36,6 +36,7 @@ class Account(unittest.TestCase):
 import json, os, sys, pathlib
 a = sys.argv[1:]
 conf = os.environ.get("CLAUDE_CONFIG_DIR")
+sys.stdin.readline()                 # its prompt (turn.py writes it on stdin): one turn, then it ends
 open({str(self.log)!r}, "a").write(json.dumps({{"argv": a, "conf": conf}}) + "\\n")
 sid = a[a.index("--resume") + 1] if "--resume" in a else a[a.index("--session-id") + 1]
 t = pathlib.Path(conf or os.path.join(os.environ["HOME"], ".claude"), "projects/-x", sid + ".jsonl")
