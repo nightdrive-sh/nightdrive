@@ -196,7 +196,7 @@ Item {
         hint: hasSession ? "Message the Project Manager…" : "Message it: starts the Project Manager…"
         // Start (#3961): a session without a line written, which begins with a review of where the project stands
         startLabel: "Start"
-        startKey: "s"                     // TaskKeys: s in the project's list (#4039)
+        startKey: "S"                     // TaskKeys: s in the project's list (#4039); the cap as the key looks, a capital (Jari)
         starting: pane.busy
         onStart: pane.begin()
         // A picture pasted for it is kept in Tasks' own folder for the project (lib/paste.py, #3937)
