@@ -353,6 +353,7 @@
       "timeout": 120,
       "mask": ["title"],
       "class": "change",
+      "notify": false,
       "area": "tasks"
     },
     {

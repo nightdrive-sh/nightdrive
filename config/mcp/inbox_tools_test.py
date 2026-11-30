@@ -103,12 +103,12 @@ class NotifyTest(unittest.TestCase):
         self.assertIn("notify", registry.problem(self.spec(notify="no"), None))
         self.assertIn("notify", registry.problem(self.spec(notify=False, **{"class": "read"}), None))
 
-    def offer(self, spec):
+    def offer(self, spec, arguments=None, out=None):
         tool = registry.Tool(spec, HERE, "test")
-        answer = {"content": [], "structuredContent": {}}
+        answer = {"content": [], "structuredContent": out or {}}
         with mock.patch.object(undo.changes, "add", return_value={"id": 9}), \
                 mock.patch.object(undo, "show") as show:
-            undo.offer(tool, {}, answer)
+            undo.offer(tool, arguments or {}, answer)
         return show, answer["content"][-1]["text"]
 
     def test_notify_false_logs_without_a_notification(self):
@@ -118,6 +118,22 @@ class NotifyTest(unittest.TestCase):
         show, said = self.offer(self.spec())
         show.assert_called_once_with(9, "undo")
         self.assertIn("notification", said)
+
+    def test_tasks_quiet_but_what_feels_final(self):
+        """Tasks' changes show in its window and stay in recent_changes; only a trash or a list removed notifies
+        (#3890, #3951: tasks_land was missed)"""
+        found, problems = registry.read_file(HERE.parents[1] / "plugins/tasks/mcp.json", HERE, None)
+        self.assertEqual(problems, [])
+        loud = {t.name for t in found if t.cls == "change" and t.spec.get("notify", True)}
+        self.assertEqual(loud, {"tasks_trash", "tasks_list_remove"})
+        # Each one's own arguments, and an output with what its undo template names, so it is logged as undoable
+        out = {"number": "7", "full": "a" * 40, "base": "dev", "title": "T", "undo": "u"}
+        for name, arguments in (("tasks_land", {"number": "7"}), ("tasks_add", {"title": "T"}),
+                                ("tasks_edit", {"id": "i"})):
+            spec = next(t.spec for t in found if t.name == name)
+            show, said = self.offer(spec, arguments, out)
+            show.assert_not_called()
+            self.assertIn("undo_change", said)
 
 
 if __name__ == "__main__":
