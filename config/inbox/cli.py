@@ -9,7 +9,7 @@ buttons actions.py, attachments attach.py, the sender sender.py.
   post TITLE [--body TEXT|-] [--attach PATH]… [--action KIND LABEL VALUE]… [--task N] [--app NAME] [--dir DIR]
   update ID [--title T] [--body TEXT|-] [--append TEXT|-] [--attach PATH]… [--action …]…   the sender's own only
   revert ID REV            undoes update REV (inbox_update's undo)
-  list [--unread|--archived|--all] [--mine] [--from KEY] [--search WORDS] [--limit N]
+  list [--unread|--archived|--all] [--mine] [--search WORDS] [--limit N]
   show ID [--mark-read]    the whole message, with its files' paths
   press ID N|session|task|make|made [--yes] [--target T]   a button (press.py; run and land only with --yes)
   made ID N [--archive]    the task #N made from it (Tasks' New task from a message, #3955): its chip; archived too
@@ -172,15 +172,13 @@ def cmd_list(a):
     if a.mine:
         me = who.detect()
         msgs = [m for m in msgs if who.same(m.get("from") or {}, me)]
-    senders = query.groups(msgs)       # before --from and --search: the sidebar shows every sender there is
     wanted = query.words(a.search)
-    msgs = [m for m in msgs if query.matches_from(m, a.sender) and query.matches_search(m, wanted)]
+    msgs = [m for m in msgs if query.matches_search(m, wanted)]
     unread = sum(1 for m in store.messages(False) if not m.get("read"))
     shown = msgs[:a.limit] if a.limit > 0 else msgs
     lines = [f"{'●' if not m.get('read') else ' '} {m['id']}  {m['title']}  ({who.label(m.get('from') or {})})"
              + ("  [archived]" if m.get("archived") and a.all else "") for m in shown]
-    emit(a, {"messages": [query.decorate(summary(m)) for m in shown], "total": len(msgs), "unread": unread,
-             "senders": senders},
+    emit(a, {"messages": [query.decorate(summary(m)) for m in shown], "total": len(msgs), "unread": unread},
          "\n".join(lines) or "No messages.")
 
 
@@ -303,7 +301,6 @@ def parser():
     g.add_argument("--all", action="store_true")
     p.add_argument("--unread", action="store_true")
     p.add_argument("--mine", action="store_true", help="only this session's (or --app's) own")
-    p.add_argument("--from", dest="sender", metavar="KEY", help="one sender's: session:ID, project:NAME, app:NAME, other")
     p.add_argument("--search", metavar="WORDS", help="those with every word in the title, text or sender")
     p.add_argument("--limit", type=int, default=LIST_LIMIT, help=f"at most N (default {LIST_LIMIT}, 0 for all)")
     p = add("show", cmd_show, "one message, whole")

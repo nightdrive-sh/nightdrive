@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the window's side of nightdrive inbox (#3178): list's senders, --from and --search (query.py), and press
+"""Tests for the window's side of nightdrive inbox (#3178): list's sender lines and --search (query.py), and press
 (press.py): a run button only with --yes, in its folder, its output in a log; a task in Tasks opened there (#3878), else at task_url, without one copied."""
 import json
 import os
@@ -51,20 +51,15 @@ class PressTest(unittest.TestCase):
             time.sleep(0.05)
         self.fail(f"{path} never came")
 
-    def test_senders_from_and_search(self):
+    def test_sender_lines_and_search(self):
         a = self.jcli("post", "Shots ready", "--body", "The **bridge** level")["id"]
         b = self.jcli("post", "Transcribed", "--app", "Recorder", session=None)["id"]
         listed = self.jcli("list")
-        keys = {g["key"]: g for g in listed["senders"]}
-        self.assertEqual(set(keys), {"project:coldstart", "app:Recorder"})
-        self.assertEqual((keys["project:coldstart"]["label"], keys["project:coldstart"]["unread"]), ("coldstart", 1))
-        row = next(m for m in listed["messages"] if m["id"] == a)
-        self.assertEqual(row["sender"]["short"], "#77 Shots")
-        self.assertEqual(row["sender"]["session"], "session:" + SID)
-        self.assertEqual([m["id"] for m in self.jcli("list", "--from", "app:Recorder")["messages"]], [b])
-        self.assertEqual([m["id"] for m in self.jcli("list", "--from", "session:" + SID)["messages"]], [a])
+        rows = {m["id"]: m for m in listed["messages"]}
+        self.assertEqual(rows[a]["sender"]["short"], "#77 Shots")
+        self.assertEqual((rows[b]["sender"]["short"], rows[b]["sender"]["kind"]), ("Recorder", "app"))
         found = self.jcli("list", "--search", "BRIDGE level")
-        self.assertEqual(([m["id"] for m in found["messages"]], len(found["senders"])), ([a], 2))
+        self.assertEqual([m["id"] for m in found["messages"]], [a])
         self.assertEqual(self.jcli("list", "--search", "#77")["total"], 1)
         self.assertEqual(self.jcli("list", "--search", "nowhere")["total"], 0)
 

@@ -5,13 +5,11 @@ import qs.kit
 // The open message's header, at the top of what scrolls: its title, large and whole, then who sent it and when, and the
 // sender's own buttons: its session (to go back to it) and its task, which the message needs no button of its own for,
 // then Make a task (#3955: Tasks' New task with its title, text and pictures), which once done is the made task's #N.
-// A click on the sender narrows the list to that session's or app's messages. A message neither from a Claude session
-// nor an app says so in the danger colour: nothing says who left it, so its buttons deserve a second look.
+// A message neither from a Claude session nor an app says so in the danger colour: nothing says who left it, so its buttons deserve a second look.
 Column {
     id: root
     required property QtObject c
     property var message: null           // Store.message
-    signal fromPicked(string key, string label)
     signal press(string which)           // "session", "task", "make" or "made" (config/inbox/press.py)
     spacing: 8
     readonly property var sender: message ? message.sender || {} : ({})
@@ -37,10 +35,7 @@ Column {
             textFormat: Text.PlainText
             text: (root.sender.kind === "other" ? root.sender.short : root.sender.label) || ""
             font.family: root.c.font; font.pixelSize: Theme.size.small
-            font.underline: fromHover.hovered
             color: root.sender.kind === "other" ? root.c.danger : root.c.dim
-            HoverHandler { id: fromHover; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: root.fromPicked(root.sender.session, root.sender.short) }
         }
         Text {
             textFormat: Text.PlainText

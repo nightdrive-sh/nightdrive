@@ -6,7 +6,7 @@ import qs
 import qs.kit
 
 // Inbox, Nightdrive's window for the messages Claude's sessions and apps leave to look at later (#3132; kept and acted
-// on by the core's `nightdrive inbox`, config/inbox): Inbox, Archive and who they are from (NavSidebar), the messages
+// on by the core's `nightdrive inbox`, config/inbox): Inbox, Unread and Archive (NavSidebar), the messages
 // newest first (MessageList), and the open one with its text, buttons and pictures (MessageView). A run button asks
 // first (RunPanel), a land one too (TaskButtons), a picture opens over the window (ImageViewer). This file holds the window together: the narrow
 // window's turns, the IPC, the keys (their sheet: KeyHelp.qml) and what the bar's and the message's buttons do.
@@ -75,7 +75,6 @@ ShellRoot {
             const i = views.indexOf(store.view) + d
             if (i >= 0 && i < views.length) store.pickView(views[i])
         }
-        function fromPicked(key, label) { if (key) { store.pickFrom(key, label); if (onePane) listOpen = true } }
 
         function failed(text) { toast.show(text, { danger: true }) }
         // Archive, read and delete, on the open message or every selected one (MessageOps.qml)
@@ -116,8 +115,6 @@ ShellRoot {
             // `inbox show ID`: picked, from the inbox or the archive it is in
             function pick(id: string): void { store.follow(id, false); win.listOpen = false }
             function pickArchived(id: string): void { store.follow(id, true); win.listOpen = false }
-            // `inbox from KEY`: one sender's messages
-            function from(key: string, label: string): void { store.view = "inbox"; store.search = ""; store.pickFrom(key, label) }
             // `press N`: the open message's button N (0 the first), as a click: a run or land one asks on its card first
             function press(n: int): void { win.ask(n) }
         }
@@ -185,7 +182,6 @@ ShellRoot {
                 onPress: which => win.press(which)
                 onAsk: i => win.ask(i)
                 onViewImage: (images, i) => viewer.show(images, i)
-                onFromPicked: (key, label) => win.fromPicked(key, label)
                 onNotice: (text, danger) => toast.show(text, { danger: danger })
                 Keys.onPressed: e => win.key(e)
                 Keys.onReleased: e => option.released(e)
@@ -245,7 +241,6 @@ ShellRoot {
             else if (k === Qt.Key_PageUp) view.scroll(-(view.height - 120))
             else if (narrowMessage && k === Qt.Key_Escape) win.listOpen = true
             else if (k === Qt.Key_Escape && store.search) win.searchDone(true)
-            else if (k === Qt.Key_Escape && store.from) store.pickView(store.view)
             else return
             e.accepted = true
         }

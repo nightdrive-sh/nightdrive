@@ -21,7 +21,6 @@ Item {
     signal ask(int index)                      // a run button: RunPanel first; try and land: TaskButtons
     readonly property Item buttons: buttons    // where Try's menu of several opens
     signal viewImage(var images, int index)
-    signal fromPicked(string key, string label)
     signal notice(string text, bool danger)
     readonly property QtObject sounds: files.sounds    // its sound files' player, for p and ← → (shell.qml)
     readonly property var message: store.message
@@ -78,7 +77,6 @@ Item {
                 width: parent.width
                 c: root.c
                 message: root.message
-                onFromPicked: (key, label) => root.fromPicked(key, label)
                 onPress: which => root.press(which)
             }
             ActionButtons {

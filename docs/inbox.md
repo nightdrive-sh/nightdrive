@@ -36,15 +36,14 @@ ends with the same mailbox, which opens Inbox. Nothing more: no sound, no pop-up
 
 ```
 nightdrive inbox post TITLE [--body TEXT|-] [--attach FILE]… [--action KIND LABEL VALUE]… [--task N] [--app NAME]
-nightdrive inbox list [--unread|--archived|--all] [--mine] [--from KEY] [--search WORDS]      show ID      count
+nightdrive inbox list [--unread|--archived|--all] [--mine] [--search WORDS]      show ID      count
 nightdrive inbox read ID…|--all [--unread]      archive ID… [--undo]      update ID …      delete ID…
 nightdrive inbox press ID N|session|task|make|made [--yes] [--target T]      made ID N [--archive]
 ```
 
 Each takes `--json`. An id may be shortened to its last four characters. A button is `--action open|url|run|session|task|try|land
 LABEL VALUE`, e.g. `--action run "Start the game" "godot --path ."` (run from `--dir`, default the current folder).
-`--from` narrows the list to `session:ID`, `project:NAME`, `app:NAME` or `other`; `list --json` gives each
-message's sender keys and the senders with their counts. `count --json` gives the unread ones and the total. `press` does what a button does (N: 0 the first), or goes to
+`count --json` gives the unread ones and the total. `press` does what a button does (N: 0 the first), or goes to
 the sender's session or task, `make` and `made` Make a task and the task made; `made` gives a message the task made from
 it (Tasks does, `--archive` archives it too); a run button only with `--yes`, and a land one too (without it, `press` gives the commits
 that would land); a try one with several things to try lists them, `--target` picks one. An app names itself with `--app NAME`; a message from neither a Claude session nor an app is marked as such.
