@@ -192,22 +192,43 @@ def answer(sid, allow, chosen=(), said=""):
     return ask
 
 
-def events(sid):
+# A turn's own events run to megabytes (98 runs held 237 MB, 29 000 lines): parsing them all for the last end took
+# 0.7 s of CPU, every 2 s while Tasks showed (#3989). The end is a line of ours, written last, so it is looked for
+# from the file's end backwards, a block at a time, and only lines that name it are parsed.
+END_MARK = b'"nightdrive_end"'
+BLOCK = 65536
+
+
+def last_end(sid):
+    """The last turn's nightdrive_end event, {} before one ended"""
     try:
-        lines = files(sid)["events"].read_text(encoding="utf-8").splitlines()
+        f = open(files(sid)["events"], "rb")
     except OSError:
-        return []
-    out = []
-    for line in lines:
-        try:
-            out.append(json.loads(line))
-        except ValueError:
-            pass
-    return out
+        return {}
+    with f:
+        pos = f.seek(0, os.SEEK_END)
+        head = b""                      # a line cut by the block before, finished by the next block back
+        while pos > 0:
+            step = min(BLOCK, pos)
+            pos -= step
+            f.seek(pos)
+            lines = (f.read(step) + head).split(b"\n")
+            head = lines.pop(0) if pos > 0 else b""
+            for line in reversed(lines):
+                if END_MARK not in line:
+                    continue
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(e, dict) and e.get("type") == "nightdrive_end":
+                    return e
+    return {}
 
 
 def ended_since(sid, at):
-    return any(e.get("type") == "nightdrive_end" and e.get("at", 0) >= at for e in events(sid))
+    e = last_end(sid)                   # ends are written in order: the last is the latest
+    return bool(e) and e.get("at", 0) >= at
 
 
 def started(sid):
@@ -223,8 +244,7 @@ def started(sid):
 def state(sid):
     """{running, queued, status (the last turn's: done, error, cancelled, "" before one ended), message, at, started
     (the running turn's start, ms)}"""
-    ends = [e for e in events(sid) if e.get("type") == "nightdrive_end"]
-    last = ends[-1] if ends else {}
+    last = last_end(sid)
     try:
         queued = sum(1 for l in files(sid)["queue"].read_text(encoding="utf-8").splitlines() if l.strip())
     except OSError:
