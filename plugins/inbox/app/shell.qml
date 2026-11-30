@@ -117,6 +117,8 @@ ShellRoot {
             function pickArchived(id: string): void { store.follow(id, true); win.listOpen = false }
             // `inbox from KEY`: one sender's messages
             function from(key: string, label: string): void { store.view = "inbox"; store.search = ""; store.pickFrom(key, label) }
+            // `press N`: the open message's button N (0 the first), as a click: a run or land one asks on its card first
+            function press(n: int): void { win.ask(n) }
         }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.toggleSidebar() }
         Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }

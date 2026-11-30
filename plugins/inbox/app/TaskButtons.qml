@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.kit
 
 // A finished run's Try and Land buttons (#3971), which do what its task's page does, by way of `nightdrive inbox press`
@@ -43,7 +44,7 @@ Item {
             card.messageId = id; card.index = index
             card.question = "Land #" + r.task + " in " + r.base + "?"
             card.detail = (r.commits.length === 1 ? "Its commit goes" : "Its " + r.commits.length + " commits go")
-                + " into " + r.base + " in " + r.checkout + ", rebased onto it. Nothing is pushed; `tasks unland "
+                + " into " + r.base + " in " + r.checkout.replace(Quickshell.env("HOME"), "~") + ", rebased onto it. Nothing is pushed; `tasks unland "
                 + r.task + "` takes it back.\n\n" + r.commits.join("\n")
             card.visible = true
         }, failed)
