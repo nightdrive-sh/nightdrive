@@ -23,7 +23,9 @@ by the Hub, by name), and Do task and Create plan can pick another for a task (`
 session stays on the account it began on. Runs and the project manager start without the account's claude.ai
 connectors (Gmail, Drive, Slack…), whose tools and instructions cost tokens on nearly every turn; Nightdrive's own
 tools and the project's `.mcp.json` stay. A project that needs them: `tasks folder LIST --connectors on`, for its
-sessions' next turns. What its auto mode would still ask waits on
+sessions' next turns. They start without skills and slash commands too (nor Workflow, ScheduleWakeup, ReportFindings),
+until a message names one (`/code-review`) or a workflow: a task's run keeps them from then on, a project manager for
+that turn. What its auto mode would still ask waits on
 the page with Allow and Deny (a question with choices, with its options), and the task shows in Needs you until you
 answer. The field under the conversation writes to the session: written while a turn runs, it waits for the next, or
 comes with Claude's next question; while a question waits, it answers it (several questions: Claude reads it as your

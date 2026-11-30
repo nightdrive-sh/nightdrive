@@ -42,7 +42,7 @@ PASS = ("NIGHTDRIVE_TASKS_DIR", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "NIGHTDRIVE
 def files(sid):
     return {k: RUNS / f"{sid}{s}" for k, s in (("spec", ".json"), ("events", ".jsonl"), ("pid", ".pid"),
                                              ("queue", ".queue"), ("ask", ".ask.json"), ("answer", ".answer.json"),
-                                             ("settings", ".settings.json"))}
+                                             ("settings", ".settings.json"), ("extras", ".extras"))}
 
 
 def unit(sid):

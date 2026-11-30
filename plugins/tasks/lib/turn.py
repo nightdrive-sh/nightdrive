@@ -10,6 +10,7 @@ caller's (its tasks folder, a test's) comes in the spec, for Claude and the tool
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -32,6 +33,13 @@ ASK_READS = ("Read", "Grep", "Glob", "LS", "Bash(git log:*)", "Bash(git show:*)"
              # The answer to a session that asked (ask.py's line before the question says how)
              "mcp__nightdrive__tasks_message", "mcp__nightdrive__tasks_pm_message")
 ASK_WRITES = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+# Left out of a turn that doesn't ask for them (#3962): the skills and slash commands (their list is in the context
+# on every turn) and the tools only they or an explicit request use. Measured with claude -p, 38.7k → 24.4k tokens a
+# call. A prompt that names a slash command (/code-review) or a workflow turns them on for the rest of the session
+# (SID.extras), so a run told once to use a skill keeps it in the turns after. A project manager's only for that turn:
+# it lives long, and a slash command or a path like /usr in one message would cost it on every turn after
+EXTRAS = ("Workflow", "ScheduleWakeup", "ReportFindings")
+WANTS_EXTRAS = re.compile(r"(?:^|[\s(`'\"])/[a-z][a-z0-9:_-]*(?![\w/~-]|\.\w)|\b(?:ultracode|workflow)\b", re.I)
 ASK_MS = 3600 * 1000     # how long Claude Code waits for permit.py's answer (MCP_TOOL_TIMEOUT): permit.WAIT
 
 
@@ -58,7 +66,11 @@ def take_queue(path):
     return "\n\n".join(t for t in texts if isinstance(t, str) and t.strip())
 
 
-def argv(spec, prompt, resume):
+def wants_extras(prompt):
+    return bool(WANTS_EXTRAS.search(prompt or ""))
+
+
+def argv(spec, prompt, resume, extras=False):
     a = [spec["claude"], "-p", "--output-format", "stream-json", "--verbose"]
     a += ["--resume", spec["sid"]] if resume else ["--session-id", spec["sid"], "-n", spec["name"]]
     # Given on every turn: a resumed conversation takes Claude Code's defaults otherwise (#3868)
@@ -71,10 +83,16 @@ def argv(spec, prompt, resume):
     # Auto as the user's terminal sessions, or plan for Create plan (Claude looks and asks before it changes
     # anything). What auto would still ask goes to permit.py: Allow and Deny on the task's page
     mode = (spec.get("env") or {}).get("NIGHTDRIVE_TASKS_PERMISSION_MODE") or MODE
+    denied = [] if extras else list(EXTRAS)
     if spec["mode"] == "ask":
-        a += ["--permission-mode", "default", "--allowedTools", *ASK_READS, "--disallowedTools", *ASK_WRITES]
+        a += ["--permission-mode", "default", "--allowedTools", *ASK_READS]
+        denied += ASK_WRITES
     else:
         a += ["--permission-mode", "plan" if spec["mode"] == "plan" else mode]
+    if denied:
+        a += ["--disallowedTools", *denied]
+    if not extras:
+        a += ["--disable-slash-commands"]
     permit = {"mcpServers": {"tasks": {"command": sys.executable, "args": [str(PERMIT), spec["sid"]],
                                           "env": {"NIGHTDRIVE_RUNS": str(RUNS)}}}}
     a += ["--mcp-config", json.dumps(permit), "--permission-prompts", "host",
@@ -99,7 +117,8 @@ def child_env(spec):
 
 
 def main(sid):
-    spec_path, ev, pid_path, queue = (RUNS / f"{sid}{s}" for s in (".json", ".jsonl", ".pid", ".queue"))
+    spec_path, ev, pid_path, queue, extras_path = (
+        RUNS / f"{sid}{s}" for s in (".json", ".jsonl", ".pid", ".queue", ".extras"))
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     pid_path.write_text(f"{os.getpid()}\n")
     child = None
@@ -119,8 +138,11 @@ def main(sid):
     try:
         while prompt and not stopped:
             append(ev, {"type": "nightdrive_turn", "prompt": prompt, "mode": spec["mode"], "at": now_ms()})
+            extras = wants_extras(prompt)
+            if extras and not spec.get("project") and not extras_path.exists():
+                extras_path.write_text("1\n")
             with open(ev, "a", encoding="utf-8") as out:
-                child = subprocess.Popen(argv(spec, prompt, resume), cwd=spec["dir"], env=child_env(spec),
+                child = subprocess.Popen(argv(spec, prompt, resume, extras or extras_path.exists()), cwd=spec["dir"], env=child_env(spec),
                                          stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.PIPE, text=True)
                 _, err = child.communicate()
             resume = True
