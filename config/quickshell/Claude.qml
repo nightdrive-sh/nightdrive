@@ -125,6 +125,14 @@ Singleton {
                                                      : !s.task && s.pmOf && s.pmOf === p.value)
         return run ? run.address : a
     }
+    // The session focus() was just asked to show, until its window (or Tasks' page) answers: the bar shows it active
+    // in the same frame as the click or key, not 100-800 ms later when Hyprland or Tasks gets there (#3968). Cleared
+    // once activeAddr reaches it, or after pendingFor ms: a focus that never came, and the old chip is active again.
+    property string pendingAddr: ""
+    readonly property int pendingFor: 2500   // a Tasks not yet running shows its page ~800 ms after the click (#3956)
+    // The chip the bar shows active, and where Hyper ← / → go on from: so a second key press goes on from the first
+    readonly property string shownAddr: pendingAddr || activeAddr
+    Timer { id: pendingTimer; interval: c.pendingFor; onTriggered: c.pendingAddr = "" }
     readonly property string tasksTitle: "Tasks"   // its window's title (plugins/tasks/app/shell.qml)
     // What the Tasks window has open (plugins/tasks/app/TasksIpc.qml sends it): kind "task" with its number, "project"
     // with its name, or "" for neither
@@ -216,6 +224,7 @@ Singleton {
         rememberLeads()
     }
     onActiveAddrChanged: {
+        if (pendingAddr && activeAddr === pendingAddr) pendingAddr = ""   // focus() got there
         if (wants[activeAddr]) { const w = Object.assign({}, wants); delete w[activeAddr]; wants = w }
         noteAskSeen()
     }
@@ -272,7 +281,7 @@ Singleton {
     function step(n) {
         const order = c.order()
         if (!order.length) return
-        const i = order.findIndex(s => s.address === activeAddr)
+        const i = order.findIndex(s => s.address === shownAddr)
         const k = i < 0 ? (n > 0 ? 0 : order.length - 1) : ((i + n) % order.length + order.length) % order.length
         focus(order[k])
     }
@@ -282,7 +291,7 @@ Singleton {
     function stepLead(n) {
         const chips = Groups.row(sessions, keptLeads).filter(it => it.kind === "chip")
         if (!chips.some(it => it.lead)) return
-        const i = chips.findIndex(it => it.session.address === activeAddr)
+        const i = chips.findIndex(it => it.session.address === shownAddr)
         const len = chips.length
         for (let k = 1; k <= len; k++) {
             const j = i < 0 ? (n > 0 ? k - 1 : len - k) : ((i + n * k) % len + len) % len
@@ -291,6 +300,9 @@ Singleton {
     }
 
     function focus(s) {
+        // Shown active at once (pendingAddr above); already active, nothing to wait for
+        pendingAddr = s.address === activeAddr ? "" : s.address
+        if (pendingAddr) pendingTimer.restart()
         // A Tasks run has no window: it opens its task in Tasks, a project manager's its project (#3886)
         if (s.task || s.pmOf) {
             Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/tasks"].concat(s.task ? ["task", String(s.task)] : ["project", s.pmOf]))

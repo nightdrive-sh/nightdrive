@@ -214,7 +214,7 @@ PanelWindow {
                     urgent: chip.permission && chip.hop && chip.session.since > 0 && sb.now - chip.session.since >= sb.urgentAfter
                     padding: sb.chipPad
                     timeGap: sb.timeGap
-                    active: !!cell.it.session && cell.it.session.address === Claude.activeAddr
+                    active: !!cell.it.session && cell.it.session.address === Claude.shownAddr
                     onHoveredChanged: {
                         if (chip.hovered) sb.hovered = chip
                         else if (sb.hovered === chip) sb.hovered = null
