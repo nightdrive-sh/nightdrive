@@ -353,6 +353,7 @@
       "undo": ["tasks", "mcp", "--json", "--put", "{previous}", "--", "{list}"],
       "notice": "Changed the MCP servers of {list}",
       "class": "change",
+      "notify": false,
       "area": "tasks"
     },
     {
