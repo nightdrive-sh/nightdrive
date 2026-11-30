@@ -21,6 +21,8 @@ conversation, a project's folder, and the test import from the Dashboard.
                                              (--clear: none), and whether each task's run gets a worktree (#3905)
     cli.py land [--json] [--card] ID         Claude's tasks_land: the task's branch into its project's checkout
                                              (--card: what the confirmation card shows)
+    cli.py try [--json] [--list] ID [TARGET]   Try: what its worktree has to try (app:X, terminal, sandbox), or
+                                             one opened (the only one, when none is named)
     cli.py worktrees [--json] [--tidy]       the tasks' worktrees (--tidy: removes the done, landed ones)
     cli.py import-dashboard [--json] [--list NAME] FILE    a Dashboard todo_list JSON, as a list of its own
 """
@@ -150,6 +152,15 @@ def cmd_land(a):
             + (", its worktree removed." if out["removed"] else "."))
 
 
+def cmd_try(a):
+    out = work.try_it(a.id, a.target or "", a.list)
+    if a.json:
+        return out
+    if a.list:
+        return "\n".join(t["id"] + ("" if t["ready"] else "  (later)") for t in out["targets"]) or "Nothing to try."
+    return f"#{out['number']}: " + (f"{out['label']} from its worktree" if out["opened"] else f"{out['label']} is open already")
+
+
 def cmd_worktrees(a):
     tidied = work.tidy() if a.tidy else {"removed": [], "kept": {}}
     rows = []
@@ -218,6 +229,10 @@ def add_commands(command):
     c = command("land", cmd_land)
     c.add_argument("--card", action="store_true")
     c.add_argument("id")
+    c = command("try", cmd_try)
+    c.add_argument("--list", action="store_true")
+    c.add_argument("id")
+    c.add_argument("target", nargs="?")
     command("worktrees", cmd_worktrees).add_argument("--tidy", action="store_true")
     c = command("import-dashboard", cmd_import)
     c.add_argument("--list", default="Dashboard")

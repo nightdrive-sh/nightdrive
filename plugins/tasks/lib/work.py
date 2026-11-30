@@ -379,6 +379,19 @@ def worktree_state(lst, task):
         return {"worktree": str(wt), "error": str(e)}
 
 
+def try_it(ref, target="", list_only=False):
+    """Try (trial.py): what the task's worktree has to try, or one of them opened"""
+    import trial    # here: only Try needs it
+    lst, _, task = store.find(ref)
+    n = numbering.number(task)
+    wt = worktree_of(lst, task)
+    if not wt:
+        raise ValueError(f"#{n} has no worktree: its change is in its project's checkout already.")
+    if list_only:
+        return {"number": n, "worktree": str(wt), "targets": trial.targets(wt, n)}
+    return dict(trial.open_target(wt, n, target), number=n)
+
+
 def tidy(only=None):
     """Removes the worktrees of done tasks whose branch has landed and whose session runs no turn (its folder is
     the turn's); only: that task's alone. Returns the numbers removed and what was kept, {number: why}."""

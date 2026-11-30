@@ -98,7 +98,7 @@ ShellRoot {
         readonly property var openTask: tasks.find(t => t.id === openId) || null
         property var lines: []
         property bool starting: false
-        onOpenIdChanged: { lines = []; Qt.callLater(readThread) }
+        onOpenIdChanged: { lines = []; trial = []; Qt.callLater(readThread); Qt.callLater(readTrial) }
 
         function load() {
             if (reorder.busy) return            // its last move reads again
@@ -137,6 +137,27 @@ ShellRoot {
             // Only something new replaces it: a new model would put a conversation scrolled back at its end again
             cli.run(["thread", "--json", t.id], d => {
                 if (d && openTask && openTask.id === t.id && JSON.stringify(d.thread) !== JSON.stringify(lines)) lines = d.thread
+            })
+        }
+        // Try (#3913): what the open task's worktree has to try, read on opening it and when a turn ends
+        property var trial: []
+        function readTrial() {
+            const t = openTask
+            if (!t) return
+            cli.run(["try", "--list", "--json", t.id], d => { if (openTask && openTask.id === t.id) trial = d ? d.targets : [] })
+        }
+        function tryIt() {
+            const t = openTask
+            if (!t) return
+            if (!trial.length) { toast.show("#" + t.number + " has nothing to try: its worktree changes nothing yet."); return }
+            if (trial.length === 1 && trial[0].ready) { tryTarget(trial[0].id); return }
+            tryMenu.open(taskPage.tryAnchor, trial.map(x => ({ text: x.label + (x.ready ? "" : " (later)"), act: x.id })))
+        }
+        function tryTarget(id) {
+            const t = openTask
+            cli.run(["try", "--json", t.id, id], (d, err) => {
+                if (!d) { toast.show(err, { danger: true }); return }
+                toast.show(d.opened ? d.label + " from #" + d.number + "'s worktree" : d.label + " of #" + d.number + " is open already")
             })
         }
         function pickSource(i) { endSearch(); source = i; current = 0; openId = ""; readFolder() }
@@ -339,7 +360,7 @@ ShellRoot {
                     try { r = JSON.parse(text) } catch (e) { return }
                     const ended = Object.keys(r).some(k => (win.runs[k] || {}).at !== r[k].at || (win.runs[k] || {}).running !== r[k].running)
                     win.runs = r
-                    if (ended) { win.load(); win.readThread() }
+                    if (ended) { win.load(); win.readThread(); win.readTrial() }
                 }
             }
         }
@@ -445,6 +466,8 @@ ShellRoot {
                 onPlan: win.start("plan")
                 onWork: win.start("do")
                 onTerminal: win.terminal(win.openTask)
+                trial: win.trial
+                onTryIt: win.tryIt()
                 onPermit: (allow, chosen) => win.permit(allow, chosen)
                 // Done goes back to the list, the task finished with (Jari, #3885); Open again stays on the page
                 onToggleDone: { const t = win.openTask; taskEdits.toggleDone(t); if (t && !t.done) win.openId = "" }
@@ -494,6 +517,12 @@ ShellRoot {
                 behind: null
             }
             ProjectLook { id: projectLook; c: win.look; app: win; cli: cli; toast: toast; undos: undoSteps }
+            AppMenu {
+                id: tryMenu
+                c: win.look
+                title: "Try"
+                onPicked: item => win.tryTarget(item.act)
+            }
             AppMenu {
                 id: projectMenuBox
                 c: win.look

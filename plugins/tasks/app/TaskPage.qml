@@ -17,10 +17,13 @@ Item {
     property string backTo: ""
     property var look: ({})           // its project's icon and colour (ProjectTag, #3882)
     property bool starting: false
+    property var trial: []             // what its worktree has to try (Try, #3913): [{id, kind, label, ready}]
+    readonly property Item tryAnchor: tryButton
     signal back()
     signal plan()
     signal work()          // Do task, Continue, Go to session or Stop, by the state
     signal terminal()      // the session in a terminal of its own
+    signal tryIt()         // its worktree's change, tried beside the live desktop (t)
     signal permit(bool allow, var chosen)   // Allow or Deny what the turn waits for, or a question's answers
     signal toggleDone()
     signal toggleBox(int k)
@@ -118,6 +121,17 @@ Item {
             label: page.narrow || !page.wide ? "" : "Terminal"
             enabled: !page.st.running
             onClicked: page.terminal()
+        }
+        // Try (#3913): the change in its worktree, before it lands: the app's second window, a terminal there
+        AppButton {
+            id: tryButton
+            large: true
+            visible: page.trial.length > 0
+            c: page.c
+            quiet: true
+            glyph: "flask-conical"
+            label: page.narrow ? "" : "Try"
+            onClicked: page.tryIt()
         }
         // Later, as the notification's: an hour on, or tomorrow for a day without a time (z)
         AppButton {

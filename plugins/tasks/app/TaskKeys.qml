@@ -42,6 +42,7 @@ QtObject {
             else if (t === "p") a.start("plan")
             else if (t === "x") { a.edits.toggleDone(task); if (!task.done) a.openId = "" }    // as the Done button
             else if (t === "m" || t === "i") a.focusMessage()
+            else if (t === "t") a.tryIt()               // Try: its worktree's change beside the live one (#3913)
             // 1–9 as in the list (#3902): the page closes and that view opens (pickSource). Typed in the message or the
             // note, a digit stays text: those fields have the keys then, and this isn't asked
             else if (pick(k)) {}
@@ -134,7 +135,8 @@ QtObject {
         { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works"], ["⇧⏎", "Do task (or Continue) from the list, which stays"],
                                   ["p", "Create plan: Claude asks first"],
                                   ["m  i", "Write to the session (Esc: back to the keys)"], ["⇧T", "The session in a terminal of its own"],
-                                  ["m  i {in a project}", "Write to its project manager"], ["⇧M", "Show or hide the project manager"]] },
+                                  ["m  i {in a project}", "Write to its project manager"], ["⇧M", "Show or hide the project manager"],
+                                  ["t {on a page}", "Try its change from its worktree (an app's window, a terminal)"]] },
         { title: "Changing", keys: [["a  n", "New task in this project"], ["x", "Done, or open again"],
                                     ["c  ⌘C", "Copy the number (#42)"], ["y", "Copy the note (Markdown)"], ["r  F2", "Rename"],
                                     ["d  ⌘⌫", "To the trash (Undo in the message)"], ["⌘Z", "Undo the last change, and the one before"]] },

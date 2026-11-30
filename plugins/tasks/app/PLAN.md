@@ -81,8 +81,12 @@ the run to resolve or ask; the checkout's own uncommitted changes in the way sto
 task's worktree goes once its branch has landed (on done, at the next run's start, `tasks worktrees --tidy`), not while
 a turn or a terminal works in it; resumed later, it is made again at the same place, on its branch, so Claude Code
 finds the conversation. Claude Code shares the repo's auto memory with its worktrees (checked 30.11.).
-Next: **Try** on a task's page (an app's change opens a second window from the worktree, a shell change the sandbox),
-then the instructions (global CLAUDE.md's commit by path, AGENTS.md's shared tree) once Jari approves.
+**Try** (#3913, `lib/trial.py`): what to try comes from the paths the branch changes, committed or not. A plugin with
+an app (any of its files: the window runs the worktree's lib/ too) gives its window from the worktree, `qs -p`, on the
+real data (Jari 30.11.), NIGHTDRIVE_TRY=N in its environment; anything else a terminal there with the worktree's bin/
+first in PATH; the shell (config/quickshell, topbar, hypr) the sandbox, #3914. The window has the app's own title:
+each app sets it in its shell.qml, so "(#N)" there would be a line in every app.
+Next: the sandbox (#3914), then the instructions (#3915) once Jari approves.
 
 ## Project manager
 

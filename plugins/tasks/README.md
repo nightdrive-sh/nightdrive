@@ -24,6 +24,9 @@ on Nightdrive's card (Claude's `tasks_land`): the branch is rebased onto yours a
 never pushed. On a conflict Claude resolves it, or asks. Once the task is done and its branch landed, the worktree
 goes (`tasks worktrees` lists them, `--tidy` removes those). A project's ⋯ menu › **Work in the folder itself**
 switches it off (`tasks folder LIST --worktree off`); sessions begun before keep their folder.
+**Try** on the task's page tries the change before it lands, on your real data: an app it changes opens a second window
+from the worktree beside yours (the open one comes forward the next time), and other changes a terminal in the
+worktree, whose `nightdrive` and plugin commands are the branch's (`tasks try ID [app:NAME|terminal]`, `--list`).
 
 Claude's sessions hand work on the same way: `tasks_run` starts one on a task (a first message, plan mode, effort,
 model, another folder such as a worktree; Opus at medium unless given, kept for the turns after; `terminal` opens it in
@@ -56,6 +59,7 @@ rules come with it; the project's own (a `CLAUDE.md` in the folder) are read too
 | `r` or F2 | Rename (a project, in the sidebar) |
 | `d` | To the trash (a project, in the sidebar: with its tasks), with Undo |
 | `⇧T` | The task's session in a terminal |
+| `t` on a task's page | Try its change from its worktree |
 | `/` or ⌘F | Search every project and Done: words in a title or note, or `#42` (also `tasks search WORDS`) |
 | `⇧N` | New project (also the + by Projects) |
 | ⌥↑ ⌥↓ | Move a task in its project (or drag it): tasks with a due go by date, the rest in your own order |
