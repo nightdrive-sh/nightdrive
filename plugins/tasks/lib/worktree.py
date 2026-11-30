@@ -18,6 +18,7 @@ from pathlib import Path
 
 ROOT = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "nightdrive/worktrees"
 BRANCH = "task/{n}"
+LAND_FROM = "nightdrive-land-from"   # in the worktree's git folder: the branch's tip before a rebase that stopped
 
 
 class Conflict(ValueError):
@@ -114,6 +115,11 @@ def land(wt, n):
         raise ValueError(f"{wt} has uncommitted changes: commit them to {i['branch']} first (or drop them).")
     if not i["commits"]:
         return dict(i, landed=False, reason=f"{i['branch']} has nothing that {i['base']} doesn't have.")
+    # The branch's tip before the rebase, so the old hashes can be told their new ones (rewritten()). Kept on disk
+    # until it lands: after a conflict the run finishes the rebase by hand and lands again, by then on new hashes only.
+    kept = Path(git(wt, "rev-parse", "--path-format=absolute", "--git-path", LAND_FROM))
+    old_tip = kept.read_text().strip() if kept.is_file() else git(wt, "rev-parse", i["branch"])
+    kept.write_text(old_tip + "\n")
     p = git(wt, "rebase", "--rebase-merges", i["base"], check=False)
     if p.returncode:
         files = git(wt, "diff", "--name-only", "--diff-filter=U").splitlines()
@@ -127,11 +133,31 @@ def land(wt, n):
     p = git(i["checkout"], "merge", "--ff-only", i["branch"], check=False)
     if p.returncode:
         raise ValueError(f"{i['checkout']} didn't take {i['branch']}: " + (p.stderr or p.stdout).strip())
+    kept.unlink(missing_ok=True)
     # The rebase gave the commits new hashes: these are the ones now in the checkout
     log = git(i["checkout"], "log", "--format=%h %s", f"{before}..HEAD")
     full = git(i["checkout"], "rev-parse", "HEAD")
     # before and full: what `tasks unland` reverts (landing.py, #3921)
-    return dict(i, landed=True, commits=log.splitlines(), head=full[:9], before=before, full=full)
+    return dict(i, landed=True, commits=log.splitlines(), head=full[:9], before=before, full=full,
+                rewritten=rewritten(i["checkout"], old_tip, before, full))
+
+
+def rewritten(top, old_tip, before, after):
+    """{old hash: new hash} of the commits the rebase rewrote (full hashes), for the notes that name them (rehash.py,
+    #3927): a commit keeps its author, author date and message through a rebase, so those pair them. One whose twin
+    isn't found (dropped as empty, or two alike) is left out."""
+    def commits(*revs):
+        out = git(top, "log", "--format=%H%x00%an%x00%ad%x00%B%x1e", "--date=raw", *revs)
+        rows = {}
+        for rec in filter(str.strip, out.split("\x1e")):
+            h, key = rec.strip("\n").split("\x00", 1)
+            rows.setdefault(key, []).append(h)
+        return rows
+    try:
+        old, new = commits(old_tip, "--not", after), commits(f"{before}..{after}")
+    except ValueError:   # the tip kept is gone (a gc): the notes keep what they say
+        return {}
+    return {o[0]: new[k][0] for k, o in old.items() if len(o) == 1 and len(new.get(k, [])) == 1 and o[0] != new[k][0]}
 
 
 def landed(wt, n):

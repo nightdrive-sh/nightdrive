@@ -104,6 +104,43 @@ class Worktree(unittest.TestCase):
         self.assertEqual(self.git(self.repo, "log", "-1", "--format=%s"), "Theirs")
         self.assertIn("rebase is in progress", self.tasks("land", "1", ok=False).stderr)
 
+    def test_the_notes_get_the_landed_hashes(self):
+        # A run adds the release's line naming its commit before it lands; the rebase gives the commit a new hash
+        self.tasks("add", "--list", "Nightdrive", "--", "Release")
+        self.started()
+        self.write(self.wt / "b.txt", "mine\n")
+        self.commit(self.wt, "Mine (#1)")
+        old = self.git(self.wt, "rev-parse", "HEAD")
+        self.tasks("edit", "--note-append", f"- [ ] Mine is new (#1, {old[:8]})", "2")
+        self.tasks("edit", "--note-append", f"Committed {old[:7]}; not a hash: deadbeef00", "1")
+        self.write(self.repo / "c.txt", "other\n")
+        self.commit(self.repo, "Other session")
+        out = self.tasks("land", "--json", "1")
+        new = self.git(self.repo, "rev-parse", "HEAD")
+        self.assertNotEqual(old, new)
+        self.assertEqual(sorted(out["rehashed"]), [1, 2])
+        self.assertIn(f"- [ ] Mine is new (#1, {new[:8]})", self.tasks("show", "--json", "2")["note"])
+        self.assertIn(f"Committed {new[:7]}; not a hash: deadbeef00", self.tasks("show", "--json", "1")["note"])
+
+    def test_the_hashes_follow_a_conflict_resolved_by_hand(self):
+        self.tasks("add", "--list", "Nightdrive", "--", "Release")
+        self.started()
+        self.write(self.wt / "a.txt", "mine\n")
+        self.commit(self.wt, "Mine (#1)")
+        old = self.git(self.wt, "rev-parse", "HEAD")
+        self.tasks("edit", "--note-append", f"- [ ] Mine (#1, {old[:8]})", "2")
+        self.write(self.repo / "a.txt", "theirs\n")
+        self.commit(self.repo, "Theirs")
+        self.tasks("land", "1", ok=False)
+        self.write(self.wt / "a.txt", "both\n")
+        self.git(self.wt, "add", "a.txt")
+        p = subprocess.run(["git", "-C", str(self.wt), "rebase", "--continue"], capture_output=True, text=True,
+                           env=dict(self.env, GIT_EDITOR="true"), timeout=30)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(self.tasks("land", "--json", "1")["rehashed"], [2])
+        new = self.git(self.repo, "rev-parse", "HEAD")
+        self.assertIn(f"(#1, {new[:8]})", self.tasks("show", "--json", "2")["note"])
+
     def test_the_checkouts_own_changes_stop_it(self):
         self.started()
         self.write(self.wt / "a.txt", "mine\n")

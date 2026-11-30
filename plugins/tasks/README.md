@@ -28,7 +28,8 @@ nothing reaches your checkout half done: `~/.local/share/nightdrive/worktrees/<r
 the branch your checkout has out (`dev` in Nightdrive). Claude commits there without asking; landing it is your yes,
 asked once in the run's thread: **Try** or **Land** (Claude's `tasks_land`, no card for a run's own task; another
 task's branch asks on Nightdrive's card). The branch is rebased onto yours and your checkout fast-forwarded to it,
-never pushed; the notification's Undo, or `tasks unland ID`, reverts it there (a commit per landing, on the card). On
+never pushed. The rebase gives the commits new hashes: a task's note that names one (a release line added before it
+landed) gets its new hash. The notification's Undo, or `tasks unland ID`, reverts it there (a commit per landing, on the card). On
 a conflict Claude resolves it, or asks. A project's ⋯ menu › **Land without asking** lets its runs land by themselves
 once their tests pass, saying so in the thread (`tasks folder LIST --land auto|ask`). Once the task is done and its
 branch landed, the worktree goes (`tasks worktrees` lists them, `--tidy` removes those). **Work in the folder itself**

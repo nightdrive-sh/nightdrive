@@ -29,6 +29,7 @@ from pathlib import Path
 
 import landing
 import numbering
+import rehash
 import runs
 import store
 import worktree
@@ -407,6 +408,8 @@ def land(ref):
     out = worktree.land(wt, n)
     if out["landed"]:
         landing.record(n, out)
+        # The release's line and the notes named the commits before the rebase: now they name the landed ones
+        out["rehashed"] = rehash.notes(out.pop("rewritten", {}))
     out["number"] = n
     out["removed"] = n in tidy(only=n)["removed"] if store.is_done(task) else False
     return out

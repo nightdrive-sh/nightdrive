@@ -159,8 +159,10 @@ def cmd_land(a):
         return out
     if not out["landed"]:
         return out["reason"]
+    fixed = ", ".join(f"#{m}" for m in out.get("rehashed", []))
     return (f"#{out['number']}: {len(out['commits'])} commits into {out['base']}, now {out['head']}"
-            + (", its worktree removed." if out["removed"] else "."))
+            + (", its worktree removed." if out["removed"] else ".")
+            + (f" Their new hashes in the notes of {fixed}." if fixed else ""))
 
 
 def cmd_unland(a):
