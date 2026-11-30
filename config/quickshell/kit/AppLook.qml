@@ -37,6 +37,11 @@ QtObject {
     }
     readonly property color frame: keyboard ? Qt.rgba(primary.r, primary.g, primary.b, 0.5) : "transparent"
     readonly property color sel: Theme.sel
+    // Selected text (AppText, the fields): sel is a row's colour, barely off the background, and on a tinted bubble or a
+    // card it vanished (#4001). The theme's colour half mixed into the window's, solid so it reads the same on any
+    // surface, with white text over it.
+    readonly property color textSel: Qt.tint(solid, Qt.rgba(primary.r, primary.g, primary.b, 0.45))
+    readonly property color textSelText: title
     readonly property color text: Theme.text
     readonly property color body: Qt.lighter(text, 1.06)        // long text to read (a message), a touch brighter
     readonly property color dim: Theme.dim

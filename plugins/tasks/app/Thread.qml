@@ -358,7 +358,7 @@ Rectangle {
             wrapMode: TextEdit.Wrap
             font.family: thread.c.font; font.pixelSize: 14
             color: thread.c.title
-            selectionColor: thread.c.sel
+            selectionColor: thread.c.textSel; selectedTextColor: thread.c.textSelText
             Text {
                 visible: !field.text && !field.activeFocus
                 // A question waiting: what is written answers it (shell.qml send)

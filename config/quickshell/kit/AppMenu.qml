@@ -146,7 +146,7 @@ Item {
                         anchors.left: glass.right; anchors.leftMargin: 8; anchors.right: parent.right; anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
                         color: root.c.text; font.family: root.c.font; font.pixelSize: 14
-                        selectionColor: root.c.sel
+                        selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText
                         clip: true
                         Text {
                             visible: !field.text

@@ -79,7 +79,7 @@ AppPanel {
             selectByMouse: true
             font.family: root.c.font; font.pixelSize: 15
             color: root.c.title
-            selectionColor: root.c.sel
+            selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText
             Keys.onPressed: e => {
                 if (TextKeys.key(e, field)) return
                 if (root.paste && root.paste(field, e)) { e.accepted = true; return }

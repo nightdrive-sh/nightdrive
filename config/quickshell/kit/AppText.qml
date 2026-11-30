@@ -45,8 +45,8 @@ TextEdit {
     persistentSelection: true
     font.family: c.font
     color: c.body
-    selectionColor: c.sel
-    selectedTextColor: color
+    selectionColor: c.textSel
+    selectedTextColor: c.textSelText
     onSelectedTextChanged: AppSelection.took(t)
     Component.onDestruction: if (AppSelection.current === t) AppSelection.current = null
     HoverHandler { cursorShape: t.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }

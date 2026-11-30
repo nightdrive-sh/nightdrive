@@ -37,7 +37,7 @@ Column {
                 textFormat: TextEdit.PlainText
                 wrapMode: TextEdit.Wrap
                 color: root.c.text; font.family: root.c.font; font.pixelSize: 13
-                selectionColor: root.c.sel; selectByMouse: true
+                selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText; selectByMouse: true
                 activeFocusOnTab: true
                 onCursorRectangleChanged: flick.follow(cursorRectangle)
                 Keys.onPressed: e => {

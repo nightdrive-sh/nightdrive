@@ -34,7 +34,7 @@ FocusScope {
             Layout.fillWidth: true
             focus: true
             color: root.c.text; font.family: root.c.font; font.pixelSize: root.pixelSize
-            selectionColor: root.c.sel
+            selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText
             Text {
                 visible: !input.text
                 width: input.width; elide: Text.ElideRight      // a narrow window cuts it short instead of past the field

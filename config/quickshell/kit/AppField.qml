@@ -37,7 +37,7 @@ Column {
             anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10 + root.endRoom
             verticalAlignment: TextInput.AlignVCenter
             color: root.c.text; font.family: root.c.font; font.pixelSize: 13
-            selectionColor: root.c.sel; selectByMouse: true
+            selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText; selectByMouse: true
             activeFocusOnTab: true
             clip: true
             onAccepted: root.accepted()

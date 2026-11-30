@@ -14,7 +14,7 @@ Every part takes the app's look as `c`: make one `AppLook { id: c }` in the wind
 
 | Part | What it is |
 |---|---|
-| `AppLook` | The colours (the desktop's theme, the terminal's background behind the window, shades from it: `raised`, `line`, `divider`, `hover`, `faint`) and the room: `pad`, `top`, `radius`, `titleSize`, `mono`; `compact: win.width < 900` tightens them for a small window. Tasks' values (#3885) |
+| `AppLook` | The colours (the desktop's theme, the terminal's background behind the window, shades from it: `raised`, `line`, `divider`, `hover`, `faint`; `textSel` and `textSelText` for selected text) and the room: `pad`, `top`, `radius`, `titleSize`, `mono`; `compact: win.width < 900` tightens them for a small window. Tasks' values (#3885) |
 | `AppSidebar` | The sidebar: the app's name (`AppTitle`) level with the view's header (or at `titleY`: Tasks, level with `AppPageHeader`), a column of rows on a raised ground, a line on its right; `titleItems` at the title's right (`titleHovered`: Mail's gear shows only then); `headerLine` a line under the header, level with the view's (a search there: Notes) |
 | `AppAccountBar` | The accounts at the sidebar's foot under a line: each one's label and count, a click picks one (`picked`); one account is its label alone |
 | `AppTitle` | The app's name in the monospace with the wordmark's block cursor: "Mail█" |

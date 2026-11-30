@@ -56,7 +56,7 @@ Item {
                 wrapMode: TextEdit.Wrap
                 font.family: ed.c.font; font.pixelSize: ed.c.textSize
                 color: ed.c.text
-                selectionColor: ed.c.sel; selectByMouse: true
+                selectionColor: ed.c.textSel; selectedTextColor: ed.c.textSelText; selectByMouse: true
                 onCursorRectangleChanged: flick.follow(cursorRectangle)
                 onTextChanged: ed.warned = false
                 Keys.onPressed: e => {
