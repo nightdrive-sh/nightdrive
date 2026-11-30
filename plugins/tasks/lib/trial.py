@@ -7,8 +7,8 @@ What there is to try comes from the paths the branch changes (committed or not):
   your real data (Jari 30.11.), with NIGHTDRIVE_TRY=N in its environment. Asked again, the open one comes forward.
 - commands and scripts (bin/, a plugin's lib/ or bin/, anything else): a terminal in the worktree whose PATH has
   the worktree's bin/ (and the changed plugins' bin/) first, so `nightdrive …` or `tasks …` there is the branch's.
-- the shell itself (top bar, launcher, Hyprland, the apps' kit): the sandbox, run from the worktree (#3914); listed
-  with ready false until then.
+- the shell itself (top bar, launcher, Hyprland, the apps' kit): the worktree's own sandbox (#3914), in a terminal
+  that brings it up and opens TigerVNC at its VNC (try-sandbox). Only a repo with Nightdrive's sandbox has it.
 """
 
 import json
@@ -20,6 +20,7 @@ import worktree
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
+SANDBOX = HERE / "try-sandbox"
 TERMINAL = Path(os.environ.get("NIGHTDRIVE_TASKS_TRY_TERMINAL") or REPO / "config/hypr/scripts/terminal")
 QS = os.environ.get("NIGHTDRIVE_TASKS_QS") or "qs"
 SHELL = ("config/quickshell/", "config/topbar/", "config/hypr/")
@@ -64,7 +65,8 @@ def targets(wt, n):
     if other:
         out.append({"id": "terminal", "kind": "terminal", "label": "Terminal", "ready": True})
     if shell:
-        out.append({"id": "sandbox", "kind": "sandbox", "label": "Sandbox", "ready": False})
+        ready = (Path(wt) / "config/sandbox/sandbox").exists() and (Path(wt) / "bin/nightdrive").exists()
+        out.append({"id": "sandbox", "kind": "sandbox", "label": "Sandbox", "ready": ready})
     return out
 
 
@@ -114,7 +116,7 @@ def open_target(wt, n, target=""):
     if not t:
         raise ValueError(f"Nothing to try as {target!r}: " + ", ".join(x["id"] for x in every) + ".")
     if not t["ready"]:
-        raise ValueError("Trying the shell in the sandbox comes later (#3914): `nightdrive sandbox` in the worktree runs it.")
+        raise ValueError(f"{wt} has no Nightdrive sandbox (config/sandbox, bin/nightdrive) to try the shell in.")
     env = env_for(wt, n, changed(wt, n))
     if t["kind"] == "app":
         app = Path(wt) / "plugins" / t["id"].split(":", 1)[1] / "app"
@@ -128,6 +130,9 @@ def open_target(wt, n, target=""):
         subprocess.Popen([QS, "-p", str(app)], env=env, cwd=str(wt), stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         return dict(t, opened=True)
-    subprocess.Popen([str(TERMINAL), "--dir", str(wt)], env=env, stdin=subprocess.DEVNULL,
+    argv = [str(TERMINAL), "--dir", str(wt)]
+    if t["kind"] == "sandbox":    # the terminal stays open: it has the VNC password
+        argv += ["--hold", "--", str(SANDBOX), str(wt)]
+    subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     return dict(t, opened=True)

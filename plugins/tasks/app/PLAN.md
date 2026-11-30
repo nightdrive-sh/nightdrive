@@ -84,9 +84,10 @@ finds the conversation. Claude Code shares the repo's auto memory with its workt
 **Try** (#3913, `lib/trial.py`): what to try comes from the paths the branch changes, committed or not. A plugin with
 an app (any of its files: the window runs the worktree's lib/ too) gives its window from the worktree, `qs -p`, on the
 real data (Jari 30.11.), NIGHTDRIVE_TRY=N in its environment; anything else a terminal there with the worktree's bin/
-first in PATH; the shell (config/quickshell, topbar, hypr) the sandbox, #3914. The window has the app's own title:
-each app sets it in its shell.qml, so "(#N)" there would be a line in every app.
-Next: the sandbox (#3914), then the instructions (#3915) once Jari approves.
+first in PATH; the shell (config/quickshell, topbar, hypr) the worktree's own sandbox (#3914, `lib/try-sandbox`: up,
+VNC, TigerVNC's viewer, as the sandbox's VNC is RSA-AES, which Remmina can't open), taken down when the worktree goes.
+The window has the app's own title: each app sets it in its shell.qml, so "(#N)" there would be a line in every app.
+Next: the instructions (#3915) once Jari approves.
 
 ## Project manager
 

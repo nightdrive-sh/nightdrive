@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Try (#3913, trial.py): run with `.github/ci/check.py --test plugins/tasks/lib/trial_test.py`. What a task's
 worktree has to try follows the paths its branch changes, committed or not: an app's files give its window, other
-files a terminal, the shell's the sandbox (later); the app opens from the worktree with its number and the worktree's
+files a terminal, the shell's the worktree's sandbox (in a terminal that brings it up, when the repo has Nightdrive's
+sandbox), which goes down with the worktree; the app opens from the worktree with its number and the worktree's
 commands first in PATH, and a second Try finds it open. Quickshell and the terminal are fakes that write down how they
 were called; Claude is work_test.py's."""
 
@@ -75,7 +76,7 @@ class Trial(unittest.TestCase):
         self.write(self.wt / "config/topbar/modules.jsonc", "{}\n")
         self.assertEqual(ids(), [("app:mail", "Mail", True), ("terminal", "Terminal", True), ("sandbox", "Sandbox", False)])
         self.assertIn("more than one", self.tasks("try", "1", ok=False).stderr)
-        self.assertIn("comes later", self.tasks("try", "1", "sandbox", ok=False).stderr)
+        self.assertIn("has no Nightdrive sandbox", self.tasks("try", "1", "sandbox", ok=False).stderr)
 
     def test_the_app_opens_from_the_worktree(self):
         self.started()
@@ -100,6 +101,31 @@ class Trial(unittest.TestCase):
         call = self.opened(1)[0]
         self.assertEqual(call["argv"], ["--dir", str(self.wt)])
         self.assertEqual(call["path"].split(":")[:2], [str(self.wt / "bin"), str(Path(self.env["HOME"]) / ".local/bin")])
+
+    def test_the_shell_in_its_sandbox(self):
+        # A repo with Nightdrive's sandbox: a fake bin/nightdrive writes down what it was asked
+        (self.repo / "config/sandbox").mkdir(parents=True)
+        self.write(self.repo / "config/sandbox/sandbox", "#!/bin/sh\n")
+        (self.repo / "bin").mkdir()
+        nd = self.repo / "bin/nightdrive"
+        self.write(nd, f"#!/bin/sh\necho \"$*\" >> {self.home / 'nightdrive.log'}\n")
+        nd.chmod(0o755)
+        self.commit(self.repo, "Sandbox")
+        self.started()
+        (self.wt / "config/topbar").mkdir(parents=True)
+        self.write(self.wt / "config/topbar/modules.jsonc", "{}\n")
+        out = self.tasks("try", "--json", "1")
+        self.assertEqual((out["id"], out["opened"]), ("sandbox", True))
+        a = self.opened(1)[0]["argv"]
+        self.assertEqual(a[:4], ["--dir", str(self.wt), "--hold", "--"])
+        self.assertEqual((Path(a[4]).name, a[5]), ("try-sandbox", str(self.wt)))
+        # Done and landed: the worktree goes, its sandbox first
+        self.commit(self.wt, "Bar (#1)")
+        self.tasks("land", "1")
+        self.until(lambda: not any(r["running"] for r in self.tasks("runs", "--json").values()))
+        self.tasks("done", "1")
+        self.assertFalse(self.wt.exists())
+        self.assertIn("sandbox down", (self.home / "nightdrive.log").read_text())
 
     def test_no_worktree_nothing_to_try(self):
         self.tasks("folder", "--json", "--worktree", "off", "Nightdrive")

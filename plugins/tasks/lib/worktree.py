@@ -146,11 +146,24 @@ def remove(wt, n):
     if not landed(wt, n):
         return f"{BRANCH.format(n=n)} hasn't landed: kept."
     top = main_of(wt)
+    sandbox_down(wt)
     p = git(top, "worktree", "remove", str(wt), check=False)
     if p.returncode:
         return (p.stderr or p.stdout).strip()
     git(top, "branch", "-d", BRANCH.format(n=n), check=False)
     return ""
+
+
+def sandbox_down(wt):
+    """Its sandbox (Try's, #3914) goes with it: `down` removes only this checkout's container, and does nothing when
+    there is none. A repo without Nightdrive's sandbox has nothing to take down."""
+    nd = Path(wt) / "bin/nightdrive"
+    if not (Path(wt) / "config/sandbox/sandbox").exists() or not os.access(nd, os.X_OK):
+        return
+    try:
+        subprocess.run([str(nd), "sandbox", "down"], capture_output=True, timeout=120, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        pass    # the worktree goes anyway: `nightdrive sandbox list` marks a container whose checkout is gone
 
 
 def every():
