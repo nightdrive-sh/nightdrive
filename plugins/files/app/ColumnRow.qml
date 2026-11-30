@@ -88,7 +88,7 @@ AppRow {
         anchors.verticalCenter: parent.verticalCenter
         elide: Text.ElideMiddle
         text: row.file.name
-        font.family: row.c.font; font.pixelSize: 13
+        font.family: row.c.font; font.pixelSize: Theme.size.text
         color: row.isMarked ? row.c.accent : row.selected || row.marked ? row.c.title : row.c.text
     }
     Text {

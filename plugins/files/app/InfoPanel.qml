@@ -95,12 +95,12 @@ AppPanel {
         textFormat: Text.PlainText
         elide: Text.ElideMiddle
         text: Format.base(root.path)
-        color: root.c.title; font.family: root.c.font; font.pixelSize: 15; font.weight: Font.Medium
+        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
     }
     Text {
         visible: !root.d
         text: "Reading…"
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 13
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.body
     }
     Grid {
         visible: !!root.d
@@ -118,7 +118,7 @@ AppPanel {
                 textFormat: Text.PlainText
                 wrapMode: label ? Text.NoWrap : Text.WrapAnywhere
                 color: label ? root.c.faint : root.c.text
-                font.family: root.c.font; font.pixelSize: 13
+                font.family: root.c.font; font.pixelSize: Theme.size.body
             }
         }
     }
@@ -137,7 +137,7 @@ AppPanel {
         wrapMode: Text.Wrap
         text: !root.d ? "" : root.d.link ? "A link: its target's own info says whether it runs."
             : !root.d.mine ? root.d.owner + "'s: only they can change who may run it." : ""
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
     }
     Row {
         spacing: 8

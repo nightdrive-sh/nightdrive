@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 import "Format.js" as Format
 
@@ -53,7 +54,7 @@ AppPanel {
         textFormat: Text.PlainText
         elide: Text.ElideMiddle
         text: root.paths.length === 1 ? "Compress “" + Format.base(root.paths[0]) + "”" : "Compress " + root.paths.length + " items"
-        color: root.c.title; font.family: root.c.font; font.pixelSize: 15; font.weight: Font.Medium
+        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium
     }
     AppField {
         id: field
@@ -84,7 +85,7 @@ AppPanel {
             : chips.picked === "tar.gz" ? "Linux's own: keeps links and who may run what."
             : chips.picked === "tar.xz" ? "Smaller than tar.gz, slower to make."
             : "Not squeezed: for photos and videos, squeezed already."
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
     }
     Row {
         spacing: 8

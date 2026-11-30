@@ -54,7 +54,7 @@ Item {
         }
         Text {
             text: Format.length(bar.dragging ? bar.dragAt * root.duration : audio.position)
-            color: root.c.dim; font.family: root.c.font; font.pixelSize: root.big ? 13 : 11
+            color: root.c.dim; font.family: root.c.font; font.pixelSize: root.big ? Theme.size.body : Theme.size.caption
             font.features: { "tnum": 1 }
         }
         // The place in it: a click goes there, a drag shows where and goes there on release
@@ -97,7 +97,7 @@ Item {
         }
         Text {
             text: root.duration > 0 ? Format.length(root.duration) : "–:––"
-            color: root.c.faint; font.family: root.c.font; font.pixelSize: root.big ? 13 : 11
+            color: root.c.faint; font.family: root.c.font; font.pixelSize: root.big ? Theme.size.body : Theme.size.caption
             font.features: { "tnum": 1 }
         }
     }
@@ -108,6 +108,6 @@ Item {
         textFormat: Text.PlainText
         text: root.error
         color: Theme.danger
-        font.family: root.c.font; font.pixelSize: 11
+        font.family: root.c.font; font.pixelSize: Theme.size.caption
     }
 }

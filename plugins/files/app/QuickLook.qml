@@ -99,18 +99,18 @@ PanelWindow {
                     textFormat: Text.PlainText
                     elide: Text.ElideMiddle
                     text: root.file ? root.file.name : ""
-                    color: root.c.title; font.family: root.c.font; font.pixelSize: 14; font.weight: Font.Medium
+                    color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium
                 }
                 Text {
                     textFormat: Text.PlainText
                     text: !root.info ? "" : [root.info.kind, root.info.dir ? "" : Format.size(root.info.size),
                                              root.info.pixels ? root.info.pixels[0] + " × " + root.info.pixels[1] : "",
                                              root.info.duration ? Format.length(root.info.duration) : ""].filter(x => x).join("  ·  ")
-                    color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
+                    color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
                 }
                 Text {
                     text: root.app.current + 1 + " / " + root.app.rows.length
-                    color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
+                    color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
                     Layout.leftMargin: 8
                 }
                 AppIconButton { c: root.c; glyph: "x"; tip: "Close"; keys: "Space"; tipAlign: "right"; onClicked: root.close() }

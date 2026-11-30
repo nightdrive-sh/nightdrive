@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import "Format.js" as Format
 
 // What the list or the grid says when it has no rows: an empty folder or trash, a filter or search that found
@@ -25,7 +26,7 @@ Column {
             : root.app.searching && root.app.search.missing ? "Searching the folders below needs fd"
             : root.app.searching ? "Nothing " + (root.app.inHome ? "in home" : "here or below") + " named “" + root.app.filter.trim() + "”"
             : root.app.filter ? "Nothing here named “" + root.app.filter + "”" : "Empty folder"
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
     Text {
         visible: !root.app.trashShown
@@ -39,6 +40,6 @@ Column {
             : root.app.searching && root.app.search.missing ? "sudo dnf install fd-find, then search again"
             : root.app.filter && !root.app.below ? (root.app.inHome ? "Tab searches all of home" : "Tab searches the folders below too") + ", Esc shows all"
             : root.app.filter ? "Esc shows all" : root.app.showHidden ? "a makes a file, p pastes" : ". shows the hidden ones, a makes a file"
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
     }
 }

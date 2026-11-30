@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import QtQuick.Layouts
 import qs.kit
 
@@ -42,7 +43,7 @@ AppSidebar {
         Text {
             anchors.centerIn: parent
             text: slot.group === "places" ? "Drop here to keep it at the top" : "Drop here to bookmark it"
-            color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
+            color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
         }
         DropArea {
             id: drop

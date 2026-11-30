@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import QtQuick.Layouts
 import qs.kit
 
@@ -23,7 +24,7 @@ ColumnLayout {
             textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             text: (field && root.app.sortBy === field ? (root.app.reversed ? "↓ " : "↑ ") : "") + label
-            font.family: root.c.font; font.pixelSize: 11
+            font.family: root.c.font; font.pixelSize: Theme.size.caption
             color: field && root.app.sortBy === field ? root.c.dim : root.c.faint
             TapHandler { enabled: parent.field !== ""; onTapped: root.app.sortOn(parent.field) }
             HoverHandler { cursorShape: parent.field ? Qt.PointingHandCursor : Qt.ArrowCursor }

@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import QtQuick.Layouts
 import Quickshell.Io
 import qs.kit
@@ -73,7 +74,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.maximumWidth: 640          // a name, not a line across a wide window
             spacing: 10
-            Text { text: "Name"; color: bar.c.title; font.family: bar.c.font; font.pixelSize: 13 }
+            Text { text: "Name"; color: bar.c.title; font.family: bar.c.font; font.pixelSize: Theme.size.body }
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 30; radius: 7
@@ -84,7 +85,7 @@ Rectangle {
                     anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
                     verticalAlignment: TextInput.AlignVCenter
                     clip: true
-                    color: bar.c.text; font.family: bar.c.font; font.pixelSize: 13
+                    color: bar.c.text; font.family: bar.c.font; font.pixelSize: Theme.size.body
                     selectionColor: bar.c.sel; selectByMouse: true
                     Keys.onPressed: e => {
                         // ⌘C ⌘X (Ctrl+Insert, Ctrl+X): the field copies it itself, after this; the picker keeps it
