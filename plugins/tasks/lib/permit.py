@@ -30,6 +30,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "config/mcp"))
 
+import plan_mode  # noqa: E402
 import server  # noqa: E402  (after the path above)
 from turn import take_queue  # noqa: E402
 
@@ -62,6 +63,7 @@ class Permit:
         self.ask_path = RUNS / f"{sid}.ask.json"
         self.answer_path = RUNS / f"{sid}.answer.json"
         self.queue_path = RUNS / f"{sid}.queue"
+        self.spec_path = RUNS / f"{sid}.json"
 
     def list(self):
         return [{"name": TOOL, "description": "Asks the user on the task's page whether a tool may run.",
@@ -75,15 +77,29 @@ class Permit:
         waiting = take_queue(self.queue_path) if tool == "AskUserQuestion" else ""
         if waiting:
             return verdict({"behavior": "deny", "message": MEANWHILE.format(text=waiting)})
+        if plan_mode.own_note(tool, given, self.number()):
+            return verdict({"behavior": "allow", "updatedInput": given})     # the plan to its note (#3973)
         write(self.ask_path, {"id": qid, "tool": tool, "input": given, "at": int(time.time() * 1000)})
         answer, answers, said = self.wait(qid)
         self.ask_path.unlink(missing_ok=True)
         if answer == "allow":
-            return verdict({"behavior": "allow", "updatedInput": dict(given, answers=answers) if answers else given})
+            out = {"behavior": "allow", "updatedInput": dict(given, answers=answers) if answers else given}
+            # The plan approved: out of plan mode for the rest of this turn, and the spec says do for the next
+            mode = plan_mode.approved(self.spec_path) if tool == plan_mode.EXIT else None
+            if mode:
+                out["updatedPermissions"] = [{"type": "setMode", "mode": mode, "destination": "session"}]
+            return verdict(out)
         if answer == "deny" and said:
             return verdict({"behavior": "deny", "message": WROTE.format(text=said)})
         return verdict({"behavior": "deny", "message": "The user said no on the task's page." if answer == "deny"
                         else "Nobody answered on the task's page in time."})
+
+    def number(self):
+        """The session's own task (0 for a project manager's)"""
+        try:
+            return json.loads(self.spec_path.read_text(encoding="utf-8")).get("number") or 0
+        except (OSError, ValueError):
+            return 0
 
     def wait(self, qid):
         end = time.time() + WAIT

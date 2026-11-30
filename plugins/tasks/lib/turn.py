@@ -17,12 +17,11 @@ import sys
 import time
 from pathlib import Path
 
+import plan_mode
+
 RUNS = Path(os.environ.get("NIGHTDRIVE_RUNS") or "")
 PERMIT = Path(__file__).resolve().parent / "permit.py"
 ERR_CHARS = 300          # of Claude's stderr in a failed turn's message
-# The permission mode of a Do task turn: auto, as the user's terminal sessions (Jari 29.11.). A test asks for another
-# (manual: everything is asked, to see Allow and Deny) through the spec's environment
-MODE = "auto"
 # An Ask turn (ask.py, #3918): Claude Code's default mode, in which what isn't allowed here is asked on the task's
 # page. It reads freely; a file it would write is refused, and a change to the tasks (done, split, a note) is a
 # command the user allows or denies. Claude Code lets its own read-only commands (ls, grep, git status …) through
@@ -82,7 +81,7 @@ def argv(spec, prompt, resume, extras=False):
         a += ["--append-system-prompt", spec["system"]]
     # Auto as the user's terminal sessions, or plan for Create plan (Claude looks and asks before it changes
     # anything). What auto would still ask goes to permit.py: Allow and Deny on the task's page
-    mode = (spec.get("env") or {}).get("NIGHTDRIVE_TASKS_PERMISSION_MODE") or MODE
+    mode = plan_mode.do_mode(spec)
     denied = [] if extras else list(EXTRAS)
     if spec["mode"] == "ask":
         a += ["--permission-mode", "default", "--allowedTools", *ASK_READS]
@@ -141,6 +140,7 @@ def main(sid):
     prompt = spec["prompt"]
     try:
         while prompt and not stopped:
+            spec["mode"] = current_mode(spec_path, spec["mode"])     # do once a plan is approved (plan_mode.py)
             append(ev, {"type": "nightdrive_turn", "prompt": prompt, "mode": spec["mode"], "at": now_ms()})
             extras = wants_extras(prompt)
             if extras and not spec.get("project") and not extras_path.exists():
@@ -161,6 +161,13 @@ def main(sid):
             prompt = "" if stopped else take_queue(queue)
     finally:
         pid_path.unlink(missing_ok=True)
+
+
+def current_mode(spec_path, was):
+    try:
+        return json.loads(spec_path.read_text(encoding="utf-8")).get("mode") or was
+    except (OSError, ValueError):
+        return was
 
 
 def config_dirs(spec):

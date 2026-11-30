@@ -11,7 +11,7 @@ changes tasks with its tools too (Settings › Claude › Access › Tasks).
 ## Using it
 
 A task's page has its note (Markdown, its checkboxes tick with a click), the tasks inside it, and Claude's conversation
-on it. **Create plan** has Claude look and ask first (plan mode) and write the plan into the note; **Do task** starts the
+on it. **Create plan** has Claude look and ask first (plan mode) and write the plan into the note; once you allow the plan, the session goes on as Do task does, without asking about each change; **Do task** starts the
 work; **Ask** (`a`) asks Claude a ready question about it: *Still relevant?*, *Next step?*, *Already done?*, *Split it*,
 *What blocks it?*, *Related tasks*, or your own: Settings (`⌘,`, the gear by the name, `tasks settings`) adds, edits, removes and orders them (`~/.config/nightdrive/tasks/ask.json`, Claude's `tasks_ask` asks the same). It only reads (the code, the git log, the other tasks), in the task's
 session or, without one, a new one in the project's folder (no worktree); the answer comes in the thread, and a change

@@ -428,7 +428,8 @@ def say(ref, text, address=""):
 
 
 def last_mode(sid):
-    """The mode of the session's last turn inside Tasks (an answer in a plan's talk stays in plan mode); do else"""
+    """The mode of the session's last turn inside Tasks (an answer in a plan's talk stays in plan mode until the plan
+    is approved: plan_mode.approved makes it do); do else"""
     if not sid:
         return "do"
     try:
