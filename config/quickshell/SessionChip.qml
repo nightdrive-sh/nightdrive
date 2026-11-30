@@ -15,6 +15,10 @@ import QtQuick
 // session doesn't go unnoticed, and still nothing pops up.
 // A lead (a session that opened others, SessionGroups.js) has its name in bold and the bot for its icon, which
 // breathes while it works; the chips it opened follow it.
+// A project manager whose project has an icon of its own in Tasks (claude-sessions' projectIcon, #3979) shows that icon
+// in the project's colour, as Tasks' project heading does: Nightdrive's rocket rather than the spinner or the bot. It
+// breathes while it works, as a lead does; a question or a permission request still shows as such. A project without
+// one keeps the icons above.
 // After its name, small and grey: how long it has worked on this turn or waited for you (SessionsBar.age); a turn
 // past stuckAfter is in the warning colour, as it's likely stuck. Before the time, as small and grey: the task number
 // of a session named "#N topic" (SessionsBar.tag; #2427), left out of its name. The bar hides the time when crowded;
@@ -56,11 +60,14 @@ Rectangle {
     property bool urgent: false          // a permission request left unseen too long (SessionsBar.urgentAfter)
     property int hopEvery: urgent ? 2000 : 6000
     property int hopHeight: 3
-    readonly property string icon: permission ? "shield-alert" : asking ? "message-circle-question" : lead ? "bot"
+    // Its project's own icon (a PM's, #3979): only a question or a permission request goes before it
+    readonly property bool own: !asking && !!session.projectIcon
+    readonly property string icon: permission ? "shield-alert" : asking ? "message-circle-question" : own ? session.projectIcon : lead ? "bot"
                                  : done ? "circle-check-big" : session.wants ? "bell-dot" : working ? "loader" : "chevron-right"
     // Asking: the question in the top bar's critical red (as the Dashboard's tasks there), so it stands out without a
     // box; a permission request's shield in the warning colour, red once urgent
     readonly property color iconColor: permission && !urgent ? Theme.warning : asking ? Theme.danger
+                                     : own ? (session.projectColor || (lead ? Theme.accent : Theme.text))
                                      : lead || (session.wants && !done) ? Theme.accent
                                      : done ? Theme.ok : working ? Theme.text : Theme.dim
 
@@ -95,13 +102,13 @@ Rectangle {
         }
         // The spinner turns while it works (on the render thread: no cost to the rest)
         RotationAnimator on rotation {
-            running: chip.working && !chip.asking && !chip.lead && chip.visible
+            running: chip.working && !chip.asking && !chip.lead && !chip.own && chip.visible
             from: 0; to: 360; duration: 1600; loops: Animation.Infinite
             onRunningChanged: if (!running) ic.rotation = 0
         }
-        // A lead keeps its bot while it works: it breathes instead
+        // A lead keeps its bot while it works, and a PM its project's icon: it breathes instead
         SequentialAnimation on opacity {
-            running: chip.working && !chip.asking && chip.lead && chip.visible
+            running: chip.working && !chip.asking && (chip.lead || chip.own) && chip.visible
             loops: Animation.Infinite
             NumberAnimation { to: 0.35; duration: 800; easing.type: Easing.InOutSine }
             NumberAnimation { to: 1; duration: 800; easing.type: Easing.InOutSine }

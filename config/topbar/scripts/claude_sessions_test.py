@@ -294,9 +294,10 @@ class TaskPms(unittest.TestCase):
         with open(clients, "w") as f:
             json.dump([{"address": self.address[n], "pid": p.pid} for n, p in procs.items()], f)
         pms = {FIRST: "Alpha PM", "#7": "Beta PM", "#8": "Gamma PM"}
+        looks = {FIRST: {"icon": "rocket", "color": "#7198eb"}}   # as if FIRST were a PM: its project's look (#3979)
         for path, body in ((os.path.join(stubs, "hyprctl"), f'cat "{clients}"'),
                            (os.path.join(stubs, "pgrep"), "echo " + " ".join(str(p.pid) for p in procs.values())),
-                           (os.path.join(local, "tasks"), f"echo '{json.dumps({'rows': [], 'pms': pms})}'")):
+                           (os.path.join(local, "tasks"), f"echo '{json.dumps({'rows': [], 'pms': pms, 'looks': looks})}'")):
             with open(path, "w") as f:
                 f.write(f"#!/bin/sh\n{body}\n")
             os.chmod(path, 0o755)
@@ -316,6 +317,13 @@ class TaskPms(unittest.TestCase):
         got = {n: rows[a]["pmName"] for n, a in self.address.items()}
         self.assertEqual(got, {"by-id": "Alpha PM", "by-env": "Beta PM", "by-worktree": "Gamma PM", "none": ""})
         self.assertFalse(any("taskOf" in r for r in rows.values()), out)
+
+    def test_pm_gets_its_projects_look(self):
+        out = subprocess.run([SCRIPT], env=self.env, capture_output=True, text=True, timeout=60, check=True).stdout
+        rows = {r["address"]: r for r in json.loads(out)}
+        got = {n: (rows[a]["projectIcon"], rows[a]["projectColor"]) for n, a in self.address.items()}
+        self.assertEqual(got, {"by-id": ("rocket", "#7198eb"), "by-env": ("", ""), "by-worktree": ("", ""),
+                               "none": ("", "")})
 
 
 if __name__ == "__main__":

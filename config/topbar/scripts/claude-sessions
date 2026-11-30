@@ -17,6 +17,8 @@
 # runs_bar.py), "" for none: the bar puts it in that PM's group when nobody here opened it (Do task, a terminal, a
 # resumed session). A window's session is known for a task's by its session id, its NIGHTDRIVE_TASK
 # (terminal-or-claude --task) or its folder, a task's worktree (WORKTREES/<repo>-N).
+# projectIcon and projectColor: a project manager's project's own icon and colour (Tasks' list-look, #3979; runs_bar.py's
+# looks by session id), "" for none: its chip shows that icon instead of the bar's generic ones.
 # transcript: the path of its conversation (<its config dir>/projects/<dir>/<sessionId>.jsonl), "" when not found; Companion
 # reads it (config/companion/lib/transcript.py), as a folder may hold several sessions' transcripts on several accounts.
 # A background session of Claude Code's daemon (`claude --bg`) is listed by the window showing it (`claude agents`),
@@ -35,7 +37,8 @@ readonly WORKTREES=${XDG_DATA_HOME:-$HOME/.local/share}/nightdrive/worktrees
 
 # The rows of Tasks' runs added to the windows' (stdin, a JSON array), when the Tasks plugin is installed; a session
 # both run in Tasks and shown in a terminal is listed once, by its window. Each window's row gets its pmName from
-# Tasks' pms (by its id, else its taskOf, which is then dropped); an older tasks gives a bare array, without pms.
+# Tasks' pms (by its id, else its taskOf, which is then dropped), and a PM's its project's look from looks (#3979); an
+# older tasks gives a bare array, without pms.
 # tasks is found where link.sh links it, not only on PATH: the shell that runs this for the bar may have been started
 # with a PATH without ~/.local/bin, and then no run reached the bar at all (#3891)
 with_tasks_runs() {
@@ -46,8 +49,9 @@ with_tasks_runs() {
   runs=$([[ -n $tasks ]] && { "$tasks" runs --sessions --pms --json || "$tasks" runs --sessions --json; } 2>/dev/null) || runs=
   [[ -n $runs ]] || runs='[]'
   jq -c --argjson r "$runs" '
-    ($r | if type == "array" then {rows: ., pms: {}} else {rows: (.rows // []), pms: (.pms // {})} end) as $t
-    | map(. + {pmName: ($t.pms[.id // ""] // (if .taskOf > 0 then $t.pms["#\(.taskOf)"] else null end) // "")}
+    ($r | if type == "array" then {rows: ., pms: {}, looks: {}} else {rows: (.rows // []), pms: (.pms // {}), looks: (.looks // {})} end) as $t
+    | map(. + {pmName: ($t.pms[.id // ""] // (if .taskOf > 0 then $t.pms["#\(.taskOf)"] else null end) // ""),
+               projectIcon: ($t.looks[.id // ""].icon // ""), projectColor: ($t.looks[.id // ""].color // "")}
           | del(.taskOf)) as $w
     | $w + ($t.rows | map(select(.id as $i | ($w | map(.id) | index($i)) == null)))' \
     <<<"$windows" 2>/dev/null || printf '%s\n' "$windows"

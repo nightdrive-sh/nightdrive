@@ -11,7 +11,11 @@ session of a project's task beside its PM (SessionGroups.js), also one nobody op
 session); a run's own opener goes first. A PM's run has neither: a task reporting to it (tasks_pm_message) used to
 be kept as its opener, and the bar then put the PM under that task. `tasks runs --sessions --pms --json` adds the
 same names for the windows' sessions, by session id and by task number (claude-sessions: a terminal's NIGHTDRIVE_TASK
-or its worktree), as {rows, pms}.
+or its worktree), as {rows, pms, looks}.
+
+projectIcon and projectColor (#3979): a PM's run carries its project's own icon and colour (look.py, as Tasks' project
+heading draws them), so its chip in the bar shows the project's rocket rather than the bar's generic icons; "" for a
+project without them, and for every task's run. looks gives the same by session id for a PM shown in a terminal.
 
 Listed: a turn running (busy, or waiting when it asks Allow or Deny), and a turn that ended in the last RECENT hours
 on a task still open (idle: your turn, as a terminal session waiting at its prompt). Older ones are left to the window.
@@ -32,6 +36,7 @@ import time
 from datetime import date, datetime
 
 import account
+import look
 import numbering
 import pm
 import runs
@@ -60,7 +65,7 @@ def account_of(sid):
     return account.name_of(conf), False
 
 
-def row(sid, st, spec, task, project="", list_name="", pm_name=""):
+def row(sid, st, spec, task, project="", list_name="", pm_name="", project_look=None):
     ask = st.get("ask")
     status = "waiting" if ask else "busy" if st["running"] else "idle"
     started = int(runs.files(sid)["spec"].stat().st_mtime)
@@ -76,7 +81,8 @@ def row(sid, st, spec, task, project="", list_name="", pm_name=""):
             "last": (work.last_line(task) if task is not None else pm.last_line(pm.lines(sid)))[:300],
             "task": (numbering.number(task) or 0) if task is not None else 0, "project": project,
             "title": (task.get("SUMMARY") or "") if task is not None else "", "list": list_name or project,
-            "ask": shown_ask(ask)}
+            "ask": shown_ask(ask),
+            "projectIcon": (project_look or {}).get("icon", ""), "projectColor": (project_look or {}).get("color", "")}
 
 
 def put_off(task, st, today=None):
@@ -113,6 +119,9 @@ def sessions(with_pms=False):
     tasks = {t.get(work.SESSION): (lst, t) for lst, _, t in loaded if t.get(work.SESSION)}
     names = {l["id"]: l["name"] for l in lists}
     pms = {sid: names[lid] for lid, sid in every.items() if lid in names}
+    # Each PM's project's own icon and colour, by its session id, for its chip (#3979)
+    by_id = {l["id"]: l for l in lists}
+    looks = {sid: look.of(by_id[lid]) for lid, sid in every.items() if lid in by_id}
     led = pm_names(loaded, lists, every)
     out, now = [], time.time()
     for sid, st in runs.every().items():
@@ -128,5 +137,5 @@ def sessions(with_pms=False):
         except (OSError, ValueError):
             continue
         out.append(row(sid, st, spec, task, pms.get(sid, ""), (lst or {}).get("name", ""),
-                       led.get(sid, "") if task is not None else ""))
-    return {"rows": out, "pms": led} if with_pms else out
+                       led.get(sid, "") if task is not None else "", looks.get(sid) if task is None else None))
+    return {"rows": out, "pms": led, "looks": looks} if with_pms else out

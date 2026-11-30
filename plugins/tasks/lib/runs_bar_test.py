@@ -62,6 +62,25 @@ print(json.dumps(runs_bar.account_of("s1")))
         # A config dir no account lists goes by its folder's name, as claude-sessions names a window's
         self.assertEqual(self.account_of(str(self.home / ".claude-work")), ("work", False))
 
+    def test_pm_has_its_projects_look(self):
+        """A PM's session carries its project's icon and colour by its id (#3979); a project without them gives ""."""
+        code = f"""
+import json, sys
+sys.path.insert(0, {str(HERE)!r})
+import pm, runs_bar, store
+nd, plain = store.find_list("Nightdrive", make=True), store.find_list("Plain", make=True)
+store.write(nd["path"] / "icon", "rocket\\n")
+store.write(nd["path"] / "color", "#7198EB\\n")
+pm.set_session(nd, "s-nd")
+pm.set_session(plain, "s-plain")
+print(json.dumps(runs_bar.sessions(with_pms=True)["looks"]))
+"""
+        p = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, env=self.env,
+                           timeout=30)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout), {"s-nd": {"icon": "rocket", "color": "#7198eb"},
+                                                "s-plain": {"icon": "", "color": ""}})
+
 
 class RunsBarPutOff(unittest.TestCase):
     """An idle run whose task is due after today (#3950, runs_bar.put_off) is left out of the bar until that day"""

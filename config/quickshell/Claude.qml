@@ -163,7 +163,7 @@ Singleton {
                        topic: m && !/[A-Za-z0-9\u00C0-\u024F]/.test(m[1]) ? m[2] : title, state: state, started: f.started,
                        name: f.name || "", status: f.status || "", waitingFor: f.waitingFor || "", last: last,
                        ws: ws, x: at[0], y: at[1], since: f.since || 0, pid: f.pid || 0, openerPid: f.openerPid || 0, openerName: f.openerName || "",
-                       pmName: f.pmName || "", account: f.account || "", accountDefault: f.accountDefault !== false,
+                       pmName: f.pmName || "", projectIcon: f.projectIcon || "", projectColor: f.projectColor || "", account: f.account || "", accountDefault: f.accountDefault !== false,
                        asking: f.status === "waiting" && state !== "working",
                        done: state === "waiting" && f.status !== "waiting" && f.status !== "busy" && /^✅/.test(last) })
         }
@@ -179,7 +179,7 @@ Singleton {
                  topic: f.name || "", state: f.status === "busy" ? "working" : "waiting", started: f.started,
                  name: f.name || "", status: f.status || "", waitingFor: f.waitingFor || "", last: last,
                  ws: 2000, x: 0, y: 0, since: f.since || 0, pid: f.pid || 0, openerPid: 0, openerName: f.openerName || "",
-                 pmName: f.pmName || "", account: f.account || "", accountDefault: f.accountDefault !== false, asking: f.status === "waiting",
+                 pmName: f.pmName || "", projectIcon: f.projectIcon || "", projectColor: f.projectColor || "", account: f.account || "", accountDefault: f.accountDefault !== false, asking: f.status === "waiting",
                  done: f.status !== "busy" && f.status !== "waiting" && /^✅/.test(last) }
     }
     // The same with wants, the ones that want you first, then the newest. since: when it started working or waiting
