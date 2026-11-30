@@ -130,6 +130,18 @@ is no window. Its `permission` and `question` come from what the turn waits for 
 ask's id, checked afresh before an answer. Sending and stopping go through the
 desktop: its window comes to the front, as with ⌘⌃C (Send to Claude), and nothing is typed until it has the keyboard.
 
+## Tasks
+
+A task's Done, on a Tasks run's view (beside ×) and on an Inbox message that names its `task` (beside Archive), #3975:
+it reads Not done once the task is, which takes it back. Through the `tasks` command (`lib/taskruns.py`), so Tasks
+shows it at once and its own undo has it too.
+
+| Request | Body | Does |
+| --- | --- | --- |
+| `GET /api/tasks/N` | | `{ "number": 3975, "title": "…", "done": false }`, 404 when there is no task N |
+| `POST /api/tasks/N/done` | | `tasks done N` (nothing when it is done already) |
+| `POST /api/tasks/N/undone` | | `tasks undone N`: back among the open ones |
+
 ## Inbox
 
 Nightdrive Inbox's messages (docs/inbox.md), through its own command (`nightdrive inbox … --json`, `lib/inbox.py`): the

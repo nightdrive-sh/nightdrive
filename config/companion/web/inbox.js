@@ -9,6 +9,7 @@ import { icon } from "./icons.js";
 import { markdown } from "./markdown.js";
 import { isMedia, keepPlayers, playerFallback, players } from "./media.js";
 import { edgeSwipe } from "./swipe.js";
+import { fetchTask, taskButtonHTML, taskDoneClick } from "./taskdone.js";
 
 const WIDE = "(min-width: 900px) and (orientation: landscape)";
 const DAY_MS = 864e5;
@@ -145,8 +146,9 @@ function renderMsg(top = true) {
       ${msg.actions ? `<div class="meta">${msg.actions === 1 ? "A button" : `${esc(msg.actions)} buttons`} in the Inbox on the computer</div>` : ""}
     </div>
     <div class="row ifoot">
-      <button class="pill" data-do="${msg.read ? "unread" : "read"}">${icon("mail", 16)}<span>${msg.read ? "Mark unread" : "Mark read"}</span></button>
+      <button class="pill iread" data-do="${msg.read ? "unread" : "read"}" aria-label="${msg.read ? "Mark unread" : "Mark read"}">${icon("mail", 16)}<span>${msg.read ? "Mark unread" : "Mark read"}</span></button>
       <span class="spacer"></span>
+      ${taskButtonHTML(Number(msg.task))}
       <button class="pill main" data-do="archive">${icon("archive", 16)}<span>Archive</span></button>
     </div>`);
   if (!top) pane.querySelector(".ibody").scrollTop = scroll;
@@ -177,6 +179,8 @@ async function open(id, { step = true } = {}) {
   }
   renderList();
   renderMsg(was !== id);
+  // its task's Done beside Archive, once the computer says whether it is done already (#3975)
+  if (msg.task) fetchTask(Number(msg.task), () => { if (view === v && v.msg === msg) renderMsg(false); });
 }
 
 async function act(what) {
@@ -202,6 +206,7 @@ function click(e) {
   if (e.target.closest(".dhead .close")) return history.state?.msg ? history.go(-2) : back();
   const row = e.target.closest(".irow");
   if (row) return open(row.dataset.id);
+  if (taskDoneClick(e, () => view?.msg && renderMsg(false))) return;
   const b = e.target.closest("button[data-do]");
   if (b) act(b.dataset.do);
 }

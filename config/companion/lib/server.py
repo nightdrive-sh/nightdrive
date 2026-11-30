@@ -78,6 +78,7 @@ class State:
         self.presence = presence.Demo() if demo else presence.Presence()
         self.presence_file = None if demo else presence.StateFile()   # for claude-notify (#3065); not the demo's
         self.inbox = inbox.Demo() if demo else inbox.Inbox()
+        self.tasks = taskruns.Demo() if demo else taskruns     # task(n), mark(n, done): a task's Done from the page
         self.cond = threading.Condition()
         self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
         self.devices = None if demo else devices.Devices()  # which devices have it open, on the signal bus (devices.py)
@@ -200,6 +201,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(404, {"error": str(e)})
         if parts[:2] == ["api", "inbox"]:
             return self._inbox(parts[2:])
+        if len(parts) == 3 and parts[:2] == ["api", "tasks"]:
+            # a task's number and whether it is done, for its Done button (a run's view, an Inbox message's #N)
+            try:
+                return self._send(200, self.state.tasks.task(parts[2]))
+            except (ValueError, OSError, subprocess.SubprocessError) as e:
+                return self._send(404, {"error": str(e)})
         if path.startswith("/fonts/"):
             return self._font(path.split("/")[-1])
         self._static(path)
@@ -368,6 +375,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.state.inbox.read(mid, unread=what == "unread")
             case ["inbox", mid, ("archive" | "unarchive") as what]:
                 self.state.inbox.archive(mid, undo=what == "unarchive")
+            case ["tasks", n, ("done" | "undone") as what]:
+                self.state.tasks.mark(n, what == "done")
             case ["presence"]:
                 self.state.presence.set(body.get("away"))
             case ["actions", n, "run"]:

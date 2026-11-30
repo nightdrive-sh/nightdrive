@@ -127,5 +127,44 @@ class LookTest(unittest.TestCase):
         self.assertIsNone(s.run("0xa1"))
 
 
+class DoneTest(unittest.TestCase):
+    """A task's Done from the page (#3975): `tasks done N`, its undo `tasks undone N`, nothing when already so"""
+
+    def calls(self, done):
+        seen = []
+
+        def call(argv, timeout=20):
+            seen.append(argv[1:])
+            return {"number": 3975, "title": "Companion", "done": done} if argv[1] == "show" else {}
+        with mock.patch.object(taskruns, "TASKS", "/bin/tasks"), mock.patch.object(taskruns, "_call", call):
+            return seen, taskruns.task("3975"), call
+
+    def test_done_and_undo(self):
+        seen, got, call = self.calls(False)
+        self.assertEqual(got, {"number": 3975, "title": "Companion", "done": False})
+        with mock.patch.object(taskruns, "TASKS", "/bin/tasks"), mock.patch.object(taskruns, "_call", call):
+            taskruns.mark("3975", True)
+            taskruns.mark("3975", False)        # not done already: nothing runs
+        self.assertEqual(seen, [["show", "--json", "3975"], ["show", "--json", "3975"],
+                                ["done", "--json", "3975"], ["show", "--json", "3975"]])
+        seen, _, call = self.calls(True)
+        with mock.patch.object(taskruns, "TASKS", "/bin/tasks"), mock.patch.object(taskruns, "_call", call):
+            taskruns.mark(3975, False)
+        self.assertEqual(seen[-1], ["undone", "--json", "3975"])
+
+    def test_only_a_number_reaches_the_command(self):
+        for bad in ("-h", "0", "12a", "../x", "", "1234567890"):
+            with self.assertRaises(ValueError):
+                taskruns._number(bad)
+
+    def test_demo(self):
+        d = taskruns.Demo()
+        self.assertFalse(d.task("7")["done"])
+        d.mark("7", True)
+        self.assertTrue(d.task(7)["done"])
+        d.mark(7, False)
+        self.assertFalse(d.task("7")["done"])
+
+
 if __name__ == "__main__":
     unittest.main()

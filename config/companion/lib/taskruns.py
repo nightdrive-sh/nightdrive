@@ -149,6 +149,41 @@ def permit(run, allow, chosen=()):
         _call([TASKS, "pm", "permit", "--json", *extra, run.project, "allow" if allow else "deny"])
 
 
+def task(n):
+    """{number, title, done} of task N (`tasks show`), for a Done button on its run's view or an Inbox message's"""
+    if not TASKS:
+        raise ValueError("Tasks isn't installed")
+    got = _call([TASKS, "show", "--json", str(_number(n))], timeout=10)
+    return {"number": int(got.get("number") or 0), "title": str(got.get("title") or ""), "done": bool(got.get("done"))}
+
+
+def mark(n, done):
+    """Task N done (`tasks done`) or back among the open ones (`tasks undone`, the undo), as Tasks' own tick: its undo
+    and signals are Tasks'. Already so is no error: another device or the window may have ticked it meanwhile."""
+    if task(n)["done"] != done:
+        _call([TASKS, "done" if done else "undone", "--json", str(_number(n))])
+
+
+def _number(n):
+    """A task's number, only digits: nothing else reaches the command line"""
+    if not re.fullmatch(r"[0-9]{1,9}", str(n)) or int(n) <= 0:
+        raise ValueError("No such task")
+    return int(n)
+
+
+class Demo:
+    """The demo's tasks: ticked here only, the computer's Tasks untouched"""
+
+    def __init__(self):
+        self.done = set()
+
+    def task(self, n):
+        return {"number": _number(n), "title": f"Demo task #{_number(n)}", "done": _number(n) in self.done}
+
+    def mark(self, n, done):
+        (self.done.add if done else self.done.discard)(_number(n))
+
+
 def show(run):
     """The task (or the project, its PM beside it) in Tasks on the desktop: a run has no window to bring up"""
     if not TASKS:
