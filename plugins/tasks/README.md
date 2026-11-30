@@ -42,10 +42,10 @@ asked once in the run's thread: **Try** or **Land** (Claude's `tasks_land`, no c
 task's branch asks on Nightdrive's card). The branch is rebased onto yours and your checkout fast-forwarded to it,
 never pushed. The rebase gives the commits new hashes: a task's note that names one (a release line added before it
 landed) gets its new hash. The notification's Undo, or `tasks unland ID`, reverts it there (a commit per landing, on the card). On
-a conflict Claude resolves it, or asks. A project's ⋯ menu › **Land without asking** lets its runs land by themselves
+a conflict Claude resolves it, or asks. A project's ⋯ menu › **Land without asking** switched on lets its runs land by themselves
 once their tests pass, saying so in the thread (`tasks folder LIST --land auto|ask`). Once the task is done and its
-branch landed, the worktree goes (`tasks worktrees` lists them, `--tidy` removes those). **Work in the folder itself**
-in the same menu switches worktrees off (`tasks folder LIST --worktree off`); sessions begun before keep their folder.
+branch landed, the worktree goes (`tasks worktrees` lists them, `--tidy` removes those). Switching off **A worktree for each task**
+in the same menu has runs work in the folder itself (`tasks folder LIST --worktree off`); sessions begun before keep their folder.
 **Try** on the task's page tries the change before it lands, on your real data: an app it changes opens a second window
 from the worktree beside yours (the open one comes forward the next time), other changes a terminal in the
 worktree, whose `nightdrive` and plugin commands are the branch's, and a change to the shell itself (top bar, launcher,

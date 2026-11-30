@@ -436,12 +436,17 @@ ShellRoot {
             KeySheet { id: sheet; c: win.look; groups: taskKeys.groups }
             // The keys come back to the window once a question closes
             // A title or a folder asked for: the kit's question, whose look came from here (#3885). open() as the old Ask's:
-            // its hint second, and an empty answer is no answer
+            // its hint second, and an empty answer is no answer. Its answer is a button too (#3946): okLabel, Add unless
+            // the caller names another (Save)
             AppPrompt {
                 id: ask
                 c: win.look
+                buttons: true
                 onClosed: win.keysBack()
-                function open(title, hint, initial, then) { ask.ask(title, initial, text => { if (text) then(text) }, -1, hint) }
+                function open(title, hint, initial, then, ok) {
+                    ask.okLabel = ok || "Add"
+                    ask.ask(title, initial, text => { if (text) then(text) }, -1, hint)
+                }
             }
             // New task's own (TaskEdits.add): its title and due (#3911), ⏎ adds, ⇧⏎ adds and does it (#3922)
             NewTaskPrompt { id: askNew; c: win.look; edits: taskEdits; today: win.today; onClosed: win.keysBack() }

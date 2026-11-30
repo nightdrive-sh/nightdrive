@@ -8,10 +8,12 @@ import qs
 // no room below), inside the window's edges; typing narrows the rows, ↑ ↓ move, ⏎ or a click picks, Esc or a click
 // outside closes. picked(item, modifiers) gives the app the row and the keys held with it (⌘⏎: Ctrl or Meta), closed()
 // comes out either way and the keys go back where they were.
-// items: [{ text, detail, icon, glyph, section }]: detail is quiet text at the row's right ("default"), icon a theme
+// items: [{ text, detail, icon, glyph, section, checked, note }]: detail is quiet text at the row's right ("default"), icon a theme
 // icon's name or a file's path (a row without one, or whose icon can't be found, shows glyph, an Icons name, else
 // a window's), section a heading shown
-// above the first row of it that is left after the search. The menu knows nothing of what the rows are: the app does.
+// above the first row of it that is left after the search. A setting's row (Tasks' project menu, #3946) names the
+// setting, not what a click would do: checked (true or false) draws a switch at its right in that state, and note a quiet
+// second line under the text that says what the setting means as it stands. The menu knows nothing of what the rows are: the app does.
 // Like Tip and AppDatePicker's grid, what shows moves up to the window's content item, so a pane that comes later in
 // the tree or a parent that clips can't cover or cut it. Part of the apps' kit (README.md).
 Item {
@@ -196,9 +198,12 @@ Item {
                             font.capitalization: Font.AllUppercase; font.letterSpacing: 0.6
                         }
                         AppRow {
+                            id: row
                             c: root.c
                             width: rows.width
-                            height: root.rowHeight
+                            readonly property bool switched: entry.modelData.checked !== undefined
+                            readonly property bool noted: !!entry.modelData.note
+                            height: noted ? root.rowHeight + 16 : root.rowHeight
                             radius: root.rowRadius
                             selected: entry.index === root.current
                             TapHandler { onTapped: (pt, button) => root.pick(entry.index, pt.modifiers) }
@@ -217,15 +222,42 @@ Item {
                             }
                             Text {
                                 id: detail
+                                visible: !row.switched
                                 anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
                                 text: entry.modelData.detail || ""
                                 color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
                             }
-                            Text {
+                            // A setting's state, as a switch: on is the accent's, its knob to the right
+                            Rectangle {
+                                id: toggle
+                                visible: row.switched
+                                readonly property bool on: entry.modelData.checked === true
+                                anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                                width: 30; height: 18; radius: 9
+                                color: on ? root.c.primary : root.c.raised
+                                border.width: on ? 0 : 1; border.color: root.c.divider
+                                Rectangle {
+                                    width: 12; height: 12; radius: 6
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    x: toggle.on ? parent.width - width - 3 : 3
+                                    color: toggle.on ? root.c.solid : root.c.dim
+                                }
+                            }
+                            Column {
                                 x: 36; anchors.verticalCenter: parent.verticalCenter
-                                width: detail.x - x - 8
-                                text: entry.modelData.text || ""; elide: Text.ElideRight
-                                color: root.c.text; font.family: root.c.font; font.pixelSize: 14
+                                width: (row.switched ? toggle.x : detail.x) - x - 8
+                                spacing: 1
+                                Text {
+                                    width: parent.width
+                                    text: entry.modelData.text || ""; elide: Text.ElideRight
+                                    color: root.c.text; font.family: root.c.font; font.pixelSize: 14
+                                }
+                                Text {
+                                    visible: row.noted
+                                    width: parent.width
+                                    text: entry.modelData.note || ""; elide: Text.ElideRight
+                                    color: root.c.dim; font.family: root.c.font; font.pixelSize: 11
+                                }
                             }
                         }
                     }

@@ -11,7 +11,8 @@ import qs.kit
 // A second answer (Tasks' New task: Add and do, #3922): altLabel, set as the panel is made, names it and shows the two
 // answers as buttons under the field, their keys on them, so the keys are seen; alt(text) gets the text on
 // Shift+Return or that button instead of then. Without altLabel, as before, Return alone answers. The field is one
-// line, so Shift+Return is free.
+// line, so Shift+Return is free. buttons, also set as the panel is made, shows okLabel's button with Cancel instead
+// (Tasks' Save of a folder or a name, #3946), as AppConfirm's.
 AppPanel {
     id: root
     property var done: null
@@ -20,6 +21,7 @@ AppPanel {
     property string hint: ""
     property string okLabel: "Add"
     property string altLabel: ""
+    property bool buttons: false
     readonly property alias input: field
     visible: done !== null
     cardWidth: Math.min(560, width - 80)     // Tasks': 40 px from a narrow window's sides
@@ -96,10 +98,11 @@ AppPanel {
     // Shown or not for good, by altLabel as the panel is made: AppPanel lifts this into its footer, and buttons shown
     // there only later stayed blank (#3922), so a prompt with and one without them are two panels.
     Flow {
-        visible: root.altLabel !== ""
+        visible: root.altLabel !== "" || root.buttons
         width: parent.width
         spacing: 8
         AppPanelButton { c: root.c; keys: ["Enter"]; label: root.okLabel; strong: true; onClicked: root.answer(true, false) }
-        AppPanelButton { c: root.c; keys: ["Shift", "Enter"]; label: root.altLabel; onClicked: root.answer(true, true) }
+        AppPanelButton { c: root.c; visible: root.altLabel !== ""; keys: ["Shift", "Enter"]; label: root.altLabel; onClicked: root.answer(true, true) }
+        AppPanelButton { c: root.c; visible: root.altLabel === ""; keys: ["Esc"]; label: "Cancel"; onClicked: root.answer(false) }
     }
 }

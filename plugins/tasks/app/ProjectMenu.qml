@@ -30,37 +30,46 @@ Item {
             folder = d ? d.folder : ""; worktree = !!(d && d.worktree); landsItself = !!(d && d.land === "auto")
         })
     }
+    // The question starts from the project's own folder, read now: folder above is the project on show's, and the
+    // menu, a run or the PM pane may ask for another (#3946)
     function askFolder(listId, name, then, why) {
-        ask.open("Where does Claude work on " + name + "?",
-                 why || "A folder on this computer, e.g. ~/dotfiles. Each computer has its own; it isn't synced.",
-                 folder, path => cli.run(["folder", "--json", listId, path], (d, err) => {
-                     if (!d) { toast.show(err, { danger: true }); return }
-                     readFolder()
-                     if (then) then()
-                 }))
+        cli.run(["folder", "--json", listId], cur =>
+            ask.open("Where does Claude work on " + name + "?",
+                     why || "A folder on this computer, e.g. ~/dotfiles. Each computer has its own; it isn't synced.",
+                     cur && cur.folder ? cur.folder : "", path => cli.run(["folder", "--json", listId, path], (d, err) => {
+                         if (!d) { toast.show(err, { danger: true }); return }
+                         readFolder()
+                         if (then) then()
+                     }), "Save"))
     }
     function open(anchor, list) {
         menuList = list
         menuAnchor = anchor
-        // Whether its tasks get worktrees is this computer's, read now: the menu says which way it switches it
+        // Its settings are this computer's, read now. A setting's row names the setting and shows its state as a
+        // switch, with a line on what that means, not the action a click would take (#3946); each row its own icon.
         cli.run(["folder", "--json", list.id], d => {
             const on = !!(d && d.worktree)
-            const items = [{ text: "Rename…", act: "rename" },
-                           { text: "Icon and colour…", act: "look" },
-                           list.pinned > 0 ? { text: "Unpin", act: "unpin" } : { text: "Pin", act: "pin" },
-                           { text: "Set folder for Claude…", act: "folder" }]
+            const items = [{ text: "Rename…", act: "rename", glyph: "pencil" },
+                           { text: "Icon and colour…", act: "look", glyph: "palette" },
+                           list.pinned > 0 ? { text: "Unpin", act: "unpin", glyph: "pin-off" } : { text: "Pin", act: "pin", glyph: "pin" },
+                           { text: "Set folder for Claude…", act: "folder", glyph: "folder" }]
             if (d && d.folder)
-                items.push({ text: on ? "Work in the folder itself" : "A worktree for each task", act: on ? "worktree-off" : "worktree-on" })
+                items.push({ text: "A worktree for each task", act: on ? "worktree-off" : "worktree-on", glyph: "git-branch",
+                             checked: on, note: on ? "Each run on a branch of its own, until it lands"
+                                                   : "Runs work in the folder itself" })
             // Land: ask (one question in the run's thread) or auto (lands once its tests pass), #3921
-            if (on)
-                items.push(d.land === "auto" ? { text: "Ask before landing", act: "land-ask" }
-                                             : { text: "Land without asking", act: "land-auto" })
+            if (on) {
+                const auto = d.land === "auto"
+                items.push({ text: "Land without asking", act: auto ? "land-ask" : "land-auto", glyph: "git-merge",
+                             checked: auto, note: auto ? "A run lands by itself once its tests pass"
+                                                       : "A run asks you before it lands" })
+            }
             // The account its new sessions start on, with more than one (synced by the Hub, as its icon)
             accounts = d && d.accounts ? d.accounts : []
             account = d ? d.account || "" : ""
             if (accounts.length > 1)
-                items.push({ text: "Claude account…", act: "account", detail: account || "not set" })
-            items.push({ text: "Delete…", act: "delete" })
+                items.push({ text: "Claude account…", act: "account", glyph: "user", detail: account || "not set" })
+            items.push({ text: "Delete…", act: "delete", glyph: "trash" })
             menu.open(anchor, items)
         })
     }

@@ -21,7 +21,7 @@ QtObject {
     function rename(t) {
         if (!t) return
         ask.open("Rename " + num(t), "", t.title, title =>
-            cli.run(["edit", "--json", "--title=" + title, t.id], (d, err) => done(d, err, () => "Renamed " + num(t))))
+            cli.run(["edit", "--json", "--title=" + title, t.id], (d, err) => done(d, err, () => "Renamed " + num(t))), "Save")
     }
 
     // Done, or open again (Done's rows)

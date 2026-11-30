@@ -25,7 +25,7 @@ Item {
         if (!list || list.kind !== "list") return
         ask.open("Rename " + list.name, "", list.name, name => {
             if (name !== list.name) change(["list-rename", "--json", "--", list.id, name], d => "Renamed to " + d.name)
-        })
+        }, "Save")
     }
     // An empty list goes at once (Undo brings it back); one with tasks asks first, saying how many
     property var removing: null
