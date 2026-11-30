@@ -15,6 +15,7 @@ Item {
     property var states: ({})
     property var looks: ({})          // {list id: {icon, color}} (#3882)
     property string folder: ""
+    property bool worktree: false
     property int current: 0
     property bool active: true        // the keys are in the list, not the sidebar: its picked row is framed, else marked
     property var mover: null          // Reorder: a row dragged to another place
@@ -67,7 +68,8 @@ Item {
             const n = page.tasks.length
             const count = n === 0 ? "" : n + (n === 1 ? " task" : " tasks")
             if (page.view.kind !== "list") return count
-            return [count, page.folder ? page.folder.replace(/^\/home\/[^/]+/, "~") : "No folder for Claude yet"]
+            return [count, page.folder ? page.folder.replace(/^\/home\/[^/]+/, "~") : "No folder for Claude yet",
+                    page.folder && page.worktree ? "a worktree for each task" : ""]
                    .filter(x => x).join("   ·   ")
         }
         AppIconButton {

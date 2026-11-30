@@ -273,6 +273,8 @@ def cmd_done(a):
     task.put(ics.Line("PERCENT-COMPLETE", {}, "100"))
     track.set_waiting(task, "")     # done waits for nothing
     store.save(path, task)
+    if numbering.number(task):      # its worktree goes once its branch has landed (#3905)
+        work.tidy(only=numbering.number(task))
     return changed(lst, task, sid, a, "Done", "task.done")
 
 

@@ -17,6 +17,14 @@ answer. The field under the conversation writes to the session (written while a 
 Pictures a question or a reply names by its path (a screenshot in `/tmp`, say) show as thumbnails under it; a click
 shows one big over the screen (← → through the others, Esc closes).
 
+In a project whose folder is a git repo, each task's run gets a worktree of its own, so runs don't share one tree and
+nothing reaches your checkout half done: `~/.local/share/nightdrive/worktrees/<repo>-N` on branch `task/N`, made from
+the branch your checkout has out (`dev` in Nightdrive). Claude commits there without asking; landing it is your yes,
+on Nightdrive's card (Claude's `tasks_land`): the branch is rebased onto yours and your checkout fast-forwarded to it,
+never pushed. On a conflict Claude resolves it, or asks. Once the task is done and its branch landed, the worktree
+goes (`tasks worktrees` lists them, `--tidy` removes those). A project's ⋯ menu › **Work in the folder itself**
+switches it off (`tasks folder LIST --worktree off`); sessions begun before keep their folder.
+
 Claude's sessions hand work on the same way: `tasks_run` starts one on a task (a first message, plan mode, effort,
 model, another folder such as a worktree; Opus at medium unless given, kept for the turns after; `terminal` opens it in
 a terminal instead), shown beside the session that started it in the sessions bar, and `tasks_message` writes to a
@@ -72,7 +80,7 @@ waits for you: Claude's sessions set it, and it shows in Needs you. `tasks list 
 since then, `--note-chars N` cuts the notes. `tasks task 42` opens the window at a task. `tasks do 42` is a notification's Do task. Claude's sessions: `tasks start ID` runs a turn (`--plan`: Create
 plan), `tasks say ID TEXT` writes to it, `tasks stop ID` ends a turn, `tasks permit ID allow|deny` answers it (`--answer TEXT`
 once per question with choices), `tasks terminal ID` opens it in a terminal, `tasks thread ID` shows what was said and
-`tasks runs` what runs. `tasks run ID` and `tasks message ID TEXT` are Claude's `tasks_run` and `tasks_message` (`tasks
+`tasks runs` what runs, `tasks land ID` takes a task's branch into its checkout and `tasks worktrees` lists the worktrees. `tasks run ID` and `tasks message ID TEXT` are Claude's `tasks_run` and `tasks_message` (`tasks
 help`). `tasks import-dashboard FILE` takes a Dashboard `todo_list` JSON in as a list of its own (`--list NAME`), with its numbers.
 
 To try something apart from your own tasks, give it a tasks folder of its own:

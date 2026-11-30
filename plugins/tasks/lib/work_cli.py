@@ -17,7 +17,11 @@ conversation, a project's folder, and the test import from the Dashboard.
     cli.py runs [--json] [--sessions]        the sessions run inside Tasks: running, queued, how the last turn ended
                                              (--sessions: as the sessions bar's rows, runs_bar.py)
     cli.py thread [--json] ID                its session's conversation
-    cli.py folder [--json] LIST [PATH]       where a project's sessions run on this computer (--clear: none)
+    cli.py folder [--json] [--worktree on|off] LIST [PATH]    where a project's sessions run on this computer
+                                             (--clear: none), and whether each task's run gets a worktree (#3905)
+    cli.py land [--json] [--card] ID         Claude's tasks_land: the task's branch into its project's checkout
+                                             (--card: what the confirmation card shows)
+    cli.py worktrees [--json] [--tidy]       the tasks' worktrees (--tidy: removes the done, landed ones)
     cli.py import-dashboard [--json] [--list NAME] FILE    a Dashboard todo_list JSON, as a list of its own
 """
 
@@ -31,6 +35,7 @@ import runs
 import runs_bar
 import store
 import work
+import worktree
 
 
 def now():
@@ -44,6 +49,7 @@ def cmd_show(a):
     out["tasks"] = [cli.row(l, t, now()) for l, _, t in store.load() if work.parent(t) == task.get("UID")]
     out["tasks"].sort(key=lambda r: (r["done"], r["order"], r["number"] or 0))
     out["folder"] = work.folder(lst)
+    out["worktree"] = work.worktree_state(lst, task)
     if a.json:
         return out
     head = f"#{out['number']} {out['title']}" if out["number"] else out["title"]
@@ -122,8 +128,49 @@ def cmd_folder(a):
     lst = store.find_list(a.list)
     if a.path or a.clear:
         work.set_folder(lst, "" if a.clear else a.path)
-    out = {"list": lst["name"], "folder": work.folder(lst)}
-    return out if a.json else out["folder"] or f"{lst['name']} has no folder on this computer."
+    if a.worktree:
+        work.set_worktree(lst, a.worktree == "on")
+    out = {"list": lst["name"], "folder": work.folder(lst), "worktree": work.worktree_on(lst)}
+    if a.json:
+        return out
+    if not out["folder"]:
+        return f"{lst['name']} has no folder on this computer."
+    return out["folder"] + (", a worktree for each task" if out["worktree"] else "")
+
+
+def cmd_land(a):
+    if a.card:
+        return work.card(a.id)
+    out = work.land(a.id)
+    if a.json:
+        return out
+    if not out["landed"]:
+        return out["reason"]
+    return (f"#{out['number']}: {len(out['commits'])} commits into {out['base']}, now {out['head']}"
+            + (", its worktree removed." if out["removed"] else "."))
+
+
+def cmd_worktrees(a):
+    tidied = work.tidy() if a.tidy else {"removed": [], "kept": {}}
+    rows = []
+    for wt, n in worktree.every():
+        try:
+            i = worktree.info(wt, n)
+        except ValueError as e:
+            i = {"worktree": str(wt), "error": str(e)}
+        try:
+            _, _, task = store.find(str(n))
+            done, title = store.is_done(task), task.get("SUMMARY")
+        except (ValueError, store.NotFound):
+            done, title = None, ""
+        rows.append(dict(i, number=n, title=title, done=done, kept=tidied["kept"].get(n, "")))
+    out = {"worktrees": rows, "removed": tidied["removed"]}
+    if a.json:
+        return out
+    lines = [f"#{r['number']} {r['worktree']}  " + (r.get("error") or f"{len(r['commits'])} commits not in {r['base']}")
+             + ("  (done)" if r["done"] else "") for r in rows]
+    lines += [f"Removed #{n}'s." for n in tidied["removed"]]
+    return "\n".join(lines) or "No worktrees."
 
 
 def cmd_import(a):
@@ -165,8 +212,13 @@ def add_commands(command):
     command("thread", cmd_thread).add_argument("id")
     c = command("folder", cmd_folder)
     c.add_argument("--clear", action="store_true")
+    c.add_argument("--worktree", choices=["on", "off"])
     c.add_argument("list")
     c.add_argument("path", nargs="?")
+    c = command("land", cmd_land)
+    c.add_argument("--card", action="store_true")
+    c.add_argument("id")
+    command("worktrees", cmd_worktrees).add_argument("--tidy", action="store_true")
     c = command("import-dashboard", cmd_import)
     c.add_argument("--list", default="Dashboard")
     c.add_argument("file")

@@ -79,6 +79,7 @@ ShellRoot {
         property int current: 0
         property bool keys: false           // the keys have moved in the list: its picked row shows
         property string folder: ""
+        property bool worktree: false       // its tasks run in worktrees of their own (#3905)
 
         // The sidebar gives way in a narrow window (as the old Tasks window's); ⌘B shows or hides it over that
         readonly property int sidebarMin: 640
@@ -120,8 +121,8 @@ ShellRoot {
         property string keptList: ""
         function keepList(id) { keptList = id }
         function readFolder() {
-            if (view.kind !== "list") { folder = ""; return }
-            cli.run(["folder", "--json", view.id], d => folder = d ? d.folder : "")
+            if (view.kind !== "list") { folder = ""; worktree = false; return }
+            cli.run(["folder", "--json", view.id], d => { folder = d ? d.folder : ""; worktree = !!(d && d.worktree) })
         }
         function readThread() {
             const t = openTask
@@ -264,10 +265,24 @@ ShellRoot {
         // A project's menu: the ⋯ by its name, or a right click on it in the sidebar
         function projectMenu(anchor, list) {
             menuList = list
-            projectMenuBox.open(anchor, [{ text: "Rename…", act: "rename" },
-                                         { text: "Icon and colour…", act: "look" },
-                                         { text: "Set folder for Claude…", act: "folder" },
-                                         { text: "Delete…", act: "delete" }])
+            // Whether its tasks get worktrees is this computer's, read now: the menu says which way it switches it
+            cli.run(["folder", "--json", list.id], d => {
+                const on = !!(d && d.worktree)
+                const items = [{ text: "Rename…", act: "rename" },
+                               { text: "Icon and colour…", act: "look" },
+                               { text: "Set folder for Claude…", act: "folder" }]
+                if (d && d.folder)
+                    items.push({ text: on ? "Work in the folder itself" : "A worktree for each task", act: on ? "worktree-off" : "worktree-on" })
+                items.push({ text: "Delete…", act: "delete" })
+                projectMenuBox.open(anchor, items)
+            })
+        }
+        function setWorktree(l, on) {
+            cli.run(["folder", "--json", "--worktree", on ? "on" : "off", l.id], (d, err) => {
+                if (err) { toast.show(err, { danger: true }); return }
+                toast.show(on ? l.name + "'s tasks run in worktrees of their own" : l.name + "'s tasks run in its folder")
+                readFolder()
+            })
         }
         property var menuList: null
         TaskKeys { id: taskKeys; app: win; toast: toast }
@@ -370,6 +385,7 @@ ShellRoot {
                 states: win.states
                 looks: win.looks
                 folder: win.folder
+                worktree: win.worktree
                 current: win.keys ? win.current : -1
                 active: win.pane === "list"
                 onOpened: t => win.open(t)
@@ -463,6 +479,7 @@ ShellRoot {
                     else if (item.act === "look") projectLook.open(l)
                     else if (item.act === "delete") listEdits.remove(l)
                     else if (item.act === "folder") win.askFolder(l.id, l.name, null)
+                    else if (item.act === "worktree-on" || item.act === "worktree-off") win.setWorktree(l, item.act === "worktree-on")
                 }
             }
             KeySheet { id: sheet; c: win.look; groups: taskKeys.groups }
