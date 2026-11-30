@@ -123,6 +123,24 @@ def said_line(text):
     return {"role": "user", "kind": "text", "text": text[:LONG]}
 
 
+def said_lines(text):
+    """A text of the user's turn as its lines (said_line): Tasks joins what waited into one prompt, a blank line
+    between (turn.take_queue), so your words and other sessions' messages may share it, each message from its own
+    line before it on (#3993)"""
+    cuts = [0] + [m.start() + 2 for m in re.finditer(r"\n\n(?=\[From )", text) if _head(text, m.start() + 2)]
+    parts = [text[a:b].strip() for a, b in zip(cuts, cuts[1:] + [len(text)])]
+    return [said_line(p) for p in parts if p]
+
+
+def _head(text, at):
+    """Whether another session's line begins at text[at:], on a line of its own"""
+    for _, head in FROM:
+        m = head.match(text, at)
+        if m and (m.end() == len(text) or text[m.end():m.end() + 1] == "\n"):
+            return True
+    return False
+
+
 def _queued(entry):
     """A prompt you gave while the session was at work (#3147): Claude Code reads it in with its next tool result and
     writes it not as a user's message but as an attachment, {"type": "attachment", "attachment": {"type":
@@ -167,7 +185,7 @@ def _said(entries, asks):
         if role == "attachment":
             text = _queued(entry)
             if text:
-                out.append(said_line(text))
+                out.extend(said_lines(text))
             continue
         # A compaction's summary (isCompactSummary) comes as a user's message: Claude's context, not something said
         if role not in ("user", "assistant") or entry.get("isMeta") or entry.get("isCompactSummary"):
@@ -175,7 +193,7 @@ def _said(entries, asks):
         for item in _items(entry):
             if item.get("type") == "tool_result" and item.get("tool_use_id") in asked:
                 del asked[item["tool_use_id"]]
-                out.append(_answered(entry, item))
+                out.extend(_answered(entry, item))
                 continue
             if asks and item.get("type") == "tool_use" and item.get("name") == ASK and role == "assistant":
                 out.append({"role": role, "kind": "text", "text": _asked(item)[:LONG]})
@@ -186,7 +204,8 @@ def _said(entries, asks):
                 continue
             text = str(item.get("text") or "").strip()
             if item.get("type") == "text" and text and not (role == "user" and text.startswith("<")):
-                out.append(said_line(text) if role == "user" else {"role": role, "kind": "text", "text": text[:LONG]})
+                said = [{"role": role, "kind": "text", "text": text[:LONG]}]
+                out.extend(said_lines(text) if role == "user" else said)
             elif item.get("type") == "tool_use" and role == "assistant":
                 out.append({"role": role, "kind": "tool", "text": _describe(item), "status": "running"})
                 if item.get("id"):
@@ -214,15 +233,15 @@ def _answered(entry, result):
     """The answer to an AskUserQuestion as your text: the choice picked, or what was written (Claude Code keeps them
     in the entry's toolUseResult.answers, {question: answer}, and a note in annotations); several questions' answers
     one a line, each after its question. A question you said no to (Esc, or Deny on Tasks' card) is a denied line;
-    one your own words answered (THEIR_WORDS) is them."""
+    one your own words answered (THEIR_WORDS) is them. A list of lines: those words may hold other sessions' messages."""
     if result.get("is_error"):
         said = result.get("content")
         if isinstance(said, list):
             said = "\n".join(str(c.get("text") or "") for c in said if isinstance(c, dict))
         words = THEIR_WORDS.match(str(said or ""))
-        if words:
-            return {"role": "user", "kind": "text", "text": words.group(1)[:LONG]}
-        return {"role": "assistant", "kind": "tool", "text": "Question: not answered", "status": "denied"}
+        if words:             # another session's message among them is its card, as in a turn's prompt (#3993)
+            return said_lines(words.group(1))
+        return [{"role": "assistant", "kind": "tool", "text": "Question: not answered", "status": "denied"}]
     told = entry.get("toolUseResult") if isinstance(entry.get("toolUseResult"), dict) else {}
     answers = told.get("answers") if isinstance(told.get("answers"), dict) else {}
     notes = told.get("annotations") if isinstance(told.get("annotations"), dict) else {}
@@ -236,7 +255,7 @@ def _answered(entry, result):
         if isinstance(said, list):
             said = " ".join(str(c.get("text") or "") for c in said if isinstance(c, dict))
         lines = re.findall(r'"=\"(.*?)\"(?:, \"|\. You can)', str(said or "")) or [str(said or "").strip()]
-    return {"role": "user", "kind": "text", "text": "\n".join(lines)[:LONG]}
+    return [{"role": "user", "kind": "text", "text": "\n".join(lines)[:LONG]}]
 
 
 def _outcome(line, result):

@@ -60,33 +60,37 @@ def changed_at(path):
         return 0
 
 
-def turn_line(sid, said, path=""):
-    """The last turn's prompt as a pending line, or None when the session took it (or there is none). path: the
+def turn_lines(sid, said, path=""):
+    """The last turn's prompt as pending lines, or [] when the session took it (or there is none). path: the
     session's transcript"""
     events = last_turn(sid)
     if not events:
-        return None
+        return []
     head = events[0]
     text = str(head.get("prompt") or "").strip()
     if not text or any(e.get("type") == "system" and e.get("subtype") == "init" for e in events):
-        return None
-    # Read as the transcript reads it: another session's message without the line before it, marked "from" (#3938)
+        return []
+    # Read as the transcript reads it: another session's message without the line before it, marked "from" (#3938),
+    # and what waited joined into one prompt as its own lines (#3993)
     import work
-    line = work.reader().said_line(text)
+    parts = work.reader().said_lines(text)
+    if not parts:
+        return []
+    line = parts[-1]
     # The transcript may be a moment ahead of the stream: what it shows last isn't shown twice
     mine = [l for l in said if l.get("role") == "user" and l.get("kind") == "text"]
     if mine and mine[-1].get("text") == line["text"]:
-        return None
+        return []
     end = next((e for e in events if e.get("type") == "nightdrive_end"), None)
     if end is None:
         state = "sent" if runs.running(sid) else ""
     else:
         state = "failed" if end.get("status") in ("error", "cancelled") and changed_at(path) <= end.get("at", 0) else ""
     if not state:      # ended well without an init line (a fake Claude, an old turn): nothing is known to be lost
-        return None
-    out = dict(line, pending=state, at=head.get("at", 0))
+        return []
+    out = [dict(p, pending=state, at=head.get("at", 0)) for p in parts]
     if state == "failed" and end.get("message"):
-        out["error"] = end["message"]
+        out[-1]["error"] = end["message"]
     return out
 
 
@@ -95,10 +99,9 @@ def lines(sid, said, path=""):
     if not sid:
         return said
     out = list(said)
-    line = turn_line(sid, said, path)
-    if line:
-        out.append(line)
-    out += [{"role": "user", "kind": "text", "text": t, "pending": "queued"} for t in queued(sid)]
+    out += turn_lines(sid, said, path)
+    import work
+    out += [dict(p, pending="queued") for t in queued(sid) for p in work.reader().said_lines(t)]
     return out
 
 

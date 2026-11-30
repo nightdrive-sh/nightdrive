@@ -213,6 +213,29 @@ class WholeTest(unittest.TestCase):
                 result("q", lead + "\n\nList them first.\n\nThen I pick.\n\nAsk again if it still stands.", True),
             )[-1], ("user", "text", "List them first.\n\nThen I pick.", None))
 
+    def test_another_sessions_message_written_before_the_question(self):
+        # A report that waited while Claude worked comes as the question's answer (permit.MEANWHILE, #3993): still its
+        # card, with who sent it, and your own words beside it their own line
+        head = "[From the session of task #3984 Tasks: links: answer it with tasks_message 3984.]"
+        said = (f"Look at this too.\n\n{head}\n\nLanded in dev.\n\nAll done.\n\n"
+                "[From Deck's project manager: answer it with tasks_pm_message Deck.]\n\nGo on.")
+        fd, path = tempfile.mkstemp(suffix=".jsonl")
+        self.addCleanup(os.remove, path)
+        with os.fdopen(fd, "w") as f:
+            for e in (call("q", "AskUserQuestion", **self.ASK),
+                      result("q", "Written to you while you worked, before your question showed (you haven't seen it "
+                             f"yet):\n\n{said}\n\nRead it first: ask again if your question still stands.", True)):
+                f.write(json.dumps(e) + "\n")
+        expected = [("Look at this too.", None),
+                    ("Landed in dev.\n\nAll done.", {"kind": "task", "task": 3984, "title": "Tasks: links"}),
+                    ("Go on.", {"kind": "pm", "project": "Deck"})]
+        self.assertEqual([(e["text"], e.get("from")) for e in transcript.whole(path)][1:], expected)
+        # The same words as a turn's prompt (turn.take_queue joins what waited) or read in mid-turn
+        for entry in (user(said), queued(said)):
+            with open(path, "w") as f:
+                f.write("\n" + json.dumps(entry) + "\n")
+            self.assertEqual([(e["text"], e.get("from")) for e in transcript.whole(path)], expected)
+
     def test_recent_still_shows_a_question_as_a_step(self):
         fd, path = tempfile.mkstemp(suffix=".jsonl")
         self.addCleanup(os.remove, path)

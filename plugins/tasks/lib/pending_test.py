@@ -78,6 +78,16 @@ class Pending(unittest.TestCase):
         said = SAID + [{"role": "user", "kind": "text", "text": "Landed.", "from": line["from"]}]
         self.assertEqual(pending.lines(SID, said), said)
 
+    def test_messages_joined_into_one_prompt_each_its_own_line(self):
+        # What waited is one prompt (turn.take_queue): your words and a session's message each a line, as the
+        # transcript will show them once taken (#3993); one still queued is marked as the session's too
+        head = "[From the session of task #12 Fix it: answer it with tasks_message 12.]"
+        self.turn("Look.\n\n" + head + "\n\nLanded.")
+        self.running()
+        runs.say(SID, head + "\n\nAnd tested.")
+        shown = [(l["text"], l.get("pending"), (l.get("from") or {}).get("task")) for l in pending.lines(SID, SAID)]
+        self.assertEqual(shown[-3:], [("Look.", "sent", None), ("Landed.", "sent", 12), ("And tested.", "queued", 12)])
+
     def test_queued_behind_a_running_turn(self):
         self.turn("Do it")
         self.events({"type": "system", "subtype": "init"})
