@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import QtQuick.Layouts
 import qs.kit
 import "Dates.js" as Dates
@@ -21,7 +22,7 @@ Item {
     readonly property int line: 18          // an event's row in a cell
     readonly property int gap: 2            // between stacked rows: a bar's colour mustn't run into the next (#1481)
     readonly property var dayNames: Regional.weekdays.map(wd => Regional.dayName(wd, true))
-    FontMetrics { id: small; font.family: root.c.font; font.pixelSize: 11 }
+    FontMetrics { id: small; font.family: root.c.font; font.pixelSize: Theme.size.caption }
     // A chip's words: the time too only while "16:30 Ainon" fits, else the title alone ("16…" said nothing)
     readonly property bool withTime: cellW - 8 - 18 >= small.advanceWidth(Regional.time("00:00") + " Abcd")
 
@@ -36,7 +37,7 @@ Item {
             verticalAlignment: Text.AlignVCenter
             text: root.dayNames[index]
             color: Regional.weekdays[index] % 6 === 0 ? root.c.faint : root.c.dim   // the weekend
-            font.family: root.c.font; font.pixelSize: 11; font.weight: Font.Medium
+            font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.medium
         }
     }
 
@@ -48,7 +49,7 @@ Item {
             width: root.weekCol - 6
             horizontalAlignment: Text.AlignRight
             text: Dates.weekNumber(root.days[index * 7])
-            color: root.c.faint; font.family: root.c.font; font.pixelSize: 10
+            color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
         }
     }
 
@@ -98,8 +99,8 @@ Item {
                     anchors.centerIn: parent
                     text: cell.modelData.getDate()
                     color: cell.day === root.today ? root.c.solid : cell.inMonth ? root.c.title : root.c.faint
-                    font.family: root.c.font; font.pixelSize: 12
-                    font.weight: cell.day === root.today ? Font.Bold : Font.Normal
+                    font.family: root.c.font; font.pixelSize: Theme.size.small
+                    font.weight: cell.day === root.today ? Theme.weight.bold : Theme.weight.normal
                 }
             }
 
@@ -133,7 +134,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight
                             text: (chip.bar || !root.withTime ? "" : Regional.time(Dates.time(chip.modelData)) + " ") + chip.modelData.title
-                            color: root.c.text; font.family: root.c.font; font.pixelSize: 11
+                            color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.caption
                         }
                     }
                 }
@@ -146,7 +147,7 @@ Item {
                     clip: true
                     verticalAlignment: Text.AlignVCenter
                     text: small.advanceWidth(count + " more") <= width ? count + " more" : count
-                    color: root.c.faint; font.family: root.c.font; font.pixelSize: 10
+                    color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
                 }
             }
         }

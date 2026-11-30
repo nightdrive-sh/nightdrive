@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 import "Dates.js" as Dates
 
@@ -38,8 +39,8 @@ Item {
     // What the words take, measured in the theme's font so a wider font turns to glyphs sooner. The buttons are the
     // kit's: AppButton is its label + 24 (and a glyph, 13 + 8), AppIconButton 26, an AppSegments part its label + 24
     // and 2 for the frame. The middle is centred, so it needs twice the wider side's room around it
-    FontMetrics { id: words; font.family: root.c.font; font.pixelSize: 12 }
-    FontMetrics { id: big; font.family: root.c.font; font.pixelSize: 15; font.weight: Font.Medium }
+    FontMetrics { id: words; font.family: root.c.font; font.pixelSize: Theme.size.small }
+    FontMetrics { id: big; font.family: root.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold }
     readonly property real leftWide: 4 * 24 + words.advanceWidth("Day") + words.advanceWidth("Week") + words.advanceWidth("Month")
                                      + words.advanceWidth("Agenda") + 2
     readonly property real todayWide: 24 + words.advanceWidth("Today") + 8
@@ -102,7 +103,7 @@ Item {
             elide: Text.ElideRight
             text: !root.compact ? root.longName
                 : big.advanceWidth(root.shortName) + leftPadding + rightPadding <= width ? root.shortName : root.tinyName
-            color: root.c.title; font.family: root.c.font; font.pixelSize: 15; font.weight: Font.Medium
+            color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
         }
         AppIconButton { c: root.c; glyph: "chevron-right"; tip: "Next " + root.unit; keys: "PgDn"; tipAlign: "left"; onClicked: root.app.page(1) }
     }

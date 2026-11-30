@@ -394,7 +394,7 @@ ShellRoot {
                         width: Math.min(parent.width - 80, 460)
                         horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
                         text: "No calendars yet. Calendar reads the iCloud account you set up in Contacts, and a Google calendar by its private address (calendar subscribe). Calendar's README has the steps."
-                        color: c.dim; font.family: c.font; font.pixelSize: 12
+                        color: c.dim; font.family: c.font; font.pixelSize: Theme.size.small
                     }
                 }
             }

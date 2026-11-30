@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 import "Dates.js" as Dates
 
@@ -72,7 +73,7 @@ Item {
                     visible: root.colW >= 44
                     text: root.single ? Regional.dayName(wd, false) : Regional.dayName(wd, true).slice(0, root.shortNames ? 1 : 3)
                     color: wd % 6 === 0 ? root.c.faint : root.c.dim   // the weekend
-                    font.family: root.c.font; font.pixelSize: 11; font.weight: Font.Medium
+                    font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.medium
                 }
                 Rectangle {
                     width: 26; height: 22; radius: 11
@@ -81,8 +82,8 @@ Item {
                         anchors.centerIn: parent
                         text: Dates.parse(modelData).getDate()
                         color: modelData === root.today ? root.c.solid : root.c.title
-                        font.family: root.c.font; font.pixelSize: 13
-                        font.weight: modelData === root.today ? Font.Bold : Font.Normal
+                        font.family: root.c.font; font.pixelSize: Theme.size.body
+                        font.weight: modelData === root.today ? Theme.weight.bold : Theme.weight.normal
                     }
                 }
             }
@@ -117,7 +118,7 @@ Item {
                         x: 6; width: parent.width - 10; anchors.verticalCenter: parent.verticalCenter
                         elide: Text.ElideRight
                         text: pill.modelData.title
-                        color: root.c.text; font.family: root.c.font; font.pixelSize: 11
+                        color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.caption
                     }
                 }
             }
@@ -126,7 +127,7 @@ Item {
                 x: 6; height: root.bar
                 verticalAlignment: Text.AlignVCenter
                 text: "+" + (lane.items.length - root.laneRows + 1) + " more"
-                color: root.c.faint; font.family: root.c.font; font.pixelSize: 10
+                color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
             }
         }
     }
@@ -175,7 +176,7 @@ Item {
                     horizontalAlignment: Text.AlignRight
                     // 9:00 or 09:00 as the region writes it, or 9 AM where the clock is 12 h: "9:00 AM" is too wide here
                     text: Regional.h24 ? Regional.time(Dates.pad(index) + ":00") : Regional.format(new Date(2000, 0, 1, index), "h AP")
-                    color: root.c.faint; font.family: root.c.font; font.pixelSize: 10
+                    color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
                 }
             }
         }
@@ -235,7 +236,7 @@ Item {
                                 width: words.beside ? Math.min(implicitWidth, words.width * 0.6) : words.width
                                 elide: Text.ElideRight
                                 text: block.modelData.e.title
-                                color: root.c.title; font.family: root.c.font; font.pixelSize: 11; font.weight: Font.Medium
+                                color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.medium
                             }
                             Text {
                                 textFormat: Text.PlainText
@@ -245,7 +246,7 @@ Item {
                                 width: words.width - x; elide: Text.ElideRight
                                 text: Regional.time(block.modelData.e.start.slice(11, 16)) + " – " + Regional.time(block.modelData.e.end.slice(11, 16))
                                     + (block.modelData.e.location ? "  " + block.modelData.e.location.split("\n")[0] : "")
-                                color: root.c.dim; font.family: root.c.font; font.pixelSize: 10
+                                color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.caption
                             }
                         }
                     }

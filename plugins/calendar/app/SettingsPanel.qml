@@ -65,7 +65,7 @@ AppPanel {
     Row {
         width: parent.width
         Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width
-               text: "Settings"; color: root.c.title; font.family: root.c.font; font.pixelSize: 15; font.weight: Font.Medium }
+               text: "Settings"; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
         KeyCap { id: escHint; anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "esc" }
     }
     Repeater {
@@ -79,7 +79,7 @@ AppPanel {
             // The others mean nothing while the reminders are off: dimmed, still changeable
             opacity: index > 0 && !root.settings.reminders ? 0.5 : 1
             Text { text: settingRow.modelData.title; color: settingRow.index === root.row ? root.c.title : root.c.text
-                   font.family: root.c.font; font.pixelSize: 13 }
+                   font.family: root.c.font; font.pixelSize: Theme.size.body }
             // A Flow and a wrapping hint, so a narrow card takes the choices on more lines rather than past its edge
             Flow {
                 width: parent.width
@@ -98,12 +98,12 @@ AppPanel {
                         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: { root.row = settingRow.index; root.set(settingRow.modelData.key, choice.modelData[0]) } }
                         Text { id: choiceText; anchors.centerIn: parent; text: choice.modelData[1]
-                               color: choice.on ? root.c.title : root.c.dim; font.family: root.c.font; font.pixelSize: 12 }
+                               color: choice.on ? root.c.title : root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small }
                     }
                 }
             }
             Text { width: parent.width; wrapMode: Text.Wrap; text: settingRow.modelData.hint
-                   color: root.c.faint; font.family: root.c.font; font.pixelSize: 11 }
+                   color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption }
         }
     }
 }
