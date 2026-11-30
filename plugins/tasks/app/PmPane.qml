@@ -118,13 +118,22 @@ Item {
         anchors.right: parent.right; anchors.rightMargin: 10
         y: 9
         spacing: 4
+        // The list's mark and colours (#3935), so Working turns in violet here as on its rows and the task's page
+        StatusMark {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !pane.busy && stateLabel.text !== ""
+            c: pane.c
+            kind: pane.st.kind
+        }
         Text {
+            id: stateLabel
             anchors.verticalCenter: parent.verticalCenter
             visible: text !== ""
-            rightPadding: 6
+            leftPadding: 2; rightPadding: 6
             text: pane.busy ? "Starting…" : Status.label(pane.st.kind === "closed" ? "" : pane.st.kind)
-            font.family: pane.c.font; font.pixelSize: 12
-            color: pane.st.kind === "asking" || pane.st.kind === "permission" ? pane.c.primary : pane.c.dim
+            font.family: pane.c.font; font.pixelSize: 13; font.weight: Font.Medium
+            color: pane.busy ? pane.c.dim : pane.st.kind === "asking" ? pane.c.danger
+                 : pane.st.kind === "permission" ? pane.c.warning : pane.c.primary
         }
         AppIconButton {
             c: pane.c
