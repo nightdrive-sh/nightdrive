@@ -352,14 +352,15 @@ ShellRoot {
 
             AppPointer { c: win.look }          // the pointer hides the keys' frame
             // A press outside a message field (a row, the sidebar, the page, the thread, an empty place) takes the keys
-            // from it (#3947). Over everything, but passive: the press still goes on to what is under it, after this
+            // from it (#3947). Over everything, but passive: the press still goes on to what is under it, after this.
+            // A PointHandler, not a TapHandler: a TapHandler up here kept every MouseArea under it from ever getting
+            // its click (the × on a pasted picture or an attachment, #3985); a PointHandler only watches the point
             Item {
                 anchors.fill: parent
                 z: 100
-                TapHandler {
+                PointHandler {
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    gesturePolicy: TapHandler.DragThreshold
-                    onPressedChanged: if (pressed) {
+                    onActiveChanged: if (active) {
                         taskPage.letGo(point.scenePosition)
                         pmPane.letGo(point.scenePosition)
                     }
