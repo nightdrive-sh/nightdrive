@@ -35,7 +35,8 @@ Item {
         text: h.title.toUpperCase()
         textFormat: Text.PlainText   // a title may be a device's name: never markup
         color: Theme.primary
-        font { family: Theme.font; pixelSize: h.apart ? 11 : 12; weight: h.apart ? Theme.weight.normal : Theme.weight.medium; letterSpacing: 0.6 }
+        // Demibold (#3977), as the launcher's and the apps' section titles: medium and regular read thin in Inter
+        font { family: Theme.font; pixelSize: h.apart ? Theme.size.caption : Theme.size.small; weight: Theme.weight.demibold; letterSpacing: 0.6 }
     }
     Text {
         visible: h.subtitle !== ""
