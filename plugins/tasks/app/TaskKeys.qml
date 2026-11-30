@@ -43,6 +43,7 @@ QtObject {
             else if (t === "x") { a.edits.toggleDone(task); if (!task.done) a.openId = "" }    // as the Done button
             else if (t === "m" || t === "i") a.focusMessage()
             else if (t === "t") a.tryIt()               // Try: its worktree's change beside the live one (#3913)
+            else if (t === "a") a.askAbout(task)       // Ask: a ready question to Claude (#3918)
             // 1–9 as in the list (#3902): the page closes and that view opens (pickSource). Typed in the message or the
             // note, a digit stays text: those fields have the keys then, and this isn't asked
             else if (pick(k)) {}
@@ -87,7 +88,9 @@ QtObject {
         }
         else if (enter || k === Qt.Key_Right || t === "l" || t === "o") { if (task) a.open(task) }
         else if (k === Qt.Key_Left || t === "h") { if (a.sidebarShown) a.pane = "side" }     // a step out, as → l go in
-        else if (t === "a" || t === "n") a.newTask("")
+        // n a new task, a asks Claude about the picked one (Jari, #3918); a with no row shown yet picks the first
+        else if (t === "n") a.newTask("")
+        else if (t === "a") { if (!task && a.shown.length) a.moveTo(a.current); a.askAbout(a.picked()) }
         else if (t === "p") { if (task) { a.open(task); a.start("plan") } }
         // A project's manager (PmPane, #3886): m i write to it, ⇧M shows or hides it
         else if (t === "m" || t === "i") a.focusPm()
@@ -134,10 +137,11 @@ QtObject {
                                     ["d  Del {sidebar}", "Delete it, with its tasks (Undo)"], ["⋯  right click", "Rename, folder, delete"]] },
         { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works"], ["⇧⏎", "Do task (or Continue) from the list, which stays"],
                                   ["p", "Create plan: Claude asks first"],
+                                  ["a", "Ask Claude about it: Still relevant?, Next step? … (read only)"],
                                   ["m  i", "Write to the session (Esc: back to the keys)"], ["⇧T", "The session in a terminal of its own"],
                                   ["m  i {in a project}", "Write to its project manager"], ["⇧M", "Show or hide the project manager"],
                                   ["t {on a page}", "Try its change from its worktree (an app's window, a terminal)"]] },
-        { title: "Changing", keys: [["a  n", "New task in this project"], ["⇧⏎ {new task}", "Add it and start Do task"],
+        { title: "Changing", keys: [["n", "New task in this project"], ["⇧⏎ {new task}", "Add it and start Do task"],
                                     ["x", "Done, or open again"],
                                     ["c  ⌘C", "Copy the number (#42)"], ["y", "Copy the note (Markdown)"], ["r  F2", "Rename"],
                                     ["d  ⌘⌫", "To the trash (Undo in the message)"], ["⌘Z", "Undo the last change, and the one before"]] },

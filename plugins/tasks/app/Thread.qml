@@ -17,7 +17,7 @@ Rectangle {
     property string title: "Claude"
     property string emptyText: hasSession ? "The session has said nothing yet."
                              : askedIn ? "No session of its own: #" + askedIn + "'s session did its work and asks there.\nAsks in #" + askedIn + " → above takes you to it."
-                                       : "No session yet.\nCreate plan talks it through with you first; Do task starts the work."
+                                       : "No session yet.\nCreate plan talks it through with you first; Do task starts the work; Ask (a) asks Claude about it."
     property string hint: hasSession ? "Message Claude…" : "Message Claude: starts the session…"
     signal send(string text)
     signal leave()                    // Esc in the field

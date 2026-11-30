@@ -25,6 +25,7 @@ Item {
     signal work()          // Do task, Continue, Go to session or Stop, by the state
     signal terminal()      // the session in a terminal of its own
     signal tryIt()         // its worktree's change, tried beside the live desktop (t)
+    signal ask()           // Ask's questions to Claude about it (a, AskMenu)
     signal permit(bool allow, var chosen)   // Allow or Deny what the turn waits for, or a question's answers
     signal toggleDone()
     signal toggleBox(int k)
@@ -66,6 +67,7 @@ Item {
     // task doesn't shift the edges (Jari, #3881)
     readonly property int side: c.pad + 16
     readonly property Item dueItem: duePick     // where w's menu (DueMenu) hangs from
+    readonly property Item askItem: askButton   // and a's (AskMenu)
     // The number's line without the status, and the room it has (Note/Claude takes its right end when not wide): the
     // status goes on that line only when it fits (the parts' own widths, not the line's, which the status would change)
     readonly property real metaUsed: [numChip, projectText, duePick, priorityPick].filter(i => i.visible)
@@ -122,6 +124,18 @@ Item {
             label: page.narrow || !page.wide ? "" : "Terminal"
             enabled: !page.st.running
             onClicked: page.terminal()
+        }
+        // Ask (#3918): a ready question to Claude about it, answered in the thread without starting the work
+        AppButton {
+            id: askButton
+            large: true
+            visible: !page.task.done
+            c: page.c
+            quiet: true
+            glyph: "message-circle-question"
+            label: page.wide ? "Ask" : ""
+            enabled: !page.st.running && !page.st.address
+            onClicked: page.ask()
         }
         // Try (#3913): the change in its worktree, before it lands: the app's second window, a terminal there
         AppButton {

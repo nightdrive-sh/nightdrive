@@ -286,6 +286,13 @@ ShellRoot {
             dueMenu.open(anchor || taskPage, t)
         }
         function editDueAll(t) { if (t) duePanel.open(t) }
+        // a: Ask's questions about the task (AskMenu, #3918), under its page's Ask or its row
+        function askAbout(t) {
+            if (!t) return
+            const anchor = openTask ? taskPage.askItem : taskList.listView.itemAtIndex(current)
+            askMenu.open(anchor || taskPage, t)
+        }
+        function started() { load(); readRuns.running = true }     // a turn begun: its state read soon
         // ⌘K: a jump to another project (Jari, #3881), the kit's menu in the window's middle: typing narrows it, ⏎ goes.
         // The projects first, as that is what one jumps between, then the views
         // n outside a project (Today, Upcoming…): its project asked first, in ⌘K's menu with the projects alone, then its
@@ -507,6 +514,7 @@ ShellRoot {
                 onTerminal: win.terminal(win.openTask)
                 trial: win.trial
                 onTryIt: win.tryIt()
+                onAsk: win.askAbout(win.openTask)
                 onPermit: (allow, chosen) => win.permit(allow, chosen)
                 // Done goes back to the list, the task finished with (Jari, #3885); Open again stays on the page
                 onToggleDone: { const t = win.openTask; taskEdits.toggleDone(t); if (t && !t.done) win.openId = "" }
@@ -542,6 +550,7 @@ ShellRoot {
                 onClosed: win.keysBack()
             }
             DueMenu { id: dueMenu; c: win.look; edits: taskEdits; popup: duePopup; today: win.today; onClosed: win.keysBack() }
+            AskMenu { id: askMenu; c: win.look; app: win; cli: cli; toast: toast; onClosed: win.keysBack() }
             AppMenu {
                 id: priorityMenu
                 c: win.look

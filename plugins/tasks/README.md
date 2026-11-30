@@ -12,7 +12,11 @@ changes tasks with its tools too (Settings › Claude › Access › Tasks).
 
 A task's page has its note (Markdown, its checkboxes tick with a click), the tasks inside it, and Claude's conversation
 on it. **Create plan** has Claude look and ask first (plan mode) and write the plan into the note; **Do task** starts the
-work. Claude works inside the window, turn by turn, without a terminal, in the folder you give the project (asked the
+work; **Ask** (`a`) asks Claude a ready question about it: *Still relevant?*, *Next step?*, *Already done?*, *Split it*,
+*What blocks it?*, *Related tasks*, *How big?* It only reads (the code, the git log, the other tasks), in the task's
+session or, without one, a new one in the project's folder (no worktree); the answer comes in the thread, and a change
+it proposes (done, split, a note) waits there with Allow and Deny. Do task later begins the work in its worktree,
+told the answer. Claude works inside the window, turn by turn, without a terminal, in the folder you give the project (asked the
 first time; `tasks folder LIST PATH`), and goes on when the window closes. What its auto mode would still ask waits on
 the page with Allow and Deny (a question with choices, with its options), and the task shows in Needs you until you
 answer. The field under the conversation writes to the session (written while a turn runs, it waits for the next). The sessions bar lists the runs; a click opens the task.
@@ -53,7 +57,8 @@ rules come with it; the project's own (a `CLAUDE.md` in the folder) are read too
 | `1` … `9` | A view of the sidebar by its place (Needs you, Running, Today …), from a task's page too |
 | ⏎ on a task's page, `⇧⏎` in the list | Do task (Continue once it has a session); `⇧⏎` leaves the list on show |
 | `p` | Create plan |
-| `n` or `a` | New task, in the project on show (also `tasks new [LIST]`): ⏎ adds it, `⇧⏎` adds it and starts Do task |
+| `n` | New task, in the project on show (also `tasks new [LIST]`): ⏎ adds it, `⇧⏎` adds it and starts Do task |
+| `a` | Ask Claude about the task: Still relevant?, Next step? … (also `tasks ask --question KEY ID…`) |
 | `x` | Done |
 | `e` | Write the note (Markdown; ⌘S saves) |
 | `w` | Due: Today, Tomorrow, End of week, This weekend, Next week, Next month, or Pick a day… (a month: arrows, ⏎; Tab: the time). A click on the due on a task's page opens the same; its priority has its own menu |
@@ -99,7 +104,9 @@ waits for you: Claude's sessions set it, and it shows in Needs you; set by anoth
 it does (out of Needs you until the next turn). `tasks list --since 2026-11-29` gives the tasks done
 since then, `--note-chars N` cuts the notes. `tasks task 42` opens the window at a task. `tasks do 42` is a notification's Do task. Claude's sessions: `tasks start ID` runs a turn (`--plan`: Create
 plan), `tasks say ID TEXT` writes to it, `tasks stop ID` ends a turn, `tasks permit ID allow|deny` answers it (`--answer TEXT`
-once per question with choices), `tasks terminal ID` opens it in a terminal, `tasks thread ID` shows what was said (the whole session, its questions and answers too) and
+once per question with choices), `tasks terminal ID` opens it in a terminal, `tasks thread ID` shows what was said (the whole session, its questions and answers too), `tasks ask --question KEY
+ID…` asks Ask's question (`--questions` lists them, `--text T` one of your own; several tasks at once, the busy ones
+skipped; Claude's `tasks_ask`) and
 `tasks runs` what runs, `tasks land ID` takes a task's branch into its checkout, `tasks unland ID` reverts its landings there (`--head SHA`: one) and `tasks worktrees` lists the worktrees. `tasks run ID` and `tasks message ID TEXT` are Claude's `tasks_run` and `tasks_message` (`tasks
 help`). A project manager: `tasks project LIST` opens the window at it, `tasks pm show|start|say|stop|permit LIST` as
 above, `tasks pm message LIST TEXT` is Claude's `tasks_pm_message`. `tasks import-dashboard FILE` takes a Dashboard `todo_list` JSON in as a list of its own (`--list NAME`), with its numbers.

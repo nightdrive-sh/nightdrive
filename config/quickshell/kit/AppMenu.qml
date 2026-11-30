@@ -8,8 +8,9 @@ import qs
 // no room below), inside the window's edges; typing narrows the rows, ↑ ↓ move, ⏎ or a click picks, Esc or a click
 // outside closes. picked(item, modifiers) gives the app the row and the keys held with it (⌘⏎: Ctrl or Meta), closed()
 // comes out either way and the keys go back where they were.
-// items: [{ text, detail, icon, section }]: detail is quiet text at the row's right ("default"), icon a theme icon's
-// name or a file's path (a row without one, or whose icon can't be found, shows a glyph), section a heading shown
+// items: [{ text, detail, icon, glyph, section }]: detail is quiet text at the row's right ("default"), icon a theme
+// icon's name or a file's path (a row without one, or whose icon can't be found, shows glyph, an Icons name, else
+// a window's), section a heading shown
 // above the first row of it that is left after the search. The menu knows nothing of what the rows are: the app does.
 // Like Tip and AppDatePicker's grid, what shows moves up to the window's content item, so a pane that comes later in
 // the tree or a parent that clips can't cover or cut it. Part of the apps' kit (README.md).
@@ -210,7 +211,7 @@ Item {
                             Text {
                                 x: 8; anchors.verticalCenter: parent.verticalCenter
                                 visible: !icon.visible
-                                text: Icons.g("app-window"); font.family: Icons.family; font.pixelSize: 16; color: root.c.dim
+                                text: Icons.g(entry.modelData.glyph || "app-window"); font.family: Icons.family; font.pixelSize: 16; color: root.c.dim
                             }
                             Text {
                                 id: detail
