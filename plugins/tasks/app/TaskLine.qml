@@ -22,6 +22,7 @@ Item {
     property int row: -1              // its index in the list, for the mover
     property var dragOut: null        // TaskDrag: out of the window, the task as a line of text
     signal opened()
+    signal copyNumber()               // its number chip was clicked (NumberChip)
     signal picked()
 
     // Two lines when there is something to say under the title, else one: a list of bare titles stays light
@@ -76,6 +77,7 @@ Item {
             id: chip
             c: line.c
             number: line.task.number || 0
+            onCopy: line.copyNumber()
             anchors.verticalCenter: parent.verticalCenter
         }
     }

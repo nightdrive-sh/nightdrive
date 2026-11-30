@@ -59,7 +59,7 @@ rules come with it; the project's own (a `CLAUDE.md` in the folder) are read too
 | `z` | Later: an hour on, or a day for a task without a time |
 | `m` on a task's page | Write to the task's session; in a project's list, to its project manager |
 | `⇧M` | Show or hide the project manager |
-| `c` | Copy the number; `y` copies the note |
+| `c` | Copy the number (a click on it does too); `y` copies the note |
 | `r` or F2 | Rename (a project, in the sidebar) |
 | `d` | To the trash (a project, in the sidebar: with its tasks), with Undo |
 | `⇧T` | The task's session in a terminal |

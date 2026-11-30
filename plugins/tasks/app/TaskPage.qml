@@ -20,6 +20,7 @@ Item {
     property var trial: []             // what its worktree has to try (Try, #3913): [{id, kind, label, ready}]
     readonly property Item tryAnchor: tryButton
     signal back()
+    signal copyNumber()            // the number chip (NumberChip)
     signal plan()
     signal work()          // Do task, Continue, Go to session or Stop, by the state
     signal terminal()      // the session in a terminal of its own
@@ -182,6 +183,7 @@ Item {
                 c: page.c
                 big: true
                 number: page.task.number || 0
+                onCopy: page.copyNumber()
                 anchors.verticalCenter: parent.verticalCenter
             }
             // The project, then the due and the priority, each a target of its own (Jari, #3881): the due opens a

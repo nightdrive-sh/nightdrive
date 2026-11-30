@@ -436,6 +436,7 @@ ShellRoot {
                 current: win.keys ? win.current : -1
                 active: win.pane === "list"
                 onOpened: t => win.open(t)
+                onCopyNumber: t => taskEdits.copyNumber(t)
                 mover: reorder
                 dragOut: taskDrag
                 query: win.query
@@ -479,6 +480,7 @@ ShellRoot {
                 look: win.openTask ? win.looks[win.openTask.list_id] || ({}) : ({})
                 starting: win.starting
                 onBack: win.openId = ""
+                onCopyNumber: taskEdits.copyNumber(win.openTask)
                 onPlan: win.start("plan")
                 onWork: win.start("do")
                 onTerminal: win.terminal(win.openTask)

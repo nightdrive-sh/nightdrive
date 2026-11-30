@@ -1,15 +1,16 @@
 import QtQuick
-import Quickshell
 import qs
+import qs.kit
 
 // A task's number, #3183: a click copies it (PLAN.md › The task), to paste into a commit, a message or a session.
-// "Copied" shows in its place for a moment.
+// It only asks (copy): the window copies it as c and ⌘C do (TaskEdits.copyNumber), with the same "Copied #N" toast.
+// A click here never opens the row it sits on (#3916).
 Rectangle {
     id: chip
     required property var c
     property int number: 0
     property bool big: false
-    property bool copied: false
+    signal copy()
 
     visible: number > 0
     implicitWidth: label.implicitWidth + (big ? 18 : 12)
@@ -22,18 +23,20 @@ Rectangle {
     Text {
         id: label
         anchors.centerIn: parent
-        text: chip.copied ? "Copied" : "#" + chip.number
-        font.family: chip.copied ? chip.c.font : chip.c.mono
+        text: "#" + chip.number
+        font.family: chip.c.mono
         font.pixelSize: chip.big ? 13 : 11.5
         color: hover.hovered ? chip.c.title : chip.c.accent
     }
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+    // ReleaseWithinBounds takes the press for itself: with the default policy the row's own TapHandler saw the same
+    // click and opened the task as well
     TapHandler {
-        onTapped: {
-            Quickshell.execDetached(["wl-copy", "--", "#" + chip.number])
-            chip.copied = true
-            back.restart()
-        }
+        gesturePolicy: TapHandler.ReleaseWithinBounds
+        onTapped: chip.copy()
     }
-    Timer { id: back; interval: 1200; onTriggered: chip.copied = false }
+    Tip {
+        x: 0; y: parent.height + 8
+        c: chip.c; text: "Copy #" + chip.number; keys: "C"; hovered: hover.hovered
+    }
 }

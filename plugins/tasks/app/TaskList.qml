@@ -43,6 +43,7 @@ Item {
         list.contentY = Math.max(top, Math.min(keep, Math.max(top, end)))
     }
     signal opened(var task)
+    signal copyNumber(var task)       // a row's number chip: copied, the row stays shut (#3916)
     signal newTask()
     signal setFolder()
     signal projectMenu(Item anchor)
@@ -172,6 +173,7 @@ Item {
             dragOut: page.dragOut
             row: index
             onOpened: page.opened(modelData)
+            onCopyNumber: page.copyNumber(modelData)
         }
     }
 
