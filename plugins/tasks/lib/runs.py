@@ -163,6 +163,15 @@ def say(sid, text):
         q.write(json.dumps(text, ensure_ascii=False) + "\n")
 
 
+def take_left(sid):
+    """What waits in the queue with no turn to take it (a Stop, a turn that failed to start): one prompt, as turn.py
+    joins them, the queue emptied; "" when none. Only when no turn runs (it takes its own)"""
+    if running(sid):
+        return ""
+    from turn import take_queue     # here: turn.py is run as a script, and reads its RUNS from the environment
+    return take_queue(files(sid)["queue"])
+
+
 def stop(sid):
     if systemd_here():
         subprocess.run(["systemctl", "--user", "stop", unit(sid)], stdin=subprocess.DEVNULL,

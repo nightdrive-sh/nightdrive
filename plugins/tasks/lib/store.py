@@ -87,6 +87,13 @@ def is_done(task):
     return task.get("STATUS").upper() in ("COMPLETED", "CANCELLED") or task.line("COMPLETED") is not None
 
 
+def reopen(task):
+    """Back among the open ones, as before it was ticked (`tasks undone`, a message to a done task's session)"""
+    task.set("STATUS", "NEEDS-ACTION")
+    task.remove("COMPLETED")
+    task.remove("PERCENT-COMPLETE")
+
+
 def find(uid):
     """A task by its number (#42 or 42, numbering.py), its UID, or by the start of one when only one task's starts so"""
     import numbering   # here: numbering.py reads the store

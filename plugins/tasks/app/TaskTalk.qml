@@ -31,6 +31,7 @@ Item {
                 (d, err) => {
                     if (!d) { box.set(t.id, id, "failed", err); return }
                     box.set(t.id, id, d.queued ? "queued" : "sent")
+                    if (d.reopened) toast.show("Opened #" + d.number + " again")    // a done task's (#4015)
                     talk.sent()
                 })
     }

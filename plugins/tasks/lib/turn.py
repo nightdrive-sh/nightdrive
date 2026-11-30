@@ -225,7 +225,13 @@ def main(sid):
             extras = wants_extras(prompt)
             if extras and not spec.get("project") and not extras_path.exists():
                 extras_path.write_text("1\n")
-            claude = Claude(argv(spec, resume, extras or extras_path.exists()), spec["dir"], child_env(spec))
+            try:
+                claude = Claude(argv(spec, resume, extras or extras_path.exists()), spec["dir"], child_env(spec))
+            except OSError as e:
+                # Its folder gone, Claude Code not there: the turn ends as failed, so the page shows its prompt red
+                # with Retry (pending.py) instead of losing it without a word (#4013's message, #4015)
+                end("error", f"Claude couldn't start in {spec['dir']}: {e.strerror or e}"[:ERR_CHARS])
+                break
             if stopped:                                              # a stop as it started
                 claude.p.terminate()
             claude.send(prompt)
@@ -233,6 +239,11 @@ def main(sid):
             prompt = feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, lambda: stopped)
             if stopped:
                 break
+            if not prompt:
+                # A message written as the last turn ended (after feed's last look, while the pid file still said
+                # a turn runs) went to the queue: taken now, or it would wait there with nothing to take it
+                pid_path.unlink(missing_ok=True)
+                prompt = take_queue(queue_path)
     finally:
         pid_path.unlink(missing_ok=True)
         hold_path.unlink(missing_ok=True)

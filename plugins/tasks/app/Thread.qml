@@ -36,7 +36,9 @@ Rectangle {
                                           : outside.kind === "working" ? "Do task would start a second session beside it."
                                                                        : outside.label + ". Do task would start a second session beside it.")
                                        : "Do task starts the work; Ask (a) has Create plan, which talks it through with you first, and questions to Claude about it."
-    property string hint: hasSession ? "Message Claude…"
+    property bool reopens: false       // a done task's: a message opens it again and is its session's turn (#4015)
+    property string hint: reopens ? "Message Claude: opens the task again…"
+                        : hasSession ? "Message Claude…"
                         : inTerminal && outside.kind !== "ended" ? "Message Claude: starts a session here, beside the terminal's…"
                                                                  : "Message Claude: starts the session…"
     signal send(string text)

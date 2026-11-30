@@ -373,13 +373,20 @@ def start(ref, kind="do", text=None, model="", effort="", given="", opener="", a
     task, n, sid, where, lst = session_of(ref, given, kind)
     extra = extra.replace("{n}", str(n))
     conf = account.choose(lst, sid, acct, transcript(sid))
-    tidy()      # the done tasks' worktrees whose turn was still running when they were done
+    # The done tasks' worktrees whose turn was still running when they were done; not this one's, made again by
+    # place() for its turn (a done task's session given a message: #4013's crashed in a removed folder, #4015)
+    tidy(but=n)
     kept = runs.remember(sid, dir=where, model=model, effort=effort, opener=opener, config=conf)
     runs.forget(sid, "asked")   # work in the session Ask began, where the work goes too (no worktree)
     resumed = bool(transcript(sid))
     if resumed:
         said = text if text is not None else (extra or GO_ON.format(n=n)) if kind == "do" \
             else prompt(kind, n, task, extra=extra)
+        # What waited for a turn that never took it (a Stop, a turn that failed to start, #4015) goes first, in its
+        # order, and in place of "go on": Continue then gives Claude what you wrote. A held process takes it itself
+        left = "" if runs.held(sid) else runs.take_left(sid)
+        if left:
+            said = left if text is None and kind == "do" and not extra else left + "\n\n" + said
     else:
         said = first(n, task, text, kind, where, lst, extra)
     runs.launch(sid, n, f"#{n} {task.get('SUMMARY')}"[:NAME_CHARS], where, kind, said,
@@ -421,19 +428,24 @@ def terminal(ref, kind="do", text=None, model="", effort="", given="", backgroun
 
 def say(ref, text, address=""):
     """What the user wrote in the task's view, to its session: typed into its terminal when one shows it (address,
-    from the sessions bar's data), kept for the next turn while one runs inside Tasks, else a turn with it"""
-    _, _, task = store.find(ref)
+    from the sessions bar's data), kept for the next turn while one runs inside Tasks, else a turn with it. A done
+    task is opened again first (#4015): a message to it is more work, and its turn is that message, not "go on"."""
+    _, path, task = store.find(ref)
+    reopened = store.is_done(task)
+    if reopened:
+        store.reopen(task)
+        store.save(path, task)
     sid = task.get(SESSION)
     if sid and runs.running(sid):
         runs.say(sid, text)
-        return {"number": numbering.number(task), "typed": False, "queued": True}
+        return {"number": numbering.number(task), "typed": False, "queued": True, "reopened": reopened}
     if address:
         if str(COMPANION) not in sys.path:
             sys.path.insert(0, str(COMPANION))
         import control
         control.type_text(address, text, True)
-        return {"number": numbering.number(task), "typed": True}
-    return dict(start(ref, last_mode(sid), text), typed=False, queued=False)
+        return {"number": numbering.number(task), "typed": True, "reopened": reopened}
+    return dict(start(ref, last_mode(sid), text), typed=False, queued=False, reopened=reopened)
 
 
 def last_mode(sid):
@@ -544,12 +556,13 @@ def try_it(ref, target="", list_only=False):
     return dict(trial.open_target(wt, n, target), number=n)
 
 
-def tidy(only=None):
+def tidy(only=None, but=None):
     """Removes the worktrees of done tasks whose branch has landed and whose session runs no turn (its folder is
-    the turn's); only: that task's alone. Returns the numbers removed and what was kept, {number: why}."""
+    the turn's); only: that task's alone; but: not that task's (one about to start a turn). Returns the numbers
+    removed and what was kept, {number: why}."""
     removed, kept = [], {}
     for wt, n in worktree.every():
-        if only is not None and n != only:
+        if (only is not None and n != only) or (but is not None and n == but):
             continue
         try:
             _, _, task = store.find(str(n))

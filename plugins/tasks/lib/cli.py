@@ -333,9 +333,7 @@ def cmd_undone(a):
     if not is_done(task):
         raise ValueError(f"{task.get('SUMMARY')!r} isn't done.")
     sid = store.snapshot([path])
-    task.set("STATUS", "NEEDS-ACTION")
-    task.remove("COMPLETED")
-    task.remove("PERCENT-COMPLETE")
+    store.reopen(task)
     store.save(path, task)
     return changed(lst, task, sid, a, "Not done")
 

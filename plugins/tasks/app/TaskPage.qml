@@ -392,6 +392,7 @@ Item {
         kind: page.st.kind
         working: page.st.kind === "working"
         hasSession: !!page.task.session
+        reopens: !!page.task.done
         askedIn: page.task.waiting && !page.task.done ? page.task.waiting_by || 0 : 0
         outside: page.outside
         onShowOutside: page.showOutside()
