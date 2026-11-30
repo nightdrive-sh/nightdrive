@@ -109,7 +109,7 @@ def prompt(lst):
 
 def lines(sid):
     path = work.transcript(sid)
-    return work.reader().recent(path, "", 0) if path else []
+    return work.reader().asking(path) if path else []   # its questions and answers too (#3896)
 
 
 def last_line(said):

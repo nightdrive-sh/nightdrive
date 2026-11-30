@@ -191,6 +191,24 @@ class WholeTest(unittest.TestCase):
             f.write("\n" + json.dumps(call("q", "AskUserQuestion", **self.ASK)) + "\n")
         self.assertEqual([e["kind"] for e in transcript.recent(path, "/nowhere", time.time())], ["tool"])
 
+    def test_asking_shows_a_question_and_its_answer_in_the_recent_tail(self):
+        # The PM pane's thread (#3896): its answer is your line, which the window's outbox waits for
+        fd, path = tempfile.mkstemp(suffix=".jsonl")
+        self.addCleanup(os.remove, path)
+        steps = []
+        for i in range(transcript.RECENT + 10):
+            steps += [call(f"s{i}", "Read", file_path=f"f{i}"), result(f"s{i}")]
+        answered = dict(result("q", 'Your questions have been answered: "Which one?"="B".'),
+                        toolUseResult={"answers": {"Which one?": "B"}})
+        with os.fdopen(fd, "w") as f:
+            for e in [user("Start"), *steps, call("q", "AskUserQuestion", questions=self.ASK["questions"][:1]),
+                      answered, claude({"type": "text", "text": "Done."})]:
+                f.write(json.dumps(e) + "\n")
+        shown = [(e["role"], e["kind"], e["text"]) for e in transcript.asking(path)]
+        self.assertEqual(len(shown), transcript.RECENT)
+        self.assertEqual(shown[-3:], [("assistant", "text", "**Pick**: Which one?\n\n- A\n- B"),
+                                      ("user", "text", "B"), ("assistant", "text", "Done.")])
+
 
 if __name__ == "__main__":
     unittest.main()

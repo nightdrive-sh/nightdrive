@@ -267,6 +267,16 @@ def recent(path, cwd, started):
     return _cached(_recent_cache, (path, cwd, started), _conversation, [])
 
 
+def asking(path):
+    """recent(), with the questions and their answers as said (whole's): the PM pane's thread, whose answer to a
+    question would otherwise never show, and which the window's outbox waited for faint for ever (#3896). Not the
+    whole transcript: a PM's session is long, and the pane reads it every few seconds."""
+    try:
+        return _conversation(path, asks=True)
+    except OSError:
+        return []
+
+
 def whole(path):
     """Everything said and done in the session, oldest first, its questions and their answers as said: a task's
     thread in Tasks (#3917). Read from the whole transcript, as a turn's long requests can fill recent()'s tail."""
