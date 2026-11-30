@@ -26,6 +26,11 @@ Rectangle {
                                        : "Create plan talks it through with you first; Do task starts the work; Ask (a) asks Claude about it."
     property string hint: hasSession ? "Message Claude…" : "Message Claude: starts the session…"
     signal send(string text)
+    // A button under the empty pane's words that starts the session without a line written (the PM's Start, #3961);
+    // "": none
+    property string startLabel: ""
+    property bool starting: false
+    signal start()
     property var toast: null
     property var pasteWhere: []       // where a pasted picture is kept (PasteBox.where): the task's, the project's
     signal pasted()
@@ -261,6 +266,18 @@ Rectangle {
         c: thread.c
         title: thread.emptyTitle
         text: thread.emptyText
+        Item { width: 1; height: 8; visible: startButton.visible }
+        AppButton {
+            id: startButton
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: thread.startLabel !== "" && !thread.hasSession
+            c: thread.c
+            strong: true
+            glyph: "play"
+            label: thread.startLabel
+            busy: thread.starting
+            onClicked: if (!thread.starting) thread.start()
+        }
     }
 
     PermitCard {

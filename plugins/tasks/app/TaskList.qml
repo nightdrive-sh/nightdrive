@@ -88,7 +88,7 @@ Item {
             glyph: "bot"; glyphSize: 17
             glyphColor: page.pmOn ? page.c.primary : page.c.dim
             hitSize: 44
-            tip: page.pmOn ? "Hide the project manager" : "Project manager"
+            tip: page.pmOn ? "Hide the Project Manager" : "Project Manager"
             keys: "⇧M"
             onClicked: page.togglePm()
         }

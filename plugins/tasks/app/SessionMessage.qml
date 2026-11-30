@@ -15,7 +15,7 @@ Rectangle {
     signal openNumber(int n)
 
     readonly property string who: from.kind === "task" ? "Message from session"
-                                : from.kind === "pm" ? "Message from " + (from.project || "the project") + "'s project manager"
+                                : from.kind === "pm" ? "Message from " + (from.project || "the project") + "'s Project Manager"
                                 : from.name ? "Message from session “" + from.name + "”"
                                 : "Message from another session"
     implicitHeight: body.y + body.implicitHeight + 14

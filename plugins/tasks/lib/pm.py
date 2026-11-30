@@ -51,7 +51,11 @@ EARLIER = work.CONFIG / "pm-earlier.json"     # {list id: [{session, ended}]}, t
 EARLIER_MAX = 10
 SUFFIX = " PM"          # claude-sessions' pm: a name ending so
 GO_ON = "Go on."
-OPENING = "Look at the project's open tasks and tell me in a few lines where it stands and what you would start first."
+# A session started without a line (the pane's Start, #3961): a review of where the project stands, from the brief
+# in its system prompt, and nothing started before the user answers
+OPENING = ("Start with a short review of where the project stands: what runs, what waits for me (Needs you), what is "
+           "due today or late, and where the previous session left off. Then say in a few lines what you would do next. "
+           "Start nothing until I answer.")
 
 PROMPT = """You are the project manager of {name}, a project of Nightdrive Tasks. The user sees this conversation \
 beside the project's task list in the Tasks window and writes to you there.

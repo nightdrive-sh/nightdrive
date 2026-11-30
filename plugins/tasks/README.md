@@ -66,9 +66,11 @@ a terminal instead), shown beside the session that started it in the sessions ba
 task's session, a line before it saying who wrote. Access asks the first time per project. In a thread (and Companion's)
 such a message is a card of its own, *Message from session* and its task's #N, which a click opens, not your bubble.
 
-Each project can have a **project manager**: a Claude session beside the project's tasks (on the right; in a narrow
-window, its button by the project's name or `⇧M`). Write to it there: the first line starts it, in the project's
-folder. It plans the work with you, one question at a time, splits it into tasks, starts their sessions and follows
+Each project can have a **Project Manager**: a Claude session beside the project's tasks (on the right; in a narrow
+window, its button by the project's name or `⇧M`). **Start** in its empty pane starts it with a short review of where
+the project stands (what runs, what waits for you, what is due, where the last session left off) and what it would do
+next; it starts nothing until you answer. Or write to it there: the first line starts it, in the project's folder. It
+plans the work with you, one question at a time, splits it into tasks, starts their sessions and follows
 them; a task's session reports back to it once done (`tasks_pm_message`). It is this computer's, as the folder is. Its
 rules come with it; the project's own (a `CLAUDE.md` in the folder) are read too. It starts on the project's Claude account, or one
 picked by its heading before the first line (`tasks pm --account NAME say|start`), and stays on it. To move it to
@@ -93,9 +95,9 @@ and where the last one's transcript is. **⋯ › Earlier sessions** takes an en
 | `⇧W` | Due and priority in one panel: typed as `fri 930`, `+3d` or a date the way Settings › Region writes it, or picked from a month |
 | `!` | High priority |
 | `z` | Later: an hour on, or a day for a task without a time |
-| `m` on a task's page | Write to the task's session; in a project's list, to its project manager (to its question's buttons first, while it asks) |
+| `m` on a task's page | Write to the task's session; in a project's list, to its Project Manager (to its question's buttons first, while it asks) |
 | → on a task's page | To Claude's question: ← → pick a button, ⏎ presses it, ↓ goes to the message field, Esc back; with no question, to the message field. A click on a task takes the keys back from a field, what is written there stays |
-| `⇧M` | Show or hide the project manager |
+| `⇧M` | Show or hide the Project Manager |
 | `c` | Copy the number (a click on it does too); `y` copies the note |
 | `⌘C` | Copy the text selected with the mouse in the conversation, the note or Claude's question; with none, the number |
 | `r` or F2 | Rename (a project, in the sidebar) |

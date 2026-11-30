@@ -168,7 +168,7 @@ QtObject {
                                   ["a", "Ask Claude about it: Still relevant?, Next step? … (read only; your own in ⌘,)"],
                                   ["m  i", "Write to the session (Esc: back to the keys)"],
                                   ["→  l {on a page}", "To Claude's question (← → a button, ⏎ picks, ↓ the field, Esc back), else the field"], ["⇧T", "The session in a terminal of its own"],
-                                  ["m  i {in a project}", "Write to its project manager (its question first, when it asks)"], ["⇧M", "Show or hide the project manager"],
+                                  ["m  i {in a project}", "Write to its Project Manager (its question first, when it asks)"], ["⇧M", "Show or hide the Project Manager"],
                                   ["t {on a page}", "Try its change from its worktree (an app's window, a terminal)"]] },
         { title: "Changing", keys: [["n  ⌘N", "New task in this project (on a page: the task's)"], ["⇧N {on a page}", "A task inside it"], ["⇧⏎ {new task}", "Add it and start Do task"],
                                     ["x", "Done, or open again"],

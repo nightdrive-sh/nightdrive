@@ -6,7 +6,7 @@ import "Status.js" as Status
 // A project's own project manager beside its tasks (#3886, lib/pm.py): its Claude session's conversation (Thread),
 // what it is doing, Stop while it works, and ✕ to put it away (⇧M brings it back). What is written goes to it as on
 // a task's page: the first line starts it, with the PM's prompt before it, in the project's folder (none asks for
-// one, as Do task does). Its data is its own (`tasks pm show`), read here, so shell.qml only places it.
+// one, as Do task does); or Start in the empty pane, a session that first reviews where the project stands (#3961). Its data is its own (`tasks pm show`), read here, so shell.qml only places it.
 // With several Claude accounts its own shows on the heading's line (#3939): before it has a session, the one it will
 // start on (the project's default), which a click changes; after, the one it is on, which stays.
 // So its ⋯ has New session (#3940): the one it has ends, kept among its earlier ones (Undo in the toast, or the menu's
@@ -78,6 +78,19 @@ Item {
                     if (/no folder/.test(err)) { outbox.drop(id, sent); app.askFolder(id, name, () => send(text)) }
                     else outbox.set(id, sent, "failed", err)
                 })
+    }
+    // Start in the empty pane (#3961): a session with no line of the user's, whose first turn (pm.py's OPENING) reviews
+    // where the project stands and waits for the user before it starts anything
+    function begin() {
+        const id = listId, name = view.name || ""
+        busy = true
+        const acct = picksAccount && picked ? ["--account", picked] : []
+        cli.run(["pm", "--json"].concat(acct, ["--", "start", id]), (d, err) => {
+            busy = false
+            if (d) { read(); changed(); return }
+            if (/no folder/.test(err)) app.askFolder(id, name, () => begin())
+            else toast.show(err, { danger: true })
+        })
     }
     function permit(allow, chosen, said) {
         const id = listId
@@ -160,19 +173,24 @@ Item {
         id: thread
         anchors.fill: parent
         c: pane.c
-        title: "Project manager"
+        title: "Project Manager"
         lines: outbox.merged(pane.listId, pane.info.thread || [])
         kind: pane.st.kind
         hasSession: !!pane.info.session
         // After New session (#3940): the next line starts one, told where the project stands
-        emptyTitle: hasSession ? "It has said nothing yet." : pane.info.earlier ? "A new session" : "No project manager yet."
+        emptyTitle: hasSession ? "It has said nothing yet." : pane.info.earlier ? "A new session" : "No Project Manager yet."
         emptyText: hasSession ? ""
-            : pane.info.earlier ? "What you write starts it, on the Claude account above. It is told where "
+            : pane.info.earlier ? "Start it, or write to it, on the Claude account above. It is told where "
                                   + (pane.view.name || "the project") + " stands: what runs, what waits for you, what is "
                                   + "due. The earlier sessions are under ⋯."
-            : "Write what you want done in " + (pane.view.name || "this project")
-              + ": it plans it with you, one question at a time, then starts the tasks' sessions and follows them."
-        hint: hasSession ? "Message the project manager…" : "Message it: starts the project manager…"
+            : "Start has it review where " + (pane.view.name || "the project") + " stands and say what it would do "
+              + "next. Or write what you want done: it plans it with you, one question at a time, then starts the "
+              + "tasks' sessions and follows them."
+        hint: hasSession ? "Message the Project Manager…" : "Message it: starts the Project Manager…"
+        // Start (#3961): a session without a line written, which begins with a review of where the project stands
+        startLabel: "Start"
+        starting: pane.busy
+        onStart: pane.begin()
         // A picture pasted for it is kept in Tasks' own folder for the project (lib/paste.py, #3937)
         toast: pane.toast
         pasteWhere: pane.listId ? ["--list", pane.listId] : []
