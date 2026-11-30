@@ -17,6 +17,10 @@ save valid, then check:
   sender finds the bus only through `$XDG_RUNTIME_DIR` (or `signals emit`), never a `/run/user/UID` fallback, and
   sends nothing without it; a new one goes in `.github/ci/bus_isolation_test.py`, which fails until it is listed there.
 
+A Tasks run works in a worktree of its own instead (`plugins/tasks/README.md`), which isn't live until it lands: try it
+with Try on the task's page (an app's second window, a terminal, the sandbox), and run nothing from it that acts on the
+live desktop (`link.sh`, `nightdrive restart`).
+
 Test over IPC (`qs ipc show`, e.g. `qs ipc call launcher openLevel settings`) and take screenshots with `grim`. `launcher rows`
 returns the open level's title, footer and rows as JSON: compare it before and after a change to the launcher.
 The user may be typing on this same desktop, and the launcher and menus take the keyboard: run `~/.local/bin/nightdrive
@@ -49,7 +53,8 @@ command, and ends with `--name ID down`. `nightdrive sandbox list` shows them al
 - `main` is stable: stable-channel users get it with `nightdrive update`. Every change is made in `dev`, a fix to what
   users run too, and reaches `main` only in a release, once tested. Users pick their channel with `nightdrive channel`
   (stable or dev).
-- Check the branch before committing (`git branch --show-current`): it is `dev`. No commits straight to `main` and no
+- Check the branch before committing (`git branch --show-current`): it is `dev`, or `task/N` in a Tasks run's
+  worktree, which lands in `dev` with `tasks_land`. No commits straight to `main` and no
   cherry-picks, so `main` is always an earlier point of `dev` and a release has nothing to conflict with.
 - A release, and pushing, are the user's decisions: don't do either unasked. How a release is made (`nightdrive
   release`, its notes and picture): `RELEASING.md`, read by the session that makes one.
