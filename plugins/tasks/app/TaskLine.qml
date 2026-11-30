@@ -21,13 +21,14 @@ Item {
     property var mover: null          // Reorder: in a project, a row without a due is dragged to another place
     property int row: -1              // its index in the list, for the mover
     property var dragOut: null        // TaskDrag: out of the window, the task as a line of text
+    property string dueText: task.due_label || ""   // the due as the view shows it (Status.dueText, #3923)
     signal opened()
     signal copyNumber()               // its number chip was clicked (NumberChip)
     signal picked()
 
     // Two lines when there is something to say under the title, else one: a list of bare titles stays light
     readonly property bool twoLines: Status.subline(task, st) !== "" || st.kind !== "" || showList || inner.total > 0
-                                     || !!task.due_label
+                                     || dueText !== ""
     implicitHeight: twoLines ? 80 : 58
 
     // The kit's row ground (AppRow), as Files and Mail have it: the picked row's colour and, while the keys move, its
@@ -63,6 +64,7 @@ Item {
         // The title first, the number after it: the title is what a row is read by, and it elides before the
         // number, so the number stays in sight to copy
         Text {
+            id: title
             width: Math.min(implicitWidth, top.width - (chip.visible ? chip.width + top.spacing : 0))
             anchors.verticalCenter: parent.verticalCenter
             text: line.task.title
@@ -92,6 +94,11 @@ Item {
         color: line.c.accent
     }
 
+    // The note's preview ends by the title's end or about 75 letters, whichever is further (Jari, #3923): on a wide
+    // screen a line across the whole row is hard to read. A narrow one has less room than that and is as it was
+    FontMetrics { id: small; font.family: line.c.font; font.pixelSize: 13 }
+    readonly property real sublineEnd: Math.max(title.width + chip.width + top.spacing, 75 * small.averageCharacterWidth)
+
     Row {
         anchors.left: top.left
         anchors.right: parent.right; anchors.rightMargin: 40
@@ -101,7 +108,7 @@ Item {
         Text {
             id: due
             visible: text !== ""
-            text: line.task.due_label || ""
+            text: line.dueText
             font.family: line.c.font; font.pixelSize: 13; font.weight: Font.Medium
             color: line.task.overdue ? line.c.danger : /^Today/.test(line.task.due_label || "") ? line.c.primary : line.c.dim   // today in the theme's colour (#3885)
         }
@@ -136,9 +143,9 @@ Item {
         }
         Text {
             id: rest
-            width: Math.max(0, parent.width - (what.visible ? what.width + parent.spacing : 0)
+            width: Math.max(0, Math.min(line.sublineEnd - x, parent.width - (what.visible ? what.width + parent.spacing : 0)
                                             - (project.visible ? project.width + 2 * parent.spacing + 6 : 0)
-                                            - (due.visible ? due.width + 2 * parent.spacing + 6 : 0))
+                                            - (due.visible ? due.width + 2 * parent.spacing + 6 : 0)))
             text: Status.subline(line.task, line.st)
             elide: Text.ElideRight
             maximumLineCount: 1

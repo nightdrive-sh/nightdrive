@@ -196,3 +196,16 @@ function subline(task, st) {
     const first = (task.note || "").split("\n").map(l => l.replace(/^[#>*\-\s]+|\[[ x]\]\s*/g, "").trim()).find(l => l)
     return first || ""
 }
+
+// The due as a row shows it in a view (#3923): what the view already says isn't said again. In Today, and under a
+// day's heading (Upcoming, a project), the day goes and only its time stays ("19:00"), or nothing for an all-day
+// one; a late one keeps its day, as does one under Later (its day is the news there)
+function dueText(task, kind) {
+    const label = task.due_label || ""
+    if (!label || task.overdue) return label
+    const section = task.section || ""
+    const dayShown = kind === "today"
+        || ((kind === "upcoming" || kind === "list") && section !== "" && section !== "Later" && section !== "Overdue" && section !== "No due")
+    if (!dayShown) return label
+    return /T\d/.test(task.due || "") ? label.split(" ").pop() : ""
+}

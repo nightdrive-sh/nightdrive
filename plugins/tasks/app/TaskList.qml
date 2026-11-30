@@ -169,6 +169,7 @@ Item {
             active: page.active
             showList: page.view.kind !== "list" && !page.searching
             look: page.looks[modelData.list_id] || ({})
+            dueText: Status.dueText(modelData, page.view.kind)
             now: page.now
             mover: page.mover
             dragOut: page.dragOut
