@@ -49,6 +49,24 @@ class Track(unittest.TestCase):
         self.assertEqual(self.ok("done", str(t["number"]))["waiting"], "", "a task done waits for nothing")
         self.assertIn("255", self.refused("edit", "--waiting", "x" * 256, str(t["number"])))
 
+    def test_waiting_by(self):
+        """A waiting set from another task's session names that task (#3904); its own session's, or none, doesn't"""
+        own = self.ok("add", "Run")
+        other = self.ok("add", "Ship it")
+        self.env["NIGHTDRIVE_TASK"] = str(own["number"])
+        t = self.ok("edit", "--waiting", "the commit waits", str(other["number"]))
+        self.assertEqual(t["waiting_by"], own["number"])
+        rows = {r["number"]: r for r in self.ok("list")["tasks"]}
+        self.assertEqual(rows[other["number"]]["waiting_by"], own["number"])
+        self.assertEqual(self.ok("edit", "--waiting", "your yes", str(own["number"]))["waiting_by"], 0, "its own")
+        self.assertEqual(self.ok("edit", "--waiting", "", str(other["number"]))["waiting_by"], 0, "cleared with it")
+        self.ok("edit", "--waiting", "the commit waits", str(other["number"]))
+        self.assertEqual(self.ok("done", str(other["number"]))["waiting_by"], 0, "done waits for nothing")
+        added = self.ok("add", "--waiting", "a test", "Inner")
+        self.assertEqual(added["waiting_by"], own["number"])
+        del self.env["NIGHTDRIVE_TASK"]
+        self.assertEqual(self.ok("edit", "--waiting", "a test", added["id"])["waiting_by"], 0, "no session's task")
+
     def test_waiting_undo(self):
         t = self.ok("add", "Ship it")
         sid = self.ok("edit", "--waiting", "your yes", t["id"])["undo"]

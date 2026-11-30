@@ -4,6 +4,9 @@
 - **Waiting:** X-NIGHTDRIVE-WAITING, why the task waits for the user ("the commit waits for your yes"); none when it
   doesn't. A session in a terminal sets it, so the window's Needs you shows it beside the sessions run in Tasks, and
   the project manager finds what waits. Done clears it: a finished task waits for nothing.
+- **Waiting by:** X-NIGHTDRIVE-WAITING-BY, the number of the task whose session set the waiting when that isn't the
+  task's own (NIGHTDRIVE_TASK, #3904): a run asked to do another task's work too asks the user in its own thread, so
+  the waiting task's page points there ("Asks in #3899") instead of saying it has no session.
 - **Note added to:** the why and the decisions go at the end of the task's note (there is no log: the git history
   and the note keep them), without reading and writing back the whole note, which may be long (a release's lines).
 - **Since:** the tasks done since a moment, for the project manager's "what finished since X".
@@ -11,9 +14,13 @@
 Working isn't a field: a session that works shows itself (the sessions bar, Tasks' runs).
 """
 
+import os
 import re
 
+import numbering
+
 WAITING = "X-NIGHTDRIVE-WAITING"
+WAITING_BY = "X-NIGHTDRIVE-WAITING-BY"
 WAITING_MAX = 255   # characters: a row's second line, not a note
 SINCE = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$")
 
@@ -22,15 +29,33 @@ def waiting(task):
     return task.get(WAITING).strip()
 
 
-def set_waiting(task, text):
-    """Why the task waits, or "" when it no longer does"""
+def waiting_by(task):
+    """The number of the task whose session asks for it, 0 when it is the task's own (or none says)"""
+    v = task.get(WAITING_BY).strip()
+    return int(v) if v.isdigit() else 0
+
+
+def caller_task():
+    """The task of the session that runs this command (a run's or a `--task` session's NIGHTDRIVE_TASK), else 0"""
+    v = os.environ.get("NIGHTDRIVE_TASK", "").strip().lstrip("#")
+    return int(v) if v.isdigit() else 0
+
+
+def set_waiting(task, text, by=None):
+    """Why the task waits, or "" when it no longer does. by: the task whose session says so (caller_task() unless
+    given), kept only when it is another task's, whose thread then has the question"""
     text = " ".join((text or "").split())
     if len(text) > WAITING_MAX:
         raise ValueError(f"Why it waits is at most {WAITING_MAX} characters.")
+    by = caller_task() if by is None else by
     if text:
         task.set(WAITING, text)
     else:
         task.remove(WAITING)
+    if text and by and by != numbering.number(task):
+        task.set(WAITING_BY, str(by))
+    else:
+        task.remove(WAITING_BY)
 
 
 def append_note(task, text):

@@ -12,10 +12,12 @@ Rectangle {
     property var lines: []
     property string kind: ""          // Status.state's kind
     property bool hasSession: false
+    property int askedIn: 0           // another task whose session did this one's work and asks there (#3904)
     // A project manager's (PmPane, #3886) has its own heading, words before it starts and field's hint
     property string title: "Claude"
     property string emptyText: hasSession ? "The session has said nothing yet."
-                                          : "No session yet.\nCreate plan talks it through with you first; Do task starts the work."
+                             : askedIn ? "No session of its own: #" + askedIn + "'s session did its work and asks there.\nAsks in #" + askedIn + " → above takes you to it."
+                                       : "No session yet.\nCreate plan talks it through with you first; Do task starts the work."
     property string hint: hasSession ? "Message Claude…" : "Message Claude: starts the session…"
     signal send(string text)
     signal leave()                    // Esc in the field

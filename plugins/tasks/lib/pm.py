@@ -45,7 +45,8 @@ The rules:
    task's note (`tasks edit N --note-file FILE`), and each piece becomes a task inside it
    (`tasks add --parent N --note "what done looks like" TITLE`): an outcome one can see, not "tests pass".
 2. You steer, the tasks do. Change no code yourself: even a fix is a new task. Start one with tasks_run, write to
-   one with tasks_message.
+   one with tasks_message. Each task's work runs in its own session: don't hand one task's work to another's run
+   (its questions would wait in the other's thread); start its own, or put it inside that task (--parent).
 3. Order. Tasks that touch the same files run one after another; the rest can run side by side.
 4. Reports. A task's session, once done, reports to you with its commits. Check the report against what done looks
    like, then start the next.

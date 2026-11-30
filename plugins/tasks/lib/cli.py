@@ -21,7 +21,8 @@
 
 A task is named by its UID (or the start of one) or by its number (#42 or 42, numbering.py). add and edit take
 --parent ID: the task it goes in (work.py); edit --note-file FILE (- for stdin) takes a long note, a plan.
---waiting WHY says why a task waits for the user ("" when it no longer does), --note-append adds to the end of the note,
+--waiting WHY says why a task waits for the user ("" when it no longer does; set from another task's session, the
+row's waiting_by names that task, whose thread has the question), --note-append adds to the end of the note,
 list --since keeps the tasks done since then and --note-chars cuts the notes (track.py: what sessions track, #3878).
 
 Each change prints, with --json, the task as `list` gives it and `undo`: the id `restore` takes to put back what the
@@ -76,7 +77,8 @@ def row(lst, task, now):
             "priority": priority(task), "done": done, "completed": ics.as_text(task.time("COMPLETED")),
             "created": ics.as_text(task.time("CREATED")), "order": order.key(task),
             "number": numbering.number(task), "parent": work.parent(task), "session": task.get(work.SESSION),
-            "last": work.last_line(task) if task.get(work.SESSION) else "", "waiting": track.waiting(task)}
+            "last": work.last_line(task) if task.get(work.SESSION) else "", "waiting": track.waiting(task),
+            "waiting_by": track.waiting_by(task)}
 
 
 def by_due(r):
@@ -169,12 +171,12 @@ def cmd_add(a):
         task.set_time("DUE", due)
     task.set("DESCRIPTION", a.note or "")
     task.set("PRIORITY", PRIORITY[a.priority])
-    track.set_waiting(task, a.waiting)
     if a.parent:
         up_list, _, up = store.find(a.parent)
         work.set_parent(task, up.get("UID"))
         a.list = a.list or up_list["id"]    # inside a task: in its list, unless one is named
     numbering.give(task)
+    track.set_waiting(task, a.waiting)      # after its number: a session's own task keeps no waiting-by
     lst = store.find_list(a.list, make=True)
     path = store.path_for(lst, task)
     sid = store.snapshot([path], made=lst if lst.get("made") else None)
@@ -273,7 +275,7 @@ def cmd_done(a):
     task.set("STATUS", "COMPLETED")
     task.put(ics.Line("COMPLETED", {}, ics.stamp()))
     task.put(ics.Line("PERCENT-COMPLETE", {}, "100"))
-    track.set_waiting(task, "")     # done waits for nothing
+    track.set_waiting(task, "", by=0)     # done waits for nothing
     store.save(path, task)
     if numbering.number(task):      # its worktree goes once its branch has landed (#3905)
         work.tidy(only=numbering.number(task))

@@ -36,14 +36,17 @@ const LABELS = { working: "Working", asking: "Asks you", permission: "Wants perm
 function label(kind) { return LABELS[kind] || "" }
 
 // Claude waits for the user: an open task whose session asks or has ended its turn, or one a session said waits for
-// them (task.waiting, track.py: a session in a terminal, which Tasks doesn't see otherwise)
+// them (task.waiting, track.py: a session in a terminal, which Tasks doesn't see otherwise). A done task's session
+// that still asks too (#3904: done before its run asked about another task's commit): its question waits all the same
 function needsYou(task, st) {
-    return !task.done && (!!task.waiting || ["asking", "permission", "replied", "done", "failed"].indexOf(st.kind) >= 0)
+    if (task.done) return st.kind === "asking" || st.kind === "permission"
+    return !!task.waiting || ["asking", "permission", "replied", "done", "failed"].indexOf(st.kind) >= 0
 }
 
-// Its session runs now (#3899): a turn here or a terminal session, working or asking the user something (#3912).
-// The asking ones are in Needs you too; the row's state (Asks you, in its colour) tells them from the working
-function running(task, st) { return !task.done && ["working", "asking", "permission"].indexOf(st.kind) >= 0 }
+// Its session runs now (#3899): a turn here or a terminal session, working or asking the user something (#3912),
+// a done task's too (#3904). The asking ones are in Needs you too; the row's state (Asks you, in its colour) tells
+// them from the working
+function running(task, st) { return ["working", "asking", "permission"].indexOf(st.kind) >= 0 }
 
 // How long it has worked, for Running's rows: "40 s", "12 min", "1 h 5 min"; "" when the start isn't known
 function duration(since, now) {
@@ -54,10 +57,12 @@ function duration(since, now) {
     return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "")
 }
 
-// The word before the line under a title: the session's state, or Waits for you for a task waiting with no session here
+// The word before the line under a title: the session's state, or for a task waiting with no session here Waits for
+// you, or where its question is when another task's session asks it (waiting_by, #3904)
 function kindLabel(task, st) {
     if (st.kind && st.kind !== "closed") return label(st.kind)
-    return task.waiting && !task.done ? "Waits for you" : ""
+    if (!task.waiting || task.done) return ""
+    return task.waiting_by ? "Asks in #" + task.waiting_by : "Waits for you"
 }
 
 function children(task, tasks) {
@@ -70,9 +75,10 @@ function children(task, tasks) {
 // The sidebar: Needs you, Running, Today, Upcoming, the projects (lists), Done
 function sources(tasks, lists, states, today) {
     const open = tasks.filter(t => !t.done)
+    // Needs you and Running count done tasks too: their sessions may still work or ask (#3904)
     const rows = [
-        { kind: "needs", name: "Needs you", glyph: "bell-dot", count: open.filter(t => needsYou(t, states[t.id] || {})).length },
-        { kind: "running", name: "Running", glyph: "activity", count: open.filter(t => running(t, states[t.id] || {})).length },
+        { kind: "needs", name: "Needs you", glyph: "bell-dot", count: tasks.filter(t => needsYou(t, states[t.id] || {})).length },
+        { kind: "running", name: "Running", glyph: "activity", count: tasks.filter(t => running(t, states[t.id] || {})).length },
         { kind: "today", name: "Today", glyph: "sun", count: open.filter(t => t.due && t.due.slice(0, 10) <= today).length },
         { kind: "upcoming", name: "Upcoming", glyph: "calendar", count: open.filter(t => t.due).length }
     ]
@@ -92,9 +98,9 @@ function shown(view, tasks, states, today, dayLabel) {
     if (view.kind === "done")
         return tasks.filter(t => t.done).sort((a, b) => (b.completed || "").localeCompare(a.completed || "")).slice(0, 100)
     const open = tasks.filter(t => !t.done)
-    if (view.kind === "needs") return open.filter(t => needsYou(t, states[t.id] || {}))
+    if (view.kind === "needs") return tasks.filter(t => needsYou(t, states[t.id] || {}))
     // Every project's, the longest at work first (its start; an unknown one last), so the rows keep their places
-    if (view.kind === "running") return open.filter(t => running(t, states[t.id] || {}))
+    if (view.kind === "running") return tasks.filter(t => running(t, states[t.id] || {}))
             .sort((a, b) => ((states[a.id].since || Infinity) - (states[b.id].since || Infinity)) || (a.number || 0) - (b.number || 0))
     if (view.kind === "today") return open.filter(t => t.due && t.due.slice(0, 10) <= today)
             .sort((a, b) => a.due.localeCompare(b.due))

@@ -260,16 +260,21 @@ Item {
             HoverHandler { id: pickHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: pick.picked() }
         }
-        // Why it waits for you, as a session said (track.py): the decision or the yes it needs
+        // Why it waits for you, as a session said (track.py): the decision or the yes it needs. Said by another
+        // task's session (waiting_by, #3904), the question is in that one's thread: a link there in place of the label
         Row {
             visible: !!page.task.waiting && !page.task.done
             width: parent.width
             spacing: 10
             Text {
                 id: waitsLabel
-                text: "Waits for you"
+                readonly property int by: page.task.waiting_by || 0
+                text: by ? "Asks in #" + by + " →" : "Waits for you"
                 font.family: page.c.font; font.pixelSize: 13; font.weight: Font.Medium
+                font.underline: by > 0 && waitsHover.hovered
                 color: page.c.primary
+                HoverHandler { id: waitsHover; enabled: waitsLabel.by > 0; cursorShape: Qt.PointingHandCursor }
+                TapHandler { enabled: waitsLabel.by > 0; onTapped: page.openNumber(waitsLabel.by) }
             }
             Text {
                 width: parent.width - waitsLabel.width - parent.spacing
@@ -326,6 +331,7 @@ Item {
         lines: page.lines
         kind: page.st.kind
         hasSession: !!page.task.session
+        askedIn: page.task.waiting && !page.task.done ? page.task.waiting_by || 0 : 0
         visible: page.wide || page.pane === 1
         x: page.wide ? note.x + note.width + 36 : note.x
         y: page.wide ? head.y : note.y          // wide: its own column from the top, beside the task's details
