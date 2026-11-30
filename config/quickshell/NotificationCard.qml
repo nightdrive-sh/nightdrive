@@ -199,8 +199,9 @@ Rectangle {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 text: card.hovered ? Icons.g("x") : Notifs.ago(card.row.time)
                 color: closeArea.containsMouse ? Theme.accent : Theme.dim
+                // The time 12 (#3977): at 10 it read too small beside the 13 px text
                 font { family: card.hovered ? Icons.family : Theme.font
-                       pixelSize: card.hovered ? 14 : 10 }
+                       pixelSize: card.hovered ? 14 : Theme.size.small }
                 MouseArea {
                     id: closeArea
                     anchors { fill: parent; margins: -8 }
