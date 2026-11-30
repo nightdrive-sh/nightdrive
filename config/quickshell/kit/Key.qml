@@ -11,6 +11,9 @@ Rectangle {
     property bool dim: false
     property int size: 22
     property color ink: dim ? Theme.dim : Theme.text     // the key's colour: an app's key sheet gives its accent
+    // its ground: the text colour's tint lightens any background the same way; a cap on a filled button (AppButton's
+    // strong) takes the button's text colour instead, as a lighter tint vanishes on the theme colour (#4039)
+    property color ground: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, dim ? 0.08 : 0.13)
 
     readonly property var glyphs: ({ Enter: "corner-down-left", Ctrl: "chevron-up", Shift: "arrow-big-up", Alt: "option",
                                      Cmd: "command", Up: "arrow-up", Down: "arrow-down", Left: "arrow-left", Right: "arrow-right",
@@ -26,7 +29,7 @@ Rectangle {
     // A glyph or a single character is a square cap (a glyph is wider than a letter, and would stretch it); a name
     // (HYPER, esc, F12) is as wide as it needs. The tint of the text colour lightens any background the same way.
     width: glyph !== "" || name.length === 1 ? size : Math.max(size, label.implicitWidth + 12); height: size; radius: 5
-    color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, dim ? 0.08 : 0.13)
+    color: ground
 
     Text {
         id: label

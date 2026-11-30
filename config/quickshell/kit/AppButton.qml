@@ -13,6 +13,8 @@ import qs
 // (tipAlign "left" for one at its left: it starts at its left edge, so a clipping page doesn't cut it). Under the pointer
 // it rises over its neighbours, which would otherwise draw over its tip. Without a label (a narrow window) it is the
 // glyph alone, and the tip says the rest.
+// cap shows its key in the pill as the kit's KeyCap, before the label, as an empty view's "[n] New task" (AppKeyAction):
+// for a button that is the view's one way on, where the key is worth seeing without the pointer (Tasks' PM Start, #4039).
 Rectangle {
     id: root
     required property QtObject c
@@ -29,6 +31,7 @@ Rectangle {
     property real glyphRotation: 0
     property string tip: ""
     property string keys: ""
+    property string cap: ""                // a key shown as a cap in the pill ("s"); "": none
     property string tipAlign: "right"      // the tip's edge that lines up with the button's: "right" or "left"
     readonly property alias hovered: hover.hovered
     signal clicked()
@@ -64,6 +67,15 @@ Rectangle {
                 running: root.busy; from: 0; to: 360; duration: 1100; loops: Animation.Infinite
                 onRunningChanged: if (!running) glyphText.rotation = 0
             }
+        }
+        // In the label's colour, so it reads on strong's fill as on plain's ground; smaller than a hint's, to fit the pill
+        KeyCap {
+            visible: root.cap !== ""
+            anchors.verticalCenter: parent.verticalCenter
+            c: root.c; keys: root.cap
+            tint: root.strong ? root.c.solid : root.c.text
+            ground: root.strong ? Qt.rgba(root.c.solid.r, root.c.solid.g, root.c.solid.b, 0.16) : undefined
+            capSize: root.large ? 22 : 18
         }
         Text {
             visible: root.label !== ""

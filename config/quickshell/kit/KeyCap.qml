@@ -11,6 +11,7 @@ Row {
     property string keys: ""
     property color tint: Theme.dim      // the keys' colour: a hint's dim, as the launcher's secondary caps; the key sheet's accent
     property int capSize: 22            // each cap's height (Key.size): a smaller hint (AppMenu's) takes less
+    property var ground: undefined      // the caps' ground (Key.ground); undefined: Key's own tint
     property bool or: false             // "/" between the alternatives (the key sheet), as the launcher's Keybindings show them
     readonly property string symbols: "⌘⇧⌥⌃⏎⌫↑↓←→"
     // "⌘⇧C" → [{ key: "⌘" }, { key: "⇧" }, { key: "C" }]; "Ctrl+B" → [Ctrl, B]; "⇧-click" → [⇧, text "click"]
@@ -67,7 +68,8 @@ Row {
                     anchors.verticalCenter: parent.verticalCenter
                     width: modelData.key ? cap.width : word.implicitWidth
                     height: modelData.key ? cap.height : word.implicitHeight
-                    Key { id: cap; visible: !!part.modelData.key; key: part.modelData.key || ""; ink: root.tint; size: root.capSize }
+                    Key { id: cap; visible: !!part.modelData.key; key: part.modelData.key || ""; ink: root.tint; size: root.capSize
+                          ground: root.ground !== undefined ? root.ground : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.13) }
                     Text {
                         id: word
                         visible: !part.modelData.key

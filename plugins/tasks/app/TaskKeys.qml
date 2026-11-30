@@ -119,10 +119,10 @@ QtObject {
         else if (t === "n") a.jumper.newTask("")
         else if (t === "a") { if (!task && a.shown.length) a.moveTo(a.current); a.askAbout(a.picked()) }
         else if (t === "p") { if (task) { a.open(task); a.work.start("plan") } }
-        // A project's manager (PmPane, #3886): m i write to it, ⇧M shows or hides it
+        // A project's manager (PmPane, #3886): m i write to it, s starts it (#4039), ⇧M shows or hides it
         else if (t === "m" || t === "i") a.focusPm()
+        else if (t === "s") a.startPm()
         else if (t === "M") { if (a.view.kind === "list") a.togglePm() }
-        else if (t === "s") a.startPm()                // Start, while it has no session (#4039)
         else if (t === "x") a.edits.toggleDone(task)
         else if (t === "f") a.pickKindFilter()        // only bugs, features or ideas (#3898)
         else if (pick(k)) {}
@@ -176,8 +176,8 @@ QtObject {
                                   ["a", "Ask: Create plan, or a question (Still relevant?, Next step? …); Edit… at its foot"],
                                   ["m  i", "Write to the session (Esc: back to the keys)"],
                                   ["→  l {on a page}", "To Claude's question (← → a button, ⏎ picks, ↓ the field, Esc back), else the field"], ["⇧T", "The session in a terminal of its own"],
-                                  ["m  i {in a project}", "Write to its Project Manager (its question first, when it asks)"], ["⇧M", "Show or hide the Project Manager"],
-                                  ["s {in a project}", "Start its Project Manager, while it has none"],
+                                  ["m  i {in a project}", "Write to its Project Manager (its question first, when it asks)"], ["s {in a project}", "Start its Project Manager: it reviews where the project stands"],
+                                  ["⇧M", "Show or hide the Project Manager"],
                                   ["t {on a page}", "Try its change from its worktree (an app's window, a terminal)"]] },
         { title: "Changing", keys: [["n  ⌘N", "New task in this project (on a page: the task's)"], ["⇧N {on a page}", "A task inside it"], ["⇧⏎ {new task}", "Add it and start Do task"],
                                     ["x", "Done, or open again"],

@@ -84,8 +84,6 @@ Item {
     }
     // Start in the empty pane (#3961): a session with no line of the user's, whose first turn (pm.py's OPENING) reviews
     // where the project stands and waits for the user before it starts anything
-    // s in the project's list (#4039): Start, while it has no session
-    function startKey() { if (!info.session && !busy) begin() }
     function begin() {
         const id = listId, name = view.name || ""
         busy = true
@@ -96,6 +94,12 @@ Item {
             if (/no folder/.test(err)) app.askFolder(id, name, () => begin())
             else toast.show(err, { danger: true })
         })
+    }
+    // s in the project's list (#4039): Start while the pane is empty, as its button; with a session, where to write
+    function startKey() {
+        if (busy || pane.info.session === undefined) return     // still reading what it has
+        if (pane.info.session) toast.show((view.name || "The project") + "'s Project Manager has a session: m writes to it")
+        else begin()
     }
     function permit(allow, chosen, said) {
         const id = listId
@@ -184,14 +188,15 @@ Item {
         hasSession: !!pane.info.session
         // After New session (#3940): the next line starts one, told where the project stands
         emptyTitle: hasSession ? "It has said nothing yet." : pane.info.earlier ? "A new session" : "No Project Manager yet."
-        // Short (#4039): the README tells the rest
+        // A line or two (#4039): what Start does; writing instead is the field's hint below
         emptyText: hasSession ? ""
-            : pane.info.earlier ? "Start it, or write to it. The earlier sessions are under ⋯."
-            : "It plans the work with you and runs the tasks' sessions."
+            : pane.info.earlier ? "Start it, or write to it: it is told where " + (pane.view.name || "the project")
+                                  + " stands. The earlier sessions are under ⋯."
+            : "It reviews where " + (pane.view.name || "the project") + " stands, then starts the tasks' sessions and follows them."
         hint: hasSession ? "Message the Project Manager…" : "Message it: starts the Project Manager…"
         // Start (#3961): a session without a line written, which begins with a review of where the project stands
         startLabel: "Start"
-        startKey: "s"
+        startKey: "s"                     // TaskKeys: s in the project's list (#4039)
         starting: pane.busy
         onStart: pane.begin()
         // A picture pasted for it is kept in Tasks' own folder for the project (lib/paste.py, #3937)
