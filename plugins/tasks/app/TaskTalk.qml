@@ -1,0 +1,57 @@
+import QtQuick
+
+// What is written to the open task's session from its page (Thread's field) and the answers on its question card,
+// each shown in the thread at once by the outbox (#3926): faint until the session has it, Queued while a turn runs,
+// red with Retry when it didn't go. shell.qml reads the thread and the runs again when told (sent, answered).
+Item {
+    id: talk
+    required property var app             // shell.qml's window: openTask, openId, states, lines
+    required property var cli
+    required property var toast
+    readonly property alias outbox: box
+    signal sent()                         // a message went: the thread, the tasks and the runs change
+    signal answered()                     // Allow, Deny or answers went: the runs change
+
+    Outbox { id: box }
+
+    function send(text) {
+        const t = app.openTask, st = app.states[t.id] || {}
+        // While Claude's question waits, what is written answers it (as an option written in), rather than waiting
+        // in a queue behind the question it can't get past (Jari, #3885); the card has no Skip since
+        const ask = st.ask
+        if (ask && ask.tool === "AskUserQuestion") {
+            permit(true, ((ask.input || {}).questions || []).map(() => text))
+            return
+        }
+        const id = box.add(t.id, text, app.lines)
+        cli.run(["say", "--json"].concat(st.address ? ["--address", st.address] : []).concat(["--", t.id, text]),
+                (d, err) => {
+                    if (!d) { box.set(t.id, id, "failed", err); return }
+                    box.set(t.id, id, d.queued ? "queued" : "sent")
+                    talk.sent()
+                })
+    }
+    // chosen: the answers to a question Claude asks (AskUserQuestion), one per question, which allow it
+    function permit(allow, chosen) {
+        const t = app.openTask
+        if (!t) return
+        const answers = []                  // no flatMap in Quickshell's JavaScript
+        for (const a of chosen || []) answers.push("--answer", a)
+        const id = answers.length ? box.answer(t.id, app.lines, (app.states[t.id] || {}).ask, chosen) : 0
+        cli.run(["permit", "--json"].concat(answers, [t.id, allow ? "allow" : "deny"]), (d, err) => {
+            if (!d) {
+                if (id) box.set(t.id, id, "failed", err)
+                else toast.show(err, { danger: true })
+                return
+            }
+            if (id) box.set(t.id, id, "sent")
+            else toast.show((allow ? "Allowed: " : "Denied: ") + d.tool)
+            talk.answered()
+        })
+    }
+    function retry(line) {
+        const again = box.again(app.openId, line)
+        if (again.chosen) permit(true, again.chosen)
+        else send(again.text)
+    }
+}

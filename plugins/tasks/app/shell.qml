@@ -155,7 +155,7 @@ ShellRoot {
             if (!t || !t.session) return
             // Only something new replaces it: a new model would put a conversation scrolled back at its end again
             cli.run(["thread", "--json", t.id], d => {
-                if (d) outbox.seen(t.id, d.thread)
+                if (d) talk.outbox.seen(t.id, d.thread)
                 if (d && openTask && openTask.id === t.id && JSON.stringify(d.thread) !== JSON.stringify(lines)) lines = d.thread
             })
         }
@@ -312,25 +312,6 @@ ShellRoot {
                                                  section: s.kind === "list" ? "Projects" : "Views", list: s.kind === "list" }))
             jumpMenu.open(null, rows.filter(r => r.list).concat(rows.filter(r => !r.list)))
         }
-        // chosen: the answers to a question Claude asks (AskUserQuestion), one per question, which allow it
-        function permit(allow, chosen) {
-            const t = openTask
-            if (!t) return
-            const answers = []                  // no flatMap in Quickshell's JavaScript
-            for (const a of chosen || []) answers.push("--answer", a)
-            // The answers show in the thread at once, as said, until the conversation has them (#3926)
-            const sent = answers.length ? outbox.answer(t.id, lines, (states[t.id] || {}).ask, chosen) : 0
-            cli.run(["permit", "--json"].concat(answers, [t.id, allow ? "allow" : "deny"]), (d, err) => {
-                if (!d) {
-                    if (sent) outbox.set(t.id, sent, "failed", err)
-                    else toast.show(err, { danger: true })
-                    return
-                }
-                if (sent) outbox.set(t.id, sent, "sent")
-                else toast.show((allow ? "Allowed: " : "Denied: ") + d.tool)
-                readRuns.running = true
-            })
-        }
         function keysBack() { keyRoot.forceActiveFocus() }
         // A project's menu: the ⋯ by its name, or a right click on it in the sidebar
         function projectMenu(anchor, list) {
@@ -367,29 +348,12 @@ ShellRoot {
         }
         property var menuList: null
         TaskKeys { id: taskKeys; app: win; toast: toast }
-        Outbox { id: outbox }
-        function send(text) {
-            const t = openTask, st = states[t.id] || {}
-            // While Claude's question waits, what is written answers it (as an option written in), rather than waiting
-            // in a queue behind the question it can't get past (Jari, #3885); the card has no Skip since
-            const ask = st.ask
-            if (ask && ask.tool === "AskUserQuestion") {
-                permit(true, ((ask.input || {}).questions || []).map(() => text))
-                return
-            }
-            // In the thread at once, faint until the session has it, Queued while a turn runs, red if it didn't go (#3926)
-            const sent = outbox.add(t.id, text, lines)
-            cli.run(["say", "--json"].concat(st.address ? ["--address", st.address] : []).concat(["--", t.id, text]),
-                    (d, err) => {
-                        if (!d) { outbox.set(t.id, sent, "failed", err); return }
-                        outbox.set(t.id, sent, d.queued ? "queued" : "sent")
-                        readThread(); load(); readRuns.running = true
-                    })
-        }
-        function retry(line) {
-            const again = outbox.again(openId, line)
-            if (again.chosen) permit(true, again.chosen)
-            else send(again.text)
+        // What is written on the open task's page and the question card's answers, shown in its thread at once (#3926)
+        TaskTalk {
+            id: talk
+            app: win; cli: cli; toast: toast
+            onSent: { win.readThread(); win.load(); readRuns.running = true }
+            onAnswered: readRuns.running = true
         }
 
         Component.onCompleted: { load(); readFolder(); readSessions.running = true }
@@ -521,7 +485,7 @@ ShellRoot {
                 st: win.openTask ? win.states[win.openTask.id] : ({ kind: "", last: "", address: "" })
                 inner: win.openTask ? Status.children(win.openTask, win.tasks).tasks : []
                 states: win.states
-                lines: outbox.merged(win.openId, win.lines)
+                lines: talk.outbox.merged(win.openId, win.lines)
                 backTo: win.view.name || ""
                 look: win.openTask ? win.looks[win.openTask.list_id] || ({}) : ({})
                 starting: win.starting
@@ -533,16 +497,16 @@ ShellRoot {
                 trial: win.trial
                 onTryIt: win.tryIt()
                 onAsk: win.askAbout(win.openTask)
-                onPermit: (allow, chosen) => win.permit(allow, chosen)
+                onPermit: (allow, chosen) => talk.permit(allow, chosen)
                 // Done goes back to the list, the task finished with (Jari, #3885); Open again stays on the page
                 onToggleDone: { const t = win.openTask; taskEdits.toggleDone(t); if (t && !t.done) win.openId = "" }
                 onToggleBox: k => taskEdits.toggleBox(win.openTask, k)
                 onOpenNumber: n => win.openNumber(n)
                 onOpenTask: t => win.open(t)
                 onAddInside: taskEdits.add(win.openTask.id, "", "")
-                onSend: text => win.send(text)
-                onRetry: line => win.retry(line)
-                onDiscard: line => outbox.discard(win.openId, line)
+                onSend: text => talk.send(text)
+                onRetry: line => talk.retry(line)
+                onDiscard: line => talk.outbox.discard(win.openId, line)
                 onLeaveField: win.keysBack()
                 onEditDue: win.editDue(win.openTask)
                 onPickDue: anchor => dueMenu.open(anchor, win.openTask)
