@@ -237,7 +237,7 @@ Item {
             visible: text !== ""
             leftPadding: 2; rightPadding: 6
             text: pane.busy ? "Starting…" : Status.labelWith(pane.st, pane.st.kind === "closed" ? "" : pane.st.kind)
-            font.family: pane.c.font; font.pixelSize: 13; font.weight: Font.Medium
+            font.family: pane.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
             color: pane.busy ? pane.c.dim : pane.st.kind === "asking" ? pane.c.danger
                  : pane.st.kind === "permission" ? pane.c.warning : pane.c.primary
         }

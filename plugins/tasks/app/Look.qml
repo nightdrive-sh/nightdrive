@@ -7,6 +7,6 @@ import qs.kit
 // links, as a #3174 is a task's number). compact is bound by the window (shell.qml).
 AppLook {
     readonly property color code: Qt.lighter(solid, 1.5)
-    readonly property var headings: [0, 19, 16, 15, 14, 14, 14]
+    readonly property var headings: [0, Theme.px(19), Theme.size.large, Theme.size.lead, Theme.size.text, Theme.size.text, Theme.size.text]
     readonly property bool tags: false
 }

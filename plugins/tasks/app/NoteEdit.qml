@@ -84,7 +84,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             elide: Text.ElideRight
             text: ed.warned ? "Esc again throws the changes away." : "Markdown: # heading, - list, - [ ] checkbox, **bold**, `code`"
-            font.family: ed.c.font; font.pixelSize: 12
+            font.family: ed.c.font; font.pixelSize: Theme.size.small
             color: ed.warned ? ed.c.danger : ed.c.faint
         }
         Row {

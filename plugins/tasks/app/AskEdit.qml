@@ -106,13 +106,13 @@ AppPanel {
 
     Row {
         width: parent.width
-        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Ask menu"; color: root.c.title; font.family: root.c.font; font.pixelSize: 15; font.weight: Font.Medium }
+        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Ask menu"; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
         KeyCap { id: escHint; anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "esc" }
     }
     Text {
         width: parent.width; wrapMode: Text.Wrap
         text: "The rows of Ask on a task (a), in this order. A question only reads; Plan starts as Create plan does, Work as Do task. Claude's tasks_ask asks the questions by their keys."
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
     }
 
     Column {
@@ -142,13 +142,13 @@ AppPanel {
                     spacing: 3
                     Text {
                         width: parent.width; elide: Text.ElideRight
-                        text: row.modelData.title; color: root.c.text; font.family: root.c.font; font.pixelSize: 14
+                        text: row.modelData.title; color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text
                     }
                     // A plan's or work's empty prompt is Tasks' own
                     Text {
                         width: parent.width; elide: Text.ElideRight
                         text: row.modelData.prompt || (row.mode === "plan" ? "Tasks' own Create plan prompt" : "Tasks' own Do task prompt")
-                        color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+                        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
                         font.italic: !row.modelData.prompt
                     }
                 }
@@ -159,7 +159,7 @@ AppPanel {
                     anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
                     text: root.modeWord(row.mode)
                     color: row.mode === "ask" ? root.c.faint : root.c.primary
-                    font.family: root.c.font; font.pixelSize: 12
+                    font.family: root.c.font; font.pixelSize: Theme.size.small
                 }
                 // The keys' actions for the pointer, on the row it is on
                 Row {

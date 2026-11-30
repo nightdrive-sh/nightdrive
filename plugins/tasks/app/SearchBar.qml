@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // The search (/, ⌘F, `tasks search`) in the heading's place (#3874): the kit's field over every project, how many it
@@ -31,7 +32,7 @@ Item {
         anchors.right: found.visible ? found.left : close.left; anchors.rightMargin: 12
         anchors.verticalCenter: parent.verticalCenter
         c: bar.c
-        pixelSize: 15
+        pixelSize: Theme.size.lead
         placeholder: "Search every project: words in a title or note, or #42"
         onEdited: bar.edited(text)
         onReturnPressed: bar.toList()
@@ -44,7 +45,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         visible: bar.query.trim() !== ""
         text: bar.count + " found"
-        font.family: bar.c.font; font.pixelSize: 12
+        font.family: bar.c.font; font.pixelSize: Theme.size.small
         color: bar.c.faint
     }
     AppIconButton {

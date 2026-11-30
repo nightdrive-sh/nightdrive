@@ -77,8 +77,8 @@ Item {
             text: line.task.title
             elide: Text.ElideRight
             font.family: line.c.font
-            font.pixelSize: 15
-            font.weight: Font.Medium
+            font.pixelSize: Theme.size.lead
+            font.weight: Theme.weight.medium
             font.strikeout: line.task.done && line.strike
             color: line.task.done ? line.c.dim : line.c.title
         }
@@ -109,7 +109,7 @@ Item {
 
     // The note's preview ends by the title's end or about 75 letters, whichever is further (Jari, #3923): on a wide
     // screen a line across the whole row is hard to read. A narrow one has less room than that and is as it was
-    FontMetrics { id: small; font.family: line.c.font; font.pixelSize: 13 }
+    FontMetrics { id: small; font.family: line.c.font; font.pixelSize: Theme.size.body }
     readonly property real sublineEnd: Math.max(title.width + chip.width + top.spacing, 75 * small.averageCharacterWidth)
 
     Row {
@@ -122,13 +122,13 @@ Item {
             id: due
             visible: text !== ""
             text: line.dueText
-            font.family: line.c.font; font.pixelSize: 13; font.weight: Font.Medium
+            font.family: line.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
             color: line.task.overdue ? line.c.danger : /^Today/.test(line.task.due_label || "") ? line.c.primary : line.c.dim   // today in the theme's colour (#3885)
         }
         Text {
             visible: due.visible && (what.visible || rest.text !== "")
             text: "·"
-            font.family: line.c.font; font.pixelSize: 13
+            font.family: line.c.font; font.pixelSize: Theme.size.body
             color: line.c.faint
         }
         ProjectTag {
@@ -141,7 +141,7 @@ Item {
         Text {
             visible: project.visible && (what.visible || rest.text !== "")
             text: "·"
-            font.family: line.c.font; font.pixelSize: 13
+            font.family: line.c.font; font.pixelSize: Theme.size.body
             color: line.c.faint
         }
         Text {
@@ -150,7 +150,7 @@ Item {
             text: [Status.kindLabel(line.task, line.st),
                    line.st.kind === "working" ? Status.duration(line.st.since, line.now) : "",
                    line.inner.total ? line.inner.done + "/" + line.inner.total : ""].filter(x => x).join("  ·  ")
-            font.family: line.c.font; font.pixelSize: 13; font.weight: Font.Medium
+            font.family: line.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
             color: line.st.kind === "asking" ? line.c.danger : line.st.kind === "permission" ? line.c.warning
                  : Status.kindLabel(line.task, line.st) ? line.c.primary : line.c.dim
         }
@@ -162,7 +162,7 @@ Item {
             text: Status.subline(line.task, line.st)
             elide: Text.ElideRight
             maximumLineCount: 1
-            font.family: line.c.font; font.pixelSize: 13
+            font.family: line.c.font; font.pixelSize: Theme.size.body
             color: line.c.dim
         }
     }

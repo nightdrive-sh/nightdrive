@@ -47,7 +47,7 @@ PanelWindow {
         anchors.bottom: parent.bottom; anchors.bottomMargin: 24
         text: !root.files.length ? "" : root.files[root.index].name
               + (root.files.length > 1 ? "    " + (root.index + 1) + " / " + root.files.length + "    ← →" : "") + "    Esc"
-        font.family: root.c.font; font.pixelSize: 14
+        font.family: root.c.font; font.pixelSize: Theme.size.text
         color: root.c.dim
     }
     Item {

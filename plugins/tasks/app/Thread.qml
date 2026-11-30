@@ -115,7 +115,7 @@ Rectangle {
         id: head
         x: 22; y: 18
         text: thread.title
-        font.family: thread.c.font; font.pixelSize: 13; font.weight: Font.DemiBold
+        font.family: thread.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
         color: thread.c.title
     }
 
@@ -167,7 +167,7 @@ Rectangle {
                     width: parent.width
                     text: (said.open ? "⌄  " : "›  ") + (said.tool ? thread.summary(said.modelData.steps) : "")
                     elide: Text.ElideRight
-                    font.family: thread.c.mono; font.pixelSize: 12
+                    font.family: thread.c.mono; font.pixelSize: Theme.size.small
                     // Quiet even when a step failed: "1 failed" says so, the opened steps show which in red
                     color: stepsHover.hovered ? thread.c.dim : thread.c.faint
                     HoverHandler { id: stepsHover; cursorShape: Qt.PointingHandCursor }
@@ -181,7 +181,7 @@ Rectangle {
                         leftPadding: 18
                         text: modelData.text
                         elide: Text.ElideRight
-                        font.family: thread.c.mono; font.pixelSize: 12
+                        font.family: thread.c.mono; font.pixelSize: Theme.size.small
                         color: modelData.status === "error" || modelData.status === "denied" ? thread.c.danger : thread.c.faint
                     }
                 }
@@ -215,7 +215,7 @@ Rectangle {
                     links: true            // an address you wrote opens too (#3984)
                     onLinkActivated: link => Qt.openUrlExternally(link)
                     lineHeight: 1.3
-                    font.pixelSize: 14
+                    font.pixelSize: Theme.size.text
                 }
                 // The pictures you pasted, a click shows them big (#3937)
                 FileRefs {
@@ -262,7 +262,7 @@ Rectangle {
                     width: Math.min(implicitWidth, list.width * 0.85 - (said.failed ? 140 : 0))
                     elide: Text.ElideRight
                     text: said.failed ? "Not sent" + (said.modelData.error ? ": " + said.modelData.error : "") : "Queued"
-                    font.family: thread.c.font; font.pixelSize: 12
+                    font.family: thread.c.font; font.pixelSize: Theme.size.small
                     color: said.failed ? thread.c.danger : thread.c.faint
                 }
                 Repeater {
@@ -270,7 +270,7 @@ Rectangle {
                     Text {
                         required property var modelData
                         text: modelData.text
-                        font.family: thread.c.font; font.pixelSize: 12; font.weight: Font.DemiBold
+                        font.family: thread.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.demibold
                         color: tap.hovered ? thread.c.title : modelData.act === "retry" ? thread.c.primary : thread.c.dim
                         HoverHandler { id: tap; cursorShape: Qt.PointingHandCursor }
                         TapHandler {
@@ -336,7 +336,7 @@ Rectangle {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: "Working"
-            font.family: thread.c.font; font.pixelSize: 13; font.weight: Font.Medium
+            font.family: thread.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
             color: thread.c.primary
         }
     }
@@ -392,7 +392,7 @@ Rectangle {
             anchors.top: parent.top; anchors.topMargin: 13
             anchors.leftMargin: 16; anchors.rightMargin: 10
             wrapMode: TextEdit.Wrap
-            font.family: thread.c.font; font.pixelSize: 14
+            font.family: thread.c.font; font.pixelSize: Theme.size.text
             color: thread.c.title
             selectionColor: thread.c.textSel; selectedTextColor: thread.c.textSelText
             Text {

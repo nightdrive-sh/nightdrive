@@ -102,7 +102,7 @@ Item {
             textFormat: Text.PlainText
             text: root.draft ? (root.draft.note ? "Its note: the message's text" : "The message has no text for a note")
                                + (root.draft.pictures.length ? ", its pictures attached" : "") : ""
-            font.family: root.c.font; font.pixelSize: 12
+            font.family: root.c.font; font.pixelSize: Theme.size.small
             color: root.c.dim
         }
         PasteBox {

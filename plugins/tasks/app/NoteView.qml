@@ -45,12 +45,12 @@ Flickable {
                 spacing: 12
                 Text {
                     text: "Note"
-                    font.family: view.c.font; font.pixelSize: 13; font.weight: Font.DemiBold
+                    font.family: view.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
                     color: view.c.title
                 }
                 Text {
                     text: "Edit"
-                    font.family: view.c.font; font.pixelSize: 13
+                    font.family: view.c.font; font.pixelSize: Theme.size.body
                     color: editHover.hovered ? view.c.accent : view.c.dim
                     HoverHandler { id: editHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: view.editNote() }
@@ -90,13 +90,13 @@ Flickable {
                 bottomPadding: 6
                 Text {
                     text: "Tasks inside"
-                    font.family: view.c.font; font.pixelSize: 13; font.weight: Font.DemiBold
+                    font.family: view.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
                     color: view.c.title
                 }
                 Text {
                     visible: view.inner.length > 0
                     text: view.inner.filter(t => t.done).length + "/" + view.inner.length
-                    font.family: view.c.font; font.pixelSize: 13
+                    font.family: view.c.font; font.pixelSize: Theme.size.body
                     color: view.c.dim
                 }
             }
@@ -129,7 +129,7 @@ Flickable {
                         anchors.verticalCenter: parent.verticalCenter
                         text: parent.modelData.title
                         elide: Text.ElideRight
-                        font.family: view.c.font; font.pixelSize: 14
+                        font.family: view.c.font; font.pixelSize: Theme.size.text
                         font.strikeout: parent.modelData.done
                         color: parent.modelData.done ? view.c.dim : view.c.text
                     }
@@ -141,7 +141,7 @@ Flickable {
                 topPadding: 6
                 leftPadding: 12
                 text: "+  Add a task inside (⇧N)"
-                font.family: view.c.font; font.pixelSize: 13
+                font.family: view.c.font; font.pixelSize: Theme.size.body
                 color: addHover.hovered ? view.c.accent : view.c.dim
                 HoverHandler { id: addHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: view.addInside() }

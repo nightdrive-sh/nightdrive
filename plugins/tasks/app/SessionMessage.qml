@@ -45,7 +45,7 @@ Rectangle {
             id: label
             anchors.verticalCenter: parent.verticalCenter
             text: card.who
-            font.family: card.c.font; font.pixelSize: 13; font.weight: Font.DemiBold
+            font.family: card.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
             color: card.c.dim
         }
         NumberChip {
@@ -63,7 +63,7 @@ Rectangle {
             visible: !!card.from.title
             text: card.from.title || ""
             elide: Text.ElideRight
-            font.family: card.c.font; font.pixelSize: 13
+            font.family: card.c.font; font.pixelSize: Theme.size.body
             color: card.c.faint
         }
     }

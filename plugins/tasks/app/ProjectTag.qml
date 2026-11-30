@@ -8,7 +8,7 @@ Row {
     required property var c
     property string name: ""
     property var look: ({})           // { icon, color } of the list (cli.py lists_json, lib/look.py)
-    property int size: 13
+    property int size: Theme.size.body
     property color textColor: c.dim
     spacing: 6
     visible: name !== ""
@@ -22,7 +22,7 @@ Row {
     Text {
         anchors.verticalCenter: parent.verticalCenter
         text: tag.name
-        font.family: tag.c.font; font.pixelSize: tag.size; font.weight: Font.Medium
+        font.family: tag.c.font; font.pixelSize: tag.size; font.weight: Theme.weight.medium
         color: tag.textColor
     }
 }

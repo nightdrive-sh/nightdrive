@@ -129,7 +129,7 @@ Rectangle {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: card.questions.length ? "Claude asks" : "Claude wants to use " + (card.ask ? card.ask.tool : "")
-                font.family: card.c.font; font.pixelSize: 13; font.weight: Font.DemiBold
+                font.family: card.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
                 color: card.c.title
             }
         }
@@ -143,7 +143,7 @@ Rectangle {
             c: card.c
             content: card.what(card.ask)
             wrapMode: TextEdit.WrapAnywhere
-            font.family: card.c.mono; font.pixelSize: 12
+            font.family: card.c.mono; font.pixelSize: Theme.size.small
             color: card.c.accent
             FontMetrics { id: fontMetrics; font: command.font }
         }
@@ -164,7 +164,7 @@ Rectangle {
                     content: q.modelData.question || ""
                     links: true            // its addresses open in the browser (#3984)
                     onLinkActivated: link => Qt.openUrlExternally(link)
-                    font.pixelSize: 14     // a step up from 13 (Jari, #3885)
+                    font.pixelSize: Theme.size.text     // a step up from 13 (Jari, #3885)
                     lineHeight: 1.3
                     color: card.c.text
                 }

@@ -59,7 +59,7 @@ AppPanel {
         e.accepted = true
     }
 
-    Text { text: root.isNew ? "New row" : "Edit row"; color: root.c.title; font.family: root.c.font; font.pixelSize: 15; font.weight: Font.Medium }
+    Text { text: root.isNew ? "New row" : "Edit row"; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
     AppField {
         id: titleField
         width: parent.width
@@ -73,7 +73,7 @@ AppPanel {
     Column {
         width: parent.width
         spacing: 6
-        Text { text: "What it does"; color: root.c.title; font.family: root.c.font; font.pixelSize: 13 }   // as AppField's label
+        Text { text: "What it does"; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }   // as AppField's label
         AppSegments {
             c: root.c
             current: root.mode
@@ -86,7 +86,7 @@ AppPanel {
     Column {
         width: parent.width
         spacing: 6
-        Text { text: "Icon"; color: root.c.title; font.family: root.c.font; font.pixelSize: 13 }
+        Text { text: "Icon"; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
         Flow {
             width: parent.width
             spacing: 2
@@ -131,7 +131,7 @@ AppPanel {
               ? "{n} is the task's number. Left empty, Claude is asked the title. Claude only reads: a change it proposes waits for your Allow."
               : "{n} is the task's number. Tasks' own " + (root.mode === 1 ? "Create plan" : "Do task")
                 + " prompt comes first, with the task's number, title and note; this follows it. Left empty, it is that alone."
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
     }
     Row {
         anchors.right: parent.right

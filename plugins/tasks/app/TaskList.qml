@@ -169,7 +169,7 @@ Item {
             verticalAlignment: Text.AlignBottom
             bottomPadding: 6
             text: section
-            font.family: page.c.font; font.pixelSize: 14; font.weight: Font.DemiBold; font.letterSpacing: 0.3
+            font.family: page.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold; font.letterSpacing: 0.3
             color: section === "Overdue" ? page.c.danger : page.c.faint
             elide: Text.ElideRight
         }

@@ -55,7 +55,7 @@ Column {
 
     Text {
         text: "Attachments"
-        font.family: box.c.font; font.pixelSize: 13; font.weight: Font.DemiBold
+        font.family: box.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
         color: box.c.title
     }
     Flow {
@@ -93,7 +93,7 @@ Column {
                     width: Math.max(thumb.paintedWidth, 60)
                     text: item.modelData.name
                     elide: Text.ElideMiddle
-                    font.family: box.c.font; font.pixelSize: 11
+                    font.family: box.c.font; font.pixelSize: Theme.size.caption
                     color: box.c.faint
                 }
                 // Another file (or a picture that doesn't load): its glyph, name and size
@@ -118,13 +118,13 @@ Column {
                             width: Math.min(implicitWidth, 260)
                             text: item.modelData.name
                             elide: Text.ElideMiddle
-                            font.family: box.c.font; font.pixelSize: 13
+                            font.family: box.c.font; font.pixelSize: Theme.size.body
                             color: box.c.text
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             text: box.size(item.modelData.size)
-                            font.family: box.c.font; font.pixelSize: 11
+                            font.family: box.c.font; font.pixelSize: Theme.size.caption
                             color: box.c.faint
                         }
                     }

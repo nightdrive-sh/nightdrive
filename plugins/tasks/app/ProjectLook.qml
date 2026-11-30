@@ -89,13 +89,13 @@ AppPanel {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: root.list ? root.list.name : ""
-            font.family: root.c.font; font.pixelSize: 20; font.weight: Font.DemiBold
+            font.family: root.c.font; font.pixelSize: Theme.size.display; font.weight: Theme.weight.demibold
             color: root.c.title
         }
     }
     Text {
         text: "COLOUR"
-        font.family: root.c.font; font.pixelSize: 11; font.weight: Font.DemiBold; font.letterSpacing: 1.1
+        font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.demibold; font.letterSpacing: 1.1
         color: root.c.faint
     }
     Flow {
@@ -134,7 +134,7 @@ AppPanel {
     }
     Text {
         text: "ICON"
-        font.family: root.c.font; font.pixelSize: 11; font.weight: Font.DemiBold; font.letterSpacing: 1.1
+        font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.demibold; font.letterSpacing: 1.1
         color: root.c.faint
     }
     Flow {

@@ -30,7 +30,7 @@ Rectangle {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: Kinds.label(chip.kind)
-            font.family: chip.c.font; font.pixelSize: 12; font.weight: Font.Medium
+            font.family: chip.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.medium
             color: chip.tint
         }
     }

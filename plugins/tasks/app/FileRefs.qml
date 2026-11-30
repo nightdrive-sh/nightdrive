@@ -75,7 +75,7 @@ Flow {
                 width: Math.max(thumb.paintedWidth, 60)
                 text: ref.modelData.name
                 elide: Text.ElideMiddle
-                font.family: refs.c.font; font.pixelSize: 11
+                font.family: refs.c.font; font.pixelSize: Theme.size.caption
                 color: refs.c.faint
             }
             HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }

@@ -11,7 +11,7 @@ Column {
     id: root
     required property var c
     property string text: ""
-    property int textSize: 14
+    property int textSize: Theme.size.text
     spacing: 12
 
     // [{ code, text }] in order: the words between the fences, and each block's lines (an unclosed one to the end)

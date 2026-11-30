@@ -86,7 +86,7 @@ AppPanel {
         width: parent.width
         elide: Text.ElideRight
         text: root.task ? "#" + (root.task.number || "") + "  " + root.task.title : ""
-        color: root.c.title; font.family: root.c.font; font.pixelSize: 16; font.weight: Font.Medium
+        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.large; font.weight: Theme.weight.medium
     }
     // A Flow, so in a narrow window the reading goes under the fields rather than being cut to nothing
     Flow {
@@ -117,7 +117,7 @@ AppPanel {
                 width: parent.width
                 elide: Text.ElideRight
                 text: root.reading
-                color: root.unreadable ? root.c.danger : root.c.dim; font.family: root.c.font; font.pixelSize: 12
+                color: root.unreadable ? root.c.danger : root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
             }
         }
     }
@@ -151,7 +151,7 @@ AppPanel {
         visible: root.error !== ""
         width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
         text: root.error
-        color: root.c.danger; font.family: root.c.font; font.pixelSize: 12
+        color: root.c.danger; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
     Row {
         anchors.right: parent.right

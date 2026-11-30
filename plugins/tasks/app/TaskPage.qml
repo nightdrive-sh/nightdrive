@@ -218,7 +218,7 @@ Item {
             font.pixelSize: page.narrow ? page.c.titleSize - 6 : page.c.titleSize
             maximumLineCount: page.wide ? 6 : 3
             elide: Text.ElideRight
-            font.weight: Font.DemiBold
+            font.weight: Theme.weight.demibold
             font.letterSpacing: -0.4
             lineHeight: 1.1
             color: page.c.title
@@ -280,7 +280,7 @@ Item {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: Status.labelWith(page.st)
-                    font.family: page.c.font; font.pixelSize: 13; font.weight: Font.Medium
+                    font.family: page.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
                     color: page.st.kind === "asking" ? page.c.danger : page.st.kind === "permission" ? page.c.warning
                          : page.st.kind === "closed" ? page.c.dim : page.c.primary
                 }
@@ -293,7 +293,7 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Status.labelWith(page.st)
-                font.family: page.c.font; font.pixelSize: 13; font.weight: Font.Medium
+                font.family: page.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
                 color: page.st.kind === "asking" ? page.c.danger : page.st.kind === "permission" ? page.c.warning
                      : page.st.kind === "closed" ? page.c.dim : page.c.primary
             }
@@ -313,7 +313,7 @@ Item {
                 id: pickText
                 anchors.centerIn: parent
                 text: pick.label
-                font.family: page.c.font; font.pixelSize: 13
+                font.family: page.c.font; font.pixelSize: Theme.size.body
                 color: pickHover.hovered && pick.tint === page.c.faint ? page.c.text : pick.tint
             }
             HoverHandler { id: pickHover; cursorShape: Qt.PointingHandCursor }
@@ -329,7 +329,7 @@ Item {
                 id: waitsLabel
                 readonly property int by: page.task.waiting_by || 0
                 text: by ? "Asks in #" + by + " →" : "Waits for you"
-                font.family: page.c.font; font.pixelSize: 13; font.weight: Font.Medium
+                font.family: page.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
                 font.underline: by > 0 && waitsHover.hovered
                 color: page.c.primary
                 HoverHandler { id: waitsHover; enabled: waitsLabel.by > 0; cursorShape: Qt.PointingHandCursor }
@@ -340,7 +340,7 @@ Item {
                 text: page.task.waiting || ""
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                font.family: page.c.font; font.pixelSize: 13
+                font.family: page.c.font; font.pixelSize: Theme.size.body
                 color: page.c.dim
             }
         }
@@ -439,7 +439,7 @@ Item {
         Text {
             anchors.centerIn: parent
             text: "Drop to attach to " + (page.task.number ? "#" + page.task.number : "the task")
-            font.family: page.c.font; font.pixelSize: 16; font.weight: Font.Medium
+            font.family: page.c.font; font.pixelSize: Theme.size.large; font.weight: Theme.weight.medium
             color: page.c.primary
         }
     }
