@@ -7,7 +7,7 @@ import "SessionGroups.js" as Groups
 // The sessions bar: every Claude Code session (Claude.qml, the Claude menu's own list) in a row at the bottom of the main
 // screen, edge to edge like the top bar, with its exclusive zone so tiled windows make room. On from Claude menu ›
 // Sessions bar (Claude.barOn), off by default; there while it's on, sessions or none (#3792).
-// A chip (SessionChip.qml) per session; a click goes to its window, the mouse over one shows more (SessionTip.qml).
+// A chip (SessionChip.qml) per session; a click goes to its window. No card on hover: the window shows it all (#4006).
 // A session that opened others (nightdrive ask from it: a project manager) leads a group of them, first and
 // in bold (no lines between them: the bar reads quieter). Groups and lone sessions follow each other, a dot between
 // each (SessionGroups.js); a chip is as wide as its name, and the chips share the bar equally only when they don't
@@ -42,8 +42,8 @@ PanelWindow {
     readonly property int timeAfter: 300  // a shorter turn shows no time: seconds and a minute or two say nothing
     readonly property int stuckAfter: 600 // a turn running longer is probably stuck: its time in the warning colour
     readonly property int urgentAfter: 180 // a permission request unseen this long: its chip red and hopping faster (#3182)
-    // The task number of a "#N topic" session on its chip: hidden for now (#3043), its room goes to the name; the tip
-    // and the Claude menu keep the full name. Kept as a switch, as it may come back or become a setting
+    // The task number of a "#N topic" session on its chip: hidden for now (#3043), its room goes to the name; the
+    // Claude menu keeps the full name. Kept as a switch, as it may come back or become a setting
     readonly property bool showTaskTag: false
     // The dot between groups: a quiet grey from the theme
     readonly property color line: Qt.rgba(Theme.dim.r, Theme.dim.g, Theme.dim.b, 0.38)
@@ -94,8 +94,8 @@ PanelWindow {
         const name = untagged(s.name || "")
         return it.lead && name ? Groups.shortName(name) : name || s.topic || s.project
     }
-    // "#2427 topic": the task number, shown apart (the tip and the Claude menu keep the full name). A session on another
-    // Claude Code account shows its account only in the tip (SessionTip): on the chip it took room for little (#3043)
+    // "#2427 topic": the task number, shown apart (the Claude menu keeps the full name). A session on another Claude
+    // Code account shows only in that account's Claude menu: on the chip it took room for little (#3043)
     function tag(it) {
         if (!showTaskTag) return ""
         const m = /^(#\d+)\s+\S/.exec(it.session && it.session.name || "")
@@ -175,8 +175,6 @@ PanelWindow {
     }
     readonly property var widths: layout.widths
 
-    property var hovered: null            // the chip under the mouse, for the tip
-
     Row {
         id: row
         x: sb.pad
@@ -216,12 +214,7 @@ PanelWindow {
                     padding: sb.chipPad
                     timeGap: sb.timeGap
                     active: !!cell.it.session && cell.it.session.address === Claude.shownAddr
-                    onHoveredChanged: {
-                        if (chip.hovered) sb.hovered = chip
-                        else if (sb.hovered === chip) sb.hovered = null
-                    }
-                    // A click closes the card too; it comes back only when the mouse enters a chip again
-                    onClicked: { sb.hovered = null; Claude.focus(cell.it.session) }
+                    onClicked: Claude.focus(cell.it.session)
                 }
             }
         }
@@ -243,10 +236,5 @@ PanelWindow {
         bar: sb
         anchors { right: inbox.left; rightMargin: sb.gap; verticalCenter: parent.verticalCenter }
         height: sb.chipH
-    }
-
-    SessionTip {
-        bar: sb
-        chip: sb.hovered
     }
 }

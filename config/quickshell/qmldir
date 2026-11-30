@@ -37,7 +37,6 @@ AskClaudeListening 1.0 AskClaudeListening.qml
 AskClaudeToast 1.0 AskClaudeToast.qml
 SessionsBar 1.0 SessionsBar.qml
 SessionChip 1.0 SessionChip.qml
-SessionTip 1.0 SessionTip.qml
 SessionsInbox 1.0 SessionsInbox.qml
 AskClaudePanel 1.0 AskClaudePanel.qml
 DictationToast 1.0 DictationToast.qml

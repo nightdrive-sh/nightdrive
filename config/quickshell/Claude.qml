@@ -272,7 +272,7 @@ Singleton {
     }
 
     // The sessions in the sessions bar's order (SessionGroups.row: groups and all), its chips without the dots. The same
-    // order whether the bar is on or not, so the keys work without it; SessionTip shows a chip's Hyper digit from it.
+    // order whether the bar is on or not, so the keys work without it.
     function order() { return Groups.row(sessions, keptLeads).filter(it => it.kind === "chip").map(it => it.session) }
     readonly property int maxDigit: 9   // Hyper 1…9 (bindings.lua)
 
