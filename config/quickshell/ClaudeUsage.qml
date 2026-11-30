@@ -60,13 +60,13 @@ Column {
                     anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                     text: u.label(modelData)
                     color: Theme.text
-                    font { family: Theme.font; pixelSize: 13 }
+                    font { family: Theme.font; pixelSize: Theme.size.body }
                 }
                 Text {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     text: modelData.percent + "%"
                     color: modelData.percent > 95 ? Theme.danger : (modelData.percent > 90 ? Theme.warning : Theme.text)
-                    font { family: Theme.font; pixelSize: 13; bold: true }
+                    font { family: Theme.font; pixelSize: Theme.size.body; bold: true }
                 }
             }
             Rectangle {

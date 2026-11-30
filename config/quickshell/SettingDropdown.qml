@@ -23,7 +23,7 @@ Rectangle {
         textFormat: Text.StyledText
         text: dd.text !== "" ? dd.text : ((dd.model.find(o => o.value === dd.current) || {}).name || "")
         color: Theme.text
-        font { family: Theme.font; pixelSize: 13 }
+        font { family: Theme.font; pixelSize: Theme.size.body }
     }
     Text {
         id: chev
@@ -71,7 +71,7 @@ Rectangle {
                             elide: Text.ElideRight
                             text: parent.modelData.name
                             color: parent.on ? Theme.accent : Theme.text
-                            font { family: Theme.font; pixelSize: 13 }
+                            font { family: Theme.font; pixelSize: Theme.size.body }
                         }
                         Text {
                             id: mark

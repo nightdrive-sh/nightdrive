@@ -37,7 +37,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             text: b.label
             color: b.strong ? Theme.bg : b.done ? Theme.ok : Theme.text
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.size.small }
         }
     }
 }

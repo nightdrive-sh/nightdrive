@@ -124,7 +124,7 @@ Rectangle {
         text: chip.text
         elide: Text.ElideRight
         color: chip.asking || chip.active ? Theme.accent : chip.lead ? Theme.title : Theme.text
-        font { family: Theme.font; pixelSize: 12; bold: chip.lead }   // SessionsBar.layout measures these fonts
+        font { family: Theme.font; pixelSize: Theme.size.small; bold: chip.lead }   // SessionsBar.layout measures these fonts
     }
     Text {
         id: tg
@@ -132,7 +132,7 @@ Rectangle {
         anchors { left: nm.right; leftMargin: chip.timeGap; verticalCenter: parent.verticalCenter }
         text: chip.tag
         color: Theme.dim
-        font { family: Theme.font; pixelSize: 10 }   // SessionsBar.tagW measures this font
+        font { family: Theme.font; pixelSize: Theme.px(10) }   // SessionsBar.tagW measures this font
     }
     Text {
         id: tm
@@ -141,7 +141,7 @@ Rectangle {
                   verticalCenter: parent.verticalCenter }
         text: tg.visible ? "(" + chip.time + ")" : chip.time   // "#2427 (8 min)"
         color: chip.stuck ? Theme.warning : Theme.dim
-        font { family: Theme.font; pixelSize: 10; bold: chip.stuck }   // SessionsBar.timeW measures this font
+        font { family: Theme.font; pixelSize: Theme.px(10); bold: chip.stuck }   // SessionsBar.timeW measures this font
     }
     // The time as it reads after a tag, for tagShown (tm's own width changes with the tag: a loop)
     TextMetrics { id: bracketed; font: tm.font; text: "(" + chip.time + ")" }

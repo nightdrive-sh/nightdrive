@@ -9,5 +9,5 @@ Text {
     wrapMode: Text.Wrap
     textFormat: Text.PlainText   // often a command's error or another device's words: never markup
     color: variant === "danger" ? Theme.danger : variant === "warning" ? Theme.warning : Theme.dim
-    font { family: Theme.font; pixelSize: 12 }
+    font { family: Theme.font; pixelSize: Theme.size.small }
 }

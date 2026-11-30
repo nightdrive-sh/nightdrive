@@ -95,7 +95,7 @@ PanelWindow {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: tile.modelData.name
                             color: tile.current ? Theme.accent : Theme.text
-                            font { family: Theme.font; pixelSize: 15 }
+                            font { family: Theme.font; pixelSize: Theme.size.lead }
                         }
                     }
                     MouseArea {

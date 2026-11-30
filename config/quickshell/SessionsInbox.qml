@@ -40,7 +40,7 @@ Rectangle {
         anchors { left: img.right; leftMargin: 6; verticalCenter: parent.verticalCenter }
         text: btn.unread
         color: Theme.text
-        font { family: Theme.font; pixelSize: 12 }
+        font { family: Theme.font; pixelSize: Theme.size.small }
     }
     MouseArea {
         id: area

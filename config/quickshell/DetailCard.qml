@@ -121,7 +121,7 @@ Flickable {
                 anchors.verticalCenter: parent.verticalCenter
                 text: cb.label
                 color: cb.off ? Theme.dim : cbArea.containsMouse ? Theme.bg : Theme.accent
-                font { family: Theme.font; pixelSize: launcher.fontSize - 1; weight: Font.Normal }
+                font { family: Theme.font; pixelSize: launcher.fontSize - 1; weight: Theme.weight.normal }
             }
         }
         MouseArea {
@@ -178,7 +178,7 @@ Flickable {
                     textFormat: Text.PlainText
                     text: card.info ? card.info.name : (card.pkg.name || "")
                     color: Theme.accent
-                    font { family: Theme.font; pixelSize: launcher.fontSize + 7; weight: Font.Normal }
+                    font { family: Theme.font; pixelSize: launcher.fontSize + 7; weight: Theme.weight.normal }
                 }
                 Text {
                     width: parent.width
@@ -337,7 +337,7 @@ Flickable {
                         elide: Text.ElideRight
                         text: para.isHeading ? String(para.modelData.heading).toUpperCase() : ""
                         color: Theme.primary
-                        font { family: Theme.font; pixelSize: launcher.fontSize - 5; weight: Font.Medium; letterSpacing: 1.2 }
+                        font { family: Theme.font; pixelSize: launcher.fontSize - 5; weight: Theme.weight.medium; letterSpacing: 1.2 }
                     }
                     Text {
                         id: paraText

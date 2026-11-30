@@ -88,14 +88,14 @@ Item {
                 elide: Text.ElideRight
                 text: Groups.label(st.unit.key).toUpperCase() + "  ·  " + st.rows.length
                 color: Theme.dim
-                font { family: Theme.font; pixelSize: 10; letterSpacing: 1 }
+                font { family: Theme.font; pixelSize: Theme.px(10); letterSpacing: 1 }
             }
             Text {
                 id: less
                 anchors { right: all.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
                 text: "Show less"
                 color: lessArea.containsMouse ? Theme.accent : Theme.dim
-                font { family: Theme.font; pixelSize: 10 }
+                font { family: Theme.font; pixelSize: Theme.px(10) }
                 MouseArea {
                     id: lessArea
                     anchors { fill: parent; margins: -6 }
@@ -149,7 +149,7 @@ Item {
                         anchors.centerIn: parent
                         text: "+" + (st.rows.length - 1) + " more"
                         color: Theme.accent
-                        font { family: Theme.font; pixelSize: 10 }
+                        font { family: Theme.font; pixelSize: Theme.px(10) }
                     }
                     MouseArea {
                         id: moreArea

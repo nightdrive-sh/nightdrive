@@ -84,7 +84,7 @@ Toast {
             Text {
                 text: card.befores[card.action] || "Before it happens"
                 color: Theme.dim
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.font; pixelSize: Theme.size.small }
                 anchors.verticalCenter: parent.verticalCenter
             }
         }
@@ -95,7 +95,7 @@ Toast {
             wrapMode: Text.Wrap
             maximumLineCount: 8
             elide: Text.ElideRight
-            font { family: Theme.font; pixelSize: 15 }
+            font { family: Theme.font; pixelSize: Theme.size.lead }
         }
         Item {
             width: parent.width
@@ -104,7 +104,7 @@ Toast {
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                 text: (card.verbs[card.action] || "Goes on") + " in " + card.secondsLeft + " s"
                 color: Theme.dim
-                font { family: Theme.font; pixelSize: 11 }
+                font { family: Theme.font; pixelSize: Theme.size.caption }
             }
             Row {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
@@ -125,7 +125,7 @@ Toast {
                             anchors.centerIn: parent
                             text: btn.modelData.label
                             color: Theme.accent
-                            font { family: Theme.font; pixelSize: 12 }
+                            font { family: Theme.font; pixelSize: Theme.size.small }
                         }
                         MouseArea {
                             id: area

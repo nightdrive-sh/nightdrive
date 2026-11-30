@@ -91,11 +91,11 @@ PanelWindow {
                 Column {
                     anchors { left: badge.right; leftMargin: 14; right: bat.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
                     spacing: 3
-                    Text { text: win.model; color: Theme.accent; font { family: Theme.font; pixelSize: 18; weight: Font.DemiBold } }
+                    Text { text: win.model; color: Theme.accent; font { family: Theme.font; pixelSize: Theme.px(18); weight: Theme.weight.demibold } }
                     Text {
                         text: [win.info.name || "Not connected", win.ap && win.ap.model ? win.ap.model : ""].filter(s => s).join(" · ")
                         color: Theme.dim
-                        font { family: Theme.font; pixelSize: 12 }
+                        font { family: Theme.font; pixelSize: Theme.size.small }
                     }
                 }
                 Row {
@@ -111,7 +111,7 @@ PanelWindow {
                             text: ({ left: "L", right: "R", case: "Case" })[modelData] + " <font color=\"" +
                                   (p.charging ? Theme.ok : p.stale ? Theme.dim : p.level < 20 ? Theme.danger : Theme.text) + "\">" + p.level + "%</font>"
                             color: Theme.dim
-                            font { family: Theme.font; pixelSize: 12 }
+                            font { family: Theme.font; pixelSize: Theme.size.small }
                         }
                     }
                 }
@@ -132,7 +132,7 @@ PanelWindow {
                 width: parent.width
                 text: "Connect your AirPods to change their settings."
                 color: Theme.dim
-                font { family: Theme.font; pixelSize: 13 }
+                font { family: Theme.font; pixelSize: Theme.size.body }
             }
 
             Row {

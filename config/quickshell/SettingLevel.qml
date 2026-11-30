@@ -23,7 +23,7 @@ Column {
         visible: !lv.inline
         width: parent.width
         spacing: 4
-        Text { width: parent.width; text: lv.title; color: Theme.text; font { family: Theme.font; pixelSize: 14 } }
+        Text { width: parent.width; text: lv.title; color: Theme.text; font { family: Theme.font; pixelSize: Theme.size.text } }
         Text {
             visible: lv.desc !== ""
             width: parent.width
@@ -31,7 +31,7 @@ Column {
             wrapMode: Text.Wrap
             lineHeight: 1.15
             color: Theme.dim
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.size.small }
         }
     }
     Row {
@@ -42,9 +42,9 @@ Column {
             visible: lv.inline
             width: lv.labelWidth
             anchors.verticalCenter: parent.verticalCenter
-            text: lv.title; color: Theme.text; font { family: Theme.font; pixelSize: 13 }
+            text: lv.title; color: Theme.text; font { family: Theme.font; pixelSize: Theme.size.body }
         }
-        Text { id: lo; visible: lv.lowText !== ""; text: lv.lowText; color: Theme.dim; anchors.verticalCenter: parent.verticalCenter; font { family: Theme.font; pixelSize: 11 } }
+        Text { id: lo; visible: lv.lowText !== ""; text: lv.lowText; color: Theme.dim; anchors.verticalCenter: parent.verticalCenter; font { family: Theme.font; pixelSize: Theme.size.caption } }
         Slider {
             width: parent.width - (lv.inline ? lv.labelWidth + 12 : 0) - (lo.visible ? lo.width + 12 : 0) - hi.width - 12
             anchors.verticalCenter: parent.verticalCenter
@@ -70,6 +70,6 @@ Column {
         text: lv.desc
         wrapMode: Text.Wrap
         color: Theme.dim
-        font { family: Theme.font; pixelSize: 11 }
+        font { family: Theme.font; pixelSize: Theme.size.caption }
     }
 }

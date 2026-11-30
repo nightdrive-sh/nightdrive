@@ -14,13 +14,13 @@ Text {
     text: title.toUpperCase()
     textFormat: Text.PlainText   // a title may be a device's name: never markup
     color: Theme.primary
-    font { family: Theme.font; pixelSize: 11; letterSpacing: 0.6 }
+    font { family: Theme.font; pixelSize: Theme.size.caption; letterSpacing: 0.6 }
     Text {
         visible: s.subtitle !== ""
         anchors { right: parent.right; baseline: parent.baseline }
         text: s.subtitle.toUpperCase()
         textFormat: Text.PlainText
         color: Theme.dim
-        font { family: Theme.font; pixelSize: 10; letterSpacing: 0.6 }
+        font { family: Theme.font; pixelSize: Theme.px(10); letterSpacing: 0.6 }
     }
 }

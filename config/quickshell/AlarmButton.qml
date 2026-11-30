@@ -15,7 +15,7 @@ Rectangle {
         anchors.centerIn: parent
         text: btn.label
         color: Theme.accent
-        font { family: Theme.font; pixelSize: 13 }
+        font { family: Theme.font; pixelSize: Theme.size.body }
     }
     MouseArea {
         id: area

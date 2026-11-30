@@ -16,7 +16,7 @@ AskClaudeCard {
             textFormat: Text.PlainText
             elide: Text.ElideMiddle
             color: Theme.muted
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.size.small }
         }
         AskClaudeCardButton {
             id: save

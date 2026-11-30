@@ -98,7 +98,7 @@ Column {
                 anchors.centerIn: parent
                 text: "CLEAR"
                 color: clear.lit ? Theme.accent : Theme.dim
-                font { family: Theme.font; pixelSize: 9; letterSpacing: 0.8 }
+                font { family: Theme.font; pixelSize: Theme.px(9); letterSpacing: 0.8 }
             }
             MouseArea {
                 id: clearArea
@@ -152,7 +152,7 @@ Column {
                             anchors.centerIn: parent
                             text: parent.text
                             color: Theme.dim
-                            font { family: Theme.font; pixelSize: 9; letterSpacing: 1.2 }
+                            font { family: Theme.font; pixelSize: Theme.px(9); letterSpacing: 1.2 }
                         }
                     }
                     NotificationStack {

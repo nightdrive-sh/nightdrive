@@ -118,7 +118,7 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: win.windowsShown ? "Share a window" : "Share your screen"
                 color: Theme.primary
-                font { family: Theme.font; pixelSize: 13; weight: Font.Medium; letterSpacing: 1.2; capitalization: Font.AllUppercase }
+                font { family: Theme.font; pixelSize: Theme.size.body; weight: Theme.weight.medium; letterSpacing: 1.2; capitalization: Font.AllUppercase }
             }
 
             Row {
@@ -151,7 +151,7 @@ PanelWindow {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: tile.modelData.name
                                 color: tile.current ? Theme.accent : Theme.text
-                                font { family: Theme.font; pixelSize: 15 }
+                                font { family: Theme.font; pixelSize: Theme.size.lead }
                             }
                         }
                         MouseArea {
@@ -203,7 +203,7 @@ PanelWindow {
                         textFormat: Text.PlainText
                         text: wrow.modelData.title
                         color: wrow.current ? Theme.accent : Theme.text
-                        font { family: Theme.font; pixelSize: 14 }
+                        font { family: Theme.font; pixelSize: Theme.size.text }
                     }
                     MouseArea {
                         id: warea
@@ -220,7 +220,7 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: win.windowsShown ? "↑ ↓  ·  Enter: share  ·  Esc: back" : "← →  ·  Enter: share  ·  Esc: cancel"
                 color: Theme.dim
-                font { family: Theme.font; pixelSize: 11 }
+                font { family: Theme.font; pixelSize: Theme.size.caption }
             }
         }
     }

@@ -61,6 +61,6 @@ Item {
         text: l.vt.transcribing ? "Transcribing…" : l.vt.waiting ? "Please wait…"
             : l.vt.source ? l.vt.source + " listening…" : "Listening…"
         color: Theme.dim
-        font { family: Theme.font; pixelSize: 14 }
+        font { family: Theme.font; pixelSize: Theme.size.text }
     }
 }

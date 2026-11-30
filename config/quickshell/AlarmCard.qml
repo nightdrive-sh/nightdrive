@@ -99,7 +99,7 @@ Toast {
                         text: row.modelData.title
                         color: Theme.title
                         elide: Text.ElideRight
-                        font { family: Theme.font; pixelSize: 18 }
+                        font { family: Theme.font; pixelSize: Theme.px(18) }
                     }
                     Text {
                         width: parent.width
@@ -109,14 +109,14 @@ Toast {
                         wrapMode: Text.Wrap
                         maximumLineCount: 2
                         elide: Text.ElideRight
-                        font { family: Theme.font; pixelSize: 14 }
+                        font { family: Theme.font; pixelSize: Theme.size.text }
                     }
                     Text {
                         width: parent.width
                         text: card.clock(row.modelData.at) + (row.modelData.rule ? "  ·  rule " + (row.modelData.label || row.modelData.rule) : "")
                         color: Theme.dim
                         elide: Text.ElideRight
-                        font { family: Theme.font; pixelSize: 11 }
+                        font { family: Theme.font; pixelSize: Theme.size.caption }
                     }
                 }
                 AlarmButton {

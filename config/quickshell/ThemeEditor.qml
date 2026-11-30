@@ -117,10 +117,10 @@ FloatingWindow {
                 Column {
                     anchors { left: badge.right; leftMargin: 14; right: resetBtn.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
                     spacing: 3
-                    Text { text: "Theme Editor"; color: Theme.accent; font { family: Theme.font; pixelSize: 18; weight: Font.DemiBold } }
+                    Text { text: "Theme Editor"; color: Theme.accent; font { family: Theme.font; pixelSize: Theme.px(18); weight: Theme.weight.demibold } }
                     Text {
                         text: "Changes apply as you make them"
-                        color: Theme.dim; font { family: Theme.font; pixelSize: 12 }
+                        color: Theme.dim; font { family: Theme.font; pixelSize: Theme.size.small }
                     }
                 }
                 Rectangle {   // every value back to Nightdrive's own (theme reset)
@@ -134,7 +134,7 @@ FloatingWindow {
                         anchors.centerIn: parent
                         text: win.resetArmed ? "Reset all?" : "Reset"
                         color: win.resetArmed ? Theme.danger : Theme.dim
-                        font { family: Theme.font; pixelSize: 12 }
+                        font { family: Theme.font; pixelSize: Theme.size.small }
                     }
                     MouseArea { id: resetArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.reset() }
                 }
@@ -197,7 +197,7 @@ FloatingWindow {
                         color: Theme.text
                         selectByMouse: true
                         maximumLength: 40
-                        font { family: Theme.font; pixelSize: 13 }
+                        font { family: Theme.font; pixelSize: Theme.size.body }
                         onAccepted: saveRow.go()
                         Keys.onPressed: e => Kit.TextKeys.key(e, nameField)
                         Keys.onEscapePressed: win.naming = false
@@ -223,7 +223,7 @@ FloatingWindow {
                 width: parent.width
                 text: "Nightdrive's own theme has that name."
                 color: Theme.warning
-                font { family: Theme.font; pixelSize: 11 }
+                font { family: Theme.font; pixelSize: Theme.size.caption }
             }
 
             Item { width: 1; height: 14 }
@@ -344,7 +344,7 @@ FloatingWindow {
                 wrapMode: Text.Wrap
                 lineHeight: 1.15
                 color: Theme.dim
-                font { family: Theme.font; pixelSize: 11 }
+                font { family: Theme.font; pixelSize: Theme.size.caption }
             }
         }
 

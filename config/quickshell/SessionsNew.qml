@@ -32,7 +32,7 @@ Rectangle {
         anchors { left: icon.right; leftMargin: btn.labelGap; verticalCenter: parent.verticalCenter }
         text: "New session"
         color: icon.color
-        font { family: Theme.font; pixelSize: 12 }
+        font { family: Theme.font; pixelSize: Theme.size.small }
     }
     MouseArea {
         id: area

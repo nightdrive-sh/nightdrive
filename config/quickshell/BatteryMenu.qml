@@ -79,7 +79,7 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 text: m.percent + "%"
                 color: Theme.text
-                font { family: Theme.font; pixelSize: 18; bold: true }
+                font { family: Theme.font; pixelSize: Theme.px(18); bold: true }
             }
         }
         MenuNote {
@@ -116,7 +116,7 @@ Column {
             anchors { left: leafIcon.right; leftMargin: 10; verticalCenter: parent.verticalCenter }
             text: "Low Power Mode"
             color: Theme.text
-            font { family: Theme.font; pixelSize: 13 }
+            font { family: Theme.font; pixelSize: Theme.size.body }
         }
         Toggle {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }

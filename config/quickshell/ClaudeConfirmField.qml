@@ -23,7 +23,7 @@ Column {
             textFormat: Text.PlainText
             color: Theme.dim
             elide: Text.ElideRight
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.size.small }
         }
         Text {
             width: parent.width - f.labelWidth - 10
@@ -31,7 +31,7 @@ Column {
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: Theme.title
-            font { family: Theme.font; pixelSize: 13 }
+            font { family: Theme.font; pixelSize: Theme.size.body }
         }
     }
 
@@ -44,13 +44,13 @@ Column {
             text: f.entry.label || ""
             textFormat: Text.PlainText
             color: Theme.dim
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.size.small }
         }
         Text {
             visible: (f.entry.lines || 0) > 3
             text: f.entry.lines + " lines, " + (f.entry.chars || 0).toLocaleString() + " characters"
             color: Qt.darker(Theme.dim, 1.3)
-            font { family: Theme.font; pixelSize: 11 }
+            font { family: Theme.font; pixelSize: Theme.size.caption }
         }
     }
     Rectangle {
@@ -68,7 +68,7 @@ Column {
             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             color: Qt.lighter(Theme.text, 1.12)
             lineHeight: 1.15
-            font { family: f.entry.mono ? "monospace" : Theme.font; pixelSize: 13 }
+            font { family: f.entry.mono ? "monospace" : Theme.font; pixelSize: Theme.size.body }
         }
     }
 }

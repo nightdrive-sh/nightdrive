@@ -48,7 +48,7 @@ Flow {
                 leftPadding: part.modelData.keys.length ? 4 : 0
                 text: part.modelData.text.charAt(0).toUpperCase() + part.modelData.text.slice(1)
                 color: part.main ? Theme.text : Theme.dim
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.font; pixelSize: Theme.size.small }
             }
         }
     }

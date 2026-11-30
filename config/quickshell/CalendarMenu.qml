@@ -66,7 +66,7 @@ Column {
             anchors.centerIn: parent
             text: Regional.format(new Date(m.year, m.month, 1), "month")
             color: titleArea.containsMouse ? Theme.accent : Theme.text
-            font { family: Theme.font; pixelSize: 14; bold: true }
+            font { family: Theme.font; pixelSize: Theme.size.text; bold: true }
             MouseArea { cursorShape: Qt.PointingHandCursor; id: titleArea; anchors { fill: parent; margins: -4 } hoverEnabled: true; onClicked: m.reset() }
         }
         Text {
@@ -92,7 +92,7 @@ Column {
                 verticalAlignment: Text.AlignVCenter
                 text: modelData
                 color: Theme.dim
-                font { family: Theme.font; pixelSize: 11 }
+                font { family: Theme.font; pixelSize: Theme.size.caption }
             }
         }
     }
@@ -115,7 +115,7 @@ Column {
                     anchors.centerIn: parent
                     text: parent.isWeek ? m.cells[Math.floor(index / 8) * 7].week : ""
                     color: Theme.dim
-                    font { family: Theme.font; pixelSize: 10 }
+                    font { family: Theme.font; pixelSize: Theme.px(10) }
                 }
                 Rectangle {                     // day; today highlighted
                     visible: !parent.isWeek
@@ -130,7 +130,7 @@ Column {
                         color: !parent.parent.c ? Theme.text
                              : parent.parent.c.isToday ? Theme.accent
                              : parent.parent.c.inMonth ? Theme.text : Theme.dim
-                        font { family: Theme.font; pixelSize: 13; bold: parent.parent.c ? parent.parent.c.isToday : false }
+                        font { family: Theme.font; pixelSize: Theme.size.body; bold: parent.parent.c ? parent.parent.c.isToday : false }
                     }
                 }
             }

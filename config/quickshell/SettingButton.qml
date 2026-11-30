@@ -17,7 +17,7 @@ Rectangle {
         anchors.centerIn: parent
         text: bt.text
         color: !bt.active ? Qt.rgba(Theme.dim.r, Theme.dim.g, Theme.dim.b, 0.5) : bt.strong ? Qt.lighter(Theme.accent, 1.08) : Theme.text
-        font { family: Theme.font; pixelSize: 12; weight: bt.strong ? Font.Medium : Font.Normal }
+        font { family: Theme.font; pixelSize: Theme.size.small; weight: bt.strong ? Theme.weight.medium : Theme.weight.normal }
     }
     MouseArea {
         id: btArea; anchors.fill: parent; hoverEnabled: true

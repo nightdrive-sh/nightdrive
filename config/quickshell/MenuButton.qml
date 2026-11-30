@@ -49,7 +49,7 @@ Item {
                 text: b.label
                 textFormat: Text.PlainText   // may hold a device's name (Ferry's "Sent to …"): never markup
                 color: b.fg
-                font { family: Theme.font; pixelSize: 13; weight: Font.Medium }
+                font { family: Theme.font; pixelSize: Theme.size.body; weight: Theme.weight.medium }
             }
             BusyDots {
                 visible: b.busy

@@ -56,7 +56,7 @@ Rectangle {
                 maximumLineCount: 2
                 elide: Text.ElideRight
                 color: Theme.title
-                font { family: Theme.font; pixelSize: c.fontSize - 3; weight: Font.Medium }
+                font { family: Theme.font; pixelSize: c.fontSize - 3; weight: Theme.weight.medium }
             }
         }
 
@@ -73,7 +73,7 @@ Rectangle {
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: c.saved && c.saved.error ? Theme.warning : Theme.ok
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.size.small }
         }
 
         // Where it came from: wraps under itself on a narrow screen
@@ -87,7 +87,7 @@ Rectangle {
                 text: c.domain || "unknown source"
                 textFormat: Text.PlainText
                 color: sourceHover.hovered ? Theme.text : Theme.dim
-                font { family: Theme.font; pixelSize: 12; underline: sourceHover.hovered }
+                font { family: Theme.font; pixelSize: Theme.size.small; underline: sourceHover.hovered }
                 HoverHandler { id: sourceHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: c.openSource() }
             }
@@ -103,7 +103,7 @@ Rectangle {
                     text: c.tone === "unknown" ? "Licence unknown" : c.card.licence
                     textFormat: Text.PlainText
                     color: c.tone === "free" ? Theme.ok : c.tone === "unknown" ? Theme.warning : Theme.muted
-                    font { family: Theme.font; pixelSize: 11 }
+                    font { family: Theme.font; pixelSize: Theme.size.caption }
                 }
             }
             Text {
@@ -115,7 +115,7 @@ Rectangle {
                 elide: Text.ElideRight
                 width: Math.min(implicitWidth, col.width)
                 color: Theme.dim
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.font; pixelSize: Theme.size.small }
             }
         }
 
@@ -126,7 +126,7 @@ Rectangle {
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: Theme.dim
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.size.small }
         }
     }
 

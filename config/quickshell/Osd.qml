@@ -97,7 +97,7 @@ Toast {
         text: (osd.volumeMuted ? "Muted" : osd.mode === "note" ? osd.noteText : osd.mode === "mic" ? (osd.micLabel !== "" ? osd.micLabel : (osd.micMuted ? "Mic off" : "Mic on"))
                                   : (osd.dnd ? "Do not disturb on" : "Notifications on")).toUpperCase()
         color: Theme.primary
-        font { family: Theme.font; pixelSize: 12; letterSpacing: 0.6 }
+        font { family: Theme.font; pixelSize: Theme.size.small; letterSpacing: 0.6 }
     }
     Text {
         id: pct
@@ -106,6 +106,6 @@ Toast {
         width: 38; horizontalAlignment: Text.AlignRight
         text: Math.round(osd.level * 100) + "%"
         color: Theme.text
-        font { family: Theme.font; pixelSize: 12 }
+        font { family: Theme.font; pixelSize: Theme.size.small }
     }
 }

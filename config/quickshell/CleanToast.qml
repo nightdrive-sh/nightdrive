@@ -45,12 +45,12 @@ Toast {
         Text {
             text: "KEYBOARD AND TOUCHPAD LOCKED"
             color: Theme.primary
-            font { family: Theme.font; pixelSize: 12; letterSpacing: 0.6 }
+            font { family: Theme.font; pixelSize: Theme.size.small; letterSpacing: 0.6 }
         }
         Text {
             text: "Ends by itself · a click ends it now"
             color: Theme.dim
-            font { family: Theme.font; pixelSize: 11 }
+            font { family: Theme.font; pixelSize: Theme.size.caption }
             elide: Text.ElideRight
             width: parent.width
         }
@@ -60,6 +60,6 @@ Toast {
         anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
         text: Math.max(0, card.secondsLeft)
         color: Theme.text
-        font { family: Theme.font; pixelSize: 22 }
+        font { family: Theme.font; pixelSize: Theme.px(22) }
     }
 }

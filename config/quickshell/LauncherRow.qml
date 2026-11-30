@@ -104,7 +104,7 @@ Rectangle {
             : row.isHeader ? row.modelData.name.toUpperCase()
             : row.modelData.name
         color: row.armedNow ? Theme.primary : (row.isHeader ? Theme.primary : row.modelData.kind === "hint" || row.isNote || row.modelData.dimmed ? Theme.dim : (row.current ? Theme.accent : Theme.text))
-        font { family: Theme.font; pixelSize: row.isHeader ? row.launcher.fontSize - 5 : row.isNote ? row.launcher.fontSize - 4 : nameText.subLine && !row.plain ? row.launcher.fontSize - 2 : row.launcher.fontSize; weight: row.isHeader ? Font.Bold : row.launcher.fontWeight; letterSpacing: row.isHeader ? 1.5 : 0 }
+        font { family: Theme.font; pixelSize: row.isHeader ? row.launcher.fontSize - 5 : row.isNote ? row.launcher.fontSize - 4 : nameText.subLine && !row.plain ? row.launcher.fontSize - 2 : row.launcher.fontSize; weight: row.isHeader ? Theme.weight.bold : row.launcher.fontWeight; letterSpacing: row.isHeader ? 1.5 : 0 }
         topPadding: row.isHeader ? 10 : 0
     }
     Text {      // a row that asks first, asked: what a second Enter does (armHint), after the name in smaller text
@@ -154,7 +154,7 @@ Rectangle {
         textFormat: Text.PlainText
         text: row.launcher.keySpaced(row.modelData.sub || (row.modelData.artist || "").toUpperCase())
         color: row.plain ? nameText.color : row.modelData.sub ? Theme.dim : Theme.primary
-        font { family: Theme.font; pixelSize: row.plain ? row.launcher.fontSize : nameText.subLine ? row.launcher.fontSize - 5 : row.launcher.fontSize - 6; weight: nameText.subLine ? row.launcher.fontWeight : Font.Normal
+        font { family: Theme.font; pixelSize: row.plain ? row.launcher.fontSize : nameText.subLine ? row.launcher.fontSize - 5 : row.launcher.fontSize - 6; weight: nameText.subLine ? row.launcher.fontWeight : Theme.weight.normal
                letterSpacing: nameText.subLine ? 0 : 1 }
     }
     Row {            // the row's shortcut (shortcutFor) as key caps like the footer's, before the › of a submenu;

@@ -55,7 +55,7 @@ AskClaudeCard {
                     text: [Cards.kind(c.card), Cards.size(c.card.size)].filter(t => t).join(" · ")
                     elide: Text.ElideRight
                     color: Theme.dim
-                    font { family: Theme.font; pixelSize: 12 }
+                    font { family: Theme.font; pixelSize: Theme.size.small }
                 }
                 AskClaudeCardButton {
                     glyph: "download"
@@ -89,7 +89,7 @@ AskClaudeCard {
                 anchors.verticalCenter: parent.verticalCenter
                 text: [Cards.kind(c.card), Cards.size(c.card.size)].filter(t => t).join(" · ")
                 color: Theme.dim
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.font; pixelSize: Theme.size.small }
             }
             AskClaudeCardButton {
                 glyph: "download"

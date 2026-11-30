@@ -70,7 +70,7 @@ AskClaudeCard {
             text: c.mine && c.player.position > 0 ? Cards.duration(c.player.position) + " / " + Cards.duration(c.length)
                                                   : c.length > 0 ? Cards.duration(c.length) : ""
             color: Theme.dim
-            font { family: Theme.font; pixelSize: 12; features: { "tnum": 1 } }
+            font { family: Theme.font; pixelSize: Theme.size.small; features: { "tnum": 1 } }
         }
         AskClaudeCardButton {
             id: save
