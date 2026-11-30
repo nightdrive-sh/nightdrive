@@ -15,6 +15,36 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 
+def settle(home, wait=15):
+    """Wait for the processes a test started in its home (turn.py, the fake Claude, their git) to end, and stop
+    any left: a run started last still writes its events and transcript there after the test's own calls have
+    returned, and under load the home's removal then met a folder being written in (#4037)."""
+    want = f"HOME={home}".encode()
+
+    def left():
+        pids = []
+        for d in os.listdir("/proc"):
+            try:
+                if d.isdigit() and int(d) != os.getpid() and want in open(f"/proc/{d}/environ", "rb").read().split(b"\0"):
+                    pids.append(int(d))
+            except OSError:
+                pass                    # gone, or not ours to read
+        return pids
+
+    for sig, seconds in ((None, wait), (15, 3), (9, 3)):
+        pids = left()
+        for pid in pids if sig else ():
+            try:
+                os.kill(pid, sig)
+            except OSError:
+                pass
+        for _ in range(int(seconds * 20)):
+            if not pids:
+                return
+            __import__("time").sleep(0.05)
+            pids = left()
+
+
 class Work(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -24,6 +54,7 @@ class Work(unittest.TestCase):
                         XDG_STATE_HOME=str(self.home / "state"), XDG_CONFIG_HOME=str(self.home / "config"))
 
     def tearDown(self):
+        settle(self.home)
         self.tmp.cleanup()
 
     def tasks(self, *argv, ok=True, stdin=None):
