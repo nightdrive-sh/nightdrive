@@ -132,7 +132,13 @@ def close(name):
     if clients_on(name):
         time.sleep(0.5)
     if name in outputs():
+        # Hyprland hands the focus to its first screen as an output goes (the laptop's, while the user was on the
+        # external one): back to the screen that had it, which keeps its window
+        was = next((m["name"] for m in hypr_json("monitors") if m.get("focused")), None)
         hyprctl("output", "remove", name)
+        now = next((m["name"] for m in hypr_json("monitors") if m.get("focused")), None)
+        if was and not was.startswith(PREFIX) and now != was:
+            hyprctl("dispatch", f'hl.dsp.focus({{ monitor = "{was}" }})')
     for path in (state_path(name), state_path(name) + ".log"):
         try:
             os.unlink(path)
