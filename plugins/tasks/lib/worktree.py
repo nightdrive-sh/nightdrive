@@ -129,7 +129,9 @@ def land(wt, n):
         raise ValueError(f"{i['checkout']} didn't take {i['branch']}: " + (p.stderr or p.stdout).strip())
     # The rebase gave the commits new hashes: these are the ones now in the checkout
     log = git(i["checkout"], "log", "--format=%h %s", f"{before}..HEAD")
-    return dict(i, landed=True, commits=log.splitlines(), head=git(i["checkout"], "rev-parse", "--short", "HEAD"))
+    full = git(i["checkout"], "rev-parse", "HEAD")
+    # before and full: what `tasks unland` reverts (landing.py, #3921)
+    return dict(i, landed=True, commits=log.splitlines(), head=full[:9], before=before, full=full)
 
 
 def landed(wt, n):

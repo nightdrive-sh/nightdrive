@@ -81,6 +81,7 @@ ShellRoot {
         property bool keys: false           // the keys have moved in the list: its picked row shows
         property string folder: ""
         property bool worktree: false       // its tasks run in worktrees of their own (#3905)
+        property bool landsItself: false    // its runs land without asking, once the tests pass (#3921)
 
         // The sidebar gives way in a narrow window (as the old Tasks window's); ⌘B shows or hides it over that
         readonly property int sidebarMin: 640
@@ -144,8 +145,10 @@ ShellRoot {
         property string keptList: ""
         function keepList(id) { keptList = id }
         function readFolder() {
-            if (view.kind !== "list") { folder = ""; worktree = false; return }
-            cli.run(["folder", "--json", view.id], d => { folder = d ? d.folder : ""; worktree = !!(d && d.worktree) })
+            if (view.kind !== "list") { folder = ""; worktree = false; landsItself = false; return }
+            cli.run(["folder", "--json", view.id], d => {
+                folder = d ? d.folder : ""; worktree = !!(d && d.worktree); landsItself = !!(d && d.land === "auto")
+            })
         }
         function readThread() {
             const t = openTask
@@ -317,6 +320,10 @@ ShellRoot {
                                { text: "Set folder for Claude…", act: "folder" }]
                 if (d && d.folder)
                     items.push({ text: on ? "Work in the folder itself" : "A worktree for each task", act: on ? "worktree-off" : "worktree-on" })
+                // Land: ask (one question in the run's thread) or auto (lands once its tests pass), #3921
+                if (on)
+                    items.push(d.land === "auto" ? { text: "Ask before landing", act: "land-ask" }
+                                                 : { text: "Land without asking", act: "land-auto" })
                 items.push({ text: "Delete…", act: "delete" })
                 projectMenuBox.open(anchor, items)
             })
@@ -325,6 +332,13 @@ ShellRoot {
             cli.run(["folder", "--json", "--worktree", on ? "on" : "off", l.id], (d, err) => {
                 if (err) { toast.show(err, { danger: true }); return }
                 toast.show(on ? l.name + "'s tasks run in worktrees of their own" : l.name + "'s tasks run in its folder")
+                readFolder()
+            })
+        }
+        function setLand(l, auto) {
+            cli.run(["folder", "--json", "--land", auto ? "auto" : "ask", l.id], (d, err) => {
+                if (err) { toast.show(err, { danger: true }); return }
+                toast.show(auto ? l.name + "'s runs land by themselves once their tests pass" : l.name + "'s runs ask before they land")
                 readFolder()
             })
         }
@@ -433,6 +447,7 @@ ShellRoot {
                 looks: win.looks
                 folder: win.folder
                 worktree: win.worktree
+                landsItself: win.landsItself
                 current: win.keys ? win.current : -1
                 active: win.pane === "list"
                 onOpened: t => win.open(t)
@@ -552,6 +567,7 @@ ShellRoot {
                     else if (item.act === "delete") listEdits.remove(l)
                     else if (item.act === "folder") win.askFolder(l.id, l.name, null)
                     else if (item.act === "worktree-on" || item.act === "worktree-off") win.setWorktree(l, item.act === "worktree-on")
+                    else if (item.act === "land-auto" || item.act === "land-ask") win.setLand(l, item.act === "land-auto")
                 }
             }
             KeySheet { id: sheet; c: win.look; groups: taskKeys.groups }

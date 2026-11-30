@@ -17,10 +17,13 @@ conversation, a project's folder, and the test import from the Dashboard.
     cli.py runs [--json] [--sessions]        the sessions run inside Tasks: running, queued, how the last turn ended
                                              (--sessions: as the sessions bar's rows, runs_bar.py)
     cli.py thread [--json] ID                its session's conversation
-    cli.py folder [--json] [--worktree on|off] LIST [PATH]    where a project's sessions run on this computer
-                                             (--clear: none), and whether each task's run gets a worktree (#3905)
-    cli.py land [--json] [--card] ID         Claude's tasks_land: the task's branch into its project's checkout
-                                             (--card: what the confirmation card shows)
+    cli.py folder [--json] [--worktree on|off] [--land ask|auto] LIST [PATH]    where a project's sessions run on
+                                             this computer (--clear: none), whether each task's run gets a worktree
+                                             (#3905), and whether a run asks before it lands (#3921)
+    cli.py land [--json] [--card|--asks] ID  Claude's tasks_land: the task's branch into its project's checkout
+                                             (--card: what the confirmation card shows; --asks: its asks_if)
+    cli.py unland [--json] [--card] [--head SHA] ID    Claude's tasks_unland: the task's landings reverted in its
+                                             checkout's branch (--head: only the one that ended there)
     cli.py try [--json] [--list] ID [TARGET]   Try: what its worktree has to try (app:X, terminal, sandbox), or
                                              one opened (the only one, when none is named)
     cli.py worktrees [--json] [--tidy]       the tasks' worktrees (--tidy: removes the done, landed ones)
@@ -32,6 +35,7 @@ from datetime import datetime
 
 import dashboard_import
 import handoff
+import landing
 import numbering
 import runs
 import runs_bar
@@ -132,17 +136,24 @@ def cmd_folder(a):
         work.set_folder(lst, "" if a.clear else a.path)
     if a.worktree:
         work.set_worktree(lst, a.worktree == "on")
-    out = {"list": lst["name"], "folder": work.folder(lst), "worktree": work.worktree_on(lst)}
+    if a.land:
+        landing.set_mode(lst, a.land)
+    out = {"list": lst["name"], "folder": work.folder(lst), "worktree": work.worktree_on(lst),
+           "land": landing.mode(lst)}
     if a.json:
         return out
     if not out["folder"]:
         return f"{lst['name']} has no folder on this computer."
-    return out["folder"] + (", a worktree for each task" if out["worktree"] else "")
+    return out["folder"] + (", a worktree for each task" if out["worktree"] else "") + (
+        ", landing by itself" if out["worktree"] and out["land"] == landing.AUTO else "")
 
 
 def cmd_land(a):
     if a.card:
         return work.card(a.id)
+    if a.asks:
+        _, _, task = store.find(a.id)
+        return landing.asks(numbering.number(task))
     out = work.land(a.id)
     if a.json:
         return out
@@ -150,6 +161,13 @@ def cmd_land(a):
         return out["reason"]
     return (f"#{out['number']}: {len(out['commits'])} commits into {out['base']}, now {out['head']}"
             + (", its worktree removed." if out["removed"] else "."))
+
+
+def cmd_unland(a):
+    if a.card:
+        return landing.card(a.id, a.head or "")
+    out = landing.unland(a.id, a.head or "")
+    return out if a.json else f"#{out['number']}: {len(out['reverted'])} commits reverted in {out['base']}, now {out['head']}."
 
 
 def cmd_try(a):
@@ -224,10 +242,16 @@ def add_commands(command):
     c = command("folder", cmd_folder)
     c.add_argument("--clear", action="store_true")
     c.add_argument("--worktree", choices=["on", "off"])
+    c.add_argument("--land", choices=[landing.ASK, landing.AUTO])
     c.add_argument("list")
     c.add_argument("path", nargs="?")
     c = command("land", cmd_land)
     c.add_argument("--card", action="store_true")
+    c.add_argument("--asks", action="store_true")
+    c.add_argument("id")
+    c = command("unland", cmd_unland)
+    c.add_argument("--card", action="store_true")
+    c.add_argument("--head")
     c.add_argument("id")
     c = command("try", cmd_try)
     c.add_argument("--list", action="store_true")

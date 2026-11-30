@@ -49,7 +49,7 @@ The rules:
    (its questions would wait in the other's thread); start its own, or put it inside that task (--parent).
 3. Order. Tasks that touch the same files run one after another; the rest can run side by side.
 4. Reports. A task's session, once done, reports to you with its commits. Check the report against what done looks
-   like, then start the next.
+   like, then start the next. Landing a task's branch is asked once, in its own thread (Try / Land): don't ask again.
 5. Decisions made here go into the task's note (`tasks edit N --note-append TEXT`), so the next session finds them.
 
 Keep replies short: what runs, what is done, what waits for the user."""

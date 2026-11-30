@@ -22,10 +22,13 @@ shows one big over the screen (← → through the others, Esc closes).
 In a project whose folder is a git repo, each task's run gets a worktree of its own, so runs don't share one tree and
 nothing reaches your checkout half done: `~/.local/share/nightdrive/worktrees/<repo>-N` on branch `task/N`, made from
 the branch your checkout has out (`dev` in Nightdrive). Claude commits there without asking; landing it is your yes,
-on Nightdrive's card (Claude's `tasks_land`): the branch is rebased onto yours and your checkout fast-forwarded to it,
-never pushed. On a conflict Claude resolves it, or asks. Once the task is done and its branch landed, the worktree
-goes (`tasks worktrees` lists them, `--tidy` removes those). A project's ⋯ menu › **Work in the folder itself**
-switches it off (`tasks folder LIST --worktree off`); sessions begun before keep their folder.
+asked once in the run's thread: **Try** or **Land** (Claude's `tasks_land`, no card for a run's own task; another
+task's branch asks on Nightdrive's card). The branch is rebased onto yours and your checkout fast-forwarded to it,
+never pushed; the notification's Undo, or `tasks unland ID`, reverts it there (a commit per landing, on the card). On
+a conflict Claude resolves it, or asks. A project's ⋯ menu › **Land without asking** lets its runs land by themselves
+once their tests pass, saying so in the thread (`tasks folder LIST --land auto|ask`). Once the task is done and its
+branch landed, the worktree goes (`tasks worktrees` lists them, `--tidy` removes those). **Work in the folder itself**
+in the same menu switches worktrees off (`tasks folder LIST --worktree off`); sessions begun before keep their folder.
 **Try** on the task's page tries the change before it lands, on your real data: an app it changes opens a second window
 from the worktree beside yours (the open one comes forward the next time), other changes a terminal in the
 worktree, whose `nightdrive` and plugin commands are the branch's, and a change to the shell itself (top bar, launcher,
@@ -97,7 +100,7 @@ it does (out of Needs you until the next turn). `tasks list --since 2026-11-29` 
 since then, `--note-chars N` cuts the notes. `tasks task 42` opens the window at a task. `tasks do 42` is a notification's Do task. Claude's sessions: `tasks start ID` runs a turn (`--plan`: Create
 plan), `tasks say ID TEXT` writes to it, `tasks stop ID` ends a turn, `tasks permit ID allow|deny` answers it (`--answer TEXT`
 once per question with choices), `tasks terminal ID` opens it in a terminal, `tasks thread ID` shows what was said (the whole session, its questions and answers too) and
-`tasks runs` what runs, `tasks land ID` takes a task's branch into its checkout and `tasks worktrees` lists the worktrees. `tasks run ID` and `tasks message ID TEXT` are Claude's `tasks_run` and `tasks_message` (`tasks
+`tasks runs` what runs, `tasks land ID` takes a task's branch into its checkout, `tasks unland ID` reverts its landings there (`--head SHA`: one) and `tasks worktrees` lists the worktrees. `tasks run ID` and `tasks message ID TEXT` are Claude's `tasks_run` and `tasks_message` (`tasks
 help`). A project manager: `tasks project LIST` opens the window at it, `tasks pm show|start|say|stop|permit LIST` as
 above, `tasks pm message LIST TEXT` is Claude's `tasks_pm_message`. `tasks import-dashboard FILE` takes a Dashboard `todo_list` JSON in as a list of its own (`--list NAME`), with its numbers.
 

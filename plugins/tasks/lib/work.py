@@ -24,6 +24,7 @@ import sys
 import uuid
 from pathlib import Path
 
+import landing
 import numbering
 import runs
 import store
@@ -186,15 +187,23 @@ def prompt(kind, n, task, lst=None):
 
 GO_ON = "Go on with task #{n}."   # Continue with nothing written
 HEAD = "Task #{n} of Nightdrive Tasks: {title} (`tasks show {n}` gives it whole, with the tasks inside it)."
-# After the first prompt of a run in a worktree (#3905, Jari 30.11.: commits to its branch unasked, landing asks)
+# After the first prompt of a run in a worktree (#3905, Jari 30.11.: commits to its branch unasked). Landing is asked
+# once, in its thread (#3921): no card for its own branch, and none at all where the project's Land is auto
 WORKTREE = """
 
 You work in a git worktree of your own, {wt}, on branch {branch} made from {base}. The project's checkout {top} (the
-live one) doesn't change until your branch lands. Commit to {branch} as you go, without asking. Landing it in {base}
-is the user's yes: when the work is done and tested, the tasks_land tool asks them on Nightdrive's card, then rebases
-{branch} onto {base} and fast-forwards {top} (never `tasks land` from a shell, never a push). On a conflict, resolve
-it here and land again; ask the user when the resolution isn't clear. Run nothing from here that acts on the live
-desktop (link.sh, nightdrive restart, a plugin install): it would take this worktree's files."""
+live one) doesn't change until your branch lands. Commit to {branch} as you go, without asking. {land} tasks_land
+rebases {branch} onto {base} and fast-forwards {top} (never `tasks land` from a shell, never a push); `tasks unland {n}`
+takes it back. On a conflict, resolve it here and land again; ask the user when the resolution isn't clear. Run nothing
+from here that acts on the live desktop (link.sh, nightdrive restart, a plugin install): it would take this worktree's
+files."""
+LAND = {
+    landing.ASK: "Landing it in {base} is the user's yes, asked once: when the work is done and tested, ask with "
+                 "AskUserQuestion, options Try (you run `tasks try {n}`, which opens the change beside the live one, "
+                 "then ask again) and Land.",
+    landing.AUTO: "This project lands by itself: when the work is done and its tests and checks pass, land it in {base} "
+                  "with tasks_land without asking, and say so in your reply.",
+}
 
 
 def place(lst, sid, given, n):
@@ -245,7 +254,9 @@ def first(n, task, text, kind, where, lst=None):
     if not worktree.ours(where):
         return said
     top = worktree.main_of(where)
-    return said + WORKTREE.format(wt=where, branch=worktree.BRANCH.format(n=n), base=worktree.base(top), top=top)
+    base = worktree.base(top)
+    land = LAND[landing.mode(lst) if lst else landing.ASK].format(base=base, n=n)
+    return said + WORKTREE.format(wt=where, branch=worktree.BRANCH.format(n=n), base=base, top=top, land=land, n=n)
 
 
 def start(ref, kind="do", text=None, model="", effort="", given="", opener=""):
@@ -353,6 +364,8 @@ def land(ref):
     if not wt:
         raise ValueError(f"#{n} has no worktree: its work is in its project's checkout.")
     out = worktree.land(wt, n)
+    if out["landed"]:
+        landing.record(n, out)
     out["number"] = n
     out["removed"] = n in tidy(only=n)["removed"] if store.is_done(task) else False
     return out
