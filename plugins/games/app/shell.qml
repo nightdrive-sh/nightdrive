@@ -89,14 +89,14 @@ ShellRoot {
             id: title
             c: c
             text: "Games"
-            pixelSize: Math.round(15 * win.k)
+            pixelSize: Math.round(15 * win.k)     // the wordmark, an SVG of the monospace: not the UI font's scale
             anchors { left: parent.left; top: parent.top; leftMargin: win.margin; topMargin: Math.round(22 * win.k) }
         }
         Text {
             anchors { right: parent.right; rightMargin: win.margin; verticalCenter: title.verticalCenter }
             text: store.games.length ? store.games.length + (store.games.length === 1 ? " game" : " games") : ""
             color: c.dim
-            font { family: c.font; pixelSize: Math.round(12 * win.k) }
+            font { family: c.font; pixelSize: Theme.px(12 * win.k) }
         }
 
         GridView {
@@ -148,7 +148,7 @@ ShellRoot {
             horizontalAlignment: Text.AlignHCenter
             text: "No games yet. Games you install, from Steam or as apps, show here."
             color: c.dim
-            font { family: c.font; pixelSize: Math.round(14 * win.k) }
+            font { family: c.font; pixelSize: Theme.px(14 * win.k) }
         }
 
         // What the keys do: the controller's in its mode, else the keyboard's
@@ -167,7 +167,7 @@ ShellRoot {
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData[1]
                         color: c.dim
-                        font { family: c.font; pixelSize: Math.round(12 * win.k) }
+                        font { family: c.font; pixelSize: Theme.px(12 * win.k) }
                     }
                 }
             }
