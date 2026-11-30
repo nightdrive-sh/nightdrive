@@ -160,16 +160,17 @@ class Handoff(unittest.TestCase):
         self.assertEqual(verdict["updatedInput"], dict(asked, answers={"A or B?": "B", "Colour?": "Blue"}))
 
         # Written in the message field in place of the two choices (#3929): not each question's answer, but your
-        # words, which Claude reads, and the thread shows as yours
-        def thread_line(v):
-            return transcript._answered({}, {"is_error": True, "content": v["message"]})
+        # words, which Claude reads, and the thread shows as yours: the texts of its lines, as those words may hold
+        # other sessions' messages, each a line of its own (#3993)
+        def thread_lines(v):
+            return [line["text"] for line in transcript._answered({}, {"is_error": True, "content": v["message"]})]
         ask(3)
         self.assertIn("go with deny", self.tasks("permit", "--say", ".", "1", "allow", ok=False).stderr)
         self.tasks("permit", "--say=-. wake up", "1", "deny")
         verdict = json.loads(json.loads(mcp.stdout.readline())["result"]["content"][0]["text"])
         self.assertEqual((verdict["behavior"], "updatedInput" in verdict), ("deny", False))
         self.assertIn("\n\n-. wake up\n\n", verdict["message"])
-        self.assertEqual(thread_line(verdict)["text"], "-. wake up")
+        self.assertEqual(thread_lines(verdict), ["-. wake up"])
 
         # Written while the turn worked, before the question: Claude gets it with the question, not after the turn
         self.tasks("say", "1", "List them first")
@@ -177,7 +178,7 @@ class Handoff(unittest.TestCase):
         ask(4, wait=False)
         verdict = json.loads(json.loads(mcp.stdout.readline())["result"]["content"][0]["text"])
         self.assertEqual(verdict["behavior"], "deny")
-        self.assertEqual(thread_line(verdict)["text"], "List them first\n\nthen I pick")
+        self.assertEqual(thread_lines(verdict), ["List them first\n\nthen I pick"])
         self.assertEqual(self.tasks("runs", "--json")[sid]["queued"], 0)       # taken: the next turn won't repeat it
         self.assertIsNone(self.tasks("runs", "--json")[sid]["ask"])            # and no card was shown
         mcp.stdin.close()
