@@ -19,6 +19,10 @@ Item {
     property bool starting: false
     property var trial: []             // what its worktree has to try (Try, #3913): [{id, kind, label, ready}]
     readonly property Item tryAnchor: tryButton
+    property bool picksAccount: false   // several Claude accounts and no session yet (#3895)
+    property string account: ""
+    readonly property Item accountAnchor: accountButton
+    signal pickAccount()
     signal back()
     signal copyNumber()            // the number chip (NumberChip)
     signal plan()
@@ -98,6 +102,18 @@ Item {
         anchors.right: parent.right; anchors.rightMargin: page.side
         anchors.verticalCenter: backButton.verticalCenter
         spacing: 10
+        // The Claude account Create plan and Do task start the session on (#3895), with more than one
+        AppButton {
+            id: accountButton
+            large: true
+            visible: page.picksAccount && !page.task.done
+            c: page.c
+            quiet: true
+            glyph: "bot"
+            label: page.narrow ? "" : page.account
+            tip: "Claude account: " + page.account
+            onClicked: page.pickAccount()
+        }
         AppButton {
             large: true
             c: page.c

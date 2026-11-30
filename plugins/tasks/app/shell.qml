@@ -81,7 +81,7 @@ ShellRoot {
         property string openId: ""
         readonly property var openTask: tasks.find(t => t.id === openId) || null
         property var lines: []
-        onOpenIdChanged: { lines = []; taskRuns.trial = []; Qt.callLater(readThread); Qt.callLater(taskRuns.readTrial) }
+        onOpenIdChanged: { lines = []; taskRuns.trial = []; Qt.callLater(readThread); Qt.callLater(taskRuns.readTrial); Qt.callLater(taskRuns.readAccount) }
 
         // A reply read (#3920): its page open, with the window in front, marks it (cli.py seen, seen.py), so it leaves
         // Needs you until the next turn. A reply that comes while the page is open and in front is read too
@@ -345,6 +345,9 @@ ShellRoot {
                 onTerminal: taskRuns.terminal(win.openTask)
                 trial: taskRuns.trial
                 onTryIt: taskRuns.tryIt()
+                picksAccount: taskRuns.picksAccount
+                account: taskRuns.account
+                onPickAccount: taskRuns.pickAccount()
                 onAsk: win.askAbout(win.openTask)
                 onPermit: (allow, chosen) => talk.permit(allow, chosen)
                 // Done goes back to the list, the task finished with (Jari, #3885); Open again stays on the page

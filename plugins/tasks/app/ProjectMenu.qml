@@ -2,7 +2,7 @@ import QtQuick
 import qs.kit
 
 // A project's folder on this computer and its menu (the ⋯ by its name, or a right click on it in the sidebar): rename,
-// icon and colour, the folder Claude works in, worktrees (#3905), landing (#3921), delete. Split from shell.qml (#3932).
+// icon and colour, the folder Claude works in, worktrees (#3905), landing (#3921), its Claude account (#3895), delete. Split from shell.qml (#3932).
 Item {
     id: root
     required property QtObject c
@@ -18,6 +18,9 @@ Item {
     property bool worktree: false
     property bool landsItself: false
     property var menuList: null
+    property var accounts: []
+    property string account: ""
+    property Item menuAnchor: null
     readonly property bool shown: menu.shown
 
     function readFolder() {
@@ -38,6 +41,7 @@ Item {
     }
     function open(anchor, list) {
         menuList = list
+        menuAnchor = anchor
         // Whether its tasks get worktrees is this computer's, read now: the menu says which way it switches it
         cli.run(["folder", "--json", list.id], d => {
             const on = !!(d && d.worktree)
@@ -50,6 +54,11 @@ Item {
             if (on)
                 items.push(d.land === "auto" ? { text: "Ask before landing", act: "land-ask" }
                                              : { text: "Land without asking", act: "land-auto" })
+            // The account its new sessions start on, with more than one (synced by the Hub, as its icon)
+            accounts = d && d.accounts ? d.accounts : []
+            account = d ? d.account || "" : ""
+            if (accounts.length > 1)
+                items.push({ text: "Claude account…", act: "account", detail: account || "not set" })
             items.push({ text: "Delete…", act: "delete" })
             menu.open(anchor, items)
         })
@@ -59,6 +68,12 @@ Item {
             if (err) { toast.show(err, { danger: true }); return }
             toast.show(on ? l.name + "'s tasks run in worktrees of their own" : l.name + "'s tasks run in its folder")
             readFolder()
+        })
+    }
+    function setAccount(l, name) {
+        cli.run(["folder", "--json", "--account", name, l.id], (d, err) => {
+            if (err) { toast.show(err, { danger: true }); return }
+            toast.show(name ? l.name + "'s new sessions run on the " + name + " account" : l.name + " has no account of its own")
         })
     }
     function setLand(l, auto) {
@@ -81,6 +96,16 @@ Item {
             else if (item.act === "folder") root.askFolder(l.id, l.name, null)
             else if (item.act === "worktree-on" || item.act === "worktree-off") root.setWorktree(l, item.act === "worktree-on")
             else if (item.act === "land-auto" || item.act === "land-ask") root.setLand(l, item.act === "land-auto")
+            else if (item.act === "account")
+                Qt.callLater(() => accountMenu.open(root.menuAnchor, root.accounts.map(n => ({ text: n, act: n, glyph: n === root.account ? "check" : "bot" }))
+                    .concat([{ text: "None: the default account", act: "", glyph: root.account ? "circle" : "check" }])))
         }
+    }
+    AppMenu {
+        id: accountMenu
+        c: root.c
+        title: root.menuList ? root.menuList.name + "'s Claude account" : ""
+        hint: "New sessions start on it; Do task can pick another"
+        onPicked: item => root.setAccount(root.menuList, item.act)
     }
 }

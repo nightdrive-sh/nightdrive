@@ -14,6 +14,11 @@ Item {
     required property var page          // TaskPage: Try's menu opens under its button
     property bool starting: false
     property var trial: []
+    // The Claude account a new session of the open task starts on (#3895): its project's default, or one picked
+    // beside Create plan. Only with several accounts, and only before the task has a session: one begun stays on its own.
+    property var accounts: []
+    property string account: ""
+    readonly property bool picksAccount: accounts.length > 1 && !!app.openTask && !app.openTask.session
 
     // Create plan and Do task: a turn of the task's session inside Tasks (work.start, runs.py), no terminal. While
     // a turn runs the same button stops it; a terminal that shows the session is brought forward. A project
@@ -32,7 +37,8 @@ Item {
             return
         }
         starting = true
-        cli.run(["start", "--json"].concat(kind === "plan" ? ["--plan"] : []).concat([t.id]), (d, err) => {
+        const acct = picksAccount && app.openTask.id === t.id && account ? ["--account", account] : []
+        cli.run(["start", "--json"].concat(kind === "plan" ? ["--plan"] : []).concat(acct, [t.id]), (d, err) => {
             starting = false
             if (d) { toast.show((kind === "plan" ? "Planning #" : d.resumed ? "Going on with #" : "Working on #") + d.number); app.started(); return }
             if (/no folder/.test(err) && added) {
@@ -49,6 +55,20 @@ Item {
         if (!t) return
         if (!t.session) { toast.show("#" + (t.number || "") + " has no session yet: Do task or Create plan starts one."); return }
         cli.run(["terminal", "--json", t.id], (d, err) => d ? toast.show("#" + d.number + " in a terminal") : toast.show(err, { danger: true }))
+    }
+
+    // The accounts and the project's default, read on opening a task
+    function readAccount() {
+        const t = app.openTask
+        if (!t) return
+        cli.run(["folder", "--json", t.list_id], d => {
+            if (!app.openTask || app.openTask.id !== t.id) return
+            accounts = d && d.accounts ? d.accounts : []
+            account = d && d.account && accounts.indexOf(d.account) >= 0 ? d.account : (accounts[0] || "")
+        })
+    }
+    function pickAccount() {
+        accountMenu.open(page.accountAnchor, accounts.map(n => ({ text: n, act: n, glyph: n === account ? "check" : "bot" })))
     }
 
     // Try (#3913): what the open task's worktree has to try, read on opening it and when a turn ends
@@ -72,6 +92,12 @@ Item {
         })
     }
 
+    AppMenu {
+        id: accountMenu
+        c: root.c
+        title: "Claude account"
+        onPicked: item => root.account = item.act
+    }
     AppMenu {
         id: tryMenu
         c: root.c
