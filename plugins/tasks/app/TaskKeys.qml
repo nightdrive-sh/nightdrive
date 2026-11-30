@@ -35,7 +35,7 @@ QtObject {
             else if (k === Qt.Key_R) a.load()
             else if (k === Qt.Key_B) a.sidebarChoice = !a.sidebarShown
             else if (k === Qt.Key_K) a.jumper.jump()
-            else if (k === Qt.Key_Comma) a.openSettings()       // Settings: Ask's questions (#3930)
+            else if (k === Qt.Key_Comma) a.openSettings()       // Settings (#3930; Ask's rows moved to its Edit…, #3980)
             else if (k === Qt.Key_N) a.jumper.newTask("")     // as n, the desktop's ⌘N (#3897)
             else if (k === Qt.Key_A) { if (!a.openTask && a.pane === "list") a.marks.all() }      // every row marked (#3928)
             else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) {
@@ -159,7 +159,7 @@ QtObject {
         { title: "Moving", keys: [["↑ ↓  j k", "Previous, next task"], ["gg  ⇧G", "First, last"],
                                   ["→ ⏎  l  o", "Open the task's page"], ["← ⌫  h  Esc", "Back to the list"],
                                   ["Tab  ←  h", "Sidebar, tasks (j k pick a view there)"], ["1 … 9", "Needs you, Running, Today, Upcoming, the projects, Done (on a page too)"],
-                                  ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], ["⌘K", "Go to a project (type to find it)"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings: Ask's questions"]] },
+                                  ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], ["⌘K", "Go to a project (type to find it)"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings"]] },
         { title: "Several at once", keys: [["v", "Mark the task, or let it go (then the next)"], ["⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"],
                                            ["Ctrl-click", "Mark one"], ["⇧-click", "Mark from the picked row to it"], ["⌘A", "Mark every task shown"],
                                            ["a  x  d  b", "Ask about, done, trash, type the marked ones"], ["Esc", "Let them go"]] },
@@ -172,7 +172,7 @@ QtObject {
                                     ["Space {sidebar}", "Open or close More: the projects not pinned"]] },
         { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works"], ["⇧⏎", "Do task (or Continue) from the list, which stays"],
                                   ["p", "Create plan: Claude asks first"],
-                                  ["a", "Ask Claude about it: Still relevant?, Next step? … (read only; your own in ⌘,)"],
+                                  ["a", "Ask: Create plan, or a question (Still relevant?, Next step? …); Edit… at its foot"],
                                   ["m  i", "Write to the session (Esc: back to the keys)"],
                                   ["→  l {on a page}", "To Claude's question (← → a button, ⏎ picks, ↓ the field, Esc back), else the field"], ["⇧T", "The session in a terminal of its own"],
                                   ["m  i {in a project}", "Write to its Project Manager (its question first, when it asks)"], ["⇧M", "Show or hide the Project Manager"],

@@ -38,23 +38,59 @@ class Ask(unittest.TestCase):
         self.until(lambda: self.tasks("runs", "--json").get(sid, {}).get("status"))
 
     def test_questions(self):
-        keys = [q["key"] for q in self.tasks("ask", "--json", "--questions")]
-        self.assertEqual(keys[:2], ["relevant", "next"])
+        rows = self.tasks("ask", "--json", "--questions")
+        self.assertEqual([(q["key"], q["mode"]) for q in rows[:3]], [("plan", "plan"), ("relevant", "ask"), ("next", "ask")])
         self.assertIn("No question", self.tasks("ask", "--question", "nope", "1", ok=False).stderr)
         self.assertIn("Which question", self.tasks("ask", "1", ok=False).stderr)
+        # Create plan is a row of the menu but not a question: tasks_ask doesn't start the work
+        self.assertIn("tasks start --question plan", self.tasks("ask", "--question", "plan", "1", ok=False).stderr)
+        self.assertIn("is a question", self.tasks("start", "--question", "relevant", "1", ok=False).stderr)
+
+    def test_saved_before_modes(self):
+        """A file of questions saved before rows had modes (#3930): each a question, Create plan first"""
+        f = self.home / "config/nightdrive/tasks/ask.json"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps([{"key": "x", "title": "X?", "prompt": "X? #{n}", "glyph": "link"}]))
+        got = self.tasks("ask", "--json", "--questions")
+        self.assertEqual([(q["key"], q["mode"]) for q in got], [("plan", "plan"), ("x", "ask")])
+
+    def test_plan_and_do_rows(self):
+        """A row of the user's own in mode plan or do (#3980): started as Create plan or Do task, its prompt after
+        Tasks' own, which keeps the task's number and title; Create plan's row is the button's plan"""
+        rows = self.tasks("ask", "--json", "--questions")
+        own = rows + [{"title": "Plan small", "prompt": "Keep #{n} to one session.", "mode": "plan"},
+                      {"title": "Just fix it", "prompt": "Fix it, no questions.", "mode": "do"}]
+        got = self.tasks("ask", "--json", "--set-questions", "-", stdin=json.dumps(own))["questions"]
+        self.assertEqual([(q["key"], q["mode"], q["glyph"]) for q in got[-2:]],
+                         [("plan-small", "plan", "lightbulb"), ("just-fix-it", "do", "play")])
+        self.assertIn("a row's mode", self.tasks("ask", "--set-questions", "-", ok=False,
+                                                 stdin=json.dumps([{"title": "x", "mode": "nope"}])).stderr)
+
+        log = self.fake_claude()
+        out = self.tasks("start", "--json", "--question", "plan-small", "1")
+        a = self.calls(log, 1)[0]["argv"]
+        self.assertEqual((out["kind"], flag(a, "--permission-mode")), ("plan", ["plan"]))
+        self.assertTrue(a[-1].startswith("Plan task #1 with me: Redesign Tasks"))
+        self.assertIn("Change nothing yet", a[-1])
+        self.assertIn("Keep #1 to one session.", a[-1])
+        self.done(out["session"])
+        # A later do row in the same session: its prompt in place of "go on"
+        out = self.tasks("start", "--json", "--question", "just-fix-it", "1")
+        a = self.calls(log, 2)[1]["argv"]
+        self.assertEqual((out["kind"], out["resumed"], a[-1]), ("do", True, "Fix it, no questions."))
+        self.done(out["session"])
 
     def test_own_questions(self):
         """Settings' questions (#3930): saved in their order, a new one keyed by its title, asked as the defaults are;
         the defaults back once reset"""
         qs = self.tasks("ask", "--json", "--questions")
-        own = [qs[1], {"title": "Who reviews it?", "prompt": "Who should review #{n}?"}, qs[0]]
-        own[0] = dict(own[0], title="Next?")
+        own = [qs[0], {"title": "Who reviews it?", "prompt": "Who should review #{n}?"}, qs[1]]
         out = self.tasks("ask", "--json", "--set-questions", "-", stdin=json.dumps(own))
         self.assertTrue(out["custom"])
         got = self.tasks("ask", "--json", "--questions")
         self.assertEqual([(q["key"], q["title"]) for q in got],
-                         [("next", "Next?"), ("who-reviews-it", "Who reviews it?"), ("relevant", "Still relevant?")])
-        self.assertEqual(got[0]["glyph"], "footprints")
+                         [("plan", "Create plan"), ("who-reviews-it", "Who reviews it?"), ("relevant", "Still relevant?")])
+        self.assertEqual(got[0]["glyph"], "lightbulb")
         self.assertIn("No question 'split'", self.tasks("ask", "--question", "split", "1", ok=False).stderr)
 
         log = self.fake_claude()
@@ -65,6 +101,9 @@ class Ask(unittest.TestCase):
         # A title is needed, and one question at least
         bad = self.tasks("ask", "--set-questions", "-", stdin=json.dumps([{"prompt": "x"}]), ok=False)
         self.assertIn("needs a title", bad.stderr)
+        # Removing Create plan is the user's choice: then the menu has none, and the first row is a question
+        self.tasks("ask", "--set-questions", "-", stdin=json.dumps(qs[1:2]))
+        self.assertEqual([q["key"] for q in self.tasks("ask", "--json", "--questions")], ["relevant"])
         self.assertIn("at least one", self.tasks("ask", "--set-questions", "-", stdin="[]", ok=False).stderr)
 
         self.assertFalse(self.tasks("ask", "--json", "--reset-questions")["custom"])

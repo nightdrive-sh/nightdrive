@@ -33,7 +33,7 @@ Kit-based, but a look of its own: the desktop's font (Inter suits it), light wei
 - **Task view** (click or ⏎; Esc goes back), a page of its own:
   - **Header**: the number chip (a click copies it), the title, the project and the due.
   - **Buttons**:
-    - **Create plan**: Claude discusses first. It runs in plan mode in the project's folder and asks you questions. Once you agree, the plan goes into the note, and big work becomes tasks inside this one.
+    - **Create plan** (the Ask menu's first row, #3980): Claude discusses first. It runs in plan mode in the project's folder and asks you questions. Once you agree, the plan goes into the note, and big work becomes tasks inside this one.
     - **Do task**: starts the work. With a session it becomes **Continue** (it goes on with the session), **Stop** while a turn runs, or **Go to session** while a terminal shows the session.
     - **Terminal**: the session in a terminal of its own, for what the window doesn't do (not while a turn runs here).
     - **Done**.

@@ -7,7 +7,7 @@ import "Status.js" as Status
 
 // Tasks (PLAN.md): the tasks Claude works on. The sidebar picks a view (Needs you, Today, a project, Done), its
 // tasks are thick rows (TaskList), and a click opens a task's page (TaskPage): its note and tasks inside, and its
-// Claude session's conversation, with Create plan, Do task and Done. The data is the Tasks plugin's (lib/cli.py, the
+// Claude session's conversation, with Do task, Ask (Create plan first, AskMenu) and Done. The data is the Tasks plugin's (lib/cli.py, the
 // same files as the old window's); the sessions are the sessions bar's (topbar/scripts/claude-sessions).
 ShellRoot {
     id: shell
@@ -278,8 +278,10 @@ ShellRoot {
             const anchor = openTask ? taskPage.askItem : taskList.listView.itemAtIndex(current)
             askMenu.open(anchor || taskPage, ts)
         }
-        // ⌘,, the sidebar's gear, `tasks settings`, the Ask menu's Edit questions… (SettingsPanel, #3930)
+        // ⌘,, the sidebar's gear, `tasks settings` (SettingsPanel, #3930)
         function openSettings() { settingsPanel.open() }
+        // The Ask menu's Edit… (AskEdit, #3980): its rows, Create plan and the questions
+        function editAsk(row) { askEdit.open(row) }
         function started() { load(); pollRuns() }     // a turn begun: its state read soon
         function pollRuns() { readRuns.running = true }
         // The field that has them lets go first: keyRoot taking the focus alone may leave a field inside it with it
@@ -470,7 +472,6 @@ ShellRoot {
                 startKind: taskRuns.starting && taskRuns.startId === win.openId ? taskRuns.startKind : ""
                 onBack: win.openId = ""
                 onCopyNumber: taskEdits.copyNumber(win.openTask)
-                onPlan: taskRuns.start("plan")
                 onWork: taskRuns.start("do")
                 onTerminal: taskRuns.terminal(win.openTask)
                 outside: win.openTask ? Status.outside(win.openTask, win.sessions) : null
@@ -510,13 +511,14 @@ ShellRoot {
             JumpMenu { id: jumpMenu; c: win.look; app: win; edits: taskEdits; toast: toast; onClosed: win.keysBack() }
             DueMenu { id: dueMenu; c: win.look; edits: taskEdits; popup: duePopup; today: win.today; onClosed: win.keysBack() }
             AskMenu { id: askMenu; c: win.look; app: win; cli: cli; toast: toast; onClosed: win.keysBack() }
-            SettingsPanel {
-                id: settingsPanel
-                c: win.look; cli: cli; toast: toast; askMenu: askMenu; editor: questionEdit
+            SettingsPanel { id: settingsPanel; c: win.look; onClosed: win.keysBack(); onEditAsk: win.editAsk() }
+            AskEdit {
+                id: askEdit
+                c: win.look; cli: cli; toast: toast; askMenu: askMenu; editor: askRowEdit
                 onClosed: win.keysBack()
             }
-            // Over the settings, which get the keys back once it closes
-            QuestionEdit { id: questionEdit; c: win.look; onClosed: settingsPanel.forceActiveFocus() }
+            // Over the Ask menu's rows, which get the keys back once it closes
+            AskRowEdit { id: askRowEdit; c: win.look; onClosed: askEdit.forceActiveFocus() }
             AppMenu {
                 id: priorityMenu
                 c: win.look

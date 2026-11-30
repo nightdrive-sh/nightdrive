@@ -246,12 +246,14 @@ def _save_last_lines():
         pass
 
 
-def prompt(kind, n, task, lst=None):
-    """Do task's or Create plan's first message; Do task's asks for a report when the project has a PM (pm.py)"""
+def prompt(kind, n, task, lst=None, extra=""):
+    """Do task's or Create plan's first message; Do task's asks for a report when the project has a PM (pm.py).
+    extra: an Ask menu row's own prompt (#3980), after it, so the task's number, title and note stay in"""
     note = task.get("DESCRIPTION").strip()
     if len(note) > NOTE_CHARS:
         note = note[:NOTE_CHARS] + "…"
     said = (PLAN if kind == "plan" else DO).format(n=n, title=task.get("SUMMARY"), note=note + "\n" if note else "")
+    said += "\n\n" + extra if extra else ""
     if kind == "do" and lst is not None:
         import pm   # here: pm imports this file
         report = pm.report_line(lst)
@@ -341,9 +343,9 @@ def brief(n, task, text):
     return HEAD.format(n=n, title=task.get("SUMMARY")) + "\n\n" + text
 
 
-def first(n, task, text, kind, where, lst=None):
+def first(n, task, text, kind, where, lst=None, extra=""):
     """A new session's first prompt: someone's message or the task's, and where it works when that is a worktree"""
-    said = brief(n, task, text) if text is not None else prompt(kind, n, task, lst)
+    said = brief(n, task, text) if text is not None else prompt(kind, n, task, lst, extra)
     before = asked_before(task)
     if before:
         said += ASKED_NOTE.format(answer=before)
@@ -360,23 +362,26 @@ def first(n, task, text, kind, where, lst=None):
     return said + WORKTREE.format(wt=where, branch=worktree.BRANCH.format(n=n), base=base, top=top, land=land, n=n)
 
 
-def start(ref, kind="do", text=None, model="", effort="", given="", opener="", acct=""):
+def start(ref, kind="do", text=None, model="", effort="", given="", opener="", acct="", extra=""):
     """A turn of the task's session inside Tasks (runs.py): the first with the task as its prompt (or text, with
     the task's line before it), a later one with text, else Create plan's prompt again or "go on". kind: do or plan.
     model, effort, the folder and the opener are what is given, else what the session was started with
     (runs.remember): a reply from the window keeps them. acct: the Claude account's name for a new session
-    (account.py: one begun stays on its own).
+    (account.py: one begun stays on its own). extra: an Ask menu row's prompt (#3980, {n} its number): after the task's
+    first prompt, in place of "go on", after Create plan's again.
     Returns what was done."""
     task, n, sid, where, lst = session_of(ref, given, kind)
+    extra = extra.replace("{n}", str(n))
     conf = account.choose(lst, sid, acct, transcript(sid))
     tidy()      # the done tasks' worktrees whose turn was still running when they were done
     kept = runs.remember(sid, dir=where, model=model, effort=effort, opener=opener, config=conf)
     runs.forget(sid, "asked")   # work in the session Ask began, where the work goes too (no worktree)
     resumed = bool(transcript(sid))
     if resumed:
-        said = text if text is not None else GO_ON.format(n=n) if kind == "do" else prompt(kind, n, task)
+        said = text if text is not None else (extra or GO_ON.format(n=n)) if kind == "do" \
+            else prompt(kind, n, task, extra=extra)
     else:
-        said = first(n, task, text, kind, where, lst)
+        said = first(n, task, text, kind, where, lst, extra)
     runs.launch(sid, n, f"#{n} {task.get('SUMMARY')}"[:NAME_CHARS], where, kind, said,
                 kept.get("model", ""), kept.get("effort", ""), kept.get("opener", ""),
                 config=account.env_value(conf) or "", env=connectors.env(lst),

@@ -27,7 +27,8 @@ Item {
     // a turn runs the same button stops it; a terminal that shows the session is brought forward. A project
     // without a folder asks for one first. A task given (⇧⏎ in the list) starts without opening its page; one just
     // added (New task's ⇧⏎, #3922) whose project has no folder opens, the question over it saying why it waits.
-    function start(kind, task, added) {
+    // key: an Ask menu row in mode plan or do (#3980), whose prompt goes after the task's (`start --question`)
+    function start(kind, task, added, key) {
         const t = task || app.openTask
         if (!t) return
         const st = app.states[t.id] || {}
@@ -55,16 +56,17 @@ Item {
         startKind = kind
         startId = t.id
         const acct = picksAccount && app.openTask.id === t.id && account ? ["--account", account] : []
-        cli.run(["start", "--json"].concat(kind === "plan" ? ["--plan"] : []).concat(acct, [t.id]), (d, err) => {
+        const row = key ? ["--question", key] : kind === "plan" ? ["--plan"] : []
+        cli.run(["start", "--json"].concat(row, acct, [t.id]), (d, err) => {
             starting = false
             startKind = ""
             if (d) { toast.show((kind === "plan" ? "Planning #" : d.resumed ? "Going on with #" : "Working on #") + d.number); app.started(); return }
             if (/no folder/.test(err) && added) {
                 app.open(t)
-                app.askFolder(t.list_id, t.list, () => start(kind, t), "#" + t.number + " is added. Claude can start on it once "
+                app.askFolder(t.list_id, t.list, () => start(kind, t, false, key), "#" + t.number + " is added. Claude can start on it once "
                               + t.list + " has a folder on this computer to work in, e.g. ~/dotfiles. Each computer has its own; it isn't synced.")
             }
-            else if (/no folder/.test(err)) app.askFolder(t.list_id, t.list, () => start(kind, t))
+            else if (/no folder/.test(err)) app.askFolder(t.list_id, t.list, () => start(kind, t, false, key))
             else toast.show(err, { danger: true })
         })
     }

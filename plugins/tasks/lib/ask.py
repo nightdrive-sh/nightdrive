@@ -9,12 +9,16 @@ tasks_ask: is it still relevant, what is the next step, how big is it.
   the thread shows only the question.
 - **A task without a session** gets one in its project's folder itself, no worktree (work.place's ask): the answer
   is in the task's thread, and Do task later begins the work where it belongs (work.session_of sets the Ask one aside).
+- **The menu's rows** (#3980) each have a mode: ask (a question, as above), plan (Create plan: a turn in plan mode
+  where the work goes, work.start's) or do (Do task's). Create plan is the first row by default; a plan or do row's
+  prompt is added after work.py's PLAN or DO, which keep the task's number, title and note. Claude's tasks_ask asks
+  only the ask rows; `cli.py start --question KEY` starts a plan or do row.
 - **Not** while a turn of it runs (it would wait behind the work, in the work's mode) nor while a terminal shows it
   (two writers of one conversation): those are skipped, with why, and the rest asked. Several tasks at once:
   "Still relevant?" for ten old ones.
 
-    cli.py ask [--json] --questions                    the menu's questions: [{key, title, prompt, glyph}]
-    cli.py ask [--json] --set-questions FILE|-          the user's own, in their order (Tasks' Settings, #3930)
+    cli.py ask [--json] --questions                    the menu's rows: [{key, title, prompt, glyph, mode}]
+    cli.py ask [--json] --set-questions FILE|-          the user's own, in their order (the menu's Edit…, #3980)
     cli.py ask [--json] --reset-questions               back to the defaults
     cli.py ask [--json] (--question KEY | --text T) ID...   asks each task; skipped ones say why
 """
@@ -33,9 +37,14 @@ import signal_emit
 import store
 import work
 
-# The menu's defaults, in their order (Jari 30.11.: Still relevant? and Next step?, and of the PM's proposals the four
+# The menu's rows (#3980): a question to answer, a plan to make with the user, or the work itself
+ASK, PLAN, DO = "ask", "plan", "do"
+MODES = (ASK, PLAN, DO)
+# Create plan first (Jari 30.11., #3980: moved from the task page's bar): its prompt empty is work.py's PLAN alone
+PLAN_ROW = ("plan", "Create plan", "", "lightbulb", PLAN)
+# The questions, in their order (Jari 30.11.: Still relevant? and Next step?, and of the PM's proposals the four
 # kept; How big? left out, #3918): key, title, prompt, glyph. {n} is the task's number. The user's own replace them
-# once saved in Tasks' Settings (#3930): FILE.
+# once saved from the menu's Edit… (#3930, #3980): FILE.
 QUESTIONS = [
     ("relevant", "Still relevant?", "Still relevant? Look at the git log, the code as it is now and the other tasks: "
                                     "is this done already, overtaken by something else, or no longer needed?",
@@ -51,6 +60,7 @@ QUESTIONS = [
                                  "and should some be merged or closed?", "link"),
 ]
 GLYPH = "message-circle-question"   # a question of the user's own
+GLYPHS = {ASK: GLYPH, PLAN: "lightbulb", DO: "play"}   # a row of the user's own without one, by its mode
 # This computer's, as the projects' folders are (work.CONFIG): [{key, title, prompt, glyph}], in the menu's order
 FILE = work.CONFIG / "ask.json"
 MAX_TITLE = 60
@@ -65,16 +75,36 @@ on the task's page, so run only what you recommend, one command per change."""
 
 
 def defaults():
-    return [{"key": k, "title": t, "prompt": said, "glyph": g} for k, t, said, g in QUESTIONS]
+    k, t, said, g, m = PLAN_ROW
+    return [{"key": k, "title": t, "prompt": said, "glyph": g, "mode": m}] + [
+        {"key": k, "title": t, "prompt": said, "glyph": g, "mode": ASK} for k, t, said, g in QUESTIONS]
 
 
 def questions():
-    """The menu's questions: the user's own (FILE) when saved and readable, else the defaults"""
+    """The menu's rows: the user's own (FILE) when saved and readable, else the defaults. A file saved before rows
+    had modes (#3980) holds questions only: Create plan comes first, as it did from the page's bar."""
     try:
         own = json.loads(FILE.read_text())
-        return clean(own) if isinstance(own, list) else defaults()
+        if not isinstance(own, list):
+            return defaults()
+        if not any(isinstance(q, dict) and "mode" in q for q in own):
+            own = defaults()[:1] + [q for q in own if not (isinstance(q, dict) and q.get("key") == PLAN_ROW[0])]
+        return clean(own)
     except (OSError, ValueError):
         return defaults()
+
+
+def asks():
+    """The rows that are questions: Claude's tasks_ask asks only these"""
+    return [q for q in questions() if q["mode"] == ASK]
+
+
+def row(key):
+    qs = questions()
+    for q in qs:
+        if q["key"] == key:
+            return q
+    raise ValueError(f"No row {key!r} in the Ask menu: " + ", ".join(q["key"] for q in qs))
 
 
 def custom():
@@ -91,24 +121,29 @@ def slug(title, taken):
 
 
 def clean(items):
-    """The questions as they are kept: a title and a prompt each (the prompt is the title when left empty), a key
-    unique among them (a new one gets its title's), a glyph (the default's for its key, else GLYPH)"""
-    known = {k: g for k, _, _, g in QUESTIONS}
+    """The rows as they are kept: a title and a prompt each (a question's prompt is the title when left empty; a plan
+    or do row's may stay empty, work.py's own then), a mode (ask when none: rows saved before #3980 are questions), a
+    key unique among them (a new one gets its title's), a glyph (the default's for its key, else its mode's)"""
+    known = {k: g for k, _, _, g in QUESTIONS + [PLAN_ROW[:4]]}
     out, taken = [], set()
     for q in items:
         if not isinstance(q, dict):
             raise ValueError("Each question is {title, prompt}.")
         title = " ".join(str(q.get("title") or "").split())
-        prompt = str(q.get("prompt") or "").strip() or title
+        mode = str(q.get("mode") or ASK)
+        if mode not in MODES:
+            raise ValueError(f"{title[:20]}: a row's mode is " + ", ".join(MODES) + ".")
+        prompt = str(q.get("prompt") or "").strip() or (title if mode == ASK else "")
         if not title:
-            raise ValueError("A question needs a title.")
+            raise ValueError("A row needs a title.")
         if len(title) > MAX_TITLE:
             raise ValueError(f"{title[:20]}…: a title is at most {MAX_TITLE} characters.")
         key = str(q.get("key") or "").strip()
         if not key or key in taken:
             key = slug(title, taken)
         taken.add(key)
-        out.append({"key": key, "title": title, "prompt": prompt, "glyph": str(q.get("glyph") or known.get(key, GLYPH))})
+        glyph = str(q.get("glyph") or known.get(key, GLYPHS[mode]))
+        out.append({"key": key, "title": title, "prompt": prompt, "glyph": glyph, "mode": mode})
     return out
 
 
@@ -117,7 +152,7 @@ def save(items):
     change to the defaults reaches them"""
     out = clean(items)
     if not out:
-        raise ValueError("Keep at least one question (--reset-questions brings the defaults back).")
+        raise ValueError("Keep at least one row (--reset-questions brings the defaults back).")
     if out == defaults():
         reset()
         return out
@@ -134,11 +169,16 @@ def reset():
 
 
 def text_of(key, n):
-    qs = questions()
+    """A question's prompt for task n: only an ask row's (a plan or do row starts work: `start --question`)"""
+    qs = asks()
     for q in qs:
         if q["key"] == key:
             # {n} is the task's number; a brace of the user's own otherwise stays as it is
             return q["prompt"].replace("{n}", str(n))
+    other = [q for q in questions() if q["key"] == key]
+    if other:
+        raise ValueError(f"{other[0]['title']} isn't a question but a {other[0]['mode']} row: "
+                         f"`tasks start --question {key} N` starts it.")
     raise ValueError(f"No question {key!r}: " + ", ".join(q["key"] for q in qs))
 
 
@@ -206,11 +246,11 @@ def cmd_ask(a):
         else:
             src = sys.stdin.read() if a.set_questions == "-" else open(a.set_questions).read()
             out = save(json.loads(src))
-        return {"questions": out, "custom": custom()} if a.json else f"{len(out)} questions" + (
+        return {"questions": out, "custom": custom()} if a.json else f"{len(out)} rows" + (
             "" if custom() else " (the defaults)")
     if a.questions:
         out = questions()
-        return out if a.json else "\n".join(f"{q['key']:<20} {q['title']}" for q in out)
+        return out if a.json else "\n".join(f"{q['key']:<20} {q['mode']:<5} {q['title']}" for q in out)
     if not a.ids:
         raise ValueError("Which tasks: their numbers.")
     out = ask(a.ids, a.question or "", a.text or "")
@@ -223,9 +263,10 @@ def cmd_ask(a):
 
 def add_commands(command):
     c = command("ask", cmd_ask)
-    c.add_argument("--questions", action="store_true", help="the Ask menu's questions: [{key, title, prompt, glyph}]")
+    c.add_argument("--questions", action="store_true",
+                   help="the Ask menu's rows: [{key, title, prompt, glyph, mode}], mode ask, plan or do")
     c.add_argument("--set-questions", metavar="FILE",
-                   help="save the menu's questions, a JSON list of {title, prompt[, key]} in their order (- stdin)")
+                   help="save the menu's rows, a JSON list of {title, prompt[, key, glyph, mode]} in their order (- stdin)")
     c.add_argument("--reset-questions", action="store_true", help="back to the default questions")
     which = c.add_mutually_exclusive_group()
     which.add_argument("--question", help="a question's key (--questions lists them)")

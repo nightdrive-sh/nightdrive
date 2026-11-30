@@ -31,7 +31,7 @@ Rectangle {
                              : askedIn ? "Asks in #" + askedIn + " → above takes you to it."
                              : outside ? outside.label + (outside.kind === "ended" ? ": its terminal has closed. Do task starts a session here."
                                                           : ". Do task would start a second session beside it.")
-                                       : "Create plan talks it through with you first; Do task starts the work; Ask (a) asks Claude about it."
+                                       : "Do task starts the work; Ask (a) has Create plan, which talks it through with you first, and questions to Claude about it."
     property string hint: hasSession ? "Message Claude…"
                         : inTerminal && outside.kind !== "ended" ? "Message Claude: starts a session here, beside the terminal's…"
                                                                  : "Message Claude: starts the session…"

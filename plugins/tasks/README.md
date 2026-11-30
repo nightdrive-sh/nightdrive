@@ -11,9 +11,8 @@ changes tasks with its tools too (Settings › Claude › Access › Tasks).
 ## Using it
 
 A task's page has its note (Markdown, its checkboxes tick with a click), the tasks inside it, and Claude's conversation
-on it. **Create plan** has Claude look and ask first (plan mode) and write the plan into the note; once you allow the plan, the session goes on as Do task does, without asking about each change; **Do task** starts the
-work; **Ask** (`a`) asks Claude a ready question about it: *Still relevant?*, *Next step?*, *Already done?*, *Split it*,
-*What blocks it?*, *Related tasks*, or your own: Settings (`⌘,`, the gear by the name, `tasks settings`) adds, edits, removes and orders them (`~/.config/nightdrive/tasks/ask.json`, Claude's `tasks_ask` asks the same). It only reads (the code, the git log, the other tasks), in the task's
+on it. **Do task** starts the work; **Ask** (`a`) has the rest. Its first row, **Create plan** (`p`), has Claude look and ask first (plan mode) and write the plan into the note; once you allow the plan, the session goes on as Do task does, without asking about each change. The others ask Claude a ready question about it: *Still relevant?*, *Next step?*, *Already done?*, *Split it*,
+*What blocks it?*, *Related tasks*. **Edit…** at the menu's foot adds, edits, removes and orders its rows, each with a title, a prompt, an icon and a mode: a question, a plan (as Create plan) or work (as Do task), whose prompt follows Tasks' own, the task's number, title and note; Reset brings the defaults back (`~/.config/nightdrive/tasks/ask.json`, `tasks start --question KEY ID` starts a plan or work row, Claude's `tasks_ask` asks the questions). A question only reads (the code, the git log, the other tasks), in the task's
 session or, without one, a new one in the project's folder (no worktree); the answer comes in the thread, and a change
 it proposes (done, split, a note) waits there with Allow and Deny. Do task later begins the work in its worktree,
 told the answer. Claude works inside the window, turn by turn, without a terminal, in the folder you give the project (asked the
@@ -98,7 +97,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `p` | Create plan |
 | `n` `⌘N` | New task, in the project on show, or on a task's page in its project (also `tasks new [LIST]`; `tasks new --inbox ID` makes it from an Inbox message, as its Make a task does): ⏎ adds it, `⇧⏎` adds it and starts Do task. It is due today unless you change it (`Tab`) or pick No due |
 | `⇧N` on a task's page | A task inside it |
-| `a` | Ask Claude about the task: Still relevant?, Next step? … (also `tasks ask --question KEY ID…`) |
+| `a` | Ask: Create plan, or a question to Claude about the task: Still relevant?, Next step? … (also `tasks ask --question KEY ID…`) |
 | `x` | Done |
 | `v`, `⇧↓` `⇧↑` (`⇧J` `⇧K`), Ctrl-click, `⇧`-click, `⌘A` | Mark several tasks in the list: `a` then asks about them all (e.g. Still relevant? for ten old ones), `x` marks them done and `d` trashes them, one Undo for all; Esc lets them go |
 | `e` | Write the note (Markdown; ⌘S saves) |

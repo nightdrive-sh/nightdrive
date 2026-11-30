@@ -3,8 +3,10 @@
 conversation, a project's folder, and the test import from the Dashboard.
 
     cli.py show [--json] ID                  the task, its note whole, and the tasks inside it
-    cli.py start [--json] [--plan] [--account NAME] ID   Do task (or Create plan): a turn of its session inside
-                                             Tasks (runs.py), a new one on the Claude account given (account.py)
+    cli.py start [--json] [--plan] [--question KEY] [--account NAME] ID   Do task (or Create plan): a turn of its
+                                             session inside Tasks (runs.py), a new one on the Claude account given
+                                             (account.py); --question: an Ask menu row in mode plan or do (#3980),
+                                             its mode and prompt
     cli.py say [--json] [--address A] ID TEXT    to its session: the next turn (kept while one runs), or typed into
                                              the terminal that shows it (A)
     cli.py stop [--json] ID                  ends the turn running
@@ -46,6 +48,7 @@ import os
 from datetime import datetime
 
 import account
+import ask
 import connectors
 import attach
 import dashboard_import
@@ -84,7 +87,13 @@ def cmd_show(a):
 
 
 def cmd_start(a):
-    out = work.start(a.id, "plan" if a.plan else "do", acct=a.account or "")
+    kind, extra = "plan" if a.plan else "do", ""
+    if a.question:
+        r = ask.row(a.question)
+        if r["mode"] == ask.ASK:
+            raise ValueError(f"{r['title']} is a question: `tasks ask --question {a.question} N` asks it.")
+        kind, extra = r["mode"], r["prompt"]
+    out = work.start(a.id, kind, acct=a.account or "", extra=extra)
     return out if a.json else f"#{out['number']}: a turn of " + ("its session" if out["resumed"] else "a new session") + f" in {out['dir']}"
 
 
@@ -277,6 +286,7 @@ def add_commands(command):
     command("show", cmd_show).add_argument("id")
     c = command("start", cmd_start)
     c.add_argument("--plan", action="store_true")
+    c.add_argument("--question", help="an Ask menu row in mode plan or do: its mode and prompt (ask --questions)")
     c.add_argument("--account")
     c.add_argument("id")
     c = command("say", cmd_say)

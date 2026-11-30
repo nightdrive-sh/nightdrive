@@ -6,7 +6,7 @@ import "Kinds.js" as Kinds
 
 // A task's own page (PLAN.md › The window): back to the list, the buttons, its title, number (a click copies it) and
 // what its session is doing; under them the note and the tasks inside it (NoteView) beside Claude's conversation
-// (Thread). Create plan, Do task (Continue, Go to session) and Done are shell.qml's to do.
+// (Thread). Do task (Continue, Go to session), Ask (Create plan and the questions, AskMenu) and Done are shell.qml's.
 Item {
     id: page
     required property var c
@@ -27,7 +27,6 @@ Item {
     signal pickAccount()
     signal back()
     signal copyNumber()            // the number chip (NumberChip)
-    signal plan()
     signal work()          // Do task, Continue, Go to session or Stop, by the state
     signal terminal()      // the session in a terminal of its own
     property var outside: null     // a session outside Tasks working on it (Status.outside, #3994)
@@ -84,7 +83,7 @@ Item {
     Component.onDestruction: countSpin(false)
     // A turn running inside Tasks: Stop; a terminal showing the session: Go to session
     readonly property string workLabel: st.running ? "Stop" : st.address ? "Go to session" : task.session ? "Continue" : "Do task"
-    // A narrow page: Back, Create plan and Done keep their glyphs alone, the heading is smaller, and the note and the
+    // A narrow page: Back, Ask and Done keep their glyphs alone, the heading is smaller, and the note and the
     // conversation take turns (a switch) instead of squeezing each other
     readonly property bool narrow: width < 620
     readonly property bool wide: width >= 980
@@ -123,7 +122,7 @@ Item {
         anchors.right: parent.right; anchors.rightMargin: page.side
         anchors.verticalCenter: backButton.verticalCenter
         spacing: 10
-        // The Claude account Create plan and Do task start the session on (#3895), with more than one
+        // The Claude account Do task and Ask's Create plan start the session on (#3895), with more than one
         AppButton {
             id: accountButton
             large: true
@@ -134,15 +133,6 @@ Item {
             label: page.narrow ? "" : page.account
             tip: "Claude account: " + page.account
             onClicked: page.pickAccount()
-        }
-        AppButton {
-            large: true
-            c: page.c
-            glyph: page.turning === "plan" ? "loader-circle" : "lightbulb"
-            glyphRotation: page.turning === "plan" ? Spin.angle : 0
-            label: page.narrow ? "" : "Create plan"
-            enabled: !page.task.done && !page.st.address && !page.st.running
-            onClicked: page.plan()
         }
         AppButton {
             large: true
@@ -165,15 +155,17 @@ Item {
             enabled: !page.st.running
             onClicked: page.terminal()
         }
-        // Ask (#3918): a ready question to Claude about it, answered in the thread without starting the work
+        // Ask (#3918): Create plan first (#3980: it was a button of its own here), then ready questions to Claude
+        // about it, answered in the thread without starting the work. A plan starting turns its glyph (#4004)
         AppButton {
             id: askButton
             large: true
             visible: !page.task.done
             c: page.c
             quiet: true
-            glyph: "message-circle-question"
-            label: page.wide ? "Ask" : ""
+            glyph: page.turning === "plan" ? "loader-circle" : "message-circle-question"
+            glyphRotation: page.turning === "plan" ? Spin.angle : 0
+            label: page.narrow ? "" : "Ask"
             enabled: !page.st.running && !page.st.address
             onClicked: page.ask()
         }
