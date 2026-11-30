@@ -370,7 +370,8 @@ Rectangle {
                         anchors.centerIn: parent
                         text: btn.copied ? btn.modelData.done || "Copied" : btn.modelData.text
                         color: btnArea.containsMouse ? Theme.accent : Theme.text
-                        font { family: Theme.font; pixelSize: Theme.size.caption }
+                        // The apps' buttons' size and weight (AppButton): 11 read small next to the 13 px text (#3977)
+                        font { family: Theme.font; pixelSize: Theme.size.small; weight: Theme.weight.medium }
                     }
                     MouseArea {
                         id: btnArea
