@@ -459,7 +459,7 @@ ShellRoot {
                 }
             }
             // New task's own (TaskEdits.add): its title and due (#3911), ⏎ adds, ⇧⏎ adds and does it (#3922)
-            NewTaskPrompt { id: askNew; c: win.look; edits: taskEdits; today: win.today; onClosed: win.keysBack() }
+            NewTaskPrompt { id: askNew; c: win.look; edits: taskEdits; today: win.today; toast: toast; onClosed: win.keysBack() }
             AppToast { id: toast; c: win.look }
         }
     }

@@ -22,6 +22,7 @@
     cli.py pm ACTION LIST [TEXT]    a project's project manager (pm.py)
     cli.py ask (--question KEY | --text T) ID...   Ask's question, a read-only turn (ask.py)
     cli.py attach | attachments | detach    a task's files, kept beside it (attach.py)
+    cli.py paste | unpaste          a picture pasted or dropped into a message field (paste.py)
 
 A task is named by its UID (or the start of one) or by its number (#42 or 42, numbering.py). add and edit take
 --parent ID: the task it goes in (work.py); edit --note-file FILE (- for stdin) takes a long note, a plan.
@@ -46,6 +47,7 @@ import look
 import numbering
 import pin
 import order
+import paste
 import pm
 import seen
 import signal_emit
@@ -430,6 +432,7 @@ def parser():
     pm.add_commands(command)
     ask.add_commands(command)
     attach.add_commands(command)
+    paste.add_commands(command)
     return p
 
 

@@ -170,6 +170,9 @@ Item {
             : "Write what you want done in " + (pane.view.name || "this project")
               + ": it plans it with you, one question at a time, then starts the tasks' sessions and follows them."
         hint: hasSession ? "Message the project manager…" : "Message it: starts the project manager…"
+        // A picture pasted for it is kept in Tasks' own folder for the project (lib/paste.py, #3937)
+        toast: pane.toast
+        pasteWhere: pane.listId ? ["--list", pane.listId] : []
         ask: pane.st.ask || null
         onSend: text => pane.send(text)
         onRetry: line => pane.retry(line)

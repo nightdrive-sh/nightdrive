@@ -11,7 +11,7 @@ Flow {
     id: refs
     required property var c
     property string text: ""
-    readonly property var files: find(text)
+    property var files: find(text)          // or given: your pasted pictures (Thread, #3937)
     visible: files.length > 0
     spacing: 8
 

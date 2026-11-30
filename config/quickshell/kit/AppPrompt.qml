@@ -13,6 +13,9 @@ import qs.kit
 // Shift+Return or that button instead of then. Without altLabel, as before, Return alone answers. The field is one
 // line, so Shift+Return is free. buttons, also set as the panel is made, shows okLabel's button with Cancel instead
 // (Tasks' Save of a folder or a name, #3946), as AppConfirm's.
+//
+// paste, a function(field, e) set by the app, sees ⌘V first and returns true when it took it (Tasks' New task keeps a
+// pasted picture with the task, #3937); without it, or when it returns false, the field pastes as before.
 AppPanel {
     id: root
     property var done: null
@@ -22,6 +25,7 @@ AppPanel {
     property string okLabel: "Add"
     property string altLabel: ""
     property bool buttons: false
+    property var paste: null
     readonly property alias input: field
     visible: done !== null
     cardWidth: Math.min(560, width - 80)     // Tasks': 40 px from a narrow window's sides
@@ -78,6 +82,7 @@ AppPanel {
             selectionColor: root.c.sel
             Keys.onPressed: e => {
                 if (TextKeys.key(e, field)) return
+                if (root.paste && root.paste(field, e)) { e.accepted = true; return }
                 if (e.key === Qt.Key_Escape) root.answer(false)
                 else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)
                     root.answer(true, (e.modifiers & Qt.ShiftModifier) !== 0)

@@ -74,11 +74,23 @@ QtObject {
     // starts due today, or on the view's own day (NewTask.due, #3911); the prompt changes it or takes it away
     function add(parentId, listId, listName) {
         const where = parentId ? "A task inside " + num(app.openTask) : listName ? "New task in " + listName : "New task"
-        const run = (title, due, then) =>
-            cli.run(NewTask.args(parentId), (d, err) => { if (done(d, err, r => "Added #" + r.number) && then) then(d) },
-                    NewTask.input(title, parentId ? "" : listId, due))
-        askNew.open(where, NewTask.due(app.view, app.today), (title, due) => run(title, due),
-                    (title, due) => run(title, due, t => app.work.start("do", t, true)))
+        const run = (title, due, pics, then) =>
+            cli.run(NewTask.args(parentId), (d, err) => {
+                if (!done(d, err, r => "Added #" + r.number)) return
+                if (pics.length) attachPasted(d, pics, then)
+                else if (then) then(d)
+            }, NewTask.input(title, parentId ? "" : listId, due))
+        askNew.open(where, NewTask.due(app.view, app.today), (title, due, pics) => run(title, due, pics || []),
+                    (title, due, pics) => run(title, due, pics || [], t => app.work.start("do", t, true)))
+    }
+    // The pictures pasted in New task (#3937): attached to the task it added, then out of Tasks' own folder; before
+    // Add and do starts, so its session finds them among the attachments
+    function attachPasted(t, pics, then) {
+        cli.run(["attach", "--json", "--", t.id].concat(pics), (d, err) => {
+            if (d) cli.run(["unpaste", "--json", "--"].concat(pics), () => {})
+            else toast.show(err, { danger: true })
+            if (then) then(t)
+        })
     }
 
     function copyNumber(t) {

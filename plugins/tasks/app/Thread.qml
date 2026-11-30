@@ -1,11 +1,13 @@
 import QtQuick
 import qs
 import qs.kit
+import "Pasted.js" as Pasted
 
 // The right side of a task's page: its Claude session's conversation (cli.py thread: your prompts, Claude's replies,
 // its tool calls folded into one faint line per run of them: "3 steps · Bash, Read", a click opens them, Jari #3885),
 // the newest at the bottom, and a field under it. What you write goes to the
-// session: typed into its window while it runs, else the session is resumed with it (work.say).
+// session: typed into its window while it runs, else the session is resumed with it (work.say). A picture pasted (⌘V)
+// or dropped on the field goes with it (PasteBox, #3937), as a thumbnail under the field until then and in your line after.
 Rectangle {
     id: thread
     required property var c
@@ -24,6 +26,9 @@ Rectangle {
                                        : "Create plan talks it through with you first; Do task starts the work; Ask (a) asks Claude about it."
     property string hint: hasSession ? "Message Claude…" : "Message Claude: starts the session…"
     signal send(string text)
+    property var toast: null
+    property var pasteWhere: []       // where a pasted picture is kept (PasteBox.where): the task's, the project's
+    signal pasted()
     signal leave()                    // Esc in the field
     property var ask: null            // what the turn waits to be allowed (PermitCard)
     signal answered(bool allow, var chosen)   // chosen: a question's answers (PermitCard)
@@ -33,6 +38,13 @@ Rectangle {
     signal discard(var line)
     signal openNumber(int n)          // a #N chip in another session's message (SessionMessage)
     function focusField() { field.forceActiveFocus() }
+    // ⏎ or the arrow: the words and the pictures under the field, when there is either
+    function submit() {
+        const text = field.text.trim()
+        if (!text && !pastes.files.length) return
+        thread.send(pastes.message(text))
+        field.text = ""
+    }
 
     // The tool calls between two messages as one row { kind: "tools", key, steps }; key: its first line's place, which
     // stays as lines are added, so a run opened stays open
@@ -100,6 +112,8 @@ Rectangle {
             readonly property bool open: tool && !!thread.opened[modelData.key]
             readonly property string pending: mine ? modelData.pending || "" : ""
             readonly property bool failed: pending === "failed"
+            // Yours, without its picture lines, which show as thumbnails (Pasted.js)
+            readonly property var parts: mine ? Pasted.split(modelData.text) : ({ text: "", files: [] })
             width: list.width
             // Steps sit closer under the message they follow than the list's spacing: the row is 7 px lower than its
             // lines, which reach up into the gap (Jari, #3885); indented, as they belong to that message
@@ -139,9 +153,13 @@ Rectangle {
                 id: bubble
                 visible: !said.tool && !said.from
                 anchors.right: said.mine ? parent.right : undefined
-                width: said.mine ? Math.min(parent.width * 0.85, words.implicitWidth + 28) : parent.width
-                // Yours: 10 above, 8 below (the line height leaves room under the text); Claude's: its MessageText
-                height: said.mine ? words.implicitHeight + 18 : reply.implicitHeight + (pics.visible ? pics.height + 10 : 0)
+                width: said.mine ? Math.min(parent.width * 0.85, Math.max(words.visible ? words.implicitWidth : 0,
+                                                                          said.parts.files.length * 216 - 8) + 28)
+                               : parent.width
+                // Yours: 10 above, 8 below (the line height leaves room under the text), its pictures under the words;
+                // Claude's: its MessageText
+                height: said.mine ? (ownPics.visible ? ownPics.y + ownPics.height + 12 : words.implicitHeight + 18)
+                                  : reply.implicitHeight + (pics.visible ? pics.height + 10 : 0)
                 radius: 12
                 // On its way: faint until the session has it; one that didn't go, red
                 opacity: said.pending && !said.failed ? 0.5 : 1
@@ -152,13 +170,22 @@ Rectangle {
                 border.color: Qt.rgba(thread.c.danger.r, thread.c.danger.g, thread.c.danger.b, 0.5)
                 AppText {
                     id: words
-                    visible: said.mine
+                    visible: said.mine && said.parts.text !== ""
                     x: 14; y: 10
                     width: Math.min(implicitWidth, list.width * 0.85 - 28)
                     c: thread.c
-                    content: said.mine ? said.modelData.text : ""
+                    content: said.parts.text
                     lineHeight: 1.3
                     font.pixelSize: 14
+                }
+                // The pictures you pasted, a click shows them big (#3937)
+                FileRefs {
+                    id: ownPics
+                    x: 14
+                    y: words.visible ? words.implicitHeight + 22 : 10
+                    width: parent.width - 28
+                    c: thread.c
+                    files: said.parts.files
                 }
                 MessageText {
                     id: reply
@@ -236,7 +263,7 @@ Rectangle {
         id: box
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         anchors.margins: 14
-        height: Math.max(46, field.contentHeight + 26)
+        height: Math.max(46, field.contentHeight + 26) + (pastes.visible ? pastes.height + 10 : 0)
         radius: 12
         color: thread.c.solid
         border.width: 1
@@ -247,10 +274,30 @@ Rectangle {
         TapHandler {
             onTapped: if (!field.activeFocus) { field.forceActiveFocus(); field.cursorPosition = field.length }
         }
+        // A picture file dropped on the field goes with the message; another file is the page's (a task's attachment)
+        DropArea {
+            anchors.fill: parent
+            keys: ["text/uri-list"]
+            onEntered: d => { if (!d.urls.some(u => /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(u.toString()))) d.accepted = false }
+            onDropped: d => {
+                const paths = d.urls.map(u => decodeURIComponent(u.toString().replace(/^file:\/\//, "")))
+                                    .filter(p => p.startsWith("/"))
+                if (pastes.drop(paths)) { d.acceptProposedAction(); field.forceActiveFocus() }
+            }
+        }
+        PasteBox {
+            id: pastes
+            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+            anchors.margins: 12
+            c: thread.c
+            toast: thread.toast
+            where: thread.pasteWhere
+            onPasted: thread.pasted()
+        }
         TextEdit {
             id: field
             anchors.left: parent.left; anchors.right: sendGlyph.left
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.top: parent.top; anchors.topMargin: 13
             anchors.leftMargin: 16; anchors.rightMargin: 10
             wrapMode: TextEdit.Wrap
             font.family: thread.c.font; font.pixelSize: 14
@@ -269,9 +316,11 @@ Rectangle {
                 // ⌘C with nothing selected here copies what is selected in the thread (AppSelection, #3936)
                 if (field.selectedText === "" && AppSelection.isCopy(e) && AppSelection.copy()) { e.accepted = true; return }
                 if (e.key === Qt.Key_Escape) { field.focus = false; thread.leave(); e.accepted = true; return }
+                // ⌘V: the clipboard's picture under the field, or its text as before
+                // (none to keep it with, a task page being left: only text)
+                if (pastes.isPaste(e) && thread.pasteWhere.length) { pastes.paste(field); e.accepted = true; return }
                 if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && !(e.modifiers & Qt.ShiftModifier)) {
-                    const text = field.text.trim()
-                    if (text) { thread.send(text); field.text = "" }
+                    thread.submit()
                     e.accepted = true
                 }
             }
@@ -279,11 +328,11 @@ Rectangle {
         Text {
             id: sendGlyph
             anchors.right: parent.right; anchors.rightMargin: 14
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenter: field.verticalCenter
             text: Icons.g("arrow-up")
             font.family: Icons.familyMedium; font.pixelSize: 16
-            color: field.text.trim() ? thread.c.primary : thread.c.faint
-            TapHandler { onTapped: { const t = field.text.trim(); if (t) { thread.send(t); field.text = "" } } }
+            color: field.text.trim() || pastes.files.length ? thread.c.primary : thread.c.faint
+            TapHandler { onTapped: thread.submit() }
         }
     }
 }

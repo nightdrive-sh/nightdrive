@@ -382,6 +382,10 @@ Item {
         width: page.wide ? parent.width - x - page.side : note.width
         height: parent.height - y - 24
         onSend: text => page.send(text)
+        // A picture pasted here is the task's attachment (lib/paste.py, #3937): the note's side shows it too
+        toast: page.toast
+        pasteWhere: page.task.id ? ["--task", page.task.id] : []
+        onPasted: note.attachments.read()
         onRetry: line => page.retry(line)
         onDiscard: line => page.discard(line)
         onOpenNumber: n => page.openNumber(n)
