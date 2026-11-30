@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import QtQuick.Layouts
 import qs.kit
 
@@ -36,7 +37,7 @@ Rectangle {
             Layout.preferredHeight: win.headerHeight
             Layout.bottomMargin: 0
             c: win.look
-            pixelSize: 13
+            pixelSize: Theme.size.body
             onEdited: searchDelay.restart()
             onEscapePressed: { text = ""; win.reload(false); list.forceActiveFocus() }
             onReturnPressed: list.forceActiveFocus()
@@ -91,7 +92,7 @@ Rectangle {
             Text {
                 visible: win.threads.length === 0
                 anchors.centerIn: parent
-                text: "Nothing here"; color: c.faint; font.family: c.font; font.pixelSize: 12
+                text: "Nothing here"; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
             }
         }
         // In Trash or Spam: emptying it, which asks first

@@ -190,7 +190,7 @@ Item {
             matches = []
         }
 
-        Text { id: lbl; Layout.preferredWidth: 88; color: root.c.faint; font.family: root.c.font; font.pixelSize: 13 }
+        Text { id: lbl; Layout.preferredWidth: 88; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.body }
         // The input clips its text, so the completions sit beside it, in this item.
         Item {
             Layout.fillWidth: true
@@ -198,7 +198,7 @@ Item {
             TextInput {
                 id: inp
                 width: parent.width
-                color: root.c.text; font.family: root.c.font; font.pixelSize: 13
+                color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
                 selectionColor: root.c.sel; selectByMouse: true
                 activeFocusOnTab: true
                 clip: true
@@ -249,8 +249,8 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 x: 10
                                 spacing: 12
-                                Text { textFormat: Text.PlainText; text: modelData.name || modelData.address; color: root.c.title; font.family: root.c.font; font.pixelSize: 12 }
-                                Text { textFormat: Text.PlainText; visible: modelData.name !== ""; text: modelData.address; color: root.c.faint; font.family: root.c.font; font.pixelSize: 12 }
+                                Text { textFormat: Text.PlainText; text: modelData.name || modelData.address; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.small }
+                                Text { textFormat: Text.PlainText; visible: modelData.name !== ""; text: modelData.address; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small }
                             }
                         }
                     }
@@ -277,7 +277,7 @@ Item {
             spacing: 8
             // In a narrow window the keys go: with them the buttons are wider than the form and push it past the edge
             KeyCap { visible: root.width >= 560; anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: a.hint }
-            Text { id: t; anchors.verticalCenter: parent.verticalCenter; color: a.tint; font.family: root.c.font; font.pixelSize: 12 }
+            Text { id: t; anchors.verticalCenter: parent.verticalCenter; color: a.tint; font.family: root.c.font; font.pixelSize: Theme.size.small }
         }
     }
 
@@ -292,7 +292,7 @@ Item {
         Text {
             Layout.bottomMargin: 28
             text: root.heading; color: root.c.title
-            font.family: root.c.font; font.pixelSize: 22; font.weight: Font.Medium; font.letterSpacing: -0.2
+            font.family: root.c.font; font.pixelSize: root.c.titleSize; font.weight: Theme.weight.demibold; font.letterSpacing: -0.4
         }
 
         ColumnLayout {
@@ -303,10 +303,10 @@ Item {
             RowLayout {
                 visible: root.accounts.length > 1
                 spacing: 0
-                Text { Layout.preferredWidth: 88; text: "From"; color: root.c.faint; font.family: root.c.font; font.pixelSize: 13 }
+                Text { Layout.preferredWidth: 88; text: "From"; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.body }
                 Text {
                     textFormat: Text.PlainText
-                    text: root.from.address; color: fromHover.hovered ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: 13
+                    text: root.from.address; color: fromHover.hovered ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
                     HoverHandler { id: fromHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: root.nextAccount() }
                 }
@@ -317,7 +317,7 @@ Item {
                 Text {
                     visible: !root.showCc
                     Layout.leftMargin: 12
-                    text: "Add Cc"; color: addCcHover.hovered ? root.c.text : root.c.faint; font.family: root.c.font; font.pixelSize: 11
+                    text: "Add Cc"; color: addCcHover.hovered ? root.c.text : root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
                     HoverHandler { id: addCcHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: { root.showCc = true; cc.forceActiveFocus() } }
                 }
@@ -348,12 +348,12 @@ Item {
                             Text {
                                 textFormat: Text.PlainText
                                 text: chip.modelData.replace(/^.*\//, ""); color: root.c.text
-                                font.family: root.c.font; font.pixelSize: 12
+                                font.family: root.c.font; font.pixelSize: Theme.size.small
                                 width: Math.min(implicitWidth, 260); elide: Text.ElideMiddle
                             }
                             Text {
                                 text: "×"; color: xh.hovered ? root.c.title : root.c.faint
-                                font.family: root.c.font; font.pixelSize: 13
+                                font.family: root.c.font; font.pixelSize: Theme.size.body
                                 HoverHandler { id: xh; cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: root.detach(chip.index) }
                             }
@@ -380,7 +380,7 @@ Item {
                 width: scroller.width
                 wrapMode: TextEdit.Wrap
                 textFormat: TextEdit.PlainText
-                color: root.c.body; font.family: root.c.font; font.pixelSize: 14
+                color: root.c.body; font.family: root.c.font; font.pixelSize: Theme.size.text
                 selectionColor: root.c.sel; selectByMouse: true
                 activeFocusOnTab: true
                 Keys.onPressed: e => TextKeys.key(e, body) || pasteFiles.key(e, body)
@@ -404,7 +404,7 @@ Item {
             horizontalAlignment: Text.AlignRight
             text: root.status
             color: root.failed ? root.c.danger : root.c.faint
-            font.family: root.c.font; font.pixelSize: 12
+            font.family: root.c.font; font.pixelSize: Theme.size.small
         }
         RowLayout {
             Layout.fillWidth: true
@@ -469,14 +469,14 @@ Item {
             border.color: active ? root.c.primary : root.c.line
             HoverHandler { id: chHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: ch.picked() }
-            Text { x: 16; y: 14; text: ch.key; color: root.c.accent; font.family: root.c.font; font.pixelSize: 13 }
+            Text { x: 16; y: 14; text: ch.key; color: root.c.accent; font.family: root.c.font; font.pixelSize: Theme.size.body }
             Column {
                 id: chCol
                 x: 44; y: 14
                 width: parent.width - 60
                 spacing: 6
-                Text { text: ch.title; color: root.c.title; font.family: root.c.font; font.pixelSize: 13 }
-                Text { width: parent.width; text: ch.detail; wrapMode: Text.Wrap; color: root.c.dim; font.family: root.c.font; font.pixelSize: 12; lineHeight: 1.15 }
+                Text { text: ch.title; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
+                Text { width: parent.width; text: ch.detail; wrapMode: Text.Wrap; color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small; lineHeight: 1.15 }
             }
         }
 
@@ -500,14 +500,14 @@ Item {
                         text: Icons.g("shield-alert"); color: root.c.accent
                         font.family: Icons.family; font.pixelSize: 16
                     }
-                    Text { id: consentTitle; text: consent.more ? "Sending mail to an AI" : "What should Claude read?"; color: root.c.title; font.family: root.c.font; font.pixelSize: 14; font.bold: true }
+                    Text { id: consentTitle; text: consent.more ? "Sending mail to an AI" : "What should Claude read?"; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.text; font.bold: true }
                 }
                 Text {
                     visible: !consent.more
                     width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2
                     text: "Claude writes the reply on Anthropic's servers. What you choose here is sent there, nothing else. "
                         + "You can change this later in Settings (⌘,). This setting applies only in Nightdrive Mail."
-                    color: root.c.text; font.family: root.c.font; font.pixelSize: 12
+                    color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
                 }
                 Choice {
                     visible: !consent.more
@@ -527,7 +527,7 @@ Item {
                 Text {
                     visible: consent.more
                     width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.25; textFormat: Text.StyledText
-                    color: root.c.text; font.family: root.c.font; font.pixelSize: 12
+                    color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
                     text: "<b>What is sent:</b> the text you chose, your name and address for the sign-off, and a short instruction. "
                         + "Claude gets no tools and keeps no session: it only writes text, and nothing is sent to anyone before you read it and press Send.<br><br>"
                         + "<b>Where it goes:</b> to Anthropic, under the terms of your Claude account.<br><br>"
@@ -544,7 +544,7 @@ Item {
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             text: consent.more ? "Back" : "Read more"; color: moreHover.hovered ? root.c.accent : root.c.dim
-                            font.family: root.c.font; font.pixelSize: 12
+                            font.family: root.c.font; font.pixelSize: Theme.size.small
                             HoverHandler { id: moreHover; cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: consent.more = !consent.more }
                         }
@@ -552,12 +552,12 @@ Item {
                     Row {
                         spacing: 8; visible: !consent.more
                         KeyCap { anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "↑ ↓  ⏎" }
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: "Choose"; color: root.c.faint; font.family: root.c.font; font.pixelSize: 12 }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: "Choose"; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small }
                     }
                     Row {
                         spacing: 8; visible: !consent.more
                         KeyCap { anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "esc" }
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: "Write without Claude"; color: root.c.faint; font.family: root.c.font; font.pixelSize: 12 }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: "Write without Claude"; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small }
                     }
                 }
             }

@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // Settings' list of the account's sorting rules (#3733): each sender (or domain) and the folder its mail goes to, with
@@ -15,9 +16,9 @@ Column {
     spacing: 10
     function removeAt(i) { if (rules[i]) win.operations.stopSorting(rules[i]) }
 
-    Text { text: "Sorting"; color: root.current >= 0 ? c.title : c.text; font.family: c.font; font.pixelSize: 13 }
+    Text { text: "Sorting"; color: root.current >= 0 ? c.title : c.text; font.family: c.font; font.pixelSize: Theme.size.body }
     Text {
-        width: parent.width; wrapMode: Text.Wrap; color: c.faint; font.family: c.font; font.pixelSize: 11
+        width: parent.width; wrapMode: Text.Wrap; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
         text: root.rules.length ? "Mail from these goes to its folder as it arrives, without a notification (" + win.account.address + ")"
                                 : "Drag a message into a folder of your own, and its sender's mail goes there from then on"
     }
@@ -37,7 +38,7 @@ Column {
                 width: parent.width - 60; elide: Text.ElideMiddle
                 textFormat: Text.PlainText
                 text: (ruleRow.modelData.sender || "all of " + ruleRow.modelData.domain) + "  →  " + ruleRow.modelData.folder
-                color: c.text; font.family: c.font; font.pixelSize: 12
+                color: c.text; font.family: c.font; font.pixelSize: Theme.size.small
             }
             AppIconButton {
                 anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter

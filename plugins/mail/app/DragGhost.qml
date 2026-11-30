@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 
 // What is being dragged from the list to a folder: the thread's subject (or how many), by the pointer. Apart from
 // shell.qml, over the whole window; Actions.qml says where the pointer is and which folder takes the drop.
@@ -19,6 +20,6 @@ Rectangle {
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
         text: !ops.dragged ? "" : ops.dragged.length > 1 ? ops.dragged.length + " threads" : ops.dragged[0].subject || "(no subject)"
-        color: c.title; font.family: c.font; font.pixelSize: 12
+        color: c.title; font.family: c.font; font.pixelSize: Theme.size.small
     }
 }

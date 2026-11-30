@@ -222,7 +222,7 @@ Flickable {
                 visible: iconBar.implicitWidth + 12 + browserButton.width + 2 + implicitWidth + viewRow.spacing + viewText.implicitWidth + 24
                          <= page.x + page.width + 12 - bar.start   // start, not x: x follows the width in one pane
             }
-            Text { id: viewText; anchors.verticalCenter: parent.verticalCenter; text: ["Text", "HTML, dark", "HTML as sent"][root.htmlMode]; color: c.dim; font.family: c.font; font.pixelSize: 12 }
+            Text { id: viewText; anchors.verticalCenter: parent.verticalCenter; text: ["Text", "HTML, dark", "HTML as sent"][root.htmlMode]; color: c.dim; font.family: c.font; font.pixelSize: Theme.size.small }
         }
     }
     // The HTML as sent, in the browser: tables and pictures sent with it as the sender laid them out, still with
@@ -262,7 +262,7 @@ Flickable {
             persistentSelection: true
             onSelectedTextChanged: root.selected(this)
             selectionColor: c.sel
-            font.family: c.font; font.pixelSize: 22; font.weight: Font.Medium; font.letterSpacing: -0.2
+            font.family: c.font; font.pixelSize: c.titleSize; font.weight: Theme.weight.demibold; font.letterSpacing: -0.4
             color: c.title
             HoverHandler { cursorShape: Qt.IBeamCursor }
         }
@@ -291,7 +291,7 @@ Flickable {
                         textFormat: Text.PlainText
                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(implicitWidth, parent.width * 0.3); elide: Text.ElideRight
-                        text: app.name(msgCol.modelData.from); color: c.accent; font.family: c.font; font.pixelSize: 13
+                        text: app.name(msgCol.modelData.from); color: c.accent; font.family: c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium
                     }
                     Text {
                         textFormat: Text.PlainText
@@ -299,12 +299,12 @@ Flickable {
                         anchors.baseline: foldName.baseline
                         elide: Text.ElideRight
                         text: msgCol.isFolded ? root.firstLine(msgCol.modelData, msgCol.index) : ""
-                        color: foldHover.hovered ? c.text : c.dim; font.family: c.font; font.pixelSize: 13
+                        color: foldHover.hovered ? c.text : c.dim; font.family: c.font; font.pixelSize: Theme.size.body
                     }
                     Text {
                         id: foldDate
                         anchors.right: parent.right; anchors.baseline: foldName.baseline
-                        text: app.when(msgCol.modelData.timestamp); color: c.faint; font.family: c.font; font.pixelSize: 12
+                        text: app.when(msgCol.modelData.timestamp); color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
                     }
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: c.line }
                 }
@@ -337,13 +337,13 @@ Flickable {
                                 anchors.right: head.wide ? sideDate.left : parent.right
                                 anchors.rightMargin: head.wide ? 24 : 0
                                 elide: Text.ElideRight
-                                text: app.name(modelData.from); color: c.accent; font.family: c.font; font.pixelSize: 13
+                                text: app.name(modelData.from); color: c.accent; font.family: c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium
                             }
                             Text {
                                 id: sideDate
                                 visible: head.wide
                                 anchors.right: parent.right; anchors.baseline: sender.baseline
-                                text: app.fullDate(modelData.timestamp); color: c.faint; font.family: c.font; font.pixelSize: 12
+                                text: app.fullDate(modelData.timestamp); color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
                             }
                         }
                         // The address, and with Nightdrive Contacts the sender's card: opened, or made (Add to contacts)
@@ -357,7 +357,7 @@ Flickable {
                                 textFormat: Text.PlainText
                                 width: Math.min(implicitWidth, parent.width - (bookButton.visible ? bookButton.width + 6 : 0))
                                 elide: Text.ElideRight
-                                text: app.address(modelData.from); color: c.faint; font.family: c.font; font.pixelSize: 12
+                                text: app.address(modelData.from); color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
                             }
                             AppIconButton {
                                 id: bookButton
@@ -373,7 +373,7 @@ Flickable {
                         Text {
                             visible: !head.wide
                             width: parent.width; elide: Text.ElideRight
-                            text: app.fullDate(modelData.timestamp); color: c.faint; font.family: c.font; font.pixelSize: 12
+                            text: app.fullDate(modelData.timestamp); color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
                         }
                         // Who it went to, short; a click opens each line (#3716)
                         Item { visible: toLine.visible; width: 1; height: 2 }
@@ -404,7 +404,7 @@ Flickable {
                     wrapMode: TextEdit.Wrap
                     textFormat: TextEdit.RichText
                     text: !visible ? "" : app.rich(msgCol.cut && !root.quotesShown[modelData.id] ? msgCol.cut.own : modelData.body)
-                    font.family: c.font; font.pixelSize: 14
+                    font.family: c.font; font.pixelSize: Theme.size.text
                     color: c.body
                     selectionColor: c.sel
                     onLinkActivated: link => root.openLink(link)
@@ -421,7 +421,7 @@ Flickable {
                     border.color: c.line
                     HoverHandler { id: quoteHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: root.showQuote(msgCol.modelData) }
-                    Text { anchors.centerIn: parent; text: "•••"; color: c.dim; font.family: c.font; font.pixelSize: 11 }
+                    Text { anchors.centerIn: parent; text: "•••"; color: c.dim; font.family: c.font; font.pixelSize: Theme.size.caption }
                 }
                 Rectangle {
                     readonly property bool paper: root.htmlMode === 2
@@ -442,7 +442,7 @@ Flickable {
                         wrapMode: TextEdit.Wrap
                         textFormat: TextEdit.RichText
                         text: !parent.visible ? "" : parent.paper ? modelData.html : nm.darken(modelData.html, c.accent)
-                        font.pixelSize: 14
+                        font.pixelSize: Theme.size.text
                         color: parent.paper ? root.paperText : c.body
                         selectionColor: parent.paper ? root.paperSelection : c.sel
                         onLinkActivated: link => root.openLink(link)
@@ -463,6 +463,6 @@ Flickable {
     Text {
         visible: root.messages.length === 0
         anchors.centerIn: parent
-        text: "No message selected"; color: c.faint; font.family: c.font; font.pixelSize: 12
+        text: "No message selected"; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
     }
 }

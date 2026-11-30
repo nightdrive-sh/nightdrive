@@ -34,14 +34,14 @@ Flow {
                 Text {
                     id: fileName
                     textFormat: Text.PlainText
-                    text: file.modelData.name; color: c.text; font.family: c.font; font.pixelSize: 12
+                    text: file.modelData.name; color: c.text; font.family: c.font; font.pixelSize: Theme.size.small
                     // The chip stays inside a narrow pane: the name gives way to its size and the save icon
                     width: Math.min(implicitWidth, 280, root.width - fileSize.implicitWidth - saveIcon.width - 48)
                     elide: Text.ElideMiddle
                 }
                 Text {
                     id: fileSize
-                    text: app.size(file.modelData.size); color: c.faint; font.family: c.font; font.pixelSize: 11
+                    text: app.size(file.modelData.size); color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
                     anchors.baseline: fileName.baseline
                 }
                 // Save, always in sight as a quiet icon: a "Save" shown only under the pointer left an empty gap in
@@ -76,7 +76,7 @@ Flow {
             anchors.centerIn: parent
             spacing: 7
             Text { anchors.verticalCenter: parent.verticalCenter; text: Icons.g("download"); font.family: Icons.family; font.pixelSize: 14; color: allHover.hovered ? c.accent : c.dim }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "Save all"; font.family: c.font; font.pixelSize: 12; color: allHover.hovered ? c.accent : c.dim }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: "Save all"; font.family: c.font; font.pixelSize: Theme.size.small; color: allHover.hovered ? c.accent : c.dim }
         }
     }
     Unsubscribe { id: unsub; c: root.c; link: root.unsubscribe; open: root.openLink; narrow: root.width < 280 }

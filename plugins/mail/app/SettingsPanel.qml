@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // Settings (⌘,): one row per choice; ←/→ or a click changes it, Esc or ⌘, closes. Under them the account's sorting
@@ -39,7 +40,7 @@ AppPanel {
     }
     Row {
         width: parent.width
-        Text { anchors.verticalCenter: parent.verticalCenter; text: "Settings"; color: c.title; font.family: c.font; font.pixelSize: 15; font.weight: Font.Medium; width: parent.width - escHint.width }
+        Text { anchors.verticalCenter: parent.verticalCenter; text: "Settings"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium; width: parent.width - escHint.width }
         KeyCap { id: escHint; anchors.verticalCenter: parent.verticalCenter; c: win.look; keys: "esc" }
     }
     Repeater {
@@ -50,7 +51,7 @@ AppPanel {
             required property int index
             width: parent.width
             spacing: 10
-            Text { text: modelData.title; color: index === settingsPanel.row ? c.title : c.text; font.family: c.font; font.pixelSize: 13 }
+            Text { text: modelData.title; color: index === settingsPanel.row ? c.title : c.text; font.family: c.font; font.pixelSize: Theme.size.body }
             // A Flow and a wrapping hint, so a narrow card (#2030) takes them on more lines rather than past its edge
             Flow {
                 width: parent.width
@@ -68,11 +69,11 @@ AppPanel {
                         border.color: on ? c.primary : c.line
                         HoverHandler { id: chh; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: { settingsPanel.row = settingRow.index; win.setting(settingRow.modelData.key, choice.modelData[0]) } }
-                        Text { id: choiceText; anchors.centerIn: parent; text: choice.modelData[1]; color: choice.on ? c.title : c.dim; font.family: c.font; font.pixelSize: 12 }
+                        Text { id: choiceText; anchors.centerIn: parent; text: choice.modelData[1]; color: choice.on ? c.title : c.dim; font.family: c.font; font.pixelSize: Theme.size.small }
                     }
                 }
             }
-            Text { width: parent.width; wrapMode: Text.Wrap; text: settingRow.modelData.hint; color: c.faint; font.family: c.font; font.pixelSize: 11 }
+            Text { width: parent.width; wrapMode: Text.Wrap; text: settingRow.modelData.hint; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption }
         }
     }
     RulesSettings {

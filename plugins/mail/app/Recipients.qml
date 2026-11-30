@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 import "addresses.js" as Addresses
 
@@ -25,7 +26,7 @@ Item {
     Text {
         id: labelText
         textFormat: Text.PlainText
-        text: root.label; color: c.faint; font.family: c.font; font.pixelSize: 12
+        text: root.label; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: root.open = !root.open }
     }
@@ -41,7 +42,7 @@ Item {
             textFormat: Text.PlainText
             elide: Text.ElideRight
             text: Addresses.summary(root.people.map(p => root.nameOf(p)))
-            color: shortHover.hovered ? c.text : c.dim; font.family: c.font; font.pixelSize: 12
+            color: shortHover.hovered ? c.text : c.dim; font.family: c.font; font.pixelSize: Theme.size.small
             HoverHandler { id: shortHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: root.open = true }
         }
@@ -62,7 +63,7 @@ Item {
                     width: Math.min(implicitWidth, addrText.text ? Math.max(person.room / 2, person.room - addrText.implicitWidth - 8) : person.room)
                     elide: Text.ElideRight
                     text: root.nameOf(person.modelData)
-                    color: c.dim; font.family: c.font; font.pixelSize: 12
+                    color: c.dim; font.family: c.font; font.pixelSize: Theme.size.small
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: root.open = false }
                 }
@@ -74,7 +75,7 @@ Item {
                     elide: Text.ElideRight
                     // The name is the address when the header gave no other: then it isn't said twice
                     text: person.modelData.address !== nameText.text ? person.modelData.address : ""
-                    color: c.faint; font.family: c.font; font.pixelSize: 12
+                    color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
                 }
                 AppIconButton {
                     id: bookButton
