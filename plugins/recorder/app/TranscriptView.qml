@@ -64,7 +64,7 @@ Item {
             spacing: 6
             Text {
                 text: "Transcript"
-                font.family: tv.c.font; font.pixelSize: 13; font.weight: Font.DemiBold
+                font.family: tv.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
                 color: tv.c.text
             }
             // The model in use, in sight: a click opens Settings to pick the other one
@@ -113,7 +113,7 @@ Item {
                 text: !tv.job ? "" : tv.job.state === "queued" ? "Waiting for the transcription before it…"
                     : tv.job.total ? "Transcribing… " + tv.job.done + " of " + tv.job.total + " minutes"
                     : "Transcribing…"
-                font.family: tv.c.font; font.pixelSize: 12
+                font.family: tv.c.font; font.pixelSize: Theme.size.small
                 color: tv.c.dim
             }
         }
@@ -123,7 +123,7 @@ Item {
             Layout.fillWidth: true
             wrapMode: Text.Wrap; textFormat: Text.PlainText
             text: tv.job && tv.job.error ? tv.job.error : ""
-            font.family: tv.c.font; font.pixelSize: 12
+            font.family: tv.c.font; font.pixelSize: Theme.size.small
             color: tv.c.danger
         }
 
@@ -149,7 +149,7 @@ Item {
                 readOnly: true; selectByMouse: true
                 wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText
                 text: tv.store.modelMissing
-                font.family: tv.c.font; font.pixelSize: 11
+                font.family: tv.c.font; font.pixelSize: Theme.size.caption
                 color: tv.c.faint
                 selectionColor: tv.c.accent
             }
@@ -172,7 +172,7 @@ Item {
                 Text {
                     visible: tv.paragraphs.length === 0
                     text: "Nothing could be made out."
-                    font.family: tv.c.font; font.pixelSize: 12
+                    font.family: tv.c.font; font.pixelSize: Theme.size.small
                     color: tv.c.faint
                 }
                 Repeater {
@@ -186,7 +186,7 @@ Item {
                             id: stamp
                             width: 40
                             text: modelData.stamp
-                            font.family: tv.c.font; font.pixelSize: 12
+                            font.family: tv.c.font; font.pixelSize: Theme.size.small
                             font.features: { "tnum": 1 }
                             font.underline: stampHover.hovered
                             color: tv.c.accent
@@ -198,7 +198,7 @@ Item {
                             readOnly: true; selectByMouse: true
                             wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText
                             text: modelData.text
-                            font.family: tv.c.font; font.pixelSize: 13
+                            font.family: tv.c.font; font.pixelSize: Theme.size.body
                             color: index === tv.playing ? tv.c.title : tv.c.text
                             selectionColor: tv.c.accent
                         }

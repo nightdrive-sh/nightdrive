@@ -17,7 +17,7 @@ Item {
         anchors.left: parent.left; anchors.leftMargin: 18
         anchors.top: parent.top; anchors.topMargin: 12
         text: "Recordings"
-        font.family: list.c.font; font.pixelSize: 12; font.weight: Font.DemiBold
+        font.family: list.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.demibold
         color: list.c.dim
     }
     Text {
@@ -25,7 +25,7 @@ Item {
         anchors.verticalCenter: head.verticalCenter
         visible: list.store.recordings.length > 0
         text: list.store.recordings.length
-        font.family: list.c.font; font.pixelSize: 11
+        font.family: list.c.font; font.pixelSize: Theme.size.caption
         color: list.c.faint
     }
 

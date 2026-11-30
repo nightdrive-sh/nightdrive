@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // Recorder's settings (⌘, or `recorder settings`): the folder recordings go to, the transcription's model (Fast:
@@ -42,7 +43,7 @@ AppPanel {
 
     Row {
         width: parent.width
-        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Settings"; color: p.c.title; font.family: p.c.font; font.pixelSize: 15; font.weight: Font.Medium }
+        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Settings"; color: p.c.title; font.family: p.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
         KeyCap { id: escHint; anchors.verticalCenter: parent.verticalCenter; c: p.c; keys: "esc" }
     }
 
@@ -62,7 +63,7 @@ AppPanel {
         z: 2
         width: parent.width
         spacing: 8
-        Text { text: "Transcription"; color: p.c.text; font.family: p.c.font; font.pixelSize: 13 }
+        Text { text: "Transcription"; color: p.c.text; font.family: p.c.font; font.pixelSize: Theme.size.body }
         AppSegments {
             z: 1
             c: p.c
@@ -75,7 +76,7 @@ AppPanel {
             text: ({ whisper: "Whisper large-v3-turbo: the most exact, but takes about as long as the recording.",
                      medium: "Whisper medium: nearly as exact, in about two thirds of the recording's length." })[p.conf.model]
                   || "Parakeet: an hour in a few minutes, and it finds the language itself."
-            color: p.c.faint; font.family: p.c.font; font.pixelSize: 11
+            color: p.c.faint; font.family: p.c.font; font.pixelSize: Theme.size.caption
         }
         TextEdit {
             visible: !!p.picked.missing
@@ -83,7 +84,7 @@ AppPanel {
             readOnly: true; selectByMouse: true
             wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText
             text: p.picked.missing || ""
-            color: p.c.danger; font.family: p.c.font; font.pixelSize: 12
+            color: p.c.danger; font.family: p.c.font; font.pixelSize: Theme.size.small
             selectionColor: p.c.accent
         }
     }
@@ -94,7 +95,7 @@ AppPanel {
         visible: p.whisper
         width: parent.width
         spacing: 8
-        Text { text: "Whisper's language"; color: p.c.text; font.family: p.c.font; font.pixelSize: 13 }
+        Text { text: "Whisper's language"; color: p.c.text; font.family: p.c.font; font.pixelSize: Theme.size.body }
         AppSegments {
             c: p.c
             options: [{ label: "Finnish", keys: "l" }, { label: "English", keys: "l" }, { label: "Auto", tip: "Whisper guesses: slower, and may guess wrong", keys: "l" }]
@@ -118,6 +119,6 @@ AppPanel {
     Text {
         width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2
         text: "Transcripts go beside the recording as NAME.txt, through your own corrections as dictation is (~/.config/voxtype/post-process)."
-        color: p.c.faint; font.family: p.c.font; font.pixelSize: 11
+        color: p.c.faint; font.family: p.c.font; font.pixelSize: Theme.size.caption
     }
 }

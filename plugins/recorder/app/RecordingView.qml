@@ -47,7 +47,7 @@ Item {
             Layout.fillWidth: true
             wrapMode: Text.Wrap; textFormat: Text.PlainText
             text: v.rec ? v.rec.name : ""
-            font.family: v.c.font; font.pixelSize: 17; font.weight: Font.DemiBold
+            font.family: v.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
             color: v.c.title
         }
         Text {
@@ -55,7 +55,7 @@ Item {
             wrapMode: Text.Wrap; textFormat: Text.PlainText
             text: v.rec ? [Regional.format(v.rec.modified, "long") + " " + Regional.format(v.rec.modified, "time"),
                            v.store.clock(v.rec.duration), v.mb(v.rec.size)].join("  ·  ") : ""
-            font.family: v.c.font; font.pixelSize: 12
+            font.family: v.c.font; font.pixelSize: Theme.size.small
             color: v.c.dim
         }
 
@@ -88,7 +88,7 @@ Item {
             Layout.topMargin: 4
             elide: Text.ElideMiddle; textFormat: Text.PlainText
             text: v.rec ? v.home(v.rec.path) : ""
-            font.family: v.c.font; font.pixelSize: 11
+            font.family: v.c.font; font.pixelSize: Theme.size.caption
             color: v.c.faint
         }
         Text {
@@ -96,7 +96,7 @@ Item {
             visible: !!v.rec && v.rec.exports.length > 0
             wrapMode: Text.Wrap; textFormat: Text.PlainText
             text: v.rec ? "Exported: " + v.rec.exports.map(e => ({ mp3: "MP3", m4a: "M4A", flac: "FLAC", opus: "Opus" })[e.split(".").pop()] || e).join(", ") : ""
-            font.family: v.c.font; font.pixelSize: 11
+            font.family: v.c.font; font.pixelSize: Theme.size.caption
             color: v.c.faint
         }
 
@@ -117,7 +117,7 @@ Item {
         anchors.centerIn: parent
         visible: v.rec === null && v.store.loaded
         text: "No recording picked"
-        font.family: v.c.font; font.pixelSize: 12
+        font.family: v.c.font; font.pixelSize: Theme.size.small
         color: v.c.faint
     }
 }

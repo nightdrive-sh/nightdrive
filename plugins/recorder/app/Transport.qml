@@ -68,7 +68,7 @@ RowLayout {
         Layout.alignment: Qt.AlignVCenter
         text: t.store.clock(drag.pressed ? drag.ratio * t.player.duration : t.player.position) + " / "
               + t.store.clock(t.player.duration)
-        font.family: t.c.font; font.pixelSize: 12
+        font.family: t.c.font; font.pixelSize: Theme.size.small
         font.features: { "tnum": 1 }
         color: t.c.dim
     }

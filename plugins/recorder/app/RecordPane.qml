@@ -48,10 +48,10 @@ Item {
             Layout.alignment: Qt.AlignVCenter
             Layout.preferredWidth: timeMetrics.advanceWidth     // the digits don't push the meter as they change
             text: pane.store.clock(pane.store.elapsed)
-            font.family: pane.c.font; font.pixelSize: 26; font.weight: Font.Light
+            font.family: pane.c.font; font.pixelSize: Theme.size.title; font.weight: Theme.w(Font.Light)
             font.features: { "tnum": 1 }
             color: pane.store.idle ? pane.c.faint : pane.c.title
-            TextMetrics { id: timeMetrics; font.family: pane.c.font; font.pixelSize: 26; text: pane.store.elapsed >= 3600 ? "0:00:00" : "00:00" }
+            TextMetrics { id: timeMetrics; font.family: pane.c.font; font.pixelSize: Theme.size.title; font.features: { "tnum": 1 }; text: pane.store.elapsed >= 3600 ? "0:00:00" : "00:00" }
         }
 
         // The meter alone sets the row's middle, so the time, the meter and Record line up; the recording's name hangs
@@ -75,7 +75,7 @@ Item {
                 visible: !pane.store.idle && !pane.compact
                 elide: Text.ElideRight; textFormat: Text.PlainText
                 text: (micButton.visible ? "" : pane.mics.nameOf(pane.micShown) + "  ·  ") + pane.store.name
-                font.family: pane.c.font; font.pixelSize: 12
+                font.family: pane.c.font; font.pixelSize: Theme.size.small
                 color: pane.c.faint
             }
         }
