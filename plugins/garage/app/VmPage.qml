@@ -20,6 +20,9 @@ Item {
     signal back()
     signal picked(string name)          // renamed: the window follows it to its new name
     signal settings()
+    signal newVm()
+    property real rowsTop: 0            // the sidebar's first row: the page's first line level with it (#3977)
+    readonly property int indent: c.pad + 16     // Tasks' (#3977)
 
     // Its state (VmCtl.stateOf: garage-ctl's, or what the window has just asked of it). running: qemu is, booting and
     // shutting down too, so its display and Force off are there meanwhile
@@ -89,11 +92,13 @@ Item {
         spacing: 0
 
         // The header: the way back in one pane, the name, and its state on the right
+        // Level with the sidebar's logo, 36 high, at Tasks' indent, with no line under it (#3977, as Notes')
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: root.headerHeight
-            Layout.leftMargin: 28
-            Layout.rightMargin: 28
+            Layout.topMargin: root.c.top - (root.c.compact ? 0 : 2) - 7
+            Layout.preferredHeight: 36
+            Layout.leftMargin: root.indent
+            Layout.rightMargin: root.indent
             spacing: 10
             AppIconButton {
                 visible: root.onePane
@@ -114,20 +119,27 @@ Item {
             // Renaming, beside the name it changes
             AppIconButton {
                 visible: !!root.vm
-                implicitWidth: 30; implicitHeight: 30; radius: 6
-                c: root.c; glyph: "pencil"; glyphSize: 13; tip: "Rename"; keys: "F2"
+                implicitWidth: 36; implicitHeight: 36; radius: 18
+                c: root.c; glyph: "pencil"; glyphSize: 15; tip: "Rename"; keys: "F2"
                 onClicked: root.renameVm()
             }
             Item { Layout.fillWidth: true }
             StateLine { c: root.c; vmState: root.vm ? root.vmState : "stopped"; slow: root.slow }
+            // New machine at the top right, as Notes' New note and Tasks' New task (#3977)
+            AppButton {
+                visible: !root.onePane
+                Layout.leftMargin: 12
+                c: root.c; large: true; glyph: "plus"; label: "New machine"; tip: "A new virtual machine"; keys: "⌘N"
+                onClicked: root.newVm()
+            }
         }
-        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.c.divider }
 
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.margins: 28
-            Layout.topMargin: 22
+            Layout.leftMargin: root.indent; Layout.rightMargin: root.indent
+            // The first buttons' top level with the sidebar's first row (Deck's and Notes', #3977)
+            Layout.topMargin: Math.max(12, root.rowsTop - (root.c.top - (root.c.compact ? 0 : 2) - 7 + 36))
             Layout.bottomMargin: 28 + root.bottomInset
             spacing: 22
 
@@ -138,11 +150,13 @@ Item {
                 z: 1
                 spacing: 8
                 AppButton {
+                    large: true
                     c: root.c; glyph: "play"; label: "Start"; strong: true; keys: "s"; tip: "Start it in a window"; tipAlign: "left"
                     visible: root.stopped
                     onClicked: root.start()
                 }
                 AppButton {
+                    large: true
                     c: root.c; glyph: root.shown ? "monitor-off" : "monitor"; label: root.shown ? "Hide display" : "Show display"
                     strong: !root.stopping && !root.paused; keys: "d"; tipAlign: "left"
                     tip: root.shown ? "Out of sight, the VM running on" : "Bring its window forward"
@@ -150,6 +164,7 @@ Item {
                     onClicked: root.display()
                 }
                 AppButton {
+                    large: true
                     c: root.c; glyph: root.paused ? "play" : "pause"; label: root.paused ? "Resume" : "Pause"
                     strong: root.paused; keys: "p"; tipAlign: "left"
                     tip: root.paused ? "Go on where it stopped" : "Stop its CPUs where they are"
@@ -157,17 +172,20 @@ Item {
                     onClicked: root.pauseResume()
                 }
                 AppButton {
+                    large: true
                     c: root.c; glyph: "power"; label: root.slow ? "Ask again" : "Shut down"; keys: "x"; tipAlign: "left"
                     tip: root.slow ? "It hasn't gone down yet" : "Ask it to power off"
                     visible: root.running && (!root.stopping || root.slow)
                     onClicked: root.shutDown()
                 }
                 AppButton {
+                    large: true
                     c: root.c; glyph: "square"; label: "Force off"; strong: root.slow; keys: "⇧X"; tip: "Pull the plug"; tipAlign: "left"
                     visible: root.running
                     onClicked: root.forceOff()
                 }
                 AppButton {
+                    large: true
                     c: root.c; glyph: "settings"; label: "Settings"; keys: "⌘,"; tip: "Memory, CPUs, disk, ISO"; tipAlign: "left"
                     onClicked: root.settings()
                 }

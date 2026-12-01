@@ -104,6 +104,7 @@ ColumnLayout {
         Item { Layout.fillWidth: true; Layout.preferredHeight: 28 }
         AppButton {
             id: take
+            large: true
             c: root.c; glyph: "camera"; label: "Take snapshot"; keys: "t"; tip: "Save the disk's current state"
             onClicked: root.take()
         }

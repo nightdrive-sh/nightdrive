@@ -17,7 +17,7 @@ ShellRoot {
         color: c.bg
         onClosed: Qt.quit()
 
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         VmCtl { id: ctl }
         Images { id: images; ctl: ctl; onMade: name => win.pick(name) }
         KeyHelp { id: keyHelp }
@@ -71,7 +71,9 @@ ShellRoot {
             AppPointer { c: win.look }      // the pointer hides the keys' frame
 
             VmSidebar {
+                id: sidebar
                 visible: win.sidebarShown
+                newShown: win.onePane       // else New machine is the page's button at the top right (#3977)
                 Layout.preferredWidth: win.onePane ? -1 : 200
                 Layout.fillWidth: win.onePane
                 c: win.look
@@ -94,6 +96,8 @@ ShellRoot {
                 ctl: ctl
                 vm: win.vm
                 onePane: win.onePane
+                rowsTop: sidebar.contentTop
+                onNewVm: win.showNew = true
                 focus: true
                 onBack: win.listOpen = true
                 onSettings: win.showSettings = true
