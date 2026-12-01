@@ -17,7 +17,7 @@ Column {
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
         text: root.sel.count + (root.sel.count === 1 ? " message selected" : " messages selected")
-        color: root.c.title; font.family: root.c.font; font.pixelSize: 22; font.weight: Theme.weight.medium
+        color: root.c.title; font.family: root.c.font; font.pixelSize: root.c.titleSize; font.weight: Theme.weight.demibold; font.letterSpacing: -0.4
     }
     Column {
         anchors.horizontalCenter: parent.horizontalCenter

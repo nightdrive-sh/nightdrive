@@ -20,7 +20,7 @@ Column {
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         text: root.message ? root.message.title : ""
-        font.family: root.c.font; font.pixelSize: 22; font.weight: Theme.weight.medium; font.letterSpacing: -0.2
+        font.family: root.c.font; font.pixelSize: root.c.titleSize; font.weight: Theme.weight.demibold; font.letterSpacing: -0.4     // the pages' heading, as Tasks' and Mail's (#3977)
         lineHeight: 1.1
         color: root.c.title
     }
