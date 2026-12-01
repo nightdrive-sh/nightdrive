@@ -43,7 +43,7 @@ the page with Allow and Deny (a question with choices, with its options), and th
 answer. While a turn runs, *Working* turns as the conversation's last line, a project manager's too (a terminal's
 session: under its card). The field under the conversation writes to the session: written while a turn runs, it waits for the next, or
 comes with Claude's next question; while a question waits, it answers it (several questions: Claude reads it as your
-answer to them all). A right click on a link in the conversation: Open Link or Copy URL (an email link: New Message or Copy Email Address). What
+answer to them all). A right click on a link in the conversation or the note: Open Link or Copy URL (an email link: New Message or Copy Email Address). What
 you send shows at once, faint until the session has taken it (*Queued* while it waits for the next turn); one that
 didn't go stays red with Retry. ↑ in the empty field brings your last queued message back into it (↑ again, the one
 before): ⏎ puts the changed words in its place in the queue, emptied it goes, Esc leaves it as it was. Writing to a done task opens it again and gives the session your message as its next

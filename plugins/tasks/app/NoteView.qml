@@ -9,7 +9,7 @@ import "Status.js" as Status
 // whose #numbers open that task, then the tasks inside it, each a row to open, and a line to add one, then its
 // attachments (Attachments, #3894). A long note shows its first lines only, fading out, so the tasks inside stay on the
 // screen (#4086): Show more (a click on the fade, or Space) opens it whole, Show less closes it; each task's choice is
-// kept for the session.
+// kept for the session. A right click on a web or email link opens the kit's link menu (Open Link, Copy URL, #4101).
 Flickable {
     id: view
     required property var c
@@ -103,6 +103,15 @@ Flickable {
                         if (/^box:\d+$/.test(link)) view.toggleBox(+link.slice(4))
                         else if (/^task:\d+$/.test(link)) view.openNumber(+link.slice(5))
                         else Qt.openUrlExternally(link)
+                    }
+                    // A right click on a link: Open Link, Copy URL (#4101). Not on a box or a #number, the app's own
+                    // links, which a menu would only offer to copy as box:3 or task:12
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: point => {
+                            const link = noteText.linkAt(point.position.x, point.position.y)
+                            if (link && !/^(box|task):/.test(link)) linkMenu.at(noteText, point.position)
+                        }
                     }
                 }
                 // A click on the faded lines opens the note, as Show more
@@ -223,4 +232,6 @@ Flickable {
             task: view.task
         }
     }
+
+    AppLinkMenu { id: linkMenu; c: view.c; onCopied: if (view.toast) view.toast.show("Copied") }
 }
