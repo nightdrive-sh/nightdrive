@@ -36,6 +36,7 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 - In a long thread, the read messages fold to one line each, and a quote that is all in an earlier message hides behind `•••`.
 - The text view shows a run of blank lines as one (also lines of only invisible characters, which newsletters pad with), and so does a reply's quote. The message itself stays as it came.
 - In the text view, a message sent as format=flowed shows its paragraphs whole, re-wrapped to the window; other messages keep their line breaks, as joining lines by guesswork would break lists, addresses and code. A link written as `[https://…]` shows without its brackets, and Outlook's `name<https://…>` (a shared file) as the name, linked, without the file icon's address before it.
+- A right click on a link in a message: Open Link or Copy URL (on an email link, New Message or Copy Email Address).
 - Remote images stay off, and so does the sender's tracking. In the browser (⇧H), Load images brings them, still without scripts.
 - With Nightdrive Contacts, a button beside the sender opens their card, or adds them.
 - An attachment's download icon (or Save all) saves it straight to your Downloads folder (`xdg-user-dir DOWNLOAD`) without asking. A name already there gets a number (`invoice (2).pdf`): nothing is overwritten. A notice says where it went, with Open and Show in folder; no folder opens by itself. Claude's `mail_save_attachments` saves there too, unless told another folder.

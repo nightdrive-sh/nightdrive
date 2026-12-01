@@ -409,6 +409,7 @@ Flickable {
                     selectionColor: c.sel
                     onLinkActivated: link => root.openLink(link)
                     HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }
+                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => linkMenu.at(parent, point.position) }
                 }
                 // The HTML version: on the dark page with the sender's colours taken out, or on light paper as sent
                 // (senders pick their colours for a white page).
@@ -447,6 +448,7 @@ Flickable {
                         selectionColor: parent.paper ? root.paperSelection : c.sel
                         onLinkActivated: link => root.openLink(link)
                         HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }
+                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => linkMenu.at(html, point.position) }
                     }
                 }
                 // A draft is written on in the writing window; one with a twin says so (#3625)
@@ -460,6 +462,8 @@ Flickable {
             }
         }
     }
+    // A right click on a link: Open, Copy URL (#4058)
+    LinkMenu { id: linkMenu; c: root.c; app: root.app; openLink: root.openLink }
     Text {
         visible: root.messages.length === 0
         anchors.centerIn: parent

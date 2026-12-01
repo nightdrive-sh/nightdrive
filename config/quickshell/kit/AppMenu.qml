@@ -23,6 +23,8 @@ Item {
     property string hint: ""              // a quiet line under the rows ("the default for every PDF")
     property string hintKeys: ""          // its keys before it as caps, the launcher's way ("⌘⏎": [⌘][⏎])
     property string placeholder: "Search"
+    // false: no search line, for a short menu of actions (Mail's link menu): the keys still move and pick, typing does nothing
+    property bool search: true
     property int menuWidth: 340
     property int rowHeight: 34
     property int maxRows: 9               // more scroll
@@ -35,7 +37,7 @@ Item {
     property var items: []
     property bool shown: false
     readonly property var shownItems: {
-        const w = field.text.trim().toLowerCase()
+        const w = root.search ? field.text.trim().toLowerCase() : ""
         return w ? items.filter(i => (i.text || "").toLowerCase().includes(w)) : items
     }
     property int current: 0
@@ -114,7 +116,9 @@ Item {
         Rectangle {
             id: card
             width: Math.min(root.menuWidth, (root.over ? root.over.width : root.menuWidth) - 2 * root.edge)
-            height: column.height + 2 * root.inset
+            // Without the search line, the spacing after its empty place comes off the top
+            readonly property int lead: root.search ? 0 : column.spacing
+            height: column.height + 2 * root.inset - lead
             onHeightChanged: if (root.shown) root.place()
             radius: 10
             color: root.c.solid
@@ -122,7 +126,7 @@ Item {
 
             Column {
                 id: column
-                x: root.inset; y: root.inset
+                x: root.inset; y: root.inset - card.lead
                 width: parent.width - 2 * root.inset
                 spacing: 4
                 Text {
@@ -134,8 +138,10 @@ Item {
                     color: root.c.primary; font.family: root.c.font; font.pixelSize: Theme.size.caption
                     font.capitalization: Font.AllUppercase; font.letterSpacing: 0.6
                 }
+                // Out of sight with search off but still there: the field holds the keys (↑ ↓, ⏎, Esc) either way
                 Item {
-                    width: parent.width; height: 30
+                    width: parent.width; height: root.search ? 30 : 0
+                    opacity: root.search ? 1 : 0
                     Text {
                         id: glass
                         x: 8; anchors.verticalCenter: parent.verticalCenter
@@ -148,6 +154,7 @@ Item {
                         color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text
                         selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText
                         clip: true
+                        readOnly: !root.search
                         Text {
                             visible: !field.text
                             width: field.width; elide: Text.ElideRight
