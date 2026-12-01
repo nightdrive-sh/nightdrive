@@ -255,7 +255,7 @@ Item {
                 glyph: page.landing ? "loader-circle" : "git-merge"
                 label: page.narrow ? "" : modelData.land_word || "Land"
                 tip: (modelData.land_word && page.narrow ? modelData.land_word + ": " : "") + (modelData.to_land || 0)
-                     + ((modelData.to_land || 0) === 1 ? " commit" : " commits") + " to land; then it is Ready"
+                     + ((modelData.to_land || 0) === 1 ? " commit" : " commits") + " to land; then it is in Review"
                 keys: index === 0 ? "Ctrl L" : ""
                 enabled: !page.st.running
                 onClicked: page.land(modelData.repo || "")

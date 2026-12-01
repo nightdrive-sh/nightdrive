@@ -160,7 +160,7 @@ Item {
             if (!d) { toast.show(err, { danger: true }); return }
             app.load()
             toast.show(d.landed ? "#" + d.number + " landed in " + d.base + (many.length > 1 ? " of " + d.repo : "") + ": " + d.commits.length
-                                  + (d.commits.length === 1 ? " commit" : " commits") + ", ready for your Done"
+                                  + (d.commits.length === 1 ? " commit" : " commits") + ", in Review for your Done"
                                 : d.reason, { duration: 6000 })
         })
     }

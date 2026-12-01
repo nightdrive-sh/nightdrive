@@ -77,7 +77,7 @@ function outside(task, sessions) {
 }
 
 const LABELS = { working: "Working", asking: "Asks you", permission: "Wants permission", replied: "Your turn",
-                 done: "Finished", ready: "Ready", land: "Land?", failed: "Didn't finish", stopped: "Stopped", closed: "Session closed",
+                 done: "Finished", ready: "Review", land: "Land?", failed: "Didn't finish", stopped: "Stopped", closed: "Session closed",
                  plan: "Plan ready", effort: "", "": "" }
 function label(kind) { return LABELS[kind] || "" }
 // The state's word: land's is its button's, "Vie deviin?" (#4066); an effort's its progress, and Ready once its tasks

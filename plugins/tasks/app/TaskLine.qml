@@ -184,7 +184,7 @@ Item {
                 busy: line.landing
                 glyph: line.landing ? "loader-circle" : "git-merge"
                 label: modelData.land_word || "Land"
-                tip: "Land its branch" + (modelData.repo ? " of " + modelData.repo : "") + ": the task is Ready then"
+                tip: "Land its branch" + (modelData.repo ? " of " + modelData.repo : "") + ": the task is in Review then"
                 keys: index === 0 ? "Ctrl L" : ""
                 onClicked: line.land(modelData.repo || "")
             }

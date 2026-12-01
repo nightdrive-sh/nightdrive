@@ -3,9 +3,9 @@
 Your tasks, kept on your computer, and the work Claude does on them. The sidebar has *Needs you*, what needs you now: Claude
 asking (a done task's session too), a reply or a finish you haven't read (opening the task reads it; the next turn brings
 it back), a task a session says waits for you, and why, one whose branch waits to land (Try and Land on its row), or one
-Claude says is done: *Ready*, until you check it and
+Claude says is done: *Review* (a full ball in the theme colour), until you check it and
 press its row's or page's **Done** (`⌃D`, Ctrl: ⌘D is the Drawer). Only you mark a task done: Claude's `tasks_done` (or `tasks done` in its
-session) leaves it Ready, read or not; its next turn clears that. A task moved later (Later, `z`, or a due ahead) stays out of
+session) leaves it in Review, read or not; its next turn clears that. A task moved later (Later, `z`, or a due ahead) stays out of
 it until then, unless it asks or waits. Then *Running* (every project's tasks whose session runs now, done ones too, with
 its last step and how long it has worked; one that asks you is in Needs you too), Today, Upcoming, your projects (lists) and Done. A task has a number (`#42`): you and
 Claude refer to it by that, in commits too. A notification comes when one is due, with Done and Later. Claude adds and
@@ -88,7 +88,7 @@ the branch your checkout has out (`dev` in Nightdrive). Claude commits there wit
 the run doesn't ask: it ends, and the task waits in Needs you (its state named for the button, *Vie deviin?*) with
 **Try** and **Land** on its row and page for as long as it takes. Land (named for the branch, "Vie deviin" /
 "Vie main-haaraan"; the ⋯ menu's **Land button's word…** gives the project one of its own, `tasks folder LIST
---land-word TEXT`) lands it and leaves the task Ready for your Done (`tasks land --ready ID`); on a conflict its session
+--land-word TEXT`) lands it and leaves the task in Review for your Done (`tasks land --ready ID`); on a conflict its session
 is told to resolve it and land. A run that also changed another repo has a worktree there too (`<that repo>-N`): each
 repo whose branch waits gets its own Land, named with the repo ("Vie main-haaraan · nightdrive-companion"), and a
 landed one's goes (`tasks land --repo NAME ID`; Ctrl L lands the first). Claude lands only when you ask it to (`tasks_land`, no card for a run's own task;

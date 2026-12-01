@@ -216,7 +216,7 @@ QtObject {
                                   ["m  i {in a project}", "Write to its Project Manager (its question first, when it asks)"], ["s {in a project}", "Start its Project Manager: it reviews where the project stands"],
                                   ["⇧M", "Show or hide the Project Manager"],
                                   ["t", "Try its change from its worktree (an app's window, a terminal)"],
-                                  ["Ctrl L", "Land its branch (Vie deviin) once it waits to land: it is Ready then"]] },
+                                  ["Ctrl L", "Land its branch (Vie deviin) once it waits to land: it is in Review then"]] },
         { title: "Changing", keys: [["n  ⌘N", "New task in this project (on a page: the task's)"], ["⇧N {on a page}", "A task inside it"], ["⇧⏎ {new task}", "Add it and start Do task"],
                                     ["Ctrl D", "Done, or open again"],
                                     ["c  ⌘C", "Copy the number (#42)"], ["⇧C", "Copy the note (Markdown)"], ["r  F2", "Rename"],

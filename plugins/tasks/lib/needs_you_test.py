@@ -57,12 +57,12 @@ class Rules(unittest.TestCase):
         self.assertFalse(self.needs(task(seen={"last": "", "at": 1000}), st))
 
     def test_ready_until_the_users_done(self):
-        # Claude said it is done (#4054): in Needs you read or not, later or not, as Ready, until the user's Done
+        # Claude said it is done (#4054): in Needs you read or not, later or not, as Review (#4067), until the user's Done
         t = task(ready=True, seen={"last": "Done.", "at": 9e15}, due="2026-12-06")
         st = status([["state", t, [], {"s1": {"running": False, "status": "done", "at": 1234}}]])[0]
         self.assertEqual(st["kind"], "ready")
         self.assertTrue(self.needs(t, st))
-        self.assertEqual(status([["kindLabel", t, st]])[0], "Ready")
+        self.assertEqual(status([["kindLabel", t, st]])[0], "Review")
         self.assertFalse(self.needs(dict(t, done=True), st))
         # One without a session of its own here (a terminal's) too
         st = status([["state", task(ready=True, session=""), [], {}]])[0]
