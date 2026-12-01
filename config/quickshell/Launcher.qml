@@ -60,6 +60,9 @@ PanelWindow {
     // file's commitField(row, text), or drops it if the file has none.
     readonly property var fieldRow: { const r = results[list.currentIndex]; return r && r.field === true ? r : null }
     property int fieldAt: -1                  // the field row typed into, while there is one
+    // The rows were browsed with ↑↓ and the field isn't typed in: → opens the selected row's level, ← goes back up, as in
+    // Nightdrive's apps. Typing returns to the field, where the arrows move the cursor again (#4050)
+    property bool rowNav: false
     property bool holdIndex: false            // clearing the field's text keeps the selection where it is
     function clearQuery() { holdIndex = true; field.text = ""; holdIndex = false }
     function leaveField() {
@@ -232,7 +235,9 @@ PanelWindow {
         // back() keeps the record: a sublevel's Esc returns here and this level's Esc still to the search
         if (!goingBack && target !== level)
             fromSearch[target] = query.trim() !== "" ? { level: level, query: query, sel: cur ? { kind: cur.kind, name: cur.name } : null } : undefined
+        const nav = rowNav   // clearing the field below isn't typing: browsing goes on in the new level
         level = target; field.text = ""; query = ""; armed = ""; topFocused = false; details.close()
+        rowNav = nav
         appsPart.rescan()
         if (target === "keys") shortcutsPart.reload()     // re-read SHORTCUTS.md: changes show up immediately
         list.currentIndex = firstSelectable()
@@ -322,8 +327,10 @@ PanelWindow {
         const s = fromSearch[level]
         if (s) {
             delete fromSearch[level]
+            const nav = rowNav
             go(s.level, true)
             field.text = s.query
+            rowNav = nav
             reselect(s.sel)
             return
         }
@@ -338,7 +345,7 @@ PanelWindow {
 
     // Closing leaves the details right away (after the Behavior above has seen open = false), so the next open starts narrow
     onOpenChanged: if (!open) Qt.callLater(() => { if (!win.open) details.close() })
-    else { lastMouse = null; lastSel = ({}); fromSearch = ({}); keyLevel = ""; exts.forEach(e => e.opened()); Plugins.check(); go("root"); appsPart.opened(); updatesProc.running = true; lv.mirror.entered("display"); lv.sound.soundRefresh(); field.forceActiveFocus() }
+    else { rowNav = false; lastMouse = null; lastSel = ({}); fromSearch = ({}); keyLevel = ""; exts.forEach(e => e.opened()); Plugins.check(); go("root"); appsPart.opened(); updatesProc.running = true; lv.mirror.entered("display"); lv.sound.soundRefresh(); field.forceActiveFocus() }
 
     Timer { id: disarm; interval: 4000; onTriggered: win.armed = "" }
 
