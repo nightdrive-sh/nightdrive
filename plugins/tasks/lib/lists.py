@@ -50,8 +50,14 @@ def cmd_new(a):
     name = clean(a.name)
     if taken(name):
         raise ValueError(f"There is a list called {taken(name)['name']!r} already.")
+    import pin      # here: pin.py's plan reads every list, this one too once made
+    keep = bool(pin.pinned())
     lst = store.find_list(name, make=True)
-    sid = store.snapshot([], made=lst)
+    # With projects pinned, one not pinned folds under the sidebar's More (#3908): a new one is pinned last, so it shows
+    # where it was made for, not out of sight (#4135). With none pinned nothing folds, and a first pin would fold them
+    files = pin.plan(lst, on=True) if keep else {}
+    sid = store.snapshot(list(files), made=lst)
+    pin.apply(files)
     return out(lst, sid, a, f"Made the list {name}.")
 
 

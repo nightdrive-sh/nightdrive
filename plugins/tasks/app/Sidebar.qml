@@ -8,7 +8,7 @@ import qs.kit
 // one, a right click on a project offers its menu (ProjectMenu). The kit's sidebar, whose look came from
 // here (#3885): the name level with the page's heading (TaskList), the rows a little further under it.
 // With many projects the pinned ones come first, in the user's order, which a drag among them changes, and the rest
-// fold under More (#3908, Status.projectRows, ProjectPins).
+// fold under More (#3908, Status.projectRows, ProjectPins), a heading of its own that a click opens or closes (#4135).
 AppSidebar {
     id: side
     property var sources: []
@@ -83,7 +83,8 @@ AppSidebar {
             id: entry
             required property var modelData
             required property int index
-            readonly property Item box: row
+            readonly property Item box: more ? moreHeading : row
+            readonly property bool more: modelData.kind === "more"
             readonly property bool picked: index === side.current
             readonly property bool project: modelData.kind === "list" || modelData.kind === "more"
             Layout.fillWidth: true
@@ -97,8 +98,20 @@ AppSidebar {
                 onClicked: side.newList()
             }
             Item { implicitHeight: entry.modelData.kind === "done" ? (side.c.compact ? 12 : 18) : 0 }
+            // More, a heading as Projects is, that folds the projects not pinned under it (#4135): a row it was, which
+            // read as one more project
+            AppNavSection {
+                id: moreHeading
+                visible: entry.more
+                c: side.c
+                text: entry.modelData.name
+                folds: true
+                open: !!entry.modelData.open
+                onToggled: side.picked(entry.index)
+            }
             AppNavRow {
                 id: row
+                visible: !entry.more
                 c: side.c
                 glyph: entry.modelData.glyph
                 label: entry.modelData.name

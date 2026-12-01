@@ -95,6 +95,19 @@ class Pin(unittest.TestCase):
         self.assertEqual(self.ok("list-look", "--pinned", "no", "Beta")["pinned"], 0)
         self.assertEqual(self.run_cli("list-look", "--pinned", "maybe", "Beta").returncode, 1)
 
+    def test_new_list_pinned_when_some_are(self):
+        # None pinned: nothing folds, so a new one isn't pinned either (a first pin would fold the rest)
+        self.ok("list-new", "Delta")
+        self.assertEqual(self.places()["Delta"], 0)
+        # Some pinned: a new one goes last among them, not under More (#4135), and its undo takes it all away
+        self.ok("list-pin", "Beta")
+        self.ok("list-pin", "Alpha")
+        r = self.ok("list-new", "Omat")
+        self.assertEqual(self.places(), {"Alpha": 2, "Beta": 1, "Delta": 0, "Gamma": 0, "Omat": 3})
+        self.ok("restore", r["undo"])
+        self.assertEqual(self.places(), {"Alpha": 2, "Beta": 1, "Delta": 0, "Gamma": 0})
+        self.assertFalse((self.data / "omat").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
