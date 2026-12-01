@@ -20,8 +20,8 @@ Item {
     readonly property int stepHeight: 30
     readonly property int inset: 14      // text starts here, as in the search field and the request's box
     readonly property int textX: inset + 28   // Claude's part: the steps' text, after their glyph
-    // Claude's answers have no glyph (#3977, as Tasks'): their text starts where the field's does
-    readonly property int answerX: inset + 10
+    // Claude's answers have no glyph (#3977, as Tasks'): their text starts at the field's box's left edge (Jari)
+    readonly property int answerX: youInset
     readonly property int gap: 10
     readonly property real youShare: 0.7    // the most of the width your request's box takes
     readonly property int narrowCards: 440  // a thread narrower than this (a phone's screen) gives its cards the whole width
@@ -119,7 +119,7 @@ Item {
         }
     }
     // Claude's own words: Ask Claude's bubble beside them, the text a little smaller than the field's and in line with the
-    // field's text, with no glyph before them (#3977); an error in the same place
+    // field's box's edge, with no glyph before them (#3977); an error in the same place
     component Answer: Item {
         property string text: ""
         property bool markdown: true    // an error is plain text
