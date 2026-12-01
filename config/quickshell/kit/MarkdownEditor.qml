@@ -14,8 +14,10 @@ import qs
 // unsettled keeps what was written in a file of its own (aside(), named after asideTitle), so nothing is lost.
 //
 // What the app adds stays in the app: Notes' new note left empty and its file named after its title (NoteEditor.qml).
-// The app goes through the properties and functions here (text, cursor, focused, focusText, insert), never the text
-// field inside: how the editor shows the Markdown is its own (#4092 makes it a preview written in directly).
+// The app goes through the properties and functions here (text, cursor, focused, focusText, insert, edit, moveTo),
+// never the text field inside: how the editor shows the Markdown is its own (#4092 makes it a preview written in
+// directly). What an app draws over the text (Story's drafts, #4118) is its overlay, placed with rectAt and positionAt
+// in the editor's own coordinates, and its keys come to keyFilter first: neither needs to know how the text is shown.
 Item {
     id: root
     required property QtObject c
@@ -44,6 +46,29 @@ Item {
     function focusText() { if (open) area.forceActiveFocus() }
     // Text put in at the cursor, as if typed (one step of undo)
     function insert(text) { area.insert(area.cursorPosition, text) }
+    // Changes in order, each [at, text] (an insert) or [at, -n] (n characters removed) in the text the ones before
+    // left, as one step of ⌘Z; then the cursor at cursor (-1: where they left it)
+    function edit(changes, cursor) {
+        help.apply(changes)
+        if (cursor >= 0) area.cursorPosition = Math.min(cursor, area.length)
+    }
+    // The cursor at a place in the text, in sight
+    function moveTo(position) { area.deselect(); area.cursorPosition = Math.max(0, Math.min(position, area.length)) }
+
+    // The overlay's places, in the editor's own coordinates: where a place in the text is shown now (its line's height),
+    // and the place shown at a point. They change as it scrolls (scrollY) and as the text or its width does.
+    readonly property real scrollY: flick.contentY
+    readonly property real columnX: area.x              // the text's column: from here, columnWidth wide
+    readonly property real columnWidth: area.width
+    function rectAt(position) {
+        const r = area.positionToRectangle(position)
+        return Qt.rect(area.x + r.x, area.y + r.y - flick.contentY, r.width, r.height)
+    }
+    function positionAt(x, y) { return area.positionAt(x - area.x, y - area.y + flick.contentY) }
+    // Drawn over the text and under the format bar, filling the editor: only what takes the mouse in it does
+    property Component overlay: null
+    // The app's keys in the text, before the editor's own: a function (event) that says true when it took the key
+    property var keyFilter: null
 
     readonly property int saveDelay: 800        // ms after the last key: soon enough that little is ever unsaved
 
@@ -163,6 +188,7 @@ Item {
             onTextChanged: if (root.dirty && !root.conflicted) autosave.restart()
 
             Keys.onPressed: e => {
+                if (root.keyFilter && root.keyFilter(e)) { e.accepted = true; return }
                 if (help.key(e)) { e.accepted = true; return }
                 if (TextKeys.key(e, area)) return
                 const ctrl = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
@@ -177,6 +203,8 @@ Item {
             }
         }
     }
+
+    Loader { anchors.fill: parent; active: root.overlay !== null && root.open; sourceComponent: root.overlay }
 
     // Over a selection: heading, bold, italic, code, link, lists and quote
     MarkdownFormatBar { c: root.c; area: area; flick: flick; help: help }

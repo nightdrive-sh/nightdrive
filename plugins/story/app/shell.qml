@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.kit
+import "Drafts.js" as Drafts
 
 // Story, Nightdrive's writing app for stories in ~/Documents/Stories: the story's groups and files in a tree on the
 // left (TreeSidebar: chapters, days, their files), the one picked written in the middle (StoryEditor, Notes' Markdown
@@ -137,6 +138,26 @@ ShellRoot {
             }, win.failed))
         }
 
+        // A draft's id in Claude's reply clicked: the draft shown, in the file it is in (#4118). The ids that are links
+        // are those of the drafts there are: the story's, and the open text's as it is now (not saved yet).
+        readonly property var draftIds: {
+            const ids = store.drafts.map(d => d.id)
+            for (const id of Drafts.ids(editor.text)) if (ids.indexOf(id) < 0) ids.push(id)
+            return ids
+        }
+        function openDraft(id) {
+            if (editor.showDraft(id)) return
+            const d = store.drafts.find(x => x.id === id)
+            const row = d ? store.rows.find(r => r.doc === d.file) : null
+            if (!row || row.id === store.picked) {
+                toast.show(id + " is no longer a draft: it was accepted or rejected")
+                return
+            }
+            editor.seekDraft(id)
+            store.reveal(row.id)
+            store.pick(row.id)
+        }
+
         // The stories: switch, or make a new one with its Overview.md and Characters/
         function storyMenu(anchor) {
             const items = store.projects.map(p => ({ text: p.name, glyph: p.name === store.project ? "book-open-text" : "book",
@@ -186,6 +207,8 @@ ShellRoot {
             // The story's Claude: shown or hidden, and a line to it as the pane's field sends it (tests, #4117)
             function claude(shown: bool): void { win.showClaude(shown, false) }
             function ask(text: string): void { win.showClaude(true, false); claude.send(text) }
+            // A draft shown as a click on its id in Claude's reply shows it (tests, #4118)
+            function draft(id: string): void { win.openDraft(id) }
         }
 
         Shortcut { sequence: "Ctrl+Q"; onActivated: win.quit() }
@@ -274,6 +297,8 @@ ShellRoot {
                     toast: toast
                     onHide: win.showClaude(false)
                     onLeave: win.toTree()
+                    refs: win.draftIds.length ? new RegExp("\\b(" + win.draftIds.join("|") + ")\\b", "g") : null
+                    onOpenRef: id => win.openDraft(id)
                 }
             }
         }

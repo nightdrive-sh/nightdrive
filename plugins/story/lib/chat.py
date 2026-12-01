@@ -14,12 +14,15 @@ user's to add to. Hidden (a dot folder), so the tree doesn't list it among the s
 import json
 import os
 import re
+import shutil
 import sys
 from pathlib import Path
 
+import projects
 from projects import CHARACTERS, OVERVIEW, StoryError
 
 TASKS_CLI = Path(__file__).resolve().parents[2] / "tasks" / "lib" / "cli.py"
+STORY = Path(__file__).resolve().parents[1] / "bin" / "story"
 ACTIONS = ("show", "say", "stop", "permit", "new")
 CLAUDE_MD = Path(".claude") / "CLAUDE.md"
 
@@ -35,6 +38,19 @@ story or write any of it:
 
 Check what you write against the overview and the characters, and say so when the text goes against them.
 
+## Drafts
+
+What you write for the story goes in as a draft, never straight into the text: `story -p {quoted} draft FILE --title
+TITLE` with the text on stdin puts it at the end of the file (`--after-line N`: after its line N), between
+
+    <!-- draft d3: TITLE -->
+    …
+    <!-- /draft d3 -->
+
+and answers with its id. The user accepts it in Story, whole or a line at a time, or rejects it. A draft is changed
+only with `story -p {quoted} draft --replace d3` (its whole new text on stdin); `story -p {quoted} drafts` lists them.
+Everything outside a draft's markers is the user's: change none of it unless asked.
+
 Your own rules for this story's Claude can go below.
 """
 
@@ -43,10 +59,18 @@ window beside this conversation, and its files are in this folder: .claude/CLAUD
 
 1. Answer about the story from its files. Before you say who a character is or what fits the story, read
    {overview} and the character's file in {characters}/; say which file it comes from when that helps.
-2. Write the story's text only when asked, and change none of the user's text unless asked to.
+2. Write the story's text only when asked, and change none of the user's text unless asked to: everything outside a
+   draft's markers is the user's, accepted drafts too.
 3. A new file of the story goes in its tree with `story -p {quoted} create TITLE` (--under ID, --after ID: `story
    help`), so the window lists it in its place.
-4. Keep replies short, in the language the user writes in."""
+4. What you write for the story goes in as a draft, never straight into its text: `story -p {quoted} draft FILE
+   --title TITLE <<'EOF'` … `EOF` (FILE a file's id from `story -p {quoted} tree`; at the file's end, or
+   --after-line N). Its id comes back (d3): name it in your reply, where it becomes a link to the draft. The user
+   accepts it, whole or a line at a time, or rejects it, in the window. Never write a draft's markers yourself.
+5. To change a draft ("edit d3"): `story -p {quoted} draft --replace d3 <<'EOF'` … `EOF`, its whole new text; the
+   text around it stays as it is. `story -p {quoted} drafts` lists them; one no longer listed was accepted or
+   rejected, and is the user's text now.
+6. Keep replies short, in the language the user writes in."""
 
 
 def key(root):
@@ -71,7 +95,16 @@ def guide(name, root):
 
 
 def system(name):
-    return SYSTEM.format(name=name, overview=OVERVIEW, characters=CHARACTERS, quoted=quoted(name))
+    text = SYSTEM.format(name=name, overview=OVERVIEW, characters=CHARACTERS, quoted=quoted(name))
+    # The story command of the window's own checkout, which the one on PATH may not be (a checkout being tried)
+    found = shutil.which("story")
+    run = [] if found and Path(found).resolve() == STORY else [f"by its path, {STORY}"]
+    # Stories kept elsewhere (STORIES_DIR, a test's): its sessions don't inherit the window's environment
+    if os.environ.get("STORIES_DIR"):
+        run.append(f"with STORIES_DIR={projects.ROOT} before it")
+    if run:
+        text += "\n7. Run `story` " + " and ".join(run) + "."
+    return text
 
 
 def argv(name, root, action, rest):

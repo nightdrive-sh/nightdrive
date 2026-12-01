@@ -28,6 +28,11 @@ QtObject {
             ["⌘K", "Link: the selection its text, a copied address its target"],
             ["{Select text}", "A bar over it: heading, bold, italic, code, link, lists, quote"],
             ["⌘Z  ⇧⌘Z", "Undo, redo"]] },
+        { title: "Claude's drafts", keys: [
+            ["⌥⏎", "In a draft's line: accept it as your text"],
+            ["⌥⌫  ⌘⌫", "In a draft's line: reject it"],
+            ["⇧⌥⏎  ⇧⌥⌫", "Accept the whole draft, reject it"],
+            ["{Click its id in Claude's reply}", "To the draft"]] },
         { title: "Claude", keys: [
             ["⏎", "Send (⇧⏎ a new line)"],
             ["↑", "In the empty field: change your message still queued"],

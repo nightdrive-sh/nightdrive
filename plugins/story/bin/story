@@ -65,6 +65,11 @@ Usage: story [-p STORY] [command]
   write ID           its whole text replaced by stdin (--json; --expect MD5: only while it is still that text, else
                      exit status 3; --md5 MD5: only if stdin is that text, whole), as the window saves
 
+  drafts             Claude's drafts in STORY: each one's id, file, line and title (--json)
+  draft ID           a new draft at the end of file ID, its text from stdin, between <!-- draft dN: TITLE --> and
+                     <!-- /draft dN --> (--title TITLE; --after-line N: after its line N, 0 the top) (--json: its id)
+  draft --replace DN draft DN's text replaced by stdin, the text around it untouched (--json)
+
   chat show          STORY's Claude: its conversation (--json: with its session and state)
   chat say -- TEXT   a line to it, as the pane's field sends it (stop, new: its turn stopped, a new conversation;
                      permit -- allow|deny: what it waits to be allowed; the options are tasks chat's)
@@ -86,8 +91,8 @@ if [[ ${1:-} == -p || ${1:-} == --project ]]; then project=("$1" "${2:-}"); shif
 case ${1:-open} in
   show)      [[ -n ${2:-} ]] || { usage >&2; exit 2; }
              python3 "$STORY_PY" -p "$2" pick >/dev/null || exit 1; open_ready; ipc pick "$2" ;;
-  projects|tree|read|chat|prefs) python3 "$STORY_PY" "${project[@]}" "$@" ;;
-  new|create|note|rename|move|trash|restore|write|pick) python3 "$STORY_PY" "${project[@]}" "$@"; changed ;;
+  projects|tree|read|chat|prefs|drafts) python3 "$STORY_PY" "${project[@]}" "$@" ;;
+  new|create|note|rename|move|trash|restore|write|pick|draft) python3 "$STORY_PY" "${project[@]}" "$@"; changed ;;
   install)   install_app ;;
   uninstall) uninstall_app ;;
   help|-h|--help) usage ;;

@@ -39,7 +39,8 @@ class Tree:
     # Reading -----------------------------------------------------------------------------------------------------
 
     def stored(self):
-        """The order file's tree; its trashed nodes (what was under them, in order, for restore) go to self.trashed."""
+        """The order file's tree; its trashed nodes (what was under them, in order, for restore) go to self.trashed, and
+        what else it keeps (the last draft id given, drafts.py) to self.kept, written back as it was."""
         try:
             data = json.loads((self.path / ORDER_FILE).read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -47,6 +48,7 @@ class Tree:
         data = data if isinstance(data, dict) else {}
         trashed = data.get("trashed")
         self.trashed = trashed if isinstance(trashed, dict) else {}
+        self.kept = {k: v for k, v in data.items() if k not in ("version", "tree", "trashed")}
         tree = data.get("tree", [])
         return tree if isinstance(tree, list) else []
 
@@ -135,7 +137,7 @@ class Tree:
             return [dict({"id": n["id"]}, **({"children": plain(n["children"])} if n["children"] else {}))
                     for n in nodes]
         tmp = self.path / (ORDER_FILE + ".tmp")
-        data = {"version": 1, "tree": plain(self.nodes)}
+        data = dict({"version": 1, "tree": plain(self.nodes)}, **self.kept)
         if self.trashed:
             data["trashed"] = dict(list(self.trashed.items())[-TRASHED_KEEP:])
         tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

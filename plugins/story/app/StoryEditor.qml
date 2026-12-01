@@ -3,11 +3,13 @@ import QtQuick.Layouts
 import Quickshell.Io
 import qs
 import qs.kit
+import "Drafts.js" as Drafts
 
 // The writing area: the file picked in the tree (or a group's own text, its note), its title over its text, written in with Notes' Markdown editing (the
 // kit's MarkdownEditor: the help as one types, the format bar over a selection, saving by itself through `story write`,
 // a change made elsewhere taken in or held as a conflict to settle here). Always writing, no reading view: a story is
-// written, and its Markdown reads as it is. The text keeps to a column in the middle, as a page.
+// written, and its Markdown reads as it is. The text keeps to a column in the middle, as a page. Claude's drafts in it
+// are marked over the text by DraftLayer, with their keys here (draftKey), #4118.
 Item {
     id: root
     required property QtObject c
@@ -21,13 +23,43 @@ Item {
     readonly property bool writing: ed.focused
     property int carry: -1                     // the cursor to keep when the open file comes back under a new id
     property bool focusNext: false             // the keyboard into the next file once it has been read
-    readonly property int margin: Math.max(c.compact ? 24 : 40, (width - ed.maxWidth) / 2)
+    // Room on the left for a draft line's ✓ and ✕ (DraftLayer)
+    readonly property int margin: Math.max(c.compact ? 24 : 64, (width - ed.maxWidth) / 2)
+    readonly property string text: ed.text
+    readonly property var editor: ed           // for its overlay, whose own ed would hide the id
+    property string seek: ""                   // a draft to show once the file it is in has been read (openDraft)
 
     function flush(close) { ed.flush(close) }
     // The keyboard in the text: now, or once the file picked has been read
     function focusText() { if (ed.open && ed.fileId === want) ed.focusText(); else focusNext = true }
     // Before a rename or move of the open file: its place is kept when it comes back under its new id
     function keepPlace() { carry = ed.cursor }
+
+    // A draft shown: the cursor on its first line, the keyboard in the text. In the open file now, else once the file
+    // the app picks for it has been read. False when it isn't in the open text.
+    function showDraft(id) {
+        const p = Drafts.parts(ed.text).find(x => x.id === id)
+        if (!p || ed.fileId !== want) return false
+        ed.moveTo(p.lines.length ? Drafts.lines(ed.text)[p.lines[0]].start : p.from)
+        ed.focusText()
+        return true
+    }
+    function seekDraft(id) { seek = id; focusNext = true }
+
+    // In a draft's line: ⌥⏎ accepts it, ⌥⌫ rejects it (⌘⌫ too: the Mac keys' ⌥⌫ comes so); with ⇧, the whole draft.
+    // Elsewhere these keys are the editor's own.
+    function draftKey(e) {
+        const alt = e.modifiers & Qt.AltModifier, ctrl = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
+        const whole = (e.modifiers & Qt.ShiftModifier) !== 0
+        const enter = (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && alt && !ctrl
+        const back = e.key === Qt.Key_Backspace && (alt || ctrl)
+        if (!enter && !back) return false
+        const at = Drafts.at(ed.text, ed.cursor)
+        if (!at || (!whole && at.line < 0)) return false
+        const r = whole ? Drafts.draft(ed.text, at.part.id, enter) : Drafts.line(ed.text, at.part, at.line, enter)
+        if (r) ed.edit(r.changes, r.cursor)
+        return true
+    }
 
     // Another file picked: what was written saved, the field empty until the new one has been read (FileView)
     onWantChanged: {
@@ -48,6 +80,7 @@ Item {
                 ed.load(root.want, t, root.carry, root.focusNext)
                 root.carry = -1
                 root.focusNext = false
+                if (root.seek) { root.showDraft(root.seek); root.seek = "" }
             } else ed.outside(t)
         }
         onFileChanged: reload()
@@ -119,6 +152,8 @@ Item {
             asideTitle: root.file ? root.file.title : fileId
             onDone: root.done()
             onMessage: (text, danger) => root.message(text, danger)
+            keyFilter: e => root.draftKey(e)
+            overlay: Component { DraftLayer { ed: root.editor; c: root.c } }
         }
     }
 

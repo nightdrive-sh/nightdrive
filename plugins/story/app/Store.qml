@@ -5,7 +5,8 @@ import Quickshell.Io
 // What the window shows, as lib/story.py gives it: the stories (`projects`), the open one's tree (`tree`: its files
 // and folders in their order, flat, each with its depth) and the file picked in it. The tree is read again every few
 // seconds (shell.qml's timer) and at once after a change made here or through `story` (its `ipc refresh`): Quickshell
-// has no folder watcher. The open file itself is watched (StoryEditor.qml).
+// has no folder watcher. The open file itself is watched (StoryEditor.qml). Claude's drafts in the story are read
+// with it (`drafts`, #4118).
 Item {
     id: store
     // story.py by its path, run by python3 straight: the window's own saves needn't go through bin/story's refresh
@@ -19,6 +20,7 @@ Item {
     property string path: ""                // its folder
     property var rows: []                   // { id, title, kind (file, group), depth, parent, children, doc }
     property string picked: ""              // the row the tree's keys are on, and the file open when it is a file
+    property var drafts: []                 // Claude's drafts in the story (`drafts`): { id, title, file, line, … }
     property bool loaded: false
     property string error: ""
     readonly property var row: rows.find(r => r.id === picked) || null
@@ -52,6 +54,8 @@ Item {
         project = name
         path = ""
         rows = []
+        drafts = []
+        drafter.raw = ""
         raw = ""
         const p = projects.find(q => q.name === name)
         picked = fileId || (p ? p.open : "") || ""
@@ -68,6 +72,7 @@ Item {
     function refresh() {
         if (project) { if (!lister.running) lister.running = true; else again = true }
         if (!projector.running) projector.running = true
+        if (project && !drafter.running) drafter.running = true
     }
     property bool again: false
     property string raw: ""                 // the last tree's JSON as it came: the same again changes nothing
@@ -118,6 +123,20 @@ Item {
         }
         stderr: StdioCollector { onStreamFinished: if (text.trim() && store.project) store.error = text.trim().split("\n").pop() }
         onExited: if (store.again) { store.again = false; running = true }
+    }
+
+    // The drafts, read with the tree: which file a draft's id in Claude's reply opens (shell.qml's openDraft)
+    Process {
+        id: drafter
+        property string raw: ""
+        command: store.inProject.concat(["drafts", "--json"])
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (text === drafter.raw) return
+                drafter.raw = text
+                try { store.drafts = JSON.parse(text) } catch (e) {}
+            }
+        }
     }
 
     Component.onCompleted: refresh()

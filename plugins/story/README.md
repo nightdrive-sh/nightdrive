@@ -22,6 +22,7 @@ A writing app for stories, with Claude as your helper on the right. Each story i
 | ⌘\ | Hide or show the tree |
 | `c` in the tree, ⌘J | To Claude's field (its question, when it asks one); ⌘J in it hides Claude |
 | `Esc` in Claude's field | Back to the tree; ↑ in the empty field changes your message still queued |
+| ⌥⏎, ⌥⌫ or ⌘⌫ in a draft's line | Accept the line as your text, reject it; with ⇧ the whole draft |
 
 - A new story gets its folder with `Overview.md` (what the story is, which Claude reads beside the text) and `Characters/`. Every story is a folder in `~/Documents/Stories`, and Story opens the one you had last.
 - The folders on disk are the tree: a group is a folder (`Chapter 1/Day 1/`), its files are in it, and its own text, when it has one, is the file named after it inside (`Chapter 1/Chapter 1.md`). So the story reads the same in Files or any editor, and two days can each have their `Dialogue.md`.
@@ -29,6 +30,8 @@ A writing app for stories, with Claude as your helper on the right. Each story i
 - Files and folders added elsewhere (Files, Claude) come last in their group; one removed leaves the tree.
 - Writing is Notes': the Markdown as it is in the file, `Enter` going on with a list, ⌘B ⌘I ⌘K, and a bar over selected text for headings, lists, quotes and code. It saves by itself a moment after you stop typing. A change made elsewhere shows at once; if you have unsaved text then, Keep mine (⌘S) or Keep theirs.
 - Each story has one Claude conversation, kept when you close Story: it works in the story's folder and reads `Overview.md` and `Characters/` before it answers about the story. It knows them from the story's `.claude/CLAUDE.md`, made with the story (or with its first question) and yours to add to; it writes only when asked. ⋯ starts a new conversation, ✕ hides the pane until ⌘J. It runs as Tasks' sessions do (Tasks' `tasks chat`): what Claude would run that needs your OK comes as Allow and Deny over the field.
+- What Claude writes, when you ask ("write a first draft of Jack and Darlene's first talk"), comes in as a draft with an id, marked in the text: Accept on its last line takes it whole as your text, Reject takes it out, and ✓ ✕ beside a line (⌥⏎, ⌥⌫) take that line alone, so you can go through it line by line. ⌘Z undoes either. Its id in Claude's reply (d3) is a link to it, and Claude changes a draft by its id ("make d3 shorter"), never your own text unless you ask.
+- A draft is plain Markdown that reads anywhere: its text between `<!-- draft d3: Its title -->` and `<!-- /draft d3 -->`, which a Markdown viewer hides. An id is never given twice in a story.
 - A right click on a row has the same: write, new file after it or in it, rename, move, trash.
 
 ## Commands
@@ -39,6 +42,7 @@ A writing app for stories, with Claude as your helper on the right. Each story i
 | `story new NAME`, `story projects` | A new story; the stories, `*` the open one |
 | `story show NAME` | Open Story on that story |
 | `story -p NAME tree` | A story's groups and files in their order (`create`, `note`, `rename`, `move`, `trash`, `read`, `write` too: `story help`) |
+| `story -p NAME drafts` | Claude's drafts: id, file, line, title (`draft FILE --title T` makes one from stdin, `draft --replace ID` changes one) |
 | `story -p NAME chat show` | The story's Claude conversation (`chat say -- TEXT` a line to it; `stop`, `new`) |
 | `story install` | Story among the desktop's apps (`uninstall` takes it out; the stories stay) |
 | `story restart`, `story quit`, `story log` | After a change to the app; quit; its log |

@@ -26,8 +26,9 @@ FocusScope {
     function focusField() { thread.focusField() }
     // The keys to the question card when one waits, else the field
     function focusForward() { thread.focusForward() }
-    // The thread's draft ids as links later (#4118): ClaudeThread.refs, openRef
-    readonly property alias conversation: thread
+    // The drafts' ids in Claude's replies as links (#4118): refs a RegExp of them (ClaudeReply.refs), a click openRef
+    property var refs: null
+    signal openRef(string id)
 
     AppCli { id: cli; command: pane.store.command; failure: "That didn't work: story log says why." }
     ClaudeOutbox { id: outbox }
@@ -133,6 +134,8 @@ FocusScope {
         onRetry: line => pane.retry(line)
         onDiscard: line => outbox.discard(pane.where, line)
         onLeave: pane.leave()
+        refs: pane.refs
+        onOpenRef: id => pane.openRef(id)
     }
 
     // Stop while a turn runs, ⋯ and ✕ on the heading's line, as the PM pane's

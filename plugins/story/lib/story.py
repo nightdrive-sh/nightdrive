@@ -14,6 +14,9 @@ reading and writing its files, as the window's editor saves them (MarkdownSaver:
     story.py [-p PROJECT] read ID [--json]
     story.py [-p PROJECT] write ID [--md5 MD5] [--expect MD5] [--json]     the text on stdin
     story.py [-p PROJECT] pick [ID] [--json]
+    story.py [-p PROJECT] drafts [--json]                  Claude's drafts in the story (drafts.py)
+    story.py [-p PROJECT] draft ID [--title T] [--after-line N] [--json]     a new draft in file ID, its text on stdin
+    story.py [-p PROJECT] draft --replace DRAFT [--json]    a draft's text replaced by stdin
     story.py [-p PROJECT] chat ACTION [OPTION…] [-- TEXT…]    the story's Claude: tasks chat's (chat.py)
     story.py prefs [--claude shown|hidden] [--json]          the window's choices
 
@@ -28,6 +31,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import chat  # noqa: E402
+import drafts  # noqa: E402
 import projects  # noqa: E402
 from projects import Conflict, StoryError  # noqa: E402
 from tree import Tree, title_of  # noqa: E402
@@ -91,6 +95,29 @@ def stdin_text():
     return text
 
 
+def draft(name, root, args):
+    """A new draft in a file, or a draft's text replaced: the file written whole, as the window's saves are"""
+    given = stdin_text()
+    if args.replace:
+        if args.id:
+            raise StoryError("draft --replace takes the draft's id alone: it finds its file.")
+        nid = drafts.find(root, args.replace)["file"]
+        did = args.replace
+        text = drafts.replaced(file_path(root, nid).read_text(encoding="utf-8"), did, given)
+    else:
+        if not args.id:
+            raise StoryError("draft ID: the file to write the draft in (its id, as tree gives it).")
+        nid = args.id
+        old = file_path(root, nid).read_text(encoding="utf-8")
+        drafts.body(given)                       # its text checked before an id is spent on it
+        did = drafts.next_id(root)
+        text = drafts.added(old, did, args.title, given, args.after_line)
+    write(root, nid, text)
+    d = next(p for p in drafts.parts(text) if p["id"] == did)
+    out = dict(brief(name, root, nid, text), draft=did, line=d["open"] + 1)
+    return out, f"{'Replaced' if args.replace else 'Wrote'} draft {did} in {nid}, line {d['open'] + 1}"
+
+
 def print_tree(rows):
     for r in rows:
         print("  " * r["depth"] + (r["title"] + "/" if r["kind"] == "group" else r["title"]))
@@ -120,6 +147,9 @@ def parser():
     s = sub.add_parser("write"); s.add_argument("id"); s.add_argument("--json", action="store_true")
     s.add_argument("--md5"); s.add_argument("--expect")
     s = sub.add_parser("pick"); s.add_argument("id", nargs="?"); s.add_argument("--json", action="store_true")
+    sub.add_parser("drafts").add_argument("--json", action="store_true")
+    s = sub.add_parser("draft"); s.add_argument("id", nargs="?"); s.add_argument("--json", action="store_true")
+    s.add_argument("--title", default=""); s.add_argument("--after-line", type=int); s.add_argument("--replace")
     # The story's Claude (chat.py): what follows the action is tasks chat's
     s = sub.add_parser("chat"); s.add_argument("action"); s.add_argument("rest", nargs=argparse.REMAINDER)
     s.set_defaults(json=False)
@@ -152,6 +182,11 @@ def run(args):
         text = stdin_text()
         write(root, args.id, text, args.expect, args.md5)
         return brief(name, root, args.id, text), f"Saved {args.id}"
+    if args.command == "drafts":
+        found = drafts.in_story(root)
+        return found, "\n".join(f"{d['id']}  {d['file']}:{d['line']}  {d['title']}".rstrip() for d in found) or "No drafts."
+    if args.command == "draft":
+        return draft(name, root, args)
     tree = Tree(root)
     if args.command == "tree":
         rows = tree.rows()
