@@ -38,7 +38,7 @@ Item {
     function start() { if (root.stopped) root.ctl.power("start", root.vm.name) }
     // s: start a stopped one, else shut it down (again, while it is slow to go)
     function startStop() { if (root.stopped) start(); else shutDown() }
-    // d toggles: a window that shows goes out of sight with the VM running on (garage-ctl hide), else it comes forward
+    // ⏎ o toggle (#4097): a window that shows goes out of sight with the VM running on (garage-ctl hide), else it comes forward
     readonly property bool shown: running && !!vm.shown
     function display() { if (root.running) root.act([root.shown ? "hide" : "display", root.vm.name]) }
     // Space toggles: a paused VM's CPUs stand still (its memory stays taken) until it resumes; not while it shuts down
