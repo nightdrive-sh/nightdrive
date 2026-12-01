@@ -18,7 +18,7 @@ Column {
     signal leave()
     spacing: 6
 
-    Text { text: root.label; color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small }
+    Text { text: root.label; color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body }
     Rectangle {
         width: root.width; height: 32; radius: 7
         color: "transparent"
@@ -30,7 +30,7 @@ Column {
             text: root.value
             clip: true
             color: root.c.title; selectionColor: root.c.sel; selectedTextColor: root.c.title
-            font.family: root.c.font; font.pixelSize: Theme.size.body
+            font.family: root.c.font; font.pixelSize: Theme.size.text
             onTextEdited: root.edited(text)
             onAccepted: root.done()
             // What the field doesn't use (Esc, Tab, an arrow at its end) stays here, not the step's keys
@@ -46,7 +46,7 @@ Column {
         Text {
             visible: input.text === ""
             x: input.x; anchors.verticalCenter: parent.verticalCenter
-            text: root.placeholder; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.body
+            text: root.placeholder; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.text
         }
         TapHandler { onTapped: input.forceActiveFocus() }
     }

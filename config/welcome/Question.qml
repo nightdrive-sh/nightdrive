@@ -42,7 +42,7 @@ Item {
         AppTitle { c: root.c; text: "Welcome to Nightdrive"; pixelSize: 24 }
         Text {
             width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.25
-            color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
+            color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text
             // The user's own words (5226e6c, #1538)
             text: "Your new computer is almost ready. To get the most out of Nightdrive, we recommend setting up the "
                 + "rest with Claude Code. If you don't have Claude, or "
@@ -55,12 +55,12 @@ Item {
             spacing: 4
             Text {
                 width: parent.width; wrapMode: Text.Wrap
-                color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium
+                color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.medium
                 text: "Do you have access to Claude Code?"
             }
             Text {
                 width: parent.width; wrapMode: Text.Wrap
-                color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
+                color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
                 text: "Claude Code requires Pro or Max plan."
             }
         }
@@ -94,12 +94,12 @@ Item {
                     spacing: 6
                     Text {
                         text: row.modelData.name
-                        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
+                        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium
                     }
                     Text {
                         visible: text !== ""
                         text: row.modelData.tag || ""
-                        color: root.c.primary; font.family: root.c.font; font.pixelSize: Theme.size.body
+                        color: root.c.primary; font.family: root.c.font; font.pixelSize: Theme.size.text
                     }
                 }
                 Text {
@@ -107,7 +107,7 @@ Item {
                     x: 44; y: name.y + name.height + 3
                     width: row.width - x - 130
                     text: row.modelData.about; wrapMode: Text.Wrap; lineHeight: 1.15
-                    color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
+                    color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
                 }
                 AppKeyAction {
                     visible: row.selected
@@ -126,7 +126,7 @@ Item {
         x: 40; y: rows.y + rows.height + 20
         width: parent.width - 80
         wrapMode: Text.Wrap; lineHeight: 1.25
-        color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
+        color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
         text: "Claude Code needs a Pro or Max plan, or an API account. Nightdrive works without it too. With it, Claude "
             + "also helps in Nightdrive's apps: it writes replies in Mail, answers in the Launcher and recommends albums for Deck "
             + "(Nightdrive's music app)."

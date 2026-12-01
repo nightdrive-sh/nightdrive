@@ -113,12 +113,12 @@ Item {
             spacing: 10
             Text {
                 text: root.sheet ? "Set up " + root.sheet.name : ""
-                color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
+                color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
                 text: root.steps.length ? (root.index + 1) + "/" + root.steps.length : ""
-                color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
+                color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.body
                 anchors.verticalCenter: parent.verticalCenter
             }
         }
@@ -147,7 +147,7 @@ Item {
                         anchors.verticalCenter: stepTitle.verticalCenter
                         spacing: 6
                         Text { text: Icons.g("check"); font.family: Icons.family; font.pixelSize: 13; color: root.c.primary }
-                        Text { text: "Done"; font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.c.primary }
+                        Text { text: "Done"; font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.primary }
                     }
                 }
                 // A Text a paragraph: Qt's Markdown runs them together without a gap
@@ -163,7 +163,7 @@ Item {
                             textFormat: Text.MarkdownText
                             wrapMode: Text.Wrap; lineHeight: 1.25
                             color: root.c.body; linkColor: root.c.primary
-                            font.family: root.c.font; font.pixelSize: Theme.size.body
+                            font.family: root.c.font; font.pixelSize: Theme.size.text
                             onLinkActivated: link => Qt.openUrlExternally(link)
                         }
                     }
@@ -206,7 +206,7 @@ Item {
                             width: codeFlick.width
                             text: root.step ? root.fill(root.step.code) : ""
                             wrapMode: Text.WrapAnywhere; lineHeight: 1.2
-                            color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
+                            color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
                         }
                     }
                 }

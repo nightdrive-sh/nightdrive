@@ -31,7 +31,7 @@ Item {
         AppTitle { c: root.c; text: "Welcome to Nightdrive"; pixelSize: 24 }
         Text {
             width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.25
-            color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
+            color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text
             text: root.app.selfPath
                 ? "Each app's README tells how to set it up: pick one to open it, and set it up your own way. Press "
                   + "Finish when you're done. You can come back any time from the Launcher › System › Set up Nightdrive."
