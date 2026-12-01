@@ -478,7 +478,7 @@ Flickable {
         }
     }
     // A right click on a link: Open, Copy URL (#4058)
-    LinkMenu { id: linkMenu; c: root.c; app: root.app; openLink: root.openLink }
+    AppLinkMenu { id: linkMenu; c: root.c; openLink: root.openLink; onCopied: root.app.say("Copied") }
     Text {
         visible: root.messages.length === 0
         anchors.centerIn: parent

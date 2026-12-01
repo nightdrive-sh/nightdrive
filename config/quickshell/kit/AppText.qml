@@ -9,6 +9,8 @@ import QtQuick
 // and <td> (task boxes are a table): plain text is escaped into one paragraph that keeps its spaces and new lines.
 // links: true makes the web addresses in plain text links too (rich text has its own, from Markdown.js).
 // A click on a link always reaches onLinkActivated: TextEdit's own activation misses many clicks (below).
+// linkMenu (the view's AppLinkMenu): a right click on a link opens it, Open Link and Copy URL (#4085); elsewhere a
+// right click does nothing, as before, and the selection stays.
 TextEdit {
     id: t
     required property var c
@@ -16,6 +18,7 @@ TextEdit {
     property bool rich: false             // content is HTML (Markdown.js), else plain text
     property real lineHeight: 1           // proportional, as Text's
     property bool links: false            // plain text: its http(s) addresses become links
+    property var linkMenu: null           // an AppLinkMenu for a right click on a link
 
     readonly property string css: lineHeight !== 1 ? "line-height:" + Math.round(lineHeight * 100) + "%;" : ""
     function escaped(s) {
@@ -69,5 +72,10 @@ TextEdit {
                 t.linkActivated(link)
             })
         }
+    }
+    TapHandler {
+        enabled: t.linkMenu !== null
+        acceptedButtons: Qt.RightButton
+        onTapped: point => t.linkMenu.at(t, point.position)
     }
 }

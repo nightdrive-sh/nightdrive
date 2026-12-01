@@ -252,6 +252,7 @@ Rectangle {
                     c: thread.c
                     content: said.parts.text
                     links: true            // an address you wrote opens too (#3984)
+                    linkMenu: linkMenu
                     onLinkActivated: link => Qt.openUrlExternally(link)
                     lineHeight: 1.3
                     font.pixelSize: Theme.size.text
@@ -270,6 +271,7 @@ Rectangle {
                     visible: !said.mine
                     width: parent.width
                     c: thread.c
+                    linkMenu: linkMenu
                     text: said.mine || said.tool || said.from ? "" : said.modelData.text || ""
                 }
                 // The pictures a reply names (/tmp/… screenshots), shown big on a click (#3893)
@@ -286,6 +288,7 @@ Rectangle {
                 visible: !!said.from
                 width: parent.width
                 c: thread.c
+                linkMenu: linkMenu
                 from: said.from || ({})
                 text: said.from ? said.modelData.text || "" : ""
                 onOpenNumber: n => thread.openNumber(n)
@@ -490,4 +493,6 @@ Rectangle {
             TapHandler { onTapped: thread.submit() }
         }
     }
+    // A right click on a link: Open Link, Copy URL (#4085)
+    AppLinkMenu { id: linkMenu; c: thread.c; onCopied: if (thread.toast) thread.toast.show("Copied") }
 }

@@ -12,6 +12,7 @@ Column {
     required property var c
     property string text: ""
     property int textSize: Theme.size.text
+    property var linkMenu: null        // the thread's AppLinkMenu: a right click on a link opens it (#4085)
     spacing: 12
 
     // [{ code, text }] in order: the words between the fences, and each block's lines (an unclosed one to the end)
@@ -49,6 +50,7 @@ Column {
                 content: part.modelData.code ? "" : Markdown.html(part.modelData.text, root.c)
                 lineHeight: 1.3
                 font.pixelSize: root.textSize
+                linkMenu: root.linkMenu
                 onLinkActivated: link => Qt.openUrlExternally(link)
             }
             Rectangle {

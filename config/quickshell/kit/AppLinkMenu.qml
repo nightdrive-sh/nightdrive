@@ -1,17 +1,18 @@
 import QtQuick
 import qs
-import qs.kit
 
-// A right click on a link in a message (#4058): a small menu at the pointer to open it or copy its address, the kit's
-// AppMenu without its search line. A web link: Open Link, Copy URL; an email link: New Message, Copy Email Address (the
-// address alone, without mailto: and its subject); anything else only Copy URL, as it doesn't open from a message.
-// The address shows under the rows, so it's plain what will be copied.
-// Usage: TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => linkMenu.at(textEdit, point.position) }
+// A right click on a link (Mail's message #4058, Tasks' conversation #4085): a small menu at the pointer to open it or
+// copy its address, an AppMenu without its search line. A web link: Open Link, Copy URL; an email link: New Message,
+// Copy Email Address (the address alone, without mailto: and its subject); anything else only Copy URL, as an app
+// shouldn't open a file: or an app's own link at a stranger's word. The address shows under the rows, so it's plain
+// what will be copied. Copying goes through ClipCopy, so the app links ClipCopy.qml into its folder as well.
+// One per view; an AppText given it as linkMenu opens it by itself, any other TextEdit with
+//   TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => linkMenu.at(textEdit, point.position) }
 Item {
     id: root
     required property QtObject c
-    required property var app
-    property var openLink: null           // Thread.openLink: a picked Open goes the same way as a click
+    property var openLink: link => Qt.openUrlExternally(link)    // a picked Open: the app's own way for a click
+    signal copied()                                               // the app says so (its toast)
 
     // Opens on the link under pos in text (a TextEdit); returns false where there is none
     function at(text, pos) {
@@ -53,7 +54,7 @@ Item {
         menuWidth: 280
         onPicked: item => {
             if (item.act === "open") root.openLink(item.link)
-            else { clip.copy(item.value); root.app.say("Copied") }
+            else { clip.copy(item.value); root.copied() }
         }
     }
 }

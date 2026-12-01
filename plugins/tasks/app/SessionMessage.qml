@@ -12,6 +12,7 @@ Rectangle {
     required property var c
     property var from: ({})            // {kind: task|pm|session, task, title, project, name}
     property string text: ""
+    property var linkMenu: null        // the thread's AppLinkMenu, for a right click on a link
     signal openNumber(int n)
 
     readonly property string who: from.kind === "task" ? "Message from session"
@@ -74,6 +75,7 @@ Rectangle {
         x: 16; y: head.y + head.height + 8
         width: parent.width - 30
         c: card.c
+        linkMenu: card.linkMenu
         text: card.text
     }
 }
