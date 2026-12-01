@@ -21,6 +21,7 @@ Listed: a turn running (busy, or waiting when it asks Allow or Deny), and a turn
 on a task still open (idle: your turn, as a terminal session waiting at its prompt). Older ones are left to the window.
 An idle run whose task is due after today (snoozed or put off, #3950) is left out too: it waits for that day, not for
 you, until its task is due again or you write to it (a turn runs). One that asks, or whose task waits for you, stays.
+So is one whose plan you have accepted (plan.py, #4121): the effort waits for its tasks inside, not for you.
 
 Companion shows them as tiles of their own (config/companion/lib/taskruns.py, #3919), so a row also has `title` (the
 task's whole title: the name is cut), `list` (its list's name) and `ask` (what the turn waits to be allowed or asks
@@ -38,6 +39,7 @@ from datetime import date, datetime
 import account
 import heads
 import look
+import plan
 import numbering
 import pm
 import runs
@@ -97,6 +99,14 @@ def put_off(task, st, today=None):
     return day > (today or date.today())
 
 
+def accepted(task, st):
+    """Whether an idle run is a plan the user has accepted (#4121): an effort that waits for its tasks inside now, not
+    for the user, so its finished turn is no longer theirs to look at"""
+    if task is None or st["running"] or st.get("ask") or track.waiting(task):
+        return False
+    return bool(plan.accepted(task)) and not plan.ready(task)
+
+
 def pm_names(heads, lists, every):
     """{session id or "#N": its project's PM's name} for every task with a session (sid) or a number (#N) in a
     project that has a PM; heads: heads.heads()' (list, path, session, number)"""
@@ -138,7 +148,7 @@ def sessions(with_pms=False):
         if path is not None and task is None:
             continue    # gone since heads() looked
         done = task is not None and (task.get("STATUS") or "").upper() == "COMPLETED"
-        if not (st["running"] or not done) or put_off(task, st):
+        if not (st["running"] or not done) or put_off(task, st) or accepted(task, st):
             continue
         try:
             spec = json.loads(runs.files(sid)["spec"].read_text(encoding="utf-8"))

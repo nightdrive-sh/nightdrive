@@ -56,6 +56,13 @@ Item {
                 if (t && !t.done) root.app.edits.toggleDone(t)
             })
         }
+        // Accept plan on task N, as its row's and page's button (#4121): it stays open as an effort, out of Needs you
+        function accept(number: int): void {
+            root.app.whenRead(() => {
+                const t = root.app.tasks.find(x => x.number === number)
+                if (t && t.plan_ready && !t.done) root.app.edits.accept(t)
+            })
+        }
         // A task's page by its number, as a click on #N does; in a window just started, once its tasks are read
         function open(number: int): void { root.app.whenRead(() => root.app.openNumber(number)) }
         // `tasks window N`: the task in a window of its own (#4051), as a double click on its row

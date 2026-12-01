@@ -14,9 +14,9 @@ Item {
     implicitWidth: 22
     implicitHeight: 22
 
-    readonly property bool glyph: done || ["working", "asking", "permission", "failed", "ready", "land"].indexOf(kind) >= 0
+    readonly property bool glyph: done || ["working", "asking", "permission", "failed", "ready", "land", "plan"].indexOf(kind) >= 0
     readonly property color tint: kind === "asking" || kind === "failed" ? c.danger : kind === "permission" ? c.warning
-                                : kind === "working" || kind === "replied" || kind === "done" || kind === "ready" || kind === "land" ? c.primary : c.faint
+                                : kind === "working" || kind === "replied" || kind === "done" || kind === "ready" || kind === "land" || kind === "plan" ? c.primary : c.faint
 
     Rectangle {
         anchors.centerIn: parent
@@ -32,7 +32,7 @@ Item {
         id: icon
         anchors.centerIn: parent
         visible: m.glyph
-        text: Icons.g(m.done ? "check" : m.kind === "ready" ? "circle-check" : m.kind === "land" ? "git-merge" : m.kind === "working" ? "loader-circle" : m.kind === "failed" ? "circle-alert"
+        text: Icons.g(m.done ? "check" : m.kind === "ready" ? "circle-check" : m.kind === "land" ? "git-merge" : m.kind === "plan" ? "list-checks" : m.kind === "working" ? "loader-circle" : m.kind === "failed" ? "circle-alert"
                       : m.kind === "permission" ? "shield-alert" : "message-circle-question")
         font.family: Icons.familyLight
         font.pixelSize: 17

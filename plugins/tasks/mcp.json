@@ -24,7 +24,7 @@
     {
       "name": "tasks_get",
       "title": "Read a task",
-      "description": "One task of Nightdrive Tasks whole: what tasks_list gives of it (number, title, the whole note, its checkboxes, list, due, kind, done, waiting, session and its session's last line) its attachments (attachments: {name, path, size, image}, files kept with it), and the tasks inside it (tasks), each the same way, open ones first, and the folder its project's sessions work in. id is a task's number (3878 or #3878) or its id.",
+      "description": "One task of Nightdrive Tasks whole: what tasks_list gives of it (number, title, the whole note, its checkboxes, list, due, kind, done, waiting, ready, plan_ready: its plan waits for the user's Accept plan, accepted: an effort waiting for its tasks inside, session and its session's last line) its attachments (attachments: {name, path, size, image}, files kept with it), and the tasks inside it (tasks), each the same way, open ones first, and the folder its project's sessions work in. id is a task's number (3878 or #3878) or its id.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -69,7 +69,7 @@
     {
       "name": "tasks_done",
       "title": "Mark a task ready",
-      "description": "Says a task in Nightdrive Tasks is done, for the user to check: it stays open with ready true, in the user's Needs you (as Review), until they mark it done themselves (only the user marks a task done). Its next turn (a message to its session) clears ready. A task with open tasks inside isn't ready yet: it stays open, out of Needs you, and goes to Review by itself once the last task inside it is done (open_inside: how many are left). A task inside the one your run works on (your task or one it is in), with no session of its own, is done at once (done true): the user checks your task, not each piece. outcome says which. id is a task's id from tasks_list.",
+      "description": "Says a task in Nightdrive Tasks is done, for the user to check: it stays open with ready true, in the user's Needs you (as Review), until they mark it done themselves (only the user marks a task done). Its next turn (a message to its session) clears ready. A task with open tasks inside isn't ready yet: your done on it says its plan is ready (plan_ready true: Plan ready in the user's Needs you, for their Accept plan, after which it is an effort, accepted true, out of Needs you), and it goes to Review by itself once the last task inside it is done (open_inside: how many are left). So call it on a task you split into tasks inside once the plan and its tasks are written. A task inside the one your run works on (your task or one it is in), with no session of its own, is done at once (done true): the user checks your task, not each piece. outcome says which. id is a task's id from tasks_list.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -83,7 +83,7 @@
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "{title}: {outcome}",
       "notice_many": "Marked {count} tasks done or ready for your Done",
-      "reply": ["id", "number", "title", "undo", "done", "ready", "outcome", "open_inside", "review"],
+      "reply": ["id", "number", "title", "undo", "done", "ready", "plan_ready", "accepted", "outcome", "open_inside", "review"],
       "class": "change",
       "notify": false,
       "area": "tasks"

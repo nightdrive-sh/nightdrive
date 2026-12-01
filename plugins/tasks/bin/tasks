@@ -65,9 +65,10 @@ Usage: tasks [command]
   edit ID        change a task (--title T; --due WHEN or --no-due; --note TEXT or --note-file FILE; --list NAME,
                  moves it; --priority P; --kind K, none takes it away; --parent ID, "" out of any)
   done ID        mark a task done (ID: from list, or the start of one); one with open tasks inside asks first
-                 (--with-inner: they are done too); Claude's done leaves it in Review, or waiting for those inside
+                 (--with-inner: they are done too); Claude's done leaves it in Review, or Plan ready when tasks inside are open
   done-here N    the window's Done on #N, which asks there when tasks inside it are open
   undone ID      back among the open ones (a task done)
+  accept ID      accept the plan Claude said is ready: the task stays open, waiting for its tasks inside
   snooze ID      move a task on: an hour, or a day without a time (--until WHEN for another time)
   move ID        another place in its list (--to up|down|top|bottom, or --before ID, --after ID)
                  (--inside, or before or after a task inside the same task: among the tasks inside it)
@@ -134,7 +135,7 @@ case ${1:-open} in
               change start "${2#\#}" >/dev/null 2>&1 || { open_ipc open "${2#\#}"; } ;;
   search)     open_ready; shift; ipc search "$*" ;;
   lists|list|when|show|thread|runs|asks|try|attachments) cli "$@" ;;
-  add|edit|done|undone|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|list-pin|start|say|run|message|ask|stop|permit|terminal|folder|mcp|pm|land|worktrees|attach|detach) change "$@" ;;
+  add|edit|done|undone|accept|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|list-pin|start|say|run|message|ask|stop|permit|terminal|folder|mcp|pm|land|worktrees|attach|detach) change "$@" ;;
   due)        python3 "$APP_DIR/lib/due.py" check ;;
   enable)     enable ;;
   disable)    disable ;;

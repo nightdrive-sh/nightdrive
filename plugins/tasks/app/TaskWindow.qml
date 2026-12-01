@@ -125,7 +125,7 @@ FloatingWindow {
             else if (k === Qt.Key_R) load()
             else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) taskEdits.trash(task)
             // Ctrl+D: as the Done button, which closes the window (#4097: ⌘D is the Drawer, x is to cut)
-            else if (k === Qt.Key_D && task) taskEdits.toggleDone(task, () => { if (!task.done) tw.visible = false })
+            else if (k === Qt.Key_D && task) taskEdits.finish(task, () => { if (!task.done) tw.visible = false })
             else return false
             return true
         }
@@ -217,7 +217,7 @@ FloatingWindow {
             onAsk: askMenu.open(taskPage.askItem, tw.openTask ? [tw.openTask] : [])
             onPermit: (allow, chosen) => talk.permit(allow, chosen)
             // Done closes the window, the task finished with (as the main window's page goes back to its list)
-            onToggleDone: { const t = tw.openTask; taskEdits.toggleDone(t, () => { if (t && !t.done) tw.visible = false }) }
+            onToggleDone: { const t = tw.openTask; taskEdits.finish(t, () => { if (t && !t.done) tw.visible = false }) }
             onToggleBox: k => taskEdits.toggleBox(tw.openTask, k)
             onOpenNumber: n => tw.openNumber(n)
             onOpenTask: t => tw.open(t)

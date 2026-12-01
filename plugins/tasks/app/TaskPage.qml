@@ -156,7 +156,7 @@ Item {
         AppButton {
             large: true
             c: page.c
-            strong: page.st.kind !== "land"     // then Land is what the page leads to (#4066)
+            strong: page.st.kind !== "land" && page.st.kind !== "plan"     // then Land, or Accept plan, is what the page leads to (#4066, #4121)
             quiet: !strong
             glyph: page.turning === "do" ? "loader-circle" : page.st.running ? "square" : page.st.address ? "square-arrow-out-up-right" : "play"
             glyphRotation: page.turning === "do" ? Spin.angle : 0
@@ -228,11 +228,14 @@ Item {
         AppButton {
             large: true
             c: page.c
-            // Claude said it is done (#4054): Done is what the page leads to, your check's tick
-            strong: page.st.kind === "ready"
+            // Claude said it is done (#4054): Done is what the page leads to, your check's tick. A plan ready (#4121)
+            // has Accept plan in its place: the task stays open as an effort, whose Done comes back here
+            readonly property bool plan: page.st.kind === "plan" && !page.task.done
+            strong: page.st.kind === "ready" || plan
             quiet: !strong
-            glyph: page.task.done ? "rotate-ccw" : "check"
-            label: page.narrow ? "" : page.task.done ? "Open again" : "Done"
+            glyph: page.task.done ? "rotate-ccw" : plan ? "list-checks" : "check"
+            label: page.narrow ? "" : page.task.done ? "Open again" : plan ? "Accept plan" : "Done"
+            tip: plan ? "Keep it open until its tasks inside are done" : ""
             onClicked: page.toggleDone()
         }
     }

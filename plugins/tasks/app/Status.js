@@ -10,11 +10,18 @@
 // said it is done, tasks_done: it waits for your Done, #4054; a session that works or asks again shows that instead),
 // land (its worktree's branch has commits waiting to land, cli.py's to_land, #4066: the run ended without asking,
 // and the row and page have Try and Land; landed, it is ready). landWord: the Land button's word, "Vie deviin"
-function state(task, sessions, runs) {
+// plan (#4121, lib/plan.py): Claude's done on a task with open tasks inside, a plan for the user's Accept plan; effort:
+// a plan accepted, waiting for its tasks inside, its state their progress (0/8) instead of Finished. counts:
+// innerCounts(), st.inner its own {done, total}; a ready one whose tasks inside are all done says All 8 done
+function state(task, sessions, runs, counts) {
     const st = sessionState(task, sessions, runs)
     const idle = !task.done && !st.running && ["working", "asking", "permission"].indexOf(st.kind) < 0
+    if (counts && counts[task.id]) st.inner = counts[task.id]
     if (idle && task.to_land) { st.kind = "land"; st.landWord = task.land_word || "Land" }
     else if (idle && task.ready) st.kind = "ready"
+    else if (idle && task.plan_ready) st.kind = "plan"
+    // Only what said its piece (Finished, a closed session, none): a reply or a broken turn still shows as such
+    else if (idle && task.accepted && ["done", "closed", ""].indexOf(st.kind) >= 0) st.kind = "effort"
     return st
 }
 
@@ -62,10 +69,19 @@ function outside(task, sessions) {
 }
 
 const LABELS = { working: "Working", asking: "Asks you", permission: "Wants permission", replied: "Your turn",
-                 done: "Finished", ready: "Ready", land: "Land?", failed: "Didn't finish", stopped: "Stopped", closed: "Session closed", "": "" }
+                 done: "Finished", ready: "Ready", land: "Land?", failed: "Didn't finish", stopped: "Stopped", closed: "Session closed",
+                 plan: "Plan ready", effort: "", "": "" }
 function label(kind) { return LABELS[kind] || "" }
-// The state's word: land's is its button's, "Vie deviin?" (#4066)
-function stateLabel(st, kind) { return kind === "land" && st.landWord ? st.landWord + "?" : label(kind) }
+// The state's word: land's is its button's, "Vie deviin?" (#4066); an effort's its progress, and Ready once its tasks
+// inside are all done says so (#4121)
+function stateLabel(st, kind) {
+    const n = st.inner
+    if (kind === "effort" && n) return n.done + "/" + n.total
+    if (kind === "ready" && n && n.done === n.total) return n.total === 1 ? "Its task done" : "All " + n.total + " done"
+    return kind === "land" && st.landWord ? st.landWord + "?" : label(kind)
+}
+// The label says the count of the tasks inside already: a row doesn't add it again
+function saysCount(st) { return !!st.inner && (st.kind === "effort" || (st.kind === "ready" && st.inner.done === st.inner.total)) }
 
 // The label with what its session still runs in the background between turns (#4009): it takes messages as ever,
 // and Stop ends what runs
@@ -78,13 +94,14 @@ function labelWith(st, kind) {
 // Needs you is what needs the user now (#3920): a question (asking, permission) always; a task a session said waits for
 // them (task.waiting, track.py: a session in a terminal, which Tasks doesn't see otherwise); and a session that ended
 // its turn (replied, done) or broke off (failed), until its reply is read (seen). A task moved later (Later, or a due
-// ahead) stays out until then, unless it waits or asks. A ready one (Claude said it's done, #4054) stays, read or not,
+// ahead) stays out until then, unless it waits or asks. A plan ready (#4121) stays until Accept plan, and an effort
+// (accepted) is out, as it waits for its tasks inside. A ready one (Claude said it's done, #4054) stays, read or not,
 // later or not, until your Done, and one whose branch waits to land (#4066) until it has landed: only you mark a task done. A done task's session that still asks too (#3904: done before
 // its run asked about another task's commit): its question waits all the same. now: cli.py's "YYYY-MM-DDTHH:MM"
 function needsYou(task, st, now) {
     if (st.kind === "asking" || st.kind === "permission") return true
     if (task.done) return false
-    if (task.waiting || st.kind === "ready" || st.kind === "land") return true
+    if (task.waiting || st.kind === "ready" || st.kind === "land" || st.kind === "plan") return true
     if (later(task, now)) return false
     if (st.kind === "replied" || st.kind === "done") return !seen(task, st)
     return st.kind === "failed"
@@ -104,6 +121,7 @@ function entered(task, st, now) {
         // A branch waiting to land is Ready too (Claude's done): it has been on the list since the earlier
         if (st.kind === "ready" || st.kind === "land") at.push(stampMs(task.ready_at))
         if (st.kind === "land") at.push(task.land_at)
+        if (st.kind === "plan") at.push(stampMs(task.plan_at))
         if (st.kind === "failed" || ((st.kind === "replied" || st.kind === "done") && !seen(task, st)))
             if (!later(task, now)) at.push(st.ended)
     }
@@ -165,6 +183,17 @@ function kindLabel(task, st) {
     if (st.kind && st.kind !== "closed") return stateLabel(st, st.kind)
     if (!task.waiting || task.done) return ""
     return task.waiting_by ? "Asks in #" + task.waiting_by : "Waits for you"
+}
+
+// The tasks directly inside each task, {done, total} by its id, in one pass over them all (state() reads it per task)
+function innerCounts(tasks) {
+    const out = {}
+    for (const t of tasks) if (t.parent) {
+        const n = out[t.parent] || (out[t.parent] = { done: 0, total: 0 })
+        n.total++
+        if (t.done) n.done++
+    }
+    return out
 }
 
 function children(task, tasks) {

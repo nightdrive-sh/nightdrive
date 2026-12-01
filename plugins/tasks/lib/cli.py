@@ -13,6 +13,7 @@
     cli.py edit --json --stdin      the same as JSON: {id, and what changes of title, day, time, list, note, priority,
                                     kind}
     cli.py done [--json] ID         cli.py undone [--json] ID       cli.py snooze [--json] [--until WHEN] ID
+    cli.py accept [--json] ID       a plan Claude said is ready accepted: the task stays open as an effort (plan.py)
     cli.py trash [--json] ID        cli.py restore [--json] UNDO
     cli.py seen [--json] [--last TEXT] ID      its reply read: out of Needs you until the next turn (seen.py)
     cli.py move [--json] (--to up|down|top|bottom | --before ID | --after ID) ID  among those due when it is (order.py)
@@ -58,6 +59,7 @@ import lists
 import look
 import numbering
 import pin
+import plan
 import order
 import outside
 import paste
@@ -106,6 +108,8 @@ def row(lst, task, now, marks=None):
             "last": work.last_line(task) if task.get(work.SESSION) else "", "waiting": track.waiting(task),
             "waiting_at": track.waiting_at(task) if not done else "",
             "ready": bool(track.ready(task)) and not done, "ready_at": track.ready(task) if not done else "",
+            "plan_ready": bool(plan.ready(task)) and not done, "plan_at": plan.ready(task) if not done else "",
+            "accepted": bool(plan.accepted(task)),
             "waiting_by": track.waiting_by(task), "outside": outside.of(task), "seen": marks.get(task.get("UID"))}
 
 
@@ -172,7 +176,8 @@ def cmd_list(a):
 
 
 def text_row(r):
-    mark = "[x]" if r["done"] else "[r]" if r.get("ready") else "[ ]"     # r: ready, for the user's Done (#4054)
+    mark = ("[x]" if r["done"] else "[r]" if r.get("ready")     # r: ready, for the user's Done (#4054)
+            else "[p]" if r.get("plan_ready") else "[ ]")          # p: its plan, for the user's Accept plan (#4121)
     due = f"  ({r['due_label']})" if r["due"] else ""
     return f"{mark} {r['title']}{due}  · {r['list']}  {r['id'][:8]}"
 
@@ -347,14 +352,21 @@ def cmd_done(a):
     n = numbering.number(task)
     claude = signal_emit.by() == "claude"
     if claude and left:
+        # A plan split into tasks (#4121): Plan ready in Needs you for the user's Accept plan, unless they have
+        # accepted it already; either way it goes to Review once the last task inside is done
         sid = store.snapshot([path])
-        track.set_waiting(task, "", by=0)    # it waits for its tasks inside now, not for the user
+        track.set_waiting(task, "", by=0)    # it waits for its tasks inside now, or for Accept plan
         track.set_ready(task, False)
+        fresh = not plan.accepted(task)
+        if fresh:
+            plan.set_ready(task, True)
         outside.note(task, n, own=task.get(work.SESSION))
         store.save(path, task)
-        return changed(lst, task, sid, a, f"Not ready yet: it waits for its {inner_done.count(len(left))}, and goes to "
-                       "Review for the user's Done once the last of them is done",
-                       outcome=f"waits for its {inner_done.count(len(left))}", open_inside=len(left), review=0)
+        waits = f"waits for its {inner_done.count(len(left))}"
+        outcome = f"plan ready for the user's Accept plan; then it {waits}" if fresh else waits
+        return changed(lst, task, sid, a, ("Plan ready, for the user to accept: then it" if fresh else "Not ready yet: it")
+                       + f" {waits}, and goes to Review for the user's Done once the last of them is done",
+                       outcome=outcome, open_inside=len(left), review=0)
     if claude and not inner_done.by_its_run(task, every):
         sid = store.snapshot([path])
         track.set_ready(task, True)
@@ -402,11 +414,12 @@ def ask_inner(n, left):
 def cmd_undone(a):
     """Back among the open ones, as before it was ticked: the window's Space in Done; a ready one (#4054) is no longer"""
     lst, path, task = store.find(a.id)
-    if not is_done(task) and not track.ready(task):
+    if not is_done(task) and not track.ready(task) and not plan.ready(task):
         raise ValueError(f"{task.get('SUMMARY')!r} isn't done.")
     sid = store.snapshot([path])
     store.reopen(task)
     track.set_ready(task, False)
+    plan.set_ready(task, False)
     store.save(path, task)
     return changed(lst, task, sid, a, "Not done")
 
@@ -547,6 +560,7 @@ def parser():
     lists.add_commands(command)
     look.add_commands(command)
     pin.add_commands(command)
+    plan.add_commands(command)
     archive.add_commands(command)
     work_cli.add_commands(command)
     pm.add_commands(command)

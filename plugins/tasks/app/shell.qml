@@ -61,8 +61,8 @@ ShellRoot {
         property string sessionsText: ""       // their outputs as they came: a read the same as the last sets nothing
         property string runsText: ""
         readonly property var states: {
-            const out = {}
-            for (const t of tasks) out[t.id] = Status.state(t, sessions, runs)
+            const out = {}, counts = Status.innerCounts(tasks)
+            for (const t of tasks) out[t.id] = Status.state(t, sessions, runs, counts)
             return out
         }
         readonly property var sources: Status.sources(tasks, lists, states, today, now, projectPins.fold)
@@ -457,7 +457,7 @@ ShellRoot {
                 onOpened: t => { win.open(t); taskWindows.arm(t) }     // a second click there: its own window
                 onPicked: i => { win.keysBack(); win.moveTo(i) }
                 onCopyNumber: t => taskEdits.copyNumber(t)
-                onMarkDone: t => taskEdits.toggleDone(t)
+                onMarkDone: t => taskEdits.finish(t)
                 onTryIt: (t, anchor) => taskRuns.tryIt(t, anchor)    // Try and Land while it waits to land (#4066)
                 onLand: t => taskRuns.land(t)
                 onToggleInner: t => innerFold.toggle(t)
@@ -525,7 +525,7 @@ ShellRoot {
                 onAsk: win.askAbout(win.openTask)
                 onPermit: (allow, chosen) => talk.permit(allow, chosen)
                 // Done goes back to the list, the task finished with (Jari, #3885); Open again stays on the page
-                onToggleDone: { const t = win.openTask; taskEdits.toggleDone(t, () => { if (t && !t.done) win.openId = "" }) }
+                onToggleDone: { const t = win.openTask; taskEdits.finish(t, () => { if (t && !t.done) win.openId = "" }) }
                 onToggleBox: k => taskEdits.toggleBox(win.openTask, k)
                 onOpenNumber: n => win.openNumber(n)
                 onOpenTask: t => win.open(t)

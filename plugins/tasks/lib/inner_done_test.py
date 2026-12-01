@@ -51,7 +51,7 @@ class Inner(unittest.TestCase):
         top, kids = self.effort()
         r = self.ok("done", str(top["number"]), **CLAUDE)
         self.assertEqual((r["done"], r["ready"], r["waiting"], r["open_inside"]), (False, False, "", 2))
-        self.assertEqual(r["outcome"], "waits for its 2 open tasks inside")
+        self.assertEqual(r["outcome"], "plan ready for the user's Accept plan; then it waits for its 2 open tasks inside")
         self.assertIn("Review", self.run_cli("done", str(top["number"]), **CLAUDE).stdout, "the shell's text says why")
         # A done task inside isn't counted
         self.ok("done", str(kids[0]["number"]))

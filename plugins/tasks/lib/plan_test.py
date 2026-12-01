@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""A plan ready, then an effort (#4121, plan.py): `.github/ci/check.py --test plugins/tasks/lib/plan_test.py`. Claude's
+done on a task with open tasks inside makes it Plan ready; Accept plan leaves it open as an effort, out of Needs you,
+until the last task inside puts it in Review; its next turn, Done and undone clear the plan."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+CLAUDE = {"NIGHTDRIVE_MCP": "1"}
+
+
+class Plan(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name).resolve()
+        self.env = {k: v for k, v in os.environ.items()
+                    if not k.startswith(("XDG_", "NIGHTDRIVE_")) and k != "CLAUDECODE"}
+        self.env.update(HOME=str(self.home), NIGHTDRIVE_TASKS_DIR=str(self.home / "tasks"),
+                        XDG_STATE_HOME=str(self.home / "state"), XDG_CONFIG_HOME=str(self.home / "config"),
+                        NIGHTDRIVE_TASKS_NO_SIGNALS="1")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_cli(self, *argv, **env):
+        return subprocess.run([sys.executable, str(HERE / "cli.py"), *argv], capture_output=True, text=True,
+                              env={**self.env, **env}, timeout=30, stdin=subprocess.DEVNULL)
+
+    def ok(self, *argv, **env):
+        p = self.run_cli(argv[0], "--json", *argv[1:], **env)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return json.loads(p.stdout)
+
+    def show(self, t):
+        return self.ok("show", str(t["number"]))
+
+    def effort(self, inside=2):
+        top = self.ok("add", "The effort")
+        kids = [self.ok("add", "--parent", str(top["number"]), f"Piece {i}") for i in range(inside)]
+        return top, kids
+
+    def test_claudes_done_with_tasks_inside_is_plan_ready(self):
+        top, kids = self.effort()
+        r = self.ok("done", str(top["number"]), **CLAUDE)
+        self.assertEqual((r["done"], r["ready"], r["plan_ready"], r["accepted"]), (False, False, True, False))
+        self.assertTrue(r["plan_at"])
+        self.assertIn("[p]", self.run_cli("list").stdout)
+        got = self.show(top)
+        self.assertEqual((got["plan_ready"], got["accepted"]), (True, False))
+        # Without tasks inside it is Ready as ever
+        lone = self.ok("add", "Lone")
+        self.assertEqual(self.ok("done", str(lone["number"]), **CLAUDE)["plan_ready"], False)
+
+    def test_accept_leaves_it_an_effort(self):
+        top, kids = self.effort()
+        self.ok("done", str(top["number"]), **CLAUDE)
+        r = self.ok("accept", str(top["number"]))
+        self.assertEqual((r["done"], r["ready"], r["plan_ready"], r["accepted"]), (False, False, False, True))
+        # Its undo puts the plan back
+        self.ok("restore", r["undo"])
+        self.assertEqual((self.show(top)["plan_ready"], self.show(top)["accepted"]), (True, False))
+        self.ok("accept", str(top["number"]))
+        # Claude's done again doesn't ask for it again
+        self.assertFalse(self.ok("done", str(top["number"]), **CLAUDE)["plan_ready"])
+        # The last task inside puts it in Review
+        self.ok("done", str(kids[0]["number"]))
+        self.assertEqual(self.ok("done", str(kids[1]["number"]))["review"], top["number"])
+        got = self.show(top)
+        self.assertEqual((got["ready"], got["plan_ready"], got["accepted"]), (True, False, True))
+
+    def test_the_last_piece_ends_the_plan(self):
+        top, kids = self.effort(1)
+        self.ok("done", str(top["number"]), **CLAUDE)
+        # Done by its run's piece, so the plan is still waiting when the last piece is done
+        self.ok("done", str(kids[0]["number"]))
+        self.assertEqual((self.show(top)["ready"], self.show(top)["plan_ready"]), (True, False),
+                         "the last piece ends the plan's wait: Review")
+
+    def test_accept_needs_a_plan(self):
+        top, kids = self.effort()
+        p = self.run_cli("accept", str(top["number"]))
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("no plan", p.stderr)
+
+    def test_undone_and_done_clear_the_plan(self):
+        top, kids = self.effort()
+        self.ok("done", str(top["number"]), **CLAUDE)
+        self.assertFalse(self.ok("undone", str(top["number"]))["plan_ready"])
+        self.ok("done", str(top["number"]), **CLAUDE)
+        r = self.ok("done", "--with-inner", str(top["number"]))
+        self.assertEqual((r["done"], r["plan_ready"]), (True, False))
+
+
+if __name__ == "__main__":
+    unittest.main()

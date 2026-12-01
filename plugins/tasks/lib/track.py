@@ -112,9 +112,11 @@ def set_ready(task, on):
 
 def unready(ref):
     """The task's next turn begins (work.start): more work, so it isn't ready any more"""
+    import plan     # plan.py reads track only inside its command
     _, path, task = store.find(ref)
-    if ready(task):
+    if ready(task) or plan.ready(task):
         set_ready(task, False)
+        plan.set_ready(task, False)     # nor is its plan (#4121): the turn may change it, and its done says so again
         store.save(path, task)
 
 

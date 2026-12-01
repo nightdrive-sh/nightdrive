@@ -39,12 +39,13 @@ QtObject {
             else if (k === Qt.Key_N) a.jumper.newTask("")     // as n, the desktop's ⌘N (#3897)
             else if (k === Qt.Key_A) { if (!a.openTask && a.pane === "list") a.marks.all() }      // every row marked (#3928)
             // Ctrl+D: done, or open again (#4097: x is to cut, as in Files; ⌘D is the desktop's Drawer, so the key is Ctrl).
-            // On a page as the Done button, which closes it; in the list the marked ones, else the picked one
+            // On a page as the Done button, which closes it; in the list the marked ones, else the picked one. A plan
+            // ready is accepted instead, as its button (#4121)
             else if (k === Qt.Key_D) {
-                if (a.openTask) a.edits.toggleDone(task, () => { if (!task.done) a.openId = "" })
+                if (a.openTask) a.edits.finish(task, () => { if (!task.done) a.openId = "" })
                 else if (a.pane === "side") return false
                 else if (a.marks.count) a.edits.toggleDoneAll(a.marks.tasks)
-                else a.edits.toggleDone(task)
+                else a.edits.finish(task)
             }
             else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) {
                 if (a.pane === "side" && !a.openTask) a.listOps.remove(a.view)

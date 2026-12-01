@@ -19,6 +19,7 @@ import track
 import work
 import numbering
 import outside
+import plan
 
 DEPTH = 20      # levels looked up or down: tasks inside each other are a few deep, a loop must not hang it
 
@@ -89,6 +90,7 @@ def review(task, every, closed=()):
     if store.is_done(parent) or track.ready(parent) or open_inside(parent, every, closed):
         return None
     track.set_ready(parent, True)
+    plan.set_ready(parent, False)       # its plan is done with, accepted or not (#4121)
     return x
 
 
@@ -109,6 +111,7 @@ def close(task):
     task.put(ics.Line("PERCENT-COMPLETE", {}, "100"))
     track.set_waiting(task, "", by=0)
     track.set_ready(task, False)
+    plan.set_ready(task, False)
 
 
 def count(n):

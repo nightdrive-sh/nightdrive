@@ -8,7 +8,8 @@ import qs.kit
 // told nothing of which task it was. It says Ready to review, as the task's status does after Claude's tasks_done, with the same
 // ringed check as StatusMark's: Done is the user's own step after it, and the card shouldn't read as that (Jari).
 // In the task's own thread (own) it names the page it is on: only Ready to review · #N, a lower card that opens nothing (the
-// title is the page's heading, and a click would open the same page). As wide as the reply, as a code block.
+// title is the page's heading, and a click would open the same page). As wide as the reply, as a code block. A plan's
+// says Plan ready · #N (#4121).
 Rectangle {
     id: card
     required property var c
@@ -19,7 +20,10 @@ Rectangle {
 
     readonly property bool self: number === own
     readonly property bool hot: !self && hover.hovered
-    readonly property var task: self ? null : tasks.find(t => t.number === number) || null
+    readonly property var found: tasks.find(t => t.number === number) || null
+    readonly property var task: self ? null : found
+    // A plan (#4121): Claude's done on a task with tasks inside is its plan, for the user's Accept plan
+    readonly property bool plan: !!found && (!!found.plan_ready || !!found.accepted)
     implicitHeight: self ? 44 : 58
     radius: 12
     // Under the pointer a stronger shade of its tint, as NumberChip's, so it reads as the thing to click
@@ -44,7 +48,7 @@ Rectangle {
         Text {
             id: head
             width: parent.width
-            text: "Ready to review · #" + card.number
+            text: (card.plan ? "Plan ready · #" : "Ready to review · #") + card.number
             elide: Text.ElideRight
             font.family: card.c.font; font.pixelSize: card.self ? Theme.size.text : Theme.size.small
             font.weight: Theme.weight.medium

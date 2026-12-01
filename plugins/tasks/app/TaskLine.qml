@@ -130,10 +130,11 @@ Item {
     // The row's buttons at its end. Done for a task Claude said is done (#4054): one press, as x and the page's Done. A
     // soft ground of the theme colour, as the row's chips and its Ready: the plain pill's grey ground and edge looked
     // foreign in the row (#4064). Try and Land for one whose branch waits to land (#4066): the run ended without asking,
-    // and these wait here for as long as it takes; Land (its word, "Vie deviin") lands it and leaves it Ready
+    // and these wait here for as long as it takes; Land (its word, "Vie deviin") lands it and leaves it Ready. A plan
+    // ready (#4121) has Accept plan in Done's place: the task stays open as an effort, out of Needs you
     Row {
         id: actions
-        visible: !line.task.done && (line.st.kind === "ready" || line.st.kind === "land")
+        visible: !line.task.done && (line.st.kind === "ready" || line.st.kind === "land" || line.st.kind === "plan")
         anchors.right: parent.right; anchors.rightMargin: 40
         anchors.verticalCenter: parent.verticalCenter
         spacing: 8
@@ -164,6 +165,16 @@ Item {
             glyph: "check"
             label: "Done"
             tip: "Mark it done"
+            keys: "Ctrl D"
+            onClicked: line.markDone()
+        }
+        AppButton {
+            visible: line.st.kind === "plan"
+            c: line.c
+            tinted: true
+            glyph: "list-checks"
+            label: "Accept plan"
+            tip: "Keep it open until its tasks inside are done"
             keys: "Ctrl D"
             onClicked: line.markDone()
         }
@@ -223,12 +234,13 @@ Item {
         Text {
             id: what
             visible: text !== ""
-            text: [Status.kindLabel(line.task, line.st),
+            // An effort's state is its count (#4121): the count's chip, where it shows, says it already
+            text: [line.st.kind === "effort" && innerChip.visible ? "" : Status.kindLabel(line.task, line.st),
                    line.st.kind === "working" ? Status.duration(line.st.since, line.now) : "",
-                   line.inner.total && !innerChip.visible ? line.inner.done + "/" + line.inner.total : ""].filter(x => x).join("  ·  ")
+                   line.inner.total && !innerChip.visible && !Status.saysCount(line.st) ? line.inner.done + "/" + line.inner.total : ""].filter(x => x).join("  ·  ")
             font.family: line.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
             color: line.st.kind === "asking" ? line.c.danger : line.st.kind === "permission" ? line.c.warning
-                 : Status.kindLabel(line.task, line.st) ? line.c.primary : line.c.dim
+                 : line.st.kind !== "effort" && Status.kindLabel(line.task, line.st) ? line.c.primary : line.c.dim   // an effort waits for nobody (#4121)
         }
         InnerChip {
             id: innerChip

@@ -40,6 +40,15 @@ QtObject {
         if (inside.length) askInside(num(t) + " has " + inside.length + " open task" + (inside.length === 1 ? "" : "s") + " inside", inside, go)
         else go()
     }
+    // The ready task's own step (#4121): a plan ready is accepted (`tasks accept`: it stays open as an effort, out of
+    // Needs you), anything else done as toggleDone. The row's and page's button and Ctrl+D on one task
+    function finish(t, after) {
+        if (t && t.plan_ready && !t.done) accept(t)
+        else toggleDone(t, after)
+    }
+    function accept(t) {
+        cli.run(["accept", "--json", t.id], (d, err) => done(d, err, () => "Plan accepted: " + num(t)))
+    }
     function tasksInside(n) { return n === 1 ? "its 1 task inside" : "its " + n + " tasks inside" }
     // The question, with the first of them by name; without one (a window that has none) it goes ahead
     function askInside(question, inside, go) {
