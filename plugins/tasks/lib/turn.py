@@ -263,7 +263,6 @@ def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, stopped):
     background = []        # Claude's background tasks (background_tasks_changed): [{task_id, description, …}]
     idle_since = 0         # when the last background task ended, nothing running: Claude's own turn should follow
     closing = False
-    waiting = ""
     while True:
         try:
             line = claude.lines.get(timeout=POLL)
@@ -272,8 +271,8 @@ def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, stopped):
         if line is None:                                         # Claude has ended
             if busy:
                 end(*(("cancelled", "Stopped") if stopped() else ("error", claude.error())))
-            # What came as it ended goes with what was waiting already
-            return "" if stopped() else "\n\n".join(t for t in (waiting, take_queue(queue_path)) if t)
+            # What waits (written during the turn, or as it ended) is the new process's first turn
+            return "" if stopped() else take_queue(queue_path)
         if line:
             try:
                 e = json.loads(line)
@@ -296,17 +295,21 @@ def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, stopped):
             end(*result_end(e))
             if closing:
                 continue
+            if not background:
+                # What waits stays in the queue until the new process's turn begins with it (taken as Claude
+                # ends, below): taken now, it was in neither the queue nor a turn while this one closed, and the
+                # thread showed it gone and then back (#4132)
+                closing = True
+                claude.close()
+                continue
             nxt = take_queue(queue_path)
-            if nxt and background:
+            if nxt:
                 busy = True
                 handed(claude, spec, spec_path)
                 begin(nxt)
                 claude.send(nxt)
-            elif background:
-                hold(background)
             else:
-                waiting, closing = nxt, True
-                claude.close()
+                hold(background)
             continue
         # Nothing from Claude for a while: between turns, a message may have come
         if busy or closing or stopped():

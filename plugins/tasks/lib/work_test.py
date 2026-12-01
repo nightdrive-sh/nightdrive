@@ -130,6 +130,7 @@ while not eof or ends:
         say({{"type": "system", "subtype": "background_tasks_changed", "tasks": []}})
         say({{"type": "system", "subtype": "init"}})
         turn(None)
+time.sleep(float(os.environ.get("FAKE_LINGER", "0")))   # as Claude Code, a moment to end once its stdin closes
 """)
         fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
         self.env["NIGHTDRIVE_CLAUDE"] = str(fake)
@@ -203,6 +204,30 @@ while not eof or ends:
         r = self.until(lambda: (r := self.tasks("runs", "--json")[sid]) and not r["running"] and r)
         self.assertEqual((r["status"], r["started"]), ("cancelled", 0))
         self.assertIn("no turn running", self.tasks("stop", "1", ok=False).stderr)
+
+    def test_queued_shows_until_its_turn_begins(self):
+        # The turn ends with a message queued: Claude Code takes a moment to end before a new one starts with it, and
+        # all along the thread shows it, Queued, then sent (#4132: it was taken at the result, gone until then)
+        self.project()
+        log = self.fake_claude()
+        self.env["FAKE_SLEEP"], self.env["FAKE_LINGER"] = "1", "1.5"
+        sid = self.tasks("start", "--json", "1")["session"]
+        self.calls(log, 1)
+        self.assertTrue(self.tasks("say", "--json", "1", "One more thing")["queued"])
+        events = Path(self.env["XDG_STATE_HOME"]) / f"nightdrive/tasks/runs/{sid}.jsonl"
+        shown = set()
+        for _ in range(100):
+            ended = events.read_text().count('"nightdrive_end"')
+            turns = events.read_text().count('"nightdrive_turn"')
+            if turns == 2:
+                break
+            said = [(l.get("pending"), l["text"]) for l in self.tasks("thread", "--json", "1")["thread"]
+                    if l["text"] == "One more thing"]
+            self.assertEqual(len(said), 1, f"after {ended} ended turns of {turns}")
+            shown.add((ended, turns, said[0][0]))
+            __import__("time").sleep(0.1)
+        self.assertIn((1, 1, "queued"), shown)       # between the turns, while the first Claude ended
+        self.assertEqual(self.calls(log, 2)[1]["argv"][-1], "One more thing")
 
     def test_runs_in_the_sessions_bar(self):
         # As claude-sessions' rows: no window, the task's number; a finished turn stays while the task is open

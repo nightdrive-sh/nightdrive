@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What is on its way to a session (pending.py, #3926): queued while a turn runs, sent until the turn has begun,
-failed when the turn ended before it began, and nothing once Claude Code has started on it."""
+failed when the turn ended before it began, and nothing once its conversation has it."""
 
 import json
 import os
@@ -56,7 +56,13 @@ class Pending(unittest.TestCase):
         self.assertEqual(self.mine(), [("Next, please", "sent", "")])
         self.events({"type": "system", "subtype": "session_title_changed"})
         self.assertEqual(self.mine(), [("Next, please", "sent", "")])
+        # Claude Code's init comes before its transcript has the prompt: still on its way, not gone for a moment
+        # (#4132), until the transcript shows it or Claude has answered
         self.events({"type": "system", "subtype": "init"})
+        self.assertEqual(self.mine(), [("Next, please", "sent", "")])
+        said = SAID + [{"role": "user", "kind": "text", "text": "Next, please"}]
+        self.assertEqual(pending.lines(SID, said), said)
+        self.events({"type": "assistant", "message": {"content": []}})
         self.assertEqual(self.mine(), [])
 
     def test_transcript_ahead_of_the_stream(self):

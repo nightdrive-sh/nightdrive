@@ -3,8 +3,8 @@
 faint, until the session has taken it. Read from runs.py's files, so a message from anywhere shows alike (the
 window, `tasks say`, tasks_message, tasks_pm_message):
 - queued   waits in SID.queue for the next turn (a turn was running): shown with "Queued" until that turn begins
-- sent     the running turn's prompt before Claude Code has started on it (no system init event after its
-           nightdrive_turn line yet): Claude Code writes it to the transcript as it starts
+- sent     the running turn's prompt before Claude Code has it in its conversation (taken(): its transcript
+           shows it, or Claude has answered since its init line), so it never vanishes in between (#4132)
 - failed   the last turn's prompt when that turn ended (error, or a Stop) before it began: it never got there, and
            the window offers Retry. Not once the conversation has gone on since (in a terminal): that is older news
 Each is {role: user, kind: text, text, pending, at}, after the conversation's own lines. What the window sends
@@ -60,6 +60,16 @@ def changed_at(path):
         return 0
 
 
+def taken(events):
+    """Whether Claude Code has the turn's prompt in its conversation, as far as the stream tells. Its init line
+    alone doesn't say so: it comes 40-100 ms before the transcript has the prompt, longer with a UserPromptSubmit
+    hook, and a thread read in that gap showed the message gone and then back (#4132). So after init it stays
+    until the transcript has it (turn_lines' check) or Claude has said something since (an answer, a tool's result,
+    the end), by which time the transcript has long had it"""
+    init = next((i for i, e in enumerate(events) if e.get("type") == "system" and e.get("subtype") == "init"), -1)
+    return init >= 0 and any(e.get("type") != "system" for e in events[init + 1:])
+
+
 def turn_lines(sid, said, path=""):
     """The last turn's prompt as pending lines, or [] when the session took it (or there is none). path: the
     session's transcript"""
@@ -68,7 +78,7 @@ def turn_lines(sid, said, path=""):
         return []
     head = events[0]
     text = str(head.get("prompt") or "").strip()
-    if not text or any(e.get("type") == "system" and e.get("subtype") == "init" for e in events):
+    if not text or taken(events):
         return []
     # Read as the transcript reads it: another session's message without the line before it, marked "from" (#3938),
     # and what waited joined into one prompt as its own lines (#3993)
