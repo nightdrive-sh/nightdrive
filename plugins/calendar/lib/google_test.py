@@ -133,6 +133,7 @@ class MoveTest(Base):
         conf = sources.CALENDARS.read_text()
         self.assertNotIn("[ics home]", conf)
         self.assertIn("[ics other]", conf)          # not one of the account's: stays
+        self.assertIn("= Home\n\n[ics other]", conf)  # sections stay apart by their blank line
         self.assertIn("# mine", conf)               # the user's comments stay
         self.assertIn(f"client-secret-cmd = echo s3\nname {GROUP} = Home\n", conf)
         self.assertEqual(colors.chosen(), {f"work/{GROUP}": "#7ae2de"})

@@ -50,9 +50,7 @@ def drop_section(text, header):
     found = section_bounds(lines, header)
     if not found:
         return text
-    start, end = found
-    while start > 0 and not lines[start - 1].strip():   # its blank line before it
-        start -= 1
+    start, end = found   # end: the next section's header, so the blank lines after it go too, and those before stay
     return "\n".join(lines[:start] + lines[end:])
 
 
