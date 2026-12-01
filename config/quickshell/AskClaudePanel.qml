@@ -143,15 +143,7 @@ Item {
         youInset: p.fieldSide   // the bubbles end where the line and the field do
     }
 
-    // The line between the conversation and the field (#3704), as wide as the field: clear of the card's edges
-    Rectangle {
-        visible: p.hasThread && !p.fieldOnTop && !p.browsing
-        x: fieldRow.x
-        width: fieldRow.width
-        height: 1
-        y: fieldRow.y - Math.round((p.fieldAbove + p.gap) / 2)
-        color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
-    }
+    // No line between the conversation and the field (#3977): the field's own box sets it apart, as in Tasks
     AskClaudeHistory {
         id: history
         visible: p.browsing

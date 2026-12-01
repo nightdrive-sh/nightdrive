@@ -19,7 +19,9 @@ Item {
     // --- Tunables ---
     readonly property int stepHeight: 30
     readonly property int inset: 14      // text starts here, as in the search field and the request's box
-    readonly property int textX: inset + 28   // Claude's part: the steps' and answers' text, after their glyph
+    readonly property int textX: inset + 28   // Claude's part: the steps' text, after their glyph
+    // Claude's answers have no glyph (#3977, as Tasks'): their text starts where the field's does
+    readonly property int answerX: inset + 10
     readonly property int gap: 10
     readonly property real youShare: 0.7    // the most of the width your request's box takes
     readonly property int narrowCards: 440  // a thread narrower than this (a phone's screen) gives its cards the whole width
@@ -117,29 +119,18 @@ Item {
         }
     }
     // Claude's own words: Ask Claude's bubble beside them, the text a little smaller than the field's and in line with the
-    // steps' text; an error (no glyph) in the same place
+    // field's text, with no glyph before them (#3977); an error in the same place
     component Answer: Item {
         property string text: ""
         property bool markdown: true    // an error is plain text
         property bool live: false       // still being written: its half-done last line is made whole (AskClaudeMarkdown.js)
-        property string glyph: t.session.thinkingGlyph
         property color color: Theme.text
         width: t.width
         height: body.implicitHeight
-        Text {
-            visible: parent.glyph !== ""
-            x: t.inset - 4
-            width: 20
-            y: body.topPadding + (lineMetrics.height - height) / 2
-            horizontalAlignment: Text.AlignHCenter
-            text: Icons.g(parent.glyph)
-            color: Theme.accent
-            font { family: Icons.family; pixelSize: 16 }
-        }
         Said {
             id: body
             topPadding: 4
-            leftPadding: t.textX
+            leftPadding: t.answerX
             textFormat: parent.markdown ? TextEdit.RichText : TextEdit.PlainText
             text: parent.markdown ? Md.html(parent.text, Theme, t.fontSize - 2, parent.live) : parent.text
             color: parent.color
@@ -148,7 +139,6 @@ Item {
             onLinkActivated: link => Qt.openUrlExternally(link)
             HoverHandler { cursorShape: body.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
         }
-        FontMetrics { id: lineMetrics; font: body.font }
     }
 
     Flickable {
@@ -261,7 +251,6 @@ Item {
                         id: said
                         visible: entry.kind === "text" || entry.kind === "error"
                         text: visible ? entry.modelData.text : ""
-                        glyph: entry.kind === "error" ? "" : t.session.thinkingGlyph
                         markdown: entry.kind === "text"
                         color: entry.kind === "error" ? Theme.warning : Theme.text
                     }
