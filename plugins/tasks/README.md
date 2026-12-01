@@ -12,6 +12,13 @@ Claude refer to it by that, in commits too. A notification comes when one is due
 changes tasks with its tools too (Settings › Claude › Access › Tasks). Needs you lists its tasks in the order they came
 to it, the oldest first and a new question last.
 
+A task with tasks inside it waits for them. Claude's done on it while some are open leaves it open and out of Needs you,
+its row showing how many are done (`0/8`); the last one's Done puts it in Review. Your own Done on it (its row's or page's,
+`x`, a notification's) asks first, as it marks the open ones inside done too (`tasks done --with-inner ID`; one Undo puts
+them all back). A task inside the one a run works on, which that run finishes itself, is done at once: you check the
+run's own task, not each piece. One with a run of its own goes to Review as any other. A new task inside one in Review
+takes it out again.
+
 **A new task from anywhere**: Hyper Space in any window, Add task in the launcher, or Add task in the menu of the top
 bar's checklist opens New task over the desktop, only for that: ⏎ adds the task and closes it, ⇧⏎ adds it and starts
 Do task, ⌃⇧⏎ (the Ctrl key) adds it and opens it in Tasks, Esc closes it. **Project** and **Due** under the field (Tab, then ← →, or a click) pick where it goes (the last
@@ -168,7 +175,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 ## In a terminal
 
 `tasks help` lists the commands: `tasks add "Buy milk" --due today --list Shopping`, `tasks list --view upcoming`, `tasks list --query milk`, `tasks
-edit ID --due fri --list Home` (`--no-due` takes the date away), `tasks done ID` (from a Claude session it only marks it ready, `[r]`, `ready` in `--json`; `tasks undone ID` opens it again or takes ready back), `tasks move ID --to up` (`down`, `top`, `bottom`, or `--before ID`, `--after ID`; before or after a task inside the same task, or with `--inside`, among the tasks inside it), `tasks snooze ID --until "tomorrow 9:00"`, `tasks trash ID`, `tasks list-new
+edit ID --due fri --list Home` (`--no-due` takes the date away), `tasks done ID` (from a Claude session it only marks it ready, `[r]`, `ready` in `--json`; `tasks undone ID` opens it again or takes ready back; one with open tasks inside asks first, `--with-inner` answers yes), `tasks move ID --to up` (`down`, `top`, `bottom`, or `--before ID`, `--after ID`; before or after a task inside the same task, or with `--inside`, among the tasks inside it), `tasks snooze ID --until "tomorrow 9:00"`, `tasks trash ID`, `tasks list-new
 Shopping`, `tasks list-rename Shopping Groceries`, `tasks list-look Groceries --icon shopping-cart --color lime` (`--palette` lists the choices), `tasks list-pin Groceries` (`--off`; `--to up`, `--before LIST`: its place among the pinned), `tasks list-archive Groceries` (`--off`), `tasks list-remove Groceries` (`--with-tasks` for one that has tasks). A due is `[DAY] [TIME]`: the day `today`, `tomorrow`,
 `mon` … `sun` (the next one), `2026-11-05`, `+3d` or a date the way Settings › Region writes it (`5.11.`, `11/5/2027`), the time `9:30`, `930`, `14` or `3pm` (alone: the next such time);
 or `+30m`, `+2h`. `tasks when "fri 930"` shows how one reads. `--json` gives what Claude reads.

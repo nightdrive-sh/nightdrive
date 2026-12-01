@@ -52,7 +52,7 @@ QtObject {
             if (k === Qt.Key_Escape || k === Qt.Key_Left || k === Qt.Key_Backspace || t === "h") a.openId = ""
             else if (enter) a.work.enterKey()              // the strong button: Do task, Continue, Go to session or Stop (none while Claude asks, #4056)
             else if (t === "p") a.work.start("plan")
-            else if (t === "x") { a.edits.toggleDone(task); if (!task.done) a.openId = "" }    // as the Done button
+            else if (t === "x") a.edits.toggleDone(task, () => { if (!task.done) a.openId = "" })    // as the Done button
             else if (t === "m" || t === "i") a.focusMessage()
             else if (k === Qt.Key_Right || t === "l") a.focusForward()    // Claude's question's buttons, else the field (#3947)
             else if (t === "t") a.work.tryIt()               // Try: its worktree's change beside the live one (#3913)

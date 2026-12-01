@@ -47,6 +47,15 @@ Item {
         // ↑ in the open task's empty message field (#4052): its last queued message back in the field to change; the
         // words, "" when none waits. For tests and screenshots, as ask()
         function editQueued(): string { return root.app.editQueued() }
+        // The user's Done on task N as the window's: one with open tasks inside asks first on its page (#4084). A
+        // notification's Done, which can't ask, comes here then (`tasks done-here N`); tests and screenshots too
+        function markDone(number: int): void {
+            root.app.whenRead(() => {
+                const t = root.app.tasks.find(x => x.number === number)
+                root.app.openNumber(number)
+                if (t && !t.done) root.app.edits.toggleDone(t)
+            })
+        }
         // A task's page by its number, as a click on #N does; in a window just started, once its tasks are read
         function open(number: int): void { root.app.whenRead(() => root.app.openNumber(number)) }
         // `tasks window N`: the task in a window of its own (#4051), as a double click on its row

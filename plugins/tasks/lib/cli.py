@@ -48,6 +48,7 @@ import archive
 import ask
 import attach
 import ics
+import inner_done
 import inside
 import kind
 import landing
@@ -174,10 +175,11 @@ def text_row(r):
     return f"{mark} {r['title']}{due}  · {r['list']}  {r['id'][:8]}"
 
 
-def changed(lst, task, sid, a, verb, topic=None):
-    """The change's answer; topic is the signal it sends (signal_emit.py), for the changes a rule may want"""
+def changed(lst, task, sid, a, verb, topic=None, **extra):
+    """The change's answer; topic is the signal it sends (signal_emit.py), for the changes a rule may want. extra:
+    fields of this change's own (done's outcome)"""
     store.settle(sid)
-    r = dict(row(lst, task, datetime.now().replace(second=0, microsecond=0)), undo=sid)
+    r = dict(row(lst, task, datetime.now().replace(second=0, microsecond=0)), undo=sid, **extra)
     if topic:
         signal_emit.change(topic, r)
     return r if a.json else f"{verb}: {text_row(r)}"
@@ -210,18 +212,22 @@ def cmd_add(a):
     task.set("DESCRIPTION", a.note or "")
     task.set("PRIORITY", PRIORITY[a.priority])
     kind.set_kind(task, a.kind)
+    held = None
     if a.parent:
         up_list, _, up = store.find(a.parent)
         work.set_parent(task, up.get("UID"))
         inside.put_last(task, up.get("UID"))
         a.list = a.list or up_list["id"]    # inside a task: in its list, unless one is named
+        held = inner_done.hold(up.get("UID"), store.load())    # work left in it: out of Review (#4084)
     numbering.give(task)
     track.set_waiting(task, a.waiting)      # after its number: a session's own task keeps no waiting-by
     outside.note(task, numbering.number(task))
     lst = store.find_list(a.list, make=True)
     path = store.path_for(lst, task)
-    sid = store.snapshot([path], made=lst if lst.get("made") else None)
+    sid = store.snapshot([path] + ([held[1]] if held else []), made=lst if lst.get("made") else None)
     store.save(path, task)
+    if held:
+        store.save(held[1], held[2])
     return changed(lst, task, sid, a, "Added", "task.added")
 
 
@@ -286,6 +292,8 @@ def cmd_edit(a):
         if up is not None and work.parent(task) != up.get("UID"):
             inside.put_last(task, up.get("UID"))     # after the tasks already in it, not by when it was made
         work.set_parent(task, up.get("UID") if up is not None else "")
+    # An open task moved into one in Review is work left in it: out of Review (#4084)
+    held = inner_done.hold(work.parent(task), store.load()) if a.parent and not is_done(task) else None
     if a.title is not None:
         if not a.title.strip():
             raise ValueError("A task needs a title.")
@@ -312,8 +320,11 @@ def cmd_edit(a):
     dest = dest_list["path"] / path.name
     if dest != path and dest.exists():
         raise ValueError(f"{dest_list['name']} has a task with this file name already: nothing was changed.")
-    sid = store.snapshot([path] if dest == path else [path, dest], made=dest_list if dest_list.get("made") else None)
+    sid = store.snapshot(([path] if dest == path else [path, dest]) + ([held[1]] if held else []),
+                         made=dest_list if dest_list.get("made") else None)
     store.save(dest, task)
+    if held:
+        store.save(held[1], held[2])
     if dest != path:
         path.unlink()
         attach.move(path, dest)     # its attachments go with it (#3894)
@@ -322,26 +333,68 @@ def cmd_edit(a):
 
 def cmd_done(a):
     """The user's Done marks it done; Claude's (its tool, a Claude session's shell) leaves it open and ready, in Needs
-    you until the user has looked and marked it done (#4054)"""
+    you until the user has looked and marked it done (#4054). A task with open tasks inside waits for them
+    (inner_done.py, #4084): Claude's done leaves it open and out of Needs you, the user's asks first (--with-inner marks
+    them done too), and the last one's done puts the task they are in in Review. One done by the run of a task it is inside, with no
+    session of its own, is done at once: the user checks the run's own task"""
     lst, path, task = store.find(a.id)
     if is_done(task):
         raise ValueError(f"{task.get('SUMMARY')!r} is done already.")
-    sid = store.snapshot([path])
-    if signal_emit.by() == "claude":
-        track.set_ready(task, True)
-        outside.note(task, numbering.number(task), own=task.get(work.SESSION))
+    every = store.load()
+    left = inner_done.open_inside(task, every)
+    n = numbering.number(task)
+    claude = signal_emit.by() == "claude"
+    if claude and left:
+        sid = store.snapshot([path])
+        track.set_waiting(task, "", by=0)    # it waits for its tasks inside now, not for the user
+        track.set_ready(task, False)
+        outside.note(task, n, own=task.get(work.SESSION))
         store.save(path, task)
-        return changed(lst, task, sid, a, "Ready, for the user to check and mark done", "task.ready")
-    task.set("STATUS", "COMPLETED")
-    task.put(ics.Line("COMPLETED", {}, ics.stamp()))
-    task.put(ics.Line("PERCENT-COMPLETE", {}, "100"))
-    track.set_waiting(task, "", by=0)     # done waits for nothing
-    track.set_ready(task, False)
-    outside.note(task, numbering.number(task), own=task.get(work.SESSION))
-    store.save(path, task)
-    if numbering.number(task):      # its worktree goes once its branch has landed (#3905)
-        work.tidy(only=numbering.number(task))
-    return changed(lst, task, sid, a, "Done", "task.done")
+        return changed(lst, task, sid, a, f"Not ready yet: it waits for its {inner_done.count(len(left))}, and goes to "
+                       "Review for the user's Done once the last of them is done",
+                       outcome=f"waits for its {inner_done.count(len(left))}", open_inside=len(left), review=0)
+    if claude and not inner_done.by_its_run(task, every):
+        sid = store.snapshot([path])
+        track.set_ready(task, True)
+        outside.note(task, n, own=task.get(work.SESSION))
+        store.save(path, task)
+        return changed(lst, task, sid, a, "In Review, for the user to check and mark done", "task.ready",
+                       outcome="in Review", open_inside=0, review=0)
+    if left and not a.with_inner and not ask_inner(n, left):
+        raise ValueError(f"#{n} has {inner_done.count(len(left))}, which a done task would leave open: "
+                         f"`tasks done --with-inner {n}` marks them done too.")
+    closed = [(lst, path, task)] + left
+    above = inner_done.up(task, every)
+    up = inner_done.review(task, every, {x[2].get("UID") for x in closed})
+    sid = store.snapshot([x[1] for x in closed] + ([up[1]] if up else []))
+    outside.note(task, n, own=task.get(work.SESSION))
+    for _, p, t in closed:
+        inner_done.close(t)
+        store.save(p, t)
+    if up:
+        store.save(up[1], up[2])
+    # The rest of the change's signals (changed() sends the task's own): a rule may follow any of them
+    for l, _, t in left + ([up] if up else []):
+        signal_emit.change("task.done" if is_done(t) else "task.ready", row(l, t, datetime.now()))
+    for _, _, t in closed:
+        if numbering.number(t):      # its worktree goes once its branch has landed (#3905)
+            work.tidy(only=numbering.number(t))
+    outcome = ("done, with its " + inner_done.count(len(left)) if left
+               else f"done, as a piece of #{numbering.number(above[2])}'s run" if claude else "done")
+    return changed(lst, task, sid, a, outcome[0].upper() + outcome[1:], "task.done", outcome=outcome,
+                   open_inside=0, closed_inside=len(left), review=numbering.number(up[2]) if up else 0)
+
+
+def ask_inner(n, left):
+    """The user's Done in a terminal on a task with open tasks inside: whether they go too (y), else nothing is done"""
+    if not (sys.stdin.isatty() and sys.stderr.isatty()):
+        return False
+    names = "\n".join(f"  #{numbering.number(t)} {t.get('SUMMARY')}" for _, _, t in left)
+    sys.stderr.write(f"#{n} has {inner_done.count(len(left))}:\n{names}\nMark them done too? [y/N] ")
+    try:
+        return input().strip().lower() in ("y", "yes")
+    except EOFError:
+        return False
 
 
 def cmd_undone(a):
@@ -470,7 +523,9 @@ def parser():
     c.add_argument("--kind", help="its type: bug, feature or idea; none (or empty) takes it away")
     c.add_argument("--stdin", action="store_true")
     c.add_argument("id", nargs="?", default="")
-    command("done", cmd_done).add_argument("id")
+    c = command("done", cmd_done)
+    c.add_argument("--with-inner", action="store_true", help="the open tasks inside it done too (the user's Done)")
+    c.add_argument("id")
     command("undone", cmd_undone).add_argument("id")
     c = command("snooze", cmd_snooze)
     c.add_argument("--until")

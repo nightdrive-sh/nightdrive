@@ -24,6 +24,7 @@ from pathlib import Path
 
 import cli
 import ics
+import numbering
 import signal_emit
 import store
 import when
@@ -140,8 +141,11 @@ def notice(uid):
     # Through the command, so the open window shows the change too
     if pressed == "done":
         # Your press, not Claude's ready (#4054), whatever environment this timer inherited
-        subprocess.run([str(TASKS), "done", uid], stdout=subprocess.DEVNULL,
-                       env=dict(os.environ, NIGHTDRIVE_TASKS_BY="user"))
+        done = subprocess.run([str(TASKS), "done", uid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              stdin=subprocess.DEVNULL, env=dict(os.environ, NIGHTDRIVE_TASKS_BY="user"))
+        # Refused: it has open tasks inside (#4084), which a notification can't ask about. The window does
+        if done.returncode and numbering.number(task):
+            subprocess.run([str(TASKS), "done-here", str(numbering.number(task))])
     elif pressed == "later":
         subprocess.run([str(TASKS), "snooze", uid], stdout=subprocess.DEVNULL)
     elif pressed == "default":

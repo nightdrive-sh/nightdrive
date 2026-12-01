@@ -37,7 +37,7 @@ ShellRoot {
         readonly property string helper: cli.helper
         // A task's changes (title, note, due, priority, Later, done, trash) and their ⌘Z, as the old window's (#3874)
         UndoSteps { id: undoSteps; app: win; cli: cli; toast: toast }
-        TaskEdits { id: taskEdits; app: win; cli: cli; toast: toast; undos: undoSteps; ask: ask; askNew: askNew }
+        TaskEdits { id: taskEdits; app: win; cli: cli; toast: toast; undos: undoSteps; ask: ask; askNew: askNew; confirm: doneAsk }
         readonly property var edits: taskEdits
         readonly property var undos: undoSteps
         readonly property var mover: reorder
@@ -383,7 +383,7 @@ ShellRoot {
             anchors.fill: parent
             focus: true
             Keys.onPressed: e => {
-                if (ask.visible || askNew.shown || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown || kindMenu.shown || jumpMenu.shown || taskPage.editing
+                if (ask.visible || doneAsk.visible || askNew.shown || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown || kindMenu.shown || jumpMenu.shown || taskPage.editing
                     || listEdits.busy || projectMenu.shown || projectLook.visible
                     || taskList.searchBar.typing) return
                 if (win.fieldKey(e)) return
@@ -519,7 +519,7 @@ ShellRoot {
                 onAsk: win.askAbout(win.openTask)
                 onPermit: (allow, chosen) => talk.permit(allow, chosen)
                 // Done goes back to the list, the task finished with (Jari, #3885); Open again stays on the page
-                onToggleDone: { const t = win.openTask; taskEdits.toggleDone(t); if (t && !t.done) win.openId = "" }
+                onToggleDone: { const t = win.openTask; taskEdits.toggleDone(t, () => { if (t && !t.done) win.openId = "" }) }
                 onToggleBox: k => taskEdits.toggleBox(win.openTask, k)
                 onOpenNumber: n => win.openNumber(n)
                 onOpenTask: t => win.open(t)
@@ -592,6 +592,7 @@ ShellRoot {
                     ask.ask(title, initial, text => { if (text) then(text) }, -1, hint)
                 }
             }
+            DoneAsk { id: doneAsk; c: win.look; onVisibleChanged: if (!visible) win.keysBack() }
             // New task's own (TaskEdits.add): its title and due (#3911), ⏎ adds, ⇧⏎ adds and does it (#3922), ⌃⇧⏎ opens it (#4100)
             NewTaskPrompt { id: askNew; c: win.look; edits: taskEdits; today: win.today; toast: toast; onClosed: win.keysBack() }
             AppToast { id: toast; c: win.look }

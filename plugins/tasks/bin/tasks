@@ -64,7 +64,9 @@ Usage: tasks [command]
                  --kind bug|feature|idea; --parent ID: inside that task)
   edit ID        change a task (--title T; --due WHEN or --no-due; --note TEXT or --note-file FILE; --list NAME,
                  moves it; --priority P; --kind K, none takes it away; --parent ID, "" out of any)
-  done ID        mark a task done (ID: from list, or the start of one)
+  done ID        mark a task done (ID: from list, or the start of one); one with open tasks inside asks first
+                 (--with-inner: they are done too); Claude's done leaves it in Review, or waiting for those inside
+  done-here N    the window's Done on #N, which asks there when tasks inside it are open
   undone ID      back among the open ones (a task done)
   snooze ID      move a task on: an hour, or a day without a time (--until WHEN for another time)
   move ID        another place in its list (--to up|down|top|bottom, or --before ID, --after ID)
@@ -122,6 +124,9 @@ case ${1:-open} in
   new)        if [[ ${2:-} == --inbox && -n ${3:-} ]]; then open_ready; ipc newFromInbox "$3" "${4:-}"
               elif [[ ${3:-} == --inbox && -n ${4:-} ]]; then open_ready; ipc newFromInbox "$4" "$2"
               else open_ready; ipc newTask "${2:-}"; fi ;;
+  # The window's Done on #N, which asks first when tasks inside it are open (#4084): a notification's Done, which
+  # can't ask, comes here once `tasks done` has refused
+  done-here)  [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }; open_ipc markDone "${2#\#}" ;;
   project)    [[ -n ${2:-} ]] || { usage >&2; exit 2; }; open_ipc pick "$2" ;;
   # A notification's Do task (task.added's, #3889): it has no place to say why a start failed or to ask for the
   # list's folder, so the task's page opens instead, where Do task does both

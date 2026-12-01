@@ -53,6 +53,7 @@ import ask
 import connectors
 import attach
 import handoff
+import inner_done
 import landing
 import mcp_servers
 import numbering
@@ -257,10 +258,11 @@ def land_ready(ref):
         raise ValueError(f"#{n} didn't land: {str(e).split(':', 1)[0]}. Its session resolves it and lands it.") from None
     if out["landed"]:
         _, path, task = store.find(ref)
-        if not store.is_done(task):
+        # Its open tasks inside keep it out of Review until the last is done (inner_done.py, #4084)
+        if not store.is_done(task) and not inner_done.open_inside(task, store.load()):
             track.set_ready(task, True)     # waits for nothing either: its waiting was this
             store.save(path, task)
-        out["ready"] = not store.is_done(task)
+        out["ready"] = bool(track.ready(task)) and not store.is_done(task)
     return out
 
 

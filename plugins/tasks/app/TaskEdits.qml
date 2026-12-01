@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.kit
 import "NewTask.js" as NewTask
+import "Status.js" as Status
 
 // The changes to a task that aren't Claude's (#3874): its title, note, checkboxes, due and priority (DuePanel), Later,
 // done, the trash and a new task, each through lib/cli.py as Claude's tools and the `tasks` command change them, so the
@@ -14,6 +15,7 @@ QtObject {
     required property var undos         // UndoSteps
     required property var ask           // AppPrompt (shell.qml): a title asked for
     required property var askNew        // the same for a new task, with Add, Add and do and Add and open under it
+    property var confirm: null          // DoneAsk: Done on a task with open tasks inside asks first (#4084)
 
     function done(d, err, words) { return undos.took(d, err, words) }
     function num(t) { return "#" + (t.number || "") }
@@ -24,19 +26,47 @@ QtObject {
             cli.run(["edit", "--json", "--title=" + title, t.id], (d, err) => done(d, err, () => "Renamed " + num(t))), "Save")
     }
 
-    // Done, or open again (Done's rows)
-    function toggleDone(t) {
+    // Done, or open again (Done's rows). A task with open tasks inside asks first, as Done marks them done too
+    // (--with-inner, #4084); after() runs once it goes ahead (the page closes), not on the question's Cancel
+    function toggleDone(t, after) {
         if (!t) return
-        cli.run([t.done ? "undone" : "done", "--json", t.id],
-                (d, err) => done(d, err, () => (t.done ? "Opened " : "Done: ") + num(t)))
+        const inside = t.done ? [] : Status.openInside(t, app.tasks)
+        const go = () => {
+            cli.run([t.done ? "undone" : "done", "--json"].concat(inside.length ? ["--with-inner"] : [], [t.id]),
+                    (d, err) => done(d, err, () => (t.done ? "Opened " : "Done: ") + num(t)
+                                                   + (inside.length ? " and " + tasksInside(inside.length) : "")))
+            if (after) after()
+        }
+        if (inside.length) askInside(num(t) + " has " + inside.length + " open task" + (inside.length === 1 ? "" : "s") + " inside", inside, go)
+        else go()
+    }
+    function tasksInside(n) { return n === 1 ? "its 1 task inside" : "its " + n + " tasks inside" }
+    // The question, with the first of them by name; without one (a window that has none) it goes ahead
+    function askInside(question, inside, go) {
+        if (!confirm) { go(); return }
+        const names = inside.slice(0, 3).map(t => num(t) + " " + t.title).join(", ")
+        const more = inside.length > 3 ? " and " + (inside.length - 3) + " more" : ""
+        confirm.ask(question, "Done marks " + (inside.length === 1 ? "it" : "them") + " done too: " + names + more
+                    + ". Undo puts them all back.", go)
     }
 
     // The list's marked tasks (Marks, #3928): x marks the open ones done, or opens them all again when all are done;
-    // d moves them to the trash. One after another through cli.py, then one toast and one step for ⌘Z
+    // d moves them to the trash. One after another through cli.py, then one toast and one step for ⌘Z. Those with
+    // open tasks inside ask first, as toggleDone; a marked one inside another marked one goes with it (#4084)
     function toggleDoneAll(ts) {
         const open = ts.filter(t => !t.done)
-        if (open.length) each(open, "done", n => "Done: " + n)
-        else each(ts, "undone", n => "Opened " + n)
+        if (!open.length) { each(ts, "undone", n => "Opened " + n); return }
+        const marked = {}, covered = {}, extra = []
+        for (const t of open) marked[t.id] = true
+        for (const t of open) for (const i of Status.openInside(t, app.tasks)) {
+            if (covered[i.id]) continue
+            covered[i.id] = true
+            if (!marked[i.id]) extra.push(i)
+        }
+        const tops = open.filter(t => !covered[t.id])
+        const go = () => each(tops, extra.length ? ["done", "--with-inner"] : "done", n => "Done: " + n)
+        if (extra.length) askInside((extra.length === 1 ? "1 task" : extra.length + " tasks") + " inside these are still open", extra, go)
+        else go()
     }
     function trashAll(ts) { each(ts, "trash", n => n + " to the trash") }
     // verb: the command, or the command and its options (["edit", "--kind", "bug"]), or a function giving them for a

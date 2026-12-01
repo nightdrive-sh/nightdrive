@@ -69,7 +69,7 @@
     {
       "name": "tasks_done",
       "title": "Mark a task ready",
-      "description": "Says a task in Nightdrive Tasks is done, for the user to check: it stays open with ready true, in the user's Needs you, until they mark it done themselves (only the user marks a task done). Its next turn (a message to its session) clears ready. id is a task's id from tasks_list.",
+      "description": "Says a task in Nightdrive Tasks is done, for the user to check: it stays open with ready true, in the user's Needs you (as Review), until they mark it done themselves (only the user marks a task done). Its next turn (a message to its session) clears ready. A task with open tasks inside isn't ready yet: it stays open, out of Needs you, and goes to Review by itself once the last task inside it is done (open_inside: how many are left). A task inside the one your run works on (your task or one it is in), with no session of its own, is done at once (done true): the user checks your task, not each piece. outcome says which. id is a task's id from tasks_list.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -81,9 +81,9 @@
       "command": ["tasks", "done", "--json", "--", "{id}"],
       "mask": ["title", "note"],
       "undo": ["tasks", "restore", "{undo}"],
-      "notice": "Marked {title} ready for your Done",
-      "notice_many": "Marked {count} tasks ready for your Done",
-      "reply": ["id", "number", "title", "undo", "done", "ready"],
+      "notice": "{title}: {outcome}",
+      "notice_many": "Marked {count} tasks done or ready for your Done",
+      "reply": ["id", "number", "title", "undo", "done", "ready", "outcome", "open_inside", "review"],
       "class": "change",
       "notify": false,
       "area": "tasks"

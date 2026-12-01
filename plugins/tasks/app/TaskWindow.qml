@@ -106,7 +106,7 @@ FloatingWindow {
     }
 
     UndoSteps { id: undoSteps; app: tw; cli: cli; toast: toast }
-    TaskEdits { id: taskEdits; app: tw; cli: cli; toast: toast; undos: undoSteps; ask: ask; askNew: askNew }
+    TaskEdits { id: taskEdits; app: tw; cli: cli; toast: toast; undos: undoSteps; ask: ask; askNew: askNew; confirm: doneAsk }
     TaskTalk {
         id: talk
         app: tw; cli: cli; toast: toast
@@ -132,7 +132,7 @@ FloatingWindow {
         else if (!task) return false
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) taskRuns.enterKey()     // none while Claude asks (#4056)
         else if (t === "p") taskRuns.start("plan")
-        else if (t === "x") { taskEdits.toggleDone(task); if (!task.done) tw.visible = false }    // as the Done button
+        else if (t === "x") taskEdits.toggleDone(task, () => { if (!task.done) tw.visible = false })    // as the Done button
         else if (t === "m" || t === "i") taskPage.focusMessage()
         else if (k === Qt.Key_Right || t === "l") taskPage.focusForward()
         else if (t === "t") taskRuns.tryIt()
@@ -159,7 +159,7 @@ FloatingWindow {
         anchors.fill: parent
         focus: true
         Keys.onPressed: e => {
-            if (ask.visible || askNew.shown || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown
+            if (ask.visible || doneAsk.visible || askNew.shown || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown
                 || kindMenu.shown || taskPage.editing) return
             // A key a message field left unused stays there; Esc takes the keys back (shell.qml's fieldKey, #4045)
             const f = keyRoot.Window.activeFocusItem
@@ -215,7 +215,7 @@ FloatingWindow {
             onAsk: askMenu.open(taskPage.askItem, tw.openTask ? [tw.openTask] : [])
             onPermit: (allow, chosen) => talk.permit(allow, chosen)
             // Done closes the window, the task finished with (as the main window's page goes back to its list)
-            onToggleDone: { const t = tw.openTask; taskEdits.toggleDone(t); if (t && !t.done) tw.visible = false }
+            onToggleDone: { const t = tw.openTask; taskEdits.toggleDone(t, () => { if (t && !t.done) tw.visible = false }) }
             onToggleBox: k => taskEdits.toggleBox(tw.openTask, k)
             onOpenNumber: n => tw.openNumber(n)
             onOpenTask: t => tw.open(t)
@@ -243,6 +243,7 @@ FloatingWindow {
         DueMenu { id: dueMenu; c: tw.look; edits: taskEdits; popup: duePopup; today: tw.today; onClosed: tw.keysBack() }
         AskMenu { id: askMenu; c: tw.look; app: tw; cli: cli; toast: toast; onClosed: tw.keysBack() }
         KindMenu { id: kindMenu; c: tw.look; app: tw; edits: taskEdits; onClosed: tw.keysBack() }
+        DoneAsk { id: doneAsk; c: tw.look; onVisibleChanged: if (!visible) tw.keysBack() }
         AppMenu {
             id: priorityMenu
             c: tw.look

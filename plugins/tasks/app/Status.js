@@ -174,6 +174,24 @@ function children(task, tasks) {
     return { total: inner.length, done: inner.filter(t => t.done).length, tasks: inner }
 }
 
+// Its open tasks inside, at any depth (#4084): the user's Done asks first, as it marks them done too (lib/inner_done.py)
+function openInside(task, tasks) {
+    const out = [], seen = {}
+    let level = [task.id]
+    seen[task.id] = true
+    while (level.length) {
+        const next = []
+        for (const t of tasks) if (t.parent && level.indexOf(t.parent) >= 0 && !seen[t.id]) {
+            seen[t.id] = true
+            next.push(t.id)
+            if (!t.done) out.push(t)
+        }
+        level = next
+    }
+    // In the page's order (children's), for the question that names the first of them
+    return out.sort((a, b) => cmp(a.order, b.order) || (a.number || 0) - (b.number || 0))
+}
+
 // The sidebar: Needs you, Running, Today, Upcoming, the projects (lists), Done
 // With more projects than this and one pinned at least, those not pinned fold under More (#3908)
 const FOLD_OVER = 5
