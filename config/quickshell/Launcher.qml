@@ -200,6 +200,11 @@ PanelWindow {
         for (let i = 0; i < results.length; i++) if (!fixedRow(results[i])) return i
         return 0
     }
+    // No row above the selected one can be selected (headers and notes don't count)
+    function atFirstRow() {
+        for (let i = list.currentIndex - 1; i >= 0; i--) if (!fixedRow(results[i])) return false
+        return true
+    }
     // Moves the selection, skipping header and note rows
     function step(dir) {
         let i = list.currentIndex + dir
