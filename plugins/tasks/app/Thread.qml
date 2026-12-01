@@ -73,13 +73,51 @@ Rectangle {
     }
     // → from the page (#3947): the keys to the question card's first button when one waits, else into the field
     function focusForward() { if (!permit.takeKeys()) focusField() }
-    // ⏎ or the arrow: the words and the pictures under the field, when there is either
+    // ⏎ or the arrow: the words and the pictures under the field, when there is either; while a queued message is
+    // being changed, the new words in its place (emptied: it goes)
     function submit() {
         const text = field.text.trim()
+        if (editing) {
+            const old = editing
+            stopEditing()
+            if (text === old && !pastes.files.length) { field.text = ""; return }     // unchanged: as it was
+            thread.edit(old, pastes.files.length ? pastes.message(text) : text)
+            field.text = ""
+            return
+        }
         if (!text && !pastes.files.length) return
         thread.send(pastes.message(text))
         field.text = ""
     }
+
+    // ↑ in the empty field (#4052): your last message still queued for the next turn comes back into the field, to
+    // change; ⏎ puts the new words in its place in the queue, Esc leaves it as it was. ↑ again before a change, on
+    // the first line, the one queued before it. Only a queued one: what the session has taken is said.
+    property string editing: ""        // the queued message's words being changed, "" when none
+    signal edit(string old, string text)
+    property string where: ""          // whose thread (a task's id, a project's): another's ends the change
+    onWhereChanged: if (editing) { stopEditing(); field.text = "" }
+    function queuedAt(text, before) {
+        for (let i = (before < 0 ? lines.length : before) - 1; i >= 0; i--) {
+            const l = lines[i]
+            if (l.role === "user" && l.kind === "text" && l.pending === "queued" && !l.from && (text === null || l.text === text))
+                return i
+        }
+        return -1
+    }
+    // Whether the change's message is still in the queue: the turn may take it meanwhile, and ⏎ then sends it anew
+    readonly property bool editGone: editing !== "" && queuedAt(editing, -1) < 0
+    function editQueued() {
+        const unchanged = editing !== "" && field.text === editing
+        if (field.text !== "" && !(unchanged && field.cursorRectangle.y <= 0)) return false
+        const i = queuedAt(null, unchanged ? queuedAt(editing, -1) : -1)
+        if (i < 0) return unchanged       // the first one already: ↑ stays with it
+        editing = lines[i].text
+        field.text = editing
+        field.cursorPosition = field.length
+        return true
+    }
+    function stopEditing() { editing = "" }
 
     // The tool calls between two messages as one row { kind: "tools", key, steps }; key: its first line's place, which
     // stays as lines are added, so a run opened stays open
@@ -168,7 +206,7 @@ Rectangle {
                     width: parent.width
                     text: (said.open ? "⌄  " : "›  ") + (said.tool ? thread.summary(said.modelData.steps) : "")
                     elide: Text.ElideRight
-                    font.family: thread.c.mono; font.pixelSize: Theme.size.small
+                    font.family: thread.c.mono; font.pixelSize: Theme.size.caption
                     // Quiet even when a step failed: "1 failed" says so, the opened steps show which in red
                     color: stepsHover.hovered ? thread.c.dim : thread.c.faint
                     HoverHandler { id: stepsHover; cursorShape: Qt.PointingHandCursor }
@@ -182,7 +220,7 @@ Rectangle {
                         leftPadding: 18
                         text: modelData.text
                         elide: Text.ElideRight
-                        font.family: thread.c.mono; font.pixelSize: Theme.size.small
+                        font.family: thread.c.mono; font.pixelSize: Theme.size.caption
                         color: modelData.status === "error" || modelData.status === "denied" ? thread.c.danger : thread.c.faint
                     }
                 }
@@ -262,8 +300,8 @@ Rectangle {
                 Text {
                     width: Math.min(implicitWidth, list.width * 0.85 - (said.failed ? 140 : 0))
                     elide: Text.ElideRight
-                    text: said.failed ? "Not sent" + (said.modelData.error ? ": " + said.modelData.error : "") : "Queued"
-                    font.family: thread.c.font; font.pixelSize: Theme.size.small
+                    text: said.failed ? "Not sent" + (said.modelData.error ? ": " + said.modelData.error : "") : thread.editing && said.modelData.text === thread.editing ? "Queued · editing" : "Queued"
+                    font.family: thread.c.font; font.pixelSize: Theme.size.caption
                     color: said.failed ? thread.c.danger : thread.c.faint
                 }
                 Repeater {
@@ -358,7 +396,7 @@ Rectangle {
         id: box
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         anchors.margins: 14
-        height: Math.max(46, field.contentHeight + 26) + (pastes.visible ? pastes.height + 10 : 0)
+        height: Math.max(46, field.contentHeight + 26) + (pastes.visible ? pastes.height + 10 : 0) + editNote.room
         radius: 12
         color: thread.c.solid
         border.width: 1
@@ -389,10 +427,24 @@ Rectangle {
             where: thread.pasteWhere
             onPasted: thread.pasted()
         }
+        // What ⏎ does with the words while a queued message is being changed (#4052)
+        Text {
+            id: editNote
+            readonly property int room: visible ? height + 6 : 0
+            visible: thread.editing !== ""
+            anchors.left: parent.left; anchors.right: parent.right
+            anchors.top: parent.top; anchors.topMargin: 11
+            anchors.leftMargin: 16; anchors.rightMargin: 14
+            elide: Text.ElideRight
+            text: thread.editGone ? "Taken by the session already · ⏎ sends this as a new message · Esc cancels"
+                                  : "Editing your queued message · ⏎ saves it in its place · Esc cancels"
+            font.family: thread.c.font; font.pixelSize: Theme.size.small
+            color: thread.editGone ? thread.c.dim : thread.c.accent
+        }
         TextEdit {
             id: field
             anchors.left: parent.left; anchors.right: sendGlyph.left
-            anchors.top: parent.top; anchors.topMargin: 13
+            anchors.top: parent.top; anchors.topMargin: 13 + editNote.room
             anchors.leftMargin: 16; anchors.rightMargin: 10
             wrapMode: TextEdit.Wrap
             font.family: thread.c.font; font.pixelSize: Theme.size.text
@@ -410,7 +462,10 @@ Rectangle {
                 if (TextKeys.key(e, field)) return
                 // ⌘C with nothing selected here copies what is selected in the thread (AppSelection, #3936)
                 if (field.selectedText === "" && AppSelection.isCopy(e) && AppSelection.copy()) { e.accepted = true; return }
+                if (e.key === Qt.Key_Escape && thread.editing) { thread.stopEditing(); field.text = ""; e.accepted = true; return }
                 if (e.key === Qt.Key_Escape) { field.focus = false; thread.leave(); e.accepted = true; return }
+                if (e.key === Qt.Key_Up && !(e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+                        && thread.editQueued()) { e.accepted = true; return }
                 // ⌘V: the clipboard's picture under the field, or its text as before
                 // (none to keep it with, a task page being left: only text)
                 if (pastes.isPaste(e) && thread.pasteWhere.length) { pastes.paste(field); e.accepted = true; return }
@@ -426,7 +481,7 @@ Rectangle {
             anchors.verticalCenter: field.verticalCenter
             text: Icons.g("arrow-up")
             font.family: Icons.familyMedium; font.pixelSize: 16
-            color: field.text.trim() || pastes.files.length ? thread.c.primary : thread.c.faint
+            color: field.text.trim() || pastes.files.length || thread.editing ? thread.c.primary : thread.c.faint
             TapHandler { onTapped: thread.submit() }
         }
     }

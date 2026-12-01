@@ -44,6 +44,9 @@ Item {
         // (-1: none): for tests and screenshots, which can't press keys in a test window
         function ask(): void { root.app.whenRead(() => root.app.askAbout(root.app.openTask || root.app.picked())) }
         function editAsk(row: int): void { root.app.editAsk(row) }
+        // ↑ in the open task's empty message field (#4052): its last queued message back in the field to change; the
+        // words, "" when none waits. For tests and screenshots, as ask()
+        function editQueued(): string { return root.app.editQueued() }
         // A task's page by its number, as a click on #N does; in a window just started, once its tasks are read
         function open(number: int): void { root.app.whenRead(() => root.app.openNumber(number)) }
         // `tasks window N`: the task in a window of its own (#4051), as a double click on its row

@@ -35,6 +35,23 @@ Item {
                     talk.sent()
                 })
     }
+    // A queued message changed in its place (↑ in the field, #4052; runs.replace_queued); text "" takes it away.
+    // When the session had taken it already, the new words go as a message of their own (work.say)
+    function edit(old, text) {
+        const t = app.openTask, st = t ? app.states[t.id] || {} : {}
+        if (!t) return
+        box.edit(t.id, old, text, app.lines)
+        cli.run(["say", "--json", "--replace=" + old].concat(st.address ? ["--address", st.address] : [], ["--", t.id, text]),
+                (d, err) => {
+                    if (!d || !d.replaced) box.unedit(t.id, old, text)
+                    if (!d) { toast.show(err, { danger: true }); return }
+                    if (!d.replaced) {
+                        box.set(t.id, box.add(t.id, text, app.lines), d.queued ? "queued" : "sent")
+                        toast.show("It had gone to the session already: sent as a new message")
+                    }
+                    talk.sent()
+                })
+    }
     // chosen: the answers to a question Claude asks (AskUserQuestion), one per question, which allow it; said:
     // what was written in their place, which goes with deny and Claude reads (permit.py), shown as a message
     function permit(allow, chosen, said) {

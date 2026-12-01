@@ -10,6 +10,7 @@ Kept to the standard library and away from Tasks' store: a unit starts with the 
 caller's (its tasks folder, a test's) comes in the spec, for Claude and the tools it runs.
 """
 
+import fcntl
 import json
 import os
 import queue
@@ -68,7 +69,10 @@ def take_queue(path):
     except OSError:
         return ""
     try:
-        texts = [json.loads(l) for l in taking.read_text(encoding="utf-8").splitlines() if l.strip()]
+        with open(taking, encoding="utf-8") as f:
+            # An edit of a queued message (runs.replace_queued) may be writing the file: it ends before this reads
+            fcntl.flock(f, fcntl.LOCK_EX)
+            texts = [json.loads(l) for l in f.read().splitlines() if l.strip()]
     finally:
         taking.unlink(missing_ok=True)
     return "\n\n".join(t for t in texts if isinstance(t, str) and t.strip())

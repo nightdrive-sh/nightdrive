@@ -84,6 +84,21 @@ Item {
                     else outbox.set(id, sent, "failed", err)
                 })
     }
+    // A queued message changed in its place (↑ in the field, #4052), as on a task's page (TaskTalk.edit)
+    function edit(old, text) {
+        const id = listId
+        outbox.edit(id, old, text, info.thread || [])
+        cli.run(["pm", "--json"].concat(st.address ? ["--address", st.address] : [], ["--replace=" + old, "--", "say", id, text]),
+                (d, err) => {
+                    if (!d || !d.replaced) outbox.unedit(id, old, text)
+                    if (!d) { toast.show(err, { danger: true }); return }
+                    if (!d.replaced) {
+                        outbox.set(id, outbox.add(id, text, info.thread || []), d.queued ? "queued" : "sent")
+                        toast.show("It had gone to the session already: sent as a new message")
+                    }
+                    read(); changed()
+                })
+    }
     // Start in the empty pane (#3961): a session with no line of the user's, whose first turn (pm.py's OPENING) reviews
     // where the project stands and waits for the user before it starts anything
     function begin() {
@@ -242,6 +257,8 @@ Item {
         pasteWhere: pane.listId ? ["--list", pane.listId] : []
         ask: pane.st.ask || null
         onSend: text => pane.send(text)
+        onEdit: (old, text) => pane.edit(old, text)
+        where: pane.listId
         onRetry: line => pane.retry(line)
         onDiscard: line => outbox.discard(pane.listId, line)
         onOpenNumber: n => pane.app.openNumber(n)

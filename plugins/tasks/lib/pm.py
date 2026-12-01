@@ -224,11 +224,16 @@ def start(ref, text=None, opener="", acct=""):
             "account": account.name_of(conf)}
 
 
-def say(ref, text, address="", acct=""):
-    """The user's, from the window: kept while a turn runs, typed into a terminal that shows it, else a turn"""
+def say(ref, text, address="", acct="", replace=""):
+    """The user's, from the window: kept while a turn runs, typed into a terminal that shows it, else a turn.
+    replace: your queued message this one takes the place of (work.say, #4052)"""
     lst = store.find_list(ref)
     sid = session(lst)
-    out = {"list": lst["name"], "name": name(lst)}
+    out = {"list": lst["name"], "name": name(lst), "replaced": False}
+    if replace and sid and runs.replace_queued(sid, replace, text):
+        return dict(out, session=sid, typed=False, queued=True, replaced=True)
+    if not text.strip():
+        raise ValueError("The Project Manager has taken it already: it can't be taken back.")
     if sid and runs.running(sid):
         runs.say(sid, text)
         return dict(out, session=sid, typed=False, queued=True)
@@ -238,7 +243,7 @@ def say(ref, text, address="", acct=""):
         import control
         control.type_text(address, text, True)
         return dict(out, session=sid, typed=True, queued=False)
-    return dict(start(ref, text, acct=acct), typed=False, queued=False)
+    return dict(start(ref, text, acct=acct), typed=False, queued=False, replaced=False)
 
 
 def own(lst):
@@ -386,11 +391,11 @@ def cmd_pm(a):
             raise ValueError("permit takes allow or deny.")
         out = permit(a.list, text == "allow", a.chosen or [], a.said or "")
         return out if a.json else f"{out['tool']} " + ("allowed." if out["allowed"] else "denied.")
-    if not text:
+    if not text and not (a.action == "say" and a.replace):     # with --replace, none takes it away (#4052)
         raise ValueError("Nothing to say.")
     if a.action == "say":
-        out = say(a.list, text, a.address or "", a.account or "")
-        return out if a.json else ("Typed in." if out["typed"] else "Kept for the next turn." if out["queued"] else "A turn with it.")
+        out = say(a.list, text, a.address or "", a.account or "", a.replace or "")
+        return out if a.json else ("Changed in the queue." if out["replaced"] else "Typed in." if out["typed"] else "Kept for the next turn." if out["queued"] else "A turn with it.")
     out = message(a.list, text)
     return out if a.json else {"queued": "Kept for its next turn.", "typed": "Typed into its terminal.",
                                "turn": "A turn with it."}[out["delivered"]]
@@ -400,6 +405,7 @@ def add_commands(command):
     c = command("pm", cmd_pm)
     c.add_argument("--address")
     c.add_argument("--account")
+    c.add_argument("--replace", help="say: your queued message to change into this one (#4052)")
     c.add_argument("--answer", dest="chosen", action="append")
     c.add_argument("--say", dest="said")
     c.add_argument("--stop", action="store_true")     # end: a running turn too

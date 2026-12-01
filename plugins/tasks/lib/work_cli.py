@@ -100,10 +100,11 @@ def cmd_start(a):
 
 def cmd_say(a):
     text = " ".join(a.text).strip()
-    if not text:
+    if not text and not a.replace:       # with --replace, none takes the queued message away (#4052)
         raise ValueError("Nothing to say.")
-    out = work.say(a.id, text, a.address or "")
-    return out if a.json else ("Typed in." if out["typed"] else "Kept for the next turn." if out["queued"] else "A turn with it.")
+    out = work.say(a.id, text, a.address or "", a.replace or "")
+    return out if a.json else ("Changed in the queue." if out["replaced"] else "Typed in." if out["typed"]
+                               else "Kept for the next turn." if out["queued"] else "A turn with it.")
 
 
 def cmd_stop(a):
@@ -292,6 +293,7 @@ def add_commands(command):
     c.add_argument("id")
     c = command("say", cmd_say)
     c.add_argument("--address")
+    c.add_argument("--replace", help="your queued message to change into this one (#4052)")
     c.add_argument("id")
     c.add_argument("text", nargs="+")
     command("stop", cmd_stop).add_argument("id")

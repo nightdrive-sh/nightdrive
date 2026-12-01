@@ -41,6 +41,7 @@ Item {
     signal openTask(var task)
     signal addInside()
     signal send(string text)
+    signal edit(string old, string text)   // a queued message changed in its place (Thread, #4052)
     signal retry(var line)         // a line of yours that didn't go: again, or put away (Thread, #3926)
     signal discard(var line)
     signal leaveField()            // Esc in the message field: the keys go back to the window
@@ -66,6 +67,8 @@ Item {
 
     // m: the keys into the message field, on the conversation's side of a narrow page
     function focusMessage() { pane = 1; thread.focusField() }
+    // ↑ in the empty field, over IPC (TasksIpc.editQueued): the queued message's words, "" when none
+    function editQueued() { focusMessage(); return thread.editQueued() ? thread.editing : "" }
     // →: Claude's question card if one waits, else the message field (#3947)
     function focusForward() { pane = 1; thread.focusForward() }
     function letGo(scenePoint) { thread.letGo(scenePoint) }
@@ -404,6 +407,8 @@ Item {
         width: page.wide ? parent.width - x - page.side : note.width
         height: parent.height - y - 24
         onSend: text => page.send(text)
+        onEdit: (old, text) => page.edit(old, text)
+        where: page.task.id || ""
         // A picture pasted here is the task's attachment (lib/paste.py, #3937): the note's side shows it too
         toast: page.toast
         pasteWhere: page.task.id ? ["--task", page.task.id] : []

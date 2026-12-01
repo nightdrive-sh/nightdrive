@@ -9,6 +9,9 @@ QtObject {
     id: box
     property var items: ({})          // key → [{ id, text, matches, base, state, at, chosen?, error? }]
     property var hidden: ({})         // key → [at]: the session's failed lines put away with Discard
+    // key → [{ old, text }]: a queued message changed in its place (↑ in the field, #4052), shown changed at once,
+    // until the thread read back has the queue without old ("" for text: taken away)
+    property var edited: ({})
     property int serial: 0
     readonly property int keepMs: 10 * 60 * 1000   // a message typed into a terminal that never shows: not for ever
 
@@ -53,6 +56,31 @@ QtObject {
         const now = Date.now(), before = items[key] || []
         const kept = before.filter(it => !arrived(it, lines) && (it.state === "failed" || now - it.at < keepMs))
         if (kept.length !== before.length) put(key, kept)
+        // A change stays while its old words still wait in the queue, or are a change before it, not yet read back
+        const changes = edited[key] || [], still = []
+        for (const e of changes)
+            if (queuedText(lines).indexOf(e.old) >= 0 || still.some(x => x.text === e.old)) still.push(e)
+        if (still.length !== changes.length) setEdited(key, still)
+    }
+    function queuedText(lines) {
+        return (lines || []).filter(l => l.role === "user" && l.kind === "text" && l.pending === "queued" && !l.from)
+                            .map(l => l.text)
+    }
+    function setEdited(key, list) { const o = Object.assign({}, edited); o[key] = list; edited = o }
+    // A queued message changed (TaskTalk.edit, PmPane.edit): its line shows the new words before the queue is read
+    // back. One of the window's own not yet read back is changed itself, to be found by its new words
+    function edit(key, old, text, lines) {
+        setEdited(key, (edited[key] || []).concat([{ old: old, text: text }]))
+        const mine = (items[key] || []).filter(it => it.state === "queued" && it.text === old).pop()
+        if (!mine) return
+        if (!text) { drop(key, mine.id); return }
+        const matches = [text.slice(0, 200)]
+        put(key, (items[key] || []).map(it => it === mine
+            ? Object.assign({}, it, { text: text, matches: matches, base: count(lines, matches) }) : it))
+    }
+    // The change didn't go (the session had taken it, or an error): the line as the thread has it again
+    function unedit(key, old, text) {
+        setEdited(key, (edited[key] || []).filter(e => !(e.old === old && e.text === text)))
     }
     // The thread as it shows: the session's lines (without failed ones put away) and then what is still on its way
     function merged(key, lines) {
@@ -62,6 +90,14 @@ QtObject {
             if (!arrived(it, lines))
                 out.push({ role: "user", kind: "text", text: it.text, local: it.id, error: it.error || "",
                            pending: it.state === "sending" ? "sent" : it.state })
+        // The changes, in their order (a change of a change finds its line by the words the first gave it)
+        for (const e of edited[key] || []) {
+            let i = out.length - 1
+            while (i >= 0 && !(out[i].pending === "queued" && out[i].role === "user" && !out[i].from && out[i].text === e.old)) i--
+            if (i < 0) continue
+            if (e.text) out[i] = Object.assign({}, out[i], { text: e.text })
+            else out.splice(i, 1)
+        }
         return out
     }
 

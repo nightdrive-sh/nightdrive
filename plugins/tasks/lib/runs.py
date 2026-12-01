@@ -20,6 +20,7 @@ Per session, in Tasks' state folder (runs/):
 The conversation itself is read from Claude Code's transcript, as before (work.thread).
 """
 
+import fcntl
 import json
 import os
 import shutil
@@ -36,6 +37,7 @@ TURN = HERE / "turn.py"
 RUNS = store.STATE / "runs"
 # Claude Code; a test puts a fake one here
 CLAUDE = Path(os.environ.get("NIGHTDRIVE_CLAUDE") or Path.home() / ".local/bin/claude")
+CUT = 6000                # transcript.LONG: the characters of a message the thread shows
 # What a turn needs of the caller's environment: a systemd unit starts with the user manager's, not the window's
 PASS = ("NIGHTDRIVE_TASKS_DIR", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "NIGHTDRIVE_TASKS_NO_SIGNALS", "NIGHTDRIVE_CLAUDE",
         "PATH", "CLAUDE_CONFIG_DIR", "NIGHTDRIVE_TASKS_PERMISSION_MODE")
@@ -159,8 +161,61 @@ def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener=
 def say(sid, text):
     """Written while a turn runs: kept for the next turn (turn.py takes it when this one ends)"""
     RUNS.mkdir(parents=True, exist_ok=True)
-    with open(files(sid)["queue"], "a", encoding="utf-8") as q:
-        q.write(json.dumps(text, ensure_ascii=False) + "\n")
+    path = files(sid)["queue"]
+    while True:
+        with open(path, "a", encoding="utf-8") as q:
+            # Locked as replace_queued and turn.take_queue lock it; a file taken meanwhile (renamed away) is the
+            # turn's, already read or being read: written to the new queue instead
+            fcntl.flock(q, fcntl.LOCK_EX)
+            if not _is_file(path, q):
+                continue
+            q.write(json.dumps(text, ensure_ascii=False) + "\n")
+            return
+
+
+def _is_file(path, f):
+    """Whether the open file f is still the one at path (turn.take_queue renames the queue away to take it)"""
+    try:
+        return os.stat(path).st_ino == os.fstat(f.fileno()).st_ino
+    except OSError:
+        return False
+
+
+def replace_queued(sid, old, new):
+    """Your message still waiting in the queue, changed in its place (#4052: ↑ in an empty field edits it): the last
+    one that is old (or begins with it: the thread shows a long one cut, transcript.LONG) becomes new, or goes when
+    new is empty. False when it isn't there any more: the turn took it, or it was never queued"""
+    old = (old or "").strip()
+    path = files(sid)["queue"]
+    try:
+        f = open(path, "r+", encoding="utf-8")
+    except OSError:
+        return False
+    with f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        if not old or not _is_file(path, f):
+            return False
+        lines = f.read().splitlines()
+        texts = []
+        for line in lines:
+            try:
+                t = json.loads(line)
+            except ValueError:
+                t = None
+            texts.append(t.strip() if isinstance(t, str) else None)
+        at = next((i for i in reversed(range(len(texts))) if texts[i] == old), None)
+        if at is None:
+            at = next((i for i in reversed(range(len(texts))) if len(old) >= CUT and (texts[i] or "").startswith(old)), None)
+        if at is None:
+            return False
+        if (new or "").strip():
+            lines[at] = json.dumps(new.strip(), ensure_ascii=False)
+        else:
+            del lines[at]
+        f.seek(0)
+        f.truncate()
+        f.write("".join(line + "\n" for line in lines if line.strip()))
+    return True
 
 
 def take_left(sid):

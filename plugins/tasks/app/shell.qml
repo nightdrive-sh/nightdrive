@@ -259,6 +259,7 @@ ShellRoot {
             pickSource(i)
         }
         function focusMessage() { taskPage.focusMessage() }
+        function editQueued() { return openTask ? taskPage.editQueued() : "" }
         function focusForward() { taskPage.focusForward() }
         // e: the note as Markdown on the task's page (opened first from the list); w: DuePanel
         function editNote(t) {
@@ -515,6 +516,7 @@ ShellRoot {
                 onOpenTask: t => win.open(t)
                 onAddInside: taskEdits.add(win.openTask.id, "", "")
                 onSend: text => talk.send(text)
+                onEdit: (old, text) => talk.edit(old, text)
                 onRetry: line => talk.retry(line)
                 onDiscard: line => talk.outbox.discard(win.openId, line)
                 onLeaveField: win.keysBack()

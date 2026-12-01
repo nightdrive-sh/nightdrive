@@ -426,11 +426,18 @@ def terminal(ref, kind="do", text=None, model="", effort="", given="", backgroun
             "model": kept.get("model", ""), "effort": kept.get("effort", ""), "account": account.name_of(conf)}
 
 
-def say(ref, text, address=""):
+def say(ref, text, address="", replace=""):
     """What the user wrote in the task's view, to its session: typed into its terminal when one shows it (address,
     from the sessions bar's data), kept for the next turn while one runs inside Tasks, else a turn with it. A done
-    task is opened again first (#4015): a message to it is more work, and its turn is that message, not "go on"."""
+    task is opened again first (#4015): a message to it is more work, and its turn is that message, not "go on".
+    replace: your queued message this one takes the place of (↑ in the field, #4052); when the turn has taken it
+    already, this goes as a new message (replaced false)."""
     _, path, task = store.find(ref)
+    sid = task.get(SESSION)
+    if replace and sid and runs.replace_queued(sid, replace, text):
+        return {"number": numbering.number(task), "typed": False, "queued": True, "replaced": True, "reopened": False}
+    if not text.strip():
+        raise ValueError("The session has taken it already: it can't be taken back.")
     reopened = store.is_done(task)
     if reopened:
         store.reopen(task)
@@ -438,14 +445,14 @@ def say(ref, text, address=""):
     sid = task.get(SESSION)
     if sid and runs.running(sid):
         runs.say(sid, text)
-        return {"number": numbering.number(task), "typed": False, "queued": True, "reopened": reopened}
+        return {"number": numbering.number(task), "typed": False, "queued": True, "replaced": False, "reopened": reopened}
     if address:
         if str(COMPANION) not in sys.path:
             sys.path.insert(0, str(COMPANION))
         import control
         control.type_text(address, text, True)
-        return {"number": numbering.number(task), "typed": True, "reopened": reopened}
-    return dict(start(ref, last_mode(sid), text), typed=False, queued=False, reopened=reopened)
+        return {"number": numbering.number(task), "typed": True, "replaced": False, "reopened": reopened}
+    return dict(start(ref, last_mode(sid), text), typed=False, queued=False, replaced=False, reopened=reopened)
 
 
 def last_mode(sid):

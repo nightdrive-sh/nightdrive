@@ -36,7 +36,8 @@ session: under its card). The field under the conversation writes to the session
 comes with Claude's next question; while a question waits, it answers it (several questions: Claude reads it as your
 answer to them all). What
 you send shows at once, faint until the session has taken it (*Queued* while it waits for the next turn); one that
-didn't go stays red with Retry. Writing to a done task opens it again and gives the session your message as its next
+didn't go stays red with Retry. ↑ in the empty field brings your last queued message back into it (↑ again, the one
+before): ⏎ puts the changed words in its place in the queue, emptied it goes, Esc leaves it as it was. Writing to a done task opens it again and gives the session your message as its next
 turn; what waited when a turn was stopped goes with your next message, or with Continue. A command Claude leaves running in the background (a local server) doesn't hold the
 turn: the session takes your next line at once, its state says *1 command in the background*, and Stop (the project
 manager's ■, `tasks stop`) ends it. The sessions bar lists the runs (an idle one whose task is due after today stays out until that day or until you write to it); a click opens the task, and while Tasks is in front its open task's run (or project's manager) shows as the active one. Its **+** lists today's tasks: a click starts one as Do task does.
@@ -119,6 +120,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `f` | Show only bugs, features or ideas, in every view and the search, until you pick Every type (the button by New task) |
 | `z` | Later: an hour on, or a day for a task without a time |
 | `m` on a task's page | Write to the task's session; in a project's list, to its Project Manager (to its question's buttons first, while it asks) |
+| ↑ in the empty message field | Edit your last message still queued for the next turn (↑ again: the one before); ⏎ saves it in its place, Esc cancels |
 | → on a task's page | To Claude's question: ← → pick a button, ⏎ presses it, ↓ goes to the message field, Esc back; with no question, to the message field. A click on a task takes the keys back from a field, what is written there stays |
 | `⇧M` | Show or hide the Project Manager |
 | `s` | Start the project's Project Manager, while it has no session (as **Start** in its pane) |
@@ -164,7 +166,7 @@ waits for you: Claude's sessions set it, and it shows in Needs you; set by anoth
 *Asks in #N* and takes you to that one's thread, where the question is. A Claude session in a terminal that adds a task, sets its waiting, writes its note or marks it done is kept on it (a line added to its note only when it names the task, as a commit's `(#N)`: a release line doesn't): the page's Claude pane names it with its state (working, waits for you, ended) and *Show terminal*, and Do task asks to be pressed again before starting a second session beside it (`outside` in `--json`). `tasks seen ID` marks its reply read, as opening
 it does (out of Needs you until the next turn). `tasks list --since 2026-11-29` gives the tasks done
 since then, `--note-chars N` cuts the notes. `tasks task 42` opens the window at a task. `tasks window 42` opens the task in a window of its own. `tasks do 42` is a notification's Do task. Claude's sessions: `tasks start ID` runs a turn (`--plan`: Create
-plan), `tasks say ID TEXT` writes to it, `tasks stop ID` ends a turn, `tasks permit ID allow|deny` answers it (`--answer TEXT`
+plan), `tasks say ID TEXT` writes to it (`--replace OLD`: in place of your queued message OLD), `tasks stop ID` ends a turn, `tasks permit ID allow|deny` answers it (`--answer TEXT`
 once per question with choices, or `deny --say TEXT`: your own words in their place), `tasks terminal ID` opens it in a terminal, `tasks thread ID` shows what was said (the whole session, its questions and answers too; `[queued]`, `[sent]`, `[failed]` what is on its way), `tasks ask --question KEY
 ID…` asks Ask's question (`--questions` lists them, `--text T` one of your own; several tasks at once, the busy ones
 skipped; Claude's `tasks_ask`) and
