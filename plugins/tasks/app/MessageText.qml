@@ -103,7 +103,7 @@ Column {
     }
     DoneCard {
         visible: root.doneNumber > 0
-        width: Math.min(root.width, implicitWidth)
+        width: root.width
         c: root.c
         number: root.doneNumber
         tasks: root.tasks

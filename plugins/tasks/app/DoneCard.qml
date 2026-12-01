@@ -5,8 +5,10 @@ import qs.kit
 // "✅ Valmis: #N", the line a Claude session ends a finished turn with (the user's CLAUDE.md), as a card of its own at the
 // end of the reply (MessageText, #4091): a circle-check in the theme's colour instead of the emoji, the task's number
 // and its title, a click opens the task. The words alone were easy to miss at the end of a long reply, and the number
-// told nothing of which task it was. In the task's own thread (own) it names the page it is on: only Done · #N, as a
-// quieter card that opens nothing (the title is the page's heading, and a click would open the same page).
+// told nothing of which task it was. It says Ready, as the task's status does after Claude's tasks_done, with the same
+// ringed check as StatusMark's: Done is the user's own step after it, and the card shouldn't read as that (Jari).
+// In the task's own thread (own) it names the page it is on: only Ready · #N, a lower card that opens nothing (the
+// title is the page's heading, and a click would open the same page). As wide as the reply, as a code block.
 Rectangle {
     id: card
     required property var c
@@ -18,7 +20,6 @@ Rectangle {
     readonly property bool self: number === own
     readonly property bool hot: !self && hover.hovered
     readonly property var task: self ? null : tasks.find(t => t.number === number) || null
-    implicitWidth: self ? 16 + icon.width + 14 + head.implicitWidth + 20 : 560
     implicitHeight: self ? 44 : 58
     radius: 12
     // Under the pointer a stronger shade of its tint, as NumberChip's, so it reads as the thing to click
@@ -37,14 +38,13 @@ Rectangle {
     }
     Column {
         anchors.left: icon.right; anchors.leftMargin: 14
-        // Its own: no arrow, so up to the edge (its width is the line's, which must not elide)
-        anchors.right: card.self ? parent.right : arrow.left; anchors.rightMargin: card.self ? 0 : 12
+        anchors.right: card.self ? parent.right : arrow.left; anchors.rightMargin: card.self ? 16 : 12
         anchors.verticalCenter: parent.verticalCenter
         spacing: 3
         Text {
             id: head
             width: parent.width
-            text: "Done · #" + card.number
+            text: "Ready · #" + card.number
             elide: Text.ElideRight
             font.family: card.c.font; font.pixelSize: card.self ? Theme.size.text : Theme.size.small
             font.weight: Theme.weight.medium
