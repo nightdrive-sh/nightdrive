@@ -202,3 +202,42 @@ def every():
         if n.isdigit() and (wt / ".git").exists():
             out.append((wt, int(n)))
     return out
+
+
+def common_of(wt):
+    """The repo's checkout a worktree belongs to, read from its .git file (`gitdir: <repo>/.git/worktrees/<name>`)
+    without a git call; main_of's git when the file reads otherwise"""
+    try:
+        line = (Path(wt) / ".git").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+    gitdir = Path(line.split(":", 1)[1].strip()) if line.startswith("gitdir:") else None
+    if gitdir and gitdir.parent.name == "worktrees" and gitdir.parent.parent.name == ".git":
+        return str(gitdir.parent.parent.parent)
+    try:
+        return main_of(wt)
+    except ValueError:
+        return ""
+
+
+def waiting():
+    """{number: (commits, base)}: each worktree's branch with commits its checkout's branch lacks, waiting to land
+    (#4066: Needs you's Land). Two git calls per repo, not one per task, as `tasks list --json` reads it on every
+    change: the checkout's branch, and every task branch's ahead count (for-each-ref's ahead-behind, git 2.41)."""
+    repos = {}
+    for wt, n in every():
+        top = common_of(wt)
+        if top:
+            repos.setdefault(top, set()).add(n)
+    out = {}
+    for top, numbers in repos.items():
+        into = git(top, "symbolic-ref", "--quiet", "--short", "HEAD", check=False).stdout.strip()
+        if not into:
+            continue
+        p = git(top, "for-each-ref", f"--format=%(refname:short) %(ahead-behind:{into})", "refs/heads/task/", check=False)
+        for line in p.stdout.splitlines() if p.returncode == 0 else []:
+            parts = line.split()
+            n = parts[0].rsplit("/", 1)[1] if len(parts) == 3 else ""
+            if n.isdigit() and int(n) in numbers and parts[1].isdigit() and int(parts[1]) > 0:
+                out[int(n)] = (int(parts[1]), into)
+    return out

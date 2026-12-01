@@ -452,6 +452,9 @@ ShellRoot {
                 onPicked: i => { win.keysBack(); win.moveTo(i) }
                 onCopyNumber: t => taskEdits.copyNumber(t)
                 onMarkDone: t => taskEdits.toggleDone(t)
+                onTryIt: (t, anchor) => taskRuns.tryIt(t, anchor)    // Try and Land while it waits to land (#4066)
+                onLand: t => taskRuns.land(t)
+                landingId: taskRuns.landingId
                 mover: reorder
                 dragOut: taskDrag
                 query: win.query
@@ -505,6 +508,8 @@ ShellRoot {
                 onShowOutside: taskRuns.showOutside(win.openTask)
                 trial: taskRuns.trial
                 onTryIt: taskRuns.tryIt()
+                onLand: taskRuns.land(win.openTask)
+                landing: taskRuns.landingId === win.openId && win.openId !== ""
                 picksAccount: taskRuns.picksAccount
                 account: taskRuns.account
                 onPickAccount: taskRuns.pickAccount()

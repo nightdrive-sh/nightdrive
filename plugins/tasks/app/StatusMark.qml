@@ -4,7 +4,8 @@ import qs
 // A task's mark where a checkbox used to be: what its Claude session is doing (Status.js). Working turns; asking and
 // permission are red and orange; replied and done are a dot in the theme colour, as an unread message; failed a red
 // alert; a closed or stopped session a hollow ring; no session, a faint ring. A done task: a check; one Claude said
-// is done, waiting for your Done (ready, #4054): a ringed check in the theme colour.
+// is done, waiting for your Done (ready, #4054): a ringed check in the theme colour; one whose branch waits to land
+// (land, #4066): a merge in it.
 Item {
     id: m
     required property var c
@@ -13,9 +14,9 @@ Item {
     implicitWidth: 22
     implicitHeight: 22
 
-    readonly property bool glyph: done || ["working", "asking", "permission", "failed", "ready"].indexOf(kind) >= 0
+    readonly property bool glyph: done || ["working", "asking", "permission", "failed", "ready", "land"].indexOf(kind) >= 0
     readonly property color tint: kind === "asking" || kind === "failed" ? c.danger : kind === "permission" ? c.warning
-                                : kind === "working" || kind === "replied" || kind === "done" || kind === "ready" ? c.primary : c.faint
+                                : kind === "working" || kind === "replied" || kind === "done" || kind === "ready" || kind === "land" ? c.primary : c.faint
 
     Rectangle {
         anchors.centerIn: parent
@@ -31,7 +32,7 @@ Item {
         id: icon
         anchors.centerIn: parent
         visible: m.glyph
-        text: Icons.g(m.done ? "check" : m.kind === "ready" ? "circle-check" : m.kind === "working" ? "loader-circle" : m.kind === "failed" ? "circle-alert"
+        text: Icons.g(m.done ? "check" : m.kind === "ready" ? "circle-check" : m.kind === "land" ? "git-merge" : m.kind === "working" ? "loader-circle" : m.kind === "failed" ? "circle-alert"
                       : m.kind === "permission" ? "shield-alert" : "message-circle-question")
         font.family: Icons.familyLight
         font.pixelSize: 17

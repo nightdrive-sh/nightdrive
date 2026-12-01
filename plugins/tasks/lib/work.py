@@ -264,8 +264,9 @@ def prompt(kind, n, task, lst=None, extra=""):
 
 GO_ON = "Go on with task #{n}."   # Continue with nothing written
 HEAD = "Task #{n} of Nightdrive Tasks: {title} (`tasks show {n}` gives it whole, with the tasks inside it)."
-# After the first prompt of a run in a worktree (#3905, Jari 30.11.: commits to its branch unasked). Landing is asked
-# once, in its thread (#3921): no card for its own branch, and none at all where the project's Land is auto
+# After the first prompt of a run in a worktree (#3905, Jari 30.11.: commits to its branch unasked). Landing isn't asked
+# (#4066, Jari 1.12.: the thread's question timed out after an hour and left no buttons): the run ends, and the task
+# waits in Needs you with Try and Land for as long as it takes. Where the project's Land is auto, it lands by itself
 WORKTREE = """
 
 You work in a git worktree of your own, {wt}, on branch {branch} made from {base}. The project's checkout {top} (the
@@ -275,9 +276,11 @@ takes it back. On a conflict, resolve it here and land again; ask the user when 
 from here that acts on the live desktop (link.sh, nightdrive restart, a plugin install): it would take this worktree's
 files."""
 LAND = {
-    landing.ASK: "Landing it in {base} is the user's yes, asked once: when the work is done and tested, ask with "
-                 "AskUserQuestion, options Try (you run `tasks try {n}`, which opens the change beside the live one, "
-                 "then ask again) and Land, which lands in {base}: that option reads \"{word}\"{english}.",
+    landing.ASK: "Landing it in {base} is the user's, and you don't ask about it: when the work is committed and "
+                 "tested, mark the task done (tasks_done) and end your turn, with no question about trying or landing "
+                 "(no AskUserQuestion, no waiting set for it). The task then waits in the user's Needs you with Try and "
+                 "\"{word}\" buttons, on its row and its page, for as long as it takes: \"{word}\" lands it in {base} "
+                 "and leaves it Ready. Land it with tasks_land only when the user asks you to.",
     landing.AUTO: "This project lands by itself: when the work is done and its tests and checks pass, land it in {base} "
                   "with tasks_land without asking, and say so in your reply.",
 }
@@ -355,11 +358,8 @@ def first(n, task, text, kind, where, lst=None, extra=""):
         return said
     top = worktree.main_of(where)
     base = worktree.base(top)
-    # The option's word is the project's (#3991): its own, else made from its branch, not Nightdrive's "Vie deviin"
-    own = landing.own_word(lst) if lst else ""
-    land = LAND[landing.mode(lst) if lst else landing.ASK].format(
-        base=base, n=n, word=own or landing.default_word(base),
-        english="" if own else f' when you ask in Finnish, "{landing.default_word(base, "en")}" in English')
+    # The button's word is the project's (#3991): its own, else made from its branch, not Nightdrive's "Vie deviin"
+    land = LAND[landing.mode(lst) if lst else landing.ASK].format(base=base, n=n, word=landing.word(lst, base))
     return said + WORKTREE.format(wt=where, branch=worktree.BRANCH.format(n=n), base=base, top=top, land=land, n=n)
 
 

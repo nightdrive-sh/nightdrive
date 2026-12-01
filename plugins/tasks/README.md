@@ -2,7 +2,8 @@
 
 Your tasks, kept on your computer, and the work Claude does on them. The sidebar has *Needs you*, what needs you now: Claude
 asking (a done task's session too), a reply or a finish you haven't read (opening the task reads it; the next turn brings
-it back), a task a session says waits for you, and why, or one Claude says is done: *Ready*, until you check it and
+it back), a task a session says waits for you, and why, one whose branch waits to land (Try and Land on its row), or one
+Claude says is done: *Ready*, until you check it and
 press its row's or page's **Done** (`x`). Only you mark a task done: Claude's `tasks_done` (or `tasks done` in its
 session) leaves it Ready, read or not; its next turn clears that. A task moved later (Later, `z`, or a due ahead) stays out of
 it until then, unless it asks or waits. Then *Running* (every project's tasks whose session runs now, done ones too, with
@@ -64,10 +65,13 @@ becomes its attachment; a project manager's is kept in `~/.local/state/nightdriv
 
 In a project whose folder is a git repo, each task's run gets a worktree of its own, so runs don't share one tree and
 nothing reaches your checkout half done: `~/.local/share/nightdrive/worktrees/<repo>-N` on branch `task/N`, made from
-the branch your checkout has out (`dev` in Nightdrive). Claude commits there without asking; landing it is your yes,
-asked once in the run's thread: **Try** or **Land** (its option named for the branch, "Vie main-haaraan" / "Land in main";
-the ⋯ menu's **Land option's word…** gives the project one of its own, `tasks folder LIST --land-word TEXT`; Claude's `tasks_land`, no card for a run's own task; another
-task's branch asks on Nightdrive's card). The branch is rebased onto yours and your checkout fast-forwarded to it,
+the branch your checkout has out (`dev` in Nightdrive). Claude commits there without asking; landing it is yours, and
+the run doesn't ask: it ends, and the task waits in Needs you (its state named for the button, *Vie deviin?*) with
+**Try** and **Land** on its row and page for as long as it takes. Land (named for the branch, "Vie deviin" /
+"Vie main-haaraan"; the ⋯ menu's **Land button's word…** gives the project one of its own, `tasks folder LIST
+--land-word TEXT`) lands it and leaves the task Ready for your Done (`tasks land --ready ID`); on a conflict its session
+is told to resolve it and land. Claude lands only when you ask it to (`tasks_land`, no card for a run's own task;
+another task's branch asks on Nightdrive's card). The branch is rebased onto yours and your checkout fast-forwarded to it,
 never pushed. The rebase gives the commits new hashes: a task's note that names one (a release line added before it
 landed) gets its new hash. Landing shows no notification; `tasks unland ID`, or Claude's undo of the change, reverts it there (a commit per landing, on the card). On
 a conflict Claude resolves it, or asks. A project's ⋯ menu › **Land without asking** switched on lets its runs land by themselves

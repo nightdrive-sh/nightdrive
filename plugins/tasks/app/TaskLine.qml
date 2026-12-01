@@ -6,7 +6,8 @@ import "Status.js" as Status
 // A task in a list: a thick row with room around it. Its status mark (StatusMark), the title, the number after it
 // (a click copies it), and under them when it's due, then Claude's last line or the note's first (Status.subline); a
 // task with tasks in it says how many are done; a high priority has a flag, a type its chip (KindChip, #3898). A click
-// opens its page. One Claude said is done (ready, #4054) has a Done button at its end: you check it and tick it off.
+// opens its page. One Claude said is done (ready, #4054) has a Done button at its end: you check it and tick it off;
+// one whose branch waits to land (#4066), Try and Land.
 Item {
     id: line
     required property var c
@@ -31,6 +32,9 @@ Item {
     signal toggleMark()               // Ctrl-click
     signal markTo(bool add)           // ⇧-click, ⌘⇧-click: the rows from the anchor to it
     signal markDone()                 // the ready row's Done (#4054)
+    signal tryIt(Item anchor)         // the Try of a row whose branch waits to land (#4066), its menu under anchor
+    signal land()                     // and its Land
+    property bool landing: false      // its Land runs: the button turns
 
     // Two lines when there is something to say under the title, else one: a list of bare titles stays light
     readonly property bool twoLines: Status.subline(task, st) !== "" || st.kind !== "" || showList || inner.total > 0
@@ -65,8 +69,8 @@ Item {
     Row {
         id: top
         anchors.left: mark.right; anchors.leftMargin: 12
-        anchors.right: flag.visible ? flag.left : doneButton.visible ? doneButton.left : parent.right
-        anchors.rightMargin: flag.visible || doneButton.visible ? 16 : 40
+        anchors.right: flag.visible ? flag.left : actions.visible ? actions.left : parent.right
+        anchors.rightMargin: flag.visible || actions.visible ? 16 : 40
         y: 18
         spacing: 10
         // The title first, the number after it: the title is what a row is read by, and it elides before the
@@ -102,28 +106,54 @@ Item {
     Text {
         id: flag
         visible: line.task.priority === "high" && !line.task.done
-        anchors.right: doneButton.visible ? doneButton.left : parent.right
-        anchors.rightMargin: doneButton.visible ? 16 : 40
+        anchors.right: actions.visible ? actions.left : parent.right
+        anchors.rightMargin: actions.visible ? 16 : 40
         anchors.verticalCenter: top.verticalCenter
         text: Icons.g("flag")
         font.family: Icons.familyLight; font.pixelSize: 14
         color: line.c.accent
     }
 
-    // Done for a task Claude said is done (#4054): one press, as x and the page's Done. A soft ground of the theme
-    // colour, as the row's chips and its Ready: the plain pill's grey ground and edge looked foreign in the row (#4064)
-    AppButton {
-        id: doneButton
-        visible: line.st.kind === "ready" && !line.task.done
-        c: line.c
-        tinted: true
-        glyph: "check"
-        label: "Done"
-        tip: "Mark it done"
-        keys: "x"
+    // The row's buttons at its end. Done for a task Claude said is done (#4054): one press, as x and the page's Done. A
+    // soft ground of the theme colour, as the row's chips and its Ready: the plain pill's grey ground and edge looked
+    // foreign in the row (#4064). Try and Land for one whose branch waits to land (#4066): the run ended without asking,
+    // and these wait here for as long as it takes; Land (its word, "Vie deviin") lands it and leaves it Ready
+    Row {
+        id: actions
+        visible: !line.task.done && (line.st.kind === "ready" || line.st.kind === "land")
         anchors.right: parent.right; anchors.rightMargin: 40
         anchors.verticalCenter: parent.verticalCenter
-        onClicked: line.markDone()
+        spacing: 8
+        AppButton {
+            id: tryButton
+            visible: line.st.kind === "land"
+            c: line.c
+            quiet: true
+            glyph: "flask-conical"
+            label: "Try"
+            tip: "Try the change beside the live one"
+            onClicked: line.tryIt(tryButton)
+        }
+        AppButton {
+            visible: line.st.kind === "land"
+            c: line.c
+            tinted: true
+            busy: line.landing
+            glyph: line.landing ? "loader-circle" : "git-merge"
+            label: line.st.landWord || "Land"
+            tip: "Land its branch: the task is Ready then"
+            onClicked: line.land()
+        }
+        AppButton {
+            visible: line.st.kind === "ready"
+            c: line.c
+            tinted: true
+            glyph: "check"
+            label: "Done"
+            tip: "Mark it done"
+            keys: "x"
+            onClicked: line.markDone()
+        }
     }
 
     // The note's preview ends by the title's end or about 75 letters, whichever is further (Jari, #3923): on a wide
@@ -133,8 +163,8 @@ Item {
 
     Row {
         anchors.left: top.left
-        anchors.right: doneButton.visible ? doneButton.left : parent.right
-        anchors.rightMargin: doneButton.visible ? 16 : 40
+        anchors.right: actions.visible ? actions.left : parent.right
+        anchors.rightMargin: actions.visible ? 16 : 40
         anchors.top: top.bottom; anchors.topMargin: 9
         spacing: 10
         // When it's due first, under the title (Jari, #3875): read with the title, not at the far end of a wide row
@@ -187,12 +217,12 @@ Item {
         }
     }
 
-    // A tap on the Done button is the button's alone (#4065): its TapHandler only watches the press, as the row's does,
+    // A tap on the row's buttons is theirs alone (#4065): their TapHandler only watches the press, as the row's does,
     // so the row saw the same click and opened the task's page over the list Done had just changed
     function onDone(point) {
-        if (!doneButton.visible) return false
-        const p = doneButton.mapFromItem(line, point.position)
-        return doneButton.contains(p)
+        if (!actions.visible) return false
+        const p = actions.mapFromItem(line, point.position)
+        return actions.contains(p)
     }
     TapHandler { acceptedModifiers: Qt.NoModifier; onTapped: if (!line.onDone(point)) line.opened() }
     // Ctrl-click marks or lets go of it, ⇧-click marks the rows from the anchor to it, ⌘⇧-click beside the marks

@@ -4,7 +4,8 @@ import qs.kit
 import "Status.js" as Status
 
 // A task's runs, started from the window (shell.qml: work): Create plan and Do task (or Stop, or the terminal that
-// shows the session), the session in a terminal of its own, and Try, what the task's worktree has to try (#3913).
+// shows the session), the session in a terminal of its own, Try, what the task's worktree has to try (#3913), and
+// Land, once its branch waits to land (#4066).
 // Split from shell.qml (#3932); the conversation itself (send, permit) stays there.
 Item {
     id: root
@@ -116,18 +117,47 @@ Item {
         if (!t) return
         cli.run(["try", "--list", "--json", t.id], d => { if (app.openTask && app.openTask.id === t.id) trial = d ? d.targets : [] })
     }
-    function tryIt() {
-        const t = app.openTask
+    // The open task's (t on its page), or a row's (#4066: Try on a Needs you row whose branch waits to land), whose
+    // targets are read first and whose menu opens under the row's button
+    function tryIt(task, anchor) {
+        const t = task || app.openTask
         if (!t) return
-        if (!trial.length) { toast.show("#" + t.number + " has nothing to try: its worktree changes nothing yet."); return }
-        if (trial.length === 1 && trial[0].ready) { tryTarget(trial[0].id); return }
-        tryMenu.open(page.tryAnchor, trial.map(x => ({ text: x.label + (x.ready ? "" : " (later)"), act: x.id })))
+        if (task && !(app.openTask && app.openTask.id === task.id)) {
+            cli.run(["try", "--list", "--json", t.id], (d, err) => d ? pick(t, d.targets, anchor) : toast.show(err, { danger: true }))
+            return
+        }
+        pick(t, trial, page.tryAnchor)
     }
-    function tryTarget(id) {
-        const t = app.openTask
+    function pick(t, targets, anchor) {
+        if (!targets.length) { toast.show("#" + t.number + " has nothing to try: its worktree changes nothing yet."); return }
+        if (targets.length === 1 && targets[0].ready) { tryTarget(targets[0].id, t); return }
+        tryTask = t
+        tryMenu.open(anchor, targets.map(x => ({ text: x.label + (x.ready ? "" : " (later)"), act: x.id })))
+    }
+    property var tryTask: null          // the task whose Try menu is open
+    function tryTarget(id, task) {
+        const t = task || app.openTask
         cli.run(["try", "--json", t.id, id], (d, err) => {
             if (!d) { toast.show(err, { danger: true }); return }
             toast.show(d.opened ? d.label + " from #" + d.number + "'s worktree" : d.label + " of #" + d.number + " is open already")
+        })
+    }
+
+    // Land (#4066): the button of a task whose branch waits to land, on its Needs you row and its page. The run ended
+    // without asking; this lands the branch in its checkout's branch, as tasks_land does, and leaves the task Ready
+    // for your Done (`tasks land --ready`). A conflict goes to its session, which resolves it and lands.
+    property string landingId: ""
+    function land(task) {
+        const t = task || app.openTask
+        if (!t || landingId) return
+        landingId = t.id
+        cli.run(["land", "--json", "--ready", t.id], (d, err) => {
+            landingId = ""
+            if (!d) { toast.show(err, { danger: true }); return }
+            app.load()
+            toast.show(d.landed ? "#" + d.number + " landed in " + d.base + ": " + d.commits.length
+                                  + (d.commits.length === 1 ? " commit" : " commits") + ", ready for your Done"
+                                : d.reason, { duration: 6000 })
         })
     }
 
@@ -141,6 +171,6 @@ Item {
         id: tryMenu
         c: root.c
         title: "Try"
-        onPicked: item => root.tryTarget(item.act)
+        onPicked: item => root.tryTarget(item.act, root.tryTask)
     }
 }

@@ -71,6 +71,22 @@ class Rules(unittest.TestCase):
         st = status([["state", t, [], {"s1": {"running": True}}]])[0]
         self.assertEqual(st["kind"], "working")
 
+    def test_a_branch_waiting_to_land_until_it_has(self):
+        # #4066: the run ended without asking; Needs you has it, read or not, later or not, by its button's word
+        t = task(to_land=2, land_word="Vie deviin", ready=True, seen={"last": "Done.", "at": 9e15}, due="2026-12-06")
+        st = status([["state", t, [], {"s1": {"running": False, "status": "done", "at": 1234}}]])[0]
+        self.assertEqual((st["kind"], st["landWord"]), ("land", "Vie deviin"))
+        self.assertTrue(self.needs(t, st))
+        self.assertEqual(status([["kindLabel", t, st], ["labelWith", st]]), ["Vie deviin?", "Vie deviin?"])
+        # A timed-out run's words in waiting stay its line; a session that works or asks again shows that
+        self.assertEqual(status([["state", dict(t, waiting="Try or Land"), [], {}]])[0]["kind"], "land")
+        st = status([["state", t, [], {"s1": {"running": True, "ask": {"tool": "AskUserQuestion"}}}]])[0]
+        self.assertEqual(st["kind"], "asking")
+        # Landed (to_land gone), it is Ready; done, nothing waits
+        st = status([["state", dict(t, to_land=0), [], {"s1": {"running": False, "status": "done"}}]])[0]
+        self.assertEqual(st["kind"], "ready")
+        self.assertFalse(self.needs(dict(t, done=True), {"kind": "done", "ended": 1}))
+
     def test_closed_session_by_its_last_line(self):
         # A terminal's session that has closed: its turn's end isn't known, so the line read stands for it
         st = {"kind": "done", "last": "✅ Valmis: #1", "ended": 0}

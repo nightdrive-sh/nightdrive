@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Landing a task's branch, asked once (#3921): its project's Land setting, whether a call asks on the card, the
-landings remembered, and `tasks unland` that takes them back.
+"""Landing a task's branch (#3921, #4066): its project's Land setting, whether a call asks on the card, what waits to
+land, the landings remembered, and `tasks unland` that takes them back.
 
 Jari 30.11.: a card for every landing loses its meaning when there are dozens a day, and the run asks in its thread
-as well. So a run lands its own task's branch without the card (tasks_land is a change, with Undo): it asks once in
-its thread, Try or Land (AskUserQuestion), or, where the project's Land is auto, lands by itself once the tests and
-checks pass and says so. Another task's branch, or a session that isn't a task's run, still asks on the card.
+as well. So a run lands its own task's branch without the card (tasks_land is a change, with Undo). Jari 1.12.
+(#4066): the run's question (Try or Land, AskUserQuestion) timed out after an hour and left only text. So a run asks
+nothing: it ends, and the task waits in Needs you with Try and Land buttons (mark_waiting, `tasks land --ready`) for as
+long as it takes; where the project's Land is auto, it lands by itself once the tests and checks pass and says so.
+Another task's branch, or a session that isn't a task's run, still asks on the card.
 
     land.json (~/.config/nightdrive/tasks): {list id: "auto"}, this computer's like the folders; ask when not there
-    land-word.json (the same folder): {list id: word}, the Land option's own word (#3991); else one made from the
+    land-word.json (the same folder): {list id: word}, the Land button's own word (#3991); else one made from the
     checkout's branch: "Vie main-haaraan" ("Vie deviin" for dev), "Land in main" in English
 
 Jari 30.11. (#3991): only Nightdrive lands in dev; a project on main asked "Vie deviin" all the same. So the run's first
-prompt names its branch and the option's word, and a project can have a word of its own ("Julkaise").
+prompt names its branch and the button's word, and a project can have a word of its own ("Julkaise").
     landed.json (~/.local/state/nightdrive/tasks): {number: [{checkout, base, before, head, commits, unlanded}]}
 
 Unland reverts a task's landings in its checkout's branch, newest first, one commit each, never pushed. The revert is
@@ -61,7 +63,7 @@ def set_mode(lst, value):
     store.write(MODES, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
 
 
-# The Land option's word (#3991)
+# The Land button's word (#3991)
 
 def words():
     try:
@@ -71,7 +73,7 @@ def words():
 
 
 def own_word(lst):
-    """The project's own word for the Land option, "" when it has none"""
+    """The project's own word for the Land button, "" when it has none"""
     return str(words().get(lst["id"], "")).strip()
 
 
@@ -79,7 +81,7 @@ def set_word(lst, text):
     """text "" goes back to the word made from the branch"""
     text = " ".join(text.split())
     if len(text) > 40:
-        raise ValueError("The Land option's word is a few words at most (40 characters).")
+        raise ValueError("The Land button's word is a few words at most (40 characters).")
     every = words()
     if text:
         every[lst["id"]] = text
@@ -89,7 +91,7 @@ def set_word(lst, text):
 
 
 def default_word(base, lang="fi"):
-    """The option's word made from the branch it lands in: dev's Finnish illative reads naturally, any other branch
+    """The button's word made from the branch it lands in: dev's Finnish illative reads naturally, any other branch
     gets the -haaraan form, which fits every name"""
     if lang != "fi":
         return f"Land in {base}"
@@ -100,11 +102,28 @@ def word(lst, base, lang="fi"):
     return (own_word(lst) if lst else "") or default_word(base, lang)
 
 
+# What waits to land (#4066)
+
+def mark_waiting(rows, lists):
+    """Each open task whose worktree's branch has commits its checkout's branch lacks gets to_land (how many) and
+    land_word (its Land button's word): Needs you's "Vie deviin?" with Try and Land, on its row and page. rows: cli.py's
+    rows; lists: {list id: list}. A repo git can't read leaves its rows as they are."""
+    try:
+        ahead = worktree.waiting()
+    except (OSError, ValueError):
+        return rows
+    for r in rows:
+        got = ahead.get(r.get("number") or 0)
+        if got and not r["done"]:
+            r["to_land"], r["land_word"] = got[0], word(lists.get(r["list_id"]), got[1])
+    return rows
+
+
 # Whether tasks_land asks on the card (the MCP's asks_if)
 
 def asks(n):
     """yes unless the session calling is task n's own run (NIGHTDRIVE_TASK, which turn.py and a --task session
-    set): that one asked the user in its thread, or its project lands by itself"""
+    set): it lands only when the user asks it to in its thread (#4066), or its project lands by itself"""
     own = os.environ.get("NIGHTDRIVE_TASK", "").strip().lstrip("#")
     return "no" if own.isdigit() and int(own) == n else "yes"
 

@@ -24,17 +24,19 @@ conversation, a project's folder, and the test import from the Dashboard.
     cli.py thread [--json] ID                its session's conversation
     cli.py folder [--json] [--worktree on|off] [--land ask|auto] [--land-word TEXT] [--account NAME] [--connectors on|off] LIST [PATH]
                                              where a project's sessions run on this computer (--clear: none), whether
-                                             each task's run gets a worktree (#3905), whether a run asks before it
-                                             lands (#3921) and its Land option's word ("": made from the branch,
-                                             #3991), the Claude account its new sessions run on ("": the
-                                             caller's, #3895), and whether they get the claude.ai connectors (#3960)
+                                             each task's run gets a worktree (#3905), whether its runs leave Land to
+                                             the user or land by themselves (#3921) and its Land button's word
+                                             ("": made from the branch, #3991), the Claude account its new sessions
+                                             run on ("": the caller's, #3895), and whether they get the claude.ai
+                                             connectors (#3960)
     cli.py mcp [--json] [--on NAME…] [--off NAME…] [--reset] [--put STATE] [--state] LIST
                                              the MCP servers its sessions get (#3966, mcp_servers.py): each with its
                                              scope and whether it is on; --reset: Claude Code's own again; --state
                                              and --put: all the choices as one JSON (the PM tool's undo)
-    cli.py land [--json] [--card|--asks|--state] ID  Claude's tasks_land: the task's branch into its project's
-                                             checkout (--card: what the confirmation card shows; --asks: its
-                                             asks_if; --state: ready, landed or nothing, for Inbox's Land, #3971)
+    cli.py land [--json] [--card|--asks|--state|--ready] ID  Claude's tasks_land: the task's branch into its
+                                             project's checkout (--card: what the confirmation card shows; --asks:
+                                             its asks_if; --state: ready, landed or nothing, for Inbox's Land, #3971;
+                                             --ready: the user's Land button, which leaves the task Ready, #4066)
     cli.py unland [--json] [--card] [--head SHA] ID    Claude's tasks_unland: the task's landings reverted in its
                                              checkout's branch (--head: only the one that ended there)
     cli.py try [--json] [--list] ID [TARGET]   Try: what its worktree has to try (app:X, terminal, sandbox), or
@@ -61,6 +63,7 @@ import pending
 import runs
 import runs_bar
 import store
+import track
 import work
 import worktree
 
@@ -190,7 +193,7 @@ def cmd_folder(a):
 
 
 def base_of(folder):
-    """The branch the project's checkout has out, "" when it isn't a git repo with one: the Land option's word is
+    """The branch the project's checkout has out, "" when it isn't a git repo with one: the Land button's word is
     made from it (#3991)"""
     try:
         return worktree.base(worktree.main_of(folder)) if folder and os.path.isdir(folder) else ""
@@ -226,7 +229,7 @@ def cmd_land(a):
     if a.state:
         out = work.land_state(a.id)
         return out if a.json else f"#{out['number']}: {out['state']}" + "".join("\n  " + c for c in out["commits"])
-    out = work.land(a.id)
+    out = land_ready(a.id) if a.ready else work.land(a.id)
     if a.json:
         return out
     if not out["landed"]:
@@ -235,6 +238,33 @@ def cmd_land(a):
     return (f"#{out['number']}: {len(out['commits'])} commits into {out['base']}, now {out['head']}"
             + (", its worktree removed." if out["removed"] else ".")
             + (f" Their new hashes in the notes of {fixed}." if fixed else ""))
+
+
+# What a conflict on the user's Land asks of the task's session: the rebase is left in progress in its worktree
+CONFLICT = "Landing #{n} from Tasks' {word} button stopped: {why} Then land it with tasks_land."
+
+
+def land_ready(ref):
+    """The user's Land (#4066), the button on a Needs you row or the task's page: the branch landed as tasks_land
+    lands it, and the task left Ready for the user's Done, waiting for nothing. The run ended without asking about
+    landing, so nobody else would. A conflict goes to the task's session as a message, which starts its turn to
+    resolve it and land; the button says so."""
+    try:
+        out = work.land(ref)
+    except worktree.Conflict as e:
+        lst, _, task = store.find(ref)
+        n = numbering.number(task)
+        info = work.worktree_state(lst, task) or {}
+        word = landing.word(lst, info["base"]) if info.get("base") else "Land"
+        work.say(ref, CONFLICT.format(n=n, word=word, why=e))
+        raise ValueError(f"#{n} didn't land: {str(e).split(':', 1)[0]}. Its session resolves it and lands it.") from None
+    if out["landed"]:
+        _, path, task = store.find(ref)
+        if not store.is_done(task):
+            track.set_ready(task, True)     # waits for nothing either: its waiting was this
+            store.save(path, task)
+        out["ready"] = not store.is_done(task)
+    return out
 
 
 def cmd_unland(a):
@@ -324,7 +354,7 @@ def add_commands(command):
     c.add_argument("--clear", action="store_true")
     c.add_argument("--worktree", choices=["on", "off"])
     c.add_argument("--land", choices=[landing.ASK, landing.AUTO])
-    c.add_argument("--land-word", help='the Land option\'s word ("" for the one made from the branch)')
+    c.add_argument("--land-word", help='the Land button\'s word ("" for the one made from the branch)')
     c.add_argument("--account")
     c.add_argument("--connectors", choices=["on", "off"])
     c.add_argument("list")
@@ -339,6 +369,7 @@ def add_commands(command):
     c = command("land", cmd_land)
     c.add_argument("--card", action="store_true")
     c.add_argument("--asks", action="store_true")
+    c.add_argument("--ready", action="store_true", help="the user's Land button: the task left Ready (#4066)")
     c.add_argument("--state", action="store_true")
     c.add_argument("id")
     c = command("unland", cmd_unland)

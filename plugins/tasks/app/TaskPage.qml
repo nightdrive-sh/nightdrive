@@ -33,6 +33,8 @@ Item {
     property var outside: null     // a session outside Tasks working on it (Status.outside, #3994)
     signal showOutside()           // its terminal brought forward
     signal tryIt()         // its worktree's change, tried beside the live desktop (t)
+    signal land()          // its branch landed, waiting no longer (#4066)
+    property bool landing: false   // its Land runs: the button turns
     signal ask()           // Ask's questions to Claude about it (a, AskMenu)
     signal permit(bool allow, var chosen)   // Allow or Deny what the turn waits for, or a question's answers
     signal toggleDone()
@@ -145,7 +147,8 @@ Item {
         AppButton {
             large: true
             c: page.c
-            strong: true
+            strong: page.st.kind !== "land"     // then Land is what the page leads to (#4066)
+            quiet: !strong
             glyph: page.turning === "do" ? "loader-circle" : page.st.running ? "square" : page.st.address ? "square-arrow-out-up-right" : "play"
             glyphRotation: page.turning === "do" ? Spin.angle : 0
             label: page.workLabel
@@ -187,6 +190,21 @@ Item {
             glyph: "flask-conical"
             label: page.narrow ? "" : "Try"
             onClicked: page.tryIt()
+        }
+        // Land (#4066): while its worktree's branch has commits waiting to land, for as long as it takes (the run ends
+        // without asking). Strong once its session has ended: what the page leads to then. The word is the project's
+        AppButton {
+            large: true
+            visible: (page.task.to_land || 0) > 0 && !page.task.done
+            c: page.c
+            strong: page.st.kind === "land"
+            quiet: !strong
+            busy: page.landing
+            glyph: page.landing ? "loader-circle" : "git-merge"
+            label: page.narrow ? "" : page.task.land_word || "Land"
+            tip: (page.task.to_land || 0) + ((page.task.to_land || 0) === 1 ? " commit" : " commits") + " to land; then it is Ready"
+            enabled: !page.st.running
+            onClicked: page.land()
         }
         // Later, as the notification's: an hour on, or tomorrow for a day without a time (z)
         AppButton {

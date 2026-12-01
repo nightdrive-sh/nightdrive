@@ -75,7 +75,8 @@ A session knows its task (`NIGHTDRIVE_TASK=N` in its environment, and the prompt
 #3905 (Jari 30.11.): every run edited the project's one checkout, so a commit question showed other sessions' changes
 and unfinished code reached the live desktop at once. A project in a git repo (on unless switched off, per computer:
 `worktrees.json`) runs task N in `~/.local/share/nightdrive/worktrees/<repo>-N` on `task/N`, made from the checkout's
-branch (`lib/worktree.py`). The run commits there unasked; landing is the user's yes on the card (`tasks_land`, `act`):
+branch (`lib/worktree.py`). The run commits there unasked; landing is the user's: Land on its Needs you row or page
+(#4066, `tasks land --ready`; the run asks nothing), or a card for another task's branch (`tasks_land`, `act`):
 rebased with merges kept, then the checkout fast-forwarded, never pushed. A conflict stops the rebase where it is, for
 the run to resolve or ask; the checkout's own uncommitted changes in the way stop it before anything changes. A done
 task's worktree goes once its branch has landed (on done, at the next run's start, `tasks worktrees --tidy`), not while

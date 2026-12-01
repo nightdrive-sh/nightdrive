@@ -85,6 +85,6 @@ def land(out, n, yes=False):
         raise InboxError(f"#{n} has nothing to land: its branch has no commits {st.get('base') or 'its base'} lacks")
     if not yes:     # what lands, as it is now: the window's card shows it, and only its yes passes --yes
         return {**out, "task": n, "ask": True, **{k: st.get(k) for k in ("commits", "base", "checkout", "title")}}
-    done = tasks("land", "--json", "--", str(n), timeout=LAND_TIMEOUT)
+    done = tasks("land", "--json", "--ready", "--", str(n), timeout=LAND_TIMEOUT)   # Ready, as Tasks' Land (#4066)
     return {**out, **{k: done.get(k) for k in ("landed", "commits", "base", "head", "checkout", "removed", "reason")},
             "task": n}

@@ -48,6 +48,7 @@ import ask
 import attach
 import ics
 import kind
+import landing
 import lists
 import look
 import numbering
@@ -141,6 +142,7 @@ def cmd_list(a):
     marks = seen.every()
     loaded = store.load(lst)
     rows = [row(l, t, now, marks) for l, _, t in loaded]
+    landing.mark_waiting(rows, {l["id"]: l for l, _, _ in loaded})     # Needs you's Land (#4066)
     words = (a.query or "").lower().split()
     rows = [r for r in rows if all(w in (r["title"] + "\n" + r["note"]).lower() for w in words)]
     if a.kind is not None:

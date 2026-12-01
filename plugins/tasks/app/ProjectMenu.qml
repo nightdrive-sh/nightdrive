@@ -90,15 +90,15 @@ Item {
                 items.push({ text: "A worktree for each task", act: on ? "worktree-off" : "worktree-on", glyph: "git-branch",
                              checked: on, note: on ? "Each run on a branch of its own, until it lands"
                                                    : "Runs work in the folder itself" })
-            // Land: ask (one question in the run's thread) or auto (lands once its tests pass), #3921
+            // Land: yours (Try and Land wait in Needs you, #4066) or auto (lands once its tests pass), #3921
             if (on) {
                 const auto = d.land === "auto"
                 items.push({ text: "Land without asking", act: auto ? "land-ask" : "land-auto", glyph: "git-merge",
                              checked: auto, note: auto ? "A run lands by itself once its tests pass"
-                                                       : "A run asks you before it lands" })
-                // The word of the run's Land option (#3991): the project's own, else made from its branch
+                                                       : "Land waits for you in Needs you" })
+                // The Land button's word (#3991): the project's own, else made from its branch
                 if (!auto)
-                    items.push({ text: "Land option's word…", act: "land-word", glyph: "type",
+                    items.push({ text: "Land button's word…", act: "land-word", glyph: "type",
                                  detail: d.land_word || root.defaultWord(d.base) })
             }
             // The account its new sessions start on, with more than one (synced by the Hub, as its icon)
@@ -154,7 +154,7 @@ Item {
             Qt.callLater(() => root.openMcp(l, at))
         })
     }
-    // As landing.default_word makes it: the run asks with this when the project has no word of its own
+    // As landing.default_word makes it: the Land button's when the project has no word of its own
     function defaultWord(base) {
         return !base ? "Land" : base === "dev" ? "Vie deviin" : "Vie " + base + "-haaraan"
     }
@@ -163,15 +163,15 @@ Item {
             if (!d) return
             // ask.ask, not open(): an empty answer is one here, the word made from the branch again
             ask.okLabel = "Save"
-            ask.ask("The Land option's word in " + l.name, d.land_word || "", text => root.setWord(l, text), -1,
-                    "What a run's last question offers for landing in " + (d.base || "its branch") + ". Empty: "
+            ask.ask("The Land button's word in " + l.name, d.land_word || "", text => root.setWord(l, text), -1,
+                    "What Needs you's Land button says for landing in " + (d.base || "its branch") + ". Empty: "
                     + root.defaultWord(d.base) + ", made from the branch.")
         })
     }
     function setWord(l, text) {
         cli.run(["folder", "--json", "--land-word", text, l.id], (d, err) => {
             if (!d) { toast.show(err, { danger: true }); return }
-            toast.show(l.name + "'s runs offer “" + (d.land_word || root.defaultWord(d.base)) + "”")
+            toast.show(l.name + "'s Land button says “" + (d.land_word || root.defaultWord(d.base)) + "”")
         })
     }
     function setLand(l, auto) {

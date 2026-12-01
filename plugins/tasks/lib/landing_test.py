@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Landing asked once, and taken back (#3921, landing.py): run with `.github/ci/check.py --test
-plugins/tasks/lib/landing_test.py`. A run's first prompt asks Try or Land in its thread, or lands by itself where the
-project's Land is auto; tasks_land asks on the card only for another task's branch; `tasks unland` reverts a task's
+"""Landing, what waits to land, and taken back (#3921, landing.py): run with `.github/ci/check.py --test
+plugins/tasks/lib/landing_test.py`. A run's first prompt asks nothing about landing (#4066): the task waits in Needs
+you with Try and Land (to_land in `list --json`, `land --ready`), or the run lands by itself where the project's Land
+is auto; tasks_land asks on the card only for another task's branch; `tasks unland` reverts a task's
 landings in its checkout's branch, keeping what came after, and stops on a conflict with nothing written."""
 
 import shutil
@@ -30,9 +31,10 @@ class Landing(worktree_test.Worktree):
         self.assertTrue(out["landed"])
         return out
 
-    def test_the_first_prompt_asks_once_or_lands_by_itself(self):
+    def test_the_first_prompt_asks_nothing_or_lands_by_itself(self):
         _, call = self.started()
-        self.assertIn("AskUserQuestion, options Try (you run `tasks try 1`", call["argv"][-1])
+        self.assertIn("you don't ask about it", call["argv"][-1])
+        self.assertIn("no question about trying or landing (no AskUserQuestion", call["argv"][-1])
         self.assertNotIn("card", call["argv"][-1])
         # A finished run leaves its message in Inbox too (#3970), on top of the PM's report
         self.assertIn("inbox_post", call["argv"][-1])
@@ -48,15 +50,14 @@ class Landing(worktree_test.Worktree):
     def test_the_land_option_is_the_projects_word(self):
         # Made from the checkout's branch (dev here), else the project's own word (#3991)
         _, call = self.started()
-        self.assertIn('that option reads "Vie deviin" when you ask in Finnish, "Land in dev" in English',
-                      call["argv"][-1])
+        self.assertIn('with Try and "Vie deviin" buttons', call["argv"][-1])
         out = self.tasks("folder", "--json", "--land-word", "  Julkaise ", "Nightdrive")
         self.assertEqual((out["land_word"], out["base"]), ("Julkaise", "dev"))
         self.tasks("add", "--list", "Nightdrive", "--", "Another")
         log = self.fake_claude()
         self.tasks("start", "--json", "2")
         prompt = self.calls(log, 2)[1]["argv"][-1]
-        self.assertIn('that option reads "Julkaise".', prompt)
+        self.assertIn('"Julkaise" lands it in dev', prompt)
         self.assertEqual(self.tasks("folder", "--json", "--land-word", "", "Nightdrive")["land_word"], "")
 
     def test_the_default_word_follows_the_branch(self):
@@ -123,6 +124,47 @@ class Landing(worktree_test.Worktree):
         self.assertEqual(len(out["commits"]), 2)
         self.assertFalse((self.repo / "c.txt").exists())
         self.assertEqual((self.repo / "a.txt").read_text(), "one\n")
+
+    def waiting(self):
+        """Task 1's row in `list --json`: to_land and land_word while its branch waits"""
+        rows = self.tasks("list", "--json", "--view", "all")["tasks"]
+        return next(r for r in rows if r["number"] == 1)
+
+    def test_a_branch_waits_in_needs_you_until_the_users_land(self):
+        # #4066: the run ends without asking; the row says what waits, and Land leaves the task Ready
+        self.started()
+        self.assertNotIn("to_land", self.waiting())
+        self.write(self.wt / "a.txt", "two\n")
+        self.commit(self.wt, "Second (#1)")
+        self.write(self.wt / "b.txt", "two\n")
+        self.commit(self.wt, "Third (#1)")
+        row = self.waiting()
+        self.assertEqual((row["to_land"], row["land_word"]), (2, "Vie deviin"))
+        self.tasks("edit", "--waiting", "Try or Vie deviin", "1")
+        out = self.tasks("land", "--json", "--ready", "1")
+        self.assertTrue(out["landed"] and out["ready"])
+        self.assertEqual((self.repo / "b.txt").read_text(), "two\n")
+        row = self.waiting()
+        self.assertEqual((row.get("to_land"), row["ready"], row["waiting"], row["done"]), (None, True, "", False))
+
+    def test_a_done_task_or_one_with_nothing_new_doesnt_wait(self):
+        self.started()
+        self.write(self.wt / "a.txt", "two\n")
+        self.commit(self.wt, "Second (#1)")
+        self.tasks("done", "1")
+        self.assertNotIn("to_land", self.waiting())
+
+    def test_the_users_land_on_a_conflict_tells_its_session(self):
+        log = self.started()[1] and self.home / "calls.jsonl"
+        self.write(self.wt / "a.txt", "mine\n")
+        self.commit(self.wt, "Mine (#1)")
+        self.write(self.repo / "a.txt", "theirs\n")
+        self.commit(self.repo, "Theirs")
+        err = self.tasks("land", "--ready", "1", ok=False).stderr
+        self.assertIn("Its session resolves it and lands it", err)
+        self.until(lambda: "Vie deviin button stopped" in self.tasks("thread", "1")
+                   or "Vie deviin button stopped" in log.read_text())
+        self.assertFalse(self.waiting()["ready"])
 
 
 if __name__ == "__main__":

@@ -7,11 +7,14 @@
 // The session's state: "" (none), working (a turn runs, here or in a terminal), asking, permission, replied (it ended
 // its turn: your move), done (its last line is the ✅ the task's prompt asks for), failed (the turn broke off),
 // stopped (Stop ended it), closed (nothing runs: the conversation stays, Continue goes on with it), ready (Claude
-// said it is done, tasks_done: it waits for your Done, #4054; a session that works or asks again shows that instead)
+// said it is done, tasks_done: it waits for your Done, #4054; a session that works or asks again shows that instead),
+// land (its worktree's branch has commits waiting to land, cli.py's to_land, #4066: the run ended without asking,
+// and the row and page have Try and Land; landed, it is ready). landWord: the Land button's word, "Vie deviin"
 function state(task, sessions, runs) {
     const st = sessionState(task, sessions, runs)
-    if (task.ready && !task.done && !st.running && ["working", "asking", "permission"].indexOf(st.kind) < 0)
-        st.kind = "ready"
+    const idle = !task.done && !st.running && ["working", "asking", "permission"].indexOf(st.kind) < 0
+    if (idle && task.to_land) { st.kind = "land"; st.landWord = task.land_word || "Land" }
+    else if (idle && task.ready) st.kind = "ready"
     return st
 }
 
@@ -59,14 +62,16 @@ function outside(task, sessions) {
 }
 
 const LABELS = { working: "Working", asking: "Asks you", permission: "Wants permission", replied: "Your turn",
-                 done: "Finished", ready: "Ready", failed: "Didn't finish", stopped: "Stopped", closed: "Session closed", "": "" }
+                 done: "Finished", ready: "Ready", land: "Land?", failed: "Didn't finish", stopped: "Stopped", closed: "Session closed", "": "" }
 function label(kind) { return LABELS[kind] || "" }
+// The state's word: land's is its button's, "Vie deviin?" (#4066)
+function stateLabel(st, kind) { return kind === "land" && st.landWord ? st.landWord + "?" : label(kind) }
 
 // The label with what its session still runs in the background between turns (#4009): it takes messages as ever,
 // and Stop ends what runs
 function labelWith(st, kind) {
     const n = (st.background || []).length
-    const base = label(kind === undefined ? st.kind : kind)
+    const base = stateLabel(st, kind === undefined ? st.kind : kind)
     return n ? (base ? base + " · " : "") + (n === 1 ? "1 command" : n + " commands") + " in the background" : base
 }
 
@@ -74,12 +79,12 @@ function labelWith(st, kind) {
 // them (task.waiting, track.py: a session in a terminal, which Tasks doesn't see otherwise); and a session that ended
 // its turn (replied, done) or broke off (failed), until its reply is read (seen). A task moved later (Later, or a due
 // ahead) stays out until then, unless it waits or asks. A ready one (Claude said it's done, #4054) stays, read or not,
-// later or not, until your Done: only you mark a task done. A done task's session that still asks too (#3904: done before
+// later or not, until your Done, and one whose branch waits to land (#4066) until it has landed: only you mark a task done. A done task's session that still asks too (#3904: done before
 // its run asked about another task's commit): its question waits all the same. now: cli.py's "YYYY-MM-DDTHH:MM"
 function needsYou(task, st, now) {
     if (st.kind === "asking" || st.kind === "permission") return true
     if (task.done) return false
-    if (task.waiting || st.kind === "ready") return true
+    if (task.waiting || st.kind === "ready" || st.kind === "land") return true
     if (later(task, now)) return false
     if (st.kind === "replied" || st.kind === "done") return !seen(task, st)
     return st.kind === "failed"
@@ -122,7 +127,7 @@ function duration(since, now) {
 // The word before the line under a title: the session's state, or for a task waiting with no session here Waits for
 // you, or where its question is when another task's session asks it (waiting_by, #3904)
 function kindLabel(task, st) {
-    if (st.kind && st.kind !== "closed") return label(st.kind)
+    if (st.kind && st.kind !== "closed") return stateLabel(st, st.kind)
     if (!task.waiting || task.done) return ""
     return task.waiting_by ? "Asks in #" + task.waiting_by : "Waits for you"
 }

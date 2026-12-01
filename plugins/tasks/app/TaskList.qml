@@ -49,6 +49,9 @@ Item {
     signal picked(int index)          // a Ctrl-click picks the row it marks
     signal copyNumber(var task)       // a row's number chip: copied, the row stays shut (#3916)
     signal markDone(var task)         // a ready row's Done (#4054)
+    signal tryIt(var task, Item anchor)   // a row's Try and Land, while its branch waits to land (#4066)
+    signal land(var task)
+    property string landingId: ""     // the task whose Land runs
     signal newTask()
     signal pickFilter()
     signal setFolder()
@@ -201,6 +204,9 @@ Item {
             onOpened: page.opened(modelData)
             onCopyNumber: page.copyNumber(modelData)
             onMarkDone: page.markDone(modelData)
+            onTryIt: anchor => page.tryIt(modelData, anchor)
+            onLand: page.land(modelData)
+            landing: page.landingId === modelData.id
             onToggleMark: { page.picked(index); page.marks.toggleAt(index) }
             onMarkTo: add => page.marks.markTo(index, add)
         }
