@@ -13,6 +13,7 @@ Item {
     required property QtObject store
     property bool onePane: false
     property int barHeight: 54
+    property int barTop: 12              // the bar's buttons' top, level with the sidebar's logo (#3977)
     signal back()
     signal archive()
     signal toggleRead()
@@ -35,6 +36,7 @@ Item {
         z: 2                                   // its tips over the message under it
         width: parent.width
         height: root.barHeight
+        buttonsTop: root.barTop
         c: root.c
         onePane: root.onePane
         message: root.message

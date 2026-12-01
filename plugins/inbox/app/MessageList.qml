@@ -17,15 +17,15 @@ AppSidebar {
     property bool navShown: true
     property int barHeight: 54           // the message's bar: the line under the search is level with the one under it
     property int searchHeight: 22
-    property int firstRow: 70            // the first message level with the sidebar's first row (Inbox)
+    property real firstRow: 70           // the first message level with the sidebar's first row (Inbox)
+    property int searchTop: 16           // level with the sidebar's logo (#3977)
     signal picked(string id)
     signal pickedRange(int index)        // ⇧-click: select from the open message to this one
     signal pickedOne(int index)          // Ctrl-click: this one in or out of the selection
     signal showNav()
     title: navShown ? "" : store.scopeName
     headerHeight: barHeight
-    contentTop: navShown ? 16 : headerHeight + 13
-    headerLine: true                     // the line under the message's bar runs on under the search
+    contentTop: navShown ? searchTop : headerHeight + 13      // no line under the header (#3977, as Mail's)
     titleItems: AppIconButton {
         visible: !root.navShown
         c: root.c; glyph: "folder-tree"; tip: "Inbox, unread and archive"; keys: "Tab"; tipAlign: "right"
@@ -40,9 +40,9 @@ AppSidebar {
         Layout.fillWidth: true
         Layout.leftMargin: 28; Layout.rightMargin: 20
         Layout.preferredHeight: root.searchHeight        // held to the line's height, as Mail's
-        Layout.bottomMargin: root.navShown ? root.firstRow - 16 - root.searchHeight : 10
+        Layout.bottomMargin: root.navShown ? Math.max(10, root.firstRow - root.searchTop - root.searchHeight - 2) : 10   // 2: the list's own top room
         c: root.c
-        pixelSize: Theme.size.body
+        pixelSize: Theme.size.text
         placeholder: "Search " + root.store.scopeName.toLowerCase()
         onEdited: searchDelay.restart()
         onReturnPressed: { root.store.setSearch(text); root.searchDone(false) }

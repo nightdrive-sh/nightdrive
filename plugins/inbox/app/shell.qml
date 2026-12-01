@@ -19,7 +19,7 @@ ShellRoot {
         color: c.bg
         onClosed: Qt.quit()
 
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         AppOption { id: option }
         Store { id: store }
         Actions { id: actions; command: store.command }
@@ -36,6 +36,11 @@ ShellRoot {
         readonly property int headerHeight: 22
         readonly property int headerGap: 30
         readonly property int barHeight: 54
+        // Mail's lines (#3977): the logo's top (Tasks' place), the search's and the bar's top level with it, the first rows' top
+        FontMetrics { id: name17; font.family: c.mono; font.pixelSize: 17; font.weight: Font.Bold }
+        readonly property int logoTop: c.top - (c.compact ? 0 : 2) - 2
+        readonly property int barTop: c.top - (c.compact ? 0 : 2) - 7
+        readonly property real rowsTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
         readonly property bool onePane: width < onePaneMax
         property var sidebarChoice: null
         property var navChoice: null
@@ -139,7 +144,9 @@ ShellRoot {
                 c: win.look
                 store: store
                 headerHeight: 2 * 18 + win.headerHeight
-                contentTop: 18 + win.headerHeight + win.headerGap
+                titleSize: 19                       // the logo as Tasks' and Mail's (#3977)
+                titleY: win.logoTop
+                contentTop: win.rowsTop
                 active: activeFocus
                 onDone: win.fromFolders()
                 onChosen: if (win.onePane) win.navOpen = false
@@ -151,8 +158,9 @@ ShellRoot {
                 onShowNav: win.toFolders()
                 Layout.preferredWidth: win.onePane ? -1 : Math.max(250, Math.min(370, win.width * 0.3 - 30))
                 barHeight: win.barHeight
-                searchHeight: win.headerHeight
-                firstRow: 18 + win.headerHeight + win.headerGap
+                searchHeight: 36
+                searchTop: win.barTop
+                firstRow: win.rowsTop
                 Layout.fillWidth: win.onePane
                 c: win.look
                 store: store
@@ -174,6 +182,7 @@ ShellRoot {
                 store: store
                 onePane: win.onePane
                 barHeight: win.barHeight
+                barTop: win.barTop
                 focus: true
                 onBack: win.listOpen = true
                 onArchive: win.archive()
