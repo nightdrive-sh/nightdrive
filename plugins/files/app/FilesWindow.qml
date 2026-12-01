@@ -404,7 +404,7 @@ FloatingWindow {
             c: win.look
             app: win
             headerHeight: 2 * win.headerPad + win.headerHeight
-            contentTop: 2 * win.headerPad + win.headerHeight + 4      // 12 px higher than it was (Jari, #3977)
+            contentTop: 2 * win.headerPad + win.headerHeight      // the first row's top level with the header's line beside it (Jari, #3977)
             bottomMargin: 18
         }
 
