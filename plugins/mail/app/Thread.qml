@@ -146,6 +146,8 @@ Flickable {
     // The buttons stay at the top while the thread scrolls under them, on a solid band of the page's colour, level with
     // the folders' logo and the search (app.barTop), large as Notes' and with no line under them (#3977)
     readonly property int barHeight: app.barTop + 36 + 8
+    FontMetrics { id: subjectFont; font.family: c.font; font.pixelSize: c.titleSize; font.weight: Theme.weight.demibold }
+    readonly property real subjectCapTop: subjectFont.ascent + subjectFont.tightBoundingRect("T").y
     Rectangle {
         z: 1
         visible: bar.visible || viewButton.visible || root.back
@@ -258,7 +260,8 @@ Flickable {
         id: page
         width: Math.max(240, Math.min(640, root.width - 80))
         x: Math.max(24, (root.width - width) / 2)
-        y: bar.visible || viewButton.visible || root.back ? root.barHeight + 33 : 33
+        // The subject's capitals 11 px under the list's first row, where Tasks' task page has its title (#3977)
+        y: Math.round(app.rowsTop + 11 - subjectCapTop)
         // The gaps are the messages' own, so folded ones lie close together
         spacing: 0
         // The headers are plain text: with a tag in them Qt would read them as HTML and load an <img> past the body's
