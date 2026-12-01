@@ -28,14 +28,15 @@ Row {
         font.family: root.c.mono; font.pixelSize: root.pixelSize; font.weight: Font.Bold
         font.letterSpacing: -0.8 * root.pixelSize / 17
     }
-    // The SVG's own size, read once at 1× (a logo's Image can't: its sourceSize changes its implicit size)
-    Image { id: natural; visible: false; source: root.logo }
+    // The SVG's own size at 17 px, from Wordmarks.js: an Image's implicit size on a fractional scale (1.5) came in the
+    // rounded-up ratio's pixels, and the logo a third too big (#3977)
+    readonly property var natural: Wordmarks.sizes[text] || [0, 0]
     // Rasterised at the screen's pixel density: an SVG Image is drawn at its sourceSize, which is otherwise 1×
     Image {
         visible: root.logo != ""
         anchors.verticalCenter: parent.verticalCenter
-        width: natural.implicitWidth * root.pixelSize / 17
-        height: Math.max(name.implicitHeight, natural.implicitHeight * root.pixelSize / 17)
+        width: root.natural[0] * root.pixelSize / 17
+        height: Math.max(name.implicitHeight, root.natural[1] * root.pixelSize / 17)
         source: root.logo
         fillMode: Image.PreserveAspectFit
         sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
