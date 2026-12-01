@@ -19,7 +19,7 @@ one used comes first next time) and when (Today unless changed, Tomorrow, No due
 
 ## Using it
 
-A task's page has its note (Markdown, its checkboxes tick with a click), the tasks inside it, and Claude's conversation
+A task's page has its note (Markdown, its checkboxes tick with a click; a long one shows its first lines until Show more or Space), the tasks inside it, and Claude's conversation
 on it. **Do task** starts the work; **Ask** (`a`) has the rest. Its first row, **Create plan** (`p`), has Claude look and ask first (plan mode) and write the plan into the note; once you allow the plan, the session goes on as Do task does, without asking about each change. The others ask Claude a ready question about it: *Still relevant?*, *Next step?*, *Already done?*, *Split it*,
 *What blocks it?*, *Related tasks*. **Edit…** at the menu's foot adds, edits, removes and orders its rows, each with a title, a prompt, an icon and a mode: a question, a plan (as Create plan) or work (as Do task), whose prompt follows Tasks' own, the task's number, title and note; Reset brings the defaults back (`~/.config/nightdrive/tasks/ask.json`, `tasks start --question KEY ID` starts a plan or work row, Claude's `tasks_ask` asks the questions). A question only reads (the code, the git log, the other tasks), in the task's
 session or, without one, a new one in the project's folder (no worktree); the answer comes in the thread, and a change
@@ -126,6 +126,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `x` | Done |
 | `v`, `⇧↓` `⇧↑` (`⇧J` `⇧K`), Ctrl-click, `⇧`-click, `⌘A` | Mark several tasks in the list: `a` then asks about them all (e.g. Still relevant? for ten old ones), `x` marks them done and `d` trashes them, one Undo for all; Esc lets them go |
 | `e` | Write the note (Markdown; ⌘S saves) |
+| Space on a task's page | A long note whole, or back to its first lines (also Show more, Show less, or a click on its faded end) |
 | `w` | Due: Today, Tomorrow, End of week, This weekend, Next week, Next month, or Pick a day… (a month: arrows, ⏎; Tab: the time). A click on the due on a task's page opens the same; its priority has its own menu |
 | `⇧W` | Due and priority in one panel: typed as `fri 930`, `+3d` or a date the way Settings › Region writes it, or picked from a month |
 | `!` | High priority |

@@ -67,6 +67,13 @@ Item {
         if (ok) { editing = false; leaveField() }
     }
 
+    // Space: a long note whole, or its first lines again (NoteView, #4086); on a narrow page the note comes forward
+    function toggleNote() {
+        if (editing) return
+        pane = 0
+        note.toggleMore()
+    }
+
     // m: the keys into the message field, on the conversation's side of a narrow page
     function focusMessage() { pane = 1; thread.focusField() }
     // ↑ in the empty field, over IPC (TasksIpc.editQueued): the queued message's words, "" when none

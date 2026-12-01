@@ -144,6 +144,7 @@ FloatingWindow {
         else if (t === "d" || k === Qt.Key_Delete) taskEdits.trash(task)
         else if (t === "T") taskRuns.terminal(task)
         else if (t === "e") taskPage.editNote()
+        else if (k === Qt.Key_Space) taskPage.toggleNote()      // a long note whole, or folded again (#4086)
         else if (t === "w") dueMenu.open(taskPage.dueItem, task)
         else if (t === "W") duePanel.open(task)
         else if (t === "!") taskEdits.togglePriority(task)
@@ -259,7 +260,7 @@ FloatingWindow {
                                           ["t", "Try its change"], ["⇧T", "The session in a terminal of its own"]] },
                 { title: "Changing", keys: [["x", "Done (closes the window), or open again"], ["⇧N", "A task inside it"],
                                             ["c  ⌘C", "Copy the number"], ["y", "Copy the note"], ["r  F2", "Rename"], ["d  ⌘⌫", "To the trash"],
-                                            ["e", "Write the note"], ["w  ⇧W", "Due"], ["!", "High priority"], ["b", "Type"], ["z", "Later"],
+                                            ["e", "Write the note"], ["Space", "A long note whole, or folded"], ["w  ⇧W", "Due"], ["!", "High priority"], ["b", "Type"], ["z", "Later"],
                                             ["⌘Z", "Undo the last change made here"]] }
             ]
         }

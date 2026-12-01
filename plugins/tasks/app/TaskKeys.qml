@@ -59,6 +59,7 @@ QtObject {
             else if (t === "a") a.askAbout(task)       // Ask: a ready question to Claude (#3918)
             else if (t === "n") a.jumper.newTask("")          // New task, in this task's project (#3897)
             else if (t === "O") { a.openId = ""; a.openWindow(task) }     // ⇧O: in a window of its own, the list back here (#4051)
+            else if (k === Qt.Key_Space) a.toggleNote()      // a long note whole, or folded again (#4086)
             else if (t === "N") a.edits.add(task.id, "", "")   // ⇧N: a task inside this one, as its "Add a task inside" (Jari, #3897)
             // 1–9 as in the list (#3902): the page closes and that view opens (pickSource). Typed in the message or the
             // note, a digit stays text: those fields have the keys then, and this isn't asked
@@ -185,7 +186,7 @@ QtObject {
                                     ["x", "Done, or open again"],
                                     ["c  ⌘C", "Copy the number (#42)"], ["y", "Copy the note (Markdown)"], ["r  F2", "Rename"],
                                     ["d  ⌘⌫", "To the trash (Undo in the message)"], ["⌘Z", "Undo the last change, and the one before"]] },
-        { title: "Note, due", keys: [["e", "Write the note (Markdown; ⌘S saves, Esc leaves)"],
+        { title: "Note, due", keys: [["e", "Write the note (Markdown; ⌘S saves, Esc leaves)"], ["Space {on a page}", "A long note whole, or its first lines again"],
                                      ["w", "Due: Tomorrow, Next week… or Pick a day (← → ↑ ↓, Tab: time)"], ["⇧W", "Due and priority in one panel (fri, +3d)"],
                                      ["!", "High priority, or back to normal"], ["b", "Type: bug, feature or idea"],
                                      ["z", "Later: an hour on, or tomorrow"]] }

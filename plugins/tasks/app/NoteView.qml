@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import qs
 import qs.kit
 import "kit/Markdown.js" as Markdown
@@ -6,7 +7,9 @@ import "Status.js" as Status
 
 // The left side of a task's page: its note as Markdown (the kit's Markdown.js), whose checkboxes tick with a click and
 // whose #numbers open that task, then the tasks inside it, each a row to open, and a line to add one, then its
-// attachments (Attachments, #3894).
+// attachments (Attachments, #3894). A long note shows its first lines only, fading out, so the tasks inside stay on the
+// screen (#4086): Show more (a click on the fade, or Space) opens it whole, Show less closes it; each task's choice is
+// kept for the session.
 Flickable {
     id: view
     required property var c
@@ -20,6 +23,23 @@ Flickable {
     signal openTask(var task)
     signal addInside()
     signal editNote()
+
+    // Lines a long note shows before Show more: about half a 1400×900 window, so what is under it stays in sight
+    readonly property int foldLines: 18
+    readonly property real foldHeight: Math.round(foldLines * c.textSize * 1.35 * 1.06)
+    readonly property real fade: 72
+    // The tasks whose note is open whole, by id, while the window lives (#4086)
+    property var opened: ({})
+    readonly property bool isLong: noteText.implicitHeight > foldHeight + fade / 2
+    readonly property bool folded: isLong && !opened[task.id || ""]
+    function toggleMore() {
+        if (!isLong) return
+        const o = Object.assign({}, opened)
+        if (o[task.id]) delete o[task.id]; else o[task.id] = true
+        opened = o
+        // Closed again, the page may be scrolled past its new end
+        Qt.callLater(view.returnToBounds)
+    }
 
     contentHeight: col.implicitHeight + 40
     clip: true
@@ -56,20 +76,66 @@ Flickable {
                     TapHandler { onTapped: view.editNote() }
                 }
             }
-            // Selectable (AppText, #3936): a click on a link or a box still acts, a drag selects
-            AppText {
+            // Selectable (AppText, #3936): a click on a link or a box still acts, a drag selects. Folded, it is cut at
+            // foldHeight and fades out through a mask (the window's background may be translucent, so no overlay)
+            Item {
+                id: noteBox
                 width: parent.width
                 visible: (view.task.note || "") !== ""
-                c: view.c
-                rich: true
-                content: view.linked(Markdown.html(view.task.note || "", view.c))
-                lineHeight: 1.35
-                font.pixelSize: view.c.textSize
-                onLinkActivated: link => {
-                    if (/^box:\d+$/.test(link)) view.toggleBox(+link.slice(4))
-                    else if (/^task:\d+$/.test(link)) view.openNumber(+link.slice(5))
-                    else Qt.openUrlExternally(link)
+                height: view.folded ? view.foldHeight : noteText.implicitHeight
+                clip: true
+                layer.enabled: view.folded
+                layer.effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: foldMask
+                    maskThresholdMin: 0.5
+                    maskSpreadAtMin: 1.0
                 }
+                AppText {
+                    id: noteText
+                    width: parent.width
+                    c: view.c
+                    rich: true
+                    content: view.linked(Markdown.html(view.task.note || "", view.c))
+                    lineHeight: 1.35
+                    font.pixelSize: view.c.textSize
+                    onLinkActivated: link => {
+                        if (/^box:\d+$/.test(link)) view.toggleBox(+link.slice(4))
+                        else if (/^task:\d+$/.test(link)) view.openNumber(+link.slice(5))
+                        else Qt.openUrlExternally(link)
+                    }
+                }
+                // A click on the faded lines opens the note, as Show more
+                Item {
+                    visible: view.folded
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                    height: view.fade
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: view.toggleMore() }
+                }
+            }
+            // The fade's mask: opaque, then down to nothing over the last lines
+            Item {
+                id: foldMask
+                visible: false
+                layer.enabled: true
+                width: noteBox.width; height: noteBox.height
+                Rectangle {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "white" }
+                        GradientStop { position: Math.max(0, 1 - view.fade / Math.max(1, foldMask.height)); color: "white" }
+                        GradientStop { position: 1; color: "transparent" }
+                    }
+                }
+            }
+            Text {
+                visible: view.isLong
+                text: view.folded ? "Show more" : "Show less"
+                font.family: view.c.font; font.pixelSize: Theme.size.body
+                color: moreHover.hovered ? view.c.accent : view.c.dim
+                HoverHandler { id: moreHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: view.toggleMore() }
             }
             Text {
                 visible: (view.task.note || "") === ""
