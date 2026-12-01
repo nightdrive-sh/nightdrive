@@ -14,14 +14,14 @@ Item {
     // The header: "Recordings" and how many, level with the view's
     Text {
         id: head
-        anchors.left: parent.left; anchors.leftMargin: 18
-        anchors.top: parent.top; anchors.topMargin: 12
+        anchors.left: parent.left; anchors.leftMargin: list.c.pad + 16      // Tasks' indent, over the rows' words (#3977)
+        anchors.top: parent.top; anchors.topMargin: 16
         text: "Recordings"
         font.family: list.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.demibold
         color: list.c.dim
     }
     Text {
-        anchors.right: parent.right; anchors.rightMargin: 16
+        anchors.right: parent.right; anchors.rightMargin: list.c.pad + 16
         anchors.verticalCenter: head.verticalCenter
         visible: list.store.recordings.length > 0
         text: list.store.recordings.length
@@ -33,8 +33,8 @@ Item {
         id: view
         TouchScroll { view: view }
         anchors.fill: parent
-        anchors.topMargin: 36
-        anchors.leftMargin: 6; anchors.rightMargin: 6
+        anchors.topMargin: 40
+        anchors.leftMargin: list.c.pad; anchors.rightMargin: list.c.pad
         clip: true
         spacing: 2
         model: list.store.recordings

@@ -134,7 +134,7 @@ Item {
             Layout.fillWidth: true
             spacing: 8
             AppButton {
-                c: tv.c
+                c: tv.c; large: true      // the apps' large buttons (#3977)
                 glyph: "captions"
                 label: "Transcribe"
                 keys: "t"

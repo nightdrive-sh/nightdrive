@@ -15,7 +15,7 @@ RowLayout {
 
     AppButton {
         Layout.alignment: Qt.AlignVCenter
-        c: t.c
+        c: t.c; large: true      // the apps' large buttons (#3977)
         glyph: t.player.playing ? "pause" : "play"
         label: t.compact ? "" : t.player.playing ? "Pause" : "Play"
         strong: !t.player.playing

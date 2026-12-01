@@ -37,9 +37,9 @@ Item {
 
     ColumnLayout {
         visible: v.rec !== null
-        anchors.left: parent.left; anchors.leftMargin: v.compact ? 16 : 24
-        anchors.right: parent.right; anchors.rightMargin: v.compact ? 16 : 24
-        anchors.top: parent.top; anchors.topMargin: v.onePane ? 44 : 14
+        anchors.left: parent.left; anchors.leftMargin: v.c.pad + 16       // Tasks' indent (#3977)
+        anchors.right: parent.right; anchors.rightMargin: v.c.pad + 16
+        anchors.top: parent.top; anchors.topMargin: v.onePane ? 44 : 16
         anchors.bottom: parent.bottom; anchors.bottomMargin: 8
         spacing: 8
 
@@ -75,12 +75,12 @@ Item {
             z: 2
             Layout.fillWidth: true
             Layout.topMargin: 6
-            Layout.leftMargin: -10                    // the first glyph lines up with the text above
+            Layout.leftMargin: -12                    // the first glyph lines up with the text above (a large button's 12)
             spacing: 2
-            AppBarButton { c: v.c; glyph: "pencil"; label: "Rename"; compact: v.compact; tip: "Rename"; keys: "F2"; onClicked: v.actions.rename() }
-            AppBarButton { c: v.c; glyph: "file-output"; label: "Export"; compact: v.compact; tip: "MP3, M4A, FLAC or Opus"; keys: "e"; onClicked: v.actions.exportIt() }
-            AppBarButton { c: v.c; glyph: "folder-open"; label: "Show"; compact: v.compact; tip: "Show in Files"; keys: "o"; onClicked: v.actions.show() }
-            AppBarButton { c: v.c; glyph: "trash-2"; label: "Trash"; compact: v.compact; tip: "To the trash (⌘Z puts it back)"; keys: "⌘⌫"; onClicked: v.actions.trash() }
+            AppBarButton { large: true; c: v.c; glyph: "pencil"; label: "Rename"; compact: v.compact; tip: "Rename"; keys: "F2"; onClicked: v.actions.rename() }
+            AppBarButton { large: true; c: v.c; glyph: "file-output"; label: "Export"; compact: v.compact; tip: "MP3, M4A, FLAC or Opus"; keys: "e"; onClicked: v.actions.exportIt() }
+            AppBarButton { large: true; c: v.c; glyph: "folder-open"; label: "Show"; compact: v.compact; tip: "Show in Files"; keys: "o"; onClicked: v.actions.show() }
+            AppBarButton { large: true; c: v.c; glyph: "trash-2"; label: "Trash"; compact: v.compact; tip: "To the trash (⌘Z puts it back)"; keys: "⌘⌫"; onClicked: v.actions.trash() }
         }
 
         Text {

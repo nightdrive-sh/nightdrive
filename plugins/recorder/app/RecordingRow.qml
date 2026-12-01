@@ -26,7 +26,7 @@ AppRow {
 
     Text {
         id: mark
-        anchors.left: parent.left; anchors.leftMargin: 14
+        anchors.left: parent.left; anchors.leftMargin: 16      // with the list's c.pad: Tasks' indent (#3977)
         anchors.verticalCenter: parent.verticalCenter
         text: Icons.g("audio-lines")
         font.family: Icons.family; font.pixelSize: 16
@@ -34,7 +34,7 @@ AppRow {
     }
     Column {
         anchors.left: mark.right; anchors.leftMargin: 12
-        anchors.right: parent.right; anchors.rightMargin: 14
+        anchors.right: parent.right; anchors.rightMargin: 16
         anchors.verticalCenter: parent.verticalCenter
         spacing: 3
         Text {

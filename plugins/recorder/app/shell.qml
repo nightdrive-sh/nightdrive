@@ -21,7 +21,7 @@ ShellRoot {
         color: c.bg
         onClosed: Qt.quit()
 
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         Store {
             id: store
             onFailed: text => toast.show(text, { danger: true })
@@ -129,7 +129,7 @@ ShellRoot {
                 onPickMic: win.pickMic()
                 onToggleList: win.expanded = !win.expanded
             }
-            Rectangle { visible: !win.strip; Layout.fillWidth: true; implicitHeight: 1; color: win.look.divider }
+            // No line under the recording's bar (#3977, as the other apps' headers)
 
             RowLayout {
                 visible: !win.strip
