@@ -97,7 +97,7 @@ FloatingWindow {
     readonly property string helper: Quickshell.shellDir + "/../lib/cli.py"
     readonly property string home: Quickshell.env("HOME")
     readonly property int headerHeight: 30
-    // Above and below the header's row: 12 + 30 + 12, as high as Mail's bar over a message (54) with its line under it
+    // Below the header's row, over its line (above it, the sidebar's logo sets the bar's place, #4137)
     readonly property int headerPad: 12
 
     // Where the window is: a folder, or the trash (its own rows, from cli.py trash-list)
@@ -403,8 +403,6 @@ FloatingWindow {
             visible: win.sidebarShown
             c: win.look
             app: win
-            headerHeight: 2 * win.headerPad + win.headerHeight
-            contentTop: 2 * win.headerPad + win.headerHeight      // the first row's top level with the header's line beside it (Jari, #3977)
             bottomMargin: 18
         }
 
@@ -426,7 +424,8 @@ FloatingWindow {
                     id: header
                     Layout.fillWidth: true
                     Layout.leftMargin: 10; Layout.rightMargin: 16      // the back arrow near the sidebar's edge
-                    Layout.topMargin: win.headerPad
+                    // Level with the sidebar's logo (its titleY - 2 centres the 30 px bar on it), as Disk Usage's (#4137)
+                    Layout.topMargin: win.look.top - (win.look.compact ? 0 : 2) - 4
                     Layout.preferredHeight: win.headerHeight
                     Layout.fillHeight: false        // a layout in a layout fills by default
                     c: win.look
