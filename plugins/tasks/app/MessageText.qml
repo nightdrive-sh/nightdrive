@@ -15,6 +15,7 @@ Column {
     property int textSize: Theme.size.text
     property var linkMenu: null        // the thread's AppLinkMenu: a right click on a link opens it (#4085)
     property var tasks: []             // the window's tasks: the done card's title
+    property int own: 0                // the thread's own task: its done card is only Done · #N
     signal openNumber(int n)           // the done card clicked
     spacing: 12
 
@@ -106,6 +107,7 @@ Column {
         c: root.c
         number: root.doneNumber
         tasks: root.tasks
+        own: root.own
         onOpen: n => root.openNumber(n)
     }
 }

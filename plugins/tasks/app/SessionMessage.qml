@@ -14,6 +14,7 @@ Rectangle {
     property string text: ""
     property var linkMenu: null        // the thread's AppLinkMenu, for a right click on a link
     property var tasks: []             // the window's tasks, for a done card's title (MessageText, #4091)
+    property int own: 0                // the thread's own task
     signal openNumber(int n)
 
     readonly property string who: from.kind === "task" ? "Message from session"
@@ -78,6 +79,7 @@ Rectangle {
         c: card.c
         linkMenu: card.linkMenu
         tasks: card.tasks
+        own: card.own
         onOpenNumber: n => card.openNumber(n)
         text: card.text
     }

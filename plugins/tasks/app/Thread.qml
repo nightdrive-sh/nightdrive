@@ -60,6 +60,7 @@ Rectangle {
     signal discard(var line)
     signal openNumber(int n)          // a #N chip in another session's message (SessionMessage), a reply's done card
     property var tasks: []            // the window's tasks: a done card's title (DoneCard, #4091)
+    property int own: 0               // a task's page: its number, whose done card opens nothing (the PM's: 0)
     property alias draft: field.text  // what is written, kept over a reload (ViewKeep, #4011)
     function focusField() { field.forceActiveFocus() }
     // A press anywhere in the window outside the field's box (outside the card, while its buttons have the keys) takes
@@ -274,6 +275,7 @@ Rectangle {
                     c: thread.c
                     linkMenu: linkMenu
                     tasks: thread.tasks
+                    own: thread.own
                     onOpenNumber: n => thread.openNumber(n)
                     text: said.mine || said.tool || said.from ? "" : said.modelData.text || ""
                 }
@@ -294,6 +296,7 @@ Rectangle {
                 linkMenu: linkMenu
                 from: said.from || ({})
                 tasks: thread.tasks
+                own: thread.own
                 text: said.from ? said.modelData.text || "" : ""
                 onOpenNumber: n => thread.openNumber(n)
             }

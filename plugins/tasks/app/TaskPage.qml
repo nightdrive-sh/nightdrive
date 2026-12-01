@@ -425,6 +425,7 @@ Item {
         c: page.c
         lines: page.lines
         tasks: page.tasks
+        own: page.task.number || 0
         kind: page.st.kind
         working: page.st.kind === "working"
         hasSession: !!page.task.session
