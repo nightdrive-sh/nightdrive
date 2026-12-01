@@ -27,7 +27,7 @@ AppRow {
 
     Text {
         id: glyph
-        x: 14; anchors.verticalCenter: parent.verticalCenter
+        x: 16; anchors.verticalCenter: parent.verticalCenter
         text: Icons.g(root.fold ? "ellipsis" : root.folder ? "folder" : "file")
         font.family: Icons.family; font.pixelSize: 15
         color: root.fold ? root.c.faint : root.tint
@@ -77,7 +77,7 @@ AppRow {
     }
     Text {
         id: chevron
-        anchors.right: parent.right; anchors.rightMargin: 12
+        anchors.right: parent.right; anchors.rightMargin: 16
         anchors.verticalCenter: parent.verticalCenter
         width: 14
         text: root.folder ? Icons.g("chevron-right") : ""

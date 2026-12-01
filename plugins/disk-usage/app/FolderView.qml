@@ -24,7 +24,8 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             // Contacts' header (#3977): 36 high, level with the sidebar's logo, at the page's sides
-            Layout.leftMargin: 20; Layout.rightMargin: root.c.pad - 6; Layout.topMargin: 21
+            // The path's words at Tasks' indent (c.pad + 16 from the edge, #3977), the glyphs' right edge there too
+            Layout.leftMargin: root.c.pad + 8; Layout.rightMargin: root.c.pad + 6; Layout.topMargin: 21
             Layout.preferredHeight: 36
             spacing: 6
             AppIconButton {
@@ -84,7 +85,7 @@ Item {
         // The size, what it is of, and how it splits
         Column {
             Layout.fillWidth: true
-            Layout.leftMargin: 28; Layout.rightMargin: 28; Layout.topMargin: 7     // where it was under the taller header
+            Layout.leftMargin: root.c.pad + 16; Layout.rightMargin: root.c.pad + 16; Layout.topMargin: 7     // where it was under the taller header
             visible: root.app.here !== null && !root.app.scanning
             spacing: 6
             Text {
@@ -107,12 +108,8 @@ Item {
             }
         }
 
-        Rectangle {
-            Layout.fillWidth: true; Layout.topMargin: 20
-            Layout.preferredHeight: 1
-            visible: root.app.here !== null && !root.app.scanning
-            color: root.c.divider
-        }
+        // No line over the list (Jari, #3977): the room alone sets it apart
+        Item { Layout.fillWidth: true; Layout.preferredHeight: 21; visible: root.app.here !== null && !root.app.scanning }
 
         FocusScope {
             id: list
@@ -123,7 +120,7 @@ Item {
             ListView {
                 id: listView
                 anchors.fill: parent
-                anchors.leftMargin: 12; anchors.rightMargin: 12
+                anchors.leftMargin: root.c.pad; anchors.rightMargin: root.c.pad     // the rows' words at Tasks' indent with ItemRow's 16
                 visible: !root.app.scanning
                 clip: true
                 model: root.app.rows
@@ -172,7 +169,7 @@ Item {
         Text {
             textFormat: Text.PlainText
             Layout.fillWidth: true
-            Layout.leftMargin: 28; Layout.rightMargin: 28; Layout.bottomMargin: 18; Layout.topMargin: 6
+            Layout.leftMargin: root.c.pad + 16; Layout.rightMargin: root.c.pad + 16; Layout.bottomMargin: 18; Layout.topMargin: 6
             elide: Text.ElideRight
             text: root.app.scanNote
             color: root.c.faint
