@@ -37,7 +37,7 @@ FocusScope {
             focus: true
             text: root.target ? root.target[root.key] || "" : ""
             color: root.c.text; font.family: root.c.font; font.pixelSize: root.pixelSize
-            selectionColor: root.c.sel; selectByMouse: true
+            selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText; selectByMouse: true
             clip: true
             onTextEdited: root.target[root.key] = text
             Keys.onPressed: e => TextKeys.key(e, lineInput)
@@ -57,7 +57,7 @@ FocusScope {
             focus: true
             text: root.target ? root.target[root.key] || "" : ""
             color: root.c.text; font.family: root.c.font; font.pixelSize: root.pixelSize
-            selectionColor: root.c.sel; selectByMouse: true
+            selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText; selectByMouse: true
             wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText
             onTextChanged: if (activeFocus) root.target[root.key] = text
             Keys.onPressed: e => TextKeys.key(e, noteInput)

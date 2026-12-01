@@ -86,7 +86,7 @@ Rectangle {
                     verticalAlignment: TextInput.AlignVCenter
                     clip: true
                     color: bar.c.text; font.family: bar.c.font; font.pixelSize: Theme.size.body
-                    selectionColor: bar.c.sel; selectByMouse: true
+                    selectionColor: bar.c.textSel; selectedTextColor: bar.c.textSelText; selectByMouse: true
                     Keys.onPressed: e => {
                         // ⌘C ⌘X (Ctrl+Insert, Ctrl+X): the field copies it itself, after this; the picker keeps it
                         // on the clipboard once it quits (picker.qml copied)

@@ -46,7 +46,7 @@ Rectangle {
                 id: input
                 width: parent.width
                 color: row.c.text
-                selectionColor: row.c.sel
+                selectionColor: row.c.textSel; selectedTextColor: row.c.textSelText
                 font { family: row.c.font; pixelSize: Theme.size.text }
                 onTextEdited: row.tried = false
                 Text {

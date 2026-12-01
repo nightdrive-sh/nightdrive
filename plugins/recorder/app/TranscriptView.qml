@@ -151,7 +151,7 @@ Item {
                 text: tv.store.modelMissing
                 font.family: tv.c.font; font.pixelSize: Theme.size.caption
                 color: tv.c.faint
-                selectionColor: tv.c.accent
+                selectionColor: tv.c.textSel; selectedTextColor: tv.c.textSelText
             }
         }
 
@@ -200,7 +200,7 @@ Item {
                             text: modelData.text
                             font.family: tv.c.font; font.pixelSize: Theme.size.body
                             color: index === tv.playing ? tv.c.title : tv.c.text
-                            selectionColor: tv.c.accent
+                            selectionColor: tv.c.textSel; selectedTextColor: tv.c.textSelText
                         }
                     }
                 }

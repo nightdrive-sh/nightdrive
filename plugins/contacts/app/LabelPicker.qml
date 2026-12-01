@@ -70,7 +70,7 @@ FocusScope {
         anchors.left: parent.left; anchors.leftMargin: 8; anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
-        selectionColor: root.c.sel; clip: true
+        selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText; clip: true
         onTextEdited: root.target.label = root.label = text
         onActiveFocusChanged: if (!activeFocus) root.typing = false
         Keys.onPressed: e => TextKeys.key(e, custom)

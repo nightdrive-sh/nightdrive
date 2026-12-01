@@ -29,7 +29,7 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             text: root.value
             clip: true
-            color: root.c.title; selectionColor: root.c.sel; selectedTextColor: root.c.title
+            color: root.c.title; selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText
             font.family: root.c.font; font.pixelSize: Theme.size.text
             onTextEdited: root.edited(text)
             onAccepted: root.done()

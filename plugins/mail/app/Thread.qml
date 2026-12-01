@@ -44,7 +44,8 @@ Flickable {
     // Light paper for HTML as sent: senders pick their colours for a white page, whatever the desktop's theme
     readonly property color paperBg: "#f4f1f6"
     readonly property color paperText: "#1d1a21"
-    readonly property color paperSelection: "#d9c6e6"
+    // Selected text on the paper: the theme's colour, as the kit's textSel, but light under the sender's dark text
+    readonly property color paperSelection: Qt.tint(paperBg, Qt.rgba(c.primary.r, c.primary.g, c.primary.b, 0.35))
     // Long threads: from foldFrom messages on, the read ones before the last show folded (sender, first line, date), and
     // a click opens one. The quote at the end of a message hides behind "…" only when all its text is in an earlier
     // message of the thread, so nothing that is only there is ever out of sight.
@@ -279,7 +280,7 @@ Flickable {
             activeFocusOnPress: false
             persistentSelection: true
             onSelectedTextChanged: root.selected(this)
-            selectionColor: c.sel
+            selectionColor: c.textSel; selectedTextColor: c.textSelText
             font.family: c.font; font.pixelSize: c.titleSize; font.weight: Theme.weight.demibold; font.letterSpacing: -0.4
             color: c.title
             HoverHandler { cursorShape: Qt.IBeamCursor }
@@ -424,7 +425,7 @@ Flickable {
                     text: !visible ? "" : app.rich(msgCol.cut && !root.quotesShown[modelData.id] ? msgCol.cut.own : modelData.body)
                     font.family: c.font; font.pixelSize: Theme.size.text
                     color: c.body
-                    selectionColor: c.sel
+                    selectionColor: c.textSel; selectedTextColor: c.textSelText
                     onLinkActivated: link => root.openLink(link)
                     HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }
                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => linkMenu.at(parent, point.position) }
@@ -463,7 +464,8 @@ Flickable {
                         text: !parent.visible ? "" : parent.paper ? modelData.html : nm.darken(modelData.html, c.accent)
                         font.pixelSize: Theme.size.text
                         color: parent.paper ? root.paperText : c.body
-                        selectionColor: parent.paper ? root.paperSelection : c.sel
+                        selectionColor: parent.paper ? root.paperSelection : c.textSel
+                        selectedTextColor: parent.paper ? root.paperText : c.textSelText
                         onLinkActivated: link => root.openLink(link)
                         HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }
                         TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => linkMenu.at(html, point.position) }

@@ -199,7 +199,7 @@ Item {
                 id: inp
                 width: parent.width
                 color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
-                selectionColor: root.c.sel; selectByMouse: true
+                selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText; selectByMouse: true
                 activeFocusOnTab: true
                 clip: true
                 onTextEdited: f.complete()
@@ -381,7 +381,7 @@ Item {
                 wrapMode: TextEdit.Wrap
                 textFormat: TextEdit.PlainText
                 color: root.c.body; font.family: root.c.font; font.pixelSize: Theme.size.text
-                selectionColor: root.c.sel; selectByMouse: true
+                selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText; selectByMouse: true
                 activeFocusOnTab: true
                 Keys.onPressed: e => TextKeys.key(e, body) || pasteFiles.key(e, body)
                 // Keep the caret in view while typing past the bottom.

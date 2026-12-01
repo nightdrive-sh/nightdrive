@@ -85,7 +85,7 @@ AppPanel {
             wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText
             text: p.picked.missing || ""
             color: p.c.danger; font.family: p.c.font; font.pixelSize: Theme.size.small
-            selectionColor: p.c.accent
+            selectionColor: p.c.textSel; selectedTextColor: p.c.textSelText
         }
     }
 
