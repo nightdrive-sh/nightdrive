@@ -83,6 +83,14 @@ forward, so what it opens is drawn by then; an app whose closed window only hide
 its IPC `reveal`, which answers "shown", before anything starts it again), and `app_command` does what every app's command does: open (the
 default), restart, quit, log and settings. The app's own commands come first in its case.
 
+The apps share their keys, as vim and ranger have them (#4097), so a key learnt in one works in the next: j k (↑ ↓)
+move in a list, l ⏎ o open, h ← back (from a list to the sidebar, where j k move and l returns), 1–9 the sidebar's rows,
+gg ⇧G and Home End the first and last, / ⌘F search, Esc closes or goes back, n new, r (F2) rename, d (Del ⌘⌫) delete,
+v marks (⇧↑ ⇧↓, ⌘A, Esc lets go), x cuts, c copies, p pastes or moves there, ⌘Z undoes, ? shows the keys. A new app
+takes these, and gives a key of its own only to what none of them means there. The exceptions: in Mail r replies, as in
+every mail app; p plays where nothing can be pasted (Deck, Recorder, Inbox, Files' preview); Calendar's hjkl move in
+its grid. ⌘D is Hyprland's (the Drawer) and never reaches an app: Tasks' Done is Ctrl D.
+
 The parts hold the look; what the app shows in them, and what its keys do, stay in the app. When an app needs a part to
 do a little more, give the part a property with the old behaviour as its default, so the other apps don't change.
 
