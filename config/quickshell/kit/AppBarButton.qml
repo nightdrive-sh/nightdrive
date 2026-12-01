@@ -34,13 +34,15 @@ Rectangle {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: Icons.g(root.glyph); font.family: Icons.family; font.pixelSize: root.large ? root.glyphSize + 2 : root.glyphSize
-            color: root.strong ? root.c.accent : root.hovered ? root.c.text : root.c.dim
+            color: root.strong ? root.c.accent : root.hovered ? root.c.title : root.c.text     // AppButton's text colour (#3977)
         }
         Text {
             visible: !root.compact && root.label !== ""
             anchors.verticalCenter: parent.verticalCenter
+            // Medium as AppButton's (Tasks' bar): regular read thinner beside them (#3977)
             text: root.label; font.family: root.c.font; font.pixelSize: root.large ? Theme.size.text : Theme.size.small
-            color: root.strong ? root.c.title : root.hovered ? root.c.text : root.c.dim
+            font.weight: Theme.weight.medium
+            color: root.strong ? root.c.title : root.hovered ? root.c.title : root.c.text
         }
     }
     Tip { x: root.tipAlign === "right" ? parent.width - width : 0; y: parent.height + 6; c: root.c; text: root.tip; keys: root.keys; hovered: root.hovered }
