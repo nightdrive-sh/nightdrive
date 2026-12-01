@@ -170,6 +170,7 @@ Item {
         quiet: true
         opacity: 0.7     // further back than Send: they're seldom what you want
         capTint: 0.12    // the caps a little lighter than Kit.Key's 0.08, which the opacity darkens
+        capSize: 19      // smaller than the launcher's: a quiet line under the field (Jari, #3977)
         anchors { right: parent.right; rightMargin: p.pad + p.fieldSide }
         y: p.height - p.pad - height
         maxWidth: p.width - 2 * p.pad

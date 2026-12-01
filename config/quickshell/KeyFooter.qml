@@ -11,6 +11,7 @@ Flow {
     property string text: ""
     property real maxWidth: 600
     property bool quiet: false
+    property int capSize: 22     // the caps' height (Kit.Key's size): Ask Claude's a little smaller (#3977)
     property real capTint: 0     // the caps' ground as a tint of the text colour; 0: Kit.Key's own (Ask Claude's lighter)   // every action as quiet as the rest: the main one is elsewhere (Ask Claude's field)
 
     readonly property var parts: text === "" ? [] : text.split(/\s+·\s+/).map(part => {
@@ -39,6 +40,7 @@ Flow {
                 Kit.Key {
                     required property string modelData
                     key: modelData
+                    size: footer.capSize
                     dim: !part.main
                     Binding on color { when: footer.capTint > 0; value: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, footer.capTint) }
                 }
