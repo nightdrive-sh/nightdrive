@@ -112,6 +112,29 @@ def make_output(name, w, h, scale, pid):
     die(f"{name} didn't come at {want[0]}x{want[1]} in {OUTPUT_TIMEOUT} s")
 
 
+def cursor():
+    """The pointer's place in the layout, (x, y), or None"""
+    try:
+        x, y = hyprctl("cursorpos").split(",")
+        return int(float(x)), int(float(y))
+    except ValueError:
+        return None
+
+
+def give_back(monitor, at):
+    """The focus back to the screen that had it and the pointer back where it was (#4105). Hyprland moves the pointer
+    as an output goes (to a corner of its first screen), and its focus on a screen warps the pointer to the middle of
+    the screen's window: a session closing its test window threw the user's pointer to the middle of the window they
+    were in (most often Tasks, which runs the sessions). So the focus goes with cursor.no_warps on for that call only
+    (hypr/quiet-focus.lua; a config older than #4076, without it, gets the plain focus), then the pointer is put back."""
+    if monitor:
+        lua = f'require("quiet-focus")({{ monitor = {json.dumps(monitor)} }})'
+        if hyprctl("eval", lua).startswith("error"):
+            hyprctl("dispatch", f'hl.dsp.focus({{ monitor = {json.dumps(monitor)} }})')
+    if at and cursor() != at:
+        hyprctl("dispatch", f"hl.dsp.cursor.move({{ x = {at[0]}, y = {at[1]} }})")
+
+
 def close(name):
     """The program, its windows, the output and its state: in that order, as an output removed with windows on it
     hands its workspace to a desk screen."""
@@ -133,12 +156,12 @@ def close(name):
         time.sleep(0.5)
     if name in outputs():
         # Hyprland hands the focus to its first screen as an output goes (the laptop's, while the user was on the
-        # external one): back to the screen that had it, which keeps its window
+        # external one), and the pointer with it: both back where they were, the screen keeping its window
         was = next((m["name"] for m in hypr_json("monitors") if m.get("focused")), None)
+        at = cursor()
         hyprctl("output", "remove", name)
         now = next((m["name"] for m in hypr_json("monitors") if m.get("focused")), None)
-        if was and not was.startswith(PREFIX) and now != was:
-            hyprctl("dispatch", f'hl.dsp.focus({{ monitor = "{was}" }})')
+        give_back(was if was and not was.startswith(PREFIX) and now != was else None, at)
     for path in (state_path(name), state_path(name) + ".log"):
         try:
             os.unlink(path)
