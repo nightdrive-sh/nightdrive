@@ -193,6 +193,7 @@ FloatingWindow {
             st: tw.openTask ? tw.states[tw.openTask.id] || ({}) : ({ kind: "", last: "", address: "" })
             inner: tw.openTask ? Status.children(tw.openTask, tw.tasks).tasks : []
             states: tw.states
+            tasks: tw.tasks
             lines: talk.outbox.merged(tw.openId, tw.lines)
             backShown: tw.trail.length > 0
             backTo: { const p = tw.tasks.find(t => t.id === tw.trail[tw.trail.length - 1]); return p ? "#" + p.number : "" }

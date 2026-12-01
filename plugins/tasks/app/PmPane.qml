@@ -235,6 +235,7 @@ Item {
         c: pane.c
         title: "Project Manager"
         lines: outbox.merged(pane.listId, pane.info.thread || [])
+        tasks: pane.app.tasks
         kind: pane.st.kind
         // Working as the thread's last line, as on a task's page (#4048); its heading no longer says it
         working: pane.st.kind === "working"

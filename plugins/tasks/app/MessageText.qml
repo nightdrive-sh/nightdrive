@@ -6,14 +6,23 @@ import "kit/Markdown.js" as Markdown
 
 // Claude's reply in the conversation (Thread.qml): its Markdown, with each fenced code block taken out as a block of
 // its own, two sizes under the text, and a copy button in its top right corner. In one rich text a block can't hold a
-// button, so the reply is cut at its fences and each piece shown on its own.
+// button, so the reply is cut at its fences and each piece shown on its own. "✅ Valmis: #N" as its very last line is
+// a card under the rest (DoneCard, #4091); the same words anywhere else stay words.
 Column {
     id: root
     required property var c
     property string text: ""
     property int textSize: Theme.size.text
     property var linkMenu: null        // the thread's AppLinkMenu: a right click on a link opens it (#4085)
+    property var tasks: []             // the window's tasks: the done card's title
+    signal openNumber(int n)           // the done card clicked
     spacing: 12
+
+    // The finished turn's line (the user's CLAUDE.md: exactly "✅ Valmis: #N", last), trailing blank lines aside. The
+    // emoji may come with its variation selector. Only the last line: quoted or mentioned mid-reply, it stays text.
+    readonly property var done: /(^|\n)\u2705\uFE0F? Valmis: #(\d+)\s*$/.exec(text)
+    readonly property int doneNumber: done ? +done[2] : 0
+    readonly property string body: done ? text.slice(0, done.index) : text
 
     // [{ code, text }] in order: the words between the fences, and each block's lines (an unclosed one to the end)
     function parts(md) {
@@ -33,7 +42,7 @@ Column {
     }
 
     Repeater {
-        model: root.parts(root.text)
+        model: root.parts(root.body)
         delegate: Item {
             id: part
             required property var modelData
@@ -90,5 +99,13 @@ Column {
                 Timer { id: copiedTimer; interval: 1200; onTriggered: block.copied = false }
             }
         }
+    }
+    DoneCard {
+        visible: root.doneNumber > 0
+        width: Math.min(root.width, implicitWidth)
+        c: root.c
+        number: root.doneNumber
+        tasks: root.tasks
+        onOpen: n => root.openNumber(n)
     }
 }

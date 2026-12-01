@@ -13,6 +13,7 @@ Rectangle {
     property var from: ({})            // {kind: task|pm|session, task, title, project, name}
     property string text: ""
     property var linkMenu: null        // the thread's AppLinkMenu, for a right click on a link
+    property var tasks: []             // the window's tasks, for a done card's title (MessageText, #4091)
     signal openNumber(int n)
 
     readonly property string who: from.kind === "task" ? "Message from session"
@@ -76,6 +77,8 @@ Rectangle {
         width: parent.width - 30
         c: card.c
         linkMenu: card.linkMenu
+        tasks: card.tasks
+        onOpenNumber: n => card.openNumber(n)
         text: card.text
     }
 }

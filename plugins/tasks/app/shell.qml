@@ -498,6 +498,7 @@ ShellRoot {
                 st: win.openTask ? win.states[win.openTask.id] : ({ kind: "", last: "", address: "" })
                 inner: win.openTask ? Status.children(win.openTask, win.tasks).tasks : []
                 states: win.states
+                tasks: win.tasks
                 lines: talk.outbox.merged(win.openId, win.lines)
                 backTo: win.view.name || ""
                 look: win.openTask ? win.looks[win.openTask.list_id] || ({}) : ({})

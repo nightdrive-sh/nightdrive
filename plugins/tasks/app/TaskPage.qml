@@ -14,6 +14,7 @@ Item {
     property var st: ({ kind: "", last: "", address: "" })
     property var inner: []
     property var states: ({})
+    property var tasks: []             // the window's, for the thread's done cards (#4091)
     property var lines: []
     property string backTo: ""
     property bool backShown: true      // a task's own window (TaskWindow) has none until a task inside is opened there
@@ -423,6 +424,7 @@ Item {
         id: thread
         c: page.c
         lines: page.lines
+        tasks: page.tasks
         kind: page.st.kind
         working: page.st.kind === "working"
         hasSession: !!page.task.session
