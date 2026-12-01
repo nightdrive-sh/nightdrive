@@ -18,7 +18,7 @@ ShellRoot {
         // Closing the window (⌘W) quits Contacts, as Mail: a process left without its window would only look open
         onClosed: Qt.quit()
 
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         readonly property QtObject look: c
 
         // `contacts sync` asks for a reload once it has fetched
@@ -325,7 +325,7 @@ ShellRoot {
                         Layout.leftMargin: 28
                         Layout.rightMargin: 14
                         // Calendar's header room (#3977): the search's words level with the sidebar's logo (Jari)
-                        Layout.topMargin: 21
+                        Layout.topMargin: c.top - (c.compact ? 0 : 2) - 7  // the sidebar's logo's titleY - 5
                         Layout.preferredHeight: 36
                         spacing: 8
                         AppSearchField {

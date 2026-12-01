@@ -22,7 +22,7 @@ ShellRoot {
         // Closing the window (⌘W) quits Calendar, as Contacts
         onClosed: Qt.quit()
 
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         readonly property QtObject look: c
         // The picked day and the one under the pointer are whole cells here, not rows: the kit's sel and hover would
         // fill a large part of the month, so the views take them fainter (Jari 2.11.)
@@ -293,7 +293,7 @@ ShellRoot {
                     // Tasks' room (#3977): the page's sides, and the buttons' middle where Tasks' are, level with the
                     // sidebar's logo
                     Layout.leftMargin: keys.narrow ? 12 : c.pad; Layout.rightMargin: keys.narrow ? 12 : c.pad
-                    Layout.topMargin: 26
+                    Layout.topMargin: c.top - (c.compact ? 0 : 2) - 2      // the sidebar's logo's titleY
                     // As high as the buttons (AppButton's large 36)
                     Layout.preferredHeight: 36
                     // Over the divider and the view that come after it, which would otherwise draw over its buttons' tips
