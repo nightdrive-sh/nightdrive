@@ -33,7 +33,8 @@ found by a search for "files" or "nautilus" after Files.
 | `s` `S` | Sort by name, time, size or type; the other way round (a click on a column's title too) |
 | `v` | Mark the file and go on to the next; ⇧↑ ⇧↓ mark on the way, ⌘A marks all, Esc unmarks. With the mouse Ctrl-click (the Control key: ⌘-click moves the window) marks one, ⇧-click the files from the one last clicked or picked to it (in place of the marks before), ⌘⇧-click adds them; in a filter or a search only the files shown |
 | `y` `x` `p` or ⌘C ⌘X ⌘V | Copy, cut, paste here: the marked files, else the picked one. A copy pastes as the files in a file browser, as their paths (one a line) in a terminal or a text field, and as attachments in Mail |
-| `d`, Delete or ⌘⌫ | To the trash, after asking: the question names the files (a few, then how many more); ⏎ moves them, Esc or any letter typed keeps them |
+| `d` or Delete | To the trash, after asking: the question names the files (a few, then how many more); ⏎ moves them, Esc or any letter typed keeps them |
+| ⌘⌫ | To the trash at once, as Finder does (Undo or ⌘Z brings them back); still asks about home's own folders and the sidebar's |
 | `r` or F2 | Rename (the name without its ending is picked) |
 | `a` | A new file; a name ending in `/` makes a folder (⌘⇧N: a folder) |
 | `c` | Compress the marked files, else the picked one, into an archive here: its name and format (zip, tar.gz, tar.xz, tar; ↑ ↓ change it) |

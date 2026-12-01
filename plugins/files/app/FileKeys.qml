@@ -55,7 +55,7 @@ QtObject {
             else if (k === Qt.Key_R) a.reload()
             else if (k === Qt.Key_I) a.info.ask()                  // Finder's Get Info
             else if (k === Qt.Key_Backspace && shift && a.trashShown) a.acts.askEmpty()
-            else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) a.acts.trashPicked()
+            else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) a.acts.trashPicked(true)   // ⌘⌫: at once (#4087)
             else if (k === Qt.Key_Period || k === Qt.Key_Greater) a.showHidden = !a.showHidden   // ⌘⇧. as on a Mac
             else return false
             return true
