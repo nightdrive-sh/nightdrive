@@ -16,7 +16,7 @@ Rectangle {
     property string tipAlign: "left"     // the tip's edge that lines up with its part's: "left" or "right"
     signal picked(int i)
 
-    implicitWidth: parts.implicitWidth + 2; implicitHeight: large ? 36 : 28; radius: large ? 9 : 7
+    implicitWidth: parts.implicitWidth + 2; implicitHeight: large ? 36 : 28; radius: large ? height / 2 : 7     // large: a pill, its picked part too, as Tasks' pill buttons (#3977)
     color: "transparent"
     border.color: c.line
     // Under the pointer it rises over its neighbours, which would otherwise draw over its part's tip
