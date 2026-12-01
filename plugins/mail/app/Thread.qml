@@ -123,6 +123,7 @@ Flickable {
     acceptedButtons: Qt.NoButton
     TouchScroll { view: root }
     OutDrag { id: outDrag; c: root.c }
+    AttachmentDrag { id: fileDrag; c: root.c; nm: root.nm }
     // The buttons measured with their names and short names, to see which fit left of the view button
     Row {
         id: fullBar
@@ -384,7 +385,7 @@ Flickable {
                         // the address above them
                         Item { visible: attachments.visible; width: 1; height: 8 }
                         Attachments {
-                            id: attachments; width: parent.width; c: root.c; app: root.app; msg: modelData
+                            id: attachments; width: parent.width; c: root.c; app: root.app; msg: modelData; drag: fileDrag
                             unsubscribe: root.unsubscribes[modelData.id] || null; openLink: root.openLink
                         }
                         // A calendar invitation in it, with Nightdrive Calendar: what, when, and Add to calendar

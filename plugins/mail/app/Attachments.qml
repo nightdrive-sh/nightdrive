@@ -4,7 +4,7 @@ import qs.kit
 
 // A message's attachments, as the last row of its header (Thread.qml), so they show as soon as the message opens
 // instead of below a long text: a click opens one, its save icon puts it in the downloads folder, and with two or more
-// "Save all" puts them all there. A newsletter's Unsubscribe comes last (Unsubscribe.qml). The chips wrap onto more
+// "Save all" puts them all there. Dragged, one goes out as a file (AttachmentDrag.qml): onto a folder in Files, say. A newsletter's Unsubscribe comes last (Unsubscribe.qml). The chips wrap onto more
 // lines in a narrow pane.
 Flow {
     id: root
@@ -13,6 +13,7 @@ Flow {
     required property var msg           // the message: { id, files: [{ part, name, size }] … }
     property var unsubscribe: null      // its unsubscribe link (lib/unsubscribe.py), or null
     property var openLink: null         // Thread.openLink, which the Unsubscribe button's link goes through
+    property var drag: null             // the window's AttachmentDrag, which a chip dragged out goes through
     spacing: 8
     visible: msg.files.length > 0 || unsub.visible
     Repeater {
@@ -27,6 +28,16 @@ Flow {
             color: fileHover.hovered ? c.hover : "transparent"
             HoverHandler { id: fileHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: app.openPart(root.msg, file.modelData) }
+            // Pressed, the file is written out for a drag; dragged, it goes as a file. The chip's handler is deeper
+            // than the header's (which drags the message out as text, OutDrag.qml), so it gets the drag first.
+            PointHandler { onActiveChanged: if (active && root.drag) root.drag.prepare(root.msg, file.modelData) }
+            DragHandler {
+                target: null
+                enabled: root.drag !== null
+                grabPermissions: PointerHandler.TakeOverForbidden
+                cursorShape: Qt.ClosedHandCursor
+                onActiveChanged: active ? root.drag.start(file) : root.drag.release(file)
+            }
             Row {
                 id: fileRow
                 anchors.centerIn: parent
