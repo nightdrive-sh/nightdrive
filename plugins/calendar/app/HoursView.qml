@@ -21,7 +21,11 @@ Item {
     // leaving empty room under midnight (#2036); shorter, they scroll
     readonly property int hourMin: 44
     readonly property real hourH: Math.max(hourMin, (height - headRow - laneH - 1) / 24)
-    readonly property int bar: 18           // a row of the all-day lane
+    // Wide columns (150 px or more: a big window's week, a day) have the events bigger, as the month's (Jari, #3977)
+    readonly property bool big: colW >= 150
+    readonly property int itemSize: big ? Theme.size.body : Theme.size.caption
+    readonly property int bar: big ? 21 : 18           // a row of the all-day lane
+    readonly property int twoLines: big ? 38 : 34      // a block taller than this has its time and place under the title
     readonly property int gap: 2            // between its stacked bars, so they don't touch (#1481)
     readonly property real colW: (width - timeCol) / Math.max(1, days.length)
     // The all-day lane is as high as its fullest day needs, up to four rows (the rest: "+N")
@@ -118,7 +122,7 @@ Item {
                         x: 6; width: parent.width - 10; anchors.verticalCenter: parent.verticalCenter
                         elide: Text.ElideRight
                         text: pill.modelData.title
-                        color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.caption
+                        color: root.c.text; font.family: root.c.font; font.pixelSize: root.itemSize
                     }
                 }
             }
@@ -227,7 +231,7 @@ Item {
                         // width takes them beside the title instead, as a half hour there is still a wide strip
                         Item {
                             id: words
-                            readonly property bool beside: root.single && block.height <= 34
+                            readonly property bool beside: root.single && block.height <= root.twoLines
                             visible: block.width >= root.wordMin
                             x: 8; y: 3; width: parent.width - 12
                             Text {
@@ -236,17 +240,17 @@ Item {
                                 width: words.beside ? Math.min(implicitWidth, words.width * 0.6) : words.width
                                 elide: Text.ElideRight
                                 text: block.modelData.e.title
-                                color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.medium
+                                color: root.c.title; font.family: root.c.font; font.pixelSize: root.itemSize; font.weight: Theme.weight.medium
                             }
                             Text {
                                 textFormat: Text.PlainText
-                                visible: block.height > 34 || words.beside
+                                visible: block.height > root.twoLines || words.beside
                                 x: words.beside ? titleText.width + 10 : 0
                                 y: words.beside ? 1 : titleText.height
                                 width: words.width - x; elide: Text.ElideRight
                                 text: Regional.time(block.modelData.e.start.slice(11, 16)) + " – " + Regional.time(block.modelData.e.end.slice(11, 16))
                                     + (block.modelData.e.location ? "  " + block.modelData.e.location.split("\n")[0] : "")
-                                color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.caption
+                                color: root.c.dim; font.family: root.c.font; font.pixelSize: root.big ? Theme.size.small : Theme.size.caption
                             }
                         }
                     }
