@@ -128,6 +128,7 @@ QtObject {
         else if (t === "M") { if (a.view.kind === "list") a.togglePm() }
         else if (t === "x") a.edits.toggleDone(task)
         else if (t === "f") a.pickKindFilter()        // only bugs, features or ideas (#3898)
+        else if (k === Qt.Key_Space) a.inners.toggle(task)     // Today's and Upcoming's inner tasks, open or closed (#4120)
         else if (pick(k)) {}
         else return common(e, task)
         return true

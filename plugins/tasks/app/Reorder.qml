@@ -29,7 +29,8 @@ Item {
     // The rows a task moves among: the same due ("" for none), in a project or Today; those rows are side by side
     readonly property bool ordered: app.view.kind === "list" || app.view.kind === "today"
     function group(i) { return app.shown[i].due || "" }
-    function movable(i) { return ordered && i >= 0 && i < app.shown.length }
+    // Not an inner task open under its own in Today (#4120): it goes with it, and moves on that task's page
+    function movable(i) { return ordered && i >= 0 && i < app.shown.length && !app.shown[i].depth }
     function together(i, j) { return movable(i) && movable(j) && group(i) === group(j) }
     // The first and the last index of the rows the one at `i` moves among
     function span(i) {

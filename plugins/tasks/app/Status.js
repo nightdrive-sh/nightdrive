@@ -264,6 +264,37 @@ function shown(view, tasks, states, today, dayLabel, now, lists) {
         .concat(mine.filter(t => !t.due).sort(byDue).map(t => Object.assign({}, t, { section: "No due" })))
 }
 
+// Today and Upcoming (#4120): a task whose own parent is in the view isn't a row of its own but goes under it,
+// indented, shown only while the parent's count (0/8) is open (open: {id: true}, InnerFold.qml). One whose parent
+// isn't there stays a row of its own, so it isn't lost, and names the task it is in (`inside`). Every row gets its
+// `depth` and `nested`, how many of the view's rows are under it; a nested row takes its parent's heading (`section`),
+// so Upcoming's days stay in one piece. Other views are as they were
+function nest(rows, view, tasks, open) {
+    if (!view || (view.kind !== "today" && view.kind !== "upcoming")) return rows
+    const here = {}, byId = {}, under = {}, top = []
+    for (const r of rows) here[r.id] = true
+    for (const t of tasks) byId[t.id] = t
+    for (const r of rows) {
+        if (r.parent && here[r.parent] && r.parent !== r.id) (under[r.parent] = under[r.parent] || []).push(r)
+        else top.push(r)
+    }
+    const out = [], seen = {}
+    function put(r, depth, section) {
+        if (seen[r.id]) return
+        seen[r.id] = true
+        const kids = under[r.id] || []
+        const row = Object.assign({}, r, { depth: depth, nested: kids.length })
+        // Its own heading kept for its due (dueText): under another day's heading it says its own
+        if (depth && section !== undefined && section !== r.section) { row.section = section; row.ownSection = r.section }
+        const up = !depth && r.parent ? byId[r.parent] : null
+        if (up) row.inside = { number: up.number || 0, title: up.title || "" }
+        out.push(row)
+        if (open && open[r.id]) for (const k of kids) put(k, depth + 1, row.section)
+    }
+    for (const r of top) put(r, 0, r.section)
+    return out
+}
+
 // Upcoming's headings, for a project's tasks too: Overdue, the next days by name, then Later (section)
 function byDay(dated, today, dayLabel) {
     return lateFirst(dated.sort(byDue)).map(t => Object.assign({}, t, {
@@ -318,6 +349,8 @@ function subline(task, st) {
 function dueText(task, kind) {
     const label = task.due_label || ""
     if (!label || task.overdue) return label
+    // An inner task under its own task's heading of another day (nest, #4120): its whole due
+    if (task.ownSection !== undefined) return label
     const section = task.section || ""
     const dayShown = kind === "today"
         || ((kind === "upcoming" || kind === "list") && section !== "" && section !== "Later" && section !== "Overdue" && section !== "No due")

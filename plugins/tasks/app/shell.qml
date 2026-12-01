@@ -79,8 +79,11 @@ ShellRoot {
         property var arranged: null
         // f shows one type's tasks only (KindMenu, #3898), in every view and the search
         readonly property string kindFilter: kindMenu.filter
-        readonly property var shown: arranged || Status.shown(view, tasks, states, today, day => taskEdits.dayLabel(day, today), now, lists)
-                                                     .filter(t => !kindFilter || t.kind === kindFilter)
+        // Today's and Upcoming's inner tasks under their own, open from its count (Status.nest, InnerFold, #4120)
+        readonly property var shown: arranged || Status.nest(Status.shown(view, tasks, states, today, day => taskEdits.dayLabel(day, today), now, lists)
+                                                     .filter(t => !kindFilter || t.kind === kindFilter), view, tasks, innerFold.open)
+        InnerFold { id: innerFold; app: win }
+        readonly property var inners: innerFold     // TaskKeys' Space
         function arrange(rows, index) { arranged = rows; current = index; keys = true }
         property int current: 0
         property bool keys: false           // the keys have moved in the list: its picked row shows
@@ -457,6 +460,8 @@ ShellRoot {
                 onMarkDone: t => taskEdits.toggleDone(t)
                 onTryIt: (t, anchor) => taskRuns.tryIt(t, anchor)    // Try and Land while it waits to land (#4066)
                 onLand: t => taskRuns.land(t)
+                onToggleInner: t => innerFold.toggle(t)
+                innerOpen: innerFold.open
                 landingId: taskRuns.landingId
                 mover: reorder
                 dragOut: taskDrag

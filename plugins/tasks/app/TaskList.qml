@@ -51,6 +51,8 @@ Item {
     signal markDone(var task)         // a ready row's Done (#4054)
     signal tryIt(var task, Item anchor)   // a row's Try and Land, while its branch waits to land (#4066)
     signal land(var task)
+    signal toggleInner(var task)      // a row's count (0/8): its inner tasks open or closed under it (#4120)
+    property var innerOpen: ({})      // InnerFold's open ones
     property string landingId: ""     // the task whose Land runs
     signal newTask()
     signal pickFilter()
@@ -78,7 +80,8 @@ Item {
         onSubtitleClicked: page.setFolder()
         // A long folder is cut in its middle, so the count and the folder's own name stay in sight (Jari, #3881)
         subtitle: {
-            const n = page.tasks.length
+            // The rows of their own: Today's and Upcoming's inner tasks under their task aren't counted (#4120)
+            const n = page.tasks.filter(t => !t.depth).length
             const m = page.marks ? page.marks.count : 0
             const count = (n === 0 ? "" : n + (n === 1 ? " task" : " tasks")) + (m ? ", " + m + " marked" : "")
             if (page.view.kind !== "list") return count
@@ -206,6 +209,10 @@ Item {
             onMarkDone: page.markDone(modelData)
             onTryIt: anchor => page.tryIt(modelData, anchor)
             onLand: page.land(modelData)
+            depth: modelData.depth || 0
+            nested: modelData.nested || 0
+            expanded: page.innerOpen[modelData.id] === true
+            onToggleInner: page.toggleInner(modelData)
             landing: page.landingId === modelData.id
             onToggleMark: { page.picked(index); page.marks.toggleAt(index) }
             onMarkTo: add => page.marks.markTo(index, add)

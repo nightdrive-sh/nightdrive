@@ -7,7 +7,8 @@ import "Status.js" as Status
 // (a click copies it), and under them when it's due, then Claude's last line or the note's first (Status.subline); a
 // task with tasks in it says how many are done; a high priority has a flag, a type its chip (KindChip, #3898). A click
 // opens its page. One Claude said is done (ready, #4054) has a Done button at its end: you check it and tick it off;
-// one whose branch waits to land (#4066), Try and Land.
+// one whose branch waits to land (#4066), Try and Land. In Today and Upcoming (#4120) its count of inner tasks is a chip
+// that opens the view's ones under it, indented (depth), and one whose task isn't in the view says which it is in.
 Item {
     id: line
     required property var c
@@ -35,10 +36,22 @@ Item {
     signal tryIt(Item anchor)         // the Try of a row whose branch waits to land (#4066), its menu under anchor
     signal land()                     // and its Land
     property bool landing: false      // its Land runs: the button turns
+    property int depth: 0             // under its task in Today and Upcoming (Status.nest, #4120): indented
+    property int nested: 0            // the view's tasks under it: its count is a chip that opens or closes them
+    property bool expanded: false
+    signal toggleInner()
+    readonly property real indent: depth * 34
+    // Its task, where that isn't in the view (Status.nest): "In #4061 Companion …"
+    readonly property string insideText: {
+        const p = task.inside
+        if (!p) return ""
+        const t = p.title.length > 40 ? p.title.slice(0, 39).trim() + "…" : p.title
+        return "In " + (p.number ? "#" + p.number + " " : "") + t
+    }
 
     // Two lines when there is something to say under the title, else one: a list of bare titles stays light
     readonly property bool twoLines: Status.subline(task, st) !== "" || st.kind !== "" || showList || inner.total > 0
-                                     || dueText !== ""
+                                     || dueText !== "" || insideText !== ""
     implicitHeight: twoLines ? 80 : 58
 
     // The kit's row ground (AppRow), as Files and Mail have it: the picked row's colour and, while the keys move, its
@@ -49,7 +62,7 @@ Item {
         anchors.fill: parent
         // The sides' room as the top's (Jari, #3881): the ring is 17 px under the top edge (y 16 + 4 in its box, less 3), so
         // the ground starts 17 px before the ring (x 40) and ends 17 px after the text and flag (40 from the right)
-        anchors.leftMargin: 23; anchors.rightMargin: 23
+        anchors.leftMargin: 23 + line.indent; anchors.rightMargin: 23
         anchors.topMargin: 3; anchors.bottomMargin: 3
         selected: line.selected
         marked: line.marked
@@ -61,7 +74,7 @@ Item {
     StatusMark {
         id: mark
         c: line.c
-        x: 36; y: 16               // 2 px over the title's centre: the ring sits with its letters' bodies
+        x: 36 + line.indent; y: 16               // 2 px over the title's centre: the ring sits with its letters' bodies
         kind: line.st.kind
         done: line.task.done
     }
@@ -176,7 +189,7 @@ Item {
             color: line.task.overdue ? line.c.danger : /^Today/.test(line.task.due_label || "") ? line.c.primary : line.c.dim   // today in the theme's colour (#3885)
         }
         Text {
-            visible: due.visible && (what.visible || rest.text !== "")
+            visible: due.visible && (project.visible || line.afterTag)
             text: "·"
             font.family: line.c.font; font.pixelSize: Theme.size.body
             color: line.c.faint
@@ -189,7 +202,20 @@ Item {
             look: line.look
         }
         Text {
-            visible: project.visible && (what.visible || rest.text !== "")
+            visible: project.visible && (inside.visible || line.afterTag)
+            text: "·"
+            font.family: line.c.font; font.pixelSize: Theme.size.body
+            color: line.c.faint
+        }
+        Text {
+            id: inside
+            visible: text !== ""
+            text: line.insideText
+            font.family: line.c.font; font.pixelSize: Theme.size.body
+            color: line.c.dim
+        }
+        Text {
+            visible: inside.visible && line.afterTag
             text: "·"
             font.family: line.c.font; font.pixelSize: Theme.size.body
             color: line.c.faint
@@ -199,14 +225,25 @@ Item {
             visible: text !== ""
             text: [Status.kindLabel(line.task, line.st),
                    line.st.kind === "working" ? Status.duration(line.st.since, line.now) : "",
-                   line.inner.total ? line.inner.done + "/" + line.inner.total : ""].filter(x => x).join("  ·  ")
+                   line.inner.total && !innerChip.visible ? line.inner.done + "/" + line.inner.total : ""].filter(x => x).join("  ·  ")
             font.family: line.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
             color: line.st.kind === "asking" ? line.c.danger : line.st.kind === "permission" ? line.c.warning
                  : Status.kindLabel(line.task, line.st) ? line.c.primary : line.c.dim
         }
+        InnerChip {
+            id: innerChip
+            c: line.c
+            y: Math.round((rest.height - height) / 2)     // level with the line's words, as the Row puts them at its top
+            visible: line.nested > 0 && line.inner.total > 0
+            done: line.inner.done; total: line.inner.total
+            open: line.expanded
+            onToggled: line.toggleInner()
+        }
         Text {
             id: rest
             width: Math.max(0, Math.min(line.sublineEnd - x, parent.width - (what.visible ? what.width + parent.spacing : 0)
+                                            - (innerChip.visible ? innerChip.width + parent.spacing : 0)
+                                            - (inside.visible ? inside.width + 2 * parent.spacing + 6 : 0)
                                             - (project.visible ? project.width + 2 * parent.spacing + 6 : 0)
                                             - (due.visible ? due.width + 2 * parent.spacing + 6 : 0)))
             text: Status.subline(line.task, line.st)
@@ -216,6 +253,8 @@ Item {
             color: line.c.dim
         }
     }
+
+    readonly property bool afterTag: what.visible || innerChip.visible || rest.text !== ""
 
     // A tap on the row's buttons is theirs alone (#4065): their TapHandler only watches the press, as the row's does,
     // so the row saw the same click and opened the task's page over the list Done had just changed
