@@ -134,6 +134,9 @@ Item {
         id: flick
         TouchScroll { view: flick }
         anchors.fill: parent
+        // No dragging with the mouse: a press and drag on the note doesn't move it (#4089). The wheel, the touchpad
+        // (TouchScroll) and a finger on a touch screen still scroll.
+        acceptedButtons: Qt.NoButton
         clip: true
         contentHeight: area.y + area.height + 48
         boundsBehavior: Flickable.StopAtBounds
