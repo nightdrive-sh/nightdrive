@@ -29,7 +29,7 @@ ShellRoot {
         visible: Quickshell.env("NIGHTMAIL_COMPOSE_ONLY") !== "1"
 
         // The look, as Deck's: the apps' kit (kit/AppLook.qml)
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         AppOption { id: optionKeys }
 
         Notmuch { id: nm }
@@ -118,6 +118,12 @@ ShellRoot {
         readonly property int arrowStep: 80     // px an arrow key scrolls the message
         readonly property int headerHeight: 22  // the folders' title line and the list's search line
         readonly property int headerGap: 30     // from them to the first folder and the first message
+        // The apps' lines (#3977, as Notes'): the logo's top (Tasks' place), the search's and the reading bar's top
+        // level with it, and the first rows' top, the folders' and the messages'
+        FontMetrics { id: name17; font.family: c.mono; font.pixelSize: 17; font.weight: Font.Bold }
+        readonly property int logoTop: c.top - (c.compact ? 0 : 2) - 2
+        readonly property int barTop: c.top - (c.compact ? 0 : 2) - 7
+        readonly property real rowsTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
         readonly property int undoDepth: 20     // steps ⌘Z can take back
         property int folder: 0
         // Narrow windows: the folders hide below foldersMin (⌘B shows them all the same), and below twoPanes the list

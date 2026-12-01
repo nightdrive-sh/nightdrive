@@ -129,52 +129,56 @@ Flickable {
         id: fullBar
         visible: false
         spacing: 2
-        Repeater { model: root.actions; delegate: AppBarButton { required property var modelData; c: root.c; glyph: modelData.icon; label: modelData.text } }
+        Repeater { model: root.actions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; label: modelData.text } }
     }
     Row {
         id: shortBar
         visible: false
         spacing: 2
-        Repeater { model: root.actions; delegate: AppBarButton { required property var modelData; c: root.c; glyph: modelData.icon; label: modelData.short || modelData.text } }
+        Repeater { model: root.actions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; label: modelData.short || modelData.text } }
     }
     Row {
         id: iconBar
         visible: false
         spacing: 2
-        Repeater { model: root.actions; delegate: AppBarButton { required property var modelData; c: root.c; glyph: modelData.icon; compact: true } }
+        Repeater { model: root.actions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; compact: true } }
     }
-    // The buttons stay at the top while the thread scrolls under them, on a solid band of the page's colour with a line
-    // below it
-    readonly property int barHeight: 54
+    // The buttons stay at the top while the thread scrolls under them, on a solid band of the page's colour, level with
+    // the folders' logo and the search (app.barTop), large as Notes' and with no line under them (#3977)
+    readonly property int barHeight: app.barTop + 36 + 8
     Rectangle {
         z: 1
         visible: bar.visible || viewButton.visible || root.back
         y: root.contentY
         width: root.width; height: root.barHeight
-        color: c.solid
+        // Only while the thread is scrolled under it, with its line then: at the top there is nothing to cover, and a
+        // solid band and line read as a header the other apps no longer have (#3977)
+        color: root.contentY > 0 ? c.solid : "transparent"
         TapHandler {}                   // a click on the band doesn't reach the text under it
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: c.divider }
+        Rectangle { visible: root.contentY > 0; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: c.divider }
     }
     Row {
         id: bar
         z: 2                            // the tips lie over the thread
         visible: root.messages.length > 0 && root.actions.length > 0
         // Where it may start: after the back button, if there is one; in one pane the buttons are centred from there on
-        readonly property real start: root.back ? backButton.x + backButton.width + 6 : page.x - 10
-        readonly property real end: viewButton.visible ? browserButton.x - 12 : root.back ? root.width - 12 : page.x + page.width
+        // At the pane's indent as Notes' bar (#3977): from the centred page's edge New message left no room for the names
+        readonly property real start: root.back ? backButton.x + backButton.width + 6 : c.pad + 6
+        readonly property real end: viewButton.visible ? browserButton.x - 12 : newButton.visible ? newButton.x - 12 : root.back ? root.width - 12 : page.x + page.width
         readonly property real room: end - start
         readonly property bool full: fullBar.implicitWidth <= room
         readonly property bool compact: !full && shortBar.implicitWidth > room
         // Narrower still: the view button drops its key, then the last buttons give way (their keys still work)
         readonly property int fits: Math.floor((room + spacing) / (iconBar.implicitWidth / root.actions.length + spacing))
         x: root.back ? Math.max(start, Math.min((root.width - width) / 2, end - width)) : start
-        y: root.contentY + 12
+        y: root.contentY + app.barTop
         spacing: 2
         Repeater {
             model: root.actions
             delegate: AppBarButton {
                 required property var modelData
                 required property int index
+                large: true
                 visible: !bar.compact || index < bar.fits
                 c: root.c
                 glyph: modelData.icon; label: bar.full ? modelData.text : modelData.short || modelData.text; compact: bar.compact
@@ -191,7 +195,7 @@ Flickable {
         id: backButton
         visible: root.back
         z: 2
-        x: 9; y: root.contentY + 7
+        x: 9; y: root.contentY + app.barTop - 2
         implicitWidth: 40; implicitHeight: 40; radius: 8
         c: root.c
         glyph: "arrow-left"; glyphSize: 17
@@ -203,11 +207,12 @@ Flickable {
         id: viewButton
         visible: root.messages.some(m => m.html !== "")
         z: 2
-        x: page.x + page.width - width + 12
-        y: root.contentY + 12
+        // Over the page's right edge, short of New message
+        x: Math.min(page.x + page.width - width + 12, (newButton.visible ? newButton.x : root.width) - width - 12)
+        y: root.contentY + app.barTop
         implicitWidth: viewRow.implicitWidth + 24
-        implicitHeight: 30
-        radius: 8
+        implicitHeight: 36
+        radius: 18
         color: vh.hovered ? c.hover : "transparent"
         HoverHandler { id: vh; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: root.cycleHtml() }
@@ -223,7 +228,7 @@ Flickable {
                 visible: iconBar.implicitWidth + 12 + browserButton.width + 2 + implicitWidth + viewRow.spacing + viewText.implicitWidth + 24
                          <= page.x + page.width + 12 - bar.start   // start, not x: x follows the width in one pane
             }
-            Text { id: viewText; anchors.verticalCenter: parent.verticalCenter; text: ["Text", "HTML, dark", "HTML as sent"][root.htmlMode]; color: c.dim; font.family: c.font; font.pixelSize: Theme.size.small }
+            Text { id: viewText; anchors.verticalCenter: parent.verticalCenter; text: ["Text", "HTML, dark", "HTML as sent"][root.htmlMode]; color: c.dim; font.family: c.font; font.pixelSize: Theme.size.text }
         }
     }
     // The HTML as sent, in the browser: tables and pictures sent with it as the sender laid them out, still with
@@ -233,12 +238,21 @@ Flickable {
         visible: viewButton.visible
         z: 2
         x: viewButton.x - width - 2
-        y: root.contentY + 12
-        implicitWidth: 30; implicitHeight: 30; radius: 8
+        y: root.contentY + app.barTop
+        implicitWidth: 36; implicitHeight: 36; radius: 18
         c: root.c
-        glyph: "external-link"; glyphSize: 14
+        glyph: "external-link"; glyphSize: 16
         tip: "Open in the browser"; keys: "⇧H"
         onClicked: root.openBrowser()
+    }
+    // A new message at the window's top right, as Notes' New note and Tasks' New task (#3977); one pane has the keys
+    AppButton {
+        id: newButton
+        visible: !root.back
+        z: 2
+        x: root.width - width - (c.pad + 16); y: root.contentY + app.barTop
+        c: root.c; large: true; glyph: "plus"; label: "New message"; tip: "Write a new message"; keys: "⌘N"
+        onClicked: app.compose("new")
     }
     Column {
         id: page

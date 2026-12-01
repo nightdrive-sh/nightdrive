@@ -32,12 +32,11 @@ Rectangle {
             id: search
             Layout.fillWidth: true
             Layout.margins: 28
-            Layout.topMargin: 16    // centred between the window's top and the line below
-            // Held to the line's height, so the glyph doesn't push the list down
-            Layout.preferredHeight: win.headerHeight
+            Layout.topMargin: win.barTop    // level with the folders' logo (#3977)
+            Layout.preferredHeight: 36
             Layout.bottomMargin: 0
             c: win.look
-            pixelSize: Theme.size.body
+            pixelSize: Theme.size.text
             onEdited: searchDelay.restart()
             onEscapePressed: { text = ""; win.reload(false); list.forceActiveFocus() }
             onReturnPressed: list.forceActiveFocus()
@@ -49,13 +48,7 @@ Rectangle {
             Keys.onReleased: e => win.option.released(e)
             Timer { id: searchDelay; interval: 150; onTriggered: win.reload(false) }
         }
-        // Under the search, level with the line under the thread's buttons (the last pixel of Thread.barHeight)
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.topMargin: reader.barHeight - 1 - search.Layout.topMargin - win.headerHeight
-            Layout.preferredHeight: 1
-            color: c.divider
-        }
+        // No line under the search (#3977, as the other apps')
         // With a search on: in all folders but Spam and Trash, or only the one picked (⌥F; Search.qml). Its parts are
         // short, so it fits the narrowest list (250 px) as it is.
         AppSegments {
@@ -83,7 +76,7 @@ Rectangle {
             TouchScroll { view: list }
             spacing: 2
             // The rest of the gap under the search, so the first message is level with the first folder
-            topMargin: 18 + win.headerHeight + win.headerGap - reader.barHeight
+            topMargin: win.searcher.on ? 12 : Math.max(8, win.rowsTop - win.barTop - 36)
             bottomMargin: 12
             focus: true
             Keys.onPressed: e => keys.pressed(e)

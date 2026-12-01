@@ -23,7 +23,10 @@ AppSidebar {
     c: win.look
     title: "Mail"
     headerHeight: 2 * 18 + win.headerHeight
-    contentTop: 18 + win.headerHeight + win.headerGap
+    // The logo as Tasks' and the others' (#3977): 19 px in its place, the rows as there
+    titleSize: 19
+    titleY: win.logoTop
+    contentTop: win.rowsTop
     bottomMargin: 0     // the account bar's line reaches the foot (AppAccountBar)
     Repeater {
         id: folderRows
