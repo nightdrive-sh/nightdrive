@@ -16,6 +16,8 @@ Rectangle {
     // Which face: the style setting's names (hypr/scripts/idle style), saver being the synthwave; lock.qml picks one for
     // random. "" is none yet (lock.qml hasn't read the setting); anything else is the clock.
     property string style: "clock"
+    // Whether this screen shows the face: lock.qml gives it to the main screen only, the others stay black (#4062)
+    property bool face: true
     readonly property string folder: ({ saver: "synthwave", synthwave: "synthwave", rain: "rain" })[style] || "clock"
     // A file:// URL: a bare path became one of Quickshell's own qs: URLs, under which a face's other files (RainState.qml
     // beside RainFace.qml) weren't found
@@ -43,7 +45,7 @@ Rectangle {
     // the next time loads then)
     Loader {
         anchors.fill: parent
-        active: saver.visible && saver.style !== ""
+        active: saver.visible && saver.face && saver.style !== ""
         source: saver.faceFile
     }
 

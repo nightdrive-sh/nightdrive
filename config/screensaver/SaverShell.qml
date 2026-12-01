@@ -1,10 +1,13 @@
-// The screensaver's windows, one per screen, each showing the face of the folder it was started from: screensaver/start
-// runs `qs -p screensaver/<style>`, whose shell.qml loads this file. A face is the folder's <Style>Face.qml (clock:
-// ClockFace.qml), the same file the lock loads after its idle time (greeter/LockSaver.qml): a screensaver window can't
+// The screensaver's windows, one per screen, the main one showing the face of the folder it was started from:
+// screensaver/start runs `qs -p screensaver/<style>`, whose shell.qml loads this file. A face is the folder's
+// <Style>Face.qml (clock: ClockFace.qml), the same file the lock loads after its idle time (greeter/LockSaver.qml): a screensaver window can't
 // show over the session lock. Exits on any key or mouse movement.
 // The face goes in through a Loader: if it fails to load, the screen is black and any input still ends it.
+// With more screens than one, the face shows on the main one only (main-screen: the Displays window's Main display) and
+// the others are black (#4062): one picture to look at, not the same one beside itself.
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 
 Scope {
@@ -18,6 +21,21 @@ Scope {
     Timer { interval: root.grace; running: true; onTriggered: root.armed = true }
 
     function quit() { if (armed) Qt.quit() }
+
+    // The screen with the face. Until main-screen has answered (a moment), none on a desk of several screens, so the face
+    // doesn't jump from one to another; with one screen, at once. A name that is none of the screens (no answer, a
+    // failed arrange): the first. A Claude session's test screen (HEADLESS-AGENT-*, out of sight) doesn't count.
+    property string mainName: ""
+    property bool mainRead: false
+    Process {
+        running: true
+        command: [Quickshell.shellDir + "/../main-screen"]
+        stdout: StdioCollector { onStreamFinished: { root.mainName = text.trim(); root.mainRead = true } }
+    }
+    Timer { interval: 2000; running: true; onTriggered: root.mainRead = true }   // one that never answers
+    readonly property var shown: Quickshell.screens.filter(s => !s.name.startsWith("HEADLESS-AGENT-"))
+    readonly property string faceScreen: shown.some(s => s.name === mainName) ? mainName
+                                       : !mainRead && shown.length > 1 ? "" : shown.length ? shown[0].name : ""
 
     Variants {
         model: Quickshell.screens
@@ -36,7 +54,7 @@ Scope {
                 focus: true
                 Keys.onPressed: root.quit()
 
-                Loader { anchors.fill: parent; source: root.faceFile }
+                Loader { anchors.fill: parent; active: modelData.name === root.faceScreen; source: root.faceFile }
 
                 MouseArea {
                     anchors.fill: parent
