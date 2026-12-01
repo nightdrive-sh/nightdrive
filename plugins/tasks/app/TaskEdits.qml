@@ -13,7 +13,7 @@ QtObject {
     required property var toast
     required property var undos         // UndoSteps
     required property var ask           // AppPrompt (shell.qml): a title asked for
-    required property var askNew        // the same for a new task, with Add and Add and do under it
+    required property var askNew        // the same for a new task, with Add, Add and do and Add and open under it
 
     function done(d, err, words) { return undos.took(d, err, words) }
     function num(t) { return "#" + (t.number || "") }
@@ -72,7 +72,8 @@ QtObject {
     }
 
     // A new task in a list (its id), or inside a task (parentId); neither: the list a task goes in when none is named.
-    // ⏎ adds it; ⇧⏎ adds it and starts Do task at once, as ⇧⏎ in the list does (#3922), the list staying on show. It
+    // ⏎ adds it; ⇧⏎ adds it and starts Do task at once, as ⇧⏎ in the list does (#3922), the list staying on show; ⌃⇧⏎
+    // adds it and opens its page, to write its note (#4100). It
     // starts due today, or on the view's own day (NewTask.due, #3911); the prompt changes it or takes it away
     // draft: an Inbox message's (InboxDraft, #3955), its text the note; once added, the message gets the number
     function add(parentId, listId, listName, draft) {
@@ -85,7 +86,22 @@ QtObject {
                 else if (then) then(d)
             }, NewTask.input(title, parentId ? "" : listId, due, draft ? draft.note : ""))
         askNew.open(where, NewTask.due(app.view, app.today), (title, due, pics) => run(title, due, pics || []),
-                    (title, due, pics) => run(title, due, pics || [], t => app.work.start("do", t, true)), draft)
+                    (title, due, pics) => run(title, due, pics || [], t => app.work.start("do", t, true)), draft,
+                    (title, due, pics) => run(title, due, pics || [], t => openAdded(t)))
+    }
+    // The page of a task just added: the window has it only once its tasks are read again (took's load), and a
+    // TaskWindow with an openId it doesn't know closes, so it opens when it is there
+    property string adding: ""
+    function openAdded(t) { adding = t.id; openAdding() }
+    function openAdding() {
+        const t = adding ? app.tasks.find(x => x.id === adding) : null
+        if (!t) return
+        adding = ""
+        app.open(t)
+    }
+    readonly property Connections reread: Connections {
+        target: edits.app
+        function onTasksChanged() { edits.openAdding() }
     }
     // The pictures pasted in New task (#3937): attached to the task it added, then out of Tasks' own folder; before
     // Add and do starts, so its session finds them among the attachments

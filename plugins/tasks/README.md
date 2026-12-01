@@ -14,7 +14,7 @@ to it, the oldest first and a new question last.
 
 **A new task from anywhere**: Hyper Space in any window, Add task in the launcher, or Add task in the menu of the top
 bar's checklist opens New task over the desktop, only for that: ⏎ adds the task and closes it, ⇧⏎ adds it and starts
-Do task, Esc closes it. **Project** and **Due** under the field (Tab, then ← →, or a click) pick where it goes (the last
+Do task, ⌃⇧⏎ (the Ctrl key) adds it and opens it in Tasks, Esc closes it. **Project** and **Due** under the field (Tab, then ← →, or a click) pick where it goes (the last
 one used comes first next time) and when (Today unless changed, Tomorrow, No due). Hyper Space again closes it.
 
 ## Using it
@@ -120,7 +120,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | ⏎ on a task's page, `⇧⏎` in the list | Do task (Continue once it has a session); `⇧⏎` leaves the list on show |
 | `p` | Create plan |
 | `⇧O`, a double click on a task | The task in a window of its own, beside the list (also `tasks window N`): its page with the same keys; a task inside it opens there too, Esc goes back and then closes it |
-| `n` `⌘N` | New task, in the project on show, or on a task's page in its project (also `tasks new [LIST]`; `tasks new --inbox ID` makes it from an Inbox message, as its Make a task does): ⏎ adds it, `⇧⏎` adds it and starts Do task. It is due today unless you change it (`Tab`) or pick No due |
+| `n` `⌘N` | New task, in the project on show, or on a task's page in its project (also `tasks new [LIST]`; `tasks new --inbox ID` makes it from an Inbox message, as its Make a task does): ⏎ adds it, `⇧⏎` adds it and starts Do task, `⌃⇧⏎` (Ctrl) adds it and opens its page. It is due today unless you change it (`Tab`) or pick No due |
 | `⇧N` on a task's page | A task inside it |
 | `a` | Ask: Create plan, or a question to Claude about the task: Still relevant?, Next step? … (also `tasks ask --question KEY ID…`) |
 | `x` | Done |

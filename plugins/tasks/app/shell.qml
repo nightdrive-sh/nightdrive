@@ -591,7 +591,7 @@ ShellRoot {
                     ask.ask(title, initial, text => { if (text) then(text) }, -1, hint)
                 }
             }
-            // New task's own (TaskEdits.add): its title and due (#3911), ⏎ adds, ⇧⏎ adds and does it (#3922)
+            // New task's own (TaskEdits.add): its title and due (#3911), ⏎ adds, ⇧⏎ adds and does it (#3922), ⌃⇧⏎ opens it (#4100)
             NewTaskPrompt { id: askNew; c: win.look; edits: taskEdits; today: win.today; toast: toast; onClosed: win.keysBack() }
             AppToast { id: toast; c: win.look }
             TaskWindows { id: taskWindows; anchors.fill: parent; z: 101; app: win; shell: shell }

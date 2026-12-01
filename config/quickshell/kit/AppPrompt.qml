@@ -12,7 +12,8 @@ import qs.kit
 // A second answer (Tasks' New task: Add and do, #3922): altLabel, set as the panel is made, names it and shows the two
 // answers as buttons under the field, their keys on them, so the keys are seen; alt(text) gets the text on
 // Shift+Return or that button instead of then. Without altLabel, as before, Return alone answers. The field is one
-// line, so Shift+Return is free. buttons, also set as the panel is made, shows okLabel's button with Cancel instead
+// line, so Shift+Return is free. A third (Tasks' Add and open, #4100): thirdLabel the same way, third(text) on
+// Ctrl+Shift+Return or its button; only beside altLabel (⌘⇧Return is the desktop's browser, so it is the real Ctrl). buttons, also set as the panel is made, shows okLabel's button with Cancel instead
 // (Tasks' Save of a folder or a name, #3946), as AppConfirm's.
 //
 // paste, a function(field, e) set by the app, sees ⌘V first and returns true when it took it (Tasks' New task keeps a
@@ -21,10 +22,12 @@ AppPanel {
     id: root
     property var done: null
     property var alt: null
+    property var third: null
     property string title: ""
     property string hint: ""
     property string okLabel: "Add"
     property string altLabel: ""
+    property string thirdLabel: ""
     property bool buttons: false
     property var paste: null
     readonly property alias input: field
@@ -36,8 +39,9 @@ AppPanel {
     spacing: 14
     onOutsideTapped: answer(false)
 
-    function ask(title, initial, then, pickTo, hint, alt) {
+    function ask(title, initial, then, pickTo, hint, alt, third) {
         root.alt = alt || null
+        root.third = third || null
         root.title = title
         root.hint = hint || ""
         field.text = initial || ""
@@ -47,11 +51,13 @@ AppPanel {
         else field.selectAll()
     }
     signal closed()
-    // second: the alt answer (Shift+Return), when the panel has one
-    function answer(ok, second) {
-        const d = second && alt ? alt : done        // no alt given: Shift+Return answers as Return
+    // second: the alt answer (Shift+Return), when the panel has one; which: "third" for the third (Ctrl+Shift+Return)
+    function answer(ok, second, which) {
+        // no alt or third given: their keys answer as Return
+        const d = which === "third" && third ? third : second && alt ? alt : done
         done = null
         alt = null
+        third = null
         if (ok && d) d(field.text.trim())
         closed()
     }
@@ -85,8 +91,10 @@ AppPanel {
                 if (TextKeys.key(e, field)) return
                 if (root.paste && root.paste(field, e)) { e.accepted = true; return }
                 if (e.key === Qt.Key_Escape) root.answer(false)
-                else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)
-                    root.answer(true, (e.modifiers & Qt.ShiftModifier) !== 0)
+                else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
+                    const shift = (e.modifiers & Qt.ShiftModifier) !== 0
+                    root.answer(true, shift, shift && (e.modifiers & Qt.ControlModifier) ? "third" : "")
+                }
                 else return
                 e.accepted = true
             }
@@ -109,6 +117,7 @@ AppPanel {
         spacing: 8
         AppPanelButton { c: root.c; keys: ["Enter"]; label: root.okLabel; strong: true; onClicked: root.answer(true, false) }
         AppPanelButton { c: root.c; visible: root.altLabel !== ""; keys: ["Shift", "Enter"]; label: root.altLabel; onClicked: root.answer(true, true) }
+        AppPanelButton { c: root.c; visible: root.altLabel !== "" && root.thirdLabel !== ""; keys: ["Ctrl", "Shift", "Enter"]; label: root.thirdLabel; onClicked: root.answer(true, true, "third") }
         AppPanelButton { c: root.c; visible: root.altLabel === ""; keys: ["Esc"]; label: "Cancel"; onClicked: root.answer(false) }
     }
 }

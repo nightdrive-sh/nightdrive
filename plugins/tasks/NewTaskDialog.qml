@@ -9,8 +9,8 @@ import qs.kit
 // Tasks' New task over the whole desktop (#4088): a window of its own in the shell (plugin-parts lists it as one of the
 // plugin's dialogs while Tasks is on), only for adding a task. Hyper Space (bindings.lua), the launcher's Add task
 // (TasksLevels.qml) and the top bar menu's Add task open it on the focused screen. The card is the Tasks window's own
-// New task (the kit's AppPrompt): what is typed is the task, ⏎ adds it, ⇧⏎ adds it and starts Do task, Esc or a click
-// outside closes it. Under the field the project it goes in and its due, as chips (Tab, then ← →); the project last
+// New task (the kit's AppPrompt): what is typed is the task, ⏎ adds it, ⇧⏎ adds it and starts Do task, ⌃⇧⏎ adds it
+// and opens it in the Tasks window (`tasks task N`, #4100), Esc or a click outside closes it. Under the field the project it goes in and its due, as chips (Tab, then ← →); the project last
 // added to is kept for the next time (STATE_FILE), the due starts at Today each time, as in the window. Everything is
 // `tasks …` as it is: nothing is worked out here. A failed add opens the card again with the text and the error.
 //   qs ipc call newTask open | toggle | close
@@ -36,7 +36,8 @@ PanelWindow {
         screen = (f && Quickshell.screens.find(s => s.name === f.name)) || Quickshell.screens[0]
         if (!error) due = "today"
         open = true
-        prompt.ask("New task", text || "", t => win.add(t, false), -1, error || "", t => win.add(t, true))
+        prompt.ask("New task", text || "", t => win.add(t, ""), -1, error || "", t => win.add(t, "do"),
+                   t => win.add(t, "task"))
         lists.running = true
     }
     function hide() { if (prompt.visible) prompt.answer(false); open = false }
@@ -48,10 +49,11 @@ PanelWindow {
         function close(): void { win.hide() }
     }
 
-    function add(title, andDo) {
+    // then: "" to only add it, else the `tasks` subcommand that takes it next by its number: do, or task (open it)
+    function add(title, then) {
         if (!title) return
         adder.title = title
-        adder.andDo = andDo
+        adder.then = then
         // "--" before the title: one that starts with "-" is no option
         adder.command = [app, "add", "--json"].concat(listId ? ["--list", listId] : [])
             .concat(due !== "none" ? ["--due", due] : []).concat(["--", title])
@@ -72,6 +74,7 @@ PanelWindow {
         id: prompt
         c: look
         altLabel: "Add and do"
+        thirdLabel: "Add and open"
         onClosed: win.open = false
         // Tab and ⇧Tab go round the field, Project and Due; the field passes on the keys it doesn't use, and so do the chips
         Keys.onPressed: e => {
@@ -104,7 +107,7 @@ PanelWindow {
             onAccepted: prompt.answer(true, false)
             onEscaped: prompt.answer(false)
         }
-        // The answers' footer (AppPrompt's Add and Add and do) is its own last child: these go above it
+        // The answers' footer (AppPrompt's Add, Add and do and Add and open) is its own last child: these go above it
     }
 
     Sh {
@@ -126,7 +129,7 @@ PanelWindow {
     Sh {
         id: adder
         property string title: ""
-        property bool andDo: false
+        property string then: ""
         onResult: text => {
             let x = null
             try { x = JSON.parse(text) } catch (e) { }
@@ -134,7 +137,7 @@ PanelWindow {
             keep.command = ["bash", "-c", 'mkdir -p "$1" && printf "%s\\n" "$2" > "$1/quick-add-list"', "sh",
                             win.stateDir, x.list_id || win.listId]
             keep.running = true
-            if (adder.andDo) Quickshell.execDetached([win.app, "do", String(x.number)])
+            if (adder.then) Quickshell.execDetached([win.app, adder.then, String(x.number)])
         }
     }
 }

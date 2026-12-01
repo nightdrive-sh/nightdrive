@@ -2,8 +2,8 @@ import QtQuick
 import qs
 import qs.kit
 
-// New task's question (TaskEdits.add): its title in the kit's prompt, ⏎ adds, ⇧⏎ adds and does it (#3922), both as
-// buttons under the field. Under the title its due (#3911): today, or the view's own day, as a button that opens the
+// New task's question (TaskEdits.add): its title in the kit's prompt, ⏎ adds, ⇧⏎ adds and does it (#3922), ⌃⇧⏎ adds
+// and opens its page (#4100), all as buttons under the field. Under the title its due (#3911): today, or the view's own day, as a button that opens the
 // quick days of w (DueMenu: Today, Tomorrow…, Pick a day…, No due), Tab too, so it can be changed or taken away before
 // the task is added. Nothing is saved until then: the menu and the month hand their pick back here. A picture pasted
 // (⌘V) in the title's field (#3937) shows under it, kept in Tasks' own folder until the task is added, then attached
@@ -18,6 +18,7 @@ Item {
     property var due: null              // {day, time} or null: no due
     property var then: null
     property var alt: null
+    property var opener: null
     property var toast: null
     property var draft: null            // InboxDraft's: the message the task is made from
     property bool archive: true         // and that message archived
@@ -26,15 +27,17 @@ Item {
     signal closed()
     anchors.fill: parent
 
-    function open(title, due, then, alt, draft) {
+    function open(title, due, then, alt, draft, opener) {
         root.due = due
         root.then = then
         root.alt = alt
+        root.opener = opener || null
         root.answered = false
         root.draft = draft || null
         root.archive = true
         prompt.ask(title, draft ? draft.title : "", text => { if (text) root.then(text, root.due, root.take()) }, -1, "",
-                   text => { if (text) root.alt(text, root.due, root.take()) })
+                   text => { if (text) root.alt(text, root.due, root.take()) },
+                   text => { if (text) root.opener(text, root.due, root.take()) })
         if (draft && draft.pictures.length) pastes.drop(draft.pictures)
     }
     // The pictures' paths go with the new task, the row empties without removing them
@@ -58,6 +61,7 @@ Item {
         id: prompt
         c: root.c
         altLabel: "Add and do"
+        thirdLabel: "Add and open"
         onClosed: { if (!root.answered) pastes.discard(); root.closed() }
         paste: (field, e) => {
             if (!pastes.isPaste(e)) return false
