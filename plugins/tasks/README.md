@@ -4,7 +4,7 @@ Your tasks, kept on your computer, and the work Claude does on them. The sidebar
 asking (a done task's session too), a reply or a finish you haven't read (opening the task reads it; the next turn brings
 it back), a task a session says waits for you, and why, one whose branch waits to land (Try and Land on its row), or one
 Claude says is done: *Ready*, until you check it and
-press its row's or page's **Done** (`x`). Only you mark a task done: Claude's `tasks_done` (or `tasks done` in its
+press its row's or page's **Done** (`⌃D`, Ctrl: ⌘D is the Drawer). Only you mark a task done: Claude's `tasks_done` (or `tasks done` in its
 session) leaves it Ready, read or not; its next turn clears that. A task moved later (Later, `z`, or a due ahead) stays out of
 it until then, unless it asks or waits. Then *Running* (every project's tasks whose session runs now, done ones too, with
 its last step and how long it has worked; one that asks you is in Needs you too), Today, Upcoming, your projects (lists) and Done. A task has a number (`#42`): you and
@@ -14,7 +14,7 @@ to it, the oldest first and a new question last.
 
 A task with tasks inside it waits for them. Claude's done on it while some are open leaves it open and out of Needs you,
 its row showing how many are done (`0/8`); the last one's Done puts it in Review. Your own Done on it (its row's or page's,
-`x`, a notification's) asks first, as it marks the open ones inside done too (`tasks done --with-inner ID`; one Undo puts
+`⌃D`, a notification's) asks first, as it marks the open ones inside done too (`tasks done --with-inner ID`; one Undo puts
 them all back). A task inside the one a run works on, which that run finishes itself, is done at once: you check the
 run's own task, not each piece. One with a run of its own goes to Review as any other. A new task inside one in Review
 takes it out again.
@@ -29,7 +29,7 @@ brings it back forward; pressed in it, it closes it.
 ## Using it
 
 A task's page has its note (Markdown, its checkboxes tick with a click; a long one shows its first lines until Show more or Space), the tasks inside it, and Claude's conversation
-on it. **Do task** starts the work; **Ask** (`a`) has the rest. Its first row, **Create plan** (`p`), has Claude look and ask first (plan mode) and write the plan into the note; once you allow the plan, the session goes on as Do task does, without asking about each change. The others ask Claude a ready question about it: *Still relevant?*, *Next step?*, *Already done?*, *Split it*,
+on it. **Do task** starts the work; **Ask** (`a`) has the rest. Its first row, **Create plan** (`⇧P`), has Claude look and ask first (plan mode) and write the plan into the note; once you allow the plan, the session goes on as Do task does, without asking about each change. The others ask Claude a ready question about it: *Still relevant?*, *Next step?*, *Already done?*, *Split it*,
 *What blocks it?*, *Related tasks*. **Edit…** at the menu's foot adds, edits, removes and orders its rows, each with a title, a prompt, an icon and a mode: a question, a plan (as Create plan) or work (as Do task), whose prompt follows Tasks' own, the task's number, title and note; Reset brings the defaults back (`~/.config/nightdrive/tasks/ask.json`, `tasks start --question KEY ID` starts a plan or work row, Claude's `tasks_ask` asks the questions). A question only reads (the code, the git log, the other tasks), in the task's
 session or, without one, a new one in the project's folder (no worktree); the answer comes in the thread, and a change
 it proposes (done, split, a note) waits there with Allow and Deny. Do task later begins the work in its worktree,
@@ -128,13 +128,13 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `j` `k` or ↑ ↓ | Move in the list; ⏎ opens a task, Esc goes back; ← or `h` in the list goes to the sidebar |
 | `1` … `9` | A view of the sidebar by its place (Needs you, Running, Today …), from a task's page too |
 | ⏎ on a task's page, `⇧⏎` in the list | Do task (Continue once it has a session); `⇧⏎` leaves the list on show |
-| `p` | Create plan |
+| `⇧P` | Create plan |
 | `⇧O`, a double click on a task | The task in a window of its own, beside the list (also `tasks window N`): its page with the same keys; a task inside it opens there too, Esc goes back and then closes it |
 | `n` `⌘N` | New task, in the project on show, or on a task's page in its project (also `tasks new [LIST]`; `tasks new --inbox ID` makes it from an Inbox message, as its Make a task does): ⏎ adds it, `⇧⏎` adds it and starts Do task, `⌃⇧⏎` (Ctrl) adds it and opens its page. It is due today unless you change it (`Tab`) or pick No due |
 | `⇧N` on a task's page | A task inside it |
 | `a` | Ask: Create plan, or a question to Claude about the task: Still relevant?, Next step? … (also `tasks ask --question KEY ID…`) |
-| `x` | Done |
-| `v`, `⇧↓` `⇧↑` (`⇧J` `⇧K`), Ctrl-click, `⇧`-click, `⌘A` | Mark several tasks in the list: `a` then asks about them all (e.g. Still relevant? for ten old ones), `x` marks them done, `d` trashes them and `w` gives them all one due (each keeps its own time unless you type one), one Undo for all; Esc lets them go |
+| `⌃D` | Done, or open again |
+| `v`, `⇧↓` `⇧↑` (`⇧J` `⇧K`), Ctrl-click, `⇧`-click, `⌘A` | Mark several tasks in the list: `a` then asks about them all (e.g. Still relevant? for ten old ones), `⌃D` marks them done, `d` trashes them and `w` gives them all one due (each keeps its own time unless you type one), one Undo for all; Esc lets them go |
 | `e` | Write the note (Markdown; ⌘S saves) |
 | Space in Today or Upcoming | The tasks inside the picked one, shown under it or hidden (as a click on its `› 0/8`) |
 | Space on a task's page | A long note whole, or back to its first lines (also Show more, Show less, or a click on its faded end) |
@@ -149,7 +149,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | → on a task's page | To Claude's question: ← → pick a button, ⏎ presses it, ↓ goes to the message field, Esc back; with no question, to the message field. A click on a task takes the keys back from a field, what is written there stays |
 | `⇧M` | Show or hide the Project Manager |
 | `s` | Start the project's Project Manager, while it has no session (as **Start** in its pane) |
-| `c` | Copy the number (a click on it does too); `y` copies the note |
+| `c` | Copy the number (a click on it does too); `⇧C` copies the note |
 | `⌘C` | Copy the text selected with the mouse in the conversation, the note or Claude's question; with none, the number |
 | `r` or F2 | Rename (a project, in the sidebar) |
 | `d` | To the trash (a project, in the sidebar: with its tasks), with Undo |

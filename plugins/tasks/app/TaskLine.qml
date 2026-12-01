@@ -164,7 +164,7 @@ Item {
             glyph: "check"
             label: "Done"
             tip: "Mark it done"
-            keys: "x"
+            keys: "Ctrl D"
             onClicked: line.markDone()
         }
     }

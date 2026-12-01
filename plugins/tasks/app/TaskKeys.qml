@@ -38,6 +38,14 @@ QtObject {
             else if (k === Qt.Key_Comma) a.openSettings()       // Settings (#3930; Ask's rows moved to its Edit…, #3980)
             else if (k === Qt.Key_N) a.jumper.newTask("")     // as n, the desktop's ⌘N (#3897)
             else if (k === Qt.Key_A) { if (!a.openTask && a.pane === "list") a.marks.all() }      // every row marked (#3928)
+            // Ctrl+D: done, or open again (#4097: x is to cut, as in Files; ⌘D is the desktop's Drawer, so the key is Ctrl).
+            // On a page as the Done button, which closes it; in the list the marked ones, else the picked one
+            else if (k === Qt.Key_D) {
+                if (a.openTask) a.edits.toggleDone(task, () => { if (!task.done) a.openId = "" })
+                else if (a.pane === "side") return false
+                else if (a.marks.count) a.edits.toggleDoneAll(a.marks.tasks)
+                else a.edits.toggleDone(task)
+            }
             else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) {
                 if (a.pane === "side" && !a.openTask) a.listOps.remove(a.view)
                 else if (!a.openTask && a.marks.count) a.edits.trashAll(a.marks.tasks)
@@ -51,8 +59,7 @@ QtObject {
         if (a.openTask) {
             if (k === Qt.Key_Escape || k === Qt.Key_Left || k === Qt.Key_Backspace || t === "h") a.openId = ""
             else if (enter) a.work.enterKey()              // the strong button: Do task, Continue, Go to session or Stop (none while Claude asks, #4056)
-            else if (t === "p") a.work.start("plan")
-            else if (t === "x") a.edits.toggleDone(task, () => { if (!task.done) a.openId = "" })    // as the Done button
+            else if (t === "P") a.work.start("plan")       // ⇧P: p is to paste, as in Files (#4097)
             else if (t === "m" || t === "i") a.focusMessage()
             else if (k === Qt.Key_Right || t === "l") a.focusForward()    // Claude's question's buttons, else the field (#3947)
             else if (t === "t") a.work.tryIt()               // Try: its worktree's change beside the live one (#3913)
@@ -91,14 +98,13 @@ QtObject {
         }
 
         // Marks (#3928), as in Files: v, ⇧↓ ⇧↑ (⇧J ⇧K) on the way; Esc lets them go before it ends a search.
-        // While any are marked, a x d b w act on them all (w through editDue, #4098)
+        // While any are marked, a d b w and Ctrl+D act on them all (w through editDue, #4098)
         const marked = a.marks.count > 0
         if (alt && (k === Qt.Key_Up || k === Qt.Key_Down)) a.mover.step(k === Qt.Key_Up ? -1 : 1)
         else if (t === "v") a.marks.toggle()
         else if ((k === Qt.Key_Down && shift) || t === "J") a.marks.markMove(1)
         else if ((k === Qt.Key_Up && shift) || t === "K") a.marks.markMove(-1)
         else if (k === Qt.Key_Escape && marked) a.marks.clear()
-        else if (marked && t === "x") a.edits.toggleDoneAll(a.marks.tasks)
         else if (marked && t === "b") a.pickKind(null)
         else if (marked && (t === "d" || k === Qt.Key_Delete)) a.edits.trashAll(a.marks.tasks)
         else if (k === Qt.Key_Escape && a.searching) a.closeSearch()
@@ -121,12 +127,11 @@ QtObject {
         // n a new task, a asks Claude about the picked one (Jari, #3918); a with no row shown yet picks the first
         else if (t === "n") a.jumper.newTask("")
         else if (t === "a") { if (!task && a.shown.length) a.moveTo(a.current); a.askAbout(a.picked()) }
-        else if (t === "p") { if (task) { a.open(task); a.work.start("plan") } }
+        else if (t === "P") { if (task) { a.open(task); a.work.start("plan") } }     // ⇧P (#4097)
         // A project's manager (PmPane, #3886): m i write to it, s starts it (#4039), ⇧M shows or hides it
         else if (t === "m" || t === "i") a.focusPm()
         else if (t === "s") a.startPm()
         else if (t === "M") { if (a.view.kind === "list") a.togglePm() }
-        else if (t === "x") a.edits.toggleDone(task)
         else if (t === "f") a.pickKindFilter()        // only bugs, features or ideas (#3898)
         else if (k === Qt.Key_Space) a.inners.toggle(task)     // Today's and Upcoming's inner tasks, open or closed (#4120)
         else if (pick(k)) {}
@@ -145,7 +150,7 @@ QtObject {
     function common(e, task) {
         const a = app, k = e.key, t = e.text
         if (t === "c") a.edits.copyNumber(task)
-        else if (t === "y") a.edits.copyNote(task)
+        else if (t === "C") a.edits.copyNote(task)        // ⇧C: y was it, but c copies across the apps (#4097)
         else if (t === "r" || k === Qt.Key_F2) a.edits.rename(task)
         else if (t === "d" || k === Qt.Key_Delete) a.edits.trash(task)
         else if (t === "T") a.work.terminal(task)
@@ -167,7 +172,7 @@ QtObject {
                                   ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], ["⌘K", "Go to a project (type to find it)"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings"]] },
         { title: "Several at once", keys: [["v", "Mark the task, or let it go (then the next)"], ["⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"],
                                            ["Ctrl-click", "Mark one"], ["⇧-click", "Mark from the picked row to it"], ["⌘A", "Mark every task shown"],
-                                           ["a  x  d  b  w", "Ask about, done, trash, type, move the marked ones"], ["Esc", "Let them go"]] },
+                                           ["a  Ctrl D  d  b  w", "Ask about, done, trash, type, move the marked ones"], ["Esc", "Let them go"]] },
         { title: "Search, order", keys: [["/  ⌘F", "Search every project (#42 finds a number)"], ["⏎  ↓", "To the tasks found"],
                                          ["Esc", "End the search"], ["f", "Only bugs, features or ideas, or every type"],
                                          ["⌥↑  ⌥↓", "Move a task without a due (or drag it)"]] },
@@ -176,7 +181,7 @@ QtObject {
                                     ["⌥↑  ⌥↓ {sidebar}", "Move a pinned project (or drag it)"],
                                     ["Space {sidebar}", "Open or close More: the projects not pinned"]] },
         { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works (not while Claude asks)"], ["⇧⏎", "Do task (or Continue) from the list, which stays"],
-                                  ["p", "Create plan: Claude asks first"],
+                                  ["⇧P", "Create plan: Claude asks first"],
                                   ["a", "Ask: Create plan, or a question (Still relevant?, Next step? …); Edit… at its foot"],
                                   ["m  i", "Write to the session (Esc: back to the keys)"],
                                   ["→  l {on a page}", "To Claude's question (← → a button, Space presses, ⏎ picks an option, ↓ the field, Esc back), else the field"], ["⇧T", "The session in a terminal of its own"],
@@ -184,8 +189,8 @@ QtObject {
                                   ["⇧M", "Show or hide the Project Manager"],
                                   ["t {on a page}", "Try its change from its worktree (an app's window, a terminal)"]] },
         { title: "Changing", keys: [["n  ⌘N", "New task in this project (on a page: the task's)"], ["⇧N {on a page}", "A task inside it"], ["⇧⏎ {new task}", "Add it and start Do task"],
-                                    ["x", "Done, or open again"],
-                                    ["c  ⌘C", "Copy the number (#42)"], ["y", "Copy the note (Markdown)"], ["r  F2", "Rename"],
+                                    ["Ctrl D", "Done, or open again"],
+                                    ["c  ⌘C", "Copy the number (#42)"], ["⇧C", "Copy the note (Markdown)"], ["r  F2", "Rename"],
                                     ["d  ⌘⌫", "To the trash (Undo in the message)"], ["⌘Z", "Undo the last change, and the one before"]] },
         { title: "Note, due", keys: [["e", "Write the note (Markdown; ⌘S saves, Esc leaves)"], ["Space {on a page}", "A long note whole, or its first lines again"],
                                      ["w", "Due: Tomorrow, Next week… or Pick a day (← → ↑ ↓, Tab: time)"], ["⇧W", "Due and priority in one panel (fri, +3d)"],
