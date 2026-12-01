@@ -20,8 +20,9 @@ Item {
     readonly property int stepHeight: 30
     readonly property int inset: 14      // text starts here, as in the search field and the request's box
     readonly property int textX: inset + 28   // Claude's part: the steps' text, after their glyph
-    // Claude's answers have no glyph (#3977, as Tasks'): their text starts at the field's box's left edge (Jari)
-    readonly property int answerX: youInset
+    // Claude's answers have no glyph (#3977): their text 8 px in from the field's box's left edge, as Tasks' thread
+    // (its box 14 from the side, the words 22), the field's own words 16 in
+    readonly property int answerX: youInset + 8
     readonly property int gap: 10
     readonly property real youShare: 0.7    // the most of the width your request's box takes
     readonly property int narrowCards: 440  // a thread narrower than this (a phone's screen) gives its cards the whole width
@@ -204,7 +205,7 @@ Item {
                         id: heard
                         visible: entry.kind === "you" && !!entry.modelData.heard
                         y: index > 0 ? t.gap : 0
-                        x: t.width - t.youInset - width - 4
+                        x: t.width - t.youInset - 8 - width - 4
                         height: implicitHeight + 4
                         text: "Heard"
                         color: Theme.dim
@@ -214,7 +215,7 @@ Item {
                         id: you
                         visible: entry.kind === "you"
                         y: entry.above
-                        x: t.width - t.youInset - width
+                        x: t.width - t.youInset - 8 - width     // 8 in from the box's right edge, as an answer from its left
                         width: youText.width
                         height: youText.implicitHeight + 20
                         radius: 10
