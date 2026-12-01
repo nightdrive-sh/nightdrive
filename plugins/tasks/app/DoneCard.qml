@@ -5,9 +5,9 @@ import qs.kit
 // "✅ Valmis: #N", the line a Claude session ends a finished turn with (the user's CLAUDE.md), as a card of its own at the
 // end of the reply (MessageText, #4091): a circle-check in the theme's colour instead of the emoji, the task's number
 // and its title, a click opens the task. The words alone were easy to miss at the end of a long reply, and the number
-// told nothing of which task it was. It says Ready, as the task's status does after Claude's tasks_done, with the same
+// told nothing of which task it was. It says Ready to review, as the task's status does after Claude's tasks_done, with the same
 // ringed check as StatusMark's: Done is the user's own step after it, and the card shouldn't read as that (Jari).
-// In the task's own thread (own) it names the page it is on: only Ready · #N, a lower card that opens nothing (the
+// In the task's own thread (own) it names the page it is on: only Ready to review · #N, a lower card that opens nothing (the
 // title is the page's heading, and a click would open the same page). As wide as the reply, as a code block.
 Rectangle {
     id: card
@@ -44,7 +44,7 @@ Rectangle {
         Text {
             id: head
             width: parent.width
-            text: "Ready · #" + card.number
+            text: "Ready to review · #" + card.number
             elide: Text.ElideRight
             font.family: card.c.font; font.pixelSize: card.self ? Theme.size.text : Theme.size.small
             font.weight: Theme.weight.medium
