@@ -18,7 +18,7 @@ Rectangle {
     Text {
         x: root.firstX; y: 11
         text: "Away"
-        color: root.c.primary; font.family: root.c.font; font.pixelSize: Theme.px(10); font.weight: Theme.weight.demibold
+        color: root.c.primary; font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.demibold
         font.letterSpacing: 1.2; font.capitalization: Font.AllUppercase
     }
     Text {
@@ -26,6 +26,6 @@ Rectangle {
         anchors.centerIn: parent; anchors.verticalCenterOffset: 8
         width: parent.width - 32; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
         text: "Drag a phone or tablet here to keep the pointer from straying onto it"
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
 }

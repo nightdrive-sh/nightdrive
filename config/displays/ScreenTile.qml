@@ -38,13 +38,13 @@ Rectangle {
         Text {
             width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
             text: root.screen.name; color: root.c.title
-            font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.demibold
+            font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
         }
         Text {
             width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
             visible: root.height >= 54
             text: root.screen.note !== "" ? root.screen.note : root.screen.w + " × " + root.screen.h
-            color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.caption
+            color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
         }
         // The main display: workspaces 1–9 are on it. 6 px above it, with the column's spacing
         Item { width: 1; height: 4; visible: mainBadge.visible }
@@ -59,7 +59,7 @@ Rectangle {
                 id: mainText
                 anchors.centerIn: parent
                 text: "Main display"
-                color: root.c.solid; font.family: root.c.font; font.pixelSize: Theme.px(10); font.weight: Theme.weight.demibold
+                color: root.c.solid; font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.demibold
             }
         }
     }

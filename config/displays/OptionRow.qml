@@ -25,13 +25,13 @@ Rectangle {
         anchors { left: parent.left; leftMargin: root.inset; right: noteText.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
         elide: Text.ElideRight
         text: root.label
-        color: root.current ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
+        color: root.current ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
     }
     Text {
         id: noteText
         anchors { right: check.left; rightMargin: root.current ? 8 : 0; verticalCenter: parent.verticalCenter }
         text: root.note
-        color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.caption
+        color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
     Text {
         id: check

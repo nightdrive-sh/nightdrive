@@ -46,12 +46,12 @@ Item {
             Text {
                 width: parent.width; elide: Text.ElideRight
                 text: root.screen ? root.screen.name : ""
-                color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold
+                color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold
             }
             Text {
                 width: parent.width; wrapMode: Text.Wrap
                 text: root.state
-                color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.caption
+                color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
             }
             Flow {
                 width: parent.width; spacing: 8
@@ -78,7 +78,7 @@ Item {
                 text: !root.screen ? "" : root.screen.kind === "virtual"
                       ? "Its size is the device's: Settings › Other displays › " + root.screen.name + " › Size"
                       : !root.screen.on ? "Its resolution, scale and refresh rate show here while it is on" : "Reading its settings…"
-                color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
+                color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
             }
 
             Section { c: root.c; text: "Resolution"; visible: root.settable }
