@@ -116,7 +116,7 @@ ShellRoot {
                                        : store.now ? store.now.problem || "" : ""
                     wrapMode: Text.Wrap
                     color: c.danger
-                    font { family: c.font; pixelSize: Theme.size.small }
+                    font { family: c.font; pixelSize: Theme.size.body }
                 }
 
                 Repeater {
@@ -127,7 +127,7 @@ ShellRoot {
                         text: modelData
                         wrapMode: Text.Wrap
                         color: c.danger
-                        font { family: c.font; pixelSize: Theme.size.small }
+                        font { family: c.font; pixelSize: Theme.size.body }
                     }
                 }
 
@@ -141,7 +141,7 @@ ShellRoot {
                             width: win.cellWidth
                             text: Words.RIGHT_NAMES[modelData]
                             color: c.dim
-                            font { family: c.font; pixelSize: Theme.size.small; weight: Theme.weight.demibold }
+                            font { family: c.font; pixelSize: Theme.size.body; weight: Theme.weight.demibold }
                         }
                     }
                 }
@@ -190,7 +190,7 @@ ShellRoot {
                     Layout.fillWidth: true
                     text: "A dot marks a choice of your own, apart from the level. More ›: an area's tools and its own choices.  ?  keys"
                     color: c.faint
-                    font { family: c.font; pixelSize: Theme.size.caption }
+                    font { family: c.font; pixelSize: Theme.size.small }
                 }
             }
         }
@@ -236,7 +236,7 @@ ShellRoot {
                                 : "Your " + own + " own choices go back to the level's."
                 wrapMode: Text.Wrap
                 color: c.text
-                font { family: c.font; pixelSize: Theme.size.body }
+                font { family: c.font; pixelSize: Theme.size.text }
             }
             Row {
                 spacing: 16

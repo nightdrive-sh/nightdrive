@@ -63,7 +63,7 @@ Item {
                 x: 10; width: parent.width - 20
                 text: root.areaName + " · " + (Words.RIGHT_NAMES[root.which] || "")
                 color: root.c.dim; elide: Text.ElideRight
-                font { family: root.c.font; pixelSize: Theme.size.caption }
+                font { family: root.c.font; pixelSize: Theme.size.small }
                 bottomPadding: 4
             }
             Repeater {
@@ -88,13 +88,13 @@ Item {
                         x: 30; y: 7
                         text: Words.VALUE_NAMES[item.modelData]
                         color: item.modelData === "ask" ? Theme.warning : root.c.text
-                        font { family: root.c.font; pixelSize: Theme.size.body; weight: Theme.weight.demibold }
+                        font { family: root.c.font; pixelSize: Theme.size.text; weight: Theme.weight.demibold }
                     }
                     Text {
                         anchors { right: parent.right; rightMargin: 10; top: parent.top; topMargin: 8 }
                         text: ["allow", "ask", "no"].indexOf(item.modelData) + 1
                         color: root.c.faint
-                        font { family: root.c.font; pixelSize: Theme.size.caption }
+                        font { family: root.c.font; pixelSize: Theme.size.small }
                     }
                     Text {
                         id: words
@@ -102,7 +102,7 @@ Item {
                         text: Words.choiceText(root.which, item.modelData, root.consequential)
                         wrapMode: Text.Wrap
                         color: root.c.dim
-                        font { family: root.c.font; pixelSize: Theme.size.small }
+                        font { family: root.c.font; pixelSize: Theme.size.body }
                     }
                 }
             }
@@ -113,7 +113,7 @@ Item {
                 text: Words.ALWAYS_ASKS
                 wrapMode: Text.Wrap
                 color: root.c.faint
-                font { family: root.c.font; pixelSize: Theme.size.caption }
+                font { family: root.c.font; pixelSize: Theme.size.small }
             }
         }
     }
