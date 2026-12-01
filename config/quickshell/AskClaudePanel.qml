@@ -33,7 +33,8 @@ Item {
     // The field's one line: its big text's height and fieldPad on each side (the launcher's is 44)
     readonly property int lineH: Math.ceil(fieldLine.height) + 2 * fieldPad
     FontMetrics { id: fieldLine; font { family: Theme.font; pixelSize: p.fieldFontSize + 2 } }
-    readonly property int threadFontSize: 15   // the conversation's: bigger than the field's, it's what you read
+    // The conversation's base: its messages are 2 px smaller, 14 as Tasks' (#3977), the steps 3 px smaller
+    readonly property int threadFontSize: Theme.size.text + 2
     readonly property int fieldAbove: 10    // more room between the conversation and the field
     readonly property color fieldColor: Theme.sel   // your requests' bubbles: the theme's highlight, clear on the glass
     readonly property int fieldSide: 6      // and on its left and right, inside the card's pad (the keys keep in line)
