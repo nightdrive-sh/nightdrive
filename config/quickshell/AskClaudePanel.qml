@@ -26,8 +26,9 @@ Item {
     function refuse() { Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/sounds", "event", "error"]) }
 
     // --- Tunables ---
-    readonly property int pad: 10           // the card's edge to its content: tight, it sits at the bottom (#3704)
+    readonly property int pad: 18           // the card's edge to its content (10 till #3977: tight, Jari wanted more room)
     readonly property int gap: 6            // between the field, the conversation and the footer
+    readonly property int footerGap: 11     // between the field and the keys under it, a little more (Jari, #3977)
     readonly property int fieldFontSize: 12 // the field's base (its text is 2 px bigger: AskClaudeField.bigSize)
     readonly property int fieldPad: 11      // above and below the field's text
     // The field's one line: its big text's height and fieldPad on each side (the launcher's is 44)
@@ -47,7 +48,7 @@ Item {
     readonly property real fieldH: field.height
     readonly property real threadH: hasThread ? thread.height + gap + fieldAbove : 0
     // The other keys under the field, which keeps the whole width (#3704)
-    readonly property real footerH: footer.visible ? footer.height + gap : 0
+    readonly property real footerH: footer.visible ? footer.height + footerGap : 0
     readonly property int topPad: pad + fieldSide   // above the first thing: as the field's sides, so they line up
     implicitHeight: topPad + pad + (browsing ? history.implicitHeight : fieldH + threadH) + footerH
 
