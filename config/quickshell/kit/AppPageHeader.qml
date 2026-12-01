@@ -20,7 +20,10 @@ Item {
     readonly property Item nameItem: heading
     default property alias actions: actionRow.data
     signal subtitleClicked()
-    implicitHeight: sub.y + sub.height
+    // The name and the line under it this much higher than level with the sidebar's name, what follows the header
+    // staying where it was (Tasks: 4, beside its bigger logo, #3977)
+    property int lift: 0
+    implicitHeight: sub.y + sub.height + lift
 
     // The sidebar's name is the kit's wordmark: its capitals' top, measured, puts this name's capitals level with it
     FontMetrics { id: sideName; font.family: root.c.mono; font.pixelSize: 17; font.weight: Font.Bold }
@@ -40,7 +43,7 @@ Item {
     Text {
         id: heading
         x: root.indent + (icon.visible ? icon.width + 12 : 0)
-        y: root.c.top + root.sideCapTop - root.headCapTop
+        y: root.c.top + root.sideCapTop - root.headCapTop - root.lift
         visible: root.titleShown
         width: Math.min(implicitWidth, Math.max(0, actionRow.x - 16 - x))
         elide: Text.ElideRight

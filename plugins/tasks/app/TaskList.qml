@@ -65,6 +65,7 @@ Item {
         id: header
         width: parent.width
         c: page.c
+        lift: 4             // beside the sidebar's 19 px logo (Jari, #3977)
         titleShown: !page.searching
         title: page.view.name || ""
         glyph: page.look.icon || ""
