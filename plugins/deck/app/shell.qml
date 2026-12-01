@@ -68,6 +68,8 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl+F", "/"]; onActivated: win.nav.pickSection("search") }
         Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.nav.toggleSidebar() }
+        // Like: ⌘L or Ctrl+L, as plain l opens a row in every app's list (#4097)
+        Shortcut { sequences: ["Ctrl+L", "Meta+L"]; onActivated: win.player.toggleLike() }
         Shortcut { sequences: ["Ctrl+1", "Meta+1"]; onActivated: win.nav.pickSection("shelf") }
         Shortcut { sequences: ["Ctrl+2", "Meta+2"]; onActivated: win.nav.pickSection("curated") }
         Shortcut { sequences: ["Ctrl+3", "Meta+3"]; onActivated: win.nav.pickSection("radio") }
@@ -170,7 +172,7 @@ ShellRoot {
             { title: "Browse", keys: [["↑ ↓  j k", "Move"], ["⏎", "Open, or play a song"], ["Esc  ⌫", "Back; at a section, narrow: the sections"], ["⌘1 … ⌘6", "Shelf, Curated, Radio, Search, Queue, History"], ["Ctrl ↑ ↓", "Previous, next section"], ["Tab ⇧Tab", "To the sections, and back"], ["⌘B", "Show or hide the sections"], ["⌘F  /", "Search Spotify"], ["n", "What plays: its album or radio"], ["r", "Pick for me: an album you haven't played lately"],
                                       ["f", "A favourite genre, or not"], ["d", "Out of the queue; Not for me in Curated"]] },
             { title: "Play", keys: [["Space", "Play, pause"], ["← →", "Previous, next track"], [", .", "Back, ahead 10 seconds"], ["p", "Play the album, song or radio"], ["e", "Queue the album or song"], ["a", "On the shelf, or off it"],
-                                    ["l", "Like the playing track"], ["o", "Where the sound plays"], ["?  Ctrl ?", "These keys"]] }
+                                    ["⌘L  Ctrl L", "Like the playing track"], ["o", "Where the sound plays"], ["?  Ctrl ?", "These keys"]] }
         ]
         KeySheet { id: keySheet; c: win.look; groups: win.keyHelp }
 

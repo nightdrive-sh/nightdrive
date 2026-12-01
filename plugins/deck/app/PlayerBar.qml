@@ -174,7 +174,7 @@ Item {
                 color: root.player.liked ? c.primary : lh.hovered ? c.primary : c.dim
                 font.family: Icons.family; font.pixelSize: 18
                 HoverHandler { id: lh; cursorShape: Qt.PointingHandCursor }
-                Tip { x: parent.width - width; y: -height - 10; c: root.c; text: root.player.liked ? "Unlike the track" : "Like the track"; keys: "l"; hovered: lh.hovered }
+                Tip { x: parent.width - width; y: -height - 10; c: root.c; text: root.player.liked ? "Unlike the track" : "Like the track"; keys: "⌘L"; hovered: lh.hovered }
                 TapHandler { onTapped: root.player.toggleLike() }
             }
         }

@@ -26,7 +26,7 @@ A fast, clean Spotify player for whole albums. Keep the ones you love on a shelf
 | `a` | Put the album on your shelf, or take it off |
 | `d` | Remove from the queue; in Curated, Not for me |
 | `r` | Pick for me |
-| `l` | Like what plays |
+| ⌘L or Ctrl+L | Like what plays |
 | `n` | Open what plays |
 | `f` | A genre to your favourites, or off them |
 | `o` | Where the sound plays |

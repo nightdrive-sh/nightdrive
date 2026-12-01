@@ -51,7 +51,6 @@ ListView {
         else if (k === Qt.Key_P) act.play(row)
         else if (k === Qt.Key_E) act.enqueue(row)
         else if (k === Qt.Key_A) act.shelve(row)
-        else if (k === Qt.Key_L) player.toggleLike()
         else if (k === Qt.Key_D || k === Qt.Key_Delete) act.remove(row)
         else if (k === Qt.Key_F) act.favorite(nav.view.kind === "station" ? act.genreRow(nav.view.genre) : row)
         else if (k === Qt.Key_O) win.outputs.visible = !win.outputs.visible
