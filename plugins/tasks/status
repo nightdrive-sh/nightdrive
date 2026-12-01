@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tasks' top bar module (module.jsonc): always the checklist, a place to click for a new task (TasksMenu.qml, #4057).
+# Tasks' top bar module (module.jsonc): always the checklist, a place to click for today's tasks and Add task (TasksMenu.qml, #4057).
 # No count: Today's often holds the overdue too, and the sessions bar already shows what runs and asks.
 . ~/.config/topbar/scripts/emit
 emit list-checks ""

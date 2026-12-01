@@ -1,3 +1,3 @@
-// Tasks' top bar module, always shown: the checklist (./status). A click opens TasksMenu.qml: a new task from wherever
-// you are, today's tasks and Open Tasks (#4057); Hyper ⇧T opens the same menu by keyboard (bindings.lua).
-{ "interval": 3600, "before": ["inbox", "claude"], "size": 17, "label": "Tasks – New task", "glyph": "list-checks" }
+// Tasks' top bar module, always shown: the checklist (./status). A click opens TasksMenu.qml: today's tasks, Add task
+// (the launcher's Tasks, TasksLevels.qml, as Hyper ⇧T) and Open Tasks (#4057).
+{ "interval": 3600, "before": ["inbox", "claude"], "size": 17, "label": "Tasks – Today and Add task", "glyph": "list-checks" }
