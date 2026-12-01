@@ -524,6 +524,7 @@ ShellRoot {
                 onOpenNumber: n => win.openNumber(n)
                 onOpenTask: t => win.open(t)
                 onAddInside: taskEdits.add(win.openTask.id, "", "")
+                onMoveInside: (t, where) => taskEdits.moveInside(t, where)
                 onSend: text => talk.send(text)
                 onEdit: (old, text) => talk.edit(old, text)
                 onRetry: line => talk.retry(line)

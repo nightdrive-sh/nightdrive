@@ -6,7 +6,7 @@ import "kit/Markdown.js" as Markdown
 import "Status.js" as Status
 
 // The left side of a task's page: its note as Markdown (the kit's Markdown.js), whose checkboxes tick with a click and
-// whose #numbers open that task, then the tasks inside it, each a row to open, and a line to add one, then its
+// whose #numbers open that task, then the tasks inside it (InnerList), each a row to open and drag, and a line to add one, then its
 // attachments (Attachments, #3894). A long note shows its first lines only, fading out, so the tasks inside stay on the
 // screen (#4086): Show more (a click on the fade, or Space) opens it whole, Show less closes it; each task's choice is
 // kept for the session. A right click on a web or email link opens the kit's link menu (Open Link, Copy URL, #4101).
@@ -22,6 +22,7 @@ Flickable {
     signal openNumber(int n)
     signal openTask(var task)
     signal addInside()
+    signal moveInside(var task, var where)
     signal editNote()
 
     // Lines a long note shows before Show more: about half a 1400×900 window, so what is under it stays in sight
@@ -157,70 +158,15 @@ Flickable {
             }
         }
 
-        Column {
+        // The tasks inside it, a drag ordering them (#4095)
+        InnerList {
             width: parent.width
-            spacing: 4
-            Row {
-                spacing: 10
-                bottomPadding: 6
-                Text {
-                    text: "Tasks inside"
-                    font.family: view.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
-                    color: view.c.title
-                }
-                Text {
-                    visible: view.inner.length > 0
-                    text: view.inner.filter(t => t.done).length + "/" + view.inner.length
-                    font.family: view.c.font; font.pixelSize: Theme.size.body
-                    color: view.c.dim
-                }
-            }
-            Repeater {
-                model: view.inner
-                delegate: Rectangle {
-                    required property var modelData
-                    readonly property var st: view.states[modelData.id] || { kind: "", last: "" }
-                    width: col.width
-                    height: 48
-                    radius: 8
-                    color: hover.hovered ? view.c.hover : "transparent"
-                    StatusMark {
-                        id: mark
-                        c: view.c
-                        x: 10; anchors.verticalCenter: parent.verticalCenter
-                        kind: parent.st.kind
-                        done: parent.modelData.done
-                    }
-                    NumberChip {
-                        id: chip
-                        c: view.c
-                        anchors.left: mark.right; anchors.leftMargin: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        number: parent.modelData.number || 0
-                    }
-                    Text {
-                        anchors.left: chip.visible ? chip.right : mark.right; anchors.leftMargin: 10
-                        anchors.right: parent.right; anchors.rightMargin: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: parent.modelData.title
-                        elide: Text.ElideRight
-                        font.family: view.c.font; font.pixelSize: Theme.size.text
-                        font.strikeout: parent.modelData.done
-                        color: parent.modelData.done ? view.c.dim : view.c.text
-                    }
-                    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: view.openTask(parent.modelData) }
-                }
-            }
-            Text {
-                topPadding: 6
-                leftPadding: 12
-                text: "+  Add a task inside (⇧N)"
-                font.family: view.c.font; font.pixelSize: Theme.size.body
-                color: addHover.hovered ? view.c.accent : view.c.dim
-                HoverHandler { id: addHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: view.addInside() }
-            }
+            c: view.c
+            inner: view.inner
+            states: view.states
+            onOpenTask: t => view.openTask(t)
+            onAddInside: view.addInside()
+            onMove: (t, where) => view.moveInside(t, where)
         }
 
         Attachments {

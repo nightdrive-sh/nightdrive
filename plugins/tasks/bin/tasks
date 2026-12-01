@@ -68,6 +68,7 @@ Usage: tasks [command]
   undone ID      back among the open ones (a task done)
   snooze ID      move a task on: an hour, or a day without a time (--until WHEN for another time)
   move ID        another place in its list (--to up|down|top|bottom, or --before ID, --after ID)
+                 (--inside, or before or after a task inside the same task: among the tasks inside it)
   trash ID       move a task to the trash
   restore UNDO   undo a change: UNDO is the id a change's --json gives
   show ID        a task whole: its note and the tasks inside it (ID: also its number, 42 or #42)

@@ -220,6 +220,7 @@ FloatingWindow {
             onOpenNumber: n => tw.openNumber(n)
             onOpenTask: t => tw.open(t)
             onAddInside: taskEdits.add(tw.openTask.id, "", "")
+            onMoveInside: (t, where) => taskEdits.moveInside(t, where)
             onSend: text => talk.send(text)
             onRetry: line => talk.retry(line)
             onDiscard: line => talk.outbox.discard(tw.openId, line)

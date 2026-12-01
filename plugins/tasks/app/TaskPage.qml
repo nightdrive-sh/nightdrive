@@ -42,6 +42,7 @@ Item {
     signal openNumber(int n)
     signal openTask(var task)
     signal addInside()
+    signal moveInside(var task, var where)   // a task inside dragged to another place (InnerList)
     signal send(string text)
     signal edit(string old, string text)   // a queued message changed in its place (Thread, #4052)
     signal retry(var line)         // a line of yours that didn't go: again, or put away (Thread, #3926)
@@ -406,6 +407,7 @@ Item {
         onOpenNumber: n => page.openNumber(n)
         onOpenTask: t => page.openTask(t)
         onAddInside: page.addInside()
+        onMoveInside: (t, where) => page.moveInside(t, where)
         onEditNote: page.editNote()
     }
     NoteEdit {

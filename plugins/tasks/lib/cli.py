@@ -16,6 +16,7 @@
     cli.py trash [--json] ID        cli.py restore [--json] UNDO
     cli.py seen [--json] [--last TEXT] ID      its reply read: out of Needs you until the next turn (seen.py)
     cli.py move [--json] (--to up|down|top|bottom | --before ID | --after ID) ID  among those due when it is (order.py)
+    cli.py move [--json] --inside --to up|down|top|bottom ID     among the tasks inside the same task (inside.py)
     cli.py list-new [--json] NAME   cli.py list-rename [--json] LIST NAME
     cli.py list-remove [--json] [--with-tasks] LIST       (lists.py)
     cli.py list-look [--json] [--icon NAME] [--color NAME] [--pinned yes|no] [--palette] [LIST]   (look.py)
@@ -28,7 +29,7 @@
     cli.py paste | unpaste          a picture pasted or dropped into a message field (paste.py)
 
 A task is named by its UID (or the start of one) or by its number (#42 or 42, numbering.py). add and edit take
---parent ID: the task it goes in (work.py); edit --note-file FILE (- for stdin) takes a long note, a plan.
+--parent ID: the task it goes in (work.py), after those already in it (inside.py); edit --note-file FILE (- for stdin) takes a long note, a plan.
 --waiting WHY says why a task waits for the user ("" when it no longer does; set from another task's session, the
 row's waiting_by names that task, whose thread has the question), --note-append adds to the end of the note,
 list --since keeps the tasks done since then and --note-chars cuts the notes (track.py: what sessions track, #3878).
@@ -47,6 +48,7 @@ import archive
 import ask
 import attach
 import ics
+import inside
 import kind
 import landing
 import lists
@@ -211,6 +213,7 @@ def cmd_add(a):
     if a.parent:
         up_list, _, up = store.find(a.parent)
         work.set_parent(task, up.get("UID"))
+        inside.put_last(task, up.get("UID"))
         a.list = a.list or up_list["id"]    # inside a task: in its list, unless one is named
     numbering.give(task)
     track.set_waiting(task, a.waiting)      # after its number: a session's own task keeps no waiting-by
@@ -280,6 +283,8 @@ def cmd_edit(a):
         up = store.find(a.parent)[2] if a.parent else None
         if up is not None and up.get("UID") == task.get("UID"):
             raise ValueError("A task can't go inside itself.")
+        if up is not None and work.parent(task) != up.get("UID"):
+            inside.put_last(task, up.get("UID"))     # after the tasks already in it, not by when it was made
         work.set_parent(task, up.get("UID") if up is not None else "")
     if a.title is not None:
         if not a.title.strip():
@@ -381,17 +386,22 @@ def cmd_trash(a):
 def cmd_move(a):
     """Another place in its list's order, among the tasks due at the same time as it (order.group): only the moved
     task's file is written, unless there is no room (order.py). Before or after a task of another list with the same
-    due (Today shows them together), it goes among every list's"""
+    due (Today shows them together), it goes among every list's. Next to a task inside the same task as it, or with
+    --inside, it goes among those alone, whatever their dues (inside.py)"""
     lst, path, task = store.find(a.id)
     if is_done(task):
         raise ValueError(f"{task.get('SUMMARY')!r} is done: only open tasks have a place in the list.")
     near = store.find(a.before or a.after) if (a.before or a.after) else None
-    if near and order.due(near[2]) != order.due(task):
-        raise ValueError(f"{task.get('SUMMARY')!r} moves only among the tasks due when it is: "
-                         "a move never changes the due (tasks edit --due does).")
-    scope = None if near and order.due(task) and near[0]["id"] != lst["id"] else lst
-    loaded = store.load(scope)
-    rows = order.ordered(order.group([t for _, _, t in loaded if not is_done(t)], task))
+    among = inside.group(task, near and near[2], a.inside)
+    if among:
+        loaded, rows = among
+    else:
+        if near and order.due(near[2]) != order.due(task):
+            raise ValueError(f"{task.get('SUMMARY')!r} moves only among the tasks due when it is: "
+                             "a move never changes the due (tasks edit --due does).")
+        scope = None if near and order.due(task) and near[0]["id"] != lst["id"] else lst
+        loaded = store.load(scope)
+        rows = order.ordered(order.group([t for _, _, t in loaded if not is_done(t)], task))
     uid = task.get("UID")
     at = order.target(rows, uid, **{a.to: True} if a.to else {},
                       before=a.before and near[2].get("UID"), after=a.after and near[2].get("UID"))
@@ -475,6 +485,7 @@ def parser():
     where.add_argument("--to", choices=("up", "down", "top", "bottom"))
     where.add_argument("--before")
     where.add_argument("--after")
+    c.add_argument("--inside", action="store_true", help="among the tasks inside the same task, whatever their dues")
     c.add_argument("id")
     lists.add_commands(command)
     look.add_commands(command)

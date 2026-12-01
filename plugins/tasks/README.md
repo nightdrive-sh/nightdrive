@@ -147,6 +147,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `/` or ⌘F | Search every project and Done: words in a title or note, or `#42` (also `tasks search WORDS`) |
 | `⇧N` in the list | New project (also the + by Projects) |
 | ⌥↑ ⌥↓ | Move a task in its project or in Today (or drag it): tasks with a due go by date, and among those due the same day (or at the same time) and those without a due the order is yours; a move never changes a due |
+| Drag on a task's page | The tasks inside it have an order of their own, whatever their dues: drag one up or down (⌘Z takes it back). One made or moved inside goes last |
 | Drag to a project | A task dropped on another project in the sidebar moves there (⌘Z takes it back) |
 | Drag out | A task dragged out of the window, into a terminal with Claude Code, goes as a line: `Task #42: "…" (Nightdrive; read it with tasks_get)` |
 | ⌘Z | Undo the last changes, one by one |
@@ -167,7 +168,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 ## In a terminal
 
 `tasks help` lists the commands: `tasks add "Buy milk" --due today --list Shopping`, `tasks list --view upcoming`, `tasks list --query milk`, `tasks
-edit ID --due fri --list Home` (`--no-due` takes the date away), `tasks done ID` (from a Claude session it only marks it ready, `[r]`, `ready` in `--json`; `tasks undone ID` opens it again or takes ready back), `tasks move ID --to up` (`down`, `top`, `bottom`, or `--before ID`, `--after ID`), `tasks snooze ID --until "tomorrow 9:00"`, `tasks trash ID`, `tasks list-new
+edit ID --due fri --list Home` (`--no-due` takes the date away), `tasks done ID` (from a Claude session it only marks it ready, `[r]`, `ready` in `--json`; `tasks undone ID` opens it again or takes ready back), `tasks move ID --to up` (`down`, `top`, `bottom`, or `--before ID`, `--after ID`; before or after a task inside the same task, or with `--inside`, among the tasks inside it), `tasks snooze ID --until "tomorrow 9:00"`, `tasks trash ID`, `tasks list-new
 Shopping`, `tasks list-rename Shopping Groceries`, `tasks list-look Groceries --icon shopping-cart --color lime` (`--palette` lists the choices), `tasks list-pin Groceries` (`--off`; `--to up`, `--before LIST`: its place among the pinned), `tasks list-archive Groceries` (`--off`), `tasks list-remove Groceries` (`--with-tasks` for one that has tasks). A due is `[DAY] [TIME]`: the day `today`, `tomorrow`,
 `mon` … `sun` (the next one), `2026-11-05`, `+3d` or a date the way Settings › Region writes it (`5.11.`, `11/5/2027`), the time `9:30`, `930`, `14` or `3pm` (alone: the next such time);
 or `+30m`, `+2h`. `tasks when "fri 930"` shows how one reads. `--json` gives what Claude reads.

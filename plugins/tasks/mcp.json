@@ -50,7 +50,7 @@
           "list": {"type": "string", "title": "List", "description": "The list's name (default Tasks)"},
           "note": {"type": "string", "title": "Note", "description": "More about it, as plain text"},
           "priority": {"type": "string", "enum": ["high", "normal", "low"], "title": "Priority"},
-          "parent": {"type": "string", "title": "Inside", "description": "A task this one goes inside (its id or its number, e.g. 3183): a step of a bigger task. It goes in that task's list"},
+          "parent": {"type": "string", "title": "Inside", "description": "A task this one goes inside (its id or its number, e.g. 3183): a step of a bigger task. It goes in that task's list, after the tasks already inside it (tasks_move orders them)"},
           "waiting": {"type": "string", "title": "Waits for", "description": "Why it waits for the user (a decision, a yes, a test), at most 255 characters: it shows in their Needs you"},
           "kind": {"type": "string", "enum": ["bug", "feature", "idea"], "title": "Type", "description": "bug: something broken; feature: something new or changed; idea: a thought for later, not yet work"}
         },
@@ -147,7 +147,7 @@
           "note": {"type": "string", "title": "Note", "description": "The whole new note, as plain text (Markdown: Tasks shows it as such)"},
           "note_append": {"type": "string", "title": "Add to the note", "description": "Text added at the end of the note, after a blank line (a checkbox line right after another stays in its list)"},
           "waiting": {"type": "string", "title": "Waits for", "description": "Why it waits for the user, at most 255 characters; \"\" when it no longer does"},
-          "parent": {"type": "string", "title": "Inside", "description": "Move it inside this task (an id or a number)"},
+          "parent": {"type": "string", "title": "Inside", "description": "Move it inside this task (an id or a number), after the tasks already inside it"},
           "list": {"type": "string", "title": "List", "description": "The list's name to move it to"},
           "priority": {"type": "string", "enum": ["high", "normal", "low"], "title": "Priority"},
           "kind": {"type": "string", "enum": ["bug", "feature", "idea", "none"], "title": "Type", "description": "bug, feature or idea; none takes the type away"}
@@ -168,19 +168,20 @@
     {
       "name": "tasks_move",
       "title": "Move a task in its list",
-      "description": "Changes a task's place in its list's own order (the order the user sees in the list, and tasks_list with list gives): to up or down one place, top or bottom, or just before or after another open task (its id). A task with a due moves only among those due at the same time (the same day without a time, or the same day and time), of any list, as Today shows them; one without a due among its list's without one. A move never changes a due. Only open tasks have a place.",
+      "description": "Changes a task's place in its list's own order (the order the user sees in the list, and tasks_list with list gives): to up or down one place, top or bottom, or just before or after another open task (its id). A task with a due moves only among those due at the same time (the same day without a time, or the same day and time), of any list, as Today shows them; one without a due among its list's without one. A move never changes a due. Only open tasks have a place. The tasks inside a task (a plan's steps) show on its page in an order of their own, whatever their dues: before or after another task inside the same task, or with inside and to, a task moves among those alone. A task made or moved inside one goes after those already there, so make a plan's steps in the order they are done, and order them here when that changes.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "id": {"type": "string", "title": "Task", "description": "The task's id from tasks_list"},
           "to": {"type": "string", "enum": ["up", "down", "top", "bottom"], "title": "Where"},
           "before": {"type": "string", "title": "Before", "description": "The id of the task it goes just before"},
-          "after": {"type": "string", "title": "After", "description": "The id of the task it goes just after"}
+          "after": {"type": "string", "title": "After", "description": "The id of the task it goes just after"},
+          "inside": {"type": "boolean", "title": "Inside its task", "description": "true: to moves it among the tasks inside the same task as it, not in its list"}
         },
         "required": ["id"],
         "additionalProperties": false
       },
-      "command": ["tasks", "move", "--json", ["--to", "{to}"], ["--before", "{before}"], ["--after", "{after}"], "--", "{id}"],
+      "command": ["tasks", "move", "--json", ["--to", "{to}"], ["--before", "{before}"], ["--after", "{after}"], ["--inside", "{inside}"], "--", "{id}"],
       "mask": ["title", "note"],
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Moved the task {title} in its list",

@@ -63,6 +63,13 @@ QtObject {
         cli.run(["edit", "--json", "--list", list.id, t.id], (d, err) => done(d, err, () => num(t) + " to " + list.name))
     }
 
+    // A task inside another dragged to another place on its page (InnerList, #4095): where is --before or --after a
+    // task inside the same one. The page shows the move already, so no toast, as Reorder's; ⌘Z takes it back
+    function moveInside(t, where) {
+        if (!t) return
+        cli.run(["move", "--json"].concat(where).concat(["--", t.id]), (d, err) => { if (!done(d, err, () => "")) app.load() })
+    }
+
     function trash(t) {
         if (!t) return
         cli.run(["trash", "--json", t.id], (d, err) => {
