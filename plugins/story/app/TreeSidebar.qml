@@ -1,0 +1,100 @@
+import QtQuick
+import QtQuick.Layouts
+import qs
+import qs.kit
+
+// The story's files on the window's left: which story is open (a click switches, or makes a new one), then its tree,
+// a file under another indented below it (a dialogue under its scene), in the order the story keeps (.story.json). A
+// click opens a file to write in; a right click has what can be done to it (the same as the keys, shell.qml).
+//
+// From the keyboard (Esc in the text, shell.qml): ↑ ↓ open as they move, ⏎ back to the text; the rest are
+// TreeKeys' (shell.qml hands them on).
+AppSidebar {
+    id: root
+    required property QtObject store
+    property bool active: false              // the keyboard is here: the picked row has the kit's frame
+    signal opened(string id)                 // a click on a file: write in it
+    signal storyMenu(Item anchor)            // the story's name clicked: the stories to switch to
+    signal rowMenu(Item anchor, var row)     // a right click on a row
+    signal newFile()
+    title: "Story"
+    titleSize: 19
+    titleY: c.top - (c.compact ? 0 : 2) - 2
+    FontMetrics { id: name17; font.family: root.c.mono; font.pixelSize: 17; font.weight: Font.Bold }
+    contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
+    titleItems: AppIconButton {
+        c: root.c; glyph: "file-plus"; tip: "New file"; keys: "n"; tipAlign: "right"
+        visible: root.store.project !== ""
+        onClicked: root.newFile()
+    }
+
+    // The story open, and the way to another
+    AppNavRow {
+        id: storyRow
+        c: root.c
+        glyph: "book-open-text"
+        label: root.store.project || "No story yet"
+        onClicked: root.storyMenu(storyRow)
+        Text {
+            anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
+            text: Icons.g("chevron-down"); font.family: Icons.familyLight; font.pixelSize: 14
+            color: root.c.dim
+        }
+    }
+    AppNavSection { c: root.c; text: "Files"; visible: root.store.project !== "" }
+
+    ListView {
+        id: list
+        TouchScroll { view: list }
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        clip: true
+        spacing: 2
+        boundsBehavior: Flickable.StopAtBounds
+        model: root.store.rows
+        currentIndex: root.store.index
+        onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+        readonly property int step: 16        // a level's indent
+
+        // In an Item: the list puts each delegate at its left, so the row's indent is its place inside
+        delegate: Item {
+            id: slot
+            required property var modelData
+            required property int index
+            width: list.width
+            height: row.height
+            AppNavRow {
+                id: row
+                readonly property bool folder: slot.modelData.kind === "folder"
+                x: inset + slot.modelData.depth * list.step
+                width: slot.width - x - inset
+                c: root.c
+                glyph: folder ? (slot.modelData.id === "Characters" ? "users" : "folder")
+                     : slot.modelData.id === "Overview.md" ? "book-open" : "file-text"
+                label: slot.modelData.title
+                count: folder && slot.modelData.children ? String(slot.modelData.children) : ""
+                selected: slot.index === root.store.index
+                active: root.active
+                onClicked: {
+                    root.store.pick(slot.modelData.id)
+                    if (!folder) root.opened(slot.modelData.id)
+                }
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: { root.store.pick(slot.modelData.id); root.rowMenu(row, slot.modelData) }
+                }
+            }
+        }
+    }
+
+    AppEmpty {
+        visible: root.store.loaded && !root.store.project
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        c: root.c
+        room: root.width - 32
+        size: 13
+        title: "No stories yet."
+        text: "Click above to start one: it gets a folder in ~/Documents/Stories."
+    }
+}

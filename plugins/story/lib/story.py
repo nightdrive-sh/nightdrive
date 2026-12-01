@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""story's commands on the stories (bin/story runs them): the projects (projects.py), a project's tree (tree.py), and
+reading and writing its files, as the window's editor saves them (MarkdownSaver: write --md5 --expect).
+
+    story.py projects [--json]
+    story.py new NAME [--json]
+    story.py [-p PROJECT] tree [--json]
+    story.py [-p PROJECT] create TITLE [--under ID | --after ID] [--json]
+    story.py [-p PROJECT] rename ID TITLE [--json]
+    story.py [-p PROJECT] move ID (--up | --down | --in | --out | --under ID [--index N]) [--json]
+    story.py [-p PROJECT] trash ID [--json]
+    story.py [-p PROJECT] restore ID NAME… [--under ID] [--index N] [--json]     trash's undo
+    story.py [-p PROJECT] read ID [--json]
+    story.py [-p PROJECT] write ID [--md5 MD5] [--expect MD5] [--json]     the text on stdin
+    story.py [-p PROJECT] pick [ID] [--json]
+
+PROJECT is the window's last one by default. ID is a file's or folder's path in the project, as tree gives it."""
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import projects  # noqa: E402
+from projects import Conflict, StoryError  # noqa: E402
+from tree import Tree, title_of  # noqa: E402
+
+TEXT_MAX = 2_000_000      # characters: a story's file, not a book's worth at once
+
+
+def digest(text):
+    """The MD5 of a text as the window has it (Qt.md5 of the string: its UTF-8)."""
+    return hashlib.md5(text.encode("utf-8")).hexdigest()
+
+
+def project(args):
+    name = args.project or projects.current()
+    if not name:
+        raise StoryError("No stories yet: story new NAME makes one.")
+    return name, projects.project_path(name)
+
+
+def file_path(root, nid):
+    """A file's path in the project, never outside it (no "..", no link out)."""
+    p = (root / nid).resolve()
+    if not nid or not p.is_relative_to(root.resolve()) or not p.is_file():
+        raise StoryError(f"No file {nid!r} in this story.")
+    return p
+
+
+def brief(name, root, nid, text=None):
+    p = root / nid
+    out = {"project": name, "id": nid, "title": title_of(nid), "path": str(p)}
+    if text is not None:
+        out["md5"] = digest(text)
+    return out
+
+
+def write(root, nid, text, expect=None, md5=None):
+    """The file's whole text replaced, from the window's editor: only the text that arrived whole (md5), only over the
+    text the editor started from (expect: else Conflict, exit 3), through a hidden file beside it and one rename."""
+    if md5 is not None and digest(text) != md5:
+        raise StoryError(f"{nid} wasn't saved: the text didn't arrive whole, so the file was left as it was.")
+    target = file_path(root, nid)
+    if expect is not None and digest(target.read_bytes().decode("utf-8", "replace")) != expect:
+        raise Conflict(f"{nid} was saved elsewhere since you began writing: your text wasn't written over it.")
+    fd, tmp = tempfile.mkstemp(prefix=".", suffix=".tmp", dir=target.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        os.chmod(tmp, target.stat().st_mode & 0o7777)
+        os.replace(tmp, target)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
+def stdin_text():
+    if sys.stdin.isatty():
+        return ""
+    text = sys.stdin.buffer.read(4 * TEXT_MAX + 1).decode("utf-8", "replace")
+    if len(text) > TEXT_MAX:
+        raise StoryError(f"The text is longer than {TEXT_MAX} characters: nothing was written.")
+    return text
+
+
+def print_tree(rows):
+    for r in rows:
+        print("  " * r["depth"] + (r["title"] + "/" if r["kind"] == "folder" else r["title"]))
+
+
+def parser():
+    p = argparse.ArgumentParser(prog="story", add_help=False)
+    p.add_argument("-p", "--project")
+    sub = p.add_subparsers(dest="command", required=True)
+    for name in ("projects", "tree"):
+        sub.add_parser(name).add_argument("--json", action="store_true")
+    s = sub.add_parser("new"); s.add_argument("name"); s.add_argument("--json", action="store_true")
+    s = sub.add_parser("create"); s.add_argument("title"); s.add_argument("--json", action="store_true")
+    g = s.add_mutually_exclusive_group(); g.add_argument("--under"); g.add_argument("--after")
+    s = sub.add_parser("rename"); s.add_argument("id"); s.add_argument("title"); s.add_argument("--json", action="store_true")
+    s = sub.add_parser("move"); s.add_argument("id"); s.add_argument("--json", action="store_true")
+    g = s.add_mutually_exclusive_group(required=True)
+    for how in ("up", "down", "in", "out"):
+        g.add_argument("--" + how, dest="how", action="store_const", const=how)
+    g.add_argument("--under")
+    s.add_argument("--index", type=int)
+    s = sub.add_parser("restore"); s.add_argument("id"); s.add_argument("names", nargs="+")
+    s.add_argument("--under", default=""); s.add_argument("--index", type=int); s.add_argument("--json", action="store_true")
+    for name in ("trash", "read"):
+        s = sub.add_parser(name); s.add_argument("id"); s.add_argument("--json", action="store_true")
+    s = sub.add_parser("write"); s.add_argument("id"); s.add_argument("--json", action="store_true")
+    s.add_argument("--md5"); s.add_argument("--expect")
+    s = sub.add_parser("pick"); s.add_argument("id", nargs="?"); s.add_argument("--json", action="store_true")
+    return p
+
+
+def run(args):
+    """The command's answer (JSON's), and its words for a terminal."""
+    if args.command == "projects":
+        rows = projects.list_projects()
+        return rows, "\n".join(("* " if r["current"] else "  ") + r["name"] for r in rows) or "No stories yet."
+    if args.command == "new":
+        made = projects.new_project(args.name)
+        return made, f"Made {projects.home(made['path'])}"
+    name, root = project(args)
+    if args.command == "pick":
+        return projects.pick(name, args.id), f"Story: {name}"
+    if args.command == "read":
+        text = file_path(root, args.id).read_text(encoding="utf-8", errors="replace")
+        return dict(brief(name, root, args.id, text), text=text), text
+    if args.command == "write":
+        text = stdin_text()
+        write(root, args.id, text, args.expect, args.md5)
+        return brief(name, root, args.id, text), f"Saved {args.id}"
+    tree = Tree(root)
+    if args.command == "tree":
+        rows = tree.rows()
+        return {"project": name, "path": str(root), "rows": rows}, rows
+    if args.command == "create":
+        nid = tree.create(args.title, args.under, args.after)
+        return brief(name, root, nid, (root / nid).read_text(encoding="utf-8")), f"Made {nid}"
+    if args.command == "rename":
+        nid = tree.rename(args.id, args.title)
+        return dict(brief(name, root, nid), old_id=args.id), f"Renamed to {nid}"
+    if args.command == "move":
+        nid = tree.move(args.id, args.how, args.under, args.index)
+        return dict(brief(name, root, nid), old_id=args.id), f"Moved {args.id}" + (f" to {nid}" if nid != args.id else "")
+    if args.command == "trash":
+        r = tree.trash(args.id)
+        return dict(r, project=name, id=args.id, title=title_of(args.id)), f"Moved {args.id} to the trash"
+    if args.command == "restore":
+        nid = tree.restore(args.id, args.names, args.under, args.index)
+        return brief(name, root, nid), f"Put {nid} back"
+    raise StoryError(f"Unknown command {args.command}")
+
+
+def main(argv):
+    try:
+        args = parser().parse_args(argv)
+    except SystemExit:
+        return 2
+    try:
+        result, words = run(args)
+    except Conflict as e:
+        print(e, file=sys.stderr)
+        return 3
+    except (StoryError, OSError) as e:
+        print(e, file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False))
+    elif isinstance(words, list):
+        print_tree(words)
+    elif words:
+        print(words)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
