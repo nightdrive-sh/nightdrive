@@ -18,7 +18,7 @@ ShellRoot {
         color: c.bg
         onClosed: Qt.quit()
 
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         readonly property QtObject look: c
         readonly property alias scanner: scanner
 

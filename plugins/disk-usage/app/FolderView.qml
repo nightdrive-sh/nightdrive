@@ -25,7 +25,8 @@ Item {
             Layout.fillWidth: true
             // Contacts' header (#3977): 36 high, level with the sidebar's logo, at the page's sides
             // The path's words at Tasks' indent (c.pad + 16 from the edge, #3977), the glyphs' right edge there too
-            Layout.leftMargin: root.c.pad + 8; Layout.rightMargin: root.c.pad + 6; Layout.topMargin: 21
+            Layout.leftMargin: root.c.pad + 8; Layout.rightMargin: root.c.pad + 6
+            Layout.topMargin: root.c.top - (root.c.compact ? 0 : 2) - 7     // level with the sidebar's logo (its titleY - 5)
             Layout.preferredHeight: 36
             spacing: 6
             AppIconButton {
