@@ -25,12 +25,23 @@ RC=$RUN/airplay.uxplayrc
 # connects, gets the password challenge and closes to ask, so a connection closed before "Client authentication
 # success" is one. Closed again once a device is in.
 # (qs ipc only finds a Quickshell with the same QT_QPA_PLATFORM as its own: Hyprland sets it, the service has none.)
+#
+# The same lines tell airplay.active on the signal bus (docs/signals.md; ../signals.json), for rules like "while my phone
+# mirrors, turn Do Not Disturb on": a device names itself in "connection request from NAME (MODEL) …", its stream begins
+# with "begin video stream" (the screen) or "start audio connection" (sound only), and it is over when UxPlay's open
+# connections are down to 0, or UxPlay has gone (a crash, a restart). Told only when it changes.
 pin() {
-  local line asked=0
+  local line asked=0 sender="" active=0
   export QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-wayland;xcb}
   while IFS= read -r line; do
     printf '%s\n' "$line"
     case $line in
+      "connection request from "*)
+        sender=${line#connection request from }; sender=${sender% with deviceID*}; sender=${sender% (*} ;;
+      "begin video stream"*|"start audio connection"*)
+        (( active )) || { active=1; active_signal true "$sender"; } ;;
+      "Open connections: 0")
+        (( active )) && { active=0; active_signal false ""; } ;;
       Accepted*client*) asked=1 ;;
       "Client authentication success"*)
         asked=0
@@ -40,6 +51,15 @@ pin() {
         asked=0 ;;
     esac
   done
+  (( active )) && active_signal false ""
+  return 0
+}
+
+active_signal() {
+  local cmd=${NIGHTDRIVE_SIGNALS:-$HOME/.config/hypr/scripts/signals}
+  [[ -x $cmd ]] && "$cmd" emit airplay.active --state --src airplay-receiver -q on:="$1" sender="$2" \
+    >/dev/null 2>&1 < /dev/null
+  return 0
 }
 
 # The PIN: 6 digits, made the first time in a session. A device remembers it, so it's typed once per session.
@@ -133,5 +153,6 @@ case ${1:-status} in
     elif ! systemctl --user -q is-active "$SERVICE" 2>/dev/null; then echo "off (not running: airplay-receiver enable starts it)"
     else echo on; fi ;;
   name)    name ;;
+  follow)  pin ;;   # run's reading of UxPlay's output, on stdin: the tests' (airplay_test.py)
   *)       sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

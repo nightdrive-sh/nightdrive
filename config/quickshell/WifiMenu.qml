@@ -247,7 +247,7 @@ done; true'
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6
             Text { text: Icons.g(cl.icon); color: Theme.accent; font { family: Icons.family; pixelSize: 13 } anchors.verticalCenter: parent.verticalCenter }
-            Text { text: cl.text; color: cl.value !== "" ? Theme.text : Theme.dim; font { family: Theme.font; pixelSize: 12 } }
+            Text { text: cl.text; color: cl.value !== "" ? Theme.text : Theme.dim; font { family: Theme.font; pixelSize: Theme.size.small } }
             Text {
                 text: Icons.g(cl.copied ? "check" : "copy")
                 opacity: cl.copied || (area.containsMouse && cl.value !== "") ? 1 : 0
@@ -324,12 +324,12 @@ done; true'
         Row {
             spacing: 6
             Text { text: Icons.g("arrow-down"); color: Theme.accent; font { family: Icons.family; pixelSize: 13 } anchors.verticalCenter: parent.verticalCenter }
-            Text { text: m.fmtRate(m.rxShown); color: Theme.text; font { family: Theme.font; pixelSize: 12 } }
+            Text { text: m.fmtRate(m.rxShown); color: Theme.text; font { family: Theme.font; pixelSize: Theme.size.small } }
         }
         Row {
             spacing: 6
             Text { text: Icons.g("arrow-up"); color: Theme.accent; font { family: Icons.family; pixelSize: 13 } anchors.verticalCenter: parent.verticalCenter }
-            Text { text: m.fmtRate(m.txShown); color: Theme.text; font { family: Theme.font; pixelSize: 12 } }
+            Text { text: m.fmtRate(m.txShown); color: Theme.text; font { family: Theme.font; pixelSize: Theme.size.small } }
         }
     }
     CopyLine {
@@ -348,7 +348,7 @@ done; true'
         leftPadding: 33
         spacing: 6
         Text { text: Icons.g("radio-tower"); color: Theme.accent; font { family: Icons.family; pixelSize: 13 } anchors.verticalCenter: parent.verticalCenter }
-        Text { text: m.linkLine; color: Theme.dim; font { family: Theme.font; pixelSize: 12 } }
+        Text { text: m.linkLine; color: Theme.dim; font { family: Theme.font; pixelSize: Theme.size.small } }
     }
     Item { visible: m.wifiOn && m.activeNet !== null; width: 1; height: 6 }   // extra space between the statistics and Disconnect
     MenuButton {
@@ -427,7 +427,7 @@ done; true'
                         echoMode: TextInput.Password
                         color: Theme.text
                         selectionColor: Theme.sel
-                        font { family: Theme.font; pixelSize: 13 }
+                        font { family: Theme.font; pixelSize: Theme.size.body }
                         focus: parent.visible
                         onVisibleChanged: if (visible) forceActiveFocus()
                         Component.onCompleted: if (parent.visible) { text = m.pwText; forceActiveFocus() }
@@ -445,7 +445,7 @@ done; true'
                         anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
                         text: "Connect"
                         color: pw.text === "" ? Theme.dim : Theme.accent
-                        font { family: Theme.font; pixelSize: 12 }
+                        font { family: Theme.font; pixelSize: Theme.size.small }
                         MouseArea { cursorShape: Qt.PointingHandCursor; anchors.fill: parent; onClicked: if (pw.text !== "") m.connectTo(item.modelData, pw.text) }
                     }
                 }

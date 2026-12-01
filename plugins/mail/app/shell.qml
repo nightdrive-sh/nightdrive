@@ -29,7 +29,8 @@ ShellRoot {
         visible: Quickshell.env("NIGHTMAIL_COMPOSE_ONLY") !== "1"
 
         // The look, as Deck's: the apps' kit (kit/AppLook.qml)
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
+        AppOption { id: optionKeys }
 
         Notmuch { id: nm }
         // The sidebar's spinner while mail is fetched (FetchWatch.qml); what came in shows at once, not at the timer
@@ -60,6 +61,7 @@ ShellRoot {
         property string inviteCalendar: ""
         // For components in their own files, which don't see this file's ids.
         readonly property QtObject look: c
+        readonly property QtObject option: optionKeys      // ⌥ + a character with a Mac layout (Search.optionKey)
         readonly property QtObject mailer: nm
         // The thread list and its search (ThreadList.qml), which most of what is below moves and reads
         readonly property ListView list: threadList.list
@@ -82,8 +84,8 @@ ShellRoot {
 
         MailIpc { win: win; writer: writer; fetchWatch: fetchWatch }
 
-        // @NAME in a query is the account's folder NAME (folderQuery)
-        readonly property var folders: [
+        // @NAME in a query is the account's folder NAME, @{NAME} one whose name has more than letters (folderQuery)
+        readonly property var mailFolders: [
             { name: "Inbox", dir: "INBOX", glyph: "inbox", query: "@INBOX and tag:inbox" },
             { name: "Sent", dir: "Sent", glyph: "send", query: "@Sent" },
             // Drafts are read: the sidebar counts them all, as Apple Mail does, where the others count the unread (all)
@@ -94,9 +96,34 @@ ShellRoot {
             { name: "Spam", dir: "Spam", glyph: "ban", query: "@Spam" },
             { name: "Trash", dir: "Trash", glyph: "trash-2", query: "@Trash" }
         ]
+        // Then the account's own folders, which sort by sender (Sorting.qml, #3733). Gmail's Archive (All Mail) holds
+        // their mail too, so Archive leaves it out.
+        readonly property var ownFolders: (sorter.byAccount[account.id] || []).map(n => ({ name: n, dir: n, glyph: "folder", query: "@{" + n + "}", own: true }))
+        readonly property var folders: mailFolders.map(f => f.dir !== "Archive" ? f : Object.assign({}, f, {
+            query: f.query.replace("and not @Spam)", "and not @Spam" + ownFolders.map(o => " and not " + o.query).join("") + ")") }))
+            .concat(ownFolders)
+        // A folder made or deleted moves the ones after it: the folder on show stays by its name (Inbox if it went)
+        property string folderDir: "INBOX"
+        onFolderChanged: folderDir = folders[folder] ? folders[folder].dir : "INBOX"
+        onFoldersChanged: {
+            const i = folders.findIndex(f => f.dir === folderDir)
+            if (i !== folder) folder = Math.max(0, i)
+        }
+        Sorting {
+            id: sorting
+            // The folder on show keeps showing under its new name (onFoldersChanged finds it by folderDir)
+            onRenamed: (acc, was, now) => { if (acc === win.account.id && win.folderDir === was) win.folderDir = now }
+        }
+        readonly property QtObject sorter: sorting
         readonly property int arrowStep: 80     // px an arrow key scrolls the message
         readonly property int headerHeight: 22  // the folders' title line and the list's search line
         readonly property int headerGap: 30     // from them to the first folder and the first message
+        // The apps' lines (#3977, as Notes'): the logo's top (Tasks' place), the search's and the reading bar's top
+        // level with it, and the first rows' top, the folders' and the messages'
+        FontMetrics { id: name17; font.family: c.mono; font.pixelSize: 17; font.weight: Font.Bold }
+        readonly property int logoTop: c.top - (c.compact ? 0 : 2) - 2
+        readonly property int barTop: c.top - (c.compact ? 0 : 2) - 7
+        readonly property real rowsTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
         readonly property int undoDepth: 20     // steps ⌘Z can take back
         property int folder: 0
         // Narrow windows: the folders hide below foldersMin (⌘B shows them all the same), and below twoPanes the list
@@ -129,7 +156,7 @@ ShellRoot {
         // matches each term against any of a message's files, so "path:account/** and folder:INBOX" would also take a
         // message mailed between two of your accounts, from the other one's inbox.
         function folderQuery(i, a) {
-            return "(" + folders[i].query.replace(/@(\w+)/g, (m, d) => folderTerm(d, a)) + ")"
+            return "(" + folders[i].query.replace(/@\{([^}]*)\}|@(\w+)/g, (m, braced, d) => folderTerm(braced || d, a)) + ")"
         }
         function folderTerm(dir, a) {
             const m = (a || account).maildir
@@ -165,10 +192,13 @@ ShellRoot {
         }
 
         // keep: the open thread stays open; at: where to open one when it has gone (the one after a moved thread)
+        // After each reload's list: the message windows look whether their thread has grown (MessageWindow.qml)
+        signal reloaded()
         function reload(keep, at) {
             const was = keep && current >= 0 ? threads[current] : undefined
             const id = was ? was.thread : ""
             finder.threads(list => {
+                win.reloaded()
                 setThreads(list, keep || at !== undefined)
                 let i = list.findIndex(t => t.thread === id)
                 if (i < 0) i = list.length > 0 ? Math.min(at || 0, list.length - 1) : -1
@@ -205,6 +235,7 @@ ShellRoot {
             if (then && onePane) readerOpen = true
             current = i
             picked = []; anchorId = ""; marking = false
+            seen.forget()
             if (listOnly) return
             htmlMode = settings.view
             if (i < 0) { messages = []; return }
@@ -235,8 +266,15 @@ ShellRoot {
         function refresh(i) {
             if (listOnly || i < 0) return
             const id = threads[i].thread
-            nm.show(id, m => { if (m.length && threads[current] && threads[current].thread === id) messages = m })
+            nm.show(id, m => {
+                if (!m.length || !threads[current] || threads[current].thread !== id) return
+                const was = messages
+                messages = m
+                seen.arrived(was, m)
+            })
         }
+        // What a refresh brought is marked read once the thread can be seen in the active window (SeenOnShow.qml)
+        SeenOnShow { id: seen; nm: nm; shown: reader.visible && reader.Window.active; onMarked: win.reload(true) }
 
         // Writing (Writing.qml) and its window (ComposeWindow.qml). compose and mailtoFields stay callable here: the
         // keys, IPC and Thread.qml's links (app.compose) ask for them on the window.
@@ -249,7 +287,7 @@ ShellRoot {
         function openWindow(i) {
             const t = threads[i]
             if (!t) return
-            nm.show(t.thread, m => { if (m.length) messageWindow.createObject(shell, { msgs: m, win: win, ops: ops }) })
+            nm.show(t.thread, m => { if (m.length) messageWindow.createObject(shell, { msgs: m, threadId: t.thread, win: win, ops: ops }) })
         }
 
         // An attachment opens in the app the desktop picks for it, or is saved in the downloads folder.
@@ -339,6 +377,17 @@ ShellRoot {
 
         // Moving, deleting, read and unread, ⌘Z and dragging to a folder (Actions.qml)
         Actions { id: ops; win: win; sidebar: sidebar; outDrag: outDrag }
+        // Your own folders' menu (m) and a new folder's name (SortMenus.qml)
+        SortMenus { id: sortMenus; win: win; ops: ops; menu: sortMenu; prompt: folderPrompt }
+        readonly property QtObject menus: sortMenus
+        readonly property QtObject operations: ops      // for the parts that don't get ops (RulesSettings.qml)
+        // In one of your own folders: the rule that brought the open thread there, for its Stop (RuleLine.qml)
+        readonly property var openRule: {
+            const t = threads[current], f = t ? folders[homeOf(t)] : null
+            if (!f || !f.own || !messages.length) return null
+            const a = sortMenus.senderOf(messages), r = a ? sorter.ruleFor(account.id, a) : null
+            return r && r.folder === f.dir ? r : null
+        }
         // Deleting for good asks first (ConfirmPanel.qml): { title, detail, action, run }
         property var confirm: null
         onConfirmChanged: if (confirm) confirmPanel.forceActiveFocus(); else list.forceActiveFocus()
@@ -419,6 +468,7 @@ ShellRoot {
                 if (r.error) { needsAccount = true; reload(false); return }
                 needsAccount = false
                 accounts = r.accounts
+                sorter.load()
                 acct = Math.max(0, accounts.findIndex(a => a.id === settings.account))
                 reload(false)
             })
@@ -479,6 +529,8 @@ ShellRoot {
                     onTrashDraft: draftId => ops.trashDraft(draftId)
                     actions: ops.readerActions
                     onAct: id => ops.act(id)
+                    sortRule: win.openRule
+                    onStopSorting: ops.stopSorting(win.openRule)
                 }
                 PickedPane { win: win; ops: ops }
             }
@@ -495,19 +547,21 @@ ShellRoot {
         ConfirmPanel { id: confirmPanel; behind: content; win: win }
         SetupPanel { id: setupPanel; behind: content; win: win }
         AppToast { id: toast; c: win.look }
+        AppMenu { id: sortMenu; c: win.look; placeholder: "Folder"; menuWidth: 380; onPicked: item => item.run() }
+        AppPrompt { id: folderPrompt; behind: content; c: win.look; onClosed: win.list.forceActiveFocus() }
 
         property alias cheats: sheet.shown
 
         readonly property var keyHelp: [
-            { title: "Read", keys: [["↑ ↓  j k", "Previous, next"], ["⏎  o  l", "Open in a window"], ["Esc  ←", "Back to the list (narrow window)"], ["PgUp PgDn", "In the list alone: a page in it"], ["↑ ↓", "In the thread alone: scroll it"], ["Space ⇧Space  PgDn PgUp", "Page down, up"], ["h", "HTML or text"], ["⇧H", "HTML in the browser"],
+            { title: "Read", keys: [["↑ ↓  j k", "Previous, next"], ["⏎  o  l", "Open in a window"], ["Esc  ←", "Back to the list (narrow window)"], ["PgUp PgDn", "In the list alone: a page in it"], ["↑ ↓", "In the thread alone: scroll it"], ["Space ⇧Space  PgDn PgUp", "Page down, up"], ["t", "HTML or text"], ["⇧H", "HTML in the browser"],
                                     ["⌘F  /", "Search all folders but Spam, Trash"], ["⌥F  Tab", "Search only this folder, or all"], ["Esc", "Clear the search"]] },
-            { title: "Act", keys: [["a", "Archive"], ["d  ⌫  ⌘⌫", "Move to Trash (in Trash: delete)"], ["!", "Spam (in Spam: not spam)"], ["⌘Z", "Undo"], ["u", "Unread (again: read)"], ["⇧U", "Mark all read"], ["⌘R", "Fetch new mail"],
+            { title: "Act", keys: [["a", "Archive"], ["d  ⌫  ⌘⌫", "Move to Trash (in Trash: delete)"], ["!", "Spam (in Spam: not spam)"], ["m", "Move to your folder, or a new one: its sender's mail goes there too"], ["⌘Z", "Undo"], ["u", "Unread (again: read)"], ["⇧U", "Mark all read"], ["⌘R", "Fetch new mail"],
                                    ["v", "Select, and on to the next"], ["⇧↑ ⇧↓  ⇧-click", "Select several"], ["Ctrl-click", "Select or leave out"], ["⌘A", "Select all"]] },
-            { title: "Write", keys: [["⌘N  c  n", "New message"], ["r", "Reply to all"], ["⇧R", "Reply to the sender only"], ["f", "Forward"],
-                                     ["⏎", "Continue a draft (in Drafts)"], ["⌘⇧C", "Claude writes the reply"], ["⌘⇧C", "…from the selected text"],
+            { title: "Write", keys: [["⌘N  n", "New message"], ["r", "Reply to all"], ["⇧R", "Reply to the sender only"], ["f", "Forward"],
+                                     ["⏎", "Continue a draft (in Drafts)"], ["⌘⇧C", "Reply with Claude"], ["⌘⇧C", "…from the selected text"],
                                      ["⌘⇧A", "Attach files"], ["⌘V", "Paste: copied files are attached"],
                                      ["Ctrl ⏎", "Send"], ["⌘S", "Save in Drafts"], ["Esc", "Close (Esc Esc: throw away)"]] },
-            { title: "Folders", keys: [["Ctrl ↑ ↓", "Previous, next"], ["1 – 6", "Go to a folder"], ["↑ ↓", "In the folders: previous, next"], ["Tab ⇧Tab", "To the folders, and back"], ["Ctrl Tab  Ctrl ⇧Tab", "Next, previous account"], ["⌘⇧⌫", "Empty Trash (in Spam: Spam)"], ["⌘B", "Hide or show"], ["⌘,", "Settings"]] }
+            { title: "Folders", keys: [["Ctrl ↑ ↓", "Previous, next"], ["1 – 9", "Go to a folder"], ["↑ ↓", "In the folders: previous, next"], ["Tab ⇧Tab", "To the folders, and back"], ["Ctrl Tab  Ctrl ⇧Tab", "Next, previous account"], ["⌘⇧⌫", "Empty Trash (in Spam: Spam)"], ["⌫", "In the folders: delete your own folder"], ["F2", "In the folders: rename your own folder (or double-click it)"], ["⌘B", "Hide or show"], ["⌘,", "Settings"]] }
         ]
 
         KeySheet { id: sheet; c: win.look; groups: win.keyHelp }

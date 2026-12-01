@@ -19,6 +19,11 @@ AppSidebar {
     signal done()                        // back to the notes (the keyboard's)
     signal chosen()                      // a click picked a row: a narrow window shows the list again
     title: "Notes"
+    // The logo as Tasks' (#3977): 19 px, in its place, the rows as there
+    titleSize: 19
+    titleY: c.top - (c.compact ? 0 : 2) - 2
+    FontMetrics { id: name17; font.family: root.c.mono; font.pixelSize: 17; font.weight: Font.Bold }
+    contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
     titleItems: AppIconButton {
         c: root.c; glyph: "folder-plus"; tip: "New folder"; tipAlign: "right"
         onClicked: root.newFolder()
@@ -43,7 +48,7 @@ AppSidebar {
         else if (k === Qt.Key_Up || k === Qt.Key_K) step(-1)
         else if (k === Qt.Key_Home) step(-entries.length)
         else if (k === Qt.Key_End) step(entries.length)
-        else if (k === Qt.Key_Delete && store.scopeFolder && !store.scopeTag) root.removeFolder(store.scopeFolder)
+        else if ((k === Qt.Key_Delete || e.text === "d") && store.scopeFolder && !store.scopeTag) root.removeFolder(store.scopeFolder)
         else if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape, Qt.Key_Tab, Qt.Key_Right, Qt.Key_F].indexOf(k) >= 0) root.done()
         else return
         e.accepted = true
@@ -82,7 +87,7 @@ AppSidebar {
                 onClicked: { root.store.pickFolder(""); root.chosen() }
             }
 
-            Section { visible: root.store.folders.length > 0; text: "Folders" }
+            AppNavSection { visible: root.store.folders.length > 0; c: root.c; text: "Folders" }
             Repeater {
                 id: folderRows
                 model: root.store.folders
@@ -92,7 +97,7 @@ AppSidebar {
                     required property var modelData
                     required property int index
                     readonly property string path: modelData.path
-                    Layout.leftMargin: 12 + 14 * modelData.depth      // a subfolder under its parent
+                    Layout.leftMargin: inset + 14 * modelData.depth   // a subfolder under its parent
                     c: root.c
                     glyph: selected ? "folder-open" : "folder"
                     label: modelData.name
@@ -107,13 +112,13 @@ AppSidebar {
                         visible: row.hovered && row.modelData.count === 0
                         anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
                         c: root.c; glyph: "trash-2"; hoverColor: root.c.sel
-                        tip: "Remove the empty folder"; keys: "Del"; tipSide: "right"
+                        tip: "Remove the empty folder"; keys: "d  Del"; tipSide: "right"
                         onClicked: root.removeFolder(row.modelData.path)
                     }
                 }
             }
 
-            Section { visible: root.store.tags.length > 0; text: "Tags" }
+            AppNavSection { visible: root.store.tags.length > 0; c: root.c; text: "Tags" }
             Repeater {
                 model: root.store.tags
                 delegate: AppNavRow {
@@ -130,13 +135,5 @@ AppSidebar {
             }
             Item { implicitHeight: 12 }
         }
-    }
-
-    component Section: Text {
-        Layout.fillWidth: true
-        Layout.leftMargin: 28; Layout.topMargin: 14; Layout.bottomMargin: 4
-        textFormat: Text.PlainText
-        font.family: root.c.font; font.pixelSize: 11; font.weight: Font.Medium
-        color: root.c.faint
     }
 }

@@ -44,7 +44,7 @@ address. `nightdrive windows …` runs it; Claude's tools are config/mcp/tools/a
   windows close [ADDRESS] [--focus PREVIOUS] [--unless-typing]   closes a window, then focuses another: what undoes
                                    open ("" skips). --unless-typing as focus's
 """
-import argparse, base64, configparser, json, os, re, subprocess, sys, time
+import argparse, base64, configparser, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 from urllib.parse import parse_qsl, unquote
 
@@ -421,6 +421,12 @@ def handler(path):
 
 
 def launch(argv):
+    """Starts an app in a scope of its own, so it outlives whoever asked: a Tasks turn runs in a unit that systemd
+    stops with all it started, and Chromium moves only its browser process out, so its helpers were killed and the
+    browser aborted (#3990). Without a user systemd (a container), a plain new session."""
+    if os.path.exists(os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), "systemd/private")) \
+            and shutil.which("systemd-run"):
+        argv = ["systemd-run", "--user", "--scope", "--collect", "--quiet", "--slice=app.slice", "--"] + argv
     subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      start_new_session=True)
 

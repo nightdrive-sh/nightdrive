@@ -50,8 +50,14 @@ def cmd_new(a):
     name = clean(a.name)
     if taken(name):
         raise ValueError(f"There is a list called {taken(name)['name']!r} already.")
+    import pin      # here: pin.py's plan reads every list, this one too once made
+    keep = bool(pin.pinned())
     lst = store.find_list(name, make=True)
-    sid = store.snapshot([], made=lst)
+    # With projects pinned, one not pinned folds under the sidebar's More (#3908): a new one is pinned last, so it shows
+    # where it was made for, not out of sight (#4135). With none pinned nothing folds, and a first pin would fold them
+    files = pin.plan(lst, on=True) if keep else {}
+    sid = store.snapshot(list(files), made=lst)
+    pin.apply(files)
     return out(lst, sid, a, f"Made the list {name}.")
 
 
@@ -78,11 +84,12 @@ def cmd_remove(a):
     if total and not a.with_tasks:
         raise ValueError(f"{lst['name']} has {total} task{'s' * (total != 1)} ({open_} open): --with-tasks moves "
                          "them to the trash with it.")
-    if any(p.is_dir() for p in lst["path"].iterdir()):
+    # A task's attachments' folder (attach.py) goes to the trash with its task; any other folder isn't Tasks'
+    if any(p.is_dir() and not (p.suffix == ".files" and p.with_suffix(".ics").is_file()) for p in lst["path"].iterdir()):
         raise ValueError(f"{lst['name']}'s folder has folders in it, which Tasks doesn't keep: nothing was changed.")
     # Every file the folder has, so the undo makes it again as it was (a sync's own files too); hidden ones are
     # unfinished writes (store.write's) and go with it
-    files = sorted(p for p in lst["path"].iterdir() if not p.name.startswith("."))
+    files = sorted(p for p in lst["path"].iterdir() if not p.name.startswith(".") and not p.is_dir())
     try:
         sid = store.snapshot(files)
     except UnicodeDecodeError:

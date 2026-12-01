@@ -46,8 +46,8 @@ Rectangle {
                 id: input
                 width: parent.width
                 color: row.c.text
-                selectionColor: row.c.sel
-                font { family: row.c.font; pixelSize: 13 }
+                selectionColor: row.c.textSel; selectedTextColor: row.c.textSelText
+                font { family: row.c.font; pixelSize: Theme.size.text }
                 onTextEdited: row.tried = false
                 Text {
                     visible: !input.text
@@ -58,6 +58,7 @@ Rectangle {
                     font: input.font
                 }
                 Keys.onPressed: e => {
+                    if (TextKeys.key(e, input)) return
                     if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
                         if (row.valid) { row.added(input.text.trim()); input.text = "" }
                         else row.tried = !!input.text.trim()
@@ -78,7 +79,7 @@ Rectangle {
                 text: "That isn't " + (row.option.item_words || "an entry") + "."
                 wrapMode: Text.Wrap
                 color: row.c.danger
-                font { family: row.c.font; pixelSize: 12 }
+                font { family: row.c.font; pixelSize: Theme.size.body }
             }
         }
     }

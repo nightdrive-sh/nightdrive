@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
+import qs.kit as Kit
 
 // Claude writes: the preview after ⌘⇧C, in the middle of the window (hypr/scripts/claude-write, which reads the
 // selection and the window; the place: ClaudeWritePlace.qml). Claude's text shows here first, and goes in place of the
@@ -225,7 +226,7 @@ PanelWindow {
                     Text {
                         text: win.meta.terminal ? "Claude writes the command" : "Claude writes"
                         color: Theme.title
-                        font { family: Theme.font; pixelSize: 14; bold: true }
+                        font { family: Theme.font; pixelSize: Theme.size.text; bold: true }
                     }
                     Text {
                         visible: win.phase === "ask"
@@ -234,7 +235,7 @@ PanelWindow {
                                                 : "Nothing is selected, tell Claude what to write"
                         color: Theme.dim
                         elide: Text.ElideRight
-                        font { family: Theme.font; pixelSize: 11 }
+                        font { family: Theme.font; pixelSize: Theme.size.caption }
                     }
                     // The closing quote in a Text of its own, so a long line keeps it after the "…"
                     Row {
@@ -245,13 +246,13 @@ PanelWindow {
                             text: "“" + win.sent.replace(/\s+/g, " ").trim()
                             color: Theme.dim
                             elide: Text.ElideRight
-                            font { family: Theme.font; pixelSize: 11 }
+                            font { family: Theme.font; pixelSize: Theme.size.caption }
                         }
                         Text {
                             id: closeQuote
                             text: "”"
                             color: Theme.dim
-                            font { family: Theme.font; pixelSize: 11 }
+                            font { family: Theme.font; pixelSize: Theme.size.caption }
                         }
                     }
                 }
@@ -280,7 +281,7 @@ PanelWindow {
                     clip: true
                     color: Qt.lighter(Theme.text, 1.12)
                     selectionColor: Theme.sel
-                    font { family: win.meta.terminal ? "monospace" : Theme.font; pixelSize: 13 }
+                    font { family: win.meta.terminal ? "monospace" : Theme.font; pixelSize: Theme.size.body }
                     Text {
                         visible: !request.text
                         text: win.meta.terminal ? "What should the command do?" : "What should Claude write?"
@@ -288,6 +289,7 @@ PanelWindow {
                         font: request.font
                     }
                     Keys.onPressed: e => {
+                        if (Kit.TextKeys.key(e, request)) return
                         if (e.key === Qt.Key_Escape) win.cancel()
                         else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && !(e.modifiers & Qt.ShiftModifier)) win.accept()
                         else return
@@ -303,7 +305,7 @@ PanelWindow {
                     text: win.phase === "error" ? win.error
                         : (win.meta.chars || 0).toLocaleString() + " characters are selected. Enter sends them to Claude."
                     color: win.phase === "error" ? Theme.danger : Theme.warning
-                    font { family: Theme.font; pixelSize: 13 }
+                    font { family: Theme.font; pixelSize: Theme.size.body }
                 }
                 Flickable {
                     id: flick
@@ -320,7 +322,7 @@ PanelWindow {
                         textFormat: Text.PlainText
                         color: Qt.lighter(Theme.text, 1.12)
                         lineHeight: 1.15
-                        font { family: win.meta.terminal ? "monospace" : Theme.font; pixelSize: 13 }
+                        font { family: win.meta.terminal ? "monospace" : Theme.font; pixelSize: Theme.size.body }
                     }
                 }
                 // A longer text fades out at the bottom while there is more of it to scroll to
@@ -349,7 +351,7 @@ PanelWindow {
                     wrapMode: Text.Wrap
                     text: win.warning
                     color: Theme.danger
-                    font { family: Theme.font; pixelSize: 13 }
+                    font { family: Theme.font; pixelSize: Theme.size.body }
                 }
             }
 

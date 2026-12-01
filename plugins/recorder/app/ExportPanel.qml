@@ -70,7 +70,7 @@ AppPanel {
         width: parent.width
         elide: Text.ElideRight; textFormat: Text.PlainText
         text: "Export " + (p.rec ? p.rec.name : "")
-        font.family: p.c.font; font.pixelSize: 15; font.weight: Font.DemiBold
+        font.family: p.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold
         color: p.c.title
     }
     Column {
@@ -92,7 +92,7 @@ AppPanel {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 54
                     text: modelData.label
-                    font.family: p.c.font; font.pixelSize: 13; font.weight: Font.DemiBold
+                    font.family: p.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
                     color: p.c.title
                 }
                 Text {
@@ -101,7 +101,7 @@ AppPanel {
                     anchors.verticalCenter: parent.verticalCenter
                     elide: Text.ElideRight
                     text: modelData.about
-                    font.family: p.c.font; font.pixelSize: 12
+                    font.family: p.c.font; font.pixelSize: Theme.size.small
                     color: p.c.dim
                 }
                 Text {
@@ -110,7 +110,7 @@ AppPanel {
                     anchors.verticalCenter: parent.verticalCenter
                     text: p.busy && index === p.cursor ? "Exporting…" : p.made(modelData.format) ? Icons.g("check") : ""
                     font.family: p.busy && index === p.cursor ? p.c.font : Icons.family
-                    font.pixelSize: 12
+                    font.pixelSize: p.busy && index === p.cursor ? Theme.size.small : 12
                     color: p.busy ? p.c.dim : p.c.accent
                 }
             }
@@ -121,7 +121,7 @@ AppPanel {
         wrapMode: Text.Wrap
         text: "Saved beside the recording in " + (p.store.folder || "~/Recordings").replace(/^\/home\/[^/]+/, "~")
               + "; one made already is made again."
-        font.family: p.c.font; font.pixelSize: 11
+        font.family: p.c.font; font.pixelSize: Theme.size.caption
         color: p.c.faint
     }
     Row {

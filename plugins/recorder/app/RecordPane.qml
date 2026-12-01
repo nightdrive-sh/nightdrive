@@ -24,7 +24,8 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 18; anchors.rightMargin: 14
+        // Tasks' indent (#3977); the strip, a small window of its own, keeps its narrow edges
+        anchors.leftMargin: pane.strip ? 18 : pane.c.pad + 16; anchors.rightMargin: pane.strip ? 14 : pane.c.pad + 16
         spacing: 14
 
         // The state: a red dot while recording (fading as the bar's icon does), a pause sign while paused
@@ -48,10 +49,10 @@ Item {
             Layout.alignment: Qt.AlignVCenter
             Layout.preferredWidth: timeMetrics.advanceWidth     // the digits don't push the meter as they change
             text: pane.store.clock(pane.store.elapsed)
-            font.family: pane.c.font; font.pixelSize: 26; font.weight: Font.Light
+            font.family: pane.c.font; font.pixelSize: Theme.size.title; font.weight: Theme.w(Font.Light)
             font.features: { "tnum": 1 }
             color: pane.store.idle ? pane.c.faint : pane.c.title
-            TextMetrics { id: timeMetrics; font.family: pane.c.font; font.pixelSize: 26; text: pane.store.elapsed >= 3600 ? "0:00:00" : "00:00" }
+            TextMetrics { id: timeMetrics; font.family: pane.c.font; font.pixelSize: Theme.size.title; font.features: { "tnum": 1 }; text: pane.store.elapsed >= 3600 ? "0:00:00" : "00:00" }
         }
 
         // The meter alone sets the row's middle, so the time, the meter and Record line up; the recording's name hangs
@@ -75,7 +76,7 @@ Item {
                 visible: !pane.store.idle && !pane.compact
                 elide: Text.ElideRight; textFormat: Text.PlainText
                 text: (micButton.visible ? "" : pane.mics.nameOf(pane.micShown) + "  ·  ") + pane.store.name
-                font.family: pane.c.font; font.pixelSize: 12
+                font.family: pane.c.font; font.pixelSize: Theme.size.small
                 color: pane.c.faint
             }
         }
@@ -90,6 +91,7 @@ Item {
                 id: micButton
                 visible: !pane.strip
                 anchors.verticalCenter: parent.verticalCenter
+                large: !pane.strip      // the apps' large buttons (#3977)
                 c: pane.c
                 glyph: "mic"
                 label: pane.compact ? "" : pane.short(pane.mics.nameOf(pane.micShown), 24)
@@ -99,7 +101,7 @@ Item {
                 onClicked: pane.pickMic()
             }
             AppButton {
-                c: pane.c
+                c: pane.c; large: !pane.strip
                 glyph: pane.store.recording ? "pause" : "circle"
                 label: pane.compact ? "" : pane.store.recording ? "Pause" : pane.store.idle ? "Record" : "Resume"
                 strong: !pane.store.recording && pane.store.idle
@@ -109,7 +111,7 @@ Item {
             }
             AppButton {
                 visible: !pane.store.idle
-                c: pane.c
+                c: pane.c; large: !pane.strip
                 glyph: "check"
                 label: pane.compact ? "" : "Save"
                 strong: true
@@ -119,7 +121,7 @@ Item {
             }
             AppButton {
                 visible: !pane.store.idle
-                c: pane.c
+                c: pane.c; large: !pane.strip
                 glyph: "plus"
                 label: pane.compact ? "" : "New"
                 tip: pane.strip ? "" : "Save, and start the next one"
@@ -129,10 +131,11 @@ Item {
             AppIconButton {
                 visible: pane.canExpand
                 anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: pane.strip ? 26 : 36; implicitHeight: implicitWidth; glyphSize: pane.strip ? 14 : 17
                 c: pane.c
                 glyph: pane.expanded ? "chevron-up" : "chevron-down"
                 tip: pane.strip ? "" : pane.expanded ? "Back to the strip" : "The recordings"
-                keys: "l"
+                keys: "Tab"
                 tipAlign: "right"
                 onClicked: pane.toggleList()
             }

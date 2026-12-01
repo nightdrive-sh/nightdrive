@@ -17,8 +17,8 @@ Item {
     readonly property bool isAudio: !!info && info.audio === true
     readonly property string picture: !info || isAudio ? "" : info.image ? Format.url(info.file || info.path) : info.picture ? Format.url(info.picture) : ""
     readonly property bool isText: !!info && !picture && info.text !== undefined
-    // A file in an archive (Archive) isn't on disk to open: y and p take it out
-    readonly property string opens: file && file.member !== undefined ? "y, then p in a folder, takes it out" : "⏎ opens it"
+    // A file in an archive (Archive) isn't on disk to open: c and p take it out
+    readonly property string opens: file && file.member !== undefined ? "c, then p in a folder, takes it out" : "⏎ opens it"
     function page(d) { if (isText) textFlick.flick(0, -3000 * d) }
     function toggleSound() { if (isAudio) player.toggle() }
     function skipSound(d) { if (isAudio) player.skip(d) }
@@ -43,7 +43,7 @@ Item {
             textFormat: Text.PlainText
             wrapMode: Text.WrapAnywhere
             text: root.isText ? root.info.text : ""
-            color: root.c.text; font.family: "monospace"; font.pixelSize: 13
+            color: root.c.text; font.family: root.c.mono; font.pixelSize: Theme.size.body
         }
     }
     // A sound: its cover (or a note glyph), its name, the player
@@ -82,7 +82,7 @@ Item {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "p plays or pauses  ·  ← → 5 s  ·  " + root.opens
-            color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+            color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
         }
     }
     Column {
@@ -100,12 +100,12 @@ Item {
             textFormat: Text.PlainText
             text: !root.info ? "" : root.info.dir ? (root.info.items === 0 ? "Empty folder" : root.info.items + (root.info.items === 1 ? " item" : " items"))
                 : "Modified " + Regional.format(root.info.modified, "medium")
-            color: root.c.dim; font.family: root.c.font; font.pixelSize: 13
+            color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.info && root.info.dir ? "⏎ goes into it" : root.opens
-            color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+            color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
         }
     }
 }

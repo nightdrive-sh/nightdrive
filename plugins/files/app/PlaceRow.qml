@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import QtQuick.Layouts
 import qs.kit
 
@@ -71,7 +72,7 @@ AppNavRow {
         Text {
             anchors.left: parent.left; anchors.leftMargin: 40; anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
-            text: row.modelData.name; color: row.c.title; font.family: row.c.font; font.pixelSize: 13
+            text: row.modelData.name; color: row.c.title; font.family: row.c.font; font.pixelSize: Theme.size.body
         }
     }
     DragHandler {

@@ -12,10 +12,11 @@ Rectangle {
     property var options: []            // [{ label, glyph, tip, keys }]
     property int current: 0
     property bool compact: false
+    property bool large: false           // a page's size, as AppButton's large: 36 high, 14 px words (Calendar, #3977)
     property string tipAlign: "left"     // the tip's edge that lines up with its part's: "left" or "right"
     signal picked(int i)
 
-    implicitWidth: parts.implicitWidth + 2; implicitHeight: 28; radius: 7
+    implicitWidth: parts.implicitWidth + 2; implicitHeight: large ? 36 : 28; radius: large ? height / 2 : 7     // large: a pill, its picked part too, as Tasks' pill buttons (#3977)
     color: "transparent"
     border.color: c.line
     // Under the pointer it rises over its neighbours, which would otherwise draw over its part's tip
@@ -48,7 +49,7 @@ Rectangle {
                 required property var modelData
                 required property int index
                 readonly property bool picked: index === root.current
-                width: row.implicitWidth + 24; height: parts.height
+                width: row.implicitWidth + (root.large ? 30 : 24); height: parts.height
                 z: hover.hovered ? 1 : 0
                 onZChanged: root.hoveredParts += hover.hovered ? 1 : -1
                 // Under the pointer, the part not picked lights as a button does; the picked one has its fill
@@ -67,13 +68,13 @@ Rectangle {
                     Text {
                         visible: root.compact && (part.modelData.glyph || "") !== ""
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Icons.g(part.modelData.glyph || ""); font.family: Icons.family; font.pixelSize: 13
+                        text: Icons.g(part.modelData.glyph || ""); font.family: Icons.family; font.pixelSize: root.large ? 15 : 13
                         color: part.picked ? root.c.accent : root.c.dim
                     }
                     Text {
                         visible: !root.compact || (part.modelData.glyph || "") === ""
                         anchors.verticalCenter: parent.verticalCenter
-                        text: part.modelData.label || ""; font.family: root.c.font; font.pixelSize: 12
+                        text: part.modelData.label || ""; font.family: root.c.font; font.pixelSize: root.large ? Theme.size.text : Theme.size.small
                         color: part.picked || hover.hovered ? root.c.title : root.c.text
                     }
                 }

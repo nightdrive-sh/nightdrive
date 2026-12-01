@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // One thread in the list: who wrote, how many messages, unread, when, the subject; a click opens it, a sideways drag
@@ -59,8 +60,8 @@ AppRow {
                 width: Math.max(0, Math.min(implicitWidth, date.x - 16 - (count.visible ? count.width + count.anchors.leftMargin : 0)))
                 elide: Text.ElideRight
                 text: row.modelData.authors
-                font.family: c.font; font.pixelSize: 13
-                font.weight: row.unread ? Font.Medium : Font.Normal
+                font.family: c.font; font.pixelSize: Theme.size.text
+                font.weight: row.unread ? Theme.weight.demibold : Theme.weight.normal
                 color: c.title
             }
             // The thread's messages, in a small pill so the number reads as the names' count and not loose text; muted,
@@ -77,7 +78,7 @@ AppRow {
                     id: num
                     anchors.centerIn: parent
                     text: row.modelData.total
-                    font.family: c.font; font.pixelSize: 11; color: row.unread ? c.title : c.dim
+                    font.family: c.font; font.pixelSize: Theme.size.caption; color: row.unread ? c.title : c.dim
                 }
             }
             // Unread: a dot in the row's left padding, in the accent of the cursor by the name.
@@ -102,7 +103,7 @@ AppRow {
                 anchors.rightMargin: clip.visible ? 5 : 0
                 anchors.baseline: who.baseline
                 text: win.when(row.modelData.timestamp)
-                font.family: c.font; font.pixelSize: 11; color: row.unread ? c.title : c.faint
+                font.family: c.font; font.pixelSize: Theme.size.small; color: row.unread ? c.title : c.faint
             }
         }
         Item {
@@ -113,7 +114,7 @@ AppRow {
                 width: Math.max(0, (place.visible ? place.x - 12 : parent.width))
                 elide: Text.ElideRight
                 text: row.modelData.subject || "(no subject)"
-                font.family: c.font; font.pixelSize: 12
+                font.family: c.font; font.pixelSize: Theme.size.body
                 color: row.unread ? c.title : c.dim
             }
             // In a search of all folders, the folder the thread was found in (Search.qml), in the date's quiet colour
@@ -132,7 +133,7 @@ AppRow {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: place.folder ? place.folder.name : ""
-                    font.family: c.font; font.pixelSize: 11; color: c.faint
+                    font.family: c.font; font.pixelSize: Theme.size.small; color: c.faint
                 }
             }
         }

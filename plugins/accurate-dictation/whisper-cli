@@ -1,0 +1,46 @@
+#!/bin/bash
+# whisper-cli: what Voxtype runs for each dictation while Accurate Dictation is on (`dictate daemon` sets its whisper
+# mode to cli with this as whisper_cli_path). Voxtype calls it as whisper.cpp's own CLI:
+#   whisper-cli --model M --file WAV --output-json --output-file BASE [--threads N] [--no-prints] [-l LANG]
+# and reads BASE.json ({"transcription": [{"text": …}]}). The recording goes to the plugin's server (lib/server.py:
+# Parakeet full + Whisper on the GPU); when the server is down or has no text fit to type, Voxtype's own int8 Parakeet
+# transcribes it here instead (~1.3 s with its load), so dictation never stops working with the server.
+set -uo pipefail
+VOXTYPE="$HOME/.local/bin/voxtype-onnx"
+FALLBACK_MODEL=parakeet-tdt-0.6b-v3-int8
+TIMEOUT=30   # the server's own Whisper timeout is 20 s
+WAIT=5       # seconds to wait for a server that is still loading its models
+SERVICE=nightdrive-accurate-dictation.service
+run=${XDG_RUNTIME_DIR:-}
+sock=${NIGHTDRIVE_DICTATION_SOCK:-$run/nightdrive/dictation.sock}
+
+file="" out=""
+while (($#)); do
+  case $1 in
+    -f|--file) file=$2; shift ;;
+    -of|--output-file) out=$2; shift ;;
+    -m|--model|-t|--threads|-l|--language|--prompt) shift ;;
+  esac
+  shift
+done
+[[ -n $file && -n $out ]] || { echo "usage: whisper-cli --file WAV --output-file BASE" >&2; exit 2; }
+
+# `dictate start` started the server when the key went down; its socket appears once the models are loaded (~1 s).
+# A dictation shorter than that waits for it rather than get the fallback's text, as long as the server is starting.
+for ((i = 0; i < WAIT * 10; i++)); do
+  [[ -z $run || -S $sock ]] && break
+  systemctl --user -q is-active "$SERVICE" 2>/dev/null || break
+  sleep 0.1
+done
+if [[ -n $run && -S $sock ]] && curl -sf --max-time "$TIMEOUT" --unix-socket "$sock" \
+     -H 'Content-Type: audio/wav' --data-binary "@$file" -o "$out.json" http://localhost/transcribe; then
+  exit 0
+fi
+
+# The fallback: Voxtype's int8 Parakeet, in a config of its own (the daemon's says whisper)
+cfg=$(mktemp --suffix=.toml)
+trap 'rm -f "$cfg"' EXIT
+printf 'engine = "parakeet"\n[parakeet]\nmodel = "%s"\n' "$FALLBACK_MODEL" >"$cfg"
+text=$("$VOXTYPE" -c "$cfg" transcribe "$file" 2>/dev/null | tail -n 1)
+python3 -I -c 'import json, sys; json.dump({"transcription": [{"text": sys.argv[1]}], "route": "fallback"},
+  open(sys.argv[2], "w"), ensure_ascii=False)' "$text" "$out.json"

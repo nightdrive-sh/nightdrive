@@ -1,0 +1,284 @@
+import QtQuick
+import Quickshell
+import qs
+import qs.kit
+import "Status.js" as Status
+
+// A task in a window of its own (#4051): a double click on its row, ⇧O, `tasks window N`. Its page as the main window
+// shows it (TaskPage), with the page's keys; Esc or ⌘W closes it. The tasks, their states and the sessions are the
+// main window's (main), which goes on reading them while one of these is open, even hidden. For its page's helpers
+// (the conversation, the runs, the changes and their ⌘Z, the menus) this window is their `app`, as shell.qml's window
+// is theirs, so what it shows and does leaves the main window where it was. A task inside it opens here too; Back
+// (or Esc) returns to the one before. shell.qml's openWindow makes one, or brings forward the one already open.
+FloatingWindow {
+    id: tw
+    required property var main
+    property string openId: ""
+    property var trail: []                  // the tasks opened here before this one, for Back
+    title: openTask ? "#" + openTask.number + " " + openTask.title : "Task"
+    implicitWidth: 1000
+    implicitHeight: 760
+    // Floats at its own size as it opens (as Mail's message window): a fixed size is what Hyprland floats; freed after,
+    // so it can be resized from its edges (#3592)
+    property bool opening: true
+    minimumSize: opening ? Qt.size(implicitWidth, implicitHeight) : Qt.size(420, 320)
+    maximumSize: opening ? Qt.size(implicitWidth, implicitHeight) : Qt.size(16777215, 16777215)
+    Timer { running: true; interval: 400; onTriggered: tw.opening = false }
+    color: c.bg
+    visible: true
+    onClosed: destroy()
+    onVisibleChanged: if (!visible) destroy()
+    signal ending()                         // TaskWindows lets go of it
+    Component.onDestruction: ending()
+
+    Look { id: c; compact: tw.width < 900 }
+    readonly property QtObject look: c
+
+    // What the helpers read of their `app` (TaskTalk, TaskRuns, TaskEdits, UndoSteps, AskMenu, KindMenu, DuePanel)
+    readonly property var tasks: main.tasks
+    readonly property var states: main.states
+    readonly property var sessions: main.sessions
+    readonly property var looks: main.looks
+    readonly property string today: main.today
+    readonly property string helper: main.helper
+    readonly property var openTask: tasks.find(t => t.id === openId) || null
+    // Its project, for New task's due (NewTask.due) inside it
+    readonly property var view: openTask ? { kind: "list", id: openTask.list_id, name: openTask.list } : ({})
+    property var lines: []
+    property int current: 0                 // KindMenu's filter sets it; nothing here filters
+    readonly property var marks: QtObject { readonly property int count: 0; readonly property var tasks: []; function clear() {} }
+    readonly property var inbox: main.inbox
+    readonly property var work: taskRuns
+    function load() { main.load() }
+    function started() { main.started(); readThread() }
+    function pollRuns() { main.pollRuns() }
+    function keepList(id) { main.keepList(id) }
+    // A project's folder asked for, and Ask's Edit…, are the main window's: it is shown for them
+    function askFolder(listId, name, then, why) { main.visible = true; main.askFolder(listId, name, then, why) }
+    function editAsk(row) { main.visible = true; main.editAsk(row) }
+    function open(t) {
+        if (!t || t.id === openId) return
+        if (openId) trail = trail.concat([openId])
+        openId = t.id
+    }
+    function openNumber(n) {
+        const t = tasks.find(x => x.number === n)
+        if (t) open(t); else toast.show("No task #" + n + " here.")
+    }
+    function back() {
+        if (!trail.length) { tw.visible = false; return }
+        openId = trail[trail.length - 1]
+        trail = trail.slice(0, -1)
+    }
+    function keysBack() {
+        const f = keyRoot.Window.activeFocusItem
+        if (f && f !== keyRoot) f.focus = false
+        keyRoot.forceActiveFocus()
+    }
+
+    // Trashed (TaskEdits empties openId), or gone from the files (another computer, a terminal): the window closes
+    onOpenTaskChanged: if (!openTask && (!openId || main.opened)) Qt.callLater(() => { if (!tw.openTask) tw.visible = false })
+    onOpenIdChanged: { lines = main.threadCache.get(openId) || []; taskRuns.trial = []; Qt.callLater(readThread); Qt.callLater(taskRuns.readTrial); Qt.callLater(taskRuns.readAccount) }
+
+    Cli { id: cli }
+    Cli { id: threadCli }
+    function readThread() {
+        const t = openTask
+        if (!t || !t.session) return
+        threadCli.run(["thread", "--json", t.id], d => {
+            if (d) { talk.outbox.seen(t.id, d.thread); main.threadCache.keep(t.id, d.thread) }
+            if (d && openTask && openTask.id === t.id && JSON.stringify(d.thread) !== JSON.stringify(lines)) lines = d.thread
+        })
+    }
+    Timer { interval: 3000; repeat: true; running: tw.openTask !== null && !!tw.openTask.session; onTriggered: tw.readThread() }
+    // A turn's end, read by the main window: the conversation and what there is to try, read here too
+    Connections { target: tw.main; function onRunsChanged() { tw.readThread(); taskRuns.readTrial() } }
+
+    // A reply read in front marks it, as on the main window's page (#3920)
+    readonly property bool unreadOpen: openTask !== null && keyRoot.Window.active && Status.unread(openTask, states[openTask.id] || {})
+    onUnreadOpenChanged: if (unreadOpen) Qt.callLater(markSeen)
+    property string marking: ""
+    function markSeen() {
+        const t = openTask
+        if (!unreadOpen || marking === t.id) return
+        marking = t.id
+        cli.run(["seen", "--json", "--last=" + ((states[t.id] || {}).last || ""), t.id], d => { marking = ""; if (d) load() })
+    }
+
+    UndoSteps { id: undoSteps; app: tw; cli: cli; toast: toast }
+    TaskEdits { id: taskEdits; app: tw; cli: cli; toast: toast; undos: undoSteps; ask: ask; askNew: askNew; confirm: doneAsk }
+    TaskTalk {
+        id: talk
+        app: tw; cli: cli; toast: toast
+        onSent: { tw.readThread(); tw.load(); tw.pollRuns() }
+        onAnswered: tw.pollRuns()
+    }
+
+    // The page's keys (TaskKeys' on a page), less those that move the main window. Answers whether e was one
+    function press(e) {
+        const k = e.key, t = e.text, task = openTask
+        const ctrl = (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
+        const shift = (e.modifiers & Qt.ShiftModifier) !== 0
+        if (ctrl || (k === Qt.Key_Insert && !shift)) {
+            if (k === Qt.Key_C || k === Qt.Key_Insert) { if (!AppSelection.copy()) taskEdits.copyNumber(task) }
+            else if (k === Qt.Key_Z) undoSteps.undo()
+            else if (k === Qt.Key_R) load()
+            else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) taskEdits.trash(task)
+            // Ctrl+D: as the Done button, which closes the window (#4097: ⌘D is the Drawer, x is to cut)
+            else if (k === Qt.Key_D && task) taskEdits.finish(task, () => { if (!task.done) tw.visible = false })
+            else return false
+            return true
+        }
+        // Esc closes the window once no task before is left to go back to; ← ⌫ h only go back, never close it
+        if (k === Qt.Key_Escape || ((k === Qt.Key_Left || k === Qt.Key_Backspace || t === "h") && trail.length)) back()
+        else if (!task) return false
+        else if (k === Qt.Key_Return || k === Qt.Key_Enter) taskRuns.enterKey()     // none while Claude asks (#4056)
+        else if (t === "P") taskRuns.start("plan")         // ⇧P (#4097)
+        else if (t === "m" || t === "i") taskPage.focusMessage()
+        else if (k === Qt.Key_Right || t === "l") taskPage.focusForward()
+        else if (t === "t") taskRuns.tryIt()
+        else if (t === "a") askMenu.open(taskPage.askItem, [task])
+        else if (t === "N") taskEdits.add(task.id, "", "")
+        else if (t === "c") taskEdits.copyNumber(task)
+        else if (t === "C") taskEdits.copyNote(task)       // ⇧C (#4097)
+        else if (t === "r" || k === Qt.Key_F2) taskEdits.rename(task)
+        else if (t === "d" || k === Qt.Key_Delete) taskEdits.trash(task)
+        else if (t === "T") taskRuns.terminal(task)
+        else if (t === "e") taskPage.editNote()
+        else if (k === Qt.Key_Space) taskPage.toggleNote()      // a long note whole, or folded again (#4086)
+        else if (t === "w") dueMenu.open(taskPage.dueItem, task)
+        else if (t === "W") duePanel.open(task)
+        else if (t === "!") taskEdits.togglePriority(task)
+        else if (t === "b") kindMenu.pick(taskPage.kindItem, [task])
+        else if (t === "z") taskEdits.later(task)
+        else return false
+        return true
+    }
+
+    Item {
+        id: keyRoot
+        anchors.fill: parent
+        focus: true
+        Keys.onPressed: e => {
+            if (ask.visible || doneAsk.visible || askNew.shown || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown
+                || kindMenu.shown || taskPage.editing) return
+            // A key a message field left unused stays there; Esc takes the keys back (shell.qml's fieldKey, #4045)
+            const f = keyRoot.Window.activeFocusItem
+            if (f && f !== keyRoot && f.readOnly === false && typeof f.cursorPosition === "number") {
+                if (e.key === Qt.Key_Escape) tw.keysBack()
+                if (!(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) || e.key === Qt.Key_Escape) { e.accepted = true; return }
+            }
+            c.moved(e)
+            sheet.pressed(e)
+            if (e.accepted) return
+            if (tw.press(e)) e.accepted = true
+        }
+
+        AppPointer { c: tw.look }
+        // A press outside the message field takes the keys from it (shell.qml's, #3947): passive, it only watches
+        Item {
+            anchors.fill: parent
+            z: 100
+            PointHandler {
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onActiveChanged: if (active) taskPage.letGo(point.scenePosition)
+            }
+        }
+
+        TaskPage {
+            id: taskPage
+            anchors.fill: parent
+            visible: tw.openTask !== null
+            c: tw.look
+            task: tw.openTask || ({})
+            st: tw.openTask ? tw.states[tw.openTask.id] || ({}) : ({ kind: "", last: "", address: "" })
+            inner: tw.openTask ? Status.children(tw.openTask, tw.tasks).tasks : []
+            states: tw.states
+            tasks: tw.tasks
+            lines: talk.outbox.merged(tw.openId, tw.lines)
+            backShown: tw.trail.length > 0
+            backTo: { const p = tw.tasks.find(t => t.id === tw.trail[tw.trail.length - 1]); return p ? "#" + p.number : "" }
+            look: tw.openTask ? tw.looks[tw.openTask.list_id] || ({}) : ({})
+            toast: toast
+            startKind: taskRuns.starting && taskRuns.startId === tw.openId ? taskRuns.startKind : ""
+            onBack: tw.back()
+            onCopyNumber: taskEdits.copyNumber(tw.openTask)
+            onWork: taskRuns.start("do")
+            onTerminal: taskRuns.terminal(tw.openTask)
+            outside: tw.openTask ? Status.outside(tw.openTask, tw.sessions) : null
+            onShowOutside: taskRuns.showOutside(tw.openTask)
+            trial: taskRuns.trial
+            onTryIt: taskRuns.tryIt()
+            onLand: taskRuns.land(tw.openTask)
+            landing: taskRuns.landingId === tw.openId && tw.openId !== ""
+            picksAccount: taskRuns.picksAccount
+            account: taskRuns.account
+            onPickAccount: taskRuns.pickAccount()
+            onAsk: askMenu.open(taskPage.askItem, tw.openTask ? [tw.openTask] : [])
+            onPermit: (allow, chosen) => talk.permit(allow, chosen)
+            // Done closes the window, the task finished with (as the main window's page goes back to its list)
+            onToggleDone: { const t = tw.openTask; taskEdits.finish(t, () => { if (t && !t.done) tw.visible = false }) }
+            onToggleBox: k => taskEdits.toggleBox(tw.openTask, k)
+            onOpenNumber: n => tw.openNumber(n)
+            onOpenTask: t => tw.open(t)
+            onAddInside: taskEdits.add(tw.openTask.id, "", "")
+            onMoveInside: (t, where) => taskEdits.moveInside(t, where)
+            onSend: text => talk.send(text)
+            onRetry: line => talk.retry(line)
+            onDiscard: line => talk.outbox.discard(tw.openId, line)
+            onLeaveField: tw.keysBack()
+            onEditDue: duePanel.open(tw.openTask)
+            onPickDue: anchor => dueMenu.open(anchor, tw.openTask)
+            onPickPriority: anchor => {
+                const p = tw.openTask ? tw.openTask.priority || "normal" : "normal"
+                priorityMenu.open(anchor, [{ text: "High", id: "high", detail: p === "high" ? "now" : "" },
+                                           { text: "Normal", id: "normal", detail: p === "normal" ? "now" : "" },
+                                           { text: "Low", id: "low", detail: p === "low" ? "now" : "" }])
+            }
+            onPickKind: anchor => kindMenu.pick(anchor, tw.openTask ? [tw.openTask] : [])
+            onLater: taskEdits.later(tw.openTask)
+            onSaveNote: text => taskEdits.saveNote(tw.openTask, text, ok => taskPage.noteSaved(ok))
+        }
+        TaskRuns { id: taskRuns; c: tw.look; app: tw; cli: cli; toast: toast; page: taskPage }
+        DuePanel { id: duePanel; c: tw.look; app: tw; edits: taskEdits; onVisibleChanged: if (!visible) tw.keysBack() }
+        DuePopup { id: duePopup; c: tw.look; edits: taskEdits; onClosed: tw.keysBack() }
+        DueMenu { id: dueMenu; c: tw.look; edits: taskEdits; popup: duePopup; today: tw.today; onClosed: tw.keysBack() }
+        AskMenu { id: askMenu; c: tw.look; app: tw; cli: cli; toast: toast; onClosed: tw.keysBack() }
+        KindMenu { id: kindMenu; c: tw.look; app: tw; edits: taskEdits; onClosed: tw.keysBack() }
+        DoneAsk { id: doneAsk; c: tw.look; onVisibleChanged: if (!visible) tw.keysBack() }
+        AppMenu {
+            id: priorityMenu
+            c: tw.look
+            title: "Priority"
+            menuWidth: 220
+            onPicked: item => { if (tw.openTask && item.id !== (tw.openTask.priority || "normal")) taskEdits.save(tw.openTask, { priority: item.id }) }
+            onClosed: tw.keysBack()
+        }
+        KeySheet {
+            id: sheet
+            c: tw.look
+            groups: [
+                { title: "This window", keys: [["Esc", "Close it (or back to the task before)"], ["⌘W", "Close it"], ["⌘R", "Read the tasks again"]] },
+                { title: "Claude", keys: [["⏎", "Do task, Continue, or Stop while it works (not while Claude asks)"], ["⇧P", "Create plan"], ["a", "Ask"],
+                                          ["m  i", "Write to the session (Esc: back to the keys)"], ["→  l", "To Claude's question, else the field"],
+                                          ["t", "Try its change"], ["⇧T", "The session in a terminal of its own"]] },
+                { title: "Changing", keys: [["Ctrl D", "Done (closes the window), or open again"], ["⇧N", "A task inside it"],
+                                            ["c  ⌘C", "Copy the number"], ["⇧C", "Copy the note"], ["r  F2", "Rename"], ["d  ⌘⌫", "To the trash"],
+                                            ["e", "Write the note"], ["Space", "A long note whole, or folded"], ["w  ⇧W", "Due"], ["!", "High priority"], ["b", "Type"], ["z", "Later"],
+                                            ["⌘Z", "Undo the last change made here"]] }
+            ]
+        }
+        AppPrompt {
+            id: ask
+            c: tw.look
+            buttons: true
+            onClosed: tw.keysBack()
+            function open(title, hint, initial, then, ok) {
+                ask.okLabel = ok || "Add"
+                ask.ask(title, initial, text => { if (text) then(text) }, -1, hint)
+            }
+        }
+        NewTaskPrompt { id: askNew; c: tw.look; edits: taskEdits; today: tw.today; toast: toast; onClosed: tw.keysBack() }
+        AppToast { id: toast; c: tw.look }
+    }
+}

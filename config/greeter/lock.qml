@@ -27,11 +27,12 @@ ShellRoot {
     // unlock for one that started in between (screensaver/start also won't start under the lock)
     readonly property string saverStop: Quickshell.env("HOME") + "/.config/screensaver/stop"
 
-    // The screensaver under the lock: a face on every screen once nothing has been typed or moved for the screensaver's
+    // The screensaver under the lock: a face once nothing has been typed or moved for the screensaver's
     // time (hypr/scripts/idle saver: minutes, 0 = never), of the style chosen (idle style: saver, rain, clock or random,
     // picked anew each time). hypr/scripts/lock passes NIGHTDRIVE_LOCK_SAVING=<style> when a screensaver was running as
     // the lock came (the idle lock), so the same one goes on without the prompt flashing up.
     // Inhibitors don't keep it away: a video playing behind the lock is nothing to look at.
+    // With more screens than one, the face is on the main one, the others black (saverScreen below).
     property int saverMinutes: 10
     property bool saverRead: false
     property string saverChoice: "random"
@@ -68,7 +69,21 @@ ShellRoot {
     // hide it on the lock surface until the pointer moved, which wakes it. Set again once the lock is up (after the
     // screensaver it ended has brought the pointer back), and at the start, for a lock restarted while it was hidden.
     function pointer(hidden) { Quickshell.execDetached(["hyprctl", "eval", `hl.config({ cursor = { invisible = ${hidden} } })`]) }
-    onSavingChanged: pointer(saving)
+    onSavingChanged: { pointer(saving); if (saving) saverMain.running = true }
+    // The screen with the face, the others black (#4062): the main one (screensaver/main-screen, as the screensaver's
+    // SaverShell.qml), asked anew each time it starts, as screens come and go under a lock. Until the first answer, none
+    // on a desk of several screens; with one, at once; a name that is none of them, the first screen.
+    property string saverMainName: ""
+    property bool saverMainRead: false
+    Process {
+        id: saverMain
+        command: [Quickshell.shellDir + "/../screensaver/main-screen"]
+        stdout: StdioCollector { onStreamFinished: { root.saverMainName = text.trim(); root.saverMainRead = true } }
+    }
+    Timer { interval: 2000; running: root.saving && !root.saverMainRead; onTriggered: root.saverMainRead = true }
+    readonly property var saverShown: Quickshell.screens.filter(s => !s.name.startsWith("HEADLESS-AGENT-"))
+    readonly property string saverScreen: saverShown.some(s => s.name === saverMainName) ? saverMainName
+        : !saverMainRead && saverShown.length > 1 ? "" : saverShown.length ? saverShown[0].name : ""
     Timer { id: pointerAgain; interval: 1000; onTriggered: root.pointer(root.saving) }
     onBusyChanged: if (!busy && idle.item && idle.item.isIdle) sleep()
     // Made once the time is read: an IdleMonitor keeps the timeout it was made with (Quickshell 0.2.1), so one made
@@ -103,6 +118,12 @@ ShellRoot {
         if (!pam.start()) fail("Can't check the password")
     }
     function fail(msg) { busy = false; pending = ""; message = msg }
+    // logind's LockedHint, as GNOME and KDE set it: the signal bus's lock and unlock come from it
+    // (config/signals/sensors/logind.py, #3753). A relock sets true again, which logind takes as no change.
+    function lockedHint(on) {
+        Quickshell.execDetached(["busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1/session/auto",
+                                 "org.freedesktop.login1.Session", "SetLockedHint", "b", on ? "true" : "false"])
+    }
     function unlock() {
         if (preview) { root.endPreview(); return }
         lock.locked = false
@@ -110,6 +131,7 @@ ShellRoot {
         Quickshell.execDetached([root.saverStop])
         Quickshell.execDetached(["hyprctl", "eval", "NightdriveCornersHidden(false)"])
         Quickshell.execDetached(["hyprctl", "eval", "NightdriveUnlocked()"])
+        root.lockedHint(false)
         quit.start()
     }
 
@@ -139,6 +161,7 @@ ShellRoot {
             pointerAgain.start()
             Quickshell.execDetached(["hyprctl", "eval", "NightdriveCornersHidden(true)"])
             Quickshell.execDetached(["hyprctl", "eval", "NightdriveLocked()"])
+            root.lockedHint(true)
         }
 
         WlSessionLockSurface {
@@ -155,7 +178,10 @@ ShellRoot {
                 onTyping: root.message = ""
                 onSubmitted: password => root.submit(password)
             }
-            LockSaver { anchors.fill: parent; visible: root.saving; style: root.saverStyle; onWoke: root.wake() }
+            LockSaver {
+                anchors.fill: parent; visible: root.saving; style: root.saverStyle; onWoke: root.wake()
+                face: surface.screen !== null && surface.screen.name === root.saverScreen
+            }
         }
     }
 
@@ -168,6 +194,7 @@ ShellRoot {
     }
     Component.onCompleted: {
         pointer(saving)
+        if (saving) saverMain.running = true   // a lock that starts saving (from a screensaver, or a preview)
         if (preview) Quickshell.execDetached(["hyprctl", "eval", "NightdriveCornersHidden(true)"])
     }
     LazyLoader {
@@ -187,6 +214,7 @@ ShellRoot {
                 onSubmitted: password => root.submit(password)
                 onEscapePressed: root.endPreview()
             }
+            // One window, on one screen: its face always shows
             LockSaver { anchors.fill: parent; visible: root.saving; style: root.saverStyle; onWoke: root.wake() }
         }
     }

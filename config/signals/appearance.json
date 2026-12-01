@@ -1,0 +1,67 @@
+{
+  "signals": [
+    {
+      "name": "theme.changed",
+      "kind": "event",
+      "area": "appearance",
+      "summary": "You changed the theme: another theme, its colour, a setting of its look (Theme Editor) or the font. Nightdrive applying the theme at login is no change.",
+      "data": {
+        "what": "what changed: theme, color, look or font",
+        "theme": "the theme's id (default, or one of yours)",
+        "name": "the theme's name",
+        "color": "the theme colour (violet, teal…)",
+        "background": "the terminals' and apps' background colour, #rrggbb",
+        "font": "the UI font's family (only with what font)"
+      },
+      "examples": [
+        "when I change the theme",
+        "when I pick another theme colour"
+      ],
+      "source": "nightdrive theme (config/hypr/scripts/theme, #3774): Settings › Theme, Theme Editor, Claude"
+    },
+    {
+      "name": "nightlight",
+      "kind": "state",
+      "area": "appearance",
+      "summary": "Night Light on or off: the screen's warm tint (Settings › Display, the display menu). Sent when it is switched.",
+      "data": {
+        "on": "true while it tints"
+      },
+      "examples": [
+        "when night light goes on",
+        "when I turn night light off"
+      ],
+      "source": "nightdrive nightlight (config/hypr/scripts/nightlight, #3774)"
+    },
+    {
+      "name": "sun.rise",
+      "kind": "event",
+      "area": "appearance",
+      "summary": "The sun rose, at the time zone's city (Europe/Helsinki: Helsinki): Nightdrive knows no location of its own, so in a wide zone it may be many minutes off the sky. A zone without a city (UTC) and polar days send none; a sunrise missed while the computer slept isn't sent late.",
+      "data": {
+        "at": "the time, HH:MM local",
+        "zone": "the time zone the place comes from"
+      },
+      "examples": [
+        "at sunrise, turn night light off",
+        "when the sun comes up"
+      ],
+      "source": "the device sensor (config/signals/sensors/dev_sun.py, #3774): the clock and zone1970.tab"
+    },
+    {
+      "name": "sun.set",
+      "kind": "event",
+      "area": "appearance",
+      "summary": "The sun set, at the time zone's city, as sun.rise.",
+      "data": {
+        "at": "the time, HH:MM local",
+        "zone": "the time zone the place comes from"
+      },
+      "examples": [
+        "at sunset, turn night light on",
+        "dim the lights when the sun goes down"
+      ],
+      "source": "the device sensor (config/signals/sensors/dev_sun.py, #3774): the clock and zone1970.tab"
+    }
+  ]
+}

@@ -69,11 +69,10 @@ QtObject {
         set(ms.map(m => m.id), ms[0].id, Math.max(store.index, 0))
     }
 
-    // Another view, sender or search: a fresh start. The list read again: those gone (archived elsewhere) drop out
+    // Another view or search: a fresh start. The list read again: those gone (archived elsewhere) drop out
     readonly property Connections scope: Connections {
         target: sel.store
         function onViewChanged() { sel.clear() }
-        function onFromChanged() { sel.clear() }
         function onSearchChanged() { sel.clear() }
         function onMessagesChanged() {
             if (!sel.any) return

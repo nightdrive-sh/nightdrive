@@ -3,7 +3,8 @@
 picker (a folder and file as NUL-ended bytes, filters, SaveFiles' names), what its answer becomes for the app (file://
 URIs, the filter it had on), where the window goes over the app that asked, and, on a D-Bus session of the test's own,
 the whole round: SaveFile and OpenFile answered with the picker's paths, a cancel as response 1, and a picker that dies
-without an answer or never comes up handed to GTK's backend, whose answer the app gets (2 when there is none). A
+without an answer or never comes up handed to GTK's backend, whose answer the app gets (2 when there is none), and with
+`files picker off`'s flag every request GTK's at once. A
 stand-in `qs` on PATH plays the picker and a stand-in GTK backend GTK's, so no window opens."""
 import json, os, shutil, subprocess, sys, tempfile, textwrap, unittest
 from pathlib import Path
@@ -13,6 +14,7 @@ sys.path.insert(0, str(HERE))
 try:
     import portal
     import pickrun
+    import pickgtk
     HAVE_GI = True
 except (ImportError, ValueError):
     HAVE_GI = False
@@ -72,6 +74,11 @@ class Geometry(unittest.TestCase):
         self.assertEqual(pickrun.geometry(None, (0, 40, 1920, 1040)), (460, 220, 1000, 680))
 
 
+# How long the backend waits for the stand-in picker's ready before GTK's window takes the request: only "hang" waits
+# it out. Not much shorter: on a loaded machine (check.py runs 8 tests at once) a Python stand-in can take more than
+# half a second to start, and a picker that answers late counts as failed (#3974).
+READY_S = "3"
+
 # The stand-in picker: answers as request.json's "app" says (what the test passed as app_id)
 FAKE_QS = textwrap.dedent("""\
     #!/usr/bin/env python3
@@ -79,6 +86,8 @@ FAKE_QS = textwrap.dedent("""\
     d = os.environ["FILES_PICK"]
     req = json.load(open(os.path.join(d, "request.json")))
     how = req["app"]
+    if how not in ("die", "hang"):    # the picker's window is up, as picker.qml says once it is
+        open(os.path.join(d, "ready"), "w").close()
     if how == "die":
         sys.exit(1)
     if how == "hang":                 # never ready: the backend stops it after FILES_PICK_READY_S
@@ -109,8 +118,10 @@ class RoundTrip(unittest.TestCase):
         fake = f"{sys.executable} -c \"$FAKE_GTK\" & " if gtk else ""
         script = f"{fake}{sys.executable} {HERE / 'portal.py'} & {sys.executable} -c \"$CLIENT\"; kill $(jobs -p)"
         env = dict(os.environ, PATH=f"{self.tmp / 'bin'}:{os.environ['PATH']}", XDG_RUNTIME_DIR=str(self.tmp),
+                   XDG_DATA_HOME=str(self.tmp / "data"),
                    CLIENT=CLIENT, FAKE_GTK=FAKE_GTK, CALLS=json.dumps(calls), GIO_USE_VFS="local",
-                   FILES_PICK_READY_S="0.5")
+                   NAMES=json.dumps([portal.BUS_NAME] + ([pickgtk.GTK_NAME] if gtk else [])),
+                   FILES_PICK_READY_S=READY_S)
         env.pop("HYPRLAND_INSTANCE_SIGNATURE", None)
         out = subprocess.run(["dbus-run-session", f"--config-file={self.tmp / 'bus.conf'}", "--", "bash", "-c", script], env=env, capture_output=True,
                              text=True, timeout=30, stdin=subprocess.DEVNULL)
@@ -131,6 +142,12 @@ class RoundTrip(unittest.TestCase):
         died, hung = self.calls(("SaveFile", "die", {"current_name": "x.txt"}), ("OpenFile", "hang", {}), gtk=True)
         self.assertEqual(died, "(0, {'uris': ['file:///gtk/SaveFile/x.txt']})")
         self.assertEqual(hung, "(0, {'uris': ['file:///gtk/OpenFile/']})")
+
+    def test_off_hands_every_request_to_gtk(self):
+        (self.tmp / "data" / "nightdrive").mkdir(parents=True)
+        (self.tmp / "data" / "nightdrive" / "picker-off").touch()
+        ok, = self.calls(("SaveFile", "ok", {"current_name": "y.txt", "current_folder": "/srv"}), gtk=True)
+        self.assertEqual(ok, "(0, {'uris': ['file:///gtk/SaveFile/y.txt']})")
 
 
 BUS_CONF = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
@@ -163,12 +180,15 @@ CLIENT = textwrap.dedent("""\
     import json, os, time
     from gi.repository import Gio, GLib
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-    name, path = "org.freedesktop.impl.portal.desktop.nightdrive", "/org/freedesktop/portal/desktop"
-    for _ in range(50):
-        if bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
-                         GLib.Variant("(s)", (name,)), None, 0, -1).unpack()[0]:
-            break
-        time.sleep(0.1)
+    names, path = json.loads(os.environ["NAMES"]), "/org/freedesktop/portal/desktop"
+    name = names[0]
+    # Every backend on the bus first, GTK's stand-in too: a request handed to GTK before it has its name fails (2).
+    # Started at the same moment, they may take seconds to get there on a loaded machine (#3974).
+    end = time.monotonic() + 20
+    while time.monotonic() < end and not all(
+            bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
+                          GLib.Variant("(s)", (n,)), None, 0, -1).unpack()[0] for n in names):
+        time.sleep(0.05)
     for n, (method, app, opts) in enumerate(json.loads(os.environ["CALLS"])):
         o = {k: GLib.Variant("ay", v.encode() + bytes(1)) if k == "current_folder" else GLib.Variant("s", v)
              for k, v in opts.items()}

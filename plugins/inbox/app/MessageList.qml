@@ -17,18 +17,18 @@ AppSidebar {
     property bool navShown: true
     property int barHeight: 54           // the message's bar: the line under the search is level with the one under it
     property int searchHeight: 22
-    property int firstRow: 70            // the first message level with the sidebar's first row (Inbox)
+    property real firstRow: 70           // the first message level with the sidebar's first row (Inbox)
+    property int searchTop: 16           // level with the sidebar's logo (#3977)
     signal picked(string id)
     signal pickedRange(int index)        // ⇧-click: select from the open message to this one
     signal pickedOne(int index)          // Ctrl-click: this one in or out of the selection
     signal showNav()
     title: navShown ? "" : store.scopeName
     headerHeight: barHeight
-    contentTop: navShown ? 16 : headerHeight + 13
-    headerLine: true                     // the line under the message's bar runs on under the search
+    contentTop: navShown ? searchTop : headerHeight + 13      // no line under the header (#3977, as Mail's)
     titleItems: AppIconButton {
         visible: !root.navShown
-        c: root.c; glyph: "folder-tree"; tip: "Inbox, archive and senders"; keys: "Tab"; tipAlign: "right"
+        c: root.c; glyph: "folder-tree"; tip: "Inbox, unread and archive"; keys: "Tab"; tipAlign: "right"
         onClicked: root.showNav()
     }
 
@@ -40,9 +40,9 @@ AppSidebar {
         Layout.fillWidth: true
         Layout.leftMargin: 28; Layout.rightMargin: 20
         Layout.preferredHeight: root.searchHeight        // held to the line's height, as Mail's
-        Layout.bottomMargin: root.navShown ? root.firstRow - 16 - root.searchHeight : 10
+        Layout.bottomMargin: root.navShown ? Math.max(10, root.firstRow - root.searchTop - root.searchHeight - 2) : 10   // 2: the list's own top room
         c: root.c
-        pixelSize: 13
+        pixelSize: Theme.size.text
         placeholder: "Search " + root.store.scopeName.toLowerCase()
         onEdited: searchDelay.restart()
         onReturnPressed: { root.store.setSearch(text); root.searchDone(false) }
@@ -98,8 +98,8 @@ AppSidebar {
                         anchors.left: parent.left; anchors.right: dateText.left; anchors.rightMargin: 8
                         elide: Text.ElideRight
                         text: row.modelData.title
-                        font.family: root.c.font; font.pixelSize: 13
-                        font.weight: row.unread ? Font.Medium : Font.Normal
+                        font.family: root.c.font; font.pixelSize: Theme.size.text
+                        font.weight: row.unread ? Theme.weight.demibold : Theme.weight.normal
                         color: row.selected || row.unread ? root.c.title : root.c.dim
                     }
                     // Unread: a dot in the row's left padding, as Mail's
@@ -113,7 +113,7 @@ AppSidebar {
                         id: dateText
                         anchors.right: parent.right; anchors.baseline: titleText.baseline
                         text: root.when(row.modelData.updated || row.modelData.at)
-                        font.family: root.c.font; font.pixelSize: 11
+                        font.family: root.c.font; font.pixelSize: Theme.size.small
                         color: row.unread ? root.c.title : root.c.faint
                     }
                 }
@@ -125,7 +125,7 @@ AppSidebar {
                         anchors.left: parent.left; anchors.right: extras.left; anchors.rightMargin: 8
                         elide: Text.ElideRight
                         text: row.modelData.sender.short
-                        font.family: root.c.font; font.pixelSize: 12; color: root.c.faint
+                        font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.faint
                     }
                     // Files and buttons it has, as glyphs: what is in it before it is opened
                     Row {
@@ -158,7 +158,7 @@ AppSidebar {
                 : root.store.view === "archive" ? "Nothing archived yet."
                 : root.store.view === "unread" ? "Nothing unread."
                 : "Nothing here yet."
-            font.family: root.c.font; font.pixelSize: 12; color: root.store.error ? root.c.danger : root.c.faint
+            font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.store.error ? root.c.danger : root.c.faint
         }
     }
 }

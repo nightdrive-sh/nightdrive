@@ -101,7 +101,7 @@ AppPanel {
                 elide: Text.ElideMiddle
                 text: row.modelData.label
                     + (root.note && !row.modelData.made && row.modelData.path === (root.note.folder || "") ? "  (here)" : "")
-                font.family: root.c.font; font.pixelSize: 13
+                font.family: root.c.font; font.pixelSize: Theme.size.body
                 color: row.selected ? root.c.title : root.c.text
             }
         }

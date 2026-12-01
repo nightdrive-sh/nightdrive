@@ -54,7 +54,7 @@ AppRow {
         }
     }
     // Out of another column it is the one file: the marks are the window's own column's. A file in an archive isn't on
-    // disk to drag (y and p take it out), and nothing drops into one
+    // disk to drag (c and p take it out), and nothing drops into one
     readonly property bool inArchive: file.member !== undefined
     readonly property bool draggable: !app.trashShown && !inArchive
     function dragPaths() { return own ? app.dragPaths(file.path) : [file.path] }
@@ -88,7 +88,7 @@ AppRow {
         anchors.verticalCenter: parent.verticalCenter
         elide: Text.ElideMiddle
         text: row.file.name
-        font.family: row.c.font; font.pixelSize: 13
+        font.family: row.c.font; font.pixelSize: Theme.size.text
         color: row.isMarked ? row.c.accent : row.selected || row.marked ? row.c.title : row.c.text
     }
     Text {

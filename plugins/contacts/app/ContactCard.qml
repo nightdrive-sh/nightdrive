@@ -57,7 +57,8 @@ Flickable {
         else if (k === Qt.Key_Escape || k === Qt.Key_Left || k === Qt.Key_Backspace) app.closeCard()
         else if (k === Qt.Key_E && !(e.modifiers & Qt.ControlModifier)) card.edit()
         else if (k === Qt.Key_W && !(e.modifiers & Qt.ControlModifier)) app.write()
-        else if (k === Qt.Key_Delete) app.askDelete()
+        else if (k === Qt.Key_Delete || (k === Qt.Key_D && !(e.modifiers & Qt.ControlModifier))) app.askDelete()
+        else if (k === Qt.Key_N && !(e.modifiers & Qt.ControlModifier)) app.newContact()
         else if (k === Qt.Key_J) { app.move(1); card.contentY = 0 }
         else if (k === Qt.Key_K) { app.move(-1); card.contentY = 0 }
         else if (k === Qt.Key_PageDown || k === Qt.Key_PageUp) app.scrollCard((k === Qt.Key_PageUp ? -1 : 1) * (card.height - 80))
@@ -81,8 +82,8 @@ Flickable {
     AppButton {
         id: sendButton
         visible: card.p !== null && card.p.emails.length > 0
-        anchors.right: editButton.left; anchors.rightMargin: 8; y: 16; z: 1
-        c: card.c
+        anchors.right: editButton.left; anchors.rightMargin: 8; y: card.buttonsY; z: 1
+        c: card.c; large: card.width >= 420
         glyph: "send"; label: card.width < 420 ? "" : "Send email"
         tip: "A new email to them"; keys: "w"
         onClicked: app.write()
@@ -101,11 +102,25 @@ Flickable {
         onChosen: address => card.app.use("write", address)
     }
     function chooseEmail() { emailMenu.show(card.p.emails) }
+    // A new contact at the window's top right, as Tasks' New task and Calendar's New (Jari, #3977); with one pane the
+    // list's search keeps its glyph for it instead
+    AppButton {
+        id: newButton
+        visible: !app.onePane && app.accounts.length > 0
+        anchors.right: parent.right; anchors.rightMargin: card.width >= 420 ? card.c.pad : 16; y: card.buttonsY; z: 1
+        c: card.c; large: card.width >= 420
+        glyph: "plus"; label: card.width < 420 ? "" : "New contact"
+        tip: "New contact"; keys: "n  ⌘N"
+        onClicked: app.newContact()
+    }
+    // The buttons' top: the large ones' middle level with the sidebar's logo and the search (Calendar's header, #3977)
+    readonly property int buttonsY: width >= 420 ? c.top - (c.compact ? 0 : 2) - 7 : 16
     AppButton {
         id: editButton
         visible: card.p !== null
-        anchors.right: parent.right; anchors.rightMargin: 16; y: 16; z: 1
-        c: card.c
+        anchors.right: newButton.visible ? newButton.left : parent.right
+        anchors.rightMargin: newButton.visible ? 8 : card.width >= 420 ? card.c.pad : 16; y: card.buttonsY; z: 1
+        c: card.c; large: card.width >= 420
         glyph: "pencil"; label: card.width < 420 ? "" : "Edit"
         tip: "Edit the contact"; keys: "⌘E  e"
         onClicked: card.edit()
@@ -134,20 +149,20 @@ Flickable {
                     textFormat: Text.PlainText
                     width: parent.width; wrapMode: Text.Wrap
                     text: card.p ? card.p.name : ""
-                    color: c.title; font.family: c.font; font.pixelSize: 22; font.weight: Font.Medium
+                    color: c.title; font.family: c.font; font.pixelSize: c.titleSize; font.weight: Theme.weight.demibold; font.letterSpacing: -0.4
                 }
                 Text {
                     textFormat: Text.PlainText
                     visible: text !== ""
                     width: parent.width; wrapMode: Text.Wrap
                     text: card.p ? [card.p.title, card.p.org].filter(x => x).join(" · ") : ""
-                    color: c.dim; font.family: c.font; font.pixelSize: 13
+                    color: c.dim; font.family: c.font; font.pixelSize: Theme.size.body
                 }
                 Text {
                     textFormat: Text.PlainText
                     visible: text !== ""
                     text: card.p && card.p.nickname ? "“" + card.p.nickname + "”" : ""
-                    color: c.faint; font.family: c.font; font.pixelSize: 12
+                    color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
                 }
                 // Where the card is from, with more than one account: one person's cards in several show as one
                 Text {
@@ -155,7 +170,7 @@ Flickable {
                     visible: app.accounts.length > 1 && card.p !== null
                     text: !card.p ? "" : (card.p.accounts || [card.p.account])
                         .map(a => (app.accounts.find(x => x.id === a) || { name: a }).name).join(" · ")
-                    color: c.faint; font.family: c.font; font.pixelSize: 11
+                    color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
                 }
             }
         }
@@ -193,7 +208,7 @@ Flickable {
                         textFormat: Text.PlainText
                         x: 44; y: 12; width: card.narrow ? parent.width - x - 12 : 96
                         elide: Text.ElideRight
-                        text: field.modelData.label; color: c.faint; font.family: c.font; font.pixelSize: 12
+                        text: field.modelData.label; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.body
                     }
                     Text {
                         id: valueText
@@ -201,14 +216,14 @@ Flickable {
                         x: card.narrow ? 44 : 148; y: card.narrow ? 32 : 11
                         width: parent.width - x - 64        // room for its buttons
                         wrapMode: Text.Wrap; lineHeight: 1.2
-                        text: field.modelData.value; color: c.text; font.family: c.font; font.pixelSize: 13
+                        text: field.modelData.value; color: c.text; font.family: c.font; font.pixelSize: Theme.size.text
                     }
                     Row {
                         visible: card.copied === field.index
                         anchors.right: parent.right; anchors.rightMargin: 14; y: 12
                         spacing: 6
                         Text { text: Icons.g("check"); font.family: Icons.family; font.pixelSize: 13; color: c.primary }
-                        Text { text: "Copied"; color: c.dim; font.family: c.font; font.pixelSize: 12 }
+                        Text { text: "Copied"; color: c.dim; font.family: c.font; font.pixelSize: Theme.size.small }
                     }
                     Row {
                         id: buttons
@@ -238,13 +253,13 @@ Flickable {
             leftPadding: 12; rightPadding: 12
             wrapMode: Text.Wrap; lineHeight: 1.25
             text: card.p ? card.p.note : ""
-            color: c.dim; font.family: c.font; font.pixelSize: 12
+            color: c.dim; font.family: c.font; font.pixelSize: Theme.size.small
         }
     }
     Text {
         visible: app.loaded && card.p === null && !app.needsAccount
         anchors.centerIn: parent
         text: "No contact open"
-        color: c.faint; font.family: c.font; font.pixelSize: 12
+        color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
     }
 }

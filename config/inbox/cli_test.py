@@ -134,7 +134,6 @@ class CliTest(unittest.TestCase):
         self.assertEqual(self.jcli("count"), {"unread": 3, "total": 3})
         self.jcli("read", a)
         self.assertEqual(self.jcli("count")["unread"], 2)
-        self.assertEqual(self.jcli("list", "--from", "claude")["messages"], [])
 
     def test_text_output(self):
         mid = self.jcli("post", "Readable", "--action", "run", "Go", "echo 'a b'")["id"]

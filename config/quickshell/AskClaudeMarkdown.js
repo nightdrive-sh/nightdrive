@@ -10,7 +10,7 @@
 // a note's big titles, code blocks on the card colour, and no #tag links (they open a note's tag in Notes)
 function look(c, size) {
     return {
-        primary: c.primary, accent: c.accent, line: c.border, dim: c.dim, title: c.title, code: c.card,
+        primary: c.primary, accent: c.accent, line: c.border, dim: c.dim, title: c.title, code: c.card, mono: c.mono,
         headings: [0, size + 3, size + 2, size + 1, size, size, size], tags: false
     }
 }

@@ -94,7 +94,7 @@ PanelWindow {
                         text: win.title
                         textFormat: Text.PlainText   // the title and text may hold a name a device gave itself
                         color: Theme.title
-                        font { family: Theme.font; pixelSize: 14; bold: true }
+                        font { family: Theme.font; pixelSize: Theme.size.text; bold: true }
                     }
                     Text {
                         width: parent.width
@@ -102,7 +102,7 @@ PanelWindow {
                         textFormat: Text.PlainText
                         color: Theme.dim
                         wrapMode: Text.Wrap
-                        font { family: Theme.font; pixelSize: 11 }
+                        font { family: Theme.font; pixelSize: Theme.size.caption }
                     }
                 }
             }
@@ -112,7 +112,7 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: win.code.split("").join(" ")
                 color: Theme.title
-                font { family: Theme.font; pixelSize: 44; weight: Font.DemiBold }
+                font { family: Theme.font; pixelSize: Theme.px(44); weight: Theme.weight.demibold }
             }
 
             ClaudeWriteButton {

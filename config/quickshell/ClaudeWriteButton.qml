@@ -40,7 +40,7 @@ Rectangle {
                     text: glyph !== "" ? Icons.g(glyph) : modelData.length === 1 ? modelData : modelData.toLowerCase()
                     color: Theme.primary
                     font { family: glyph !== "" ? Icons.family : Theme.font
-                           pixelSize: glyph !== "" ? 11 : 12; weight: Font.Medium }
+                           pixelSize: glyph !== "" ? 11 : 12; weight: Theme.weight.medium }
                 }
             }
         }
@@ -48,7 +48,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             text: b.label
             color: b.strong || b.hovered ? Theme.title : Theme.text
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.size.small }
         }
     }
 }

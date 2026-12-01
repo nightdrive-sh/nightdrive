@@ -25,6 +25,7 @@ local HELD_MS = 250     -- while a layer has the keyboard, how often to look whe
 local LAYOUT = "pmspace" -- pm-layout.lua; a workspace rule names it "lua:pmspace"
 
 local held = require("keyboard-layer").held
+local quiet_focus = require("quiet-focus")   -- the keyboard back to its window, the pointer left where it is
 local spaces = {}   -- workspace id → { ws, pm = address, sid = its stable_id, name, rule, ruleKey }
 local queued = nil  -- the PMs Claude.qml last sent while a layer had the keyboard, handled once it lets go
 
@@ -123,7 +124,7 @@ local function arrange(s)
     hl.dispatch(hl.dsp.group.active({ index = shown, window = "address:" .. anchor }))
     local now = hl.get_active_window()
     if focused and (not now or now.address ~= focused.address) and window(focused.address) then
-        hl.dispatch(hl.dsp.focus({ window = "address:" .. focused.address }))
+        quiet_focus({ window = "address:" .. focused.address })
     end
 end
 

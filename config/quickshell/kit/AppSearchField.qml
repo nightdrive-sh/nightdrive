@@ -9,8 +9,9 @@ FocusScope {
     required property QtObject c
     property string placeholder: "Search"
     property alias text: input.text
-    property int pixelSize: 14
+    property int pixelSize: Theme.size.text
     property int reach: 14      // px around the line where a click still lands in the field, so the whole box takes it
+    property var keyFilter: null    // function(e): sees each key before the field (Mail's ⌥F); e.accepted = true takes it
     signal edited()
     signal returnPressed()
     signal downPressed()
@@ -33,13 +34,17 @@ FocusScope {
             Layout.fillWidth: true
             focus: true
             color: root.c.text; font.family: root.c.font; font.pixelSize: root.pixelSize
-            selectionColor: root.c.sel
+            selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText
             Text {
                 visible: !input.text
                 width: input.width; elide: Text.ElideRight      // a narrow window cuts it short instead of past the field
                 text: root.placeholder; color: root.c.faint; font: input.font
             }
             onTextEdited: root.edited()
+            Keys.onPressed: e => {
+                if (root.keyFilter) { e.accepted = false; root.keyFilter(e); if (e.accepted) return }
+                TextKeys.key(e, input)
+            }
             Keys.onReturnPressed: root.returnPressed()
             Keys.onDownPressed: root.downPressed()
             Keys.onEscapePressed: root.escapePressed()

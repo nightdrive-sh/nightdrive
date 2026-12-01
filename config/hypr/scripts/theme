@@ -17,7 +17,7 @@ Themes). Choices: ~/.local/state/theme-color, ~/.local/state/nightdrive/theme-lo
   theme reset          back to the Default theme
   theme fonts          "family<TAB>installed?<TAB>current?": the fonts on trial (FONTS) for Settings › Theme › Font
   theme font [FAMILY]  prints / sets the menus', launcher's and apps' font (an installed family, e.g. "DM Sans";
-                       `default`: JetBrains Mono). Kept apart from the themes while other fonts are tried (#1839)
+                       `default`: Inter). Kept apart from the themes while other fonts are tried (#1839)
   theme apply          writes ~/.cache/nightdrive/: theme.json (Quickshell), notify-icons, fuzzel.ini, hyprlock.conf,
                        hyprtoolkit.conf (the polkit password prompt),
                        gtk-colors.css (imported by config/gtk-*/gtk.css), the look's files for the terminals and
@@ -35,9 +35,13 @@ STATE = f"{HOME}/.local/state/theme-color"
 LOOK_STATE = f"{HOME}/.local/state/nightdrive/theme-look.json"   # only the settings changed from LOOK
 NAME_STATE = f"{HOME}/.local/state/nightdrive/theme-name"        # the theme last chosen or saved (its id)
 FONT_STATE = f"{HOME}/.local/state/nightdrive/font"              # the UI font's family; none = Theme.qml's default
-# The fonts on trial for the UI (#1839), JetBrains Mono (the default) first. Others work too with `theme font FAMILY`.
-FONTS = ["JetBrains Mono", "Inter Variable", "Geist", "Atkinson Hyperlegible Next", "DM Sans", "Rubik", "Mulish",
+# The fonts on trial for the UI (#1839), Inter (the default, #3977) first. Others work too with `theme font FAMILY`.
+FONTS = ["Inter Variable", "JetBrains Mono", "Geist", "Atkinson Hyperlegible Next", "DM Sans", "Rubik", "Mulish",
          "Figtree", "Work Sans", "Plus Jakarta Sans", "Source Sans 3"]
+# Theme.qml's sizes and weights are drawn for Inter. Another font's (scale, weight shift), written to theme.json with it
+# (fontScale, weightShift), so it looks as big and as heavy (#3861): the monospace is wider and fills more of a line at the
+# same size. A font not listed takes Inter's numbers as they are.
+FONT_FIT = {"JetBrains Mono": (0.95, 0)}
 # Nightdrive's: the repo's config/hypr/themes, found from this script (linked to ~/.config/hypr/themes too), so a
 # checkout that link.sh hasn't linked (CI, a worktree) reads its own
 OWN_THEMES = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "themes")
@@ -264,10 +268,12 @@ def apply():
     os.makedirs(OUT, exist_ok=True)
     lk = look()
     bg, op = lk["background"], lk["background-opacity"]
-    # font only when one is chosen: Theme.qml falls back to its own default
+    # font only when one is chosen: Theme.qml falls back to its own default (Inter), and to its scale and weights
+    scale, shift = FONT_FIT.get(font(), (1, 0))
+    fit = dict({"font": font()} if font() else {}, **({"fontScale": scale} if scale != 1 else {}),
+               **({"weightShift": shift} if shift else {}))
     write(f"{OUT}/theme.json", json.dumps(dict(p, name=current(), launcherBg="#" + alpha(lk["background-opacity"])
-                                               + lk["background"][1:], **({"font": font()} if font() else {})),
-                                          indent=1) + "\n")
+                                               + lk["background"][1:], **fit), indent=1) + "\n")
     hx = {k: v[1:] for k, v in p.items()}
     # Notification icons (quickshell/data/notify-icons, drawn in the original muted colour) in the theme's text colour
     src, icons = f"{HOME}/.config/quickshell/data/notify-icons", f"{OUT}/notify-icons"
@@ -410,6 +416,26 @@ def reload():
         run("systemctl", "--user", "try-restart", "hyprpolkitagent")
 
 
+def changed(what):
+    """theme.changed on the signal bus (docs/signals.md, #3774) once a change of the user's is applied: one datagram to
+    the bus's emit.sock, which never waits; with no bus nothing happens. `theme apply` alone (autostart) is no change."""
+    import socket
+    tid = theme_name()
+    data = {"what": what, "theme": tid, "name": themes().get(tid, ({}, False))[0].get("name", tid),
+            "color": current(), "background": look().get("background", "")}
+    if what == "font":
+        data["font"] = font() or FONTS[0]
+    run_dir = os.environ.get("XDG_RUNTIME_DIR")
+    if not run_dir:   # a test's bare environment: never the user's bus through /run/user/UID (#3816)
+        return
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
+            s.sendto(json.dumps({"t": "theme.changed", "kind": "event", "src": "theme", "data": data}).encode(),
+                     os.path.join(run_dir, "nightdrive", "emit.sock"))
+    except OSError:
+        pass
+
+
 args = sys.argv[1:]
 if args[:1] == ["apply"]:
     apply()
@@ -437,6 +463,7 @@ elif args[:1] == ["set"] and len(args) == 3:
     write(LOOK_STATE, json.dumps(mine, indent=1) + "\n")
     apply()
     reload_look()
+    changed("look")
 elif args == ["themes", "--json"]:
     print(json.dumps({"colors": list(THEMES), "themes": [
         {"id": tid, "name": t.get("name", tid), "color": t.get("color", "violet"), "own": mine}
@@ -462,6 +489,7 @@ elif args[:1] == ["restore"] and len(args) == 4:
     write(NAME_STATE, args[3] + "\n")
     apply()
     reload()
+    changed("theme")
 elif args[:1] == ["themes"]:
     cur, lk, col = theme_name(), look(), current()
     for tid, (t, mine) in themes().items():
@@ -474,6 +502,7 @@ elif args[:1] == ["use"] and len(args) == 2:
     if args[1] not in themes():
         sys.exit(f"unknown theme: {args[1]} ({', '.join(themes())})")
     use(args[1])
+    changed("theme")
 elif args[:1] == ["save"] and len(args) == 2 and args[1].strip():
     name, tid = args[1].strip(), slug(args[1])
     if not tid:
@@ -493,13 +522,14 @@ elif args[:1] == ["delete"] and len(args) == 2:
         os.remove(NAME_STATE)       # the values stay: they just aren't a saved theme any more
 elif args[:1] == ["reset"]:
     use("default")
+    changed("theme")
 elif args == ["fonts"]:
     have, cur = installed_fonts(), font() or FONTS[0]
     for f in FONTS:
         print(f"{f}\t{'installed' if f in have else ''}\t{'current' if f == cur else ''}")
 elif args[:1] == ["font"] and len(args) <= 2:
     if len(args) == 1:
-        print(font() or "JetBrains Mono")
+        print(font() or FONTS[0])
     else:
         if args[1] in ("default", FONTS[0]):
             if os.path.exists(FONT_STATE):
@@ -511,6 +541,7 @@ elif args[:1] == ["font"] and len(args) <= 2:
             os.makedirs(os.path.dirname(FONT_STATE), exist_ok=True)
             write(FONT_STATE, args[1] + "\n")
         apply()      # Quickshell watches theme.json: the menus, launcher and apps change at once
+        changed("font")
 elif args[:1] == ["color"]:
     if len(args) == 1:
         print(current())
@@ -519,6 +550,7 @@ elif args[:1] == ["color"]:
         write(STATE, args[1] + "\n")
         apply()
         reload()
+        changed("color")
     else:
         sys.exit("unknown theme: " + args[1] + " (" + ", ".join(THEMES) + ")")
 else:

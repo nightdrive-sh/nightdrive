@@ -89,7 +89,7 @@ Rectangle {
         textFormat: Text.PlainText
         elide: Text.ElideRight
         text: root.held
-        color: root.c.text; font.family: root.c.font; font.pixelSize: 12
+        color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
     // The actions at the right end, in the accent: each its own tap, so it doesn't only dismiss the card
     Row {
@@ -114,7 +114,7 @@ Rectangle {
                     anchors.centerIn: parent
                     textFormat: Text.PlainText
                     text: button.modelData.label
-                    color: root.c.accent; font.family: root.c.font; font.pixelSize: 12; font.weight: Font.Medium
+                    color: root.c.accent; font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.medium
                 }
                 HoverHandler { id: press; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: root.run(button.index) }

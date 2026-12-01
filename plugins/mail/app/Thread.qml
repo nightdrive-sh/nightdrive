@@ -2,6 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 import "order.js" as Order
+import "unsubscribe.js" as Unsub
 
 // The open thread: its subject, then each message, its attachments in its header (Attachments.qml). Mail's reading pane, and a message window's.
 Flickable {
@@ -21,6 +22,8 @@ Flickable {
     // don't all fit beside the view button, the short names show, and where those don't either, only the icons. Held
     // under the pointer, a button says what it does and its key (tip, keys).
     property var actions: []
+    property var sortRule: null         // in one of your own folders: the rule that brought the thread there (RuleLine)
+    signal stopSorting()
     signal act(string id)
     // In a window too narrow for the list beside it, the thread has the window to itself: a back button first in the bar
     property bool back: false
@@ -42,7 +45,8 @@ Flickable {
     // Light paper for HTML as sent: senders pick their colours for a white page, whatever the desktop's theme
     readonly property color paperBg: "#f4f1f6"
     readonly property color paperText: "#1d1a21"
-    readonly property color paperSelection: "#d9c6e6"
+    // Selected text on the paper: the theme's colour, as the kit's textSel, but light under the sender's dark text
+    readonly property color paperSelection: Qt.tint(paperBg, Qt.rgba(c.primary.r, c.primary.g, c.primary.b, 0.35))
     // Long threads: from foldFrom messages on, the read ones before the last show folded (sender, first line, date), and
     // a click opens one. The quote at the end of a message hides behind "…" only when all its text is in an earlier
     // message of the thread, so nothing that is only there is ever out of sight.
@@ -71,6 +75,13 @@ Flickable {
             if (r.links) unsubscribes = Object.assign({}, unsubscribes, r.links)
         })
     }
+    // The newest one's link is a button in the bar, after the thread's own (#4111): in sight as the newsletter opens,
+    // without looking for it in a header or at the end of a long text. Its header shows it only when the bar has no
+    // room for it (unsubInBar).
+    readonly property var unsubLink: Unsub.pick(messages, unsubscribes)
+    readonly property var barActions: actions.length ? actions.concat(Unsub.action(unsubLink)) : []
+    readonly property bool unsubInBar: unsubLink !== null && bar.visible && (!bar.compact || barActions.length - 1 < bar.fits)
+    function barAct(id) { if (id === "unsubscribe") { if (unsubLink) openLink(unsubLink.url) } else act(id) }
     // The newest message received or sent stays open, also when a draft written later comes after it
     readonly property int newest: Order.newest(messages)
     function folded(m, i) {
@@ -121,65 +132,81 @@ Flickable {
     acceptedButtons: Qt.NoButton
     TouchScroll { view: root }
     OutDrag { id: outDrag; c: root.c }
+    AttachmentDrag { id: fileDrag; c: root.c; nm: root.nm }
     // The buttons measured with their names and short names, to see which fit left of the view button
     Row {
         id: fullBar
         visible: false
         spacing: 2
-        Repeater { model: root.actions; delegate: AppBarButton { required property var modelData; c: root.c; glyph: modelData.icon; label: modelData.text } }
+        Repeater { model: root.barActions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; label: modelData.text } }
     }
     Row {
         id: shortBar
         visible: false
         spacing: 2
-        Repeater { model: root.actions; delegate: AppBarButton { required property var modelData; c: root.c; glyph: modelData.icon; label: modelData.short || modelData.text } }
+        Repeater { model: root.barActions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; label: modelData.short || modelData.text } }
+    }
+    // The short names with Unsubscribe as its glyph alone (its tip says it), before every name gives way to it
+    Row {
+        id: leanBar
+        visible: false
+        spacing: 2
+        Repeater { model: root.barActions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; label: modelData.short || modelData.text; compact: modelData.id === "unsubscribe" } }
     }
     Row {
         id: iconBar
         visible: false
         spacing: 2
-        Repeater { model: root.actions; delegate: AppBarButton { required property var modelData; c: root.c; glyph: modelData.icon; compact: true } }
+        Repeater { model: root.barActions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; compact: true } }
     }
-    // The buttons stay at the top while the thread scrolls under them, on a solid band of the page's colour with a line
-    // below it
-    readonly property int barHeight: 54
+    // The buttons stay at the top while the thread scrolls under them, on a solid band of the page's colour, level with
+    // the folders' logo and the search (app.barTop), large as Notes' and with no line under them (#3977)
+    readonly property int barHeight: app.barTop + 36 + 8
+    FontMetrics { id: subjectFont; font.family: c.font; font.pixelSize: c.titleSize; font.weight: Theme.weight.demibold }
+    readonly property real subjectCapTop: subjectFont.ascent + subjectFont.tightBoundingRect("T").y
     Rectangle {
         z: 1
         visible: bar.visible || viewButton.visible || root.back
         y: root.contentY
         width: root.width; height: root.barHeight
-        color: c.solid
+        // Only while the thread is scrolled under it, with its line then: at the top there is nothing to cover, and a
+        // solid band and line read as a header the other apps no longer have (#3977)
+        color: root.contentY > 0 ? c.solid : "transparent"
         TapHandler {}                   // a click on the band doesn't reach the text under it
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: c.divider }
+        Rectangle { visible: root.contentY > 0; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: c.divider }
     }
     Row {
         id: bar
         z: 2                            // the tips lie over the thread
-        visible: root.messages.length > 0 && root.actions.length > 0
+        visible: root.messages.length > 0 && root.barActions.length > 0
         // Where it may start: after the back button, if there is one; in one pane the buttons are centred from there on
-        readonly property real start: root.back ? backButton.x + backButton.width + 6 : page.x - 10
-        readonly property real end: viewButton.visible ? browserButton.x - 12 : root.back ? root.width - 12 : page.x + page.width
+        // At the pane's indent as Notes' bar (#3977): from the centred page's edge New message left no room for the names
+        readonly property real start: root.back ? backButton.x + backButton.width + 6 : c.pad + 6
+        readonly property real end: viewButton.visible ? browserButton.x - 12 : newButton.visible ? newButton.x - 12 : root.back ? root.width - 12 : page.x + page.width
         readonly property real room: end - start
         readonly property bool full: fullBar.implicitWidth <= room
-        readonly property bool compact: !full && shortBar.implicitWidth > room
+        readonly property bool lean: !full && shortBar.implicitWidth > room
+        readonly property bool compact: lean && leanBar.implicitWidth > room
         // Narrower still: the view button drops its key, then the last buttons give way (their keys still work)
-        readonly property int fits: Math.floor((room + spacing) / (iconBar.implicitWidth / root.actions.length + spacing))
+        readonly property int fits: Math.floor((room + spacing) / (iconBar.implicitWidth / root.barActions.length + spacing))
         x: root.back ? Math.max(start, Math.min((root.width - width) / 2, end - width)) : start
-        y: root.contentY + 12
+        y: root.contentY + app.barTop
         spacing: 2
         Repeater {
-            model: root.actions
+            model: root.barActions
             delegate: AppBarButton {
                 required property var modelData
                 required property int index
+                large: true
                 visible: !bar.compact || index < bar.fits
                 c: root.c
-                glyph: modelData.icon; label: bar.full ? modelData.text : modelData.short || modelData.text; compact: bar.compact
+                glyph: modelData.icon; label: bar.full ? modelData.text : modelData.short || modelData.text
+                compact: bar.compact || bar.lean && modelData.id === "unsubscribe"
                 strong: !!modelData.strong
                 tip: modelData.tip || ""; keys: modelData.keys || ""
                 // The last one, at the window's edge when there is no view button, keeps its tip inside the window
-                tipAlign: !viewButton.visible && index === root.actions.length - 1 ? "right" : "left"
-                onClicked: root.act(modelData.id)
+                tipAlign: !viewButton.visible && index === root.barActions.length - 1 ? "right" : "left"
+                onClicked: root.barAct(modelData.id)
             }
         }
     }
@@ -188,7 +215,7 @@ Flickable {
         id: backButton
         visible: root.back
         z: 2
-        x: 9; y: root.contentY + 7
+        x: 9; y: root.contentY + app.barTop - 2
         implicitWidth: 40; implicitHeight: 40; radius: 8
         c: root.c
         glyph: "arrow-left"; glyphSize: 17
@@ -200,11 +227,12 @@ Flickable {
         id: viewButton
         visible: root.messages.some(m => m.html !== "")
         z: 2
-        x: page.x + page.width - width + 12
-        y: root.contentY + 12
+        // Over the page's right edge, short of New message
+        x: Math.min(page.x + page.width - width + 12, (newButton.visible ? newButton.x : root.width) - width - 12)
+        y: root.contentY + app.barTop
         implicitWidth: viewRow.implicitWidth + 24
-        implicitHeight: 30
-        radius: 8
+        implicitHeight: 36
+        radius: 18
         color: vh.hovered ? c.hover : "transparent"
         HoverHandler { id: vh; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: root.cycleHtml() }
@@ -216,11 +244,11 @@ Flickable {
             KeyCap {
                 id: viewKey
                 scale: 0.8
-                anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "h"; tint: c.dim
+                anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "t"; tint: c.dim
                 visible: iconBar.implicitWidth + 12 + browserButton.width + 2 + implicitWidth + viewRow.spacing + viewText.implicitWidth + 24
                          <= page.x + page.width + 12 - bar.start   // start, not x: x follows the width in one pane
             }
-            Text { id: viewText; anchors.verticalCenter: parent.verticalCenter; text: ["Text", "HTML, dark", "HTML as sent"][root.htmlMode]; color: c.dim; font.family: c.font; font.pixelSize: 12 }
+            Text { id: viewText; anchors.verticalCenter: parent.verticalCenter; text: ["Text", "HTML, dark", "HTML as sent"][root.htmlMode]; color: c.dim; font.family: c.font; font.pixelSize: Theme.size.text }
         }
     }
     // The HTML as sent, in the browser: tables and pictures sent with it as the sender laid them out, still with
@@ -230,18 +258,28 @@ Flickable {
         visible: viewButton.visible
         z: 2
         x: viewButton.x - width - 2
-        y: root.contentY + 12
-        implicitWidth: 30; implicitHeight: 30; radius: 8
+        y: root.contentY + app.barTop
+        implicitWidth: 36; implicitHeight: 36; radius: 18
         c: root.c
-        glyph: "external-link"; glyphSize: 14
+        glyph: "external-link"; glyphSize: 16
         tip: "Open in the browser"; keys: "⇧H"
         onClicked: root.openBrowser()
+    }
+    // A new message at the window's top right, as Notes' New note and Tasks' New task (#3977); one pane has the keys
+    AppButton {
+        id: newButton
+        visible: !root.back
+        z: 2
+        x: root.width - width - (c.pad + 16); y: root.contentY + app.barTop
+        c: root.c; large: true; glyph: "plus"; label: "New message"; tip: "Write a new message"; keys: "⌘N"
+        onClicked: app.compose("new")
     }
     Column {
         id: page
         width: Math.max(240, Math.min(640, root.width - 80))
         x: Math.max(24, (root.width - width) / 2)
-        y: bar.visible || viewButton.visible || root.back ? root.barHeight + 33 : 33
+        // The subject's capitals 11 px under the list's first row, where Tasks' task page has its title (#3977)
+        y: Math.round(app.rowsTop + 11 - subjectCapTop)
         // The gaps are the messages' own, so folded ones lie close together
         spacing: 0
         // The headers are plain text: with a tag in them Qt would read them as HTML and load an <img> past the body's
@@ -259,11 +297,12 @@ Flickable {
             activeFocusOnPress: false
             persistentSelection: true
             onSelectedTextChanged: root.selected(this)
-            selectionColor: c.sel
-            font.family: c.font; font.pixelSize: 22; font.weight: Font.Medium; font.letterSpacing: -0.2
+            selectionColor: c.textSel; selectedTextColor: c.textSelText
+            font.family: c.font; font.pixelSize: c.titleSize; font.weight: Theme.weight.demibold; font.letterSpacing: -0.4
             color: c.title
             HoverHandler { cursorShape: Qt.IBeamCursor }
         }
+        RuleLine { c: root.c; rule: root.sortRule; onStop: root.stopSorting() }
         Repeater {
             model: root.messages
             delegate: Column {
@@ -288,7 +327,7 @@ Flickable {
                         textFormat: Text.PlainText
                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(implicitWidth, parent.width * 0.3); elide: Text.ElideRight
-                        text: app.name(msgCol.modelData.from); color: c.accent; font.family: c.font; font.pixelSize: 13
+                        text: app.name(msgCol.modelData.from); color: c.accent; font.family: c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium
                     }
                     Text {
                         textFormat: Text.PlainText
@@ -296,12 +335,12 @@ Flickable {
                         anchors.baseline: foldName.baseline
                         elide: Text.ElideRight
                         text: msgCol.isFolded ? root.firstLine(msgCol.modelData, msgCol.index) : ""
-                        color: foldHover.hovered ? c.text : c.dim; font.family: c.font; font.pixelSize: 13
+                        color: foldHover.hovered ? c.text : c.dim; font.family: c.font; font.pixelSize: Theme.size.body
                     }
                     Text {
                         id: foldDate
                         anchors.right: parent.right; anchors.baseline: foldName.baseline
-                        text: app.when(msgCol.modelData.timestamp); color: c.faint; font.family: c.font; font.pixelSize: 12
+                        text: app.when(msgCol.modelData.timestamp); color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
                     }
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: c.line }
                 }
@@ -334,13 +373,13 @@ Flickable {
                                 anchors.right: head.wide ? sideDate.left : parent.right
                                 anchors.rightMargin: head.wide ? 24 : 0
                                 elide: Text.ElideRight
-                                text: app.name(modelData.from); color: c.accent; font.family: c.font; font.pixelSize: 13
+                                text: app.name(modelData.from); color: c.accent; font.family: c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium
                             }
                             Text {
                                 id: sideDate
                                 visible: head.wide
                                 anchors.right: parent.right; anchors.baseline: sender.baseline
-                                text: app.fullDate(modelData.timestamp); color: c.faint; font.family: c.font; font.pixelSize: 12
+                                text: app.fullDate(modelData.timestamp); color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
                             }
                         }
                         // The address, and with Nightdrive Contacts the sender's card: opened, or made (Add to contacts)
@@ -354,7 +393,7 @@ Flickable {
                                 textFormat: Text.PlainText
                                 width: Math.min(implicitWidth, parent.width - (bookButton.visible ? bookButton.width + 6 : 0))
                                 elide: Text.ElideRight
-                                text: app.address(modelData.from); color: c.faint; font.family: c.font; font.pixelSize: 12
+                                text: app.address(modelData.from); color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
                             }
                             AppIconButton {
                                 id: bookButton
@@ -370,14 +409,19 @@ Flickable {
                         Text {
                             visible: !head.wide
                             width: parent.width; elide: Text.ElideRight
-                            text: app.fullDate(modelData.timestamp); color: c.faint; font.family: c.font; font.pixelSize: 12
+                            text: app.fullDate(modelData.timestamp); color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
                         }
+                        // Who it went to, short; a click opens each line (#3716)
+                        Item { visible: toLine.visible; width: 1; height: 2 }
+                        Recipients { id: toLine; width: parent.width; c: root.c; app: root.app; label: "To"; list: modelData.to }
+                        Recipients { width: parent.width; c: root.c; app: root.app; label: "Cc"; list: modelData.cc }
+                        Recipients { width: parent.width; c: root.c; app: root.app; label: "Bcc"; list: modelData.bcc }
                         // The attachments last in the header, in sight as the message opens, a little apart from
                         // the address above them
                         Item { visible: attachments.visible; width: 1; height: 8 }
                         Attachments {
-                            id: attachments; width: parent.width; c: root.c; app: root.app; msg: modelData
-                            unsubscribe: root.unsubscribes[modelData.id] || null; openLink: root.openLink
+                            id: attachments; width: parent.width; c: root.c; app: root.app; msg: modelData; drag: fileDrag
+                            unsubscribe: root.unsubInBar ? null : root.unsubscribes[modelData.id] || null; openLink: root.openLink
                         }
                         // A calendar invitation in it, with Nightdrive Calendar: what, when, and Add to calendar
                         Item { visible: invitation.visible; width: 1; height: 8 }
@@ -396,11 +440,12 @@ Flickable {
                     wrapMode: TextEdit.Wrap
                     textFormat: TextEdit.RichText
                     text: !visible ? "" : app.rich(msgCol.cut && !root.quotesShown[modelData.id] ? msgCol.cut.own : modelData.body)
-                    font.family: c.font; font.pixelSize: 14
+                    font.family: c.font; font.pixelSize: Theme.size.text
                     color: c.body
-                    selectionColor: c.sel
+                    selectionColor: c.textSel; selectedTextColor: c.textSelText
                     onLinkActivated: link => root.openLink(link)
                     HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }
+                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => linkMenu.at(parent, point.position) }
                 }
                 // The HTML version: on the dark page with the sender's colours taken out, or on light paper as sent
                 // (senders pick their colours for a white page).
@@ -413,7 +458,7 @@ Flickable {
                     border.color: c.line
                     HoverHandler { id: quoteHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: root.showQuote(msgCol.modelData) }
-                    Text { anchors.centerIn: parent; text: "•••"; color: c.dim; font.family: c.font; font.pixelSize: 11 }
+                    Text { anchors.centerIn: parent; text: "•••"; color: c.dim; font.family: c.font; font.pixelSize: Theme.size.caption }
                 }
                 Rectangle {
                     readonly property bool paper: root.htmlMode === 2
@@ -434,11 +479,13 @@ Flickable {
                         wrapMode: TextEdit.Wrap
                         textFormat: TextEdit.RichText
                         text: !parent.visible ? "" : parent.paper ? modelData.html : nm.darken(modelData.html, c.accent)
-                        font.pixelSize: 14
+                        font.pixelSize: Theme.size.text
                         color: parent.paper ? root.paperText : c.body
-                        selectionColor: parent.paper ? root.paperSelection : c.sel
+                        selectionColor: parent.paper ? root.paperSelection : c.textSel
+                        selectedTextColor: parent.paper ? root.paperText : c.textSelText
                         onLinkActivated: link => root.openLink(link)
                         HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }
+                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => linkMenu.at(html, point.position) }
                     }
                 }
                 // A draft is written on in the writing window; one with a twin says so (#3625)
@@ -452,9 +499,11 @@ Flickable {
             }
         }
     }
+    // A right click on a link: Open, Copy URL (#4058)
+    AppLinkMenu { id: linkMenu; c: root.c; openLink: root.openLink; onCopied: root.app.say("Copied") }
     Text {
         visible: root.messages.length === 0
         anchors.centerIn: parent
-        text: "No message selected"; color: c.faint; font.family: c.font; font.pixelSize: 12
+        text: "No message selected"; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
     }
 }

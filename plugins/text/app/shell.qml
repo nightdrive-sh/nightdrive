@@ -240,13 +240,13 @@ ShellRoot {
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: "Open a file from Files, or here"
-                            color: win.look.dim; font.family: win.look.font; font.pixelSize: 14
+                            color: win.look.dim; font.family: win.look.font; font.pixelSize: Theme.size.text
                         }
                         Row {
                             anchors.horizontalCenter: parent.horizontalCenter
                             spacing: 8
-                            AppButton { c: win.look; glyph: "folder-open"; label: "Open"; onClicked: win.pickOpen() }
-                            AppButton { c: win.look; glyph: "file-plus"; label: "New"; onClicked: win.pickNew() }
+                            AppButton { c: win.look; large: true; glyph: "folder-open"; label: "Open"; onClicked: win.pickOpen() }
+                            AppButton { c: win.look; large: true; glyph: "file-plus"; label: "New"; onClicked: win.pickNew() }
                         }
                     }
                 }

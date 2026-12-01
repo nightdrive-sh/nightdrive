@@ -119,20 +119,20 @@ Rectangle {
                 width: parent.width - glyph.width - 8
                 textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
                 text: root.info ? root.info.title : ""
-                color: c.title; font.family: c.font; font.pixelSize: 14; font.weight: Font.DemiBold
+                color: c.title; font.family: c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold
             }
         }
         Text {
             width: parent.width; visible: text !== ""
             textFormat: Text.PlainText; wrapMode: Text.Wrap
             text: root.when(root.info) + (root.info && root.info.recurring ? "  ·  Repeating" : "")
-            color: c.text; font.family: c.font; font.pixelSize: 12
+            color: c.text; font.family: c.font; font.pixelSize: Theme.size.small
         }
         Text {
             width: parent.width; visible: text !== ""
             textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
             text: root.info && root.info.location ? root.info.location : ""
-            color: c.text; font.family: c.font; font.pixelSize: 12
+            color: c.text; font.family: c.font; font.pixelSize: Theme.size.small
         }
         Text {
             width: parent.width; visible: text !== ""
@@ -141,7 +141,7 @@ Rectangle {
                 const o = root.info ? root.info.organizer : null
                 return o ? "From " + (o.name || o.address) + (o.name && o.address ? "  " + o.address : "") : ""
             }
-            color: c.faint; font.family: c.font; font.pixelSize: 12
+            color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
         }
         Text {
             width: parent.width; visible: text !== ""
@@ -150,7 +150,7 @@ Rectangle {
             color: root.failed || root.notice && root.notice.danger || root.info && root.info.state === "cancelled" ? c.danger
                  : root.notice ? c.accent
                  : root.info && root.info.state === "changed" ? c.accent : c.dim
-            font.family: c.font; font.pixelSize: 12
+            font.family: c.font; font.pixelSize: Theme.size.small
         }
         Item { width: 1; height: 6; visible: root.showAdd || root.ex !== null }
         // Which calendar a new one goes in: the ones that take events, as Calendar's editor shows them; the pick stays

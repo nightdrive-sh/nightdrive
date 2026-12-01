@@ -19,7 +19,7 @@ Item {
         visible: !root.info
         anchors.centerIn: parent
         text: "–"; color: root.c.faint
-        font { family: root.c.font; pixelSize: 13 }
+        font { family: root.c.font; pixelSize: Theme.size.body }
     }
     Rectangle {
         visible: !!root.info
@@ -39,7 +39,7 @@ Item {
             x: 16; anchors.verticalCenter: parent.verticalCenter
             text: root.info ? Words.VALUE_NAMES[root.info.value] : ""
             color: root.tint
-            font { family: root.c.font; pixelSize: 13; weight: root.info && root.info.value === "ask" ? Font.DemiBold : Font.Normal }
+            font { family: root.c.font; pixelSize: Theme.size.body; weight: root.info && root.info.value === "ask" ? Theme.weight.demibold : Theme.weight.normal }
         }
         Text {
             anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }

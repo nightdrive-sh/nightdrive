@@ -8,6 +8,8 @@ of its own beside it, with a UID of its own and the computer's name after its ti
 show in the window and the person picks. A task deleted on another device goes to Tasks' own trash (30 days), as a
 deletion in the window does.
 """
+import os
+import shutil
 import sys
 import uuid
 from pathlib import Path
@@ -30,9 +32,11 @@ class TasksRule(apps.Rule):
         return str(store.DATA)
 
     def accept(self, path):
-        # A list's folder and a file in it (task.ics, displayname, color): what a vdir holds. Anything deeper or at the
-        # top is no list's, so not Tasks' to send.
-        return path.count("/") == 1
+        # A list's folder and a file in it (task.ics, displayname, color): what a vdir holds, and a task's attachments
+        # in its folder beside it (list/task.files/name, #3894). Anything else deeper or at the top is no list's, so
+        # not Tasks' to send.
+        parts = path.split("/")
+        return len(parts) == 2 or (len(parts) == 3 and parts[1].endswith(".files"))
 
     def keeps_base(self, path):
         return path.endswith(".ics")
@@ -62,6 +66,16 @@ class TasksRule(apps.Rule):
         return "%s/%s" % (folder, full.name)
 
     def put_away(self, path):
+        if path.count("/") == 2:
+            # An attachment of a task deleted on another device: to Tasks' trash beside its task, as there. Gone
+            # already when its task was put away first (store.trash takes the task's attachments with it).
+            if not os.path.isfile(self.full(path)):
+                return self.tidy(path)
+            dest = apps.free_path(str(store.TRASH / path))
+            Path(dest).parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(self.full(path), dest)
+            os.utime(dest)
+            return self.tidy(path)
         if not path.endswith(".ics"):
             return super().put_away(path)
         # store.trash keeps the list/file layout under Tasks' trash and clears trash older than 30 days

@@ -1,0 +1,37 @@
+{
+  "signals": [
+    {
+      "name": "screenshot.request",
+      "kind": "request",
+      "area": "screen",
+      "summary": "Someone asked to take a screenshot (the launcher's Tools › Screenshot, ⌘⇧S and its keys, nightdrive screenshot): a rule may hold it (a card: Continue / Cancel) or do something else instead; with none, it is taken at once.",
+      "data": {
+        "mode": "region, window, screen, or text (a region's text, OCR)",
+        "saved": "true when the picture is kept in ~/Pictures/Screenshots, false for the clipboard only",
+        "by": "what asked: key, launcher, command"
+      },
+      "examples": [
+        "when I take a screenshot, don't while the bank is open",
+        "before a screenshot, turn Do Not Disturb on"
+      ],
+      "source": "config/hypr/scripts/screenshot (#3760)"
+    },
+    {
+      "name": "screenshot.taken",
+      "kind": "event",
+      "area": "screen",
+      "summary": "A screenshot was taken: saved in ~/Pictures/Screenshots, or to the clipboard only (its picture is then in the runtime folder for an hour). A region's text (OCR) sends none.",
+      "data": {
+        "path": "the picture (PNG)",
+        "kind": "region, window or screen",
+        "saved": "true when it is kept in ~/Pictures/Screenshots, false for the clipboard only",
+        "by": "what asked: key, launcher, command"
+      },
+      "examples": [
+        "when I take a screenshot, send it to my phone with Ferry",
+        "when a screenshot is saved, open it in the image editor"
+      ],
+      "source": "config/hypr/scripts/screenshot (#3760)"
+    }
+  ]
+}

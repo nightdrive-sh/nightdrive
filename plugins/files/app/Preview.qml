@@ -68,7 +68,7 @@ Rectangle {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: root.app.marked.length + " marked" + (root.app.markedSize ? ", " + Format.size(root.app.markedSize) : "")
-                color: root.c.accent; font.family: root.c.font; font.pixelSize: 12
+                color: root.c.accent; font.family: root.c.font; font.pixelSize: Theme.size.small
             }
 
             Image {
@@ -96,7 +96,7 @@ Rectangle {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 text: root.file ? root.file.name : ""
-                color: root.c.title; font.family: root.c.font; font.pixelSize: 14; font.weight: Font.Medium
+                color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
             }
             // Its facts, a line each
             Repeater {
@@ -123,7 +123,7 @@ Rectangle {
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     text: modelData
-                    color: root.c.dim; font.family: root.c.font; font.pixelSize: 12
+                    color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
                 }
             }
             // Print, for what can be (PrintPanel, ⌘P): Files has no menu of a file's own, so the pane is its place
@@ -162,13 +162,13 @@ Rectangle {
                     maximumLineCount: 40
                     elide: Text.ElideRight
                     text: root.fresh && root.info.text ? root.info.text : ""
-                    color: root.c.text; font.family: "monospace"; font.pixelSize: 11
+                    color: root.c.text; font.family: root.c.mono; font.pixelSize: Theme.size.caption
                 }
             }
             Text {
                 visible: root.file === null && root.app.marked.length <= 1
                 text: root.app.trashShown ? "" : "Nothing picked"
-                color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
+                color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
             }
         }
     }

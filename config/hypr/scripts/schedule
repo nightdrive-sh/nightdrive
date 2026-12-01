@@ -35,25 +35,22 @@
   schedule uncancel ID [--json]        a cancelled one back as it was (the undo of a cancel), unless its time passed
   schedule restore                     at login (hypr/autostart.lua): the timers again, login's rows run, missed ones
                                        under LATE_HOURS late run and older ones ask (Run / Skip)
-  schedule woke                        after sleep (hypridle's after_sleep_cmd): wake's rows wait for the unlock
-  schedule unlocked                    at each unlock but the login's (autostart.lua): what waited for it runs
-  schedule event arrive|leave PLACE [--json]
-                                       `places check`'s call: the rows waiting for it run (under the lock: at the
-                                       unlock), each once. --json: {event, place, due: [ids], unlock: [ids]}
   schedule expire ID                   an arrival's or a leaving's week timer: still waiting, it asks Run or Skip
-  schedule fire ID [--now]             the timer's own call: runs the command, with a notification; under the lock
-                                       it waits for the unlock instead (--now: runs it anyway)
+  schedule fire ID [--now]             the row's rule's action: runs the command, with a notification, once the
+                                       screen is unlocked (--now: at once; a timer armed before #3762 runs it too)
   schedule send [--to SESSION] MESSAGE…   a message's run (fire runs it as a command): to that session, or a new one
 
 Nothing runs unseen: what waits is in `schedule list`, and a run shows a notification with the command (Running…, then
 Done, or Failed with the end of its output, pinned). The whole output goes to the journal:
-journalctl --user -u 'nightdrive-schedule-ID*'. A command runs once, in a systemd scope of its own (a window it opens
+journalctl --user -u 'nightdrive-*schedule-ID*'. A command runs once, in a systemd scope of its own (a window it opens
 stays open after the run), from the home folder, with the desktop's environment and ~/.local/bin in PATH.
 
-The timers are timers.py's, as Remind's: a transient systemd user timer on the wall clock, so a time that passed while
-the computer slept comes as it wakes, and waits for the unlock (Jari 19.11.: nothing runs behind the lock). Over a
-logout or a restart the timer goes and the row stays: the next login runs it if it is under LATE_HOURS late, and asks
-about an older one.
+Each row is a rule (#3762, config/signals/rules_rows.py): the signal bus runs it on its timer's timer.fired, on wake,
+login, place.arrive or place.leave, once the screen is unlocked (Jari 19.11.: nothing runs behind the lock). The timers
+are timers.py's, as Remind's: a transient systemd user timer on the wall clock, so a time that passed while the
+computer slept comes as it wakes; with the bus down the timer runs it itself (timer_fire.py). Over a logout or a
+restart the timer goes and the row stays: the next login runs it if it is under LATE_HOURS late, and asks about an
+older one. Each row runs once, whoever starts it: it is claimed out of the rules under their lock first.
 """
 import argparse, datetime, json, os, secrets, shlex, subprocess, sys, tempfile, time
 
@@ -61,9 +58,12 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import timers  # noqa: E402  the timer base shared with remind (timers.py)
 import schedule_claude as claude  # noqa: E402  a message to Claude: how it is told apart and where it goes
 import events  # noqa: E402  the event WHENs shared with remind: wake, login, arrive PLACE, leave PLACE (events.py)
-import schedule_events as event_runs  # noqa: E402  restore, woke, unlocked, event, expire, ask: runs but the timer's
+import schedule_events as event_runs  # noqa: E402  restore, expire, ask: runs but the bus's
+sys.path.insert(1, os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals")))
+import rules_rows  # noqa: E402  the rows kept as rules (config/signals/rules_rows.py)
 
-STATE = os.path.expanduser("~/.local/state/nightdrive/schedule.json")
+STATE = os.path.expanduser("~/.local/state/nightdrive/schedule.json")   # before #3762: moved into the rules once
+RULES = None                        # the rules file (rules_store.path()); the tests point it elsewhere
 CANCELLED = os.path.expanduser("~/.local/state/nightdrive/schedule-cancelled.json")   # for uncancel, the last KEEP
 KEEP_CANCELLED = 20
 UNIT = "nightdrive-schedule-"       # + the id: the timer, its service, a run now (-now) and the command's scope (-run)
@@ -79,8 +79,8 @@ def die(msg, code=1):
 
 
 def state():
-    # STATE read at each call: the tests point it elsewhere
-    return timers.locked_rows(STATE, "commands")
+    # STATE and RULES read at each call: the tests point them elsewhere
+    return rules_rows.locked("schedule", RULES, STATE)
 
 
 def cancelled():
@@ -96,7 +96,8 @@ def arm(r):
     if "on" in r:
         return timers.arm(UNIT + r["id"], events.deadline(r), "Nightdrive schedule: still waiting for " + label(r),
                           [SELF, "expire", r["id"]])
-    return timers.arm(UNIT + r["id"], r["at"], "Nightdrive schedule: " + r["command"][:60], [SELF, "fire", r["id"]])
+    return timers.arm(UNIT + r["id"], r["at"], "Nightdrive schedule: " + r["command"][:60],
+                      rules_rows.timer_argv("schedule", r["id"]))
 
 
 def disarm(rid):
@@ -105,6 +106,26 @@ def disarm(rid):
 
 def screen_locked():
     return events.screen_locked()   # here by name: the tests patch schedule.screen_locked
+
+
+def wait_for_unlock():
+    import actions
+    return actions.wait_for_unlock()
+
+
+def take_row(rid):
+    """The row claimed for running, after the unlock (rules_rows.take): None when another had it first."""
+    return rules_rows.take("schedule", rid, p=RULES, locked_now=screen_locked, wait=wait_for_unlock, disarm=disarm)
+
+
+def handed(rid):
+    """The row the rule's runner claimed and handed to `fire` (actions.py's NIGHTDRIVE_RULE), or None."""
+    try:
+        rule = json.loads(os.environ.get("NIGHTDRIVE_RULE") or "null")
+    except ValueError:
+        return None
+    row = rule.get("row") if isinstance(rule, dict) and rule.get("app") == "schedule" else None
+    return row if isinstance(row, dict) and row.get("id") == rid and isinstance(row.get("command"), str) else None
 
 
 def start_now(rid):
@@ -178,7 +199,7 @@ def notify(rid, summary, body="", pinned=False, actions=()):
 def run_command(rid, line):
     """Runs the line to its end → (exit code, its output). In a scope of its own: the timer's service is stopped when
     this returns, and with it whatever is left in its cgroup, such as a terminal the command opened."""
-    env = dict(os.environ)
+    env = {k: v for k, v in os.environ.items() if k != "NIGHTDRIVE_RULE"}
     local_bin = os.path.expanduser("~/.local/bin")   # `nightdrive …`: the user's PATH has it, systemd's may not
     if local_bin not in env.get("PATH", "").split(":"):
         env["PATH"] = local_bin + ":" + env.get("PATH", "/usr/bin:/bin")
@@ -215,7 +236,7 @@ def execute(r):
     else:
         tail = "\n".join(output.strip().splitlines()[-TAIL_LINES:])
         notify(r["id"], f"Failed (exit {code}): " + what(r),
-               (tail + "\n" if tail else "") + f"journalctl --user -u '{UNIT}{r['id']}*'", pinned=True)
+               (tail + "\n" if tail else "") + f"journalctl --user -u 'nightdrive-*schedule-{r['id']}*'", pinned=True)
 
 
 def cmd_add(a):
@@ -394,16 +415,18 @@ def cmd_uncancel(a):
 
 
 def cmd_fire(a):
-    # The row goes before the run: a command runs once, even if this is stopped halfway (a logout mid-run). Under the
-    # lock (its time came while the computer slept, or while away) it stays, to run at the unlock
-    with state() as rows:
-        r = next((r for r in rows if r["id"] == a.id), None)
-        if r and not getattr(a, "now", False) and screen_locked():
-            r["state"] = "unlock"
-            return
-        if r:
-            rows.remove(r)
-    if r:   # cancelled meanwhile: nothing runs
+    # The row goes before the run: a command runs once, even if this is stopped halfway (a logout mid-run). The rule's
+    # runner has claimed it already, after the unlock, and hands it over; --now (restore, run, a missed one's Run)
+    # claims it here at once; else (a timer armed before #3762) it waits for the unlock, marked, then claims it
+    r = handed(a.id)
+    if r is None and getattr(a, "now", False):
+        with state() as rows:
+            r = next((r for r in rows if r["id"] == a.id), None)
+            if r:
+                rows.remove(r)
+    elif r is None:
+        r = take_row(a.id)
+    if r:   # cancelled meanwhile, or another took it: nothing runs
         execute(r)
 
 
@@ -421,22 +444,8 @@ def cmd_ask(a):
     event_runs.ask(Host(), a.id)
 
 
-def cmd_woke(a):
-    event_runs.woke(Host())
-
-
-def cmd_unlocked(a):
-    event_runs.unlocked(Host())
-
-
-def cmd_event(a):
-    out = event_runs.event(Host(), a.kind, a.place)
-    if a.json:
-        print(json.dumps(out, ensure_ascii=False))
-    elif out["due"] or out["unlock"]:
-        print(f"Running {len(out['due'])}" + (f", {len(out['unlock'])} at the unlock" if out["unlock"] else ""))
-    else:
-        print(f"Nothing waits for {a.kind} {a.place}")
+def cmd_nothing(a):
+    """woke and unlocked: the bus brings those now (#3762); kept for a session whose hypridle read the old config."""
 
 
 def cmd_expire(a):
@@ -523,10 +532,6 @@ def main():
     fire.add_argument("--now", action="store_true")
     for name in ("restore", "woke", "unlocked"):
         sub.add_parser(name)
-    ev = sub.add_parser("event")
-    ev.add_argument("kind", choices=events.PLACED)
-    ev.add_argument("place")
-    ev.add_argument("--json", action="store_true")
     sub.add_parser("expire").add_argument("id")
     argv = sys.argv[1:]
     first = next((w for w in argv if not w.startswith("-")), None)   # past a leading --json
@@ -549,8 +554,8 @@ def main():
     else:
         a = p.parse_args(argv)
     {"add": cmd_add, "list": cmd_list, "show": cmd_show, "run": cmd_run, "cancel": cmd_cancel,
-     "uncancel": cmd_uncancel, "fire": cmd_fire, "restore": cmd_restore, "ask": cmd_ask, "woke": cmd_woke,
-     "unlocked": cmd_unlocked, "event": cmd_event, "expire": cmd_expire}[a.cmd](a)
+     "uncancel": cmd_uncancel, "fire": cmd_fire, "restore": cmd_restore, "ask": cmd_ask, "woke": cmd_nothing,
+     "unlocked": cmd_nothing, "expire": cmd_expire}[a.cmd](a)
 
 
 if __name__ == "__main__":

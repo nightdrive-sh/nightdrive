@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Another app's own conversation (#4117, chat.py): run with `.github/ci/check.py --test plugins/tasks/lib/chat_test.py`.
+A KEY of the app's own names it; its first line starts a session in the folder given, named as given, with the app's
+rules as the system prompt; later lines resume it there; it stays out of the sessions bar; new ends it, and the next
+line starts another. Claude Code is work_test.py's fake."""
+
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))   # python3 -I leaves the script's folder out
+
+import handoff_test  # noqa: E402
+import work_test  # noqa: E402
+
+KEY = "story:4f1c"
+
+
+class Chat(unittest.TestCase):
+    setUp, tearDown, tasks, fake_claude, calls, until = (getattr(work_test.Work, n) for n in (
+        "setUp", "tearDown", "tasks", "fake_claude", "calls", "until"))
+    fakes, ended, events = (getattr(handoff_test.Handoff, n) for n in ("fakes", "ended", "events"))
+
+    def story(self, name="Cold Start"):
+        folder = self.home / "Stories" / name
+        folder.mkdir(parents=True)
+        return folder
+
+    def say(self, *text, folder=None, name="Cold Start · Story", system="You help write {name}."):
+        return self.tasks("chat", "--json", "--dir", str(folder or self.home), "--name", name, "--system", system,
+                          "say", KEY, *text)
+
+    def test_none_until_written(self):
+        shown = self.tasks("chat", "--json", "show", KEY)
+        self.assertEqual((shown["session"], shown["thread"], shown["running"]), ("", [], False))
+        self.assertIn("no session", self.tasks("chat", "stop", KEY, ok=False).stderr)
+        # A folder that isn't there: it says so, and no session is kept for it
+        self.assertIn("isn't a folder", self.tasks("chat", "--dir", str(self.home / "gone"), "say", KEY, "Hi",
+                                                    ok=False).stderr)
+        self.assertEqual(self.tasks("chat", "--json", "show", KEY)["session"], "")
+
+    def test_turns_in_its_folder(self):
+        folder = self.story()
+        log = self.fakes()
+        out = self.say("Who", "is", "Jack?", folder=folder)
+        self.assertFalse(out["resumed"])
+        first = self.calls(log, 1)[0]
+        a = first["argv"]
+        self.assertEqual((first["cwd"], first["task"], first["pm"]), (str(folder), None, None))
+        self.assertEqual(a[a.index("-n") + 1], "Cold Start · Story")
+        self.assertEqual(a[a.index("--append-system-prompt") + 1], "You help write {name}.")
+        self.assertEqual(first["compact"], "200k")            # a long conversation, compacted as a PM's
+        self.assertEqual(a[-1], "Who is Jack?")
+        sid = out["session"]
+        self.ended(sid, 1)
+        shown = self.tasks("chat", "--json", "show", KEY)
+        self.assertEqual((shown["session"], shown["name"], shown["last"], shown["running"]),
+                         (sid, "Cold Start · Story", "ok", False))
+        self.assertEqual([l["role"] for l in shown["thread"]], ["assistant"])
+        # The next line resumes it in the folder it began in, whatever folder is given now
+        self.assertFalse(self.say("And Darlene?", folder=self.home)["queued"])
+        second = self.calls(log, 2)[1]
+        a = second["argv"]
+        self.assertEqual((a[a.index("--resume") + 1], a[-1], second["cwd"]), (sid, "And Darlene?", str(folder)))
+        self.assertIn("--append-system-prompt", a)              # on every turn: a resumed one doesn't keep it
+        self.ended(sid, 2)
+        # Not a task's or a PM's: the sessions bar leaves it to its app's window
+        self.assertEqual(self.tasks("runs", "--sessions", "--json"), [])
+
+    def test_queued_while_it_runs_and_stop(self):
+        folder = self.story()
+        self.fakes()
+        self.env["FAKE_SLEEP"] = "3"
+        sid = self.say("Draft the first talk", folder=folder)["session"]
+        self.until(lambda: self.tasks("chat", "--json", "show", KEY)["running"])
+        out = self.say("Shorter, please", folder=folder)
+        self.assertTrue(out["queued"])
+        changed = self.tasks("chat", "--json", "--replace", "Shorter, please", "say", KEY, "Much shorter")
+        self.assertTrue(changed["replaced"])
+        shown = self.tasks("chat", "--json", "show", KEY)
+        self.assertEqual([(l["text"], l["pending"]) for l in shown["thread"] if l.get("pending") == "queued"],
+                         [("Much shorter", "queued")])
+        self.assertTrue(self.tasks("chat", "--json", "stop", KEY)["stopped"])
+        self.until(lambda: not self.tasks("chat", "--json", "show", KEY)["running"])
+        self.assertEqual(self.tasks("chat", "--json", "show", KEY)["session"], sid)
+
+    def test_new_session(self):
+        folder = self.story()
+        log = self.fakes()
+        sid = self.say("Hi", folder=folder)["session"]
+        self.ended(sid, 1)
+        out = self.tasks("chat", "--json", "new", KEY)
+        self.assertEqual(out["session"], sid)
+        shown = self.tasks("chat", "--json", "show", KEY)
+        self.assertEqual((shown["session"], shown["thread"], shown["earlier"]), ("", [], 1))
+        again = self.say("Hello again", folder=folder)
+        self.assertNotEqual(again["session"], sid)
+        self.assertIn("--session-id", self.calls(log, 2)[1]["argv"])
+        # Another key is another conversation
+        other = self.tasks("chat", "--json", "show", "story:other")
+        self.assertEqual(other["session"], "")
+
+
+if __name__ == "__main__":
+    unittest.main()

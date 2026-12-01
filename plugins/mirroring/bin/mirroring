@@ -11,6 +11,14 @@ ctl="$HOME/.local/bin/doubletake-ctl"
 [[ -x $ctl ]] || { echo "doubletake isn't installed (nightdrive plugins install mirroring)" >&2; exit 1; }
 note() { notify-send -a "Screen Mirroring" -h string:x-dunst-stack-tag:mirror "$@"; }   # each replaces the last
 refresh() { qs ipc call bar refreshModule display >/dev/null 2>&1; }
+# mirroring.active on the signal bus (docs/signals.md; ../signals.json): on once it streams, off on stop. doubletake
+# tells no one when the receiver ends it (the TV turned off), and it isn't polled for that: the state stays on until
+# the next stop or connect. NIGHTDRIVE_SIGNALS: another command, the tests' own
+active() {
+  local cmd=${NIGHTDRIVE_SIGNALS:-$HOME/.config/hypr/scripts/signals}
+  [[ -x $cmd ]] && "$cmd" emit mirroring.active --state --src mirroring -q on:="$1" receiver="$2" >/dev/null 2>&1 < /dev/null
+  return 0
+}
 
 case ${1:-} in
   connect)
@@ -25,16 +33,16 @@ case ${1:-} in
         pin_required)
           (( asked )) || { asked=1; qs ipc call launcher openLevel mirrorpin >/dev/null; } ;;
         streaming)
-          note "Mirroring to ${name:-$ip}"; refresh; exit 0 ;;
+          note "Mirroring to ${name:-$ip}"; active true "${name:-$ip}"; refresh; exit 0 ;;
         idle)
           err=$(jq -r '.error // empty' <<<"$st" | sed -E 's/^[0-9.]+: //')
           [[ $err == *"request was canceled"* ]] && { refresh; exit 0; }   # Esc in the share window: no error
           [[ $err == *"deadline exceeded"* ]] && err="The screen wasn't picked within 30 seconds. Try again."
-          note -u critical "Mirroring to ${name:-$ip} failed" "${err:-Stopped}"; refresh; exit 1 ;;
+          note -u critical "Mirroring to ${name:-$ip} failed" "${err:-Stopped}"; active false ""; refresh; exit 1 ;;
       esac
       sleep 0.5
     done ;;
   pin)  "$ctl" pin "${2:?code}" >/dev/null ;;
-  stop) "$ctl" disconnect >/dev/null; refresh ;;
+  stop) "$ctl" disconnect >/dev/null; active false ""; refresh ;;
   *)    sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

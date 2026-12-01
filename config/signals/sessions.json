@@ -1,0 +1,143 @@
+{
+  "signals": [
+    {
+      "name": "session.started",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "A Claude Code session started in a window on this desktop (seen by the sessions bar's look, every few seconds).",
+      "key": "id",
+      "data": {
+        "id": "the session's id",
+        "name": "its name (/rename), often with a Dashboard task: #3757 …",
+        "task": "the Dashboard task number in its name, 0 for none",
+        "dir": "the folder it runs in"
+      },
+      "examples": [
+        "when a session starts in ~/Projects/deck"
+      ],
+      "source": "the sessions bar (config/quickshell/SessionsSignals.js, #3757)"
+    },
+    {
+      "name": "session.waiting",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "A Claude Code session stopped to ask you something: a question (AskUserQuestion) or a permission. Once per question, when the sessions bar's chip turns to it.",
+      "key": "id",
+      "data": {
+        "id": "the session's id",
+        "name": "its name",
+        "task": "the Dashboard task number in its name, 0 for none",
+        "dir": "the folder it runs in",
+        "reason": "question or permission",
+        "what": "what it waits for, as Claude Code says it (the tool, or input needed)"
+      },
+      "examples": [
+        "when a session needs me",
+        "send it to my phone when a session asks for a permission"
+      ],
+      "source": "the sessions bar (config/quickshell/SessionsSignals.js, #3757)"
+    },
+    {
+      "name": "session.done",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "A Claude Code session finished its task: it waits, and its last line signs off with ✅ (the sessions bar's check mark).",
+      "key": "id",
+      "data": {
+        "id": "the session's id",
+        "name": "its name",
+        "task": "the Dashboard task number in its name, 0 for none",
+        "dir": "the folder it runs in",
+        "last": "its last line (✅ Valmis: #3757)"
+      },
+      "examples": [
+        "when Claude is done",
+        "alarm me when #3747's session is done"
+      ],
+      "source": "the sessions bar (config/quickshell/SessionsSignals.js, #3757)"
+    },
+    {
+      "name": "session.ended",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "A Claude Code session ended: its window closed or claude quit (missing for 10 s).",
+      "key": "id",
+      "data": {
+        "id": "the session's id",
+        "name": "its name",
+        "task": "the Dashboard task number in its name, 0 for none",
+        "dir": "the folder it ran in"
+      },
+      "examples": [
+        "when the session in ~/dotfiles closes"
+      ],
+      "source": "the sessions bar (config/quickshell/SessionsSignals.js, #3757)"
+    },
+    {
+      "name": "session.status",
+      "kind": "state",
+      "area": "apps-files",
+      "summary": "Each Claude Code session's status, as its chip in the sessions bar shows it: working, waiting (its turn is over), asking (a question or a permission), done (✅), and ended last.",
+      "key": "id",
+      "coalesce_ms": 1000,
+      "data": {
+        "id": "the session's id",
+        "name": "its name",
+        "task": "the Dashboard task number in its name, 0 for none",
+        "dir": "the folder it runs in",
+        "status": "working, waiting, asking, done or ended"
+      },
+      "examples": [
+        "when a session has waited for me for 10 minutes"
+      ],
+      "source": "the sessions bar (config/quickshell/SessionsSignals.js, #3757)"
+    },
+    {
+      "name": "claude.card.waiting",
+      "kind": "event",
+      "area": "signals",
+      "summary": "Nightdrive's confirmation card is on screen: Claude asks to run one of Nightdrive's tools (send a mail, a device, install) and waits for Allow or Deny, a minute at most.",
+      "data": {
+        "id": "the card's id",
+        "tool": "the tool's name (mail_send)",
+        "area": "its Access area (mail)"
+      },
+      "examples": [
+        "when Claude waits for me to allow something, tell my phone"
+      ],
+      "source": "Nightdrive's MCP server (config/mcp/confirm.py, #3757)"
+    },
+    {
+      "name": "claude.card.answered",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The confirmation card closed: allowed, denied, or no answer in time.",
+      "data": {
+        "id": "the card's id",
+        "tool": "the tool's name",
+        "area": "its Access area",
+        "allowed": "true when allowed",
+        "answer": "allow, all (Allow all), deny, timeout or gone (cancelled, the card closed)"
+      },
+      "source": "Nightdrive's MCP server (config/mcp/confirm.py, #3757)"
+    },
+    {
+      "name": "askclaude.answered",
+      "kind": "event",
+      "area": "nightdrive",
+      "summary": "An Ask Claude turn ended (⌘⌥Space, ⌘⌥Enter, a dictated question): how it ended, never the question or the answer.",
+      "data": {
+        "id": "the conversation's id (ask-claude list)",
+        "via": "toast (Ask Claude's window) or notification (asked in the background)",
+        "name": "the conversation's name, when it has one",
+        "status": "done, error, timeout or cancelled",
+        "chars": "the answer's length (0 unless done)"
+      },
+      "examples": [
+        "when Claude has answered",
+        "if Ask Claude fails"
+      ],
+      "source": "Ask Claude's turn (config/hypr/scripts/ask-claude.d/run.sh, #3774)"
+    }
+  ]
+}

@@ -3,13 +3,13 @@ import qs
 
 // A panel's answer button (Create, Restore, Cancel), bigger than AppButton as it is what the panel is for: its keys first
 // in the theme colour (ctrl ⏎, esc), then what it does, as the desktop's Claude writes card has them. No frame: a lighter
-// ground sets it off the card, and the one the key answers yes with (strong) has the selection's colour. ⏎ is a Lucide
-// glyph, as there.
+// ground sets it off the card, and the one the key answers yes with (strong) has the selection's colour. ⏎ and ⇧ are
+// Lucide glyphs, as there.
 Rectangle {
     id: root
     required property QtObject c
     property var keys: []               // "Ctrl", "Enter", "Esc"
-    readonly property var glyphs: ({ Enter: "corner-down-left" })
+    readonly property var glyphs: ({ Enter: "corner-down-left", Shift: "arrow-big-up" })   // the font's ⇧ is faint
     property string label
     property bool strong: false
     readonly property bool panelAnswer: true     // how AppPanel finds the answers to keep in sight under its scrolling column
@@ -35,14 +35,14 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     text: glyph !== "" ? Icons.g(glyph) : modelData.toLowerCase()
                     color: root.c.primary
-                    font { family: glyph !== "" ? Icons.family : root.c.font; pixelSize: 12; weight: Font.Medium }
+                    font { family: glyph !== "" ? Icons.family : root.c.font; pixelSize: Theme.size.small; weight: Theme.weight.medium }
                 }
             }
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: root.label
-            color: root.strong || root.hovered ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: 13
+            color: root.strong || root.hovered ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
         }
     }
 }

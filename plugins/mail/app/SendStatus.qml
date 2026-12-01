@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // A small badge at the right of the sidebar's title while a message goes (Outbox.qml): "Sending…", or "Not sent". Only
@@ -25,7 +26,7 @@ Item {
             id: label
             anchors.centerIn: parent
             text: root.job ? "Not sent" : "Sending…"
-            color: root.job ? root.c.danger : root.c.dim; font.family: root.c.font; font.pixelSize: 10
+            color: root.job ? root.c.danger : root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.caption
         }
         HoverHandler { id: badgeHover; enabled: !!root.job; cursorShape: Qt.PointingHandCursor }
         TapHandler { enabled: !!root.job; onTapped: card.visible = !card.visible }
@@ -58,13 +59,13 @@ Item {
                 width: parent.width
                 wrapMode: Text.Wrap
                 text: root.job ? root.job.error : ""
-                color: root.c.text; font.family: root.c.font; font.pixelSize: 12
+                color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
             }
             Text {
                 width: parent.width
                 wrapMode: Text.Wrap
                 text: "The message is kept in Drafts."
-                color: root.c.dim; font.family: root.c.font; font.pixelSize: 11
+                color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.caption
             }
             Row {
                 spacing: 8

@@ -96,7 +96,7 @@ ShellRoot {
                 Layout.preferredHeight: win.wide ? -1 : Math.max(260, win.height * 0.5)
                 Layout.margins: 20
                 spacing: 12
-                AppTitle { c: win.look; text: "Displays"; pixelSize: 15 }
+                AppTitle { c: win.look; text: "Displays" }     // the apps' wordmark size (17), as Tasks'
                 ArrangeCanvas {
                     Layout.fillWidth: true
                     Layout.fillHeight: true

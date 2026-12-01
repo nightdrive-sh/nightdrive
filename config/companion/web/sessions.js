@@ -83,13 +83,14 @@ function waiting(s) {
     <div class="fill"></div>
     <div class="row">
       ${SHOW(s)}
-      ${s.done && !s.pm ? END(s) : ""}
+      ${s.done && !s.pm && !s.run ? END(s) : ""}
       <button class="pill main" data-act="answer" data-id="${esc(s.id)}">${icon("mic", 16)}Answer</button>
     </div></article>`;
 }
 
 // A finished session (#3219) has End on its tile, between Show and Answer: done with it, it goes without opening Show.
-// End as in Show, not Close: Close would read as the view's ×, which only closes the view
+// End as in Show, not Close: Close would read as the view's ×, which only closes the view. A Tasks run has none: no
+// window to close, its session stays the task's
 const END = s => `<button class="pill quiet danger squeeze" data-act="close" data-id="${esc(s.id)}" aria-label="End">${icon("x", 16)}<span>End</span></button>`;
 
 // At work it still takes words, as its terminal does mid-turn (Claude Code reads them as soon as it can): Answer beside

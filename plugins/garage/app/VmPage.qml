@@ -20,6 +20,9 @@ Item {
     signal back()
     signal picked(string name)          // renamed: the window follows it to its new name
     signal settings()
+    signal newVm()
+    property real rowsTop: 0            // the sidebar's first row: the page's first line level with it (#3977)
+    readonly property int indent: c.pad + 16     // Tasks' (#3977)
 
     // Its state (VmCtl.stateOf: garage-ctl's, or what the window has just asked of it). running: qemu is, booting and
     // shutting down too, so its display and Force off are there meanwhile
@@ -33,23 +36,25 @@ Item {
     // What the buttons and the keys do (shell.qml's s, d, p, x, ⇧X)
     function act(args) { root.ctl.run(args) }
     function start() { if (root.stopped) root.ctl.power("start", root.vm.name) }
-    // d toggles: a window that shows goes out of sight with the VM running on (garage-ctl hide), else it comes forward
+    // s: start a stopped one, else shut it down (again, while it is slow to go)
+    function startStop() { if (root.stopped) start(); else shutDown() }
+    // ⏎ o toggle (#4097): a window that shows goes out of sight with the VM running on (garage-ctl hide), else it comes forward
     readonly property bool shown: running && !!vm.shown
     function display() { if (root.running) root.act([root.shown ? "hide" : "display", root.vm.name]) }
-    // p toggles: a paused VM's CPUs stand still (its memory stays taken) until it resumes; not while it shuts down
+    // Space toggles: a paused VM's CPUs stand still (its memory stays taken) until it resumes; not while it shuts down
     function pauseResume() {
         if (root.paused) root.ctl.power("resume", root.vm.name)
         else if (root.running && !root.stopping) root.ctl.power("pause", root.vm.name)
     }
     function shutDown() { if (root.running && (!root.stopping || root.slow)) root.ctl.power("stop", root.vm.name) }
     function forceOff() { if (root.running) root.ctl.power("kill", root.vm.name) }
-    // v: the clipboard's text typed into its console as keys on a US keyboard, as an installer's has, which has no
+    // ⇧P: the clipboard's text typed into its console as keys on a US keyboard, as an installer's has, which has no
     // clipboard of its own (#1872: garage-ctl type)
     function typeClipboard() {
         if (!root.running || root.paused) root.ctl.error = "Start " + root.vm.name + " to type into it"
         else root.act(["type", root.vm.name, "--clipboard"])
     }
-    // c: the clipboard's text onto its clipboard, through its guest agent, to paste there with its own keys (#3117:
+    // p: the clipboard's text onto its clipboard, through its guest agent, to paste there with its own keys (#3117:
     // garage-ctl clip). Its window getting the keyboard does the same by itself (overlay/ClipSync.qml), unless turned off
     function sendClipboard() {
         if (!root.running || root.paused) root.ctl.error = "Start " + root.vm.name + " to send it the clipboard"
@@ -89,11 +94,13 @@ Item {
         spacing: 0
 
         // The header: the way back in one pane, the name, and its state on the right
+        // Level with the sidebar's logo, 36 high, at Tasks' indent, with no line under it (#3977, as Notes')
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: root.headerHeight
-            Layout.leftMargin: 28
-            Layout.rightMargin: 28
+            Layout.topMargin: root.c.top - (root.c.compact ? 0 : 2) - 7
+            Layout.preferredHeight: 36
+            Layout.leftMargin: root.indent
+            Layout.rightMargin: root.indent
             spacing: 10
             AppIconButton {
                 visible: root.onePane
@@ -103,29 +110,38 @@ Item {
                 onClicked: root.back()
             }
             Text {
-                Layout.maximumWidth: implicitWidth
+                // Whole pixels: the layout rounds a fractional width down, and the name lost its last letters to "…"
+                Layout.maximumWidth: Math.ceil(implicitWidth)
+                Layout.preferredWidth: Math.ceil(implicitWidth)
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 text: root.vm ? root.vm.name : ""
-                color: root.c.title; font.family: root.c.font; font.pixelSize: 15; font.weight: Font.DemiBold
+                color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
             }
             // Renaming, beside the name it changes
             AppIconButton {
                 visible: !!root.vm
-                implicitWidth: 30; implicitHeight: 30; radius: 6
-                c: root.c; glyph: "pencil"; glyphSize: 13; tip: "Rename"; keys: "F2"
+                implicitWidth: 36; implicitHeight: 36; radius: 18
+                c: root.c; glyph: "pencil"; glyphSize: 15; tip: "Rename"; keys: "r"
                 onClicked: root.renameVm()
             }
             Item { Layout.fillWidth: true }
             StateLine { c: root.c; vmState: root.vm ? root.vmState : "stopped"; slow: root.slow }
+            // New machine at the top right, as Notes' New note and Tasks' New task (#3977)
+            AppButton {
+                visible: !root.onePane
+                Layout.leftMargin: 12
+                c: root.c; large: true; glyph: "plus"; label: "New machine"; tip: "A new virtual machine"; keys: "n"
+                onClicked: root.newVm()
+            }
         }
-        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.c.divider }
 
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.margins: 28
-            Layout.topMargin: 22
+            Layout.leftMargin: root.indent; Layout.rightMargin: root.indent
+            // The first buttons' top level with the sidebar's first row (Deck's and Notes', #3977)
+            Layout.topMargin: Math.max(12, root.rowsTop - (root.c.top - (root.c.compact ? 0 : 2) - 7 + 36))
             Layout.bottomMargin: 28 + root.bottomInset
             spacing: 22
 
@@ -136,36 +152,42 @@ Item {
                 z: 1
                 spacing: 8
                 AppButton {
+                    large: true
                     c: root.c; glyph: "play"; label: "Start"; strong: true; keys: "s"; tip: "Start it in a window"; tipAlign: "left"
                     visible: root.stopped
                     onClicked: root.start()
                 }
                 AppButton {
+                    large: true
                     c: root.c; glyph: root.shown ? "monitor-off" : "monitor"; label: root.shown ? "Hide display" : "Show display"
-                    strong: !root.stopping && !root.paused; keys: "d"; tipAlign: "left"
+                    strong: !root.stopping && !root.paused; keys: "⏎"; tipAlign: "left"
                     tip: root.shown ? "Out of sight, the VM running on" : "Bring its window forward"
                     visible: root.running
                     onClicked: root.display()
                 }
                 AppButton {
+                    large: true
                     c: root.c; glyph: root.paused ? "play" : "pause"; label: root.paused ? "Resume" : "Pause"
-                    strong: root.paused; keys: "p"; tipAlign: "left"
+                    strong: root.paused; keys: "Space"; tipAlign: "left"
                     tip: root.paused ? "Go on where it stopped" : "Stop its CPUs where they are"
                     visible: root.running && !root.stopping
                     onClicked: root.pauseResume()
                 }
                 AppButton {
-                    c: root.c; glyph: "power"; label: root.slow ? "Ask again" : "Shut down"; keys: "x"; tipAlign: "left"
+                    large: true
+                    c: root.c; glyph: "power"; label: root.slow ? "Ask again" : "Shut down"; keys: "s"; tipAlign: "left"
                     tip: root.slow ? "It hasn't gone down yet" : "Ask it to power off"
                     visible: root.running && (!root.stopping || root.slow)
                     onClicked: root.shutDown()
                 }
                 AppButton {
-                    c: root.c; glyph: "square"; label: "Force off"; strong: root.slow; keys: "⇧X"; tip: "Pull the plug"; tipAlign: "left"
+                    large: true
+                    c: root.c; glyph: "square"; label: "Force off"; strong: root.slow; keys: "⇧S"; tip: "Pull the plug"; tipAlign: "left"
                     visible: root.running
                     onClicked: root.forceOff()
                 }
                 AppButton {
+                    large: true
                     c: root.c; glyph: "settings"; label: "Settings"; keys: "⌘,"; tip: "Memory, CPUs, disk, ISO"; tipAlign: "left"
                     onClicked: root.settings()
                 }
@@ -192,7 +214,7 @@ Item {
                         Text {
                             width: 96; anchors.verticalCenter: parent.verticalCenter
                             text: info.modelData.k
-                            color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
+                            color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.body
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
@@ -200,7 +222,7 @@ Item {
                             elide: Text.ElideMiddle
                             rightPadding: info.modelData.eject || info.modelData.copy ? 6 : 0
                             text: info.modelData.v
-                            color: root.c.text; font.family: root.c.font; font.pixelSize: 12
+                            color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
                         }
                         // The ISO comes out while it is stopped, so it boots from its disk from then on
                         AppIconButton {
@@ -224,7 +246,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             leftPadding: 8
                             text: info.modelData.note || ""
-                            color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
+                            color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.body
                         }
                     }
                 }

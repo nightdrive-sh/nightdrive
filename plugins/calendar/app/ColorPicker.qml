@@ -94,12 +94,12 @@ AppPanel {
         textFormat: Text.PlainText
         width: parent.width; wrapMode: Text.Wrap
         text: root.calendar ? "Colour of " + root.calendar.name : ""
-        color: c.title; font.family: c.font; font.pixelSize: 16; font.weight: Font.Medium
+        color: c.title; font.family: c.font; font.pixelSize: Theme.size.large; font.weight: Theme.weight.medium
     }
     Text {
         width: parent.width; wrapMode: Text.Wrap
         text: "On this computer: your phone and other devices keep their own."
-        color: c.dim; font.family: c.font; font.pixelSize: 12
+        color: c.dim; font.family: c.font; font.pixelSize: Theme.size.small
     }
     // The swatches in rows that fit the card: a narrow window gets more rows, not a cut row
     Flow {
@@ -151,7 +151,7 @@ AppPanel {
         width: parent.width; elide: Text.ElideRight
         readonly property var s: root.swatches[root.cursor]
         text: !s ? "" : root.cursor === 0 ? s.name + ", the one it comes with (" + s.color.toUpperCase() + ")" : s.name
-        color: c.text; font.family: c.font; font.pixelSize: 12
+        color: c.text; font.family: c.font; font.pixelSize: Theme.size.small
     }
     Flow {
         width: parent.width

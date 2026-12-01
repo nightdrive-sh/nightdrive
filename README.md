@@ -30,8 +30,8 @@ Nightdrive puts all of that together into one opinionated desktop.
   dictation, and sleep is tuned for Asahi.
 - **Everything is a keystroke away.** One launcher handles apps, passwords, clipboard history, emoji, screenshots, settings,
   installing packages and power. You rarely need a terminal for everyday things.
-- **Apps of its own.** Files, Mail, Contacts, Calendar, Tasks, Notes, Text, Recorder, Deck, Garage and Ferry come with it, made for the
-  keyboard and in the desktop's colours.
+- **Apps of its own.** Files, Mail, Contacts, Calendar, Tasks, Notes, Text, Recorder, Deck, Garage, Disk Usage and Ferry come with it, made
+  for the keyboard and in the desktop's colours.
 - **Simple and readable.** Plain config files, a few small scripts, and comments that explain *why*.
 
 ## Highlights
@@ -49,7 +49,7 @@ Nightdrive puts all of that together into one opinionated desktop.
 - **Music**: while it plays, a player row above the list
 
 Type a request and press ⌘Enter, or Enter on the **Ask Claude** row: Claude does it with [Nightdrive's
-tools](docs/claude.md) in a toast in the Launcher's place, showing each step and its answer, and you can write back (⌘⌃Enter sends
+tools](docs/claude.md) in a toast at the bottom centre, showing each step and its answer, and you can write back (⌘⌃Enter sends
 it to Claude Code in a terminal instead). The tools are experimental: what Claude reads with them (a mail, a file) goes to
 Anthropic as part of the conversation ([What reaches Anthropic](docs/claude.md#what-reaches-anthropic)). When nothing
 matches, **Open in Browser** under it opens what you typed in the default browser: an address as it is, anything else
@@ -63,9 +63,9 @@ copies it. Exchange rates refresh daily, and Settings › Launcher › *Decimal 
 
 ### Apps of its own
 
-Files, Mail, Contacts, Deck, Ferry, Notes, Text, Tasks, Calendar and Games come with every install; Garage waits in Launcher › System ›
-Install › Recommended. They're made for the keyboard, in the desktop's colours, and fit any window: tiled narrower, the
-sidebar steps aside; narrower still, the list and the message take turns.
+Files, Mail, Contacts, Deck, Ferry, Notes, Text, Tasks, Calendar, Disk Usage and Games come with every install; Garage waits in
+Launcher › System › Install › Recommended. They're made for the keyboard, in the desktop's colours, and fit any window: tiled
+narrower, the sidebar steps aside; narrower still, the list and the message take turns.
 
 - **[Files](plugins/files/README.md)**: your files and folders, with yazi's keys beside the ⌘ ones, a preview at the
   side and a big one on Space; it opens the folders other apps open, and shares the clipboard and trash with them
@@ -73,6 +73,7 @@ sidebar steps aside; narrower still, the list and the message take turns.
 - **[Contacts](plugins/contacts/README.md)**: iCloud, Google or CardDAV, in sync both ways; Mail and the Launcher find them
 - **[Deck](plugins/deck/README.md)**: Spotify (Premium) with your albums on a shelf, in the bar, the Launcher and the media keys
 - **[Garage](plugins/garage/README.md)**: virtual machines from a ready-made Fedora or an ISO, with snapshots to go back to
+- **[Disk Usage](plugins/disk-usage/README.md)**: what takes up the space, folder by folder, and the caches and Trash to clean up
 - **[Ferry](plugins/ferry/README.md)**: a mailbox over Tailscale between your computers and your phone
 - **[Notes](plugins/notes/README.md)**: your Markdown notes in `~/Notes`, written in its window, in folders and with
   #tags, found as you type there and in the Launcher; Apostrophe still opens them, if you like it better
@@ -80,8 +81,9 @@ sidebar steps aside; narrower still, the list and the message take turns.
   .json, saved only when you say so
 - **[Calendar](plugins/calendar/README.md)**: your iCloud, Google and CalDAV calendars by month, week, day or agenda,
   with reminders as notifications, invitations from Mail and repeating events; the Launcher finds what's coming
-- **[Tasks](plugins/tasks/README.md)**: new, and simple for now. Its window shows your tasks (a notification when one
-  comes due), and you add and change them with its command or by asking Claude ([Claude and your desktop](docs/claude.md))
+- **[Tasks](plugins/tasks/README.md)**: your tasks and the work Claude does on them: Create plan and Do task run a Claude
+  session inside the window, its conversation on the task's page. Today, Upcoming, your projects, and a notification when
+  one comes due; Claude adds and changes them too ([Claude and your desktop](docs/claude.md))
 - **[Games](plugins/games/README.md)**: your games with their covers, Steam's too; the controller's Xbox button opens it,
   and the d-pad and A play one
 
@@ -120,10 +122,12 @@ Click an icon and a small menu opens under it:
   **Disconnect**, for headphones that join every computer they know: it disconnects them from this one and keeps them paired.
   A controller (Xbox) remembers one computer: to move it here from another, forget it there, hold its pair button until
   its light flashes fast and pair it in the menu. One paired without its key kept (it connects but does nothing) says
-  **pair again**: click it with the controller in pairing mode
+  **pair again**: click it with the controller in pairing mode. A keyboard's code to type shows in the menu, or as a
+  notification while the menu is closed
 - **Display**: brightness, night light, each screen's scale and refresh rate, and Arrange displays: the screens as tiles
   to drag where they stand on your desk (the laptop's too, with the lid closed), so the pointer crosses where they meet,
-  the main display (workspaces 1–9: Make main, or `m`) and a phone dragged to Away, out of the pointer's reach. A drop
+  the main display (workspaces 1–9: Make main, or `m`) and a phone dragged to Away, out of the pointer's reach.
+  Notifications, Ask Claude, volume, brightness and reminders show on the main display (unplugged, the next one). A drop
   is applied at once. Beside the picture, the picked display's resolution, scale and refresh rate; a screen made larger
   or smaller stays beside its neighbours. **Other displays**: mirroring to a TV
   (Screen Mirroring plugin), an iPad or iPhone as a display of its own (VNC Display plugin)
@@ -151,9 +155,16 @@ Click an icon and a small menu opens under it:
   the history is in `~/.local/state/nightdrive/claude-usage`). Its **Sessions bar** switch puts every session in a row at the bottom of the main screen
   (windows make room): one asking you something gets a red question mark and one waiting for your permission an
   orange shield (red after 3 minutes, hopping faster), which hop until you go to its window, one whose last reply
-  ends on a ✅ line gets a green check, the mouse over one shows its folder, state and last line, and a click goes to its window. A
+  ends on a ✅ line gets a green check, and a click goes to its window.
+  The bar stays while the switch is on, with no sessions too. The **+** after the last session lists today's tasks in
+  Tasks (a click starts one, as its Do task; one already in the bar opens its page) and **New session**
+  (`qs ipc call sessionsbar newMenu` opens it).
+  As one starts to ask or gets its check, a soft sound (rising for a question, falling when done), never for the window
+  you're in nor in Do Not Disturb; Launcher › Settings › Notifications › Sessions bar sound turns it off. A
   session that opened others with `nightdrive ask` (a project manager, say) gets a bot and a bold name, the ones it
-  opened following it; the groups, their sessions and the others go in the order of their workspaces, and on one
+  opened following it; a project manager whose project has an icon in Tasks shows that icon in its colour instead.
+  A session of a project's task follows its project manager also when nobody opened it (Do
+  task, a terminal, a resumed one); the groups, their sessions and the others go in the order of their workspaces, and on one
   workspace by window, left to right and top to bottom, a dot between each group or lone session.
   A lead stays one when the sessions it opened have closed. Chips are as wide as their names, and share the bar
   equally only when they don't fit. After the name, once past 5 minutes, how long its turn has run or it has waited
@@ -195,7 +206,7 @@ workspaces make room.
 details before installing (Tab there takes Flathub's when both have it). Browse has the 100 most popular apps and
 categories. System › Remove takes software and web apps away; Ctrl+Enter there removes one without asking.
 
-Nightdrive's own apps (Files, Mail, Contacts, Calendar, Notes, Text, Tasks, Deck, Ferry, Recorder, Inbox) and Tailscale come with every install;
+Nightdrive's own apps (Files, Mail, Contacts, Calendar, Notes, Text, Tasks, Deck, Ferry, Recorder, Disk Usage, Inbox) and Tailscale come with every install;
 Garage, Nightdrive's app for virtual machines, waits in System › Install › Recommended. The rest are optional parts,
 under System › Install:
 
@@ -270,7 +281,8 @@ a to-do list or a chat you want one keystroke away without giving them a workspa
   open the browser, Files and Email you chose. Text files (.txt, .csv, .json) open in Nightdrive's Text until you
   choose another text editor, and code too until you choose a code editor. A link
   from another app opens in a new window, not as a tab: Firefox's is a setting there (Settings › Apps › Firefox), and
-  Brave, Chromium and Chrome always do.
+  Brave, Chromium and Chrome always do. A document no installed app opens (an .xlsx with no spreadsheet app, an .epub
+  with no reader) says so, with the app to install where one is known, instead of opening as a zip in the file manager.
 - **App shortcuts**: which app Hyper + a letter or digit opens: Launcher › Settings › Apps › App shortcuts. Your choice
   replaces a default, Nightdrive's or a plugin's. The other shortcuts are in the config files ([Make it yours](#make-it-yours)).
 - **Cleaning the keyboard**: search "clean keyboard" in the Launcher (or `nightdrive clean`): the keyboard and touchpad
@@ -317,18 +329,19 @@ a to-do list or a chat you want one keystroke away without giving them a workspa
 | Backup | [restic](docs/backup.md) (`nightdrive backup`) | this computer once a day, encrypted, to an SSH server, a bucket or another disk; snapshots to restore from |
 | iPad | [Companion](docs/companion.md) (Nightdrive's own) | your Claude Code sessions, dictation and six buttons of your own on an iPad or a phone, over Tailscale (Settings › Companion) |
 | Virtual machines (optional) | [Garage](plugins/garage/README.md) (Nightdrive's own, qemu and KVM) | Hyper G; ready-made Fedora VMs or an ISO, snapshots to go back to |
+| Disk space | [Disk Usage](plugins/disk-usage/README.md) (Nightdrive's own) | what takes up the space, folder by folder; Clean up empties the Trash and caches |
 | Passwords (optional) | [1Password](plugins/1password/README.md) and its `op` CLI | Passwords level in the Launcher, SSH agent |
 | AI | [Claude Code](https://claude.com/claude-code) (log in once with `claude`) | ⌘Enter asks from the Launcher, ⌘⌃Enter in a terminal, Claude writes (⌘⇧C), sessions and usage limits in the bar |
 | Dictation | [Voxtype](https://github.com/peteonrails/voxtype) (Parakeet, offline) | hold F5 or Fn (Mac), Insert (PC) to talk |
 | Network | NetworkManager, BlueZ, [Tailscale](plugins/tailscale/README.md) | Wi-Fi, Bluetooth and Tailscale menus |
 | Audio | PipeWire, [EasyEffects](https://github.com/wwmm/easyeffects) | output switching (AirPlay speakers too, starting at most at 30 % and forgotten at the next login, as on a Mac), EQ presets for headphones, AirPods battery and settings, the headphone jack asks what went in |
 | Notifications | Quickshell | the app's icon and buttons, history and Do Not Disturb in the bar, a low battery warning, the internet dropping; a crashed app's notification can Ask Claude why |
-| Sounds | Nightdrive's own, made from scratch | notification sounds to choose from, and the desktop's own (volume, screenshot, charger, devices, lock); Launcher › Settings › Notifications turns them off |
+| Sounds | Nightdrive's own, made from scratch | notification sounds to choose from, and the desktop's own (volume, screenshot, charger, devices, lock) and the sessions bar's; Launcher › Settings › Notifications turns them off |
 | Files and images | [Files](plugins/files/README.md) (Nightdrive's own), Loupe | yazi's keys, a preview, Quick Look on Space; opens every folder. Nautilus stays installed as Files (Nautilus), found by search |
 | Markdown | [Apostrophe](https://apps.gnome.org/Apostrophe/) | `.md` files open in it, themed |
-| Web apps | Chromium app windows | your own, or ready-made ones with a key: WhatsApp, Slack, Teams, YouTube |
+| Web apps | Chromium app windows | your own, or ready-made ones: WhatsApp, Slack and YouTube with a key, and Teams |
 | External display | Hyprland | workspaces 1–9 on the main display, one on the laptop's screen (⌘0) and one on a second display (⌘§, the key left of 1); with the lid closed only the displays are used; where the screens are and which is the main one in Launcher › Settings › Display › Arrange displays |
-| Lock and idle | the login screen as the lock, hypridle | a screensaver after 10 min (a synthwave sunset, a falling-characters rain or a big clock), lock after 30 min (Settings › Screensaver); while locked, the same screensaver after the same 10 min, and a key or the mouse brings the password back (`nightdrive preview lock-saver [saver\|rain\|clock]` shows it) |
+| Lock and idle | the login screen as the lock, hypridle | a screensaver after 10 min (a synthwave sunset, a falling-characters rain or a big clock; on the Main display, the others black), lock after 30 min (Settings › Screensaver); while locked, the same screensaver after the same 10 min, and a key or the mouse brings the password back (`nightdrive preview lock-saver [saver\|rain\|clock]` shows it) |
 | Smart home (optional) | [Home Assistant](plugins/home-assistant/README.md) | rooms, devices and scenes in the Launcher, pinned devices in the bar |
 | Mail, alternative (optional) | Thunderbird | themed, with a minimal toolbar ([details](docs/thunderbird.md)) |
 | [Mac Keyboard Shortcuts](plugins/keyd/README.md) (optional) | [keyd](https://github.com/rvaiya/keyd) | ⌥⌫ deletes a word, ⌘⌫ to the line start; in Files Enter renames, ⌘O opens |
@@ -384,7 +397,7 @@ A minimal Fedora gets what a desktop edition would have: it boots to the login s
 AirPlay in as on Fedora KDE, and SSH stays off until you turn on Remote login (Launcher › Settings), unless you install
 over ssh.
 
-Claude Code, Tailscale and Nightdrive's apps (Files, Mail, Contacts, Calendar, Notes, Text, Tasks, Deck, Ferry, Recorder, Inbox) come with every
+Claude Code, Tailscale and Nightdrive's apps (Files, Mail, Contacts, Calendar, Notes, Text, Tasks, Deck, Ferry, Recorder, Disk Usage, Inbox) come with every
 install and stay quiet until you set them up. The optional parts that are on by default (Apostrophe, YouTube) come too;
 the rest can be added later from the Launcher (System › Install) or with `nightdrive plugins install ID`
 (`nightdrive apps install garage` for an app).
@@ -512,7 +525,7 @@ You can also update any time from the Launcher (**Update**) or a terminal:
 nightdrive update
 ```
 
-An install without one of Nightdrive's apps (Files, Mail, Contacts, Calendar, Notes, Text, Tasks, Deck, Ferry, Recorder, Inbox) gets it with the next
+An install without one of Nightdrive's apps (Files, Mail, Contacts, Calendar, Notes, Text, Tasks, Deck, Ferry, Recorder, Disk Usage, Inbox) gets it with the next
 update, once. Remove one, and it stays removed: Launcher › System › Install › Recommended or
 `nightdrive apps install mail` brings it back.
 Settings › Apps › Nightdrive apps turns one off or on.
@@ -541,7 +554,7 @@ The same `nightdrive` command reaches the settings from a terminal (`nightdrive`
 | `nightdrive minimal --dry-run` | On an install on Fedora KDE: what turning it into Fedora Minimal would remove, and what stays as yours; without `--dry-run` it does it ([Install](#install)) |
 | `nightdrive theme color teal` | Theme colour: violet, blue, teal, green, amber, rose or graphite; aerc (if you use it) gets it too, unless you have picked a styleset of your own |
 | `nightdrive theme set background '#181722'` | The look: the terminals', the Launcher's, Firefox's and Thunderbird's background and opacity, the window borders and shadows; `nightdrive theme look` lists the settings, `default` puts one back (also Theme Editor, Launcher › Settings › Theme) |
-| `nightdrive theme font "DM Sans"` | The font of the menus, the Launcher and the apps (with `font` in the local slot `trials`, also Launcher › Settings › Theme › Font, which lists the fonts on trial): an installed family (`fc-list : family`); without a name, prints it; `default` goes back to JetBrains Mono. Sizes are made for JetBrains Mono, so another font may look a little small |
+| `nightdrive theme font "DM Sans"` | The font of the menus, the Launcher and the apps (with `font` in the local slot `trials`, also Launcher › Settings › Theme › Font, which lists the fonts on trial): an installed family (`fc-list : family`); without a name, prints it; `default` goes back to Inter. Sizes are made for Inter; JetBrains Mono is drawn a little smaller to look as big |
 | `nightdrive theme save "My theme"` | Saves the colour and the look as a theme of your own; `nightdrive theme themes` lists them, `use ID` switches, `delete ID` removes one, `reset` goes back to Default |
 | `nightdrive wallpaper set <image>` | Changes the wallpaper (an image from elsewhere, such as Downloads, is copied to your own backgrounds first); `nightdrive wallpaper current` prints it |
 | `nightdrive display list` | Each screen's even scales; `nightdrive display scale eDP-1 2` sets one, `mode eDP-1 2560x1440` the resolution (`auto` for either goes back to the default). With `--keep` last, a card asks whether to keep it and it goes back in 20 s unless you do. `display json` gives it all as JSON |
@@ -552,27 +565,28 @@ The same `nightdrive` command reaches the settings from a terminal (`nightdrive`
 | `nightdrive network` | Wi-Fi and the network as JSON, with whether the internet answers; `network wifi off` (or `all`) turns it off, `on` again; `--keep` as with the display |
 | `nightdrive printers` | The printers on this network: state (out of paper, toner low), toner or ink left, two-sided and colour, the default (`--json`, as for all of these); `jobs` lists what is waiting (`--completed` what is done), `cancel ID` (or `--all`) cancels, `print FILE` prints a PDF, an image, text or an Office document (through LibreOffice, if installed) to the default printer (`--printer NAME`, `--copies N`, `--duplex`, `--pages 1-3,5`), `default NAME` sets the default and remembers it for this Wi-Fi (the default follows the network) and `testpage` prints CUPS's test page. A printer is named as `printers` lists it, as print dialogs show it, or by its UUID ([Printing](docs/printing.md)) |
 | `nightdrive bluetooth` | Bluetooth's devices as JSON; `nightdrive battery` the battery's charge, time left and health |
-| `nightdrive low-power on` | Low Power Mode on a laptop, `off` or `toggle`; `status` (`--json`). `suggest off` stops the 10 % warning offering it |
-| `nightdrive game-mode on` | Game Mode: the CPU at full speed for games, `off` (back to the profile from before) or `toggle`; `status` (`--json`) |
-| `nightdrive games` | The games here, from their `.desktop` files and Steam's library (`--json`); `launch ID` starts one |
+| `nightdrive low-power on` | Low Power Mode on a laptop, `off` or `toggle`; `status` (`--json`). `suggest off` stops the 10 % warning offering it. A rule may hold or cancel it (docs/signals.md) |
+| `nightdrive game-mode on` | Game Mode: the CPU at full speed for games, `off` (back to the profile from before) or `toggle`; `status` (`--json`). A rule may hold or cancel it (docs/signals.md) |
+| `nightdrive games` | The games here, from their `.desktop` files and Steam's library (`--json`); `launch ID` starts one, or switches to it when it is running |
 | `nightdrive bar-style opacity 80` | Top bar opacity; also `icons`, `icon-opacity` and `highlight` |
 | `nightdrive nightlight on` | Night light's warm tint, `off` or `toggle` (also Launcher › Settings › Display) |
 | `nightdrive appearance` | The wallpaper, theme, night light and the top bar's look now, as JSON (`wallpaper list --json`, `theme state`, `bar-style show` give each part) |
-| `nightdrive notifications` | The latest notifications (`--limit N`, `--json`); `dnd on` / `off` turns Do Not Disturb on or off, `send "Title" "Text"` shows one (`--app NAME`) and `remove TAG` takes it away again |
-| `nightdrive remind 15 "Tea"` | A reminder in 15 minutes (`90m`, `1h30m`; up to a week) or at a time (`22:45`, the next one), as Launcher › Tools › Remind sets one; also on `wake` (the first unlock after the computer next wakes), at the next `login`, or on arriving at or leaving a place of `nightdrive places` (`remind "arrive work" "Finish the sheets" --from 05:00`: not before then, so said in the evening it waits for the morning). One that comes behind the lock waits for the unlock; an arrival that hasn't come in a week comes anyway, saying so. `remind list` shows the waiting ones (`--json`), `remind cancel ID` (or `all`) takes one away |
-| `nightdrive schedule 14:45 "make"` | Runs a command at a time (`14:45`, the next one), in minutes (`15`, `1h30m`; up to a week), on `wake` (the first unlock after the computer next wakes from sleep), at the next `login`, or on arriving at or leaving a place of `nightdrive places` (`schedule "arrive work" make`, `"leave work"`: its Wi-Fi comes or goes; `--from 05:00`: not before then, so said in the evening it waits for the morning; one that hasn't come in a week asks, **Run** or **Skip**), once, with a notification saying what ran and how it went (its output: `journalctl --user -u 'nightdrive-schedule-ID*'`); one argument is a shell line, several are words. A line whose first word isn't a program (`schedule wake "start the morning's tasks"`) is a message to Claude instead: a new Claude Code session gets it in a window of its own, or with `--to SESSION` (an id or a name from `nightdrive sessions`, e.g. `--to "Nightdrive Project Manager"`) that session: typed into its window after a 5-second warning if it runs (not while it waits for your answer), else resumed with it. Adding it says which it is (**Run** or **Ask Claude**, as `schedule list` does); `--run` or `--claude` says it instead. `--dry-run --json` only says how it would be read. `schedule list` shows the waiting ones (`--json`), `schedule run ID` runs one now, `schedule cancel ID` (or `all`) takes one away and `schedule uncancel ID` gives it back. Claude can schedule one too (its tools in [Claude](docs/claude.md)), say to go on with the work in the morning: you allow each on the card, and it shows as by Claude. Nothing runs behind the lock: a time or an arrival that comes while the computer sleeps or is locked runs at the unlock. One missed over a logout or a restart runs at login if it is under 12 hours late; an older one asks, **Run** or **Skip** |
+| `nightdrive notifications` | The latest notifications (`--limit N`, `--json`); `dnd on` / `off` turns Do Not Disturb on or off (a rule may hold or cancel it), `send "Title" "Text"` shows one (`--app NAME`) and `remove TAG` takes it away again |
+| `nightdrive remind 15 "Tea"` | A reminder in 15 minutes (`90m`, `1h30m`; up to a week) or at a time (`22:45`, the next one), as Launcher › Tools › Remind sets one; also on `wake` (the first unlock after the computer next wakes), at the next `login`, or on arriving at or leaving a place of `nightdrive places` (`remind "arrive work" "Finish the sheets" --from 05:00`: not before then, so said in the evening it waits for the morning). One that comes behind the lock waits for the unlock; an arrival that hasn't come in a week comes anyway, saying so. `remind list` shows the waiting ones (`--json`), `remind cancel ID` (or `all`) takes one away. Each is a rule on the signal bus ([Signals](docs/signals.md) › Rules), told once even with the bus down |
+| `nightdrive schedule 14:45 "make"` | Runs a command at a time (`14:45`, the next one), in minutes (`15`, `1h30m`; up to a week), on `wake` (the first unlock after the computer next wakes from sleep), at the next `login`, or on arriving at or leaving a place of `nightdrive places` (`schedule "arrive work" make`, `"leave work"`: its Wi-Fi comes or goes; `--from 05:00`: not before then, so said in the evening it waits for the morning; one that hasn't come in a week asks, **Run** or **Skip**), once, with a notification saying what ran and how it went (its output: `journalctl --user -u 'nightdrive-*schedule-ID*'`); one argument is a shell line, several are words. A line whose first word isn't a program (`schedule wake "start the morning's tasks"`) is a message to Claude instead: a new Claude Code session gets it in a window of its own, or with `--to SESSION` (an id or a name from `nightdrive sessions`, e.g. `--to "Nightdrive Project Manager"`) that session: typed into its window after a 5-second warning if it runs (not while it waits for your answer), else resumed with it. Adding it says which it is (**Run** or **Ask Claude**, as `schedule list` does); `--run` or `--claude` says it instead. `--dry-run --json` only says how it would be read. `schedule list` shows the waiting ones (`--json`), `schedule run ID` runs one now, `schedule cancel ID` (or `all`) takes one away and `schedule uncancel ID` gives it back. Claude can schedule one too (its tools in [Claude](docs/claude.md)), say to go on with the work in the morning: you allow each on the card, and it shows as by Claude. Nothing runs behind the lock: a time or an arrival that comes while the computer sleeps or is locked runs at the unlock. One missed over a logout or a restart runs at login if it is under 12 hours late; an older one asks, **Run** or **Skip**. Each is a rule on the signal bus ([Signals](docs/signals.md) › Rules) and runs once, even with the bus down |
 | `nightdrive places add work` | Names the Wi-Fi network you're on as a place (`add home "Koti" "Koti 5G"` names others), for reminders and commands that wait for arriving or leaving; `places` lists them and whether you're there (`--json`), `places here` says where you are, `remove NAME` and `forget NAME SSID` take one away. Names match in any case; one network may be in two places (eduroam). Kept in `~/.config/nightdrive/places.json`, yours only. `places check` (`--json`) notices arriving and leaving, run by itself when the network changes, at waking, login and unlock: arriving is joining a place's network after 2 h away (a weekend asleep counts, a lunch nap doesn't), leaving is its network gone for 3 min; `journalctl -t nightdrive-places` shows them |
+| `nightdrive signals watch` | Follows the signal bus, Nightdrive's events in one stream, as they come (`'mail.*'` for some; `--json` for scripts); `signals emit user.NAME key=value` sends one of your own, `recent` and `state` show what it remembers, `list` the signals there are; `nightdrive rules add` acts on them, can hold Sleep or Shut down with a card first, and `nightdrive alarm` raises an alarm that sounds until acknowledged ([docs/signals.md](docs/signals.md)) |
 | `nightdrive windows` | The open windows (`--json`); `focus WINDOW` brings one forward (an address or an app), `shot WINDOW` takes a picture of one on screen (never of one Send to Claude leaves out), `open firefox` opens an app or brings it forward, `open https://…` an address |
 | `nightdrive files recent` | The newest files in Downloads, Pictures and Documents (`--in downloads`, `--name TEXT`, `--json`); `open PATH` opens one in its default app, `trash PATH…` moves to the trash, `restore NAME…` puts back, `mkdir PATH` makes a folder, `move --into FOLDER PATH…` and `rename PATH NAME` move and rename (never over a file; `move-back` is their undo) and `check PATH…` lists what a send (Claude's Ferry tool) would take. Only in your home folder and nothing hidden; programs and scripts aren't opened. Claude's tools keep also to the folders in Access (docs/claude.md); `folders` lists those it offers |
 | `nightdrive topbar adjust` | Top bar icon and text sizes, half a pixel at a time, live |
 | `nightdrive topbar date dmy` | The clock's date: `dmy` 19.10., `mdy` 10/19, `iso` 10-19 or `auto` (the region's, Settings › Region, which also sets its time: 2:30 PM in the US); also Launcher › Settings › Top bar › Date format |
 | `nightdrive region set fi` | How dates and times are written: `fi`, `se`, `de`, `uk`, `us` or `iso`; `nightdrive region` shows it, `list` lists them (`--json`); also Launcher › Settings › Region |
-| `nightdrive apps` | Nightdrive's own apps (Files, Mail, Contacts, Deck, Ferry, Garage, Notes, Text, Tasks, Calendar) and whether each is installed; `nightdrive apps install garage` installs one, `off` and `on` as for plugins |
+| `nightdrive apps` | Nightdrive's own apps (Files, Mail, Contacts, Deck, Ferry, Garage, Disk Usage, Notes, Text, Tasks, Calendar) and whether each is installed; `nightdrive apps install garage` installs one, `off` and `on` as for plugins |
 | `nightdrive plugins` | Optional parts and whether each is installed and on; `nightdrive plugins install home-assistant` runs one's installer |
 | `nightdrive plugins off ferry` | Hides an installed part from the desktop and stops its services, for one that misbehaves (`on` brings it back; also the switch on its page in the Launcher) |
 | `nightdrive software search gimp` | Fedora's packages and Flathub's apps, as System › Install › Software finds them; `info dnf ID` (or `flatpak`, `plugin`), `installed` and `plugins` tell more (`--json`). `install dnf ID` or `install flatpak ID` installs one, `remove` removes it, `preview install …` shows first what would change; dnf asks for the password in the system's own dialog |
 | `nightdrive plugins add <git-url>` | Adds a plugin from someone else's repo, marked external in the Launcher; `nightdrive update` keeps it up to date, `nightdrive plugins remove ID` deletes it |
-| `nightdrive ask "Fix the clock"` | Opens Claude Code in a new terminal with that as its first message, as ⌘⌃Enter does from the Launcher; `--dir DIR`, `--name NAME`, `--model MODEL` (opus unless given), `--effort LEVEL` (medium unless given), `--background` (without taking the keyboard), `--workspace WS` and `--account NAME` (one of `nightdrive claude accounts`; without it, the account of the session it's run from). Run from a Claude Code session, the new one is grouped beside it in the sessions bar |
+| `nightdrive ask "Fix the clock"` | Opens Claude Code in a new terminal with that as its first message, as ⌘⌃Enter does from the Launcher; `--dir DIR`, `--name NAME`, `--model MODEL` (opus unless given), `--effort LEVEL` (medium unless given), `--background` (without taking the keyboard), `--workspace WS` and `--account NAME` (one of `nightdrive claude accounts`; without it, the account of the session it's run from); `--session-id ID` (a new conversation with that id), `--plan` (in plan mode) and `--task N` (it works on task #N of Tasks). Run from a Claude Code session, the new one is grouped beside it in the sessions bar |
 | `nightdrive sessions` | Your Claude Code sessions, running and closed, the newest first, as Launcher › Sessions lists them (`--query TEXT`, `--limit N`, `--json`); `sessions resume ID` goes on with one: its window, or a terminal in its folder |
 | `nightdrive claude accounts` | Your Claude Code accounts, each a config dir (`--json`); `nightdrive claude usage` the usage limits as JSON (`--account NAME`, `--all`), as the Claude menu shows them |
 | `nightdrive mcp access open` | Claude's access, the window of Launcher › Settings › Claude › *Access*: each area's Read, Modify and Delete, `Allow`, `Ask` or `No`. `level strict` (`normal`, `open`) sets them all, `set mail read allow` one, and `nightdrive mcp access` alone shows what applies. `nightdrive mcp install` gives Claude Code the tools, `remove` takes them away |
@@ -586,9 +600,9 @@ which app is yours to choose (Launcher › Settings › Apps › App shortcuts).
 | Keys | Action |
 |---|---|
 | ⌘ Space | Launcher |
-| ⌘ ⌥ Space | Ask Claude: opens or closes its toast in the Launcher's place |
+| ⌘ ⌥ Space | Ask Claude: opens or closes its toast at the bottom centre |
 | ⌘ Enter | Terminal (in the Launcher with text typed: Ask Claude, as ⌘⌥Enter) |
-| ⌘ ⌥ Enter | Ask Claude: what you typed in the Launcher, done with Nightdrive's tools only, its steps and answer in a toast in the Launcher's place (Claude Code without text) |
+| ⌘ ⌥ Enter | Ask Claude: what you typed in the Launcher, done with Nightdrive's tools only, its steps and answer in a toast at the bottom centre (Claude Code without text) |
 | ⌘ ⌃ Enter | Claude Code in a terminal (with text typed in the Launcher: sends it as the prompt) |
 | ⌘ C / ⌘ V / ⌘ X | Copy, paste, cut, in every app |
 | ⌘ S | Save |
@@ -616,7 +630,7 @@ which app is yours to choose (Launcher › Settings › Apps › App shortcuts).
 | ⌘ ⇧ Space | Walk through the top bar menus with the keyboard |
 | ⌘ Esc | Notifications |
 | F5 / Fn / Insert | Dictation, held: F5 or Fn on a Mac, Insert on a PC ([another key](docs/dictation.md)) |
-| ⌘ ⇧ + dictation key | Dictate to Ask Claude: sent as you let go, a small card shows the answer ([Claude](docs/claude.md)) |
+| ⌘ ⌥ + dictation key | Dictate to Ask Claude: sent as you let go, a small card shows the answer ([Claude](docs/claude.md)) |
 | ⌘ ⇧ K | All shortcuts (also in the Launcher under *Keybindings*) |
 
 The full list is in [`config/hypr/SHORTCUTS.md`](config/hypr/SHORTCUTS.md).
@@ -692,6 +706,9 @@ The full list is in [`config/hypr/SHORTCUTS.md`](config/hypr/SHORTCUTS.md).
   in `/etc/sysctl.d/60-nightdrive-inotify.conf`: Fedora's 128 runs out with the top bar, a few windows and terminals,
   and the next program then fails to start with "Too many open files". A higher value of your own still wins.
 - **The Claude menu** reads your plan's limits with Claude Code's own sign-in, so Claude Code must have been run once.
+- **Claude Code's sign-in ends** after a while. In its last days Claude writes, Ask Claude, Mail and Translate notice
+  it and give a notification with the dates, once a day per account: **Sign in** opens a terminal with
+  `claude auth login` on that account. After the dates, they stop working until you sign in.
 - **Claude writes (⌘⇧C)** sends the selected text (or what you type in its card), and the window's class and title, to
   Anthropic through Claude Code, and only when you press the key. Claude has no tools there, not even your MCP servers
   or claude.ai connectors, and nothing is saved as a session. Its text goes in only after you've seen it, the clipboard

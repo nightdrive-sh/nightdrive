@@ -1,14 +1,13 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Io
 import Quickshell.Wayland
 import "SessionGroups.js" as Groups
 
 // The sessions bar: every Claude Code session (Claude.qml, the Claude menu's own list) in a row at the bottom of the main
 // screen, edge to edge like the top bar, with its exclusive zone so tiled windows make room. On from Claude menu ›
-// Sessions bar (Claude.barOn), off by default; hidden while there are no sessions, and then the room goes back.
-// A chip (SessionChip.qml) per session; a click goes to its window, the mouse over one shows more (SessionTip.qml).
+// Sessions bar (Claude.barOn), off by default; there while it's on, sessions or none (#3792).
+// A chip (SessionChip.qml) per session; a click goes to its window. No card on hover: the window shows it all (#4006).
 // A session that opened others (nightdrive ask from it: a project manager) leads a group of them, first and
 // in bold (no lines between them: the bar reads quieter). Groups and lone sessions follow each other, a dot between
 // each (SessionGroups.js); a chip is as wide as its name, and the chips share the bar equally only when they don't
@@ -20,7 +19,9 @@ import "SessionGroups.js" as Groups
 // number small before its time instead of in its name, which starts with a capital (#2427), and the time in brackets
 // ("#2427 8 min" read as one number); the number goes before the name is shortened (SessionChip.tagShown). The number
 // is hidden for now (showTaskTag; #3043).
-// At its right end, Inbox's button (SessionsInbox.qml, #3179): the unread messages, as the top bar's mailbox.
+// At its right end, Inbox's button (SessionsInbox.qml, #3179): the unread messages, as the top bar's mailbox. Left of
+// it Ask Claude's (SessionsAsk.qml, #3704), which opens its conversation floating above it. After the last chip a +
+// (SessionsNew.qml, #3792): today's tasks to start one, or a new session.
 PanelWindow {
     id: sb
     readonly property int barH: Theme.barHeight   // as tall as the top bar
@@ -41,40 +42,14 @@ PanelWindow {
     readonly property int timeAfter: 300  // a shorter turn shows no time: seconds and a minute or two say nothing
     readonly property int stuckAfter: 600 // a turn running longer is probably stuck: its time in the warning colour
     readonly property int urgentAfter: 180 // a permission request unseen this long: its chip red and hopping faster (#3182)
-    // The task number of a "#N topic" session on its chip: hidden for now (#3043), its room goes to the name; the tip
-    // and the Claude menu keep the full name. Kept as a switch, as it may come back or become a setting
+    // The task number of a "#N topic" session on its chip: hidden for now (#3043), its room goes to the name; the
+    // Claude menu keeps the full name. Kept as a switch, as it may come back or become a setting
     readonly property bool showTaskTag: false
     // The dot between groups: a quiet grey from the theme
     readonly property color line: Qt.rgba(Theme.dim.r, Theme.dim.g, Theme.dim.b, 0.38)
 
-    // The main screen: the Main display of Arrange displays (the "main" line of arrangementFile, arrangement.lua), else
-    // the one with workspace 1 (where everything comes back to, virtual-display.lua), else the first external one (it
-    // has 1–9, display.lua), never a virtual one (a tablet over VNC). Workspace 1 alone wasn't enough: empty and not
-    // shown, Hyprland drops it, and the bar went to the first screen, the laptop's (#3294).
-    readonly property string arrangementFile: Quickshell.env("HOME") + "/.local/state/nightdrive/arrangement"
-    property string mainKey: ""   // "desc:<make model serial>" for an external display, else an output's name
-    FileView {
-        path: sb.arrangementFile; watchChanges: true; onFileChanged: reload(); printErrors: false
-        onLoaded: {
-            const m = text().split("\n").map(l => l.match(/^main (.+)$/)).filter(m => m)
-            sb.mainKey = m.length ? m[m.length - 1][1].trim() : ""   // the last one wins, as in arrangement.lua
-        }
-        onLoadFailed: sb.mainKey = ""
-    }
-    readonly property var mainScreen: {
-        const real = Quickshell.screens.filter(s => !s.name.startsWith("HEADLESS-"))
-        const byName = n => n ? real.find(s => s.name === n) || null : null
-        let s = null
-        if (mainKey.startsWith("desc:")) {
-            // An external display goes by its description, which only Hyprland's monitor object carries
-            const mon = Hyprland.monitors.values.find(m => m.lastIpcObject
-                                                          && "desc:" + m.lastIpcObject.description === mainKey)
-            s = byName(mon ? mon.name : "")
-        } else s = byName(mainKey)
-        const w1 = Hyprland.workspaces.values.find(w => w.id === 1)
-        return s || byName(w1 && w1.monitor ? w1.monitor.name : "")
-            || real.find(s => !/^(eDP|LVDS|DSI)-/.test(s.name)) || real[0] || Quickshell.screens[0] || null
-    }
+    // The main screen (MainScreen.qml: the Displays window's Main display)
+    readonly property var mainScreen: MainScreen.screen
     readonly property var sessions: Claude.sessions
     readonly property var items: Groups.row(sessions, Claude.keptLeads)
     // The Repeater's model is the items' keys, not the items: a new array on every claude-sessions poll would make it
@@ -107,7 +82,7 @@ PanelWindow {
     Binding { target: Claude; property: "barScreen"; value: sb.mainScreen ? sb.mainScreen.name : "" }
 
     screen: mainScreen
-    visible: Claude.barOn && sessions.length > 0 && mainScreen !== null && !drawerOpen
+    visible: Claude.barOn && mainScreen !== null && !drawerOpen
     anchors { bottom: true; left: true; right: true }
     implicitHeight: barH
     color: TopBar.windowBg
@@ -119,8 +94,8 @@ PanelWindow {
         const name = untagged(s.name || "")
         return it.lead && name ? Groups.shortName(name) : name || s.topic || s.project
     }
-    // "#2427 topic": the task number, shown apart (the tip and the Claude menu keep the full name). A session on another
-    // Claude Code account shows its account only in the tip (SessionTip): on the chip it took room for little (#3043)
+    // "#2427 topic": the task number, shown apart (the Claude menu keeps the full name). A session on another Claude
+    // Code account shows only in that account's Claude menu: on the chip it took room for little (#3043)
     function tag(it) {
         if (!showTaskTag) return ""
         const m = /^(#\d+)\s+\S/.exec(it.session && it.session.name || "")
@@ -131,10 +106,10 @@ PanelWindow {
         return m ? m[1].charAt(0).toUpperCase() + m[1].slice(1) : name
     }
 
-    FontMetrics { id: fm; font { family: Theme.font; pixelSize: 12; bold: true } }
-    FontMetrics { id: nfm; font { family: Theme.font; pixelSize: 12 } }   // the others' names
-    FontMetrics { id: tfm; font { family: Theme.font; pixelSize: 10; bold: true } }
-    FontMetrics { id: gfm; font { family: Theme.font; pixelSize: 10 } }   // the tags
+    FontMetrics { id: fm; font { family: Theme.font; pixelSize: Theme.size.body; weight: Theme.weight.demibold } }   // a lead's name
+    FontMetrics { id: nfm; font { family: Theme.font; pixelSize: Theme.size.body } }   // the others' names
+    FontMetrics { id: tfm; font { family: Theme.font; pixelSize: Theme.size.caption; weight: Theme.weight.demibold } }
+    FontMetrics { id: gfm; font { family: Theme.font; pixelSize: Theme.size.caption } }   // the tags
     // A tag's room after the name: the gap before it and the tag (the gap before the time is counted with the time)
     function tagW(it) {
         const g = tag(it)
@@ -166,7 +141,7 @@ PanelWindow {
     // width and whether it shows its time.
     readonly property var layout: {
         const n = items.length
-        if (n === 0) return { widths: [], times: [] }
+        if (n === 0) return { widths: [], times: [], icons: [] }
         const leadW = it => Math.min(maxLead, Math.ceil(2 * chipPad + iconW + 6 + fm.advanceWidth(label(it)) + tagW(it)))
         // The time as it reads now: it grows a step at 10 s, 1 min, 10 min, 1 h (the font's digits are one width)
         // Past maxChip the chip drops its tag (SessionChip.tagShown), so it is sized without one: sized with it and then
@@ -181,8 +156,9 @@ PanelWindow {
             return Math.min(maxChip, Math.ceil(base + (t ? timeGap + tfm.advanceWidth(t) : 0)))
         }
         const widths = items.map(it => it.kind === "dot" ? dotW + dotPad + dotPadR : it.lead ? leadW(it) : ownW(it))
+        const own = widths.slice()   // each chip's room for its whole name, before any sharing
         const others = items.map((it, i) => i).filter(i => items[i].kind === "chip" && !items[i].lead)
-        let room = width - 2 * pad - gap * (n - 1) - (inbox.width ? inbox.width + gap : 0)
+        let room = width - 2 * pad - gap * n - newBtn.width - (inbox.width ? inbox.width + gap : 0) - ask.width - gap
         items.forEach((it, i) => { if (it.kind === "dot" || it.lead) room -= widths[i] })
         const fits = others.reduce((a, i) => a + widths[i], 0) <= room
         const share = others.length ? Math.max(minChip, Math.floor(room / others.length)) : 0
@@ -192,11 +168,12 @@ PanelWindow {
             if (!fits) widths[i] = share
             times[i] = fits || share >= textMin + timeW
         }
-        return { widths: widths, times: times }
+        // The icon alone only on a chip squeezed below textMin: one whose whole name is shorter than that ("Tori") is
+        // as wide as its own, and textMin alone left it nameless, just its spinner (#3734)
+        const icons = widths.map((w, i) => items[i].kind === "chip" && w < textMin && w < own[i])
+        return { widths: widths, times: times, icons: icons }
     }
     readonly property var widths: layout.widths
-
-    property var hovered: null            // the chip under the mouse, for the tip
 
     Row {
         id: row
@@ -226,7 +203,7 @@ PanelWindow {
                     session: cell.it.session || ({})
                     lead: !!cell.it.lead
                     text: visible ? sb.label(cell.it) : ""
-                    iconOnly: width < sb.textMin
+                    iconOnly: !!sb.layout.icons[cell.index]
                     showTime: !!sb.layout.times[cell.index]
                     tag: visible ? sb.tag(cell.it) : ""
                     showTag: true   // the chip shows it only while its name fits beside it
@@ -236,15 +213,15 @@ PanelWindow {
                     urgent: chip.permission && chip.hop && chip.session.since > 0 && sb.now - chip.session.since >= sb.urgentAfter
                     padding: sb.chipPad
                     timeGap: sb.timeGap
-                    active: !!cell.it.session && cell.it.session.address === Claude.activeAddr
-                    onHoveredChanged: {
-                        if (chip.hovered) sb.hovered = chip
-                        else if (sb.hovered === chip) sb.hovered = null
-                    }
-                    // A click closes the card too; it comes back only when the mouse enters a chip again
-                    onClicked: { sb.hovered = null; Claude.focus(cell.it.session) }
+                    active: !!cell.it.session && cell.it.session.address === Claude.shownAddr
+                    onClicked: Claude.focus(cell.it.session)
                 }
             }
+        }
+        SessionsNew {
+            id: newBtn
+            bar: sb
+            height: sb.chipH
         }
     }
 
@@ -254,9 +231,10 @@ PanelWindow {
         anchors { right: parent.right; rightMargin: sb.pad; verticalCenter: parent.verticalCenter }
         height: sb.chipH
     }
-
-    SessionTip {
+    SessionsAsk {
+        id: ask
         bar: sb
-        chip: sb.hovered
+        anchors { right: inbox.left; rightMargin: sb.gap; verticalCenter: parent.verticalCenter }
+        height: sb.chipH
     }
 }

@@ -7,7 +7,7 @@ import "Format.js" as Format
 // its listing in a process of its own, so a big tar.gz read from end to end doesn't hold the window, and says how far it
 // has come (progress); it keeps the listing in its cache, so the next look is at once. The window's path goes on below
 // the archive's own ("…/photos.zip/docs"), so the path header, back and forward, and ← work as in a folder; rows are the
-// folder's in the archive, as Folder gives them, each with its member's name. y puts the members on the clipboard as
+// folder's in the archive, as Folder gives them, each with its member's name. c puts the members on the clipboard as
 // x-nightdrive/archive-members, and p in a folder unpacks them there (Clip, Ops.extractMembers). What would change the
 // archive is refused in words (refuse).
 Item {
@@ -124,7 +124,7 @@ Item {
         rebuilt()
     }
 
-    // y in it: the members on the clipboard, for p in a folder (Clip reads them back). The clipboard's own type, so no
+    // c in it: the members on the clipboard, for p in a folder (Clip reads them back). The clipboard's own type, so no
     // other app pastes them as paths that aren't there
     function copy(rs) {
         if (!rs.length) return
@@ -133,7 +133,7 @@ Item {
         app.say("Copied " + (rs.length === 1 ? rs[0].name : rs.length + " items") + " from " + Format.base(file) + ": p in a folder takes them out")
     }
     // What would change it, in words
-    function refuse() { app.say("Read-only inside " + Format.base(file) + ": y and p take files out") }
+    function refuse() { app.say("Read-only inside " + Format.base(file) + ": c and p take files out") }
 
     // The preview's read of a row (Preview, QuickLook): a member is taken out first, into the slot
     function peek(row, long) {

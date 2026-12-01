@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import QtQuick.Layouts
 import qs.kit
 
@@ -10,6 +11,12 @@ AppSidebar {
     id: root
     required property var app             // the window: places, path, trashShown, sideIndex, pane, placeDrag…
     title: "Files"
+    // The logo as Tasks' and the other apps' (#3977, #4137): 19 px at the page's top, the rows 28 px under it, rather
+    // than squeezed into the path bar's 54 px header (FilesWindow lowers the bar to sit level with it)
+    titleSize: 19
+    titleY: c.top - (c.compact ? 0 : 2) - 2
+    FontMetrics { id: name17; font.family: root.c.mono; font.pixelSize: 17; font.weight: Font.Bold }
+    contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
     spacing: 2
 
     // At the title's right, while the pointer is on its line: Settings' gear, as Mail's (⌘, opens them too)
@@ -42,7 +49,7 @@ AppSidebar {
         Text {
             anchors.centerIn: parent
             text: slot.group === "places" ? "Drop here to keep it at the top" : "Drop here to bookmark it"
-            color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
+            color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
         }
         DropArea {
             id: drop

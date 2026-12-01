@@ -21,7 +21,7 @@ Column {
             width: 56
             anchors.verticalCenter: parent.verticalCenter
             text: "Level"; color: root.c.dim
-            font { family: root.c.font; pixelSize: 12 }
+            font { family: root.c.font; pixelSize: Theme.size.body }
         }
         Repeater {
             model: Words.LEVELS
@@ -57,7 +57,7 @@ Column {
               + " of your own, each marked with a dot below. Picking a level puts them back to the level's."
         wrapMode: Text.Wrap
         color: root.c.text
-        font { family: root.c.font; pixelSize: 12 }
+        font { family: root.c.font; pixelSize: Theme.size.body }
     }
     Text {
         width: root.width
@@ -65,6 +65,6 @@ Column {
             + "tools, and the web for Ask Claude: what Claude Code may do with its own (commands, files) is set in Claude Code."
         wrapMode: Text.Wrap
         color: root.c.dim
-        font { family: root.c.font; pixelSize: 12 }
+        font { family: root.c.font; pixelSize: Theme.size.body }
     }
 }

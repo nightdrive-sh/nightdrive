@@ -13,10 +13,10 @@ leaving one (Dashboard #3275). `nightdrive places …` runs it; Claude's tools (
   places show NAME --json          {name, previous}: the place as JSON text ("null": none), for Claude's undo
   places put NAME JSON|null        sets the place back to that (null: takes it away): that undo
   places check [--sleep|--wake] [--json]
-                                   notices arriving at and leaving places and tells Remind and Schedule
-                                   (place_check.py; net-watch, login and unlock run it). --json: {event, wifi,
-                                   here: [names], events: [{event: arrive|leave, place}], next_check: unix|null,
-                                   ran: [{command, ok, skipped}]}
+                                   notices arriving at and leaving places and tells the signal bus, where
+                                   Remind and Schedule hear it (place_check.py; net-watch, login and unlock run
+                                   it). --json: {event, wifi, here: [names], events: [{event: arrive|leave,
+                                   place}], next_check: unix|null}
 
 Names are compared without case; one SSID may be in two places (places.py says why). The file is
 ~/.config/nightdrive/places.json, the user's own (mode 600).

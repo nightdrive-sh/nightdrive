@@ -4,8 +4,10 @@
 its name (numbered when taken) and its move back is its undo; list filters by folder (with what is under it) and tag
 (with the tags nested in it)."""
 
+import atexit
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,6 +18,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from tags import has_tag, tags_of   # noqa: E402
+
+# notes.py sends its changes as signals (signal_emit.py): to a runtime dir of the tests' own, never the user's bus
+RUN = tempfile.mkdtemp(prefix="nrun", dir="/tmp")
+os.environ["XDG_RUNTIME_DIR"] = RUN
+atexit.register(shutil.rmtree, RUN, True)
 
 
 class Tags(unittest.TestCase):

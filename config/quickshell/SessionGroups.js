@@ -6,14 +6,25 @@
 // claude-sessions gives each session its opener's PID and name (terminal-or-claude records them); the PID finds it while
 // it runs, the name once it has been restarted (a new PID: claude --resume, a reboot).
 
+// A task's session nobody here opened (Do task, a terminal, a resumed one, or its opener has closed) goes with its
+// project's PM: claude-sessions' pmName, the PM session's name (#3981)
+
 // The session s was opened by, among all, or null
 function openerOf(s, all) {
     if (s.openerPid) {
         const o = all.find(x => x.pid === s.openerPid && x.address !== s.address)
         if (o) return o
     }
-    if (s.openerName) return all.find(x => x.name === s.openerName && x.address !== s.address) || null
+    for (const name of [s.openerName, s.pmName]) {
+        const o = name ? all.find(x => x.name === name && x.address !== s.address) : null
+        if (o) return o
+    }
     return null
+}
+
+// Whether o opened s itself (its PID or name), not only leads s's project (pmName): the hover card's "Opened by"
+function opened(s, o) {
+    return !!o && ((!!s.openerPid && o.pid === s.openerPid) || (!!s.openerName && o.name === s.openerName))
 }
 
 // Whether s led a group before, though its openings have all closed: kept = { addrs: { address: true }, names: [name…] }

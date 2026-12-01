@@ -43,5 +43,17 @@ These hold for Claude's calls only: the Launcher, the Home menu and `home-assist
 Home Assistant has as a `switch` is a switch to it, and so is a script that turns that switch on: the card warns when
 one's name says a door, gate or lock, but keep such a relay out of Claude's reach in Home Assistant itself.
 
+## Signals
+
+An entity a rule names passes on the [signal bus](../../docs/signals.md) as the state `home_assistant.state` (`entity`,
+`state`, `old`, `name`), so "when the doorbell rings, alarm me" is `nightdrive rules add home_assistant.state --if
+'entity eq binary_sensor.doorbell' --if 'state eq on' --alarm 'Doorbell'`, and "when I unlock the computer while the
+front door is open" a `--while 'home_assistant.state@binary_sensor.front_door state eq on'`. Only those entities: a
+rule must name its entity (`eq`, or `in` a list), and one that doesn't gets nothing, so a home's thousands of changes
+an hour stay in Home Assistant. A while's entity has its value from the start, an `on`'s from its first change.
+`home-assistant states --sensors` lists the ids. One service keeps a single connection to Home Assistant while any
+rule names one (`nightdrive-home-assistant-signals.service`), and none while no rule does. Claude sees a person's,
+a phone's or a presence sensor's state on the bus only with Access › Home Assistant › Presence.
+
 Homepage: https://www.home-assistant.io
 Needs: a Home Assistant server

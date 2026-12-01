@@ -10,6 +10,15 @@
       "area": "calendar"
     },
     {
+      "name": "calendar_google_accounts",
+      "title": "Google accounts",
+      "description": "The Google accounts in Nightdrive Calendar and whether each is still signed in (Google is asked): name, address, state (signed_in; expired: Google signed it out; signed_out: never signed in, or no token; unknown: Google didn't answer, with problem), off, and how many calendars it has. To sign in again or add one, the user opens Calendar's Settings (calendar settings) or runs calendar google NAME in a terminal: the sign-in is in their browser.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["calendar", "google", "--check", "--json"],
+      "class": "read",
+      "area": "calendar"
+    },
+    {
       "name": "calendar_color",
       "title": "A calendar's colour",
       "description": "Give one of the user's calendars a colour of its own in Nightdrive Calendar, over the one its server gives (on this computer only: the phone keeps its own); the user can undo it. calendar is its id from calendar_calendars; color one of red, orange, amber, lime, green, teal, blue, violet, graphite (the theme's colours), or #RRGGBB, or reset for the server's colour again. Returns the calendar's id, name and color.",

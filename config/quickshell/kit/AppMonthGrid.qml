@@ -50,7 +50,7 @@ Rectangle {
             anchors.centerIn: parent
             width: parent.width - 64; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
             text: Regional.format(root.first, "month")
-            color: root.c.title; font.family: root.c.font; font.pixelSize: 13; font.weight: Font.Medium
+            color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
         }
         AppIconButton {
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
@@ -68,7 +68,7 @@ Rectangle {
                 width: root.cellWidth; height: 18
                 horizontalAlignment: Text.AlignHCenter
                 text: Regional.dayName(modelData, true).slice(0, 2)
-                color: root.c.dim; font.family: root.c.font; font.pixelSize: 11
+                color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.caption
             }
         }
     }
@@ -93,8 +93,8 @@ Rectangle {
                 Text {
                     anchors.centerIn: parent
                     text: day.date.getDate()
-                    font.family: root.c.font; font.pixelSize: 12
-                    font.weight: day.iso === root.today ? Font.Bold : Font.Normal
+                    font.family: root.c.font; font.pixelSize: Theme.size.small
+                    font.weight: day.iso === root.today ? Theme.weight.bold : Theme.weight.normal
                     color: day.iso === root.today ? root.c.primary
                          : day.isPicked ? root.c.title : day.inMonth ? root.c.text : root.c.faint
                 }

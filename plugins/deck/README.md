@@ -26,7 +26,7 @@ A fast, clean Spotify player for whole albums. Keep the ones you love on a shelf
 | `a` | Put the album on your shelf, or take it off |
 | `d` | Remove from the queue; in Curated, Not for me |
 | `r` | Pick for me |
-| `l` | Like what plays |
+| ⌘L or Ctrl+L | Like what plays |
 | `n` | Open what plays |
 | `f` | A genre to your favourites, or off them |
 | `o` | Where the sound plays |
@@ -49,6 +49,8 @@ Deck's first start offers Set up with Claude: Claude Code goes through what is m
 ## Claude
 
 With Nightdrive's tools for Claude on (Settings › Claude › Access › Deck), Claude can tell what plays, search Spotify, play or queue an album or a song, play a genre radio, pause and skip, like a track and Pick for me. Each change shows a notification with Undo, which goes back to what played before. The tools need Deck 0.1.2 or newer: an older one asks you to update.
+
+On the signal bus ([docs/signals.md](../../docs/signals.md)) Deck sends `deck.track` (artist, album, title), `deck.state` (playing, paused, stopped), `deck.liked` and `deck.queue.ended` when the music runs out, so a rule can act on them. They follow the player started from Nightdrive (the window, the Launcher, Hyper M), not `deck tui`.
 
 ## In a terminal
 

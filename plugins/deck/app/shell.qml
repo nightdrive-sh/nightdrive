@@ -21,7 +21,7 @@ ShellRoot {
         onClosed: Qt.quit()
 
         // The look, as Mail's: the apps' kit (kit/AppLook.qml)
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
 
         readonly property string home: Quickshell.env("HOME")
         readonly property string deckBin: home + "/.local/bin/deck"
@@ -68,6 +68,8 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl+F", "/"]; onActivated: win.nav.pickSection("search") }
         Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.nav.toggleSidebar() }
+        // Like: ⌘L or Ctrl+L, as plain l opens a row in every app's list (#4097)
+        Shortcut { sequences: ["Ctrl+L", "Meta+L"]; onActivated: win.player.toggleLike() }
         Shortcut { sequences: ["Ctrl+1", "Meta+1"]; onActivated: win.nav.pickSection("shelf") }
         Shortcut { sequences: ["Ctrl+2", "Meta+2"]; onActivated: win.nav.pickSection("curated") }
         Shortcut { sequences: ["Ctrl+3", "Meta+3"]; onActivated: win.nav.pickSection("radio") }
@@ -94,13 +96,18 @@ ShellRoot {
                 // Sections: the title level with the view's, the first section level with the first row. In one pane, the
                 // whole width while they show.
                 AppSidebar {
+                    id: sidebar
                     visible: win.nav.sidebarShown
                     Layout.preferredWidth: win.nav.onePane ? -1 : 196
                     Layout.fillWidth: win.nav.onePane
                     c: win.look
                     title: "Deck"
                     headerHeight: win.headerHeight
-                    contentTop: win.listTop
+                    // The logo as Tasks', Calendar's and Contacts' (#3977): 19 px, its top 2 px over the page's line
+                    titleSize: 19
+                    titleY: c.top - (c.compact ? 0 : 2) - 2
+                    FontMetrics { id: name17; font.family: win.look.mono; font.pixelSize: 17; font.weight: Font.Bold }
+                    contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
                     Repeater {
                         model: win.nav.sections
                         delegate: AppNavRow {
@@ -131,16 +138,22 @@ ShellRoot {
                         id: viewHeader
                         win: win
                         Layout.fillWidth: true
-                        Layout.preferredHeight: win.headerHeight
+                        // Contacts' header (#3977): 36 high, level with the sidebar's logo, no line under it
+                        Layout.topMargin: c.top - (c.compact ? 0 : 2) - 7
+                        Layout.preferredHeight: 36
                     }
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: c.divider }
+                    // Room under the header, so the first row's top is level with the sidebar's first section (Jari, #3977)
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.max(0, sidebar.contentTop - (viewHeader.y + viewHeader.height) - win.listGap)
+                    }
                     ViewList {
                         id: viewList
                         win: win
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        Layout.leftMargin: 12
-                        Layout.rightMargin: 12
+                        Layout.leftMargin: c.pad        // the rows' words at Tasks' indent (#3977)
+                        Layout.rightMargin: c.pad
                     }
                 }
             }
@@ -159,7 +172,7 @@ ShellRoot {
             { title: "Browse", keys: [["↑ ↓  j k", "Move"], ["⏎", "Open, or play a song"], ["Esc  ⌫", "Back; at a section, narrow: the sections"], ["⌘1 … ⌘6", "Shelf, Curated, Radio, Search, Queue, History"], ["Ctrl ↑ ↓", "Previous, next section"], ["Tab ⇧Tab", "To the sections, and back"], ["⌘B", "Show or hide the sections"], ["⌘F  /", "Search Spotify"], ["n", "What plays: its album or radio"], ["r", "Pick for me: an album you haven't played lately"],
                                       ["f", "A favourite genre, or not"], ["d", "Out of the queue; Not for me in Curated"]] },
             { title: "Play", keys: [["Space", "Play, pause"], ["← →", "Previous, next track"], [", .", "Back, ahead 10 seconds"], ["p", "Play the album, song or radio"], ["e", "Queue the album or song"], ["a", "On the shelf, or off it"],
-                                    ["l", "Like the playing track"], ["o", "Where the sound plays"], ["?  Ctrl ?", "These keys"]] }
+                                    ["⌘L  Ctrl L", "Like the playing track"], ["o", "Where the sound plays"], ["?  Ctrl ?", "These keys"]] }
         ]
         KeySheet { id: keySheet; c: win.look; groups: win.keyHelp }
 

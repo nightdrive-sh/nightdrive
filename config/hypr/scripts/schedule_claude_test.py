@@ -115,6 +115,7 @@ class Rows(unittest.TestCase):
         self.notes, self.ran = [], []
         self.output = "Sent to Nightdrive Project Manager, in its window\n"
         for name, stub in [("STATE", os.path.join(d.name, "schedule.json")),
+                           ("RULES", os.path.join(d.name, "rules.json")),   # never the user's own
                            ("arm", lambda r: (True, "")),
                            ("disarm", lambda rid: None),
                            ("screen_locked", lambda: False),
@@ -126,8 +127,8 @@ class Rows(unittest.TestCase):
 
     def add(self, when, *words, **opts):
         schedule.cmd_add(types.SimpleNamespace(json=True, when=when, command=list(words), **opts))
-        with open(schedule.STATE) as f:
-            return json.load(f)["commands"][-1]
+        with schedule.state() as rows:
+            return rows[-1]
 
     def test_a_message_and_where_it_goes(self):
         r = self.add("wake", "aloita aamun tehtävät", to="nightdrive project manager")
@@ -148,7 +149,7 @@ class Rows(unittest.TestCase):
     def test_an_unknown_session_adds_nothing(self):
         with self.assertRaises(SystemExit):
             self.add("15", "hi", to="Mail")
-        self.assertFalse(os.path.exists(schedule.STATE))
+        self.assertFalse(os.path.exists(schedule.RULES))
 
 
 class Deliver(unittest.TestCase):

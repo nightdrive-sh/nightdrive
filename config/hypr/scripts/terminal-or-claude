@@ -11,12 +11,16 @@
 # the window showing it), even if the user has moved to another one since; called from no window, on the active one. --workspace WS (a number or special:NAME) names the workspace instead.
 # --resume ID: goes on with that conversation instead (claude --resume), PROMPT its next one; give its --dir and
 # --account, where Claude Code finds it (schedule's message to a closed session, schedule_claude.py).
+# --session-id ID: a new conversation with that id (claude --session-id), so whoever started it knows its transcript
+# before it is written (a Tasks task, plugins/tasks/lib/work.py). --plan: in plan mode (claude --permission-mode
+# plan), Claude looking and asking before it changes anything. --task N: the session works on task #N of Tasks
+# (NIGHTDRIVE_TASK in its environment, for Claude's tools and the sessions bar).
 # --account NAME: on that Claude Code account (topbar/scripts/claude-accounts; the Claude menu's New session · NAME).
 # Without it, on the caller's (its CLAUDE_CONFIG_DIR: a session on another account opens its own there), else the default.
 # The launcher's askClaude, ask-claude, crash reports and `nightdrive ask` call this.
 readonly BG_CLASS=claude-background   # hyprland.lua's rule, and TERMINAL_CLASSES in bindings.lua
 readonly BG_WAIT=15                   # seconds to wait for the window before giving up on the notification
-dir="$HOME/Projects"; name=; model=; effort=; resume=; bg=0; ws=; bare=$(( $# == 0 )); conf=${CLAUDE_CONFIG_DIR:-}
+dir="$HOME/Projects"; name=; model=; effort=; resume=; sid=; plan=0; task=; bg=0; ws=; bare=$(( $# == 0 )); conf=${CLAUDE_CONFIG_DIR:-}
 while (( $# )); do
   case $1 in
     --dir) [[ -n ${2:-} ]] || { echo "--dir needs a folder" >&2; exit 1; }; dir=$2; shift 2 ;;
@@ -30,13 +34,17 @@ while (( $# )); do
               effort=$2; shift 2 ;;
     --resume) [[ ${2:-} =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]] || { echo "--resume needs a session id" >&2; exit 1; }
               resume=$2; shift 2 ;;
+    --session-id) [[ ${2:-} =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]] || { echo "--session-id needs a session id" >&2; exit 1; }
+                  sid=$2; shift 2 ;;
+    --plan) plan=1; shift ;;
+    --task) [[ ${2:-} =~ ^[0-9]+$ ]] || { echo "--task needs a task number" >&2; exit 1; }; task=$2; shift 2 ;;
     --account) conf=$("$HOME/.config/topbar/scripts/claude-accounts" dir "${2:-}") || exit 1; shift 2 ;;
     --background) bg=1; shift ;;
     # it goes into a Lua string in hyprctl dispatch: no quotes or spaces
     --workspace) [[ ${2:-} =~ ^(-?[0-9]+|special(:[A-Za-z0-9_-]+)?)$ ]] || { echo "--workspace needs a number or special:NAME" >&2; exit 1; }
                  ws=$2; shift 2 ;;
     --) shift; break ;;
-    -*) echo "Unknown option: $1 (usage: nightdrive ask [--dir DIR] [--name NAME] [--model MODEL] [--effort LEVEL] [--account NAME] [--background] [--workspace WS] MESSAGE)" >&2; exit 1 ;;
+    -*) echo "Unknown option: $1 (usage: nightdrive ask [--dir DIR] [--name NAME] [--model MODEL] [--effort LEVEL] [--account NAME] [--background] [--workspace WS] [--session-id ID] [--plan] [--task N] MESSAGE)" >&2; exit 1 ;;
     *) break ;;
   esac
 done
@@ -57,12 +65,22 @@ for v in $(compgen -e | grep '^CLAUDE'); do unset "$v"; done
 # ...but its account: none (or ~/.claude's own) is the default, as claude itself reads it
 conf=${conf%/}
 if [[ -n $conf && $conf != "$HOME/.claude" ]]; then (( ${#opener[@]} )) || opener=(env); opener+=("CLAUDE_CONFIG_DIR=$conf"); fi
+if [[ -n $task ]]; then (( ${#opener[@]} )) || opener=(env); opener+=("NIGHTDRIVE_TASK=$task"); fi
+# Tasks' choice of the claude.ai connectors (#3960), on the command line: a terminal already running (one instance)
+# would start the window with its own environment, not ours
+if [[ -n ${ENABLE_CLAUDEAI_MCP_SERVERS:-} ]]; then
+  (( ${#opener[@]} )) || opener=(env); opener+=("ENABLE_CLAUDEAI_MCP_SERVERS=$ENABLE_CLAUDEAI_MCP_SERVERS")
+fi
 term="$HOME/.config/hypr/scripts/terminal"   # the terminal chosen in Default apps
 claude=("${opener[@]}" "$HOME/.local/bin/claude")   # env execs into claude: its process keeps the name
 [[ -n $name ]] && claude+=(-n "$name")
+# Tasks' choice of the project's MCP servers (#3966): only these, as one JSON config
+[[ -n ${NIGHTDRIVE_CLAUDE_MCP:-} ]] && claude+=(--strict-mcp-config --mcp-config "$NIGHTDRIVE_CLAUDE_MCP")
 [[ -n $model ]] && claude+=(--model "$model")
 [[ -n $effort ]] && claude+=(--effort "$effort")
 [[ -n $resume ]] && claude+=(--resume "$resume")
+[[ -n $sid && -z $resume ]] && claude+=(--session-id "$sid")
+(( plan )) && claude+=(--permission-mode plan)
 (( $# )) && claude+=(-- "$*")
 if (( bare )); then
   [ "$(qs ipc call launcher askClaude terminal 2>/dev/null)" = "ok" ] && exit 0
@@ -132,7 +150,6 @@ fi
 # (Ghostty's single instance) escapes the exec rule: the window is moved there then, silently. The same icon as
 # claude-notify's, and its stack (x-nightdrive-group sessions, quickshell/Notifs.qml).
 icon=lucide:bot
-for f in "$HOME"/.config/nightdrive/agent-icon.{svg,png}; do [[ -f $f ]] && { icon=$f; break; }; done
 prompt=$*; prompt=${prompt%%$'\n'*}; (( ${#prompt} > 120 )) && prompt="${prompt:0:120}…"
 project=${dir/#$HOME/\~}
 export BG_CLASS BG_WAIT before icon ws asked

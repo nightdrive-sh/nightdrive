@@ -38,6 +38,6 @@ Item {
                 color: root.c.title
             }
         }
-        Text { text: root.label; color: root.c.text; font.family: root.c.font; font.pixelSize: 13 }
+        Text { text: root.label; color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body }
     }
 }

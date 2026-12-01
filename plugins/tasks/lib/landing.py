@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Landing a task's branch (#3921, #4066): its project's Land setting, whether a call asks on the card, what waits to
+land, the landings remembered, and `tasks unland` that takes them back.
+
+Jari 30.11.: a card for every landing loses its meaning when there are dozens a day, and the run asks in its thread
+as well. So a run lands its own task's branch without the card (tasks_land is a change, with Undo). Jari 1.12.
+(#4066): the run's question (Try or Land, AskUserQuestion) timed out after an hour and left only text. So a run asks
+nothing: it ends, and the task waits in Needs you with Try and Land buttons (mark_waiting, `tasks land --ready`) for as
+long as it takes; where the project's Land is auto, it lands by itself once the tests and checks pass and says so.
+Another task's branch, or a session that isn't a task's run, still asks on the card.
+
+    land.json (~/.config/nightdrive/tasks): {list id: "auto"}, this computer's like the folders; ask when not there
+    land-word.json (the same folder): {list id: word}, the Land button's own word (#3991); else one made from the
+    checkout's branch: "Vie main-haaraan" ("Vie deviin" for dev), "Land in main" in English
+
+Jari 30.11. (#3991): only Nightdrive lands in dev; a project on main asked "Vie deviin" all the same. So the run's first
+prompt names its branch and the button's word, and a project can have a word of its own ("Julkaise").
+    landed.json (~/.local/state/nightdrive/tasks): {number: [{checkout, base, before, head, commits, unlanded}]}
+
+Unland reverts a task's landings in its checkout's branch, newest first, one commit each, never pushed. The revert is
+a three-way merge of the checkout's branch with the state before the landing, the landing's head as the base
+(`git merge-tree --merge-base`): commits that came after it stay, merges inside it are no trouble, and nothing is
+written until it is whole. A conflict stops it with the files.
+"""
+
+import json
+import os
+from datetime import datetime
+from pathlib import Path
+
+import numbering
+import store
+import worktree
+
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "nightdrive/tasks"
+MODES = CONFIG / "land.json"
+WORDS = CONFIG / "land-word.json"
+LANDED = store.STATE / "landed.json"
+ASK, AUTO = "ask", "auto"
+
+
+# The project's setting
+
+def modes():
+    try:
+        return json.loads(MODES.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def mode(lst):
+    return AUTO if modes().get(lst["id"]) == AUTO else ASK
+
+
+def set_mode(lst, value):
+    if value not in (ASK, AUTO):
+        raise ValueError(f"Land is {ASK} or {AUTO}, not {value!r}.")
+    every = modes()
+    if value == AUTO:
+        every[lst["id"]] = AUTO
+    else:
+        every.pop(lst["id"], None)
+    store.write(MODES, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
+
+
+# The Land button's word (#3991)
+
+def words():
+    try:
+        return json.loads(WORDS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def own_word(lst):
+    """The project's own word for the Land button, "" when it has none"""
+    return str(words().get(lst["id"], "")).strip()
+
+
+def set_word(lst, text):
+    """text "" goes back to the word made from the branch"""
+    text = " ".join(text.split())
+    if len(text) > 40:
+        raise ValueError("The Land button's word is a few words at most (40 characters).")
+    every = words()
+    if text:
+        every[lst["id"]] = text
+    else:
+        every.pop(lst["id"], None)
+    store.write(WORDS, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
+
+
+def default_word(base, lang="fi"):
+    """The button's word made from the branch it lands in: dev's Finnish illative reads naturally, any other branch
+    gets the -haaraan form, which fits every name"""
+    if lang != "fi":
+        return f"Land in {base}"
+    return "Vie deviin" if base == "dev" else f"Vie {base}-haaraan"
+
+
+def word(lst, base, lang="fi"):
+    return (own_word(lst) if lst else "") or default_word(base, lang)
+
+
+# What waits to land (#4066)
+
+def mark_waiting(rows, lists):
+    """Each open task whose worktree's branch has commits its checkout's branch lacks gets to_land (how many),
+    land_word (its Land button's word) and land_at (its last commit's time, ms: when it began to wait, #4083):
+    Needs you's "Vie deviin?" with Try and Land, on its row and page. rows: cli.py's
+    rows; lists: {list id: list}. A repo git can't read leaves its rows as they are."""
+    try:
+        ahead = worktree.waiting()
+    except (OSError, ValueError):
+        return rows
+    for r in rows:
+        got = ahead.get(r.get("number") or 0)
+        if got and not r["done"]:
+            r["to_land"], r["land_word"], r["land_at"] = got[0], word(lists.get(r["list_id"]), got[1]), got[2] * 1000
+    return rows
+
+
+# Whether tasks_land asks on the card (the MCP's asks_if)
+
+def asks(n):
+    """yes unless the session calling is task n's own run (NIGHTDRIVE_TASK, which turn.py and a --task session
+    set): it lands only when the user asks it to in its thread (#4066), or its project lands by itself"""
+    own = os.environ.get("NIGHTDRIVE_TASK", "").strip().lstrip("#")
+    return "no" if own.isdigit() and int(own) == n else "yes"
+
+
+# The landings remembered
+
+def every():
+    try:
+        return json.loads(LANDED.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def record(n, out):
+    """A landing worktree.land made: what unland reverts"""
+    kept = every()
+    kept.setdefault(str(n), []).append({
+        "checkout": out["checkout"], "base": out["base"], "before": out["before"], "head": out["full"],
+        "commits": out["commits"], "at": datetime.now().isoformat(timespec="seconds"), "unlanded": ""})
+    store.write(LANDED, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+
+
+def pending(n, head=""):
+    """Task n's landings not taken back, newest first; head (a prefix of its hash): only that one"""
+    rows = [r for r in every().get(str(n), []) if not r.get("unlanded")]
+    if head:
+        rows = [r for r in rows if r["head"].startswith(head)]
+    return rows[::-1]
+
+
+def card(ref, head=""):
+    """What tasks_unland's card shows: the commits it takes back, and from where"""
+    _, _, task = store.find(ref)
+    n = numbering.number(task)
+    rows = pending(n, head)
+    if not rows:
+        raise ValueError(f"#{n} has no landing to take back" + (f" with head {head}." if head else "."))
+    return {"Task": f"#{n} {task.get('SUMMARY')}", "From": f"{rows[0]['base']} in {rows[0]['checkout']}",
+            "Reverts": "\n".join(c for r in rows for c in r["commits"])}
+
+
+def unland(ref, head=""):
+    """Task n's landings reverted in its checkout's branch: one commit per landing, the checkout fast-forwarded to
+    them. Refuses when the checkout has another branch out, a landing isn't in it anymore, or a revert conflicts."""
+    _, _, task = store.find(ref)
+    n = numbering.number(task)
+    rows = pending(n, head)
+    if not rows:
+        raise ValueError(f"#{n} has no landing to take back" + (f" with head {head}." if head else "."))
+    top, base = rows[0]["checkout"], rows[0]["base"]
+    if any(r["checkout"] != top or r["base"] != base for r in rows):
+        raise ValueError(f"#{n} landed in more than one place: unland one at a time (--head).")
+    if worktree.base(top) != base:
+        raise ValueError(f"{top} has {worktree.base(top)} out, not {base}: switch back to it first.")
+    start = cur = worktree.git(top, "rev-parse", "HEAD")
+    made = []
+    for r in rows:
+        if worktree.git(top, "merge-base", "--is-ancestor", r["head"], cur, check=False).returncode:
+            raise ValueError(f"{r['head'][:9]} isn't in {base} anymore: nothing of it to take back.")
+        p = worktree.git(top, "merge-tree", "--write-tree", "--name-only", "--no-messages",
+                         f"--merge-base={r['head']}", cur, r["before"], check=False)
+        lines = p.stdout.split("\n")
+        if p.returncode:
+            files = [x for x in lines[1:] if x.strip()]
+            raise ValueError(f"Taking back #{n}'s landing {r['head'][:9]} conflicts with what came after it in: "
+                             f"{', '.join(files) or (p.stderr.strip() or 'git merge-tree failed')}. Revert it by hand.")
+        message = (f"Unland #{n}: revert {len(r['commits'])} commit{'s' * (len(r['commits']) != 1)}\n\n"
+                   + "\n".join(f"Reverts {c}" for c in r["commits"]) + f"\n\n(#{n})")
+        cur = worktree.git(top, "commit-tree", lines[0].strip(), "-p", cur, "-m", message)
+        made.append(cur)
+    p = worktree.git(top, "merge", "--ff-only", cur, check=False)
+    if p.returncode:
+        raise ValueError(f"{top} didn't take the revert: " + (p.stderr or p.stdout).strip())
+    kept = every()
+    for r in kept.get(str(n), []):
+        for done, sha in zip(rows, made):
+            if r["head"] == done["head"]:
+                r["unlanded"] = sha
+    store.write(LANDED, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+    log = worktree.git(top, "log", "--format=%h %s", f"{start}..HEAD")
+    return {"number": n, "checkout": top, "base": base, "commits": log.splitlines(),
+            "reverted": [c for r in rows for c in r["commits"]],
+            "head": worktree.git(top, "rev-parse", "--short", "HEAD")}

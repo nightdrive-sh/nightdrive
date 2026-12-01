@@ -5,12 +5,20 @@
 # account: the Claude Code account it runs on (claude-accounts: its CLAUDE_CONFIG_DIR, ~/.claude without one), and
 # accountDefault, true for ~/.claude's: the sessions bar tags the others with the account's name.
 # From Claude Code's own record of the session (<its config dir>/sessions/PID.json, missing in an old version: then empty):
-# name (the session's name, /rename), status (busy, idle, waiting: it asks you something) and waitingFor (what), and
+# id (its sessionId, "" without a record), name (the session's name, /rename), status (busy, idle, waiting: it asks you something) and waitingFor (what), and
 # last, the last line of its last reply (its transcript), for the sessions bar's hover (SessionsBar.qml); since, when its
 # status last changed (epoch seconds, 0 if unknown): the bar's time, how long a turn has run or it has waited for you.
 # pm: true for a project manager's session (PM_NAME).
+# Tasks' runs come after the windows' sessions: a task's Claude session run inside the Tasks window (plugins/tasks,
+# `tasks runs --sessions`) has no window, so its address is "" and task is its task's number (the bar opens the task).
 # openerPid and openerName: the session that opened it with `nightdrive ask` (terminal-or-claude puts them in its
 # environment), 0 and "" for one you opened; the bar groups a session's openings beside it (SessionGroups.js).
+# pmName: the project manager of the project whose task the session works on (#3981; Tasks' `runs --sessions --pms`,
+# runs_bar.py), "" for none: the bar puts it in that PM's group when nobody here opened it (Do task, a terminal, a
+# resumed session). A window's session is known for a task's by its session id, its NIGHTDRIVE_TASK
+# (terminal-or-claude --task) or its folder, a task's worktree (WORKTREES/<repo>-N).
+# projectIcon and projectColor: a project manager's project's own icon and colour (Tasks' list-look, #3979; runs_bar.py's
+# looks by session id), "" for none: its chip shows that icon instead of the bar's generic ones.
 # transcript: the path of its conversation (<its config dir>/projects/<dir>/<sessionId>.jsonl), "" when not found; Companion
 # reads it (config/companion/lib/transcript.py), as a folder may hold several sessions' transcripts on several accounts.
 # A background session of Claude Code's daemon (`claude --bg`) is listed by the window showing it (`claude agents`),
@@ -24,7 +32,30 @@ readonly HOPS=20     # continued-in links followed at most, so a loop of them ca
 # Start PM"). Decided here, once, as pm: the PM space (Claude.qml → hypr/pm-space.lua) and Companion's pinned tiles
 # (companion/lib/sessions.py) both read it. Only the name: a topic such as "#3078 Companion PM order" isn't one (#3079).
 readonly PM_NAME='\s+(project\s+manager|pm)\s*$'
+# Tasks' worktrees (plugins/tasks/lib/worktree.py's ROOT): a session in <repo>-N or below works on task N
+readonly WORKTREES=${XDG_DATA_HOME:-$HOME/.local/share}/nightdrive/worktrees
 
+# The rows of Tasks' runs added to the windows' (stdin, a JSON array), when the Tasks plugin is installed; a session
+# both run in Tasks and shown in a terminal is listed once, by its window. Each window's row gets its pmName from
+# Tasks' pms (by its id, else its taskOf, which is then dropped), and a PM's its project's look from looks (#3979); an
+# older tasks gives a bare array, without pms.
+# tasks is found where link.sh links it, not only on PATH: the shell that runs this for the bar may have been started
+# with a PATH without ~/.local/bin, and then no run reached the bar at all (#3891)
+with_tasks_runs() {
+  local windows runs tasks=$HOME/.local/bin/tasks
+  windows=$(cat)
+  [[ -x $tasks ]] || tasks=$(command -v tasks 2>/dev/null) || tasks=
+  # An older tasks (before #3981) has no --pms: its bare rows then
+  runs=$([[ -n $tasks ]] && { "$tasks" runs --sessions --pms --json || "$tasks" runs --sessions --json; } 2>/dev/null) || runs=
+  [[ -n $runs ]] || runs='[]'
+  jq -c --argjson r "$runs" '
+    ($r | if type == "array" then {rows: ., pms: {}, looks: {}} else {rows: (.rows // []), pms: (.pms // {}), looks: (.looks // {})} end) as $t
+    | map(. + {pmName: ($t.pms[.id // ""] // (if .taskOf > 0 then $t.pms["#\(.taskOf)"] else null end) // ""),
+               projectIcon: ($t.looks[.id // ""].icon // ""), projectColor: ($t.looks[.id // ""].color // "")}
+          | del(.taskOf)) as $w
+    | $w + ($t.rows | map(select(.id as $i | ($w | map(.id) | index($i)) == null)))' \
+    <<<"$windows" 2>/dev/null || printf '%s\n' "$windows"
+}
 # The transcript being written now. Claude Code may carry a conversation on in a new transcript (a new sessionId) and
 # end the old one with {"type":"continued-in","continuedInSessionId":…}, while the session's record keeps the first id:
 # without following that, the bar's last line and Companion's view stop where the old file ends (#3134).
@@ -77,7 +108,7 @@ for pid in $(pgrep -x claude); do
   dir=$(readlink "/proc/$pid/cwd" 2>/dev/null) || continue
   age=$(ps -o etimes= -p "$pid" | tr -d ' ')
   # Its environment is readable as it's ours; NUL-separated: its account, and who opened it
-  env=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -E '^(NIGHTDRIVE_OPENER_(PID|NAME)|CLAUDE_CONFIG_DIR)=')
+  env=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -E '^(NIGHTDRIVE_OPENER_(PID|NAME)|NIGHTDRIVE_TASK|CLAUDE_CONFIG_DIR)=')
   conf=$(sed -n 's/^CLAUDE_CONFIG_DIR=//p' <<<"$env"); conf=${conf%/}; conf=${conf:-$default_dir}
   # A dir no account lists (a one-off CLAUDE_CONFIG_DIR) goes by its own name, as claude-accounts would name it
   account=${accounts[$conf]:-$(b=${conf##*/}; b=${b#.}; echo "${b#claude-}")}
@@ -89,7 +120,7 @@ for pid in $(pgrep -x claude); do
     rec=$bg pid=$(jq -r .pid "$rec")
     dir=$(jq -r '.cwd // empty' "$rec"); dir=${dir:-$(readlink "/proc/$pid/cwd" 2>/dev/null)}
     age=$(ps -o etimes= -p "$pid" | tr -d ' ')
-    env=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -E '^(NIGHTDRIVE_OPENER_(PID|NAME))=')
+    env=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -E '^(NIGHTDRIVE_OPENER_(PID|NAME)|NIGHTDRIVE_TASK)=')
   fi
   [[ -r $rec ]] && info=$(jq -c '{name: (.name // ""), status: (.status // ""), waitingFor: (.waitingFor // ""), sid: (.sessionId // ""),
                                     since: ((.statusUpdatedAt // 0) / 1000 | floor)}' "$rec" 2>/dev/null) || info=
@@ -111,10 +142,14 @@ for pid in $(pgrep -x claude); do
   fi
   opid=$(sed -n 's/^NIGHTDRIVE_OPENER_PID=//p' <<<"$env"); [[ $opid =~ ^[0-9]+$ ]] || opid=0
   oname=$(sed -n 's/^NIGHTDRIVE_OPENER_NAME=//p' <<<"$env")
+  # The task it works on, for its pmName (with_tasks_runs): its NIGHTDRIVE_TASK, else its worktree's number
+  tnum=$(sed -n 's/^NIGHTDRIVE_TASK=#\{0,1\}//p' <<<"$env")
+  [[ $tnum =~ ^[0-9]+$ ]] || { [[ $dir/ =~ ^"$WORKTREES"/[^/]+-([0-9]+)/ ]] && tnum=${BASH_REMATCH[1]}; } || tnum=0
+  [[ $tnum =~ ^[0-9]+$ ]] || tnum=0
   jq -nc --arg acc "$account" --argjson accdef "$([[ $conf == "$default_dir" ]] && echo true || echo false)" \
-     --argjson op "$opid" --arg on "$oname" --arg a "$addr" --argjson pid "$pid" --arg d "$dir" --argjson s "$(( now - ${age:-0} ))" --argjson i "$info" \
+     --argjson op "$opid" --arg on "$oname" --argjson tn "$tnum" --arg a "$addr" --argjson pid "$pid" --arg d "$dir" --argjson s "$(( now - ${age:-0} ))" --argjson i "$info" \
      --argjson l "$last" --argjson n "$LAST" --arg tp "$tpath" --arg pm "$PM_NAME" \
-     '{address: $a, pid: $pid, dir: $d, started: $s} + ($i | del(.sid)) + {pm: ($i.name | test($pm; "i"))}
-      + {openerPid: $op, openerName: $on, account: $acc, accountDefault: $accdef, transcript: $tp}
+     '{address: $a, pid: $pid, dir: $d, started: $s, id: $i.sid} + ($i | del(.sid)) + {pm: ($i.name | test($pm; "i"))}
+      + {openerPid: $op, openerName: $on, taskOf: $tn, account: $acc, accountDefault: $accdef, transcript: $tp}
       + {last: ($l | gsub("^\\s+|\\s+$"; "") | split("\n") | map(select(test("\\S"))) | last // "" | .[0:$n])}'
-done | jq -sc 'unique_by(.address)'
+done | jq -sc 'unique_by(.address)' | with_tasks_runs

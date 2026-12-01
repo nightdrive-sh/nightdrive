@@ -25,24 +25,47 @@ ready() {
   return 1
 }
 
+# The running app's window on Hyprland (its address), for its process PID; empty without one
+app_window() {
+  hyprctl -j clients | jq -r --argjson pid "$1" --arg t "$APP_TITLE" \
+    '[.[] | select(.pid == $pid and .title == $t)] | first | .address // empty'
+}
+app_raise() { hyprctl dispatch "hl.dsp.focus({ window = \"address:$1\" })" >/dev/null; }
+
+# An app whose closing only hides its window (Tasks, #3967; Mail's writing window alone) shows it again over IPC: its
+# `reveal` answers "shown". An app without one answers nothing, and is started again.
+app_reveal() { [[ $(qs ipc -p "$QS_DIR" call "$APP_IPC" reveal 2>/dev/null) == shown ]]; }
+
 # On Hyprland, a second start brings the open window forward instead of starting another one. Without a window to bring
-# forward (closed while Quickshell stayed), it starts again.
+# forward, a hidden one is shown again (app_reveal), else (closed while Quickshell stayed) it starts again. PID: the
+# running app's, when the caller has it already (each `qs list` is ~25 ms on a click's path, #3956).
 focus() {
   command -v hyprctl >/dev/null || return 0
   local addr
-  addr=$(hyprctl -j clients | jq -r --argjson pid "$(pid)" --arg t "$APP_TITLE" \
-           '[.[] | select(.pid == $pid and .title == $t)] | first | .address // empty')
-  if [[ -n $addr ]]; then
-    hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
-  else
-    stop; start
-  fi
+  addr=$(app_window "${1:-$(pid)}")
+  if [[ -n $addr ]]; then app_raise "$addr"; elif ! app_reveal; then stop; start; fi
 }
 
-open_window() { if running; then focus; else start; fi; }
+open_window() { local p; p=$(pid); if [[ -n $p ]]; then focus "$p"; else start; fi; }
 # Opened and answering, for an IPC call right after: `open_ready && ipc compose`
-open_ready() { if running; then focus; else start; ready; fi; }
+open_ready() { local p; p=$(pid); if [[ -n $p ]]; then focus "$p"; else start; ready; fi; }
 ipc() { qs ipc -p "$QS_DIR" call "$APP_IPC" "$@" >/dev/null; }
+# open_ready, then `ipc ARGS…`; with the window already open, or hidden (#3967), the call goes first and the window
+# comes forward or shows after, so what it opens is drawn by the time it is in sight (Tasks' page from the sessions
+# bar: #3956)
+open_ipc() {
+  local p addr status
+  p=$(pid)
+  if [[ -n $p ]] && command -v hyprctl >/dev/null; then
+    addr=$(app_window "$p")
+    ipc "$@"; status=$?
+    if [[ -n $addr ]]; then app_raise "$addr"; return $status; fi
+    app_reveal && return $status
+    # Neither: closed while Quickshell stayed, which knows nothing of the call; started again, it is made once more
+    stop; start; ready; ipc "$@"; return
+  fi
+  open_ready; ipc "$@"
+}
 
 # open, restart, quit, log and settings; 2 for anything else, for the app's usage
 app_command() {

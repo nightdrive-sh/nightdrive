@@ -5,8 +5,9 @@ A sync (`nightdrive hub sync`), Claude's tools and `tasks` in a terminal all wri
 before this, the window saw their changes only on its once-a-minute read. inotify through ctypes, as Fedora has no
 inotify-tools by default and the window shouldn't need a package for this.
 
-- The whole tree: the folder itself (lists made or removed) and each list's folder (tasks written, which store.write
-  does as a rename of a hidden temporary). A list made later is watched from then on.
+- The whole tree: the folder itself (lists made or removed), each list's folder (tasks written, which store.write
+  does as a rename of a hidden temporary) and each task's attachments' folder in it. A list or an attachments' folder
+  made later is watched from then on.
 - A burst (a sync writing fifty tasks) is one line, printed once the folder has been quiet for QUIET seconds.
 - The folder not there yet (no task ever added): its parent is watched until it is made.
 - It ends with the window: the kernel sends it SIGTERM when its parent dies (PR_SET_PDEATHSIG), and a closed stdout
@@ -64,6 +65,10 @@ class Watcher:
                 p = os.path.join(self.root, name)
                 if os.path.isdir(p) and not name.startswith("."):
                     self.add(p)
+                    # A task's attachments (attach.py, #3894): one added by Claude or a sync shows on its page
+                    for sub in os.listdir(p):
+                        if sub.endswith(".files") and os.path.isdir(os.path.join(p, sub)):
+                            self.add(os.path.join(p, sub))
             return True
         up = os.path.dirname(self.root)
         while up != "/" and not os.path.isdir(up):

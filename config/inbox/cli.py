@@ -9,9 +9,10 @@ buttons actions.py, attachments attach.py, the sender sender.py.
   post TITLE [--body TEXT|-] [--attach PATH]… [--action KIND LABEL VALUE]… [--task N] [--app NAME] [--dir DIR]
   update ID [--title T] [--body TEXT|-] [--append TEXT|-] [--attach PATH]… [--action …]…   the sender's own only
   revert ID REV            undoes update REV (inbox_update's undo)
-  list [--unread|--archived|--all] [--mine] [--from KEY] [--search WORDS] [--limit N]
+  list [--unread|--archived|--all] [--mine] [--search WORDS] [--limit N]
   show ID [--mark-read]    the whole message, with its files' paths
-  press ID N|session|task [--yes]      a button (press.py; run only with --yes)
+  press ID N|session|task|make|made [--yes] [--target T]   a button (press.py; run and land only with --yes)
+  made ID N [--archive]    the task #N made from it (Tasks' New task from a message, #3955): its chip; archived too
   read ID…|--all [--unread]     archive ID… [--undo]     delete ID     count
 Every command takes --json. post and update take --stdin-json: {title, body, append, attachments, actions, task}.
 """
@@ -28,6 +29,8 @@ import attach              # noqa: E402
 import press as button     # noqa: E402
 import query               # noqa: E402
 import sender as who       # noqa: E402
+import task_buttons        # noqa: E402
+import signal_emit as sig  # noqa: E402
 import store               # noqa: E402
 from store import InboxError   # noqa: E402
 
@@ -82,7 +85,7 @@ def base_dir(a):
 
 def summary(msg):
     """A message as list gives it: no body, the counts of its files and buttons."""
-    keys = ("id", "title", "at", "updated", "read", "from", "task", "archived")
+    keys = ("id", "title", "at", "updated", "read", "from", "task", "made", "archived")
     out = {k: msg.get(k) for k in keys}
     out["attachments"] = len(msg.get("attachments") or [])
     out["actions"] = len(msg.get("actions") or [])
@@ -97,6 +100,11 @@ def full(msg):
     out["attachments"] = [{**f, "path": str(path / f["name"]) if path else None} for f in msg.get("attachments", [])]
     # A run button's command as one line, quoted as a shell would need it: what the window shows under it and on its card
     out["actions"] = [{**b, "line": shlex.join(b["argv"])} if b["kind"] == "run" else b for b in msg.get("actions") or []]
+    # A try or land button's task: where its branch stands now (landed: the window shows it done), asked once per task
+    states = {}
+    for b in out["actions"]:
+        if b["kind"] in ("try", "land"):
+            b["state"] = states.get(b["task"]) or states.setdefault(b["task"], task_buttons.state(b["task"]))
     return out
 
 
@@ -113,6 +121,7 @@ def cmd_post(a):
     buttons = act.check_all(data.get("actions") or [], base)
     files = attach.checked(data.get("attachments") or [], base)
     msg = store.create(title, body, sender, task, buttons, attach.copier(files))
+    sig.message("inbox.new", msg, who.label)
     emit(a, {**summary(msg), "folder": str(store.folder(msg["id"]))}, f"Left {msg['id']}: {msg['title']}")
 
 
@@ -146,6 +155,7 @@ def cmd_update(a):
         msg["attachments"] = attach.copier(files)(path, msg.get("attachments") or [])
 
     msg, rev = store.update(mid, change)
+    sig.message("inbox.updated", msg, who.label)
     emit(a, {**summary(msg), "rev": rev}, f"Updated {mid} (update {rev}): {msg['title']}")
 
 
@@ -162,21 +172,19 @@ def cmd_list(a):
     if a.mine:
         me = who.detect()
         msgs = [m for m in msgs if who.same(m.get("from") or {}, me)]
-    senders = query.groups(msgs)       # before --from and --search: the sidebar shows every sender there is
     wanted = query.words(a.search)
-    msgs = [m for m in msgs if query.matches_from(m, a.sender) and query.matches_search(m, wanted)]
+    msgs = [m for m in msgs if query.matches_search(m, wanted)]
     unread = sum(1 for m in store.messages(False) if not m.get("read"))
     shown = msgs[:a.limit] if a.limit > 0 else msgs
     lines = [f"{'●' if not m.get('read') else ' '} {m['id']}  {m['title']}  ({who.label(m.get('from') or {})})"
              + ("  [archived]" if m.get("archived") and a.all else "") for m in shown]
-    emit(a, {"messages": [query.decorate(summary(m)) for m in shown], "total": len(msgs), "unread": unread,
-             "senders": senders},
+    emit(a, {"messages": [query.decorate(summary(m)) for m in shown], "total": len(msgs), "unread": unread},
          "\n".join(lines) or "No messages.")
 
 
 def cmd_show(a):
     mid = store.resolve(a.id)
-    msg = store.set_read(mid) if a.mark_read else store.load(store.folder(mid))
+    msg = mark_read(mid) if a.mark_read else store.load(store.folder(mid))
     out = full(msg)
     lines = [out["title"], f"from {who.label(out.get('from') or {})}, {out['at']}"
              + (f", task #{out['task']}" if out.get("task") else ""), "", out.get("body") or ""]
@@ -185,17 +193,36 @@ def cmd_show(a):
     emit(a, out, "\n".join(lines).rstrip())
 
 
+def mark_read(mid):
+    """Marks it read; inbox.read only when it wasn't, so opening a message again sends nothing"""
+    was = store.load(store.folder(mid)).get("read")
+    msg = store.set_read(mid)
+    if not was:
+        sig.message("inbox.read", msg, who.label)
+    return msg
+
+
+def archive(mid):
+    """Archives it; inbox.archived only when it was in the inbox"""
+    was = store.load(store.folder(mid)).get("archived")
+    msg = store.set_archived(mid)
+    if not was:
+        sig.message("inbox.archived", msg, who.label)
+    return msg
+
+
 def cmd_read(a):
     ids = [m["id"] for m in store.messages(False) if bool(m.get("read")) == a.unread] if a.all else \
         [store.resolve(i) for i in a.ids]
     if not ids and not a.all:
         raise InboxError("which messages? Give their ids, or --all")
-    done = [summary(store.set_read(i, not a.unread)) for i in ids]
+    done = [summary(mark_read(i) if not a.unread else store.set_read(i, False)) for i in ids]
     emit(a, {"messages": done}, f"Marked {len(done)} {'unread' if a.unread else 'read'}.")
 
 
 def cmd_archive(a):
-    done = [summary(store.set_archived(store.resolve(i), not a.undo)) for i in a.ids]
+    done = [summary(archive(store.resolve(i)) if not a.undo else store.set_archived(store.resolve(i), False))
+            for i in a.ids]
     emit(a, {"messages": done}, f"{'Back in the inbox' if a.undo else 'Archived'}: {len(done)}.")
 
 
@@ -210,9 +237,23 @@ def cmd_delete(a):
 
 def cmd_press(a):
     mid = store.resolve(a.id)
-    done = button.press(store.load(store.folder(mid)), a.which, a.yes)
-    what = done.get("opened") or done.get("copied") or done.get("session") or " ".join(done.get("ran") or [])
+    done = button.press(store.load(store.folder(mid)), a.which, a.yes, a.target or "")
+    what = done.get("opened") or done.get("tried") or done.get("copied") or done.get("session") or " ".join(done.get("ran") or []) or (
+        f"landed in {done.get('base')} already" if done.get("already") else
+        f"{len(done.get('commits') or [])} commits into {done.get('base')}" if done.get("landed") else
+        "which? " + ", ".join(t["id"] for t in done.get("choose") or []) if done.get("choose") else done.get("label"))
     emit(a, done, f"{done['label']}: {what}")
+
+
+def cmd_made(a):
+    mid = store.resolve(a.id)
+    number = act.task_number(a.number)
+    if not number:
+        raise InboxError(f"{a.number} isn't a task number")
+    msg = store.set_made(mid, number)
+    if a.archive:
+        msg = archive(mid)
+    emit(a, summary(msg), f"#{number} made from {mid}" + (", archived" if a.archive else ""))
 
 
 def cmd_count(a):
@@ -237,8 +278,8 @@ def parser():
         p.add_argument("--body", help="the text, Markdown (- reads stdin)")
         p.add_argument("--attach", action="append", metavar="PATH", help="a file to copy in (again for more)")
         p.add_argument("--action", action="append", nargs=3, metavar=("KIND", "LABEL", "VALUE"),
-                       help="a button: open PATH, url URL, run COMMAND, session ID or task N")
-        p.add_argument("--task", help="the Dashboard task it is about (a session's: its name's #N)")
+                       help="a button: open PATH, url URL, run COMMAND, session ID, task N, try N or land N")
+        p.add_argument("--task", help="the task it is about (a session's: its name's #N)")
         p.add_argument("--app", help="the app that sends it, when it isn't a Claude session")
         p.add_argument("--dir", help="where relative paths start and run buttons run (default: here)")
         p.add_argument("--stdin-json", action="store_true", help="the message as JSON on stdin (Claude's tools)")
@@ -260,7 +301,6 @@ def parser():
     g.add_argument("--all", action="store_true")
     p.add_argument("--unread", action="store_true")
     p.add_argument("--mine", action="store_true", help="only this session's (or --app's) own")
-    p.add_argument("--from", dest="sender", metavar="KEY", help="one sender's: session:ID, project:NAME, app:NAME, other")
     p.add_argument("--search", metavar="WORDS", help="those with every word in the title, text or sender")
     p.add_argument("--limit", type=int, default=LIST_LIMIT, help=f"at most N (default {LIST_LIMIT}, 0 for all)")
     p = add("show", cmd_show, "one message, whole")
@@ -277,8 +317,13 @@ def parser():
     p.add_argument("ids", nargs="+")
     p = add("press", cmd_press, "do what a button does: N (0 the first), or the sender's session or task")
     p.add_argument("id")
-    p.add_argument("which", metavar="N|session|task")
-    p.add_argument("--yes", action="store_true", help="a run button: the command has been seen, run it")
+    p.add_argument("which", metavar="N|session|task|make|made")
+    p.add_argument("--yes", action="store_true", help="a run or land button: what it does has been seen, do it")
+    p.add_argument("--target", help="a try button: which of the task's things to try (app:NAME, terminal, sandbox)")
+    p = add("made", cmd_made, "the task made from a message (its #N chip)")
+    p.add_argument("id")
+    p.add_argument("number")
+    p.add_argument("--archive", action="store_true", help="and out of the inbox")
     add("count", cmd_count, "how many are unread")
     return ap
 

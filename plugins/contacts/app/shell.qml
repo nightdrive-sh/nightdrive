@@ -18,7 +18,7 @@ ShellRoot {
         // Closing the window (⌘W) quits Contacts, as Mail: a process left without its window would only look open
         onClosed: Qt.quit()
 
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         readonly property QtObject look: c
 
         // `contacts sync` asks for a reload once it has fetched
@@ -205,7 +205,7 @@ ShellRoot {
         Process { id: setupRun; command: [win.command, "setup"] }
         function startSetup() { setupStarted = true; setupRun.running = true }
 
-        // Editing (ContactEditor, saved by Store): ⌘E or e edits the open contact, ⌘N makes a new one, Delete deletes it
+        // Editing (ContactEditor, saved by Store): ⌘E or e edits the open contact, n or ⌘N makes a new one, d or Delete deletes it
         property bool editing: false
         property string keepNext: ""        // the contact to open once the list is read again: the one just saved
         readonly property alias store: store
@@ -284,7 +284,11 @@ ShellRoot {
                 c: win.look
                 title: "Contacts"
                 headerHeight: 2 * 18 + win.headerHeight
-                contentTop: 18 + win.headerHeight + win.headerGap
+                // The logo as Tasks' and Calendar's (#3977): 19 px, its top 2 px over the page's line, the rows as there
+                titleSize: 19
+                titleY: c.top - (c.compact ? 0 : 2) - 2
+                FontMetrics { id: name17; font.family: win.look.mono; font.pixelSize: 17; font.weight: Font.Bold }
+                contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
                 bottomMargin: 24
                 Repeater {
                     model: win.sources
@@ -320,15 +324,16 @@ ShellRoot {
                         Layout.fillWidth: true
                         Layout.leftMargin: 28
                         Layout.rightMargin: 14
-                        Layout.topMargin: 16
-                        Layout.preferredHeight: win.headerHeight
+                        // Calendar's header room (#3977): the search's words level with the sidebar's logo (Jari)
+                        Layout.topMargin: c.top - (c.compact ? 0 : 2) - 7  // the sidebar's logo's titleY - 5
+                        Layout.preferredHeight: 36
                         spacing: 8
                         AppSearchField {
                             id: searchField
                             Layout.fillWidth: true
-                            Layout.preferredHeight: win.headerHeight
+                            Layout.preferredHeight: 36
                             c: win.look
-                            pixelSize: 13
+                            pixelSize: Theme.size.text
                             placeholder: "Search names, numbers, addresses"
                             onEdited: win.filter(win.contact ? win.contact.id : "")
                             onEscapePressed: { text = ""; win.filter(win.contact ? win.contact.id : ""); list.forceActiveFocus() }
@@ -336,19 +341,17 @@ ShellRoot {
                             onDownPressed: list.forceActiveFocus()
                         }
                         AppIconButton {
-                            visible: win.accounts.length > 0
+                            // One pane only: else New contact is the card's button at the top right (#3977)
+                            visible: win.accounts.length > 0 && win.onePane
                             c: win.look
+                            implicitWidth: 36; implicitHeight: 36; glyphSize: 17
                             glyph: "user-plus"; glyphColor: c.dim; hoverColor: c.sel
-                            tip: "New contact"; keys: "⌘N"
+                            tip: "New contact"; keys: "n  ⌘N"
                             onClicked: win.newContact()
                         }
                     }
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.topMargin: 17
-                        Layout.preferredHeight: 1
-                        color: c.divider
-                    }
+                    // No line under the search (#3977, as Calendar's and Tasks')
+                    Item { Layout.fillWidth: true; Layout.preferredHeight: 4 }      // the list close under it (Jari)
                     FocusScope {
                         id: list
                         Layout.fillWidth: true
@@ -373,7 +376,8 @@ ShellRoot {
                             else if (k === Qt.Key_Question) win.cheats = !win.cheats
                             else if (k === Qt.Key_E && !ctrl) win.edit()
                             else if (k === Qt.Key_W && !ctrl) win.write()
-                            else if (k === Qt.Key_Delete || k === Qt.Key_Backspace) win.askDelete()
+                            else if (k === Qt.Key_Delete || k === Qt.Key_Backspace || (k === Qt.Key_D && !ctrl)) win.askDelete()
+                            else if (k === Qt.Key_N && !ctrl) win.newContact()
                             else if (k >= Qt.Key_1 && k <= Qt.Key_9 && !ctrl) win.pickSource(k - Qt.Key_1)
                             else return
                             e.accepted = true
@@ -398,13 +402,13 @@ ShellRoot {
                                 required property string section
                                 textFormat: Text.PlainText
                                 leftPadding: 16; topPadding: 10; bottomPadding: 4
-                                text: section; color: c.faint; font.family: c.font; font.pixelSize: 11; font.weight: Font.Medium
+                                text: section; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.medium
                             }
                             delegate: AppRow {
                                 id: row
                                 required property var modelData
                                 required property int index
-                                implicitHeight: 48
+                                implicitHeight: 52
                                 c: win.look
                                 selected: index === win.current
                                 active: list.activeFocus && win.panes.at === "list"     // the kit's frame while the keys are here
@@ -423,14 +427,14 @@ ShellRoot {
                                         textFormat: Text.PlainText
                                         width: parent.width; elide: Text.ElideRight
                                         text: row.modelData.name
-                                        font.family: c.font; font.pixelSize: 13; color: c.title
+                                        font.family: c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium; color: c.title
                                     }
                                     Text {
                                         textFormat: Text.PlainText
                                         visible: text !== ""
                                         width: parent.width; elide: Text.ElideRight
                                         text: row.modelData.org
-                                        font.family: c.font; font.pixelSize: 11; color: c.faint
+                                        font.family: c.font; font.pixelSize: Theme.size.body; color: c.dim
                                     }
                                 }
                             }
@@ -438,7 +442,7 @@ ShellRoot {
                                 visible: win.loaded && win.shown.length === 0 && !win.needsAccount
                                 anchors.centerIn: parent
                                 text: searchField.text ? "No one found" : "No contacts here"
-                                color: c.faint; font.family: c.font; font.pixelSize: 12
+                                color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
                             }
                         }
                     }
@@ -478,9 +482,9 @@ ShellRoot {
                 if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) win.startSetup()
                 e.accepted = true
             }
-            Text { text: "Set up your contacts"; color: c.title; font.family: c.font; font.pixelSize: 15; font.weight: Font.Medium }
+            Text { text: "Set up your contacts"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
             Text {
-                width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.text; font.family: c.font; font.pixelSize: 12
+                width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.text; font.family: c.font; font.pixelSize: Theme.size.small
                 text: win.setupStarted
                     ? "Claude opens in a terminal and goes through it with you. When it's done, your contacts show here."
                     : "Contacts keeps your iCloud or Google contacts on this computer, fetched from the account. Claude can set it up with you in a terminal, a step at a time. Your password goes only into the login keyring, never to Claude."
@@ -491,7 +495,7 @@ ShellRoot {
                 onClicked: win.startSetup()
             }
             Text {
-                width: parent.width; wrapMode: Text.Wrap; color: c.faint; font.family: c.font; font.pixelSize: 11
+                width: parent.width; wrapMode: Text.Wrap; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
                 text: "To do it yourself: Launcher › System › Set up Nightdrive shows the steps one at a time."
             }
         }
@@ -523,8 +527,8 @@ ShellRoot {
             groups: [
                 { title: "Contacts", keys: [["↑ ↓  j k", "Previous, next"], ["⏎  →", "Open the card (a narrow window)"], ["Esc  ←", "Back to the list (on the card: ↑ ↓ scroll, j k next)"], ["PgUp PgDn", "Ten up, down"], ["Space ⇧Space", "Scroll the card"], ["Tab ⇧Tab", "Sidebar, list, card"], ["↑ ↓", "On the card after Tab: a line"], ["⏎", "…write, open or copy"], ["c  ⌘C", "…copy it"],
                                            ["⌘F  /", "Search"], ["Esc", "Clear the search"]] },
-                { title: "Editing", keys: [["⌘N", "New contact"], ["⌘E  e", "Edit the contact"], ["w", "Send email (a menu if they have more addresses)"], ["⌘S  ⌘⏎", "Save"], ["Esc", "Leave the editor"],
-                                          ["Tab", "Next field"], ["Delete", "Delete the contact"]] },
+                { title: "Editing", keys: [["n  ⌘N", "New contact"], ["⌘E  e", "Edit the contact"], ["w", "Send email (a menu if they have more addresses)"], ["⌘S  ⌘⏎", "Save"], ["Esc", "Leave the editor"],
+                                          ["Tab", "Next field"], ["d  Delete", "Delete the contact (asks first)"]] },
                 { title: "Window", keys: [["Ctrl ↑ ↓", "Previous, next in the sidebar"], ["1 – 9", "Go to a row of the sidebar"], ["⌘R", "Read the contacts again"], ["⌘,", "Settings: accounts, sync"], ["⌘B", "Hide or show the sidebar"],
                                          ["Click", "Copy a number, write to an address"]] }
             ]

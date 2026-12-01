@@ -42,6 +42,9 @@ class TasksRuleTest(unittest.TestCase):
         self.assertTrue(self.rule.accept("home/displayname"))
         self.assertFalse(self.rule.accept("loose.ics"))
         self.assertFalse(self.rule.accept("home/deeper/x.ics"))
+        # A task's attachments, in its folder beside it (#3894), and nothing deeper
+        self.assertTrue(self.rule.accept("home/abc.files/shot.png"))
+        self.assertFalse(self.rule.accept("home/abc.files/more/shot.png"))
 
     def test_keep_both_makes_a_task_tasks_reads(self):
         put("home/abc.ics", devices.vtodo("abc", "Hub's side"))
@@ -75,6 +78,19 @@ class TasksRuleTest(unittest.TestCase):
                                                     "displayname")))
         self.assertFalse(os.path.exists(os.path.join(ROOT, "trip")))     # the empty list's folder went too
         self.assertTrue(os.path.isdir(ROOT))                              # the root never
+
+    def test_put_away_attachments(self):
+        # A task deleted elsewhere takes its attachments to the trash with it, whichever the sync puts away first
+        put("trip/t.ics", devices.vtodo("t", "Pack"))
+        put("trip/t.files/a.png", "a")
+        put("trip/t.files/b.png", "b")
+        trash = os.path.join(HOME, "state", "nightdrive", "tasks", "trash", "trip")
+        self.rule.put_away("trip/t.files/a.png")
+        self.assertTrue(os.path.isfile(os.path.join(trash, "t.files", "a.png")))
+        self.rule.put_away("trip/t.ics")
+        self.rule.put_away("trip/t.files/b.png")       # gone with its task already
+        self.assertTrue(os.path.isfile(os.path.join(trash, "t.files", "b.png")))
+        self.assertFalse(os.path.exists(os.path.join(ROOT, "trip")))
 
 
 if __name__ == "__main__":

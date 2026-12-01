@@ -5,13 +5,25 @@ save valid, then check:
 - Hyprland: `hyprctl configerrors` should be empty.
 - Quickshell: `qs log | tail` should show no QML errors.
 - Scripts: `bash -n` for shell, `ast.parse` for Python.
-- CI (`.github/workflows/ci.yml`) runs these on every push and pull request, with shellcheck, a secret scan and the
-  unit tests (every `*_test.py`, each as `python3 -I` with a throwaway home and no desktop variables):
-  `.github/ci/check.py [--secrets]` runs the same locally (`dnf install ShellCheck gitleaks`; `--tests-only`,
-  `--no-tests`). A test that needs a missing tool skips itself with the reason (`skipUnless`); one that can't pass in
+- CI (`.github/workflows/ci.yml`) runs these on every push and pull request, with shellcheck, `nightdrive plugin
+  check` (in a throwaway home too), a secret scan and the unit tests (every `*_test.py`, each as `python3 -I` with a
+  throwaway home and no desktop variables): `.github/ci/check.py [--secrets]` runs the same locally (`dnf install ShellCheck gitleaks`; `--tests-only`,
+  `--no-tests`, `--test FILE…`). A test that needs a missing tool skips itself with the reason (`skipUnless`); one that can't pass in
   CI goes in `SKIP` in `.github/ci/tests.py` with its reason. A new test's packages go in ci.yml's install line.
   A shellcheck warning not in its baseline fails it: fix it, or add a `# shellcheck disable=SCxxxx` with the reason. A
   made-up key in a test goes in a `_test.py` or `.gitleaks.toml`; a harmless finding's fingerprint in `.gitleaksignore`.
+- No test reaches the user's signal bus, where a signal sets off their rules (#3816). Run a test only through
+  `check.py --test FILE`, never as `python3 FILE`: by hand it has the desktop's `XDG_RUNTIME_DIR`, and so the bus. A
+  sender finds the bus only through `$XDG_RUNTIME_DIR` (or `signals emit`), never a `/run/user/UID` fallback, and
+  sends nothing without it; a new one goes in `.github/ci/bus_isolation_test.py`, which fails until it is listed there.
+
+A Tasks run works in a worktree of its own instead (`plugins/tasks/README.md`), which isn't live until it lands: try it
+with Try on the task's page (an app's second window, a terminal, the sandbox), and run nothing from it that acts on the
+live desktop (`link.sh`, `nightdrive restart`).
+
+To check a change, run `bin/nightdrive verify` from its checkout first: the size guard, syntax and shellcheck, the tests of
+the changed files, the plugin and sandbox checks where they apply, and the shots asked for (`--shot NAME[=IPC…]`,
+`--win NAME=CMD`), printing only the findings and the pictures' paths (`--help`). The commands below are for what it doesn't do.
 
 Test over IPC (`qs ipc show`, e.g. `qs ipc call launcher openLevel settings`) and take screenshots with `grim`. `launcher rows`
 returns the open level's title, footer and rows as JSON: compare it before and after a change to the launcher.
@@ -19,9 +31,12 @@ The user may be typing on this same desktop, and the launcher and menus take the
 agent-warn "the launcher"` before opening one (once per burst of tests) and open it only after it returns (~5 s countdown
 with sound). Use the full path: an agent's shell may not have `~/.local/bin` in its PATH, and if the command fails, don't
 open anything.
-A window you start from your own shell (a test terminal, an app's preview) opens as a tile without the keyboard, never
-in a tab group (`config/hypr/agent-windows.lua` knows it by `CLAUDECODE=1`, so start it from your shell, not through
-`hyprctl dispatch exec`): it needs no agent-warn, but say it opened, as the user has to click it.
+A test window (an app's test instance, a terminal, a preview for a screenshot) never opens on the user's desktop: open it
+with `nightdrive testwin [--size W[xH]] [--shot FILE] -- CMD` (`--keep`, then `testwin shot NAME FILE` and `close NAME`),
+which puts it on a headless screen out of sight and takes its picture there (widths 1400, 720, 560, 420), or in the
+sandbox. The exceptions are a window the user is meant to see (Try, a demo they asked for): started from your shell, not
+through `hyprctl dispatch exec`, it opens as a tile without the keyboard, never in a tab group (`config/hypr/agent-windows.lua`
+knows it by `CLAUDECODE=1`); it needs no agent-warn, but say it opened, as the user has to click it.
 Don't press Enter over IPC on rows that act on real things (Home Assistant devices, Power).
 On a machine without Hyprland, or to leave the user's desktop alone, use the headless container: `nightdrive sandbox
 check` (exit 1 with the findings) and `nightdrive sandbox shot NAME`, `ipc …` for the rest (docs/sandbox.md; no agent-warn there).
@@ -45,20 +60,12 @@ command, and ends with `--name ID down`. `nightdrive sandbox list` shows them al
 - `main` is stable: stable-channel users get it with `nightdrive update`. Every change is made in `dev`, a fix to what
   users run too, and reaches `main` only in a release, once tested. Users pick their channel with `nightdrive channel`
   (stable or dev).
-- Check the branch before committing (`git branch --show-current`): it is `dev`. No commits straight to `main` and no
+- Check the branch before committing (`git branch --show-current`): it is `dev`, or `task/N` in a Tasks run's
+  worktree, which lands in `dev` when the user presses Land ("Vie deviin") on the task in Tasks' Needs you; the run
+  asks nothing about it (#4066). No commits straight to `main` and no
   cherry-picks, so `main` is always an earlier point of `dev` and a release has nothing to conflict with.
-- A release, and pushing, are the user's decisions: don't do either unasked. `nightdrive release [patch|minor|major]`
-  makes one from `dev`: the plugins' versions (`plugins bump`, plugins/README.md › Versions), the notes as a new section
-  of `CHANGELOG.md`, the website's docs check, a warning when Deck or Ferry has a newer release than the one pinned
-  (`DECK_REF` in `plugins/deck/install.sh`, `plugins/ferry/pin`; `config/hypr/scripts/release-pins`), then the commit,
-  the tag `vX.Y.Z`, `main` moved to it, the push, the GitHub release and, once the website has rebuilt, its publishing
-  (its `tools/publish.sh`). `--dry-run` shows what it would do.
-- Release notes are for users, in plain words: what they can now do, what works better, what they need to do. Never
-  the commit messages as such. Write them from the commits (`--dry-run` lists them), let the user read them, also as
-  the website's Changelog page (`nightdrive release … --notes FILE --preview`, or with `--dry-run`: built in throwaway
-  clones of dotfiles and the website's checkout, served on 127.0.0.1 for 20 minutes and opened in the browser), then
-  `nightdrive release … --notes FILE --yes`. A release with a name (Afterglow) gets `--name NAME`: the heading
-  `## 0.6.0 Afterglow – date` and the GitHub release "Nightdrive 0.6 Afterglow"; the tag and updates keep the number.
+- A release, and pushing, are the user's decisions: don't do either unasked. How a release is made (`nightdrive
+  release`, its notes and picture): `RELEASING.md`, read by the session that makes one.
 - A big piece of work that shouldn't hold up or swell the next release (a new app: Calendar, Contacts) gets a branch of
   its own off `dev`, in a worktree beside the live one: `git worktree add ~/dotfiles-<name> -b <name> dev`. `~/dotfiles`
   stays on `dev`, so the desktop doesn't change; an app runs from the worktree (`qs -p ~/dotfiles-<name>/plugins/<name>/app`)
@@ -67,12 +74,11 @@ command, and ends with `--name ID down`. `nightdrive sandbox list` shows them al
   there (`git merge dev`, often). The branch is merged into `dev` once it is usable, and reaches users in the release after.
 - A part of an app that works without Nightdrive (Deck's player and CLI) has a repo of its own in `~/Projects`; the
   Nightdrive window over it stays here, with the kit.
-- When it suits what was released, the notes get a picture of it (a collage of a few redesigned menus, a new window):
-  `docs/releases/<version>-<name>.jpg`, on a line of its own `![What it shows](docs/releases/…)`. The website's
-  Changelog shows it, the GitHub release too (the script points it at the tag), `nightdrive update` leaves it out.
 
 **Conventions**
 - English comments that explain *why*.
+- Read a big file in parts: `grep -n` first, then the range you need (`sed -n`, Read with offset). Whole only the
+  files you edit, never several at once just to look around: each read stays in the session's context.
 - Code is written only by Claude, so files stay small for the context: one file does one thing, ~200–400 lines. Past ~600,
   split off what stands on its own (a component, a library, a level); past ~800 it must be split (generated files such as
   `Icons.qml` excepted). A new app or feature is planned in small files from the start.
@@ -99,11 +105,15 @@ command, and ends with `--name ID down`. `nightdrive sandbox list` shows them al
 - its documentation (above), and `--json` output where a script or tool would read it;
 - a tool for Claude where one fits: the plugin's `mcp.json` or the core's `config/mcp/tools/` (plugins/README.md › Tools
   for Claude: its class, its area in Access). A plugin that has none on purpose says `mcp=none`, else `plugin check` warns;
-- a line in the next release's notes (Dashboard note 86) when users will see it.
+- a line for the next release's notes when users will see it: a `- [ ] ` line at the end of the release's task in
+  Nightdrive Tasks (now #3706, "Nightdrive 0.7.0: julkaisu"), added with `tasks_edit` `note_append` (English, at most
+  250 characters, its task number and commit at the end). Only add it: don't read that task, to save context; only the
+  release-notes work reads them all. After a release the task is done and a new "Nightdrive X.Y.Z: julkaisu" takes its
+  place, with its number here.
 
 **Recipes**
 - *App* (one of Nightdrive's own, a window: Mail, Deck): a plugin folder whose `app/shell.qml` is a Quickshell config of
-  its own, built from the apps' kit (`config/quickshell/kit/README.md`: sidebar, rows, buttons, panels, key sheet). A
+  its own, built from the apps' kit (`config/quickshell/kit/README.md`: sidebar, rows, buttons, panels, key sheet), with the keys every app shares (its README: j k, h l, v x c p, d, r, n …). A
   change to a kit part reaches every app: compare each app's screenshots before and after. Its command in `bin/` (one,
   named for the app) is built on `kit/app.sh`.
 - *Plugin* (an optional feature: a bar icon and menu, keys, a service): a folder `plugins/<id>/` as `plugins/README.md`

@@ -27,6 +27,7 @@ import uuid
 from pathlib import Path
 
 import photos
+import signal_emit
 import vcard
 from vcard import components, escape, make, unescape, units
 
@@ -274,6 +275,8 @@ def save(data):
     tmp = path.with_suffix(".tmp")
     tmp.write_text(text)
     tmp.replace(path)
+    # The id as main prints it: the card's path under the folder
+    signal_emit.card("contact.added" if old is None else "contact.changed", str(path.relative_to(DATA_DIR)), text, "user")
     return path
 
 
@@ -311,7 +314,13 @@ def delete(ids):
     emptied = []
     for cid in ids:
         path = card_path(cid)
+        try:
+            text = path.read_text(errors="replace")
+        except OSError:
+            text = None
         path.unlink(missing_ok=True)
+        if text is not None:
+            signal_emit.card("contact.removed", cid, text, "user")
         if not any(path.parent.glob("*.vcf")):
             emptied.append(cid.split("/")[0])
     return emptied

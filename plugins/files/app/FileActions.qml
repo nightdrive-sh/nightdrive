@@ -4,7 +4,7 @@ import "Format.js" as Format
 
 // What the keys, the header's buttons and a drop ask of Files, over Ops (the changes) and Clip (the clipboard): each
 // takes the marked files, or the picked one when none is marked (app.selection()), asks a name in the prompt when it
-// needs one, and the confirm before what can't be undone (deleting from the trash). changed() hears every result and
+// needs one, and the confirm before what takes files away (the trash, deleting from it). changed() hears every result and
 // picks what a change made, so a pasted or new file is the one picked after.
 QtObject {
     id: root
@@ -14,7 +14,7 @@ QtObject {
 
     function copy(isCut) {
         if (app.trashShown) return
-        if (app.inArchive) {                  // out of an archive: y now, p in a folder (Archive)
+        if (app.inArchive) {                  // out of an archive: c now, p in a folder (Archive)
             if (isCut) app.archive.refuse()
             else app.archive.copy(app.marked.length ? app.marked : app.picked ? [app.picked] : [])
             return
@@ -23,27 +23,42 @@ QtObject {
         if (isCut) app.marks = ({})
     }
     function paste() { if (!app.trashShown && !app.readOnly()) app.clip.paste(app.path) }
-    function trashPicked() {
+    // now: ⌘⌫ (Ctrl+Backspace), which moves them at once, as Finder does; Undo (the message's, ⌘Z) brings them back
+    function trashPicked(now) {
         if (app.readOnly()) return
         const ps = app.selection()
-        if (ps.length && !app.trashShown) { trashPaths(ps); app.marks = ({}) }
+        if (ps.length && !app.trashShown) trashPaths(ps, now)
     }
-    // To the trash at once, but asked first when home's own folders (Documents…), the sidebar's or home's hidden ones
-    // (.config, .local…) are among them: one d away, a running desktop's settings went with no word. Home itself, the
-    // folders above it and the trash are refused by lib/trash.py whatever asks.
+    // A single key asks first (d, Delete, a drop on Trash): a window that took the keyboard unnoticed while one typed a
+    // message sent a file there with one d, lost once the trash was emptied (#3711). ⌘⌫ is a chord, pressed on purpose,
+    // and asking each time made clearing Downloads a ⌘⌫ ⏎ for every file (#4087): it moves at once, and Undo is there.
+    // The question names the files, a few and then how many more, so a stray d shows what it would take. Home's own
+    // folders (Documents…), the sidebar's and home's hidden ones (.config…) get a line of their own and are always asked
+    // about, ⌘⌫ too: one d away, a running desktop's settings went. Home itself, the folders above it and the trash are
+    // refused by lib/trash.py whatever asks.
+    readonly property int namesShown: 3
     function kept(p) {
         const d = app.places.data
         const name = Format.base(p)
         return d.standard.indexOf(p) >= 0 || d.pinned.some(e => e.path === p) || d.bookmarks.some(e => e.path === p)
             || (Format.parent(p) === app.home && name.startsWith("."))
     }
-    function trashPaths(ps) {
+    // “a”, “b” and “c”, or “a”, “b”, “c” and 4 more
+    function names(ps) {
+        const q = ps.slice(0, ps.length > namesShown + 1 ? namesShown : ps.length).map(p => "“" + Format.base(p) + "”")
+        const more = ps.length - q.length
+        if (more) return q.join(", ") + " and " + more + " more"
+        return q.length === 1 ? q[0] : q.slice(0, -1).join(", ") + " and " + q[q.length - 1]
+    }
+    function trashPaths(ps, now) {
         const ask = ps.filter(kept)
-        if (!ask.length) { app.ops.trash(ps); return }
-        pending = () => app.ops.trash(ps)
-        confirm.question = ps.length === 1 ? "Move “" + Format.base(ps[0]) + "” to the trash?" : "Move " + ps.length + " items to the trash?"
-        confirm.detail = (ps.length === 1 ? "It is" : "Among them, " + ask.map(Format.base).join(", ") + (ask.length === 1 ? " is" : " are"))
-                       + " one of home's own folders or the sidebar's. Undo or the trash puts " + (ps.length === 1 ? "it" : "them") + " back."
+        pending = () => { app.ops.trash(ps); app.marks = ({}) }   // a No keeps the marks
+        if (now && !ask.length) { answered(true); return }
+        confirm.question = ps.length === 1 ? "Move " + names(ps) + " to the trash?" : "Move " + ps.length + " items to the trash?"
+        const which = ps.length === 1 ? "" : names(ps) + ". "
+        const own = !ask.length ? "" : (ps.length === 1 ? "It is" : names(ask) + (ask.length === 1 ? " is" : " are"))
+                  + " one of home's own folders or the sidebar's. "
+        confirm.detail = which + own + "Undo or the trash puts " + (ps.length === 1 ? "it" : "them") + " back."
         confirm.action = "Move to Trash"
         confirm.visible = true
     }
@@ -73,7 +88,16 @@ QtObject {
         })
     }
 
-    // b, ⌘D: the picked folder among the bookmarks, or out of them; with a file picked, the folder on show
+    // T: the desktop's terminal (Settings › Apps › Default apps) in the folder on show. In an archive, the folder it
+    // is in: its inside isn't a folder a shell can cd to. The trash's files are kept elsewhere, so it has none.
+    readonly property string terminal: app.home + "/.config/hypr/scripts/terminal"
+    function openTerminal() {
+        if (app.trashShown) { app.say("The trash has no folder to open a terminal in", true); return }
+        const dir = app.inArchive ? Format.parent(app.archive.file) : app.path
+        Quickshell.execDetached([terminal, "--dir", dir])
+    }
+
+    // b: the picked folder among the bookmarks, or out of them; with a file picked, the folder on show
     function toggleBookmark() {
         if (app.trashShown || app.readOnly()) return
         const p = app.picked && app.picked.dir ? app.picked.path : app.path

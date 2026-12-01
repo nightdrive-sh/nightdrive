@@ -12,7 +12,7 @@ QtObject {
 
     function press(e) {
         const a = app, k = e.key, t = e.text
-        // ⌘: Hyprland turns only some ⌘ keys into Ctrl (⌘C ⌘Z ⌘A ⌘F …, bindings.lua); the rest (⌘N ⌘D ⌘L ⌘O …) come as
+        // ⌘: Hyprland turns only some ⌘ keys into Ctrl (⌘C ⌘Z ⌘A ⌘F …, bindings.lua); the rest (⌘N ⌘L ⌘O …) come as
         // Meta, so either is ⌘ here
         const ctrl = (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
         const shift = (e.modifiers & Qt.ShiftModifier) !== 0
@@ -51,11 +51,11 @@ QtObject {
             else if (k === Qt.Key_L) a.acts.askGo()
             else if (k === Qt.Key_N && shift) a.acts.askNew(true)
             else if (k === Qt.Key_N) a.newWindow()
-            else if (k === Qt.Key_D) a.acts.toggleBookmark()
             else if (k === Qt.Key_P) a.printing.ask()
             else if (k === Qt.Key_R) a.reload()
+            else if (k === Qt.Key_I) a.info.ask()                  // Finder's Get Info
             else if (k === Qt.Key_Backspace && shift && a.trashShown) a.acts.askEmpty()
-            else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) a.acts.trashPicked()
+            else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) a.acts.trashPicked(true)   // ⌘⌫: at once (#4087)
             else if (k === Qt.Key_Period || k === Qt.Key_Greater) a.showHidden = !a.showHidden   // ⌘⇧. as on a Mac
             else return false
             return true
@@ -87,26 +87,28 @@ QtObject {
         else if (k === Qt.Key_Space) a.quick.toggle()
         else if (t === "v") a.toggleMark()
         else if (k === Qt.Key_Escape) a.letGo()
-        else if (t === "y") a.acts.copy(false)
+        else if (t === "c") a.acts.copy(false)       // c, x, p: copy, cut, paste in every Nightdrive app (#4097)
         else if (t === "x") a.acts.copy(true)
         else if (t === "p") a.acts.paste()
         else if (t === "d" || k === Qt.Key_Delete) a.trashShown ? a.acts.askDelete() : a.acts.trashPicked()
         else if (t === "u" && a.trashShown) a.acts.restorePicked()
         else if (t === "r" || k === Qt.Key_F2) a.acts.askRename()
-        else if (t === "a") a.acts.askNew(false)
-        else if (t === "c") a.compress.ask()
+        else if (t === "n" || t === "a") a.acts.askNew(false)   // n: new, as in every Nightdrive app
+        else if (t === "z") a.compress.ask()        // z: zip, as c copies
         else if (t === "m") a.mailFiles.send()
         else if (t === "e") a.extractPicked()
         else if (t === "/") a.startFilter()
         else if (t === "f" || t === "F") a.startFilter(true)
         else if (t === ".") a.showHidden = !a.showHidden
         else if (t === "t") a.toggleView()
+        else if (t === "T") a.acts.openTerminal()
         else if (t === "o") a.openPicked()
         else if (t === "O") a.openWith.start()          // yazi's open interactively (OpenWith)
         else if (t === "s") a.cycleSort()
         else if (t === "S") a.reversed = !a.reversed
         else if (t === "~") a.go(a.home, "")
         else if (t === "i") a.previewChoice = !a.previewShown
+        else if (t === "I") a.info.ask()
         else if (t === "b") a.acts.toggleBookmark()
         else return false
         return true

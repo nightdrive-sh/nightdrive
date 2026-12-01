@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import Quickshell
 import Quickshell.Io
 import qs.kit
@@ -78,14 +79,14 @@ AppPanel {
 
     Row {
         width: parent.width
-        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Settings"; color: c.title; font.family: c.font; font.pixelSize: 15; font.weight: Font.Medium }
+        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Settings"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
         KeyCap { id: escHint; anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "esc" }
     }
 
     Item {
         width: parent.width
         implicitHeight: order.implicitHeight
-        Text { anchors.verticalCenter: parent.verticalCenter; text: "Sort by"; color: c.text; font.family: c.font; font.pixelSize: 13 }
+        Text { anchors.verticalCenter: parent.verticalCenter; text: "Sort by"; color: c.text; font.family: c.font; font.pixelSize: Theme.size.body }
         AppSegments {
             id: order
             anchors.right: parent.right
@@ -101,19 +102,19 @@ AppPanel {
     Column {
         width: parent.width
         spacing: 10
-        Text { text: "Accounts"; color: c.text; font.family: c.font; font.pixelSize: 13 }
+        Text { text: "Accounts"; color: c.text; font.family: c.font; font.pixelSize: Theme.size.body }
         Repeater {
             model: root.app.accounts
             delegate: Row {
                 required property var modelData
                 width: parent.width
-                Text { textFormat: Text.PlainText; width: parent.width - count.width; elide: Text.ElideRight; text: modelData.name; color: c.title; font.family: c.font; font.pixelSize: 12 }
-                Text { id: count; text: modelData.count + " contacts"; color: c.faint; font.family: c.font; font.pixelSize: 12 }
+                Text { textFormat: Text.PlainText; width: parent.width - count.width; elide: Text.ElideRight; text: modelData.name; color: c.title; font.family: c.font; font.pixelSize: Theme.size.small }
+                Text { id: count; text: modelData.count + " contacts"; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small }
             }
         }
         Text {
             textFormat: Text.PlainText
-            width: parent.width; wrapMode: Text.Wrap; color: c.faint; font.family: c.font; font.pixelSize: 11
+            width: parent.width; wrapMode: Text.Wrap; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
             text: root.syncing ? "Syncing…"
                 : "Synced both ways every 30 minutes" + (root.lastSync ? ", last at " + root.lastSync : "") + ". A change made here goes at once."
         }
@@ -126,7 +127,7 @@ AppPanel {
     }
 
     Text {
-        width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.faint; font.family: c.font; font.pixelSize: 11
+        width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
         text: "Your contacts are in the Launcher's search too (Launcher › Settings › Launcher), and Mail completes addresses from them."
     }
 }

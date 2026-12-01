@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import qs
 
@@ -7,9 +8,12 @@ import qs
 // no room below), inside the window's edges; typing narrows the rows, ↑ ↓ move, ⏎ or a click picks, Esc or a click
 // outside closes. picked(item, modifiers) gives the app the row and the keys held with it (⌘⏎: Ctrl or Meta), closed()
 // comes out either way and the keys go back where they were.
-// items: [{ text, detail, icon, section }]: detail is quiet text at the row's right ("default"), icon a theme icon's
-// name or a file's path (a row without one, or whose icon can't be found, shows a glyph), section a heading shown
-// above the first row of it that is left after the search. The menu knows nothing of what the rows are: the app does.
+// items: [{ text, detail, icon, glyph, section, checked, note }]: detail is quiet text at the row's right ("default"), icon a theme
+// icon's name or a file's path (a row without one, or whose icon can't be found, shows glyph, an Icons name, else
+// a window's), section a heading shown
+// above the first row of it that is left after the search. A setting's row (Tasks' project menu, #3946) names the
+// setting, not what a click would do: checked (true or false) draws a switch at its right in that state, and note a quiet
+// second line under the text that says what the setting means as it stands. The menu knows nothing of what the rows are: the app does.
 // Like Tip and AppDatePicker's grid, what shows moves up to the window's content item, so a pane that comes later in
 // the tree or a parent that clips can't cover or cut it. Part of the apps' kit (README.md).
 Item {
@@ -19,16 +23,21 @@ Item {
     property string hint: ""              // a quiet line under the rows ("the default for every PDF")
     property string hintKeys: ""          // its keys before it as caps, the launcher's way ("⌘⏎": [⌘][⏎])
     property string placeholder: "Search"
-    property int menuWidth: 320
-    property int rowHeight: 30
+    // false: no search line, for a short menu of actions (Mail's link menu): the keys still move and pick, typing does nothing
+    property bool search: true
+    property int menuWidth: 340
+    property int rowHeight: 34
     property int maxRows: 9               // more scroll
+    // A soft shadow lifts it off the window, no edge (#3875): the rows a little roomier, their rounding smaller
+    readonly property int inset: 8        // the card's padding around the rows
+    readonly property int rowRadius: 5
     signal picked(var item, int modifiers)
     signal closed()
 
     property var items: []
     property bool shown: false
     readonly property var shownItems: {
-        const w = field.text.trim().toLowerCase()
+        const w = root.search ? field.text.trim().toLowerCase() : ""
         return w ? items.filter(i => (i.text || "").toLowerCase().includes(w)) : items
     }
     property int current: 0
@@ -90,27 +99,35 @@ Item {
         visible: root.shown
         anchors.fill: parent
         z: 1000
-        // A click outside closes it, and goes no further: the row under it isn't picked as well
-        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: root.close() }
+        // A click outside closes it, and goes no further: the row under it isn't picked as well (PressGuard, #3934: closed
+        // on the press, the release still reached the row; and a click on a row of the menu reached the row under it)
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: root.close() }
+        PressGuard {}
 
+        // It floats over rows of the same colour with no scrim: a shadow under it keeps it apart, as a menu on a Mac (it
+        // had a 2 px edge in the theme's colour, which drew the eye more than the rows did, #3875)
+        RectangularShadow {
+            x: card.x; y: card.y; width: card.width; height: card.height
+            radius: card.radius
+            blur: 36
+            offset.y: 10
+            color: Qt.rgba(0, 0, 0, 0.75)
+        }
         Rectangle {
             id: card
             width: Math.min(root.menuWidth, (root.over ? root.over.width : root.menuWidth) - 2 * root.edge)
-            height: column.height + 12
+            // Without the search line, the spacing after its empty place comes off the top
+            readonly property int lead: root.search ? 0 : column.spacing
+            height: column.height + 2 * root.inset - lead
             onHeightChanged: if (root.shown) root.place()
             radius: 10
             color: root.c.solid
-            // It floats over rows of the same colour with no scrim: a 2 px edge in the theme's colour keeps it apart (a
-            // quiet line, as a panel's, let it melt into the list)
-            // Mixed into the card's own colour, not see-through: a row lit under it showed through the edge
-            border.color: Qt.tint(root.c.solid, Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.55))
-            border.width: 2
             MouseArea { anchors.fill: parent }            // a click between the rows stays in the menu
 
             Column {
                 id: column
-                x: 6; y: 6
-                width: parent.width - 12
+                x: root.inset; y: root.inset - card.lead
+                width: parent.width - 2 * root.inset
                 spacing: 4
                 Text {
                     visible: root.title !== ""
@@ -118,11 +135,13 @@ Item {
                     leftPadding: 8; topPadding: 4
                     text: root.title; elide: Text.ElideMiddle
                     // The title and the headings in capitals in the theme's colour: apart from the rows at a glance
-                    color: root.c.primary; font.family: root.c.font; font.pixelSize: 11
+                    color: root.c.primary; font.family: root.c.font; font.pixelSize: Theme.size.caption
                     font.capitalization: Font.AllUppercase; font.letterSpacing: 0.6
                 }
+                // Out of sight with search off but still there: the field holds the keys (↑ ↓, ⏎, Esc) either way
                 Item {
-                    width: parent.width; height: 30
+                    width: parent.width; height: root.search ? 30 : 0
+                    opacity: root.search ? 1 : 0
                     Text {
                         id: glass
                         x: 8; anchors.verticalCenter: parent.verticalCenter
@@ -132,15 +151,17 @@ Item {
                         id: field
                         anchors.left: glass.right; anchors.leftMargin: 8; anchors.right: parent.right; anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
-                        color: root.c.text; font.family: root.c.font; font.pixelSize: 14
-                        selectionColor: root.c.sel
+                        color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text
+                        selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText
                         clip: true
+                        readOnly: !root.search
                         Text {
                             visible: !field.text
                             width: field.width; elide: Text.ElideRight
                             text: root.placeholder; color: root.c.faint; font: field.font
                         }
                         Keys.onPressed: e => {
+                            if (TextKeys.key(e, field)) return
                             const k = e.key
                             if (k === Qt.Key_Down || k === Qt.Key_Tab) root.move(1)
                             else if (k === Qt.Key_Up || k === Qt.Key_Backtab) root.move(-1)
@@ -156,7 +177,7 @@ Item {
                 Text {
                     visible: !root.shownItems.length
                     width: parent.width; leftPadding: 8; topPadding: 6; bottomPadding: 6
-                    text: "Nothing matches"; color: root.c.faint; font.family: root.c.font; font.pixelSize: 13
+                    text: "Nothing matches"; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.body
                 }
                 ListView {
                     id: rows
@@ -180,13 +201,17 @@ Item {
                             height: visible ? (entry.index === 0 ? 22 : 34) : 0      // apart from the rows above it
                             leftPadding: 8; verticalAlignment: Text.AlignBottom; bottomPadding: 3
                             text: entry.modelData.section || ""
-                            color: root.c.primary; font.family: root.c.font; font.pixelSize: 11
+                            color: root.c.primary; font.family: root.c.font; font.pixelSize: Theme.size.caption
                             font.capitalization: Font.AllUppercase; font.letterSpacing: 0.6
                         }
                         AppRow {
+                            id: row
                             c: root.c
                             width: rows.width
-                            height: root.rowHeight
+                            readonly property bool switched: entry.modelData.checked !== undefined
+                            readonly property bool noted: !!entry.modelData.note
+                            height: noted ? root.rowHeight + 16 : root.rowHeight
+                            radius: root.rowRadius
                             selected: entry.index === root.current
                             TapHandler { onTapped: (pt, button) => root.pick(entry.index, pt.modifiers) }
                             Image {
@@ -200,19 +225,46 @@ Item {
                             Text {
                                 x: 8; anchors.verticalCenter: parent.verticalCenter
                                 visible: !icon.visible
-                                text: Icons.g("app-window"); font.family: Icons.family; font.pixelSize: 16; color: root.c.dim
+                                text: Icons.g(entry.modelData.glyph || "app-window"); font.family: Icons.family; font.pixelSize: 16; color: root.c.dim
                             }
                             Text {
                                 id: detail
+                                visible: !row.switched
                                 anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
                                 text: entry.modelData.detail || ""
-                                color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
+                                color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
                             }
-                            Text {
+                            // A setting's state, as a switch: on is the accent's, its knob to the right
+                            Rectangle {
+                                id: toggle
+                                visible: row.switched
+                                readonly property bool on: entry.modelData.checked === true
+                                anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                                width: 30; height: 18; radius: 9
+                                color: on ? root.c.primary : root.c.raised
+                                border.width: on ? 0 : 1; border.color: root.c.divider
+                                Rectangle {
+                                    width: 12; height: 12; radius: 6
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    x: toggle.on ? parent.width - width - 3 : 3
+                                    color: toggle.on ? root.c.solid : root.c.dim
+                                }
+                            }
+                            Column {
                                 x: 36; anchors.verticalCenter: parent.verticalCenter
-                                width: detail.x - x - 8
-                                text: entry.modelData.text || ""; elide: Text.ElideRight
-                                color: root.c.text; font.family: root.c.font; font.pixelSize: 13
+                                width: (row.switched ? toggle.x : detail.x) - x - 8
+                                spacing: 1
+                                Text {
+                                    width: parent.width
+                                    text: entry.modelData.text || ""; elide: Text.ElideRight
+                                    color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text
+                                }
+                                Text {
+                                    visible: row.noted
+                                    width: parent.width
+                                    text: entry.modelData.note || ""; elide: Text.ElideRight
+                                    color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.caption
+                                }
                             }
                         }
                     }
@@ -231,7 +283,7 @@ Item {
                         anchors.leftMargin: 8; anchors.right: parent.right; anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.hint; elide: Text.ElideRight
-                        color: root.c.dim; font.family: root.c.font; font.pixelSize: 11
+                        color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.caption
                     }
                 }
             }

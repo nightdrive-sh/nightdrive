@@ -2,17 +2,40 @@
 """The `tasks` command's work (bin/tasks runs it): reading the tasks, and the changes Claude makes too (mcp.json).
 
     cli.py lists [--json]
-    cli.py list [--json] [--list NAME] [--view open|today|upcoming|done|all] [--query TEXT]
-    cli.py add [--json] [--list NAME] [--due WHEN] [--note TEXT] [--priority high|normal|low] TITLE
-    cli.py add --json --stdin       the same as JSON on stdin: {title, list, day, time, note, priority} (the window)
+    cli.py list [--json] [--list NAME] [--view open|today|upcoming|done|all] [--query TEXT] [--since WHEN]
+                [--note-chars N] [--kind bug|feature|idea|none]
+    cli.py add [--json] [--list NAME] [--due WHEN] [--note TEXT] [--priority high|normal|low] [--waiting WHY]
+               [--kind bug|feature|idea] TITLE
+    cli.py add --json --stdin       the same as JSON on stdin: {title, list, day, time, note, priority, kind} (the window)
     cli.py when [--json] [--day DAY] [--time TIME] [WHEN]     how a due reads: {due, label}
-    cli.py edit [--json] [--title T] [--due WHEN | --no-due] [--note T] [--list NAME] [--priority P] ID
-    cli.py edit --json --stdin      the same as JSON: {id, and what changes of title, day, time, list, note, priority}
+    cli.py edit [--json] [--title T] [--due WHEN | --no-due] [--note T] [--note-append T] [--list NAME] [--priority P]
+                [--waiting WHY] [--kind bug|feature|idea|none] ID
+    cli.py edit --json --stdin      the same as JSON: {id, and what changes of title, day, time, list, note, priority,
+                                    kind}
     cli.py done [--json] ID         cli.py undone [--json] ID       cli.py snooze [--json] [--until WHEN] ID
+    cli.py accept [--json] ID       a plan Claude said is ready accepted: the task stays open as an effort (plan.py)
     cli.py trash [--json] ID        cli.py restore [--json] UNDO
-    cli.py move [--json] (--to up|down|top|bottom | --before ID | --after ID) ID      the list's order (order.py)
+    cli.py seen [--json] [--last TEXT] ID      its reply read: out of Needs you until the next turn (seen.py)
+    cli.py move [--json] (--to up|down|top|bottom | --before ID | --after ID) ID  among those due when it is (order.py)
+    cli.py move [--json] --inside --to up|down|top|bottom ID     among the tasks inside the same task (inside.py)
     cli.py list-new [--json] NAME   cli.py list-rename [--json] LIST NAME
     cli.py list-remove [--json] [--with-tasks] LIST       (lists.py)
+    cli.py list-look [--json] [--icon NAME] [--color NAME] [--pinned yes|no] [--palette] [LIST]   (look.py)
+    cli.py list-pin [--json] [--off] [--to up|down|top|bottom | --before LIST | --after LIST] LIST   (pin.py)
+    cli.py list-archive [--json] [--off] LIST      out of the sidebar, Today and Upcoming (archive.py)
+    cli.py show | start | say | run | message | thread | folder | land | try | worktrees   Tasks' (work_cli.py)
+    cli.py pm ACTION LIST [TEXT]    a project's project manager (pm.py)
+    cli.py chat ACTION KEY [TEXT]   another app's own Claude conversation: Story's (chat.py)
+    cli.py ask (--question KEY | --text T) ID...   Ask's question, a read-only turn (ask.py)
+    cli.py attach | attachments | detach    a task's files, kept beside it (attach.py)
+    cli.py paste | unpaste          a picture pasted or dropped into a message field (paste.py)
+
+A task is named by its UID (or the start of one) or by its number (#42 or 42, numbering.py). add and edit take
+--parent ID: the task it goes in (work.py), after those already in it (inside.py); edit --note-file FILE (- for stdin) takes a long note, a plan.
+--waiting WHY says why a task waits for the user ("" when it no longer does; set from another task's session, the
+row's waiting_by names that task, whose thread has the question), --note-append adds to the end of the note,
+list --since keeps the tasks done since then and --note-chars cuts the notes (track.py: what sessions track, #3878).
+--kind is the task's type, bug, feature or idea (kind.py, #3898); list --kind keeps that type's ("none": the untyped).
 
 Each change prints, with --json, the task as `list` gives it and `undo`: the id `restore` takes to put back what the
 change changed (Claude's undo, config/mcp/undo.py). Errors go to stderr, written for a reader, with exit status 1.
@@ -23,11 +46,31 @@ import json
 import sys
 from datetime import datetime
 
+import archive
+import ask
+import attach
+import chat
 import ics
+import inner_done
+import inside
+import kind
+import landing
 import lists
+import look
+import numbering
+import pin
+import plan
 import order
+import outside
+import paste
+import pm
+import seen
+import signal_emit
 import store
+import track
 import when
+import work
+import work_cli
 
 VIEWS = ("open", "today", "upcoming", "scheduled", "done", "all")   # scheduled: upcoming's name until #2023
 DONE_MAX = 50   # the done view's newest: a list someone keeps for years would be long
@@ -50,19 +93,30 @@ def overdue(due, now):
     return due < now.date() if ics.is_date(due) else due < now
 
 
-def row(lst, task, now):
+def row(lst, task, now, marks=None):
+    """marks: seen.every(), read once for many rows; a task's own is read when none are given"""
+    if marks is None:
+        marks = seen.every()
     due = task.time("DUE")
     done = is_done(task)
     return {"id": task.get("UID"), "title": task.get("SUMMARY") or "(no title)", "note": task.get("DESCRIPTION"),
             "list": lst["name"], "list_id": lst["id"], "due": ics.as_text(due), "due_label": when.label(due, now),
             "overdue": overdue(due, now) and not done,
-            "priority": priority(task), "done": done, "completed": ics.as_text(task.time("COMPLETED")),
-            "created": ics.as_text(task.time("CREATED")), "order": order.key(task)}
+            "priority": priority(task), "kind": kind.of(task), "done": done, "completed": ics.as_text(task.time("COMPLETED")),
+            "created": ics.as_text(task.time("CREATED")), "order": order.key(task),
+            "number": numbering.number(task), "parent": work.parent(task), "session": task.get(work.SESSION),
+            "last": work.last_line(task) if task.get(work.SESSION) else "", "waiting": track.waiting(task),
+            "waiting_at": track.waiting_at(task) if not done else "",
+            "ready": bool(track.ready(task)) and not done, "ready_at": track.ready(task) if not done else "",
+            "plan_ready": bool(plan.ready(task)) and not done, "plan_at": plan.ready(task) if not done else "",
+            "accepted": bool(plan.accepted(task)),
+            "waiting_by": track.waiting_by(task), "outside": outside.of(task), "seen": marks.get(task.get("UID"))}
 
 
 def by_due(r):
-    rank = {"high": 0, "": 1, "low": 2}[r["priority"]]
-    return (r["due"] is None, (r["due"] or "") + ("" if "T" in (r["due"] or "") else "T00:00"), rank, r["created"] or "")
+    """The soonest due first, those without one last; the same due in the user's order (order.py, #3941), as the
+    window's Status.byDue"""
+    return (r["due"] is None, r["due"] or "", r["order"], r["created"] or "", r["id"])
 
 
 def view(rows, name, now):
@@ -78,9 +132,10 @@ def view(rows, name, now):
     return sorted(rows, key=by_due)
 
 
-def lists_json():
-    every = store.load()
-    return [{"id": l["id"], "name": l["name"],
+def lists_json(every=None):
+    """every: store.load() when the caller has read every list already (cmd_list, #3956)"""
+    every = store.load() if every is None else every
+    return [{"id": l["id"], "name": l["name"], **look.of(l), "pinned": pin.of(l), "archived": archive.of(l),
              "open": sum(1 for x, _, t in every if x["id"] == l["id"] and not is_done(t))} for l in store.lists()]
 
 
@@ -94,28 +149,46 @@ def cmd_lists(a):
 def cmd_list(a):
     now = datetime.now().replace(second=0, microsecond=0)
     lst = store.find_list(a.list) if a.list else None
-    rows = [row(l, t, now) for l, _, t in store.load(lst)]
+    marks = seen.every()
+    loaded = store.load(lst)
+    rows = [row(l, t, now, marks) for l, _, t in loaded]
+    landing.mark_waiting(rows, {l["id"]: l for l, _, _ in loaded})     # Needs you's Land (#4066)
     words = (a.query or "").lower().split()
     rows = [r for r in rows if all(w in (r["title"] + "\n" + r["note"]).lower() for w in words)]
-    rows = view(rows, a.view, now)
-    if lst and a.view in ("open", "all"):
-        # One list's own: in the user's order, as the window shows it (order.py), the done ones after
-        rows.sort(key=lambda r: (r["done"], r["order"], r["created"] or "", r["id"]))
+    if a.kind is not None:
+        want = kind.check(a.kind)
+        rows = [r for r in rows if r["kind"] == want]
+    if not lst and a.view in ("today", "upcoming", "scheduled"):
+        # An archived project's tasks are out of Today and Upcoming, as in the window (archive.py, #3945)
+        gone = archive.ids()
+        rows = [r for r in rows if r["list_id"] not in gone]
+    rows = track.done_since(rows, track.since(a.since)) if a.since else view(rows, a.view, now)
+    if a.note_chars is not None:
+        for r in rows:
+            r["note"] = track.cut(r["note"], max(0, a.note_chars))
+    if lst and a.view in ("open", "all") and not a.since:
+        # One list's own, as the window shows it: by due, then in the user's order (order.py), the done ones after
+        rows.sort(key=lambda r: (r["done"],) + by_due(r))
     if a.json:
         return {"now": now.strftime("%Y-%m-%dT%H:%M"), "view": a.view, "list": lst["name"] if lst else None,
-                "lists": lists_json(), "count": len(rows), "tasks": rows}
+                "lists": lists_json(None if lst else loaded), "count": len(rows), "tasks": rows}
     return "\n".join(text_row(r) for r in rows) or "No tasks."
 
 
 def text_row(r):
-    mark = "[x]" if r["done"] else "[ ]"
+    mark = ("[x]" if r["done"] else "[r]" if r.get("ready")     # r: ready, for the user's Done (#4054)
+            else "[p]" if r.get("plan_ready") else "[ ]")          # p: its plan, for the user's Accept plan (#4121)
     due = f"  ({r['due_label']})" if r["due"] else ""
     return f"{mark} {r['title']}{due}  · {r['list']}  {r['id'][:8]}"
 
 
-def changed(lst, task, sid, a, verb):
+def changed(lst, task, sid, a, verb, topic=None, **extra):
+    """The change's answer; topic is the signal it sends (signal_emit.py), for the changes a rule may want. extra:
+    fields of this change's own (done's outcome)"""
     store.settle(sid)
-    r = dict(row(lst, task, datetime.now().replace(second=0, microsecond=0)), undo=sid)
+    r = dict(row(lst, task, datetime.now().replace(second=0, microsecond=0)), undo=sid, **extra)
+    if topic:
+        signal_emit.change(topic, r)
     return r if a.json else f"{verb}: {text_row(r)}"
 
 
@@ -131,6 +204,7 @@ def from_stdin(a):
     a.priority = d.get("priority") or "normal"
     if a.priority not in PRIORITY:
         raise ValueError(f"No priority {a.priority!r}: high, normal or low.")
+    a.kind = d.get("kind") or ""
     return when.at(d.get("day"), d.get("time"))
 
 
@@ -144,11 +218,24 @@ def cmd_add(a):
         task.set_time("DUE", due)
     task.set("DESCRIPTION", a.note or "")
     task.set("PRIORITY", PRIORITY[a.priority])
+    kind.set_kind(task, a.kind)
+    held = None
+    if a.parent:
+        up_list, _, up = store.find(a.parent)
+        work.set_parent(task, up.get("UID"))
+        inside.put_last(task, up.get("UID"))
+        a.list = a.list or up_list["id"]    # inside a task: in its list, unless one is named
+        held = inner_done.hold(up.get("UID"), store.load())    # work left in it: out of Review (#4084)
+    numbering.give(task)
+    track.set_waiting(task, a.waiting)      # after its number: a session's own task keeps no waiting-by
+    outside.note(task, numbering.number(task))
     lst = store.find_list(a.list, make=True)
     path = store.path_for(lst, task)
-    sid = store.snapshot([path], made=lst if lst.get("made") else None)
+    sid = store.snapshot([path] + ([held[1]] if held else []), made=lst if lst.get("made") else None)
     store.save(path, task)
-    return changed(lst, task, sid, a, "Added")
+    if held:
+        store.save(held[1], held[2])
+    return changed(lst, task, sid, a, "Added", "task.added")
 
 
 def cmd_when(a):
@@ -179,6 +266,8 @@ def edit_stdin(a):
     a.note = d.get("note")
     a.list = d.get("list")
     a.priority = d.get("priority")
+    a.waiting = d.get("waiting")    # "" when the user says it no longer waits
+    a.kind = d.get("kind")          # "" for none
     if "day" in d or "time" in d:
         a.due_value = when.at(d.get("day"), d.get("time"))
         a.due_set = True
@@ -192,17 +281,44 @@ def cmd_edit(a):
         a.due_set, a.due_value = True, None if a.no_due else when.parse(a.due)
     if a.priority is not None and a.priority not in PRIORITY:
         raise ValueError(f"No priority {a.priority!r}: high, normal or low.")
-    if a.title is None and a.note is None and a.list is None and a.priority is None and not a.due_set:
-        raise ValueError("Nothing to change: give --title, --due (or --no-due), --note, --list or --priority.")
+    if a.kind is not None:
+        a.kind = kind.check(a.kind)     # before anything is written: a wrong type changes nothing
+    if a.note_file:
+        a.note = sys.stdin.read() if a.note_file == "-" else open(a.note_file, encoding="utf-8").read()
+    if a.title is None and a.note is None and a.list is None and a.priority is None and not a.due_set \
+            and a.parent is None and a.waiting is None and a.note_append is None and a.kind is None:
+        raise ValueError("Nothing to change: give --title, --due (or --no-due), --note, --note-append, --list, "
+                         "--priority, --kind, --parent or --waiting.")
+    if a.note is not None and a.note_append is not None:
+        raise ValueError("Give the whole note (--note) or what to add to it (--note-append), not both.")
     lst, path, task = store.find(a.id)
+    if a.parent is not None:
+        up = store.find(a.parent)[2] if a.parent else None
+        if up is not None and up.get("UID") == task.get("UID"):
+            raise ValueError("A task can't go inside itself.")
+        if up is not None and work.parent(task) != up.get("UID"):
+            inside.put_last(task, up.get("UID"))     # after the tasks already in it, not by when it was made
+        work.set_parent(task, up.get("UID") if up is not None else "")
+    # An open task moved into one in Review is work left in it: out of Review (#4084)
+    held = inner_done.hold(work.parent(task), store.load()) if a.parent and not is_done(task) else None
     if a.title is not None:
         if not a.title.strip():
             raise ValueError("A task needs a title.")
         task.set("SUMMARY", a.title.strip())
     if a.note is not None:
         task.set("DESCRIPTION", a.note.strip())
+    if a.note_append is not None:
+        track.append_note(task, a.note_append)
+    if a.waiting is not None:
+        track.set_waiting(task, a.waiting)
+    # A session outside Tasks saying why the task waits or writing its note works on it (outside.py, #3994); a line
+    # added to another task's note (a release line, a side note) doesn't, unless it names that task's own work (#4002)
+    if a.waiting or a.note is not None or outside.its_work(a.note_append, numbering.number(task)):
+        outside.note(task, numbering.number(task), own=task.get(work.SESSION))
     if a.priority is not None:
         task.set("PRIORITY", PRIORITY[a.priority])
+    if a.kind is not None:
+        kind.set_kind(task, a.kind)
     if a.due_set:
         set_due(task, a.due_value)
     # Another list is another folder: the same file name there, the old one gone, both in the snapshot so the undo
@@ -211,34 +327,99 @@ def cmd_edit(a):
     dest = dest_list["path"] / path.name
     if dest != path and dest.exists():
         raise ValueError(f"{dest_list['name']} has a task with this file name already: nothing was changed.")
-    sid = store.snapshot([path] if dest == path else [path, dest], made=dest_list if dest_list.get("made") else None)
+    sid = store.snapshot(([path] if dest == path else [path, dest]) + ([held[1]] if held else []),
+                         made=dest_list if dest_list.get("made") else None)
     store.save(dest, task)
+    if held:
+        store.save(held[1], held[2])
     if dest != path:
         path.unlink()
+        attach.move(path, dest)     # its attachments go with it (#3894)
     return changed(dest_list, task, sid, a, "Changed")
 
 
 def cmd_done(a):
+    """The user's Done marks it done; Claude's (its tool, a Claude session's shell) leaves it open and ready, in Needs
+    you until the user has looked and marked it done (#4054). A task with open tasks inside waits for them
+    (inner_done.py, #4084): Claude's done leaves it open and out of Needs you, the user's asks first (--with-inner marks
+    them done too), and the last one's done puts the task they are in in Review. One done by the run of a task it is inside, with no
+    session of its own, is done at once: the user checks the run's own task"""
     lst, path, task = store.find(a.id)
     if is_done(task):
         raise ValueError(f"{task.get('SUMMARY')!r} is done already.")
-    sid = store.snapshot([path])
-    task.set("STATUS", "COMPLETED")
-    task.put(ics.Line("COMPLETED", {}, ics.stamp()))
-    task.put(ics.Line("PERCENT-COMPLETE", {}, "100"))
-    store.save(path, task)
-    return changed(lst, task, sid, a, "Done")
+    every = store.load()
+    left = inner_done.open_inside(task, every)
+    n = numbering.number(task)
+    claude = signal_emit.by() == "claude"
+    if claude and left:
+        # A plan split into tasks (#4121): Plan ready in Needs you for the user's Accept plan, unless they have
+        # accepted it already; either way it goes to Review once the last task inside is done
+        sid = store.snapshot([path])
+        track.set_waiting(task, "", by=0)    # it waits for its tasks inside now, or for Accept plan
+        track.set_ready(task, False)
+        fresh = not plan.accepted(task)
+        if fresh:
+            plan.set_ready(task, True)
+        outside.note(task, n, own=task.get(work.SESSION))
+        store.save(path, task)
+        waits = f"waits for its {inner_done.count(len(left))}"
+        outcome = f"plan ready for the user's Accept plan; then it {waits}" if fresh else waits
+        return changed(lst, task, sid, a, ("Plan ready, for the user to accept: then it" if fresh else "Not ready yet: it")
+                       + f" {waits}, and goes to Review for the user's Done once the last of them is done",
+                       outcome=outcome, open_inside=len(left), review=0)
+    if claude and not inner_done.by_its_run(task, every):
+        sid = store.snapshot([path])
+        track.set_ready(task, True)
+        outside.note(task, n, own=task.get(work.SESSION))
+        store.save(path, task)
+        return changed(lst, task, sid, a, "In Review, for the user to check and mark done", "task.ready",
+                       outcome="in Review", open_inside=0, review=0)
+    if left and not a.with_inner and not ask_inner(n, left):
+        raise ValueError(f"#{n} has {inner_done.count(len(left))}, which a done task would leave open: "
+                         f"`tasks done --with-inner {n}` marks them done too.")
+    closed = [(lst, path, task)] + left
+    above = inner_done.up(task, every)
+    up = inner_done.review(task, every, {x[2].get("UID") for x in closed})
+    sid = store.snapshot([x[1] for x in closed] + ([up[1]] if up else []))
+    outside.note(task, n, own=task.get(work.SESSION))
+    for _, p, t in closed:
+        inner_done.close(t)
+        store.save(p, t)
+    if up:
+        store.save(up[1], up[2])
+    # The rest of the change's signals (changed() sends the task's own): a rule may follow any of them
+    for l, _, t in left + ([up] if up else []):
+        signal_emit.change("task.done" if is_done(t) else "task.ready", row(l, t, datetime.now()))
+    for _, _, t in closed:
+        if numbering.number(t):      # its worktree goes once its branch has landed (#3905)
+            work.tidy(only=numbering.number(t))
+    outcome = ("done, with its " + inner_done.count(len(left)) if left
+               else f"done, as a piece of #{numbering.number(above[2])}'s run" if claude else "done")
+    return changed(lst, task, sid, a, outcome[0].upper() + outcome[1:], "task.done", outcome=outcome,
+                   open_inside=0, closed_inside=len(left), review=numbering.number(up[2]) if up else 0)
+
+
+def ask_inner(n, left):
+    """The user's Done in a terminal on a task with open tasks inside: whether they go too (y), else nothing is done"""
+    if not (sys.stdin.isatty() and sys.stderr.isatty()):
+        return False
+    names = "\n".join(f"  #{numbering.number(t)} {t.get('SUMMARY')}" for _, _, t in left)
+    sys.stderr.write(f"#{n} has {inner_done.count(len(left))}:\n{names}\nMark them done too? [y/N] ")
+    try:
+        return input().strip().lower() in ("y", "yes")
+    except EOFError:
+        return False
 
 
 def cmd_undone(a):
-    """Back among the open ones, as before it was ticked: the window's Space in Done"""
+    """Back among the open ones, as before it was ticked: the window's Space in Done; a ready one (#4054) is no longer"""
     lst, path, task = store.find(a.id)
-    if not is_done(task):
+    if not is_done(task) and not track.ready(task) and not plan.ready(task):
         raise ValueError(f"{task.get('SUMMARY')!r} isn't done.")
     sid = store.snapshot([path])
-    task.set("STATUS", "NEEDS-ACTION")
-    task.remove("COMPLETED")
-    task.remove("PERCENT-COMPLETE")
+    store.reopen(task)
+    track.set_ready(task, False)
+    plan.set_ready(task, False)
     store.save(path, task)
     return changed(lst, task, sid, a, "Not done")
 
@@ -250,31 +431,53 @@ def cmd_snooze(a):
     sid = store.snapshot([path])
     set_due(task, due)
     store.save(path, task)
-    return changed(lst, task, sid, a, "Moved")
+    return changed(lst, task, sid, a, "Moved", "task.snoozed")
+
+
+def cmd_seen(a):
+    """Its reply read (seen.py): the window's page as it opens; --last is the session's last line the reader saw,
+    the task's own last line when not given"""
+    lst, _, task = store.find(a.id)
+    last = a.last if a.last is not None else (work.last_line(task) if task.get(work.SESSION) else "")
+    seen.mark(task.get("UID"), last)
+    r = row(lst, task, datetime.now().replace(second=0, microsecond=0))
+    return r if a.json else f"Read: {text_row(r)}"
 
 
 def cmd_trash(a):
     lst, path, task = store.find(a.id)
     sid = store.snapshot([path])
     store.trash(path)
-    return changed(lst, task, sid, a, "Moved to the trash")
+    return changed(lst, task, sid, a, "Moved to the trash", "task.trashed")
 
 
 def cmd_move(a):
-    """Another place in its list's order: only the moved task's file is written, unless there is no room (order.py)"""
+    """Another place in its list's order, among the tasks due at the same time as it (order.group): only the moved
+    task's file is written, unless there is no room (order.py). Before or after a task of another list with the same
+    due (Today shows them together), it goes among every list's. Next to a task inside the same task as it, or with
+    --inside, it goes among those alone, whatever their dues (inside.py)"""
     lst, path, task = store.find(a.id)
     if is_done(task):
         raise ValueError(f"{task.get('SUMMARY')!r} is done: only open tasks have a place in the list.")
-    rows = order.ordered([t for _, _, t in store.load(lst) if not is_done(t)])
+    near = store.find(a.before or a.after) if (a.before or a.after) else None
+    among = inside.group(task, near and near[2], a.inside)
+    if among:
+        loaded, rows = among
+    else:
+        if near and order.due(near[2]) != order.due(task):
+            raise ValueError(f"{task.get('SUMMARY')!r} moves only among the tasks due when it is: "
+                             "a move never changes the due (tasks edit --due does).")
+        scope = None if near and order.due(task) and near[0]["id"] != lst["id"] else lst
+        loaded = store.load(scope)
+        rows = order.ordered(order.group([t for _, _, t in loaded if not is_done(t)], task))
     uid = task.get("UID")
     at = order.target(rows, uid, **{a.to: True} if a.to else {},
-                      before=a.before and store.find(a.before)[2].get("UID"),
-                      after=a.after and store.find(a.after)[2].get("UID"))
+                      before=a.before and near[2].get("UID"), after=a.after and near[2].get("UID"))
     if at is None:
         return changed(lst, task, store.snapshot([]), a, "Stays")
     others = [t for t in rows if t.get("UID") != uid]
     values = order.place(others, at)
-    files = {t.get("UID"): p for _, p, t in store.load(lst)}
+    files = {t.get("UID"): p for _, p, t in loaded}
     writes = [(path if t is None else files[t.get("UID")], task if t is None else t, v) for t, v in values.items()]
     sid = store.snapshot([p for p, _, _ in writes])
     for p, t, v in writes:
@@ -304,11 +507,17 @@ def parser():
     c.add_argument("--list")
     c.add_argument("--view", choices=VIEWS, default="open")
     c.add_argument("--query")
+    c.add_argument("--since", help="the tasks done since then: YYYY-MM-DD or YYYY-MM-DDTHH:MM, the newest first")
+    c.add_argument("--note-chars", type=int, help="each note cut to this many characters")
+    c.add_argument("--kind", help="only this type's: bug, feature, idea, or none for the untyped")
     c = command("add", cmd_add)
     c.add_argument("--list")
     c.add_argument("--due")
     c.add_argument("--note")
     c.add_argument("--priority", choices=tuple(PRIORITY), default="normal")
+    c.add_argument("--parent")
+    c.add_argument("--waiting", default="")
+    c.add_argument("--kind", default="", help="its type: bug, feature or idea")
     c.add_argument("--stdin", action="store_true")
     c.add_argument("title", nargs="*")
     c = command("when", cmd_when)
@@ -322,12 +531,22 @@ def parser():
     c.add_argument("--note")
     c.add_argument("--list")
     c.add_argument("--priority", choices=tuple(PRIORITY))
+    c.add_argument("--parent", help="the task it goes in; empty: out of any")
+    c.add_argument("--note-file")
+    c.add_argument("--note-append")
+    c.add_argument("--waiting", help="why it waits for the user; empty: it no longer does")
+    c.add_argument("--kind", help="its type: bug, feature or idea; none (or empty) takes it away")
     c.add_argument("--stdin", action="store_true")
     c.add_argument("id", nargs="?", default="")
-    command("done", cmd_done).add_argument("id")
+    c = command("done", cmd_done)
+    c.add_argument("--with-inner", action="store_true", help="the open tasks inside it done too (the user's Done)")
+    c.add_argument("id")
     command("undone", cmd_undone).add_argument("id")
     c = command("snooze", cmd_snooze)
     c.add_argument("--until")
+    c.add_argument("id")
+    c = command("seen", cmd_seen)
+    c.add_argument("--last")
     c.add_argument("id")
     command("trash", cmd_trash).add_argument("id")
     command("restore", cmd_restore).add_argument("undo")
@@ -336,8 +555,19 @@ def parser():
     where.add_argument("--to", choices=("up", "down", "top", "bottom"))
     where.add_argument("--before")
     where.add_argument("--after")
+    c.add_argument("--inside", action="store_true", help="among the tasks inside the same task, whatever their dues")
     c.add_argument("id")
     lists.add_commands(command)
+    look.add_commands(command)
+    pin.add_commands(command)
+    plan.add_commands(command)
+    archive.add_commands(command)
+    work_cli.add_commands(command)
+    pm.add_commands(command)
+    chat.add_commands(command)
+    ask.add_commands(command)
+    attach.add_commands(command)
+    paste.add_commands(command)
     return p
 
 

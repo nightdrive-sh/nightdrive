@@ -40,15 +40,10 @@ uninstall_app() {
 
 # show ID: the window open on that message (an id or its last four characters, as nightdrive inbox takes them)
 show() {
-  local id
-  id=$(python3 "$CLI" show --json "${1:-}" | jq -r .id) || return 1
-  open_ready && ipc pick "$id"
-}
-
-# from KEY: the window open on one sender's messages (nightdrive inbox list --from's keys)
-from() {
-  local key=${1:?usage: inbox from KEY}
-  open_ready && ipc from "$key" "${key#*:}"
+  local id archived
+  # In the archive it is in, as the README says: a message made into a task is archived with it (#3955)
+  read -r id archived < <(python3 "$CLI" show --json "${1:-}" | jq -r '"\(.id) \(.archived)"') && [[ -n $id ]] || return 1
+  if [[ $archived == true ]]; then open_ready && ipc pickArchived "$id"; else open_ready && ipc pick "$id"; fi
 }
 
 usage() {
@@ -57,7 +52,6 @@ Usage: inbox [command]
 
   (none), open     open Inbox, or bring it forward if it is open
   show ID          open Inbox on that message
-  from KEY         open Inbox on one sender's messages
   install          Inbox among the desktop's apps (the installer)
   uninstall        take it out again (the messages stay)
   restart          close and open again (after a change to the app)
@@ -71,7 +65,6 @@ USAGE
 
 case ${1:-open} in
   show)      show "${@:2}" ;;
-  from)      from "${@:2}" ;;
   install)   install_app ;;
   uninstall) uninstall_app ;;
   help|-h|--help) usage ;;

@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 import "Dates.js" as Dates
 
@@ -61,14 +62,14 @@ ListView {
                         anchors.centerIn: parent
                         text: dayItem.date.getDate()
                         color: dayItem.isToday ? root.c.solid : root.c.title
-                        font.family: root.c.font; font.pixelSize: 13; font.weight: dayItem.isToday ? Font.Bold : Font.Normal
+                        font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: dayItem.isToday ? Theme.weight.bold : Theme.weight.normal
                     }
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: Regional.dayName(dayItem.date.getDay(), true) + (dayItem.items.length ? "" : "  ·  nothing")
                     color: dayItem.date.getDay() % 6 === 0 ? root.c.faint : root.c.dim
-                    font.family: root.c.font; font.pixelSize: 12
+                    font.family: root.c.font; font.pixelSize: Theme.size.small
                 }
             }
         }
@@ -93,7 +94,7 @@ ListView {
                     id: when
                     x: 24; width: 62; anchors.verticalCenter: parent.verticalCenter
                     text: row.allDay ? "all day" : Regional.time(Dates.time(row.modelData))
-                    color: root.c.dim; font.family: root.c.font; font.pixelSize: 11
+                    color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
                 }
                 Text {
                     textFormat: Text.PlainText
@@ -101,7 +102,7 @@ ListView {
                     anchors.verticalCenter: parent.verticalCenter
                     elide: Text.ElideRight
                     text: row.modelData.title
-                    color: root.c.text; font.family: root.c.font; font.pixelSize: 12
+                    color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
                 }
             }
         }

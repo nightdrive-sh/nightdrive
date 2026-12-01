@@ -3,8 +3,9 @@ import QtQuick.Layouts
 import qs.kit
 
 // The folders, with each one's unread count (in Drafts, every draft: they are read), ✓ under the pointer marking them all
-// read, and in Spam and Trash a bin beside it emptying them; the accounts at the foot and the fetch and outbox signs by
-// the title. Apart from shell.qml, which places it first in the window's row.
+// read, and in Spam and Trash a bin beside it emptying them; after a gap the account's own folders, which sort by sender
+// (#3733: a double click or F2 renames one, #3791, ⌫ deletes it; the right button does nothing in Mail, #3825), and New folder; the accounts at the foot and the fetch and outbox signs by the
+// title. Apart from shell.qml, which places it first in the window's row.
 //
 // The title's line and the search's are as high (headerHeight) and as far from the top, so the first
 // folder and the first message line up.
@@ -22,7 +23,10 @@ AppSidebar {
     c: win.look
     title: "Mail"
     headerHeight: 2 * 18 + win.headerHeight
-    contentTop: 18 + win.headerHeight + win.headerGap
+    // The logo as Tasks' and the others' (#3977): 19 px in its place, the rows as there
+    titleSize: 19
+    titleY: win.logoTop
+    contentTop: win.rowsTop
     bottomMargin: 0     // the account bar's line reaches the foot (AppAccountBar)
     Repeater {
         id: folderRows
@@ -35,6 +39,8 @@ AppSidebar {
             c: win.look
             glyph: modelData.glyph
             label: modelData.name
+            // A gap before your own folders
+            Layout.topMargin: modelData.own && !win.folders[index - 1].own ? 14 : 0
             // In a search of all folders none is picked: the list shows each thread's own (Search.qml)
             selected: index === win.folder && !win.searcher.wide
             dropTarget: index === ops.dropFolder
@@ -43,6 +49,7 @@ AppSidebar {
             countColor: c.dim
             active: panes.at === "folders"     // Tab's (Panes.qml)
             onClicked: win.pickFolder(index)
+            onDoubleClicked: if (modelData.own) win.menus.askRename(index)
             // Under the pointer, the unread count gives way to ✓: mark all read. In Spam and Trash the bin beside it
             // empties the folder (it asks first), so the two lie side by side, the bin outermost.
             AppIconButton {
@@ -70,6 +77,18 @@ AppSidebar {
             }
         }
     }
+    // Quiet until the pointer is on the sidebar; the gap before it is the own folders' when there are none yet
+    AppNavRow {
+        id: newFolderRow
+        c: win.look
+        glyph: "folder-plus"
+        label: "New folder"
+        dropTarget: ops.dropFolder === -2       // a thread dropped here goes into the folder it makes
+        Layout.topMargin: win.folders.some(f => f.own) ? 0 : 14
+        opacity: hovered ? 1 : sidebarHover.hovered ? 0.6 : 0.3
+        onClicked: win.menus.newFolder()
+    }
+    HoverHandler { id: sidebarHover }
     Item { Layout.fillHeight: true }
     AppAccountBar {
         c: win.look
@@ -105,13 +124,15 @@ AppSidebar {
         }
     ]
 
-    // The folder under a thread dragged from the list (pos in the window), if takes(i) says it takes it, else -1
+    // The folder under a thread dragged from the list (pos in the window), if takes(i) says it takes it, -2 for New
+    // folder, else -1
     function dropAt(pos, takes) {
         let at = -1
         for (let i = 0; i < win.folders.length; i++) {
             const f = folderRows.itemAt(i)
             if (f && takes(i) && f.contains(f.mapFromItem(null, pos.x, pos.y))) at = i
         }
+        if (at < 0 && takes(-2) && newFolderRow.contains(newFolderRow.mapFromItem(null, pos.x, pos.y))) at = -2
         return at
     }
 }

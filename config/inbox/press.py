@@ -1,14 +1,23 @@
 """A message's button pressed (#3178): `nightdrive inbox press ID N`, which the window runs on a click, so what a button
 does is decided here once and not again in QML. N is the button's place among the message's actions (0 the first), or
-`session` / `task` for its sender's own session and task, which the window offers without a button.
+`session` / `task` for its sender's own session and task, which the window offers without a button, or `make` / `made`
+for Make a task and the task made with it (#3955).
 
     open      the file or folder in its default app (xdg-open)
     url       the address in the browser (xdg-open)
     run       the argv in its folder, in the background, its output in a log; only with --yes, which the window passes
               after the user has seen the whole command and its folder on its card and confirmed it
     session   the session's terminal brought forward, or the session resumed in one (`nightdrive sessions resume`)
-    task      the Dashboard task, at the address in ~/.config/nightdrive/inbox.json's task_url ("…/tasks/{n}");
+    task      the task opened in Nightdrive Tasks when it has that number (`tasks task N`: tracking is there, #3878);
+              else the Dashboard task, at the address in ~/.config/nightdrive/inbox.json's task_url ("…/tasks/{n}");
               without one, "#N" is copied, to paste where tasks are kept
+    try       its run's change tried, as its page's Try (task_buttons.py; --target: one of several, #3971)
+    land      its run's branch landed, as tasks_land; only with --yes, which the window passes after the user has
+              seen its commits on a card. Landed already: nothing happens, and the answer says so
+    make      Tasks' New task with the message's title, its text for the note and its pictures to attach
+              (`tasks new --inbox ID`): the project is picked there, and Tasks gives the message the task's number
+              (`made`), archiving it too when asked
+    made      the task made from it opened, as task does
 
 Each starts its program apart from this one (a session of its own), so the window doesn't wait for it, nor does
 closing the window end it.
@@ -20,6 +29,7 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
+import task_buttons
 from store import InboxError
 
 REPO = Path(__file__).resolve().parent.parent.parent
@@ -54,6 +64,18 @@ def spawn(argv, cwd=None, log=None):
     return True
 
 
+def in_tasks(n):
+    """Nightdrive Tasks has a task #n: the `tasks` command is installed and finds it"""
+    cmd = task_buttons.command()
+    if not cmd:
+        return False
+    try:
+        return subprocess.run([cmd, "show", "--json", str(n)], stdin=subprocess.DEVNULL, capture_output=True,
+                              timeout=10).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def target(msg, which):
     """The action button N stands for, or the sender's own session or task as one."""
     sender = msg.get("from") or {}
@@ -61,6 +83,12 @@ def target(msg, which):
         if sender.get("kind") != "claude" or not sender.get("session"):
             raise InboxError("this message isn't from a Claude session")
         return {"kind": "session", "label": "Session", "session": sender["session"]}
+    if which == "make":
+        return {"kind": "make", "label": "Make a task"}
+    if which == "made":
+        if not msg.get("made"):
+            raise InboxError("no task has been made from this message")
+        return {"kind": "task", "label": f"#{msg['made']}", "task": msg["made"]}
     if which == "task":
         if not msg.get("task"):
             raise InboxError("this message names no task")
@@ -71,7 +99,7 @@ def target(msg, which):
     return actions[int(which)]
 
 
-def press(msg, which, yes=False):
+def press(msg, which, yes=False, pick=""):
     """Does what the button says; returns what happened, for --json."""
     action = target(msg, which)
     kind = action["kind"]
@@ -94,10 +122,21 @@ def press(msg, which, yes=False):
         if not spawn(action["argv"], cwd=action["dir"], log=log):
             raise InboxError(f"{action['argv'][0]}: no such command")
         return {**out, "ran": action["argv"], "dir": action["dir"], "log": str(log)}
+    if kind == "try":
+        return task_buttons.try_it(out, action["task"], pick)
+    if kind == "land":
+        return task_buttons.land(out, action["task"], yes)
+    if kind == "make":
+        cmd = task_buttons.command()
+        if not cmd or not spawn([cmd, "new", "--inbox", msg["id"]]):
+            raise InboxError("Nightdrive Tasks isn't installed")
+        return {**out, "opened": "Tasks' New task"}
     if kind == "session":
         if not spawn([str(HISTORY), "resume", action["session"]]):
             raise InboxError("the sessions' command is missing")
         return {**out, "session": action["session"]}
+    if in_tasks(action["task"]) and spawn([task_buttons.command(), "task", str(action["task"])]):
+        return {**out, "opened": f"tasks task {action['task']}"}
     url = str(settings().get("task_url") or "")
     if "{n}" in url:
         spawn(["xdg-open", url.replace("{n}", str(action["task"]))])

@@ -18,7 +18,7 @@ PanelWindow {
     property var windows: []             // [{ id, cls, title, icon }] from xdph's XDPH_WINDOW_SHARING_LIST
 
     // Tiles: one per display, then Window (when there are windows to share)
-    readonly property var tiles: Quickshell.screens.map(s => ({ kind: "screen", name: Quickshell.screens.length > 1 ? s.name : "Screen", glyph: "monitor", output: s.name }))
+    readonly property var tiles: MainScreen.shown.map(s => ({ kind: "screen", name: MainScreen.shown.length > 1 ? s.name : "Screen", glyph: "monitor", output: s.name }))
         .concat(windows.length > 0 ? [{ kind: "window", name: "Window", glyph: "app-window" }] : [])
     readonly property int count: windowsShown ? windows.length : tiles.length
 
@@ -118,7 +118,7 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: win.windowsShown ? "Share a window" : "Share your screen"
                 color: Theme.primary
-                font { family: Theme.font; pixelSize: 13; weight: Font.Medium; letterSpacing: 1.2; capitalization: Font.AllUppercase }
+                font { family: Theme.font; pixelSize: Theme.size.body; weight: Theme.weight.medium; letterSpacing: 1.2; capitalization: Font.AllUppercase }
             }
 
             Row {
@@ -151,7 +151,7 @@ PanelWindow {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: tile.modelData.name
                                 color: tile.current ? Theme.accent : Theme.text
-                                font { family: Theme.font; pixelSize: 15 }
+                                font { family: Theme.font; pixelSize: Theme.size.lead }
                             }
                         }
                         MouseArea {
@@ -203,7 +203,7 @@ PanelWindow {
                         textFormat: Text.PlainText
                         text: wrow.modelData.title
                         color: wrow.current ? Theme.accent : Theme.text
-                        font { family: Theme.font; pixelSize: 14 }
+                        font { family: Theme.font; pixelSize: Theme.size.text }
                     }
                     MouseArea {
                         id: warea
@@ -220,7 +220,7 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: win.windowsShown ? "↑ ↓  ·  Enter: share  ·  Esc: back" : "← →  ·  Enter: share  ·  Esc: cancel"
                 color: Theme.dim
-                font { family: Theme.font; pixelSize: 11 }
+                font { family: Theme.font; pixelSize: Theme.size.caption }
             }
         }
     }

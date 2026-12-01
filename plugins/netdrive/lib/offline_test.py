@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from mounttest import LIMIT, NEEDS, NEEDS_FUSE, READ_LIMIT, Mounted, timed  # noqa: E402
+from mounttest import DIR_CACHE_S, LIMIT, NEEDS, NEEDS_FUSE, READ_LIMIT, Mounted, timed  # noqa: E402
 
 WORKS_OFFLINE = ["df", "read cached", "save", "list", "stat"]
 
@@ -22,7 +22,7 @@ class Offline(Mounted):
         self.online()
         self.relay.dark()
         self.check(self.calls(cap=READ_LIMIT * 2), WORKS_OFFLINE)
-        time.sleep(4)                         # past DIR_CACHE: a listing now has to ask the server
+        time.sleep(max(0, self.listed + DIR_CACHE_S + 1 - time.monotonic()))   # past it: a listing asks the server
         self.check({"list again": timed(f"ls '{self.mnt}'", LIMIT * 3)}, [])
 
     def test_refused(self):

@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""main-screen: prints the output the screensaver's face goes on (#4062), e.g. HDMI-A-1; the other screens stay black.
+
+It is the Main display of the Displays window (hypr/scripts/arrange, the same choice as the bar's MainScreen.qml), if it
+is on; else the first external display that is on (a laptop's lid closed on its Main display), else the first screen
+that is on and not a virtual one (an iPad over VNC). Nothing printed if there's none or arrange fails: the caller
+(SaverShell.qml, greeter/lock.qml) then shows the face on its first screen.
+"""
+
+import json
+import os
+import subprocess
+import sys
+
+ARRANGE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "hypr", "scripts", "arrange")
+
+
+def pick(screens):
+    """The output name for the face out of arrange --json's screens, or "" for none."""
+    on = [s for s in screens if s.get("on") and s.get("kind") != "virtual"]
+    chosen = next((s for s in on if s.get("main")), None) or next((s for s in on if s.get("kind") == "external"), None) \
+        or (on[0] if on else None)
+    return chosen["id"] if chosen else ""
+
+
+def main():
+    try:
+        out = subprocess.run([ARRANGE, "--json"], capture_output=True, text=True, timeout=5).stdout
+        name = pick(json.loads(out).get("screens", []))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        name = ""
+    if name:
+        print(name)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -71,7 +71,7 @@ Toast {
                         text: modelData.message
                         color: Theme.text
                         elide: Text.ElideRight
-                        font { family: Theme.font; pixelSize: 14 }
+                        font { family: Theme.font; pixelSize: Theme.size.text }
                     }
                     Text {   // why it comes now: missed, on arriving at work, on waking (remind_events.py)
                         width: parent.width
@@ -79,7 +79,7 @@ Toast {
                         text: modelData.note
                         color: Theme.dim
                         elide: Text.ElideRight
-                        font { family: Theme.font; pixelSize: 11 }
+                        font { family: Theme.font; pixelSize: Theme.size.caption }
                     }
                 }
                 Rectangle {
@@ -95,7 +95,7 @@ Toast {
                         anchors.centerIn: parent
                         text: "Dismiss"
                         color: Theme.accent
-                        font { family: Theme.font; pixelSize: 12 }
+                        font { family: Theme.font; pixelSize: Theme.size.small }
                     }
                     MouseArea {
                         id: area

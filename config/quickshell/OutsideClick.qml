@@ -13,7 +13,7 @@ Variants {
     property int topMargin: 0          // Theme.barHeight leaves the bars clickable (another screen's menu opens in one click)
     signal clicked()
 
-    model: active ? Quickshell.screens.filter(s => s.name !== exceptScreen) : []
+    model: active ? MainScreen.shown.filter(s => s.name !== exceptScreen) : []
 
     delegate: PanelWindow {
         required property var modelData

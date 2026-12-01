@@ -51,8 +51,7 @@ HERE = Path(__file__).resolve().parent
 OWN = "undo_change"   # tools/changes.json: its row replaces the change's instead of being a change of its own
 NOTICE_FOR = changes.HOLD  # seconds the row (and its button) stays in the notification history; the log keeps it longer
 NOTICE_MAX = 120      # characters of the notice: a long argument (a path, a text) is cut
-ICON = "lucide:bot"   # as claude-notify's: the user's own agent icon when there is one
-OWN_ICONS = [Path.home() / ".config/nightdrive" / f"agent-icon.{ext}" for ext in ("svg", "png")]
+ICON = "lucide:bot"   # as claude-notify's, always: no vendor logo, whatever is installed (#3888)
 
 
 def before(tool, arguments):
@@ -99,8 +98,9 @@ def offer(tool, arguments, answer, state=None):
     if tool.name == OWN and tool.dir == HERE:
         entry_id = (answer.get("structuredContent") or {}).get("id")
         undone = changes.get(entry_id) if isinstance(entry_id, int) else None
-        if undone is not None:
-            show(undone.get("batch", entry_id), "redo")   # its batch's row, which now says what is left
+        # Its batch's row, which now says what is left; a change that showed none (notify: false) gets none now
+        if undone is not None and "batch" in undone:
+            show(undone["batch"], "redo")
         return
     try:
         argv, stdin = run.prepare(tool, arguments)
@@ -393,10 +393,6 @@ def redone_undo(tool, entry, out):
         return None
 
 
-def icon():
-    return str(next((f for f in OWN_ICONS if f.is_file()), ICON))
-
-
 # The notify-send of each row that waits for its button, by entry: retire() ends one (notices.py's helper)
 WAITING = {}
 
@@ -404,7 +400,7 @@ WAITING = {}
 def notify(entry_id, summary, body="", button=None):
     """One row for the entry (a new one replaces the last, by its stack tag); the button's action when it's
     pressed, else None once the row has gone (dismissed, replaced, expired, retired)."""
-    cmd = ["notify-send", "-a", "Claude", "-i", icon(),
+    cmd = ["notify-send", "-a", "Claude", "-i", ICON,
            "-h", f"string:x-dunst-stack-tag:claude-change-{entry_id}", "-h", f"int:x-nightdrive-expires:{NOTICE_FOR}",
            # A stack of their own, apart from the sessions' notifications (quickshell/Notifs.qml)
            "-h", "string:x-nightdrive-group:changes"]

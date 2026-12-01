@@ -10,7 +10,8 @@ import "Dates.js" as Dates
 // events the sync keeps in ~/.local/share/calendar (`calendar events` reads them by khal). An event opens in EventPanel;
 // a new one is added, and one opened is changed, in EventEditor (`calendar add`, `calendar edit`), or deleted after
 // EventDelete asks (`calendar delete`). / searches them (SearchView). ⌘, opens Settings (SettingsPanel: the reminders,
-// which lib/remind.py notifies; a reminder's Open comes back here as showEvent).
+// which lib/remind.py notifies; a reminder's Open comes back here as showEvent; the Google accounts, added in
+// GoogleAddPanel and signed in by GoogleSignIn).
 ShellRoot {
     id: shell
     FloatingWindow {
@@ -22,7 +23,7 @@ ShellRoot {
         // Closing the window (⌘W) quits Calendar, as Contacts
         onClosed: Qt.quit()
 
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         readonly property QtObject look: c
         // The picked day and the one under the pointer are whole cells here, not rows: the kit's sel and hover would
         // fill a large part of the month, so the views take them fainter (Jari 2.11.)
@@ -148,6 +149,14 @@ ShellRoot {
         function moveDay(n) { day = Dates.iso(Dates.addDays(Dates.parse(day), n)) }
         function pickSource(i) { if (i >= 0 && i < sources.length) source = i }
         function openEvent(e) { eventPanel.show(e) }
+        // d on a list's event (the agenda, a search): asks first, as the panel's Delete. A recurring one's this time, as
+        // the panel picks first; every time is its panel's (→). A read-only calendar's opens its panel, which says why not
+        function deleteEvent(e) {
+            if (!e) return
+            const cal = calendars.find(x => x.id === e.calendar)
+            if (!cal || cal.read_only) eventPanel.show(e)
+            else deleter.ask(e, e.recurring ? "this" : "")
+        }
         // The new event panel on day, at hour:minute when a time was clicked. Only a calendar that isn't read-only takes
         // one: with none, say why rather than open a panel that can't save
         function newEvent(d, hour, minute) {
@@ -240,7 +249,11 @@ ShellRoot {
                 c: win.look
                 title: "Calendar"
                 headerHeight: 2 * 18 + win.headerHeight
-                contentTop: 18 + win.headerHeight + 30
+                // The logo as Tasks' (#3977): 19 px, its top 2 px over the page's line (c.top), the rows under it as there
+                titleSize: 19
+                titleY: c.top - (c.compact ? 0 : 2) - 2
+                FontMetrics { id: name17; font.family: win.look.mono; font.pixelSize: 17; font.weight: Font.Bold }
+                contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
                 bottomMargin: 24
                 Repeater {
                     model: win.sources
@@ -256,7 +269,7 @@ ShellRoot {
                         onClicked: win.pickSource(index)
                         Rectangle {
                             visible: nav.modelData.id !== ""
-                            x: 17; anchors.verticalCenter: parent.verticalCenter
+                            anchors.centerIn: nav.glyphItem
                             width: 9; height: 9; radius: 5
                             color: nav.modelData.color || "transparent"
                         }
@@ -271,7 +284,7 @@ ShellRoot {
                             anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter
                             c: win.look
                             glyph: "palette"; hoverColor: c.sel
-                            tip: "Colour"; keys: "c"; tipAlign: "right"
+                            tip: "Colour"; keys: "⇧C"; tipAlign: "right"
                             onClicked: win.pickColor(nav.modelData)
                         }
                     }
@@ -286,15 +299,19 @@ ShellRoot {
                 Header {
                     Layout.fillWidth: true
                     // As far from both edges, Today as New; over the list of days (a narrow window), with the list's edges
-                    Layout.leftMargin: keys.narrow ? 12 : 16; Layout.rightMargin: keys.narrow ? 12 : 16; Layout.topMargin: 16
-                    // As high as the buttons (AppButton's 28): the name stays level with the sidebar's title
-                    Layout.preferredHeight: Math.max(win.headerHeight, 28)
+                    // Tasks' room (#3977): the page's sides, and the buttons' middle where Tasks' are, level with the
+                    // sidebar's logo
+                    Layout.leftMargin: keys.narrow ? 12 : c.pad; Layout.rightMargin: keys.narrow ? 12 : c.pad
+                    Layout.topMargin: c.top - (c.compact ? 0 : 2) - 2      // the sidebar's logo's titleY
+                    // As high as the buttons (AppButton's large 36)
+                    Layout.preferredHeight: 36
                     // Over the divider and the view that come after it, which would otherwise draw over its buttons' tips
                     z: 1
                     app: win
                     c: win.look
                 }
-                Rectangle { Layout.fillWidth: true; Layout.topMargin: 17; Layout.preferredHeight: 1; color: c.divider }
+                // No line under the header (#3977, as Tasks'): the calendar's own lines start below it
+                Item { Layout.fillWidth: true; Layout.preferredHeight: 18 }
 
                 SearchView {
                     id: searchView
@@ -316,6 +333,7 @@ ShellRoot {
                         win.look.moved(e)
                         if (win.cheats && k !== Qt.Key_Question && sheet.modifierKeys.indexOf(k) < 0) win.cheats = false
                         const ctrl = e.modifiers & Qt.ControlModifier
+                        const shift = e.modifiers & Qt.ShiftModifier
                         // The agenda's list takes the arrows and ⏎; PgUp PgDn [ ] page its days as the other views'
                         if (win.view === "agenda" && !ctrl && agenda.key(e)) { e.accepted = true; return }
                         if (ctrl && k === Qt.Key_Down) win.pickSource(win.source + 1)
@@ -327,13 +345,14 @@ ShellRoot {
                         else if (k === Qt.Key_PageUp || k === Qt.Key_BracketLeft) win.page(-1)
                         else if (k === Qt.Key_PageDown || k === Qt.Key_BracketRight) win.page(1)
                         else if (k === Qt.Key_T) win.pickDay(Dates.iso(new Date()))
-                        else if (k === Qt.Key_M) win.view = "month"
-                        else if (k === Qt.Key_W && !ctrl) win.view = "week"
-                        else if (k === Qt.Key_D && !ctrl) win.view = "day"
-                        else if (k === Qt.Key_A && !ctrl) win.view = "agenda"
+                        // The views on ⇧: d deletes and the other letters stay free, as in Nightdrive's other apps (#4097)
+                        else if (shift && k === Qt.Key_M) win.view = "month"
+                        else if (shift && k === Qt.Key_W && !ctrl) win.view = "week"
+                        else if (shift && k === Qt.Key_D && !ctrl) win.view = "day"
+                        else if (shift && k === Qt.Key_A && !ctrl) win.view = "agenda"
                         else if (k === Qt.Key_Slash || e.text === "/") win.openSearch("")
                         else if (k === Qt.Key_N && !ctrl) win.newEvent(win.day)
-                        else if (k === Qt.Key_C && !ctrl) win.pickColor(null)
+                        else if (shift && k === Qt.Key_C && !ctrl) win.pickColor(null)
                         else if (k === Qt.Key_Return || k === Qt.Key_Enter) win.openFirst()
                         else if (k === Qt.Key_Question) win.cheats = !win.cheats
                         else if (k >= Qt.Key_1 && k <= Qt.Key_9 && !ctrl) win.pickSource(k - Qt.Key_1)
@@ -394,7 +413,7 @@ ShellRoot {
                         width: Math.min(parent.width - 80, 460)
                         horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
                         text: "No calendars yet. Calendar reads the iCloud account you set up in Contacts, and a Google calendar by its private address (calendar subscribe). Calendar's README has the steps."
-                        color: c.dim; font.family: c.font; font.pixelSize: 12
+                        color: c.dim; font.family: c.font; font.pixelSize: Theme.size.small
                     }
                 }
             }
@@ -433,7 +452,55 @@ ShellRoot {
             behind: content
             c: win.look
             app: win
+            signIn: googleSignIn
             onClosed: win.refocus()
+            onAddGoogle: names => googleAdd.open(names)
+            onRemoveGoogle: a => { googleRemove.account = a; googleRemove.visible = true }
+        }
+        // A Google account's sign-in, Settings' and the Add panel's: the toast says how it ended
+        GoogleSignIn {
+            id: googleSignIn
+            app: win
+            onFinished: (n, ok, signedIn, error) => {
+                if (ok) { win.reload(); win.say("Signed in to " + n + ", and synced") }
+                else if (!googleAdd.visible) win.say(error === "Cancelled" ? "Sign-in cancelled" : error, false, error !== "Cancelled")
+            }
+        }
+        GoogleAddPanel {
+            id: googleAdd
+            behind: content
+            c: win.look
+            app: win
+            signIn: googleSignIn
+            visible: false
+            onDone: (added, n) => {
+                visible = false
+                settingsPanel.load()
+                if (settingsPanel.visible) settingsPanel.forceActiveFocus()
+            }
+        }
+        AppConfirm {
+            id: googleRemove
+            property var account: ({})
+            behind: content
+            c: win.look
+            visible: false
+            question: "Remove " + (account.address || "") + "?"
+            detail: "Its calendars leave this computer, and its sign-in the keyring. They stay on Google, and calendar google or Add Google account brings them back."
+            action: "Remove"
+            onAnswered: ok => {
+                visible = false
+                if (ok) { googleRemover.command = [win.command, "google", account.name, "--remove"]; googleRemover.running = true }
+                if (settingsPanel.visible) settingsPanel.forceActiveFocus()
+            }
+        }
+        Process {
+            id: googleRemover
+            stderr: StdioCollector { id: removeErrors }
+            onExited: code => {
+                win.reload()
+                win.say(code === 0 ? "Removed " + googleRemove.account.address : removeErrors.text.trim().split("\n").pop(), false, code !== 0)
+            }
         }
         EventEditor {
             id: editor
@@ -456,10 +523,10 @@ ShellRoot {
             c: win.look
             groups: [
                 { title: "Calendar", keys: [["← →  h l", "Previous, next day"], ["↑ ↓  k j", "A week back, on"], ["PgUp PgDn  [ ]", "Previous, next month, week, day, agenda's days"],
-                                           ["t", "Today"], ["m  w  d  a", "Month, week, day, agenda"], ["⏎", "Open the day's first event"], ["n", "New event"], ["/", "Search"]] },
-                { title: "Agenda, search", keys: [["↑ ↓  j k", "Previous, next event"], ["⏎", "Open it"], ["/", "To the search's words"], ["Esc", "Leave the search"]] },
-                { title: "Window", keys: [["Ctrl ↑ ↓", "Previous, next calendar"], ["1 – 9", "A calendar of the sidebar"], ["c", "The calendar's colour"], ["⌘R", "Sync now"], ["⌘B", "Hide or show the sidebar"], ["⌘,", "Settings: reminders"]] },
-                { title: "An event", keys: [["j", "Join its meeting (Teams, Meet, Zoom…)"], ["e", "Edit it"], ["Del  ⌫", "Delete it (asks first)"], ["← →", "A recurring one: this time, every time"], ["Esc  ⏎", "Close it"]] },
+                                           ["t", "Today"], ["⇧M  ⇧W  ⇧D  ⇧A", "Month, week, day, agenda"], ["⏎", "Open the day's first event"], ["n", "New event"], ["/", "Search"]] },
+                { title: "Agenda, search", keys: [["↑ ↓  j k", "Previous, next event"], ["⏎", "Open it"], ["d  Del", "Delete it (asks first; a recurring one: this time)"], ["/", "To the search's words"], ["Esc", "Leave the search"]] },
+                { title: "Window", keys: [["Ctrl ↑ ↓", "Previous, next calendar"], ["1 – 9", "A calendar of the sidebar"], ["⇧C", "The calendar's colour"], ["⌘R", "Sync now"], ["⌘B", "Hide or show the sidebar"], ["⌘,", "Settings: reminders, Google accounts"]] },
+                { title: "An event", keys: [["j", "Join its meeting (Teams, Meet, Zoom…)"], ["e", "Edit it"], ["d  Del  ⌫", "Delete it (asks first)"], ["← →", "A recurring one: this time, every time"], ["Esc  ⏎", "Close it"]] },
                 { title: "New or edited event", keys: [["⏎  Ctrl ⏎", "Save it"], ["Tab", "The next field"], ["← →", "Another calendar"], ["Space", "All day, on or off"], ["↓", "A day's month to pick from"], ["Esc", "Leave it"]] }
             ]
         }

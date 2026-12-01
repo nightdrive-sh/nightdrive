@@ -106,7 +106,7 @@ Item {
             // <img> that loads from the net). The line under it holds the sender's name.
             textFormat: Text.PlainText
             color: Theme.accent
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.size.body }     // a step over the menus' small print: it read small (Jari, #3977)
         }
         Text {
             width: parent.width
@@ -116,7 +116,7 @@ Item {
                     .filter(x => x).join(" · ")
             textFormat: Text.PlainText
             color: r.menu.flash === r.modelData.id ? Theme.accent : Theme.dim
-            font { family: Theme.font; pixelSize: 11 }
+            font { family: Theme.font; pixelSize: Theme.size.small }
         }
     }
     // A click anywhere on the row does what the round mark says; a file or a text drags out from here

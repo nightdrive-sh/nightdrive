@@ -1,0 +1,364 @@
+#!/usr/bin/env python3
+"""A task's turns, inside the transient unit runs.py starts (or under setsid): `turn.py SID`. Runs Claude Code for
+the spec's prompt (on its stdin, stream-json), appends its stream-json events to SID.jsonl between Nightdrive's own
+start and end lines, then takes what was written meanwhile (SID.queue) as the next turn, until nothing waits. A turn
+ends at Claude's result, not when the process does: a command it left in the background keeps the process, which
+turn.py then holds (SID.hold) and gives the next message to at once (#4009). A stop (systemctl stop, or SIGTERM)
+ends Claude, and with it what it runs in the background, and says so in the events.
+
+Kept to the standard library and away from Tasks' store: a unit starts with the user manager's environment, so the
+caller's (its tasks folder, a test's) comes in the spec, for Claude and the tools it runs.
+"""
+
+import fcntl
+import json
+import os
+import queue
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+import plan_mode
+
+RUNS = Path(os.environ.get("NIGHTDRIVE_RUNS") or "")
+PERMIT = Path(__file__).resolve().parent / "permit.py"
+ERR_CHARS = 300          # of Claude's stderr in a failed turn's message
+# An Ask turn (ask.py, #3918): Claude Code's default mode, in which what isn't allowed here is asked on the task's
+# page. It reads freely; a file it would write is refused, and a change to the tasks (done, split, a note) is a
+# command the user allows or denies. Claude Code lets its own read-only commands (ls, grep, git status …) through
+ASK_READS = ("Read", "Grep", "Glob", "LS", "Bash(git log:*)", "Bash(git show:*)", "Bash(git diff:*)",
+             "Bash(git grep:*)", "Bash(git branch:*)", "Bash(rg:*)", "Bash(grep:*)", "Bash(tasks show:*)",
+             "Bash(tasks list:*)", "Bash(tasks search:*)", "Bash(tasks thread:*)", "mcp__nightdrive__tasks_get",
+             "mcp__nightdrive__tasks_list", "mcp__nightdrive__docs_search", "mcp__nightdrive__docs_read",
+             # The answer to a session that asked (ask.py's line before the question says how)
+             "mcp__nightdrive__tasks_message", "mcp__nightdrive__tasks_pm_message")
+ASK_WRITES = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+# Left out of a turn that doesn't ask for them (#3962): the skills and slash commands (their list is in the context
+# on every turn) and the tools only they or an explicit request use. Measured with claude -p, 38.7k → 24.4k tokens a
+# call. A prompt that names a slash command (/code-review) or a workflow turns them on for the rest of the session
+# (SID.extras), so a run told once to use a skill keeps it in the turns after. A project manager's only for that turn:
+# it lives long, and a slash command or a path like /usr in one message would cost it on every turn after
+EXTRAS = ("Workflow", "ScheduleWakeup", "ReportFindings")
+WANTS_EXTRAS = re.compile(r"(?:^|[\s(`'\"])/[a-z][a-z0-9:_-]*(?![\w/~-]|\.\w)|\b(?:ultracode|workflow)\b", re.I)
+ASK_MS = 3600 * 1000     # how long Claude Code waits for permit.py's answer (MCP_TOOL_TIMEOUT): permit.WAIT
+POLL = 0.3               # s: how often a held process's queue is looked at
+# s: after its last background command ends, how long Claude may take to start its own turn about it before the
+# process is let go (it starts one at once: the notification is its prompt)
+SAID_GRACE = 30
+
+
+def now_ms():
+    return int(time.time() * 1000)
+
+
+def append(path, obj):
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(obj, ensure_ascii=False) + "\n")
+
+
+def take_queue(path):
+    """What waits, as one prompt (several messages, a blank line between), and the file emptied; "" when none"""
+    taking = path.with_suffix(".taking")
+    try:
+        os.replace(path, taking)       # atomic: a message written now goes into a new queue file
+    except OSError:
+        return ""
+    try:
+        with open(taking, encoding="utf-8") as f:
+            # An edit of a queued message (runs.replace_queued) may be writing the file: it ends before this reads
+            fcntl.flock(f, fcntl.LOCK_EX)
+            texts = [json.loads(l) for l in f.read().splitlines() if l.strip()]
+    finally:
+        taking.unlink(missing_ok=True)
+    return "\n\n".join(t for t in texts if isinstance(t, str) and t.strip())
+
+
+def wants_extras(prompt):
+    return bool(WANTS_EXTRAS.search(prompt or ""))
+
+
+def argv(spec, resume, extras=False):
+    """Claude Code's command line; the turns' prompts come on its stdin (Claude.send)"""
+    a = [spec["claude"], "-p", "--output-format", "stream-json", "--verbose", "--input-format", "stream-json"]
+    a += ["--resume", spec["sid"]] if resume else ["--session-id", spec["sid"], "-n", spec["name"]]
+    # Given on every turn: a resumed conversation takes Claude Code's defaults otherwise (#3868)
+    for flag in ("model", "effort"):
+        if spec.get(flag):
+            a += [f"--{flag}", spec[flag]]
+    # A project manager's rules (pm.py), on every turn: a resumed conversation doesn't keep a system prompt
+    if spec.get("system"):
+        a += ["--append-system-prompt", spec["system"]]
+    # Auto as the user's terminal sessions, or plan for Create plan (Claude looks and asks before it changes
+    # anything). What auto would still ask goes to permit.py: Allow and Deny on the task's page
+    denied = [] if extras else list(EXTRAS)
+    if spec["mode"] == "ask":
+        a += ["--permission-mode", "default", "--allowedTools", *ASK_READS]
+        denied += ASK_WRITES
+    else:
+        a += ["--permission-mode", permission_mode(spec)]
+    if denied:
+        a += ["--disallowedTools", *denied]
+    if not extras:
+        a += ["--disable-slash-commands"]
+    permit = {"mcpServers": {"tasks": {"command": sys.executable, "args": [str(PERMIT), spec["sid"]],
+                                          "env": {"NIGHTDRIVE_RUNS": str(RUNS)}}}}
+    # The project's MCP servers, when it picked them (mcp_servers.py, #3966): only those, and Tasks' own
+    if spec.get("mcp") is not None:
+        permit["mcpServers"] = {**spec["mcp"], **permit["mcpServers"]}
+        a += ["--strict-mcp-config"]
+    a += ["--mcp-config", json.dumps(permit), "--permission-prompts", "host",
+          "--permission-prompt-tool", "mcp__tasks__ask"]
+    return a
+
+
+def child_env(spec):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}   # not a child of another session
+    for k, v in (spec.get("env") or {}).items():
+        if v is None:
+            env.pop(k, None)    # taken away (connectors.env: the claude.ai connectors as Claude Code's default)
+        else:
+            env[k] = v
+    # Who it is when it writes to another session (handoff.caller): its task, or the project it manages (pm.py)
+    if spec.get("number"):
+        env["NIGHTDRIVE_TASK"] = str(spec["number"])
+    if spec.get("project"):
+        env["NIGHTDRIVE_PM"] = spec["project"]
+    env["MCP_TOOL_TIMEOUT"] = str(ASK_MS)      # a question waits for the user, not Claude Code's usual minute
+    return env
+
+
+class Claude:
+    """One claude -p process, given its turns as stream-json messages on stdin (#4009). A process, not one per turn,
+    because a turn may leave a command running in the background (run_in_background: a local server): the process
+    waits for it after its turn's result, and only it can take the next message while it does"""
+
+    def __init__(self, argv, cwd, env):
+        self.err = tempfile.TemporaryFile("w+", encoding="utf-8")
+        self.p = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=self.err, text=True, encoding="utf-8")
+        self.lines = queue.Queue()        # Claude's stdout, line by line, None at its end
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        for line in self.p.stdout:
+            self.lines.put(line)
+        self.lines.put(None)
+
+    def _write(self, obj):
+        try:
+            self.p.stdin.write(json.dumps(obj, ensure_ascii=False) + "\n")
+            self.p.stdin.flush()
+        except (OSError, ValueError):     # it has ended: its end is read from stdout
+            pass
+
+    def send(self, prompt):
+        self._write({"type": "user", "message": {"role": "user", "content": prompt}})
+
+    def control(self, request):
+        """A change to the running process (its permission mode, its model); its answer is only logged"""
+        self._write({"type": "control_request", "request_id": f"nightdrive-{now_ms()}", "request": request})
+
+    def close(self):
+        """No more turns: Claude ends once its own are over"""
+        try:
+            self.p.stdin.close()
+        except OSError:
+            pass
+
+    def error(self):
+        self.err.seek(0)
+        err = self.err.read().strip()
+        return err.splitlines()[-1][:ERR_CHARS] if err else f"Claude stopped ({self.p.wait()})"
+
+
+def permission_mode(spec):
+    return "default" if spec["mode"] == "ask" else "plan" if spec["mode"] == "plan" else plan_mode.do_mode(spec)
+
+
+def result_end(e):
+    """A turn's end (status, message) from Claude's result event"""
+    if not e.get("is_error"):
+        return "done", ""
+    said = e.get("result") or "; ".join(map(str, e.get("errors") or [])) or e.get("subtype") or "error"
+    return "error", str(said).strip().splitlines()[-1][:ERR_CHARS] if str(said).strip() else "error"
+
+
+def main(sid):
+    spec_path, ev, pid_path, queue_path, extras_path, hold_path = (
+        RUNS / f"{sid}{s}" for s in (".json", ".jsonl", ".pid", ".queue", ".extras", ".hold"))
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    claude = None
+    stopped = False
+
+    def on_term(signum, frame):
+        nonlocal stopped
+        stopped = True
+        if claude and claude.p.poll() is None:
+            claude.p.terminate()
+    signal.signal(signal.SIGTERM, on_term)
+    signal.signal(signal.SIGINT, on_term)
+
+    def begin(prompt, by=""):
+        """A turn starts: the pid file says it runs (its mtime, since when), the hold file goes"""
+        pid_path.write_text(f"{os.getpid()}\n")
+        hold_path.unlink(missing_ok=True)
+        line = {"type": "nightdrive_turn", "prompt": prompt, "mode": spec["mode"], "at": now_ms()}
+        append(ev, dict(line, by=by) if by else line)
+
+    def end(status, message):
+        append(ev, {"type": "nightdrive_end", "status": status, "message": message, "at": now_ms()})
+
+    def hold(tasks):
+        """Between turns, Claude kept for its background commands: not running, so what is written comes as a new
+        turn (runs.launch hands it over in the queue), and the page can say what still runs"""
+        store_write(hold_path, json.dumps({"pid": os.getpid(), "tasks": tasks}, ensure_ascii=False) + "\n")
+        pid_path.unlink(missing_ok=True)
+
+    # Resumed when Claude Code has the conversation already (a turn ran, here or in a terminal)
+    resume = any(any(Path(d).glob(f"projects/*/{sid}.jsonl")) for d in config_dirs(spec))
+    prompt = spec["prompt"]
+    try:
+        while prompt and not stopped:
+            spec["mode"] = current_mode(spec_path, spec["mode"])     # do once a plan is approved (plan_mode.py)
+            begin(prompt)
+            extras = wants_extras(prompt)
+            if extras and not spec.get("project") and not extras_path.exists():
+                extras_path.write_text("1\n")
+            try:
+                claude = Claude(argv(spec, resume, extras or extras_path.exists()), spec["dir"], child_env(spec))
+            except OSError as e:
+                # Its folder gone, Claude Code not there: the turn ends as failed, so the page shows its prompt red
+                # with Retry (pending.py) instead of losing it without a word (#4013's message, #4015)
+                end("error", f"Claude couldn't start in {spec['dir']}: {e.strerror or e}"[:ERR_CHARS])
+                break
+            if stopped:                                              # a stop as it started
+                claude.p.terminate()
+            claude.send(prompt)
+            resume = True
+            prompt = feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, lambda: stopped)
+            if stopped:
+                break
+            if not prompt:
+                # A message written as the last turn ended (after feed's last look, while the pid file still said
+                # a turn runs) went to the queue: taken now, or it would wait there with nothing to take it
+                pid_path.unlink(missing_ok=True)
+                prompt = take_queue(queue_path)
+    finally:
+        pid_path.unlink(missing_ok=True)
+        hold_path.unlink(missing_ok=True)
+
+
+def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, stopped):
+    """Claude's events into SID.jsonl until the process ends; returns what waits for a new process ("" for none).
+    A turn ends at its result. A message then waiting goes to the same process when it still has commands in the
+    background, else to a new one (its mode, extras and model as the next turn wants them). With background
+    commands and nothing waiting the process is held: a message written meanwhile is its next turn at once, and a
+    command that ends makes Claude start a turn of its own, to say so"""
+    busy = True
+    background = []        # Claude's background tasks (background_tasks_changed): [{task_id, description, …}]
+    idle_since = 0         # when the last background task ended, nothing running: Claude's own turn should follow
+    closing = False
+    while True:
+        try:
+            line = claude.lines.get(timeout=POLL)
+        except queue.Empty:
+            line = ""
+        if line is None:                                         # Claude has ended
+            if busy:
+                end(*(("cancelled", "Stopped") if stopped() else ("error", claude.error())))
+            # What waits (written during the turn, or as it ended) is the new process's first turn
+            return "" if stopped() else take_queue(queue_path)
+        if line:
+            try:
+                e = json.loads(line)
+            except ValueError:
+                e = {}
+            e = e if isinstance(e, dict) else {}
+            if not busy and (e.get("type") != "system" or e.get("subtype") == "init"):
+                busy = True                                      # Claude's own turn: a background command ended
+                begin("", by="background")
+            with open(ev, "a", encoding="utf-8") as out:
+                out.write(line if line.endswith("\n") else line + "\n")
+            if e.get("type") == "system" and e.get("subtype") == "background_tasks_changed":
+                background = [t for t in e.get("tasks") or [] if isinstance(t, dict)]
+                idle_since = 0 if background else time.monotonic()
+                if not busy and background:
+                    hold(background)
+            if e.get("type") != "result" or not busy or stopped():
+                continue
+            busy = False
+            end(*result_end(e))
+            if closing:
+                continue
+            if not background:
+                # What waits stays in the queue until the new process's turn begins with it (taken as Claude
+                # ends, below): taken now, it was in neither the queue nor a turn while this one closed, and the
+                # thread showed it gone and then back (#4132)
+                closing = True
+                claude.close()
+                continue
+            nxt = take_queue(queue_path)
+            if nxt:
+                busy = True
+                handed(claude, spec, spec_path)
+                begin(nxt)
+                claude.send(nxt)
+            else:
+                hold(background)
+            continue
+        # Nothing from Claude for a while: between turns, a message may have come
+        if busy or closing or stopped():
+            continue
+        nxt = take_queue(queue_path)
+        if nxt:
+            busy = True
+            handed(claude, spec, spec_path)
+            begin(nxt)
+            claude.send(nxt)
+        elif not background and idle_since and time.monotonic() - idle_since > SAID_GRACE:
+            closing = True                                       # its commands ended without a turn of its own
+            claude.close()
+
+
+def handed(claude, spec, spec_path):
+    """A message for the held process: the mode and model the caller wrote in the spec, as Claude takes them while it
+    runs (the rest of its flags stay as it was started)"""
+    try:
+        now = json.loads(spec_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    was = permission_mode(spec)
+    spec["mode"] = now.get("mode") or spec["mode"]
+    if permission_mode(spec) != was:
+        claude.control({"subtype": "set_permission_mode", "mode": permission_mode(spec)})
+    if now.get("model") and now.get("model") != spec.get("model"):
+        spec["model"] = now["model"]
+        claude.control({"subtype": "set_model", "model": now["model"]})
+
+
+def store_write(path, text):
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def current_mode(spec_path, was):
+    try:
+        return json.loads(spec_path.read_text(encoding="utf-8")).get("mode") or was
+    except (OSError, ValueError):
+        return was
+
+
+def config_dirs(spec):
+    """Claude Code's folder for this session's account (work.config_dirs has them all)"""
+    conf = (spec.get("env") or {}).get("CLAUDE_CONFIG_DIR")
+    return [conf] if conf else [str(Path.home() / ".claude")]
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

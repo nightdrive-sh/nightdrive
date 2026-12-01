@@ -20,6 +20,7 @@ import { pendingHTML, pendingClick } from "./pendingview.js";
 import { onPending, reconcile } from "./pending.js";
 import { writeBar } from "./writebar.js";
 import { onViewport } from "./keyboard.js";
+import { fetchTask, taskButtonHTML, taskDoneClick } from "./taskdone.js";
 
 const REFRESH_MS = 2000;
 const AT_END_PX = 40;      // this close to the bottom still counts as following along
@@ -44,6 +45,7 @@ export function openDetail(id) {
   el.addEventListener("click", e => {
     if (e.target.closest(".close")) return close();
     if (questionClick(e)) return;
+    if (taskDoneClick(e, () => frame(store.state))) return;
     if (pendingClick(e, view.id, send)) return;
     const run = e.target.closest("button[data-steps]");
     if (run) return toggle(run.dataset.steps);
@@ -55,6 +57,9 @@ export function openDetail(id) {
   edgeSwipe(el, close);
   frame(store.state);
   load();
+  // a Tasks run's task: Done in its head, once the computer says whether it is done already (#3975)
+  const s = store.state?.sessions?.find(x => x.id === id);
+  if (s?.run && s.task) fetchTask(s.task, () => frame(store.state));
 }
 
 // × , Esc, End and the swipe go back in the history; popstate then shuts the view, as it does for the browser's Back
@@ -73,10 +78,24 @@ function shut() {
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !document.querySelector(".scrim")) close(); });
 
-// Claude's texts are Markdown; your prompts are shown as they are, the steps by steps.js
+// Claude's texts are Markdown; your prompts are shown as they are, the steps by steps.js. Another session's message
+// (transcript.said_line's "from", #3938) came in your turn but isn't yours: a card with who sent it, written by a
+// Claude so Markdown too. Its #N is a chip as in Tasks, which isn't here to open it.
 function line(e) {
+  if (e.role === "user" && e.from) return fromHTML(e);
   if (e.role === "user") return `<div class="msg you">${esc(e.text)}</div>`;
   return `<div class="msg claude md">${markdown(e.text)}</div>`;
+}
+
+function fromHTML(e) {
+  const f = e.from;
+  const who = f.kind === "task" ? "Message from session"
+    : f.kind === "pm" ? `Message from ${f.project || "the project"}'s project manager`
+    : f.name ? `Message from session “${f.name}”` : "Message from another session";
+  const chip = f.kind === "task" && f.task ? `<span class="chip">#${f.task}</span>` : "";
+  const title = f.title ? `<span class="title">${esc(f.title)}</span>` : "";
+  return `<div class="msg from"><div class="from-head">${icon("bot", 15)}<b>${esc(who)}</b>${chip}${title}</div>`
+    + `<div class="md">${markdown(e.text)}</div></div>`;
 }
 
 async function load() {
@@ -129,9 +148,10 @@ function label(s) {
 }
 
 // End first, apart from the rest: it ends the session (its request is close, protocol.md)
-const CLOSE = `<button class="pill quiet danger" data-act="close">${icon("x", 16)}End</button>`;
+const END = `<button class="pill quiet danger" data-act="close">${icon("x", 16)}End</button>`;
 
 function buttons(s) {
+  const CLOSE = s.run ? "" : END;     // a Tasks run has no window to close (#3919)
   if (s.state === "permission") {
     const p = s.permission;
     // Review: the request whole before its Allow (permission.js); none: too long to show here
@@ -164,7 +184,7 @@ function frame(state) {
   // Under the name, after its project: what it is doing (Working · 5 min), where the eye already is
   const what = `<em style="color:${colour}">${esc(text)}</em>`;
   const head = `<div class="who"><b>${esc(s ? s.name || s.project : "The session has ended")}</b><span>${s?.name ? `${esc(s.project)} · ${what}` : what}</span></div>
-    <span class="spacer"></span><button class="close" aria-label="Close">${icon("x", 20)}</button>`;
+    <span class="spacer"></span>${s?.run ? taskButtonHTML(s.task, "dtask") : ""}<button class="close" aria-label="Close">${icon("x", 20)}</button>`;
   const foot = s ? buttons(s) : "";
   // the field for writing while the session takes words: not while a question or a permission waits on its answer
   view.bar.shown(!!s && !s.question && s.state !== "permission");

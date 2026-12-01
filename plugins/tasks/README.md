@@ -1,48 +1,223 @@
 # Tasks
 
-Your tasks, kept on your computer: Today, Upcoming and your lists in a window of their own, and a notification when one
-comes due, with Done and Later. You add, edit and tick them off in the window; Claude adds and changes them too (Settings ›
-Claude › Access › Tasks).
+Your tasks, kept on your computer, and the work Claude does on them. The sidebar has *Needs you*, what needs you now: Claude
+asking (a done task's session too), a reply or a finish you haven't read (opening the task reads it; the next turn brings
+it back), a task a session says waits for you, and why, one whose branch waits to land (Try and Land on its row), or one
+Claude says is done: *Ready*, until you check it and
+press its row's or page's **Done** (`⌃D`, Ctrl: ⌘D is the Drawer). Only you mark a task done: Claude's `tasks_done` (or `tasks done` in its
+session) leaves it Ready, read or not; its next turn clears that. A task moved later (Later, `z`, or a due ahead) stays out of
+it until then, unless it asks or waits. Then *Running* (every project's tasks whose session runs now, done ones too, with
+its last step and how long it has worked; one that asks you is in Needs you too), Today, Upcoming, your projects (lists) and Done. A task has a number (`#42`): you and
+Claude refer to it by that, in commits too. A notification comes when one is due, with Done and Later. Claude adds and
+changes tasks with its tools too (Settings › Claude › Access › Tasks). Needs you lists its tasks in the order they came
+to it, the oldest first and a new question last.
+
+A task with tasks inside it waits for them. Claude's done on it while some are open is a plan: *Plan ready* in Needs you,
+with **Accept plan** (`⌃D`, `tasks accept ID`) where Done would be. Accepted, it stays open as an effort, out of Needs you,
+its state how many inside are done (`0/8`); the last one's Done puts it in Review (*All 8 done*). Your own Done on it (its row's or page's,
+`⌃D`, a notification's; a plan's once accepted) asks first, as it marks the open ones inside done too (`tasks done --with-inner ID`; one Undo puts
+them all back). A task inside the one a run works on, which that run finishes itself, is done at once: you check the
+run's own task, not each piece. One with a run of its own goes to Review as any other. A new task inside one in Review
+takes it out again.
+
+**A new task from anywhere**: Hyper Space in any window, Add task in the launcher, or Add task in the menu of the top
+bar's checklist opens New task, a small floating window, only for that: ⏎ adds the task and closes it, ⇧⏎ adds it and
+starts Do task, ⌃⇧⏎ (the Ctrl key) adds it and opens it in Tasks, Esc closes it. **Project** and **Due** under the field
+(Tab, then ← →, or a click) pick where it goes (the last one used comes first next time) and when (Today unless changed,
+Tomorrow, No due). The desktop stays in sight and usable behind it: drag the window aside by its card, and Hyper Space
+brings it back forward; pressed in it, it closes it.
 
 ## Using it
 
+A task's page has its note (Markdown, its checkboxes tick with a click; a long one shows its first lines until Show more or Space), the tasks inside it, and Claude's conversation
+on it. **Do task** starts the work; **Ask** (`a`) has the rest. Its first row, **Create plan** (`⇧P`), has Claude look and ask first (plan mode) and write the plan into the note; once you allow the plan, the session goes on as Do task does, without asking about each change. The others ask Claude a ready question about it: *Still relevant?*, *Next step?*, *Already done?*, *Split it*,
+*What blocks it?*, *Related tasks*. **Edit…** at the menu's foot adds, edits, removes and orders its rows, each with a title, a prompt, an icon and a mode: a question, a plan (as Create plan) or work (as Do task), whose prompt follows Tasks' own, the task's number, title and note; Reset brings the defaults back (`~/.config/nightdrive/tasks/ask.json`, `tasks start --question KEY ID` starts a plan or work row, Claude's `tasks_ask` asks the questions). A question only reads (the code, the git log, the other tasks), in the task's
+session or, without one, a new one in the project's folder (no worktree); the answer comes in the thread, and a change
+it proposes (done, split, a note) waits there with Allow and Deny. Do task later begins the work in its worktree,
+told the answer. Claude works inside the window, turn by turn, without a terminal, in the folder you give the project (asked the
+first time, in Files' Open window when Files is installed, else typed; `tasks folder LIST PATH`), and goes on when the window closes. Closing only hides the window: Tasks stays running (~300 MB, its polling resting), so a
+sessions bar chip opens its page at once; `tasks quit` ends it. A change to its files (a task landed in dev) reloads the window where it was: the same view, task and unsent text, still hidden if it was. With more than one Claude account, the
+project's ⋯ menu › **Claude account** picks the one its new sessions run on (`tasks folder LIST --account NAME`; synced
+by the Hub, by name), and Do task and Create plan can pick another for a task (`tasks start --account NAME ID`); a
+session stays on the account it began on. Runs and the project manager start without the account's claude.ai
+connectors (Gmail, Drive, Slack…), whose tools and instructions cost tokens on nearly every turn; Nightdrive's own
+tools and the project's `.mcp.json` stay. A project that needs them: `tasks folder LIST --connectors on`, for its
+sessions' next turns. The project's ⋯ menu › **MCP servers** picks which servers its runs, Ask and project manager get
+at all (`tasks mcp LIST --on|--off NAME…`, `--reset`; the PM's `tasks_project_mcp_set`): the account's, the folder's
+and its `.mcp.json`'s (one Claude Code hasn't approved starts off), and the connectors. Once a project picks, its
+sessions run with only those (`--strict-mcp-config`) and Tasks' own; without `nightdrive` they have no `tasks_*`
+tools and use the `tasks` command instead. This computer's choice, not synced. They start without skills and slash commands too (nor Workflow, ScheduleWakeup, ReportFindings),
+until a message names one (`/code-review`) or a workflow: a task's run keeps them from then on, a project manager for
+that turn. What its auto mode would still ask waits on
+the page with Allow and Deny (a question with choices, with its options), and the task shows in Needs you until you
+answer. While a turn runs, *Working* turns as the conversation's last line, a project manager's too (a terminal's
+session: under its card). The field under the conversation writes to the session: written while a turn runs, it waits for the next, or
+comes with Claude's next question; while a question waits, it answers it (several questions: Claude reads it as your
+answer to them all). A reply whose last line is exactly `✅ Valmis: #N` (how a finished turn ends) shows that line as a
+card: *Ready to review · #N* (the task's status after Claude's done; Done stays yours; *Plan ready · #N* for a plan), in another thread (the PM's) with the task's title, which a click opens. A right click on a link in the conversation or the note: Open Link or Copy URL (an email link: New Message or Copy Email Address). What
+you send shows at once, faint until the session has taken it (*Queued* while it waits for the next turn); one that
+didn't go stays red with Retry. ↑ in the empty field brings your last queued message back into it (↑ again, the one
+before): ⏎ puts the changed words in its place in the queue, emptied it goes, Esc leaves it as it was. Writing to a done task opens it again and gives the session your message as its next
+turn; what waited when a turn was stopped goes with your next message, or with Continue. A command Claude leaves running in the background (a local server) doesn't hold the
+turn: the session takes your next line at once, its state says *1 command in the background*, and Stop (the project
+manager's ■, `tasks stop`) ends it. The sessions bar lists the runs (an idle one whose task is due after today stays out until that day or until you write to it); a click opens the task, and while Tasks is in front its open task's run (or project's manager) shows as the active one. Its **+** lists today's tasks: a click starts one as Do task does.
+Pictures a question or a reply names by its path (a screenshot in `/tmp`, say) show as thumbnails under it; a click
+shows one big over the screen (← → through the others, Esc closes).
+**Attachments** stay with a task: drop files from Files on its page, or Claude adds them with `tasks_attach` (its before
+and after screenshots, a report), copied beside the task's file (`<list>/<task>.files/`), so a cleaned `/tmp` doesn't
+take them. Pictures show as thumbnails under the note, other files by name (a click opens them); the × under the pointer
+moves one to the trash. They follow the task to another list and to the trash, and the Hub syncs them; at most 50 MB a
+file (`tasks attach ID FILE…`, `tasks attachments ID`, `tasks detach ID NAME…`).
+**A picture in a message**: ⌘V with a screenshot or a copied picture on the clipboard (or a picture file dropped on the
+field) in a task's Claude pane, the project manager's or New task puts it under the field, × takes it back; more than
+one goes too. Claude gets its path and reads it, and your line in the thread shows it as a thumbnail. A task's picture
+becomes its attachment; a project manager's is kept in `~/.local/state/nightdrive/tasks/pasted/` (`tasks paste`,
+`tasks unpaste`).
+
+In a project whose folder is a git repo, each task's run gets a worktree of its own, so runs don't share one tree and
+nothing reaches your checkout half done: `~/.local/share/nightdrive/worktrees/<repo>-N` on branch `task/N`, made from
+the branch your checkout has out (`dev` in Nightdrive). Claude commits there without asking; landing it is yours, and
+the run doesn't ask: it ends, and the task waits in Needs you (its state named for the button, *Vie deviin?*) with
+**Try** and **Land** on its row and page for as long as it takes. Land (named for the branch, "Vie deviin" /
+"Vie main-haaraan"; the ⋯ menu's **Land button's word…** gives the project one of its own, `tasks folder LIST
+--land-word TEXT`) lands it and leaves the task Ready for your Done (`tasks land --ready ID`); on a conflict its session
+is told to resolve it and land. Claude lands only when you ask it to (`tasks_land`, no card for a run's own task;
+another task's branch asks on Nightdrive's card). The branch is rebased onto yours and your checkout fast-forwarded to it,
+never pushed. The rebase gives the commits new hashes: a task's note that names one (a release line added before it
+landed) gets its new hash. Landing shows no notification; `tasks unland ID`, or Claude's undo of the change, reverts it there (a commit per landing, on the card). On
+a conflict Claude resolves it, or asks. A project's ⋯ menu › **Land without asking** switched on lets its runs land by themselves
+once their tests pass, saying so in the thread (`tasks folder LIST --land auto|ask`). Once the task is done and its
+branch landed, the worktree goes (`tasks worktrees` lists them, `--tidy` removes those). Switching off **A worktree for each task**
+in the same menu has runs work in the folder itself (`tasks folder LIST --worktree off`); sessions begun before keep their folder.
+**Try** on the task's page tries the change before it lands, on your real data: an app it changes opens a second window
+from the worktree beside yours (the open one comes forward the next time), other changes a terminal in the
+worktree, whose `nightdrive` and plugin commands are the branch's, and a change to the shell itself (top bar, launcher,
+Hyprland) the worktree's own [sandbox](../../docs/sandbox.md), watched and clicked in TigerVNC (`sudo dnf install
+tigervnc`; Remmina can't open it), signed in and with no question about its key; its desktop fills the viewer's window
+at your screen's scale, with the menu or launcher level the change is in open, and it goes down with the worktree
+(`tasks try ID [app:NAME|terminal|sandbox]`, `--list`; `sandbox:menu:NAME`, `sandbox:level:NAME`, `sandbox:launcher`,
+`sandbox:desktop` pick what opens).
+
+Claude's sessions hand work on the same way: `tasks_run` starts one on a task (a first message, plan mode, effort,
+model, another folder such as a worktree, a Claude account; Opus at medium unless given, kept for the turns after; `terminal` opens it in
+a terminal instead), shown beside the session that started it in the sessions bar, and `tasks_message` writes to a
+task's session, a line before it saying who wrote. Access asks the first time per project. In a thread (and Companion's)
+such a message is a card of its own, *Message from session* and its task's #N, which a click opens, not your bubble.
+
+Each project can have a **Project Manager**: a Claude session beside the project's tasks (on the right; in a narrow
+window, its button by the project's name or `⇧M`). **Start** in its empty pane (`s`) starts it with a short review of where
+the project stands (what runs, what waits for you, what is due, where the last session left off) and what it would do
+next; it starts nothing until you answer. Or write to it there: the first line starts it, in the project's folder. It
+plans the work with you, one question at a time, splits it into tasks, starts their sessions and follows
+them; a task's session reports back to it once done (`tasks_pm_message`), and with Inbox installed leaves you a message
+there too (what was done, screenshots, commits, buttons). It is this computer's, as the folder is. Its
+rules come with it; the project's own (a `CLAUDE.md` in the folder) are read too. It starts on the project's Claude account, or one
+picked by its heading before the first line (`tasks pm --account NAME say|start`), and stays on it. To move it to
+another account (when one's limit is reached), **⋯ › New session** ends its session and empties the pane: pick the account
+there, and your next line starts a new one, told where the project stands (what runs, what waits for you, what is due)
+and where the last one's transcript is. **⋯ › End session** closes it: its tile leaves the sessions bar and the pane
+shows Start again (a running turn is stopped, once you say so; `tasks pm [--stop] end LIST`). **⋯ › Earlier sessions**
+takes an ended one up again (`tasks pm new|earlier|back`).
+Its conversation is compacted as it nears 200k tokens (Claude Code's auto-compact): it goes on with a summary of what was
+said, which costs far less on every turn than the whole conversation; the decisions it needs again belong in the tasks' notes.
+
 | Keys | |
 | --- | --- |
-| `?` | Tasks' keys |
-| `n` | New task (also New, or `tasks new [LIST]`): ⏎ or Ctrl+⏎ adds it, Tab the next field, ← → another list |
-| ⏎ or `e` | Edit the picked task (a double click too): Ctrl+⏎ saves |
-| Space | Done (a click on its circle too); in Done, open again. The circle shows it at once and the task leaves after 2 s: press again by then to call it off |
-| `c` | Copy the picked task's note, to paste it elsewhere (also Copy text under it) |
-| Delete | To the trash |
-| ⌘Z | Undo the last change (also Undo in the message at the top) |
-| ↑ ↓ or `j` `k` | Move in the list; the picked task shows its whole note |
-| ⌥↑ ⌥↓ | Move the picked task up or down in its list (or drag it there) |
-| `1`–`9` or Ctrl+↑ Ctrl+↓ | A row of the sidebar |
-| `Tab` | Keys between the sidebar and the tasks |
-| ⇧N | New list (also + by the sidebar's title) |
-| F2 | Rename the list on show (also Rename) |
-| Delete in the sidebar | Delete the list (also Delete): its tasks go to the trash with it, and Undo brings it all back |
-| `/` or ⌘F | Search every list, by the words in a task's title or note (also `tasks search [WORDS]`): ⏎ or ↓ to the tasks found, Esc ends it |
-| ⌘B | Hide or show the sidebar |
-| ⌘R | Read the tasks again |
+| Hyper T | Opens Tasks, or brings its window forward |
+| Hyper Space | New task, from any window; again brings it forward, or closes it |
+| `?` | Tasks' keys (they are Files') |
+| `j` `k` or ↑ ↓ | Move in the list; ⏎ opens a task, Esc goes back; ← or `h` in the list goes to the sidebar |
+| `1` … `9` | A view of the sidebar by its place (Needs you, Running, Today …), from a task's page too |
+| ⏎ on a task's page, `⇧⏎` in the list | Do task (Continue once it has a session); `⇧⏎` leaves the list on show |
+| `⇧P` | Create plan |
+| `⇧O`, a double click on a task | The task in a window of its own, beside the list (also `tasks window N`): its page with the same keys; a task inside it opens there too, Esc goes back and then closes it |
+| `n` `⌘N` | New task, in the project on show, or on a task's page in its project (also `tasks new [LIST]`; `tasks new --inbox ID` makes it from an Inbox message, as its Make a task does): ⏎ adds it, `⇧⏎` adds it and starts Do task, `⌃⇧⏎` (Ctrl) adds it and opens its page. It is due today unless you change it (`Tab`) or pick No due |
+| `⇧N` on a task's page | A task inside it |
+| `a` | Ask: Create plan, or a question to Claude about the task: Still relevant?, Next step? … (also `tasks ask --question KEY ID…`) |
+| `⌃D` | Done, or open again |
+| `v`, `⇧↓` `⇧↑` (`⇧J` `⇧K`), Ctrl-click, `⇧`-click, `⌘A` | Mark several tasks in the list: `a` then asks about them all (e.g. Still relevant? for ten old ones), `⌃D` marks them done, `d` trashes them and `w` gives them all one due (each keeps its own time unless you type one), one Undo for all; Esc lets them go |
+| `e` | Write the note (Markdown; ⌘S saves) |
+| Space in Today or Upcoming | The tasks inside the picked one, shown under it or hidden (as a click on its `› 0/8`) |
+| Space on a task's page | A long note whole, or back to its first lines (also Show more, Show less, or a click on its faded end) |
+| `w` | Due: Today, Tomorrow, End of week, This weekend, Next week, Next month, or Pick a day… (a month: arrows, ⏎; Tab: the time). A click on the due on a task's page opens the same; its priority has its own menu |
+| `⇧W` | Due and priority in one panel: typed as `fri 930`, `+3d` or a date the way Settings › Region writes it, or picked from a month |
+| `!` | High priority |
+| `b` | The task's type: Bug, Feature or Idea (or none), shown as a chip on its row; the type on a task's page opens the same. With tasks marked, all of them |
+| `f` | Show only bugs, features or ideas, in every view and the search, until you pick Every type (the button by New task) |
+| `z` | Later: an hour on, or a day for a task without a time |
+| `m` on a task's page | Write to the task's session; in a project's list, to its Project Manager (to its question's buttons first, while it asks) |
+| ↑ in the empty message field | Edit your last message still queued for the next turn (↑ again: the one before); ⏎ saves it in its place, Esc cancels |
+| → on a task's page | To Claude's question: ← → pick a button, ⏎ presses it, ↓ goes to the message field, Esc back; with no question, to the message field. A click on a task takes the keys back from a field, what is written there stays |
+| `⇧M` | Show or hide the Project Manager |
+| `s` | Start the project's Project Manager, while it has no session (as **Start** in its pane) |
+| `c` | Copy the number (a click on it does too); `⇧C` copies the note |
+| `⌘C` | Copy the text selected with the mouse in the conversation, the note or Claude's question; with none, the number |
+| `r` or F2 | Rename (a project, in the sidebar) |
+| `d` | To the trash (a project, in the sidebar: with its tasks), with Undo |
+| `⇧T` | The task's session in a terminal |
+| `t` on a task's page | Try its change from its worktree |
+| `/` or ⌘F | Search every project and Done: words in a title or note, or `#42` (also `tasks search WORDS`) |
+| `⇧N` in the list | New project (also the + by Projects) |
+| ⌥↑ ⌥↓ | Move a task in its project or in Today (or drag it): tasks with a due go by date, and among those due the same day (or at the same time) and those without a due the order is yours; a move never changes a due |
+| Drag on a task's page | The tasks inside it have an order of their own, whatever their dues: drag one up or down (⌘Z takes it back). One made or moved inside goes last |
+| Drag to a project | A task dropped on another project in the sidebar moves there (⌘Z takes it back) |
+| Drag out | A task dragged out of the window, into a terminal with Claude Code, goes as a line: `Task #42: "…" (Nightdrive; read it with tasks_get)` |
+| ⌘Z | Undo the last changes, one by one |
+| ⌘K | Go to a project: type a few letters of its name, ⏎ |
+| ⌥← ⌥→, the mouse's back and forward buttons | Back and forward through the views and tasks you opened, as in a browser (not while a message or the note has unsent text) |
+| `1`–`9`, ⌃↑ ⌃↓ | A row of the sidebar; ⌘B hides or shows it |
 
-- A new task's due is a day and a time, either may stay empty: `today`, `fri`, `+3d` or a date the way Settings › Region writes it (`5.11.2026`, `11/5/2026`), and `9:30`, `930`, `14` or `3pm` (`3:30 PM`). A click into the day, its calendar glyph or ↓ opens a month to pick from: ← → a day, ↑ ↓ a week, PgUp PgDn a month, ⏎ picks, Esc closes it. The panel says how it reads them as you type. A new task goes in the list you're looking at, else the one you used last. In an edit, another list moves the task there, and only what you changed is written: what another app set (a low priority, its own fields) stays.
-- A list shows its tasks in your own order: a new one comes last, and ⌥↑ ⌥↓ or a drag puts one elsewhere. Today has what is due today and what is late (in red); Upcoming every task with a date, under the next 7 days one by one, then Later; Done the last 100 done. The window, the notifications and `tasks list` write when a task is due the way Settings › Region does (`Fri 6.11. 9:30`; `Fri 11/6 9:30 AM` in the US).
-- A task due on a day without a time is notified at 9:00 that day. Later moves it on an hour, or a day without a time, and it comes again then. Done ticks it off.
-- Ask Claude: "remind me to call the dentist tomorrow at 10", "what's due this week?", "move the bread to Saturday", "make a list for the trip". Every change Claude makes shows a notification with Undo. A code, PIN or password in a task reaches Claude hidden (`[code hidden]`), unless Access › Tasks › *Codes, card numbers and passwords* is on.
+- A project's ⋯ menu (or a right click on it in the sidebar) › **Icon and colour…** gives it an icon and a colour of the theme's, so projects tell apart: in the sidebar, by its name, beside its tasks in Today and Upcoming, and on a task's page (also `tasks list-look LIST --icon NAME --color NAME`; `""` goes back to the plain folder).
+- **Pin** in a project's ⋯ menu keeps it in the sidebar: with more than 5 projects and one pinned, the pinned come first in your order (drag them, or ⌥↑ ⌥↓ in the sidebar) and the rest fold under the **More** heading (a click or Space in the sidebar opens it; it stays as you left it). A new project is pinned last, so it shows. ⌘K finds every project. Also `tasks list-pin LIST` (`--off`, `--to up|down|top|bottom`).
+- **Archive** in a project's ⋯ menu takes it out of the sidebar and its tasks out of Today and Upcoming (Needs you, Running and search still show them). ⌘K finds it under Archived, and its ⋯ menu has Unarchive. Also `tasks list-archive LIST` (`--off`).
+- A task's **type** (bug, feature or idea) is a small fixed set, not free tags: Claude gives one to each task it makes, so bugs, new work and ideas for later tell apart. It is kept in the task's standard `CATEGORIES`, which the Hub and CalDAV sync as they are; another app's categories there stay.
+- Today has what is due today and what is late; Upcoming every task with a date, the next 7 days one by one, then Later; a project the same, with its tasks without a due last, under No due. Dues are written the way Settings › Region does (`Fri 6.11. 9:30`; `Fri 11/6 9:30 AM` in the US). In Today and Upcoming a task inside another that is there too goes under it: a click on that task's count (`› 0/8`, or Space) shows them indented, another hides them, and it stays so as you switch views; the heading's and the sidebar's count is the rows of their own. One whose task isn't there keeps its own row and says which it is in (`In #42 …`).
+- A narrow window hides the sidebar and puts the note and Claude's conversation on a switch.
+- A task due on a day without a time is notified at 9:00 that day; one made after 9:00 for that same day isn't, as its time had passed when it was made. The notification is Nightdrive's default rule for `task.due`: `nightdrive rules mute default:task.due` turns it off, and a rule of your own can replace it (docs/signals.md).
+- A task Claude adds (its tools, or the `tasks` command in a Claude session) shows a notification with Open, **Do task**, which starts Claude on it (or opens its page when it can't start yet, such as a list without a folder), and Undo. Yours show none. `nightdrive rules mute default:task.added` turns it off.
+- Ask Claude: "remind me to call the dentist tomorrow at 10", "what's due this week?", "move the bread to Saturday", "make a list for the trip". Its changes show no notification of their own (Tasks has ⌘Z), except a task or list moved to the trash or removed, which shows one with Undo; Claude can undo any of them. A code, PIN or password in a task reaches Claude hidden (`[code hidden]`), unless Access › Tasks › *Codes, card numbers and passwords* is on.
 
 ## In a terminal
 
 `tasks help` lists the commands: `tasks add "Buy milk" --due today --list Shopping`, `tasks list --view upcoming`, `tasks list --query milk`, `tasks
-edit ID --due fri --list Home` (`--no-due` takes the date away), `tasks done ID` (`tasks undone ID` opens it again), `tasks move ID --to up` (`down`, `top`, `bottom`, or `--before ID`, `--after ID`), `tasks snooze ID --until "tomorrow 9:00"`, `tasks trash ID`, `tasks list-new
-Shopping`, `tasks list-rename Shopping Groceries`, `tasks list-remove Groceries` (`--with-tasks` for one that has tasks). A due is `[DAY] [TIME]`: the day `today`, `tomorrow`,
+edit ID --due fri --list Home` (`--no-due` takes the date away), `tasks done ID` (from a Claude session it only marks it ready, `[r]`, `ready` in `--json`, or with open tasks inside plan ready, `[p]`, `plan_ready`, until `tasks accept ID` makes it an effort, `accepted`; `tasks undone ID` opens it again or takes ready back; one with open tasks inside asks first, `--with-inner` answers yes), `tasks move ID --to up` (`down`, `top`, `bottom`, or `--before ID`, `--after ID`; before or after a task inside the same task, or with `--inside`, among the tasks inside it), `tasks snooze ID --until "tomorrow 9:00"`, `tasks trash ID`, `tasks list-new
+Shopping`, `tasks list-rename Shopping Groceries`, `tasks list-look Groceries --icon shopping-cart --color lime` (`--palette` lists the choices), `tasks list-pin Groceries` (`--off`; `--to up`, `--before LIST`: its place among the pinned), `tasks list-archive Groceries` (`--off`), `tasks list-remove Groceries` (`--with-tasks` for one that has tasks). A due is `[DAY] [TIME]`: the day `today`, `tomorrow`,
 `mon` … `sun` (the next one), `2026-11-05`, `+3d` or a date the way Settings › Region writes it (`5.11.`, `11/5/2027`), the time `9:30`, `930`, `14` or `3pm` (alone: the next such time);
 or `+30m`, `+2h`. `tasks when "fri 930"` shows how one reads. `--json` gives what Claude reads.
 
+Every command takes a task's number in place of its ID (`tasks show 42`). `tasks add --parent 42 TITLE` puts a task
+inside another (`tasks edit ID --parent ""` takes it out); `tasks edit ID --note-file FILE` (`-` for stdin) writes a
+long note, `--note-append TEXT` adds to its end. `--kind bug|feature|idea` (add or edit; `none` takes it away) gives its type, and
+`tasks list --kind bug` lists only that type's (`none`: those without one). `--waiting WHY` (add or edit; `""` clears it, done too) says why a task
+waits for you: Claude's sessions set it, and it shows in Needs you; set by another task's session, its page says
+*Asks in #N* and takes you to that one's thread, where the question is. Your answer in that thread (a message, Allow or Deny, a choice) clears it. A Claude session in a terminal that adds a task, sets its waiting, writes its note or marks it done is kept on it (a line added to its note only when it names the task, as a commit's `(#N)`: a release line doesn't): the page's Claude pane names it with its state (working, waits for you, ended) and *Show terminal*, and Do task asks to be pressed again before starting a second session beside it (`outside` in `--json`). `tasks seen ID` marks its reply read, as opening
+it does (out of Needs you until the next turn). `tasks list --since 2026-11-29` gives the tasks done
+since then, `--note-chars N` cuts the notes. `tasks task 42` opens the window at a task. `tasks window 42` opens the task in a window of its own. `tasks do 42` is a notification's Do task. Claude's sessions: `tasks start ID` runs a turn (`--plan`: Create
+plan), `tasks say ID TEXT` writes to it (`--replace OLD`: in place of your queued message OLD), `tasks stop ID` ends a turn, `tasks permit ID allow|deny` answers it (`--answer TEXT`
+once per question with choices, or `deny --say TEXT`: your own words in their place), `tasks terminal ID` opens it in a terminal, `tasks thread ID` shows what was said (the whole session, its questions and answers too; `[queued]`, `[sent]`, `[failed]` what is on its way), `tasks ask --question KEY
+ID…` asks Ask's question (`--questions` lists them, `--text T` one of your own; several tasks at once, the busy ones
+skipped; Claude's `tasks_ask`) and
+`tasks runs` what runs, `tasks land ID` takes a task's branch into its checkout, `tasks unland ID` reverts its landings there (`--head SHA`: one) and `tasks worktrees` lists the worktrees. `tasks run ID` and `tasks message ID TEXT` are Claude's `tasks_run` and `tasks_message` (`tasks
+help`). A project manager: `tasks project LIST` opens the window at it, `tasks pm show|start|say|stop|permit|new|earlier|back LIST` as
+above, `tasks pm message LIST TEXT` is Claude's `tasks_pm_message`. Another app's own conversation (Story's, one per story) runs the same way: `tasks chat
+show|say|stop|permit|new KEY`, the app giving its key, folder (`--dir`), name and rules (`--system`).
+
+To try something apart from your own tasks, give it a tasks folder of its own:
+`NIGHTDRIVE_TASKS_DIR=~/.local/share/nightdrive/tasks-test XDG_STATE_HOME=~/.local/state/tasks-test
+NIGHTDRIVE_TASKS_NO_SIGNALS=1 qs -p ~/dotfiles/plugins/tasks/app` (and the same before `tasks`). The Hub syncs only
+`~/.local/share/nightdrive/tasks` and its trash, and the last variable keeps its changes off the signal bus and your rules.
+
+## Signals
+
+Tasks sends `task.added`, `task.done` (yours), `task.ready` (Claude says it is done), `task.snoozed` and `task.trashed` (with `by`: `user` or `claude`) and
+`task.due` when a task's time comes, each with the task's `id`, `title`, `list` and `due`, for rules ([Signals](../../docs/signals.md)):
+"when a task in the Home list comes due, turn on the hall light". `nightdrive signals watch 'task.*'` shows them.
+
 ## Where they are
 
-- Each task is a VTODO file (iCalendar, the standard), a folder per list, in `~/.local/share/nightdrive/tasks`: the layout vdirsyncer keeps a CalDAV calendar in, so syncing them with iCloud or another server can come later without a conversion. [Hub](../../docs/hub.md) syncs them between your computers now, a task edited on two of them merged field by field. What another app wrote in a file (alarms, repeats, its own fields) is kept when Tasks changes it. A list's order is each task's `X-APPLE-SORT-ORDER`, which Nextcloud Tasks, tasks.org and Apple's CalDAV Reminders read too; a task moved on two computers before they synced keeps the newer move.
+- Each task is a VTODO file (iCalendar, the standard), a folder per list (its name, colour, icon, place among the pinned and archive mark in its `displayname`, `color`, `icon`, `pinned` and `archived` files), in `~/.local/share/nightdrive/tasks`: the layout vdirsyncer keeps a CalDAV calendar in, so syncing them with iCloud or another server can come later without a conversion. [Hub](../../docs/hub.md) syncs them between your computers now, a task edited on two of them merged field by field. What another app wrote in a file (alarms, repeats, its own fields) is kept when Tasks changes it. A list's order is each task's `X-APPLE-SORT-ORDER`, which Nextcloud Tasks, tasks.org and Apple's CalDAV Reminders read too; a task moved on two computers before they synced keeps the newer move.
 - A task moved to the trash stays in `~/.local/state/nightdrive/tasks/trash` for 30 days.
 - `tasks disable` stops the notifications and takes Tasks out of the apps; your tasks stay.
 
 Needs: nothing to set up (Python and notify-send, which Nightdrive has)
+Keys: Hyper T, Hyper Space (a new task)

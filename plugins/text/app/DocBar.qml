@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import Quickshell
 import qs.kit
 
@@ -39,7 +40,7 @@ Item {
             elide: Text.ElideRight
             textFormat: Text.PlainText
             text: root.doc ? root.doc.name + (root.doc.dirty ? " •" : "") : "No file open"
-            font.family: root.c.font; font.pixelSize: 15; font.weight: Font.Medium
+            font.family: root.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
             color: root.doc ? root.c.title : root.c.dim
         }
         Text {
@@ -48,7 +49,7 @@ Item {
             textFormat: Text.PlainText
             visible: !!root.doc
             text: !root.doc ? "" : root.tilde(root.doc.dir) + (root.doc.status ? "  ·  " + root.doc.status : "")
-            font.family: root.c.font; font.pixelSize: 12
+            font.family: root.c.font; font.pixelSize: Theme.size.small
             color: root.doc && (root.doc.conflicted || root.doc.gone) ? root.c.danger : root.c.faint
         }
     }
@@ -56,15 +57,15 @@ Item {
         id: buttons
         anchors.right: parent.right; anchors.rightMargin: 16
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 4
+        spacing: 8
         Repeater {
             model: root.actions
-            AppBarButton {
+            // The kit's large pill buttons, as Tasks' (Jari, #3977); a narrow window has the glyphs alone
+            AppButton {
                 required property var modelData
-                c: root.c
-                glyph: modelData.glyph; label: modelData.label; strong: !!modelData.strong
+                c: root.c; large: true
+                glyph: modelData.glyph; label: root.width < 520 ? "" : modelData.label; strong: !!modelData.strong
                 tip: modelData.tip; keys: modelData.keys || ""; tipAlign: "right"
-                compact: root.width < 520
                 onClicked: {
                     const id = modelData.id
                     if (id === "open") root.open()

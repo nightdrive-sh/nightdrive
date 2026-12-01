@@ -28,7 +28,12 @@ LIMIT = mountcmd.ALIVE_INTERVAL * (mountcmd.ALIVE_COUNT + 1) + mountcmd.CONNECT_
 # tries, up to 2 s and longer while a failing upload shares it (neither has a flag; lib/ssh-breaker already takes the
 # network's own wait out of all but the first try). Measured 23-42 s.
 READ_LIMIT = LIMIT + 10 * 3
-DIR_CACHE = "3s"   # the test's listing cache, so an expired listing can be tried without waiting the real minute
+# The test's listing cache, so an expired listing can be tried without waiting the real minute. Longer than LIMIT: a
+# call on the folder waits for another one in it to finish (the kernel locks the folder while mkdir asks the server),
+# and the folder's listing must still be fresh by then, as it would be with the real minute. At 3 s a save queued
+# behind mkdir's 5 s found it expired and failed under load (#3974).
+DIR_CACHE_S = LIMIT + 5
+DIR_CACHE = f"{DIR_CACHE_S}s"
 
 
 def fuse_usable():
@@ -200,6 +205,10 @@ class Mounted(unittest.TestCase):
         (self.mnt / "saved.txt").write_text("saved online\n")
         self.assertEqual((self.mnt / "saved.txt").read_text(), "saved online\n")
         self.wait(lambda: (self.served / "saved.txt").exists(), 20, "the saved file wasn't uploaded")
+        # Listed again last: the wait for the upload may have taken a while, and the folder's listing is what lets a
+        # program find its files offline (DIR_CACHE_S from now)
+        self.assertEqual(sorted(os.listdir(self.mnt)), ["folder", "saved.txt", "seen.txt"])
+        self.listed = time.monotonic()
 
     def calls(self, cap):
         """Every call a program makes on the folder, all at once, each timed: {name: (seconds, status)}"""

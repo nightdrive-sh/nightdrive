@@ -15,13 +15,20 @@ Rectangle {
     property string tipSide: "below"       // "below", "above" or "right"
     property string tipAlign: "left"       // below or above: the tip's edge that lines up with the button's ("left", or
                                            // "right" for one at the window's right edge, so a clipping page doesn't cut it)
+    // The pointer's target around the glyph, when larger than the button drawn (Tasks: 44, the touch guidelines' size):
+    // the fill stays the button's size. 0: the button's own size, as before
+    property int hitSize: 0
     readonly property alias hovered: hover.hovered
     signal clicked()
     implicitWidth: 26; implicitHeight: 26; radius: 6
     z: hovered ? 1 : 0
     color: hovered ? hoverColor : "transparent"
-    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: root.clicked() }
+    Item {
+        anchors.centerIn: parent
+        width: Math.max(parent.width, root.hitSize); height: Math.max(parent.height, root.hitSize)
+        HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: root.clicked() }
+    }
     Text {
         anchors.centerIn: parent
         text: Icons.g(root.glyph); font.family: Icons.family; font.pixelSize: root.glyphSize

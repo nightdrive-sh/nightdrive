@@ -93,19 +93,19 @@ Item {
             Text {
                 anchors.verticalCenter: title.verticalCenter; anchors.verticalCenterOffset: 2
                 text: "Experimental"
-                color: root.c.primary; font.family: root.c.font; font.pixelSize: 13
+                color: root.c.primary; font.family: root.c.font; font.pixelSize: Theme.size.text
             }
         }
         Text {
             width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.25
-            color: root.c.text; font.family: root.c.font; font.pixelSize: 13
+            color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text
             text: "In any Claude Code session, Claude can use your desktop for you: find a mail, change the wallpaper, "
                 + "tell you how Nightdrive works. How much may it do?"
         }
         // What leaves the computer, said before the level is chosen (Dashboard #1834): plainly, without alarm
         Text {
             width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.25
-            color: root.c.dim; font.family: root.c.font; font.pixelSize: 12
+            color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
             text: "When Claude reads your mail, contacts, calendars, notes, files or windows with a tool, they go to "
                 + "Claude's service (Anthropic) in the conversation. Limit it here or in Settings › Claude › Access; use it "
                 + "at your own risk."
@@ -139,12 +139,12 @@ Item {
                     spacing: 6
                     Text {
                         text: row.modelData.name
-                        color: root.c.title; font.family: root.c.font; font.pixelSize: 13; font.weight: Font.Medium
+                        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium
                     }
                     Text {
                         visible: text !== ""
                         text: row.modelData.tag || ""
-                        color: root.c.primary; font.family: root.c.font; font.pixelSize: 13
+                        color: root.c.primary; font.family: root.c.font; font.pixelSize: Theme.size.text
                     }
                 }
                 Text {
@@ -152,7 +152,7 @@ Item {
                     x: 44; y: name.y + name.height + 3
                     width: row.width - x - 130
                     text: row.modelData.about; wrapMode: Text.Wrap; lineHeight: 1.15
-                    color: root.c.dim; font.family: root.c.font; font.pixelSize: 12
+                    color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
                 }
                 Row {
                     visible: row.selected
@@ -176,7 +176,7 @@ Item {
         x: 40; y: rows.y + rows.height + 12
         width: parent.width - 80
         wrapMode: Text.Wrap; lineHeight: 1.25
-        color: root.error ? root.c.danger : root.c.dim; font.family: root.c.font; font.pixelSize: 12
+        color: root.error ? root.c.danger : root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
         text: root.error || "Claude never sees your passwords, and nothing sends or installs without your Enter on "
             + "Nightdrive's card."
     }

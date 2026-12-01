@@ -241,5 +241,90 @@ class Background(unittest.TestCase):
         self.assertEqual((self.sessions()["name"], self.sessions()["pid"]), ("Another", self.agents.pid))
 
 
+class TasksRuns(unittest.TestCase):
+    """Tasks' runs reach the bar however the shell running claude-sessions was started (#3891): the bar's Quickshell
+    had a PATH without ~/.local/bin, so `tasks` wasn't found and no run showed. Two runs started the same second (as
+    `tasks run` twice in a row) are both listed."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.home = os.path.join(self.tmp, "home")
+        stubs = os.path.join(self.tmp, "bin")
+        local = os.path.join(self.home, ".local", "bin")
+        for d in (stubs, local, os.path.join(self.home, ".claude")):
+            os.makedirs(d)
+        run = {"address": "", "pid": 0, "dir": self.tmp, "started": 1795987896, "status": "busy", "task": 1}
+        runs = [dict(run, id=FIRST, name="#1 one"), dict(run, id=SECOND, name="#2 two", task=2, status="waiting")]
+        # No windows, no claude processes: only the runs; tasks only in ~/.local/bin, as link.sh puts it
+        for path, body in ((os.path.join(stubs, "hyprctl"), "echo '[]'"), (os.path.join(stubs, "pgrep"), "exit 1"),
+                           (os.path.join(local, "tasks"), f"echo '{json.dumps(runs)}'")):
+            with open(path, "w") as f:
+                f.write(f"#!/bin/sh\n{body}\n")
+            os.chmod(path, 0o755)
+        self.env = {"HOME": self.home, "PATH": f"{stubs}:/usr/local/bin:/usr/bin:/bin"}
+
+    def test_runs_without_local_bin_on_path(self):
+        out = subprocess.run([SCRIPT], env=self.env, capture_output=True, text=True, timeout=60, check=True).stdout
+        self.assertEqual(sorted(r["id"] for r in json.loads(out)), [FIRST, SECOND], out)
+
+
+class TaskPms(unittest.TestCase):
+    """A task's session in a window gets its project's PM as pmName (#3981), so the sessions bar groups it beside the PM
+    even when nobody here opened it: known by its session id (Tasks' pms), its NIGHTDRIVE_TASK (terminal-or-claude
+    --task) or its folder, a task's worktree. A session of none of them has "", and taskOf stays inside the script."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.home = os.path.join(self.tmp, "home")
+        self.conf = os.path.join(self.home, ".claude")
+        data = os.path.join(self.tmp, "data")
+        worktree = os.path.join(data, "nightdrive", "worktrees", "repo-8", "sub")
+        stubs = os.path.join(self.tmp, "bin")
+        local = os.path.join(self.home, ".local", "bin")
+        for d in (worktree, stubs, local, os.path.join(self.conf, "sessions")):
+            os.makedirs(d)
+        procs = {"by-id": self.spawn(self.tmp, {}), "by-env": self.spawn(self.tmp, {"NIGHTDRIVE_TASK": "7"}),
+                 "by-worktree": self.spawn(worktree, {}), "none": self.spawn(self.tmp, {})}
+        self.address = {name: f"0x{i + 1}" for i, name in enumerate(procs)}
+        with open(os.path.join(self.conf, "sessions", f"{procs['by-id'].pid}.json"), "w") as f:
+            json.dump({"pid": procs["by-id"].pid, "sessionId": FIRST, "name": "#5 five", "status": "idle"}, f)
+        clients = os.path.join(self.tmp, "clients.json")
+        with open(clients, "w") as f:
+            json.dump([{"address": self.address[n], "pid": p.pid} for n, p in procs.items()], f)
+        pms = {FIRST: "Alpha PM", "#7": "Beta PM", "#8": "Gamma PM"}
+        looks = {FIRST: {"icon": "rocket", "color": "#7198eb"}}   # as if FIRST were a PM: its project's look (#3979)
+        for path, body in ((os.path.join(stubs, "hyprctl"), f'cat "{clients}"'),
+                           (os.path.join(stubs, "pgrep"), "echo " + " ".join(str(p.pid) for p in procs.values())),
+                           (os.path.join(local, "tasks"), f"echo '{json.dumps({'rows': [], 'pms': pms, 'looks': looks})}'")):
+            with open(path, "w") as f:
+                f.write(f"#!/bin/sh\n{body}\n")
+            os.chmod(path, 0o755)
+        self.env = {"HOME": self.home, "XDG_DATA_HOME": data, "PATH": f"{stubs}:/usr/local/bin:/usr/bin:/bin"}
+
+    def spawn(self, cwd, env):
+        # Not the caller's NIGHTDRIVE_TASK: a test run from a task's session has one
+        clean = {k: v for k, v in os.environ.items() if not k.startswith("NIGHTDRIVE_")}
+        proc = subprocess.Popen(["sleep", "60"], cwd=cwd, env={**clean, "CLAUDE_CONFIG_DIR": self.conf, **env})
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        return proc
+
+    def test_each_finds_its_pm(self):
+        out = subprocess.run([SCRIPT], env=self.env, capture_output=True, text=True, timeout=60, check=True).stdout
+        rows = {r["address"]: r for r in json.loads(out)}
+        got = {n: rows[a]["pmName"] for n, a in self.address.items()}
+        self.assertEqual(got, {"by-id": "Alpha PM", "by-env": "Beta PM", "by-worktree": "Gamma PM", "none": ""})
+        self.assertFalse(any("taskOf" in r for r in rows.values()), out)
+
+    def test_pm_gets_its_projects_look(self):
+        out = subprocess.run([SCRIPT], env=self.env, capture_output=True, text=True, timeout=60, check=True).stdout
+        rows = {r["address"]: r for r in json.loads(out)}
+        got = {n: (rows[a]["projectIcon"], rows[a]["projectColor"]) for n, a in self.address.items()}
+        self.assertEqual(got, {"by-id": ("rocket", "#7198eb"), "by-env": ("", ""), "by-worktree": ("", ""),
+                               "none": ("", "")})
+
+
 if __name__ == "__main__":
     unittest.main()

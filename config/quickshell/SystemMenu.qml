@@ -37,12 +37,12 @@ Column {
             Text {
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                 text: title.toUpperCase(); color: Theme.text
-                font { family: Theme.font; pixelSize: 13; letterSpacing: 0.6 }
+                font { family: Theme.font; pixelSize: Theme.size.body; letterSpacing: 0.6 }
             }
             Text {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 text: value; color: m.color(frac * 100)
-                font { family: Theme.font; pixelSize: 13; bold: true }
+                font { family: Theme.font; pixelSize: Theme.size.body; bold: true }
             }
         }
         Rectangle {

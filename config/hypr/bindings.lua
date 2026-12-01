@@ -103,12 +103,13 @@ hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd(scripts .. "/dictate start"), { lock
 -- The releases are transparent: a mouse click while the key is held "shadows" the binds of every held key (Hyprland's
 -- shadowKeybinds), and the release would be skipped, so dictation kept recording until the key was pressed again.
 hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd(scripts .. "/dictate stop"),  { locked = true, release = true, transparent = true, ignore_mods = true })    -- release -> transcribe and type
--- ⌘⇧ + the dictation key: the text goes to Ask Claude instead, sent as you let go (Dashboard #1908, #3122).
--- The releases above ignore modifiers, so the key's own release stops it whether ⌘⇧ is let go first or last.
-hl.bind(mod .. " + SHIFT + XF86AudioMicMute", hl.dsp.exec_cmd(scripts .. "/dictate claude-start"), { locked = true })
-hl.bind(mod .. " + SHIFT + Insert", hl.dsp.exec_cmd(scripts .. "/dictate claude-start"), { locked = true })
-hl.bind(mod .. " + SHIFT + XF86Fn", hl.dsp.exec_cmd(scripts .. "/dictate claude-fn-down"), { locked = true })
-hl.bind(mod .. " + SHIFT + F19",    hl.dsp.exec_cmd(scripts .. "/dictate claude-fn-down"), { locked = true })
+-- ⌘⌥ + the dictation key, beside ⌘⌥Space (Ask Claude's card) and ⌘⌥Enter: the text goes to Ask Claude instead, sent
+-- as you let go (Dashboard #1908, #3122; it was ⌘⇧ until #3718).
+-- The releases above ignore modifiers, so the key's own release stops it whether ⌘⌥ is let go first or last.
+hl.bind(mod .. " + ALT + XF86AudioMicMute", hl.dsp.exec_cmd(scripts .. "/dictate claude-start"), { locked = true })
+hl.bind(mod .. " + ALT + Insert", hl.dsp.exec_cmd(scripts .. "/dictate claude-start"), { locked = true })
+hl.bind(mod .. " + ALT + XF86Fn", hl.dsp.exec_cmd(scripts .. "/dictate claude-fn-down"), { locked = true })
+hl.bind(mod .. " + ALT + F19",    hl.dsp.exec_cmd(scripts .. "/dictate claude-fn-down"), { locked = true })
 -- A PC keyboard has neither F5's mic key nor a Fn the system sees: Insert, held, is its dictation key (a Mac keyboard has
 -- no Insert). Plain Insert only, so Shift+Insert / Ctrl+Insert (paste, copy, and ⌘V / ⌘C above) still reach the app.
 hl.bind("Insert", hl.dsp.exec_cmd(scripts .. "/dictate start"), { locked = true })
@@ -133,7 +134,6 @@ ownKey = false
 local optional = {
     { "whatsapp",    "W", "'^chrome-web\\.whatsapp\\.com' gtk-launch webapp-whatsapp" },   -- WhatsApp webapp
     { "slack",       "S", "'^chrome-app\\.slack\\.com' gtk-launch webapp-slack" },         -- Slack webapp
-    { "teams",       "T", "'^chrome-teams\\.microsoft\\.com' gtk-launch webapp-teams" },  -- Teams webapp
     { "youtube",     "Y", "'^chrome-www\\.youtube\\.com' gtk-launch webapp-youtube" },     -- YouTube webapp
 }
 for _, o in ipairs(optional) do
@@ -176,17 +176,18 @@ end)
 hl.bind(mod .. " + CTRL + C",    hl.dsp.exec_cmd(scripts .. "/send-capture sendclaude"))
 -- Shelf (quickshell/Shelf.qml): no key, a file dragged to the top edge of the screen opens it (qs ipc call shelf toggle)
 hl.bind(mod .. " + ESCAPE",      hl.dsp.exec_cmd("qs ipc call menu toggle notifications"))
-hl.bind(mod .. " + CTRL + L",    hl.dsp.exec_cmd("loginctl lock-session"))
+-- Through the signal bus (scripts/power, #3753): a rule may hold it; with none it is loginctl lock-session at once
+hl.bind(mod .. " + CTRL + L",    hl.dsp.exec_cmd(scripts .. "/power lock --by key"))
 -- ⌃⌥F3 brings back a lock that died (Hyprland's "lockscreen app died" screen, still locked): that screen says to switch to
 -- a text console with Ctrl+Alt+F3, but a Mac keyboard's F3 is Mission Control without Fn, so this key starts the lock
 -- again instead. --replace: the lock that broke may still be running (alive, but with no surface on a screen), and plain
 -- scripts/lock does nothing while one is up; the new one takes over and closes it once it is secure (#2342). Unlocked,
 -- it locks. Where F3 is F3, Hyprland switches to the console first.
 hl.bind("CTRL + ALT + XF86LaunchA", hl.dsp.exec_cmd(scripts .. "/lock --replace"), { locked = true })
-hl.bind(mod .. " + SHIFT + S",   hl.dsp.exec_cmd(scripts .. "/screenshot clip"))   -- region screenshot to clipboard
-hl.bind(mod .. " + ALT + S",     hl.dsp.exec_cmd(scripts .. "/screenshot winclip"))   -- window screenshot to clipboard
-hl.bind(mod .. " + ALT + SHIFT + S", hl.dsp.exec_cmd(scripts .. "/screenshot fullclip"))   -- whole screen to clipboard
-hl.bind(mod .. " + CTRL + S",    hl.dsp.exec_cmd(scripts .. "/screenshot text"))   -- a region's text to clipboard (OCR)
+hl.bind(mod .. " + SHIFT + S",   hl.dsp.exec_cmd(scripts .. "/screenshot clip --by key"))   -- region screenshot to clipboard
+hl.bind(mod .. " + ALT + S",     hl.dsp.exec_cmd(scripts .. "/screenshot winclip --by key"))   -- window screenshot to clipboard
+hl.bind(mod .. " + ALT + SHIFT + S", hl.dsp.exec_cmd(scripts .. "/screenshot fullclip --by key"))   -- whole screen to clipboard
+hl.bind(mod .. " + CTRL + S",    hl.dsp.exec_cmd(scripts .. "/screenshot text --by key"))   -- a region's text to clipboard (OCR)
 hl.bind(mod .. " + SHIFT + SPACE", hl.dsp.exec_cmd("qs ipc call menu nav"))   -- top bar via keyboard: ←/→ menu, ↑/↓ row, Enter, Esc
 hl.bind(mod .. " + SHIFT + K",     hl.dsp.exec_cmd(scripts .. "/terminal --class floating-help -- sh -c '" .. scripts .. "/shortcuts | less'"))   -- SHORTCUTS.md for the installed parts
 
@@ -224,8 +225,11 @@ end
 if not plugins.keyd then
     hl.bind(mod .. " + BACKSPACE", function ()
         local w = hl.get_active_window()
-        -- Nightdrive's Files too (a Quickshell window titled Files): its Delete trashes the picked or marked files
-        if w and (w.class == "org.gnome.Nautilus" or w.class == "nautilus" or (w.class == "org.quickshell" and w.title == "Files")) then
+        -- Nightdrive's Files (a Quickshell window titled Files) gets Ctrl+Backspace, its ⌘⌫: to the trash at once,
+        -- where its Delete asks first (#4087)
+        if w and w.class == "org.quickshell" and w.title == "Files" then
+            hl.dispatch(hl.dsp.send_shortcut({ mods = "CTRL", key = "BackSpace" }))
+        elseif w and (w.class == "org.gnome.Nautilus" or w.class == "nautilus") then
             hl.dispatch(hl.dsp.send_shortcut({ mods = "", key = "Delete" }))
         else
             hl.dispatch(hl.dsp.exec_cmd("qs ipc call launcher deleteSelected"))
@@ -282,6 +286,8 @@ for key, files_key in pairs(FILES_OPTION_KEYS) do
         end)
     end
 end
+-- The other ⌥ keys Nightdrive's own windows and layers read as Alt (⌥← ⌥→, ⌥⏎) get Alt there too (#3525)
+require("option-keys")(plugins.keyd)
 
 -- Next/previous tab ⌘⌥← / ⌘⌥→ in every app (Firefox, Chromium, Nautilus, Thunderbird: Ctrl+PageUp/PageDown)
 hl.bind(mod .. " + ALT + left",  hl.dsp.send_shortcut({ mods = "CTRL", key = "Prior" }))
@@ -311,7 +317,10 @@ hl.bind(mod .. " + SHIFT + J", function() NIGHTDRIVE_TOGGLESPLIT() end)
 -- A window group (a project manager's sessions, pm-space.lua) is one window to ⌘ arrows: they go straight to the next
 -- window (#3164: going through the tabs first took several presses to leave a group); ⌃⌥⌘←/→ switch its tabs
 -- (window-groups.lua)
-hl.config({ binds = { movefocus_cycles_groupfirst = false } })
+hl.config({ binds = { movefocus_cycles_groupfirst = false,
+    -- the arrows stay in the space: at a screen's edge they do nothing instead of going on to the next display (#3730);
+    -- a window goes to another display with ⌘⇧§ or ⌘⇧ 1…0
+    window_direction_monitor_fallback = false } })
 for _, dir in ipairs({ "left", "right", "up", "down" }) do
     hl.bind(mod .. " + " .. dir,             hl.dsp.focus({ direction = dir }))
     hl.bind(mod .. " + SHIFT + " .. dir,     function() NIGHTDRIVE_SWAP(dir) end)   -- slides (appearance.lua)
@@ -525,7 +534,7 @@ hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(scripts .. "/brightness screen 
 hl.bind(mod .. " + XF86MonBrightnessUp",   hl.dsp.exec_cmd(scripts .. "/brightness kbd up"),   { locked = true, repeating = true })   -- ⌘F2: keyboard backlight (10 % steps)
 hl.bind(mod .. " + XF86MonBrightnessDown", hl.dsp.exec_cmd(scripts .. "/brightness kbd down"), { locked = true, repeating = true })   -- ⌘F1
 hl.bind("XF86PowerOff", hl.dsp.exec_cmd("qs ipc call power toggle"))   -- power button (Touch ID key): power dialog (PowerDialog.qml) instead of an instant shutdown; logind must be set to ignore the key, see config/system/logind-power-key.conf
-hl.bind("XF86Sleep", hl.dsp.exec_cmd(scripts .. "/dnd"), { locked = true })   -- F6 (Apple keyboard sends KEY_SLEEP): do not disturb (Quickshell notifications + toast); logind must be set to ignore the key, see config/system/logind-ignore-sleep-key.conf
+hl.bind("XF86Sleep", hl.dsp.exec_cmd(scripts .. "/dnd --by key"), { locked = true })   -- F6 (Apple keyboard sends KEY_SLEEP): do not disturb (Quickshell notifications + toast); logind must be set to ignore the key, see config/system/logind-ignore-sleep-key.conf
 -- The player that is playing, else the one that played last (hypr/scripts/media), not the first one playerctl lists
 hl.bind("XF86AudioNext",  hl.dsp.exec_cmd(scripts .. "/media next"),     { locked = true })
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd(scripts .. "/media pause"),    { locked = true })   -- always pause, never toggle: Bluetooth headphones send PAUSE when taken off

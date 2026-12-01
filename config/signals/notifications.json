@@ -1,0 +1,24 @@
+{
+  "signals": [
+    {
+      "name": "notification.received",
+      "kind": "event",
+      "area": "notifications",
+      "summary": "A notification came from an app (Slack, a browser's site, a script's notify-send), with its text. Nightdrive's own from rules and alarms aren't sent, so a rule can't set itself off; one replaced with the same text isn't sent again.",
+      "data": {
+        "app": "the app's name as it sends it (Slack, Firefox, notify-send)",
+        "summary": "the notification's title",
+        "body": {
+          "desc": "its text, at most 2000 characters",
+          "area": "notifications"
+        },
+        "urgency": "low, normal or critical"
+      },
+      "examples": [
+        "when Slack mentions Nightdrive, raise an alarm",
+        "when a notification says the build failed, tell my Claude session"
+      ],
+      "source": "Quickshell's notification server (config/quickshell/Notifs.qml, #3769)"
+    }
+  ]
+}

@@ -16,7 +16,6 @@ claude_bin="$HOME/.local/bin/claude"   # where terminal-or-claude runs it too
 ask_state="${XDG_STATE_HOME:-$HOME/.local/state}/nightdrive/ask"   # one folder per conversation, beside `current`
 work_dir="$HOME/Projects"; [[ -d $work_dir ]] || work_dir=$HOME   # terminal-or-claude's, so --resume finds the session
 icon=lucide:bot
-for f in "$HOME"/.config/nightdrive/agent-icon.{svg,png}; do [[ -f $f ]] && { icon=$f; break; }; done
 
 # Nightdrive's server as Claude Code has it (nightdrive mcp install: "nightdrive"; a checkout of one's own may have
 # registered `…/bin/nightdrive mcp` under another name): {command, args}, or nothing when the tools are off

@@ -49,8 +49,12 @@ function NightdriveLocked()
     -- them the lock's PAM can't open the login keyring with the password, and an app asking for a secret started a
     -- second daemon that asked for the password again
     hl.exec_cmd("gnome-keyring-daemon --start --components=secrets,pkcs11")
-    -- graphical-session.target for xdg-desktop-portal (config/systemd/user); restart: fresh environment after a re-login
-    hl.exec_cmd("systemctl --user restart nightdrive-session.target")
+    -- graphical-session.target for xdg-desktop-portal (config/systemd/user); restart: fresh environment after a re-login.
+    -- XDG_SESSION_TYPE first: Hyprland sets it (wayland) only for its own children and leaves it out of what it imports
+    -- into systemd, so an app a user service starts (a Tasks turn, the crash report terminal) took it for an X11
+    -- session: Chromium browsers opened in XWayland at scale 1, all tiny (#3990)
+    hl.exec_cmd("sh -c 'dbus-update-activation-environment --systemd XDG_SESSION_TYPE; "
+        .. "exec systemctl --user restart nightdrive-session.target'")
     hl.exec_cmd(HOME .. "/.config/hypr/scripts/lid watch")   -- the lid with an external display (display.lua)
     hl.exec_cmd(HOME .. "/.config/hypr/scripts/vm-display watch")   -- in a VM, its screen follows its window (display.lua)
     hl.exec_cmd(HOME .. "/.config/hypr/scripts/vm-clipboard watch")   -- in a Garage VM, the host's clipboard sent to it
@@ -82,13 +86,10 @@ function NightdriveLocked()
 end
 
 -- The login apps: after the password at an autologin start, as they may ask the keyring (the lock's PAM opens it)
--- The lock calls it at every unlock (lock.qml, and hyprlock's in scripts/lock): the ones after the first are for schedule
--- and remind, whose commands and reminders that came due under the lock, or wait for the first unlock after waking,
--- come then, and for places
+-- The lock calls it at every unlock (lock.qml, and hyprlock's in scripts/lock): the ones after the first are for places
+-- (schedule's and remind's rows wait for the unlock themselves, as rules on the signal bus: #3762)
 function NightdriveUnlocked()
     if not once(UNLOCKED_FLAG) then
-        hl.exec_cmd(HOME .. "/.config/hypr/scripts/schedule unlocked")
-        hl.exec_cmd(HOME .. "/.config/hypr/scripts/remind unlocked")   -- reminders that came under the lock, and wake's
         hl.exec_cmd(HOME .. "/.config/hypr/scripts/places check")   -- arrived or left while locked (net-watch tells the rest)
         return
     end

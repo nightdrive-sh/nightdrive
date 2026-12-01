@@ -115,12 +115,12 @@ FocusScope {
         spacing: 8
         Text {
             text: ed.isNew ? "New contact" : "Edit contact"
-            color: c.title; font.family: c.font; font.pixelSize: 14; font.weight: Font.Medium
+            color: c.title; font.family: c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium
         }
         // The account: for a new one, where it goes; for a person in several, which card is edited
         Text {
             visible: chips.count > 0
-            text: "in"; color: c.faint; font.family: c.font; font.pixelSize: 12
+            text: "in"; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
         }
         Repeater {
             id: chips
@@ -140,7 +140,7 @@ FocusScope {
                     textFormat: Text.PlainText
                     anchors.centerIn: parent
                     text: ed.app.store.accountName(parent.account)
-                    color: parent.on ? c.title : c.dim; font.family: c.font; font.pixelSize: 11
+                    color: parent.on ? c.title : c.dim; font.family: c.font; font.pixelSize: Theme.size.caption
                 }
             }
         }
@@ -156,7 +156,7 @@ FocusScope {
         anchors.leftMargin: ed.margin; anchors.rightMargin: ed.margin
         anchors.top: top.bottom; anchors.topMargin: 10
         wrapMode: Text.Wrap
-        text: ed.error; color: c.danger; font.family: c.font; font.pixelSize: 12
+        text: ed.error; color: c.danger; font.family: c.font; font.pixelSize: Theme.size.small
     }
 
     Flickable {
@@ -197,8 +197,8 @@ FocusScope {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4
-                    EditField { id: given; Layout.fillWidth: true; c: ed.c; target: ed.draft; key: "given"; placeholder: "First name"; pixelSize: 16 }
-                    EditField { Layout.fillWidth: true; c: ed.c; target: ed.draft; key: "family"; placeholder: "Last name"; pixelSize: 16 }
+                    EditField { id: given; Layout.fillWidth: true; c: ed.c; target: ed.draft; key: "given"; placeholder: "First name"; pixelSize: Theme.size.large }
+                    EditField { Layout.fillWidth: true; c: ed.c; target: ed.draft; key: "family"; placeholder: "Last name"; pixelSize: Theme.size.large }
                     EditField { Layout.fillWidth: true; c: ed.c; target: ed.draft; key: "company"; placeholder: "Company" }
                     EditField { Layout.fillWidth: true; c: ed.c; target: ed.draft; key: "title"; placeholder: "Job title" }
                     EditField { Layout.fillWidth: true; c: ed.c; target: ed.draft; key: "nickname"; placeholder: "Nickname" }
@@ -231,6 +231,6 @@ FocusScope {
     component Section: Text {
         Layout.topMargin: 6
         Layout.bottomMargin: -12
-        color: ed.c.faint; font.family: ed.c.font; font.pixelSize: 11; font.weight: Font.Medium
+        color: ed.c.faint; font.family: ed.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.medium
     }
 }

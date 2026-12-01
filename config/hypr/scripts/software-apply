@@ -220,6 +220,17 @@ def background(cmd):
     return rc, text
 
 
+def signal(topic, data):
+    """software.installed / removed on the signal bus (docs/signals.md, #3773) through `signals emit`, which never
+    waits; with no bus it is lost. NIGHTDRIVE_SIGNALS: the tests' own command."""
+    try:
+        subprocess.run([os.environ.get("NIGHTDRIVE_SIGNALS") or os.path.join(HERE, "signals"), "emit", topic,
+                        "--json", json.dumps(data), "--src", "software", "-q"], stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def tail(text, n=6):
     lines = [l for l in text.splitlines() if l.strip()]
     return "\n".join(lines[-n:])
@@ -261,6 +272,10 @@ def apply(action, source, ident, check, as_json, show=False):
         fail(f"{action.capitalize()} failed ({rc}):\n{tail(out)}")
     else:
         result = {"state": done, "packages": plan["packages"]}
+        signal(f"software.{done}", {"name": ident, "source": source})
+        # An app that came or went changes which documents no app opens: no-app's defaults follow (#3715)
+        subprocess.run([os.path.join(HERE, "no-app"), "guard"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       check=False)
     result = {"action": action, "source": source, "id": ident, **result}
     print(json.dumps(result, ensure_ascii=False) if as_json else f"{ident}: {result['state']}")
 

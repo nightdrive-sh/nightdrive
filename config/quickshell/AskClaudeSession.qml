@@ -51,6 +51,13 @@ Singleton {
     // The toast shows the conversation now: Claude's confirmation card comes into it, a short one (ClaudeConfirm.qml
     // decides, and sets card); the toast shows it while pendingCard and answers through card.decide()
     property bool toastViewing: false
+    // The sessions bar's Ask Claude button (SessionsAsk.qml, #3704): its centre's x on its screen, -1 without the bar,
+    // so the conversation can float above it with an arrow at it
+    property real barButtonX: -1
+    // A dictation to Ask Claude is listening (AskClaudeToast.listenOnly), and its Dictation, for the bubble's meter
+    property bool listening: false
+    property var dictation: null
+    property string barButtonScreen: ""
     readonly property bool viewing: toastViewing
     property var card: null              // set by ClaudeConfirm as it is made, cleared as it is destroyed (a reload)
     readonly property bool pendingCard: !!card && card.open && card.inlined
@@ -132,7 +139,7 @@ Singleton {
     // from the history on purpose (reopened), when a request goes on with it however old it is
     property bool reopened: false
     function stale() { return sessionId !== "" && !busy && !reopened && Date.now() - lastAt > freshAfter }
-    // The launcher's history (AskClaudeHistoryLevels.qml, #2246): an earlier conversation back in the toast, as it was,
+    // The history, the card's (AskClaudeHistory.qml, #3713) or the launcher's (AskClaudeHistoryLevels.qml, #2246): an earlier conversation back in the toast, as it was,
     // its cards too. False while another one runs: there is one conversation at a time, and the running one stays
     function open(id) {
         if (!/^[0-9a-f-]{36}$/.test(id) || ((busy || starter.running) && id !== sessionId)) return false

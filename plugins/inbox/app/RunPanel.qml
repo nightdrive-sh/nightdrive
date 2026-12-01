@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // The card before a run button runs (#3132's decision): the whole command, the folder it runs in and who asked for it,
@@ -26,7 +27,7 @@ AppPanel {
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
         text: "Run “" + (root.action ? root.action.label : "") + "”?"
-        color: root.c.title; font.family: root.c.font; font.pixelSize: 15; font.weight: Font.Medium
+        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium
     }
     Label { text: "Command" }
     Rectangle {
@@ -42,7 +43,7 @@ AppPanel {
             wrapMode: Text.WrapAnywhere
             textFormat: Text.PlainText
             text: root.action ? root.action.line : ""
-            font.family: "monospace"; font.pixelSize: 12
+            font.family: root.c.mono; font.pixelSize: Theme.size.small
             color: root.c.title
         }
     }
@@ -52,7 +53,7 @@ AppPanel {
         wrapMode: Text.WrapAnywhere
         textFormat: Text.PlainText
         text: root.action ? root.action.dir : ""
-        font.family: "monospace"; font.pixelSize: 12
+        font.family: root.c.mono; font.pixelSize: Theme.size.small
         color: root.c.text
     }
     Text {
@@ -61,7 +62,7 @@ AppPanel {
         textFormat: Text.PlainText
         text: root.unknown ? "Left by " + root.sender + ", not by a Claude session or an app."
                            : "Left by " + root.sender + ". It runs in the background; its output goes to a log."
-        font.family: root.c.font; font.pixelSize: 12
+        font.family: root.c.font; font.pixelSize: Theme.size.small
         color: root.unknown ? root.c.danger : root.c.dim
     }
     Row {
@@ -72,7 +73,7 @@ AppPanel {
 
     component Label: Text {
         textFormat: Text.PlainText
-        font.family: root.c.font; font.pixelSize: 11; font.weight: Font.Medium
+        font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.medium
         color: root.c.faint
     }
 }

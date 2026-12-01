@@ -2,7 +2,8 @@
 
 Nightdrive Hub keeps your apps' data the same on all your computers, through a small server of your own instead of a
 paid cloud. Tasks is the first app it syncs; Notes, Recorder and Inbox come later. Every computer keeps a full copy and
-works on it, online or not: the Hub only carries the changes between them and keeps every version.
+works on it, online or not: the Hub only carries the changes between them and keeps every version. A task's
+attachments (files dropped on it, Claude's screenshots) sync with it.
 
 ## Joining a Hub
 
@@ -38,7 +39,7 @@ computer's name. Delete the one you don't want.
 
 ## Deletions
 
-- A task deleted on another computer goes to Tasks' trash here (30 days).
+- A task deleted on another computer goes to Tasks' trash here (30 days), its attachments with it.
 - An edit beats a deletion: a task edited on one computer and deleted on the other comes back.
 - Nothing is deleted because it is missing somewhere. Many tasks gone at once (over 20, and over half) are held back:
   `nightdrive hub sync --allow-deletes` sends them. A tasks folder gone altogether (a disk not mounted) stops its sync

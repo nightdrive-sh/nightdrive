@@ -2,7 +2,7 @@
 """How Notes reads lists and tables (Markdown.js, MarkdownTable.js; #2056, #3209): `python3 config/quickshell/kit/markdown_test.py`. A numbered list goes on
 counting after a list nested in it (it started again at 1), lists nest at several levels, bullets and numbers mixed,
 task boxes keep their order for TaskBoxes.qml, a blank line between items keeps one list, and "7." starts at 7. A
-#tag is a link to its notes, where lib/tags.py reads one (#2016).
+#tag is a link to its notes, where lib/tags.py reads one (#2016). Code is in the look's monospace (#4040).
 
 Markdown.js is QML's JavaScript, so it runs in Quickshell (offscreen): the HTML it makes is read back here as an
 outline of what Qt shows, and the bug's case is also checked against Qt's own numbering (its document as Markdown)."""
@@ -29,7 +29,7 @@ ShellRoot {
     Timer {
         running: true; interval: 1
         onTriggered: {
-            const c = { primary: Qt.rgba(0, 0, 1, 1), accent: "green", line: "gray", dim: "gray", title: "white" }
+            const c = { primary: Qt.rgba(0, 0, 1, 1), accent: "green", line: "gray", dim: "gray", title: "white", mono: "JetBrains Mono" }
             const out = {}
             for (const [name, md] of Object.entries(%s)) {
                 const html = Markdown.html(md, c)
@@ -50,7 +50,10 @@ CASES = {
     "nested": "1. First\n2. Second\n   - a\n   - b\n3. Third",
     "levels": ("1. One\n   - bullet\n     1. deep\n     2. deeper\n        - deepest\n   - bullet two\n"
                "2. Two\n   1. sub\n   2. sub two\n3. Three"),
-    "boxes": "- [ ] first\n  - [x] nested done\n    1. [ ] numbered box\n- [ ] last",
+    # A plain item in each list keeps them lists: one of boxes alone is a table (only_boxes)
+    "boxes": "- [ ] first\n  - [x] nested done\n  - nested\n    1. [ ] numbered box\n- [ ] last\n- end",
+    "only_boxes": "- [ ] one\n- [x] two",
+    "mixed_boxes": "- [ ] one\n- plain",
     "two_spaces": "1. One\n  - two spaces nest too\n2. Two",
     "tab": "- top\n\t- under a tab\n- next",
     "blank": "1. a\n\n2. b\n\n3. c",
@@ -61,10 +64,14 @@ CASES = {
     "paragraph_ends": "1. a\n2. b\n\nAfter\n\n1. new",
     # #2016: tags as lib/tags.py reads them
     "tags": "#idea and #työ/koti, task #2016, page#part, `#code`, [#in a link](https://a.b/#x) (#paren)",
+    # ClaudeReply.refs' links (#4117): an app's own names; a file's link stays its text
+    "refs": "Draft [d3](ref:d3) and [a file](notes/x.md)",
     # #3209: pipe tables, aligned, with Markdown in their cells
     "table": ("Before\n| Task | What | Try |\n| :--- | :---: | ---: |\n| #1 | **bold** | `./play --skip` |\n"
               "| [site](https://a.b) | `a \\| b` and a\\|b | |\nshort | row\n\nAfter"),
     "not_table": "a | b\n\n| x |\n| --- | --- |\n\n---",
+    # #4040: code in the look's monospace, not fontconfig's
+    "code": "Run `fc-match monospace` here.\n\n```\nlet a = 1\n```",
 }
 
 
@@ -136,9 +143,16 @@ class Lists(unittest.TestCase):
 
     def test_task_boxes_nested(self):
         self.assertEqual(self.lines("boxes"), [
-            "- ☐ first", "  - ☑ nested done", "    1. ☐ numbered box", "- ☐ last"])
+            "- ☐ first", "  - ☑ nested done", "  - nested", "    1. ☐ numbered box", "- ☐ last", "- end"])
         # In the order ListEdit.boxes counts them, which a click ticks by (TaskBoxes.qml)
         self.assertEqual(re.findall(r'href="box:(\d+)"', self.out["boxes"]["html"]), ["0", "1", "2", "3"])
+
+    def test_a_list_of_boxes_alone_has_no_bullets(self):
+        # The box is the item's mark (#3881); a list with any plain item keeps its bullets
+        # (Qt draws list-style-type: none as a disc, so such a list is a table with the indent as its first column)
+        self.assertNotIn("<ul", self.out["only_boxes"]["html"])
+        self.assertEqual(self.out["only_boxes"]["html"].count("<tr>"), 2)
+        self.assertIn("<ul>", self.out["mixed_boxes"]["html"])
 
     def test_two_spaces_nest_under_a_number(self):
         self.assertEqual(self.lines("two_spaces"), ["1. One", "  - two spaces nest too", "2. Two"])
@@ -167,6 +181,11 @@ class Lists(unittest.TestCase):
 
     def test_hash_tags_are_links(self):
         self.assertEqual(re.findall(r'href="tag:([^"]+)"', self.out["tags"]["html"]), ["idea", "työ/koti", "paren"])
+
+    def test_ref_links_and_no_file_links(self):
+        html = self.out["refs"]["html"]
+        self.assertEqual(re.findall(r'href="([^"]+)"', html), ["ref:d3"])
+        self.assertIn("a file", html)
 
     def cells(self, name):
         rows = re.findall(r"<tr>(.*?)</tr>", self.out[name]["html"])
@@ -197,6 +216,11 @@ class Lists(unittest.TestCase):
         html = self.out["not_table"]["html"]
         self.assertNotIn("<table", html.replace('<table width="100%"', ""))   # a pipe, or a separator that doesn't fit
         self.assertIn("<hr>", html)
+
+    def test_code_in_the_looks_monospace(self):
+        html = self.out["code"]["html"]
+        self.assertIn("<code style=\"font-family:'JetBrains Mono'; ", html)
+        self.assertIn("<pre style=\"font-family:'JetBrains Mono'; ", html)
 
     def test_tags_balance(self):
         for name, result in self.out.items():

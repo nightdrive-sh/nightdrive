@@ -12,18 +12,24 @@
 -- in one; never in a project manager's space, pm-space.lua) lets it go again, so its tab shown before shows again.
 -- While a layer has the keyboard (the launcher, a menu: keyboard-layer.lua, #3206), Hyprland gave the window none, and
 -- any focus dispatch here would take the keyboard from the layer: then nothing is focused.
+--
+-- One started by `nightdrive testwin` (NIGHTDRIVE_TESTWIN=<output> in its environment, set whether or not a session
+-- started it) goes to that test screen instead, out of sight (test-display.lua, #3933).
 
 local MARK = "\0CLAUDECODE=1\0"   -- in /proc/PID/environ, NUL-separated (a NUL is put before the first variable)
 
 local held = require("keyboard-layer").held
+local TestDisplay = require("test-display")
+local quiet_focus = require("quiet-focus")   -- gives the keyboard back without moving the pointer
 
-local function from_claude(w)
-    if not (w and w.pid and w.pid > 0) then return false end
+-- The window's process environment, a NUL before each variable, or nil
+local function environ(w)
+    if not (w and w.pid and w.pid > 0) then return nil end
     local f = io.open("/proc/" .. w.pid .. "/environ", "rb")
-    if not f then return false end
+    if not f then return nil end
     local env = f:read("a") or ""
     f:close()
-    return ("\0" .. env):find(MARK, 1, true) ~= nil
+    return "\0" .. env
 end
 
 -- The window that had the keyboard before w: the lowest focus history id but w's own
@@ -37,11 +43,21 @@ local function before(w)
 end
 
 hl.on("window.open", function (w)
-    if not from_claude(w) then return end
+    local env = environ(w)
+    if not env then return end
+    local test = env:match("\0NIGHTDRIVE_TESTWIN=([^\0]+)")
+    if not (test or env:find(MARK, 1, true)) then return end
     local prev = before(w)
     if w.group then w.group:remove(w) end
+    local away = test and TestDisplay.is(test) and TestDisplay.take(w, test)
     local now = hl.get_active_window()
-    if prev and now and now.address == w.address and not held() then
-        hl.dispatch(hl.dsp.focus({ window = "address:" .. prev.address }))
+    if now and now.address == w.address and not held() then
+        if prev then
+            quiet_focus({ window = "address:" .. prev.address })
+        elseif away then
+            -- Nothing had the keyboard: it stays on the desk's screen under the pointer, not on the test screen
+            local here = hl.get_monitor_at_cursor()
+            if here then quiet_focus({ monitor = here.name }) end
+        end
     end
 end)

@@ -30,13 +30,13 @@ Rectangle {
             text: dt.dev.name
             textFormat: Text.PlainText   // a device names itself: never markup
             color: dt.hot ? Theme.accent : Theme.text
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.size.small }
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: dt.hot ? "Drop to send" : dt.menu.deviceState(dt.dev)
             color: dt.hot ? Theme.accent : Theme.dim
-            font { family: Theme.font; pixelSize: 10 }
+            font { family: Theme.font; pixelSize: Theme.px(10) }
         }
     }
     DropArea {

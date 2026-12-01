@@ -12,6 +12,10 @@ import qs
 // lifted out of the column into a footer under it, so they stay in sight however far the rest scrolls. That is done
 // here, from what the panels already declare, so no app has to change. In a narrow window the card takes the window's
 // width less a margin, and its padding shrinks with a short or narrow window so the content keeps the room.
+//
+// bare (Tasks' New task, a floating window of its own, #4104): the card is the whole window, which Hyprland frames, so
+// no scrim, margin, radius or line of its own; a drag on the card moves the window, and fullHeight is what the window
+// sizes itself to.
 Rectangle {
     id: root
     required property QtObject c
@@ -19,9 +23,11 @@ Rectangle {
     property alias spacing: column.spacing
     default property alias content: column.data
     property Item behind: null
+    property bool bare: false
+    readonly property real fullHeight: card.fullHeight
     signal outsideTapped()
     anchors.fill: parent
-    color: c.scrim
+    color: bare ? "transparent" : c.scrim
     Binding { target: root.behind; property: "enabled"; value: false; when: root.visible && root.behind !== null }
     property Item focusBefore: null
     onVisibleChanged: {
@@ -35,10 +41,15 @@ Rectangle {
         Qt.callLater(() => { if (back && !Window.activeFocusItem) back.forceActiveFocus() })
     }
 
-    // The card's padding: the old 40 / 36 where there is room, less in a narrow or short window
-    readonly property int padX: width < 480 ? 20 : 40
-    readonly property int padY: height < 480 ? 18 : 36
-    readonly property int margin: 12    // between the card and the window's edges
+    // The card's padding: the old 40 / 36 where there is room, less in a narrow or short window; a panel may set its own
+    // (AppPrompt: Tasks' 28)
+    property int padX: width < 480 ? 20 : 40
+    property int padY: height < 480 ? 18 : 36
+    // Where the card's top sits, as a part of the window's height (AppPrompt: 0.22, Tasks' question, up where the eye is);
+    // below 0 it is in the middle. Never so low that it would leave the window.
+    property real cardTop: -1
+    property int cardRadius: 14
+    readonly property int margin: bare ? 0 : 12    // between the card and the window's edges
 
     // The answers: the last child of the column that is or holds an AppPanelButton (a Row of them, Garage's Item with
     // Delete beside them). Looked for once the panel is built; moved into the footer, where `parent.width` and
@@ -77,6 +88,8 @@ Rectangle {
     }
     Connections { target: root.Window.window; function onActiveFocusItemChanged() { Qt.callLater(root.showFocus) } }
 
+    // Even with behind set: a press that reached a handler in the card went on to the handlers under the panel (#3934)
+    PressGuard {}
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
@@ -85,15 +98,22 @@ Rectangle {
     }
     Rectangle {
         id: card
-        anchors.centerIn: parent
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.cardTop < 0 ? (root.height - height) / 2 : Math.min(root.height * root.cardTop, root.height - root.margin - height)
         width: Math.min(root.cardWidth, root.width - 2 * root.margin)
         readonly property real footerRoom: footer.height > 0 ? footer.height + column.spacing : 0
         readonly property real fullHeight: column.implicitHeight + footerRoom + 2 * root.padY
         height: Math.min(fullHeight, root.height - 2 * root.margin)
-        radius: 14
+        radius: root.bare ? 0 : root.cardRadius
         color: root.c.solid
         border.color: root.c.line
-        MouseArea { anchors.fill: parent }      // a click inside keeps it open
+        border.width: root.bare ? 0 : 1
+        // A click inside keeps it open. Bare: a press on the card hands the pointer to the compositor, which moves the
+        // window with it (a click without a move leaves it where it is); its fields and buttons take their own presses
+        MouseArea {
+            anchors.fill: parent
+            onPressed: if (root.bare && root.Window.window) root.Window.window.startSystemMove()
+        }
 
         // Interactive only when the column doesn't fit, so a drag or a wheel otherwise stays the content's own
         Flickable {

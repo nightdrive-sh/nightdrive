@@ -26,7 +26,7 @@ ListView {
     readonly property var row: win.page.rows[currentIndex]
     // The track numbers' column: as wide as the longest number here (12 tracks: two digits), or the
     // playing track's note
-    TextMetrics { id: numberMetrics; font.family: c.font; font.pixelSize: 11; text: String(list.count) }
+    TextMetrics { id: numberMetrics; font.family: c.font; font.pixelSize: Theme.size.caption; text: String(list.count) }
     readonly property real leadWidth: Math.max(Math.ceil(numberMetrics.advanceWidth), 14)
     Keys.onPressed: e => {
         const k = e.key, sheet = win.sheet
@@ -51,7 +51,6 @@ ListView {
         else if (k === Qt.Key_P) act.play(row)
         else if (k === Qt.Key_E) act.enqueue(row)
         else if (k === Qt.Key_A) act.shelve(row)
-        else if (k === Qt.Key_L) player.toggleLike()
         else if (k === Qt.Key_D || k === Qt.Key_Delete) act.remove(row)
         else if (k === Qt.Key_F) act.favorite(nav.view.kind === "station" ? act.genreRow(nav.view.genre) : row)
         else if (k === Qt.Key_O) win.outputs.visible = !win.outputs.visible
@@ -81,7 +80,7 @@ ListView {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             text: emptyNote.cut < 0 ? emptyNote.empty : emptyNote.empty.slice(0, emptyNote.cut)
-            color: c.text; font.family: c.font; font.pixelSize: 13
+            color: c.text; font.family: c.font; font.pixelSize: Theme.size.text
         }
         Text {
             visible: emptyNote.cut >= 0
@@ -89,7 +88,7 @@ ListView {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             text: emptyNote.cut < 0 ? "" : emptyNote.empty.slice(emptyNote.cut + 2).replace(/^./, ch => ch.toUpperCase())
-            color: c.faint; font.family: c.font; font.pixelSize: 12
+            color: c.faint; font.family: c.font; font.pixelSize: Theme.size.body
         }
     }
 }

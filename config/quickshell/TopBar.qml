@@ -21,16 +21,18 @@ Singleton {
     property var publicModules: []
     property var localModules: []
     // The plugin folders' parts: { modules, menus: { name: path of its <Name>Menu.qml }, sizes: { name: px },
-    // levels: [paths of its <Name>Levels.qml, the launcher's], today: [paths of its <Name>Today.qml, CalendarMenu's] }
-    property var plugin: ({ modules: [], menus: ({}), sizes: ({}), levels: [], today: [] })
+    // levels: [paths of its <Name>Levels.qml, the launcher's], today: [paths of its <Name>Today.qml, CalendarMenu's],
+    // dialogs: [paths of its <Name>Dialog.qml, windows of their own that shell.qml makes] }
+    property var plugin: ({ modules: [], menus: ({}), sizes: ({}), levels: [], today: [], dialogs: [] })
     FileView {
         path: Quickshell.env("HOME") + "/.local/state/nightdrive/plugins.d/bar.json"; watchChanges: true; onFileChanged: reload(); printErrors: false
         onLoaded: {
             let v = null
             try { v = JSON.parse(text()) } catch (e) {}
-            if (v) tb.plugin = { modules: v.modules || [], menus: v.menus || {}, sizes: v.sizes || {}, levels: v.levels || [], today: v.today || [] }
+            if (v) tb.plugin = { modules: v.modules || [], menus: v.menus || {}, sizes: v.sizes || {}, levels: v.levels || [], today: v.today || [],
+                                 dialogs: v.dialogs || [] }
         }
-        onLoadFailed: tb.plugin = ({ modules: [], menus: ({}), sizes: ({}), levels: [], today: [] })
+        onLoadFailed: tb.plugin = ({ modules: [], menus: ({}), sizes: ({}), levels: [], today: [], dialogs: [] })
     }
     // The files' order: a plugin's module goes right of the one its "after" names, or left of its "before" (at the right
     // end without either). Either can be a list: the first name in the bar counts (Home Assistant: before Deck, or before
@@ -116,7 +118,7 @@ Singleton {
         if (names.join() !== allModules.map(m => m.name).join()) saveItems({ hidden: items.hidden, order: names })
     }
     // Names and glyphs for the launcher's list; a module can give its own "label" and "glyph" in modules.jsonc
-    readonly property var moduleLabels: ({ claude: ["Claude", "bot"], claude2: ["Claude, second account", "bot"], system: ["CPU and memory", "cpu"],
+    readonly property var moduleLabels: ({ claude: ["Claude", "bot"], claude2: ["Claude, second account", "bot"], askclaude: ["Ask Claude (without the sessions bar)", "message-circle-more"], system: ["CPU and memory", "cpu"],
                                            bluetooth: ["Bluetooth", "bluetooth"], wifi: ["Wi-Fi", "wifi"],
                                            volume: ["Volume", "volume-2"], headphones: ["Headphones", "headphones"], display: ["Display", "monitor"], battery: ["Battery", "battery-medium"],
                                            calendar: ["Date and time", "clock"], notifications: ["Notifications", "menu"],

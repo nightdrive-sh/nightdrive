@@ -1,6 +1,6 @@
 # Calendar
 
-Your iCloud calendars, and Google calendars by their private address, on your computer: the month, the week, the day or the days ahead in a window of its own, searchable, kept in sync every 15 minutes, with the events' reminders as notifications. You add, change and delete events in the window, repeating ones too, with the `calendar` command, or by asking Claude.
+Your iCloud and Google calendars on your computer: the month, the week, the day or the days ahead in a window of its own, searchable, kept in sync every 15 minutes, with the events' reminders as notifications. You add, change and delete events in the window, repeating ones too, with the `calendar` command, or by asking Claude.
 
 ![Calendar's week, with the sidebar of calendars](calendar.jpg)
 
@@ -13,39 +13,41 @@ Your iCloud calendars, and Google calendars by their private address, on your co
 | ↑ ↓ or `k` `j` | A week back, on |
 | PgUp PgDn or `[` `]` | Previous, next month, week, day or the agenda's 30 days |
 | `t` | Today |
-| `m`, `w`, `d`, `a` | Month, week, day, agenda |
+| ⇧M, ⇧W, ⇧D, ⇧A | Month, week, day, agenda |
 | `/` | Search |
 | `Enter` | Open the day's first event (a click opens any); in the agenda or a search, the one picked (↑ ↓ or `j` `k`) |
 | `n` | New event on the day picked (also New, or a double click on a day or in the week's hours) |
 | `j` | Join the open event's meeting: Teams, Google Meet, Zoom, Webex (also Join on it) |
 | `e` | Edit the event open (also Edit on it) |
-| `Del` or `⌫` | Delete the event open, after you say yes (also Delete on it) |
+| `d`, `Del` or `⌫` | Delete the event open, or the one picked in the agenda or a search, after you say yes (also Delete on it) |
 | ← → on a recurring event | Whether Edit and Delete are for this time or every time (also the chips on it) |
 | `1`–`9` or Ctrl+↑ Ctrl+↓ | A calendar of the sidebar, or All calendars |
-| `c` | The colour of the calendar picked (also its palette in the sidebar, or a right click on it) |
+| ⇧C | The colour of the calendar picked (also its palette in the sidebar, or a right click on it) |
 | ⌘R | Sync now |
-| ⌘, | Settings: the reminders, and the notification before a meeting |
+| ⌘, | Settings: the reminders, the notification before a meeting, and the Google accounts |
 | ⌘B | Hide or show the sidebar |
 
 - A new or edited event: `Tab` moves between its fields, `Enter` or Ctrl+Enter saves it, `Esc` leaves it. Days and times are shown and typed the way Launcher › Settings › Region writes them (5.11.2026 and 9:30, or 11/5/2026 and 9:30 AM); 2026-11-05 and 930 are read too, and a day without its year (5.11.) is this year's. A click into a day's field, or `↓` there, opens the month to pick from: the arrows move a day or a week, `PgUp`/`PgDn` a month, `Enter` picks, `Esc` closes it. The end moves with the start. Weeks start on the region's day (Sunday in the US). It goes in a calendar that isn't read only (below), the one you used last.
-- **Reminders**: an event's reminder (its alarm, set here or on the phone) comes as a notification at its time, also with the window closed: Open shows the event, Snooze brings it back in 5 minutes, and Join, for an event with a meeting link, opens the call. Such an event also gets a notification with Join a minute before it starts, unless its own reminder comes then; Settings turns it off. One missed while the computer slept or was off comes when it wakes, if the event hasn't ended yet; more than three at once come as one notification. A new or edited event's Reminder picks one (an all-day event's: 9:00 on the day or the day before); changing it replaces the alarms the event had, even two the phone set. Settings (⌘,) turns them off, or gives a timed event without one a reminder before it (none by default).
+- **Reminders**: an event's reminder (its alarm, set here or on the phone) comes as a notification at its time, also with the window closed: Open shows the event, Snooze brings it back in 5 minutes, and Join, for an event with a meeting link, opens the call. Such an event also gets a notification with Join a minute before it starts, unless its own reminder comes then; Settings turns it off. One missed while the computer slept or was off comes when it wakes, if the event hasn't ended yet; more than three at once come as one notification. A new or edited event's Reminder picks one (an all-day event's: 9:00 on the day or the day before); changing it replaces the alarms the event had, even two the phone set. Settings (⌘,) turns them off, or gives a timed event without one a reminder before it (none by default). The notification is Nightdrive's default rule for `calendar.reminder`: `nightdrive rules mute default:calendar.reminder` turns it off, and a rule of your own can replace it (docs/signals.md).
 - The top bar's clock menu lists today's events under the month; a click opens one in Calendar.
 - The Launcher's search (⌘Space) finds the next 30 days' events by title or place, and `Enter` opens one here; its New event row starts one. Settings › Launcher › Include calendar events leaves the events out.
 - **Invitations** in Mail (an `.ics` in a message) show as a card there, with Add to calendar; an update to one you added offers Update, a cancellation Remove (Mail's README › Reading). Only the event's own fields are kept: not the sender's alarms (your reminder, or the default in Settings, applies), attachments or links. An update keeps the reminder you gave the event, and the calendar it is in. Accept, Maybe and Decline on the card answer the organiser, and the event keeps your answer.
 - An event's place and notes show their web links clickable: a click opens one in the browser. An invitation's long addresses show short, and Outlook's and Teams' `Join the meeting<https://…>` as the words alone. An event with a meeting link, in its URL, place or notes, has Join (`j`), which opens the call in the browser.
-- The day view (`d`) is the week's hours for one day, wide enough for each event's time and place beside its title.
-- The agenda (`a`) lists the 30 days from the day picked that have events, under Today, Tomorrow and the days' names.
+- The day view (⇧D) is the week's hours for one day, wide enough for each event's time and place beside its title.
+- The agenda (⇧A) lists the 30 days from the day picked that have events, under Today, Tomorrow and the days' names.
 - Search (`/`) finds the events whose title, place or notes have every word you type, half a year back and ahead of today, in the calendar picked in the sidebar. `↓` or `Enter` goes to the results, `/` back to the words, `Esc` leaves.
 - In a narrow window the buttons show as icons, and below about 500 px the month or week shows as a list of its days; the day keeps its hours.
 - Editing keeps what Calendar doesn't show (invitees, the phone's own fields); another calendar moves the event there. One in a read-only calendar isn't changed or deleted here: the card says so. A deleted event goes from the server too, and the window has no undo for it.
 - **Repeating events**: a new or edited event's Repeat makes it repeat (every day, weekday, week, two weeks, month or year), Until ends it on a day (empty: no end). A recurring event shows at each of its times; its card says how it repeats and asks which times Edit and Delete are for. This time changes or deletes that one only (it keeps its calendar and the repeat); every time changes them all, and moving the time you opened moves each by as much (an hour later, or to Wednesdays). Only what you change is changed: a time changed on its own keeps its changes. A rule the phone made that Repeat can't say (the second Tuesday) shows as its own chip and stays as it is.
-- A calendar's colour, picked with `c`, is one of the theme's colours, or its own again (the one its server gives). It is kept on this computer, in `~/.config/calendar/colors.json`, so a sync doesn't change it, and your phone keeps its own. ⌘Z or Undo just after puts the one before back.
+- A calendar's colour, picked with ⇧C, is one of the theme's colours, or its own again (the one its server gives). It is kept on this computer, in `~/.config/calendar/colors.json`, so a sync doesn't change it, and your phone keeps its own. ⌘Z or Undo just after puts the one before back.
 - The events are kept as `.ics` files in `~/.local/share/calendar`, a folder per account and calendar, and vdirsyncer syncs them. khal reads them, recurring events and all.
 
 ## Your calendars
 
 - **iCloud**: Calendar uses the account you set up in Contacts (its README › Setting up an account): the same app password in the login keyring, nothing more to do. Your Reminders lists aren't shown (Tasks is for those).
-- **Google**: Google's calendars come by their private address, read only (Google wants OAuth for anything more). In Google Calendar on the web: the calendar's Settings › Integrate calendar › Secret address in iCal format. Then `calendar subscribe NAME`, which asks for the address without showing it and keeps it in the login keyring, never in a file: anyone with the address can read the calendar. Its colour: `color = #4F8FE6` in its section of `~/.config/calendar/calendars.conf`, or pick one in the window.
+- **Google**: a Google account's calendars, read and written, sign in with OAuth through a client of your own (Google reviews an app before it may read anyone's calendars). In [Google Cloud](https://console.cloud.google.com/), make a project (in your Workspace's organisation, if you have one) and enable APIs & Services › Library › **CalDAV API**; in Google Auth Platform, set Audience to **Internal** (a Workspace account: no review; External in testing mode signs you out every 7 days) and add the `…/auth/calendar` scope under Data access; under Clients, create a **Desktop app** client. Then Settings (⌘,) › Add Google account takes your address and the client's ID and secret, or `calendar google NAME you@example.com` asks for them; the secret goes into the login keyring, the sign-in opens in the browser, and the token is kept in the keyring, never in a file. It syncs, and a calendar you had by its private address that the account has becomes the account's, with its name and colour, so nothing shows twice. Settings shows whether each account is signed in (Google signs you out when you change its password or take the access back): Sign in again, or `calendar google NAME`; Remove (`calendar google NAME --remove`) takes the account's calendars off this computer, not off Google.
+- A Workspace admin may block the app (*admin_policy_enforced*): admin.google.com › Security › Access and data control › API controls › Manage third-party app access, or its Settings › Trust internal, domain-owned apps. The holidays and the other calendars Google makes are read only; `name CALENDAR-ID = Work` in `[google NAME]` renames one (your main calendar's id is your address).
+- **A calendar by its address** (read only; for Google, its Settings › Integrate calendar › Secret address in iCal format): `calendar subscribe NAME`, which asks for the address without showing it and keeps it in the login keyring, never in a file: anyone with the address can read the calendar. Its colour: `color = #4F8FE6` in its section of `~/.config/calendar/calendars.conf`, or pick one in the window.
 - **Another CalDAV server** (Fastmail, Nextcloud…): give its CalDAV address in Calendar's own `~/.config/calendar/calendars.conf`, for a Contacts account of `type = carddav`:
 
 ```
@@ -57,9 +59,19 @@ caldav-url = https://caldav.example.com/
 
 ## Claude
 
-With Nightdrive's tools for Claude on (Settings › Claude › Access › Calendar), Claude can read your calendars and events (with their meeting links), add or change an event (its reminder too: "remind me an hour before") or give a calendar its colour (you can undo each from the notification), and delete one after you allow it on Nightdrive's card. It can make an event repeat, and change or delete one time of a recurring event or every time; nothing in a read-only calendar. Changing an event asks on the card the first time in each calendar, and every time in or out of a `shared` one.
+With Nightdrive's tools for Claude on (Settings › Claude › Access › Calendar), Claude can read your calendars and events (with their meeting links) and whether your Google accounts are still signed in, add or change an event (its reminder too: "remind me an hour before") or give a calendar its colour (you can undo each from the notification), and delete one after you allow it on Nightdrive's card. It can make an event repeat, and change or delete one time of a recurring event or every time; nothing in a read-only calendar. Changing an event asks on the card the first time in each calendar, and every time in or out of a `shared` one.
 
 The first event Claude adds to a calendar asks on the card, and once you allow it, Claude adds to that calendar without asking; a `shared` one asks every time, and a refusal remembers nothing. `nightdrive mcp access allowed` lists the calendars allowed so, and `nightdrive mcp access forget calendar_add` makes them all ask again (or `forget calendar_add "Family (icloud/family)"`, one of them).
+
+## Signals
+
+Calendar sends, for rules ([Signals](../../docs/signals.md)): `calendar.event.starting` with each reminder (`minutes`
+until the start; also with the notifications off), `calendar.reminder` with each reminder notification that shows (its
+`text`, `meeting`, `kind`: `reminder` or `join`), `calendar.event.started` and `calendar.event.ended` at a timed event's start and end, and
+`calendar.event.added`, `changed` and `removed` with `by`: `user`, `claude`, or `sync` for what came from the server.
+Each has the event's `title`, `start`, `end`, `calendar` and `uid`. With Mail, `calendar.invitation` (`title`, `from`,
+`start`) when an invitation comes. "10 minutes before a meeting, turn on Do Not Disturb", "when a meeting is moved,
+tell me". A start or end that passed while the computer slept sends nothing.
 
 ## In a terminal
 
@@ -79,12 +91,16 @@ The first event Claude adds to a calendar asks on the card, and once you allow i
 | `calendar reminders on`, `off` | The reminders' notifications on or off (also Settings, ⌘,) |
 | `calendar reminders default none\|MINUTES` | A timed event without a reminder of its own gets one MINUTES before (0, 5, 10, 15, 30, 60) |
 | `calendar reminders join on`, `off` | The notification with Join a minute before an event with a meeting link (on by default) |
+| `calendar snooze KEY` | A reminder back in 5 minutes, as its Snooze does (KEY from its `calendar.reminder` signal) |
 | `calendar open-event CALENDAR UID [DAY]` | Opens Calendar on an event (a reminder's Open) |
 | `calendar color [ID [COLOR]]` | The calendars' colours, or one's set to COLOR: a name `calendar color` lists, `#RRGGBB`, or `reset` for its server's (`--json`) |
-| `calendar subscribe NAME [TITLE]` | A Google (or other) calendar by its private ICS address |
+| `calendar google NAME [ADDRESS]` | A Google account's calendars, read and written: sign in (again), sync, move its ICS calendars into it (also Settings) |
+| `calendar google [--check]` | The Google accounts and whether each is signed in (`--check` asks Google; `--json`) |
+| `calendar google NAME --remove` | The account off this computer: its sign-in and its calendars here |
+| `calendar subscribe NAME [TITLE]` | A calendar by its private ICS address, read only |
 | `calendar sync [NAME…]` | Syncs every account's calendars now (or these) |
 | `calendar enable`, `disable` | Calendar among the apps, the sync every 15 minutes and the reminders, on or off (your events stay) |
 | `calendar restart`, `quit`, `log` | After a change to Calendar, and its QML errors |
 | `calendar vdirsyncer …`, `khal …` | vdirsyncer and khal with Calendar's config, for a closer look |
 
-Needs: vdirsyncer, khal, an iCloud account in Contacts or a calendar's ICS address
+Needs: vdirsyncer, khal, an iCloud account in Contacts, a Google account or a calendar's ICS address

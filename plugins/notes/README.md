@@ -12,10 +12,10 @@ Your notes as Markdown files in `~/Notes`, in a window to read and write them: y
 | ↑ ↓ or `j` `k` | Move in the list (`Home` `End`: the newest, the oldest) |
 | `/` or ⌘F | Search: the notes whose title or text has every word, the first line with them under each; the words are marked in the note. `Enter` or ↓ to the notes found, `Esc` back to every note |
 | `n` or ⌘N | New note: it opens to write in, its title first after `# ` (New in the bar over the note too) |
-| F2 or `r` | Rename: the note's heading and its file name follow the new title |
+| F2 or `r` | Rename, or click the title: write it where it is, Enter saves and Esc puts it back. The note's heading and its file name follow it |
 | `m` | Move the note to a folder: type to find one, or a new name to make it (or drag the note onto a folder) |
-| `f` | The folders and tags: ↑ ↓ pick one, `Enter` back to the notes, `Delete` removes an empty folder |
-| `Delete` or ⌘⌫ | Move the note to the trash; Undo (⌘Z) in the notice puts it back |
+| `f` | The folders and tags: ↑ ↓ pick one, `Enter` back to the notes, `d` or `Delete` removes an empty folder |
+| `d`, `Delete` or ⌘⌫ | Move the note to the trash; Undo (⌘Z) in the notice puts it back |
 | `Enter` or `e` | Write in the note, here in the window (`Esc`: back to reading) |
 | ⇧Enter | Open the note in Apostrophe |
 | ⌘S | Save now: it saves by itself a moment after you stop typing, and when you leave the note |
@@ -25,8 +25,8 @@ Your notes as Markdown files in `~/Notes`, in a window to read and write them: y
 - A note is any `.md` file in `~/Notes`, in subfolders too; hidden files and folders are left out. Its title is its first heading (`# …`), else its file name.
 - Folders are the real folders in `~/Notes`. Picking one shows its notes and those in its subfolders, and New writes there; the folder button by the title makes one inside it. Below 960 px the folders hide: `f` or the button by the list's title shows them.
 - A tag is `#` and a word in the text (`#idea`, `#work/plans`; not a heading, a number such as `#2016`, code or a link). Picking one shows the notes that have it (`#work` takes in `#work/plans` too); a tag clicked in a note does the same.
-- You write the Markdown as it is in the file; reading shows it formatted, pipe tables included. While writing, `Enter` on a list item starts the next one (`- `, the next number, an empty `[ ]`), and on an empty item ends the list; `Tab` and ⇧Tab nest an item under the one above and take it back. ⌘B and ⌘I make the selection bold (`**`) and italic (`_`), or no longer; ⌘K makes it a link, to a copied address if there is one. ⌘Z undoes each of these as one step.
-- Reading, a click on a task box (`- [ ]`) ticks or unticks it, saved at once.
+- You write in the note as it reads, under its header as reading shows it (a click on the title renames the note): headings, bold, lists, task boxes and links formatted, their Markdown out of sight, and the file stays the Markdown you typed. Typing Markdown formats it as you go (`# `, `- `, `**bold**`). ⌘B and ⌘I make the selection, or the word at the cursor, bold and italic, or no longer; Ctrl+1 … Ctrl+6 make the line a heading of that level, Ctrl+0 plain text (the Ctrl key: ⌘ and a digit is a workspace). ⌘K makes the selection a link to a copied address, or on a link changes its address to the copied one, or with none copied takes the link away; ⌘ and a click opens it. `Enter` on a list item starts the next one, and on an empty item ends the list; `Tab` and ⇧Tab nest an item and take it back; ⌫ at a heading's or item's start takes its format first. A click on a task box ticks it. Selected text gets a bar over it for these and code, lists and quotes. ⌘⇧M shows the Markdown as it is, and back. ⌘C copies the Markdown. ⌘Z undoes each change as one step.
+- Reading, a click on a task box (`- [ ]`) ticks or unticks it, saved at once. A drag selects text and ⌘C copies it; a double click on a word selects it, and one beside the text writes in the note.
 - A note's file is named after its title (`~/Notes/Title.md`). A new one is `Untitled.md` until you leave it; then, and whenever you change the heading of a note whose file name was its title, the file follows the heading. A file you named otherwise keeps its name. A new note left with nothing written in it is deleted.
 - The Launcher's search (⌘Space) finds your notes by title, folder or #tag, and `Enter` opens one here; its New note row starts one. Settings › Launcher › Include notes leaves the notes out.
 - Apostrophe is optional: ⇧Enter opens the note in it when it's installed (Install › Recommended), else in what opens Markdown here.
@@ -35,6 +35,13 @@ Your notes as Markdown files in `~/Notes`, in a window to read and write them: y
 ## With Claude
 
 In Settings › Claude › Access, the Notes row lets Claude list (also by folder or tag), search and read your notes, and, with reads and changes, write a new note (in a folder too), add to the end of one, rename one, move one to another folder and move one to the trash. Each change shows a notification with Undo; nothing is deleted for good.
+
+## Signals
+
+Notes sends `note.created`, `note.renamed`, `note.moved` and `note.trashed`, and `note.saved` 30 s after the last
+save (so typing doesn't flood), each with the note's id (`note`), title (`name`), `folder` and `by` (`user` or
+`claude`), for rules ([Signals](../../docs/signals.md)): "when I've written in the meeting notes, back them up".
+Only changes made through Notes count, not saves in Apostrophe or another editor.
 
 ## In a terminal
 

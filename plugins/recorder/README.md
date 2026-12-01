@@ -6,7 +6,7 @@ Record from a microphone into `~/Recordings`: pause and go on as often as you li
 
 ## The window
 
-Hyper R opens it: the recordings, newest first, under the microphone's level and Record. While it records, the window is a low strip (the time, the level, the microphone, Pause, Save, New) and grows back once saved; `l` shows the recordings meanwhile.
+Hyper R opens it: the recordings, newest first, under the microphone's level and Record. While it records, the window is a low strip (the time, the level, the microphone, Pause, Save, New) and grows back once saved; `Tab` shows the recordings meanwhile.
 
 | Key | What it does |
 | --- | --- |
@@ -15,12 +15,12 @@ Hyper R opens it: the recordings, newest first, under the microphone's level and
 | `n` | New: save, and start the next one at once |
 | `m` | The microphone to record from (remembered; not in the middle of a piece: pause first) |
 | `p`, ← → | Play or pause the picked recording; back or on five seconds |
-| F2 | Rename it, with its transcript and exports |
+| `r` or F2 | Rename it, with its transcript and exports |
 | `e` | Export it beside the WAV: MP3 (128 kbps), M4A (AAC), FLAC or Opus |
 | `o` | Show it in Files |
 | `t` | Transcribe it, or stop transcribing (the transcript before it stays) |
 | ⌘, | Settings (also the model's name over the transcript): the folder, the transcription model and Whisper's language, transcribing when saved |
-| ⌘⌫ | To the trash; ⌘Z puts it back (and undoes a rename) |
+| `d` or ⌘⌫ | To the trash; ⌘Z puts it back (and undoes a rename) |
 | `?` | Every key |
 
 A Bluetooth headset (AirPods and the like) is in the microphone list even while it only plays: recording from it switches it to its headset mode, where music sounds poorer, until the recording is saved.
@@ -42,6 +42,8 @@ All three are Voxtype's, installed by hand as for Dictation (the docs); Settings
 models: `voxtype setup --download --model medium` (or `large-v3-turbo`).
 
 While a recording is made or paused, the top bar shows a microphone and the time: a click pauses or goes on, a right click saves, a middle click opens the window.
+
+A saved recording sends `recording.done` on the signal bus ([docs/signals.md](../../docs/signals.md)): `path`, `name`, `seconds`, and `transcribing` while its transcript is made. `recording.started` and `recording.paused` follow the recording as it is made, and `recording.transcribed` comes when its transcript is written (`transcript`: the .txt). So a rule can act on them: `nightdrive rules add recording.transcribed --claude 'Summarise the recording {name}'`, or ask Claude for it in a sentence.
 
 ## With Claude
 

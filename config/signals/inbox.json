@@ -1,0 +1,64 @@
+{
+  "signals": [
+    {
+      "name": "inbox.new",
+      "kind": "event",
+      "area": "inbox",
+      "key": "id",
+      "summary": "A message came to Nightdrive Inbox: a Claude session's \"done, have a look\" (inbox_post) or an app's (nightdrive inbox post). Never its text or files.",
+      "data": {
+        "id": "the message's id, for inbox tools and nightdrive inbox show",
+        "title": "its title",
+        "from": "who left it, as Inbox names it: the session (\"#3132 Cold Start · dotfiles\") or the app",
+        "task": "its Dashboard task number, null for none"
+      },
+      "examples": ["when a session leaves me something to look at, turn on the desk lamp", "when Claude finishes the release work"],
+      "source": "config/inbox/cli.py post (signal_emit.py, #3771)"
+    },
+    {
+      "name": "inbox.updated",
+      "kind": "event",
+      "area": "inbox",
+      "key": "id",
+      "summary": "Its sender added to a message in Inbox (inbox_update): new text, files or buttons.",
+      "data": {
+        "id": "the message's id",
+        "title": "its title now",
+        "from": "who left it",
+        "task": "its Dashboard task number, null for none"
+      },
+      "examples": ["when the build report gets new results"],
+      "source": "config/inbox/cli.py update (#3771)"
+    },
+    {
+      "name": "inbox.read",
+      "kind": "event",
+      "area": "inbox",
+      "key": "id",
+      "summary": "A message in Inbox was opened or marked read, once: opening it again sends nothing.",
+      "data": {
+        "id": "the message's id",
+        "title": "its title",
+        "from": "who left it",
+        "task": "its Dashboard task number, null for none"
+      },
+      "examples": ["when I've read the report, archive the task"],
+      "source": "config/inbox/cli.py show --mark-read and read (#3771)"
+    },
+    {
+      "name": "inbox.archived",
+      "kind": "event",
+      "area": "inbox",
+      "key": "id",
+      "summary": "A message in Inbox was archived (done with it). Back to the inbox sends nothing.",
+      "data": {
+        "id": "the message's id",
+        "title": "its title",
+        "from": "who left it",
+        "task": "its Dashboard task number, null for none"
+      },
+      "examples": ["when I archive a session's message, close its task"],
+      "source": "config/inbox/cli.py archive (#3771)"
+    }
+  ]
+}

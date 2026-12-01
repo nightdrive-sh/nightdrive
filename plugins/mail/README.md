@@ -11,15 +11,16 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 | `Space` ⇧Space | Page through the message |
 | `/` or ⌘F | Search the account's folders but Spam and Trash (notmuch's query syntax); each thread shows the folder it is in. `Esc` clears it |
 | ⌥F, or `Tab` in the search | While searching: only the folder picked (also how Spam and Trash are searched), or all again |
-| `1`–`6` or Ctrl+↑ Ctrl+↓ | Inbox, Sent, Drafts, Archive, Spam, Trash |
+| `1`–`9` or Ctrl+↑ Ctrl+↓ | Inbox, Sent, Drafts, Archive, Spam, Trash, then your own folders |
 | ⌘B | Hide or show the folders |
 | `Tab` ⇧Tab | Keys to the folders and back |
 | Ctrl+Tab Ctrl+⇧Tab | The next account |
 | `Enter` or `o` `l` | The thread in a window of its own (in Drafts, the draft) |
-| `h` | Text, HTML on the dark page, or HTML as it was sent |
+| `t` | Text, HTML on the dark page, or HTML as it was sent |
 | ⇧H | The HTML in your browser, with nothing loaded from the network |
 | `u` ⇧U | Mark unread; mark the whole folder (or what a search found) read |
 | `a` `d` (⌘⌫) `!` | Archive, Trash, spam (in Spam: not spam) |
+| `m` | Move to one of your own folders (or a new one), which sorts the sender there from now on (below) |
 | ⌘Z | Undo |
 | `v` | Select the thread and go on to the next, as in Files; `j` `k` then keep what is selected. `Esc` lets go |
 | ⇧↑ ⇧↓ ⌘A | Select several threads (Ctrl-click adds one) |
@@ -30,20 +31,24 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 - In a narrow window the list and the thread take turns: `Enter` or → opens the thread, `Esc` or ← goes back. Moving in the list marks nothing read.
 - A paperclip after a thread's date: a file is attached to a message in it. An invitation's own `.ics` doesn't count, nor do pictures in the text (a signature's logo).
 - A thread reads by date, oldest first, with the newest message open at the end, even when it answers an earlier one. A draft you deleted isn't in it.
+- A message that arrives in the thread you are reading, in the main window or a thread's own, shows in it at once, and is marked read when that window is in front (or once it is).
+- Under a message's sender: whom it went to (To, Cc, and Bcc when your sent copy kept it), by name, many as "Anna, Pekka and 3 more". A click opens each with their address and the Contacts button; a click on a name closes it.
 - In a long thread, the read messages fold to one line each, and a quote that is all in an earlier message hides behind `•••`.
 - The text view shows a run of blank lines as one (also lines of only invisible characters, which newsletters pad with), and so does a reply's quote. The message itself stays as it came.
 - In the text view, a message sent as format=flowed shows its paragraphs whole, re-wrapped to the window; other messages keep their line breaks, as joining lines by guesswork would break lists, addresses and code. A link written as `[https://…]` shows without its brackets, and Outlook's `name<https://…>` (a shared file) as the name, linked, without the file icon's address before it.
+- A right click on a link in a message: Open Link or Copy URL (on an email link, New Message or Copy Email Address).
 - Remote images stay off, and so does the sender's tracking. In the browser (⇧H), Load images brings them, still without scripts.
 - With Nightdrive Contacts, a button beside the sender opens their card, or adds them.
 - An attachment's download icon (or Save all) saves it straight to your Downloads folder (`xdg-user-dir DOWNLOAD`) without asking. A name already there gets a number (`invoice (2).pdf`): nothing is overwritten. A notice says where it went, with Open and Show in folder; no folder opens by itself. Claude's `mail_save_attachments` saves there too, unless told another folder.
-- A newsletter has an Unsubscribe button at the end of its header, beside the attachments: its List-Unsubscribe header's link, else the body's own unsubscribe link. A web link opens in the browser, an email one as a new message for you to send; nothing goes out without you.
+- Drag an attachment out of the message to put it somewhere else: onto a folder in Files, the desktop, a chat or a message being written. It goes as a copy of the file.
+- A newsletter has an Unsubscribe button in the bar above it, after Spam (in the message's header, beside the attachments, when the bar has no room): its List-Unsubscribe header's link, else the body's own unsubscribe link; the newest message's in a thread. A web link opens in the browser, an email one as a new message for you to send; nothing goes out without you.
 - With Nightdrive Calendar, an invitation (an `.ics` in the message: a meeting, a train ticket) shows as a card under the header: what, when, where and from whom. Add to calendar puts it in the calendar picked. When it is in one already, an updated invitation offers Update and a cancelled one Remove: nothing changes in your calendar until you press it. Accept, Maybe and Decline send your answer to the organiser (a reply their calendar reads, from the account the invitation came to; the card says to whom), and Calendar keeps it with the event; Accept or Maybe also puts a new one in the calendar picked, which the card names. Nothing goes until you press one; if something fails, the card keeps the reason until the next press.
 
 ## Writing
 
 | Keys | |
 | --- | --- |
-| `c` `n` or ⌘N | New message |
+| `n` or ⌘N | New message |
 | `r` ⇧R | Reply to all; to the sender only |
 | `f` | Forward, with the attachments |
 | Ctrl+Enter | Send |
@@ -66,15 +71,37 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 - The first ⌘⇧C asks what Claude reads: the whole thread (the best replies), or only the text you select. Settings (⌘,) changes it.
 - It needs Claude Code signed in. The reply is written by `claude -p` with no tools, not even your MCP servers or connectors, so a message can't steer it into using them.
 
+## Your own folders
+
+Below Trash, after a gap, are the account's own folders, such as Offers for advertising you want to keep but not see in the inbox. New folder (under them) makes one, and mail dropped on it goes into the one it makes; it is a real folder on the server, so your phone sees it too.
+
+- Drag mail into one of them, and that sender's mail goes there from then on: what is in the inbox from them now moves along, and new mail from them goes straight there as it arrives, unread but without a notification. ⌘Z takes back the move and the rule.
+- Dragged back to the inbox, the sender's mail comes to the inbox again. Into another of your folders, it goes there instead. Archive and Trash leave the rule as it is.
+- In one of your folders, a line under the subject says why a message is there, with Stop. `m` moves the open thread (or the selected ones) to one of your folders, a new one or the inbox and has All mail from its domain (shop.fi takes mail.shop.fi too; not for gmail.com and the like) and Stop sorting.
+- A double click on one of your folders, or F2 on it after Tab, renames it, on the server too; its rules follow the new name.
+- ⌫ on one of your folders after Tab deletes it, after asking: its mail goes back to the inbox, unannounced, its rules end, and it is deleted on the server too.
+- Settings (⌘,) lists the account's rules, each with ✕ (or ⌫).
+- Mail sorts new mail on this computer, as it arrives: while it is off, new mail waits in the inbox, on your phone too, and is sorted at the next sync. The rules are kept in `~/.config/nightmail/rules.json`.
+- An account whose `isyncrc` syncs each folder by a channel of its own (Gmail, iCloud) gets a channel for each new folder, after a comment saying Mail added it; renaming the folder renames it, deleting the folder takes it away again. One with `Patterns *` and `Create Both` needs none.
+
 ## Notifications
 
-- New mail in the inbox gets a notification with Reply, Reply with Claude, Archive and Delete, also with Mail closed. More than three at once come as one.
+- New mail in the inbox gets a notification with Reply, Reply with Claude, Archive and Delete, also with Mail closed. More than three at once come as one. The notification is Nightdrive's default rule for `mail.inbox`: `nightdrive rules mute default:mail.inbox` turns it off, and a rule of your own with `--instead` replaces it, say an alarm for one sender (docs/signals.md).
 - Inbox mail arrives within seconds (IMAP IDLE); the other folders, and a server without IDLE, sync every 5 minutes. ⌘R fetches now; a turning icon beside Mail's name shows a fetch in progress.
-- Notmuch's post-new hook runs `nightmail notify`. A hook of your own is left alone: add `nightmail notify` to it.
+- Notmuch's post-new hook runs `nightmail notify`, which sorts new mail by your rules first. A hook of your own is left alone: add `nightmail notify` to it.
+- Mail is on the signal bus ([docs/signals.md](../../docs/signals.md)): `mail.new` for each new message in any folder but Spam and Trash (`from`, `name`, `to`, `subject`, `thread`, `folder`, `account`), `mail.inbox` for each one Mail notifies you of (unread in an inbox after your rules, `name`, `from`, `subject`, `thread`), `mail.sent` for what you send, `mail.filed` when your sorting rules move a new message into a folder (`from`, `subject`, `folder`), `mail.sync.failed` when a fetch fails, `mail.send.failed` when a message you send doesn't go (`to`, `subject`, `account`, `error`; its notification, with only the writing window open, is a default rule: `nightdrive rules mute default:mail.send.failed`, or a rule of yours with `--instead`), and with Calendar `calendar.invitation` when an invitation comes (its README › Signals). So a rule can act on mail: `nightdrive rules add mail.new --if 'from contains matti' --alarm 'Matti replied'`, or ask Claude for it in a sentence. Mail Access › Mail keeps from Claude isn't among the signals Claude reads.
+
+## Claude waits for mail
+
+- Tell Claude what it is waiting for ("wake me when Liisa answers, or in 2 hours anyway"). Its `mail_watch` tool registers the mail it waits for, any notmuch query: a reply in a thread, mail from an address, a HelpScout or Slack notification. When that mail arrives, the session is woken with what Claude asked for and what came. The session can be closed meanwhile.
+- Nightdrive's card asks you to allow each watch, and shows which session it wakes and its time-out.
+- A watch is checked after each fetch, so it wakes within seconds. It wakes once and is then gone. Mail that was there already, your own sent mail and mail Access › Mail keeps from Claude never wake it.
+- The waking is a message to Claude as `nightdrive schedule` sends one: a running session gets it typed into its window, a closed one is resumed, and nothing runs while the screen is locked. Mail in Spam or Trash doesn't wake it.
+- `nightmail watch list` shows the watches, and `nightmail watch cancel ID` stops one. Each is a rule on `mail.new` (`mail-ID` in `nightdrive rules list`), its time-out the rule's expiry: whichever comes first acts, once.
 
 ## Settings
 
-⌘, (or Launcher › Settings › Apps › Mail): whether writing and message windows float or open beside Mail, how a message opens, and what Claude reads. Kept in `~/.config/nightmail/settings.json`.
+⌘, (or Launcher › Settings › Apps › Mail): whether writing and message windows float or open beside Mail, how a message opens, what Claude reads, and the account's sorting rules (Your own folders). Kept in `~/.config/nightmail/settings.json`.
 
 ## Setting up an account
 
@@ -203,11 +230,14 @@ An iCloud account (with an app-specific password) is `imap.mail.me.com` and `smt
 | `nightmail unread`, `search QUERY [LIMIT]`, `thread ID`, `accounts` | Mail as JSON, without the window: unread threads, a notmuch search (each thread's `attachments`: true when a file is attached, as the list's paperclip), a thread's messages as text |
 | `nightmail invitation ID` | A message's calendar invitation as JSON, by Calendar (`calendar invite`); `--add CALENDAR` puts it in a calendar or updates it there, `--remove` takes a cancelled one out, `--reply accept|maybe|decline` sends the answer to its organiser |
 | `nightmail draft`, `draft-show ID`, `discard ID`, `draft-undo ID`, `send ID` | Drafts without the window: `draft` saves one from JSON on stdin (`{to, cc, subject, body, account}`, or a reply: `{reply_to, reply_all, body}`; `attachments`: absolute paths of files in home or /tmp, nothing hidden, at most 10 and 18 MB together), with the signature and quote; `{draft: ID, body}` writes a new version of a draft in its place, keeping its signature and quote (the one replaced goes to Trash, and `draft-undo ID` brings it back); a second draft answering the same message is refused; `send` sends one |
+| `nightmail folders`, `folders create ACCOUNT NAME`, `folders rename ACCOUNT NAME NEW`, `folders delete ACCOUNT NAME` | Your own folders by account, as JSON; rename renames it on the server too and its rules follow; delete puts their mail back in the inbox, ends their rules and deletes the folder on the server too |
+| `nightmail rules [--account ID]`, `rules remove ACCOUNT sender\|domain VALUE` | The sorting rules, as JSON; remove ends one |
+| `nightmail sort [--domain] ACCOUNT FOLDER ID…`, `sort --forget ACCOUNT ID…`, `sort --undo JSON` | What a drag into your folder does (each ID's sender, or their domain, sorted there, and their inbox mail moved along); `--forget` what a drag back does; `--undo` takes back either, given its output |
 | `nightmail unsubscribe MSGID…` | The messages' unsubscribe links as JSON (`links`: url, kind web or mail, from header or body); only reads |
 | `nightmail save-attachments [--into FOLDER] -- ID [NAME…]`, `save-pdf [--into FOLDER] -- ID` | Copies a message's attachments (all, or those named), or the message as a PDF, into a folder (Downloads by default), never over a file that is there; the PDF loads no remote images or anything else from the network |
 | `nightmail enable`, `disable` | Mail among the apps, its notifications and the sync, on or off (your mail and settings stay). Run `enable` again after changing `isyncrc`. |
 | `nightmail restart`, `quit`, `log` | After a change to Mail, and its QML errors |
 
-Claude Code uses these too, with Nightdrive's tools for Claude (Settings › Claude › Access › Mail): it reads and searches your mail and the invitations in it (and answers one when you allow it on the card), writes drafts (with files attached from the folders Access › Apps and files lets it use, or /tmp; asked again, it writes a new version of the reply's draft, keeping your changes to it, never a second draft), archives and saves attachments or a message as PDF (in those folders), which you can undo, and sends, deletes or empties Spam only after you allow it on Nightdrive's card, which shows exactly what goes out: a message Claude reads can't send or delete anything. Access › Mail › *Mail Claude never gets* keeps senders, domains and tags from it whole (`maija@example.com`, `bank.fi`, `tag:health`): that mail, and mail you sent them, isn't in its unread, searches or threads, nor its notifications in the latest notifications. Empty at first. These commands in a terminal give everything.
+Claude Code uses these too, with Nightdrive's tools for Claude (Settings › Claude › Access › Mail): it reads and searches your mail and the invitations in it (and answers one when you allow it on the card), writes drafts (with files attached from the folders Access › Apps and files lets it use, or /tmp; asked again, it writes a new version of the reply's draft, keeping your changes to it, never a second draft), archives and saves attachments or a message as PDF (in those folders), makes and renames your own folders and sorts senders into them, or stops sorting one, which you can undo, and sends, deletes, empties Spam or deletes one of your folders only after you allow it on Nightdrive's card, which shows exactly what goes out: a message Claude reads can't send or delete anything. Access › Mail › *Mail Claude never gets* keeps senders, domains and tags from it whole (`maija@example.com`, `bank.fi`, `tag:health`): that mail, and mail you sent them, isn't in its unread, searches or threads, nor its notifications in the latest notifications. Empty at first. These commands in a terminal give everything.
 
 Needs: notmuch, isync (mbsync), an IMAP account; Claude Code for Claude's replies

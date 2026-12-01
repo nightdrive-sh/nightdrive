@@ -1,0 +1,104 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// `qs ipc call tasks …`, which the `tasks` command and the launcher use. Split from shell.qml (#3932). An Item round
+// it: the handler's own properties are its IPC, and app (a QVariant) can't be one.
+Item {
+    id: root
+    required property var app           // shell.qml
+
+    // What's on show, for the sessions bar (#3903): an open task's number, or with none a project (its name), whose
+    // project manager is there. The bar (Claude.qml tasksPage) shows that run's chip as active while this window has
+    // the focus; it checks the focus itself, so a menu of ours taking the keyboard doesn't make the chip blink.
+    readonly property string pageKind: app.openTask ? "task" : app.view.kind === "list" ? "project" : ""
+    readonly property string pageValue: app.openTask ? String(app.openTask.number || "")
+                                      : pageKind === "project" ? app.view.name || "" : ""
+    onPageKindChanged: sendTimer.restart()
+    onPageValueChanged: sendTimer.restart()
+    // Sent again as the window comes to the front: the bar may have restarted since and know nothing
+    Window.onActiveChanged: if (Window.active) sendTimer.restart()
+    // A moment's wait: a change of task changes both, and opening one passes through the list
+    Timer { id: sendTimer; interval: 100; onTriggered: root.sendPage() }
+    Component.onCompleted: sendTimer.restart()
+    // The desktop's own Quickshell (no -p: ~/.config/quickshell), where the bar is
+    function sendPage() {
+        Quickshell.execDetached(["qs", "ipc", "call", "claude", "tasksPage", root.pageKind || "none", root.pageValue || "-"])
+    }
+
+    // A project by its name, also one folded under More (#3908); More itself opens or closes it
+    function pickNow(name) {
+        const l = root.app.lists.find(x => x.name.toLowerCase() === name.toLowerCase())
+        const i = root.app.sources.findIndex(s => s.name.toLowerCase() === name.toLowerCase())
+        if (l) root.app.pinner.show(l.id)
+        else if (i >= 0) root.app.pickSource(i)
+    }
+
+    IpcHandler {
+        target: "tasks"
+        function refresh(): void { root.app.load() }
+        // "shown" when the window was hidden (closing only hides it, #3967), for the kit's focus() and open_ipc
+        function reveal(): string { if (root.app.visible) return ""; root.app.visible = true; return "shown" }
+        function openSettings(): void { root.app.openSettings() }
+        // The Ask menu (a) on the open task or the picked row, and its Edit… (#3980), with row N's editor over it
+        // (-1: none): for tests and screenshots, which can't press keys in a test window
+        function ask(): void { root.app.whenRead(() => root.app.askAbout(root.app.openTask || root.app.picked())) }
+        function editAsk(row: int): void { root.app.editAsk(row) }
+        // ↑ in the open task's empty message field (#4052): its last queued message back in the field to change; the
+        // words, "" when none waits. For tests and screenshots, as ask()
+        function editQueued(): string { return root.app.editQueued() }
+        // The user's Done on task N as the window's: one with open tasks inside asks first on its page (#4084). A
+        // notification's Done, which can't ask, comes here then (`tasks done-here N`); tests and screenshots too
+        function markDone(number: int): void {
+            root.app.whenRead(() => {
+                const t = root.app.tasks.find(x => x.number === number)
+                root.app.openNumber(number)
+                if (t && !t.done) root.app.edits.toggleDone(t)
+            })
+        }
+        // Accept plan on task N, as its row's and page's button (#4121): it stays open as an effort, out of Needs you
+        function accept(number: int): void {
+            root.app.whenRead(() => {
+                const t = root.app.tasks.find(x => x.number === number)
+                if (t && t.plan_ready && !t.done) root.app.edits.accept(t)
+            })
+        }
+        // A task's page by its number, as a click on #N does; in a window just started, once its tasks are read
+        function open(number: int): void { root.app.whenRead(() => root.app.openNumber(number)) }
+        // `tasks window N`: the task in a window of its own (#4051), as a double click on its row
+        function openWindow(number: int): void {
+            root.app.whenRead(() => {
+                const t = root.app.tasks.find(x => x.number === number)
+                if (t) root.app.openWindow(t)
+                else { root.app.visible = true; root.app.openNumber(number) }     // its "No task #N here" in sight
+            })
+        }
+        // A row of the sidebar by its name (Needs you, Running, Today, a project, Done)
+        function pick(name: string): void { root.app.whenRead(() => root.pickNow(name)) }
+        function back(): void { root.app.openId = "" }
+        // As the mouse's back (-1) and forward (1) buttons (#3976); answers where the window is then and how many places
+        // it has been: "list:ID #42 2/5"
+        function step(d: int): string {
+            root.app.stepHistory(d)
+            const h = root.app.places, v = root.app.view
+            return v.kind + ":" + (v.id || v.query || "") + (root.app.openTask ? " #" + root.app.openTask.number : "")
+                 + " " + (h.at + 1) + "/" + h.places.length
+        }
+        // `tasks new [LIST]`: a new task, in that project (its name or id) when there is one, else the one on show
+        function newTask(list: string): void { root.app.jumper.newTask(list) }
+        // `tasks new [LIST] --inbox ID`: a new task from an Inbox message (#3955), its project asked unless named
+        function newFromInbox(id: string, list: string): void { root.app.whenRead(() => root.app.jumper.newFromInbox(id, list)) }
+        // `tasks search WORDS`: the search with these words, as / and typing them would
+        function search(words: string): void { root.app.openSearch(words) }
+        // Task N's inner tasks open or closed under it in Today or Upcoming, as a click on its count (#4120); answers
+        // "open", "closed", or "" when the view has none of them under it
+        function fold(number: int): string {
+            const t = root.app.shown.find(x => x.number === number && !(x.depth > 0)) || root.app.shown.find(x => x.number === number)
+            if (!t || !(t.nested > 0)) return ""
+            root.app.inners.toggle(t)
+            return root.app.inners.open[t.id] ? "open" : "closed"
+        }
+        // f's filter (#3898): only bug, feature or idea tasks; "" shows every type again
+        function filter(kind: string): void { root.app.setKindFilter(kind) }
+    }
+}

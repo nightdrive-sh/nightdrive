@@ -1,0 +1,28 @@
+{
+  "signals": [
+    {
+      "name": "home_assistant.state",
+      "kind": "state",
+      "area": "home-assistant",
+      "summary": "A Home Assistant entity's state changed (a doorbell, a door's sensor, a light, a sensor's value), per entity. Only an entity a rule names passes: --if 'entity eq binary_sensor.doorbell' (or `in` a list) on this topic, or --while 'home_assistant.state@binary_sensor.door state eq on'. A rule that names none gets nothing. The state is Home Assistant's own: on/off, open/closed is on/off for a binary sensor, a number for a sensor. A while's entity has its value from the start, an on's only from its first change.",
+      "data": {
+        "entity": "its entity id (binary_sensor.doorbell); home_assistant_states (--sensors) has them",
+        "state": "its state now, as Home Assistant has it (on, off, unavailable, 21.5)",
+        "old": "its state before, empty when not known",
+        "name": "its name in Home Assistant",
+        "presence": "true when it tells whether anyone is home (a person, a phone's whereabouts, a presence, occupancy or motion sensor): Claude sees those only with Access › Home Assistant › Presence"
+      },
+      "key": "entity",
+      "examples": [
+        "when the doorbell rings, alarm me on the main display",
+        "when the front door opens while I'm away, tell me",
+        "when the washing machine is done, remind me"
+      ],
+      "source": "Home Assistant's WebSocket, a state trigger on the rules' entities only (plugins/home-assistant/lib/state_signals.py, #3775)",
+      "hide_unless": {
+        "field": "presence",
+        "option": "presence"
+      }
+    }
+  ]
+}

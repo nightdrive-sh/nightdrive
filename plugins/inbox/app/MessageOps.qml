@@ -46,7 +46,7 @@ QtObject {
             if (sel.any) toast.show(named(ms) + (read ? " marked read" : " marked unread"))
         }, failed)
     }
-    // ⇧U: every message shown read (the view, sender or search), as Mail's ⇧U does a folder
+    // ⇧U: every message shown read (the view or search), as Mail's ⇧U does a folder
     function allRead() {
         const ms = store.messages.filter(m => !m.read)
         if (!ms.length) return toast.show("Nothing unread here")

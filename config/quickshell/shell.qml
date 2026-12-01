@@ -222,22 +222,31 @@ ShellRoot {
     // The "…" menu lists the modules that didn't fit on its screen's bar
     Binding { target: TopBar; property: "overflow"; value: bar.tuckedOf(root.menuScreen) }
 
-    // Toasts below the bar (ToastStack.qml), stacked in this order: dictation (and Ask Claude, which grows out of it)
-    // stays put while a volume toast comes and goes below it
+    // Toasts below the bar (ToastStack.qml), stacked in this order; Ask Claude's conversation at the bottom centre,
+    // grown out of the island (#3704). These on the main screen (#3741), as the notifications; the dictation's card
+    // and cleaning mode's countdown below on the focused one, where you type or clean
     ToastStack {
-        AskClaudeToast {
+        id: toasts
+        onMain: true
+        bottomCards: AskClaudeToast {
             id: askToast
+            floating: toasts.floating
             // a password prompt or Claude's long card goes over it and takes the keys (a short card comes into it)
             stepAside: polkit.asking || (confirm.open && !confirm.inlined)
-            // Both would want the keyboard, so the launcher closes, but only once the toast, in its place and looking like
-            // it, is on screen over it (drawn): closing it first left a frame or two with neither, a flash (#1895).
+            // Both would want the keyboard, so the launcher closes, but only once the toast is on screen (drawn): closing
+            // it first left a frame or two with neither, a flash (#1895).
             // handOff closes it anyway if that frame doesn't come (the toast stepped aside for a password prompt).
             onAskingChanged: if (asking && launcher.open) handOff.restart()
             onDrawn: if (handOff.running) { handOff.stop(); launcher.open = false }
         }
+        AlarmCard {}    // an alarm on the signal bus, until acknowledged (config/signals/alarms.py)
         Osd {}
-        CleanToast {}   // cleaning mode's countdown (hypr/scripts/clean-input)
         RemindToast {}  // a quick reminder that came due (hypr/scripts/remind, launcher › Tools › Remind)
+        HoldCard {}     // Sleep, Lock, Shut down… held by a rule on the signal bus (config/signals/holds.py)
+    }
+    ToastStack {
+        DictationToast { ask: askToast }   // the dictation's card (or the sessions bar's bubble, for Claude)
+        CleanToast {}   // cleaning mode's countdown (hypr/scripts/clean-input)
     }
 
     Timer { id: handOff; interval: 250; onTriggered: launcher.open = false }
@@ -252,6 +261,13 @@ ShellRoot {
     PowerDialog {}
 
     CodeDialog {}
+
+    // The installed plugins' windows of their own (their <Name>Dialog.qml, TopBar.plugin.dialogs: Tasks' New task),
+    // each opened over its own IPC target. A LazyLoader, as a plain Loader takes only Items and these are windows
+    Instantiator {
+        model: TopBar.plugin.dialogs
+        delegate: LazyLoader { active: true; source: "file://" + modelData }
+    }
 
     AirPodsSettings {}
 

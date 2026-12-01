@@ -5,15 +5,14 @@
   ⌘ Enter            Terminal (in the Launcher with text typed: Ask Claude, as ⌘⌥Enter; on the Ask Claude row or its toast: Claude Code in a terminal)
   ⌘ ⌥ Enter          Ask Claude: the text typed in the Launcher, with Nightdrive's tools (without text: Claude Code in a terminal)
   ⌘ ⌃ Enter          Claude Code in a terminal (with text typed in the Launcher: sends it as the prompt)
-  ⌘ Space            Launcher (↑↓ select, Enter open, Esc close; on an app ⌃Enter adds/removes it in Apps, ⌥Enter starts it at login)
-  ⌘ ⌥ Space          Ask Claude: opens or closes its toast in the Launcher's place, with the conversation
+  ⌘ Space            Launcher (no row selected until you type or press ↓; ↑↓ select, Enter open, Esc close; after ↑↓ → opens the row's level and ← goes back, until you type or ↑ past the first row; on an app ⌃Enter adds/removes it in Apps, ⌥Enter starts it at login)
+  ⌘ ⌥ Space          Ask Claude: opens or closes its toast at the bottom centre, with the conversation
   Hyper B / ⌘ ⇧ Enter  Browser (the default apps: Launcher › Settings › Apps › Default apps)
   Hyper F            Files: a new window, home
   Hyper E            Email
   F8 (play)          Play/pause {!deck}
   Hyper W            WhatsApp {whatsapp}
   Hyper S            Slack {slack}
-  Hyper T            Teams {teams}
   Hyper Y            YouTube {youtube}
   ⌘ Esc / F3         Notifications (history, do not disturb)
   ⌘ Ctrl L           Lock screen
@@ -29,7 +28,7 @@
   ⌘ S                Save (not in the terminal)
   ⌘ R / ⌘ ⇧ R        Reload / reload without the cache (not in the terminal)
   ⌘ F / ⌘ T / ⌘ J    Find / new tab / downloads: the app's own keys (not in the terminal)
-  ⌘ ⌫                Move file to trash (in Files) {!keyd}
+  ⌘ ⌫                Move file to trash, after asking (in Files) {!keyd}
   ⌘ P                Print (in Files: the marked or picked files, to a printer on this network)
   ⌘ ⇧ V              Clipboard history (Enter pastes into the active window, ⇧ Enter copies only; over a Launcher text field it pastes there)
   ⌘ ⇧ E              Emoji picker (Enter pastes, ⇧ Enter copies only)
@@ -43,13 +42,13 @@
   ⌘ ⇧ F              Fullscreen
   ⌘ ⇧ T              Tile or float the window; a floating one goes to the centre, a small or screen-sized tile at 70 % of the screen (Deck: tiled → floating at start size in the centre; moved → back to centre; already there → tiles)
   ⌘ ⇧ J              Toggle split direction (vertical/horizontal)
-  ⌘ arrows           Move focus between windows; a group of tabs (a project manager's sessions) is one window
+  ⌘ arrows           Move focus between windows; a group of tabs (a project manager's sessions) is one window; they stay in the space, not crossing to another display
   ⌃ ⌥ ⌘ ← / →       Previous / next tab of a group of tabs
   ⌥ Tab / ⌥ ⇧ Tab    Next / previous window of the same app (on any workspace)
   Hyper ← / →        Previous / next Claude Code session, in the sessions bar's order (on any workspace; the bar may be off)
   Hyper ↑ / ↓        Previous / next lead in that order: a session that opened others (a project manager, say)
   Hyper 1 … 9        The first … ninth Claude Code session in that order (a session's card in the bar shows its key)
-  ⌘ ⇧ arrows         Move window
+  ⌘ ⇧ arrows         Move window, within the space (to another display: ⌘ ⇧ § or ⌘ ⇧ 1 … 0)
   ⌘ ⇧ G             Make the window a group of tabs, or break its group up
   ⌘ ⌥ ⇧ arrows       Move the window into the group (or window) that way; with none there, out of its own group
   ⌘ + mouse drag     Move window / right button: resize
@@ -58,7 +57,7 @@
   ⌃ ⌘ + click       A link: the window it opens floats in the centre (not a link that opens in a tab)
   ⌘ ⌥ ← / →         Previous / next tab (any app: sends Ctrl+PageUp/PageDown)
   ⌃ ⌘ ← / →         Back / forward (browsers, web apps, Nautilus)
-  ⌥ ← / →           Move by word (⇧ selects)
+  ⌥ ← / →           Move by word (⇧ selects); ⌥⌫ deletes the word before the cursor (in Nightdrive's apps ⌥⌦ the one after)
   ⌥ ↓ / ⌥ ↑          Files: open the selected folder / go to the parent folder
 
 ## Workspaces (like macOS Spaces)
@@ -86,7 +85,7 @@
   F3                 Notification center (hamburger menu)
   F4                 Launcher (like ⌘Space)
   F5 / Fn / Insert   Dictation, held: speak, let go to type it (F5 or Fn on a Mac, Insert on a PC)
-  ⌘ ⇧ F5 / Fn / Insert   Dictation to Ask Claude, held: let go and it's sent, a small card shows the answer (into the field when its toast is open)
+  ⌘ ⌥ F5 / Fn / Insert   Dictation to Ask Claude, held: let go and it's sent, a small card shows the answer (into the field when its toast is open)
   ⌘ F5              Mic on/off (toast)
   F6                 Do not disturb (hides notifications, toast shows state)
   ⌃ + click          In the terminal: a link, or a file or folder path in the output (Claude Code's too): a folder in Files, a file in the code editor at its line (file.py:42)

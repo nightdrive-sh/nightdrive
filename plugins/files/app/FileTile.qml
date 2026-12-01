@@ -119,7 +119,7 @@ Rectangle {
         maximumLineCount: 2
         elide: Text.ElideRight          // Qt elides only at the right once a text wraps
         text: tile.file.name
-        font.family: tile.c.font; font.pixelSize: 12
+        font.family: tile.c.font; font.pixelSize: Theme.size.small
         color: tile.isMarked ? tile.c.accent : tile.selected ? tile.c.title : tile.c.text
     }
 }

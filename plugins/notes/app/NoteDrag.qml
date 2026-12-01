@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 
 // A note dragged from the list onto a folder in the sidebar (#2016), as Mail drags a thread: the note's title by the
 // pointer, the folder under it marked (NavSidebar.dropPath), and dropped there it moves (shell.qml's moveNote, Undo in
@@ -40,6 +41,6 @@ Rectangle {
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
         text: root.note ? root.note.title : ""
-        color: root.c.title; font.family: root.c.font; font.pixelSize: 12
+        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
 }

@@ -17,6 +17,7 @@ Singleton {
     id: c
 
     property var found: []             // claude-sessions: [{ address, pid, dir, started, openerPid, openerName, … }]
+    property bool scanned: false       // claude-sessions has answered once: found is what runs, not a start's []
     property var wants: ({})           // address → true: finished while you were elsewhere
     property var lastState: ({})       // address → "working" | "waiting", to see the change
     property var changedAt: ({})       // address → epoch seconds its title's state last changed, as seen here
@@ -111,7 +112,31 @@ Singleton {
     // A string, but var: on a Quickshell reload this singleton's old copy outlives its context for a moment, and a
     // window change then re-runs its Hyprland bindings to undefined, which a typed property logs as a warning ("Unable
     // to assign [undefined] to QString") that fails sandbox check. A var takes the undefined quietly.
-    readonly property var activeAddr: Hyprland.activeToplevel ? addr(Hyprland.activeToplevel.address) : ""
+    // The Tasks window in front with a run's task (or a project manager's project) open: that run is the active one,
+    // as a terminal's session is when its window has the focus (#3903). Its chip shows active, Hyper ← / → go on from it
+    // and its question counts as seen. A run has no window, so Tasks tells us what's open (tasksPage below).
+    readonly property var activeAddr: {
+        const t = Hyprland.activeToplevel
+        if (!t) return ""
+        const a = addr(t.address)
+        if (t.title !== tasksTitle || !tasksPage.kind) return a
+        const p = tasksPage
+        const run = seen.find(s => p.kind === "task" ? s.task && String(s.task) === p.value
+                                                     : !s.task && s.pmOf && s.pmOf === p.value)
+        return run ? run.address : a
+    }
+    // The session focus() was just asked to show, until its window (or Tasks' page) answers: the bar shows it active
+    // in the same frame as the click or key, not 100-800 ms later when Hyprland or Tasks gets there (#3968). Cleared
+    // once activeAddr reaches it, or after pendingFor ms: a focus that never came, and the old chip is active again.
+    property string pendingAddr: ""
+    readonly property int pendingFor: 2500   // a Tasks not yet running shows its page ~800 ms after the click (#3956)
+    // The chip the bar shows active, and where Hyper ← / → go on from: so a second key press goes on from the first
+    readonly property string shownAddr: pendingAddr || activeAddr
+    Timer { id: pendingTimer; interval: c.pendingFor; onTriggered: c.pendingAddr = "" }
+    readonly property string tasksTitle: "Tasks"   // its window's title (plugins/tasks/app/shell.qml)
+    // What the Tasks window has open (plugins/tasks/app/TasksIpc.qml sends it): kind "task" with its number, "project"
+    // with its name, or "" for neither
+    property var tasksPage: ({ kind: "", value: "" })
 
     // [{ address, dir, project, topic, state, started }] from the windows' titles. Kept apart from wants: the change
     // handler below writes wants, and a binding that read it would be re-evaluated from its own change (a binding loop).
@@ -119,6 +144,9 @@ Singleton {
         const tops = Hyprland.toplevels.values
         const out = []
         for (const f of found) {
+            // A run inside the Tasks window has no window (claude-sessions: address "", task its task's number, or
+            // project: a project manager's run, #3886)
+            if (!f.address && (f.task || f.project)) { out.push(taskRun(f)); continue }
             const t = tops.find(t => addr(t.address) === addr(f.address))
             if (!t) continue
             const title = t.title || ""
@@ -131,15 +159,28 @@ Singleton {
             // And its place there, for the order inside a workspace (SessionGroups.place): Hyprland gives no tiling
             // order, only the position, which the Timer below keeps fresh (moves and swaps send no event)
             const at = (t.lastIpcObject && t.lastIpcObject.at) || [0, 0]
-            out.push({ address: addr(f.address), dir: f.dir, project: f.dir.replace(/\/+$/, "").split("/").pop() || "/",
+            out.push({ address: addr(f.address), id: f.id || "", dir: f.dir, project: f.dir.replace(/\/+$/, "").split("/").pop() || "/",
                        topic: m && !/[A-Za-z0-9\u00C0-\u024F]/.test(m[1]) ? m[2] : title, state: state, started: f.started,
                        name: f.name || "", status: f.status || "", waitingFor: f.waitingFor || "", last: last,
                        ws: ws, x: at[0], y: at[1], since: f.since || 0, pid: f.pid || 0, openerPid: f.openerPid || 0, openerName: f.openerName || "",
-                       account: f.account || "", accountDefault: f.accountDefault !== false,
+                       pmName: f.pmName || "", projectIcon: f.projectIcon || "", projectColor: f.projectColor || "", account: f.account || "", accountDefault: f.accountDefault !== false,
                        asking: f.status === "waiting" && state !== "working",
                        done: state === "waiting" && f.status !== "waiting" && f.status !== "busy" && /^✅/.test(last) })
         }
         return out
+    }
+    // A Tasks run as the bar's session: its state from Claude Code's record alone (no title to read), after the windows
+    // (ws), keyed by its session id where a window has its address. Its opener's name (runs_bar.py: the session that ran
+    // tasks_run) is kept, so the bar groups it beside that session, a project manager, say (#3892); no PID, the run's
+    // spec records only the name. pmName, its project's PM, groups it there when nobody opened it (#3981). Its account is the one runs_bar.py read from the run's settings (#3944)
+    function taskRun(f) {
+        const last = f.last || ""
+        return { address: "task-" + f.id, task: f.task, pmOf: f.project || "", id: f.id, dir: f.dir, project: f.dir.replace(/\/+$/, "").split("/").pop() || "/",
+                 topic: f.name || "", state: f.status === "busy" ? "working" : "waiting", started: f.started,
+                 name: f.name || "", status: f.status || "", waitingFor: f.waitingFor || "", last: last,
+                 ws: 2000, x: 0, y: 0, since: f.since || 0, pid: f.pid || 0, openerPid: 0, openerName: f.openerName || "",
+                 pmName: f.pmName || "", projectIcon: f.projectIcon || "", projectColor: f.projectColor || "", account: f.account || "", accountDefault: f.accountDefault !== false, asking: f.status === "waiting",
+                 done: f.status !== "busy" && f.status !== "waiting" && /^✅/.test(last) }
     }
     // The same with wants, the ones that want you first, then the newest. since: when it started working or waiting
     // (the bar's time), as Claude Code's record says (claude-sessions). But that is read every few seconds and the title
@@ -183,6 +224,7 @@ Singleton {
         rememberLeads()
     }
     onActiveAddrChanged: {
+        if (pendingAddr && activeAddr === pendingAddr) pendingAddr = ""   // focus() got there
         if (wants[activeAddr]) { const w = Object.assign({}, wants); delete w[activeAddr]; wants = w }
         noteAskSeen()
     }
@@ -193,6 +235,11 @@ Singleton {
         for (const s of seen) if (s.asking && (askSeen[s.address] || s.address === activeAddr)) a[s.address] = true
         if (JSON.stringify(a) !== JSON.stringify(askSeen)) askSeen = a
     }
+
+    // A sound as a session asks you or finishes, while the bar shows (#3743)
+    readonly property SessionsSound sound: SessionsSound { claude: c }
+    // And to the signal bus, as session.started / waiting / done / ended (#3757)
+    readonly property SessionsSignals toBus: SessionsSignals { claude: c }
 
     // Claude Code's Notification hook (hypr/scripts/claude-notify): it asked for you, from a window you're not in
     IpcHandler {
@@ -214,13 +261,18 @@ Singleton {
         function nth(n: int): void { const o = c.order(); if (n >= 1 && n <= o.length) c.focus(o[n - 1]) }
         // The same order as window addresses, one a line: Companion pins its project managers in it
         // (companion/lib/sessions.py), so it doesn't keep an order of its own
-        function order(): string { return c.order().map(s => "0x" + s.address).join("\n") }
+        function order(): string { return c.order().filter(s => !s.task && !s.pmOf).map(s => "0x" + s.address).join("\n") }   // windows only
+        // The Tasks window's open page (TasksIpc.qml): task NUMBER, project NAME, or none -
+        function tasksPage(kind: string, value: string): void {
+            const p = kind === "task" || kind === "project" ? { kind: kind, value: value } : { kind: "", value: "" }
+            if (p.kind !== c.tasksPage.kind || p.value !== c.tasksPage.value) c.tasksPage = p
+        }
         // "true" while the sessions bar is there for you to see (barShown): claude-notify stays quiet then
         function barShown(): string { return c.barShown ? "true" : "false" }
     }
 
     // The sessions in the sessions bar's order (SessionGroups.row: groups and all), its chips without the dots. The same
-    // order whether the bar is on or not, so the keys work without it; SessionTip shows a chip's Hyper digit from it.
+    // order whether the bar is on or not, so the keys work without it.
     function order() { return Groups.row(sessions, keptLeads).filter(it => it.kind === "chip").map(it => it.session) }
     readonly property int maxDigit: 9   // Hyper 1…9 (bindings.lua)
 
@@ -229,7 +281,7 @@ Singleton {
     function step(n) {
         const order = c.order()
         if (!order.length) return
-        const i = order.findIndex(s => s.address === activeAddr)
+        const i = order.findIndex(s => s.address === shownAddr)
         const k = i < 0 ? (n > 0 ? 0 : order.length - 1) : ((i + n) % order.length + order.length) % order.length
         focus(order[k])
     }
@@ -239,7 +291,7 @@ Singleton {
     function stepLead(n) {
         const chips = Groups.row(sessions, keptLeads).filter(it => it.kind === "chip")
         if (!chips.some(it => it.lead)) return
-        const i = chips.findIndex(it => it.session.address === activeAddr)
+        const i = chips.findIndex(it => it.session.address === shownAddr)
         const len = chips.length
         for (let k = 1; k <= len; k++) {
             const j = i < 0 ? (n > 0 ? k - 1 : len - k) : ((i + n * k) % len + len) % len
@@ -248,6 +300,14 @@ Singleton {
     }
 
     function focus(s) {
+        // Shown active at once (pendingAddr above); already active, nothing to wait for
+        pendingAddr = s.address === activeAddr ? "" : s.address
+        if (pendingAddr) pendingTimer.restart()
+        // A Tasks run has no window: it opens its task in Tasks, a project manager's its project (#3886)
+        if (s.task || s.pmOf) {
+            Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/tasks"].concat(s.task ? ["task", String(s.task)] : ["project", s.pmOf]))
+            return
+        }
         Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.focus({ window = "address:0x' + s.address + '" })'])
     }
     // A new session in ~/Projects, in the terminal chosen in Default apps (hypr/scripts/terminal-or-claude); on the
@@ -274,11 +334,15 @@ Singleton {
 
     Sh {
         id: scan
-        command: [Quickshell.env("HOME") + "/.config/topbar/scripts/claude-sessions"]
+        // Through cached with 0: it always scans, and keeps the result for Tasks' window and Companion, which read it
+        // from there rather than scanning again (#3999)
+        command: [Quickshell.env("HOME") + "/.config/topbar/scripts/cached", "claude-sessions", "0",
+                  Quickshell.env("HOME") + "/.config/topbar/scripts/claude-sessions"]
         onResult: text => {
             let v = []
             try { v = JSON.parse(text) || [] } catch (e) { return }
             if (JSON.stringify(v) !== JSON.stringify(c.found)) c.found = v
+            c.scanned = true
         }
     }
     // A new window or a closed one: look again at once; otherwise every few seconds (a claude started in an open terminal)

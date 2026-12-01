@@ -1,0 +1,257 @@
+import QtQuick
+import Quickshell
+import qs.kit
+import "NewTask.js" as NewTask
+import "Status.js" as Status
+
+// The changes to a task that aren't Claude's (#3874): its title, note, checkboxes, due and priority (DuePanel), Later,
+// done, the trash and a new task, each through lib/cli.py as Claude's tools and the `tasks` command change them, so the
+// rules are in one place. Every one answers with an Undo in the toast and a step for ⌘Z (UndoSteps).
+QtObject {
+    id: edits
+    required property var app           // the window: load(), open(), openId, openTask, view
+    required property var cli
+    required property var toast
+    required property var undos         // UndoSteps
+    required property var ask           // AppPrompt (shell.qml): a title asked for
+    required property var askNew        // the same for a new task, with Add, Add and do and Add and open under it
+    property var confirm: null          // DoneAsk: Done on a task with open tasks inside asks first (#4084)
+
+    function done(d, err, words) { return undos.took(d, err, words) }
+    function num(t) { return "#" + (t.number || "") }
+
+    function rename(t) {
+        if (!t) return
+        ask.open("Rename " + num(t), "", t.title, title =>
+            cli.run(["edit", "--json", "--title=" + title, t.id], (d, err) => done(d, err, () => "Renamed " + num(t))), "Save")
+    }
+
+    // Done, or open again (Done's rows). A task with open tasks inside asks first, as Done marks them done too
+    // (--with-inner, #4084); after() runs once it goes ahead (the page closes), not on the question's Cancel
+    function toggleDone(t, after) {
+        if (!t) return
+        const inside = t.done ? [] : Status.openInside(t, app.tasks)
+        const go = () => {
+            cli.run([t.done ? "undone" : "done", "--json"].concat(inside.length ? ["--with-inner"] : [], [t.id]),
+                    (d, err) => done(d, err, () => (t.done ? "Opened " : "Done: ") + num(t)
+                                                   + (inside.length ? " and " + tasksInside(inside.length) : "")))
+            if (after) after()
+        }
+        if (inside.length) askInside(num(t) + " has " + inside.length + " open task" + (inside.length === 1 ? "" : "s") + " inside", inside, go)
+        else go()
+    }
+    // The ready task's own step (#4121): a plan ready is accepted (`tasks accept`: it stays open as an effort, out of
+    // Needs you), anything else done as toggleDone. The row's and page's button and Ctrl+D on one task
+    function finish(t, after) {
+        if (t && t.plan_ready && !t.done) accept(t)
+        else toggleDone(t, after)
+    }
+    function accept(t) {
+        cli.run(["accept", "--json", t.id], (d, err) => done(d, err, () => "Plan accepted: " + num(t)))
+    }
+    function tasksInside(n) { return n === 1 ? "its 1 task inside" : "its " + n + " tasks inside" }
+    // The question, with the first of them by name; without one (a window that has none) it goes ahead
+    function askInside(question, inside, go) {
+        if (!confirm) { go(); return }
+        const names = inside.slice(0, 3).map(t => num(t) + " " + t.title).join(", ")
+        const more = inside.length > 3 ? " and " + (inside.length - 3) + " more" : ""
+        confirm.ask(question, "Done marks " + (inside.length === 1 ? "it" : "them") + " done too: " + names + more
+                    + ". Undo puts them all back.", go)
+    }
+
+    // The list's marked tasks (Marks, #3928): x marks the open ones done, or opens them all again when all are done;
+    // d moves them to the trash. One after another through cli.py, then one toast and one step for ⌘Z. Those with
+    // open tasks inside ask first, as toggleDone; a marked one inside another marked one goes with it (#4084)
+    function toggleDoneAll(ts) {
+        const open = ts.filter(t => !t.done)
+        if (!open.length) { each(ts, "undone", n => "Opened " + n); return }
+        const marked = {}, covered = {}, extra = []
+        for (const t of open) marked[t.id] = true
+        for (const t of open) for (const i of Status.openInside(t, app.tasks)) {
+            if (covered[i.id]) continue
+            covered[i.id] = true
+            if (!marked[i.id]) extra.push(i)
+        }
+        const tops = open.filter(t => !covered[t.id])
+        const go = () => each(tops, extra.length ? ["done", "--with-inner"] : "done", n => "Done: " + n)
+        if (extra.length) askInside((extra.length === 1 ? "1 task" : extra.length + " tasks") + " inside these are still open", extra, go)
+        else go()
+    }
+    function trashAll(ts) { each(ts, "trash", n => n + " to the trash") }
+    // verb: the command, or the command and its options (["edit", "--kind", "bug"]), or a function giving them for a
+    // task (setDueAll: each keeps its own time)
+    function each(ts, verb, words) {
+        const sids = [], failed = []
+        let left = ts.length
+        for (const t of ts) cli.run([].concat(typeof verb === "function" ? verb(t) : verb, ["--json", t.id]), (d, err) => {
+            if (d && d.undo) sids.push(d.undo)
+            if (!d) failed.push(num(t) + ": " + err)
+            if (d && verb === "trash" && app.openId === t.id) app.openId = ""
+            if (--left) return
+            const said = words(sids.length + (sids.length === 1 ? " task" : " tasks"))
+            if (sids.length) undos.push({ sid: sids[0], sids: sids, id: "", list: "" }, failed.length ? "" : said)
+            if (failed.length) toast.show((sids.length ? said + ". " : "") + failed.join("; "), { danger: true })
+            app.marks.clear()
+            app.load()
+        })
+    }
+
+    // To another project (a task dragged onto it in the sidebar, TaskDrag.qml); ⌘Z takes it back
+    function moveTo(t, list) {
+        if (!t || !list) return
+        cli.run(["edit", "--json", "--list", list.id, t.id], (d, err) => done(d, err, () => num(t) + " to " + list.name))
+    }
+
+    // A task inside another dragged to another place on its page (InnerList, #4095): where is --before or --after a
+    // task inside the same one. The page shows the move already, so no toast, as Reorder's; ⌘Z takes it back
+    function moveInside(t, where) {
+        if (!t) return
+        cli.run(["move", "--json"].concat(where).concat(["--", t.id]), (d, err) => { if (!done(d, err, () => "")) app.load() })
+    }
+
+    function trash(t) {
+        if (!t) return
+        cli.run(["trash", "--json", t.id], (d, err) => {
+            if (d && app.openId === t.id) app.openId = ""
+            done(d, err, () => num(t) + " to the trash")
+        })
+    }
+
+    // A new task in a list (its id), or inside a task (parentId); neither: the list a task goes in when none is named.
+    // ⏎ adds it; ⇧⏎ adds it and starts Do task at once, as ⇧⏎ in the list does (#3922), the list staying on show; ⌃⇧⏎
+    // adds it and opens its page, to write its note (#4100). It
+    // starts due today, or on the view's own day (NewTask.due, #3911); the prompt changes it or takes it away
+    // draft: an Inbox message's (InboxDraft, #3955), its text the note; once added, the message gets the number
+    function add(parentId, listId, listName, draft) {
+        const where = parentId ? "A task inside " + num(app.openTask) : listName ? "New task in " + listName : "New task"
+        const run = (title, due, pics, then) =>
+            cli.run(NewTask.args(parentId), (d, err) => {
+                if (!done(d, err, r => "Added #" + r.number)) return
+                if (draft) app.inbox.made(draft.id, d.number, askNew.archive)
+                if (pics.length) attachPasted(d, pics, then)
+                else if (then) then(d)
+            }, NewTask.input(title, parentId ? "" : listId, due, draft ? draft.note : ""))
+        askNew.open(where, NewTask.due(app.view, app.today), (title, due, pics) => run(title, due, pics || []),
+                    (title, due, pics) => run(title, due, pics || [], t => app.work.start("do", t, true)), draft,
+                    (title, due, pics) => run(title, due, pics || [], t => openAdded(t)))
+    }
+    // The page of a task just added: the window has it only once its tasks are read again (took's load), and a
+    // TaskWindow with an openId it doesn't know closes, so it opens when it is there
+    property string adding: ""
+    function openAdded(t) { adding = t.id; openAdding() }
+    function openAdding() {
+        const t = adding ? app.tasks.find(x => x.id === adding) : null
+        if (!t) return
+        adding = ""
+        app.open(t)
+    }
+    readonly property Connections reread: Connections {
+        target: edits.app
+        function onTasksChanged() { edits.openAdding() }
+    }
+    // The pictures pasted in New task (#3937): attached to the task it added, then out of Tasks' own folder; before
+    // Add and do starts, so its session finds them among the attachments
+    function attachPasted(t, pics, then) {
+        cli.run(["attach", "--json", "--", t.id].concat(pics), (d, err) => {
+            if (d) cli.run(["unpaste", "--json", "--"].concat(pics), () => {})
+            else toast.show(err, { danger: true })
+            if (then) then(t)
+        })
+    }
+
+    function copyNumber(t) {
+        if (!t || !t.number) return
+        Quickshell.execDetached(["wl-copy", "--", num(t)])
+        toast.show("Copied " + num(t))
+    }
+    // c: the note as written (Markdown), as the old window's c and its copy button
+    function copyNote(t) {
+        if (!t) return
+        if (!t.note) { toast.show(num(t) + " has no note to copy"); return }
+        Quickshell.execDetached(["wl-copy", "--", t.note])
+        toast.show("Copied the note of " + num(t))
+    }
+
+    // The note, whole (Markdown as typed); then(ok) lets the editor close only once it is saved
+    function saveNote(t, text, then) {
+        cli.run(["edit", "--json", "--note-file", "-", t.id], (d, err) => {
+            const ok = done(d, err, () => "Saved the note of " + num(t))
+            if (then) then(ok)
+        }, text)
+    }
+
+    // The K-th checkbox of the note, as Markdown.js counts them (list items, not inside code)
+    function toggleBox(t, k) {
+        let n = -1, code = false, ticked = false
+        const note = t.note.split("\n").map(l => {
+            if (/^\s*```/.test(l)) code = !code
+            if (code) return l
+            const m = l.match(/^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\](\s+.*)$/)
+            if (!m || ++n !== k) return l
+            ticked = m[2] === " "
+            return m[1] + (ticked ? "[x]" : "[ ]") + m[3]
+        }).join("\n")
+        cli.run(["edit", "--json", "--note-file", "-", t.id],
+                (d, err) => done(d, err, () => (ticked ? "Ticked a box in " : "Unticked a box in ") + num(t)), note)
+    }
+
+    // DuePanel's fields that were changed, as the old window's editor sent them (cli.py edit --stdin): day and time as
+    // typed, which lib/when.py reads; priority high, normal or low
+    function save(t, changes, then) {
+        cli.run(["edit", "--json", "--stdin"], (d, err) => {
+            const ok = done(d, err, r => "#" + (r.number || "") + (r.due ? ": due " + r.due_label : ": no due"))
+            if (then) then(ok, err)
+        }, JSON.stringify(Object.assign({ id: t.id }, changes)))
+    }
+
+    // ! : high, or back to normal (a low one becomes high: the key says "this matters")
+    function togglePriority(t) {
+        if (!t) return
+        const to = t.priority === "high" ? "normal" : "high"
+        cli.run(["edit", "--json", "--priority", to, t.id],
+                (d, err) => done(d, err, () => num(t) + (to === "high" ? " is high priority" : ": normal priority")))
+    }
+
+    // b: the task's type (KindMenu, #3898); "" takes it away. --kind= so an empty one is still a value
+    function setKind(t, kind) {
+        if (!t) return
+        cli.run(["edit", "--json", "--kind=" + (kind || "none"), t.id],
+                (d, err) => done(d, err, () => num(t) + (kind ? " is " + (kind === "idea" ? "an " : "a ") + kind : " has no type")))
+    }
+    function setKindAll(ts, kind) {
+        each(ts, ["edit", "--kind=" + (kind || "none")], n => n + (kind ? ": " + kind : ": no type"))
+    }
+
+    // Later, as the notification's (cli.py snooze): an hour from now, or tomorrow for a task due on a day; until: a
+    // due as `tasks` reads it (tomorrow, mon, +1h)
+    function later(t, until) {
+        if (!t) return
+        if (t.done) { toast.show(num(t) + " is done."); return }
+        cli.run(["snooze", "--json"].concat(until ? ["--until", until] : []).concat([t.id]),
+                (d, err) => done(d, err, r => "#" + (r.number || "") + " later: " + r.due_label))
+    }
+
+    // w on the marked tasks (#4098): DueMenu's or DuePopup's day for them all; a time typed in DuePopup for them all
+    // too, else each keeps its own. null takes the due away
+    function setDueAll(ts, due) {
+        if (!due) { each(ts, ["edit", "--no-due"], n => n + ": no due"); return }
+        const when = t => {
+            const own = (t.due || "").length > 10 ? t.due.slice(11, 16) : ""
+            const time = due.time || own
+            return ["edit", "--due=" + due.day + (time ? " " + time : "")]
+        }
+        each(ts, when, n => n + ": due " + dayLabel(due.day, app.today))
+    }
+
+    function clearDue(t) {
+        cli.run(["edit", "--json", "--no-due", t.id], (d, err) => done(d, err, () => num(t) + ": no due"))
+    }
+
+    // A day's heading in Upcoming, the region's way, as the old window's: Today, Tomorrow, "Fri 4.12." this week
+    function dayLabel(day, today) {
+        const d = new Date(day + "T12:00"), now = new Date(today + "T12:00")
+        const diff = Math.round((d - now) / 86400000)
+        return diff === 0 ? "Today" : diff === 1 ? "Tomorrow"
+             : Regional.dayName(d.getDay(), true) + " " + Regional.format(day, "day")
+    }
+}

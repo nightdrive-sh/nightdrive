@@ -14,7 +14,7 @@ Column {
     Column {
         width: parent.width
         spacing: 4
-        Text { width: parent.width; text: ch.title; color: Theme.text; font { family: Theme.font; pixelSize: 14 } }
+        Text { width: parent.width; text: ch.title; color: Theme.text; font { family: Theme.font; pixelSize: Theme.size.text } }
         Text {
             visible: ch.desc !== ""
             width: parent.width
@@ -22,7 +22,7 @@ Column {
             wrapMode: Text.Wrap
             lineHeight: 1.15
             color: Theme.dim
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.size.small }
         }
     }
     Rectangle {
@@ -45,7 +45,7 @@ Column {
                         anchors.centerIn: parent
                         text: parent.modelData
                         color: parent.on ? Qt.lighter(Theme.accent, 1.08) : Theme.dim
-                        font { family: Theme.font; pixelSize: 12; weight: parent.on ? Font.Medium : Font.Normal }
+                        font { family: Theme.font; pixelSize: Theme.size.small; weight: parent.on ? Theme.weight.medium : Theme.weight.normal }
                     }
                     MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ch.picked(parent.index) }
                 }

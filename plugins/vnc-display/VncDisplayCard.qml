@@ -104,7 +104,7 @@ PanelWindow {
                 verticalAlignment: Text.AlignVCenter
                 text: c.fail !== "" ? c.fail : "…"
                 color: Theme.bg   // dark on the white box
-                font { family: Theme.font; pixelSize: 13 }
+                font { family: Theme.font; pixelSize: Theme.size.body }
             }
         }
         // Bigger text than a menu's: it's read from across the desk, device in hand
@@ -115,7 +115,7 @@ PanelWindow {
             Text {
                 text: "CONNECT " + (c.info ? c.info.name.toUpperCase() : "")
                 color: Theme.primary
-                font { family: Theme.font; pixelSize: 15; weight: Font.Medium; letterSpacing: 1.2 }
+                font { family: Theme.font; pixelSize: Theme.size.lead; weight: Theme.weight.medium; letterSpacing: 1.2 }
             }
             Repeater {
                 model: ["Scan the code with the device's camera, and open it in the VNC app",
@@ -129,14 +129,14 @@ PanelWindow {
                     Text {
                         text: index + 1
                         color: Theme.primary
-                        font { family: Theme.font; pixelSize: 15; weight: Font.Medium }
+                        font { family: Theme.font; pixelSize: Theme.size.lead; weight: Theme.weight.medium }
                     }
                     Text {
                         width: parent.width - 24
                         wrapMode: Text.Wrap
                         text: modelData
                         color: Theme.text
-                        font { family: Theme.font; pixelSize: 15 }
+                        font { family: Theme.font; pixelSize: Theme.size.lead }
                     }
                 }
             }
@@ -154,13 +154,13 @@ PanelWindow {
                         width: 100
                         text: line.modelData[0]
                         color: Theme.dim
-                        font { family: Theme.font; pixelSize: 15 }
+                        font { family: Theme.font; pixelSize: Theme.size.lead }
                     }
                     Text {
                         id: value
                         text: line.modelData[1]
                         color: valueArea.containsMouse ? Theme.primary : Theme.accent
-                        font { family: Theme.font; pixelSize: 20; weight: Font.Medium; letterSpacing: line.secret ? 2 : 0 }
+                        font { family: Theme.font; pixelSize: Theme.size.display; weight: Theme.weight.medium; letterSpacing: line.secret ? 2 : 0 }
                         MouseArea {
                             id: valueArea
                             anchors { fill: parent; margins: -6 }

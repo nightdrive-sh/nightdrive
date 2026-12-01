@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import Quickshell.Io
 import qs.kit
 import "Dates.js" as Dates
@@ -91,7 +92,7 @@ FocusScope {
             text: root.busy && field.text.trim() ? "Searching…"
                 : root.query ? (root.shown === 1 ? "1 event" : root.shown + " events") + "  ·  " + span
                 : span
-            color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+            color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
         }
     }
     Rectangle { anchors.top: top.bottom; anchors.topMargin: 6; width: parent.width; height: 1; color: root.c.divider }

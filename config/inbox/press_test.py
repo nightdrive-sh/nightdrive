@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Tests for the window's side of nightdrive inbox (#3178): list's senders, --from and --search (query.py), and press
-(press.py): a run button only with --yes, in its folder, its output in a log; a task without task_url copied."""
+"""Tests for the window's side of nightdrive inbox (#3178): list's sender lines and --search (query.py), and press
+(press.py): a run button only with --yes, in its folder, its output in a log; a task in Tasks opened there (#3878), else at task_url, without one copied."""
 import json
 import os
 import subprocess
@@ -51,20 +51,15 @@ class PressTest(unittest.TestCase):
             time.sleep(0.05)
         self.fail(f"{path} never came")
 
-    def test_senders_from_and_search(self):
+    def test_sender_lines_and_search(self):
         a = self.jcli("post", "Shots ready", "--body", "The **bridge** level")["id"]
         b = self.jcli("post", "Transcribed", "--app", "Recorder", session=None)["id"]
         listed = self.jcli("list")
-        keys = {g["key"]: g for g in listed["senders"]}
-        self.assertEqual(set(keys), {"project:coldstart", "app:Recorder"})
-        self.assertEqual((keys["project:coldstart"]["label"], keys["project:coldstart"]["unread"]), ("coldstart", 1))
-        row = next(m for m in listed["messages"] if m["id"] == a)
-        self.assertEqual(row["sender"]["short"], "#77 Shots")
-        self.assertEqual(row["sender"]["session"], "session:" + SID)
-        self.assertEqual([m["id"] for m in self.jcli("list", "--from", "app:Recorder")["messages"]], [b])
-        self.assertEqual([m["id"] for m in self.jcli("list", "--from", "session:" + SID)["messages"]], [a])
+        rows = {m["id"]: m for m in listed["messages"]}
+        self.assertEqual(rows[a]["sender"]["short"], "#77 Shots")
+        self.assertEqual((rows[b]["sender"]["short"], rows[b]["sender"]["kind"]), ("Recorder", "app"))
         found = self.jcli("list", "--search", "BRIDGE level")
-        self.assertEqual(([m["id"] for m in found["messages"]], len(found["senders"])), ([a], 2))
+        self.assertEqual([m["id"] for m in found["messages"]], [a])
         self.assertEqual(self.jcli("list", "--search", "#77")["total"], 1)
         self.assertEqual(self.jcli("list", "--search", "nowhere")["total"], 0)
 
@@ -88,8 +83,34 @@ class PressTest(unittest.TestCase):
         (conf / "inbox.json").write_text(json.dumps({"task_url": "https://tasks.example/t/{n}"}))
         self.assertEqual(self.jcli("press", mid, "task")["opened"], "https://tasks.example/t/77")
         self.assertIn("no button 3", self.jcli("press", mid, "3", ok=False))
+        # Tasks has #77 (#3878): its button opens it there, not at task_url
+        tasks = self.bin / "tasks"
+        tasks.write_text(f'#!/bin/sh\n[ "$1" = show ] && [ "$3" = 77 ] && exit 0\n'
+                         f'[ "$1" = task ] && echo "$@" > "{self.home}/tasks.out" && exit 0\nexit 1\n')
+        tasks.chmod(0o755)
+        self.assertEqual(self.jcli("press", mid, "task")["opened"], "tasks task 77")
+        self.assertEqual(self.wait_for(self.home / "tasks.out"), "task 77")
         other = self.jcli("post", "Plain", session=None)["id"]
         self.assertIn("isn't from a Claude session", self.jcli("press", other, "session", ok=False))
+
+    def test_make_a_task_and_its_chip(self):
+        # #3955: make opens Tasks' New task on the message; made keeps the number Tasks gives back, quietly, and
+        # with --archive moves it out of the inbox; its chip then opens that task
+        mid = self.jcli("post", "Shots ready", session=None)["id"]
+        self.assertIn("isn't installed", self.jcli("press", mid, "make", ok=False))
+        tasks = self.bin / "tasks"
+        tasks.write_text(f'#!/bin/sh\n[ "$1" = show ] && exit 0\necho "$@" >> "{self.home}/tasks.out"\n')
+        tasks.chmod(0o755)
+        self.assertEqual(self.jcli("press", mid, "make")["kind"], "make")
+        self.assertEqual(self.wait_for(self.home / "tasks.out"), f"new --inbox {mid}")
+        self.assertIn("no task has been made", self.jcli("press", mid, "made", ok=False))
+        self.jcli("read", mid)
+        made = self.jcli("made", mid, "#4021")
+        self.assertEqual((made["made"], bool(made["read"]), made["archived"]), (4021, True, False))
+        self.assertIn("isn't a task number", self.jcli("made", mid, "soon", ok=False))
+        self.assertEqual(self.jcli("press", mid, "made")["opened"], "tasks task 4021")
+        self.assertTrue(self.jcli("made", mid, "4021", "--archive")["archived"])
+        self.assertEqual(self.jcli("show", mid)["made"], 4021)
 
 
 if __name__ == "__main__":

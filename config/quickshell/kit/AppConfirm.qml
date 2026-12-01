@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // A yes-or-no question before what can't be undone (Garage: deleting or restoring a snapshot): the question, a line on
@@ -32,7 +33,7 @@ AppPanel {
         width: parent.width
         wrapMode: Text.Wrap
         text: root.question
-        color: root.c.title; font.family: root.c.font; font.pixelSize: 15; font.weight: Font.Medium
+        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium
     }
     Text {
         visible: root.detail !== ""
@@ -40,7 +41,7 @@ AppPanel {
         width: parent.width
         wrapMode: Text.Wrap
         text: root.detail
-        color: root.c.dim; font.family: root.c.font; font.pixelSize: 12
+        color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
     // A Flow, not a Row: three answers outgrow a narrow window's card, and the last goes under the others
     Flow {

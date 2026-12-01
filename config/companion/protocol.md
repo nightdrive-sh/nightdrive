@@ -11,6 +11,10 @@ which adding it to the home screen needs. tailscale serve drops a `Tailscale-Use
 own; the server answers only the machine's own Tailscale user's. A request without one (a tagged device, Funnel) is
 refused. No other user of the computer, and no web page in a browser on it, reaches the API (`lib/access.py`).
 
+An open `GET /api/events` is a device connected: its `X-Forwarded-For` (set by tailscale serve) and `tailscale whois`
+name the device for the signal bus, `companion.connected` / `.disconnected` after 2 minutes without one
+(`lib/devices.py`).
+
 The demo (`companion demo`) is on `127.0.0.1:8746`, answers only that Host, and does nothing on the desktop.
 
 Pages carry a Content-Security-Policy of their own files only, and can't be framed.
@@ -54,6 +58,8 @@ when it hears nothing for 40 s (iOS can leave a dropped connection silent).
       "review": false            // true: Allow only after GET …/permission has shown it whole (below)
     }
   }],
+  // A Tasks run (Do task, tasks_run, a project's PM in Tasks) has no window: its id is "run-<session id>", with
+  // "run": true and "task": its number (0 for a PM, which is pm, its project the list's name). Below.
   "active": { "session": "0x5d1f2a40", "name": "nightdrive", "detail": "Companion proto" },  // the window with the keyboard
   "presence": { "away": false, "why": "", "set": false },  // below
   "actions": [null, { "label": "Lock", "icon": "lock", "preset": "lock" }, null, null, null, null],
@@ -113,8 +119,28 @@ tool's `text` is named to read: `Dashboard: log add` for `mcp__claude_ai_Dashboa
 | `POST /api/sessions/new` | `{ "text": "…" }` | A new session in ~/Projects, the text as its first prompt |
 | `POST /api/send` | `{ "text": "…", "submit": false }` | Types the text in the window that has the keyboard; `"submit": "session"` presses Enter only when that window is a session's |
 
-`ID` must be a session's window from the state: no other window is typed into. Sending and stopping go through the
+`ID` must be a session's window from the state: no other window is typed into.
+
+A Tasks run (`"run": true`, `lib/taskruns.py`, #3919) comes from the same list as the sessions bar's (claude-sessions,
+which adds `tasks runs --sessions --json`), and every request on it goes through the `tasks` command: `send` is `tasks
+say N` (the next turn, kept while one runs; `submit` doesn't matter), `stop` `tasks stop N`, Allow, Deny and a
+question's answers `tasks permit N allow|deny [--answer …]`, its log `tasks thread N` (the whole conversation), and
+`focus` opens the task in Tasks (`tasks task N`); a PM's the same with `tasks pm ACTION LIST`. `close` is refused: there
+is no window. Its `permission` and `question` come from what the turn waits for (Tasks' `ask`), its `request` that
+ask's id, checked afresh before an answer. Sending and stopping go through the
 desktop: its window comes to the front, as with ⌘⌃C (Send to Claude), and nothing is typed until it has the keyboard.
+
+## Tasks
+
+A task's Done, on a Tasks run's view (beside ×) and on an Inbox message that names its `task` (beside Archive), #3975:
+it reads Not done once the task is, which takes it back. Through the `tasks` command (`lib/taskruns.py`), so Tasks
+shows it at once and its own undo has it too.
+
+| Request | Body | Does |
+| --- | --- | --- |
+| `GET /api/tasks/N` | | `{ "number": 3975, "title": "…", "done": false }`, 404 when there is no task N |
+| `POST /api/tasks/N/done` | | `tasks done N` (nothing when it is done already) |
+| `POST /api/tasks/N/undone` | | `tasks undone N`: back among the open ones |
 
 ## Inbox
 

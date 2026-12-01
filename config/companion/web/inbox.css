@@ -66,3 +66,9 @@
   .ifoot .pill { flex: 1 1 auto; padding: 0 14px; }
   .ifoot .spacer { display: none; }
 }
+
+/* A phone's row with a task's Done too (#3975): Mark read gives up its words, as a tile's Stop does */
+@media (max-width: 600px) {
+  .ifoot:has([data-task-done]) .iread { flex: none; width: 44px; padding: 0; }
+  .ifoot:has([data-task-done]) .iread span { display: none; }
+}

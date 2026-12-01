@@ -78,7 +78,7 @@ Column {
         signal clicked()
         activeFocusOnTab: visible
         color: activeFocus ? root.c.primary : linkHover.hovered ? root.c.title : root.c.dim
-        font.family: root.c.font; font.pixelSize: 11
+        font.family: root.c.font; font.pixelSize: Theme.size.caption
         font.underline: activeFocus
         HoverHandler { id: linkHover; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: link.clicked() }

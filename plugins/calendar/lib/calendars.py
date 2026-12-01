@@ -43,6 +43,11 @@ def color(text):
     return text if len(text) == 7 and text.startswith("#") else COLOR_DEFAULT
 
 
+def google_made(source, collection):
+    """Google's own calendars (holidays, birthdays: fi.finnish#holiday@group.v.calendar.google.com) take no events"""
+    return bool(source.get("google")) and "#" in collection
+
+
 def calendars():
     """[{id, name, color, custom, own_color, source, read_only, shared, events, path}], the sources' order, then by
     name. shared: others see it (calendars.conf's `shared`), so what goes in it goes to them too. color: the one picked
@@ -52,6 +57,8 @@ def calendars():
     for s in sources.sources():
         base = sources.DATA_DIR / s["name"]
         folders = [base / sources.FEED] if s["kind"] == "ics" else sorted(p for p in base.glob("*") if p.is_dir())
+        if s.get("google"):  # an ICS calendar's folder of the same name, until google_move.py takes it away
+            folders = [p for p in folders if p.name != sources.FEED]
         found = []
         for folder in folders:
             if not folder.is_dir():
@@ -60,11 +67,13 @@ def calendars():
             if comps and "VEVENT" not in comps.split():
                 continue
             name = s.get("title") if s["kind"] == "ics" else read(folder / "displayname", folder.name)
+            name = s.get("titles", {}).get(folder.name.lower(), name)
             cid = f"{s['name']}/{folder.name}"
             base = color(s.get("color") or read(folder / "color"))
             found.append({"id": cid, "name": name, "color": own.get(cid) or base, "custom": cid in own, "own_color": base,
                           "source": s["name"],
-                          "read_only": s["read_only"] or name.lower() in s.get("read_only_calendars", []),
+                          "read_only": s["read_only"] or name.lower() in s.get("read_only_calendars", [])
+                          or google_made(s, folder.name),
                           "shared": s.get("shared", False) or name.lower() in s.get("shared_calendars", []),
                           "events": sum(1 for _ in folder.glob("*.ics")), "path": str(folder)})
         out += sorted(found, key=lambda c: c["name"].lower())

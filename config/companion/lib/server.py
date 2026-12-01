@@ -16,12 +16,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import access
 import control
+import devices
 import inbox
 import media
 import mic
 import mic_socket
 import presence
 import sessions
+import taskruns
 
 POLL = 1.5          # seconds between looks at the desktop
 USAGE_EVERY = 60    # seconds between asks for the plan's usage (claude-usage caches it for two minutes itself)
@@ -76,8 +78,10 @@ class State:
         self.presence = presence.Demo() if demo else presence.Presence()
         self.presence_file = None if demo else presence.StateFile()   # for claude-notify (#3065); not the demo's
         self.inbox = inbox.Demo() if demo else inbox.Inbox()
+        self.tasks = taskruns.Demo() if demo else taskruns     # task(n), mark(n, done): a task's Done from the page
         self.cond = threading.Condition()
         self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
+        self.devices = None if demo else devices.Devices()  # which devices have it open, on the signal bus (devices.py)
         self.actions = control.DEMO_CONFIG if demo else control.CONFIG
         self.json = "{}"
         self.version = 0
@@ -197,6 +201,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(404, {"error": str(e)})
         if parts[:2] == ["api", "inbox"]:
             return self._inbox(parts[2:])
+        if len(parts) == 3 and parts[:2] == ["api", "tasks"]:
+            # a task's number and whether it is done, for its Done button (a run's view, an Inbox message's #N)
+            try:
+                return self._send(200, self.state.tasks.task(parts[2]))
+            except (ValueError, OSError, subprocess.SubprocessError) as e:
+                return self._send(404, {"error": str(e)})
         if path.startswith("/fonts/"):
             return self._font(path.split("/")[-1])
         self._static(path)
@@ -253,6 +263,7 @@ class Handler(BaseHTTPRequestHandler):
         seen = -1
         came = time.time()
         self.state.watch(1)
+        dev = self.state.devices and self.state.devices.opened(self.headers)
         m = self.state.mic
         token = m.open(device) if device else None
         try:
@@ -277,6 +288,8 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             if device:
                 m.close(device, token)
+            if dev:
+                self.state.devices.closed(dev)
             self.state.watch(-1)
 
     def do_POST(self):
@@ -326,15 +339,22 @@ class Handler(BaseHTTPRequestHandler):
                 ses.seen(ses.window(sid))
                 if demo:
                     ses.typed(sid, body.get("text", ""))
+                elif ses.run(sid):
+                    # a Tasks run has no window to type in: the words are its next turn (kept while one runs)
+                    taskruns.say(ses.run(sid), control.clean(str(body.get("text", ""))))
                 else:
                     control.type_text(sid, body.get("text", ""), bool(body.get("submit")))
             case ["sessions", sid, "stop"]:
-                demo or control.stop(ses.window(sid))
+                run = ses.run(ses.window(sid))
+                demo or (taskruns.stop(run) if run else control.stop(sid))
             case ["sessions", sid, "close"]:
-                demo or control.close_window(ses.window(sid))
+                if ses.run(ses.window(sid)):
+                    raise ValueError("A Tasks run has no window to close: Stop ends its turn")
+                demo or control.close_window(sid)
             case ["sessions", sid, "focus"]:
                 ses.seen(ses.window(sid))
-                demo or control.focus(sid)
+                run = ses.run(sid)
+                demo or (taskruns.show(run) if run else control.focus(sid))
             case ["send"]:
                 # "session": Enter only when the window that has the keyboard is a session's (the dictation button)
                 submit = ses.active_is_session() if body.get("submit") == "session" else bool(body.get("submit"))
@@ -355,6 +375,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.state.inbox.read(mid, unread=what == "unread")
             case ["inbox", mid, ("archive" | "unarchive") as what]:
                 self.state.inbox.archive(mid, undo=what == "unarchive")
+            case ["tasks", n, ("done" | "undone") as what]:
+                self.state.tasks.mark(n, what == "done")
             case ["presence"]:
                 self.state.presence.set(body.get("away"))
             case ["actions", n, "run"]:

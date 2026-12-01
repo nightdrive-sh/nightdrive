@@ -16,9 +16,9 @@ Your contacts from iCloud, Google or another CardDAV server, kept in sync both w
 | `Enter` | On the card: write to an address, open a link, copy the rest |
 | `c` | Copy the line |
 | `w` | New email to them |
-| ⌘N | New contact |
+| `n` or ⌘N | New contact |
 | ⌘E or `e` | Edit |
-| `Delete` | Delete, after asking |
+| `d` or `Delete` | Delete, after asking |
 | ⌘R | Read the contacts again |
 | ⌘, | Settings: sort by first or last name (`F`, `L`), the accounts, Sync now (`S`), Add an account with Claude (`A`) |
 
@@ -82,6 +82,13 @@ Google's CardDAV with an app password works, but Google's own documentation asks
 ## Claude
 
 With Nightdrive's tools for Claude on (Settings › Claude › Access › Contacts), Claude can search your contacts and read a card, but not change them. It gets the name and the parts of a card you tick in Access › Contacts: company, job title, email addresses and phone numbers on the Normal level; street addresses, birthday, web addresses and the note only if you turn them on (the note, company, title and nickname with card numbers, codes and passwords masked). What is off isn't searched or looked up by either. Its search needs a word of at least two characters (a number three digits) and gives at most 25 people, and searches and cards give it at most 100 different people an hour. On Normal, reading asks you each time. These hold for Claude's calls only: `contacts find` and `contacts card` in a terminal give everything.
+
+## Signals
+
+Contacts sends `contact.added`, `contact.changed` and `contact.removed`, each with the card's `id`, `name`, `account`
+and `by`: `user` for the window's edits, `sync` for what a sync brought from the server (the phone, iCloud's site), for
+rules ([Signals](../../docs/signals.md)): "when a contact is added on my phone". A newly added account's cards don't
+count, and one sync sends at most 20.
 
 ## In a terminal
 

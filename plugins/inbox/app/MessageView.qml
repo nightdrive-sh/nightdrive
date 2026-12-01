@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 import "kit/Markdown.js" as Markdown
 
@@ -12,14 +13,20 @@ Item {
     required property QtObject store
     property bool onePane: false
     property int barHeight: 54
+    property int barTop: 12              // the bar's buttons' top, level with the sidebar's logo (#3977)
+    // The list's first row's top: the title's capitals start 11 px under it, where Tasks' task page has its title (Jari, #3977)
+    property real firstRow: 76
+    readonly property int titleDrop: 11
+    FontMetrics { id: headFont; font.family: root.c.font; font.pixelSize: root.c.titleSize; font.weight: Theme.weight.demibold }
+    readonly property real capTop: headFont.ascent + headFont.tightBoundingRect("T").y
     signal back()
     signal archive()
     signal toggleRead()
     signal remove()
     signal press(string which)                 // a button, or the sender's "session" / "task"
-    signal ask(int index)                      // a run button: RunPanel first
+    signal ask(int index)                      // a run button: RunPanel first; try and land: TaskButtons
+    readonly property Item buttons: buttons    // where Try's menu of several opens
     signal viewImage(var images, int index)
-    signal fromPicked(string key, string label)
     signal notice(string text, bool danger)
     readonly property QtObject sounds: files.sounds    // its sound files' player, for p and ← → (shell.qml)
     readonly property var message: store.message
@@ -34,6 +41,7 @@ Item {
         z: 2                                   // its tips over the message under it
         width: parent.width
         height: root.barHeight
+        buttonsTop: root.barTop
         c: root.c
         onePane: root.onePane
         message: root.message
@@ -66,7 +74,7 @@ Item {
         Column {
             id: page
             visible: !!root.message
-            x: root.margin; y: 33           // as Mail's message under its bar
+            x: root.margin; y: Math.max(8, Math.round(root.firstRow + root.titleDrop - bar.height - root.capTop))
             width: Math.min(root.width - 2 * root.margin, 900)
             spacing: 22
             // Each part over the ones after it: a tip (the Session and task buttons', a command's card) reaches down
@@ -76,10 +84,10 @@ Item {
                 width: parent.width
                 c: root.c
                 message: root.message
-                onFromPicked: (key, label) => root.fromPicked(key, label)
                 onPress: which => root.press(which)
             }
             ActionButtons {
+                id: buttons
                 visible: actions.length > 0
                 width: parent.width
                 c: root.c
@@ -94,7 +102,7 @@ Item {
                 wrapMode: Text.Wrap
                 textFormat: Text.RichText
                 text: root.message && root.message.body ? Markdown.html(root.message.body, root.c) : ""
-                font.family: root.c.font; font.pixelSize: 13     // a touch smaller than a note's: a report to skim
+                font.family: root.c.font; font.pixelSize: Theme.size.body     // a touch smaller than a note's: a report to skim
                 color: root.c.body
                 // Only addresses on the web: a box or a #tag (Notes' own links) does nothing here
                 onLinkActivated: link => { if (/^(https?:\/\/|mailto:)/i.test(link)) Qt.openUrlExternally(link) }
@@ -124,19 +132,17 @@ Item {
             verticalAlignment: Text.AlignVCenter; elide: Text.ElideMiddle
             textFormat: Text.PlainText
             text: body.hoveredLink
-            font.family: root.c.font; font.pixelSize: 11; color: root.c.dim
+            font.family: root.c.font; font.pixelSize: Theme.size.caption; color: root.c.dim
         }
     }
 
-    Text {
+    AppEmpty {
         visible: root.store.loaded && !root.message && !root.store.picked
         anchors.centerIn: parent
-        width: Math.min(parent.width - 48, 400)
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
+        room: parent.width - 48
+        c: root.c
+        size: 13
         text: root.store.messages.length ? "Pick a message to read it."
             : "Claude's sessions leave messages here when they have something for you to look at: tell one \"leave the results in my Inbox\"."
-        font.family: root.c.font; font.pixelSize: 13; color: root.c.faint
     }
 }

@@ -201,7 +201,7 @@ PanelWindow {
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         color: Theme.title
-                        font { family: Theme.font; pixelSize: 14; bold: true }
+                        font { family: Theme.font; pixelSize: Theme.size.text; bold: true }
                     }
                     Text {
                         width: parent.width
@@ -209,7 +209,7 @@ PanelWindow {
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         color: Theme.dim
-                        font { family: Theme.font; pixelSize: 11 }
+                        font { family: Theme.font; pixelSize: Theme.size.caption }
                     }
                 }
             }
@@ -245,7 +245,7 @@ PanelWindow {
                             visible: (win.req.fields || []).length === 0
                             text: "No details: the tool takes no arguments."
                             color: Theme.dim
-                            font { family: Theme.font; pixelSize: 12 }
+                            font { family: Theme.font; pixelSize: Theme.size.small }
                         }
                     }
                 }
@@ -269,7 +269,7 @@ PanelWindow {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: Theme.dim
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.font; pixelSize: Theme.size.small }
             }
 
             Item {
@@ -290,7 +290,7 @@ PanelWindow {
                     text: (!win.grabbed && win.left < (win.req.timeout || 60) - 1 ? "Click or stop typing to answer · "
                            : !win.seenAll ? "Scroll to the end to allow · " : "") + "Denied in " + win.left + " s"
                     color: win.left <= 10 ? Theme.warning : Theme.dim
-                    font { family: Theme.font; pixelSize: 11 }
+                    font { family: Theme.font; pixelSize: Theme.size.caption }
                 }
                 ClaudeWriteButton {
                     id: restButton

@@ -36,10 +36,16 @@ ShellRoot {
     FileView { id: readyFile; path: shell.dir ? shell.dir + "/ready" : ""; blockWrites: true; printErrors: false }
     FileView { id: answerFile; path: shell.dir ? shell.dir + "/answer.json" : ""; blockWrites: true; atomicWrites: true; printErrors: false }
 
+    // Text copied or cut in the name field (PickBar). On Wayland the clipboard is served by the app that copied, so it
+    // would empty as this process quits right after Save (#3808): the copy is handed to wl-copy, which stays. Only
+    // while it is still what the clipboard holds: a later copy from another app isn't overwritten.
+    property string copied: ""
+
     // The answer, once: the window's close after it says nothing more
     function answer(a) {
         if (answered) return
         answered = true
+        if (copied && Quickshell.clipboardText === copied) Quickshell.execDetached(["wl-copy", "--", copied])
         answerFile.setText(JSON.stringify(a))
         Qt.quit()
     }
@@ -55,8 +61,9 @@ ShellRoot {
         FilesWindow {
             manager: shell
             key: 1
-            pick: shell.request
+            pickRequest: shell.request
             startPath: shell.request.folder || ""
+            startSelect: shell.request.select || ""      // files pick START (lib/pick.py): the path picked there
             Component.onCompleted: readyFile.setText("1")
         }
     }

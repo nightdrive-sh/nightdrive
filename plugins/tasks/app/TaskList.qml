@@ -1,0 +1,257 @@
+import QtQuick
+import qs
+import qs.kit
+import "Status.js" as Status
+import "Kinds.js" as Kinds
+
+// A view of the sidebar: its name big, a line under it (how many, and a project's folder), New task at the right (and
+// a project's menu: Rename, Delete, its folder), then the tasks as thick rows (TaskLine). ↑ ↓ or j k move, ⏎ opens
+// (shell.qml's keys). The search shows its field (SearchBar) in the heading's place.
+Item {
+    id: page
+    required property var c
+    property var view: ({})
+    property var tasks: []            // the view's (Status.shown)
+    property var every: []            // all of them, for the counts of tasks inside a task
+    property var states: ({})
+    property var looks: ({})          // {list id: {icon, color}} (#3882)
+    property string folder: ""
+    property int current: 0
+    property bool active: true        // the keys are in the list, not the sidebar: its picked row is framed, else marked
+    property var mover: null          // Reorder: a row dragged to another place
+    property var dragOut: null        // TaskDrag: a row dragged out of the window
+    property var marks: null          // Marks: the rows marked for Ask, x and d (#3928)
+    property string query: ""
+    // The clock for a working row's duration (Status.duration, #3899): a minute's step shows within 10 s
+    property real now: Date.now()
+    Timer { interval: 10000; repeat: true; running: page.visible; onTriggered: page.now = Date.now() }
+    readonly property alias listView: list
+    readonly property alias searchBar: search
+    readonly property Item filterItem: filterButton    // where f's menu hangs from (KindMenu)
+    property string kindFilter: ""                     // one type's tasks only (#3898): its button says which
+    readonly property bool searching: view.kind === "search"
+
+    // Every read of the files gives a new array, and a ListView given a new model starts from the top again: in the same
+    // view the scroll is kept through it (as the old window's ScrollHold, #3249); another view starts at its top
+    readonly property string viewKey: (view.kind || "") + ":" + (view.id || "")
+    property string modelKey: ""
+    onTasksChanged: {
+        const keep = viewKey === modelKey ? list.contentY : null
+        modelKey = viewKey
+        list.model = tasks
+        if (keep === null) return
+        list.forceLayout()
+        const top = list.originY - list.topMargin
+        const end = list.originY + list.contentHeight + list.bottomMargin - list.height
+        list.contentY = Math.max(top, Math.min(keep, Math.max(top, end)))
+    }
+    signal opened(var task)
+    signal picked(int index)          // a Ctrl-click picks the row it marks
+    signal copyNumber(var task)       // a row's number chip: copied, the row stays shut (#3916)
+    signal markDone(var task)         // a ready row's Done (#4054)
+    signal tryIt(var task, Item anchor)   // a row's Try and Land, while its branch waits to land (#4066)
+    signal land(var task)
+    signal toggleInner(var task)      // a row's count (0/8): its inner tasks open or closed under it (#4120)
+    property var innerOpen: ({})      // InnerFold's open ones
+    property string landingId: ""     // the task whose Land runs
+    signal newTask()
+    signal pickFilter()
+    signal setFolder()
+    signal projectMenu(Item anchor)
+    signal togglePm()                 // the project manager beside the list (PmPane, #3886)
+    property bool pmOn: false
+    signal searchEdited(string text)
+    signal searchToList()
+    signal searchClosed()
+
+    // The kit's page top, whose look came from here (#3885): the view's name (a project's icon in its colour before it,
+    // #3882), how many and a project's folder under it, ⋯ and New task at the right. The search takes the name's place.
+    readonly property var look: page.view.kind === "list" ? page.looks[page.view.id] || ({}) : ({})
+    AppPageHeader {
+        id: header
+        width: parent.width
+        c: page.c
+        lift: 4             // beside the sidebar's 19 px logo (Jari, #3977)
+        titleShown: !page.searching
+        title: page.view.name || ""
+        glyph: page.look.icon || ""
+        glyphColor: page.look.color || page.c.dim
+        // Only a folder shown is clicked to change it: the count alone opens nothing (#4134)
+        clickableSubtitle: page.view.kind === "list" && !!page.folder
+        onSubtitleClicked: page.setFolder()
+        // A long folder is cut in its middle, so the count and the folder's own name stay in sight (Jari, #3881)
+        subtitle: {
+            // The rows of their own: Today's and Upcoming's inner tasks under their task aren't counted (#4120)
+            const n = page.tasks.filter(t => !t.depth).length
+            const m = page.marks ? page.marks.count : 0
+            const count = (n === 0 ? "" : n + (n === 1 ? " task" : " tasks")) + (m ? ", " + m + " marked" : "")
+            if (page.view.kind !== "list") return count
+            // The worktree setting stays in the project's menu only: here it was noise (Jari, #3988). No folder, no
+            // line about it either (Jari, #4134): the project's menu sets one, and a run asks for it when it needs one
+            return [count, page.folder ? page.folder.replace(/^\/home\/[^/]+/, "~") : ""]
+                   .filter(x => x).join("   ·   ")
+        }
+        // The project's manager (PmPane, #3886): shown, its glyph in the theme's colour
+        AppIconButton {
+            id: pmButton
+            c: page.c
+            anchors.verticalCenter: parent.verticalCenter
+            visible: page.view.kind === "list" && !page.searching
+            glyph: "bot"; glyphSize: 17
+            glyphColor: page.pmOn ? page.c.primary : page.c.dim
+            hitSize: 44
+            tip: page.pmOn ? "Hide the Project Manager" : "Project Manager"
+            keys: "⇧M"
+            onClicked: page.togglePm()
+        }
+        AppIconButton {
+            id: more
+            c: page.c
+            anchors.verticalCenter: parent.verticalCenter
+            visible: page.view.kind === "list"
+            glyph: "ellipsis"; glyphSize: 16
+            hitSize: 44         // the touch guidelines' target (Jari, #3881); New task, declared after it, keeps its own edge
+            // No tip (Jari, #3881): the menu it opens says what is in it
+            onClicked: page.projectMenu(more)
+        }
+        // f (#3898): a quiet glyph while every type shows; the type's name in its tint while only its tasks do
+        AppButton {
+            id: filterButton
+            large: true
+            c: page.c
+            anchors.verticalCenter: parent.verticalCenter
+            quiet: page.kindFilter === ""
+            on: page.kindFilter !== ""
+            glyph: (Kinds.of(page.kindFilter) || {}).icon || "list-filter"
+            label: page.kindFilter ? "Only " + Kinds.of(page.kindFilter).plural.toLowerCase() : ""
+            tip: page.kindFilter ? "" : "Only bugs, features or ideas"
+            keys: page.kindFilter ? "" : "F"
+            onClicked: page.pickFilter()
+        }
+        AppButton {
+            large: true
+            id: add
+            c: page.c
+            anchors.verticalCenter: parent.verticalCenter
+            glyph: "plus"
+            label: "New task"
+            // In Needs you, Today and Upcoming too (Jari, #3881): there it asks for the project first (shell.qml pickProject)
+            visible: page.view.kind !== "done" && !page.searching
+            onClicked: page.newTask()
+        }
+    }
+    SearchBar {
+        id: search
+        visible: page.searching
+        c: page.c
+        x: page.c.pad + 4
+        width: Math.min(720, parent.width - 2 * page.c.pad - 8)
+        y: header.y + header.nameItem.y + (header.nameItem.height - height) / 2 + 8   // level with the name it stands for
+        query: page.query
+        count: page.tasks.length
+        onEdited: text => page.searchEdited(text)
+        onToList: page.searchToList()
+        onClosed: page.searchClosed()
+    }
+
+    ListView {
+        id: list
+        anchors.top: header.bottom; anchors.topMargin: page.c.compact ? 14 : 22
+        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+        // Out to the left by the row's inset: the status ring lines up with the heading's letters, and the row's
+        // highlight hangs out past them
+        anchors.leftMargin: page.c.pad - 22; anchors.rightMargin: page.c.pad - 16
+        clip: true
+        currentIndex: page.current
+        boundsBehavior: Flickable.StopAtBounds
+        bottomMargin: 24
+        TouchScroll { view: list }
+        // Upcoming's and a project's headings: Overdue, the next days by name, then Later; a project's No due last
+        // (Status.shown)
+        // The search's, by project and Done
+        section.property: page.view.kind === "upcoming" || page.view.kind === "list" || page.searching ? "section" : ""
+        // 14 px: a step above the rows' 13 px details, so the days stand out without competing with titles (#3995)
+        section.delegate: Text {
+            required property string section
+            width: list.width
+            height: section ? (y > 10 ? 52 : 34) : 0
+            leftPadding: 38
+            verticalAlignment: Text.AlignBottom
+            bottomPadding: 6
+            text: section
+            font.family: page.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold; font.letterSpacing: 0.3
+            color: section === "Overdue" ? page.c.danger : page.c.faint
+            elide: Text.ElideRight
+        }
+        // The picked row stays in sight as the keys move it
+        onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+        Component.onCompleted: model = page.tasks
+        delegate: TaskLine {
+            required property var modelData
+            required property int index
+            width: list.width
+            c: page.c
+            task: modelData
+            st: page.states[modelData.id] || { kind: "", last: "" }
+            inner: Status.children(modelData, page.every)
+            selected: index === page.current && page.active
+            marked: index === page.current && !page.active
+            checked: page.marks !== null && page.marks.ids[modelData.id] === true
+            active: page.active
+            showList: page.view.kind !== "list" && !page.searching
+            look: page.looks[modelData.list_id] || ({})
+            dueText: Status.dueText(modelData, page.view.kind)
+            strike: page.view.kind !== "done"
+            now: page.now
+            mover: page.mover
+            dragOut: page.dragOut
+            row: index
+            onOpened: page.opened(modelData)
+            onCopyNumber: page.copyNumber(modelData)
+            onMarkDone: page.markDone(modelData)
+            onTryIt: anchor => page.tryIt(modelData, anchor)
+            onLand: page.land(modelData)
+            depth: modelData.depth || 0
+            nested: modelData.nested || 0
+            expanded: page.innerOpen[modelData.id] === true
+            onToggleInner: page.toggleInner(modelData)
+            landing: page.landingId === modelData.id
+            onToggleMark: { page.picked(index); page.marks.toggleAt(index) }
+            onMarkTo: add => page.marks.markTo(index, add)
+        }
+    }
+
+    // Empty: what the view says, and where a key fills it, that key as a cap and a word to click (#4038): a list's
+    // "[n] New task", a type filter's "[f] Every type", as the key sheet shows keys, instead of a sentence about the key
+    Column {
+        readonly property bool filtered: page.kindFilter !== "" && (!page.searching || page.query.trim() !== "")
+        readonly property bool plain: !filtered && !page.searching && ["needs", "running", "today", "upcoming", "done"].indexOf(page.view.kind) < 0
+        anchors.centerIn: list
+        visible: page.tasks.length === 0
+        spacing: 14
+
+        AppEmpty {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: text !== ""
+            room: list.width - 40
+            c: page.c
+            text: parent.filtered ? "No " + Kinds.of(page.kindFilter).plural.toLowerCase() + " here."
+                : page.searching ? (page.query.trim() ? "Nothing found for “" + page.query.trim() + "”." : "Words in a task's title or note, or its number.")
+                : page.view.kind === "needs" ? "Nothing waits for you. Claude's questions, its finished work and what a session waits on come here."
+                : page.view.kind === "running" ? "No session runs now. A task whose session works or asks you something comes here, from every project."
+                : page.view.kind === "today" ? "Nothing due today."
+                : page.view.kind === "upcoming" ? "Nothing has a due. w on a task gives it one."
+                : page.view.kind === "done" ? "Nothing done yet."
+                : ""
+        }
+        AppKeyAction {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: parent.filtered || parent.plain
+            c: page.c
+            keys: parent.filtered ? "f" : "n"
+            label: parent.filtered ? "Every type" : "New task"
+            pixelSize: Theme.size.text
+            onClicked: parent.filtered ? page.pickFilter() : page.newTask()
+        }
+    }
+}

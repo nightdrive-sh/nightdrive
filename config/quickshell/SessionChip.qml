@@ -15,6 +15,10 @@ import QtQuick
 // session doesn't go unnoticed, and still nothing pops up.
 // A lead (a session that opened others, SessionGroups.js) has its name in bold and the bot for its icon, which
 // breathes while it works; the chips it opened follow it.
+// A project manager whose project has an icon of its own in Tasks (claude-sessions' projectIcon, #3979) shows that icon
+// in the project's colour, as Tasks' project heading does: Nightdrive's rocket rather than the spinner or the bot. It
+// breathes while it works, as a lead does; a question or a permission request still shows as such. A project without
+// one keeps the icons above.
 // After its name, small and grey: how long it has worked on this turn or waited for you (SessionsBar.age); a turn
 // past stuckAfter is in the warning colour, as it's likely stuck. Before the time, as small and grey: the task number
 // of a session named "#N topic" (SessionsBar.tag; #2427), left out of its name. The bar hides the time when crowded;
@@ -50,17 +54,29 @@ Rectangle {
     readonly property bool done: !!session.done
     readonly property bool working: session.state === "working"
     readonly property bool hop: !!session.hop
+    // Working: its icon turns, or breathes for a lead or a PM (ic below), counted in Spin.users once at most
+    readonly property bool moving: working && !asking && visible
+    readonly property bool breathes: lead || own
+    readonly property int period: 1600         // ms a turn, and a breath out and in
+    property bool counted: false
+    function count(on) { if (on !== counted) { counted = on; Spin.users += on ? 1 : -1 } }
+    onMovingChanged: count(moving)
+    Component.onCompleted: count(moving)
+    Component.onDestruction: count(false)
     // What it waits for, from Claude Code's record (claude-sessions): "input needed" is a question (AskUserQuestion),
     // the rest ("permission prompt", "sandbox request", …) want your permission
     readonly property bool permission: asking && !!session.waitingFor && session.waitingFor !== "input needed"
     property bool urgent: false          // a permission request left unseen too long (SessionsBar.urgentAfter)
     property int hopEvery: urgent ? 2000 : 6000
     property int hopHeight: 3
-    readonly property string icon: permission ? "shield-alert" : asking ? "message-circle-question" : lead ? "bot"
+    // Its project's own icon (a PM's, #3979): only a question or a permission request goes before it
+    readonly property bool own: !asking && !!session.projectIcon
+    readonly property string icon: permission ? "shield-alert" : asking ? "message-circle-question" : own ? session.projectIcon : lead ? "bot"
                                  : done ? "circle-check-big" : session.wants ? "bell-dot" : working ? "loader" : "chevron-right"
     // Asking: the question in the top bar's critical red (as the Dashboard's tasks there), so it stands out without a
     // box; a permission request's shield in the warning colour, red once urgent
     readonly property color iconColor: permission && !urgent ? Theme.warning : asking ? Theme.danger
+                                     : own ? (session.projectColor || (lead ? Theme.accent : Theme.text))
                                      : lead || (session.wants && !done) ? Theme.accent
                                      : done ? Theme.ok : working ? Theme.text : Theme.dim
 
@@ -93,20 +109,11 @@ Rectangle {
             PauseAnimation { duration: Math.max(0, chip.hopEvery - 600) }
             onRunningChanged: if (!running) lift.y = 0
         }
-        // The spinner turns while it works (on the render thread: no cost to the rest)
-        RotationAnimator on rotation {
-            running: chip.working && !chip.asking && !chip.lead && chip.visible
-            from: 0; to: 360; duration: 1600; loops: Animation.Infinite
-            onRunningChanged: if (!running) ic.rotation = 0
-        }
-        // A lead keeps its bot while it works: it breathes instead
-        SequentialAnimation on opacity {
-            running: chip.working && !chip.asking && chip.lead && chip.visible
-            loops: Animation.Infinite
-            NumberAnimation { to: 0.35; duration: 800; easing.type: Easing.InOutSine }
-            NumberAnimation { to: 1; duration: 800; easing.type: Easing.InOutSine }
-            onRunningChanged: if (!running) ic.opacity = 1
-        }
+        // The spinner turns while it works; a lead keeps its bot and a PM its project's icon, which breathe instead.
+        // Both on Spin's shared 20-frame clock, not animations at the display's rate: the bar redrew at 120 Hz while
+        // any session worked, nearly always, and Hyprland composited each frame (#3999). Upright and whole when still.
+        rotation: chip.moving && !chip.breathes ? (Spin.now % chip.period) / chip.period * 360 : 0
+        opacity: chip.moving && chip.breathes ? 0.675 + 0.325 * Math.cos(2 * Math.PI * (Spin.now % chip.period) / chip.period) : 1
     }
     // The time follows the name (the bar sizes a chip to fit both; shared, the name is shortened before the time)
     Text {
@@ -117,7 +124,8 @@ Rectangle {
         text: chip.text
         elide: Text.ElideRight
         color: chip.asking || chip.active ? Theme.accent : chip.lead ? Theme.title : Theme.text
-        font { family: Theme.font; pixelSize: 12; bold: chip.lead }   // SessionsBar.layout measures these fonts
+        // Tasks' sidebar rows (#3977): 13, the lead in demibold as a picked row, the others plain
+        font { family: Theme.font; pixelSize: Theme.size.body; weight: chip.lead ? Theme.weight.demibold : Theme.weight.normal }   // SessionsBar.layout measures these fonts
     }
     Text {
         id: tg
@@ -125,7 +133,7 @@ Rectangle {
         anchors { left: nm.right; leftMargin: chip.timeGap; verticalCenter: parent.verticalCenter }
         text: chip.tag
         color: Theme.dim
-        font { family: Theme.font; pixelSize: 10 }   // SessionsBar.tagW measures this font
+        font { family: Theme.font; pixelSize: Theme.size.caption }   // SessionsBar.tagW measures this font
     }
     Text {
         id: tm
@@ -134,7 +142,7 @@ Rectangle {
                   verticalCenter: parent.verticalCenter }
         text: tg.visible ? "(" + chip.time + ")" : chip.time   // "#2427 (8 min)"
         color: chip.stuck ? Theme.warning : Theme.dim
-        font { family: Theme.font; pixelSize: 10; bold: chip.stuck }   // SessionsBar.timeW measures this font
+        font { family: Theme.font; pixelSize: Theme.size.caption; weight: chip.stuck ? Theme.weight.demibold : Theme.weight.normal }   // SessionsBar.timeW measures this font
     }
     // The time as it reads after a tag, for tagShown (tm's own width changes with the tag: a loop)
     TextMetrics { id: bracketed; font: tm.font; text: "(" + chip.time + ")" }

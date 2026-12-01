@@ -10,7 +10,7 @@ Item {
     id: ind
     required property Dictation dictation
     property bool running: false     // the meter animates only while it's seen
-    property bool toClaude: false    // the dictation goes to Ask Claude (⌘⇧, #3122): Claude's glyph for the mic
+    property bool toClaude: false    // the dictation goes to Ask Claude (⌘⌥, #3122): Claude's glyph for the mic
     readonly property var vt: dictation
     readonly property bool remote: vt.source !== ""
 
@@ -47,7 +47,7 @@ Item {
         anchors { left: ico.right; leftMargin: 14; verticalCenter: parent.verticalCenter }
         text: ind.vt.source.toUpperCase()
         color: Theme.accent
-        font { family: Theme.font; pixelSize: 11; bold: true; letterSpacing: 0.8 }
+        font { family: Theme.font; pixelSize: Theme.size.caption; bold: true; letterSpacing: 0.8 }
     }
     Text {
         id: label
@@ -55,6 +55,6 @@ Item {
         text: ind.vt.transcribing ? "TRANSCRIBING" : ind.vt.waiting ? (ind.remote ? "STARTING" : "PLEASE WAIT")
             : "LISTENING"
         color: ind.vt.waiting ? Theme.dim : Theme.primary
-        font { family: Theme.font; pixelSize: 10; letterSpacing: 0.6 }
+        font { family: Theme.font; pixelSize: Theme.px(10); letterSpacing: 0.6 }
     }
 }

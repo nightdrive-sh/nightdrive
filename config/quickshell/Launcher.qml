@@ -3,11 +3,12 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
+import QtQuick.Effects
 import qs.kit as Kit
-import "Words.js" as Words
+import "kit/Words.js" as Words
 
 // Launcher (⌘Space). A plugin's row above the search field (Deck's player: Ctrl+Space = play/pause). Root level: Apps, Passwords, Clipboard, Screenshot, Keybindings, Settings, Install, Remove, Update, Power. Enter opens an item, Esc/Backspace (with an empty query, not in a form's field) goes back,
-// at the root level Esc closes. Up/down arrows or Ctrl+N/P/J/K move the selection.
+// at the root level Esc closes. Up/down arrows or Ctrl+N/P/J/K move the selection; it opens with none (noSel, #4077).
 // Apps: with an empty query, the allow-listed apps; when searching, also those hidden by sync-apps (hidden-apps.sh). See fuzzel/sync-apps, apps-allow.txt.
 // ⌃Enter shows the selected app in Apps or hides it from there; a hidden app is still found by searching, and nothing is
 // uninstalled (your choice, ~/.local/state/nightdrive/apps.json).
@@ -37,7 +38,8 @@ PanelWindow {
     readonly property int maxRows: 10         // how many rows are visible at once
     readonly property int cardWidth: 660
     readonly property int fontSize: 17
-    readonly property int fontWeight: Font.Light   // text weight (headers in bold)
+    // Text weight (headers in bold): Light suited JetBrains Mono, but in Inter it read thin (#3977)
+    readonly property int fontWeight: Theme.weight.normal
     readonly property real topPosition: Theme.cardTop  // card top edge as a fraction of screen height (0 = top)
     // A narrow or low screen (a VM's window): the card keeps this far from its edges, narrower, with fewer rows
     readonly property int edge: 12
@@ -58,6 +60,9 @@ PanelWindow {
     // file's commitField(row, text), or drops it if the file has none.
     readonly property var fieldRow: { const r = results[list.currentIndex]; return r && r.field === true ? r : null }
     property int fieldAt: -1                  // the field row typed into, while there is one
+    // The rows were browsed with ↑↓ and the field isn't typed in: → opens the selected row's level, ← goes back up, as in
+    // Nightdrive's apps. Typing returns to the field, where the arrows move the cursor again (#4050)
+    property bool rowNav: false
     property bool holdIndex: false            // clearing the field's text keeps the selection where it is
     function clearQuery() { holdIndex = true; field.text = ""; holdIndex = false }
     function leaveField() {
@@ -68,7 +73,11 @@ PanelWindow {
             clearQuery()
             if (row && row.field === true && t && t.commitField) t.commitField(row, text)
         }
-        fieldAt = fieldRow ? list.currentIndex : -1
+        // The row itself, not fieldRow: this runs in the list's onCurrentIndexChanged, before fieldRow's binding has
+        // caught up, and its stale row (the field just left) marked the new row as typed into; the first key typed
+        // there then moved the selection to the field and "left" the row with it, clearing that key (#4060)
+        const r = results[list.currentIndex]
+        fieldAt = r && r.field === true ? list.currentIndex : -1
     }
     // Tab / ⇧Tab in a form: on to the next / previous field row, round the end (leaving the row hands over what was typed).
     // False on a level without fields, where Tab does what it did before
@@ -145,7 +154,13 @@ PanelWindow {
     function fold(s) { return searchPart.fold(s) }
     function mirrorRows() { return lv.mirror.mirrorRows() }   // DisplayLevels: Screen Mirroring's rows under Display
 
-    readonly property int selIndex: list.currentIndex
+    // Nothing selected: the launcher opened on its first level with an empty field, where the first row (Ask Claude)
+    // isn't a choice but was highlighted all the same. ↓ selects it, ↑ from the first row returns here, typing selects
+    // the best match (Enter opens it), the mouse selects its row. Enter with nothing selected does nothing (#4077).
+    // The list keeps its currentIndex underneath; selIndex, which every key and row reads, is -1
+    property bool noSel: false
+    function emptyRoot() { return level === "root" && query === "" }
+    readonly property int selIndex: noSel ? -1 : list.currentIndex
     function shakeNow() { shake.restart() }
     function search(target, text) { go(target); field.text = text }   // a level with its query typed (Default apps › Find more)
     function insertText(text) { field.insert(field.cursorPosition, text) }   // at the cursor (Snippets: Shift+Enter → ↵)
@@ -154,23 +169,23 @@ PanelWindow {
     function openCategory(key, name) { lv.inst.openCategory(key, name) }
     // The selected row is an app: ⌃Enter shows it in Apps (the list with an empty query) or hides it from there.
     // "Hide", not "remove": removing sounded like uninstalling.
-    readonly property var selApp: { const c = results[list.currentIndex]; return (level === "apps" || level === "root") && c && c.kind === "app" ? c : null }
+    readonly property var selApp: { const c = results[selIndex]; return (level === "apps" || level === "root") && c && c.kind === "app" ? c : null }
     // The level's or the row's keys, then ⌘Enter when the search looks like a request for Claude (AskClaudeHint.qml); on
     // the Ask Claude row its own. Not while that row is listed: it says so itself, and the hint stood in for the keys of
     // a row without any (Deck's Search Spotify, #1895)
-    readonly property string footer: (results[list.currentIndex] || {}).kind === "askclaude" ? lv.ask.rowFooter(query)
+    readonly property string footer: (results[selIndex] || {}).kind === "askclaude" ? lv.ask.rowFooter(query)
         : lv.askHint.shows(level, query, results) && !results.some(r => r.kind === "askclaude")
             ? [levelFooter, lv.askHint.text].filter(f => f !== "").join("  ·  ") : levelFooter
     readonly property string levelFooter: detail !== null ? details.footer
         : selApp ? "Enter: open  ·  Ctrl+Enter: " + (selApp.shown ? "hide from Apps" : "show in Apps")
                                               + "  ·  Alt+Enter: " + (appsPart.autostartIds.indexOf(appsPart.appId(selApp)) >= 0 ? "don’t start at login" : "start at login")
         : level === "startup" ? "Enter: start at login on/off  ·  background apps start hidden"
-        : typeof (results[list.currentIndex] || {}).footer === "string" ? results[list.currentIndex].footer   // a row's own keys
-        : (results[list.currentIndex] || {}).kind === "brightness" ? "Left+Right: brightness"
-        : (results[list.currentIndex] || {}).kind === "mirrordev" ? lv.mirror.footer(level, query)
-        : (results[list.currentIndex] || {}).kind === "haent" ? lv.home.footer(level, query)
-        : (results[list.currentIndex] || {}).kind === "nightlight" ? "Enter: night light on/off"
-        : (results[list.currentIndex] || {}).kind === "calc" ? "Enter: copy the result"
+        : typeof (results[selIndex] || {}).footer === "string" ? results[selIndex].footer   // a row's own keys
+        : (results[selIndex] || {}).kind === "brightness" ? "Left+Right: brightness"
+        : (results[selIndex] || {}).kind === "mirrordev" ? lv.mirror.footer(level, query)
+        : (results[selIndex] || {}).kind === "haent" ? lv.home.footer(level, query)
+        : (results[selIndex] || {}).kind === "nightlight" ? "Enter: night light on/off"
+        : (results[selIndex] || {}).kind === "calc" ? "Enter: copy the result"
         : extOf(level) ? extOf(level).footer(level, query)   // not extLevel: it can lag a level change by one update
         : ""
     property var lastMouse: null              // last mouse position (window coordinates); null = not seen yet since opening
@@ -195,8 +210,18 @@ PanelWindow {
         for (let i = 0; i < results.length; i++) if (!fixedRow(results[i])) return i
         return 0
     }
+    // No row above the selected one can be selected (headers and notes don't count)
+    function atFirstRow() {
+        for (let i = list.currentIndex - 1; i >= 0; i--) if (!fixedRow(results[i])) return false
+        return true
+    }
     // Moves the selection, skipping header and note rows
     function step(dir) {
+        if (noSel) {   // from the field with nothing selected: ↓ selects the first row, ↑ goes to a plugin's row
+            if (dir > 0) { noSel = false; list.currentIndex = firstSelectable(); list.positionViewAtBeginning() }
+            else topFocused = topExt !== null
+            return
+        }
         let i = list.currentIndex + dir
         while (i >= 0 && i < results.length && fixedRow(results[i])) i += dir
         if (i < 0 && dir < 0) { topFocused = topExt !== null; return }   // up from the top of the list: a plugin's row
@@ -224,16 +249,19 @@ PanelWindow {
     // Opens a level with this already typed (Deck's Search Spotify row)
     function goSearch(target, text) { go(target); field.text = text }
     function go(target, goingBack) {
-        const cur = results[list.currentIndex]
+        const cur = results[selIndex]
         if (cur && cur.name && target !== level && (parents[target] || "root") === level)   // going down one level
             lastSel[level] = { kind: cur.kind, name: cur.name }
         // back() keeps the record: a sublevel's Esc returns here and this level's Esc still to the search
         if (!goingBack && target !== level)
             fromSearch[target] = query.trim() !== "" ? { level: level, query: query, sel: cur ? { kind: cur.kind, name: cur.name } : null } : undefined
+        const nav = rowNav   // clearing the field below isn't typing: browsing goes on in the new level
         level = target; field.text = ""; query = ""; armed = ""; topFocused = false; details.close()
+        rowNav = nav
         appsPart.rescan()
         if (target === "keys") shortcutsPart.reload()     // re-read SHORTCUTS.md: changes show up immediately
         list.currentIndex = firstSelectable()
+        noSel = target === "root" && !nav   // browsing with ← keeps a row selected
         if (target === "settings" || target === "appsettings") lv.behave.entered("settings")   // the computer name and channel on its rows, Firefox's
         if (target === "display" || target === "otherdisplays") lv.mirror.entered("display")   // Screen Mirroring's rows (Other displays)
         if (extOf(target)) extOf(target).entered(target)
@@ -294,6 +322,7 @@ PanelWindow {
         if (Math.abs(p.x - lastMouse.x) + Math.abs(p.y - lastMouse.y) < 3) return
         lastMouse = Qt.point(p.x, p.y)
         topFocused = false
+        noSel = false
         list.currentIndex = index
     }
     // The current value is part of the rows (✓, "current"), so changing it rebuilds the list and the selection would jump to the top:
@@ -305,9 +334,10 @@ PanelWindow {
         Qt.callLater(() => { list.currentIndex = i; Qt.callLater(() => { list.contentY = Math.min(y, Math.max(0, list.contentHeight - list.height)) }) })
     }
     // Selects the first row matching pred (e.g. a setting's current value), if any
-    function select(i) { list.currentIndex = i }
-    function selectFirst() { list.currentIndex = firstSelectable() }
-    function selectWhere(pred) { const i = results.findIndex(pred); if (i >= 0) list.currentIndex = i }
+    function select(i) { noSel = false; list.currentIndex = i }
+    // A new search selects its best match; emptied on the first level, nothing again
+    function selectFirst() { list.currentIndex = firstSelectable(); noSel = emptyRoot() && !rowNav }
+    function selectWhere(pred) { const i = results.findIndex(pred); if (i >= 0) { noSel = false; list.currentIndex = i } }
     // Back to the list's top after the selection moved down to a row (Send to Claude: its preview stays in view)
     function showTop() { Qt.callLater(() => list.positionViewAtBeginning()) }
     function back() {
@@ -320,8 +350,10 @@ PanelWindow {
         const s = fromSearch[level]
         if (s) {
             delete fromSearch[level]
+            const nav = rowNav
             go(s.level, true)
             field.text = s.query
+            rowNav = nav
             reselect(s.sel)
             return
         }
@@ -331,12 +363,12 @@ PanelWindow {
     // Selects the row Esc returns to (by kind and name), if the level still has it
     function reselect(sel) {
         const i = sel ? results.findIndex(r => r.kind === sel.kind && r.name === sel.name) : -1
-        if (i >= 0) list.currentIndex = i
+        if (i >= 0) { noSel = false; list.currentIndex = i }
     }
 
     // Closing leaves the details right away (after the Behavior above has seen open = false), so the next open starts narrow
     onOpenChanged: if (!open) Qt.callLater(() => { if (!win.open) details.close() })
-    else { lastMouse = null; lastSel = ({}); fromSearch = ({}); keyLevel = ""; exts.forEach(e => e.opened()); Plugins.check(); go("root"); appsPart.opened(); updatesProc.running = true; lv.mirror.entered("display"); lv.sound.soundRefresh(); field.forceActiveFocus() }
+    else { rowNav = false; lastMouse = null; lastSel = ({}); fromSearch = ({}); keyLevel = ""; exts.forEach(e => e.opened()); Plugins.check(); go("root"); appsPart.opened(); updatesProc.running = true; lv.mirror.entered("display"); lv.sound.soundRefresh(); field.forceActiveFocus() }
 
     Timer { id: disarm; interval: 4000; onTriggered: win.armed = "" }
 
@@ -357,6 +389,14 @@ PanelWindow {
 
     MouseArea { anchors.fill: parent; onClicked: win.open = false }
 
+    // A very soft, faint shadow under the card, as Ask Claude's (ToastStack.qml, #3428)
+    RectangularShadow {
+        x: card.x; y: card.y; width: card.width; height: card.height
+        radius: card.radius
+        blur: 40
+        offset.y: 6
+        color: Qt.rgba(0, 0, 0, 0.5)
+    }
     Rectangle {
         id: card
         // Only the details' widening is animated, not the screen's cap: on the first open the window's width is 0 until

@@ -1,0 +1,395 @@
+.pragma library
+
+// What Tasks shows of a task's Claude session, and which tasks a view has. Pure functions over cli.py's rows
+// (list --json: number, parent, session, last), its runs (runs --json: the turns run inside Tasks, runs.py) and
+// claude-sessions' (id, status, waitingFor, last, address: a terminal that shows the session).
+
+// The session's state: "" (none), working (a turn runs, here or in a terminal), asking, permission, replied (it ended
+// its turn: your move), done (its last line is the ✅ the task's prompt asks for), failed (the turn broke off),
+// stopped (Stop ended it), closed (nothing runs: the conversation stays, Continue goes on with it), ready (Claude
+// said it is done, tasks_done: it waits for your Done, #4054; a session that works or asks again shows that instead),
+// land (its worktree's branch has commits waiting to land, cli.py's to_land, #4066: the run ended without asking,
+// and the row and page have Try and Land; landed, it is ready). landWord: the Land button's word, "Vie deviin"
+// plan (#4121, lib/plan.py): Claude's done on a task with open tasks inside, a plan for the user's Accept plan; effort:
+// a plan accepted, waiting for its tasks inside, its state their progress (0/8) instead of Finished. counts:
+// innerCounts(), st.inner its own {done, total}; a ready one whose tasks inside are all done says All 8 done
+function state(task, sessions, runs, counts) {
+    const st = sessionState(task, sessions, runs)
+    const idle = !task.done && !st.running && ["working", "asking", "permission"].indexOf(st.kind) < 0
+    if (counts && counts[task.id]) st.inner = counts[task.id]
+    if (idle && task.to_land) { st.kind = "land"; st.landWord = task.land_word || "Land" }
+    else if (idle && task.ready) st.kind = "ready"
+    else if (idle && task.plan_ready) st.kind = "plan"
+    // Only what said its piece (Finished, a closed session, none): a reply or a broken turn still shows as such
+    else if (idle && task.accepted && ["done", "closed", ""].indexOf(st.kind) >= 0) st.kind = "effort"
+    return st
+}
+
+function sessionState(task, sessions, runs) {
+    if (!task.session) return { kind: "", address: "", last: "", running: false }
+    const live = sessions.find(s => s.id === task.session)
+    const run = (runs || {})[task.session]
+    const last0 = task.last || ""
+    // A turn running here: working, or waiting for Allow or Deny (run.ask: permit.py's question), or for the
+    // answer to a question with choices (AskUserQuestion: asking, as a terminal session's)
+    if (run && run.running)
+        return { kind: !run.ask ? "working" : run.ask.tool === "AskUserQuestion" ? "asking" : "permission", address: live ? live.address : "", last: last0,
+                 running: true, queued: run.queued, ask: run.ask || null, since: run.started || 0 }
+    if (!live) {
+        const kind = /^✅/.test(last0) ? "done" : !run ? "closed" : run.status === "error" ? "failed"
+                   : run.status === "cancelled" ? "stopped" : run.status === "done" ? "replied" : "closed"
+        // ended: when its last turn ended (ms; 0 when not known: a terminal's session that has closed), for seen()
+        // background: what Claude, between turns, still runs for it (a local server it started, #4009)
+        return { kind: kind, address: "", last: kind === "failed" && run.message ? run.message : last0, running: false,
+                 ended: run && run.at || 0, background: run && run.background || [] }
+    }
+    const last = live.last || task.last || ""
+    let kind = "replied", since = 0
+    // since: when it started working (claude-sessions' since is the status's change, in s), for Running's duration
+    if (live.status === "busy") { kind = "working"; since = (live.since || 0) * 1000 }
+    else if (live.status === "waiting") kind = live.waitingFor && live.waitingFor !== "input needed" ? "permission" : "asking"
+    else if (/^✅/.test(last)) kind = "done"
+    // A terminal's session ended its turn as its status last changed (claude-sessions' since, s)
+    return { kind: kind, address: live.address, last: last, running: false, since: since,
+             ended: kind === "working" ? 0 : (live.since || 0) * 1000 }
+}
+
+// A session outside Tasks that works on the task (cli.py's outside: a terminal's that set why it waits, added to its
+// note or marked it done, lib/outside.py, #3994), by claude-sessions' row of its id: null when the task has none.
+// kind: working, waiting (it asks you, or ended its turn: your move) or ended (no row: its terminal has closed);
+// address: the window that shows it ("" for none), name: the session's name now, else the one kept
+const OUTSIDE = { working: "Working", waiting: "Waits for you", ended: "Ended" }
+function outside(task, sessions) {
+    const o = task && task.outside
+    if (!o || !o.id) return null
+    const live = (sessions || []).find(s => s.id === o.id)
+    const kind = !live ? "ended" : live.status === "busy" ? "working" : "waiting"
+    return { id: o.id, name: (live && live.name) || o.name || "", kind: kind, address: live ? live.address || "" : "",
+             label: OUTSIDE[kind] }
+}
+
+const LABELS = { working: "Working", asking: "Asks you", permission: "Wants permission", replied: "Your turn",
+                 done: "Finished", ready: "Ready", land: "Land?", failed: "Didn't finish", stopped: "Stopped", closed: "Session closed",
+                 plan: "Plan ready", effort: "", "": "" }
+function label(kind) { return LABELS[kind] || "" }
+// The state's word: land's is its button's, "Vie deviin?" (#4066); an effort's its progress, and Ready once its tasks
+// inside are all done says so (#4121)
+function stateLabel(st, kind) {
+    const n = st.inner
+    if (kind === "effort" && n) return n.done + "/" + n.total
+    if (kind === "ready" && n && n.done === n.total) return n.total === 1 ? "Its task done" : "All " + n.total + " done"
+    return kind === "land" && st.landWord ? st.landWord + "?" : label(kind)
+}
+// The label says the count of the tasks inside already: a row doesn't add it again
+function saysCount(st) { return !!st.inner && (st.kind === "effort" || (st.kind === "ready" && st.inner.done === st.inner.total)) }
+
+// The label with what its session still runs in the background between turns (#4009): it takes messages as ever,
+// and Stop ends what runs
+function labelWith(st, kind) {
+    const n = (st.background || []).length
+    const base = stateLabel(st, kind === undefined ? st.kind : kind)
+    return n ? (base ? base + " · " : "") + (n === 1 ? "1 command" : n + " commands") + " in the background" : base
+}
+
+// Needs you is what needs the user now (#3920): a question (asking, permission) always; a task a session said waits for
+// them (task.waiting, track.py: a session in a terminal, which Tasks doesn't see otherwise); and a session that ended
+// its turn (replied, done) or broke off (failed), until its reply is read (seen). A task moved later (Later, or a due
+// ahead) stays out until then, unless it waits or asks. A plan ready (#4121) stays until Accept plan, and an effort
+// (accepted) is out, as it waits for its tasks inside. A ready one (Claude said it's done, #4054) stays, read or not,
+// later or not, until your Done, and one whose branch waits to land (#4066) until it has landed: only you mark a task done. A done task's session that still asks too (#3904: done before
+// its run asked about another task's commit): its question waits all the same. now: cli.py's "YYYY-MM-DDTHH:MM"
+function needsYou(task, st, now) {
+    if (st.kind === "asking" || st.kind === "permission") return true
+    if (task.done) return false
+    if (task.waiting || st.kind === "ready" || st.kind === "land" || st.kind === "plan") return true
+    if (later(task, now)) return false
+    if (st.kind === "replied" || st.kind === "done") return !seen(task, st)
+    return st.kind === "failed"
+}
+
+// When it came to Needs you (ms), for the list's order (#4083: the oldest first, so a new question or Ready comes last):
+// the earliest of the reasons it is there that hold now. A question when it was asked (a run's ask.at; a terminal's
+// session as its status last changed), waiting when it began (waiting_at, track.py), Ready when Claude said so
+// (ready_at), a branch waiting to land at its last commit (land_at), a reply unread or a failed turn as its turn ended.
+// Only what holds counts: a reply read, or one of a task moved later, isn't a reason any more. Every one is kept on
+// disk, so the order stays across a restart; 0 when none is known (a closed terminal's reply)
+function entered(task, st, now) {
+    const at = []
+    if (st.kind === "asking" || st.kind === "permission") at.push(st.ask && st.ask.at || st.ended || st.since)
+    if (!task.done) {
+        if (task.waiting) at.push(stampMs(task.waiting_at))
+        // A branch waiting to land is Ready too (Claude's done): it has been on the list since the earlier
+        if (st.kind === "ready" || st.kind === "land") at.push(stampMs(task.ready_at))
+        if (st.kind === "land") at.push(task.land_at)
+        if (st.kind === "plan") at.push(stampMs(task.plan_at))
+        if (st.kind === "failed" || ((st.kind === "replied" || st.kind === "done") && !seen(task, st)))
+            if (!later(task, now)) at.push(st.ended)
+    }
+    const known = at.filter(t => t > 0)
+    return known.length ? Math.min.apply(null, known) : 0
+}
+
+// ics.stamp()'s "20261201T093000Z" (UTC) in ms; 0 for none
+function stampMs(s) {
+    const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?$/.exec(s || "")
+    return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : 0
+}
+
+// Needs you's rows, the oldest arrival first; an unknown arrival before them all (it is older than what is known),
+// and the same moment by number
+function byArrival(tasks, states, now) {
+    const at = {}
+    for (const t of tasks) at[t.id] = entered(t, states[t.id] || {}, now)
+    return tasks.sort((a, b) => (at[a.id] - at[b.id]) || (a.number || 0) - (b.number || 0))
+}
+
+// Its due is ahead: a day after today's, or a time after now's. A task due today without a time isn't
+function later(task, now) {
+    if (!task.due || !now) return false
+    return task.due.length <= 10 ? task.due > now.slice(0, 10) : task.due.slice(0, 16) > now.slice(0, 16)
+}
+
+// The user has read the session's reply (seen.py: the page opened after its turn). A turn that ended after the mark
+// is a new one; when its end isn't known (a closed terminal's session), a last line other than the one read is
+function seen(task, st) {
+    const m = task.seen
+    if (!m) return false
+    if (st.ended) return st.ended <= (m.at || 0)
+    return (m.last || "") === (st.last || "")
+}
+
+// The page shows a reply not yet read: the window marks it (cli.py seen) as it opens
+function unread(task, st) {
+    return !!task && !task.done && (st.kind === "replied" || st.kind === "done") && !seen(task, st)
+}
+
+// Its session runs now (#3899): a turn here or a terminal session, working or asking the user something (#3912),
+// a done task's too (#3904). The asking ones are in Needs you too; the row's state (Asks you, in its colour) tells
+// them from the working
+function running(task, st) { return ["working", "asking", "permission"].indexOf(st.kind) >= 0 }
+
+// How long it has worked, for Running's rows: "40 s", "12 min", "1 h 5 min"; "" when the start isn't known
+function duration(since, now) {
+    if (!since || !now) return ""
+    const s = Math.max(0, Math.floor((now - since) / 1000))
+    if (s < 60) return s + " s"
+    const m = Math.floor(s / 60)
+    return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "")
+}
+
+// The word before the line under a title: the session's state, or for a task waiting with no session here Waits for
+// you, or where its question is when another task's session asks it (waiting_by, #3904)
+function kindLabel(task, st) {
+    if (st.kind && st.kind !== "closed") return stateLabel(st, st.kind)
+    if (!task.waiting || task.done) return ""
+    return task.waiting_by ? "Asks in #" + task.waiting_by : "Waits for you"
+}
+
+// The tasks directly inside each task, {done, total} by its id, in one pass over them all (state() reads it per task)
+function innerCounts(tasks) {
+    const out = {}
+    for (const t of tasks) if (t.parent) {
+        const n = out[t.parent] || (out[t.parent] = { done: 0, total: 0 })
+        n.total++
+        if (t.done) n.done++
+    }
+    return out
+}
+
+function children(task, tasks) {
+    // The open ones first, in their order, then the done
+    const inner = tasks.filter(t => t.parent && t.parent === task.id)
+                       .sort((a, b) => (a.done - b.done) || cmp(a.order, b.order) || (a.number || 0) - (b.number || 0))
+    return { total: inner.length, done: inner.filter(t => t.done).length, tasks: inner }
+}
+
+// Its open tasks inside, at any depth (#4084): the user's Done asks first, as it marks them done too (lib/inner_done.py)
+function openInside(task, tasks) {
+    const out = [], seen = {}
+    let level = [task.id]
+    seen[task.id] = true
+    while (level.length) {
+        const next = []
+        for (const t of tasks) if (t.parent && level.indexOf(t.parent) >= 0 && !seen[t.id]) {
+            seen[t.id] = true
+            next.push(t.id)
+            if (!t.done) out.push(t)
+        }
+        level = next
+    }
+    // In the page's order (children's), for the question that names the first of them
+    return out.sort((a, b) => cmp(a.order, b.order) || (a.number || 0) - (b.number || 0))
+}
+
+// The sidebar: Needs you, Running, Today, Upcoming, the projects (lists), Done
+// With more projects than this and one pinned at least, those not pinned fold under More (#3908)
+const FOLD_OVER = 5
+
+// The sidebar's projects (#3908): none pinned, or a few projects, all of them by name as before (the pinned first, in
+// their order); else the pinned, then More, under which the rest by name when it is open. fold: { open, keep }: keep is
+// a project not pinned that shows under a closed More all the same, the one on show (⌘K went to it, or More closed
+// over it)
+// An archived project (#3945) is left out, but for the kept one (⌘K went to it), last
+function projectRows(lists, fold) {
+    const row = l => ({ kind: "list", id: l.id, name: l.name, glyph: l.icon || "folder", tint: l.color || "", count: l.open,
+                        pinned: l.pinned || 0, archived: !!l.archived })
+    const kept = fold && fold.keep ? lists.filter(l => l.archived && l.id === fold.keep).map(row) : []
+    lists = lists.filter(l => !l.archived)
+    const pinned = lists.filter(l => l.pinned > 0).sort((a, b) => a.pinned - b.pinned || a.name.localeCompare(b.name))
+    const rest = lists.filter(l => !(l.pinned > 0))
+    if (!pinned.length || lists.length <= FOLD_OVER) return pinned.concat(rest).map(row).concat(kept)
+    const open = !!(fold && fold.open)
+    const out = pinned.map(row)
+    out.push({ kind: "more", name: "More", glyph: open ? "chevron-down" : "chevron-right", count: "", open: open })
+    for (const l of rest) if (open || (fold && l.id === fold.keep)) out.push(row(l))
+    return out.concat(kept)
+}
+
+// The open tasks Today and Upcoming show: not an archived project's (#3945). Needs you, Running, search and Done show
+// those all the same, as a run there may still ask
+function current(tasks, lists) {
+    const gone = {}
+    for (const l of lists || []) if (l.archived) gone[l.id] = true
+    return tasks.filter(t => !t.done && !gone[t.list_id])
+}
+
+function sources(tasks, lists, states, today, now, fold) {
+    const open = current(tasks, lists)
+    // Needs you and Running count done tasks too: their sessions may still work or ask (#3904)
+    const rows = [
+        { kind: "needs", name: "Needs you", glyph: "bell-dot", count: tasks.filter(t => needsYou(t, states[t.id] || {}, now)).length },
+        { kind: "running", name: "Running", glyph: "activity", count: tasks.filter(t => running(t, states[t.id] || {})).length },
+        { kind: "today", name: "Today", glyph: "sun", count: ownRows(open.filter(t => t.due && t.due.slice(0, 10) <= today)) },
+        { kind: "upcoming", name: "Upcoming", glyph: "calendar", count: ownRows(open.filter(t => t.due)) }
+    ]
+    for (const r of projectRows(lists, fold)) rows.push(r)
+    rows.push({ kind: "done", name: "Done", glyph: "circle-check", count: "" })
+    return rows
+}
+
+// Upcoming's days by name, Today included (as the old window's); what comes after is under Later
+const UPCOMING_DAYS = 7
+
+// A view's tasks. A project shows its top level (tasks inside another are in that one's page), the others every
+// task that belongs, inner ones too. Upcoming's rows are copies with their heading in `section` (Overdue, a day by
+// dayLabel(day), Later), which the list's sections need side by side
+function shown(view, tasks, states, today, dayLabel, now, lists) {
+    if (!view) return []
+    if (view.kind === "done")
+        return tasks.filter(t => t.done).sort((a, b) => (b.completed || "").localeCompare(a.completed || "")).slice(0, 100)
+    const open = tasks.filter(t => !t.done)
+    if (view.kind === "needs") return byArrival(tasks.filter(t => needsYou(t, states[t.id] || {}, now)), states, now)
+    // Every project's, the longest at work first (its start; an unknown one last), so the rows keep their places
+    if (view.kind === "running") return tasks.filter(t => running(t, states[t.id] || {}))
+            .sort((a, b) => ((states[a.id].since || Infinity) - (states[b.id].since || Infinity)) || (a.number || 0) - (b.number || 0))
+    if (view.kind === "today") return current(tasks, lists).filter(t => t.due && t.due.slice(0, 10) <= today).sort(byDue)
+    if (view.kind === "upcoming") return byDay(current(tasks, lists).filter(t => t.due), today, dayLabel)
+    if (view.kind === "search") return found(tasks, view.query)
+    const ids = {}
+    for (const t of tasks) ids[t.id] = true
+    // A project under the same headings as Upcoming (Jari, #3881), and those without a due last, in the user's order
+    const mine = open.filter(t => t.list_id === view.id && !(t.parent && ids[t.parent]))
+    return byDay(mine.filter(t => t.due), today, dayLabel)
+        .concat(mine.filter(t => !t.due).sort(byDue).map(t => Object.assign({}, t, { section: "No due" })))
+}
+
+// How many rows of their own Today's or Upcoming's tasks make (nest): the sidebar's count as the heading's (#4120)
+function ownRows(rows) {
+    const here = {}
+    for (const r of rows) here[r.id] = true
+    return rows.filter(r => !(r.parent && here[r.parent] && r.parent !== r.id)).length
+}
+
+// Today and Upcoming (#4120): a task whose own parent is in the view isn't a row of its own but goes under it,
+// indented, shown only while the parent's count (0/8) is open (open: {id: true}, InnerFold.qml). One whose parent
+// isn't there stays a row of its own, so it isn't lost, and names the task it is in (`inside`). Every row gets its
+// `depth` and `nested`, how many of the view's rows are under it; a nested row takes its parent's heading (`section`),
+// so Upcoming's days stay in one piece. Other views are as they were
+function nest(rows, view, tasks, open) {
+    if (!view || (view.kind !== "today" && view.kind !== "upcoming")) return rows
+    const here = {}, byId = {}, under = {}, top = []
+    for (const r of rows) here[r.id] = true
+    for (const t of tasks) byId[t.id] = t
+    for (const r of rows) {
+        if (r.parent && here[r.parent] && r.parent !== r.id) (under[r.parent] = under[r.parent] || []).push(r)
+        else top.push(r)
+    }
+    const out = [], seen = {}
+    function put(r, depth, section) {
+        if (seen[r.id]) return
+        seen[r.id] = true
+        const kids = under[r.id] || []
+        const row = Object.assign({}, r, { depth: depth, nested: kids.length })
+        // Its own heading kept for its due (dueText): under another day's heading it says its own
+        if (depth && section !== undefined && section !== r.section) { row.section = section; row.ownSection = r.section }
+        const up = !depth && r.parent ? byId[r.parent] : null
+        if (up) row.inside = { number: up.number || 0, title: up.title || "" }
+        out.push(row)
+        if (open && open[r.id]) for (const k of kids) put(k, depth + 1, row.section)
+    }
+    for (const r of top) put(r, 0, r.section)
+    return out
+}
+
+// Upcoming's headings, for a project's tasks too: Overdue, the next days by name, then Later (section)
+function byDay(dated, today, dayLabel) {
+    return lateFirst(dated.sort(byDue)).map(t => Object.assign({}, t, {
+        section: t.overdue ? "Overdue" : days(today, t.due.slice(0, 10)) < UPCOMING_DAYS ? dayLabel(t.due.slice(0, 10)) : "Later"
+    }))
+}
+
+// A project's tasks, and Today's: the soonest due first (an overdue one before them all). Jari 29.11.: a due says what
+// comes next better than an order kept by hand. Those due at the same time (the same day without a time, or the same
+// day and time) are in the user's own order (#3941), and those without a due come after them in it (order.py: ⌥↑ ⌥↓
+// and a drag, Reorder.qml), as the old window's list
+function byDue(a, b) {
+    if (!!a.due !== !!b.due) return a.due ? -1 : 1
+    return (a.due && b.due ? a.due.localeCompare(b.due) : 0) || cmp(a.order, b.order) || (a.number || 0) - (b.number || 0)
+}
+
+// The search (/, ⌘F, `tasks search`): every word in the title or the note, as `tasks list --query` (cli.py) and
+// Claude's search find them, or a number (#42 or 42). Every project's, done ones too, under their project's name
+// (`section`), the open first and Done last
+function words(query) { return (query || "").toLowerCase().split(/\s+/).filter(w => w) }
+function matches(t, ws) {
+    const text = (t.title + "\n" + (t.note || "")).toLowerCase()
+    return ws.every(w => text.indexOf(w) >= 0 || (/^#?\d+$/.test(w) && t.number === parseInt(w.replace("#", ""))))
+}
+function found(tasks, query) {
+    const ws = words(query)
+    if (!ws.length) return []
+    const hit = tasks.filter(t => matches(t, ws)).map(t => Object.assign({}, t, { section: t.done ? "Done" : t.list }))
+    const open = hit.filter(t => !t.done).sort((a, b) => a.list.localeCompare(b.list) || byDue(a, b))
+    return open.concat(hit.filter(t => t.done).sort((a, b) => (b.completed || "").localeCompare(a.completed || "")))
+}
+
+// Late ones together at the top: a timed one from this morning sorts after today's all-day ones otherwise
+function lateFirst(rows) { return rows.filter(t => t.overdue).concat(rows.filter(t => !t.overdue)) }
+
+function days(today, day) { return Math.round((new Date(day + "T12:00") - new Date(today + "T12:00")) / 86400000) }
+
+// The list's own order (order.py's key: a number or a string), as Python sorts it
+function cmp(a, b) { return a === b ? 0 : a === undefined || a === null ? 1 : b === undefined || b === null ? -1 : a < b ? -1 : 1 }
+
+// The line under a title: why it waits, Claude's last line when there is a session, else the note's first line of words
+function subline(task, st) {
+    if (task.waiting && !task.done) return task.waiting
+    if (st.last) return st.last
+    const first = (task.note || "").split("\n").map(l => l.replace(/^[#>*\-\s]+|\[[ x]\]\s*/g, "").trim()).find(l => l)
+    return first || ""
+}
+
+// The due as a row shows it in a view (#3923): what the view already says isn't said again. In Today, and under a
+// day's heading (Upcoming, a project), the day goes and only its time stays ("19:00"), or nothing for an all-day
+// one; a late one keeps its day, as does one under Later (its day is the news there)
+function dueText(task, kind) {
+    const label = task.due_label || ""
+    if (!label || task.overdue) return label
+    // An inner task under its own task's heading of another day (nest, #4120): its whole due
+    if (task.ownSection !== undefined) return label
+    const section = task.section || ""
+    const dayShown = kind === "today"
+        || ((kind === "upcoming" || kind === "list") && section !== "" && section !== "Later" && section !== "Overdue" && section !== "No due")
+    if (!dayShown) return label
+    return /T\d/.test(task.due || "") ? label.split(" ").pop() : ""
+}

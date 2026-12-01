@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 import "Dates.js" as Dates
 
@@ -35,15 +36,19 @@ Item {
     readonly property var views: ["day", "week", "month", "agenda"]
     readonly property int gap: compact ? 10 : 16        // between the groups
 
+    // With room (not compact) the buttons are the kit's large ones, as Tasks' page top (#3977): 36 high, 14 px words,
+    // bigger glyphs; a narrow window has the small ones, glyphs only.
+    readonly property bool large: !compact
+    readonly property int iconSize: large ? 36 : 26
     // What the words take, measured in the theme's font so a wider font turns to glyphs sooner. The buttons are the
-    // kit's: AppButton is its label + 24 (and a glyph, 13 + 8), AppIconButton 26, an AppSegments part its label + 24
-    // and 2 for the frame. The middle is centred, so it needs twice the wider side's room around it
-    FontMetrics { id: words; font.family: root.c.font; font.pixelSize: 12 }
-    FontMetrics { id: big; font.family: root.c.font; font.pixelSize: 15; font.weight: Font.Medium }
-    readonly property real leftWide: 4 * 24 + words.advanceWidth("Day") + words.advanceWidth("Week") + words.advanceWidth("Month")
+    // kit's large ones: AppButton is its label + 30 (and a glyph, 15 + 8), AppIconButton 36, an AppSegments part its
+    // label + 30 and 2 for the frame. The middle is centred, so it needs twice the wider side's room around it
+    FontMetrics { id: words; font.family: root.c.font; font.pixelSize: Theme.size.text }
+    FontMetrics { id: big; font.family: root.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold }
+    readonly property real leftWide: 4 * 30 + words.advanceWidth("Day") + words.advanceWidth("Week") + words.advanceWidth("Month")
                                      + words.advanceWidth("Agenda") + 2
-    readonly property real todayWide: 24 + words.advanceWidth("Today") + 8
-    readonly property real newWide: 13 + 8 + 24 + words.advanceWidth("New") + 26 + 8      // and Search's glyph before it
+    readonly property real todayWide: 30 + words.advanceWidth("Today") + 8
+    readonly property real newWide: 15 + 8 + 30 + words.advanceWidth("New") + 36 + 8      // and Search's glyph before it
     // The widest name the view can have, so the arrows stay put as the months go by: every month's name this year,
     // for a week every pair of months' with two-digit days, written the region's way (Regional.range), and for a day
     // each weekday in each month, two-digit days
@@ -63,18 +68,18 @@ Item {
         }
         return w
     }
-    readonly property bool compact: 2 * (Math.max(leftWide, todayWide + newWide) + 16) + 2 * (26 + 4) + 12 + widest(false) > width
+    readonly property bool compact: 2 * (Math.max(leftWide, todayWide + newWide) + 16) + 2 * (36 + 4) + 12 + widest(false) > width
 
     Row {
         id: left
         anchors.verticalCenter: parent.verticalCenter
         spacing: root.compact ? 4 : 8       // glyphs need less air than words
         AppSegments {
-            c: root.c; compact: root.compact
-            options: [{ label: "Day", glyph: "calendar-clock", tip: "Day view", keys: "d" },
-                      { label: "Week", glyph: "columns-3", tip: "Week view", keys: "w" },
-                      { label: "Month", glyph: "calendar-days", tip: "Month view", keys: "m" },
-                      { label: "Agenda", glyph: "list", tip: "The days ahead as a list", keys: "a" }]
+            c: root.c; compact: root.compact; large: root.large
+            options: [{ label: "Day", glyph: "calendar-clock", tip: "Day view", keys: "⇧D" },
+                      { label: "Week", glyph: "columns-3", tip: "Week view", keys: "⇧W" },
+                      { label: "Month", glyph: "calendar-days", tip: "Month view", keys: "⇧M" },
+                      { label: "Agenda", glyph: "list", tip: "The days ahead as a list", keys: "⇧A" }]
             current: root.app.searching ? -1 : root.views.indexOf(root.app.view)
             onPicked: i => root.app.setView(root.views[i])
         }
@@ -92,38 +97,41 @@ Item {
         readonly property real room: rightEdge - leftEdge
         x: Math.max(leftEdge, Math.min((root.width - width) / 2, rightEdge - width))
         spacing: 4
-        AppIconButton { c: root.c; glyph: "chevron-left"; tip: "Previous " + root.unit; keys: "PgUp"; tipAlign: "left"; onClicked: root.app.page(-1) }
+        AppIconButton { c: root.c; glyph: "chevron-left"; implicitWidth: root.iconSize; implicitHeight: root.iconSize; glyphSize: root.large ? 18 : 14
+                        tip: "Previous " + root.unit; keys: "PgUp"; tipAlign: "left"; onClicked: root.app.page(-1) }
         Text {
             id: heading
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(0, Math.min(root.widest(root.compact) + leftPadding + rightPadding, middle.room - 2 * (26 + middle.spacing)))
+            width: Math.max(0, Math.min(root.widest(root.compact) + leftPadding + rightPadding, middle.room - 2 * (root.iconSize + middle.spacing)))
             leftPadding: 6; rightPadding: 6
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
             text: !root.compact ? root.longName
                 : big.advanceWidth(root.shortName) + leftPadding + rightPadding <= width ? root.shortName : root.tinyName
-            color: root.c.title; font.family: root.c.font; font.pixelSize: 15; font.weight: Font.Medium
+            color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
         }
-        AppIconButton { c: root.c; glyph: "chevron-right"; tip: "Next " + root.unit; keys: "PgDn"; tipAlign: "left"; onClicked: root.app.page(1) }
+        AppIconButton { c: root.c; glyph: "chevron-right"; implicitWidth: root.iconSize; implicitHeight: root.iconSize; glyphSize: root.large ? 18 : 14
+                        tip: "Next " + root.unit; keys: "PgDn"; tipAlign: "left"; onClicked: root.app.page(1) }
     }
 
     AppButton {
         id: today
         anchors.left: middle.right; anchors.leftMargin: 8; anchors.verticalCenter: parent.verticalCenter
         visible: root.app.day !== root.app.today && !root.app.searching
-        c: root.c; glyph: root.compact ? "calendar-check" : ""; label: root.compact ? "" : "Today"; tip: "Go to today"; keys: "t"; tipAlign: "left"
+        c: root.c; large: root.large; glyph: root.compact ? "calendar-check" : ""; label: root.compact ? "" : "Today"; tip: "Go to today"; keys: "t"; tipAlign: "left"
         onClicked: root.app.pickDay(root.app.today)
     }
     AppIconButton {
         id: searchButton
         anchors.right: newButton.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
+        implicitWidth: root.iconSize; implicitHeight: root.iconSize; glyphSize: root.large ? 17 : 14
         c: root.c; glyph: "search"; tip: "Search events"; keys: "/"; tipAlign: "right"
         onClicked: root.app.openSearch("")
     }
     AppButton {
         id: newButton
         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-        c: root.c; glyph: "plus"; label: root.compact ? "" : "New"; tip: "New event"; keys: "n"
+        c: root.c; large: root.large; glyph: "plus"; label: root.compact ? "" : "New"; tip: "New event"; keys: "n"
         onClicked: root.app.newEvent(root.app.day)
     }
 }

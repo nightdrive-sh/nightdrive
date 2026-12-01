@@ -47,7 +47,7 @@ Column {
         textFormat: Text.PlainText; wrapMode: Text.Wrap
         text: { const a = root.answers.find(x => x.partstat === root.answer); return a ? a.said : "" }
         color: root.answer === "DECLINED" ? root.c.dim : root.c.accent
-        font.family: root.c.font; font.pixelSize: 12
+        font.family: root.c.font; font.pixelSize: Theme.size.small
     }
     Flow {
         width: parent.width
@@ -72,7 +72,7 @@ Column {
         width: parent.width
         textFormat: Text.PlainText; elide: Text.ElideRight
         text: root.reply ? "Your answer goes to " + root.reply.to + (root.card.narrow ? "" : ", from " + root.reply.as) : ""
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
     }
     // And where a yes puts a new one, before the press: the picker shows only with two calendars or more, and an Accept
     // once went unseen into a test calendar (#3310)
@@ -82,6 +82,6 @@ Column {
         width: parent.width; visible: cal !== null
         textFormat: Text.PlainText; elide: Text.ElideRight
         text: cal ? "Accept or Maybe adds it to " + cal.name : ""
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
     }
 }

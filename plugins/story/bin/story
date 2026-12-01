@@ -1,0 +1,104 @@
+#!/bin/bash
+# story: Nightdrive Story, a writing app for stories (plugins/story, README.md): its window, with a story's files in a
+# tree, the text in the middle and the story's Claude beside it, and the commands the window uses on the stories in
+# ~/Documents/Stories (lib/story.py).
+set -uo pipefail
+
+APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
+QS_DIR=$APP_DIR/app                                     # Story's own Quickshell config, apart from the desktop's shell
+STORY_PY=$APP_DIR/lib/story.py
+
+# The window: started, brought forward, waited for and stopped by the apps' kit (app/kit/app.sh)
+# shellcheck disable=SC2034  # read by kit/app.sh, sourced below
+APP_TITLE=Story
+# shellcheck disable=SC2034  # the same
+APP_IPC=story
+. "$QS_DIR/kit/app.sh"
+
+# A change made outside the window (Claude, a terminal) shows in it at once
+changed() { local status=$?; running && ipc refresh; return $status; }
+
+# Puts Story among the desktop's apps (share/story.desktop), with Exec's full path filled in: the compositor's PATH may
+# not have ~/.local/bin.
+install_app() {
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
+  mkdir -p "$apps" "$icons" "${STORIES_DIR:-$HOME/Documents/Stories}"
+  cp "$APP_DIR/share/story.svg" "$icons/nightdrive-story.svg"
+  sed "s|^Exec=story|Exec=$HOME/.local/bin/story|" "$APP_DIR/share/story.desktop" > "$apps/nightdrive-story.desktop"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  echo "Installed: $apps/nightdrive-story.desktop"
+}
+
+# Takes Story out of the desktop's apps; the stories stay
+uninstall_app() {
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  app_command quit >/dev/null 2>&1 || true
+  rm -f "$data/applications/nightdrive-story.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-story.svg"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  echo "Story is out of your apps; your stories stay in ${STORIES_DIR:-$HOME/Documents/Stories}."
+}
+
+usage() {
+  cat <<USAGE
+Usage: story [-p STORY] [command]
+
+  (none), open       open Story, or bring it forward if it is open
+  projects           the stories in ~/Documents/Stories, * the window's (--json)
+  new NAME           a new story: its folder with Overview.md and Characters/ (--json)
+  show STORY         open Story on STORY
+
+  These act on STORY (-p), the window's last one by default; ID is a file's path in it, as tree gives it:
+  tree               its groups and files in their order, what is in a group indented (--json: each with the
+                     file its text is in, doc)
+  create TITLE       a new file TITLE.md, last at the top (--under ID: last in ID, a file there becoming a group;
+                     --after ID: right after it; --group: a group, TITLE/TITLE.md its text) (--json)
+  note ID            a group's own text, made to write in: ID/ID.md (--json)
+  rename ID TITLE    a new name, its file's or folder's and its heading's (--json)
+  move ID HOW        --up, --down, --in (into the one above), --out (after its group), or --under ID [--index N]
+                     ("" the top); its file or folder moves with it (--json)
+  trash ID           to the trash, a group with all in it (--json)
+  restore ID NAME…   trash's undo: back from the trash (NAME: trash's names) and to its place (--under ID --index N)
+  read ID            its text (--json: with its path and md5)
+  write ID           its whole text replaced by stdin (--json; --expect MD5: only while it is still that text, else
+                     exit status 3; --md5 MD5: only if stdin is that text, whole), as the window saves
+
+  drafts             Claude's drafts in STORY: each one's id, file, line and title (--json)
+  draft ID           a new draft at the end of file ID, its text from stdin, between <!-- draft dN: TITLE --> and
+                     <!-- /draft dN --> (--title TITLE; --after-line N: after its line N, 0 the top) (--json: its id)
+  draft --replace DN draft DN's text replaced by stdin, the text around it untouched (--json)
+
+  chat show          STORY's Claude: its conversation (--json: with its session and state)
+  chat say -- TEXT   a line to it, as the pane's field sends it (stop, new: its turn stopped, a new conversation;
+                     permit -- allow|deny: what it waits to be allowed; the options are tasks chat's)
+
+  prefs              the window's choices (--claude shown|hidden: the Claude pane) (--json)
+  install            Story among the desktop's apps, and ~/Documents/Stories
+  uninstall          take it out again (your stories stay)
+  restart            close and open again (after a change to the app)
+  quit               close Story
+  log                follow the app's log (QML errors show up here)
+  help               this text
+USAGE
+}
+
+# -p STORY goes to story.py with the command after it
+project=()
+if [[ ${1:-} == -p || ${1:-} == --project ]]; then project=("$1" "${2:-}"); shift 2 || shift; fi
+
+case ${1:-open} in
+  show)      [[ -n ${2:-} ]] || { usage >&2; exit 2; }
+             python3 "$STORY_PY" -p "$2" pick >/dev/null || exit 1; open_ready; ipc pick "$2" ;;
+  projects|tree|read|chat|prefs|drafts) python3 "$STORY_PY" "${project[@]}" "$@" ;;
+  new|create|note|rename|move|trash|restore|write|pick|draft) python3 "$STORY_PY" "${project[@]}" "$@"; changed ;;
+  install)   install_app ;;
+  uninstall) uninstall_app ;;
+  help|-h|--help) usage ;;
+  *)
+    app_command "$@"; status=$?        # open (the default), settings, restart, quit, log
+    ((status == 2)) && { usage >&2; exit 2; }
+    exit $status
+    ;;
+esac

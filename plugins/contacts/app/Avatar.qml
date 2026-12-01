@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import Quickshell.Widgets
 
 // A contact's picture in a circle, or the initials of the name when there is none (or it doesn't load)
@@ -15,7 +16,7 @@ Rectangle {
         anchors.centerIn: parent
         visible: img.status !== Image.Ready
         text: av.person.initials || ""
-        color: av.c.title; font.family: av.c.font; font.pixelSize: av.pixelSize; font.weight: Font.Medium
+        color: av.c.title; font.family: av.c.font; font.pixelSize: av.pixelSize; font.weight: Theme.weight.medium
     }
     ClippingRectangle {
         anchors.fill: parent

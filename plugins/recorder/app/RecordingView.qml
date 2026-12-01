@@ -37,9 +37,9 @@ Item {
 
     ColumnLayout {
         visible: v.rec !== null
-        anchors.left: parent.left; anchors.leftMargin: v.compact ? 16 : 24
-        anchors.right: parent.right; anchors.rightMargin: v.compact ? 16 : 24
-        anchors.top: parent.top; anchors.topMargin: v.onePane ? 44 : 14
+        anchors.left: parent.left; anchors.leftMargin: v.c.pad + 16       // Tasks' indent (#3977)
+        anchors.right: parent.right; anchors.rightMargin: v.c.pad + 16
+        anchors.top: parent.top; anchors.topMargin: v.onePane ? 44 : 16
         anchors.bottom: parent.bottom; anchors.bottomMargin: 8
         spacing: 8
 
@@ -47,7 +47,7 @@ Item {
             Layout.fillWidth: true
             wrapMode: Text.Wrap; textFormat: Text.PlainText
             text: v.rec ? v.rec.name : ""
-            font.family: v.c.font; font.pixelSize: 17; font.weight: Font.DemiBold
+            font.family: v.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
             color: v.c.title
         }
         Text {
@@ -55,7 +55,7 @@ Item {
             wrapMode: Text.Wrap; textFormat: Text.PlainText
             text: v.rec ? [Regional.format(v.rec.modified, "long") + " " + Regional.format(v.rec.modified, "time"),
                            v.store.clock(v.rec.duration), v.mb(v.rec.size)].join("  ·  ") : ""
-            font.family: v.c.font; font.pixelSize: 12
+            font.family: v.c.font; font.pixelSize: Theme.size.small
             color: v.c.dim
         }
 
@@ -75,12 +75,12 @@ Item {
             z: 2
             Layout.fillWidth: true
             Layout.topMargin: 6
-            Layout.leftMargin: -10                    // the first glyph lines up with the text above
+            Layout.leftMargin: -12                    // the first glyph lines up with the text above (a large button's 12)
             spacing: 2
-            AppBarButton { c: v.c; glyph: "pencil"; label: "Rename"; compact: v.compact; tip: "Rename"; keys: "F2"; onClicked: v.actions.rename() }
-            AppBarButton { c: v.c; glyph: "file-output"; label: "Export"; compact: v.compact; tip: "MP3, M4A, FLAC or Opus"; keys: "e"; onClicked: v.actions.exportIt() }
-            AppBarButton { c: v.c; glyph: "folder-open"; label: "Show"; compact: v.compact; tip: "Show in Files"; keys: "o"; onClicked: v.actions.show() }
-            AppBarButton { c: v.c; glyph: "trash-2"; label: "Trash"; compact: v.compact; tip: "To the trash (⌘Z puts it back)"; keys: "⌘⌫"; onClicked: v.actions.trash() }
+            AppBarButton { large: true; c: v.c; glyph: "pencil"; label: "Rename"; compact: v.compact; tip: "Rename"; keys: "r  F2"; onClicked: v.actions.rename() }
+            AppBarButton { large: true; c: v.c; glyph: "file-output"; label: "Export"; compact: v.compact; tip: "MP3, M4A, FLAC or Opus"; keys: "e"; onClicked: v.actions.exportIt() }
+            AppBarButton { large: true; c: v.c; glyph: "folder-open"; label: "Show"; compact: v.compact; tip: "Show in Files"; keys: "o"; onClicked: v.actions.show() }
+            AppBarButton { large: true; c: v.c; glyph: "trash-2"; label: "Trash"; compact: v.compact; tip: "To the trash (⌘Z puts it back)"; keys: "d  ⌘⌫"; onClicked: v.actions.trash() }
         }
 
         Text {
@@ -88,7 +88,7 @@ Item {
             Layout.topMargin: 4
             elide: Text.ElideMiddle; textFormat: Text.PlainText
             text: v.rec ? v.home(v.rec.path) : ""
-            font.family: v.c.font; font.pixelSize: 11
+            font.family: v.c.font; font.pixelSize: Theme.size.caption
             color: v.c.faint
         }
         Text {
@@ -96,7 +96,7 @@ Item {
             visible: !!v.rec && v.rec.exports.length > 0
             wrapMode: Text.Wrap; textFormat: Text.PlainText
             text: v.rec ? "Exported: " + v.rec.exports.map(e => ({ mp3: "MP3", m4a: "M4A", flac: "FLAC", opus: "Opus" })[e.split(".").pop()] || e).join(", ") : ""
-            font.family: v.c.font; font.pixelSize: 11
+            font.family: v.c.font; font.pixelSize: Theme.size.caption
             color: v.c.faint
         }
 
@@ -117,7 +117,7 @@ Item {
         anchors.centerIn: parent
         visible: v.rec === null && v.store.loaded
         text: "No recording picked"
-        font.family: v.c.font; font.pixelSize: 12
+        font.family: v.c.font; font.pixelSize: Theme.size.small
         color: v.c.faint
     }
 }

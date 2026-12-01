@@ -34,9 +34,15 @@ Row {
         focus: true
         clip: true
         onTextChanged: { if (root.launcher.detail !== null) root.launcher.detailCard.close()   // a new search (IPC setQuery)
+                         root.launcher.rowNav = false
                          root.launcher.query = text; root.launcher.armed = ""; root.launcher.topFocused = false
                          if (root.launcher.fieldRow) root.launcher.fieldAt = root.launcher.selIndex   // typed into: leaving it hands the text over
                          else if (!root.launcher.holdIndex) root.launcher.selectFirst() }
+        // Browsing the rows hides the cursor: the arrows act on the rows, not on the text (#4050)
+        Connections {
+            target: root.launcher
+            function onRowNavChanged() { textInput.cursorVisible = !root.launcher.rowNav && textInput.activeFocus }
+        }
         Keys.onPressed: event => {
             const ctrl = event.modifiers & Qt.ControlModifier
             if (root.launcher.topFocused && root.launcher.topExt && root.launcher.topExt.topKey(event)) { event.accepted = true; return }
@@ -93,10 +99,24 @@ Row {
                 root.launcher.levels.sound.stepSlider(root.launcher.results[root.launcher.selIndex].key, event.key === Qt.Key_Left ? -1 : 1); event.accepted = true
             } else if ((event.key === Qt.Key_Left || event.key === Qt.Key_Right) && (root.launcher.results[root.launcher.selIndex] || {}).slider !== undefined) {
                 root.launcher.levels.home.stepSlide(root.launcher.results[root.launcher.selIndex], event.key === Qt.Key_Left ? -1 : 1); event.accepted = true
+            } else if (root.launcher.rowNav && !root.launcher.fieldRow && event.key === Qt.Key_Right) {
+                // Browsing the rows: → opens the row's level (a chevron row; a top bar menu's row closes the launcher, so not that)
+                const cur = root.launcher.results[root.launcher.selIndex]
+                if (cur && cur.kind !== "menu" && (cur.kind === "nav" || cur.chevron === true)) root.launcher.activate(cur)
+                event.accepted = true
+            } else if (root.launcher.rowNav && !root.launcher.fieldRow && event.key === Qt.Key_Left) {
+                // ← goes up a level; at the top (or on the level a key opened the launcher on) it does nothing, rather than close
+                if (root.launcher.level !== "root" && root.launcher.level !== root.launcher.keyLevel) root.launcher.back()
+                event.accepted = true
             } else if (event.key === Qt.Key_Down || (ctrl && (event.key === Qt.Key_N || event.key === Qt.Key_J))) {
-                root.launcher.step(1); event.accepted = true
+                root.launcher.step(1); root.launcher.rowNav = true; event.accepted = true
             } else if (event.key === Qt.Key_Up || (ctrl && (event.key === Qt.Key_P || event.key === Qt.Key_K))) {
-                root.launcher.step(-1); event.accepted = true
+                // Up from the first row returns to the field, which sits above the rows, and its cursor shows again (#4063);
+                // up from the field, a plugin's row above it (Deck's player)
+                // On the first level with an empty field, nothing stays selected there (#4077)
+                if (root.launcher.rowNav && root.launcher.atFirstRow()) { root.launcher.rowNav = false; root.launcher.noSel = root.launcher.emptyRoot() }
+                else { const fromField = root.launcher.noSel; root.launcher.step(-1); root.launcher.rowNav = !root.launcher.topFocused && !fromField }
+                event.accepted = true
             } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                 const cur = root.launcher.results[root.launcher.selIndex]
                 if (root.launcher.selApp && ctrl) root.launcher.appState.togglePin(cur)

@@ -62,7 +62,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
             elide: Text.ElideMiddle
-            text: chip.label; font.family: root.c.font; font.pixelSize: 13
+            text: chip.label; font.family: root.c.font; font.pixelSize: Theme.size.body
             color: root.c.title
         }
     }

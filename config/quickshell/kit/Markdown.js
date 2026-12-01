@@ -8,6 +8,11 @@
 // Optional parts of the look, for a view other than a note's (Ask Claude's answers, AskClaudeMarkdown.js): c.headings,
 // the headings' sizes in px by level (index 1-6); c.code, a background behind code blocks; c.tags false: no #tag links.
 
+// Code's font: c.mono (AppLook's, Theme.mono: JetBrains Mono). Without a family Qt's rich text takes fontconfig's
+// monospace, which is Noto Sans Mono on Fedora, wider and taller beside Inter (#4040). No size of its own: JetBrains
+// Mono's x-height is Inter's (0.55 em), so it reads the same size at the text's px; Qt's rich text has no em sizes anyway.
+function mono(c) { return c.mono ? `font-family:'${c.mono}'; ` : "" }
+
 function escape(s) {
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 }
@@ -19,7 +24,7 @@ function inline(text, c) {
     let s = text.replace(/`([^`]+)`/g, (m, code) => { codes.push(code); return "\u0000" + (codes.length - 1) + "\u0000" })
     s = escape(s)
     s = s.replace(/!?\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^)]*&quot;)?\)/g, (m, label, url) => {
-        if (!/^(https?:\/\/|mailto:)/i.test(url)) return label     // a link to a file or elsewhere: its text alone
+        if (!/^(https?:\/\/|mailto:|ref:)/i.test(url)) return label     // a link to a file or elsewhere: its text alone (ref: ClaudeReply.refs)
         return `<a href="${url}" style="color:${c.primary}; text-decoration:none">${label || url}</a>`
     })
     s = s.replace(/(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g,
@@ -29,7 +34,7 @@ function inline(text, c) {
                   (m, p1, a, p2, b) => `${p1 || p2 || ""}<i>${a || b}</i>`)
     s = s.replace(/~~(\S(?:.*?\S)?)~~/g, "<s>$1</s>")
     s = tags(s, c)
-    return s.replace(/\u0000(\d+)\u0000/g, (m, i) => `<code style="color:${c.accent}">${escape(codes[+i])}</code>`)
+    return s.replace(/\u0000(\d+)\u0000/g, (m, i) => `<code style="${mono(c)}color:${c.accent}">${escape(codes[+i])}</code>`)
 }
 
 // A note's #tags as links ("tag:NAME": a click shows the tag's notes, NoteView.qml), by lib/tags.py's pattern: keep the
@@ -59,16 +64,26 @@ function openItem(lists, out, at, marker, space) {
     const kind = /\d/.test(marker) ? "ol" : "ul"
     const top = lists[lists.length - 1]
     if (top && at < Math.min(top.at + 2, top.text)) {
-        if (top.kind === kind) { out.push("</li>"); return }
+        if (top.kind === kind) { top.ends.push(out.length); out.push("</li>"); return }
         closeList(lists, out)                  // its new list goes where this one was
     }
     // An ordered list starts at its first number ("3." goes on from a list broken by a paragraph)
     const n = parseInt(marker)
     out.push(kind === "ol" && n !== 1 ? `<ol start="${n}">` : `<${kind}>`)
-    lists.push({ kind, at, text: at + marker.length + space })
+    lists.push({ kind, at, text: at + marker.length + space, open: out.length - 1, boxes: true, items: [], ends: [] })
 }
 
-function closeList(lists, out) { out.push(`</li></${lists.pop().kind}>`) }
+// A list of checkboxes alone has no bullets before them (Jari, #3881): the box is the item's mark. Qt's rich text has
+// no bulletless list (list-style-type: none is drawn as a disc), so such a list becomes a table whose first column is
+// the indent. Known only once the list ends, so its tags are changed then; a list with any other item keeps bullets
+function closeList(lists, out) {
+    const l = lists.pop()
+    if (!(l.kind === "ul" && l.boxes)) { out.push(`</li></${l.kind}>`); return }
+    out[l.open] = `<table cellspacing="0" cellpadding="2">`
+    for (const i of l.items) out[i] = out[i].replace(/^<li>/, `<tr><td width="18"></td><td>`)
+    for (const i of l.ends) out[i] = "</td></tr>"
+    out.push("</td></tr></table>")
+}
 
 // The whole note; c is the look, for the colours
 function html(md, c) {
@@ -79,10 +94,11 @@ function html(md, c) {
     // until the next one at its level, so a list nested in it is inside it and Qt numbers the outer one on after it
     // (with each item closed, every "1." under a nested list started again at 1).
     let lists = [], gap = false
-    const sizes = c.headings || [0, 22, 19, 17, 15, 14, 14]
+    // Drawn for Inter; c.fontScale (AppLook's, from Theme) sizes them for another font as the rest of the window
+    const sizes = c.headings || [0, 22, 19, 17, 15, 14, 14].map(n => Math.round(n * (c.fontScale || 1)))
     // On c.code, a block sits in a table's cell: Qt's rich text has no padding for a <pre> of its own
-    const pre = c.code ? `<table width="100%" cellpadding="10" cellspacing="0" bgcolor="${c.code}"><tr><td><pre style="color:${c.accent}">`
-                       : `<pre style="color:${c.accent}">`
+    const pre = c.code ? `<table width="100%" cellpadding="10" cellspacing="0" bgcolor="${c.code}"><tr><td><pre style="${mono(c)}color:${c.accent}">`
+                       : `<pre style="${mono(c)}color:${c.accent}">`
     const endPre = c.code ? "</pre></td></tr></table>" : "</pre>"
     function flushPara() { if (para.length) out.push(`<p>${para.map(l => inline(l, c)).join("<br>")}</p>`); para = [] }
     function flushList() { while (lists.length) closeList(lists, out); gap = false }
@@ -134,6 +150,8 @@ function html(md, c) {
             // A box is a link to itself ("box:K", the K-th as ListEdit.boxes counts them): a click ticks it (TaskBoxes.qml)
             const mark = box ? `<a href="box:${boxes++}" style="color:${c.primary}; text-decoration:none">${box[1] === " " ? "☐" : "☑"}</a> ` : ""
             if (box) item = box[2]
+            else lists[lists.length - 1].boxes = false
+            lists[lists.length - 1].items.push(out.length)
             out.push(`<li>${mark}${inline(item, c)}`)
             continue
         }

@@ -2,8 +2,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// The messages as `nightdrive inbox list --json` gives them (config/inbox: newest first, each with its sender's keys,
-// and the senders for the sidebar), narrowed there by the view, the sender picked and the search, and the open one
+// The messages as `nightdrive inbox list --json` gives them (config/inbox: newest first, each with its sender's
+// lines), narrowed there by the view and the search, and the open one
 // whole from `show --json`. Nothing about a message is worked out here: the command decides, the window shows. The list
 // is read again every few seconds (a session may leave a message at any time, and Quickshell has no folder watcher) and
 // at once after a change made here; the same answer again changes nothing, so the rows and their scroll stay.
@@ -14,13 +14,10 @@ Item {
     readonly property var command: ["python3", cli]
 
     property string view: "inbox"              // inbox | unread | archive (the sidebar's first rows)
-    property string from: ""                   // a sender key ("project:dotfiles", "app:Recorder", "session:…"), "" all
-    property string fromLabel: ""              // what the sidebar or the message called it
     property string search: ""                 // the search field's words
-    readonly property string scopeName: from ? fromLabel : view === "archive" ? "Archive" : view === "unread" ? "Unread" : "Inbox"
+    readonly property string scopeName: view === "archive" ? "Archive" : view === "unread" ? "Unread" : "Inbox"
 
     property var messages: []                  // list's rows: id, title, at, updated, read, from, task, sender, counts
-    property var senders: []                   // { key, kind, label, unread, total }
     property int unread: 0                     // in the inbox, whatever is shown
     property bool loaded: false
     property string error: ""
@@ -30,8 +27,7 @@ Item {
     // Several selected at once (⌘A, ⇧↓, ⇧-click): while some are, the picked one is only where the keys are
     readonly property QtObject selection: Selection { store: store }
 
-    function pickView(v) { view = v; from = ""; fromLabel = ""; reload() }
-    function pickFrom(key, label) { from = key; fromLabel = label; reload() }
+    function pickView(v) { view = v; reload() }
     function setSearch(words) { if (words !== search) { search = words; reload() } }
     // Another scope: its newest message picked once it has come
     function reload() { picked = ""; message = null; raw = ""; refresh() }
@@ -48,9 +44,9 @@ Item {
         raw = ""
         refresh()
     }
-    // Picked (`inbox show ID`): from the inbox, or the archive it is in, every sender shown
+    // Picked (`inbox show ID`): from the inbox, or the archive it is in, every message shown
     function follow(id, archived) {
-        view = archived ? "archive" : "inbox"; from = ""; fromLabel = ""; search = ""
+        view = archived ? "archive" : "inbox"; search = ""
         picked = id; raw = ""; refresh()
     }
 
@@ -58,7 +54,6 @@ Item {
         const a = ["list", "--json", "--limit", "0"]
         if (view === "archive") a.push("--archived")
         if (view === "unread") a.push("--unread")
-        if (from) a.push("--from", from)
         if (search.trim()) a.push("--search", search.trim())
         return a
     }
@@ -75,13 +70,8 @@ Item {
                 try {
                     const r = JSON.parse(text)
                     store.messages = r.messages
-                    store.senders = r.senders
                     store.unread = r.unread
                     store.error = ""
-                    // A sender no longer there (its last message archived): every sender again
-                    if (store.from && !r.senders.some(s => s.key === store.from) && !store.from.startsWith("session:")) {
-                        store.from = ""; store.fromLabel = ""; store.raw = ""; store.again = true
-                    }
                 } catch (e) {
                     store.error = "The messages couldn't be read: " + e
                 }

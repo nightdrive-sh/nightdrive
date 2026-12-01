@@ -114,7 +114,7 @@ Column {
             horizontalAlignment: Text.AlignRight
             text: Math.round(Math.max(0, m.screen) * 100) + "%"
             color: Theme.text
-            font { family: Theme.font; pixelSize: 13 }
+            font { family: Theme.font; pixelSize: Theme.size.body }
         }
     }
     // Night light: laid out like the brightness row above it (the moon under the sun), with a switch on the right
@@ -144,7 +144,7 @@ Column {
             anchors { left: moonIcon.right; leftMargin: 12; verticalCenter: parent.verticalCenter }
             text: "Night light"
             color: Theme.text
-            font { family: Theme.font; pixelSize: 13 }
+            font { family: Theme.font; pixelSize: Theme.size.body }
         }
         Toggle {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }

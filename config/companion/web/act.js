@@ -14,7 +14,9 @@ export async function act(id, what, button = null) {
   if (what === "answer") return compose(id);
   if (what === "review") return openPermission(id);      // the request whole, its Allow after it
   const name = s?.name || s?.project || "the session";
-  if (what === "stop" && !await ask("Stop", `Stop what ${name} is doing? Esc in its window.`, "Stop")) return;
+  // a Tasks run (#3919) has no window: Stop ends its turn there
+  const how = s?.run ? "Its turn in Tasks ends." : "Esc in its window.";
+  if (what === "stop" && !await ask("Stop", `Stop what ${name} is doing? ${how}`, "Stop")) return;
   // Ending a finished session (signed off with ✅) asks nothing: its work is done; one still going asks first
   if (what === "close" && !s?.done && !await ask("End", `End ${name}? Its window closes on the computer.`, "End", true)) return;
   if (button) button.disabled = true;

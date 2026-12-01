@@ -61,7 +61,7 @@ FocusScope {
                         textFormat: Text.PlainText
                         x: 10; anchors.verticalCenter: parent.verticalCenter
                         text: parent.modelData.label || "email"
-                        color: root.c.dim; font.family: root.c.font; font.pixelSize: 12
+                        color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
                     }
                     Text {
                         id: address
@@ -71,7 +71,7 @@ FocusScope {
                         anchors.verticalCenter: parent.verticalCenter
                         elide: Text.ElideRight
                         text: parent.modelData.value
-                        color: parent.index === root.pick ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: 13
+                        color: parent.index === root.pick ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
                     }
                 }
             }

@@ -63,6 +63,7 @@ SUGGEST_TIMEOUT = 120  # seconds for Claude to write a reply
 # Claude Code's installer puts `claude` in ~/.local/bin, which the desktop shell's PATH lacks: the Claude writes card
 # runs the reply from there (nightmail claude-draft), as claude-write does
 CLAUDE = shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
+SIGNIN = os.path.expanduser("~/.config/hypr/scripts/claude-signin")   # the sign-in warning's notification
 SUGGEST_PROMPT = """You write email replies for {name} <{address}>. You get an email thread, oldest message first.
 Write {first}'s reply to the last message. Use the language of the last message. Sound like a person: short, warm, to
 the point, no filler, no subject line, no quote of the thread, no placeholders unless a fact is truly missing (then
@@ -261,7 +262,33 @@ def file_in(folder, msg, tags):
                    input=msg.as_bytes(), check=True)
 
 
+def failure(e):
+    """A sending error's text, as the window and mail_send show it; None for an error that isn't sending's."""
+    if isinstance(e, subprocess.CalledProcessError):
+        return f"{e.cmd[0]} failed: {(e.stderr or '').strip() or e.returncode}"
+    if isinstance(e, ssl.SSLCertVerificationError):
+        return f"Not sent: the mail server's certificate is not valid ({e.verify_message})"
+    if isinstance(e, (smtplib.SMTPException, OSError)):
+        return f"Sending failed: {e}"
+    return None
+
+
 def send(f):
+    """Sends and files the message; a failure is mail.send.failed on the signal bus (#3799) and raised on, so the
+    window (main) and mail_send (drafts.py) each say it their own way. Once the server has taken it, an error filing
+    the Sent copy is no failure to send: it went."""
+    gone = []
+    try:
+        return sending(f, gone)
+    except Exception as e:
+        error = None if gone else failure(e)
+        if error:
+            import signal_emit
+            signal_emit.send_failed(f, f.get("account") or next(iter(accounts()), ""), error)
+        raise
+
+
+def sending(f, gone):
     acc = account(f.get("account"))
     msg = build(acc, f)
     rcpts = recipients.addresses([f.get("to", ""), f.get("cc", "")])
@@ -280,9 +307,13 @@ def send(f):
     with server:
         server.login(acc.get("user", acc["address"]), password)
         server.send_message(msg, to_addrs=rcpts)
+        gone.append(True)
     file_in(acc["sent"], msg, ["+sent"])
     drop(f.get("draft_id"))
-    return {"ok": True, "id": msg["Message-ID"].strip("<>")}
+    sent_id = msg["Message-ID"].strip("<>")
+    import signal_emit   # mail.sent on the signal bus (#3756); only here, the window's other commands don't need it
+    signal_emit.sent(msg, f.get("account") or next(iter(accounts())), sent_id)
+    return {"ok": True, "id": sent_id}
 
 
 def files_of(msgid):
@@ -361,8 +392,20 @@ def ask_claude(acc, system, text):
     # stranger's mail too.
     cmd = [CLAUDE, "-p", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--system-prompt", system,
            "--model", acc.get("suggest-model", "sonnet")]
-    return subprocess.run(cmd, input=text, capture_output=True, text=True, check=True,
-                          timeout=SUGGEST_TIMEOUT, cwd=os.path.expanduser("~")).stdout.strip()
+    done = subprocess.run(cmd, input=text, capture_output=True, text=True,
+                          timeout=SUGGEST_TIMEOUT, cwd=os.path.expanduser("~"))
+    signin_warning(done.stderr)
+    done.check_returncode()
+    return done.stdout.strip()
+
+
+def signin_warning(stderr):
+    """A sign-in about to end says so on stderr: Nightdrive's one notification a day, with a button to sign in (#3664)."""
+    if "sign-in" in (stderr or ""):
+        try:
+            subprocess.run([SIGNIN, "warn"], input=stderr, text=True, capture_output=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            pass
 
 
 def prompt(acc):
@@ -422,16 +465,12 @@ def main():
             result = draft(json.loads(args[0]))
         else:
             result = {"error": "Unknown command " + cmd}
-    except subprocess.CalledProcessError as e:
-        result = {"error": f"{e.cmd[0]} failed: {(e.stderr or '').strip() or e.returncode}"}
     except StopIteration:
         result = {"error": "The message's file is missing: sync, then try again"}
     except subprocess.TimeoutExpired:
         result = {"error": "Claude took too long"}
-    except ssl.SSLCertVerificationError as e:
-        result = {"error": f"Not sent: the mail server's certificate is not valid ({e.verify_message})"}
-    except (smtplib.SMTPException, OSError) as e:
-        result = {"error": f"Sending failed: {e}"}
+    except (subprocess.CalledProcessError, smtplib.SMTPException, OSError) as e:
+        result = {"error": failure(e)}
     print(json.dumps(result))
 
 

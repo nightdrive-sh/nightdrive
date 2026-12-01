@@ -1,0 +1,307 @@
+{
+  "tools": [
+    {
+      "name": "signals_catalog",
+      "title": "Signals there are",
+      "description": "The catalogue of Nightdrive's signal bus: every signal the desktop and its apps send, what it means, its data fields and examples of what people say about it (\"when Matti replies\", \"before the computer sleeps\"). A rule (rules_add) waits for one of these. kind: event (it happened), state (a value that holds: place.current, presence, power.ac; what a rule's while asks), request (an action a rule may hold or replace: sleep.request). Returns {signals: [{name, kind, area, summary, data, examples, source, owner}], problems}. patterns narrow it (mail.*, *.request).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "patterns": {
+            "type": "array",
+            "items": {"type": "string", "pattern": "^([a-z0-9_-]+|\\*)(\\.([a-z0-9_-]+|\\*))*$"},
+            "maxItems": 20,
+            "title": "Topics",
+            "description": "Topics or patterns, a * a word (mail.*); all without"
+          }
+        },
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "signals", "list", "--json", ["--", "{patterns}"]],
+      "class": "read",
+      "area": "signals"
+    },
+    {
+      "name": "signals_recent",
+      "title": "What happened lately",
+      "description": "The latest signals on the bus (it remembers 1000, in memory, since it started), oldest first: {signals: [{t (topic), kind, ts (Unix time), src, key?, data}]}. Only what Access lets you read: a signal of an area whose Read isn't Allow (Mail's on Normal) is left out, as is a field of one, and mail Access › Mail keeps from you, and the notifications Access › Notifications does; read those with the area's own tools. state: true gives each state's latest value instead (place.current, presence: what a while would see now).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "patterns": {
+            "type": "array",
+            "items": {"type": "string", "pattern": "^([a-z0-9_-]+|\\*)(\\.([a-z0-9_-]+|\\*))*$"},
+            "maxItems": 20,
+            "title": "Topics",
+            "description": "Topics or patterns (rule.fired, alarm.*); all without"
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "title": "How many",
+            "description": "The last N (50)"
+          },
+          "state": {"type": "boolean", "title": "States", "description": "Each state's latest value instead"}
+        },
+        "additionalProperties": false
+      },
+      "command": [
+        "nightdrive",
+        "signals",
+        "recent",
+        "--for-claude",
+        "--json",
+        ["-n", "{n}"],
+        ["--state", "{state}"],
+        ["--", "{patterns}"]
+      ],
+      "mask": ["signals.data.subject", "signals.data.body", "signals.data.text", "signals.data.title", "signals.data.summary"],
+      "class": "read",
+      "area": "signals",
+      "options_from": ["mail", "notifications"]
+    },
+    {
+      "name": "rules_list",
+      "title": "Rules",
+      "description": "The rules on the signal bus, the user's and yours (by: claude), then the default ones: Nightdrive's own notifications for its signals, each muted or not. {rules: [{id, on, if, while, at, days, for, unless, do, once, expires, on_expire, instead, label, by, created}], defaults: [… muted]}. An unless rule's waits are rules too (app wait, wait-ID; row.rule is the rule): removing one cancels that wait.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["nightdrive", "rules", "list", "--json"],
+      "class": "read",
+      "area": "signals"
+    },
+    {
+      "name": "rules_add",
+      "title": "Make a rule",
+      "description": "Makes a rule that Nightdrive runs by itself, without you, when its signal comes: the way to do what the user asks for \"when …\", \"before …\", \"every Sunday at 18 …\". Look the signal up in signals_catalog first (its examples are what people say), and the tools you'd use. One sentence is one rule: \"before I put the computer to sleep, remind me to put the phone on the charger\" is {on: sleep.request, do: [{type: hold, text: …}]} (a lid or idle sleep then shows it after waking); \"alarm me when Matti replies\" is {on: mail.new, if: [{field: from, op: contains, value: matti}], do: [{type: alarm, text: \"Matti replied: {subject}\"}], once: true}; \"when I get home (the computer is unlocked at home), play Foo Fighters quietly and dim the living room lights\" is {on: unlock, while: [{topic: place.current, field: place, op: eq, value: home}], do: [three tool actions: Deck's that plays an album, the one that sets the volume (20), the one that dims a light (25 %)], once: true, expires: \"23:59\"}: find the album, the light's id and the place first with their tools, and put what they are in the label. \"If they don't answer in 3 days, remind me\" is {on: mail.sent, if: [the recipient], unless: {on: mail.new, if: [{field: thread, op: eq, value: \"{thread}\"}], within: \"3d\"}, do: [{type: remind, text: \"No reply: {subject}\"}]}. The user always allows it on Nightdrive's card first, which shows the whole rule in words. A command (run) is rules_add_command's. A tool whose area Access closes to you is refused. Returns the rule as kept, with its id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "object",
+            "title": "Rule",
+            "description": "The rule whole",
+            "properties": {
+              "on": {
+                "type": "string",
+                "description": "The signal's topic from signals_catalog (mail.new, unlock, sleep.request), a pattern (mail.*), or clock with at"
+              },
+              "if": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "description": "A data field (from, percent), a dotted path (device.name), or @key, @src, @topic"
+                    },
+                    "op": {
+                      "type": "string",
+                      "enum": ["eq", "ne", "contains", "glob", "in", "lt", "le", "gt", "ge", "exists"]
+                    },
+                    "value": {"description": "Text compares without case; in takes a list; exists true or false"}
+                  },
+                  "required": ["field", "op"]
+                },
+                "description": "Conditions on the signal's own fields, all of which must hold"
+              },
+              "while": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "topic": {"type": "string", "description": "A state topic (place.current, presence, power.ac)"},
+                    "key": {"type": "string", "description": "Which one, for a keyed state (a display, a sink)"},
+                    "field": {
+                      "type": "string",
+                      "description": "A data field (from, percent), a dotted path (device.name), or @key, @src, @topic"
+                    },
+                    "op": {
+                      "type": "string",
+                      "enum": ["eq", "ne", "contains", "glob", "in", "lt", "le", "gt", "ge", "exists"]
+                    },
+                    "value": {"description": "Text compares without case; in takes a list; exists true or false"}
+                  },
+                  "required": ["topic", "field", "op"]
+                },
+                "description": "States that must hold when it comes: at home is place.current place eq home"
+              },
+              "at": {
+                "type": "string",
+                "pattern": "^[0-2][0-9]:[0-5][0-9]$",
+                "description": "With on: clock, the time of day (HH:MM); it comes again each day"
+              },
+              "days": {
+                "type": "array",
+                "items": {"type": "string", "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]},
+                "description": "With on: clock, only these days"
+              },
+              "for": {
+                "type": "string",
+                "description": "It fires once its conditions have held this long (90s, 10m, 2h)"
+              },
+              "unless": {
+                "type": "object",
+                "properties": {
+                  "on": {
+                    "type": "string",
+                    "description": "The signal that, coming in time, means nothing is done (mail.new)"
+                  },
+                  "if": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Its conditions, as if's; {field} in a value is the first signal's (thread eq {thread})"
+                  },
+                  "within": {
+                    "type": "string",
+                    "description": "How long to wait (3d, 2h, 90m)"
+                  }
+                },
+                "required": [
+                  "on",
+                  "within"
+                ],
+                "description": "It fires when this does NOT come in time after on: each on starts a wait, the next one from the same rule and the same thread starts it again"
+              },
+              "do": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "description": "One of: {type: notify, title, body?, icon?, urgency? (low/normal/critical)}; {type: alarm, text, title?} (a big card and a sound until acknowledged, through Do not disturb: for what a notification isn't enough for); {type: remind, text, note?} (the reminder banner); {type: claude, text, to?} (a message to a Claude session, or a new one: for what needs thinking then); {type: tool, tool, args} (any of Nightdrive's tools you have, by name, with its arguments: it runs then without you or a card); {type: hold, text} (on a request only: a card with Continue / Cancel before it happens). {field} in any text or string argument is the signal's value then ({from}, {subject}).",
+                  "properties": {
+                    "type": {"type": "string", "enum": ["notify", "alarm", "remind", "claude", "tool", "hold"]}
+                  },
+                  "required": ["type"]
+                },
+                "minItems": 1,
+                "maxItems": 10,
+                "description": "What it does, in order"
+              },
+              "once": {
+                "type": "boolean",
+                "description": "Fires once, then is removed: \"when Matti replies\" is once; \"every time\" isn't"
+              },
+              "expires": {
+                "type": "string",
+                "description": "When it is removed unfired: 23:00 (the next one), 2h, YYYY-MM-DD HH:MM"
+              },
+              "on_expire": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "description": "One of: {type: notify, title, body?, icon?, urgency? (low/normal/critical)}; {type: alarm, text, title?} (a big card and a sound until acknowledged, through Do not disturb: for what a notification isn't enough for); {type: remind, text, note?} (the reminder banner); {type: claude, text, to?} (a message to a Claude session, or a new one: for what needs thinking then); {type: tool, tool, args} (any of Nightdrive's tools you have, by name, with its arguments: it runs then without you or a card); {type: hold, text} (on a request only: a card with Continue / Cancel before it happens). {field} in any text or string argument is the signal's value then ({from}, {subject}).",
+                  "properties": {
+                    "type": {"type": "string", "enum": ["notify", "alarm", "remind", "claude", "tool", "hold"]}
+                  },
+                  "required": ["type"]
+                },
+                "description": "What it does if it expires unfired (a notify: \"You didn't get home before midnight\")"
+              },
+              "instead": {
+                "type": "boolean",
+                "description": "Nightdrive's own notification for that signal doesn't show; on a request, the request doesn't happen and this rule's actions do"
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 120,
+                "description": "The rule in a few words, as the user would name it (an alarm's title, the list's line)"
+              }
+            },
+            "required": ["on", "do", "label"]
+          }
+        },
+        "required": ["rule"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "rules", "add", "--by", "claude", "--json", "--rule", "{rule}"],
+      "card": ["nightdrive", "rules", "add", "--card", "--by", "claude", "--rule", "{rule}"],
+      "asks_if": ["echo", "yes"],
+      "class": "change",
+      "undo": ["nightdrive", "rules", "remove", "{id}", "--json"],
+      "notice": "Rule added: {label}",
+      "area": "signals",
+      "timeout": 60
+    },
+    {
+      "name": "rules_add_command",
+      "title": "Make a rule that runs a command",
+      "description": "rules_add for a rule with a command among its actions: {type: run, argv: [\"backup\", \"--now\"]}, without a shell; the signal is in $NIGHTDRIVE_SIGNAL as JSON. Only when no tool does it. Asks on the card each time.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "object",
+            "title": "Rule",
+            "description": "As rules_add's rule (on, if, while, at, days, for, unless, do, once, expires, on_expire, instead, label), with {type: run, argv: [command, args…]} among do's actions"
+          }
+        },
+        "required": ["rule"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "rules", "add", "--by", "claude", "--allow-run", "--json", "--rule", "{rule}"],
+      "card": ["nightdrive", "rules", "add", "--card", "--by", "claude", "--allow-run", "--rule", "{rule}"],
+      "class": "act",
+      "area": "signals",
+      "timeout": 60
+    },
+    {
+      "name": "rules_remove",
+      "title": "Remove a rule",
+      "description": "Removes a rule by its id from rules_list (the user's or yours). Undo puts it back as it was, unless it has expired meanwhile. Nightdrive's default notifications aren't removed: the user mutes them (nightdrive rules mute).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^r[0-9a-f]{8}$",
+            "title": "Rule",
+            "description": "Its id from rules_list"
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "rules", "remove", "{id}", "--json"],
+      "before": ["nightdrive", "rules", "show", "{id}", "--json"],
+      "undo": ["nightdrive", "rules", "restore", "{id}", "--json"],
+      "notice": "Rule removed: {label}",
+      "class": "change",
+      "area": "signals"
+    },
+    {
+      "name": "alarm_list",
+      "title": "Alarms up",
+      "description": "The alarms up now, oldest first, each waiting for the user to acknowledge it (its card on the main display, its sound every 20 s): {alarms: [{id, title, text, rule, label, at}]}.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["nightdrive", "alarm", "list", "--json"],
+      "mask": ["alarms.text"],
+      "class": "read",
+      "area": "signals"
+    },
+    {
+      "name": "alarm_ack",
+      "title": "Acknowledge an alarm",
+      "description": "Acknowledges an alarm (its id from alarm_list) or all of them, as its card's button does: the card goes and the sound stops. Only when the user says so: an alarm is there to be seen. Undo puts them up again.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(a[0-9a-f]{8}|all)$",
+            "title": "Alarm",
+            "description": "Its id from alarm_list, or all"
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "alarm", "ack", "{id}", "--json"],
+      "undo": ["nightdrive", "alarm", "unack", "{ids}", "--json"],
+      "notice": "Alarm acknowledged: {titles}",
+      "class": "change",
+      "area": "signals"
+    }
+  ]
+}

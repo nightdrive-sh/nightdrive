@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // Files' settings (⌘,, the sidebar title's gear, `files settings`): one row per choice, as Mail's; ←/→ or a click
@@ -32,7 +33,7 @@ AppPanel {
     }
     Row {
         width: parent.width
-        Text { anchors.verticalCenter: parent.verticalCenter; text: "Settings"; color: panel.c.title; font.family: panel.c.font; font.pixelSize: 15; font.weight: Font.Medium; width: parent.width - escHint.width }
+        Text { anchors.verticalCenter: parent.verticalCenter; text: "Settings"; color: panel.c.title; font.family: panel.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium; width: parent.width - escHint.width }
         KeyCap { id: escHint; anchors.verticalCenter: parent.verticalCenter; c: panel.c; keys: "esc" }
     }
     Repeater {
@@ -43,7 +44,7 @@ AppPanel {
             required property int index
             width: parent.width
             spacing: 10
-            Text { text: modelData.title; color: index === panel.row ? panel.c.title : panel.c.text; font.family: panel.c.font; font.pixelSize: 13 }
+            Text { text: modelData.title; color: index === panel.row ? panel.c.title : panel.c.text; font.family: panel.c.font; font.pixelSize: Theme.size.body }
             Flow {
                 width: parent.width
                 spacing: 8
@@ -55,16 +56,16 @@ AppPanel {
                         readonly property bool on: panel.win.settings[settingRow.modelData.key] === modelData[0]
                         implicitWidth: choiceText.implicitWidth + 32
                         implicitHeight: 34
-                        radius: 8
+                        radius: height / 2     // a pill, as the apps' buttons (#4102)
                         color: on ? panel.c.sel : chh.hovered ? panel.c.hover : "transparent"
                         border.color: on ? panel.c.primary : panel.c.line
                         HoverHandler { id: chh; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: { panel.row = settingRow.index; panel.win.setting(settingRow.modelData.key, choice.modelData[0]) } }
-                        Text { id: choiceText; anchors.centerIn: parent; text: choice.modelData[1]; color: choice.on ? panel.c.title : panel.c.dim; font.family: panel.c.font; font.pixelSize: 12 }
+                        Text { id: choiceText; anchors.centerIn: parent; text: choice.modelData[1]; color: choice.on ? panel.c.title : panel.c.dim; font.family: panel.c.font; font.pixelSize: Theme.size.small }
                     }
                 }
             }
-            Text { width: parent.width; wrapMode: Text.Wrap; text: settingRow.modelData.hint; color: panel.c.faint; font.family: panel.c.font; font.pixelSize: 11 }
+            Text { width: parent.width; wrapMode: Text.Wrap; text: settingRow.modelData.hint; color: panel.c.faint; font.family: panel.c.font; font.pixelSize: Theme.size.caption }
         }
     }
 }

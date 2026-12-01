@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // The bar over the open note, as Mail's over a message: its buttons and nothing else, the note's title and date being
@@ -34,7 +35,7 @@ Item {
         ]) : !hasNote ? [] : [
             { id: "edit", glyph: "pencil", label: "Edit", strong: true, tip: "Write in it here", keys: "⏎  e" },
             { id: "rename", glyph: "text-cursor-input", label: "Rename", tip: "Rename", keys: "F2  r" },
-            { id: "trash", glyph: "trash-2", label: "Trash", tip: "Move to the trash", keys: "Del" },
+            { id: "trash", glyph: "trash-2", label: "Trash", tip: "Move to the trash", keys: "d  Del" },
             { id: "apostrophe", glyph: "external-link", label: "Apostrophe", tip: "Open in Apostrophe", keys: "⇧⏎" }
         ]
     function act(id) {
@@ -52,21 +53,22 @@ Item {
     readonly property real endWidth: editing ? statusText.implicitWidth : newFull.implicitWidth
     readonly property bool labels: fullRow.implicitWidth + 16 + endWidth + 14 <= width - start
 
-    // Under the buttons, so their tips lie over it (NoteView puts the whole bar over the note's text)
-    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: root.c.divider }
+    // No line under it (#3977, as the other apps'). Its buttons' middle level with the sidebar's logo and the search
+    readonly property real lineOffset: c.top - (c.compact ? 0 : 2) - 7 + 18 - height / 2
 
     Row {
         id: fullRow
         visible: false
         spacing: 2
-        Repeater { model: root.actions; delegate: AppBarButton { required property var modelData; c: root.c; glyph: modelData.glyph; label: modelData.label } }
+        Repeater { model: root.actions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.glyph; label: modelData.label } }
     }
-    AppBarButton { id: newFull; visible: false; c: root.c; glyph: "plus"; label: "New" }
+    AppButton { id: newFull; visible: false; large: true; c: root.c; glyph: "plus"; label: "New note" }
 
     AppIconButton {
         id: backButton
         visible: root.onePane
         anchors.left: parent.left; anchors.leftMargin: 16; anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: root.lineOffset
         c: root.c; glyph: "arrow-left"; tip: "The notes"; keys: "Esc"; tipAlign: "left"
         onClicked: root.back()
     }
@@ -75,35 +77,40 @@ Item {
         // In one pane centred in the room after the back button, as in Mail
         readonly property real end: root.width - 14 - (statusText.visible ? statusText.width : newButton.width) - 16
         x: root.onePane ? Math.max(root.start, Math.min((root.width - width) / 2, end - width)) : root.start
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: root.lineOffset
         spacing: 2
         Repeater {
             model: root.actions
             delegate: AppBarButton {
                 required property var modelData
+                large: true
                 c: root.c; glyph: modelData.glyph; label: modelData.label; compact: !root.labels; strong: !!modelData.strong
                 tip: modelData.tip; keys: modelData.keys
                 onClicked: root.act(modelData.id)
             }
         }
     }
-    // New at the bar's end, apart from what acts on the open note (it shows with no note at all, too)
-    AppBarButton {
+    // New note at the bar's end, as Tasks' New task (Jari, #3977): the kit's large pill button, apart from what acts on
+    // the open note (it shows with no note at all, too)
+    AppButton {
         id: newButton
         visible: !root.editing
-        anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
-        c: root.c; glyph: "plus"; label: "New"; compact: !root.labels && root.hasNote
+        anchors.right: parent.right; anchors.rightMargin: root.onePane ? 14 : root.c.pad + 16; anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: root.lineOffset; large: true
+        c: root.c; glyph: "plus"; label: !root.labels && root.hasNote ? "" : "New note"
         tip: "New note"; keys: "n"; tipAlign: "right"
         onClicked: root.newNote()
     }
+
     // While writing, whether what is written is saved, at the bar's end: the editor's own first line is the title
     Text {
         id: statusText
         visible: root.editing
         anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: root.lineOffset
         textFormat: Text.PlainText
         text: root.status
-        font.family: root.c.font; font.pixelSize: 12
+        font.family: root.c.font; font.pixelSize: Theme.size.small
         color: root.conflicted ? root.c.danger : root.c.faint
     }
 }

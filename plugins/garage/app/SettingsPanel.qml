@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // A VM's settings (⌘,): its memory, CPUs and disk, the ISO in its drive, its ssh user, whether the clipboard goes to
@@ -58,7 +59,7 @@ AppPanel {
 
     Text {
         text: root.vm ? root.vm.name : ""
-        color: root.c.title; font.family: root.c.font; font.pixelSize: 15; font.weight: Font.Medium
+        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium
     }
 
     Row {
@@ -74,7 +75,7 @@ AppPanel {
         wrapMode: Text.Wrap
         text: "The disk only grows" + (root.vm && root.vm.used !== undefined ? " (" + root.vm.used + " GB of it in use)" : "")
             + ". The guest sees the new space unpartitioned: grow its partition inside it."
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 11; lineHeight: 1.3
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption; lineHeight: 1.3
     }
 
     // The ISO: a path, chosen in a dialog or typed, and out with Eject. It boots after the disk, so an installed VM
@@ -128,7 +129,7 @@ AppPanel {
         width: parent.width
         wrapMode: Text.Wrap
         text: root.problem
-        color: root.c.danger; font.family: root.c.font; font.pixelSize: 12
+        color: root.c.danger; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
 
     // Save and Cancel on the left, deleting the machine on the right

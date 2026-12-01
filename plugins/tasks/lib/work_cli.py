@@ -1,0 +1,375 @@
+#!/usr/bin/env python3
+"""Tasks' commands in cli.py's parser (app/PLAN.md): a task whole, its session started or written to, its
+conversation, a project's folder, its worktree and what it lands.
+
+    cli.py show [--json] ID                  the task, its note whole, and the tasks inside it
+    cli.py start [--json] [--plan] [--question KEY] [--account NAME] ID   Do task (or Create plan): a turn of its
+                                             session inside Tasks (runs.py), a new one on the Claude account given
+                                             (account.py); --question: an Ask menu row in mode plan or do (#3980),
+                                             its mode and prompt
+    cli.py say [--json] [--address A] ID TEXT    to its session: the next turn (kept while one runs), or typed into
+                                             the terminal that shows it (A)
+    cli.py stop [--json] ID                  ends the turn running
+    cli.py permit [--json] [--answer TEXT]... [--say TEXT] ID allow|deny     answers what the turn waits to be
+                                             allowed; a question with choices (AskUserQuestion): --answer for each,
+                                             in order, or deny --say: your own words in their place, which Claude reads
+    cli.py terminal [--json] ID              its session in a terminal of its own
+    cli.py run [--json] [--message TEXT] [--plan] [--effort L] [--model M] [--dir D] [--account NAME] [--terminal] ID
+                                             Claude's tasks_run (handoff.py): another session starts work on it
+    cli.py message [--json] ID TEXT          Claude's tasks_message: to its session, with who wrote it
+    cli.py asks ID                           those two's Access key: `first LIST` (the MCP's asks_if)
+    cli.py runs [--json] [--sessions]        the sessions run inside Tasks: running, queued, how the last turn ended
+                                             (--sessions: as the sessions bar's rows, runs_bar.py; --pms: {rows,
+                                             pms}, with each task session's project manager, #3981)
+    cli.py thread [--json] ID                its session's conversation
+    cli.py folder [--json] [--worktree on|off] [--land ask|auto] [--land-word TEXT] [--account NAME] [--connectors on|off] LIST [PATH]
+                                             where a project's sessions run on this computer (--clear: none), whether
+                                             each task's run gets a worktree (#3905), whether its runs leave Land to
+                                             the user or land by themselves (#3921) and its Land button's word
+                                             ("": made from the branch, #3991), the Claude account its new sessions
+                                             run on ("": the caller's, #3895), and whether they get the claude.ai
+                                             connectors (#3960)
+    cli.py mcp [--json] [--on NAME…] [--off NAME…] [--reset] [--put STATE] [--state] LIST
+                                             the MCP servers its sessions get (#3966, mcp_servers.py): each with its
+                                             scope and whether it is on; --reset: Claude Code's own again; --state
+                                             and --put: all the choices as one JSON (the PM tool's undo)
+    cli.py land [--json] [--card|--asks|--state|--ready] ID  Claude's tasks_land: the task's branch into its
+                                             project's checkout (--card: what the confirmation card shows; --asks:
+                                             its asks_if; --state: ready, landed or nothing, for Inbox's Land, #3971;
+                                             --ready: the user's Land button, which leaves the task Ready, #4066)
+    cli.py unland [--json] [--card] [--head SHA] ID    Claude's tasks_unland: the task's landings reverted in its
+                                             checkout's branch (--head: only the one that ended there)
+    cli.py try [--json] [--list] ID [TARGET]   Try: what its worktree has to try (app:X, terminal, sandbox), or
+                                             one opened (the only one, when none is named); sandbox:menu:NAME,
+                                             :level:NAME, :launcher, :desktop: what opens in the sandbox
+    cli.py worktrees [--json] [--tidy]       the tasks' worktrees (--tidy: removes the done, landed ones)
+"""
+
+import os
+from datetime import datetime
+
+import account
+import ask
+import connectors
+import attach
+import handoff
+import inner_done
+import landing
+import mcp_servers
+import numbering
+import pending
+import runs
+import runs_bar
+import store
+import track
+import work
+import worktree
+
+
+def now():
+    return datetime.now().replace(second=0, microsecond=0)
+
+
+def cmd_show(a):
+    import cli   # here: cli imports this file
+    lst, path, task = store.find(a.id)
+    out = cli.row(lst, task, now())
+    out["attachments"] = attach.listing(path)
+    out["tasks"] = [cli.row(l, t, now()) for l, _, t in store.load() if work.parent(t) == task.get("UID")]
+    out["tasks"].sort(key=lambda r: (r["done"], r["order"], r["number"] or 0))
+    out["folder"] = work.folder(lst)
+    out["worktree"] = work.worktree_state(lst, task)
+    if a.json:
+        return out
+    head = f"#{out['number']} {out['title']}" if out["number"] else out["title"]
+    inner = "\n".join(("[x] " if r["done"] else "[ ] ") + (f"#{r['number']} " if r["number"] else "") + r["title"]
+                      for r in out["tasks"])
+    files = "\n".join("Attached: " + f["path"] for f in out["attachments"])
+    return "\n\n".join(x for x in (head, out["note"], inner, files) if x)
+
+
+def cmd_start(a):
+    kind, extra = "plan" if a.plan else "do", ""
+    if a.question:
+        r = ask.row(a.question)
+        if r["mode"] == ask.ASK:
+            raise ValueError(f"{r['title']} is a question: `tasks ask --question {a.question} N` asks it.")
+        kind, extra = r["mode"], r["prompt"]
+    out = work.start(a.id, kind, acct=a.account or "", extra=extra)
+    return out if a.json else f"#{out['number']}: a turn of " + ("its session" if out["resumed"] else "a new session") + f" in {out['dir']}"
+
+
+def cmd_say(a):
+    text = " ".join(a.text).strip()
+    if not text and not a.replace:       # with --replace, none takes the queued message away (#4052)
+        raise ValueError("Nothing to say.")
+    out = work.say(a.id, text, a.address or "", a.replace or "")
+    return out if a.json else ("Changed in the queue." if out["replaced"] else "Typed in." if out["typed"]
+                               else "Kept for the next turn." if out["queued"] else "A turn with it.")
+
+
+def cmd_stop(a):
+    out = work.stop(a.id)
+    return out if a.json else f"#{out['number']}: stopped."
+
+
+def cmd_permit(a):
+    chosen = a.chosen or []
+    out = work.permit(a.id, a.answer == "allow", chosen, a.said or "")
+    return out if a.json else f"#{out['number']}: {out['tool']} " + ("allowed." if out["allowed"] else "denied.")
+
+
+def cmd_terminal(a):
+    out = work.terminal(a.id)
+    return out if a.json else f"#{out['number']}: in a terminal, in {out['dir']}"
+
+
+def cmd_run(a):
+    out = handoff.run(a.id, a.message, a.plan, a.model or "", a.effort or "", a.dir or "", a.terminal, a.account or "")
+    if a.json:
+        return out
+    how = "in a terminal" if out["terminal"] else "inside Tasks"
+    return f"#{out['number']}: " + ("its session goes on" if out["resumed"] else "a new session") + f" {how}, in {out['dir']}"
+
+
+def cmd_message(a):
+    text = " ".join(a.text).strip()
+    if not text:
+        raise ValueError("Nothing to say.")
+    out = handoff.message(a.id, text)
+    return out if a.json else {"queued": "Kept for its next turn.", "typed": "Typed into its terminal.",
+                               "turn": "A turn with it."}[out["delivered"]]
+
+
+def cmd_asks(a):
+    return handoff.asks(a.id)
+
+
+def cmd_runs(a):
+    if a.sessions and a.pms:
+        return runs_bar.sessions(with_pms=True)
+    if a.sessions:
+        out = runs_bar.sessions()
+        return out if a.json else "\n".join(f"#{r['task']} {r['status']}  {r['name']}" for r in out)
+    out = runs.every()
+    return out if a.json else "\n".join(f"{sid}  " + ("running" if r["running"] else r["status"] or "-") for sid, r in out.items())
+
+
+def cmd_thread(a):
+    _, _, task = store.find(a.id)
+    lines = work.thread(task)
+    if a.json:
+        return {"number": numbering.number(task), "session": task.get(work.SESSION), "thread": lines}
+    return "\n\n".join(pending.plain(l) for l in lines) or "No conversation yet."
+
+
+def cmd_folder(a):
+    lst = store.find_list(a.list)
+    if a.path or a.clear:
+        work.set_folder(lst, "" if a.clear else a.path)
+    if a.worktree:
+        work.set_worktree(lst, a.worktree == "on")
+    if a.land:
+        landing.set_mode(lst, a.land)
+    if a.land_word is not None:
+        landing.set_word(lst, a.land_word)
+    if a.account is not None:
+        account.set_project(lst, a.account)
+    if a.connectors:
+        connectors.set_on(lst, a.connectors == "on")
+    out = {"list": lst["name"], "folder": work.folder(lst), "worktree": work.worktree_on(lst),
+           "land": landing.mode(lst), "land_word": landing.own_word(lst), "base": base_of(work.folder(lst)),
+           "connectors": connectors.on(lst), **account.info(lst)}
+    if a.json:
+        return out
+    if not out["folder"]:
+        return f"{lst['name']} has no folder on this computer."
+    return out["folder"] + (", a worktree for each task" if out["worktree"] else "") + (
+        ", landing by itself" if out["worktree"] and out["land"] == landing.AUTO else "") + (
+        f", on the {out['account']} account" if out["account"] else "") + (
+        ", with the claude.ai connectors" if out["connectors"] else "")
+
+
+def base_of(folder):
+    """The branch the project's checkout has out, "" when it isn't a git repo with one: the Land button's word is
+    made from it (#3991)"""
+    try:
+        return worktree.base(worktree.main_of(folder)) if folder and os.path.isdir(folder) else ""
+    except Exception:   # noqa: BLE001 - no repo, no branch: no word to show
+        return ""
+
+
+def cmd_mcp(a):
+    lst = store.find_list(a.list)
+    if a.state:
+        out = {"list": lst["name"], "previous": mcp_servers.state(lst)}
+        return out if a.json else out["previous"]
+    conf, where = account.choose(lst, ""), work.folder(lst)
+    if a.reset or a.put is not None:
+        mcp_servers.put(lst, {} if a.reset else a.put)
+    for names, on in ((a.on, True), (a.off, False)):
+        if names:
+            mcp_servers.set_on(lst, names, on, conf, where)
+    rows = mcp_servers.listing(lst, conf, where)
+    out = {"list": lst["name"], "own": not mcp_servers.choices(lst), "servers": rows, "folder": where}
+    if a.json:
+        return out
+    head = f"{lst['name']}: " + ("Claude Code's own choice" if out["own"] else "only the servers on, and Tasks' own")
+    return "\n".join([head] + [f"  {'on ' if r['on'] else 'off'}  {r['name']} ({r['scope']})" for r in rows])
+
+
+def cmd_land(a):
+    if a.card:
+        return work.card(a.id)
+    if a.asks:
+        _, _, task = store.find(a.id)
+        return landing.asks(numbering.number(task))
+    if a.state:
+        out = work.land_state(a.id)
+        return out if a.json else f"#{out['number']}: {out['state']}" + "".join("\n  " + c for c in out["commits"])
+    out = land_ready(a.id) if a.ready else work.land(a.id)
+    if a.json:
+        return out
+    if not out["landed"]:
+        return out["reason"]
+    fixed = ", ".join(f"#{m}" for m in out.get("rehashed", []))
+    return (f"#{out['number']}: {len(out['commits'])} commits into {out['base']}, now {out['head']}"
+            + (", its worktree removed." if out["removed"] else ".")
+            + (f" Their new hashes in the notes of {fixed}." if fixed else ""))
+
+
+# What a conflict on the user's Land asks of the task's session: the rebase is left in progress in its worktree
+CONFLICT = "Landing #{n} from Tasks' {word} button stopped: {why} Then land it with tasks_land."
+
+
+def land_ready(ref):
+    """The user's Land (#4066), the button on a Needs you row or the task's page: the branch landed as tasks_land
+    lands it, and the task left Ready for the user's Done, waiting for nothing. The run ended without asking about
+    landing, so nobody else would. A conflict goes to the task's session as a message, which starts its turn to
+    resolve it and land; the button says so."""
+    try:
+        out = work.land(ref)
+    except worktree.Conflict as e:
+        lst, _, task = store.find(ref)
+        n = numbering.number(task)
+        info = work.worktree_state(lst, task) or {}
+        word = landing.word(lst, info["base"]) if info.get("base") else "Land"
+        work.say(ref, CONFLICT.format(n=n, word=word, why=e))
+        raise ValueError(f"#{n} didn't land: {str(e).split(':', 1)[0]}. Its session resolves it and lands it.") from None
+    if out["landed"]:
+        _, path, task = store.find(ref)
+        # Its open tasks inside keep it out of Review until the last is done (inner_done.py, #4084)
+        if not store.is_done(task) and not inner_done.open_inside(task, store.load()):
+            track.set_ready(task, True)     # waits for nothing either: its waiting was this
+            store.save(path, task)
+        out["ready"] = bool(track.ready(task)) and not store.is_done(task)
+    return out
+
+
+def cmd_unland(a):
+    if a.card:
+        return landing.card(a.id, a.head or "")
+    out = landing.unland(a.id, a.head or "")
+    return out if a.json else f"#{out['number']}: {len(out['reverted'])} commits reverted in {out['base']}, now {out['head']}."
+
+
+def cmd_try(a):
+    out = work.try_it(a.id, a.target or "", a.list)
+    if a.json:
+        return out
+    if a.list:
+        return "\n".join(t["id"] + ("" if t["ready"] else "  (later)") for t in out["targets"]) or "Nothing to try."
+    return f"#{out['number']}: " + (f"{out['label']} from its worktree" if out["opened"] else f"{out['label']} is open already")
+
+
+def cmd_worktrees(a):
+    tidied = work.tidy() if a.tidy else {"removed": [], "kept": {}}
+    rows = []
+    for wt, n in worktree.every():
+        try:
+            i = worktree.info(wt, n)
+        except ValueError as e:
+            i = {"worktree": str(wt), "error": str(e)}
+        try:
+            _, _, task = store.find(str(n))
+            done, title = store.is_done(task), task.get("SUMMARY")
+        except (ValueError, store.NotFound):
+            done, title = None, ""
+        rows.append(dict(i, number=n, title=title, done=done, kept=tidied["kept"].get(n, "")))
+    out = {"worktrees": rows, "removed": tidied["removed"]}
+    if a.json:
+        return out
+    lines = [f"#{r['number']} {r['worktree']}  " + (r.get("error") or f"{len(r['commits'])} commits not in {r['base']}")
+             + ("  (done)" if r["done"] else "") for r in rows]
+    lines += [f"Removed #{n}'s." for n in tidied["removed"]]
+    return "\n".join(lines) or "No worktrees."
+
+
+def add_commands(command):
+    """The commands in cli.py's parser: command(name, fn) gives a subparser with --json"""
+    command("show", cmd_show).add_argument("id")
+    c = command("start", cmd_start)
+    c.add_argument("--plan", action="store_true")
+    c.add_argument("--question", help="an Ask menu row in mode plan or do: its mode and prompt (ask --questions)")
+    c.add_argument("--account")
+    c.add_argument("id")
+    c = command("say", cmd_say)
+    c.add_argument("--address")
+    c.add_argument("--replace", help="your queued message to change into this one (#4052)")
+    c.add_argument("id")
+    c.add_argument("text", nargs="+")
+    command("stop", cmd_stop).add_argument("id")
+    c = command("permit", cmd_permit)
+    c.add_argument("--answer", dest="chosen", action="append")
+    c.add_argument("--say", dest="said")
+    c.add_argument("id")
+    c.add_argument("answer", choices=["allow", "deny"])
+    command("terminal", cmd_terminal).add_argument("id")
+    c = command("run", cmd_run)
+    c.add_argument("--message")
+    c.add_argument("--plan", action="store_true")
+    c.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"])
+    c.add_argument("--model")
+    c.add_argument("--dir")
+    c.add_argument("--account")
+    c.add_argument("--terminal", action="store_true")
+    c.add_argument("id")
+    c = command("message", cmd_message)
+    c.add_argument("id")
+    c.add_argument("text", nargs="+")
+    command("asks", cmd_asks).add_argument("id")
+    c = command("runs", cmd_runs)
+    c.add_argument("--sessions", action="store_true")
+    c.add_argument("--pms", action="store_true")
+    command("thread", cmd_thread).add_argument("id")
+    c = command("folder", cmd_folder)
+    c.add_argument("--clear", action="store_true")
+    c.add_argument("--worktree", choices=["on", "off"])
+    c.add_argument("--land", choices=[landing.ASK, landing.AUTO])
+    c.add_argument("--land-word", help='the Land button\'s word ("" for the one made from the branch)')
+    c.add_argument("--account")
+    c.add_argument("--connectors", choices=["on", "off"])
+    c.add_argument("list")
+    c.add_argument("path", nargs="?")
+    c = command("mcp", cmd_mcp)
+    c.add_argument("--on", nargs="+")
+    c.add_argument("--off", nargs="+")
+    c.add_argument("--reset", action="store_true")
+    c.add_argument("--put")
+    c.add_argument("--state", action="store_true")
+    c.add_argument("list")
+    c = command("land", cmd_land)
+    c.add_argument("--card", action="store_true")
+    c.add_argument("--asks", action="store_true")
+    c.add_argument("--ready", action="store_true", help="the user's Land button: the task left Ready (#4066)")
+    c.add_argument("--state", action="store_true")
+    c.add_argument("id")
+    c = command("unland", cmd_unland)
+    c.add_argument("--card", action="store_true")
+    c.add_argument("--head")
+    c.add_argument("id")
+    c = command("try", cmd_try)
+    c.add_argument("--list", action="store_true")
+    c.add_argument("id")
+    c.add_argument("target", nargs="?")
+    command("worktrees", cmd_worktrees).add_argument("--tidy", action="store_true")

@@ -150,7 +150,7 @@ PanelWindow {
                 x: 32; anchors.verticalCenter: parent.verticalCenter
                 text: win.hex
                 color: "#ffffff"
-                font { family: Theme.font; pixelSize: 15 }
+                font { family: Theme.font; pixelSize: Theme.size.lead }
             }
         }
     }

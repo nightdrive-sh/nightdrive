@@ -79,7 +79,7 @@ AppPanel {
 
     Text {
         text: "Microphone"
-        font.family: p.c.font; font.pixelSize: 15; font.weight: Font.DemiBold
+        font.family: p.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold
         color: p.c.title
     }
     Column {
@@ -111,7 +111,7 @@ AppPanel {
                         width: parent.width
                         elide: Text.ElideRight; textFormat: Text.PlainText
                         text: modelData.name
-                        font.family: p.c.font; font.pixelSize: 13
+                        font.family: p.c.font; font.pixelSize: Theme.size.body
                         color: p.c.title
                     }
                     Text {
@@ -119,7 +119,7 @@ AppPanel {
                         width: parent.width
                         elide: Text.ElideRight
                         text: "Bluetooth: playback is poorer while it records"
-                        font.family: p.c.font; font.pixelSize: 11
+                        font.family: p.c.font; font.pixelSize: Theme.size.caption
                         color: p.c.faint
                     }
                 }

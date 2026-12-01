@@ -14,6 +14,8 @@ QtObject {
     function pressed(e) {
         const k = e.key
         win.look.moved(e)              // Tab and the arrows show the keys' frame (AppPointer)
+        win.option.pressed(e)          // a Mac layout's ⌥ (AppOption): ⌥F
+        if (win.searcher.optionKey(e)) return
         // The list takes most keys before they reach the sheet: any but ? closes it here.
         if (win.cheats && k !== Qt.Key_Question && sheet.modifierKeys.indexOf(k) < 0) win.cheats = false
         if (panes.pressed(e)) { e.accepted = true; return }
@@ -46,12 +48,13 @@ QtObject {
         else if (k === Qt.Key_Down) win.scrollMessage(win.arrowStep)
         else if (k === Qt.Key_Up) win.scrollMessage(-win.arrowStep)
         else if (k === Qt.Key_Question) win.cheats = !win.cheats
+        // t: the message as HTML or text (⇧H in the browser); h is left for the sidebar, as in the other apps (#4097)
         else if (k === Qt.Key_H && shift) win.openBrowser()
-        else if (k === Qt.Key_H) win.htmlMode = (win.htmlMode + 1) % 3
+        else if (k === Qt.Key_T && !ctrl) win.htmlMode = (win.htmlMode + 1) % 3
         // ⌘C copies the text selected in the message (Thread.copy), and never starts a new message
         else if (reader.isCopy(e)) reader.copy()
-        // n as well as c and ⌘N: Files leaves n free, so it means a new message in both hands' habits
-        else if (k === Qt.Key_C || k === Qt.Key_N && !ctrl) win.compose("new")
+        // n and ⌘N: c copies in every app (#4097), so it no longer starts a message
+        else if (k === Qt.Key_N && !ctrl) win.compose("new")
         else if (k === Qt.Key_F) win.compose("forward")
         // Enter opens the thread in a window of its own; in one pane, first in the window. o and l (Files' open) too.
         else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_O || k === Qt.Key_L) { if (writer.draft()) win.compose("resume"); else if (win.onePane && !win.readerOpen) win.openReader(); else win.openWindow(win.current) }
@@ -63,6 +66,7 @@ QtObject {
         else if (k === Qt.Key_Exclam) ops.spam()
         else if (k === Qt.Key_U && shift) ops.markAllRead(win.folder, true)
         else if (k === Qt.Key_U) ops.toggleRead()
+        else if (k === Qt.Key_M && !ctrl) win.menus.moveMenu()      // your own folders (SortMenus.qml)
         else if (k >= Qt.Key_1 && k < Qt.Key_1 + win.folders.length) win.pickFolder(k - Qt.Key_1)
         else if (k === Qt.Key_PageDown || k === Qt.Key_PageUp) win.scrollMessage((k === Qt.Key_PageUp ? -1 : 1) * (reader.height - 80))
         else if (k === Qt.Key_Space) win.scrollMessage((e.modifiers & Qt.ShiftModifier ? -1 : 1) * (reader.height - 80))

@@ -5,6 +5,14 @@
 # The parts share their globals with ask-claude, which sources them all (shellcheck can't follow its loop)
 # shellcheck disable=SC2034,SC2154
 
+# askclaude.answered on the signal bus (docs/signals.md, #3774) as a turn ends: how, never the question or the answer.
+# Through `signals emit`, which never waits; with no bus nothing happens.
+answered_signal() {   # id mode name status chars
+  local via=toast; [[ $2 == notify ]] && via=notification
+  "${NIGHTDRIVE_SIGNALS:-$scripts/signals}" emit askclaude.answered id="$1" via="$via" name="$3" status="$4" \
+    chars:="$5" --src ask-claude -q </dev/null >/dev/null 2>&1 || true
+}
+
 run_turn() {   # id mode name resumed prompt
   local id=$1 mode=$2 name=$3 resumed=$4 prompt=$5
   local dir ev run start pid rc cancelled=0 status message answer
@@ -40,6 +48,8 @@ run_turn() {   # id mode name resumed prompt
     kill -0 "$pid" 2>/dev/null || break   # wait returns early when the trap runs; Claude is still stopping
   done
   (( notify )) && working_done
+  # A sign-in about to end says so on stderr: one notification a day, with a button to sign in again (#3664)
+  grep -qs "sign-in" "$run/err" && "$HOME/.config/hypr/scripts/claude-signin" warn "$run/err" </dev/null >/dev/null 2>&1
 
   # How it ended: this turn's result (a result after `start`, not an earlier turn's)
   local last failed
@@ -56,6 +66,7 @@ run_turn() {   # id mode name resumed prompt
   else status="done"
   fi
   end_line "$status" "$message" >>"$ev"
+  answered_signal "$id" "$mode" "$name" "$status" "${#answer}"
   touch "$dir"   # kept KEEP_DAYS from its last turn
   end_notice "$id" "$mode" "$status" "$message" "$answer" "$prompt"
   return 0

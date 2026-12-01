@@ -1,0 +1,52 @@
+import QtQuick
+import qs
+
+// A task's mark where a checkbox used to be: what its Claude session is doing (Status.js). Working turns; asking and
+// permission are red and orange; replied and done are a dot in the theme colour, as an unread message; failed a red
+// alert; a closed or stopped session a hollow ring; no session, a faint ring. A done task: a check; one Claude said
+// is done, waiting for your Done (ready, #4054): a ringed check in the theme colour; one whose branch waits to land
+// (land, #4066): a merge in it.
+Item {
+    id: m
+    required property var c
+    property string kind: ""
+    property bool done: false
+    implicitWidth: 22
+    implicitHeight: 22
+
+    readonly property bool glyph: done || ["working", "asking", "permission", "failed", "ready", "land", "plan"].indexOf(kind) >= 0
+    readonly property color tint: kind === "asking" || kind === "failed" ? c.danger : kind === "permission" ? c.warning
+                                : kind === "working" || kind === "replied" || kind === "done" || kind === "ready" || kind === "land" || kind === "plan" ? c.primary : c.faint
+
+    Rectangle {
+        anchors.centerIn: parent
+        visible: !m.glyph
+        width: m.kind === "replied" || m.kind === "done" ? 10 : 14
+        height: width
+        radius: width / 2
+        color: m.kind === "replied" || m.kind === "done" ? m.tint : "transparent"
+        border.width: m.kind === "replied" || m.kind === "done" ? 0 : 1.5
+        border.color: m.kind === "closed" || m.kind === "stopped" ? m.c.dim : m.c.faint
+    }
+    Text {
+        id: icon
+        anchors.centerIn: parent
+        visible: m.glyph
+        text: Icons.g(m.done ? "check" : m.kind === "ready" ? "circle-check" : m.kind === "land" ? "git-merge" : m.kind === "plan" ? "list-checks" : m.kind === "working" ? "loader-circle" : m.kind === "failed" ? "circle-alert"
+                      : m.kind === "permission" ? "shield-alert" : "message-circle-question")
+        font.family: Icons.familyLight
+        font.pixelSize: 17
+        color: m.done ? m.c.dim : m.tint
+        // Spin's shared clock, 20 frames a second, not one animation per mark at the display's rate (#3989). Upright
+        // when not turning, so the next glyph (asking's question mark) doesn't stand tilted (#3931).
+        rotation: m.spinning ? Spin.angle : 0
+    }
+    // Turning only while the window shows: a hidden one (closing only hides it, #3967) needs no frames
+    readonly property bool spinning: kind === "working" && !done && m.Window.visibility !== Window.Hidden
+    // Counted in Spin.users once at most, whatever order the change and completion come in
+    property bool counted: false
+    function count(on) { if (on !== counted) { counted = on; Spin.users += on ? 1 : -1 } }
+    onSpinningChanged: count(spinning)
+    Component.onCompleted: count(spinning)
+    Component.onDestruction: count(false)
+}

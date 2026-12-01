@@ -1,10 +1,12 @@
 import QtQuick
+import qs
 import qs.kit
 import "kit/Markdown.js" as Markdown
 
 // The open note, laid out as Mail's message: its buttons in the bar at the top (NoteBar), then its header (NoteHeader:
-// title, when it was saved, its file) and its Markdown as formatted text to read (kit/Markdown.js), scrolling together; or,
-// while it is written in (edit(), Enter), the text as it is in the file in NoteEditor under the bar. A link opens in the
+// title, when it was saved, its file) and its Markdown as formatted text to read and select (kit/Markdown.js, AppText),
+// scrolling together; or, while it is written in (edit(), Enter), the same header over the text formatted as it reads
+// and written in so, in NoteEditor under the bar. A link opens in the
 // browser. Apostrophe is still a click away (Open in Apostrophe). The reading keys are shell.qml's, the writing ones
 // NoteEditor's.
 Item {
@@ -16,6 +18,7 @@ Item {
     signal back()
     signal newNote()                           // New: an untitled note, written in at once (shell.qml)
     signal rename()                            // Rename and Trash: shell.qml's, which wait for a save running
+    signal renamed(string id, string title)    // the title written in the header: shell.qml renames the file
     signal trash()
     signal message(string text, bool danger)   // for the window's toast
     signal tagPicked(string tag)               // a #tag clicked in the note: its notes in the list (Store.pickTag)
@@ -23,6 +26,9 @@ Item {
     readonly property var note: store.note
     readonly property int margin: width < 520 ? 24 : 40
     readonly property bool editing: editor.open
+    // The title written in where it is (NoteHeader): reading's, or the one over the text being written
+    readonly property bool renaming: noteHeader.renaming || (editHeader !== null && editHeader.renaming)
+    property var editHeader: null
     readonly property bool busy: editor.busy || boxes.busy     // a save still running: quitting waits for it
 
     // Not before the note's file has been read: the editor would start from an empty text
@@ -42,13 +48,21 @@ Item {
         return true
     }
     function flush(close) { editor.flush(close) }
-
-    // The heading the note starts with is its title, which the header shows already
-    readonly property string body: {
-        const t = store.text
-        const m = t.match(/^\s*#{1,6}\s+(.+?)\s*#*\s*(\n|$)/)
-        return m && note && m[1] === note.title ? t.slice(m[0].length) : t
+    // Rename: the title written in where it is, all of it selected. Not while the list has the whole window (one pane).
+    function renameTitle() {
+        if (!note || width <= 0) return false
+        noteHeader.rename(true)
+        return true
     }
+
+    // The heading the note starts with is its title, which the header shows already: how long it is, with the blank
+    // lines after it, or 0 for none (writing keeps it out of the text the same way)
+    function titleLength(t) {
+        const m = t.match(/^\s*#{1,6}\s+(.+?)\s*#*\s*(\n|$)/)
+        if (!m || !note || m[1] !== note.title) return 0
+        return m[0].length + t.slice(m[0].length).match(/^(?:[ \t]*\n)*/)[0].length
+    }
+    readonly property string body: store.text.slice(titleLength(store.text))
     function scroll(d) { flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, flick.contentY + d)) }
     function home() { flick.contentY = 0 }
 
@@ -82,6 +96,21 @@ Item {
         c: root.c
         store: root.store
         margin: root.margin
+        topMargin: 28                          // where reading's header is, so the note doesn't move
+        split: t => root.titleLength(t)
+        // The same header as reading's over the text: the title written in where it is renames the note (which ends
+        // the writing, saved first: shell.qml's renameTo)
+        header: Component {
+            NoteHeader {
+                c: root.c
+                note: root.note
+                folder: root.store.folder
+                onRenamed: (id, title) => root.renamed(id, title)
+                onDone: editor.focusText()
+                Component.onCompleted: root.editHeader = this
+                Component.onDestruction: if (root.editHeader === this) root.editHeader = null
+            }
+        }
         onDone: root.leave()
         onMessage: (text, danger) => root.message(text, danger)
         onWroteIn: (id, was) => root.wroteIn(id, was)
@@ -93,16 +122,23 @@ Item {
         id: flick
         TouchScroll { view: flick }
         visible: !root.editing
+        // No dragging with the mouse: a press and drag on the note doesn't move it (#4089). The wheel, the touchpad
+        // (TouchScroll) and a finger on a touch screen still scroll.
+        acceptedButtons: Qt.NoButton
         anchors.top: header.bottom; anchors.bottom: parent.bottom
         width: parent.width
         clip: true
         contentHeight: Math.max(page.y + page.implicitHeight + 40, height)   // the whole view takes the double click
         boundsBehavior: Flickable.StopAtBounds
-        // A double click writes in the note (the cursor at its end, as Edit: a place in the formatted text doesn't map
-        // to one in the Markdown). Inside the Flickable, which would take the press from a handler outside it.
+        // A double click beside the text writes in the note (the cursor at its end, as Edit: a place in the formatted
+        // text doesn't map to one in the Markdown); on the text it selects a word, as in any text (#4093). Inside the
+        // Flickable, which would take the press from a handler outside it.
         TapHandler {
-            enabled: !!root.note
-            onDoubleTapped: root.edit()
+            enabled: !!root.note && !root.renaming      // a double click in the title being written in selects a word
+            onDoubleTapped: point => {
+                const p = page.mapFromItem(null, point.scenePosition)
+                if (!page.contains(p)) root.edit()
+            }
         }
         // The note's title, date and file over its text, scrolling with it as a message's header does in Mail
         NoteHeader {
@@ -113,22 +149,26 @@ Item {
             c: root.c
             note: root.note
             folder: root.store.folder
+            onRenamed: (id, title) => root.renamed(id, title)
+            onDone: root.forceActiveFocus()
         }
-        Text {
+        // Selectable and copyable while reading (AppText, as Tasks' note: #4093): a drag selects, ⌘C copies
+        // (shell.qml), a click on a link, a #tag or a task box still acts. It never takes the keyboard, so the reading
+        // keys stay the view's.
+        AppText {
             id: page
             x: root.margin; y: noteHeader.visible ? noteHeader.y + noteHeader.height + 24 : 24
             width: Math.min(root.width - 2 * root.margin, 760)
-            wrapMode: Text.Wrap
-            textFormat: Text.RichText
-            text: Markdown.mark(Markdown.html(root.body, root.c), root.marks, root.c)
-            font.family: root.c.font; font.pixelSize: 14
-            color: root.c.body
+            c: root.c
+            rich: true
+            content: Markdown.mark(Markdown.html(root.body, root.c), root.marks, root.c)
+            font.pixelSize: Theme.size.text
+            lineHeight: 1.35        // Tasks' note's: long text reads easier with room between its lines
             onLinkActivated: link => {
                 if (/^box:\d+$/.test(link)) boxes.toggle(+link.slice(4))
                 else if (link.startsWith("tag:")) root.tagPicked(link.slice(4))
                 else if (/^(https?:\/\/|mailto:)/i.test(link)) Qt.openUrlExternally(link)
             }
-            HoverHandler { cursorShape: page.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
         }
     }
 
@@ -145,18 +185,19 @@ Item {
             verticalAlignment: Text.AlignVCenter; elide: Text.ElideMiddle
             textFormat: Text.PlainText
             text: page.hoveredLink
-            font.family: root.c.font; font.pixelSize: 11; color: root.c.dim
+            font.family: root.c.font; font.pixelSize: Theme.size.caption; color: root.c.dim
         }
     }
 
-    Text {
+    AppEmpty {
+        readonly property bool none: !root.store.error && !root.store.notes.length
         visible: root.store.loaded && !root.note
         anchors.centerIn: parent
-        width: Math.min(parent.width - 48, 380)
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.Wrap
-        text: root.store.error || (root.store.notes.length ? root.store.shown.length ? "Pick a note to read it." : ""
-            : "No notes in " + root.store.folder + " yet.\nNew (n) writes one, and Claude can too.")
-        font.family: root.c.font; font.pixelSize: 13; color: root.c.faint
+        room: parent.width - 48
+        c: root.c
+        size: 13
+        title: none ? "No notes in " + root.store.folder + " yet." : ""
+        text: root.store.error || (none ? "New (n) writes one, and Claude can too."
+            : root.store.shown.length ? "Pick a note to read it." : "")
     }
 }

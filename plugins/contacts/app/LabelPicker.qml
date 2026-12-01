@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import qs.kit
 
 // A line's label in the editor (mobile, home, work…): a click, or Space, Return or ↓ on it, opens the labels to pick from,
 // and Custom… lets one be typed (Apple's own, "Cottage"). It edits target.label in place, as EditField does.
@@ -53,7 +54,7 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             elide: Text.ElideRight
             text: root.label || "label"
-            color: root.label ? root.c.dim : root.c.faint; font.family: root.c.font; font.pixelSize: 12
+            color: root.label ? root.c.dim : root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
         }
         Text {
             id: chevron
@@ -68,10 +69,11 @@ FocusScope {
         visible: root.typing
         anchors.left: parent.left; anchors.leftMargin: 8; anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        color: root.c.text; font.family: root.c.font; font.pixelSize: 12
-        selectionColor: root.c.sel; clip: true
+        color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
+        selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText; clip: true
         onTextEdited: root.target.label = root.label = text
         onActiveFocusChanged: if (!activeFocus) root.typing = false
+        Keys.onPressed: e => TextKeys.key(e, custom)
         Keys.onReturnPressed: root.forceActiveFocus()
         Keys.onEscapePressed: root.forceActiveFocus()
     }
@@ -102,7 +104,7 @@ FocusScope {
                         textFormat: Text.PlainText
                         x: 8; anchors.verticalCenter: parent.verticalCenter
                         text: parent.modelData
-                        color: parent.index === root.pick ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: 12
+                        color: parent.index === root.pick ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
                     }
                 }
             }

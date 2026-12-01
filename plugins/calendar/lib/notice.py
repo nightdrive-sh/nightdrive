@@ -5,6 +5,11 @@
                              brings it back in SNOOZE minutes, and Join, for one with a meeting link, opens the call
                              (#3444). The join notification a minute before (kind "join") has Join and Open only
     notice.py many ALARMS    several at once (a computer that was off): one notification, Open shows today's agenda
+    notice.py snooze KEY     the Snooze of the bus's notification (calendar snooze KEY)
+
+On Nightdrive's signal bus (#3777) a reminder is a calendar.reminder signal (data()), and the bus shows the same
+notification from the catalogue's template, as a default rule the user can mute or replace; one and many show it here
+when no bus took the signal, and many when several came at once.
 
 ALARM is remind.py's plan entry as JSON. When the event starts is written as it is at the moment the notification
 shows ("In 15 min", "Now", "Started 10 min ago"), the times and days the region's way (the kit's region.py, Settings ›
@@ -88,11 +93,20 @@ def actions(a):
 
 
 def join(a):
-    """The call in the browser: only a web address, as it comes from whoever sent the invitation"""
-    url = ((a.get("meeting") or {}).get("url") or "").strip()
-    if url.lower().startswith(("https://", "http://")):
+    """The call in the browser"""
+    url = meeting_url(a)
+    if url:
         subprocess.run(["xdg-open", url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
+
+
+def snooze_key(key):
+    """A reminder's Snooze from the bus's notification (`calendar snooze KEY`): its plan entry by its key. One whose
+    event is gone from the plan has nothing to come back to."""
+    a = next((x for x in remind.plan(dt.datetime.now().astimezone()) if x["key"] == key), None)
+    if a is None:
+        sys.exit(f"no reminder {key} in the plan (its event changed or passed)")
+    snooze(a)
 
 
 def snooze(a):
@@ -102,12 +116,35 @@ def snooze(a):
     remind.store(remind.SNOOZED, snoozed)
 
 
+def body_of(a, now):
+    place = (a.get("location") or "").split("\n")[0]
+    return "\n".join(x for x in [when(a, now), place] if x)
+
+
+def tag_of(a):
+    """The same tag for the same reminder: a snoozed one coming back takes the place of its row"""
+    return hashlib.sha1(a["key"].encode()).hexdigest()[:12]
+
+
+def meeting_url(a):
+    """The meeting's link, only a web address, as it comes from whoever sent the invitation"""
+    url = ((a.get("meeting") or {}).get("url") or "").strip()
+    return url if url.lower().startswith(("https://", "http://")) else ""
+
+
+def data(a, batch, now=None):
+    """calendar.reminder's data (#3777): what the notification shows and its buttons need; the bus shows it from the
+    catalogue's template (../signals.json), as one() would"""
+    now = now or dt.datetime.now().astimezone()
+    return {"title": a["title"] or "An event", "text": body_of(a, now), "calendar": a.get("calendar_name") or "",
+            "calendar_id": a["calendar"], "uid": a["uid"], "day": a["day"], "start": a["start"],
+            "kind": a.get("kind") or "reminder", "meeting": meeting_url(a), "snooze": a.get("kind") != "join",
+            "key": a["key"], "tag": tag_of(a), "batch": batch}
+
+
 def one(a):
     now = dt.datetime.now().astimezone()
-    place = (a.get("location") or "").split("\n")[0]
-    body = "\n".join(x for x in [when(a, now), place] if x)
-    # The same tag for the same reminder: a snoozed one coming back takes the place of its row
-    pressed = notify(hashlib.sha1(a["key"].encode()).hexdigest()[:12], a["title"] or "An event", body, actions(a))
+    pressed = notify(tag_of(a), a["title"] or "An event", body_of(a, now), actions(a))
     if pressed == "join":
         join(a)
     elif pressed == "snooze":
@@ -133,5 +170,7 @@ if __name__ == "__main__":
         one(json.loads(rest[0]))
     elif cmd == "many" and len(rest) == 1:
         many(json.loads(rest[0]))
+    elif cmd == "snooze" and len(rest) == 1:
+        snooze_key(rest[0])
     else:
-        sys.exit("usage: notice.py one ALARM | many ALARMS")
+        sys.exit("usage: notice.py one ALARM | many ALARMS | snooze KEY")

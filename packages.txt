@@ -42,7 +42,7 @@ appstream-data
 cliphist
 grim
 slurp
-# Screenshot › Text (⌘⌃S) reads a region's text: other languages are tesseract-langpack-<lang> (hypr/scripts/screenshot-text)
+# Screenshot › Copy text (⌘⌃S) reads a region's text: other languages are tesseract-langpack-<lang> (hypr/scripts/screenshot-text)
 tesseract
 tesseract-langpack-eng
 brightnessctl
@@ -62,6 +62,8 @@ python3-gobject
 python3-evdev
 papirus-icon-theme
 jetbrains-mono-fonts-all
+# The UI's font (Theme.qml): Inter as one variable font, every weight
+rsms-inter-vf-fonts
 eza
 # bash history search (Ctrl+R) and file picker (Ctrl+T), config/bash
 fzf

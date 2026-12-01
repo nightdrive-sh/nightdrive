@@ -26,7 +26,7 @@ Rectangle {
             leftPadding: 4
             text: act.label
             color: Theme.text
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.size.small }
         }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: act.clicked() }
@@ -79,12 +79,12 @@ Rectangle {
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: Theme.dim
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.size.small }
         }
         Text {
             text: "Denied in " + (c.card ? c.card.left : 0) + " s"
             color: c.card && c.card.left <= 10 ? Theme.warning : Theme.dim
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.size.small }
         }
         // Its buttons under it, on the left where the eye already is; a click counts after the same moment as Enter
         Row {

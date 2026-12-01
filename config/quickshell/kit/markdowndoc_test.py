@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""The kit's Markdown editor written in as it reads (#4092: MarkdownDoc.qml, MarkdownMarks.js, LiveMarkdown.js): the
+marks are hidden, and the keys work around them as a word processor's would, while the file stays the Markdown typed.
+
+Each case is the text with the cursor as | (or a selection as « »), the keys pressed, and the text and cursor after.
+They run in one Quickshell (offscreen) with the editor in a config of its own, as markdowneditor_test.py runs it; the
+keys go to the editor's own key handling (its help's, then its text's), as a press in the field would."""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+QUICKSHELL = HERE.parent
+
+# name: (text before, keys, text after). A key is a Qt key name ("Right"), "ctrl+B", "shift+Left", "type:abc",
+# or "undo" / "redo".
+CASES = {
+    "right_to_bolds_end": ("Some **bol|d** x", ["Right"], "Some **bold|** x"),
+    "right_over_a_closing_mark": ("Some **bol|d** x", ["Right", "Right"], "Some **bold** |x"),
+    "left_into_bold": ("Some **bold** |x", ["Left"], "Some **bold|** x"),
+    "left_over_an_opening_mark": ("Some **b|old**", ["Left", "Left"], "Some| **bold**"),
+    "never_before_a_heading_mark": ("|# Title", [], "# |Title"),
+    "left_from_a_heading_to_the_line_above": ("a\n# |T", ["Left"], "a|\n# T"),
+    "right_to_the_next_lines_text": ("a|\n- b", ["Right"], "a\n- |b"),
+    "a_link_is_its_text": ("[a link](https://x.y/z)|.", ["Left", "Left"], "[a li|nk](https://x.y/z)."),
+    "typing_goes_on_in_bold": ("**ab|**", ["type:c"], "**abc|**"),
+    "backspace_a_letter": ("**abc|**", ["Backspace"], "**ab|**"),
+    "backspace_the_last_letter_takes_the_pair": ("a **b|** c", ["Backspace"], "a | c"),
+    "backspace_keeps_the_cursor_in_bold": ("**ab** |c", ["Backspace", "type:x"], "**abx|**c"),
+    "backspace_takes_a_heading_first": ("# |Title", ["Backspace"], "|Title"),
+    "backspace_takes_a_list_mark_first": ("a\n- |b", ["Backspace"], "a\n|b"),
+    "backspace_joins_lines": ("one\n|two", ["Backspace"], "one|two"),
+    "delete_joins_the_next_item": ("- a|\n- b", ["Delete"], "- a|b"),
+    "delete_over_a_mark": ("a|**b**c", ["Delete"], "a|c"),
+    "enter_goes_on_with_a_list": ("- milk|", ["Return", "type:eggs"], "- milk\n- eggs|"),
+    "enter_on_an_empty_item_ends_the_list": ("- milk\n- |", ["Return"], "- milk\n|"),
+    "enter_goes_on_with_tasks": ("- [x] a|", ["Return"], "- [x] a\n- [ ] |"),
+    "enter_in_bold_closes_and_opens_it": ("**ab|cd**", ["Return"], "**ab**\n**|cd**"),
+    "enter_after_bold": ("**ab|** c", ["Return"], "**ab**\n| c"),
+    "enter_at_a_headings_end": ("# T|", ["Return"], "# T\n|"),
+    "enter_in_a_heading": ("# Ti|tle", ["Return"], "# Ti\n# |tle"),
+    "enter_at_a_headings_start": ("# |T", ["Return"], "\n# |T"),
+    "enter_goes_on_with_a_quote": ("> a|", ["Return"], "> a\n> |"),
+    "enter_on_an_empty_quote_ends_it": ("> a\n> |", ["Return"], "> a\n|"),
+    "typing_over_a_selection_keeps_its_marks": ("x **a«b** y»z", ["type:Q"], "x **aQ|**z"),
+    "a_whole_pair_selected_goes": ("x «**ab**» y", ["Backspace"], "x | y"),
+    "its_text_selected_takes_the_pair": ("x **«ab»** y", ["Delete"], "x | y"),
+    "a_heading_keeps_its_mark": ("# «Title»", ["type:New"], "# New|"),
+    "ctrl_b_on_a_word": ("some wo|rd", ["ctrl+B"], "some **«word»**"),
+    "ctrl_b_again_unbolds": ("some **«word»**", ["ctrl+B"], "some «word»"),
+    "ctrl_b_between_words_then_typing": ("a |", ["ctrl+B", "type:x"], "a **x|**"),
+    "ctrl_b_left_empty_goes": ("a | b", ["ctrl+B", "Right"], "a  |b"),
+    "ctrl_i": ("«word»", ["ctrl+I"], "_«word»_"),
+    "ctrl_b_over_lines_leaves_their_marks": ("«a\n# b»", ["ctrl+B"], "**«a**\n# **b**»"),
+    "ctrl_b_from_the_line_above_a_heading": ("- t\n\n## n|", ["shift+Left", "shift+Left", "ctrl+B"], "- t\n\n## **«n»**"),
+    "ctrl_2_heading": ("Tit|le", ["ctrl+2"], "## Tit|le"),
+    "ctrl_2_again_plain": ("## Tit|le", ["ctrl+2"], "Tit|le"),
+    "ctrl_1_from_another_level": ("### T|", ["ctrl+1"], "# T|"),
+    "ctrl_0_plain": ("# T|", ["ctrl+0"], "T|"),
+    "tab_nests_an_item": ("- a\n- b|", ["Tab"], "- a\n  - b|"),
+    "tab_elsewhere_is_a_tab": ("a|", ["Tab"], "a\t|"),
+    "undo_a_word": ("|", ["type:hello", "type: ", "type:world", "undo"], "hello |"),
+    "undo_then_redo": ("|", ["type:hello", "undo", "redo"], "hello|"),
+    "undo_a_format_whole": ("«word»", ["ctrl+B", "undo"], "«word»"),
+    "backspaces_are_one_step": ("abc|", ["Backspace", "Backspace", "undo"], "abc|"),
+    "word_backspace_keeps_marks": ("x **ab|** c", ["alt+Backspace"], "x | c"),
+    "shift_right_selects_over_marks": ("a|**b**", ["shift+Right"], "a«**b»**"),
+}
+
+SHELL = r'''
+import QtQuick
+import Quickshell
+import qs
+import qs.kit
+import "kit/Markdown.js" as Markdown
+ShellRoot {
+    FloatingWindow {
+        id: w
+        implicitWidth: 700; implicitHeight: 500
+        AppLook { id: look }
+        MarkdownEditor { id: ed; width: w.width; height: w.height; c: look; command: ["true"] }
+        // Notes' reading view's text, as NoteView has it: the editor lays a note out as it does
+        AppText { id: reading; visible: false; width: 600; c: look; rich: true; font.pixelSize: Theme.size.text; lineHeight: 1.35 }
+        readonly property var cases: %(cases)s
+        function key(d, k) {
+            let mods = 0, name = k, text = ""
+            if (k.startsWith("type:")) {
+                for (const ch of k.slice(5)) press(d, { key: 0, text: ch, modifiers: 0 })
+                return
+            }
+            if (k === "undo") { d.undo(); return }
+            if (k === "redo") { d.redo(); return }
+            for (const [p, m] of [["ctrl+", Qt.ControlModifier], ["shift+", Qt.ShiftModifier], ["alt+", Qt.AltModifier]])
+                if (name.startsWith(p)) { mods |= m; name = name.slice(p.length) }
+            press(d, { key: Qt["Key_" + name], text: text, modifiers: mods })
+        }
+        // As the field's Keys.onPressed hands a press on: the help, then the text; one neither takes, the field's own
+        function press(d, e) {
+            e.accepted = false
+            if (ed.key(e)) return
+            console.warn("not taken: " + JSON.stringify(e))
+        }
+        function picture(d) {
+            const a = d.selectionStart, b = d.selectionEnd, t = d.text
+            if (a === b) return t.slice(0, a) + "|" + t.slice(a)
+            return t.slice(0, a) + "«" + t.slice(a, b) + "»" + t.slice(b)
+        }
+        function run() {
+            const out = {}
+            const d = ed.doc
+            for (const name in cases) {
+                const c = cases[name]
+                let t = c[0], a = t.indexOf("«"), b, cur = t.indexOf("|")
+                if (a >= 0) { b = t.indexOf("»") - 1; t = t.replace("«", "").replace("»", "") }
+                else t = t.replace("|", "")
+                ed.load(name, t, a >= 0 ? a : cur)
+                if (a >= 0) d.select(a, b)
+                d.cursorMoved()
+                for (const k of c[1]) key(d, k)
+                out[name] = picture(d)
+            }
+            // The page: every character at its place, the hidden marks of no width
+            const md = "# Title\n\nSome **bold** and [a link](https://x.y/z).\n\n- one\n  - two\n- [ ] task\n\n> quote\n\n```\ncode\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |"
+            ed.load("page", md, 0)
+            out.lengths = [md.length, d.area.length]
+            const r = p => d.area.positionToRectangle(p).x
+            const at = md.indexOf("](")
+            out.linkGap = r(at + "](https://x.y/z)".length) - r(at)
+            const box = md.indexOf("task")
+            const rect = d.area.positionToRectangle(box)
+            d.tapBox(rect.x - 10, rect.y + rect.height / 2)
+            out.ticked = d.text.indexOf("- [x] task") >= 0
+            key(d, "ctrl+shift+M")
+            out.rawGap = r(at + "](https://x.y/z)".length) - r(at)
+            out.raw = d.raw
+            // Each line where reading has it (after ⌘⇧M above: formatted again)
+            key(d, "ctrl+shift+M")
+            const note = "Para one\nits second line\n\nNext para\n\n## Packing\n\n- Warm\n  - wool\n- Skis\n\nAfter\n\n- [ ] task\n- [x] done\n\n> quote\n\n```\ncode\n```\n\n1. first\n\n### Small\nUnder it **bold**"
+            reading.content = Markdown.html(note, look)
+            ed.width = reading.width + 2 * ed.margin
+            ed.load("layout", note, 0)
+            const rt = reading.getText(0, reading.length)
+            out.layout = {}
+            for (const p of ["Para one", "its second", "Next para", "Packing", "Warm", "wool", "Skis", "After", "task", "done", "quote", "code", "first", "Small", "Under it"]) {
+                const a = reading.positionToRectangle(rt.indexOf(p)), b = d.area.positionToRectangle(note.indexOf(p))
+                out.layout[p] = [Math.round(a.y * 10) / 10, Math.round(b.y * 10) / 10]
+            }
+            ed.width = Qt.binding(() => w.width)
+            // The app's own part kept out of the text (Notes' title, which its header shows)
+            ed.split = t => { const m = t.match(/^# \w+\n\n/); return m ? m[0].length : 0 }
+            ed.load("head", "# T\n\nbody", -1)
+            out.head = [ed.text, ed.cursor, d.text]
+            key(d, "type:!")
+            ed.outside("# U\n\nbody")          // renamed elsewhere while "!" is unsaved: no conflict
+            out.renamed = [ed.text, ed.conflicted, ed.dirty]
+            ed.split = null
+            // A change the field makes itself (an input method's text): into the Markdown once it is done
+            ed.load("native", "ab", 1)
+            d.area.insert(1, "X")
+            Qt.callLater(() => {
+                out.native = picture(d)
+                console.warn("RESULT " + JSON.stringify(out))
+                Qt.quit()
+            })
+        }
+        Timer { running: true; interval: 100; onTriggered: w.run() }
+        Timer { running: true; interval: 20000; onTriggered: { console.warn("RESULT {}"); Qt.quit() } }
+    }
+}
+'''
+
+
+@unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
+class Doc(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / "app"
+            app.mkdir()
+            (app / "kit").symlink_to(HERE)
+            for name in ("Theme.qml", "Icons.qml", "TouchScroll.qml"):
+                (app / name).symlink_to(QUICKSHELL / name)
+            (app / "shell.qml").write_text(SHELL % {"cases": json.dumps(CASES)})
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
+            run = subprocess.run(["qs", "-p", str(app)], env=env, capture_output=True, text=True, timeout=60)
+        log = run.stdout + run.stderr
+        found = re.search(r"RESULT (\{.*\})", log)
+        if not found or found.group(1) == "{}":
+            raise AssertionError("MarkdownDoc didn't run:\n" + log)
+        cls.out = json.loads(found.group(1))
+        cls.log = log
+
+    def test_cases(self):
+        for name, (_, keys, after) in CASES.items():
+            with self.subTest(name, keys=keys):
+                self.assertEqual(self.out[name], after)
+
+    def test_every_character_keeps_its_place(self):
+        self.assertEqual(self.out["lengths"][0], self.out["lengths"][1])
+
+    def test_hidden_marks_take_no_room(self):
+        self.assertLess(abs(self.out["linkGap"]), 0.5)
+
+    def test_the_markdown_shows_with_ctrl_shift_m(self):
+        self.assertTrue(self.out["raw"])
+        self.assertGreater(self.out["rawGap"], 20)
+
+    def test_a_click_on_a_box_ticks_it(self):
+        self.assertTrue(self.out["ticked"])
+
+    def test_lines_are_where_reading_has_them(self):
+        # Within 1 px, but from a list of task boxes alone on: reading's is a table, its rows the box glyph's height
+        for probe, (reading, editing) in self.out["layout"].items():
+            with self.subTest(probe):
+                self.assertLess(abs(reading - editing), 3 if probe in ("done", "quote", "code", "first", "Small", "Under it") else 1, f"reading {reading}, writing {editing}")
+
+    def test_the_apps_part_stays_out_of_the_text(self):
+        self.assertEqual(self.out["head"], ["# T\n\nbody", 9, "body"])
+
+    def test_the_apps_part_changed_elsewhere_keeps_what_is_written(self):
+        self.assertEqual(self.out["renamed"], ["# U\n\nbody!", False, True])
+
+    def test_the_fields_own_change_goes_into_the_markdown(self):
+        self.assertEqual(self.out["native"], "aX|b")
+
+    def test_no_key_falls_through(self):
+        self.assertNotIn("not taken", self.log)
+
+    def test_qt_finds_every_place(self):
+        # A selection held while the text was set sent Qt to places in the old text
+        self.assertNotIn("out of range", self.log)
+
+
+if __name__ == "__main__":
+    unittest.main()

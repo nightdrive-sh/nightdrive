@@ -41,7 +41,7 @@ AppRow {
                     anchors.verticalCenter: parent.verticalCenter
                     text: row.area.name; elide: Text.ElideRight
                     color: row.c.text
-                    font { family: row.c.font; pixelSize: 13; weight: row.selected ? Font.DemiBold : Font.Normal }
+                    font { family: row.c.font; pixelSize: Theme.size.text; weight: row.selected ? Theme.weight.demibold : Theme.weight.normal }
                 }
             }
             Repeater {
@@ -80,7 +80,7 @@ AppRow {
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             text: "More"; color: row.c.text
-                            font { family: row.c.font; pixelSize: 12 }
+                            font { family: row.c.font; pixelSize: Theme.size.body }
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
@@ -104,7 +104,7 @@ AppRow {
                 wrapMode: Text.Wrap
                 lineHeight: 1.15
                 color: row.c.dim
-                font { family: row.c.font; pixelSize: 12 }
+                font { family: row.c.font; pixelSize: Theme.size.body }
             }
         }
     }

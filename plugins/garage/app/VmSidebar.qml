@@ -14,7 +14,13 @@ AppSidebar {
     property bool active: false          // the arrows move between the VMs (the page has the keys, not the snapshots)
     signal picked(string name)
     signal newVm()
+    property bool newShown: true         // New machine at the foot: one pane only, else it is the page's (#3977)
     title: "Garage"
+    // The logo as Tasks' and the others' (#3977): 19 px, its top 2 px over the page's line, the rows as there
+    titleSize: 19
+    titleY: c.top - (c.compact ? 0 : 2) - 2
+    FontMetrics { id: name17; font.family: root.c.mono; font.pixelSize: 17; font.weight: Font.Bold }
+    contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
 
     Repeater {
         model: root.ctl.vms
@@ -62,5 +68,5 @@ AppSidebar {
         }
     }
     Item { Layout.fillHeight: true }
-    AppNavRow { c: root.c; glyph: "plus"; label: "New machine"; count: "⌘N"; onClicked: root.newVm() }
+    AppNavRow { visible: root.newShown; c: root.c; glyph: "plus"; label: "New machine"; count: "⌘N"; onClicked: root.newVm() }
 }

@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import QtQuick.Layouts
 
 // The accounts, in a bar of their own at the sidebar's foot under a line (last in AppSidebar, after a filler, with the
@@ -43,7 +44,7 @@ ColumnLayout {
                 anchors.left: parent.left; anchors.leftMargin: 16; anchors.right: count.left; anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideRight
-                text: modelData[root.labelRole]; font.family: root.c.font; font.pixelSize: several ? 12 : 11
+                text: modelData[root.labelRole]; font.family: root.c.font; font.pixelSize: several ? Theme.size.small : Theme.size.caption
                 color: !several ? root.c.faint : index === root.current ? root.c.title : root.c.dim
             }
             Text {
@@ -51,7 +52,7 @@ ColumnLayout {
                 anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
                 visible: several
                 text: root.counts[modelData.id] > 0 ? root.counts[modelData.id] : ""
-                font.family: root.c.font; font.pixelSize: 11; color: root.c.dim
+                font.family: root.c.font; font.pixelSize: Theme.size.caption; color: root.c.dim
             }
         }
     }

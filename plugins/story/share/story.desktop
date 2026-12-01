@@ -1,0 +1,13 @@
+[Desktop Entry]
+# `story install` copies this to ~/.local/share/applications with Exec's full path filled in (the compositor's PATH
+# may not have ~/.local/bin), and the icon to ~/.local/share/icons/hicolor/scalable/apps.
+Type=Application
+Name=Story
+GenericName=Nightdrive Story
+Comment=Write stories with their characters at hand, Claude beside you
+Keywords=story;writing;novel;script;dialogue;markdown;
+Icon=nightdrive-story
+Exec=story
+Terminal=false
+Categories=Office;
+StartupNotify=false

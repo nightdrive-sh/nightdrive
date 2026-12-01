@@ -10,6 +10,8 @@
 #   crash-report ask PID     opens Claude Code about that crash (also: the notification's Ask Claude)
 #   crash-report mute NAME [MINUTES]   no more notifications for NAME (the process name, as in coredumpctl list),
 #                            or none for MINUTES; unmute NAME ends both
+# The notification is app.crashed's default rule (config/signals/system.json, #3778), shown here rather than by the bus
+# (shown_by: its buttons answer this script): `rules mute default:app.crashed`, or a rule that says instead, keeps it away.
 import json
 import os
 import re
@@ -17,6 +19,9 @@ import subprocess
 import sys
 import threading
 import time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals"))
+import rules_shown  # noqa: E402
 
 UNIT = "nightdrive-crash-reports.service"
 COREDUMP_MESSAGE = "fc2e22bc6ee647b6b90729ab34a250b1"   # systemd-coredump's "Process … dumped core"
@@ -43,6 +48,8 @@ QUIET_SECONDS = 60   # one notification per program in this time: a crash loop d
 FIELD_CHARS = 300    # Ask Claude: a journal field longer than this (a long command line) is cut
 HERE = os.path.dirname(os.path.realpath(__file__))
 REPO = os.path.realpath(os.path.join(HERE, "..", "..", ".."))
+sys.path.insert(0, HERE)
+from spawn import spawn  # noqa: E402  reaps the terminal it starts: the watcher runs all session (#3657)
 
 
 def systemctl(*args):
@@ -183,8 +190,8 @@ def ask(pid):
         "program (a known one?), and what I can do. Don't change anything before asking."
     )
     # kitty's own messages (e.g. "[PARSE ERROR] Unknown OSC escape code") would go to the watcher's journal
-    subprocess.Popen([os.path.join(HERE, "terminal-or-claude"), "--name", f"Crash: {name}", "--", prompt], start_new_session=True,
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    spawn([os.path.join(HERE, "terminal-or-claude"), "--name", f"Crash: {name}", "--", prompt], start_new_session=True,
+          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def message(c, where):
@@ -198,7 +205,20 @@ def message(c, where):
     return f"{name} crashed in a container", f"{text}, in {inside}: not the desktop"
 
 
+def shown(c, where):
+    """Whether app.crashed's default rule wants it shown; a broken catalogue or rule file mustn't silence it."""
+    data = {"name": c.get("COREDUMP_COMM", ""), "exe": c.get("COREDUMP_EXE", ""),
+            "signal": c.get("COREDUMP_SIGNAL_NAME", ""), "container": (where or {}).get("name") or ""}
+    try:
+        return rules_shown.shows("app.crashed", data)
+    except Exception as e:  # noqa: BLE001
+        print("crash-report: rules:", e, file=sys.stderr)
+        return True
+
+
 def notify(c, where=None):
+    if not shown(c, where):
+        return
     name = c.get("COREDUMP_COMM", "?")
     pid = c.get("COREDUMP_PID", "")
     title, text = message(c, where)

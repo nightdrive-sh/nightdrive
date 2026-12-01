@@ -28,6 +28,7 @@ Only `plugin.conf` and `README.md` are required. The other files are used only w
 | `<Name>Menu.qml` | The menu a click on the module opens (more `.qml` files beside it if it needs them) | [FerryMenu.qml](ferry/FerryMenu.qml) |
 | `<Name>Levels.qml` | Its pages in the Launcher, and rows of its own at the root, in the root search and above the search field | — (Deck's [MusicLevels.qml](deck/MusicLevels.qml)) |
 | `<Name>Today.qml` | Its part for today under the clock menu's month: a `MenuSection` and rows, `shown: true` when it has something, `close()` to close the menu | — (Calendar's [CalendarToday.qml](calendar/CalendarToday.qml)) |
+| `<Name>Dialog.qml` | A window of its own in the shell (a `PanelWindow` or `FloatingWindow`, hidden until opened), opened by its own `IpcHandler` from a key, a menu or the launcher | — (Tasks' [NewTaskDialog.qml](tasks/NewTaskDialog.qml)) |
 | `bindings.lua` | Keys | — (Deck's [bindings.lua](deck/bindings.lua)) |
 | `SHORTCUTS.md` | Its lines in the key list (⌘⇧K, Launcher › Keybindings) | — (Deck's [SHORTCUTS.md](deck/SHORTCUTS.md)) |
 | `hyprland.lua` | Hyprland settings: window rules, and programs that start with the session | — (Deck's [hyprland.lua](deck/hyprland.lua)) |
@@ -36,6 +37,7 @@ Only `plugin.conf` and `README.md` are required. The other files are used only w
 | `bin/` | Commands, linked to `~/.local/bin` | — (LocalSend's [localsend](localsend/bin/localsend)) |
 | `nautilus-python/` | Files extensions, linked to `~/.local/share/nautilus-python/extensions` | — (LocalSend's [localsend.py](localsend/nautilus-python/localsend.py)) |
 | `mcp.json` | Its tools for Claude (see [below](#tools-for-claude-mcpjson)) | — |
+| `signals.json` | The signals it sends, for the signal bus's catalogue ([docs/signals.md](../docs/signals.md#for-plugins-and-scripts)) | — |
 | anything else | Whatever it needs, used by its own files | [install.sh](ferry/install.sh) (installs the Ferry release pinned in [release.conf](ferry/release.conf), checked by its sha256), [hook](ferry/hook) (Ferry runs it when its box changes) |
 
 `link.sh` links `bin/`, `systemd/` and `nautilus-python/` whether the plugin is installed or not, so its installer can
@@ -86,7 +88,7 @@ author=@jarilehtinen
 | `mcp` | `none`: the plugin gives Claude no tools, on purpose. Without it, a plugin with a command in `bin/` and no [`mcp.json`](#tools-for-claude-mcpjson) gets a warning from `nightdrive plugin check` |
 | `order` | A number, default 50: `install.sh` installs the plugins in this order, and the lists show them in it. Lower goes first; the same order keeps the folders' (alphabetical) order, then `plugins.txt`'s lines. Home Assistant has 90: its installer asks for addresses, so it runs last |
 
-An `app` (Files, Mail, Contacts, Calendar, Notes, Text, Tasks, Deck, Ferry, Recorder, Inbox, Games) is part of Nightdrive, like the apps that come with macOS: every install gets it without asking,
+An `app` (Files, Mail, Contacts, Calendar, Notes, Text, Tasks, Deck, Ferry, Recorder, Disk Usage, Inbox, Games) is part of Nightdrive, like the apps that come with macOS: every install gets it without asking,
 it isn't listed in System › Install while it's installed, and its settings are in Settings › Apps (Nightdrive apps
 turns one off or on). It must be fine installed and never set up: one that needs an account (Mail,
 Contacts, Calendar) stays quiet without it, its timers' units skipped by a `Condition…`/`ExecCondition` rather than
@@ -393,8 +395,9 @@ card, undo, timeouts).
 | `options` | Optional: values an area's own choice in Access allows (Home Assistant's `unlock`): `{"unlock": {"state": ["unlock", "open"]}}` takes them out of the argument's `enum` while the choice is off. The command gets the area's choices too, in `NIGHTDRIVE_MCP_OPTIONS` (`{"unlock": false}`, with `NIGHTDRIVE_MCP=1`), and should refuse what they don't allow: one missing is off. A list choice (What's on screen's apps, Mail's `blocked`) comes as a list (`{"apps": ["kitty"]}`) and takes nothing away from the schema: the command keeps to it. The choices themselves are core's (`config/mcp/areas.py`, their levels in `levels.py`) |
 | `options_from` | Optional: other areas whose choices the command gets too, in `NIGHTDRIVE_MCP_OPTIONS_FROM` (`{"mail": {"blocked": […]}}`), when what it gives could show what they hide: notifications_recent leaves out Mail's notifications of blocked mail. A tool that takes a path names `apps-files` and runs `nightdrive files check` on it, which keeps to the folders Claude can use (Ferry's sends, the wallpaper) |
 | `mask` | Optional, for a tool whose output has text others wrote or secrets may be in (a read, or a draft that quotes a mail): the fields of its JSON output to mask, `["messages.text", "subject"]` (a list on the way is taken item by item). One-time codes, login links, card numbers, IBANs, identity codes, passwords and keys in them are hidden before Claude gets them (`config/mcp/mask.py`), unless the area's choice `secrets` is on; in an object with `"secret": true` the field is hidden whole. Leave out ids that other tools take |
+| `reply` | Optional, for `change`: the fields of its JSON output Claude gets back, `["id", "number", "title", "undo"]`, when the command prints more than Claude needs (tasks_edit prints the whole task, its note too). Undo and `notice` still read the whole output |
 | `image` | Optional: the field of the command's JSON output that holds a picture, `{"mimeType": "image/png", "data": "<base64>"}`. Claude gets it as an image, and the rest of the output as text (`windows_view`) |
-| `area` | The row in Settings › Claude › Access it belongs to: `mail`, `contacts`, `calendar`, `tasks`, `notes`, `deck`, `ferry`, `home-assistant`, `notifications`, `inbox`, `appearance`, `sound-display`, `screen`, `apps-files`, `printing`, `software`, or the plugin's own id. A plugin from outside this repository: its own id only |
+| `area` | The row in Settings › Claude › Access it belongs to: `mail`, `contacts`, `calendar`, `tasks`, `notes`, `deck`, `ferry`, `home-assistant`, `notifications`, `inbox`, `signals`, `appearance`, `sound-display`, `screen`, `apps-files`, `printing`, `software`, or the plugin's own id. A plugin from outside this repository: its own id only |
 | `timeout` | Optional: seconds before it's stopped (30, at most 300) |
 | `stops_on_cancel` | Optional: `true` stops the command when Claude Code cancels the call (Esc): for one that waits before it acts, as the window tools wait for the user to stop typing. Without it a cancelled command runs to its end |
 

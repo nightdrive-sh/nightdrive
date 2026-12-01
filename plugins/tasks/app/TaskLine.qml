@@ -1,0 +1,330 @@
+import QtQuick
+import qs
+import qs.kit
+import "Status.js" as Status
+
+// A task in a list: a thick row with room around it. Its status mark (StatusMark), the title, the number after it
+// (a click copies it), and under them when it's due, then Claude's last line or the note's first (Status.subline); a
+// task with tasks in it says how many are done; a high priority has a flag, a type its chip (KindChip, #3898). A click
+// opens its page. One Claude said is done (ready, #4054) has a Done button at its end: you check it and tick it off;
+// one whose branch waits to land (#4066), Try and Land. In Today and Upcoming (#4120) its count of inner tasks is a chip
+// that opens the view's ones under it, indented (depth), and one whose task isn't in the view says which it is in.
+Item {
+    id: line
+    required property var c
+    required property var task
+    required property var st          // Status.state
+    property var inner: ({ total: 0, done: 0 })
+    property bool selected: false
+    property bool marked: false       // the keys' place while they are in the sidebar (AppRow)
+    property bool checked: false      // marked for Ask, x and d (Marks, #3928): the kit's bar
+    property bool active: false       // the keys are in the list: the picked row has the kit's frame
+    property bool showList: false     // a view that mixes projects names the task's
+    property var look: ({})           // its project's icon and colour (ProjectTag, #3882)
+    property real now: 0              // TaskList's clock: how long a working session has worked (#3899)
+    property var mover: null          // Reorder: in a project or Today, a row is dragged among those due when it is
+    property int row: -1              // its index in the list, for the mover
+    property var dragOut: null        // TaskDrag: out of the window, the task as a line of text
+    property bool strike: true        // a done title is struck through, but not in Done, where every row is done (#3948)
+    property string dueText: task.due_label || ""   // the due as the view shows it (Status.dueText, #3923)
+    signal opened()
+    signal copyNumber()               // its number chip was clicked (NumberChip)
+    signal picked()
+    signal toggleMark()               // Ctrl-click
+    signal markTo(bool add)           // ⇧-click, ⌘⇧-click: the rows from the anchor to it
+    signal markDone()                 // the ready row's Done (#4054)
+    signal tryIt(Item anchor)         // the Try of a row whose branch waits to land (#4066), its menu under anchor
+    signal land()                     // and its Land
+    property bool landing: false      // its Land runs: the button turns
+    property int depth: 0             // under its task in Today and Upcoming (Status.nest, #4120): indented
+    property int nested: 0            // the view's tasks under it: its count is a chip that opens or closes them
+    property bool expanded: false
+    signal toggleInner()
+    readonly property real indent: depth * 34
+    // Its task, where that isn't in the view (Status.nest): "In #4061 Companion …"
+    readonly property string insideText: {
+        const p = task.inside
+        if (!p) return ""
+        const t = p.title.length > 40 ? p.title.slice(0, 39).trim() + "…" : p.title
+        return "In " + (p.number ? "#" + p.number + " " : "") + t
+    }
+
+    // Two lines when there is something to say under the title, else one: a list of bare titles stays light
+    readonly property bool twoLines: Status.subline(task, st) !== "" || st.kind !== "" || showList || inner.total > 0
+                                     || dueText !== "" || insideText !== ""
+    implicitHeight: twoLines ? 80 : 58
+
+    // The kit's row ground (AppRow), as Files and Mail have it: the picked row's colour and, while the keys move, its
+    // frame; the pointer's colour waits after a key. Inset, as the rows have room around them.
+    AppRow {
+        id: ground
+        c: line.c
+        anchors.fill: parent
+        // The sides' room as the top's (Jari, #3881): the ring is 17 px under the top edge (y 16 + 4 in its box, less 3), so
+        // the ground starts 17 px before the ring (x 40) and ends 17 px after the text and flag (40 from the right)
+        anchors.leftMargin: 23 + line.indent; anchors.rightMargin: 23
+        anchors.topMargin: 3; anchors.bottomMargin: 3
+        selected: line.selected
+        marked: line.marked
+        checked: line.checked
+        active: line.active
+        // No fade on its colour, as AppRow has none: the frame came at once and the fill after it (Jari, #3881)
+    }
+
+    StatusMark {
+        id: mark
+        c: line.c
+        x: 36 + line.indent; y: 16               // 2 px over the title's centre: the ring sits with its letters' bodies
+        kind: line.st.kind
+        done: line.task.done
+    }
+
+    Row {
+        id: top
+        anchors.left: mark.right; anchors.leftMargin: 12
+        anchors.right: flag.visible ? flag.left : actions.visible ? actions.left : parent.right
+        anchors.rightMargin: flag.visible || actions.visible ? 16 : 40
+        y: 18
+        spacing: 10
+        // The title first, the number after it: the title is what a row is read by, and it elides before the
+        // number, so the number stays in sight to copy
+        Text {
+            id: title
+            width: Math.min(implicitWidth, top.width - (chip.visible ? chip.width + top.spacing : 0)
+                                                     - (kindChip.visible ? kindChip.width + top.spacing : 0))
+            anchors.verticalCenter: parent.verticalCenter
+            text: line.task.title
+            elide: Text.ElideRight
+            font.family: line.c.font
+            font.pixelSize: Theme.size.lead
+            font.weight: Theme.weight.medium
+            font.strikeout: line.task.done && line.strike
+            color: line.task.done ? line.c.dim : line.c.title
+        }
+        NumberChip {
+            id: chip
+            c: line.c
+            number: line.task.number || 0
+            onCopy: line.copyNumber()
+            anchors.verticalCenter: parent.verticalCenter
+        }
+        KindChip {
+            id: kindChip
+            c: line.c
+            kind: line.task.kind || ""
+            anchors.verticalCenter: parent.verticalCenter
+        }
+    }
+    // A high priority's flag at the row's end (DuePanel, !)
+    Text {
+        id: flag
+        visible: line.task.priority === "high" && !line.task.done
+        anchors.right: actions.visible ? actions.left : parent.right
+        anchors.rightMargin: actions.visible ? 16 : 40
+        anchors.verticalCenter: top.verticalCenter
+        text: Icons.g("flag")
+        font.family: Icons.familyLight; font.pixelSize: 14
+        color: line.c.accent
+    }
+
+    // The row's buttons at its end. Done for a task Claude said is done (#4054): one press, as x and the page's Done. A
+    // soft ground of the theme colour, as the row's chips and its Ready: the plain pill's grey ground and edge looked
+    // foreign in the row (#4064). Try and Land for one whose branch waits to land (#4066): the run ended without asking,
+    // and these wait here for as long as it takes; Land (its word, "Vie deviin") lands it and leaves it Ready. A plan
+    // ready (#4121) has Accept plan in Done's place: the task stays open as an effort, out of Needs you
+    Row {
+        id: actions
+        visible: !line.task.done && (line.st.kind === "ready" || line.st.kind === "land" || line.st.kind === "plan")
+        anchors.right: parent.right; anchors.rightMargin: 40
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 8
+        AppButton {
+            id: tryButton
+            visible: line.st.kind === "land"
+            c: line.c
+            quiet: true
+            glyph: "flask-conical"
+            label: "Try"
+            tip: "Try the change beside the live one"
+            onClicked: line.tryIt(tryButton)
+        }
+        AppButton {
+            visible: line.st.kind === "land"
+            c: line.c
+            tinted: true
+            busy: line.landing
+            glyph: line.landing ? "loader-circle" : "git-merge"
+            label: line.st.landWord || "Land"
+            tip: "Land its branch: the task is Ready then"
+            onClicked: line.land()
+        }
+        AppButton {
+            visible: line.st.kind === "ready"
+            c: line.c
+            tinted: true
+            glyph: "check"
+            label: "Done"
+            tip: "Mark it done"
+            keys: "Ctrl D"
+            onClicked: line.markDone()
+        }
+        AppButton {
+            visible: line.st.kind === "plan"
+            c: line.c
+            tinted: true
+            glyph: "list-checks"
+            label: "Accept plan"
+            tip: "Keep it open until its tasks inside are done"
+            keys: "Ctrl D"
+            onClicked: line.markDone()
+        }
+    }
+
+    // The note's preview ends by the title's end or about 75 letters, whichever is further (Jari, #3923): on a wide
+    // screen a line across the whole row is hard to read. A narrow one has less room than that and is as it was
+    FontMetrics { id: small; font.family: line.c.font; font.pixelSize: Theme.size.body }
+    readonly property real sublineEnd: Math.max(title.width + chip.width + top.spacing, 75 * small.averageCharacterWidth)
+
+    Row {
+        anchors.left: top.left
+        anchors.right: actions.visible ? actions.left : parent.right
+        anchors.rightMargin: actions.visible ? 16 : 40
+        anchors.top: top.bottom; anchors.topMargin: 9
+        spacing: 10
+        // When it's due first, under the title (Jari, #3875): read with the title, not at the far end of a wide row
+        Text {
+            id: due
+            visible: text !== ""
+            text: line.dueText
+            font.family: line.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
+            color: line.task.overdue ? line.c.danger : /^Today/.test(line.task.due_label || "") ? line.c.primary : line.c.dim   // today in the theme's colour (#3885)
+        }
+        Text {
+            visible: due.visible && (project.visible || line.afterTag)
+            text: "·"
+            font.family: line.c.font; font.pixelSize: Theme.size.body
+            color: line.c.faint
+        }
+        ProjectTag {
+            id: project
+            c: line.c
+            visible: line.showList && name !== ""
+            name: line.task.list || ""
+            look: line.look
+        }
+        Text {
+            visible: project.visible && (inside.visible || line.afterTag)
+            text: "·"
+            font.family: line.c.font; font.pixelSize: Theme.size.body
+            color: line.c.faint
+        }
+        Text {
+            id: inside
+            visible: text !== ""
+            text: line.insideText
+            font.family: line.c.font; font.pixelSize: Theme.size.body
+            color: line.c.dim
+        }
+        Text {
+            visible: inside.visible && line.afterTag
+            text: "·"
+            font.family: line.c.font; font.pixelSize: Theme.size.body
+            color: line.c.faint
+        }
+        Text {
+            id: what
+            visible: text !== ""
+            // An effort's state is its count (#4121): the count's chip, where it shows, says it already
+            text: [line.st.kind === "effort" && innerChip.visible ? "" : Status.kindLabel(line.task, line.st),
+                   line.st.kind === "working" ? Status.duration(line.st.since, line.now) : "",
+                   line.inner.total && !innerChip.visible && !Status.saysCount(line.st) ? line.inner.done + "/" + line.inner.total : ""].filter(x => x).join("  ·  ")
+            font.family: line.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
+            color: line.st.kind === "asking" ? line.c.danger : line.st.kind === "permission" ? line.c.warning
+                 : line.st.kind !== "effort" && Status.kindLabel(line.task, line.st) ? line.c.primary : line.c.dim   // an effort waits for nobody (#4121)
+        }
+        InnerChip {
+            id: innerChip
+            c: line.c
+            y: Math.round((rest.height - height) / 2)     // level with the line's words, as the Row puts them at its top
+            visible: line.nested > 0 && line.inner.total > 0
+            done: line.inner.done; total: line.inner.total
+            open: line.expanded
+            onToggled: line.toggleInner()
+        }
+        Text {
+            id: rest
+            width: Math.max(0, Math.min(line.sublineEnd - x, parent.width - (what.visible ? what.width + parent.spacing : 0)
+                                            - (innerChip.visible ? innerChip.width + parent.spacing : 0)
+                                            - (inside.visible ? inside.width + 2 * parent.spacing + 6 : 0)
+                                            - (project.visible ? project.width + 2 * parent.spacing + 6 : 0)
+                                            - (due.visible ? due.width + 2 * parent.spacing + 6 : 0)))
+            text: Status.subline(line.task, line.st)
+            elide: Text.ElideRight
+            maximumLineCount: 1
+            font.family: line.c.font; font.pixelSize: Theme.size.body
+            color: line.c.dim
+        }
+    }
+
+    readonly property bool afterTag: what.visible || innerChip.visible || rest.text !== ""
+
+    // A tap on the row's buttons is theirs alone (#4065): their TapHandler only watches the press, as the row's does,
+    // so the row saw the same click and opened the task's page over the list Done had just changed
+    function onDone(point) {
+        if (!actions.visible) return false
+        const p = actions.mapFromItem(line, point.position)
+        return actions.contains(p)
+    }
+    TapHandler { acceptedModifiers: Qt.NoModifier; onTapped: if (!line.onDone(point)) line.opened() }
+    // Ctrl-click marks or lets go of it, ⇧-click marks the rows from the anchor to it, ⌘⇧-click beside the marks
+    // (Marks, #3928), as in Files (FileRow.qml): not ⌘-click, which is Hyprland's window drag, so Ctrl is the physical
+    // key. One handler for every modifier, as acceptedModifiers wants them exact and ⌘⇧ comes as Meta.
+    TapHandler {
+        acceptedModifiers: Qt.KeyboardModifierMask
+        onTapped: {
+            if (line.onDone(point)) return
+            const m = point.modifiers
+            if (m & Qt.ShiftModifier) line.markTo((m & (Qt.ControlModifier | Qt.MetaModifier)) !== 0)
+            else if (m & Qt.ControlModifier) line.toggleMark()
+        }
+    }
+    // With the mouse or touchpad: a touch screen's drag scrolls the list. In a project or Today a row moves up or down
+    // among those due when it is (Reorder); out of the window any row goes on as the desktop's drag, a line of text
+    // for Claude in a terminal (TaskDrag.qml, #3881), and a move begun is dropped. The list mustn't take the drag over
+    // once it has started
+    DragHandler {
+        id: drag
+        target: null
+        enabled: line.dragOut !== null
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        grabPermissions: PointerHandler.TakeOverForbidden
+        cursorShape: Qt.ClosedHandCursor
+        property bool moving: false
+        onActiveChanged: {
+            if (active) {
+                line.dragOut.prepare(line.task)
+                moving = line.mover !== null && line.mover.movable(line.row)
+                if (moving) line.mover.start(line.row)
+            } else {
+                // Dropped on a project in the sidebar it goes there, and the reorder begun is dropped
+                if (line.dragOut.drop(line.task)) { if (moving) line.mover.cancel() }
+                else if (moving) line.mover.end()
+                moving = false
+                line.dragOut.release(line)
+            }
+            line.opacity = active && moving ? 0.45 : 1
+        }
+        onCentroidChanged: {
+            if (!active) return
+            const p = centroid.scenePosition, w = line.Window.window
+            if (w && (p.x < 0 || p.y < 0 || p.x >= w.width || p.y >= w.height)) {
+                if (moving) { line.mover.cancel(); moving = false; line.opacity = 1 }
+                line.dragOut.leave()
+                line.dragOut.start(line, line.task)
+            } else {
+                line.dragOut.over(p, line.task)
+                if (moving) line.mover.over(p)
+            }
+        }
+    }
+}

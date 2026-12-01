@@ -25,7 +25,7 @@ Item {
         anchors { left: barIcon.right; leftMargin: 10; verticalCenter: parent.verticalCenter }
         text: "Sessions bar"
         color: Theme.text
-        font { family: Theme.font; pixelSize: 13 }
+        font { family: Theme.font; pixelSize: Theme.size.body }
     }
     Toggle {
         anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }

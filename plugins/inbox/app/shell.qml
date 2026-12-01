@@ -6,9 +6,9 @@ import qs
 import qs.kit
 
 // Inbox, Nightdrive's window for the messages Claude's sessions and apps leave to look at later (#3132; kept and acted
-// on by the core's `nightdrive inbox`, config/inbox): Inbox, Archive and who they are from (NavSidebar), the messages
+// on by the core's `nightdrive inbox`, config/inbox): Inbox, Unread and Archive (NavSidebar), the messages
 // newest first (MessageList), and the open one with its text, buttons and pictures (MessageView). A run button asks
-// first (RunPanel), a picture opens over the window (ImageViewer). This file holds the window together: the narrow
+// first (RunPanel), a land one too (TaskButtons), a picture opens over the window (ImageViewer). This file holds the window together: the narrow
 // window's turns, the IPC, the keys (their sheet: KeyHelp.qml) and what the bar's and the message's buttons do.
 ShellRoot {
     FloatingWindow {
@@ -19,7 +19,8 @@ ShellRoot {
         color: c.bg
         onClosed: Qt.quit()
 
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
+        AppOption { id: option }
         Store { id: store }
         Actions { id: actions; command: store.command }
         KeyHelp { id: keyHelp }
@@ -35,6 +36,11 @@ ShellRoot {
         readonly property int headerHeight: 22
         readonly property int headerGap: 30
         readonly property int barHeight: 54
+        // Mail's lines (#3977): the logo's top (Tasks' place), the search's and the bar's top level with it, the first rows' top
+        FontMetrics { id: name17; font.family: c.mono; font.pixelSize: 17; font.weight: Font.Bold }
+        readonly property int logoTop: c.top - (c.compact ? 0 : 2) - 2
+        readonly property int barTop: c.top - (c.compact ? 0 : 2) - 7
+        readonly property real rowsTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
         readonly property bool onePane: width < onePaneMax
         property var sidebarChoice: null
         property var navChoice: null
@@ -74,7 +80,6 @@ ShellRoot {
             const i = views.indexOf(store.view) + d
             if (i >= 0 && i < views.length) store.pickView(views[i])
         }
-        function fromPicked(key, label) { if (key) { store.pickFrom(key, label); if (onePane) listOpen = true } }
 
         function failed(text) { toast.show(text, { danger: true }) }
         // Archive, read and delete, on the open message or every selected one (MessageOps.qml)
@@ -91,13 +96,15 @@ ShellRoot {
             const m = store.message
             if (!m) return
             actions.press(m.id, which, !!yes, r => toast.show(
-                r.copied ? "Copied " + r.copied + ": no task address set (docs/inbox.md)"
+                r.kind === "make" ? "New task in Tasks: pick its project"
+                : r.copied ? "Copied " + r.copied + ": no task address set (docs/inbox.md)"
                 : r.ran ? "Started " + r.label : r.session ? "Going to the session" : "Opened " + r.label), failed)
         }
         function ask(i) {
             const m = store.message
             const a = m && m.actions ? m.actions[i] : null
             if (!a) return
+            if (a.kind === "try" || a.kind === "land") return taskButtons.press(i)
             if (a.kind !== "run") return press(String(i))
             runPanel.index = i
             runPanel.ask(a, m.sender.label, m.sender.kind === "other")
@@ -113,12 +120,13 @@ ShellRoot {
             // `inbox show ID`: picked, from the inbox or the archive it is in
             function pick(id: string): void { store.follow(id, false); win.listOpen = false }
             function pickArchived(id: string): void { store.follow(id, true); win.listOpen = false }
-            // `inbox from KEY`: one sender's messages
-            function from(key: string, label: string): void { store.view = "inbox"; store.search = ""; store.pickFrom(key, label) }
+            // `press N`: the open message's button N (0 the first), as a click: a run or land one asks on its card first
+            function press(n: int): void { win.ask(n) }
         }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.toggleSidebar() }
         Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
-        Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: !runPanel.visible && !confirm.visible; onActivated: win.find() }
+        Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: !runPanel.visible && !confirm.visible && !taskButtons.asking
+                   onActivated: win.find() }
         Shortcut { sequences: ["Ctrl+Z", "Meta+Z"]; enabled: !list.field.activeFocus; onActivated: toast.act() }
 
         RowLayout {
@@ -136,7 +144,9 @@ ShellRoot {
                 c: win.look
                 store: store
                 headerHeight: 2 * 18 + win.headerHeight
-                contentTop: 18 + win.headerHeight + win.headerGap
+                titleSize: 19                       // the logo as Tasks' and Mail's (#3977)
+                titleY: win.logoTop
+                contentTop: win.rowsTop
                 active: activeFocus
                 onDone: win.fromFolders()
                 onChosen: if (win.onePane) win.navOpen = false
@@ -148,8 +158,9 @@ ShellRoot {
                 onShowNav: win.toFolders()
                 Layout.preferredWidth: win.onePane ? -1 : Math.max(250, Math.min(370, win.width * 0.3 - 30))
                 barHeight: win.barHeight
-                searchHeight: win.headerHeight
-                firstRow: 18 + win.headerHeight + win.headerGap
+                searchHeight: 36
+                searchTop: win.barTop
+                firstRow: win.rowsTop
                 Layout.fillWidth: win.onePane
                 c: win.look
                 store: store
@@ -171,6 +182,8 @@ ShellRoot {
                 store: store
                 onePane: win.onePane
                 barHeight: win.barHeight
+                barTop: win.barTop
+                firstRow: win.rowsTop
                 focus: true
                 onBack: win.listOpen = true
                 onArchive: win.archive()
@@ -179,20 +192,21 @@ ShellRoot {
                 onPress: which => win.press(which)
                 onAsk: i => win.ask(i)
                 onViewImage: (images, i) => viewer.show(images, i)
-                onFromPicked: (key, label) => win.fromPicked(key, label)
                 onNotice: (text, danger) => toast.show(text, { danger: danger })
                 Keys.onPressed: e => win.key(e)
+                Keys.onReleased: e => option.released(e)
             }
         }
 
         function key(e) {
             const k = e.key, shift = e.modifiers & Qt.ShiftModifier
             const enter = k === Qt.Key_Return || k === Qt.Key_Enter
+            option.pressed(e)                  // a Mac layout's ⌥ (AppOption): ⌥1 … ⌥8 below
             win.look.moved(e)                  // Tab and the arrows show the keys' frame (AppPointer)
             sheet.pressed(e)
             if (e.accepted) return
             const cmd = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
-            const alt = e.modifiers & Qt.AltModifier
+            const alt = option.alt(e), digit = option.key(e)
             // Mail's keys where they mean the same (#3672): 1–3 the views as Mail's 1–6 its folders, Tab the sidebar,
             // v selects and goes on, o l open; the message's buttons moved to ⌥1 … ⌥8 for them
             const narrowList = win.onePane && win.listOpen && !win.navOpen
@@ -204,7 +218,7 @@ ShellRoot {
             else if (k === Qt.Key_Escape && sel.any) sel.clear()
             else if (cmd && (k === Qt.Key_Up || k === Qt.Key_Down)) win.stepView(k === Qt.Key_Down ? 1 : -1)
             else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) win.toFolders()
-            else if (alt && k >= Qt.Key_1 && k <= Qt.Key_8) win.ask(k - Qt.Key_1)
+            else if (alt && digit >= Qt.Key_1 && digit <= Qt.Key_8) win.ask(digit - Qt.Key_1)
             else if (!cmd && !alt && k >= Qt.Key_1 && k <= Qt.Key_3) store.pickView(win.views[k - Qt.Key_1])
             // Files' v: select and go on; j k then keep what is selected. Moving on otherwise leaves it, as Mail's arrows do
             else if (e.text === "v" && !narrowMessage) sel.markNext()
@@ -225,6 +239,8 @@ ShellRoot {
             else if (e.text === "d" || k === Qt.Key_Delete || k === Qt.Key_Backspace) win.askDelete()
             else if (e.text === "s" && store.message && store.message.from.kind === "claude") win.press("session")
             else if (e.text === "t" && store.message && store.message.task) win.press("task")
+            // ⇧T: Make a task from it (#3955), or once made, open that task
+            else if ((e.text === "T" || shift && k === Qt.Key_T) && store.message) win.press(store.message.made ? "made" : "make")
             else if (e.text === "i") win.firstImage()
             // The message's sounds: p plays or pauses, ← → the one before or after (to compare a few quickly)
             else if (e.text === "p" && view.sounds.any) view.sounds.toggle()
@@ -235,7 +251,6 @@ ShellRoot {
             else if (k === Qt.Key_PageUp) view.scroll(-(view.height - 120))
             else if (narrowMessage && k === Qt.Key_Escape) win.listOpen = true
             else if (k === Qt.Key_Escape && store.search) win.searchDone(true)
-            else if (k === Qt.Key_Escape && store.from) store.pickView(store.view)
             else return
             e.accepted = true
         }
@@ -260,6 +275,14 @@ ShellRoot {
             c: win.look
             cardWidth: Math.min(560, win.width - 32)
             onAnswered: ok => { visible = false; if (ok) win.press(String(index), true); view.forceActiveFocus() }
+        }
+        // A run's Try and Land (#3971): Land's card, Try's menu of several
+        TaskButtons {
+            id: taskButtons
+            c: win.look; store: store; actions: actions; toast: toast
+            behind: content
+            anchor: view.buttons
+            onDone: view.forceActiveFocus()
         }
         ImageViewer { id: viewer; c: win.look; behind: content; onClosed: view.forceActiveFocus() }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }

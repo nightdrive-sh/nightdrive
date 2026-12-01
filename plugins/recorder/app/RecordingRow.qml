@@ -17,7 +17,7 @@ AppRow {
         : job.state === "failed" ? "Text failed" : job.state === "queued" ? "Text waits"
         : "Text " + job.done + "/" + (job.total || "…")
 
-    implicitHeight: 52
+    implicitHeight: 56
     selected: rec.name === store.picked
     active: app.listFocused
     TapHandler {
@@ -26,7 +26,7 @@ AppRow {
 
     Text {
         id: mark
-        anchors.left: parent.left; anchors.leftMargin: 14
+        anchors.left: parent.left; anchors.leftMargin: 16      // with the list's c.pad: Tasks' indent (#3977)
         anchors.verticalCenter: parent.verticalCenter
         text: Icons.g("audio-lines")
         font.family: Icons.family; font.pixelSize: 16
@@ -34,14 +34,14 @@ AppRow {
     }
     Column {
         anchors.left: mark.right; anchors.leftMargin: 12
-        anchors.right: parent.right; anchors.rightMargin: 14
+        anchors.right: parent.right; anchors.rightMargin: 16
         anchors.verticalCenter: parent.verticalCenter
         spacing: 3
         Text {
             width: parent.width
             elide: Text.ElideRight; textFormat: Text.PlainText
             text: row.rec.name
-            font.family: row.c.font; font.pixelSize: 13
+            font.family: row.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium
             color: row.c.title
         }
         Text {
@@ -49,7 +49,7 @@ AppRow {
             elide: Text.ElideRight; textFormat: Text.PlainText
             text: [Regional.relative(row.rec.modified), row.store.clock(row.rec.duration),
                    row.textState].filter(s => s).join("  ·  ")
-            font.family: row.c.font; font.pixelSize: 11
+            font.family: row.c.font; font.pixelSize: Theme.size.body
             color: row.c.dim
         }
     }

@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import QtQuick.Layouts
 import qs.kit
 
@@ -98,11 +99,12 @@ ColumnLayout {
         z: take.hovered ? 3 : 0
         Text {
             text: "Snapshots"
-            color: root.c.title; font.family: root.c.font; font.pixelSize: 13; font.weight: Font.Medium
+            color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold
         }
         Item { Layout.fillWidth: true; Layout.preferredHeight: 28 }
         AppButton {
             id: take
+            large: true
             c: root.c; glyph: "camera"; label: "Take snapshot"; keys: "t"; tip: "Save the disk's current state"
             onClicked: root.take()
         }
@@ -120,12 +122,12 @@ ColumnLayout {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.saving ? root.saving.name : ""
-                color: root.c.text; font.family: root.c.font; font.pixelSize: 12
+                color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Saving snapshot…"
-                color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+                color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
             }
         }
     }
@@ -148,9 +150,9 @@ ColumnLayout {
             if (k === Qt.Key_Down || k === Qt.Key_J) root.current = Math.min(n - 1, root.current + 1)
             else if (k === Qt.Key_Up || k === Qt.Key_K) root.current = Math.max(0, root.current - 1)
             else if (k === Qt.Key_Return || k === Qt.Key_Enter) root.restore(root.current)
-            else if (k === Qt.Key_E || k === Qt.Key_F2) root.rename(root.current)
-            else if (k === Qt.Key_C) root.duplicate(root.current)
-            else if (k === Qt.Key_Delete) root.remove(root.current)
+            else if (e.text === "r" || k === Qt.Key_F2) root.rename(root.current)
+            else if (e.text === "c") root.duplicate(root.current)
+            else if (e.text === "d" || k === Qt.Key_Delete) root.remove(root.current)
             else if (k === Qt.Key_Escape || k === Qt.Key_Tab || k === Qt.Key_Backtab) root.leave()
             else return
             e.accepted = true
@@ -181,13 +183,13 @@ ColumnLayout {
                     width: Math.min(implicitWidth, tools.x - 40 - about.implicitWidth)
                     elide: Text.ElideRight
                     text: row.modelData.name
-                    color: row.selected ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: 12
+                    color: row.selected ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
                 }
                 Text {
                     id: about
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.when(row.modelData.date) + (row.modelData.size != null ? "  ·  " + root.bytes(row.modelData.size) : "")
-                    color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+                    color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
                 }
             }
             // Under the pointer or picked; kept in place while hidden
@@ -201,7 +203,7 @@ ColumnLayout {
                     onClicked: root.restore(row.index)
                 }
                 AppIconButton {
-                    c: root.c; glyph: "pencil"; glyphSize: 12; tip: "Rename"; keys: "e"; tipSide: row.tipSide; tipAlign: "right"
+                    c: root.c; glyph: "pencil"; glyphSize: 12; tip: "Rename"; keys: "r"; tipSide: row.tipSide; tipAlign: "right"
                     enabled: parent.opacity > 0
                     onClicked: root.rename(row.index)
                 }
@@ -211,7 +213,7 @@ ColumnLayout {
                     onClicked: root.duplicate(row.index)
                 }
                 AppIconButton {
-                    c: root.c; glyph: "trash-2"; glyphSize: 12; tip: "Delete"; keys: "Del"; tipSide: row.tipSide; tipAlign: "right"
+                    c: root.c; glyph: "trash-2"; glyphSize: 12; tip: "Delete"; keys: "d"; tipSide: row.tipSide; tipAlign: "right"
                     enabled: parent.opacity > 0
                     onClicked: root.remove(row.index)
                 }
@@ -222,12 +224,12 @@ ColumnLayout {
     Text {
         visible: root.snaps.length === 0 && !root.savingHere
         text: "None yet: t saves the disk's current state."
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
 
     Text {
         visible: !!root.copying
         text: "Duplicating " + root.copying + "…"
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
     }
 }

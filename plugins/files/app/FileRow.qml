@@ -82,7 +82,7 @@ AppRow {
         width: row.hasFolder ? Math.min(implicitWidth, Math.max(row.room * 0.66, row.room - folderText.implicitWidth - 12)) : row.room
         elide: Text.ElideMiddle
         text: row.file.name
-        font.family: row.c.font; font.pixelSize: 13
+        font.family: row.c.font; font.pixelSize: Theme.size.text
         color: row.isMarked ? row.c.accent : row.selected ? row.c.title : row.c.text
     }
     Text {
@@ -94,7 +94,7 @@ AppRow {
         anchors.verticalCenter: parent.verticalCenter
         elide: Text.ElideLeft          // the nearest folders matter most
         text: row.hasFolder ? row.file.folder : ""
-        font.family: row.c.font; font.pixelSize: 12; color: row.quiet
+        font.family: row.c.font; font.pixelSize: Theme.size.small; color: row.quiet
     }
     // Size, or in the trash where it came from
     Text {
@@ -107,7 +107,7 @@ AppRow {
         horizontalAlignment: row.app.trashShown ? Text.AlignLeft : Text.AlignRight
         elide: Text.ElideMiddle
         text: row.app.trashShown ? row.app.tilde(Format.parent(row.file.origin)) : row.file.dir ? "" : Format.size(row.file.size)
-        font.family: row.c.font; font.pixelSize: 12; color: row.quiet
+        font.family: row.c.font; font.pixelSize: Theme.size.small; color: row.quiet
     }
     Text {
         id: third
@@ -117,6 +117,6 @@ AppRow {
         visible: width > 0
         horizontalAlignment: Text.AlignRight
         text: Regional.relative(row.file.modified)
-        font.family: row.c.font; font.pixelSize: 12; color: row.quiet
+        font.family: row.c.font; font.pixelSize: Theme.size.small; color: row.quiet
     }
 }

@@ -158,6 +158,10 @@ update() {
 
   echo "==> System update"
   as_root "System update" sudo dnf upgrade --refresh -y
+  # reboot.required on the signal bus (#3774), and a word here when a core package (the kernel, glibc…) came
+  if [[ $("$repo/config/hypr/scripts/reboot-required" --emit 2>/dev/null) == on ]]; then
+    echo "    restart the computer to use the new kernel and system libraries"
+  fi
 
   echo "==> Flatpak apps"
   flatpaks=$(grep -vE '^\s*(#|$)' "$repo/flatpaks.txt" 2>/dev/null)   # the core ones; optional apps are plugins
@@ -219,6 +223,12 @@ update() {
   if ! git -C "$repo" diff --quiet "$was" HEAD -- CHANGELOG.md 2>/dev/null; then
     # A picture in the notes (![…](docs/releases/…)) is for the website and GitHub: not shown in a terminal
     echo; echo "==> What's new"; whats_new "$was" | sed -E '/^!\[[^]]*\]\([^)]*\)$/d' | cat -s | sed 's/^/    /'
+  fi
+  # On the signal bus when changes came in (system.json): `complete` is false when steps were skipped or failed
+  if [[ $(git -C "$repo" rev-parse HEAD) != "$was" ]]; then
+    local ver; ver=$(git -C "$repo" describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null)
+    bus_signal update.installed update "commits:=$(git -C "$repo" rev-list --count "$was..HEAD" 2>/dev/null || echo 0)" \
+      "version=${ver#v}" "channel=$(channel_name)" "complete:=$( (( ${#missed[@]} )) && echo false || echo true)"
   fi
   echo
   if (( ${#missed[@]} )); then

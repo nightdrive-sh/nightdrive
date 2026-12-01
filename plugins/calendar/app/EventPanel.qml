@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 import "Dates.js" as Dates
 import "Form.js" as Form
@@ -6,7 +7,7 @@ import "Repeat.js" as Repeat
 import "links.js" as Links
 
 // An event, opened from a view: its title, when, where, its calendar and notes, with Edit (e), which opens it in the
-// editor, and Delete (Del, ⌫), which asks first (EventDelete). A recurring one (#2009) says its repeat, and which of
+// editor, and Delete (d, Del, ⌫), which asks first (EventDelete). A recurring one (#2009) says its repeat, and which of
 // its times Edit and Delete are for: this one or every one, two chips (← →); one in a read-only calendar says why
 // there are no buttons instead. Esc, Enter or a click outside close it. The place and notes show their web links
 // clickable and short (links.js, #3444): a click opens one in the browser. An event with a meeting link (Teams, Meet,
@@ -47,7 +48,7 @@ AppPanel {
         if (e.key === Qt.Key_Escape || e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) close()
         else if (e.key === Qt.Key_E) edit()
         else if (e.key === Qt.Key_J) join()
-        else if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) remove()
+        else if (e.key === Qt.Key_D || e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) remove()
         else if (asks && (e.key === Qt.Key_Left || e.key === Qt.Key_H)) which.picked = "this"
         else if (asks && (e.key === Qt.Key_Right || e.key === Qt.Key_L)) which.picked = "all"
         e.accepted = true
@@ -58,13 +59,13 @@ AppPanel {
         textFormat: Text.PlainText
         width: parent.width; wrapMode: Text.Wrap
         text: root.event ? root.event.title : ""
-        color: c.title; font.family: c.font; font.pixelSize: 16; font.weight: Font.Medium
+        color: c.title; font.family: c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
     }
     Text {
         textFormat: Text.PlainText
         width: parent.width; wrapMode: Text.Wrap
         text: root.event ? Dates.span(root.event, Regional) : ""
-        color: c.text; font.family: c.font; font.pixelSize: 12
+        color: c.text; font.family: c.font; font.pixelSize: Theme.size.body
     }
     // Its repeat (#2009): "Every week, until 1.6.2027"
     Text {
@@ -72,7 +73,7 @@ AppPanel {
         visible: !!(root.event && root.event.recurring)
         width: parent.width; wrapMode: Text.Wrap
         text: root.event ? Repeat.text(root.event.repeat, Regional) : ""
-        color: c.text; font.family: c.font; font.pixelSize: 12
+        color: c.text; font.family: c.font; font.pixelSize: Theme.size.body
     }
     // Its reminder (#2006), when it has one: what the notification will say, and when
     Text {
@@ -81,7 +82,7 @@ AppPanel {
         visible: said !== ""
         width: parent.width; wrapMode: Text.Wrap
         text: "Reminder " + said
-        color: c.dim; font.family: c.font; font.pixelSize: 12
+        color: c.dim; font.family: c.font; font.pixelSize: Theme.size.body
     }
     // The place and the notes: RichText (StyledText ignores the links' colour) of escaped text and links.js's <a> only,
     // so nothing the sender wrote is markup
@@ -91,7 +92,7 @@ AppPanel {
         visible: !!(root.event && root.event.location)
         width: parent.width; wrapMode: Text.Wrap
         text: root.event ? Links.rich(root.event.location, c.accent, c.faint) : ""
-        color: c.dim; font.family: c.font; font.pixelSize: 12
+        color: c.dim; font.family: c.font; font.pixelSize: Theme.size.body
         onLinkActivated: link => root.openLink(link)
         HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
     }
@@ -105,7 +106,7 @@ AppPanel {
         Text {
             textFormat: Text.PlainText
             text: root.event ? root.event.calendar_name : ""
-            color: c.dim; font.family: c.font; font.pixelSize: 12
+            color: c.dim; font.family: c.font; font.pixelSize: Theme.size.body
         }
     }
     // An invitation's notes run to 20 lines and more (Teams'): the card scrolls, so they show whole
@@ -115,7 +116,7 @@ AppPanel {
         visible: !!(root.event && root.event.notes)
         width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2
         text: root.event ? Links.rich(root.event.notes, c.accent, c.faint) : ""
-        color: c.body; font.family: c.font; font.pixelSize: 12
+        color: c.body; font.family: c.font; font.pixelSize: Theme.size.body
         onLinkActivated: link => root.openLink(link)
         HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
     }
@@ -125,7 +126,7 @@ AppPanel {
         visible: root.readOnly
         width: parent.width; wrapMode: Text.Wrap
         text: "Its calendar is read only here."
-        color: c.dim; font.family: c.font; font.pixelSize: 12; font.italic: true
+        color: c.dim; font.family: c.font; font.pixelSize: Theme.size.body; font.italic: true
     }
     // Which times Edit and Delete are for. Picked with the pointer it doesn't keep the keys: the panel's own take
     // them, e and Del among them

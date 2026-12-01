@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 import "twins.js" as Twins
 
@@ -24,7 +25,7 @@ Column {
         textFormat: Text.PlainText
         text: bar.warning
         color: bar.c.danger
-        font.family: bar.c.font; font.pixelSize: 12
+        font.family: bar.c.font; font.pixelSize: Theme.size.small
     }
     Row {
         spacing: 8
@@ -51,7 +52,7 @@ Column {
             anchors.centerIn: parent
             spacing: 8
             KeyCap { visible: button.keys !== ""; anchors.verticalCenter: parent.verticalCenter; c: button.c; keys: button.keys }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: button.label; color: button.c.accent; font.family: button.c.font; font.pixelSize: 12 }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: button.label; color: button.c.accent; font.family: button.c.font; font.pixelSize: Theme.size.small }
         }
     }
 }

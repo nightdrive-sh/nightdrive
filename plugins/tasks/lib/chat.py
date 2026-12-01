@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""Another app's own Claude conversation (#4117): Story's, one per story, beside its text. It runs as a task's and a
+project manager's do (runs.py: turn by turn, without a terminal, Allow and Deny in the app's pane), so the app gets
+that machinery and the kit's ClaudeThread shows it, but it belongs to no task or project: the app names it by a KEY
+of its own ("story:<the story's id>") and says where it works and what it is told.
+
+- **Its session** is this computer's, as a project manager's: ~/.config/nightdrive/tasks/chats.json, {KEY: {session,
+  earlier: [{session, ended}]}}. A conversation lives in one computer's Claude Code.
+- **Its folder** (--dir) and **name** (--name) are given with each line written; the folder it began in is kept
+  (runs.remember), as Claude Code finds a conversation only from there. Its folder's CLAUDE.md is read as in any
+  session: the app puts what the session should know there (Story: the overview and the characters).
+- **Its rules** (--system) are added to the system prompt on every turn, so the conversation begins with what the user
+  wrote and the app can change them later.
+- **Its account** is the one it began on (account.of_session), else the caller's.
+- Not in the sessions bar (runs_bar lists a task's and a PM's runs): its app's window shows it.
+
+    cli.py chat [--json] show KEY            its session, state and conversation ({session: ""} before one)
+    cli.py chat [--json] --dir DIR --name NAME [--system TEXT] [--address A] [--replace OLD] say KEY TEXT
+                                             the user's line: kept while a turn runs, else a turn (a new session the
+                                             first time)
+    cli.py chat [--json] stop KEY            cli.py chat [--json] [--answer T]... [--say T] permit KEY allow|deny
+    cli.py chat [--json] new KEY             ends its session (kept among its earlier ones): the next line starts one
+"""
+
+import json
+import os
+import uuid
+from datetime import datetime
+from pathlib import Path
+
+import account
+import pending
+import pm
+import runs
+import store
+import work
+
+CHATS = work.CONFIG / "chats.json"
+EARLIER_MAX = 10
+
+
+def every():
+    try:
+        kept = json.loads(CHATS.read_text(encoding="utf-8"))
+        return kept if isinstance(kept, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def entry(key):
+    if not key or not key.strip():
+        raise ValueError("A conversation needs its key.")
+    return every().get(key) or {}
+
+
+def put(key, row):
+    kept = every()
+    if row.get("session") or row.get("earlier"):
+        kept[key] = row
+    else:
+        kept.pop(key, None)
+    store.write(CHATS, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+
+
+def session(key):
+    return entry(key).get("session", "")
+
+
+def show(key):
+    """running, ask (what the turn waits to be allowed, runs.asking), background (what it runs between turns),
+    queued, status and message (the last turn's end), last (Claude's last line) and the thread"""
+    sid = session(key)
+    out = {"key": key, "session": sid, "earlier": len(entry(key).get("earlier", []))}
+    if not sid:
+        return dict(out, name="", last="", running=False, ask=None, background=[], queued=0, status="", message="",
+                    thread=[])
+    path = work.transcript(sid)
+    said = pm.lines(sid) if path else []
+    st = runs.state(sid)
+    return dict(out, name=runs.settings(sid).get("name", ""), last=pm.last_line(said), running=st["running"],
+                ask=st["ask"], background=st["background"], queued=st["queued"], status=st["status"],
+                message=st["message"], thread=pending.lines(sid, said, path))
+
+
+def place(sid, given):
+    """Where it works: the folder it began in, else the one given"""
+    kept = runs.settings(sid).get("dir", "") if sid else ""
+    if kept and os.path.isdir(kept):
+        return kept
+    if not given or not os.path.isdir(given):
+        raise ValueError(f"{given or 'Its folder'} isn't a folder on this computer.")
+    return str(Path(given).resolve())
+
+
+def config(sid):
+    """The Claude account's CLAUDE_CONFIG_DIR for launch: the one the session is on, else None (the caller's)"""
+    kept = account.of_session(sid, work.transcript(sid)) if sid else ""
+    return (account.env_value(kept) or "") if kept else None
+
+
+def start(key, text, folder, name, system=""):
+    row = entry(key)
+    sid = row.get("session", "")
+    where = place(sid, folder)           # before a session is given: a wrong folder gets none
+    name = (name or "").strip() or "Claude"
+    if not sid:
+        sid = str(uuid.uuid4())
+        put(key, dict(row, session=sid))
+    if runs.running(sid):
+        raise ValueError(f"{name} has a turn running: what you write waits for it, or Stop ends it.")
+    conf = config(sid)
+    kept = runs.remember(sid, dir=where, name=name, config=conf or "")
+    resumed = bool(work.transcript(sid))
+    runs.launch(sid, 0, kept.get("name") or name, where, "do", text, kept.get("model", ""), kept.get("effort", ""),
+                system=system, config=conf, env={pm.COMPACT_VAR: pm.COMPACT_WINDOW})
+    return {"key": key, "session": sid, "resumed": resumed, "dir": where}
+
+
+def say(key, text, folder="", name="", system="", address="", replace=""):
+    """The user's line: in a running turn's queue, typed into a terminal that shows the session, else a turn.
+    replace: your queued message this one takes the place of (#4052)"""
+    sid = session(key)
+    out = {"key": key, "replaced": False}
+    if replace and sid and runs.replace_queued(sid, replace, text):
+        return dict(out, session=sid, typed=False, queued=True, replaced=True)
+    if not text.strip():
+        raise ValueError("Claude has taken it already: it can't be taken back.")
+    if sid and runs.running(sid):
+        runs.say(sid, text)
+        return dict(out, session=sid, typed=False, queued=True)
+    if sid and address:
+        import sys
+        if str(work.COMPANION) not in sys.path:
+            sys.path.insert(0, str(work.COMPANION))
+        import control
+        control.type_text(address, text, True)
+        return dict(out, session=sid, typed=True, queued=False)
+    return dict(start(key, text, folder, name, system), typed=False, queued=False, replaced=False)
+
+
+def own(key):
+    sid = session(key)
+    if not sid:
+        raise ValueError("This conversation has no session yet: what you write starts one.")
+    return sid
+
+
+def stop(key):
+    sid = own(key)
+    if not (runs.running(sid) or runs.held(sid)):
+        raise ValueError("Claude has no turn running.")
+    runs.stop(sid)
+    return {"key": key, "stopped": True}
+
+
+def permit(key, allow, chosen=(), said=""):
+    ask = runs.answer(own(key), allow, chosen, said)
+    return {"key": key, "tool": ask["tool"], "allowed": allow}
+
+
+def new(key):
+    """Ends its session, kept among its earlier ones; the next line written starts another. Not while a turn runs."""
+    row = entry(key)
+    sid = own(key)
+    if runs.running(sid):
+        raise ValueError("Claude has a turn running: Stop it first, then start a new conversation.")
+    ended = datetime.now().strftime("%Y-%m-%dT%H:%M")
+    earlier = [{"session": sid, "ended": ended}] + [r for r in row.get("earlier", []) if r.get("session") != sid]
+    put(key, {"session": "", "earlier": earlier[:EARLIER_MAX]})
+    return {"key": key, "session": sid, "ended": ended}
+
+
+def cmd_chat(a):
+    text = " ".join(a.text).strip()
+    if a.action == "show":
+        out = show(a.key)
+        return out if a.json else ("\n\n".join(pending.plain(l) for l in out["thread"]) or "Nothing said yet.")
+    if a.action == "stop":
+        out = stop(a.key)
+        return out if a.json else "Stopped."
+    if a.action == "new":
+        out = new(a.key)
+        return out if a.json else "Its session ended: the next line written starts a new one."
+    if a.action == "permit":
+        if text not in ("allow", "deny"):
+            raise ValueError("permit takes allow or deny.")
+        out = permit(a.key, text == "allow", a.chosen or [], a.said or "")
+        return out if a.json else f"{out['tool']} " + ("allowed." if out["allowed"] else "denied.")
+    if not text and not a.replace:
+        raise ValueError("Nothing to say.")
+    out = say(a.key, text, a.dir or "", a.name or "", a.system or "", a.address or "", a.replace or "")
+    return out if a.json else ("Changed in the queue." if out["replaced"] else "Typed in." if out["typed"]
+                               else "Kept for the next turn." if out["queued"] else "A turn with it.")
+
+
+def add_commands(command):
+    c = command("chat", cmd_chat)
+    c.add_argument("--dir", help="say: the folder a new session works in")
+    c.add_argument("--name", help="say: the session's name")
+    c.add_argument("--system", help="say: added to the system prompt on every turn")
+    c.add_argument("--address")
+    c.add_argument("--replace", help="say: your queued message to change into this one (#4052)")
+    c.add_argument("--answer", dest="chosen", action="append")
+    c.add_argument("--say", dest="said")
+    c.add_argument("action", choices=("show", "say", "stop", "permit", "new"))
+    c.add_argument("key")
+    c.add_argument("text", nargs="*")

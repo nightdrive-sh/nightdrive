@@ -255,7 +255,7 @@ Column {
             horizontalAlignment: Text.AlignRight
             text: parent.value >= 1 ? "Off" : Math.round(parent.value * 100) + "%"
             color: Theme.text
-            font { family: Theme.font; pixelSize: 13 }
+            font { family: Theme.font; pixelSize: Theme.size.body }
         }
     }
 

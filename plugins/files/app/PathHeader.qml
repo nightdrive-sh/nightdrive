@@ -61,7 +61,7 @@ RowLayout {
             visible: root.app.trashShown
             anchors.verticalCenter: parent.verticalCenter
             text: "Trash"
-            color: root.c.title; font.family: root.c.font; font.pixelSize: 13; font.weight: Font.Medium
+            color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold
         }
         // The last parts stay in sight: a long path lets its first ones go off the left
         Row {
@@ -80,7 +80,7 @@ RowLayout {
                     Text {
                         visible: index > 1 || (index === 1 && root.crumbs[0].name !== "/")
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "›"; color: root.c.faint; font.family: root.c.font; font.pixelSize: 13
+                        text: "›"; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.body
                         leftPadding: 8; rightPadding: 8
                     }
                     // The archive looked into (Archive): its glyph before its name, so the parts after it read as
@@ -100,8 +100,8 @@ RowLayout {
                         anchors.verticalCenter: parent.verticalCenter
                         text: home ? Icons.g("house") : modelData.name
                         color: last ? root.c.title : crumbHover.hovered ? root.c.text : root.c.dim
-                        font.family: home ? Icons.family : root.c.font; font.pixelSize: home ? 14 : 13
-                        font.weight: last ? Font.Medium : Font.Normal
+                        font.family: home ? Icons.family : root.c.font; font.pixelSize: home ? 14 : Theme.size.text
+                        font.weight: last ? Theme.weight.demibold : Theme.weight.normal
                         topPadding: home ? 2 : 0         // centred, the glyph sat 1 px above the names' line
                         HoverHandler { id: crumbHover; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: root.app.go(modelData.path, "") }
@@ -144,7 +144,7 @@ RowLayout {
         visible: !root.compact && root.app.searching && !root.app.search.running && !root.app.search.capped
                  && root.app.marked.length === 0 && root.app.rows.length > 0
         text: root.app.rows.length + " found"
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
         Layout.rightMargin: 8
     }
     // The filter's scope, at the field's end: a click (or Tab, ⌘F again) turns it between this folder and all of home
@@ -170,7 +170,7 @@ RowLayout {
             text: !root.app.below ? (root.app.path === root.app.home ? "This folder" : scope.place)
                 : root.app.inHome ? "Home" : scope.place + " and below"
             color: root.app.below ? root.c.primary : scopeHover.hovered ? root.c.text : root.c.dim
-            font.family: root.c.font; font.pixelSize: 11
+            font.family: root.c.font; font.pixelSize: Theme.size.caption
         }
         HoverHandler { id: scopeHover; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: root.app.toggleScope() }
@@ -186,7 +186,7 @@ RowLayout {
     Text {
         visible: root.app.marked.length > 0
         text: root.app.marked.length + " marked"
-        color: root.c.accent; font.family: root.c.font; font.pixelSize: 11
+        color: root.c.accent; font.family: root.c.font; font.pixelSize: Theme.size.caption
         Layout.rightMargin: 8
     }
     AppBarButton {
@@ -208,7 +208,7 @@ RowLayout {
     Text {
         visible: root.app.inArchive && !root.compact
         text: "Read-only"
-        color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+        color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
         Layout.rightMargin: 8
     }
     AppBarButton {

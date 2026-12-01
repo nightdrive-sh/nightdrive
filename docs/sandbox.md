@@ -33,6 +33,16 @@ systemd works too, as there's no user manager to start anything: `nightdrive san
 nightdrive-localsend.service && nightdrive plugins installed'` (LocalSend). A plugin folder put in the container's
 `~/.local/share/nightdrive/plugins/` is picked up like one of the repo's, which is handy for trying one out.
 
+For a window of an app, not the desktop itself, there is a lighter way on a running Nightdrive:
+`nightdrive testwin [--size W[xH]] [--scale S] [--shot FILE] -- CMD` opens what CMD starts on a headless screen of its
+own, far off the desk, fullscreen there and without the keyboard, takes its picture with `--shot` and closes it.
+`--keep` leaves it open (`testwin shot NAME FILE`, `close NAME`, `list`). Only a program it starts goes there: a new
+window of one that already runs (a browser, Ghostty) opens where that one is.
+
+`nightdrive verify` runs `sandbox check` and the shots for a change together with the repo's other checks (size guard,
+syntax, the changed files' tests) and prints only the findings and the pictures' paths, e.g. `nightdrive verify --shot
+'settings=launcher openLevel settings' --win 'tasks=qs -p plugins/tasks/app'`; its `--help` says the rest.
+
 ## One per checkout
 
 Each checkout has a sandbox of its own, so sessions working in different worktrees don't queue on one container or take
@@ -57,14 +67,21 @@ its own beside it instead of over it.
 
 The display sizes are constants at the top of `config/sandbox/sandbox`. Screenshots are taken at 3024x1964, scale 2 (the
 MacBook Pro 14"). `vnc` drops it to 1512x982 at scale 1, the same UI size with a quarter of the pixels, which a viewer over
-the tailnet keeps up with; `vnc stop` sets it back.
+the tailnet keeps up with; `vnc size WxH [SCALE]` sets it to a viewer's window (in pixels, at its screen's scale), and
+`vnc stop` sets it back.
 
 VNC is published only on the host's tailnet address (`tailscale ip -4`, read when the sandbox starts) on port 5901 (a
 further sandbox the next free one), with
-user `nd` and a password that `vnc` prints (new with each `up`). It is encrypted with RSA-AES, which the viewer must support:
-TigerVNC 1.13 or later does. The host's firewall must let the port in from the tailnet; `vnc` prints the
-firewalld command. The size is fixed: a viewer's "SetDesktopSize failed" is harmless (TigerVNC: turn off "Resize remote
-session").
+user `nd` and a password that `vnc` prints (new with each `up`). It is encrypted with RSA-AES or TLS, which the viewer must
+support: TigerVNC 1.13 or later does. TLS uses your own certificate, kept in `~/.local/share/nightdrive/sandbox-vnc` for
+every sandbox: a viewer told to trust it (`vncviewer -SecurityTypes=X509Plain -X509CA=<it> ADDRESS`) checks the server
+without asking, where RSA-AES asks to accept the key each time. The host's firewall must let the port in from the
+tailnet; `vnc` prints the firewalld command. A viewer can't resize the display (TigerVNC: turn off "Resize remote
+session"); `vnc size` does.
+
+Try on a task's page (Tasks) does all this: TigerVNC opens signed in and trusting the certificate, the display follows
+its window at your screen's scale while Try's terminal is open, the menu or launcher level the change is in is open,
+and the keyboard isn't grabbed in full screen.
 
 ## How it runs
 

@@ -86,14 +86,14 @@ Column {
                     text: row.modelData.title
                     elide: Text.ElideRight
                     color: Theme.text
-                    font { family: Theme.font; pixelSize: 13; weight: row.isUnread ? Font.DemiBold : Font.Normal }
+                    font { family: Theme.font; pixelSize: Theme.size.body; weight: row.isUnread ? Theme.weight.demibold : Theme.weight.normal }
                 }
                 Text {
                     anchors { left: title.left; right: title.right; top: title.bottom; topMargin: 1 }
                     text: (row.modelData.sender || {}).short || ""
                     elide: Text.ElideRight
                     color: Theme.dim
-                    font { family: Theme.font; pixelSize: 11 }
+                    font { family: Theme.font; pixelSize: Theme.size.caption }
                 }
                 Text {
                     anchors { left: parent.left; leftMargin: row.pad + 3; baseline: title.baseline; baselineOffset: 2 }   // the glyph sits high on the baseline
@@ -106,7 +106,7 @@ Column {
                     anchors { right: parent.right; rightMargin: row.pad; baseline: title.baseline }
                     text: m.when(row.modelData.at)
                     color: Theme.dim
-                    font { family: Theme.font; pixelSize: 11 }
+                    font { family: Theme.font; pixelSize: Theme.size.caption }
                 }
             }
         }

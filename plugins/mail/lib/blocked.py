@@ -14,6 +14,8 @@ block up ("x) or (tag:bank"); as a subquery it can't reach outside itself.
     blocked.py notifications    Mail's notifications on stdin ([{summary, body, time}]): prints a list of true or
                                 false, true for one of a blocked message (`nightdrive notifications` asks it for
                                 Claude: the sender's name and subject would tell it what the block hides)
+    blocked.py signals          Mail's signals on stdin ([{t, data}], mail.new and mail.sent: signal_emit.py): the
+                                same list, for `nightdrive signals recent --for-claude` (signals_recent, #3756)
 """
 
 import json
@@ -110,6 +112,29 @@ def notifications(rows, blocked):
     return [(r.get("summary", ""), r.get("body", "")) in seen for r in rows]
 
 
+def addressed(data, listed):
+    """Whether a signal's from or to names a listed address or domain: what notmuch can't tell (a message gone)."""
+    text = f" {data.get('from', '')} {data.get('to', '')} ".lower()
+    for e in listed:
+        e = e.lower().lstrip("@")
+        if e.startswith("tag:"):
+            continue
+        if ("@" in e and e in text) or re.search(r"[@.]" + re.escape(e) + r"\b", text):
+            return True
+    return False
+
+
+def signals(rows, listed):
+    """For each of Mail's signals, whether it is of blocked mail: by its message's id in notmuch (tags, addresses as
+    blocked mail is found everywhere), and by its own from and to."""
+    blocked = query(listed)
+    if not blocked or not rows:
+        return [False] * len(rows)
+    mids = [str((r.get("data") or {}).get("id") or "") for r in rows]
+    hit = among([m for m in mids if m], blocked)
+    return [m in hit or addressed(r.get("data") or {}, listed) for r, m in zip(rows, mids)]
+
+
 def seconds(when):
     """A notification's time (ISO 8601, `nightdrive notifications list --json`) as seconds; 0 if it has none."""
     try:
@@ -119,8 +144,10 @@ def seconds(when):
 
 
 def main():
+    if sys.argv[1:] == ["signals"]:
+        return print(json.dumps(signals(json.loads(sys.stdin.read() or "[]"), entries())))
     if sys.argv[1:] != ["notifications"]:
-        sys.exit("usage: blocked.py notifications < JSON")
+        sys.exit("usage: blocked.py notifications|signals < JSON")
     rows = [{**r, "time": seconds(r.get("time"))} for r in json.loads(sys.stdin.read() or "[]")]
     print(json.dumps(notifications(rows, query(entries()))))
 

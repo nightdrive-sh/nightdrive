@@ -279,7 +279,22 @@ def cmd_trash(a):
                 restore_one(n)
             die(f"{path} couldn't be moved to the trash ({e.strerror}); nothing was.")
     out = {"trashed": [str(p) for p in paths], "names": names, "what": what}
+    trashed_signal(paths)
     print(json.dumps(out, ensure_ascii=False) if a.json else "\n".join(f"Trashed {p}" for p in out["trashed"]))
+
+
+def trashed_signal(paths):
+    """files.trashed on the signal bus (plugins/files/signals.json, #3774), as Files' own trash sends it: through
+    `signals emit`, which never waits; with no bus nothing happens."""
+    folders = {str(p.parent) for p in map(Path, paths)}
+    data = {"count": len(paths), "names": [Path(p).name for p in paths][:10],
+            "folder": folders.pop() if len(folders) == 1 else ""}
+    cmd = os.environ.get("NIGHTDRIVE_SIGNALS") or os.path.join(os.path.dirname(os.path.realpath(__file__)), "signals")
+    try:
+        subprocess.run([cmd, "emit", "files.trashed", "--json", json.dumps(data, ensure_ascii=False), "--src", "files",
+                        "-q"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 def cmd_restore(a):

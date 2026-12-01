@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 import "Dates.js" as Dates
 
@@ -44,6 +45,7 @@ ListView {
         else if (k === Qt.Key_Home) move(-eventCount)
         else if (k === Qt.Key_End) move(eventCount)
         else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && currentEvent) app.openEvent(currentEvent)
+        else if ((k === Qt.Key_D && !(e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)) || k === Qt.Key_Delete) && currentEvent) app.deleteEvent(currentEvent)
         else return false
         return true
     }
@@ -51,7 +53,7 @@ ListView {
     // The end time, the place and the calendar's name come as the room does (420 px: the start and the title alone)
     readonly property bool roomy: width >= 520
     readonly property bool wide: width >= 760
-    FontMetrics { id: small; font.family: root.c.font; font.pixelSize: 11 }
+    FontMetrics { id: small; font.family: root.c.font; font.pixelSize: Theme.size.small }
     readonly property real timeWidth: Math.ceil(small.advanceWidth(roomy ? Regional.time("22:30") + " – " + Regional.time("23:30")
                                                                          : "until " + Regional.time("22:30"))) + 12
 
@@ -78,7 +80,7 @@ ListView {
             readonly property date date: Dates.parse(item.modelData.day)
             text: Dates.heading(item.modelData.day, root.app.today, Regional)
             color: item.modelData.day === root.app.today ? root.c.primary : date.getDay() % 6 === 0 ? root.c.faint : root.c.dim
-            font.family: root.c.font; font.pixelSize: 12; font.weight: Font.Medium
+            font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.medium
         }
 
         AppRow {
@@ -107,7 +109,7 @@ ListView {
                 x: 30; width: root.timeWidth; anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideRight
                 text: item.isDay ? "" : Dates.when(row.e, item.modelData.day, Regional, root.roomy)
-                color: root.c.dim; font.family: root.c.font; font.pixelSize: 11
+                color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
             }
             Text {
                 id: calName
@@ -116,7 +118,7 @@ ListView {
                 width: Math.min(implicitWidth, 160); elide: Text.ElideRight
                 textFormat: Text.PlainText
                 text: row.e.calendar_name || ""
-                color: root.c.faint; font.family: root.c.font; font.pixelSize: 11
+                color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
             }
             // The title, then its place fainter, in one line that elides
             Text {
@@ -129,7 +131,7 @@ ListView {
                 function esc(t) { return (t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
                 text: esc(row.e.title) + (place ? "<font color=\"" + root.c.faint + "\">  ·  " + esc(place) + "</font>" : "")
                 color: row.over ? root.c.dim : root.c.text
-                font.family: root.c.font; font.pixelSize: 12
+                font.family: root.c.font; font.pixelSize: Theme.size.body
             }
         }
     }
@@ -140,6 +142,6 @@ ListView {
         width: Math.min(parent.width - 40, 420)
         horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
         text: root.empty
-        color: root.c.dim; font.family: root.c.font; font.pixelSize: 12
+        color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
 }

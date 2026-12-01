@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Io
 import qs
+import qs.kit
 
 // One open file: its text in a field of its own (so each file keeps its own undo, cursor and scroll while another is
 // shown), saved on ⌘S through lib/textfile.py. Nothing is saved by itself: a config file half written would be read by
@@ -160,13 +161,14 @@ Item {
             readOnly: !root.writable
             activeFocusOnTab: false             // Tab is a tab in the text
             tabStopDistance: fm.advanceWidth(" ") * 4
-            font.family: root.c.font; font.pixelSize: 14
+            // The monospace, as code editors do: a config file's or a script's indents and a CSV's columns line up
+            font.family: root.c.mono; font.pixelSize: Theme.size.body
             color: root.c.body
-            selectionColor: Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.35)
-            selectedTextColor: root.c.title
+            selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText
             cursorDelegate: Rectangle { width: 2; color: root.c.primary; visible: area.cursorVisible }
             onCursorRectangleChanged: flick.follow(cursorRectangle)
             onTextChanged: root.dirty = text !== root.base
+            Keys.onPressed: e => TextKeys.key(e, area)
             FontMetrics { id: fm; font: area.font }
         }
     }

@@ -9,8 +9,19 @@
 # micro- to a millisecond, not the hitch's tens. So ppd's profile is enough, and it needs no password: polkit lets the
 # active session switch it, as Settings and low-power do.
 #   game-mode status [--json]           on | off  ({state, available, profile})
-#   game-mode on|off|toggle [--json]
+#   game-mode on|off|toggle [--json] [--by WHO]
+# on, off and toggle ask the signal bus first (gamemode.request {on, by}, docs/signals.md, #3759): a rule may hold or
+# cancel it (exit 1). WHO is what asked: launcher, claude, command (default). The gamemode state comes from ppd's
+# profile itself (config/signals/sensors/devices.py), so a change made elsewhere is told too.
 set -uo pipefail
+by=command as_json=
+[[ ${NIGHTDRIVE_MCP:-} == 1 ]] && by=claude   # one of Claude's tools runs it (config/mcp/run.py)
+args=()
+while (($#)); do
+  case $1 in --by) by=${2:-}; shift ;; --json) as_json=1 ;; *) args+=("$1") ;; esac
+  shift
+done
+set -- "${args[@]}"
 state="$HOME/.local/state/nightdrive"
 before="$state/game-mode-before"   # the profile to go back to (balanced, power-saver)
 
@@ -18,6 +29,12 @@ ppd=(org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles 
 # "unknown" when TuneD was set by hand to a profile ppd doesn't map (sudo tuned-adm profile latency-performance)
 profile() { busctl --system get-property "${ppd[@]}" ActiveProfile 2>/dev/null | sed -E 's/^s "(.*)"$/\1/'; }
 set_profile() { busctl --system set-property "${ppd[@]}" ActiveProfile s "$1"; }
+# The bus's answer (config/signals/request.py): go with no bus or no answer, so it never keeps the switch from working
+ask() {
+  "${0%/*}/signals" emit gamemode.request "on:=$1" "by=$by" --src game-mode >/dev/null 2>&1 && return
+  echo "Game Mode: a rule cancelled turning it $([[ $1 == true ]] && echo on || echo off)." >&2
+  exit 1
+}
 
 available() { busctl --system get-property "${ppd[@]}" Profiles 2>/dev/null | grep -q '"performance"'; }
 status() { [[ $(profile) == performance ]] && echo on || echo off; }
@@ -33,12 +50,14 @@ need() {
 
 turn_on() {
   [[ $(status) == on ]] && return
+  ask true
   mkdir -p "$state"
   profile > "$before"
   set_profile performance || exit 1
 }
 turn_off() {
   [[ $(status) == off ]] && return
+  ask false
   # Back to what it was; a profile set by hand (unknown) can't be set again without root, so balanced
   local to; to=$(cat "$before" 2>/dev/null)
   [[ $to == balanced || $to == power-saver ]] || to=balanced
@@ -51,8 +70,8 @@ case ${1:-} in
   on) need; turn_on ;;
   off) need; turn_off ;;
   toggle) need; if [[ $(status) == on ]]; then turn_off; else turn_on; fi ;;
-  *) sed -n '11,12p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '11,15p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
 # status prints the state; the others only with --json (Claude's tool: config/mcp/tools/sound-display.json)
-if [[ ${2:-} == --json ]]; then json
+if [[ -n $as_json ]]; then json
 elif [[ $1 == status ]]; then status; fi

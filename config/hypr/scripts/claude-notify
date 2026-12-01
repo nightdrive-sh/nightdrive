@@ -119,8 +119,7 @@ fi
 # Claude Code's title: a status glyph (✳, a spinner), then the topic
 topic=$(sed -E 's/^[^[:alnum:][:space:]]+[[:space:]]+//' <<<"$title")
 [[ -n $topic ]] || topic=${project:-Claude Code}
-icon=lucide:bot   # the same as agent-warn's: your own at ~/.config/nightdrive/agent-icon.svg|png
-for f in "$HOME"/.config/nightdrive/agent-icon.{svg,png}; do [[ -f $f ]] && { icon=$f; break; }; done
+icon=lucide:bot   # the same as agent-warn's, always: no vendor logo (#3888)
 
 # In one stack with the sessions opened (terminal-or-claude): x-nightdrive-group sessions (quickshell/Notifs.qml).
 # One notification per session: its last one closes (the id is kept by window) and a new one pops up; replacing it

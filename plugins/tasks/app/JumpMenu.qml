@@ -1,0 +1,74 @@
+import QtQuick
+import qs.kit
+
+// ⌘K: a jump to another project (Jari, #3881), the kit's menu in the window's middle: typing narrows it, ⏎ goes.
+// The projects first, as that is what one jumps between, then the views. And New task's way to its project: n outside
+// a project (Today, Upcoming…) asks for its project first, in the same menu with the projects alone, then its title
+// (Jari, #3881). Split from shell.qml (#3932). Every project, those folded under More too (#3908): the pinned first, the archived last (#3945).
+Item {
+    id: root
+    required property QtObject c
+    required property var app           // shell.qml: sources, lists, view, openTask, pickSource
+    required property var edits         // TaskEdits: add
+    required property var toast
+    property bool forNew: false
+    property var draft: null            // New task from an Inbox message (#3955): handed on with the project picked
+    readonly property bool shown: menu.shown
+    signal closed()
+
+    // A new task in the project named (`tasks new LIST`), else the open task's (on its page, whatever the view:
+    // Jari, #3897), else the one on show, else the list a task goes in when none is named (cli.py: Tasks).
+    // On a page it goes beside the task, not inside it: "Add a task inside" under its note does that
+    function newTask(name) {
+        const n = (name || "").toLowerCase()
+        const l = n ? app.lists.find(x => x.id.toLowerCase() === n || x.name.toLowerCase() === n) : null
+        const t = app.openTask
+        const here = t ? { id: t.list_id, name: t.list } : app.view.kind === "list" ? app.view : null
+        if (n && !l) toast.show("No project called " + name + ": the new task goes in " + (here ? here.name : "Tasks"))
+        if (l) edits.add("", l.id, l.name)
+        else if (here) edits.add("", here.id, here.name)
+        else if (n) edits.add("", "", "")       // a name that isn't a project: in Tasks, as the toast says
+        else pickProject()
+    }
+    // The projects not archived (#3945), or with archived those alone
+    function projects(section, archived) {
+        const some = app.lists.filter(l => !!l.archived === !!archived)
+        const pinned = some.filter(l => l.pinned > 0).sort((a, b) => a.pinned - b.pinned)
+        return pinned.concat(some.filter(l => !(l.pinned > 0)))
+            .map(l => ({ text: l.name, detail: l.open ? String(l.open) : "", id: l.id, section: section }))
+    }
+    // `tasks new [LIST] --inbox ID`: the message read first; its project asked for unless one is named
+    function newFromInbox(id, name) {
+        app.inbox.load(id, d => {
+            const n = (name || "").toLowerCase()
+            const l = n ? app.lists.find(x => x.id.toLowerCase() === n || x.name.toLowerCase() === n) : null
+            if (l) edits.add("", l.id, l.name, d)
+            else pickProject(d)
+        })
+    }
+    function pickProject(d) {
+        draft = d || null
+        forNew = true
+        menu.open(null, projects("New task in"))
+    }
+    function jump() {
+        forNew = false
+        draft = null
+        const views = app.sources.map((s, i) => ({ text: s.name, detail: s.count ? String(s.count) : "", index: i,
+                                                  section: "Views", kind: s.kind })).filter(r => r.kind !== "list" && r.kind !== "more")
+        menu.open(null, projects("Projects").concat(views, projects("Archived", true)))
+    }
+
+    AppMenu {
+        id: menu
+        c: root.c
+        placeholder: root.forNew ? "Project for the new task" : "Go to a project"
+        menuWidth: 360
+        onPicked: item => {
+            if (root.forNew) root.edits.add("", item.id, item.text, root.draft)
+            else if (item.id) root.app.pinner.show(item.id)
+            else root.app.pickSource(item.index)
+        }
+        onClosed: root.closed()
+    }
+}

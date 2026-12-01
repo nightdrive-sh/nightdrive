@@ -1,0 +1,331 @@
+import QtQuick
+import qs
+import qs.kit
+import "Status.js" as Status
+
+// A project's own project manager beside its tasks (#3886, lib/pm.py): its Claude session's conversation (Thread),
+// what it is doing, Stop while it works, and ✕ to put it away (⇧M brings it back). What is written goes to it as on
+// a task's page: the first line starts it, with the PM's prompt before it, in the project's folder (none asks for
+// one, as Do task does); or Start in the empty pane, a session that first reviews where the project stands (#3961). Its data is its own (`tasks pm show`), read here, so shell.qml only places it.
+// With several Claude accounts its own shows on the heading's line (#3939): before it has a session, the one it will
+// start on (the project's default), which a click changes; after, the one it is on, which stays.
+// So its ⋯ has New session (#3940): the one it has ends, kept among its earlier ones (Undo in the toast, or the menu's
+// Earlier sessions, takes one up again), and the pane is empty again, its account to pick; the next line written starts
+// a new session, which is told where the project stands (lib/pm_brief.py). And End session (#4041): the same end, kept
+// among the earlier ones, but the pane goes back to Start and the sessions bar's tile goes; a running turn is stopped
+// with it only once the user says so (endAsk).
+Item {
+    id: pane
+    required property var c
+    required property var app             // shell.qml's window: sessions, runs, askFolder, keysBack
+    required property var cli
+    required property var toast
+    property var view: ({})               // the project on show (Status.sources' row)
+    readonly property string listId: view.kind === "list" ? view.id || "" : ""
+    property var info: ({})               // pm show --json: session, name, last, thread
+    readonly property var st: Status.state({ session: info.session || "", last: info.last || "" }, app.sessions, app.runs)
+    property bool busy: false
+    property string picked: ""            // the Claude account picked for a new session; "": the project's default
+    readonly property bool picksAccount: (info.accounts || []).length > 1 && !info.session
+    readonly property string account: picksAccount && picked ? picked : info.account || ""
+    property alias draft: thread.draft    // ViewKeep (#4011)
+    signal hide()
+    signal changed()                      // a turn started or stopped: the window reads its runs again
+
+    function focusField() { thread.focusField() }
+    // m: its question card when one waits (#3947), else the field (↓ from the card goes there too)
+    function focusForward() { thread.focusForward() }
+    function letGo(scenePoint) { thread.letGo(scenePoint) }
+    function read() {
+        const id = listId
+        if (!id) { info = {}; return }
+        cli.run(["pm", "--json", "show", "--", id], d => {
+            if (d) outbox.seen(id, d.thread || [])
+            // Only something new replaces it: a new model would put a conversation scrolled back at its end again
+            if (d && listId === id && JSON.stringify(d) !== JSON.stringify(info)) info = d
+        })
+    }
+    onListIdChanged: { info = {}; picked = ""; read() }
+    // While it has a session and shows, the window too (closing only hides it, #3967): its turns come in as written
+    Timer { interval: 3000; repeat: true; running: pane.visible && pane.app.visible && !!pane.info.session; onTriggered: pane.read() }
+    // A turn's end changes its last line and state: read then too
+    Connections {
+        target: pane.app
+        function onRunsChanged() { if (pane.info.session && pane.st.kind !== "working") pane.read() }
+        // A change from elsewhere (`tasks pm` in a terminal, a task's report) comes as a read of the tasks
+        function onTasksChanged() { if (pane.visible) pane.read() }
+        // Shown again after a close (#3967): what was written while hidden
+        function onVisibleChanged() { if (pane.visible && pane.app.visible) pane.read() }
+    }
+
+    function send(text) {
+        const id = listId, name = view.name || ""
+        // While its question waits, what is written answers it, as on a task's page (shell.qml send)
+        const ask = st.ask
+        if (ask && ask.tool === "AskUserQuestion") {
+            const asked = (ask.input || {}).questions || []
+            if (asked.length === 1) permit(true, [text])
+            else permit(false, [], text)
+            return
+        }
+        busy = true
+        // In the thread at once, faint until it has it, Queued while a turn runs, red if it didn't go (#3926)
+        const sent = outbox.add(id, text, info.thread || [])
+        const acct = picksAccount && picked ? ["--account", picked] : []
+        cli.run(["pm", "--json"].concat(st.address ? ["--address", st.address] : [], acct, ["--", "say", id, text]),
+                (d, err) => {
+                    busy = false
+                    if (d) {
+                        outbox.set(id, sent, d.queued ? "queued" : "sent")
+                        read(); changed()
+                        return
+                    }
+                    if (/no folder/.test(err)) { outbox.drop(id, sent); app.askFolder(id, name, () => send(text)) }
+                    else outbox.set(id, sent, "failed", err)
+                })
+    }
+    // A queued message changed in its place (↑ in the field, #4052), as on a task's page (TaskTalk.edit)
+    function edit(old, text) {
+        const id = listId
+        outbox.edit(id, old, text, info.thread || [])
+        cli.run(["pm", "--json"].concat(st.address ? ["--address", st.address] : [], ["--replace=" + old, "--", "say", id, text]),
+                (d, err) => {
+                    if (!d || !d.replaced) outbox.unedit(id, old, text)
+                    if (!d) { toast.show(err, { danger: true }); return }
+                    if (!d.replaced) {
+                        outbox.set(id, outbox.add(id, text, info.thread || []), d.queued ? "queued" : "sent")
+                        toast.show("It had gone to the session already: sent as a new message")
+                    }
+                    read(); changed()
+                })
+    }
+    // Start in the empty pane (#3961): a session with no line of the user's, whose first turn (pm.py's OPENING) reviews
+    // where the project stands and waits for the user before it starts anything
+    function begin() {
+        const id = listId, name = view.name || ""
+        busy = true
+        const acct = picksAccount && picked ? ["--account", picked] : []
+        cli.run(["pm", "--json"].concat(acct, ["--", "start", id]), (d, err) => {
+            busy = false
+            if (d) { read(); changed(); return }
+            if (/no folder/.test(err)) app.askFolder(id, name, () => begin())
+            else toast.show(err, { danger: true })
+        })
+    }
+    // s in the project's list (#4039): Start while the pane is empty, as its button; with a session, where to write
+    function startKey() {
+        if (busy || pane.info.session === undefined) return     // still reading what it has
+        if (pane.info.session) toast.show((view.name || "The project") + "'s Project Manager has a session: m writes to it")
+        else begin()
+    }
+    function permit(allow, chosen, said) {
+        const id = listId
+        const answers = []                  // no flatMap in Quickshell's JavaScript
+        for (const a of chosen || []) answers.push("--answer=" + a)    // = : an answer may begin with -
+        if (said) answers.push("--say=" + said)
+        const sent = said ? outbox.add(id, said, info.thread || [])
+                   : answers.length ? outbox.answer(id, info.thread || [], st.ask, chosen) : 0
+        cli.run(["pm", "--json"].concat(answers, ["--", "permit", id, allow ? "allow" : "deny"]), (d, err) => {
+            if (sent) outbox.set(id, sent, d ? "sent" : "failed", err)
+            else if (!d) toast.show(err, { danger: true })
+            changed()
+        })
+    }
+    function retry(line) {
+        const again = outbox.again(listId, line)
+        if (again.chosen) permit(true, again.chosen)
+        else send(again.text)
+    }
+    ClaudeOutbox { id: outbox }
+    AppMenu {
+        id: accountMenu
+        c: pane.c
+        title: "Claude account"
+        onPicked: item => pane.picked = item.act
+    }
+    // ⋯: New session while it has one, and its earlier sessions (read now: each one's last line is its transcript's)
+    function openMenu(anchor) {
+        const id = listId
+        const items = info.session ? [{ text: "New session…", act: "new", glyph: "plus" },
+                                      { text: "End session", act: "end", glyph: "circle-x" }] : []
+        if (!info.earlier) { if (items.length) moreMenu.open(anchor, items); return }
+        cli.run(["pm", "--json", "--", "earlier", id], (d, err) => {
+            if (listId !== id) return
+            if (!d) { toast.show(err, { danger: true }); return }
+            moreMenu.open(anchor, items.concat(d.sessions.map(r => ({
+                section: "Earlier sessions", act: "back", session: r.session, glyph: "history",
+                text: r.last || "Nothing said", detail: (r.account ? r.account + " · " : "") + ended(r.ended) }))))
+        })
+    }
+    // "2026-11-30T10:48" the region's way: "30.11. 10:48"
+    function ended(at) {
+        return at ? Regional.format(at.slice(0, 10), "day") + " " + Regional.time(at.slice(11, 16)) : ""
+    }
+    function newSession() {
+        const id = listId, old = info.session
+        cli.run(["pm", "--json", "--", "new", id], (d, err) => {
+            if (!d) { toast.show(err, { danger: true }); return }
+            picked = ""
+            info = {}
+            read()
+            focusField()
+            toast.show("Session ended: what you write starts a new one", { action: "Undo", run: () => back(id, old) })
+        })
+    }
+    // End session (#4041): at once when nothing runs, else after endAsk
+    property bool endAsking: false
+    function endSession(stopping) {
+        if (!stopping && st.running) { endAsking = true; return }
+        const id = listId, old = info.session, name = view.name || "The project"
+        cli.run(["pm", "--json"].concat(stopping ? ["--stop"] : [], ["--", "end", id]), (d, err) => {
+            if (!d) { toast.show(err, { danger: true }); return }
+            picked = ""
+            if (listId === id) { info = {}; read() }
+            changed()                     // its tile leaves the sessions bar with the window's next read of the runs
+            toast.show(name + "'s Project Manager ended" + (d.stopped ? ", its turn stopped" : ""),
+                       { action: "Undo", run: () => back(id, old) })
+        })
+    }
+    AppConfirm {
+        id: endAsk
+        // Over the whole window, as the window's other questions
+        parent: pane.app.contentItem
+        z: 1000
+        c: pane.c
+        visible: pane.endAsking
+        question: "End " + (pane.view.name || "the project") + "'s Project Manager?"
+        detail: "It is working on a turn: ending the session stops it. Earlier sessions under ⋯ take it up again."
+        action: "End session"
+        glyph: "circle-x"
+        onAnswered: ok => {
+            pane.endAsking = false
+            if (ok) pane.endSession(true)
+            pane.app.keysBack()
+        }
+    }
+    function back(id, sid) {
+        cli.run(["pm", "--json", "--", "back", id, sid], (d, err) => {
+            if (!d) { toast.show(err, { danger: true }); return }
+            if (listId === id) { info = {}; read() }
+            changed()
+        })
+    }
+    AppMenu {
+        id: moreMenu
+        c: pane.c
+        title: (pane.view.name || "") + " PM"
+        menuWidth: 380
+        onPicked: item => {
+            if (item.act === "new") pane.newSession()
+            else if (item.act === "end") pane.endSession(false)
+            else if (item.act === "back") pane.back(pane.listId, item.session)
+        }
+    }
+
+    function stop() {
+        cli.run(["pm", "--json", "--", "stop", listId], (d, err) => {
+            if (!d) toast.show(err, { danger: true })
+            changed()
+        })
+    }
+
+    Thread {
+        id: thread
+        anchors.fill: parent
+        c: pane.c
+        title: "Project Manager"
+        lines: outbox.merged(pane.listId, pane.info.thread || [])
+        tasks: pane.app.tasks
+        kind: pane.st.kind
+        // Working as the thread's last line, as on a task's page (#4048); its heading no longer says it
+        working: pane.st.kind === "working"
+        hasSession: !!pane.info.session
+        // After New or End session (#3940, #4041): Start or the next line begins one, told where the project stands
+        emptyTitle: hasSession ? "It has said nothing yet." : pane.info.earlier ? "No session now" : "No Project Manager yet."
+        // A line or two (#4039): what Start does; writing instead is the field's hint below
+        emptyText: hasSession ? ""
+            : pane.info.earlier ? "Start it, or write to it: it is told where " + (pane.view.name || "the project")
+                                  + " stands. The earlier sessions are under ⋯."
+            : "It reviews where " + (pane.view.name || "the project") + " stands, then starts the tasks' sessions and follows them."
+        hint: hasSession ? "Message the Project Manager…" : "Message it: starts the Project Manager…"
+        // Start (#3961): a session without a line written, which begins with a review of where the project stands
+        startLabel: "Start"
+        startKey: "S"                     // TaskKeys: s in the project's list (#4039); the cap as the key looks, a capital (Jari)
+        starting: pane.busy
+        onStart: pane.begin()
+        // A picture pasted for it is kept in Tasks' own folder for the project (lib/paste.py, #3937)
+        toast: pane.toast
+        pasteWhere: pane.listId ? ["--list", pane.listId] : []
+        ask: pane.st.ask || null
+        onSend: text => pane.send(text)
+        onEdit: (old, text) => pane.edit(old, text)
+        where: pane.listId
+        onRetry: line => pane.retry(line)
+        onDiscard: line => outbox.discard(pane.listId, line)
+        onOpenNumber: n => pane.app.openNumber(n)
+        onLeave: pane.app.keysBack()
+        onAnswered: (allow, chosen) => pane.permit(allow, chosen)
+    }
+    // Its state, Stop while a turn runs here, and ✕, on the heading's line
+    Row {
+        anchors.right: parent.right; anchors.rightMargin: 10
+        y: 9
+        spacing: 4
+        // Its Claude account: a choice before it has a session, the one it stays on after
+        AppButton {
+            id: accountButton
+            anchors.verticalCenter: parent.verticalCenter
+            visible: pane.account !== "" && (pane.info.accounts || []).length > 1 && !pane.busy
+            c: pane.c
+            quiet: true
+            glyph: "bot"
+            label: pane.account
+            tip: pane.picksAccount ? "The Claude account it starts on" : "Its Claude account: the session stays on it"
+            tipAlign: "right"
+            onClicked: if (pane.picksAccount) accountMenu.open(accountButton, (pane.info.accounts || []).map(
+                n => ({ text: n, act: n, glyph: n === pane.account ? "check" : "bot" })))
+        }
+        // The list's mark and colours (#3935) for its other states; Working is the thread's last line (#4048)
+        StatusMark {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !pane.busy && stateLabel.text !== "" && pane.st.kind !== "working"
+            c: pane.c
+            kind: pane.st.kind
+        }
+        Text {
+            id: stateLabel
+            anchors.verticalCenter: parent.verticalCenter
+            visible: text !== ""
+            leftPadding: 2; rightPadding: 6
+            text: pane.busy ? "Starting…"
+                : Status.labelWith(pane.st, pane.st.kind === "closed" || pane.st.kind === "working" ? "" : pane.st.kind)
+            font.family: pane.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
+            color: pane.busy ? pane.c.dim : pane.st.kind === "asking" ? pane.c.danger
+                 : pane.st.kind === "permission" ? pane.c.warning : pane.c.primary
+        }
+        AppIconButton {
+            c: pane.c
+            // and while it only runs a command in the background between turns (#4009): Stop ends that
+            visible: pane.st.running || (pane.st.background || []).length > 0
+            glyph: "square-stop"; glyphSize: 14
+            tip: pane.st.running ? "Stop" : "Stop what runs in the background"
+            tipAlign: "right"
+            onClicked: pane.stop()
+        }
+        AppIconButton {
+            id: more
+            c: pane.c
+            visible: !!pane.info.session || !!pane.info.earlier
+            glyph: "ellipsis"; glyphSize: 16
+            onClicked: pane.openMenu(more)
+        }
+        AppIconButton {
+            c: pane.c
+            glyph: "x"; glyphSize: 15
+            tip: "Hide"
+            keys: "⇧M"
+            tipAlign: "right"
+            onClicked: pane.hide()
+        }
+    }
+}

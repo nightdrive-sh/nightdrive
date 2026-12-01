@@ -99,7 +99,8 @@ AREAS = {
                  "options": [SECRETS]},
     "tasks": {"name": "Tasks", "glyph": "list-checks", "app": True,
               "read": "reads your lists and tasks",
-              "modify": "adds tasks, marks them done, moves them later",
+              "modify": "adds tasks, marks them done, moves them later; starts and writes to Claude's sessions on "
+                        "them (asked once per project)",
               "delete": "moves tasks to the trash",
               "options": [SECRETS]},   # a task's title or note is a door code or a PIN as often as a note is (#1884)
     "notes": {"name": "Notes", "glyph": "notebook-pen", "app": True,
@@ -158,6 +159,13 @@ AREAS = {
                            "on": "Claude doesn't see its notifications.",
                            "off": "Claude sees its notifications."},
                       ]},
+    # The signal bus (config/signals, #3755): the catalogue, what happened lately (only what the other areas let it
+    # read: catalog.visible), the rules and the alarms. A rule always shows whole on a card before it is made
+    "signals": {"name": "Signals and rules", "glyph": "zap",
+                "read": "reads the signals Nightdrive sends, the latest of those the other areas let it read, your rules "
+                        "and the alarms up",
+                "modify": "makes rules, each shown whole on a card first (one that runs a command asks each time), "
+                          "removes them, acknowledges alarms"},
     "appearance": {"name": "Appearance", "glyph": "palette",
                    "read": "sees your wallpaper and theme",
                    "modify": "changes the wallpaper, theme, colour, night light and bar style"},

@@ -155,7 +155,7 @@ Scope {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "DROP FILES HERE"
                     color: Theme.primary
-                    font { family: Theme.font; pixelSize: 11; letterSpacing: 1 }
+                    font { family: Theme.font; pixelSize: Theme.size.caption; letterSpacing: 1 }
                 }
             }
 
@@ -219,7 +219,7 @@ Scope {
                                     visible: !shelf.isImage(chip.modelData)
                                     text: shelf.ext(chip.modelData).toUpperCase().slice(0, 4) || "FILE"
                                     color: Theme.accent
-                                    font { family: Theme.font; pixelSize: 11; bold: true }
+                                    font { family: Theme.font; pixelSize: Theme.size.caption; bold: true }
                                 }
                             }
                             Text {
@@ -228,7 +228,7 @@ Scope {
                                 elide: Text.ElideMiddle
                                 horizontalAlignment: Text.AlignHCenter
                                 color: Theme.text
-                                font { family: Theme.font; pixelSize: 10 }
+                                font { family: Theme.font; pixelSize: Theme.px(10) }
                             }
 
                             HoverHandler { id: chipHover }
@@ -253,7 +253,7 @@ Scope {
                             width: 16; height: 16; radius: 8
                             anchors { top: parent.top; right: parent.right; topMargin: 0; rightMargin: 0 }
                             color: Theme.border
-                            Text { anchors.centerIn: parent; text: "×"; color: Theme.text; font { family: Theme.font; pixelSize: 13 } }
+                            Text { anchors.centerIn: parent; text: "×"; color: Theme.text; font { family: Theme.font; pixelSize: Theme.size.body } }
                             MouseArea { cursorShape: Qt.PointingHandCursor; anchors.fill: parent; onClicked: shelf.remove(chip.modelData) }
                         }
                     }
@@ -277,7 +277,7 @@ Scope {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Clear"
                     color: clearArea.containsMouse ? Theme.accent : Theme.primary
-                    font { family: Theme.font; pixelSize: 10 }
+                    font { family: Theme.font; pixelSize: Theme.px(10) }
                 }
             }
             MouseArea {

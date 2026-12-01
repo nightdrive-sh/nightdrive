@@ -7,6 +7,8 @@ and the request's id as JSON, and the hook takes <address>.answer as the answer 
 for another request of the session is thrown away. A question with choices (AskUserQuestion) comes to the same hook as
 a permission request: it leaves <address>.ask instead, the questions whole, and takes "answer ID {question: answer}".
 An edit, a write, an MCP tool or a long command is shown whole before its Allow (permission.py: review).
+Tasks' runs (Do task, tasks_run, a project's PM) have no window: claude-sessions lists them too, and taskruns.py makes
+them tiles whose id is run-<session id>, answered through the `tasks` command (#3919).
 """
 import json
 import os
@@ -15,6 +17,7 @@ import subprocess
 import time
 
 import permission
+import taskruns
 import transcript
 
 HOME = os.path.expanduser("~")
@@ -125,23 +128,31 @@ class Sessions:
         self.wants = set()
         self.listed = {}               # the windows the last look found running Claude Code → (transcript, dir, started)
         self.active = {}               # the window that has the keyboard: where the dictation button types
+        self.runs = {}                 # the Tasks runs the last look found: their id → taskruns.Run
 
     def look(self):
-        found = _run_json([SESSIONS], [])
+        # The bar's last scan while it is a few seconds old (topbar/scripts/cached, #3999), else a scan of its own
+        found = _run_json([os.path.join(os.path.dirname(SESSIONS), "cached"), "claude-sessions", "5000", SESSIONS], []) if SESSIONS else []
         clients = {c.get("address"): c for c in _run_json(["hyprctl", "-j", "clients"], [])}
         win = _run_json(["hyprctl", "-j", "activewindow"], {})
         active = win.get("address", "") if isinstance(win, dict) else ""
-        out, seen, listed = [], {}, {}
+        out, seen, listed, runs = [], {}, {}, {}
         for f in found:
             addr = f.get("address", "")
-            client = clients.get(addr)
-            if not client:
+            run = taskruns.run_of(f)
+            if run:
+                # a Tasks run: its state and what it asks from Tasks' row, its name the task's number and title
+                addr = taskruns.PREFIX + run.sid
+                runs[addr] = run
+                state, topic, project, perm, question = taskruns.tile(f)
+            elif clients.get(addr):
+                state, topic = _parse_title(clients[addr].get("title", ""))
+                perm = _permission(addr)
+                if perm:
+                    state = "permission"
+                question = None if perm else _question(addr)
+            else:
                 continue
-            state, topic = _parse_title(client.get("title", ""))
-            perm = _permission(addr)
-            if perm:
-                state = "permission"
-            question = None if perm else _question(addr)
             busy = "working" if state == "working" else "waiting"
             if self.last_state.get(addr) == "working" and busy == "waiting" and addr != active:
                 self.wants.add(addr)
@@ -153,11 +164,15 @@ class Sessions:
             d = f.get("dir", "")
             listed[addr] = (f.get("transcript"), d, f.get("started", 0))
             out.append({
-                "id": addr, "dir": d, "project": d.rstrip("/").split("/")[-1] or "/", "topic": topic,
+                "id": addr, "dir": d, "topic": topic,
+                # a run's project is its task's list (a worktree's folder name says little)
+                "project": project if run else d.rstrip("/").split("/")[-1] or "/",
+                # a run: no window (no End; a tap opens it in Tasks), the task's number (0 for a PM)
+                **({"run": True, "task": run.task} if run else {}),
                 # its own name (/rename; Claude Code's record, via claude-sessions), else the window title's topic
-                "name": f.get("name") or topic,
+                "name": topic if run else f.get("name") or topic,
                 # a project manager's: claude-sessions decides it by the name alone, as the PM space does (#3079)
-                "pm": bool(f.get("pm")),
+                "pm": bool(f.get("pm") or (run and not run.task)),
                 "state": state, "wants": addr in self.wants or state == "permission",
                 # when its status last changed (claude-sessions): how long this turn has worked, or it has waited
                 "since": f.get("since") or f.get("started", 0),
@@ -167,20 +182,24 @@ class Sessions:
                 "done": state == "waiting" and f.get("status") not in ("waiting", "busy")
                         and str(f.get("last", "")).startswith("✅"),
                 # waiting for you in the terminal (AskUserQuestion: "input needed"), whose question only shows there
-                "asks": f.get("waitingFor", "") if f.get("status") == "waiting" and state != "permission" else "",
+                # (a run's question is always Companion's to answer: none there)
+                "asks": f.get("waitingFor", "") if f.get("status") == "waiting" and state != "permission"
+                        and not run else "",
                 **({"permission": perm} if perm else {}),
                 # the question whole, with its choices, while claude-notify waits for Companion's answer
                 **({"question": question} if question else {}),
             })
         self.last_state = seen
         self.listed = listed
+        self.runs = runs
         self.active = _active(win, out) if active else {}
         self.wants &= set(seen)
         # The PMs' order among themselves is the sessions bar's: asked only when there are two to put in order
         return _ordered(out, _bar_order() if sum(s["pm"] for s in out) > 1 else [])
 
     def window(self, addr):
-        """addr, when it is a session's window: the page sends and stops only there, never into another window."""
+        """addr, when it is a session's window (or a Tasks run): the page sends and stops only there, never into
+        another window."""
         if addr not in self.listed:
             raise ValueError("No such session (it may have ended)")
         return addr
@@ -190,8 +209,14 @@ class Sessions:
         win = _run_json(["hyprctl", "-j", "activewindow"], {})
         return isinstance(win, dict) and win.get("address") in self.listed
 
+    def run(self, addr):
+        """The Tasks run of that id (taskruns.Run), or None for a window's session"""
+        return self.runs.get(addr)
+
     def log(self, addr):
-        """What it said and did lately (transcript.recent), for its own view on the page."""
+        """What it said and did lately (transcript.recent; a run's whole thread), for its own view on the page."""
+        if self.run(self.window(addr)):
+            return taskruns.thread(self.runs[addr])
         path, d, started = self.listed.get(self.window(addr), ("", "", 0))
         return transcript.recent(path, d, started) if path or d else []
 
@@ -200,12 +225,20 @@ class Sessions:
         self.wants.discard(addr)
 
     def permission(self, addr):
-        return _permission(addr)
+        # a run's asked afresh: an answer must name what it asks now, and the state is up to a look old
+        run = self.run(addr)
+        return taskruns.permission_of(taskruns.fresh_ask(run)) if run else _permission(addr)
 
     def request(self, addr):
+        run = self.run(addr)
+        if run:
+            ask = taskruns.fresh_ask(run)
+            return whole_request(taskruns.permission_of(ask), lambda req: taskruns.fields(ask, req))
         return whole_request(_permission(addr), lambda req: permission.read(STATE, addr, req))
 
     def answer(self, addr, decision, request):
+        if self.run(addr):
+            return taskruns.permit(self.runs[addr], decision == "allow")
         if not REQUEST.fullmatch(request):
             raise ValueError("Answer it in its terminal")
         tmp = os.path.join(STATE, f".{addr}.answer")
@@ -214,10 +247,16 @@ class Sessions:
         os.replace(tmp, os.path.join(STATE, f"{addr}.answer"))
 
     def question(self, addr):
-        return _question(addr)
+        run = self.run(addr)
+        return taskruns.question_of(taskruns.fresh_ask(run)) if run else _question(addr)
 
     def reply(self, addr, request, answers):
-        """Answers its question (check_answers): the hook gives them to Claude Code as the terminal would."""
+        """Answers its question (check_answers): the hook gives them to Claude Code as the terminal would; a run's
+        go to `tasks permit`, one per question in their order."""
+        if self.run(addr):
+            question = self.question(addr)
+            answers = check_answers(question, request, answers)
+            return taskruns.permit(self.runs[addr], True, [answers[q["question"]] for q in question["questions"]])
         answers = check_answers(_question(addr), request, answers)
         tmp = os.path.join(STATE, f".{addr}.answer")
         with open(tmp, "w") as f:
@@ -295,6 +334,9 @@ class Demo:
             {"id": "demo-web", "project": "website", "dir": "~/Projects/nightdrive-website", "topic": "Docs contents",
              "started": now - 180, "last": "Edit: data/docs.json",
              **({"state": "working"} if "demo-web" in self.answered else {"state": "permission", "permission": DEMO_EDIT})},
+            {"id": "run-demo", "project": "Nightdrive", "dir": "~/dotfiles", "topic": "#3919 Companion: Tasks' runs",
+             "state": "working", "started": now - 300, "last": "Edit: config/companion/lib/taskruns.py",
+             "run": True, "task": 3919},
             {"id": "demo-mail", "project": "mail", "dir": "~/dotfiles", "topic": "Thread sort order",
              "state": "waiting", "started": now - 3600,
              "last": "Threads sort by the newest reply again. Tests pass, nothing committed.",
@@ -306,6 +348,9 @@ class Demo:
 
     def seen(self, addr):
         self.wants.discard(addr)
+
+    def run(self, addr):
+        return None
 
     def active_is_session(self):
         return True

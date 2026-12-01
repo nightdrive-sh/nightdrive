@@ -21,7 +21,7 @@ ShellRoot {
         color: c.bg
         onClosed: Qt.quit()
 
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         Store {
             id: store
             onFailed: text => toast.show(text, { danger: true })
@@ -95,18 +95,18 @@ ShellRoot {
                 else if (enter && !store.idle) store.save()
                 else if (e.text === "n") store.newOne()
                 else if (e.text === "m") win.pickMic()
-                else if (e.text === "l" && !store.idle) win.expanded = !win.expanded
+                else if (k === Qt.Key_Tab && !store.idle) win.expanded = !win.expanded
                 else if (win.strip) return         // the rest are the recordings', which the strip doesn't show
                 else if (k === Qt.Key_Down || k === Qt.Key_J) store.step(1)
                 else if (k === Qt.Key_Up || k === Qt.Key_K) store.step(-1)
                 else if (e.text === "p") player.toggle()
                 else if (k === Qt.Key_Left) player.skip(-player.step)
                 else if (k === Qt.Key_Right) player.skip(player.step)
-                else if (k === Qt.Key_F2) actions.rename()
+                else if (k === Qt.Key_F2 || e.text === "r") actions.rename()
                 else if (e.text === "e") actions.exportIt()
                 else if (e.text === "o") actions.show()
                 else if (e.text === "t") view.transcribe()
-                else if (k === Qt.Key_Delete || (k === Qt.Key_Backspace && (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))))
+                else if (e.text === "d" || k === Qt.Key_Delete || (k === Qt.Key_Backspace && (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))))
                     actions.trash()
                 else if (k === Qt.Key_Home) store.pickAt(0)
                 else if (k === Qt.Key_End) store.pickAt(store.recordings.length - 1)
@@ -129,7 +129,7 @@ ShellRoot {
                 onPickMic: win.pickMic()
                 onToggleList: win.expanded = !win.expanded
             }
-            Rectangle { visible: !win.strip; Layout.fillWidth: true; implicitHeight: 1; color: win.look.divider }
+            // No line under the recording's bar (#3977, as the other apps' headers)
 
             RowLayout {
                 visible: !win.strip
@@ -176,7 +176,6 @@ ShellRoot {
             id: namePanel
             behind: content
             c: win.look
-            cardWidth: Math.min(440, win.width - 32)      // a narrow window: the card inside it
             onClosed: content.forceActiveFocus()
         }
         ExportPanel {

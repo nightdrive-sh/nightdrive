@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // In place of the open message while several are selected (Selection.qml, #3455), as Mail's PickedPane: how many, and
@@ -16,7 +17,7 @@ Column {
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
         text: root.sel.count + (root.sel.count === 1 ? " message selected" : " messages selected")
-        color: root.c.title; font.family: root.c.font; font.pixelSize: 22; font.weight: Font.Medium
+        color: root.c.title; font.family: root.c.font; font.pixelSize: root.c.titleSize; font.weight: Theme.weight.demibold; font.letterSpacing: -0.4
     }
     Column {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -50,7 +51,7 @@ Column {
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: modelData[1]; color: ph.hovered ? root.c.text : root.c.dim; font.family: root.c.font; font.pixelSize: 13
+                        text: modelData[1]; color: ph.hovered ? root.c.text : root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
                     }
                 }
             }

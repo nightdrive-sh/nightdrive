@@ -35,7 +35,8 @@ Item {
         text: h.title.toUpperCase()
         textFormat: Text.PlainText   // a title may be a device's name: never markup
         color: Theme.primary
-        font { family: Theme.font; pixelSize: h.apart ? 11 : 12; weight: h.apart ? Font.Normal : Font.Medium; letterSpacing: 0.6 }
+        // Demibold (#3977), as the launcher's and the apps' section titles: medium and regular read thin in Inter
+        font { family: Theme.font; pixelSize: h.apart ? Theme.size.caption : Theme.size.small; weight: Theme.weight.demibold; letterSpacing: 0.6 }
     }
     Text {
         visible: h.subtitle !== ""
@@ -44,7 +45,7 @@ Item {
         text: h.subtitle.toUpperCase()
         textFormat: Text.PlainText
         color: Theme.dim
-        font { family: Theme.font; pixelSize: 10; letterSpacing: 0.6 }
+        font { family: Theme.font; pixelSize: Theme.px(10); letterSpacing: 0.6 }
     }
     // The button: a pill like the notifications' Clear
     Rectangle {
@@ -62,7 +63,7 @@ Item {
             anchors.centerIn: parent
             text: h.action.toUpperCase()
             color: actionPill.lit ? Theme.accent : Theme.dim
-            font { family: Theme.font; pixelSize: 9; letterSpacing: 0.8 }
+            font { family: Theme.font; pixelSize: Theme.px(9); letterSpacing: 0.8 }
         }
         MouseArea {
             id: actionArea
@@ -100,7 +101,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: h.toolLabel.toUpperCase()
                 color: toolButton.lit ? Theme.accent : Theme.dim
-                font { family: Theme.font; pixelSize: 9; letterSpacing: 0.8 }
+                font { family: Theme.font; pixelSize: Theme.px(9); letterSpacing: 0.8 }
             }
         }
         MouseArea {

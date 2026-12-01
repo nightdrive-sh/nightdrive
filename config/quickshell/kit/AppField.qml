@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 
 // A labelled one-line text field in a frame, for the panels (Garage: a new VM's name, its ISO, a snapshot's name).
 // Return comes out as accepted, Esc as escaped (the panel closes). Typing into one that is read-only comes out as
@@ -20,11 +21,11 @@ Column {
     spacing: 6
     Row {
         spacing: 8
-        Text { id: title; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: 13 }
+        Text { id: title; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
         Text {
             visible: root.hint !== ""
             anchors.baseline: title.baseline
-            text: root.hint; color: root.c.dim; font.family: root.c.font; font.pixelSize: 11
+            text: root.hint; color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.caption
         }
     }
     Rectangle {
@@ -36,8 +37,8 @@ Column {
             id: input
             anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10 + root.endRoom
             verticalAlignment: TextInput.AlignVCenter
-            color: root.c.text; font.family: root.c.font; font.pixelSize: 13
-            selectionColor: root.c.sel; selectByMouse: true
+            color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
+            selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText; selectByMouse: true
             activeFocusOnTab: true
             clip: true
             onAccepted: root.accepted()
@@ -45,6 +46,7 @@ Column {
             Keys.onPressed: e => {
                 if (root.keyFilter) { e.accepted = false; root.keyFilter(e); if (e.accepted) return }
                 if (e.key === Qt.Key_Escape) { root.escaped(); e.accepted = true; return }
+                if (TextKeys.key(e, input)) return
                 if (readOnly && (e.key === Qt.Key_Backspace || e.key === Qt.Key_Delete || (e.text.length && e.text.charCodeAt(0) >= 32)))
                     root.refused()
                 e.accepted = false

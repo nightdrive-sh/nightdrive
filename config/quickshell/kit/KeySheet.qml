@@ -9,38 +9,75 @@ Rectangle {
     id: root
     required property QtObject c
     property var groups: []             // [{ title, keys: [[key, what], …] }, …]
-    // The keys stay their size, as small ones are hard to read: a sheet too tall for the window scrolls. As many columns
-    // as fit side by side (and fill every row), two when they show it all, else the most, which scroll least; one in a
-    // narrow window, where the descriptions wrap rather than the keys shrinking.
-    readonly property int columns: {
-        const n = groupRows.count
-        if (narrow) return 1
-        let best = 1, bestH = Infinity
-        for (let cols = 1; cols <= n; cols++) {
-            if (n % cols !== 0) continue        // full rows only: no group left on a row of its own
-            let w = 0, h = 0
-            for (let r = 0; r < n; r += cols) {
-                let rowH = 0
-                for (let i = r; i < Math.min(n, r + cols); i++) {
-                    const g = groupRows.itemAt(i)
-                    if (!g) return best
-                    w = Math.max(w, g.natural); rowH = Math.max(rowH, g.implicitHeight)
-                }
-                h += rowH
-            }
-            h += (Math.ceil(n / cols) - 1) * grid.rowSpacing + 2 * padV
-            if (cols * w + (cols - 1) * grid.columnSpacing + 2 * pad > width - 32) break
-            if (cols === 2 && h <= height - 32) return 2
-            if (h < bestH) { best = cols; bestH = h }
+    // The keys stay their size, as small ones are hard to read. In a wide window the groups go into side-by-side columns,
+    // in their order and never split, balanced in height: two when two show them all (a card wider than tall), else the
+    // fewest that do, else the most that fit, which scroll least (#3958). In a narrow window one column, where the
+    // descriptions wrap rather than the keys shrinking. In a column every group's descriptions start on one line: after
+    // the column's widest keys, not each group's own.
+    readonly property real gapX: 56     // between columns
+    readonly property real gapY: 32     // between groups in a column
+    readonly property var layout: {
+        const n = groupRows.count, gs = []
+        for (let i = 0; i < n; i++) {
+            const g = groupRows.itemAt(i)
+            if (!g) return { cols: [], x: [], y: [], col: [], w: 0, h: 0 }
+            gs.push({ key: g.keyWidth, text: g.textWidth, h: g.implicitHeight })
         }
-        return best
+        // A column of groups a..b-1: its height, and its width with one key column for all of them
+        const column = (a, b) => {
+            let key = 0, text = 0, h = (b - a - 1) * gapY
+            for (let i = a; i < b; i++) { key = Math.max(key, gs[i].key); text = Math.max(text, gs[i].text); h += gs[i].h }
+            return { from: a, to: b, key: key, w: key + 20 + text, h: h }
+        }
+        const tall = cols => cols.reduce((m, c) => Math.max(m, c.h), 0)
+        const wide = cols => cols.reduce((s, c) => s + c.w, 0) + (cols.length - 1) * gapX
+        const better = (p, q) => tall(p) < tall(q) || (tall(p) === tall(q) && wide(p) < wide(q))
+        // The split of groups a.. into k columns with the lowest tallest column, then the narrowest
+        const memo = {}
+        const split = (a, k) => {
+            const id = a + "," + k
+            if (memo[id]) return memo[id]
+            let best = null
+            if (k === 1) best = { cols: [column(a, n)] }
+            else for (let b = a + 1; b <= n - k + 1; b++) {
+                const rest = split(b, k - 1), cols = [column(a, b)].concat(rest.cols)
+                if (!best || better(cols, best.cols)) best = { cols: cols }
+            }
+            return memo[id] = best
+        }
+        let cols = n ? split(0, 1).cols : []
+        if (!narrow && n > 1) {
+            const roomW = width - 32 - 2 * pad, roomH = height - 32 - 2 * padV
+            let pick = null
+            for (let k = 2; k <= n; k++) {
+                const c = split(0, k).cols
+                if (wide(c) > roomW) break                       // more columns are only wider
+                if (tall(c) <= roomH) { pick = c; break }
+                if (!pick || tall(c) < tall(pick)) pick = c
+            }
+            if (pick) cols = pick
+        }
+        const out = { cols: cols, x: [], y: [], col: [], w: wide(cols), h: tall(cols) }
+        let x = 0
+        cols.forEach((c, ci) => {
+            let y = 0
+            for (let i = c.from; i < c.to; i++) { out.x[i] = x; out.y[i] = y; out.col[i] = ci; y += gs[i].h + gapY }
+            x += c.w + gapX
+        })
+        return out
     }
-    // Narrower than one column: the card's sides close in, the keys get 40 % of the width at most and a description wraps,
-    // going under keys too wide for theirs
+    readonly property int columns: layout.cols.length
+    // One column, its keys and descriptions side by side, too wide for the window: the card's sides close in, the keys
+    // get 40 % of the width at most and a description wraps, going under keys too wide for theirs
+    readonly property real keyAll: {
+        let w = 0
+        for (let i = 0; i < groupRows.count; i++) { const g = groupRows.itemAt(i); if (g) w = Math.max(w, g.keyWidth) }
+        return w
+    }
     readonly property real natural: {
         let w = 0
-        for (let i = 0; i < groupRows.count; i++) { const g = groupRows.itemAt(i); if (g) w = Math.max(w, g.natural) }
-        return w
+        for (let i = 0; i < groupRows.count; i++) { const g = groupRows.itemAt(i); if (g) w = Math.max(w, g.textWidth) }
+        return keyAll + 20 + w
     }
     readonly property bool narrow: natural + 80 > width - 32
     readonly property int pad: narrow ? 24 : 40           // the card's sides
@@ -58,7 +95,7 @@ Rectangle {
     visible: shown
     color: root.c.scrim
     onShownChanged: flick.contentY = 0
-    FontMetrics { id: line; font.family: root.c.font; font.pixelSize: 12 }
+    FontMetrics { id: line; font.family: root.c.font; font.pixelSize: Theme.size.small }
     Flickable {
         id: flick
         anchors.fill: parent
@@ -68,41 +105,45 @@ Rectangle {
         // A click outside the keys closes them; one on them keeps them
         Item {
             width: flick.width; height: flick.contentHeight
-            TapHandler { onTapped: root.shown = false }
+            // The click that closes it isn't also one on the window under it (#3934)
+            MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: root.shown = false }
+            PressGuard {}
             Rectangle {
                 id: card
-                TapHandler {}
+                MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }     // a click on the keys keeps them
                 x: (parent.width - width) / 2
                 y: Math.max(16, (parent.height - height) / 2)
-                width: grid.implicitWidth + 2 * root.pad
-                height: grid.implicitHeight + 2 * root.padV
+                width: (root.narrow ? root.room : root.layout.w) + 2 * root.pad
+                height: root.layout.h + 2 * root.padV
                 radius: 14
                 color: root.c.solid
                 border.color: root.c.line
-                Grid {
+                Item {
                     id: grid
-                    anchors.centerIn: parent
-                    columns: root.columns
-                    columnSpacing: 56
-                    rowSpacing: 32
+                    x: root.pad; y: root.padV
                     Repeater {
                         id: groupRows
                         model: root.groups
                         delegate: Column {
                             id: group
                             required property var modelData
-                            property real keyWidth: 0       // the group's widest keys: the descriptions start right after them
+                            required property int index
+                            property real keyWidth: 0       // the group's widest keys
                             property real textWidth: 0      // its longest description, unwrapped
-                            readonly property real natural: keyWidth + 20 + textWidth
-                            readonly property real keyColumn: root.narrow ? Math.min(keyWidth, root.room * 0.4) : keyWidth
-                            width: root.narrow ? root.room : natural
+                            readonly property int col: root.layout.col[index] ?? 0
+                            // Where the descriptions start: after the column's widest keys
+                            readonly property real keyColumn: root.narrow ? Math.min(root.keyAll, root.room * 0.4)
+                                                                          : (root.layout.cols[col]?.key ?? keyWidth)
+                            x: root.layout.x[index] ?? 0
+                            y: root.layout.y[index] ?? 0
+                            width: root.narrow ? root.room : (root.layout.cols[col]?.w ?? keyWidth + 20 + textWidth)
                             spacing: 10
-                            Text { text: modelData.title; color: root.c.title; font.family: root.c.font; font.pixelSize: 13; font.weight: Font.Medium; bottomPadding: 4 }
+                            Text { text: modelData.title; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium; bottomPadding: 4 }
                             Repeater {
                                 model: modelData.keys
                                 delegate: Item {
                                     required property var modelData
-                                    readonly property bool under: cap.implicitWidth > group.keyColumn
+                                    readonly property bool under: root.narrow && cap.implicitWidth > group.keyColumn
                                     width: group.width
                                     height: under ? 26 + what.height : Math.max(22, what.y + what.height)
                                     KeyCap {
@@ -116,8 +157,9 @@ Rectangle {
                                         x: group.keyColumn + 20
                                         y: parent.under ? 26 : (22 - line.height) / 2
                                         width: group.width - x
-                                        wrapMode: Text.WordWrap
-                                        text: modelData[1]; color: root.c.dim; font.family: root.c.font; font.pixelSize: 12
+                                        // Wraps only in one narrow column: a wide one is as wide as its longest
+                                        wrapMode: root.narrow ? Text.WordWrap : Text.NoWrap
+                                        text: modelData[1]; color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
                                         onImplicitWidthChanged: group.textWidth = Math.max(group.textWidth, implicitWidth)
                                         Component.onCompleted: group.textWidth = Math.max(group.textWidth, implicitWidth)
                                     }

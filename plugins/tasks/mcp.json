@@ -3,25 +3,45 @@
     {
       "name": "tasks_list",
       "title": "List tasks",
-      "description": "The user's tasks in Nightdrive Tasks (kept on this computer, a list per folder): each task's id, title, note, list, due (YYYY-MM-DD, or YYYY-MM-DDTHH:MM local time), due_label, overdue, priority (high, low or empty) and done. view: open (default: every task not done, soonest due first, those without a due last; with list, in the list's own order, as the user sees it), today (due today or earlier, overdue included), upcoming (every open task with a due), done (the 50 done most recently), all. Also gives now (the local time, to work out dates from) and the lists with their open counts. Use the ids with tasks_edit, tasks_done, tasks_undone, tasks_snooze, tasks_move and tasks_trash.",
+      "description": "The user's tasks in Nightdrive Tasks (kept on this computer, a list per folder): each task's id, number (#N: how the user, commits and other sessions name it), title, note, list, due (YYYY-MM-DD, or YYYY-MM-DDTHH:MM local time), due_label, overdue, priority (high, low or empty), kind (its type: bug, feature, idea or empty), done, completed, parent (the id of the task it is inside), waiting (why it waits for the user, empty when it doesn't) and waiting_by (the number of the task whose session asks it, 0 when its own) and ready (tasks_done said it is done: it waits for the user's Done). view: open (default: every task not done, soonest due first, those without a due last; with list, in the list's own order, as the user sees it), today (due today or earlier, overdue included), upcoming (every open task with a due), done (the 50 done most recently), all; since gives every task done since then instead, the newest first (what finished since X). note_chars cuts each note, for a long list: tasks_get gives one task whole. Also gives now (the local time, to work out dates from) and the lists with their open counts. Use the ids with tasks_edit, tasks_done, tasks_undone, tasks_snooze, tasks_move and tasks_trash.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "view": {"type": "string", "enum": ["open", "today", "upcoming", "done", "all"], "title": "Which", "description": "Which tasks (default open)"},
           "list": {"type": "string", "title": "List", "description": "Only this list's, by its name"},
-          "query": {"type": "string", "title": "Search", "description": "Words that must all be in the title or the note"}
+          "query": {"type": "string", "title": "Search", "description": "Words that must all be in the title or the note"},
+          "since": {"type": "string", "title": "Done since", "description": "YYYY-MM-DD or YYYY-MM-DDTHH:MM: the tasks done since then, in place of view"},
+          "note_chars": {"type": "integer", "minimum": 0, "title": "Note length", "description": "Each note cut to this many characters (0: none)"},
+          "kind": {"type": "string", "enum": ["bug", "feature", "idea", "none"], "title": "Type", "description": "Only this type's tasks (none: those without a type)"}
         },
         "additionalProperties": false
       },
-      "command": ["tasks", "list", "--json", ["--view", "{view}"], ["--list", "{list}"], ["--query", "{query}"]],
+      "command": ["tasks", "list", "--json", ["--view", "{view}"], ["--list", "{list}"], ["--query", "{query}"], ["--since", "{since}"], ["--note-chars", "{note_chars}"], ["--kind", "{kind}"]],
       "mask": ["tasks.title", "tasks.note"],
+      "class": "read",
+      "area": "tasks"
+    },
+    {
+      "name": "tasks_get",
+      "title": "Read a task",
+      "description": "One task of Nightdrive Tasks whole: what tasks_list gives of it (number, title, the whole note, its checkboxes, list, due, kind, done, waiting, ready, plan_ready: its plan waits for the user's Accept plan, accepted: an effort waiting for its tasks inside, session and its session's last line) its attachments (attachments: {name, path, size, image}, files kept with it), and the tasks inside it (tasks), each the same way, open ones first, and the folder its project's sessions work in. id is a task's number (3878 or #3878) or its id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "title": "Task", "description": "Its number, or its id from tasks_list"}
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "show", "--json", "--", "{id}"],
+      "mask": ["title", "note", "tasks.title", "tasks.note"],
       "class": "read",
       "area": "tasks"
     },
     {
       "name": "tasks_add",
       "title": "Add a task",
-      "description": "Adds a task to Nightdrive Tasks. With a due, the user gets a notification at that time (a due date without a time: at 9:00 that day) with Done and Later. list is a list's name; a name that isn't one yet makes a new list (tasks_list gives the lists, so check it before making a near-duplicate); without it, the list Tasks. Returns the task with its id.",
+      "description": "Adds a task to Nightdrive Tasks. With a due, the user gets a notification at that time (a due date without a time: at 9:00 that day) with Done and Later. list is a list's name; a name that isn't one yet makes a new list (tasks_list gives the lists, so check it before making a near-duplicate); without it, the list Tasks. Give kind, its type, whenever you make a task: bug (something broken), feature (something new or changed) or idea (a thought for later, not yet work). Returns the task with its id.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -29,22 +49,27 @@
           "due": {"type": "string", "title": "Due", "description": "[DAY] [TIME]: DAY is today, tomorrow, mon … sun (the next one, not today), YYYY-MM-DD, +3d (a date the user's way, 5.11. or 11/5, is read by their Settings › Region; YYYY-MM-DD always as such); TIME is HH:MM, or 12 h as 3pm, 3:30 PM (alone: the next such time). Or +30m, +2h. Leave it out for a task without a date"},
           "list": {"type": "string", "title": "List", "description": "The list's name (default Tasks)"},
           "note": {"type": "string", "title": "Note", "description": "More about it, as plain text"},
-          "priority": {"type": "string", "enum": ["high", "normal", "low"], "title": "Priority"}
+          "priority": {"type": "string", "enum": ["high", "normal", "low"], "title": "Priority"},
+          "parent": {"type": "string", "title": "Inside", "description": "A task this one goes inside (its id or its number, e.g. 3183): a step of a bigger task. It goes in that task's list, after the tasks already inside it (tasks_move orders them)"},
+          "waiting": {"type": "string", "title": "Waits for", "description": "Why it waits for the user (a decision, a yes, a test), at most 255 characters: it shows in their Needs you"},
+          "kind": {"type": "string", "enum": ["bug", "feature", "idea"], "title": "Type", "description": "bug: something broken; feature: something new or changed; idea: a thought for later, not yet work"}
         },
         "required": ["title"],
         "additionalProperties": false
       },
-      "command": ["tasks", "add", "--json", ["--due", "{due}"], ["--list", "{list}"], ["--note", "{note}"], ["--priority", "{priority}"], "--", "{title}"],
+      "command": ["tasks", "add", "--json", ["--due", "{due}"], ["--list", "{list}"], ["--note", "{note}"], ["--priority", "{priority}"], ["--parent", "{parent}"], ["--waiting", "{waiting}"], ["--kind", "{kind}"], "--", "{title}"],
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Added the task {title}",
       "notice_many": "Added {count} tasks",
+      "reply": ["id", "number", "title", "undo", "list", "due_label"],
       "class": "change",
+      "notify": false,
       "area": "tasks"
     },
     {
       "name": "tasks_done",
-      "title": "Mark a task done",
-      "description": "Marks a task in Nightdrive Tasks done (it moves to the done view). id is a task's id from tasks_list.",
+      "title": "Mark a task ready",
+      "description": "Says a task in Nightdrive Tasks is done, for the user to check: it stays open with ready true, in the user's Needs you (as Review), until they mark it done themselves (only the user marks a task done). Its next turn (a message to its session) clears ready. A task with open tasks inside isn't ready yet: your done on it says its plan is ready (plan_ready true: Plan ready in the user's Needs you, for their Accept plan, after which it is an effort, accepted true, out of Needs you), and it goes to Review by itself once the last task inside it is done (open_inside: how many are left). So call it on a task you split into tasks inside once the plan and its tasks are written. A task inside the one your run works on (your task or one it is in), with no session of its own, is done at once (done true): the user checks your task, not each piece. outcome says which. id is a task's id from tasks_list.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -56,15 +81,17 @@
       "command": ["tasks", "done", "--json", "--", "{id}"],
       "mask": ["title", "note"],
       "undo": ["tasks", "restore", "{undo}"],
-      "notice": "Marked {title} done",
-      "notice_many": "Marked {count} tasks done",
+      "notice": "{title}: {outcome}",
+      "notice_many": "Marked {count} tasks done or ready for your Done",
+      "reply": ["id", "number", "title", "undo", "done", "ready", "plan_ready", "accepted", "outcome", "open_inside", "review"],
       "class": "change",
+      "notify": false,
       "area": "tasks"
     },
     {
       "name": "tasks_undone",
       "title": "Mark a task not done",
-      "description": "Puts a task in Nightdrive Tasks that is done back among the open ones, as it was before it was ticked off (its due stays). id is a task's id from tasks_list (view done).",
+      "description": "Puts a task in Nightdrive Tasks that is done back among the open ones, as it was before it was ticked off (its due stays), or takes back the ready tasks_done left on it. id is a task's id from tasks_list (view done).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -78,7 +105,9 @@
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Marked {title} not done",
       "notice_many": "Marked {count} tasks not done",
+      "reply": ["id", "number", "title", "undo", "done"],
       "class": "change",
+      "notify": false,
       "area": "tasks"
     },
     {
@@ -99,56 +128,67 @@
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Moved {title} to {due_label}",
       "notice_many": "Moved {count} tasks to another day",
+      "reply": ["id", "number", "title", "undo", "due_label"],
       "class": "change",
+      "notify": false,
       "area": "tasks"
     },
     {
       "name": "tasks_edit",
       "title": "Change a task",
-      "description": "Changes a task in Nightdrive Tasks: give only what changes. title; due as [DAY] [TIME] (as tasks_add takes it), or clear_due to take its date away; note replaces the whole note (\"\" empties it); list moves it to that list (a name that isn't one yet makes a new list); priority. To give a task a later time as the notification's Later does, tasks_snooze is shorter. id is a task's id from tasks_list.",
+      "description": "Changes a task in Nightdrive Tasks: give only what changes. title; due as [DAY] [TIME] (as tasks_add takes it), or clear_due to take its date away; note replaces the whole note (\"\" empties it), note_append adds to its end without reading it (a decision and its why, a line to a release's list), never both; list moves it to that list (a name that isn't one yet makes a new list); priority; kind, its type (bug, feature, idea; none takes it away); waiting says why it waits for the user (a decision, a yes, a test: it shows in their Needs you), \"\" when it no longer does (done clears it too); set on another task than your session's, it points to yours (waiting_by), where you ask. To give a task a later time as the notification's Later does, tasks_snooze is shorter. id is a task's id from tasks_list, or its number (3878 or #3878). Answers with its id, number and title only: tasks_get reads it whole.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "id": {"type": "string", "title": "Task", "description": "The task's id from tasks_list"},
+          "id": {"type": "string", "title": "Task", "description": "The task's id from tasks_list, or its number"},
           "title": {"type": "string", "title": "Title", "description": "Its new title", "minLength": 1},
           "due": {"type": "string", "title": "Due", "description": "[DAY] [TIME]: DAY is today, tomorrow, mon … sun (the next one, not today), YYYY-MM-DD, +3d (a date the user's way, 5.11. or 11/5, is read by their Settings › Region; YYYY-MM-DD always as such); TIME is HH:MM, or 12 h as 3pm, 3:30 PM (alone: the next such time). Or +30m, +2h"},
           "clear_due": {"type": "boolean", "title": "No due", "description": "true takes the task's date and time away"},
-          "note": {"type": "string", "title": "Note", "description": "The whole new note, as plain text"},
+          "note": {"type": "string", "title": "Note", "description": "The whole new note, as plain text (Markdown: Tasks shows it as such)"},
+          "note_append": {"type": "string", "title": "Add to the note", "description": "Text added at the end of the note, after a blank line (a checkbox line right after another stays in its list)"},
+          "waiting": {"type": "string", "title": "Waits for", "description": "Why it waits for the user, at most 255 characters; \"\" when it no longer does"},
+          "parent": {"type": "string", "title": "Inside", "description": "Move it inside this task (an id or a number), after the tasks already inside it"},
           "list": {"type": "string", "title": "List", "description": "The list's name to move it to"},
-          "priority": {"type": "string", "enum": ["high", "normal", "low"], "title": "Priority"}
+          "priority": {"type": "string", "enum": ["high", "normal", "low"], "title": "Priority"},
+          "kind": {"type": "string", "enum": ["bug", "feature", "idea", "none"], "title": "Type", "description": "bug, feature or idea; none takes the type away"}
         },
         "required": ["id"],
         "additionalProperties": false
       },
-      "command": ["tasks", "edit", "--json", ["--title", "{title}"], ["--due", "{due}"], ["--no-due", "{clear_due}"], ["--note", "{note}"], ["--list", "{list}"], ["--priority", "{priority}"], "--", "{id}"],
+      "command": ["tasks", "edit", "--json", ["--title", "{title}"], ["--due", "{due}"], ["--no-due", "{clear_due}"], ["--note", "{note}"], ["--note-append", "{note_append}"], ["--list", "{list}"], ["--priority", "{priority}"], ["--parent", "{parent}"], ["--waiting", "{waiting}"], ["--kind", "{kind}"], "--", "{id}"],
       "mask": ["title", "note"],
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Changed the task {title}",
       "notice_many": "Changed {count} tasks",
+      "reply": ["id", "number", "title", "undo"],
       "class": "change",
+      "notify": false,
       "area": "tasks"
     },
     {
       "name": "tasks_move",
       "title": "Move a task in its list",
-      "description": "Changes a task's place in its list's own order (the order the user sees in the list, and tasks_list with list gives): to up or down one place, top or bottom, or just before or after another open task of the same list (its id). Only open tasks have a place. Today and Upcoming stay by date.",
+      "description": "Changes a task's place in its list's own order (the order the user sees in the list, and tasks_list with list gives): to up or down one place, top or bottom, or just before or after another open task (its id). A task with a due moves only among those due at the same time (the same day without a time, or the same day and time), of any list, as Today shows them; one without a due among its list's without one. A move never changes a due. Only open tasks have a place. The tasks inside a task (a plan's steps) show on its page in an order of their own, whatever their dues: before or after another task inside the same task, or with inside and to, a task moves among those alone. A task made or moved inside one goes after those already there, so make a plan's steps in the order they are done, and order them here when that changes.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "id": {"type": "string", "title": "Task", "description": "The task's id from tasks_list"},
           "to": {"type": "string", "enum": ["up", "down", "top", "bottom"], "title": "Where"},
           "before": {"type": "string", "title": "Before", "description": "The id of the task it goes just before"},
-          "after": {"type": "string", "title": "After", "description": "The id of the task it goes just after"}
+          "after": {"type": "string", "title": "After", "description": "The id of the task it goes just after"},
+          "inside": {"type": "boolean", "title": "Inside its task", "description": "true: to moves it among the tasks inside the same task as it, not in its list"}
         },
         "required": ["id"],
         "additionalProperties": false
       },
-      "command": ["tasks", "move", "--json", ["--to", "{to}"], ["--before", "{before}"], ["--after", "{after}"], "--", "{id}"],
+      "command": ["tasks", "move", "--json", ["--to", "{to}"], ["--before", "{before}"], ["--after", "{after}"], ["--inside", "{inside}"], "--", "{id}"],
       "mask": ["title", "note"],
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Moved the task {title} in its list",
       "notice_many": "Moved {count} tasks in their lists",
+      "reply": ["id", "number", "title", "undo"],
       "class": "change",
+      "notify": false,
       "area": "tasks"
     },
     {
@@ -166,11 +206,35 @@
       "command": ["tasks", "trash", "--json", "--", "{id}"],
       "mask": ["title", "note"],
       "undo": ["tasks", "restore", "{undo}"],
-      "notice": "Moved the task {title} to the trash",
+      "notice": "Moved #{number} {title} to the trash",
       "notice_many": "Moved {count} tasks to the trash",
+      "reply": ["id", "number", "title", "undo"],
       "class": "change",
       "area": "tasks",
       "deletes": true
+    },
+    {
+      "name": "tasks_attach",
+      "title": "Attach files to a task",
+      "description": "Copies files into a task of Nightdrive Tasks, where they stay with it: on its page as thumbnails (pictures) or names, synced by the Hub with the task, and in tasks_get's attachments ({name, path, size, image}). Use it for what the user should see later (before and after screenshots, a report, a log): a file in /tmp goes in a reboot, its copy here doesn't. A name the task has already gets \" 2\" before its suffix. At most 50 MB a file. id is a task's number (3894 or #3894) or its id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "title": "Task", "description": "Its number, or its id from tasks_list"},
+          "files": {"type": "array", "items": {"type": "string", "pattern": "^[/~]"}, "minItems": 1, "title": "Files", "description": "Absolute paths of the files to copy in"}
+        },
+        "required": ["id", "files"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "attach", "--json", "--", "{id}", "{files}"],
+      "mask": ["title", "note"],
+      "undo": ["tasks", "detach", "--json", "--", "{id}", "{attached}"],
+      "notice": "Attached files to #{number} {title}",
+      "notice_many": "Attached files to {count} tasks",
+      "reply": ["id", "number", "title", "undo", "attached"],
+      "class": "change",
+      "notify": false,
+      "area": "tasks"
     },
     {
       "name": "tasks_list_new",
@@ -188,6 +252,7 @@
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Made the task list {name}",
       "class": "change",
+      "notify": false,
       "area": "tasks"
     },
     {
@@ -207,6 +272,30 @@
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Renamed the task list {old} to {name}",
       "class": "change",
+      "notify": false,
+      "area": "tasks"
+    },
+    {
+      "name": "tasks_list_look",
+      "title": "Set a task list's icon, colour, pin and archive",
+      "description": "Gives a list (a project) in Nightdrive Tasks its own icon and colour, shown in the sidebar, beside its tasks in Today and Upcoming and on a task's page, and pins it to the sidebar or not, or archives it: an archived list leaves the sidebar and its tasks leave Today and Upcoming (Needs you, Running and search still show them). Give only what changes; \"\" goes back to the plain folder or no colour. All sync between the user's computers.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "list": {"type": "string", "title": "List", "description": "The list's name, as tasks_list gives the lists"},
+          "icon": {"type": "string", "title": "Icon", "description": "A lucide icon's name: folder, moon-star, rocket, code, terminal, bot, puzzle, sparkles, disc-3, music, film, camera, palette, gamepad-2, trophy, book, ship, car, plane, house, wrench, leaf, heart, star, briefcase, shopping-cart, utensils… (\"\" for the folder)"},
+          "color": {"type": "string", "title": "Colour", "description": "red, orange, amber, lime, green, teal, blue, violet or graphite, or #RRGGBB (\"\" for none)"},
+          "pinned": {"type": "string", "enum": ["yes", "no"], "title": "Pinned", "description": "yes pins it to the sidebar (last among the pinned), no unpins it: with many projects the unpinned fold under More"},
+          "archived": {"type": "string", "enum": ["yes", "no"], "title": "Archived", "description": "yes archives it (and unpins it), no brings it back"}
+        },
+        "required": ["list"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "list-look", "--json", ["--icon", "{icon}"], ["--color", "{color}"], ["--pinned", "{pinned}"], ["--archived", "{archived}"], "--", "{list}"],
+      "undo": ["tasks", "restore", "{undo}"],
+      "notice": "Changed the look of the task list {name}",
+      "class": "change",
+      "notify": false,
       "area": "tasks"
     },
     {
@@ -228,6 +317,179 @@
       "class": "change",
       "area": "tasks",
       "deletes": true
+    },
+    {
+      "name": "tasks_project_mcp",
+      "title": "A project's MCP servers",
+      "description": "Which MCP servers the sessions of a project in Nightdrive Tasks get (its task runs, Ask and its project manager), on this computer: each server Claude Code would load in the project's folder (scope: user, local, project for its .mcp.json, claude.ai for the claude.ai connectors) and whether it is on. own: true when the project has made no choice (Claude Code's own: every server, the claude.ai connectors as their row says). Tasks' own permission server is always there and isn't listed. Returns list, own, servers [{name, scope, on, chosen}], folder.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "list": {"type": "string", "title": "Project", "description": "The project's list name, as tasks_list gives the lists"}
+        },
+        "required": ["list"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "mcp", "--json", "--", "{list}"],
+      "class": "read",
+      "area": "tasks"
+    },
+    {
+      "name": "tasks_project_mcp_set",
+      "title": "Choose a project's MCP servers",
+      "description": "Turns MCP servers on or off for a project's sessions in Nightdrive Tasks (tasks_project_mcp lists them): a project that needs few saves the tokens their tools cost on every turn. From then on its sessions run with only the servers that are on (Claude Code's --strict-mcp-config), from their next turn. Without nightdrive its sessions lose the tasks_* tools and use the tasks command instead (their prompt says so). reset: back to Claude Code's own choice. Returns the same as tasks_project_mcp.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "list": {"type": "string", "title": "Project", "description": "The project's list name, as tasks_list gives the lists"},
+          "on": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9_.@][A-Za-z0-9_.@:-]*$"}, "minItems": 1, "title": "Turn on", "description": "Server names to turn on (claude.ai: the claude.ai connectors)"},
+          "off": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9_.@][A-Za-z0-9_.@:-]*$"}, "minItems": 1, "title": "Turn off", "description": "Server names to turn off"},
+          "reset": {"type": "boolean", "title": "Claude Code's own", "description": "true: no choice of the project's own, every server Claude Code loads"}
+        },
+        "required": ["list"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "mcp", "--json", ["--reset", "{reset}"], ["--on", "{on}"], ["--off", "{off}"], "--", "{list}"],
+      "before": ["tasks", "mcp", "--json", "--state", "--", "{list}"],
+      "undo": ["tasks", "mcp", "--json", "--put", "{previous}", "--", "{list}"],
+      "notice": "Changed the MCP servers of {list}",
+      "class": "change",
+      "notify": false,
+      "area": "tasks"
+    },
+    {
+      "name": "tasks_run",
+      "title": "Start work on a task",
+      "description": "Starts Claude working on a task of Nightdrive Tasks, in place of opening a session in a terminal: a session run inside Tasks, shown on the task's page and in the sessions bar beside yours, in its project's folder; what its auto mode would still ask waits there for the user's Allow or Deny. A task whose session has ended goes on with it. number: the task's number. message: the first message (the task's number and title go before it; without one, Do task's own prompt from its title and note). plan: plan mode (Create plan: it looks and asks before changing anything). effort and model: the session's, else medium and opus. dir: another folder to work in, such as a worktree (a session keeps the folder it began in). account: the Claude account a new session runs on (claude-accounts' names: default, feature…), else the project's default account, else yours; a session stays on the account it began on. terminal: the same session in a terminal window instead, opened without the keyboard. Not while a turn of it runs, nor while a terminal shows it: tasks_message writes to it. The user allows it once per project. Returns number, session, resumed, dir, model, effort, account.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "number": {"type": "string", "title": "Task", "description": "Its number (3868 or #3868)", "pattern": "^#?[0-9]+$"},
+          "message": {"type": "string", "title": "First message", "description": "What to do first, as you would write it to a new session"},
+          "plan": {"type": "boolean", "title": "Plan first", "description": "true: plan mode, nothing changes until the plan is agreed"},
+          "effort": {"type": "string", "enum": ["low", "medium", "high", "xhigh", "max"], "title": "Effort", "description": "Default medium; high when a mistake is costly or the cause is unknown"},
+          "model": {"type": "string", "title": "Model", "description": "An alias (opus, sonnet) or a model id; default opus", "pattern": "^[A-Za-z0-9][A-Za-z0-9._\\[\\]-]*$"},
+          "dir": {"type": "string", "title": "Folder", "description": "Where it works, if not its project's folder"},
+          "account": {"type": "string", "title": "Claude account", "description": "A Claude account's name, for a new session", "pattern": "^[A-Za-z0-9_-]+$"},
+          "terminal": {"type": "boolean", "title": "In a terminal", "description": "true: the session in a terminal window of its own"}
+        },
+        "required": ["number"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "run", "--json", ["--message", "{message}"], ["--plan", "{plan}"], ["--effort", "{effort}"], ["--model", "{model}"], ["--dir", "{dir}"], ["--account", "{account}"], ["--terminal", "{terminal}"], "--", "{number}"],
+      "asks_if": ["tasks", "asks", "--", "{number}"],
+      "first_note": "Once you allow it, Claude starts and writes to sessions on {key}'s tasks without asking from now on.",
+      "timeout": 60,
+      "mask": ["title"],
+      "class": "act",
+      "area": "tasks"
+    },
+    {
+      "name": "tasks_land",
+      "title": "Land a task's branch",
+      "description": "Takes the work of a task run in a worktree of its own (branch task/N) into its project's checkout: rebases the branch onto the branch the checkout has out (dev in Nightdrive), merges kept, and fast-forwards the checkout to it, so the change is live. Never pushes. Commit everything to the branch first. A run doesn't ask about landing: it ends, and the task waits in the user's Needs you with Try and Land buttons. It lands its own task's branch, without a card, only when the user asks it to in its thread, or by itself where the project's Land is auto and the tests pass; another task's branch asks on Nightdrive's card, which shows the commits. Never `tasks land` from a shell. On a conflict it stops with the files, the rebase left in progress: resolve it in the worktree, `git rebase --continue`, and land again; ask the user when the resolution isn't clear. A done task's worktree is removed once it has landed. The rebase gives the commits new hashes: every task's note that names an old one (the release's line, added before landing) is given the new one. number: the task's number. Returns landed, commits (the ones now in the checkout), base, head, removed, rehashed (the tasks whose notes got the new hashes), or reason when there was nothing to land. Its Undo is tasks_unland's revert.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "number": {"type": "string", "title": "Task", "description": "The task's number"}
+        },
+        "required": ["number"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "land", "--json", "--", "{number}"],
+      "card": ["tasks", "land", "--card", "--json", "--", "{number}"],
+      "asks_if": ["tasks", "land", "--asks", "--", "{number}"],
+      "undo": ["tasks", "unland", "--json", "--head", "{full}", "--", "{number}"],
+      "undo_asks": true,
+      "notice": "Landed #{number} in {base}",
+      "timeout": 120,
+      "mask": ["title"],
+      "class": "change",
+      "notify": false,
+      "area": "tasks"
+    },
+    {
+      "name": "tasks_unland",
+      "title": "Take a task's landing back",
+      "description": "Takes back what tasks_land brought into a task's project's checkout: reverts each of its landings not taken back yet in the checkout's branch (dev in Nightdrive), newest first, one commit each, and fast-forwards the checkout to them. Never pushes. Commits that came after a landing stay; a revert that would conflict with them stops with the files, nothing written. The user allows it on Nightdrive's card, which shows the commits it reverts. number: the task's number; head: only the landing that ended at this commit (tasks_land's full). Returns commits (the reverts), reverted (the commits taken back), base, head.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "number": {"type": "string", "title": "Task", "description": "The task's number"},
+          "head": {"type": "string", "title": "Landing", "description": "The commit a landing ended at (its hash or the start of it): only that one", "pattern": "^[0-9a-f]{4,64}$"}
+        },
+        "required": ["number"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "unland", "--json", ["--head", "{head}"], "--", "{number}"],
+      "card": ["tasks", "unland", "--card", "--json", ["--head", "{head}"], "--", "{number}"],
+      "timeout": 120,
+      "mask": ["title"],
+      "class": "act",
+      "area": "tasks"
+    },
+    {
+      "name": "tasks_message",
+      "title": "Write to a task's session",
+      "description": "Writes to the Claude session of a task of Nightdrive Tasks (tasks_run started it, or Do task): a line before your text says who wrote it and how to answer, so it isn't taken for the user's. While a turn of it runs, the text waits for the next; when a terminal shows it, it is typed in there (not while it waits for the user's answer: try later); when it has ended, it goes on with your text, inside Tasks. A report to a project's session, a question to another task's. The user allows it once per project. Returns number, session and delivered: queued, typed or turn.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "number": {"type": "string", "title": "Task", "description": "Its number (3868 or #3868)", "pattern": "^#?[0-9]+$"},
+          "text": {"type": "string", "title": "Message", "minLength": 1}
+        },
+        "required": ["number", "text"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "message", "--json", "--", "{number}", "{text}"],
+      "asks_if": ["tasks", "asks", "--", "{number}"],
+      "first_note": "Once you allow it, Claude starts and writes to sessions on {key}'s tasks without asking from now on.",
+      "timeout": 60,
+      "mask": ["title"],
+      "class": "act",
+      "area": "tasks"
+    },
+    {
+      "name": "tasks_ask",
+      "title": "Ask about a task",
+      "description": "Asks Claude a question about a task of Nightdrive Tasks, as the Tasks window's Ask menu does: a read-only turn of the task's own session (a new one in its project's folder when it has none, no worktree), which looks at the code, the git log and the other tasks but changes no files; a change it proposes to the tasks (done, split, a note) waits on the task's page for the user's Allow or Deny. question: a key of the Ask menu's questions (its rows in mode ask; Create plan and the user's plan or work rows start work and can't be asked), which the user sets from the menu's Edit… (by default relevant: Still relevant?, next: Next step?, done: Already done?, split: Split it, blocks: What blocks it?, related: Related tasks; an unknown key's error lists theirs); or text: a question of your own. A line before it says who asks, so the answer comes back to you (tasks_message or tasks_pm_message); it is in the task's thread too (`tasks thread N`). Not while a turn of it runs or a terminal shows it. The user allows it once per project. Returns asked: [{number, session, resumed, dir}].",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "number": {"type": "string", "title": "Task", "description": "Its number (3868 or #3868)", "pattern": "^#?[0-9]+$"},
+          "question": {"type": "string", "title": "Question", "description": "A key of one of the Ask menu's questions"},
+          "text": {"type": "string", "title": "Your own question", "minLength": 1}
+        },
+        "required": ["number"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "ask", "--json", ["--question", "{question}"], ["--text", "{text}"], "--", "{number}"],
+      "asks_if": ["tasks", "asks", "--", "{number}"],
+      "first_note": "Once you allow it, Claude starts and writes to sessions on {key}'s tasks without asking from now on.",
+      "timeout": 60,
+      "mask": ["title"],
+      "class": "act",
+      "area": "tasks"
+    },
+    {
+      "name": "tasks_pm_message",
+      "title": "Write to a project's manager",
+      "description": "Writes to the project manager of a project (list) of Nightdrive Tasks: the Claude session beside the project's tasks in the Tasks window, which steers its work. A task's report once done (what was done, the commits, what is left), or a question. A line before your text says who wrote it. While a turn of it runs, the text waits for the next; else it goes on with your text, inside Tasks. Only a project that has one (the user starts it in Tasks). The user allows it once per project. Returns list, name and delivered: queued, typed or turn.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "title": "Project", "description": "The project's (list's) name, as tasks_list gives it", "minLength": 1},
+          "text": {"type": "string", "title": "Message", "minLength": 1}
+        },
+        "required": ["project", "text"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "pm", "--json", "--", "message", "{project}", "{text}"],
+      "asks_if": ["tasks", "pm", "--", "asks", "{project}"],
+      "first_note": "Once you allow it, Claude starts and writes to sessions on {key}'s tasks without asking from now on.",
+      "timeout": 60,
+      "class": "act",
+      "area": "tasks"
     }
   ]
 }

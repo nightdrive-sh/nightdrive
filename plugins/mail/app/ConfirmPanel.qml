@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // Asks before what can't be undone (deleting for good, Actions.qml sets win.confirm): Enter does it, Esc or a click
@@ -14,8 +15,8 @@ AppPanel {
         else if (e.key === Qt.Key_Escape) win.confirm = null
         e.accepted = true
     }
-    Text { textFormat: Text.PlainText; text: win.confirm ? win.confirm.title : ""; color: c.title; font.family: c.font; font.pixelSize: 15; font.weight: Font.Medium }
-    Text { textFormat: Text.PlainText; width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; text: win.confirm ? win.confirm.detail : ""; color: c.text; font.family: c.font; font.pixelSize: 12 }
+    Text { textFormat: Text.PlainText; text: win.confirm ? win.confirm.title : ""; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
+    Text { textFormat: Text.PlainText; width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; text: win.confirm ? win.confirm.detail : ""; color: c.text; font.family: c.font; font.pixelSize: Theme.size.small }
     Row {
         spacing: 18
         AppKeyAction {
