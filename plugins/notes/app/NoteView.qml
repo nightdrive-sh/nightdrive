@@ -17,6 +17,7 @@ Item {
     signal back()
     signal newNote()                           // New: an untitled note, written in at once (shell.qml)
     signal rename()                            // Rename and Trash: shell.qml's, which wait for a save running
+    signal renamed(string id, string title)    // the title written in the header: shell.qml renames the file
     signal trash()
     signal message(string text, bool danger)   // for the window's toast
     signal tagPicked(string tag)               // a #tag clicked in the note: its notes in the list (Store.pickTag)
@@ -24,6 +25,7 @@ Item {
     readonly property var note: store.note
     readonly property int margin: width < 520 ? 24 : 40
     readonly property bool editing: editor.open
+    readonly property bool renaming: noteHeader.renaming    // the title written in where it is (NoteHeader)
     readonly property bool busy: editor.busy || boxes.busy     // a save still running: quitting waits for it
 
     // Not before the note's file has been read: the editor would start from an empty text
@@ -43,6 +45,12 @@ Item {
         return true
     }
     function flush(close) { editor.flush(close) }
+    // Rename: the title written in where it is, all of it selected. Not while the list has the whole window (one pane).
+    function renameTitle() {
+        if (!note || width <= 0) return false
+        noteHeader.rename(true)
+        return true
+    }
 
     // The heading the note starts with is its title, which the header shows already
     readonly property string body: {
@@ -105,7 +113,7 @@ Item {
         // A double click writes in the note (the cursor at its end, as Edit: a place in the formatted text doesn't map
         // to one in the Markdown). Inside the Flickable, which would take the press from a handler outside it.
         TapHandler {
-            enabled: !!root.note
+            enabled: !!root.note && !root.renaming      // a double click in the title being written in selects a word
             onDoubleTapped: root.edit()
         }
         // The note's title, date and file over its text, scrolling with it as a message's header does in Mail
@@ -117,6 +125,8 @@ Item {
             c: root.c
             note: root.note
             folder: root.store.folder
+            onRenamed: (id, title) => root.renamed(id, title)
+            onDone: root.forceActiveFocus()
         }
         Text {
             id: page

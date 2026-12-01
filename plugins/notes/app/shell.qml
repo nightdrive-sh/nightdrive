@@ -118,16 +118,22 @@ ShellRoot {
                 else store.refresh()
             }, win.failed))
         }
-        // Rename and Trash leave the editor without refile: the file is renamed or gone next anyway
+        // Rename and Trash leave the editor without refile: the file is renamed or gone next anyway. The title is
+        // written in where it is, in the note's header (#4094); the panel asks only while the list has the whole window.
         function renameNote() {
             if (!view.leave(false) || !store.note) return
+            if (view.renameTitle()) return
             const id = store.note.id, title = store.note.title
-            namePanel.ask("New title", title, t => {
-                if (t && t !== title) win.whenSaved(() => actions.rename(id, t, r => {
-                    store.follow(r.id)
-                    if (r.renamed) toast.show("Renamed to " + r.title, { action: "Undo", run: () => win.unrename(r) })
-                }, win.failed))
-            })
+            namePanel.ask("New title", title, t => { if (t && t !== title) win.renameTo(id, t) })
+        }
+        // The renamed note stays shown, under its new id, if it still is the one shown (another may have been picked
+        // while its title was written in)
+        function renameTo(id, title) {
+            win.whenSaved(() => actions.rename(id, title, r => {
+                if (store.picked === id) store.follow(r.id)
+                else store.refresh()
+                if (r.renamed) toast.show("Renamed to " + r.title, { action: "Undo", run: () => win.unrename(r) })
+            }, win.failed))
         }
         // Move (m, a drag onto a folder): the note into the folder ("" the top; one not there yet is made). Moved out of
         // the folder or tag shown, the open one gives way to the note below it, as when trashed; Undo moves it back.
@@ -259,6 +265,7 @@ ShellRoot {
                 onBack: if (view.leave()) { win.listOpen = true; win.navOpen = false }
                 onNewNote: win.newNote("")
                 onRename: win.renameNote()
+                onRenamed: (id, title) => win.renameTo(id, title)
                 onTrash: win.trashNote()
                 onWroteIn: (id, was) => win.refile(id, was)
                 onTagPicked: tag => win.pickTag(tag)

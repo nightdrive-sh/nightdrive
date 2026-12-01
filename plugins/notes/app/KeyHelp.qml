@@ -10,7 +10,7 @@ QtObject {
             ["/  ⌘F", "Search the titles and text (Esc: every note)"],
             ["⏎  e", "Write in it"],
             ["n  ⌘N", "New note: its title on the first line, then write"],
-            ["F2  r", "Rename: its heading and file follow"],
+            ["F2  r", "Rename (or click the title): Enter saves"],
             ["Del  ⌘⌫", "Move to the trash (⌘Z puts it back)"],
             ["m", "Move to a folder (or drag it onto one)"],
             ["f", "Folders and tags: ↑ ↓ pick, ⏎ back to the notes"],
