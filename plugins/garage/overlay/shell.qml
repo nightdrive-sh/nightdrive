@@ -103,7 +103,7 @@ ShellRoot {
                         anchors.centerIn: parent
                         text: "Resizing…"
                         color: Theme.dim
-                        font { family: Theme.font; pixelSize: 15 }
+                        font { family: Theme.font; pixelSize: Theme.size.lead }
                     }
                 }
             }

@@ -150,7 +150,7 @@ Column {
                         anchors.verticalCenter: parent.verticalCenter
                         text: vm.slow ? "Not shutting down" : vm.st === "booting" ? "Booting up…" : "Shutting down…"
                         color: Theme.dim
-                        font { family: Theme.font; pixelSize: 11 }
+                        font { family: Theme.font; pixelSize: Theme.size.caption }
                     }
                     BusyDots { visible: vm.busy; anchors.verticalCenter: parent.verticalCenter }
                     MenuGlyph {
@@ -170,7 +170,7 @@ Column {
                         rightPadding: 6
                         text: "Paused"
                         color: Theme.dim
-                        font { family: Theme.font; pixelSize: 11 }
+                        font { family: Theme.font; pixelSize: Theme.size.caption }
                     }
                     Repeater {
                         model: [
