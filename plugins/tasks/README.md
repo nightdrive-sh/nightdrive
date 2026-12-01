@@ -12,11 +12,10 @@ Claude refer to it by that, in commits too. A notification comes when one is due
 changes tasks with its tools too (Settings › Claude › Access › Tasks). Needs you lists its tasks in the order they came
 to it, the oldest first and a new question last.
 
-**A new task from anywhere**: Hyper Space in any window, Tasks in the launcher, or Add task in the menu of the top bar's
-checklist opens the launcher's Tasks with its field ready: ⏎ adds the task (the field stays for the next), ⇧⏎ adds it
-and starts Do task. **Project** and **Due** under it pick where it goes (the last one used comes first next time) and
-when (Today unless changed, Tomorrow, No due). Under them, as in the checklist's menu, today's tasks (⏎ opens one in
-Tasks) and Open Tasks.
+**A new task from anywhere**: Hyper Space in any window, Add task in the launcher, or Add task in the menu of the top
+bar's checklist opens New task over the desktop, only for that: ⏎ adds the task and closes it, ⇧⏎ adds it and starts
+Do task, Esc closes it. **Project** and **Due** under the field (Tab, then ← →, or a click) pick where it goes (the last
+one used comes first next time) and when (Today unless changed, Tomorrow, No due). Hyper Space again closes it.
 
 ## Using it
 
@@ -114,7 +113,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | Keys | |
 | --- | --- |
 | Hyper T | Opens Tasks, or brings its window forward |
-| Hyper Space | A new task from any window: the launcher's Tasks, its field ready |
+| Hyper Space | New task, from any window; again closes it |
 | `?` | Tasks' keys (they are Files') |
 | `j` `k` or ↑ ↓ | Move in the list; ⏎ opens a task, Esc goes back; ← or `h` in the list goes to the sidebar |
 | `1` … `9` | A view of the sidebar by its place (Needs you, Running, Today …), from a task's page too |

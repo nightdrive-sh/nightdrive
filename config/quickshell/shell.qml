@@ -262,6 +262,13 @@ ShellRoot {
 
     CodeDialog {}
 
+    // The installed plugins' windows of their own (their <Name>Dialog.qml, TopBar.plugin.dialogs: Tasks' New task),
+    // each opened over its own IPC target. A LazyLoader, as a plain Loader takes only Items and these are windows
+    Instantiator {
+        model: TopBar.plugin.dialogs
+        delegate: LazyLoader { active: true; source: "file://" + modelData }
+    }
+
     AirPodsSettings {}
 
     ThemeEditor {}

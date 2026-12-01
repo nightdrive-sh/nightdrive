@@ -1,3 +1,3 @@
 ## Tasks
   Hyper T            Tasks
-  Hyper Space        New task from anywhere: the launcher's Tasks (⏎ adds, ⇧⏎ adds and does; Project and Due below)
+  Hyper Space        New task from anywhere (⏎ adds, ⇧⏎ adds and does; Tab to Project and Due)
