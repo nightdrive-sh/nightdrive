@@ -102,7 +102,7 @@ Flickable {
     }
     function chooseEmail() { emailMenu.show(card.p.emails) }
     // The buttons' top: the large ones' middle level with the sidebar's logo and the search (Calendar's header, #3977)
-    readonly property int buttonsY: width >= 420 ? 26 : 16
+    readonly property int buttonsY: width >= 420 ? 21 : 16
     AppButton {
         id: editButton
         visible: card.p !== null

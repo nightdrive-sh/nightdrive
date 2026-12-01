@@ -324,8 +324,8 @@ ShellRoot {
                         Layout.fillWidth: true
                         Layout.leftMargin: 28
                         Layout.rightMargin: 14
-                        // Calendar's header room (#3977): the middle of its 36 px level with the sidebar's logo
-                        Layout.topMargin: 26
+                        // Calendar's header room (#3977): the search's words level with the sidebar's logo (Jari)
+                        Layout.topMargin: 21
                         Layout.preferredHeight: 36
                         spacing: 8
                         AppSearchField {
@@ -350,7 +350,7 @@ ShellRoot {
                         }
                     }
                     // No line under the search (#3977, as Calendar's and Tasks')
-                    Item { Layout.fillWidth: true; Layout.preferredHeight: 18 }
+                    Item { Layout.fillWidth: true; Layout.preferredHeight: 4 }      // the list close under it (Jari)
                     FocusScope {
                         id: list
                         Layout.fillWidth: true
