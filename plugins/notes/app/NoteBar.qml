@@ -62,7 +62,7 @@ Item {
         spacing: 2
         Repeater { model: root.actions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.glyph; label: modelData.label } }
     }
-    AppBarButton { id: newFull; visible: false; large: true; c: root.c; glyph: "plus"; label: "New" }
+    AppButton { id: newFull; visible: false; large: true; c: root.c; glyph: "plus"; label: "New note" }
 
     AppIconButton {
         id: backButton
@@ -90,16 +90,18 @@ Item {
             }
         }
     }
-    // New at the bar's end, apart from what acts on the open note (it shows with no note at all, too)
-    AppBarButton {
+    // New note at the bar's end, as Tasks' New task (Jari, #3977): the kit's large pill button, apart from what acts on
+    // the open note (it shows with no note at all, too)
+    AppButton {
         id: newButton
         visible: !root.editing
-        anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+        anchors.right: parent.right; anchors.rightMargin: root.onePane ? 14 : root.c.pad + 16; anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: root.lineOffset; large: true
-        c: root.c; glyph: "plus"; label: "New"; compact: !root.labels && root.hasNote
+        c: root.c; glyph: "plus"; label: !root.labels && root.hasNote ? "" : "New note"
         tip: "New note"; keys: "n"; tipAlign: "right"
         onClicked: root.newNote()
     }
+
     // While writing, whether what is written is saved, at the bar's end: the editor's own first line is the title
     Text {
         id: statusText

@@ -22,7 +22,7 @@ Rectangle {
     signal clicked()
     implicitWidth: row.implicitWidth + (large ? 24 : 20)
     implicitHeight: large ? 36 : 30
-    radius: large ? 9 : 8
+    radius: large ? height / 2 : 8     // large: a pill, as Tasks' buttons (#3977)
     z: hovered ? 1 : 0
     color: strong ? (hovered ? c.sel : c.hover) : hovered ? c.hover : "transparent"
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
