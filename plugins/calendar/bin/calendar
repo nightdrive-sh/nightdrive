@@ -32,7 +32,10 @@ sync_now() {
   exec 9>"$SYNC_LOCK"
   flock 9
   local out name status=0
-  local -a caldav=() ics=()
+  local -a caldav=() ics=() google=()
+  # A Google account's token from the keyring to the runtime tmpfs first: sources.py leaves one without it out
+  out=$(python3 "$LIB/sources.py" names google) || return 1
+  [[ -n $out ]] && { mapfile -t google <<<"$out"; python3 "$LIB/google.py" tokens "${google[@]}" || status=1; }
   out=$(python3 "$LIB/sources.py" write) || return 1
   [[ -n $out ]] && mapfile -t caldav <<<"$out"
   out=$(python3 "$LIB/sources.py" names ics) || return 1
@@ -63,6 +66,8 @@ sync_now() {
     fi
   fi
   ((${#ics[@]})) && { python3 "$LIB/feeds.py" "${ics[@]}" || status=1; }
+  # A token vdirsyncer refreshed goes back into the keyring
+  ((${#google[@]})) && python3 "$LIB/google.py" save "${google[@]}"
   python3 "$LIB/sync_signals.py" after
   return $status
 }
@@ -82,6 +87,31 @@ subscribe() {
   printf '\n[ics %s]\nname = %s\nurl-cmd = secret-tool lookup service %s ics %s\n' \
     "$name" "$title" "$KEYRING_SERVICE" "$name" >> "$CALENDARS"
   echo "Added $title. calendar sync $name fetches it."
+}
+
+# google NAME [ADDRESS]: a Google account's calendars, read and written (lib/google.py). The first time it asks for the
+# OAuth client (README.md › Your calendars: the client secret goes into the keyring) and writes [google NAME]; then the
+# sign-in in the browser, the token into the keyring, the first sync, and the ICS calendars the account has moved
+# into it (lib/google_move.py). Again later: a new sign-in (a token Google revoked).
+google() {
+  local name=${1:-} address=${2:-} id
+  [[ $name =~ ^[a-z0-9][a-z0-9_]*$ ]] || { echo "Usage: calendar google NAME [ADDRESS]   (NAME: a-z, 0-9 and _)" >&2; return 2; }
+  if ! grep -q "^\[google $name\]" "$CALENDARS" 2>/dev/null; then
+    [[ -n $address ]] || { echo "Usage: calendar google NAME ADDRESS   (the Google account, e.g. me@example.com)" >&2; return 2; }
+    read -rp "OAuth client ID (README.md › Your calendars): " id
+    [[ $id == *.apps.googleusercontent.com ]] || { echo "That isn't a client ID (….apps.googleusercontent.com)." >&2; return 1; }
+    echo "Client secret (it isn't shown):"
+    secret-tool store --label="Calendar: Google $name client" service "$KEYRING_SERVICE" google-client "$name" || return 1
+    mkdir -p "$CONFIG_DIR"
+    printf '\n[google %s]\naddress = %s\nclient-id = %s\nclient-secret-cmd = secret-tool lookup service %s google-client %s\n' \
+      "$name" "$address" "$id" "$KEYRING_SERVICE" "$name" >> "$CALENDARS"
+  fi
+  python3 "$LIB/google.py" login "$name" || return 1
+  echo "Syncing $name…"
+  sync_now "$name" || { echo "The sync failed: calendar sync $name tries again (your ICS calendars stay meanwhile)." >&2; return 1; }
+  python3 "$LIB/google_move.py" "$name" || return 1
+  running && ipc refresh >/dev/null 2>&1
+  python3 "$LIB/calendars.py" | grep -F "($name/" || true
 }
 
 # Puts Calendar among the desktop's apps (share/calendar.desktop); link.sh has put `calendar` in ~/.local/bin.
@@ -162,8 +192,11 @@ Usage: calendar [command]
   remind         notify the reminders whose time has come (the timer runs it every minute)
   sync [NAME…]   sync every account's calendars (or these: an account, or a calendar as ACCOUNT/ID) now
                  (--force-delete first: a calendar emptied here empties the server's too)
+  google NAME [ADDRESS]
+                 a Google account's calendars, read and written: signs in in the browser (the token goes into the
+                 login keyring), syncs, and moves the ICS calendars it has into it (README.md › Your calendars)
   subscribe NAME [TITLE]
-                 a calendar read from its private ICS address (Google's), kept in the login keyring
+                 a calendar read from its private ICS address, kept in the login keyring
   enable         Calendar among the desktop's apps, the sync every 15 minutes and the reminders (the installer)
   disable        take them away again (your events stay)
   restart        close and open again (after a change to the app)
@@ -214,6 +247,7 @@ case ${1:-open} in
     exit $status ;;
   sync)      sync_now "${@:2}"; status=$?; running && ipc refresh >/dev/null 2>&1; exit $status ;;
   subscribe) subscribe "${@:2}" ;;
+  google)    google "${@:2}" ;;
   enable)    enable ;;
   disable)   disable ;;
   # The kit's check, as Mail's and Contacts' (kit/keyring.py says why it isn't a bare busctl)

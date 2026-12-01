@@ -55,7 +55,9 @@ def ask(url, auth):
 
 
 def main(names):
-    wanted = [s for s in sources.sources() if s["kind"] == "caldav" and (not names or s["name"] in names)]
+    # A Google account's are all calendars (its tasks are apart), and its sign-in is OAuth, not a password
+    wanted = [s for s in sources.sources() if s["kind"] == "caldav" and not s.get("google")
+              and (not names or s["name"] in names)]
     for s in wanted:
         todo = [(c, url, folder) for c, url, folder in collections(s["name"])
                 if not (sources.Path(folder) / COMPONENTS).exists()]

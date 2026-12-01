@@ -1,6 +1,6 @@
 # Calendar
 
-Your iCloud calendars, and Google calendars by their private address, on your computer: the month, the week, the day or the days ahead in a window of its own, searchable, kept in sync every 15 minutes, with the events' reminders as notifications. You add, change and delete events in the window, repeating ones too, with the `calendar` command, or by asking Claude.
+Your iCloud and Google calendars on your computer: the month, the week, the day or the days ahead in a window of its own, searchable, kept in sync every 15 minutes, with the events' reminders as notifications. You add, change and delete events in the window, repeating ones too, with the `calendar` command, or by asking Claude.
 
 ![Calendar's week, with the sidebar of calendars](calendar.jpg)
 
@@ -45,7 +45,9 @@ Your iCloud calendars, and Google calendars by their private address, on your co
 ## Your calendars
 
 - **iCloud**: Calendar uses the account you set up in Contacts (its README › Setting up an account): the same app password in the login keyring, nothing more to do. Your Reminders lists aren't shown (Tasks is for those).
-- **Google**: Google's calendars come by their private address, read only (Google wants OAuth for anything more). In Google Calendar on the web: the calendar's Settings › Integrate calendar › Secret address in iCal format. Then `calendar subscribe NAME`, which asks for the address without showing it and keeps it in the login keyring, never in a file: anyone with the address can read the calendar. Its colour: `color = #4F8FE6` in its section of `~/.config/calendar/calendars.conf`, or pick one in the window.
+- **Google**: a Google account's calendars, read and written, sign in with OAuth through a client of your own (Google reviews an app before it may read anyone's calendars). In [Google Cloud](https://console.cloud.google.com/), make a project (in your Workspace's organisation, if you have one) and enable APIs & Services › Library › **CalDAV API**; in Google Auth Platform, set Audience to **Internal** (a Workspace account: no review; External in testing mode signs you out every 7 days) and add the `…/auth/calendar` scope under Data access; under Clients, create a **Desktop app** client. Then `calendar google NAME you@example.com` asks for its ID and secret (the secret goes into the login keyring), opens the sign-in in the browser and keeps the token in the keyring, never in a file. It syncs, and a calendar you had by its private address that the account has becomes the account's, with its name and colour, so nothing shows twice. Run it again if Google signs you out.
+- A Workspace admin may block the app (*admin_policy_enforced*): admin.google.com › Security › Access and data control › API controls › Manage third-party app access, or its Settings › Trust internal, domain-owned apps. The holidays and the other calendars Google makes are read only; `name CALENDAR-ID = Work` in `[google NAME]` renames one (your main calendar's id is your address).
+- **A calendar by its address** (read only; for Google, its Settings › Integrate calendar › Secret address in iCal format): `calendar subscribe NAME`, which asks for the address without showing it and keeps it in the login keyring, never in a file: anyone with the address can read the calendar. Its colour: `color = #4F8FE6` in its section of `~/.config/calendar/calendars.conf`, or pick one in the window.
 - **Another CalDAV server** (Fastmail, Nextcloud…): give its CalDAV address in Calendar's own `~/.config/calendar/calendars.conf`, for a Contacts account of `type = carddav`:
 
 ```
@@ -92,10 +94,11 @@ tell me". A start or end that passed while the computer slept sends nothing.
 | `calendar snooze KEY` | A reminder back in 5 minutes, as its Snooze does (KEY from its `calendar.reminder` signal) |
 | `calendar open-event CALENDAR UID [DAY]` | Opens Calendar on an event (a reminder's Open) |
 | `calendar color [ID [COLOR]]` | The calendars' colours, or one's set to COLOR: a name `calendar color` lists, `#RRGGBB`, or `reset` for its server's (`--json`) |
-| `calendar subscribe NAME [TITLE]` | A Google (or other) calendar by its private ICS address |
+| `calendar google NAME [ADDRESS]` | A Google account's calendars, read and written: sign in (again), sync, move its ICS calendars into it |
+| `calendar subscribe NAME [TITLE]` | A calendar by its private ICS address, read only |
 | `calendar sync [NAME…]` | Syncs every account's calendars now (or these) |
 | `calendar enable`, `disable` | Calendar among the apps, the sync every 15 minutes and the reminders, on or off (your events stay) |
 | `calendar restart`, `quit`, `log` | After a change to Calendar, and its QML errors |
 | `calendar vdirsyncer …`, `khal …` | vdirsyncer and khal with Calendar's config, for a closer look |
 
-Needs: vdirsyncer, khal, an iCloud account in Contacts or a calendar's ICS address
+Needs: vdirsyncer, khal, an iCloud account in Contacts, a Google account or a calendar's ICS address

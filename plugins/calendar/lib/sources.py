@@ -2,7 +2,7 @@
 """Calendar's sources and vdirsyncer's config written from them (README.md › Your calendars).
 
     sources.py write             write VDIRSYNCER_CONFIG, print its pairs: the CalDAV sources (one a line)
-    sources.py names [KIND]      print the sources' names (KIND: caldav or ics)
+    sources.py names [KIND]      print the sources' names (KIND: caldav, google (caldav too) or ics)
     sources.py list              the sources as JSON: name, kind, read_only
     sources.py any               exit 0 if there is a source to sync, 1 if none (the sync timer's condition)
 
@@ -13,12 +13,18 @@ and one app password in the keyring for both apps. Calendar's own calendars.conf
                               account, which the sync then only downloads, or read-only = Family, Work for those
                               calendars, which Calendar won't add to or delete from)
     [account work]            with type, address and password-cmd: an account of Calendar's own, in Contacts' form
+    [google work]             a Google account, read and written over CalDAV with OAuth (google.py signs in):
+    address = me@example.com    the account; client-id and client-secret-cmd its OAuth client (the user's own);
+    name me@example.com = Work  a calendar's name over Google's (the main one's is the address); read-only,
+                                shared and off as an account's
     [ics family]              a calendar read from an address (Google's private ICS address), never written:
     name = Family               the name the window shows, and its colour (color = #4F8FE6)
     url-cmd = secret-tool lookup service nightdrive-calendar ics family
 
 An ICS address is as good as a password (anyone with it reads the calendar), so it comes from a command, as the
-passwords do, and never goes in a file. The ICS sources are fetched by feeds.py, not vdirsyncer.
+passwords do, and never goes in a file. The ICS sources are fetched by feeds.py, not vdirsyncer. A Google account's
+token is in the keyring too: google.py copies it to the runtime tmpfs for vdirsyncer, and an account without one there
+(not signed in) stays out of vdirsyncer's config, so the sync timer never starts a sign-in in the browser.
 """
 
 import configparser
@@ -100,6 +106,24 @@ def caldav(name, values, extra):
             "read_only": whole, "read_only_calendars": some, "shared": shared, "shared_calendars": shared_some}
 
 
+def google(name, values):
+    """A [google NAME] source, or None when it is off. Its titles: {collection: name} from `name COLLECTION = …`"""
+    if values.get("off", "").lower() in YES:
+        return None
+    whole, some = read_only(values.get("read-only"))
+    shared, shared_some = read_only(values.get("shared"))
+    titles = {k[5:].strip(): v for k, v in values.items() if k.startswith("name ")}
+    return {"name": name, "kind": "caldav", "google": True, "user": values["address"],
+            "client_id": values["client-id"], "client_secret_cmd": values["client-secret-cmd"], "titles": titles,
+            "read_only": whole, "read_only_calendars": some, "shared": shared, "shared_calendars": shared_some}
+
+
+def google_token(name):
+    """Where vdirsyncer finds the account's token (google.py: copied there from the keyring for each sync)"""
+    base = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    return Path(base) / f"nightdrive/calendar/google-{name}.json"
+
+
 def sources():
     """[{name, kind: caldav|ics, read_only, …}] in order: Contacts' accounts, then calendars.conf's own"""
     sections = own()
@@ -119,6 +143,11 @@ def sources():
         problem = None
         if not NAME_RE.match(name) and not (kind == "account" and name in names):  # a Contacts account's own -
             problem = "the name takes only a-z, 0-9 and _"
+        elif kind == "google":
+            if not all(values.get(k) for k in ("address", "client-id", "client-secret-cmd")):
+                problem = "a google account needs address, client-id and client-secret-cmd"
+            elif google(name, values):
+                found.append(google(name, values))
         elif kind == "ics":
             if not values.get("url-cmd"):
                 problem = "an ics calendar needs url-cmd"
@@ -131,9 +160,11 @@ def sources():
             elif caldav(name, values, values):
                 found.append(caldav(name, values, values))
         elif kind != "account":
-            problem = "a section is [account NAME] or [ics NAME]"
+            problem = "a section is [account NAME], [google NAME] or [ics NAME]"
         if problem:
             sys.exit(f"{CALENDARS}: [{section}]: {problem}")
+    # An ICS calendar may share its name with a Google account while `calendar google` moves it over (google_move.py):
+    # its folder is DATA_DIR/NAME/default, the account's calendars the others there (calendars.py)
     return found
 
 
@@ -144,10 +175,15 @@ def command(cmd):
 def pair(s):
     """A CalDAV source's pair and storages, as vdirsyncer's config text"""
     name = s["name"]
-    remote = (f'type = "caldav"\nurl = {json.dumps(s["url"])}\nusername = {json.dumps(s["user"])}\n'
-              f'password.fetch = {command(s["password_cmd"])}\n'
-              # Only events: iCloud lists its old Reminders lists as calendars too (Tasks is apart)
-              'item_types = ["VEVENT"]')
+    if s.get("google"):
+        remote = (f'type = "google_calendar"\ntoken_file = {json.dumps(str(google_token(name)))}\n'
+                  f'client_id = {json.dumps(s["client_id"])}\nclient_secret.fetch = {command(s["client_secret_cmd"])}\n'
+                  'item_types = ["VEVENT"]')
+    else:
+        remote = (f'type = "caldav"\nurl = {json.dumps(s["url"])}\nusername = {json.dumps(s["user"])}\n'
+                  f'password.fetch = {command(s["password_cmd"])}\n'
+                  # Only events: iCloud lists its old Reminders lists as calendars too (Tasks is apart)
+                  'item_types = ["VEVENT"]')
     if s["read_only"]:
         remote += "\nread_only = true"
     return f"""
@@ -173,7 +209,8 @@ def write():
     found = sources()
     text = (f"# Written by Calendar (plugins/calendar/lib/sources.py) from Contacts' accounts and {CALENDARS}: edit "
             f"those instead.\n[general]\nstatus_path = {json.dumps(str(STATUS_DIR))}\n")
-    caldav = [s for s in found if s["kind"] == "caldav"]
+    # A Google account not signed in has no token file: left out, or vdirsyncer would open a browser to sign in
+    caldav = [s for s in found if s["kind"] == "caldav" and not (s.get("google") and not google_token(s["name"]).exists())]
     text += "".join(pair(s) for s in caldav)
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     tmp = VDIRSYNCER_CONFIG.with_suffix(".tmp")
@@ -202,7 +239,7 @@ if __name__ == "__main__":
         found = write()
     elif what in ("names", "list"):
         kind = sys.argv[2] if len(sys.argv) > 2 else None
-        found = [s for s in sources() if kind in (None, s["kind"])]
+        found = [s for s in sources() if kind in (None, s["kind"]) or (kind == "google" and s.get("google"))]
     else:
         sys.exit(__doc__)
     if what == "list":
