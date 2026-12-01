@@ -89,24 +89,53 @@ subscribe() {
   echo "Added $title. calendar sync $name fetches it."
 }
 
-# google NAME [ADDRESS]: a Google account's calendars, read and written (lib/google.py). The first time it asks for the
-# OAuth client (README.md › Your calendars: the client secret goes into the keyring) and writes [google NAME]; then the
-# sign-in in the browser, the token into the keyring, the first sync, and the ICS calendars the account has moved
-# into it (lib/google_move.py). Again later: a new sign-in (a token Google revoked).
+# google NAME [ADDRESS] [--client-id ID]: a Google account's calendars, read and written (lib/google.py). The first
+# time it asks for the OAuth client (README.md › Your calendars: the client secret goes into the keyring) and writes
+# [google NAME]; then the sign-in in the browser, the token into the keyring, the first sync, and the ICS calendars the
+# account has moved into it (lib/google_move.py). Again later: a new sign-in (a token Google revoked). --client-id
+# instead of the question takes the secret on stdin (the window's Settings › Add Google account, #4081).
+# google [--check] [--json]: the accounts and whether each is signed in; google NAME --remove: one gone.
 google() {
-  local name=${1:-} address=${2:-} id
+  local name='' address='' id='' remove='' arg
+  local -a flags=()
+  while (($#)); do
+    arg=$1; shift
+    case $arg in
+      --client-id) id=${1:-}; shift ;;
+      --remove) remove=1 ;;
+      --check|--json) flags+=("$arg") ;;
+      -*) echo "calendar google: no option $arg" >&2; return 2 ;;
+      *) if [[ -z $name ]]; then name=$arg; else address=$arg; fi ;;
+    esac
+  done
+  [[ -z $name ]] && { python3 "$LIB/google_account.py" status "${flags[@]}"; return; }
   [[ $name =~ ^[a-z0-9][a-z0-9_]*$ ]] || { echo "Usage: calendar google NAME [ADDRESS]   (NAME: a-z, 0-9 and _)" >&2; return 2; }
+  if [[ -n $remove ]]; then
+    python3 "$LIB/google_account.py" remove "$name" || return 1
+    running && ipc refresh >/dev/null 2>&1
+    return 0
+  fi
   if ! grep -q "^\[google $name\]" "$CALENDARS" 2>/dev/null; then
     [[ -n $address ]] || { echo "Usage: calendar google NAME ADDRESS   (the Google account, e.g. me@example.com)" >&2; return 2; }
-    read -rp "OAuth client ID (README.md › Your calendars): " id
+    [[ $address == ?*@?*.?* ]] || { echo "That isn't an address: $address" >&2; return 2; }
+    if grep -q "^\[account $name\]" "$CALENDARS" 2>/dev/null; then
+      echo "There is an account called $name already: pick another name." >&2; return 1
+    fi
+    [[ -n $id ]] || read -rp "OAuth client ID (README.md › Your calendars): " id
     [[ $id == *.apps.googleusercontent.com ]] || { echo "That isn't a client ID (….apps.googleusercontent.com)." >&2; return 1; }
-    echo "Client secret (it isn't shown):"
+    [[ -t 0 ]] && echo "Client secret (it isn't shown):"
     secret-tool store --label="Calendar: Google $name client" service "$KEYRING_SERVICE" google-client "$name" || return 1
     mkdir -p "$CONFIG_DIR"
     printf '\n[google %s]\naddress = %s\nclient-id = %s\nclient-secret-cmd = secret-tool lookup service %s google-client %s\n' \
       "$name" "$address" "$id" "$KEYRING_SERVICE" "$name" >> "$CALENDARS"
   fi
-  python3 "$LIB/google.py" login "$name" || return 1
+  # In the background and waited for, so a TERM (the window's Cancel) reaches the sign-in's server too: a foreground
+  # child would keep bash from handling it until the five minutes were up
+  python3 "$LIB/google.py" login "$name" <&- &
+  local pid=$!
+  trap 'kill $pid 2>/dev/null; exit 143' TERM INT
+  wait $pid || { trap - TERM INT; return 1; }
+  trap - TERM INT
   echo "Syncing $name…"
   sync_now "$name" || { echo "The sync failed: calendar sync $name tries again (your ICS calendars stay meanwhile)." >&2; return 1; }
   python3 "$LIB/google_move.py" "$name" || return 1
@@ -194,7 +223,12 @@ Usage: calendar [command]
                  (--force-delete first: a calendar emptied here empties the server's too)
   google NAME [ADDRESS]
                  a Google account's calendars, read and written: signs in in the browser (the token goes into the
-                 login keyring), syncs, and moves the ICS calendars it has into it (README.md › Your calendars)
+                 login keyring), syncs, and moves the ICS calendars it has into it (README.md › Your calendars);
+                 again to sign in again. --client-id ID takes the client secret on stdin instead of asking
+  google [--check] [--json]
+                 the Google accounts and whether each is signed in (--check: asks Google whether it still is)
+  google NAME --remove
+                 the account gone from this computer: its keyring entries and its calendars here (they stay on Google)
   subscribe NAME [TITLE]
                  a calendar read from its private ICS address, kept in the login keyring
   enable         Calendar among the desktop's apps, the sync every 15 minutes and the reminders (the installer)

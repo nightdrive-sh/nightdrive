@@ -4,7 +4,8 @@ import qs
 import qs.kit
 
 // Settings (⌘,, `calendar settings`): the reminders' notifications on or off, the reminder a timed event without one
-// of its own gets, and the notification with Join a minute before a meeting (#3444). One row per choice, as Mail's: ↑ ↓ a row, ← → or a click changes it, Esc or ⌘, closes. The settings
+// of its own gets, and the notification with Join a minute before a meeting (#3444); then the Google accounts
+// (GoogleAccounts, #4081), whose rows the same ↑ ↓ reach: ⏎ signs in again or adds, ⌫ removes. One row per choice, as Mail's: ↑ ↓ a row, ← → or a click changes it, Esc or ⌘, closes. The settings
 // are the command's (`calendar reminders`, lib/settings.py), which the reminders' timer reads too: read from it on
 // open and after each change, so the panel shows what the timer will do.
 AppPanel {
@@ -12,7 +13,11 @@ AppPanel {
     required property var app
     property var settings: ({ reminders: true, default_reminder: null, join_notice: true })
     property int row: 0
+    required property QtObject signIn       // GoogleSignIn: the accounts' Sign in again
+    readonly property int rows: settingRows.length + google.count
     signal closed()
+    signal addGoogle(var names)             // the Add panel, told the names already taken
+    signal removeGoogle(var account)
     readonly property var settingRows: [
         { key: "reminders", title: "Reminders", choices: [[true, "On"], [false, "Off"]],
           hint: "An event's reminders as notifications, with Open and Snooze (and Join for a meeting), also with the window closed" },
@@ -28,7 +33,7 @@ AppPanel {
 
     function open() { row = 0; load(); visible = true; forceActiveFocus() }
     function close() { visible = false; closed() }
-    function load() { reader.running = true }
+    function load() { reader.running = true; google.load() }
     function set(key, value) {
         if (writer.running) return
         writer.command = [app.command, "reminders", "--json"].concat(
@@ -50,12 +55,15 @@ AppPanel {
 
     onOutsideTapped: close()
     Keys.onPressed: e => {
-        const r = settingRows[row]
-        const i = r.choices.findIndex(ch => ch[0] === settings[r.key])
+        const r = settingRows[row]      // undefined on an account's row
+        const i = r ? r.choices.findIndex(ch => ch[0] === settings[r.key]) : -1
         const ctrl = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
         if (e.key === Qt.Key_Escape || (ctrl && e.key === Qt.Key_Comma)) close()
-        else if (e.key === Qt.Key_Down || e.key === Qt.Key_J || e.key === Qt.Key_Tab) row = Math.min(row + 1, settingRows.length - 1)
+        else if (e.key === Qt.Key_Down || e.key === Qt.Key_J || e.key === Qt.Key_Tab) row = Math.min(row + 1, rows - 1)
         else if (e.key === Qt.Key_Up || e.key === Qt.Key_K || e.key === Qt.Key_Backtab) row = Math.max(row - 1, 0)
+        else if (!r && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) google.activate()
+        else if (!r && (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace)) google.remove()
+        else if (!r) return
         else if ((e.key === Qt.Key_Left || e.key === Qt.Key_H) && i > 0) set(r.key, r.choices[i - 1][0])
         else if ((e.key === Qt.Key_Right || e.key === Qt.Key_L) && i < r.choices.length - 1) set(r.key, r.choices[i + 1][0])
         else return
@@ -105,5 +113,16 @@ AppPanel {
             Text { width: parent.width; wrapMode: Text.Wrap; text: settingRow.modelData.hint
                    color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption }
         }
+    }
+    GoogleAccounts {
+        id: google
+        width: parent.width
+        c: root.c
+        app: root.app
+        signIn: root.signIn
+        current: root.row - root.settingRows.length
+        onPicked: i => root.row = root.settingRows.length + i
+        onAddAsked: root.addGoogle(accounts.map(a => a.name))
+        onRemoveAsked: a => root.removeGoogle(a)
     }
 }

@@ -10,7 +10,8 @@ import "Dates.js" as Dates
 // events the sync keeps in ~/.local/share/calendar (`calendar events` reads them by khal). An event opens in EventPanel;
 // a new one is added, and one opened is changed, in EventEditor (`calendar add`, `calendar edit`), or deleted after
 // EventDelete asks (`calendar delete`). / searches them (SearchView). ⌘, opens Settings (SettingsPanel: the reminders,
-// which lib/remind.py notifies; a reminder's Open comes back here as showEvent).
+// which lib/remind.py notifies; a reminder's Open comes back here as showEvent; the Google accounts, added in
+// GoogleAddPanel and signed in by GoogleSignIn).
 ShellRoot {
     id: shell
     FloatingWindow {
@@ -441,7 +442,55 @@ ShellRoot {
             behind: content
             c: win.look
             app: win
+            signIn: googleSignIn
             onClosed: win.refocus()
+            onAddGoogle: names => googleAdd.open(names)
+            onRemoveGoogle: a => { googleRemove.account = a; googleRemove.visible = true }
+        }
+        // A Google account's sign-in, Settings' and the Add panel's: the toast says how it ended
+        GoogleSignIn {
+            id: googleSignIn
+            app: win
+            onFinished: (n, ok, signedIn, error) => {
+                if (ok) { win.reload(); win.say("Signed in to " + n + ", and synced") }
+                else if (!googleAdd.visible) win.say(error === "Cancelled" ? "Sign-in cancelled" : error, false, error !== "Cancelled")
+            }
+        }
+        GoogleAddPanel {
+            id: googleAdd
+            behind: content
+            c: win.look
+            app: win
+            signIn: googleSignIn
+            visible: false
+            onDone: (added, n) => {
+                visible = false
+                settingsPanel.load()
+                if (settingsPanel.visible) settingsPanel.forceActiveFocus()
+            }
+        }
+        AppConfirm {
+            id: googleRemove
+            property var account: ({})
+            behind: content
+            c: win.look
+            visible: false
+            question: "Remove " + (account.address || "") + "?"
+            detail: "Its calendars leave this computer, and its sign-in the keyring. They stay on Google, and calendar google or Add Google account brings them back."
+            action: "Remove"
+            onAnswered: ok => {
+                visible = false
+                if (ok) { googleRemover.command = [win.command, "google", account.name, "--remove"]; googleRemover.running = true }
+                if (settingsPanel.visible) settingsPanel.forceActiveFocus()
+            }
+        }
+        Process {
+            id: googleRemover
+            stderr: StdioCollector { id: removeErrors }
+            onExited: code => {
+                win.reload()
+                win.say(code === 0 ? "Removed " + googleRemove.account.address : removeErrors.text.trim().split("\n").pop(), false, code !== 0)
+            }
         }
         EventEditor {
             id: editor
@@ -466,7 +515,7 @@ ShellRoot {
                 { title: "Calendar", keys: [["← →  h l", "Previous, next day"], ["↑ ↓  k j", "A week back, on"], ["PgUp PgDn  [ ]", "Previous, next month, week, day, agenda's days"],
                                            ["t", "Today"], ["m  w  d  a", "Month, week, day, agenda"], ["⏎", "Open the day's first event"], ["n", "New event"], ["/", "Search"]] },
                 { title: "Agenda, search", keys: [["↑ ↓  j k", "Previous, next event"], ["⏎", "Open it"], ["/", "To the search's words"], ["Esc", "Leave the search"]] },
-                { title: "Window", keys: [["Ctrl ↑ ↓", "Previous, next calendar"], ["1 – 9", "A calendar of the sidebar"], ["c", "The calendar's colour"], ["⌘R", "Sync now"], ["⌘B", "Hide or show the sidebar"], ["⌘,", "Settings: reminders"]] },
+                { title: "Window", keys: [["Ctrl ↑ ↓", "Previous, next calendar"], ["1 – 9", "A calendar of the sidebar"], ["c", "The calendar's colour"], ["⌘R", "Sync now"], ["⌘B", "Hide or show the sidebar"], ["⌘,", "Settings: reminders, Google accounts"]] },
                 { title: "An event", keys: [["j", "Join its meeting (Teams, Meet, Zoom…)"], ["e", "Edit it"], ["Del  ⌫", "Delete it (asks first)"], ["← →", "A recurring one: this time, every time"], ["Esc  ⏎", "Close it"]] },
                 { title: "New or edited event", keys: [["⏎  Ctrl ⏎", "Save it"], ["Tab", "The next field"], ["← →", "Another calendar"], ["Space", "All day, on or off"], ["↓", "A day's month to pick from"], ["Esc", "Leave it"]] }
             ]

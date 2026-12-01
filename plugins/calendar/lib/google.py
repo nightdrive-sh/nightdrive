@@ -167,10 +167,20 @@ class Redirect(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
         self.wfile.write(DONE_PAGE % ((b"Signed in", b"Calendar has your calendars now: you can close this tab.")
-                                      if ok else (b"Not signed in", b"Back in the terminal, Calendar says why.")))
+                                      if ok else (b"Not signed in", b"Calendar says why, in the terminal or its window.")))
 
     def log_message(self, *args):
         pass
+
+
+def google_error(e):
+    """An HTTPError's reason in one line (the window shows the last line): Google's error_description, else its body"""
+    body = e.read().decode(errors="replace")
+    try:
+        data = json.loads(body)
+        return data.get("error_description") or data.get("error") or body[:300]
+    except (ValueError, AttributeError):
+        return " ".join(body.split())[:300]
 
 
 def exchange(client_id, secret, code, redirect, verifier):
@@ -181,7 +191,7 @@ def exchange(client_id, secret, code, redirect, verifier):
         with urllib.request.urlopen(urllib.request.Request(TOKEN_URL, data=body), timeout=HTTP_TIMEOUT) as r:
             token = json.load(r)
     except urllib.error.HTTPError as e:
-        sys.exit(f"calendar: Google didn't give a token: {e.read().decode(errors='replace')[:300]}")
+        sys.exit(f"calendar: Google didn't give a token: {google_error(e)}")
     except OSError as e:
         sys.exit(f"calendar: Google didn't answer: {e}")
     if not token.get("refresh_token"):
