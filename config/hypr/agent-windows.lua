@@ -20,6 +20,7 @@ local MARK = "\0CLAUDECODE=1\0"   -- in /proc/PID/environ, NUL-separated (a NUL 
 
 local held = require("keyboard-layer").held
 local TestDisplay = require("test-display")
+local quiet_focus = require("quiet-focus")   -- gives the keyboard back without moving the pointer
 
 -- The window's process environment, a NUL before each variable, or nil
 local function environ(w)
@@ -52,11 +53,11 @@ hl.on("window.open", function (w)
     local now = hl.get_active_window()
     if now and now.address == w.address and not held() then
         if prev then
-            hl.dispatch(hl.dsp.focus({ window = "address:" .. prev.address }))
+            quiet_focus({ window = "address:" .. prev.address })
         elseif away then
             -- Nothing had the keyboard: it stays on the desk's screen under the pointer, not on the test screen
             local here = hl.get_monitor_at_cursor()
-            if here then hl.dispatch(hl.dsp.focus({ monitor = here.name })) end
+            if here then quiet_focus({ monitor = here.name }) end
         end
     end
 end)
