@@ -58,6 +58,7 @@ QtObject {
             else if (t === "t") a.work.tryIt()               // Try: its worktree's change beside the live one (#3913)
             else if (t === "a") a.askAbout(task)       // Ask: a ready question to Claude (#3918)
             else if (t === "n") a.jumper.newTask("")          // New task, in this task's project (#3897)
+            else if (t === "O") { a.openId = ""; a.openWindow(task) }     // ⇧O: in a window of its own, the list back here (#4051)
             else if (t === "N") a.edits.add(task.id, "", "")   // ⇧N: a task inside this one, as its "Add a task inside" (Jari, #3897)
             // 1–9 as in the list (#3902): the page closes and that view opens (pickSource). Typed in the message or the
             // note, a digit stays text: those fields have the keys then, and this isn't asked
@@ -114,6 +115,7 @@ QtObject {
             else if (task) a.work.start("do", task)
         }
         else if (enter || k === Qt.Key_Right || t === "l" || t === "o") { if (task) a.open(task) }
+        else if (t === "O") { if (task) a.openWindow(task) }      // in a window of its own, as a double click (#4051)
         else if (k === Qt.Key_Left || t === "h") { if (a.sidebarShown) a.pane = "side" }     // a step out, as → l go in
         // n a new task, a asks Claude about the picked one (Jari, #3918); a with no row shown yet picks the first
         else if (t === "n") a.jumper.newTask("")
@@ -158,7 +160,7 @@ QtObject {
     // For the key sheet (KeySheet in shell.qml)
     readonly property var groups: [
         { title: "Moving", keys: [["↑ ↓  j k", "Previous, next task"], ["gg  ⇧G", "First, last"],
-                                  ["→ ⏎  l  o", "Open the task's page"], ["← ⌫  h  Esc", "Back to the list"],
+                                  ["→ ⏎  l  o", "Open the task's page"], ["⇧O  double click", "The task in a window of its own"], ["← ⌫  h  Esc", "Back to the list"],
                                   ["Tab  ←  h", "Sidebar, tasks (j k pick a view there)"], ["1 … 9", "Needs you, Running, Today, Upcoming, the projects, Done (on a page too)"],
                                   ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], ["⌘K", "Go to a project (type to find it)"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings"]] },
         { title: "Several at once", keys: [["v", "Mark the task, or let it go (then the next)"], ["⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"],

@@ -16,6 +16,7 @@ Item {
     property var states: ({})
     property var lines: []
     property string backTo: ""
+    property bool backShown: true      // a task's own window (TaskWindow) has none until a task inside is opened there
     property var look: ({})           // its project's icon and colour (ProjectTag, #3882)
     property var toast: null
     property string startKind: ""        // "plan" or "do" while that run of this task starts (TaskRuns)
@@ -113,6 +114,7 @@ Item {
     AppButton {
         large: true
         id: backButton
+        visible: page.backShown
         c: page.c
         x: page.side - (label ? 15 : 10); y: page.c.top - 8      // its glyph over the title's first letter
         quiet: true

@@ -46,6 +46,14 @@ Item {
         function editAsk(row: int): void { root.app.editAsk(row) }
         // A task's page by its number, as a click on #N does; in a window just started, once its tasks are read
         function open(number: int): void { root.app.whenRead(() => root.app.openNumber(number)) }
+        // `tasks window N`: the task in a window of its own (#4051), as a double click on its row
+        function openWindow(number: int): void {
+            root.app.whenRead(() => {
+                const t = root.app.tasks.find(x => x.number === number)
+                if (t) root.app.openWindow(t)
+                else { root.app.visible = true; root.app.openNumber(number) }     // its "No task #N here" in sight
+            })
+        }
         // A row of the sidebar by its name (Needs you, Running, Today, a project, Done)
         function pick(name: string): void { root.app.whenRead(() => root.pickNow(name)) }
         function back(): void { root.app.openId = "" }

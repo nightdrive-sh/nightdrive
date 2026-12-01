@@ -105,6 +105,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `1` … `9` | A view of the sidebar by its place (Needs you, Running, Today …), from a task's page too |
 | ⏎ on a task's page, `⇧⏎` in the list | Do task (Continue once it has a session); `⇧⏎` leaves the list on show |
 | `p` | Create plan |
+| `⇧O`, a double click on a task | The task in a window of its own, beside the list (also `tasks window N`): its page with the same keys; a task inside it opens there too, Esc goes back and then closes it |
 | `n` `⌘N` | New task, in the project on show, or on a task's page in its project (also `tasks new [LIST]`; `tasks new --inbox ID` makes it from an Inbox message, as its Make a task does): ⏎ adds it, `⇧⏎` adds it and starts Do task. It is due today unless you change it (`Tab`) or pick No due |
 | `⇧N` on a task's page | A task inside it |
 | `a` | Ask: Create plan, or a question to Claude about the task: Still relevant?, Next step? … (also `tasks ask --question KEY ID…`) |
@@ -162,7 +163,7 @@ long note, `--note-append TEXT` adds to its end. `--kind bug|feature|idea` (add 
 waits for you: Claude's sessions set it, and it shows in Needs you; set by another task's session, its page says
 *Asks in #N* and takes you to that one's thread, where the question is. A Claude session in a terminal that adds a task, sets its waiting, writes its note or marks it done is kept on it (a line added to its note only when it names the task, as a commit's `(#N)`: a release line doesn't): the page's Claude pane names it with its state (working, waits for you, ended) and *Show terminal*, and Do task asks to be pressed again before starting a second session beside it (`outside` in `--json`). `tasks seen ID` marks its reply read, as opening
 it does (out of Needs you until the next turn). `tasks list --since 2026-11-29` gives the tasks done
-since then, `--note-chars N` cuts the notes. `tasks task 42` opens the window at a task. `tasks do 42` is a notification's Do task. Claude's sessions: `tasks start ID` runs a turn (`--plan`: Create
+since then, `--note-chars N` cuts the notes. `tasks task 42` opens the window at a task. `tasks window 42` opens the task in a window of its own. `tasks do 42` is a notification's Do task. Claude's sessions: `tasks start ID` runs a turn (`--plan`: Create
 plan), `tasks say ID TEXT` writes to it, `tasks stop ID` ends a turn, `tasks permit ID allow|deny` answers it (`--answer TEXT`
 once per question with choices, or `deny --say TEXT`: your own words in their place), `tasks terminal ID` opens it in a terminal, `tasks thread ID` shows what was said (the whole session, its questions and answers too; `[queued]`, `[sent]`, `[failed]` what is on its way), `tasks ask --question KEY
 ID…` asks Ask's question (`--questions` lists them, `--text T` one of your own; several tasks at once, the busy ones

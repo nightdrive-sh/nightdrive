@@ -121,6 +121,11 @@ ShellRoot {
         property var lines: []
         // A page shows the conversation read before, its own, while it is read again (#3956)
         ThreadCache { id: threads; app: win }
+        readonly property var threadCache: threads          // a task's own window's (TaskWindow) too
+        // A task in a window of its own (TaskWindows, #4051): a double click on its row, ⇧O, `tasks window N`
+        function openWindow(t) { taskWindows.open(t) }
+        // While one is open, the reads below go on with this window hidden: that one shows what they read
+        readonly property bool reading: visible || taskWindows.count > 0
         onOpenIdChanged: { Qt.callLater(history.note); lines = threads.get(openId) || []; taskRuns.trial = []; Qt.callLater(readThread); Qt.callLater(taskRuns.readTrial); Qt.callLater(taskRuns.readAccount) }
 
         // A reply read (#3920): its page open, with the window in front, marks it (cli.py seen, seen.py), so it leaves
@@ -326,7 +331,7 @@ ShellRoot {
         }
         Timer { id: reread; interval: 150; onTriggered: win.load() }
         // The files' changes are read while hidden too (watch.py above), so a page opened over IPC finds a new task
-        Timer { interval: 60000; running: win.visible; repeat: true; onTriggered: win.load() }
+        Timer { interval: 60000; running: win.reading; repeat: true; onTriggered: win.load() }
         // The sessions, as the sessions bar reads them; and the open task's conversation while its session lives
         Process {
             id: readSessions
@@ -343,7 +348,7 @@ ShellRoot {
                 }
             }
         }
-        Timer { interval: 4000; running: win.visible; repeat: true; onTriggered: if (!readSessions.running) readSessions.running = true }
+        Timer { interval: 4000; running: win.reading; repeat: true; onTriggered: if (!readSessions.running) readSessions.running = true }
         // The turns run inside Tasks, a little more often: a running one's end shows soon. A turn that ended reads the
         // tasks again, for its last line
         Process {
@@ -362,7 +367,7 @@ ShellRoot {
                 }
             }
         }
-        Timer { interval: 2000; running: win.visible; repeat: true; triggeredOnStart: true; onTriggered: if (!readRuns.running) readRuns.running = true }
+        Timer { interval: 2000; running: win.reading; repeat: true; triggeredOnStart: true; onTriggered: if (!readRuns.running) readRuns.running = true }
         Timer {
             interval: 3000; repeat: true
             running: win.visible && win.openTask !== null && !!win.openTask.session
@@ -396,6 +401,7 @@ ShellRoot {
                 PointHandler {
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onActiveChanged: if (active) {
+                        taskWindows.pressed(point.scenePosition)
                         taskPage.letGo(point.scenePosition)
                         pmPane.letGo(point.scenePosition)
                     }
@@ -441,7 +447,7 @@ ShellRoot {
                 current: win.keys ? win.current : -1
                 active: win.pane === "list"
                 marks: markSet
-                onOpened: t => win.open(t)
+                onOpened: t => { win.open(t); taskWindows.arm(t) }     // a second click there: its own window
                 onPicked: i => { win.keysBack(); win.moveTo(i) }
                 onCopyNumber: t => taskEdits.copyNumber(t)
                 mover: reorder
@@ -577,6 +583,7 @@ ShellRoot {
             // New task's own (TaskEdits.add): its title and due (#3911), ⏎ adds, ⇧⏎ adds and does it (#3922)
             NewTaskPrompt { id: askNew; c: win.look; edits: taskEdits; today: win.today; toast: toast; onClosed: win.keysBack() }
             AppToast { id: toast; c: win.look }
+            TaskWindows { id: taskWindows; anchors.fill: parent; z: 101; app: win; shell: shell }
         }
     }
 }

@@ -50,6 +50,7 @@ Usage: tasks [command]
 
   (none), open   open Tasks, or bring it forward if it is open
   task N         open Tasks at task #N (the sessions bar's click on a run)
+  window N       task #N in a window of its own (as a double click on its row); Tasks starts if it isn't running
   new [LIST]     open Tasks with a new task, in that list when one is named (--inbox ID: from an Inbox message, its
                  title, its text for the note and its pictures to attach; the project picked first unless named)
   project LIST   open Tasks at a project, its project manager beside its tasks
@@ -115,6 +116,9 @@ USAGE
 case ${1:-open} in
   # The page first, then the window forward (open_ipc): the sessions bar's click shows it drawn (#3956)
   task)       [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }; open_ipc open "${2#\#}" ;;
+  # Running, even hidden: only the task's window comes; else Tasks starts, its main window with it
+  window)     [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }
+              if running; then ipc openWindow "${2#\#}"; else open_ready; ipc openWindow "${2#\#}"; fi ;;
   new)        if [[ ${2:-} == --inbox && -n ${3:-} ]]; then open_ready; ipc newFromInbox "$3" "${4:-}"
               elif [[ ${3:-} == --inbox && -n ${4:-} ]]; then open_ready; ipc newFromInbox "$4" "$2"
               else open_ready; ipc newTask "${2:-}"; fi ;;
