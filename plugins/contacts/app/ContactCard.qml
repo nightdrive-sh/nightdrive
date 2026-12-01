@@ -57,7 +57,8 @@ Flickable {
         else if (k === Qt.Key_Escape || k === Qt.Key_Left || k === Qt.Key_Backspace) app.closeCard()
         else if (k === Qt.Key_E && !(e.modifiers & Qt.ControlModifier)) card.edit()
         else if (k === Qt.Key_W && !(e.modifiers & Qt.ControlModifier)) app.write()
-        else if (k === Qt.Key_Delete) app.askDelete()
+        else if (k === Qt.Key_Delete || (k === Qt.Key_D && !(e.modifiers & Qt.ControlModifier))) app.askDelete()
+        else if (k === Qt.Key_N && !(e.modifiers & Qt.ControlModifier)) app.newContact()
         else if (k === Qt.Key_J) { app.move(1); card.contentY = 0 }
         else if (k === Qt.Key_K) { app.move(-1); card.contentY = 0 }
         else if (k === Qt.Key_PageDown || k === Qt.Key_PageUp) app.scrollCard((k === Qt.Key_PageUp ? -1 : 1) * (card.height - 80))
@@ -109,7 +110,7 @@ Flickable {
         anchors.right: parent.right; anchors.rightMargin: card.width >= 420 ? card.c.pad : 16; y: card.buttonsY; z: 1
         c: card.c; large: card.width >= 420
         glyph: "plus"; label: card.width < 420 ? "" : "New contact"
-        tip: "New contact"; keys: "⌘N"
+        tip: "New contact"; keys: "n  ⌘N"
         onClicked: app.newContact()
     }
     // The buttons' top: the large ones' middle level with the sidebar's logo and the search (Calendar's header, #3977)

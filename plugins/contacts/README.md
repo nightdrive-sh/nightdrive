@@ -16,9 +16,9 @@ Your contacts from iCloud, Google or another CardDAV server, kept in sync both w
 | `Enter` | On the card: write to an address, open a link, copy the rest |
 | `c` | Copy the line |
 | `w` | New email to them |
-| ⌘N | New contact |
+| `n` or ⌘N | New contact |
 | ⌘E or `e` | Edit |
-| `Delete` | Delete, after asking |
+| `d` or `Delete` | Delete, after asking |
 | ⌘R | Read the contacts again |
 | ⌘, | Settings: sort by first or last name (`F`, `L`), the accounts, Sync now (`S`), Add an account with Claude (`A`) |
 

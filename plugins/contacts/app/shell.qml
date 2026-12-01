@@ -205,7 +205,7 @@ ShellRoot {
         Process { id: setupRun; command: [win.command, "setup"] }
         function startSetup() { setupStarted = true; setupRun.running = true }
 
-        // Editing (ContactEditor, saved by Store): ⌘E or e edits the open contact, ⌘N makes a new one, Delete deletes it
+        // Editing (ContactEditor, saved by Store): ⌘E or e edits the open contact, n or ⌘N makes a new one, d or Delete deletes it
         property bool editing: false
         property string keepNext: ""        // the contact to open once the list is read again: the one just saved
         readonly property alias store: store
@@ -346,7 +346,7 @@ ShellRoot {
                             c: win.look
                             implicitWidth: 36; implicitHeight: 36; glyphSize: 17
                             glyph: "user-plus"; glyphColor: c.dim; hoverColor: c.sel
-                            tip: "New contact"; keys: "⌘N"
+                            tip: "New contact"; keys: "n  ⌘N"
                             onClicked: win.newContact()
                         }
                     }
@@ -376,7 +376,8 @@ ShellRoot {
                             else if (k === Qt.Key_Question) win.cheats = !win.cheats
                             else if (k === Qt.Key_E && !ctrl) win.edit()
                             else if (k === Qt.Key_W && !ctrl) win.write()
-                            else if (k === Qt.Key_Delete || k === Qt.Key_Backspace) win.askDelete()
+                            else if (k === Qt.Key_Delete || k === Qt.Key_Backspace || (k === Qt.Key_D && !ctrl)) win.askDelete()
+                            else if (k === Qt.Key_N && !ctrl) win.newContact()
                             else if (k >= Qt.Key_1 && k <= Qt.Key_9 && !ctrl) win.pickSource(k - Qt.Key_1)
                             else return
                             e.accepted = true
@@ -526,8 +527,8 @@ ShellRoot {
             groups: [
                 { title: "Contacts", keys: [["↑ ↓  j k", "Previous, next"], ["⏎  →", "Open the card (a narrow window)"], ["Esc  ←", "Back to the list (on the card: ↑ ↓ scroll, j k next)"], ["PgUp PgDn", "Ten up, down"], ["Space ⇧Space", "Scroll the card"], ["Tab ⇧Tab", "Sidebar, list, card"], ["↑ ↓", "On the card after Tab: a line"], ["⏎", "…write, open or copy"], ["c  ⌘C", "…copy it"],
                                            ["⌘F  /", "Search"], ["Esc", "Clear the search"]] },
-                { title: "Editing", keys: [["⌘N", "New contact"], ["⌘E  e", "Edit the contact"], ["w", "Send email (a menu if they have more addresses)"], ["⌘S  ⌘⏎", "Save"], ["Esc", "Leave the editor"],
-                                          ["Tab", "Next field"], ["Delete", "Delete the contact"]] },
+                { title: "Editing", keys: [["n  ⌘N", "New contact"], ["⌘E  e", "Edit the contact"], ["w", "Send email (a menu if they have more addresses)"], ["⌘S  ⌘⏎", "Save"], ["Esc", "Leave the editor"],
+                                          ["Tab", "Next field"], ["d  Delete", "Delete the contact (asks first)"]] },
                 { title: "Window", keys: [["Ctrl ↑ ↓", "Previous, next in the sidebar"], ["1 – 9", "Go to a row of the sidebar"], ["⌘R", "Read the contacts again"], ["⌘,", "Settings: accounts, sync"], ["⌘B", "Hide or show the sidebar"],
                                          ["Click", "Copy a number, write to an address"]] }
             ]
