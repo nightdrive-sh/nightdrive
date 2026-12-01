@@ -150,9 +150,9 @@ ColumnLayout {
             if (k === Qt.Key_Down || k === Qt.Key_J) root.current = Math.min(n - 1, root.current + 1)
             else if (k === Qt.Key_Up || k === Qt.Key_K) root.current = Math.max(0, root.current - 1)
             else if (k === Qt.Key_Return || k === Qt.Key_Enter) root.restore(root.current)
-            else if (k === Qt.Key_E || k === Qt.Key_F2) root.rename(root.current)
-            else if (k === Qt.Key_C) root.duplicate(root.current)
-            else if (k === Qt.Key_Delete) root.remove(root.current)
+            else if (e.text === "r" || k === Qt.Key_F2) root.rename(root.current)
+            else if (e.text === "c") root.duplicate(root.current)
+            else if (e.text === "d" || k === Qt.Key_Delete) root.remove(root.current)
             else if (k === Qt.Key_Escape || k === Qt.Key_Tab || k === Qt.Key_Backtab) root.leave()
             else return
             e.accepted = true
@@ -203,7 +203,7 @@ ColumnLayout {
                     onClicked: root.restore(row.index)
                 }
                 AppIconButton {
-                    c: root.c; glyph: "pencil"; glyphSize: 12; tip: "Rename"; keys: "e"; tipSide: row.tipSide; tipAlign: "right"
+                    c: root.c; glyph: "pencil"; glyphSize: 12; tip: "Rename"; keys: "r"; tipSide: row.tipSide; tipAlign: "right"
                     enabled: parent.opacity > 0
                     onClicked: root.rename(row.index)
                 }
@@ -213,7 +213,7 @@ ColumnLayout {
                     onClicked: root.duplicate(row.index)
                 }
                 AppIconButton {
-                    c: root.c; glyph: "trash-2"; glyphSize: 12; tip: "Delete"; keys: "Del"; tipSide: row.tipSide; tipAlign: "right"
+                    c: root.c; glyph: "trash-2"; glyphSize: 12; tip: "Delete"; keys: "d"; tipSide: row.tipSide; tipAlign: "right"
                     enabled: parent.opacity > 0
                     onClicked: root.remove(row.index)
                 }

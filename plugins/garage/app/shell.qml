@@ -132,17 +132,20 @@ ShellRoot {
                     else if (k === Qt.Key_Up || k === Qt.Key_K) win.step(-1)
                     else if (win.onePane && win.listOpen && (k === Qt.Key_Return || k === Qt.Key_Enter)) win.listOpen = false
                     else if (win.onePane && !win.listOpen && k === Qt.Key_Escape && ctl.vms.length) win.listOpen = true
+                    else if (e.text === "n") win.showNew = true
                     else if (!v) return
-                    else if (e.text === "s") page.start()
-                    else if (e.text === "d") page.display()
-                    else if (e.text === "p") page.pauseResume()
-                    else if (e.text === "x") page.shutDown()
-                    else if (e.text === "X") page.forceOff()
+                    // The letters every Nightdrive app shares (#4097): r renames, d deletes, p pastes (here: the clipboard
+                    // into the VM); so power is s, the display ⏎ (opening it), pausing Space, as a player's
+                    else if (e.text === "s") page.startStop()
+                    else if (e.text === "S") page.forceOff()
+                    else if (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "o") page.display()
+                    else if (k === Qt.Key_Space) page.pauseResume()
                     else if (e.text === "t") page.takeSnapshot()
-                    else if (e.text === "v") page.typeClipboard()
-                    else if (e.text === "c") page.sendClipboard()
+                    else if (e.text === "p") page.sendClipboard()
+                    else if (e.text === "P") page.typeClipboard()
                     else if (k === Qt.Key_Tab) page.focusSnapshots()
-                    else if (k === Qt.Key_F2) page.renameVm()
+                    else if (e.text === "r" || k === Qt.Key_F2) page.renameVm()
+                    else if (e.text === "d" || k === Qt.Key_Delete) page.deleteVm()
                     else return
                     e.accepted = true
                 }

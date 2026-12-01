@@ -36,23 +36,25 @@ Item {
     // What the buttons and the keys do (shell.qml's s, d, p, x, ⇧X)
     function act(args) { root.ctl.run(args) }
     function start() { if (root.stopped) root.ctl.power("start", root.vm.name) }
+    // s: start a stopped one, else shut it down (again, while it is slow to go)
+    function startStop() { if (root.stopped) start(); else shutDown() }
     // d toggles: a window that shows goes out of sight with the VM running on (garage-ctl hide), else it comes forward
     readonly property bool shown: running && !!vm.shown
     function display() { if (root.running) root.act([root.shown ? "hide" : "display", root.vm.name]) }
-    // p toggles: a paused VM's CPUs stand still (its memory stays taken) until it resumes; not while it shuts down
+    // Space toggles: a paused VM's CPUs stand still (its memory stays taken) until it resumes; not while it shuts down
     function pauseResume() {
         if (root.paused) root.ctl.power("resume", root.vm.name)
         else if (root.running && !root.stopping) root.ctl.power("pause", root.vm.name)
     }
     function shutDown() { if (root.running && (!root.stopping || root.slow)) root.ctl.power("stop", root.vm.name) }
     function forceOff() { if (root.running) root.ctl.power("kill", root.vm.name) }
-    // v: the clipboard's text typed into its console as keys on a US keyboard, as an installer's has, which has no
+    // ⇧P: the clipboard's text typed into its console as keys on a US keyboard, as an installer's has, which has no
     // clipboard of its own (#1872: garage-ctl type)
     function typeClipboard() {
         if (!root.running || root.paused) root.ctl.error = "Start " + root.vm.name + " to type into it"
         else root.act(["type", root.vm.name, "--clipboard"])
     }
-    // c: the clipboard's text onto its clipboard, through its guest agent, to paste there with its own keys (#3117:
+    // p: the clipboard's text onto its clipboard, through its guest agent, to paste there with its own keys (#3117:
     // garage-ctl clip). Its window getting the keyboard does the same by itself (overlay/ClipSync.qml), unless turned off
     function sendClipboard() {
         if (!root.running || root.paused) root.ctl.error = "Start " + root.vm.name + " to send it the clipboard"
@@ -120,7 +122,7 @@ Item {
             AppIconButton {
                 visible: !!root.vm
                 implicitWidth: 36; implicitHeight: 36; radius: 18
-                c: root.c; glyph: "pencil"; glyphSize: 15; tip: "Rename"; keys: "F2"
+                c: root.c; glyph: "pencil"; glyphSize: 15; tip: "Rename"; keys: "r"
                 onClicked: root.renameVm()
             }
             Item { Layout.fillWidth: true }
@@ -129,7 +131,7 @@ Item {
             AppButton {
                 visible: !root.onePane
                 Layout.leftMargin: 12
-                c: root.c; large: true; glyph: "plus"; label: "New machine"; tip: "A new virtual machine"; keys: "⌘N"
+                c: root.c; large: true; glyph: "plus"; label: "New machine"; tip: "A new virtual machine"; keys: "n"
                 onClicked: root.newVm()
             }
         }
@@ -158,7 +160,7 @@ Item {
                 AppButton {
                     large: true
                     c: root.c; glyph: root.shown ? "monitor-off" : "monitor"; label: root.shown ? "Hide display" : "Show display"
-                    strong: !root.stopping && !root.paused; keys: "d"; tipAlign: "left"
+                    strong: !root.stopping && !root.paused; keys: "⏎"; tipAlign: "left"
                     tip: root.shown ? "Out of sight, the VM running on" : "Bring its window forward"
                     visible: root.running
                     onClicked: root.display()
@@ -166,21 +168,21 @@ Item {
                 AppButton {
                     large: true
                     c: root.c; glyph: root.paused ? "play" : "pause"; label: root.paused ? "Resume" : "Pause"
-                    strong: root.paused; keys: "p"; tipAlign: "left"
+                    strong: root.paused; keys: "Space"; tipAlign: "left"
                     tip: root.paused ? "Go on where it stopped" : "Stop its CPUs where they are"
                     visible: root.running && !root.stopping
                     onClicked: root.pauseResume()
                 }
                 AppButton {
                     large: true
-                    c: root.c; glyph: "power"; label: root.slow ? "Ask again" : "Shut down"; keys: "x"; tipAlign: "left"
+                    c: root.c; glyph: "power"; label: root.slow ? "Ask again" : "Shut down"; keys: "s"; tipAlign: "left"
                     tip: root.slow ? "It hasn't gone down yet" : "Ask it to power off"
                     visible: root.running && (!root.stopping || root.slow)
                     onClicked: root.shutDown()
                 }
                 AppButton {
                     large: true
-                    c: root.c; glyph: "square"; label: "Force off"; strong: root.slow; keys: "⇧X"; tip: "Pull the plug"; tipAlign: "left"
+                    c: root.c; glyph: "square"; label: "Force off"; strong: root.slow; keys: "⇧S"; tip: "Pull the plug"; tipAlign: "left"
                     visible: root.running
                     onClicked: root.forceOff()
                 }
