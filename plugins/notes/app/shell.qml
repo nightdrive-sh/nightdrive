@@ -288,7 +288,7 @@ ShellRoot {
                     else if (e.text === "r") win.renameNote()
                     else if (e.text === "m") win.askMove()
                     else if (e.text === "f") win.toFolders()
-                    else if (k === Qt.Key_Delete || (k === Qt.Key_Backspace && (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))))
+                    else if (e.text === "d" || k === Qt.Key_Delete || (k === Qt.Key_Backspace && (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))))
                         win.trashNote()
                     else if (k === Qt.Key_Z && (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) && toast.act()) {}
                     else if (k === Qt.Key_Space) view.scroll((shift ? -1 : 1) * (view.height - 120))

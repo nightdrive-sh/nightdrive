@@ -14,8 +14,8 @@ Your notes as Markdown files in `~/Notes`, in a window to read and write them: y
 | `n` or ⌘N | New note: it opens to write in, its title first after `# ` (New in the bar over the note too) |
 | F2 or `r` | Rename, or click the title: write it where it is, Enter saves and Esc puts it back. The note's heading and its file name follow it |
 | `m` | Move the note to a folder: type to find one, or a new name to make it (or drag the note onto a folder) |
-| `f` | The folders and tags: ↑ ↓ pick one, `Enter` back to the notes, `Delete` removes an empty folder |
-| `Delete` or ⌘⌫ | Move the note to the trash; Undo (⌘Z) in the notice puts it back |
+| `f` | The folders and tags: ↑ ↓ pick one, `Enter` back to the notes, `d` or `Delete` removes an empty folder |
+| `d`, `Delete` or ⌘⌫ | Move the note to the trash; Undo (⌘Z) in the notice puts it back |
 | `Enter` or `e` | Write in the note, here in the window (`Esc`: back to reading) |
 | ⇧Enter | Open the note in Apostrophe |
 | ⌘S | Save now: it saves by itself a moment after you stop typing, and when you leave the note |

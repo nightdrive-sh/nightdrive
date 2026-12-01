@@ -35,7 +35,7 @@ Item {
         ]) : !hasNote ? [] : [
             { id: "edit", glyph: "pencil", label: "Edit", strong: true, tip: "Write in it here", keys: "⏎  e" },
             { id: "rename", glyph: "text-cursor-input", label: "Rename", tip: "Rename", keys: "F2  r" },
-            { id: "trash", glyph: "trash-2", label: "Trash", tip: "Move to the trash", keys: "Del" },
+            { id: "trash", glyph: "trash-2", label: "Trash", tip: "Move to the trash", keys: "d  Del" },
             { id: "apostrophe", glyph: "external-link", label: "Apostrophe", tip: "Open in Apostrophe", keys: "⇧⏎" }
         ]
     function act(id) {

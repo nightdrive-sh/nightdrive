@@ -48,7 +48,7 @@ AppSidebar {
         else if (k === Qt.Key_Up || k === Qt.Key_K) step(-1)
         else if (k === Qt.Key_Home) step(-entries.length)
         else if (k === Qt.Key_End) step(entries.length)
-        else if (k === Qt.Key_Delete && store.scopeFolder && !store.scopeTag) root.removeFolder(store.scopeFolder)
+        else if ((k === Qt.Key_Delete || e.text === "d") && store.scopeFolder && !store.scopeTag) root.removeFolder(store.scopeFolder)
         else if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape, Qt.Key_Tab, Qt.Key_Right, Qt.Key_F].indexOf(k) >= 0) root.done()
         else return
         e.accepted = true
@@ -112,7 +112,7 @@ AppSidebar {
                         visible: row.hovered && row.modelData.count === 0
                         anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
                         c: root.c; glyph: "trash-2"; hoverColor: root.c.sel
-                        tip: "Remove the empty folder"; keys: "Del"; tipSide: "right"
+                        tip: "Remove the empty folder"; keys: "d  Del"; tipSide: "right"
                         onClicked: root.removeFolder(row.modelData.path)
                     }
                 }
