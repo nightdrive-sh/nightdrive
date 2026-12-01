@@ -149,6 +149,14 @@ ShellRoot {
         function moveDay(n) { day = Dates.iso(Dates.addDays(Dates.parse(day), n)) }
         function pickSource(i) { if (i >= 0 && i < sources.length) source = i }
         function openEvent(e) { eventPanel.show(e) }
+        // d on a list's event (the agenda, a search): asks first, as the panel's Delete. A recurring one's this time, as
+        // the panel picks first; every time is its panel's (→). A read-only calendar's opens its panel, which says why not
+        function deleteEvent(e) {
+            if (!e) return
+            const cal = calendars.find(x => x.id === e.calendar)
+            if (!cal || cal.read_only) eventPanel.show(e)
+            else deleter.ask(e, e.recurring ? "this" : "")
+        }
         // The new event panel on day, at hour:minute when a time was clicked. Only a calendar that isn't read-only takes
         // one: with none, say why rather than open a panel that can't save
         function newEvent(d, hour, minute) {
@@ -276,7 +284,7 @@ ShellRoot {
                             anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter
                             c: win.look
                             glyph: "palette"; hoverColor: c.sel
-                            tip: "Colour"; keys: "c"; tipAlign: "right"
+                            tip: "Colour"; keys: "⇧C"; tipAlign: "right"
                             onClicked: win.pickColor(nav.modelData)
                         }
                     }
@@ -325,6 +333,7 @@ ShellRoot {
                         win.look.moved(e)
                         if (win.cheats && k !== Qt.Key_Question && sheet.modifierKeys.indexOf(k) < 0) win.cheats = false
                         const ctrl = e.modifiers & Qt.ControlModifier
+                        const shift = e.modifiers & Qt.ShiftModifier
                         // The agenda's list takes the arrows and ⏎; PgUp PgDn [ ] page its days as the other views'
                         if (win.view === "agenda" && !ctrl && agenda.key(e)) { e.accepted = true; return }
                         if (ctrl && k === Qt.Key_Down) win.pickSource(win.source + 1)
@@ -336,13 +345,14 @@ ShellRoot {
                         else if (k === Qt.Key_PageUp || k === Qt.Key_BracketLeft) win.page(-1)
                         else if (k === Qt.Key_PageDown || k === Qt.Key_BracketRight) win.page(1)
                         else if (k === Qt.Key_T) win.pickDay(Dates.iso(new Date()))
-                        else if (k === Qt.Key_M) win.view = "month"
-                        else if (k === Qt.Key_W && !ctrl) win.view = "week"
-                        else if (k === Qt.Key_D && !ctrl) win.view = "day"
-                        else if (k === Qt.Key_A && !ctrl) win.view = "agenda"
+                        // The views on ⇧: d deletes and the other letters stay free, as in Nightdrive's other apps (#4097)
+                        else if (shift && k === Qt.Key_M) win.view = "month"
+                        else if (shift && k === Qt.Key_W && !ctrl) win.view = "week"
+                        else if (shift && k === Qt.Key_D && !ctrl) win.view = "day"
+                        else if (shift && k === Qt.Key_A && !ctrl) win.view = "agenda"
                         else if (k === Qt.Key_Slash || e.text === "/") win.openSearch("")
                         else if (k === Qt.Key_N && !ctrl) win.newEvent(win.day)
-                        else if (k === Qt.Key_C && !ctrl) win.pickColor(null)
+                        else if (shift && k === Qt.Key_C && !ctrl) win.pickColor(null)
                         else if (k === Qt.Key_Return || k === Qt.Key_Enter) win.openFirst()
                         else if (k === Qt.Key_Question) win.cheats = !win.cheats
                         else if (k >= Qt.Key_1 && k <= Qt.Key_9 && !ctrl) win.pickSource(k - Qt.Key_1)
@@ -513,10 +523,10 @@ ShellRoot {
             c: win.look
             groups: [
                 { title: "Calendar", keys: [["← →  h l", "Previous, next day"], ["↑ ↓  k j", "A week back, on"], ["PgUp PgDn  [ ]", "Previous, next month, week, day, agenda's days"],
-                                           ["t", "Today"], ["m  w  d  a", "Month, week, day, agenda"], ["⏎", "Open the day's first event"], ["n", "New event"], ["/", "Search"]] },
-                { title: "Agenda, search", keys: [["↑ ↓  j k", "Previous, next event"], ["⏎", "Open it"], ["/", "To the search's words"], ["Esc", "Leave the search"]] },
-                { title: "Window", keys: [["Ctrl ↑ ↓", "Previous, next calendar"], ["1 – 9", "A calendar of the sidebar"], ["c", "The calendar's colour"], ["⌘R", "Sync now"], ["⌘B", "Hide or show the sidebar"], ["⌘,", "Settings: reminders, Google accounts"]] },
-                { title: "An event", keys: [["j", "Join its meeting (Teams, Meet, Zoom…)"], ["e", "Edit it"], ["Del  ⌫", "Delete it (asks first)"], ["← →", "A recurring one: this time, every time"], ["Esc  ⏎", "Close it"]] },
+                                           ["t", "Today"], ["⇧M  ⇧W  ⇧D  ⇧A", "Month, week, day, agenda"], ["⏎", "Open the day's first event"], ["n", "New event"], ["/", "Search"]] },
+                { title: "Agenda, search", keys: [["↑ ↓  j k", "Previous, next event"], ["⏎", "Open it"], ["d  Del", "Delete it (asks first; a recurring one: this time)"], ["/", "To the search's words"], ["Esc", "Leave the search"]] },
+                { title: "Window", keys: [["Ctrl ↑ ↓", "Previous, next calendar"], ["1 – 9", "A calendar of the sidebar"], ["⇧C", "The calendar's colour"], ["⌘R", "Sync now"], ["⌘B", "Hide or show the sidebar"], ["⌘,", "Settings: reminders, Google accounts"]] },
+                { title: "An event", keys: [["j", "Join its meeting (Teams, Meet, Zoom…)"], ["e", "Edit it"], ["d  Del  ⌫", "Delete it (asks first)"], ["← →", "A recurring one: this time, every time"], ["Esc  ⏎", "Close it"]] },
                 { title: "New or edited event", keys: [["⏎  Ctrl ⏎", "Save it"], ["Tab", "The next field"], ["← →", "Another calendar"], ["Space", "All day, on or off"], ["↓", "A day's month to pick from"], ["Esc", "Leave it"]] }
             ]
         }

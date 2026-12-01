@@ -7,7 +7,7 @@ import "Repeat.js" as Repeat
 import "links.js" as Links
 
 // An event, opened from a view: its title, when, where, its calendar and notes, with Edit (e), which opens it in the
-// editor, and Delete (Del, ⌫), which asks first (EventDelete). A recurring one (#2009) says its repeat, and which of
+// editor, and Delete (d, Del, ⌫), which asks first (EventDelete). A recurring one (#2009) says its repeat, and which of
 // its times Edit and Delete are for: this one or every one, two chips (← →); one in a read-only calendar says why
 // there are no buttons instead. Esc, Enter or a click outside close it. The place and notes show their web links
 // clickable and short (links.js, #3444): a click opens one in the browser. An event with a meeting link (Teams, Meet,
@@ -48,7 +48,7 @@ AppPanel {
         if (e.key === Qt.Key_Escape || e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) close()
         else if (e.key === Qt.Key_E) edit()
         else if (e.key === Qt.Key_J) join()
-        else if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) remove()
+        else if (e.key === Qt.Key_D || e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) remove()
         else if (asks && (e.key === Qt.Key_Left || e.key === Qt.Key_H)) which.picked = "this"
         else if (asks && (e.key === Qt.Key_Right || e.key === Qt.Key_L)) which.picked = "all"
         e.accepted = true

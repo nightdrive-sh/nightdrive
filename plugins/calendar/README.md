@@ -13,16 +13,16 @@ Your iCloud and Google calendars on your computer: the month, the week, the day 
 | ↑ ↓ or `k` `j` | A week back, on |
 | PgUp PgDn or `[` `]` | Previous, next month, week, day or the agenda's 30 days |
 | `t` | Today |
-| `m`, `w`, `d`, `a` | Month, week, day, agenda |
+| ⇧M, ⇧W, ⇧D, ⇧A | Month, week, day, agenda |
 | `/` | Search |
 | `Enter` | Open the day's first event (a click opens any); in the agenda or a search, the one picked (↑ ↓ or `j` `k`) |
 | `n` | New event on the day picked (also New, or a double click on a day or in the week's hours) |
 | `j` | Join the open event's meeting: Teams, Google Meet, Zoom, Webex (also Join on it) |
 | `e` | Edit the event open (also Edit on it) |
-| `Del` or `⌫` | Delete the event open, after you say yes (also Delete on it) |
+| `d`, `Del` or `⌫` | Delete the event open, or the one picked in the agenda or a search, after you say yes (also Delete on it) |
 | ← → on a recurring event | Whether Edit and Delete are for this time or every time (also the chips on it) |
 | `1`–`9` or Ctrl+↑ Ctrl+↓ | A calendar of the sidebar, or All calendars |
-| `c` | The colour of the calendar picked (also its palette in the sidebar, or a right click on it) |
+| ⇧C | The colour of the calendar picked (also its palette in the sidebar, or a right click on it) |
 | ⌘R | Sync now |
 | ⌘, | Settings: the reminders, the notification before a meeting, and the Google accounts |
 | ⌘B | Hide or show the sidebar |
@@ -33,13 +33,13 @@ Your iCloud and Google calendars on your computer: the month, the week, the day 
 - The Launcher's search (⌘Space) finds the next 30 days' events by title or place, and `Enter` opens one here; its New event row starts one. Settings › Launcher › Include calendar events leaves the events out.
 - **Invitations** in Mail (an `.ics` in a message) show as a card there, with Add to calendar; an update to one you added offers Update, a cancellation Remove (Mail's README › Reading). Only the event's own fields are kept: not the sender's alarms (your reminder, or the default in Settings, applies), attachments or links. An update keeps the reminder you gave the event, and the calendar it is in. Accept, Maybe and Decline on the card answer the organiser, and the event keeps your answer.
 - An event's place and notes show their web links clickable: a click opens one in the browser. An invitation's long addresses show short, and Outlook's and Teams' `Join the meeting<https://…>` as the words alone. An event with a meeting link, in its URL, place or notes, has Join (`j`), which opens the call in the browser.
-- The day view (`d`) is the week's hours for one day, wide enough for each event's time and place beside its title.
-- The agenda (`a`) lists the 30 days from the day picked that have events, under Today, Tomorrow and the days' names.
+- The day view (⇧D) is the week's hours for one day, wide enough for each event's time and place beside its title.
+- The agenda (⇧A) lists the 30 days from the day picked that have events, under Today, Tomorrow and the days' names.
 - Search (`/`) finds the events whose title, place or notes have every word you type, half a year back and ahead of today, in the calendar picked in the sidebar. `↓` or `Enter` goes to the results, `/` back to the words, `Esc` leaves.
 - In a narrow window the buttons show as icons, and below about 500 px the month or week shows as a list of its days; the day keeps its hours.
 - Editing keeps what Calendar doesn't show (invitees, the phone's own fields); another calendar moves the event there. One in a read-only calendar isn't changed or deleted here: the card says so. A deleted event goes from the server too, and the window has no undo for it.
 - **Repeating events**: a new or edited event's Repeat makes it repeat (every day, weekday, week, two weeks, month or year), Until ends it on a day (empty: no end). A recurring event shows at each of its times; its card says how it repeats and asks which times Edit and Delete are for. This time changes or deletes that one only (it keeps its calendar and the repeat); every time changes them all, and moving the time you opened moves each by as much (an hour later, or to Wednesdays). Only what you change is changed: a time changed on its own keeps its changes. A rule the phone made that Repeat can't say (the second Tuesday) shows as its own chip and stays as it is.
-- A calendar's colour, picked with `c`, is one of the theme's colours, or its own again (the one its server gives). It is kept on this computer, in `~/.config/calendar/colors.json`, so a sync doesn't change it, and your phone keeps its own. ⌘Z or Undo just after puts the one before back.
+- A calendar's colour, picked with ⇧C, is one of the theme's colours, or its own again (the one its server gives). It is kept on this computer, in `~/.config/calendar/colors.json`, so a sync doesn't change it, and your phone keeps its own. ⌘Z or Undo just after puts the one before back.
 - The events are kept as `.ics` files in `~/.local/share/calendar`, a folder per account and calendar, and vdirsyncer syncs them. khal reads them, recurring events and all.
 
 ## Your calendars

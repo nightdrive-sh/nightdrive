@@ -76,10 +76,10 @@ Item {
         spacing: root.compact ? 4 : 8       // glyphs need less air than words
         AppSegments {
             c: root.c; compact: root.compact; large: root.large
-            options: [{ label: "Day", glyph: "calendar-clock", tip: "Day view", keys: "d" },
-                      { label: "Week", glyph: "columns-3", tip: "Week view", keys: "w" },
-                      { label: "Month", glyph: "calendar-days", tip: "Month view", keys: "m" },
-                      { label: "Agenda", glyph: "list", tip: "The days ahead as a list", keys: "a" }]
+            options: [{ label: "Day", glyph: "calendar-clock", tip: "Day view", keys: "⇧D" },
+                      { label: "Week", glyph: "columns-3", tip: "Week view", keys: "⇧W" },
+                      { label: "Month", glyph: "calendar-days", tip: "Month view", keys: "⇧M" },
+                      { label: "Agenda", glyph: "list", tip: "The days ahead as a list", keys: "⇧A" }]
             current: root.app.searching ? -1 : root.views.indexOf(root.app.view)
             onPicked: i => root.app.setView(root.views[i])
         }

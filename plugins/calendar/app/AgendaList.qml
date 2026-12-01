@@ -45,6 +45,7 @@ ListView {
         else if (k === Qt.Key_Home) move(-eventCount)
         else if (k === Qt.Key_End) move(eventCount)
         else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && currentEvent) app.openEvent(currentEvent)
+        else if ((k === Qt.Key_D && !(e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)) || k === Qt.Key_Delete) && currentEvent) app.deleteEvent(currentEvent)
         else return false
         return true
     }
