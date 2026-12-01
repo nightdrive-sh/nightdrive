@@ -5,6 +5,8 @@
   doesn't. A session in a terminal sets it, so the window's Needs you shows it beside the sessions run in Tasks, and
   the project manager finds what waits. Done clears it: a finished task waits for nothing. So
   does your answer to its session (answered, #4053): a message, Allow or Deny, a question's choice.
+  X-NIGHTDRIVE-WAITING-AT keeps when it began to wait (#4083: Needs you's order, the oldest first); new words for
+  a task that already waits keep it, as it hasn't come to the list again.
 - **Waiting by:** X-NIGHTDRIVE-WAITING-BY, the number of the task whose session set the waiting when that isn't the
   task's own (NIGHTDRIVE_TASK, #3904): a run asked to do another task's work too asks the user in its own thread, so
   the waiting task's page points there ("Asks in #3899") instead of saying it has no session.
@@ -28,6 +30,7 @@ import store
 
 WAITING = "X-NIGHTDRIVE-WAITING"
 WAITING_BY = "X-NIGHTDRIVE-WAITING-BY"
+WAITING_AT = "X-NIGHTDRIVE-WAITING-AT"
 READY = "X-NIGHTDRIVE-READY"
 WAITING_MAX = 255   # characters: a row's second line, not a note
 SINCE = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$")
@@ -35,6 +38,14 @@ SINCE = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$")
 
 def waiting(task):
     return task.get(WAITING).strip()
+
+
+def waiting_at(task):
+    """When it began to wait, as ics.stamp() writes it; "" when it doesn't. One set waiting before the stamp was kept
+    (#4083) has its last change for the best guess"""
+    if not waiting(task):
+        return ""
+    return task.get(WAITING_AT).strip() or task.get("LAST-MODIFIED").strip() or task.get("DTSTAMP").strip()
 
 
 def waiting_by(task):
@@ -57,9 +68,12 @@ def set_waiting(task, text, by=None):
         raise ValueError(f"Why it waits is at most {WAITING_MAX} characters.")
     by = caller_task() if by is None else by
     if text:
+        if not waiting(task):
+            task.set(WAITING_AT, ics.stamp())
         task.set(WAITING, text)
     else:
         task.remove(WAITING)
+        task.remove(WAITING_AT)
     if text and by and by != numbering.number(task):
         task.set(WAITING_BY, str(by))
     else:

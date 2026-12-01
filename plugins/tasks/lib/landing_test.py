@@ -7,6 +7,7 @@ landings in its checkout's branch, keeping what came after, and stops on a confl
 
 import shutil
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -140,6 +141,8 @@ class Landing(worktree_test.Worktree):
         self.commit(self.wt, "Third (#1)")
         row = self.waiting()
         self.assertEqual((row["to_land"], row["land_word"]), (2, "Vie deviin"))
+        # Its last commit's time, ms: when it began to wait, for Needs you's order (#4083)
+        self.assertLess(abs(row["land_at"] / 1000 - time.time()), 600)
         self.tasks("edit", "--waiting", "Try or Vie deviin", "1")
         out = self.tasks("land", "--json", "--ready", "1")
         self.assertTrue(out["landed"] and out["ready"])

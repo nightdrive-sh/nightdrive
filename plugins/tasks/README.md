@@ -9,7 +9,8 @@ session) leaves it Ready, read or not; its next turn clears that. A task moved l
 it until then, unless it asks or waits. Then *Running* (every project's tasks whose session runs now, done ones too, with
 its last step and how long it has worked; one that asks you is in Needs you too), Today, Upcoming, your projects (lists) and Done. A task has a number (`#42`): you and
 Claude refer to it by that, in commits too. A notification comes when one is due, with Done and Later. Claude adds and
-changes tasks with its tools too (Settings › Claude › Access › Tasks).
+changes tasks with its tools too (Settings › Claude › Access › Tasks). Needs you lists its tasks in the order they came
+to it, the oldest first and a new question last.
 
 **A new task from anywhere**: Hyper Space in any window, Tasks in the launcher, or Add task in the menu of the top bar's
 checklist opens the launcher's Tasks with its field ready: ⏎ adds the task (the field stays for the next), ⇧⏎ adds it

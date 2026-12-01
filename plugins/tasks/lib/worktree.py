@@ -221,9 +221,10 @@ def common_of(wt):
 
 
 def waiting():
-    """{number: (commits, base)}: each worktree's branch with commits its checkout's branch lacks, waiting to land
-    (#4066: Needs you's Land). Two git calls per repo, not one per task, as `tasks list --json` reads it on every
-    change: the checkout's branch, and every task branch's ahead count (for-each-ref's ahead-behind, git 2.41)."""
+    """{number: (commits, base, at)}: each worktree's branch with commits its checkout's branch lacks, waiting to land
+    (#4066: Needs you's Land); at, its last commit's time (s), for when it began to wait (#4083: Needs you's order).
+    Two git calls per repo, not one per task, as `tasks list --json` reads it on every change: the checkout's branch,
+    and every task branch's ahead count (for-each-ref's ahead-behind, git 2.41)."""
     repos = {}
     for wt, n in every():
         top = common_of(wt)
@@ -234,10 +235,11 @@ def waiting():
         into = git(top, "symbolic-ref", "--quiet", "--short", "HEAD", check=False).stdout.strip()
         if not into:
             continue
-        p = git(top, "for-each-ref", f"--format=%(refname:short) %(ahead-behind:{into})", "refs/heads/task/", check=False)
+        p = git(top, "for-each-ref", f"--format=%(refname:short) %(ahead-behind:{into}) %(committerdate:unix)",
+                "refs/heads/task/", check=False)
         for line in p.stdout.splitlines() if p.returncode == 0 else []:
             parts = line.split()
-            n = parts[0].rsplit("/", 1)[1] if len(parts) == 3 else ""
+            n = parts[0].rsplit("/", 1)[1] if len(parts) == 4 else ""
             if n.isdigit() and int(n) in numbers and parts[1].isdigit() and int(parts[1]) > 0:
-                out[int(n)] = (int(parts[1]), into)
+                out[int(n)] = (int(parts[1]), into, int(parts[3]) if parts[3].isdigit() else 0)
     return out

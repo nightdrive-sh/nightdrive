@@ -90,6 +90,41 @@ function needsYou(task, st, now) {
     return st.kind === "failed"
 }
 
+// When it came to Needs you (ms), for the list's order (#4083: the oldest first, so a new question or Ready comes last):
+// the earliest of the reasons it is there that hold now. A question when it was asked (a run's ask.at; a terminal's
+// session as its status last changed), waiting when it began (waiting_at, track.py), Ready when Claude said so
+// (ready_at), a branch waiting to land at its last commit (land_at), a reply unread or a failed turn as its turn ended.
+// Only what holds counts: a reply read, or one of a task moved later, isn't a reason any more. Every one is kept on
+// disk, so the order stays across a restart; 0 when none is known (a closed terminal's reply)
+function entered(task, st, now) {
+    const at = []
+    if (st.kind === "asking" || st.kind === "permission") at.push(st.ask && st.ask.at || st.ended || st.since)
+    if (!task.done) {
+        if (task.waiting) at.push(stampMs(task.waiting_at))
+        // A branch waiting to land is Ready too (Claude's done): it has been on the list since the earlier
+        if (st.kind === "ready" || st.kind === "land") at.push(stampMs(task.ready_at))
+        if (st.kind === "land") at.push(task.land_at)
+        if (st.kind === "failed" || ((st.kind === "replied" || st.kind === "done") && !seen(task, st)))
+            if (!later(task, now)) at.push(st.ended)
+    }
+    const known = at.filter(t => t > 0)
+    return known.length ? Math.min.apply(null, known) : 0
+}
+
+// ics.stamp()'s "20261201T093000Z" (UTC) in ms; 0 for none
+function stampMs(s) {
+    const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?$/.exec(s || "")
+    return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : 0
+}
+
+// Needs you's rows, the oldest arrival first; an unknown arrival before them all (it is older than what is known),
+// and the same moment by number
+function byArrival(tasks, states, now) {
+    const at = {}
+    for (const t of tasks) at[t.id] = entered(t, states[t.id] || {}, now)
+    return tasks.sort((a, b) => (at[a.id] - at[b.id]) || (a.number || 0) - (b.number || 0))
+}
+
 // Its due is ahead: a day after today's, or a time after now's. A task due today without a time isn't
 function later(task, now) {
     if (!task.due || !now) return false
@@ -196,7 +231,7 @@ function shown(view, tasks, states, today, dayLabel, now, lists) {
     if (view.kind === "done")
         return tasks.filter(t => t.done).sort((a, b) => (b.completed || "").localeCompare(a.completed || "")).slice(0, 100)
     const open = tasks.filter(t => !t.done)
-    if (view.kind === "needs") return tasks.filter(t => needsYou(t, states[t.id] || {}, now))
+    if (view.kind === "needs") return byArrival(tasks.filter(t => needsYou(t, states[t.id] || {}, now)), states, now)
     // Every project's, the longest at work first (its start; an unknown one last), so the rows keep their places
     if (view.kind === "running") return tasks.filter(t => running(t, states[t.id] || {}))
             .sort((a, b) => ((states[a.id].since || Infinity) - (states[b.id].since || Infinity)) || (a.number || 0) - (b.number || 0))

@@ -49,6 +49,27 @@ class Track(unittest.TestCase):
         self.assertEqual(self.ok("done", str(t["number"]))["waiting"], "", "a task done waits for nothing")
         self.assertIn("255", self.refused("edit", "--waiting", "x" * 256, str(t["number"])))
 
+    def test_waiting_at(self):
+        """When it began to wait (#4083: Needs you's order): new words keep it, clearing drops it"""
+        t = self.ok("add", "--list", "Work", "--waiting", "the commit waits", "Ship it")
+        at = t["waiting_at"]
+        self.assertRegex(at, r"^\d{8}T\d{6}Z$")
+        self.assertEqual(self.ok("edit", "--waiting", "a test on the Mac", str(t["number"]))["waiting_at"], at)
+        self.assertEqual(self.ok("edit", "--waiting", "", str(t["number"]))["waiting_at"], "")
+        self.assertEqual(self.ok("add", "--list", "Work", "Not waiting")["waiting_at"], "")
+
+    def test_waiting_at_of_an_old_task(self):
+        """One set waiting before the stamp was kept has its last change for the best guess"""
+        sys.path.insert(0, str(HERE))
+        import ics
+        import track
+        t = ics.Task.new("Old")
+        t.set(track.WAITING, "your yes")
+        t.set("LAST-MODIFIED", "20261130T080000Z")
+        self.assertEqual(track.waiting_at(t), "20261130T080000Z")
+        track.set_waiting(t, "", by=0)
+        self.assertEqual((track.waiting_at(t), t.get(track.WAITING_AT)), ("", ""))
+
     def test_waiting_by(self):
         """A waiting set from another task's session names that task (#3904); its own session's, or none, doesn't"""
         own = self.ok("add", "Run")

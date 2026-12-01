@@ -131,6 +131,41 @@ class Rules(unittest.TestCase):
         self.assertEqual(rows[0]["count"], 1)
         self.assertEqual([t["id"] for t in shown], ["a"])
 
+    def test_oldest_arrival_first(self):
+        # #4083: by when each came to the list, so a new question or Ready comes last; the same lists in the same
+        # order again (a restart reads the same stamps) whatever order the store gives
+        ms = 1_764_000_000_000      # 2025-11-24, a base for the ends below
+        tasks = [
+            task(id="ask", number=1),                                          # a question asked last
+            task(id="ready", number=2, ready=True, ready_at="20251124T163000Z", session=""),   # ms + 30 min
+            task(id="wait", number=3, waiting="your yes", waiting_at="20251124T161000Z", session=""),  # ms + 10 min
+            task(id="reply", number=4),                                        # unread since ms + 20 min
+            task(id="land", number=5, ready=True, ready_at="20251124T170000Z", to_land=1, land_at=ms + 5 * 60000),
+            task(id="unknown", number=6),                                      # a closed terminal's reply
+        ]
+        states = {"ask": {"kind": "asking", "ask": {"at": ms + 50 * 60000}},
+                  "ready": {"kind": "ready"}, "wait": {"kind": ""},
+                  "reply": {"kind": "replied", "last": "Done.", "ended": ms + 20 * 60000},
+                  "land": {"kind": "land"}, "unknown": {"kind": "done", "last": "✅", "ended": 0}}
+        view = ["shown", {"kind": "needs"}, tasks, states, "2025-11-24", None, NOW]
+        again = ["shown", {"kind": "needs"}, list(reversed(tasks)), states, "2025-11-24", None, NOW]
+        order = ["unknown", "land", "wait", "reply", "ready", "ask"]
+        self.assertEqual([[t["id"] for t in r] for r in status([view, again])], [order, order])
+
+    def test_arrival_by_the_earliest_reason_that_holds(self):
+        ms = 1_764_000_000_000
+        # Waiting since ms + 10 min with a reply unread since a minute before ms: the reply's, the earlier; once
+        # read, the reply isn't a reason any more, and the waiting's counts
+        t = task(waiting="your yes", waiting_at="20251124T161000Z")
+        reply = {"kind": "replied", "last": "Done.", "ended": ms - 60000}
+        self.assertEqual(status([["entered", t, reply, NOW],
+                                 ["entered", dict(t, seen={"last": "Done.", "at": ms}), reply, NOW]]),
+                         [ms - 60000, ms + 10 * 60000])
+        # A question in a terminal's session: when its status changed; a run's: when it asked
+        self.assertEqual(status([["entered", task(), {"kind": "permission", "ended": ms}, NOW]]), [ms])
+        # Nothing known
+        self.assertEqual(status([["entered", task(), {"kind": "asking"}, NOW]]), [0])
+
     def test_unread(self):
         st = {"kind": "replied", "last": "Done.", "ended": 1000}
         self.assertEqual(status([["unread", task(), st], ["unread", task(seen={"last": "", "at": 1000}), st],

@@ -99,6 +99,7 @@ def row(lst, task, now, marks=None):
             "created": ics.as_text(task.time("CREATED")), "order": order.key(task),
             "number": numbering.number(task), "parent": work.parent(task), "session": task.get(work.SESSION),
             "last": work.last_line(task) if task.get(work.SESSION) else "", "waiting": track.waiting(task),
+            "waiting_at": track.waiting_at(task) if not done else "",
             "ready": bool(track.ready(task)) and not done, "ready_at": track.ready(task) if not done else "",
             "waiting_by": track.waiting_by(task), "outside": outside.of(task), "seen": marks.get(task.get("UID"))}
 
