@@ -5,8 +5,8 @@ import "kit/Markdown.js" as Markdown
 
 // The open note, laid out as Mail's message: its buttons in the bar at the top (NoteBar), then its header (NoteHeader:
 // title, when it was saved, its file) and its Markdown as formatted text to read and select (kit/Markdown.js, AppText),
-// scrolling together; or,
-// while it is written in (edit(), Enter), the text as it is in the file in NoteEditor under the bar. A link opens in the
+// scrolling together; or, while it is written in (edit(), Enter), the same header over the text formatted as it reads
+// and written in so, in NoteEditor under the bar. A link opens in the
 // browser. Apostrophe is still a click away (Open in Apostrophe). The reading keys are shell.qml's, the writing ones
 // NoteEditor's.
 Item {
@@ -26,7 +26,9 @@ Item {
     readonly property var note: store.note
     readonly property int margin: width < 520 ? 24 : 40
     readonly property bool editing: editor.open
-    readonly property bool renaming: noteHeader.renaming    // the title written in where it is (NoteHeader)
+    // The title written in where it is (NoteHeader): reading's, or the one over the text being written
+    readonly property bool renaming: noteHeader.renaming || (editHeader !== null && editHeader.renaming)
+    property var editHeader: null
     readonly property bool busy: editor.busy || boxes.busy     // a save still running: quitting waits for it
 
     // Not before the note's file has been read: the editor would start from an empty text
@@ -53,12 +55,14 @@ Item {
         return true
     }
 
-    // The heading the note starts with is its title, which the header shows already
-    readonly property string body: {
-        const t = store.text
+    // The heading the note starts with is its title, which the header shows already: how long it is, with the blank
+    // lines after it, or 0 for none (writing keeps it out of the text the same way)
+    function titleLength(t) {
         const m = t.match(/^\s*#{1,6}\s+(.+?)\s*#*\s*(\n|$)/)
-        return m && note && m[1] === note.title ? t.slice(m[0].length) : t
+        if (!m || !note || m[1] !== note.title) return 0
+        return m[0].length + t.slice(m[0].length).match(/^(?:[ \t]*\n)*/)[0].length
     }
+    readonly property string body: store.text.slice(titleLength(store.text))
     function scroll(d) { flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, flick.contentY + d)) }
     function home() { flick.contentY = 0 }
 
@@ -92,6 +96,21 @@ Item {
         c: root.c
         store: root.store
         margin: root.margin
+        topMargin: 28                          // where reading's header is, so the note doesn't move
+        split: t => root.titleLength(t)
+        // The same header as reading's over the text: the title written in where it is renames the note (which ends
+        // the writing, saved first: shell.qml's renameTo)
+        header: Component {
+            NoteHeader {
+                c: root.c
+                note: root.note
+                folder: root.store.folder
+                onRenamed: (id, title) => root.renamed(id, title)
+                onDone: editor.focusText()
+                Component.onCompleted: root.editHeader = this
+                Component.onDestruction: if (root.editHeader === this) root.editHeader = null
+            }
+        }
         onDone: root.leave()
         onMessage: (text, danger) => root.message(text, danger)
         onWroteIn: (id, was) => root.wroteIn(id, was)

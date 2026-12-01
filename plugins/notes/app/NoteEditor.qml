@@ -2,9 +2,10 @@ import QtQuick
 import qs
 import qs.kit
 
-// Writing a note in the window: the kit's MarkdownEditor (its Markdown as it is in the file, the editor's help and the
-// floating format bar, saving by itself through `notes write`, a change made elsewhere taken in or held as a conflict)
-// where the reading view was, with the same font, width and margins, so the note doesn't jump. What is Notes' own is
+// Writing a note in the window: the kit's MarkdownEditor (the note formatted as it reads and written in so, the editor's
+// help and the floating format bar, saving by itself through `notes write`, a change made elsewhere taken in or held as
+// a conflict) where the reading view was, with its header over the text and the same font, width, margins and room
+// between lines, so the note doesn't move (#4092). What is Notes' own is
 // here: the note's file watched through Store, and what happens to a note when the editor leaves it.
 //
 // A note made here (New) and left empty, its heading alone or nothing at all, is deleted when the editor leaves it
@@ -19,6 +20,9 @@ Item {
     signal done()                              // Esc: back to reading
     signal message(string text, bool danger)   // for the window's toast
     signal wroteIn(string id, string was)      // a note written in, left and saved: was is its title at begin()
+    property alias header: ed.header           // the note's header over its text, as reading has it (NoteView)
+    property alias split: ed.split             // the title's heading, which the header shows, kept out of the text
+    property alias topMargin: ed.topMargin
 
     readonly property string noteId: ed.fileId // the note being written, fixed while the editor is open
     property string was: ""                    // its title when writing began
@@ -59,6 +63,7 @@ Item {
     // Out of the list at once; the list read again once the file is gone, or kept (saved elsewhere meanwhile)
     function discard() { ed.saver.discard(noteId, ed.base); store.drop(noteId) }
 
+    function focusText() { ed.focusText() }
     function keepMine() { ed.keepMine() }
     function keepTheirs() { ed.keepTheirs(store.text) }
 

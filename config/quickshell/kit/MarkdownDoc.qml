@@ -21,6 +21,7 @@ QtObject {
     required property TextEdit area
     required property QtObject c
     property bool raw: false                    // the Markdown as it is, every mark shown (⌘⇧M)
+    property int lineHeight: 135                // the lines' height in %, as Notes' reading view (AppText's lineHeight)
 
     property string text: ""
     readonly property int cursorPosition: area.cursorPosition
@@ -33,6 +34,7 @@ QtObject {
     property bool rendering: false
     property bool moving: false                 // the cursor is being put somewhere by this, not the user
     property string shown: ""                   // the TextEdit's plain text as last drawn, for a change made in it (native)
+    property int cursorLine: -1                 // the line the cursor was on as last drawn: a blank line shows there
 
     property var undos: []                      // each { text, anchor, cursor } as it was before a step
     property var redos: []
@@ -58,7 +60,8 @@ QtObject {
     // The TextEdit drawn again from the Markdown, the selection put back
     function render(a, cur) {
         rendering = true
-        let r = Live.render(text, c, { raw: raw, pending: pending })
+        cursorLine = lineOf(cur)
+        let r = Live.render(text, c, { raw: raw, pending: pending, lineHeight: lineHeight, cursorLine: cursorLine })
         // A selection held over the new text sent Qt looking for its places in the old one ("Position '-1' out of
         // range"): it is put back below anyway
         area.deselect()
@@ -138,6 +141,15 @@ QtObject {
         const p = area.cursorPosition
         if (pending && p !== pending.at) dropPending()
         settleCursor()
+        // A blank line or a code fence takes room only with the cursor on it: drawn again as the cursor comes or goes
+        const line = lineOf(area.cursorPosition)
+        if (line !== cursorLine && (bare(line) || bare(cursorLine))) render(anchor(), area.cursorPosition)
+    }
+    function lineOf(p) { let n = 0; for (let i = text.indexOf("\n"); i >= 0 && i < p; i = text.indexOf("\n", i + 1)) n++; return n }
+    function bare(n) {
+        if (n < 0 || raw) return false
+        const line = text.split("\n")[n]
+        return line !== undefined && (!line.trim() || /^\s*(```|~~~)/.test(line))
     }
     // The cursor out of a hidden mark (Marks.settle): after the user moved it, or after deleting, which may leave it
     // at a mark's far end ("**ab** |c", ⌫: on after the b, bold)

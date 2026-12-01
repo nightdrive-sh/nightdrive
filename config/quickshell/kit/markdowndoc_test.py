@@ -76,13 +76,17 @@ CASES = {
 SHELL = r'''
 import QtQuick
 import Quickshell
+import qs
 import qs.kit
+import "kit/Markdown.js" as Markdown
 ShellRoot {
     FloatingWindow {
         id: w
         implicitWidth: 700; implicitHeight: 500
         AppLook { id: look }
-        MarkdownEditor { id: ed; anchors.fill: parent; c: look; command: ["true"] }
+        MarkdownEditor { id: ed; width: w.width; height: w.height; c: look; command: ["true"] }
+        // Notes' reading view's text, as NoteView has it: the editor lays a note out as it does
+        AppText { id: reading; visible: false; width: 600; c: look; rich: true; font.pixelSize: Theme.size.text; lineHeight: 1.35 }
         readonly property var cases: %(cases)s
         function key(d, k) {
             let mods = 0, name = k, text = ""
@@ -135,8 +139,28 @@ ShellRoot {
             key(d, "ctrl+shift+M")
             out.rawGap = r(at + "](https://x.y/z)".length) - r(at)
             out.raw = d.raw
-            // A change the field makes itself (an input method's text): into the Markdown once it is done
+            // Each line where reading has it (after ⌘⇧M above: formatted again)
             key(d, "ctrl+shift+M")
+            const note = "Para one\nits second line\n\nNext para\n\n## Packing\n\n- Warm\n  - wool\n- Skis\n\nAfter\n\n- [ ] task\n- [x] done\n\n> quote\n\n```\ncode\n```\n\n1. first\n\n### Small\nUnder it **bold**"
+            reading.content = Markdown.html(note, look)
+            ed.width = reading.width + 2 * ed.margin
+            ed.load("layout", note, 0)
+            const rt = reading.getText(0, reading.length)
+            out.layout = {}
+            for (const p of ["Para one", "its second", "Next para", "Packing", "Warm", "wool", "Skis", "After", "task", "done", "quote", "code", "first", "Small", "Under it"]) {
+                const a = reading.positionToRectangle(rt.indexOf(p)), b = d.area.positionToRectangle(note.indexOf(p))
+                out.layout[p] = [Math.round(a.y * 10) / 10, Math.round(b.y * 10) / 10]
+            }
+            ed.width = Qt.binding(() => w.width)
+            // The app's own part kept out of the text (Notes' title, which its header shows)
+            ed.split = t => { const m = t.match(/^# \w+\n\n/); return m ? m[0].length : 0 }
+            ed.load("head", "# T\n\nbody", -1)
+            out.head = [ed.text, ed.cursor, d.text]
+            key(d, "type:!")
+            ed.outside("# U\n\nbody")          // renamed elsewhere while "!" is unsaved: no conflict
+            out.renamed = [ed.text, ed.conflicted, ed.dirty]
+            ed.split = null
+            // A change the field makes itself (an input method's text): into the Markdown once it is done
             ed.load("native", "ab", 1)
             d.area.insert(1, "X")
             Qt.callLater(() => {
@@ -189,6 +213,18 @@ class Doc(unittest.TestCase):
 
     def test_a_click_on_a_box_ticks_it(self):
         self.assertTrue(self.out["ticked"])
+
+    def test_lines_are_where_reading_has_them(self):
+        # Within 1 px, but from a list of task boxes alone on: reading's is a table, its rows the box glyph's height
+        for probe, (reading, editing) in self.out["layout"].items():
+            with self.subTest(probe):
+                self.assertLess(abs(reading - editing), 3 if probe in ("done", "quote", "code", "first", "Small", "Under it") else 1, f"reading {reading}, writing {editing}")
+
+    def test_the_apps_part_stays_out_of_the_text(self):
+        self.assertEqual(self.out["head"], ["# T\n\nbody", 9, "body"])
+
+    def test_the_apps_part_changed_elsewhere_keeps_what_is_written(self):
+        self.assertEqual(self.out["renamed"], ["# U\n\nbody!", False, True])
 
     def test_the_fields_own_change_goes_into_the_markdown(self):
         self.assertEqual(self.out["native"], "aX|b")

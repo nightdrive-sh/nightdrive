@@ -28,6 +28,15 @@ Item {
     property int margin: 40
     property int maxWidth: 760                  // the text's width at most: lines longer than that read badly
     property int topMargin: 24
+    // What the app shows over the text, scrolling with it (Notes' header: the title, written in where it is, the date
+    // and file), headerGap above the text
+    property Component header: null
+    property int headerGap: 24
+    // The part of the file the app shows itself, kept out of the text: a function (the file's text) that says how many
+    // characters at its start it is (Notes: the heading that is the note's title, which its header shows). Written
+    // back as it is; the places the editor's functions take and give count in the whole file all the same.
+    property var split: null
+    property string head: ""
     property string asideTitle: fileId          // what aside() names the file it keeps a conflicted text in
     signal done()                               // Esc
     signal message(string text, bool danger)    // for the window's toast
@@ -38,12 +47,12 @@ Item {
     property bool conflicted: false
     property bool closing: false                // the window is going: flush() keeps a conflicted text aside
     readonly property bool open: fileId !== ""
-    readonly property bool dirty: open && doc.text !== base
+    readonly property bool dirty: open && text !== base
     readonly property bool busy: saver.busy
     readonly property string status: conflicted ? "Changed elsewhere" : saver.busy ? "Saving…" : dirty ? "Edited" : "Saved"
-    readonly property string text: doc.text             // the Markdown as it is now, saved or not
+    readonly property string text: head + doc.text      // the file's Markdown as it is now, saved or not
     readonly property bool raw: doc.raw                 // the Markdown shown as it is (⌘⇧M)
-    readonly property int cursor: area.cursorPosition   // where the cursor is in text
+    readonly property int cursor: head.length + area.cursorPosition    // where the cursor is in text
     readonly property bool focused: area.activeFocus    // the keyboard is in the text
     readonly property alias saver: saver                // its signals (Notes' discarded), and discard()
     readonly property alias doc: doc                    // its text and keys, for the kit's tests (markdowndoc_test.py)
@@ -54,11 +63,13 @@ Item {
     // Changes in order, each [at, text] (an insert) or [at, -n] (n characters removed) in the text the ones before
     // left, as one step of ⌘Z; then the cursor at cursor (-1: where they left it)
     function edit(changes, cursor) {
-        const at = cursor >= 0 ? cursor : ListEdit.moved(changes, area.cursorPosition)
-        doc.edit(changes, at, at)
+        const h = head.length
+        const inBody = changes.map(c => [c[0] - h, c[1]])
+        const at = cursor >= 0 ? cursor - h : ListEdit.moved(inBody, area.cursorPosition)
+        doc.edit(inBody, at, at)
     }
     // The cursor at a place in the text, in sight
-    function moveTo(position) { area.deselect(); area.cursorPosition = Math.max(0, Math.min(position, area.length)) }
+    function moveTo(position) { area.deselect(); area.cursorPosition = Math.max(0, Math.min(position - head.length, area.length)) }
 
     // The overlay's places, in the editor's own coordinates: where a place in the text is shown now (its line's height),
     // and the place shown at a point. They change as it scrolls (scrollY) and as the text or its width does.
@@ -66,10 +77,10 @@ Item {
     readonly property real columnX: area.x              // the text's column: from here, columnWidth wide
     readonly property real columnWidth: area.width
     function rectAt(position) {
-        const r = area.positionToRectangle(position)
+        const r = area.positionToRectangle(position - head.length)
         return Qt.rect(area.x + r.x, area.y + r.y - flick.contentY, r.width, r.height)
     }
-    function positionAt(x, y) { return area.positionAt(x - area.x, y - area.y + flick.contentY) }
+    function positionAt(x, y) { return head.length + area.positionAt(x - area.x, y - area.y + flick.contentY) }
     // Drawn over the text and under the format bar, filling the editor: only what takes the mouse in it does
     property Component overlay: null
     // The app's keys in the text, before the editor's own: a function (event) that says true when it took the key
@@ -87,8 +98,11 @@ Item {
         fileId = id
         base = text
         conflicted = false
-        const at = cursor >= 0 ? Math.min(cursor, text.length) : text.replace(/\s+$/, "").length
-        doc.reset(text, at)
+        const n = cut(text)
+        head = text.slice(0, n)
+        const body = text.slice(n)
+        const at = cursor >= 0 ? Math.max(0, Math.min(cursor, text.length) - n) : body.replace(/\s+$/, "").length
+        doc.reset(body, at)
         doc.cursorMoved()
         flick.contentY = 0
         if (focus !== false) area.forceActiveFocus()
@@ -96,35 +110,40 @@ Item {
     // No file: the field empty, nothing to save (flush() first, when what was written should be kept)
     function clear() {
         autosave.stop()
-        fileId = ""; base = ""; conflicted = false
+        fileId = ""; base = ""; conflicted = false; head = ""
         doc.reset("", 0)
     }
     function flush(close) {
         autosave.stop()
         if (close) closing = true
         if (dirty && conflicted && closing) aside()
-        else if (dirty && !conflicted) saver.save(fileId, doc.text, base)
+        else if (dirty && !conflicted) saver.save(fileId, text, base)
     }
     function stopSaving() { autosave.stop() }
-    function aside() { saver.keepAside(fileId, asideTitle, doc.text) }
+    function aside() { saver.keepAside(fileId, asideTitle, text) }
 
     // The conflict's two ways out: theirs is the file's text as it is now
-    function keepMine() { conflicted = false; saver.save(fileId, doc.text, null) }
+    function keepMine() { conflicted = false; saver.save(fileId, text, null) }
     function keepTheirs(theirs) { conflicted = false; take(theirs) }
 
     // The text in the field replaced (a change from elsewhere), the cursor kept where it was as far as it can be
     function take(text) {
         const at = area.cursorPosition
+        const n = cut(text)
         base = text
-        doc.reset(text, Math.min(at, text.length))
+        head = text.slice(0, n)
+        doc.reset(text.slice(n), Math.min(at, text.length - n))
     }
+    function cut(text) { return split ? Math.max(0, Math.min(split(text), text.length)) : 0 }
 
     // The file changed (the app's watch read it again): its text now. Not while a save of ours runs: the file then
     // holds our own text, and the save's answer says what it wrote.
     function outside(text) {
         if (!open || saver.busy || text === base) return
-        if (text === doc.text) base = text             // the file has what the field has
+        if (text === root.text) base = text            // the file has what the field has
         else if (!dirty) take(text)
+        // Only the part the app shows changed (Notes' title, renamed): what is written here stays, to be saved under it
+        else if (text.slice(cut(text)) === base.slice(cut(base))) { head = text.slice(0, cut(text)); base = text }
         else conflicted = true
     }
 
@@ -177,12 +196,25 @@ Item {
             else if (bottom > contentY + height - 24) contentY = bottom - height + 24
         }
 
-        // A click below the text puts the cursor at its end, as in any editor
-        TapHandler { onTapped: { area.forceActiveFocus(); area.cursorPosition = area.length } }
+        // A click below the text puts the cursor at its end, as in any editor; not one on the header over it
+        TapHandler {
+            onTapped: ev => {
+                if (top.item && area.mapFromItem(null, ev.scenePosition).y < 0) return
+                area.forceActiveFocus(); area.cursorPosition = area.length
+            }
+        }
+
+        Loader {
+            id: top
+            x: root.margin; y: root.topMargin
+            width: area.width
+            active: root.header !== null && root.open
+            sourceComponent: root.header
+        }
 
         TextEdit {
             id: area
-            x: root.margin; y: root.topMargin
+            x: root.margin; y: top.item ? top.y + top.height + root.headerGap : root.topMargin
             width: Math.min(root.width - 2 * root.margin, root.maxWidth)
             height: Math.max(implicitHeight, flick.height - 72)
             textFormat: TextEdit.RichText
