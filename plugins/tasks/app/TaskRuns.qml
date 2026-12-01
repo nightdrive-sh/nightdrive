@@ -23,6 +23,17 @@ Item {
     property string account: ""
     readonly property bool picksAccount: accounts.length > 1 && !!app.openTask && !app.openTask.session
 
+    // ⏎ on a task's page: the strong button, but nothing while Claude's card waits (Allow / Deny, a question; #4056).
+    // The button is Stop then, and an Enter meant for the card or the field stopped the turn, with the tool calls
+    // it waited to make. A click on Stop still stops it.
+    function enterKey() {
+        const t = app.openTask
+        if (t && (app.states[t.id] || {}).ask) {
+            toast.show("Claude waits for your answer on its card: ⏎ does nothing until then")
+            return
+        }
+        start("do")
+    }
     // Create plan and Do task: a turn of the task's session inside Tasks (work.start, runs.py), no terminal. While
     // a turn runs the same button stops it; a terminal that shows the session is brought forward. A project
     // without a folder asks for one first. A task given (⇧⏎ in the list) starts without opening its page; one just

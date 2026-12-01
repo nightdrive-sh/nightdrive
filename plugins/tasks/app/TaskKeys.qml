@@ -50,7 +50,7 @@ QtObject {
         // A task's page: its buttons' keys, and back to the list
         if (a.openTask) {
             if (k === Qt.Key_Escape || k === Qt.Key_Left || k === Qt.Key_Backspace || t === "h") a.openId = ""
-            else if (enter) a.work.start("do")              // the strong button: Do task, Continue, Go to session or Stop
+            else if (enter) a.work.enterKey()              // the strong button: Do task, Continue, Go to session or Stop (none while Claude asks, #4056)
             else if (t === "p") a.work.start("plan")
             else if (t === "x") { a.edits.toggleDone(task); if (!task.done) a.openId = "" }    // as the Done button
             else if (t === "m" || t === "i") a.focusMessage()
@@ -173,11 +173,11 @@ QtObject {
                                     ["d  Del {sidebar}", "Delete it, with its tasks (Undo)"], ["⋯  right click", "Rename, pin, folder, delete"],
                                     ["⌥↑  ⌥↓ {sidebar}", "Move a pinned project (or drag it)"],
                                     ["Space {sidebar}", "Open or close More: the projects not pinned"]] },
-        { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works"], ["⇧⏎", "Do task (or Continue) from the list, which stays"],
+        { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works (not while Claude asks)"], ["⇧⏎", "Do task (or Continue) from the list, which stays"],
                                   ["p", "Create plan: Claude asks first"],
                                   ["a", "Ask: Create plan, or a question (Still relevant?, Next step? …); Edit… at its foot"],
                                   ["m  i", "Write to the session (Esc: back to the keys)"],
-                                  ["→  l {on a page}", "To Claude's question (← → a button, ⏎ picks, ↓ the field, Esc back), else the field"], ["⇧T", "The session in a terminal of its own"],
+                                  ["→  l {on a page}", "To Claude's question (← → a button, Space presses, ⏎ picks an option, ↓ the field, Esc back), else the field"], ["⇧T", "The session in a terminal of its own"],
                                   ["m  i {in a project}", "Write to its Project Manager (its question first, when it asks)"], ["s {in a project}", "Start its Project Manager: it reviews where the project stands"],
                                   ["⇧M", "Show or hide the Project Manager"],
                                   ["t {on a page}", "Try its change from its worktree (an app's window, a terminal)"]] },

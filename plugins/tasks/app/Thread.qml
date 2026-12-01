@@ -470,7 +470,12 @@ Rectangle {
                 // (none to keep it with, a task page being left: only text)
                 if (pastes.isPaste(e) && thread.pasteWhere.length) { pastes.paste(field); e.accepted = true; return }
                 if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && !(e.modifiers & Qt.ShiftModifier)) {
-                    thread.submit()
+                    // Not while Allow / Deny waits (#4056): nothing is sent, what is written stays. A question's
+                    // card is answered by what is written (shell.qml send), so ⏎ sends then
+                    if (thread.ask && thread.ask.tool !== "AskUserQuestion") {
+                        if (thread.toast) thread.toast.show("Allow or Deny first: ⏎ sends once Claude's card is answered")
+                    }
+                    else thread.submit()
                     e.accepted = true
                 }
             }

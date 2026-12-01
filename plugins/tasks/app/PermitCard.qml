@@ -8,6 +8,7 @@ import qs.kit
 // what is written in the message field (shell.qml send). The turn waits until one is pressed.
 // The keys reach its buttons too (#3947): → from a task's page (takeKeys) frames the first, ← → move between them,
 // ⏎ or Space presses the framed one, ↓ goes on to the message field, Esc or ← from the first back to the window.
+// On Allow and Deny only Space does (#4056): an Enter meant for something else allowed or denied a tool call.
 Rectangle {
     id: card
     required property var c
@@ -58,7 +59,8 @@ Rectangle {
             else leave()
         }
         else if (k === Qt.Key_Escape) leave()
-        else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) pressKey()
+        else if (k === Qt.Key_Space) pressKey()
+        else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (questions.length) pressKey() }
         else if (k === Qt.Key_Down || t === "m" || t === "i") toField()
         else if (k !== Qt.Key_Up) return false     // ↑: nothing above to go to, kept from the list behind
         return true

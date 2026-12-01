@@ -130,7 +130,7 @@ FloatingWindow {
         // Esc closes the window once no task before is left to go back to; ← ⌫ h only go back, never close it
         if (k === Qt.Key_Escape || ((k === Qt.Key_Left || k === Qt.Key_Backspace || t === "h") && trail.length)) back()
         else if (!task) return false
-        else if (k === Qt.Key_Return || k === Qt.Key_Enter) taskRuns.start("do")
+        else if (k === Qt.Key_Return || k === Qt.Key_Enter) taskRuns.enterKey()     // none while Claude asks (#4056)
         else if (t === "p") taskRuns.start("plan")
         else if (t === "x") { taskEdits.toggleDone(task); if (!task.done) tw.visible = false }    // as the Done button
         else if (t === "m" || t === "i") taskPage.focusMessage()
@@ -252,7 +252,7 @@ FloatingWindow {
             c: tw.look
             groups: [
                 { title: "This window", keys: [["Esc", "Close it (or back to the task before)"], ["⌘W", "Close it"], ["⌘R", "Read the tasks again"]] },
-                { title: "Claude", keys: [["⏎", "Do task, Continue, or Stop while it works"], ["p", "Create plan"], ["a", "Ask"],
+                { title: "Claude", keys: [["⏎", "Do task, Continue, or Stop while it works (not while Claude asks)"], ["p", "Create plan"], ["a", "Ask"],
                                           ["m  i", "Write to the session (Esc: back to the keys)"], ["→  l", "To Claude's question, else the field"],
                                           ["t", "Try its change"], ["⇧T", "The session in a terminal of its own"]] },
                 { title: "Changing", keys: [["x", "Done (closes the window), or open again"], ["⇧N", "A task inside it"],
