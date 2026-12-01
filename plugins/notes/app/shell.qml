@@ -204,7 +204,7 @@ ShellRoot {
             function find(words: string): void { win.find(); list.field.text = words; search.query = words }
         }
 
-        // While writing, ⌘B is bold (EditorHelp.qml)
+        // While writing, ⌘B is bold (the kit's MarkdownHelp.qml)
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; enabled: !view.editing; onActivated: win.toggleSidebar() }
         Shortcut { sequence: "Ctrl+Q"; onActivated: win.quit() }
         Shortcut { sequences: ["Ctrl+N", "Meta+N"]; enabled: !namePanel.visible && !movePanel.visible; onActivated: win.newNote("") }

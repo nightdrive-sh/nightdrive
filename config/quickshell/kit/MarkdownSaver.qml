@@ -1,15 +1,20 @@
 import QtQuick
 import Quickshell.Io
 
-// Writes the editor's text to its note through `notes write` (lib/notes.py), one save at a time. The text goes on stdin,
-// so nothing in it can be read as an option, and with --expect the MD5 of the text the editor started from: a save in
-// Apostrophe or Claude's append meanwhile is reported as a conflict (exit status 3), never written over unasked.
-// A save asked for while one runs waits for it and then writes the latest text: saving often stays one write at a time.
+// Writes a Markdown editor's text (MarkdownEditor.qml) to its file through the app's command, one save at a time:
+// `COMMAND write --json --md5 MD5 [--expect MD5] ID` (Notes' `notes write`, Story's `story -p PROJECT write`). The text
+// goes on stdin, so nothing in it can be read as an option, and with --expect the MD5 of the text the editor started
+// from: a save elsewhere meanwhile (Apostrophe, Claude) is reported as a conflict (exit status 3), never written over
+// unasked. The answer is JSON with the file's new md5. A save asked for while one runs waits for it and then writes the
+// latest text: saving often stays one write at a time.
+// keepAside runs `COMMAND create --json TITLE`, discard `COMMAND discard --json --expect MD5 ID`: an app that uses
+// neither needn't have them.
 Item {
     id: root
-    required property string command        // the plugin's bin/notes
+    // The app's command, by its path, or a list: the command and the arguments that go before each subcommand
+    required property var command
     // From save() until the write has answered: set at once, not when the process has started, so a window quitting
-    // right after a save waits for it (shell.qml) rather than leaving notes.py an empty stdin
+    // right after a save waits for it (shell.qml) rather than leaving the command an empty stdin
     property bool writing: false
     readonly property bool busy: writing || pending !== null
 
@@ -27,15 +32,15 @@ Item {
         start(job)
     }
 
-    // Text that can't go into its note (changed elsewhere, and the window is closing): a new note of its own, so nothing
-    // written is lost. notes create names it after the title and puts the title on top.
+    // Text that can't go into its file (changed elsewhere, and the window is closing): a new file of its own, so nothing
+    // written is lost. create names it after the title and puts the title on top.
     function keepAside(id, title, text) {
         const job = { id: id, text: text, aside: title + " (not saved)" }
         if (writing) { pending = job; return }
         start(job)
     }
 
-    // A new note left empty (NoteEditor): deleted, only while the file still has base, the text last read or written
+    // A new note left empty (Notes' NoteEditor): deleted, only while the file still has base, the text last read or written
     function discard(id, base) {
         const job = { id: id, discard: true, expect: Qt.md5(base) }
         if (writing) { pending = job; return }
@@ -45,11 +50,11 @@ Item {
     function start(job) {
         writing = true
         proc.job = job
-        // --md5: notes.py writes only this text, whole; a stdin cut short is refused, not written
-        proc.command = job.discard ? [command, "discard", "--json", "--expect", job.expect, job.id]
-            : job.aside ? [command, "create", "--json", job.aside]
-            : [command, "write", "--json", "--md5", Qt.md5(job.text)]
-                .concat(job.expect === null ? [] : ["--expect", job.expect], [job.id])
+        // --md5: the command writes only this text, whole; a stdin cut short is refused, not written
+        proc.command = [].concat(command, job.discard ? ["discard", "--json", "--expect", job.expect, job.id]
+            : job.aside ? ["create", "--json", job.aside]
+            : ["write", "--json", "--md5", Qt.md5(job.text)]
+                .concat(job.expect === null ? [] : ["--expect", job.expect], [job.id]))
         proc.stdinEnabled = true
         proc.running = true
     }
@@ -68,8 +73,8 @@ Item {
             else if (note && job.aside) root.setAside(job.id, note)
             else if (note) root.saved(job.id, job.text, note)
             else if (code === 3) root.conflict(job.id, job.text)
-            // notes.py's own words, the last line: the rest is a traceback, if anything
-            else root.failed(job.id, err.text.trim().split("\n").pop() || "The note wasn't saved: notes log says why.")
+            // The command's own words, the last line: the rest is a traceback, if anything
+            else root.failed(job.id, err.text.trim().split("\n").pop() || "It wasn't saved: the app's log says why.")
             const next = root.pending
             root.pending = null
             root.writing = false

@@ -3,8 +3,8 @@ import QtQuick.Effects
 import qs
 import qs.kit
 
-// A small bar that floats over the text selected in the editor (NoteEditor.qml): heading, bold, italic, code, link, and
-// a list, numbered list, task list or quote over the lines. Each button types the Markdown one would type (EditorHelp's
+// A small bar that floats over the text selected in the Markdown editor (MarkdownEditor.qml): heading, bold, italic, code, link, and
+// a list, numbered list, task list or quote over the lines. Each button types the Markdown one would type (MarkdownHelp's
 // format(), its rules ListEdit.js's), so the note stays the plain file it is, and ⌘Z takes each press back whole. The
 // keys do the same for bold, italic and links (⌘B ⌘I ⌘K); the bar is for the rest, and for finding them at all.
 //

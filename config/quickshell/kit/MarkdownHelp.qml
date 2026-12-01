@@ -2,9 +2,9 @@ import QtQuick
 import Quickshell
 import "ListEdit.js" as ListEdit
 
-// The editor's help with Markdown (NoteEditor.qml): Enter goes on with a list (and ends it on an empty item), Tab and
+// The Markdown editor's help (MarkdownEditor.qml: Notes, Story): Enter goes on with a list (and ends it on an empty item), Tab and
 // ⇧Tab nest a list item and take it back, ⌘B and ⌘I make the selection bold and italic (or no longer), ⌘K makes it a
-// link; the floating bar over a selection (FormatBar.qml) does those and headings, lists, quotes and code. The text
+// link; the floating bar over a selection (MarkdownFormatBar.qml) does those and headings, lists, quotes and code. The text
 // stays the Markdown it is: each helps with typing what one would type anyway, and nothing else is changed. The rules
 // are ListEdit.js's.
 //
@@ -68,7 +68,7 @@ QtObject {
         area.select(r.select[0], r.select[1])
         return true
     }
-    // The floating bar's buttons (FormatBar.qml), by name: the keys' bold, italic and link, and the line formats, whose
+    // The floating bar's buttons (MarkdownFormatBar.qml), by name: the keys' bold, italic and link, and the line formats, whose
     // selection stays on the same text so the next press can go on from there (a heading smaller, a list off again)
     function format(kind) {
         const a = area, from = a.selectionStart, to = a.selectionEnd

@@ -1,6 +1,6 @@
 .pragma library
 
-// The Markdown rules of the editor's help (EditorHelp.qml) and of ticking a task box while reading (TaskBoxes.qml), as
+// The Markdown rules of the editor's help (MarkdownHelp.qml) and of ticking a task box while reading (Notes' TaskBoxes.qml), as
 // plain functions over text: no editor in here, so they read alike wherever they are used. Each answers with the change
 // to make, never makes it, so the editor can make it in as few steps as its undo needs.
 
@@ -142,7 +142,7 @@ function link(text, from, to, clip) {
     return { changes: changes, select: [at, at] }
 }
 
-// The floating bar's line formats (FormatBar.qml): the lines from..to touches, each { start, end, text }. A selection
+// The floating bar's line formats (MarkdownFormatBar.qml): the lines from..to touches, each { start, end, text }. A selection
 // that ends at a line's start (whole lines dragged over) leaves that line out, as shift does.
 function linesOf(text, from, to) {
     if (to > from && text[to - 1] === "\n") to--

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The floating bar's formats in Notes' editor (ListEdit.js: heading, lines, code; FormatBar.qml, #4090): each case is the
+"""The floating bar's formats in the kit's Markdown editor (ListEdit.js: heading, lines, code; MarkdownFormatBar.qml, #4090): each case is the
 text with the selection marked by [ and ], and the text and selection the button leaves. The changes are made here in
-order, as EditorHelp.apply makes them in the TextEdit, so a change in the wrong order shows as a wrong text.
+order, as MarkdownHelp.apply makes them in the TextEdit, so a change in the wrong order shows as a wrong text.
 
 ListEdit.js is QML's JavaScript, so it runs in Quickshell (offscreen), as markdown_test.py runs Markdown.js."""
 
