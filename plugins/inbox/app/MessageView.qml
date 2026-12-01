@@ -14,7 +14,9 @@ Item {
     property bool onePane: false
     property int barHeight: 54
     property int barTop: 12              // the bar's buttons' top, level with the sidebar's logo (#3977)
-    property real firstRow: 87           // the list's first row's top: the title's capitals start level with it (Jari, #3977)
+    // The list's first row's top: the title's capitals start 11 px under it, where Tasks' task page has its title (Jari, #3977)
+    property real firstRow: 76
+    readonly property int titleDrop: 11
     FontMetrics { id: headFont; font.family: root.c.font; font.pixelSize: root.c.titleSize; font.weight: Theme.weight.demibold }
     readonly property real capTop: headFont.ascent + headFont.tightBoundingRect("T").y
     signal back()
@@ -72,7 +74,7 @@ Item {
         Column {
             id: page
             visible: !!root.message
-            x: root.margin; y: Math.max(8, Math.round(root.firstRow - bar.height - root.capTop))
+            x: root.margin; y: Math.max(8, Math.round(root.firstRow + root.titleDrop - bar.height - root.capTop))
             width: Math.min(root.width - 2 * root.margin, 900)
             spacing: 22
             // Each part over the ones after it: a tip (the Session and task buttons', a command's card) reaches down
