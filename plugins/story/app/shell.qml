@@ -124,7 +124,7 @@ ShellRoot {
                 detail: p.name === store.project ? "open" : p.files + (p.files === 1 ? " file" : " files"), name: p.name }))
             menu.kind = "story"
             menu.search = items.length > 6
-            menu.open(anchor || tree, items.concat([{ text: "New story…", glyph: "plus", action: "new" }]))
+            menu.open(anchor || tree.storyAnchor, items.concat([{ text: "New story…", glyph: "plus", action: "new" }]))
         }
         function newStory() {
             namePanel.ask("New story", "", name => {

@@ -18,6 +18,7 @@ AppSidebar {
     signal storyMenu(Item anchor)            // the story's name clicked: the stories to switch to
     signal rowMenu(Item anchor, var row)     // a right click on a row
     signal newFile()
+    readonly property Item storyAnchor: storyRow   // the stories' menu opens under it, from the keys too
     title: "Story"
     titleSize: 19
     titleY: c.top - (c.compact ? 0 : 2) - 2
