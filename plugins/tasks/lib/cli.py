@@ -24,6 +24,7 @@
     cli.py list-archive [--json] [--off] LIST      out of the sidebar, Today and Upcoming (archive.py)
     cli.py show | start | say | run | message | thread | folder | land | try | worktrees   Tasks' (work_cli.py)
     cli.py pm ACTION LIST [TEXT]    a project's project manager (pm.py)
+    cli.py chat ACTION KEY [TEXT]   another app's own Claude conversation: Story's (chat.py)
     cli.py ask (--question KEY | --text T) ID...   Ask's question, a read-only turn (ask.py)
     cli.py attach | attachments | detach    a task's files, kept beside it (attach.py)
     cli.py paste | unpaste          a picture pasted or dropped into a message field (paste.py)
@@ -47,6 +48,7 @@ from datetime import datetime
 import archive
 import ask
 import attach
+import chat
 import ics
 import inner_done
 import inside
@@ -548,6 +550,7 @@ def parser():
     archive.add_commands(command)
     work_cli.add_commands(command)
     pm.add_commands(command)
+    chat.add_commands(command)
     ask.add_commands(command)
     attach.add_commands(command)
     paste.add_commands(command)
