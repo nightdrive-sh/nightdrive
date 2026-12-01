@@ -5,7 +5,7 @@ import Quickshell.Io
 import qs.kit
 import "Format.js" as Format
 
-// The bar under Files' window when it is another app's Open or Save window (picker.qml, win.pick): Save's name field,
+// The bar under Files' window when it is another app's Open or Save window (picker.qml, win.pickRequest): Save's name field,
 // and Cancel and the app's button (Open, Save, or its own word). The rest is Files as it is: the sidebar, the keys, the
 // preview. A narrow window puts the buttons on a line of their own under the name.
 //
@@ -22,7 +22,7 @@ Rectangle {
     required property QtObject c
     required property var app             // the FilesWindow
     required property Item behind         // what the question to replace a file dims and holds back
-    readonly property var req: app.pick
+    readonly property var req: app.pickRequest
     readonly property bool saving: req !== null && req.mode !== "open"
     readonly property bool naming: req !== null && req.mode === "save"
     readonly property bool small: width < 560

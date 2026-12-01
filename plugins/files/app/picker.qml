@@ -61,7 +61,7 @@ ShellRoot {
         FilesWindow {
             manager: shell
             key: 1
-            pick: shell.request
+            pickRequest: shell.request
             startPath: shell.request.folder || ""
             startSelect: shell.request.select || ""      // files pick START (lib/pick.py): the path picked there
             Component.onCompleted: readyFile.setText("1")

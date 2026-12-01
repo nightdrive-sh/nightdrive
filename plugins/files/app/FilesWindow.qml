@@ -23,8 +23,8 @@ FloatingWindow {
     property bool startOpen: false        // and opened as ⏎ would (`files open-file`, no-app's: says no app opens it)
     property bool startExtract: false     // or unpacked beside itself (`files extract`: an archive from another app)
     // Another app's Open or Save window (picker.qml, lib/portal.py): the request, and PickBar under the window
-    property var pick: null
-    title: pick ? pick.title : "Files"
+    property var pickRequest: null
+    title: pickRequest ? pickRequest.title : "Files"
     implicitWidth: 1100
     implicitHeight: 720
     color: c.bg
@@ -261,7 +261,7 @@ FloatingWindow {
     function openRow(f, inApp, look) {
         if (!f || trashShown) return
         if (f.dir) go(f.path, "")
-        else if (pick) pickBar.take(f)
+        else if (pickRequest) pickBar.take(f)
         else if (f.member !== undefined) { if (!quick.open) quick.toggle() }
         else if (look && Format.isArchive(f.name)) { archive.look(f.path); go(f.path, "") }
         else if (!inApp && Format.isArchive(f.name)) ops.extract(f.path)
@@ -306,7 +306,7 @@ FloatingWindow {
         if (filter || filtering) endFilter()
         else if (marked.length) marks = ({})
         else if (clip.cut.length) manager.cut = []
-        else if (pick) pickBar.cancel()
+        else if (pickRequest) pickBar.cancel()
     }
 
     // The filter (/, ⌘F): the field in the header narrows the rows as it is typed into. Its scope is this folder, or with
