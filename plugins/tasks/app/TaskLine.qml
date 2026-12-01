@@ -110,11 +110,13 @@ Item {
         color: line.c.accent
     }
 
-    // Done for a task Claude said is done (#4054): one press, as x and the page's Done
+    // Done for a task Claude said is done (#4054): one press, as x and the page's Done. A soft ground of the theme
+    // colour, as the row's chips and its Ready: the plain pill's grey ground and edge looked foreign in the row (#4064)
     AppButton {
         id: doneButton
         visible: line.st.kind === "ready" && !line.task.done
         c: line.c
+        tinted: true
         glyph: "check"
         label: "Done"
         tip: "Mark it done"
