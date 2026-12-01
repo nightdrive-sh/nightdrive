@@ -558,7 +558,7 @@ ShellRoot {
             { title: "Act", keys: [["a", "Archive"], ["d  ⌫  ⌘⌫", "Move to Trash (in Trash: delete)"], ["!", "Spam (in Spam: not spam)"], ["m", "Move to your folder, or a new one: its sender's mail goes there too"], ["⌘Z", "Undo"], ["u", "Unread (again: read)"], ["⇧U", "Mark all read"], ["⌘R", "Fetch new mail"],
                                    ["v", "Select, and on to the next"], ["⇧↑ ⇧↓  ⇧-click", "Select several"], ["Ctrl-click", "Select or leave out"], ["⌘A", "Select all"]] },
             { title: "Write", keys: [["⌘N  c  n", "New message"], ["r", "Reply to all"], ["⇧R", "Reply to the sender only"], ["f", "Forward"],
-                                     ["⏎", "Continue a draft (in Drafts)"], ["⌘⇧C", "Claude writes the reply"], ["⌘⇧C", "…from the selected text"],
+                                     ["⏎", "Continue a draft (in Drafts)"], ["⌘⇧C", "Reply with Claude"], ["⌘⇧C", "…from the selected text"],
                                      ["⌘⇧A", "Attach files"], ["⌘V", "Paste: copied files are attached"],
                                      ["Ctrl ⏎", "Send"], ["⌘S", "Save in Drafts"], ["Esc", "Close (Esc Esc: throw away)"]] },
             { title: "Folders", keys: [["Ctrl ↑ ↓", "Previous, next"], ["1 – 9", "Go to a folder"], ["↑ ↓", "In the folders: previous, next"], ["Tab ⇧Tab", "To the folders, and back"], ["Ctrl Tab  Ctrl ⇧Tab", "Next, previous account"], ["⌘⇧⌫", "Empty Trash (in Spam: Spam)"], ["⌫", "In the folders: delete your own folder"], ["F2", "In the folders: rename your own folder (or double-click it)"], ["⌘B", "Hide or show"], ["⌘,", "Settings"]] }

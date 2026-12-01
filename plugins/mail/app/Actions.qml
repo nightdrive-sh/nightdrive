@@ -203,7 +203,7 @@ QtObject {
         // (win.current and win.threads read here, so the buttons follow the thread opened in a search of all folders)
         const dir = win.current >= 0 && win.threads[win.current] ? dirOf(win.threads[win.current]) : folders[win.folder].dir
         return [{ id: "reply", icon: "reply", text: "Reply", tip: "Reply to all", keys: "r" },
-                { id: "claude", icon: "sparkles", text: "Reply with Claude", short: "Claude", tip: "Claude writes the reply", keys: "⌘⇧C" },
+                { id: "claude", icon: "sparkles", text: "Reply with Claude", short: "Claude", tip: "Reply with Claude", keys: "⌘⇧C" },
                 { id: "forward", icon: "forward", text: "Forward", tip: "Forward with the attachments", keys: "f" }]
             .concat(dir === "Archive" ? [] : [{ id: "archive", icon: "archive", text: "Archive", tip: "Archive", keys: "a" }])
             .concat([{ id: "trash", icon: "trash-2", text: dir === "Trash" ? "Delete for good" : "Delete", short: "Delete",
