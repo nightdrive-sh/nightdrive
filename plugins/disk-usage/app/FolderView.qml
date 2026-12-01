@@ -89,7 +89,7 @@ Item {
             spacing: 6
             Text {
                 text: root.app.here ? Fmt.bytes(root.app.hereSize) : ""
-                color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.px(30); font.weight: Theme.w(Font.Light); font.features: { "tnum": 1 }
+                color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.px(30); font.weight: Theme.weight.normal; font.features: { "tnum": 1 }   // Light read thin in Inter (Jari, #3977)
             }
             Text {
                 width: parent.width; elide: Text.ElideRight
