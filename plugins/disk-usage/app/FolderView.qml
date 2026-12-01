@@ -23,11 +23,13 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.leftMargin: 20; Layout.rightMargin: 16; Layout.topMargin: 16
-            Layout.preferredHeight: 26
+            // Contacts' header (#3977): 36 high, level with the sidebar's logo, at the page's sides
+            Layout.leftMargin: 20; Layout.rightMargin: root.c.pad - 6; Layout.topMargin: 21
+            Layout.preferredHeight: 36
             spacing: 6
             AppIconButton {
                 visible: root.app.trail.length > 1
+                implicitWidth: 36; implicitHeight: 36; glyphSize: 17
                 c: root.c; glyph: "arrow-left"; tip: "Up a folder"; keys: "←"
                 onClicked: root.app.up()
             }
@@ -68,10 +70,12 @@ Item {
             }
             AppIconButton {
                 visible: root.app.tree !== null
+                implicitWidth: 36; implicitHeight: 36; glyphSize: 17
                 c: root.c; glyph: "folder-open"; tip: "Show in Files"; keys: "o"; tipAlign: "right"
                 onClicked: root.app.showInFiles(-1)
             }
             AppIconButton {
+                implicitWidth: 36; implicitHeight: 36; glyphSize: 17
                 c: root.c; glyph: "refresh-cw"; tip: "Scan again"; keys: "⌘R"; tipAlign: "right"
                 onClicked: root.app.rescan()
             }
@@ -80,7 +84,7 @@ Item {
         // The size, what it is of, and how it splits
         Column {
             Layout.fillWidth: true
-            Layout.leftMargin: 28; Layout.rightMargin: 28; Layout.topMargin: 22
+            Layout.leftMargin: 28; Layout.rightMargin: 28; Layout.topMargin: 7     // where it was under the taller header
             visible: root.app.here !== null && !root.app.scanning
             spacing: 6
             Text {
