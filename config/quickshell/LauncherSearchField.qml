@@ -113,8 +113,9 @@ Row {
             } else if (event.key === Qt.Key_Up || (ctrl && (event.key === Qt.Key_P || event.key === Qt.Key_K))) {
                 // Up from the first row returns to the field, which sits above the rows, and its cursor shows again (#4063);
                 // up from the field, a plugin's row above it (Deck's player)
-                if (root.launcher.rowNav && root.launcher.atFirstRow()) root.launcher.rowNav = false
-                else { root.launcher.step(-1); root.launcher.rowNav = !root.launcher.topFocused }
+                // On the first level with an empty field, nothing stays selected there (#4077)
+                if (root.launcher.rowNav && root.launcher.atFirstRow()) { root.launcher.rowNav = false; root.launcher.noSel = root.launcher.emptyRoot() }
+                else { const fromField = root.launcher.noSel; root.launcher.step(-1); root.launcher.rowNav = !root.launcher.topFocused && !fromField }
                 event.accepted = true
             } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                 const cur = root.launcher.results[root.launcher.selIndex]

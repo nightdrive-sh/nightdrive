@@ -8,7 +8,7 @@ import qs.kit as Kit
 import "kit/Words.js" as Words
 
 // Launcher (⌘Space). A plugin's row above the search field (Deck's player: Ctrl+Space = play/pause). Root level: Apps, Passwords, Clipboard, Screenshot, Keybindings, Settings, Install, Remove, Update, Power. Enter opens an item, Esc/Backspace (with an empty query, not in a form's field) goes back,
-// at the root level Esc closes. Up/down arrows or Ctrl+N/P/J/K move the selection.
+// at the root level Esc closes. Up/down arrows or Ctrl+N/P/J/K move the selection; it opens with none (noSel, #4077).
 // Apps: with an empty query, the allow-listed apps; when searching, also those hidden by sync-apps (hidden-apps.sh). See fuzzel/sync-apps, apps-allow.txt.
 // ⌃Enter shows the selected app in Apps or hides it from there; a hidden app is still found by searching, and nothing is
 // uninstalled (your choice, ~/.local/state/nightdrive/apps.json).
@@ -154,7 +154,13 @@ PanelWindow {
     function fold(s) { return searchPart.fold(s) }
     function mirrorRows() { return lv.mirror.mirrorRows() }   // DisplayLevels: Screen Mirroring's rows under Display
 
-    readonly property int selIndex: list.currentIndex
+    // Nothing selected: the launcher opened on its first level with an empty field, where the first row (Ask Claude)
+    // isn't a choice but was highlighted all the same. ↓ selects it, ↑ from the first row returns here, typing selects
+    // the best match (Enter opens it), the mouse selects its row. Enter with nothing selected does nothing (#4077).
+    // The list keeps its currentIndex underneath; selIndex, which every key and row reads, is -1
+    property bool noSel: false
+    function emptyRoot() { return level === "root" && query === "" }
+    readonly property int selIndex: noSel ? -1 : list.currentIndex
     function shakeNow() { shake.restart() }
     function search(target, text) { go(target); field.text = text }   // a level with its query typed (Default apps › Find more)
     function insertText(text) { field.insert(field.cursorPosition, text) }   // at the cursor (Snippets: Shift+Enter → ↵)
@@ -163,23 +169,23 @@ PanelWindow {
     function openCategory(key, name) { lv.inst.openCategory(key, name) }
     // The selected row is an app: ⌃Enter shows it in Apps (the list with an empty query) or hides it from there.
     // "Hide", not "remove": removing sounded like uninstalling.
-    readonly property var selApp: { const c = results[list.currentIndex]; return (level === "apps" || level === "root") && c && c.kind === "app" ? c : null }
+    readonly property var selApp: { const c = results[selIndex]; return (level === "apps" || level === "root") && c && c.kind === "app" ? c : null }
     // The level's or the row's keys, then ⌘Enter when the search looks like a request for Claude (AskClaudeHint.qml); on
     // the Ask Claude row its own. Not while that row is listed: it says so itself, and the hint stood in for the keys of
     // a row without any (Deck's Search Spotify, #1895)
-    readonly property string footer: (results[list.currentIndex] || {}).kind === "askclaude" ? lv.ask.rowFooter(query)
+    readonly property string footer: (results[selIndex] || {}).kind === "askclaude" ? lv.ask.rowFooter(query)
         : lv.askHint.shows(level, query, results) && !results.some(r => r.kind === "askclaude")
             ? [levelFooter, lv.askHint.text].filter(f => f !== "").join("  ·  ") : levelFooter
     readonly property string levelFooter: detail !== null ? details.footer
         : selApp ? "Enter: open  ·  Ctrl+Enter: " + (selApp.shown ? "hide from Apps" : "show in Apps")
                                               + "  ·  Alt+Enter: " + (appsPart.autostartIds.indexOf(appsPart.appId(selApp)) >= 0 ? "don’t start at login" : "start at login")
         : level === "startup" ? "Enter: start at login on/off  ·  background apps start hidden"
-        : typeof (results[list.currentIndex] || {}).footer === "string" ? results[list.currentIndex].footer   // a row's own keys
-        : (results[list.currentIndex] || {}).kind === "brightness" ? "Left+Right: brightness"
-        : (results[list.currentIndex] || {}).kind === "mirrordev" ? lv.mirror.footer(level, query)
-        : (results[list.currentIndex] || {}).kind === "haent" ? lv.home.footer(level, query)
-        : (results[list.currentIndex] || {}).kind === "nightlight" ? "Enter: night light on/off"
-        : (results[list.currentIndex] || {}).kind === "calc" ? "Enter: copy the result"
+        : typeof (results[selIndex] || {}).footer === "string" ? results[selIndex].footer   // a row's own keys
+        : (results[selIndex] || {}).kind === "brightness" ? "Left+Right: brightness"
+        : (results[selIndex] || {}).kind === "mirrordev" ? lv.mirror.footer(level, query)
+        : (results[selIndex] || {}).kind === "haent" ? lv.home.footer(level, query)
+        : (results[selIndex] || {}).kind === "nightlight" ? "Enter: night light on/off"
+        : (results[selIndex] || {}).kind === "calc" ? "Enter: copy the result"
         : extOf(level) ? extOf(level).footer(level, query)   // not extLevel: it can lag a level change by one update
         : ""
     property var lastMouse: null              // last mouse position (window coordinates); null = not seen yet since opening
@@ -211,6 +217,11 @@ PanelWindow {
     }
     // Moves the selection, skipping header and note rows
     function step(dir) {
+        if (noSel) {   // from the field with nothing selected: ↓ selects the first row, ↑ goes to a plugin's row
+            if (dir > 0) { noSel = false; list.currentIndex = firstSelectable(); list.positionViewAtBeginning() }
+            else topFocused = topExt !== null
+            return
+        }
         let i = list.currentIndex + dir
         while (i >= 0 && i < results.length && fixedRow(results[i])) i += dir
         if (i < 0 && dir < 0) { topFocused = topExt !== null; return }   // up from the top of the list: a plugin's row
@@ -238,7 +249,7 @@ PanelWindow {
     // Opens a level with this already typed (Deck's Search Spotify row)
     function goSearch(target, text) { go(target); field.text = text }
     function go(target, goingBack) {
-        const cur = results[list.currentIndex]
+        const cur = results[selIndex]
         if (cur && cur.name && target !== level && (parents[target] || "root") === level)   // going down one level
             lastSel[level] = { kind: cur.kind, name: cur.name }
         // back() keeps the record: a sublevel's Esc returns here and this level's Esc still to the search
@@ -250,6 +261,7 @@ PanelWindow {
         appsPart.rescan()
         if (target === "keys") shortcutsPart.reload()     // re-read SHORTCUTS.md: changes show up immediately
         list.currentIndex = firstSelectable()
+        noSel = target === "root" && !nav   // browsing with ← keeps a row selected
         if (target === "settings" || target === "appsettings") lv.behave.entered("settings")   // the computer name and channel on its rows, Firefox's
         if (target === "display" || target === "otherdisplays") lv.mirror.entered("display")   // Screen Mirroring's rows (Other displays)
         if (extOf(target)) extOf(target).entered(target)
@@ -310,6 +322,7 @@ PanelWindow {
         if (Math.abs(p.x - lastMouse.x) + Math.abs(p.y - lastMouse.y) < 3) return
         lastMouse = Qt.point(p.x, p.y)
         topFocused = false
+        noSel = false
         list.currentIndex = index
     }
     // The current value is part of the rows (✓, "current"), so changing it rebuilds the list and the selection would jump to the top:
@@ -321,9 +334,10 @@ PanelWindow {
         Qt.callLater(() => { list.currentIndex = i; Qt.callLater(() => { list.contentY = Math.min(y, Math.max(0, list.contentHeight - list.height)) }) })
     }
     // Selects the first row matching pred (e.g. a setting's current value), if any
-    function select(i) { list.currentIndex = i }
-    function selectFirst() { list.currentIndex = firstSelectable() }
-    function selectWhere(pred) { const i = results.findIndex(pred); if (i >= 0) list.currentIndex = i }
+    function select(i) { noSel = false; list.currentIndex = i }
+    // A new search selects its best match; emptied on the first level, nothing again
+    function selectFirst() { list.currentIndex = firstSelectable(); noSel = emptyRoot() && !rowNav }
+    function selectWhere(pred) { const i = results.findIndex(pred); if (i >= 0) { noSel = false; list.currentIndex = i } }
     // Back to the list's top after the selection moved down to a row (Send to Claude: its preview stays in view)
     function showTop() { Qt.callLater(() => list.positionViewAtBeginning()) }
     function back() {
@@ -349,7 +363,7 @@ PanelWindow {
     // Selects the row Esc returns to (by kind and name), if the level still has it
     function reselect(sel) {
         const i = sel ? results.findIndex(r => r.kind === sel.kind && r.name === sel.name) : -1
-        if (i >= 0) list.currentIndex = i
+        if (i >= 0) { noSel = false; list.currentIndex = i }
     }
 
     // Closing leaves the details right away (after the Behavior above has seen open = false), so the next open starts narrow
