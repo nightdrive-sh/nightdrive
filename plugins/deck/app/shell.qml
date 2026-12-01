@@ -94,6 +94,7 @@ ShellRoot {
                 // Sections: the title level with the view's, the first section level with the first row. In one pane, the
                 // whole width while they show.
                 AppSidebar {
+                    id: sidebar
                     visible: win.nav.sidebarShown
                     Layout.preferredWidth: win.nav.onePane ? -1 : 196
                     Layout.fillWidth: win.nav.onePane
@@ -138,6 +139,11 @@ ShellRoot {
                         // Contacts' header (#3977): 36 high, level with the sidebar's logo, no line under it
                         Layout.topMargin: c.top - (c.compact ? 0 : 2) - 7
                         Layout.preferredHeight: 36
+                    }
+                    // Room under the header, so the first row's top is level with the sidebar's first section (Jari, #3977)
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.max(0, sidebar.contentTop - (viewHeader.y + viewHeader.height) - win.listGap)
                     }
                     ViewList {
                         id: viewList
