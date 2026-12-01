@@ -135,7 +135,7 @@ Item {
                 c: pane.c
                 glyph: pane.expanded ? "chevron-up" : "chevron-down"
                 tip: pane.strip ? "" : pane.expanded ? "Back to the strip" : "The recordings"
-                keys: "l"
+                keys: "Tab"
                 tipAlign: "right"
                 onClicked: pane.toggleList()
             }

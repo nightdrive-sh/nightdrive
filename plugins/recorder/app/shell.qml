@@ -95,18 +95,18 @@ ShellRoot {
                 else if (enter && !store.idle) store.save()
                 else if (e.text === "n") store.newOne()
                 else if (e.text === "m") win.pickMic()
-                else if (e.text === "l" && !store.idle) win.expanded = !win.expanded
+                else if (k === Qt.Key_Tab && !store.idle) win.expanded = !win.expanded
                 else if (win.strip) return         // the rest are the recordings', which the strip doesn't show
                 else if (k === Qt.Key_Down || k === Qt.Key_J) store.step(1)
                 else if (k === Qt.Key_Up || k === Qt.Key_K) store.step(-1)
                 else if (e.text === "p") player.toggle()
                 else if (k === Qt.Key_Left) player.skip(-player.step)
                 else if (k === Qt.Key_Right) player.skip(player.step)
-                else if (k === Qt.Key_F2) actions.rename()
+                else if (k === Qt.Key_F2 || e.text === "r") actions.rename()
                 else if (e.text === "e") actions.exportIt()
                 else if (e.text === "o") actions.show()
                 else if (e.text === "t") view.transcribe()
-                else if (k === Qt.Key_Delete || (k === Qt.Key_Backspace && (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))))
+                else if (e.text === "d" || k === Qt.Key_Delete || (k === Qt.Key_Backspace && (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))))
                     actions.trash()
                 else if (k === Qt.Key_Home) store.pickAt(0)
                 else if (k === Qt.Key_End) store.pickAt(store.recordings.length - 1)

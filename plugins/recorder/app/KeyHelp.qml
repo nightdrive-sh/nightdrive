@@ -9,7 +9,7 @@ QtObject {
             ["⏎", "Save into ~/Recordings"],
             ["n", "New: save, and start the next one"],
             ["m", "Microphone (not in the middle of a piece: pause first)"],
-            ["l", "While recording: the recordings, or back to the strip"]] },
+            ["Tab", "While recording: the recordings, or back to the strip"]] },
         { title: "Recordings", keys: [
             ["↑ ↓  j k", "Move"],
             ["Home  End", "The newest, the oldest"],
@@ -18,11 +18,11 @@ QtObject {
         { title: "The picked recording", keys: [
             ["p", "Play, pause"],
             ["← →", "Back, on five seconds"],
-            ["F2", "Rename"],
+            ["r  F2", "Rename"],
             ["e", "Export: MP3, M4A, FLAC, Opus"],
             ["o", "Show in Files"],
             ["t", "Transcribe, or stop transcribing"],
-            ["⌘⌫  Del", "To the trash"],
+            ["d  ⌘⌫  Del", "To the trash"],
             ["⌘Z", "Undo a rename or the trash"]] },
         { title: "Window", keys: [
             ["⌘,", "Settings: folder, transcription model and language"],

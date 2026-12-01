@@ -77,10 +77,10 @@ Item {
             Layout.topMargin: 6
             Layout.leftMargin: -12                    // the first glyph lines up with the text above (a large button's 12)
             spacing: 2
-            AppBarButton { large: true; c: v.c; glyph: "pencil"; label: "Rename"; compact: v.compact; tip: "Rename"; keys: "F2"; onClicked: v.actions.rename() }
+            AppBarButton { large: true; c: v.c; glyph: "pencil"; label: "Rename"; compact: v.compact; tip: "Rename"; keys: "r  F2"; onClicked: v.actions.rename() }
             AppBarButton { large: true; c: v.c; glyph: "file-output"; label: "Export"; compact: v.compact; tip: "MP3, M4A, FLAC or Opus"; keys: "e"; onClicked: v.actions.exportIt() }
             AppBarButton { large: true; c: v.c; glyph: "folder-open"; label: "Show"; compact: v.compact; tip: "Show in Files"; keys: "o"; onClicked: v.actions.show() }
-            AppBarButton { large: true; c: v.c; glyph: "trash-2"; label: "Trash"; compact: v.compact; tip: "To the trash (⌘Z puts it back)"; keys: "⌘⌫"; onClicked: v.actions.trash() }
+            AppBarButton { large: true; c: v.c; glyph: "trash-2"; label: "Trash"; compact: v.compact; tip: "To the trash (⌘Z puts it back)"; keys: "d  ⌘⌫"; onClicked: v.actions.trash() }
         }
 
         Text {
