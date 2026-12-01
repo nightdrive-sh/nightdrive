@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "Format.js" as Format
 
-// Files on the desktop's clipboard, shared with other apps: y / ⌘C and x / ⌘X offer them as files and as text at once
+// Files on the desktop's clipboard, shared with other apps: c / ⌘C and x / ⌘X offer them as files and as text at once
 // (lib/clipboard.py, #3304), and the one who pastes picks: Files and Nautilus take x-special/gnome-copied-files (it says
 // copy or cut), other file browsers and chats text/uri-list, a terminal or a text field the paths (text/plain), and
 // Mail's message attaches them. Files remembers a cut too: pasted while those are still what the clipboard holds, they

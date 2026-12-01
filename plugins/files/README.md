@@ -13,7 +13,7 @@ found by a search for "files" or "nautilus" after Files.
 | `?` | Files' keys |
 | ↑ ↓ or `j` `k` | Move in the list |
 | → ⏎ or `l` `o` | Open: into a folder, a file in its app (a double click too; ⌘O); on an archive ⏎ and `o` extract it (⌘O opens it), → and `l` look into it |
-| → or `l` on an archive | Into it as a read-only folder (zip, tar, tar.gz, tar.xz…): its folders, the preview and Space work, ← goes back out. `y` there and `p` in a folder take out only what was marked, else the picked one; what would change it (trash, rename, paste, compress) says it can't |
+| → or `l` on an archive | Into it as a read-only folder (zip, tar, tar.gz, tar.xz…): its folders, the preview and Space work, ← goes back out. `c` there and `p` in a folder take out only what was marked, else the picked one; what would change it (trash, rename, paste, compress) says it can't |
 | ⏎ on a program | Asks first, every time: Run, Run in Terminal (⌘⏎) or Cancel. A program (an ELF, an AppImage, a script with `#!` and its execute bit) runs in its own folder and stays when Files closes. One that came without its execute bit, as a download does, offers Make Executable and Run. A file no app opens says so, with Open with… and, where one is known, the app to install (LibreOffice Calc for an .xlsx): an archive's app (Nautilus for a zip) never takes a document that is a zip inside |
 | `O` | Open with: the apps for the file's type, its default first, in a menu at the file; type to find any other app. ⏎ opens the file (or the marked ones) in it, ⌘⏎ also makes it the default for every file of the type |
 | ← ⌫ or `h` | Up a folder |
@@ -32,16 +32,16 @@ found by a search for "files" or "nautilus" after Files.
 | `.` | Hidden files (⌘⇧. too) |
 | `s` `S` | Sort by name, time, size or type; the other way round (a click on a column's title too) |
 | `v` | Mark the file and go on to the next; ⇧↑ ⇧↓ mark on the way, ⌘A marks all, Esc unmarks. With the mouse Ctrl-click (the Control key: ⌘-click moves the window) marks one, ⇧-click the files from the one last clicked or picked to it (in place of the marks before), ⌘⇧-click adds them; in a filter or a search only the files shown |
-| `y` `x` `p` or ⌘C ⌘X ⌘V | Copy, cut, paste here: the marked files, else the picked one. A copy pastes as the files in a file browser, as their paths (one a line) in a terminal or a text field, and as attachments in Mail |
+| `c` `x` `p` or ⌘C ⌘X ⌘V | Copy, cut, paste here: the marked files, else the picked one. A copy pastes as the files in a file browser, as their paths (one a line) in a terminal or a text field, and as attachments in Mail |
 | `d` or Delete | To the trash, after asking: the question names the files (a few, then how many more); ⏎ moves them, Esc or any letter typed keeps them |
 | ⌘⌫ | To the trash at once, as Finder does (Undo or ⌘Z brings them back); still asks about home's own folders and the sidebar's |
 | `r` or F2 | Rename (the name without its ending is picked) |
-| `a` | A new file; a name ending in `/` makes a folder (⌘⇧N: a folder) |
-| `c` | Compress the marked files, else the picked one, into an archive here: its name and format (zip, tar.gz, tar.xz, tar; ↑ ↓ change it) |
+| `n` or `a` | A new file; a name ending in `/` makes a folder (⌘⇧N: a folder) |
+| `z` | Compress the marked files, else the picked one, into an archive here: its name and format (zip, tar.gz, tar.xz, tar; ↑ ↓ change it) |
 | `m` | Mail the marked files, else the picked one: a new message in Mail with them attached (or the message being written takes them). Folders can't go: compress them first |
 | `e` or ⏎ | Extract the picked archive (zip, tar, tar.gz, tar.bz2, tar.xz) beside it |
 | ⌘Z | Undo the last change (also Undo in the message at the top) |
-| `b` or ⌘D | Bookmark the picked folder (with a file picked, the one you're in), or take it away |
+| `b` | Bookmark the picked folder (with a file picked, the one you're in), or take it away |
 | `Tab` | Keys between the sidebar and the list |
 | ⌘N | A new window, in the same folder |
 | `T` | A terminal in the folder on show (the one chosen in Settings › Apps › Default apps); in an archive, the folder it is in |
@@ -52,7 +52,7 @@ found by a search for "files" or "nautilus" after Files.
 - The clipboard is the desktop's: files copied here paste into a mail, a chat or a browser, and files copied in Nautilus paste here. A cut moves the files once pasted.
 - Drag files out of the list into another app, or onto a folder in the list, the sidebar or the path at the top; files dragged in from another app are copied, and from Files itself moved. Dropped on Trash, they go there.
 - A copy or move never writes over a file: a name already there gets " (2)". A long one shows how far it is, with Stop.
-- An archive with one thing at its top extracts as that file or folder, one with several into a folder of the archive's name. Paths that would land outside it (`..`, `/etc/…`) and links pointing out are left out, and the message says how many. Nothing is written over: a name taken gets " (2)". Both show how far they are, with Stop, and Undo trashes what they made. The same rules hold for what `y` and `p` take out of an archive looked into.
+- An archive with one thing at its top extracts as that file or folder, one with several into a folder of the archive's name. Paths that would land outside it (`..`, `/etc/…`) and links pointing out are left out, and the message says how many. Nothing is written over: a name taken gets " (2)". Both show how far they are, with Stop, and Undo trashes what they made. The same rules hold for what `c` and `p` take out of an archive looked into.
 - An archive opened from another app (a browser's Open, `xdg-open`, `gio open`) extracts the same way, in a new Files window with Undo: Files is the default of zip and tar types while it is installed (`files extract FILE`). A default you chose for them stays; `files disable` takes Files' away.
 - Looking into an archive unpacks nothing: a zip lists at once, a compressed tar is read from start to end the first time (a big one shows how far), and its listing is kept in `~/.cache/nightdrive/files/archives`, so the next look is at once. A file previewed is taken out on its own into a temporary place that goes when you leave the archive.
 - The search of home is fd's, always up to date: what it leaves out stays out (hidden files unless `.` shows them, `.git`, and what a `.gitignore`, `.ignore` or `.fdignore` excludes), and so do other disks under the folder. It stops at 2000 files: type more to narrow it.

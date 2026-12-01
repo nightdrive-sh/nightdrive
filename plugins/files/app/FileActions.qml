@@ -14,7 +14,7 @@ QtObject {
 
     function copy(isCut) {
         if (app.trashShown) return
-        if (app.inArchive) {                  // out of an archive: y now, p in a folder (Archive)
+        if (app.inArchive) {                  // out of an archive: c now, p in a folder (Archive)
             if (isCut) app.archive.refuse()
             else app.archive.copy(app.marked.length ? app.marked : app.picked ? [app.picked] : [])
             return
@@ -97,7 +97,7 @@ QtObject {
         Quickshell.execDetached([terminal, "--dir", dir])
     }
 
-    // b, ⌘D: the picked folder among the bookmarks, or out of them; with a file picked, the folder on show
+    // b: the picked folder among the bookmarks, or out of them; with a file picked, the folder on show
     function toggleBookmark() {
         if (app.trashShown || app.readOnly()) return
         const p = app.picked && app.picked.dir ? app.picked.path : app.path

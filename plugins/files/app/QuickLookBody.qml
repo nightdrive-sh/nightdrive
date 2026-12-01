@@ -17,8 +17,8 @@ Item {
     readonly property bool isAudio: !!info && info.audio === true
     readonly property string picture: !info || isAudio ? "" : info.image ? Format.url(info.file || info.path) : info.picture ? Format.url(info.picture) : ""
     readonly property bool isText: !!info && !picture && info.text !== undefined
-    // A file in an archive (Archive) isn't on disk to open: y and p take it out
-    readonly property string opens: file && file.member !== undefined ? "y, then p in a folder, takes it out" : "⏎ opens it"
+    // A file in an archive (Archive) isn't on disk to open: c and p take it out
+    readonly property string opens: file && file.member !== undefined ? "c, then p in a folder, takes it out" : "⏎ opens it"
     function page(d) { if (isText) textFlick.flick(0, -3000 * d) }
     function toggleSound() { if (isAudio) player.toggle() }
     function skipSound(d) { if (isAudio) player.skip(d) }
