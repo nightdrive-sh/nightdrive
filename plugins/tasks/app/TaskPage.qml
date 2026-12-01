@@ -189,6 +189,16 @@ Item {
             enabled: !page.st.running && !page.st.address
             onClicked: page.ask()
         }
+        // Later, as the notification's: an hour on, or tomorrow for a day without a time (z). Before Try and Land, so the waiting task's Try, Land and Done sit together at the end (#4123)
+        AppButton {
+            large: true
+            visible: !page.task.done
+            c: page.c
+            quiet: true
+            glyph: "alarm-clock"
+            label: page.wide ? "Later" : ""
+            onClicked: page.later()
+        }
         // Try (#3913): the change in its worktree, before it lands: the app's second window, a terminal there
         AppButton {
             id: tryButton
@@ -214,16 +224,6 @@ Item {
             tip: (page.task.to_land || 0) + ((page.task.to_land || 0) === 1 ? " commit" : " commits") + " to land; then it is Ready"
             enabled: !page.st.running
             onClicked: page.land()
-        }
-        // Later, as the notification's: an hour on, or tomorrow for a day without a time (z)
-        AppButton {
-            large: true
-            visible: !page.task.done
-            c: page.c
-            quiet: true
-            glyph: "alarm-clock"
-            label: page.wide ? "Later" : ""
-            onClicked: page.later()
         }
         AppButton {
             large: true
