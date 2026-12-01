@@ -2,6 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 import "order.js" as Order
+import "unsubscribe.js" as Unsub
 
 // The open thread: its subject, then each message, its attachments in its header (Attachments.qml). Mail's reading pane, and a message window's.
 Flickable {
@@ -74,6 +75,13 @@ Flickable {
             if (r.links) unsubscribes = Object.assign({}, unsubscribes, r.links)
         })
     }
+    // The newest one's link is a button in the bar, after the thread's own (#4111): in sight as the newsletter opens,
+    // without looking for it in a header or at the end of a long text. Its header shows it only when the bar has no
+    // room for it (unsubInBar).
+    readonly property var unsubLink: Unsub.pick(messages, unsubscribes)
+    readonly property var barActions: actions.length ? actions.concat(Unsub.action(unsubLink)) : []
+    readonly property bool unsubInBar: unsubLink !== null && bar.visible && (!bar.compact || barActions.length - 1 < bar.fits)
+    function barAct(id) { if (id === "unsubscribe") { if (unsubLink) openLink(unsubLink.url) } else act(id) }
     // The newest message received or sent stays open, also when a draft written later comes after it
     readonly property int newest: Order.newest(messages)
     function folded(m, i) {
@@ -130,19 +138,26 @@ Flickable {
         id: fullBar
         visible: false
         spacing: 2
-        Repeater { model: root.actions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; label: modelData.text } }
+        Repeater { model: root.barActions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; label: modelData.text } }
     }
     Row {
         id: shortBar
         visible: false
         spacing: 2
-        Repeater { model: root.actions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; label: modelData.short || modelData.text } }
+        Repeater { model: root.barActions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; label: modelData.short || modelData.text } }
+    }
+    // The short names with Unsubscribe as its glyph alone (its tip says it), before every name gives way to it
+    Row {
+        id: leanBar
+        visible: false
+        spacing: 2
+        Repeater { model: root.barActions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; label: modelData.short || modelData.text; compact: modelData.id === "unsubscribe" } }
     }
     Row {
         id: iconBar
         visible: false
         spacing: 2
-        Repeater { model: root.actions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; compact: true } }
+        Repeater { model: root.barActions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; compact: true } }
     }
     // The buttons stay at the top while the thread scrolls under them, on a solid band of the page's colour, level with
     // the folders' logo and the search (app.barTop), large as Notes' and with no line under them (#3977)
@@ -163,33 +178,35 @@ Flickable {
     Row {
         id: bar
         z: 2                            // the tips lie over the thread
-        visible: root.messages.length > 0 && root.actions.length > 0
+        visible: root.messages.length > 0 && root.barActions.length > 0
         // Where it may start: after the back button, if there is one; in one pane the buttons are centred from there on
         // At the pane's indent as Notes' bar (#3977): from the centred page's edge New message left no room for the names
         readonly property real start: root.back ? backButton.x + backButton.width + 6 : c.pad + 6
         readonly property real end: viewButton.visible ? browserButton.x - 12 : newButton.visible ? newButton.x - 12 : root.back ? root.width - 12 : page.x + page.width
         readonly property real room: end - start
         readonly property bool full: fullBar.implicitWidth <= room
-        readonly property bool compact: !full && shortBar.implicitWidth > room
+        readonly property bool lean: !full && shortBar.implicitWidth > room
+        readonly property bool compact: lean && leanBar.implicitWidth > room
         // Narrower still: the view button drops its key, then the last buttons give way (their keys still work)
-        readonly property int fits: Math.floor((room + spacing) / (iconBar.implicitWidth / root.actions.length + spacing))
+        readonly property int fits: Math.floor((room + spacing) / (iconBar.implicitWidth / root.barActions.length + spacing))
         x: root.back ? Math.max(start, Math.min((root.width - width) / 2, end - width)) : start
         y: root.contentY + app.barTop
         spacing: 2
         Repeater {
-            model: root.actions
+            model: root.barActions
             delegate: AppBarButton {
                 required property var modelData
                 required property int index
                 large: true
                 visible: !bar.compact || index < bar.fits
                 c: root.c
-                glyph: modelData.icon; label: bar.full ? modelData.text : modelData.short || modelData.text; compact: bar.compact
+                glyph: modelData.icon; label: bar.full ? modelData.text : modelData.short || modelData.text
+                compact: bar.compact || bar.lean && modelData.id === "unsubscribe"
                 strong: !!modelData.strong
                 tip: modelData.tip || ""; keys: modelData.keys || ""
                 // The last one, at the window's edge when there is no view button, keeps its tip inside the window
-                tipAlign: !viewButton.visible && index === root.actions.length - 1 ? "right" : "left"
-                onClicked: root.act(modelData.id)
+                tipAlign: !viewButton.visible && index === root.barActions.length - 1 ? "right" : "left"
+                onClicked: root.barAct(modelData.id)
             }
         }
     }
@@ -404,7 +421,7 @@ Flickable {
                         Item { visible: attachments.visible; width: 1; height: 8 }
                         Attachments {
                             id: attachments; width: parent.width; c: root.c; app: root.app; msg: modelData; drag: fileDrag
-                            unsubscribe: root.unsubscribes[modelData.id] || null; openLink: root.openLink
+                            unsubscribe: root.unsubInBar ? null : root.unsubscribes[modelData.id] || null; openLink: root.openLink
                         }
                         // A calendar invitation in it, with Nightdrive Calendar: what, when, and Add to calendar
                         Item { visible: invitation.visible; width: 1; height: 8 }

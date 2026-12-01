@@ -15,7 +15,9 @@ Flow {
     property var openLink: null         // Thread.openLink, which the Unsubscribe button's link goes through
     property var drag: null             // the window's AttachmentDrag, which a chip dragged out goes through
     spacing: 8
-    visible: msg.files.length > 0 || unsub.visible
+    // The link itself, not unsub.visible: a child's visible is false while its parent's is, so a newsletter with no
+    // attachments never showed its button (#4111)
+    visible: msg.files.length > 0 || !!unsubscribe
     Repeater {
         model: root.msg.files
         delegate: Rectangle {
