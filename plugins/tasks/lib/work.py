@@ -37,6 +37,7 @@ import pending
 import rehash
 import runs
 import store
+import track
 import worktree
 from ics import Line
 
@@ -433,6 +434,8 @@ def say(ref, text, address="", replace=""):
     replace: your queued message this one takes the place of (↑ in the field, #4052); when the turn has taken it
     already, this goes as a new message (replaced false)."""
     _, path, task = store.find(ref)
+    if text.strip():
+        track.answered(path, task)
     sid = task.get(SESSION)
     if replace and sid and runs.replace_queued(sid, replace, text):
         return {"number": numbering.number(task), "typed": False, "queued": True, "replaced": True, "reopened": False}
@@ -469,11 +472,12 @@ def last_mode(sid):
 def permit(ref, allow, chosen=(), said=""):
     """Allow or Deny what the task's turn waits for (permit.py's question); chosen: a question's answers; said: the
     user's words in their place (with deny)"""
-    _, _, task = store.find(ref)
+    _, path, task = store.find(ref)
     sid = task.get(SESSION)
     if not sid:
         raise ValueError(f"#{numbering.number(task)} has no session.")
     ask = runs.answer(sid, allow, chosen, said)
+    track.answered(path, task)
     return {"number": numbering.number(task), "tool": ask["tool"], "allowed": allow}
 
 

@@ -235,6 +235,27 @@ while not eof or ends:
         self.tasks("done", "1")
         self.assertEqual(self.tasks("runs", "--sessions", "--json"), [])
 
+    def test_an_answer_clears_waiting(self):
+        """#4053: the user's message to a task's session answers what it said the task waits for, and a waiting it
+        set on another task (waiting_by); one set by another session stays"""
+        self.project()
+        log = self.fake_claude()
+        sid = self.tasks("start", "--json", "1")["session"]
+        self.calls(log, 1)
+        self.until(lambda: self.tasks("runs", "--json")[sid]["status"])
+        self.tasks("add", "--", "Its commit")
+        self.tasks("add", "--", "Someone else's")
+        self.env["NIGHTDRIVE_TASK"] = "1"
+        self.tasks("edit", "--waiting", "Try or land", "1")
+        self.tasks("edit", "--waiting", "The commit waits for your yes", "2")
+        self.env["NIGHTDRIVE_TASK"] = "9"
+        self.tasks("edit", "--waiting", "Pick one", "3")
+        del self.env["NIGHTDRIVE_TASK"]
+        self.assertEqual(self.tasks("show", "--json", "2")["waiting_by"], 1)
+        self.tasks("say", "1", "Land it")
+        self.calls(log, 2)
+        self.assertEqual([self.tasks("show", "--json", n)["waiting"] for n in "123"], ["", "", "Pick one"])
+
     def test_allow_and_deny_from_the_page(self):
         # permit.py as Claude Code runs it for a turn: it asks, the window answers with `permit`, Claude hears it
         self.project()
@@ -250,6 +271,7 @@ while not eof or ends:
             mcp.stdin.flush()
         rpc(1, "initialize", {"protocolVersion": "2025-06-18"})
         self.assertNotIn("instructions", json.loads(mcp.stdout.readline())["result"])
+        self.tasks("edit", "--waiting", "Allow it?", "1")
         for mid, answer in ((2, "allow"), (3, "deny")):
             rpc(mid, "tools/call", {"name": "ask", "arguments": {"tool_name": "Bash", "input": {"command": "rm x"}}})
             ask = self.until(lambda: self.tasks("runs", "--json")[sid]["ask"])
@@ -260,6 +282,7 @@ while not eof or ends:
             if answer == "allow":
                 self.assertEqual(verdict["updatedInput"], {"command": "rm x"})
         self.assertIsNone(self.tasks("runs", "--json")[sid]["ask"])
+        self.assertEqual(self.tasks("show", "--json", "1")["waiting"], "")     # answered (#4053)
         self.assertIn("isn't asking", self.tasks("permit", "1", "allow", ok=False).stderr)
         mcp.stdin.close()
         mcp.wait(timeout=10)

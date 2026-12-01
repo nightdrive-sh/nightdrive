@@ -3,7 +3,8 @@
 
 - **Waiting:** X-NIGHTDRIVE-WAITING, why the task waits for the user ("the commit waits for your yes"); none when it
   doesn't. A session in a terminal sets it, so the window's Needs you shows it beside the sessions run in Tasks, and
-  the project manager finds what waits. Done clears it: a finished task waits for nothing.
+  the project manager finds what waits. Done clears it: a finished task waits for nothing. So
+  does your answer to its session (answered, #4053): a message, Allow or Deny, a question's choice.
 - **Waiting by:** X-NIGHTDRIVE-WAITING-BY, the number of the task whose session set the waiting when that isn't the
   task's own (NIGHTDRIVE_TASK, #3904): a run asked to do another task's work too asks the user in its own thread, so
   the waiting task's page points there ("Asks in #3899") instead of saying it has no session.
@@ -18,6 +19,7 @@ import os
 import re
 
 import numbering
+import store
 
 WAITING = "X-NIGHTDRIVE-WAITING"
 WAITING_BY = "X-NIGHTDRIVE-WAITING-BY"
@@ -56,6 +58,22 @@ def set_waiting(task, text, by=None):
         task.set(WAITING_BY, str(by))
     else:
         task.remove(WAITING_BY)
+
+
+def answered(path, task):
+    """The user has answered the task's session (#4053): a message to it, or Allow, Deny or a question's choice.
+    What the session said the task waits for is answered then, and so is another task's waiting whose
+    question this session asked (waiting_by): left, it stayed in Needs you as "Waits for you" until the session
+    cleared it itself, often only at its end. A session that still waits says so again, and its reply shows in
+    Needs you until read anyway."""
+    if waiting(task):
+        set_waiting(task, "", by=0)
+        store.save(path, task)
+    n = numbering.number(task)
+    for _, p, t in store.load() if n else ():
+        if waiting(t) and waiting_by(t) == n and t.get("UID") != task.get("UID"):
+            set_waiting(t, "", by=0)
+            store.save(p, t)
 
 
 def append_note(task, text):
