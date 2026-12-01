@@ -16,7 +16,7 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 | `Tab` ⇧Tab | Keys to the folders and back |
 | Ctrl+Tab Ctrl+⇧Tab | The next account |
 | `Enter` or `o` `l` | The thread in a window of its own (in Drafts, the draft) |
-| `h` | Text, HTML on the dark page, or HTML as it was sent |
+| `t` | Text, HTML on the dark page, or HTML as it was sent |
 | ⇧H | The HTML in your browser, with nothing loaded from the network |
 | `u` ⇧U | Mark unread; mark the whole folder (or what a search found) read |
 | `a` `d` (⌘⌫) `!` | Archive, Trash, spam (in Spam: not spam) |
@@ -48,7 +48,7 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 
 | Keys | |
 | --- | --- |
-| `c` `n` or ⌘N | New message |
+| `n` or ⌘N | New message |
 | `r` ⇧R | Reply to all; to the sender only |
 | `f` | Forward, with the attachments |
 | Ctrl+Enter | Send |

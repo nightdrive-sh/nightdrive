@@ -244,7 +244,7 @@ Flickable {
             KeyCap {
                 id: viewKey
                 scale: 0.8
-                anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "h"; tint: c.dim
+                anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "t"; tint: c.dim
                 visible: iconBar.implicitWidth + 12 + browserButton.width + 2 + implicitWidth + viewRow.spacing + viewText.implicitWidth + 24
                          <= page.x + page.width + 12 - bar.start   // start, not x: x follows the width in one pane
             }
