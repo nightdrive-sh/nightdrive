@@ -23,12 +23,12 @@ USB printer that does IPP over USB works the same way.
   print is told, one you canceled isn't. Low toner or ink is told once per printer, and again only after a new
   cartridge (by `nightdrive-printers` too). A printer tells CUPS of a problem only while it prints, so an empty tray
   is told when you print, not before.
-- **Files** prints with ⌘P (or Print in its preview): the printer, from those here with the default picked, copies,
-  pages and two-sided where the printer can. PDFs, pictures, texts, and Office documents when LibreOffice is installed.
 - **The top bar** shows a printer while a job waits or prints, with the number of jobs when there are more, in red
   while its printer has a problem. A printer here that has stopped (a paper jam, a door open) shows it too, without a
   job; one only out of toner doesn't. Its menu has the printer's state and problems and the jobs: click a job to
   cancel it.
+- **Files** prints with ⌘P (or Print in its preview): the printer, from those here with the default picked, copies,
+  pages and two-sided where the printer can. PDFs, pictures, texts, and Office documents when LibreOffice is installed.
 - **Printers that need a driver** (older ones, and models that only take their maker's own format) aren't set up by
   Nightdrive, and the makers' drivers (HPLIP, Brother's) are often for x86 only.
 - `nightdrive printers` lists the printers found, with their state and toner or ink, `printers jobs` the jobs
