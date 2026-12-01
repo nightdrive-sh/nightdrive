@@ -103,22 +103,12 @@ Column {
             }
         }
     }
-    Rectangle {
-        width: addRow.implicitWidth + 24
-        height: 34
-        radius: 8
-        color: root.current === root.accounts.length ? root.c.sel : addHover.hovered ? root.c.hover : "transparent"
-        border.color: root.current === root.accounts.length ? root.c.primary : root.c.line
-        HoverHandler { id: addHover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: { root.picked(root.accounts.length); root.addAsked() } }
-        Row {
-            id: addRow
-            anchors.centerIn: parent
-            spacing: 8
-            Text { anchors.verticalCenter: parent.verticalCenter; text: Icons.g("plus"); font.family: Icons.family; font.pixelSize: 13; color: root.c.dim }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "Add Google account"; color: root.c.text
-                   font.family: root.c.font; font.pixelSize: Theme.size.small }
-        }
+    // The kit's button, as Remove beside the accounts (#4102); on while the keys are on it
+    AppButton {
+        c: root.c
+        glyph: "plus"; label: "Add Google account"
+        on: root.current === root.accounts.length
+        onClicked: { root.picked(root.accounts.length); root.addAsked() }
     }
     Text { width: parent.width; wrapMode: Text.Wrap
            text: "Your Google calendars, read and written. Your iCloud account is Contacts'; a calendar by its address: calendar subscribe"

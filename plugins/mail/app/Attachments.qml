@@ -74,21 +74,12 @@ Flow {
         }
     }
     // Two or more: all of them to the downloads folder at once
-    Rectangle {
+    // The kit's bar button (#4102), as the reading bar's: it was a look of its own
+    AppBarButton {
         visible: root.msg.files.length > 1
-        implicitWidth: allRow.implicitWidth + 24
-        implicitHeight: 34
-        radius: 8
-        color: allHover.hovered ? c.hover : "transparent"
-        HoverHandler { id: allHover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: app.saveAll(root.msg) }
-        Row {
-            id: allRow
-            anchors.centerIn: parent
-            spacing: 7
-            Text { anchors.verticalCenter: parent.verticalCenter; text: Icons.g("download"); font.family: Icons.family; font.pixelSize: 14; color: allHover.hovered ? c.accent : c.dim }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "Save all"; font.family: c.font; font.pixelSize: Theme.size.small; color: allHover.hovered ? c.accent : c.dim }
-        }
+        c: root.c
+        glyph: "download"; label: "Save all"; tip: "Save them all to Downloads"
+        onClicked: app.saveAll(root.msg)
     }
     Unsubscribe { id: unsub; c: root.c; link: root.unsubscribe; open: root.openLink; narrow: root.width < 280 }
 }
