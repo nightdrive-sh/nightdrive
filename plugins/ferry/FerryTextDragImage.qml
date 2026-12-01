@@ -27,6 +27,6 @@ Rectangle {
         maximumLineCount: 3
         elide: Text.ElideRight
         color: box.secret ? Theme.dim : Theme.accent
-        font { family: Theme.font; pixelSize: 12; italic: box.secret }
+        font { family: Theme.font; pixelSize: Theme.size.small; italic: box.secret }
     }
 }

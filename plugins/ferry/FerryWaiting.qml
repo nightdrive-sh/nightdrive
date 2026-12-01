@@ -91,7 +91,7 @@ Rectangle {
                         // What was sent may have come from anywhere (a paste): AutoText would draw it as markup
                         textFormat: Text.PlainText
                         color: Theme.accent
-                        font { family: Theme.font; pixelSize: 12 }
+                        font { family: Theme.font; pixelSize: Theme.size.small }
                     }
                     // A long device name gives way, not the time left: the name is elided before it
                     Row {
@@ -104,13 +104,13 @@ Rectangle {
                                     .filter(x => x).join(" · ")
                             textFormat: Text.PlainText   // the device's name: never markup
                             color: Theme.dim
-                            font { family: Theme.font; pixelSize: 11 }
+                            font { family: Theme.font; pixelSize: Theme.size.caption }
                         }
                         Text {
                             id: leftText
                             text: r.gone ? "" : " · " + w.timeLeft(r.modelData.until)
                             color: Theme.dim
-                            font { family: Theme.font; pixelSize: 11 }
+                            font { family: Theme.font; pixelSize: Theme.size.caption }
                         }
                     }
                 }

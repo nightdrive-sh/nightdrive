@@ -284,7 +284,7 @@ Column {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: "Nothing received yet"
                         color: Theme.dim
-                        font { family: Theme.font; pixelSize: 12 }
+                        font { family: Theme.font; pixelSize: Theme.size.small }
                     }
                 }
             }
@@ -321,7 +321,7 @@ Column {
                     color: Theme.accent
                     selectionColor: Theme.sel
                     selectedTextColor: Theme.accent
-                    font { family: Theme.font; pixelSize: 13 }
+                    font { family: Theme.font; pixelSize: Theme.size.body }
                     // Enter sends, Shift+Enter starts a new line; Esc goes back to the list
                     Keys.onPressed: e => {
                         if (Kit.TextKeys.key(e, textEdit)) return

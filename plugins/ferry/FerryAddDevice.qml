@@ -51,7 +51,7 @@ PanelWindow {
             Text {
                 text: "ADD DEVICE"
                 color: Theme.primary
-                font { family: Theme.font; pixelSize: 15; weight: Font.Medium; letterSpacing: 1.2 }
+                font { family: Theme.font; pixelSize: Theme.size.lead; weight: Theme.weight.medium; letterSpacing: 1.2 }
             }
             Repeater {
                 model: ["Scan the code with the phone's camera", "Share › Add to Home Screen",
@@ -64,14 +64,14 @@ PanelWindow {
                     Text {
                         text: index + 1
                         color: Theme.primary
-                        font { family: Theme.font; pixelSize: 15; weight: Font.Medium }
+                        font { family: Theme.font; pixelSize: Theme.size.lead; weight: Theme.weight.medium }
                     }
                     Text {
                         width: parent.width - 24
                         wrapMode: Text.Wrap
                         text: modelData
                         color: Theme.text
-                        font { family: Theme.font; pixelSize: 15 }
+                        font { family: Theme.font; pixelSize: Theme.size.lead }
                     }
                 }
             }
@@ -94,7 +94,7 @@ PanelWindow {
                     text: addDialog.menu.flash === "url" ? "Copied"
                         : addDialog.menu.st ? addDialog.menu.st.url.replace(/^https:\/\//, "").replace(/\/$/, "") : ""
                     color: Theme.text
-                    font { family: Theme.font; pixelSize: 14 }
+                    font { family: Theme.font; pixelSize: Theme.size.text }
                 }
                 MouseArea {
                     id: urlArea
@@ -109,7 +109,7 @@ PanelWindow {
                 wrapMode: Text.Wrap
                 text: "Another computer: open the address in its browser"
                 color: Theme.dim
-                font { family: Theme.font; pixelSize: 13 }
+                font { family: Theme.font; pixelSize: Theme.size.body }
             }
         }
         Text {

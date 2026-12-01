@@ -33,7 +33,7 @@ Rectangle {
         textFormat: Text.PlainText   // a device names itself: never markup
         elide: Text.ElideRight
         color: dr.picked ? Theme.accent : Theme.text
-        font { family: Theme.font; pixelSize: 13 }
+        font { family: Theme.font; pixelSize: Theme.size.body }
     }
     Row {
         id: drState
@@ -48,7 +48,7 @@ Rectangle {
         Text {
             text: dr.dev ? dr.menu.deviceState(dr.dev) : ""
             color: Theme.dim
-            font { family: Theme.font; pixelSize: 11 }
+            font { family: Theme.font; pixelSize: Theme.size.caption }
         }
     }
     Text {

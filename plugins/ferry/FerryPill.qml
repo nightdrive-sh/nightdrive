@@ -41,7 +41,7 @@ Item {
                 text: pw.menu.target ? pw.menu.target.name : "Add Device"
                 textFormat: Text.PlainText   // a device names itself: never markup
                 color: Theme.accent
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.font; pixelSize: Theme.size.small }
             }
             Text {
                 visible: !!pw.menu.target
