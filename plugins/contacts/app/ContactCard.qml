@@ -101,12 +101,24 @@ Flickable {
         onChosen: address => card.app.use("write", address)
     }
     function chooseEmail() { emailMenu.show(card.p.emails) }
+    // A new contact at the window's top right, as Tasks' New task and Calendar's New (Jari, #3977); with one pane the
+    // list's search keeps its glyph for it instead
+    AppButton {
+        id: newButton
+        visible: !app.onePane && app.accounts.length > 0
+        anchors.right: parent.right; anchors.rightMargin: card.width >= 420 ? card.c.pad : 16; y: card.buttonsY; z: 1
+        c: card.c; large: card.width >= 420
+        glyph: "plus"; label: card.width < 420 ? "" : "New contact"
+        tip: "New contact"; keys: "⌘N"
+        onClicked: app.newContact()
+    }
     // The buttons' top: the large ones' middle level with the sidebar's logo and the search (Calendar's header, #3977)
     readonly property int buttonsY: width >= 420 ? 21 : 16
     AppButton {
         id: editButton
         visible: card.p !== null
-        anchors.right: parent.right; anchors.rightMargin: card.width >= 420 ? card.c.pad : 16; y: card.buttonsY; z: 1
+        anchors.right: newButton.visible ? newButton.left : parent.right
+        anchors.rightMargin: newButton.visible ? 8 : card.width >= 420 ? card.c.pad : 16; y: card.buttonsY; z: 1
         c: card.c; large: card.width >= 420
         glyph: "pencil"; label: card.width < 420 ? "" : "Edit"
         tip: "Edit the contact"; keys: "⌘E  e"

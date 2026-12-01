@@ -341,7 +341,8 @@ ShellRoot {
                             onDownPressed: list.forceActiveFocus()
                         }
                         AppIconButton {
-                            visible: win.accounts.length > 0
+                            // One pane only: else New contact is the card's button at the top right (#3977)
+                            visible: win.accounts.length > 0 && win.onePane
                             c: win.look
                             implicitWidth: 36; implicitHeight: 36; glyphSize: 17
                             glyph: "user-plus"; glyphColor: c.dim; hoverColor: c.sel
