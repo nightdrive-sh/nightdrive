@@ -73,7 +73,11 @@ PanelWindow {
             clearQuery()
             if (row && row.field === true && t && t.commitField) t.commitField(row, text)
         }
-        fieldAt = fieldRow ? list.currentIndex : -1
+        // The row itself, not fieldRow: this runs in the list's onCurrentIndexChanged, before fieldRow's binding has
+        // caught up, and its stale row (the field just left) marked the new row as typed into; the first key typed
+        // there then moved the selection to the field and "left" the row with it, clearing that key (#4060)
+        const r = results[list.currentIndex]
+        fieldAt = r && r.field === true ? list.currentIndex : -1
     }
     // Tab / ⇧Tab in a form: on to the next / previous field row, round the end (leaving the row hands over what was typed).
     // False on a level without fields, where Tab does what it did before

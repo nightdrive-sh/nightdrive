@@ -50,8 +50,7 @@ Item {
         // Project and Due open on the one picked now, as Settings' choices do
         if (level !== "tasks") { Qt.callLater(() => launcher.selectWhere(r => r.trailGlyph === "check")); return }
         error = ""
-        // Back on the field, from Project or Due too: what is typed next is the task (typed on another row, the
-        // launcher's search took its first key) and ⏎ adds it
+        // Back on the field, from Project or Due too: what is typed next is the task and ⏎ adds it
         Qt.callLater(() => launcher.selectFirst())
         lists.running = true; todayProc.running = true
     }
