@@ -64,7 +64,7 @@ AppPanel {
                         readonly property bool on: win.settings[settingRow.modelData.key] === modelData[0]
                         implicitWidth: choiceText.implicitWidth + 32
                         implicitHeight: 34
-                        radius: 8
+                        radius: height / 2     // a pill, as the apps' buttons (#4102)
                         color: on ? c.sel : chh.hovered ? c.hover : "transparent"
                         border.color: on ? c.primary : c.line
                         HoverHandler { id: chh; cursorShape: Qt.PointingHandCursor }

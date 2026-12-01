@@ -100,7 +100,7 @@ AppPanel {
                         readonly property bool on: root.settings[settingRow.modelData.key] === modelData[0]
                         implicitWidth: choiceText.implicitWidth + 32
                         implicitHeight: 34
-                        radius: 8
+                        radius: height / 2     // a pill, as the apps' buttons (#4102)
                         color: on ? root.c.sel : hover.hovered ? root.c.hover : "transparent"
                         border.color: on ? root.c.primary : root.c.line
                         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
