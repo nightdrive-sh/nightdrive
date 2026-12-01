@@ -3,8 +3,9 @@
 Not a test itself (no _test in the name). The dir is made under /tmp, not the test's HOME: a Unix socket's path may be
 at most 107 bytes, and a deep temp folder runs past it.
 """
-import json, os, shutil, socket, subprocess, sys, tempfile, time
+import json, os, shutil, signal, socket, subprocess, sys, tempfile, time
 
+STOP_S = 10      # the broker stops at once; this is a loaded machine's slack, not its usual time
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLI = os.path.realpath(os.path.join(HERE, "../hypr/scripts/signals"))
 
@@ -19,7 +20,7 @@ class Bus:
         self.proc = None
 
     def start(self):
-        self.proc = subprocess.Popen([sys.executable, "-I", os.path.join(HERE, "broker.py"), "--dir", self.dir],
+        self.proc = subprocess.Popen([sys.executable, "-I", "-X", "faulthandler", os.path.join(HERE, "broker.py"), "--dir", self.dir],
                                      stderr=subprocess.PIPE, text=True, env=self.env)
         sock = os.path.join(self.dir, "signals.sock")
         for _ in range(200):
@@ -29,11 +30,23 @@ class Bus:
         raise RuntimeError("the broker didn't start: " + (self.proc.stderr.read() if self.proc.poll() else ""))
 
     def stop(self):
-        """The broker's journal lines (stderr), once it has stopped."""
+        """The broker's journal lines (stderr), once it has stopped. One that doesn't stop is killed, never left
+        running: it holds the test's output, and check.py would wait for that until its timeout (#4046)."""
         err = ""
         if self.proc and self.proc.poll() is None:
             self.proc.terminate()
-            err = self.proc.communicate(timeout=5)[1]
+            try:
+                err = self.proc.communicate(timeout=STOP_S)[1]
+            except subprocess.TimeoutExpired:
+                # SIGABRT first: faulthandler (-X faulthandler) prints where it hung, then SIGKILL in any case
+                self.proc.send_signal(signal.SIGABRT)
+                try:
+                    err = self.proc.communicate(timeout=STOP_S)[1]
+                except subprocess.TimeoutExpired:
+                    self.proc.kill()
+                    err = self.proc.communicate(timeout=STOP_S)[1]
+                shutil.rmtree(self.root, ignore_errors=True)
+                raise RuntimeError(f"the broker didn't stop in {STOP_S} s of SIGTERM; killed it:\n{err}")
         shutil.rmtree(self.root, ignore_errors=True)
         return err
 

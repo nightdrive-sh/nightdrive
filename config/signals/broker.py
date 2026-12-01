@@ -348,7 +348,11 @@ def main():
     b = Broker(args.dir or wire.runtime_dir())
 
     def stop(*_):
-        raise SystemExit(0)    # at once: setting b.running would wait out select's second (PEP 475 retries it)
+        # Both: the raise stops it at once (b.running alone would wait out select's second, as PEP 475 retries it),
+        # but a raise that lands in a finaliser (a reaped Popen's __del__) is only printed and swallowed, and then
+        # b.running still ends the loop within that second instead of never (#4046)
+        b.running = False
+        raise SystemExit(0)
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     try:
