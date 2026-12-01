@@ -19,10 +19,13 @@ Item {
     readonly property int headRow: 26
     readonly property real cellW: (width - weekCol) / 7
     readonly property real cellH: (height - headRow) / 6
-    readonly property int line: 18          // an event's row in a cell
+    // A big window (a cell of 150 px or more: a display's width) has the day's events 2 px bigger, in taller rows (Jari, #3977)
+    readonly property bool big: cellW >= 150
+    readonly property int itemSize: big ? Theme.size.body : Theme.size.caption
+    readonly property int line: big ? 21 : 18          // an event's row in a cell
     readonly property int gap: 2            // between stacked rows: a bar's colour mustn't run into the next (#1481)
     readonly property var dayNames: Regional.weekdays.map(wd => Regional.dayName(wd, true))
-    FontMetrics { id: small; font.family: root.c.font; font.pixelSize: Theme.size.caption }
+    FontMetrics { id: small; font.family: root.c.font; font.pixelSize: root.itemSize }
     // A chip's words: the time too only while "16:30 Ainon" fits, else the title alone ("16…" said nothing)
     readonly property bool withTime: cellW - 8 - 18 >= small.advanceWidth(Regional.time("00:00") + " Abcd")
 
@@ -134,7 +137,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight
                             text: (chip.bar || !root.withTime ? "" : Regional.time(Dates.time(chip.modelData)) + " ") + chip.modelData.title
-                            color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.caption
+                            color: root.c.text; font.family: root.c.font; font.pixelSize: root.itemSize
                         }
                     }
                 }
@@ -147,7 +150,7 @@ Item {
                     clip: true
                     verticalAlignment: Text.AlignVCenter
                     text: small.advanceWidth(count + " more") <= width ? count + " more" : count
-                    color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
+                    color: root.c.faint; font.family: root.c.font; font.pixelSize: root.itemSize
                 }
             }
         }

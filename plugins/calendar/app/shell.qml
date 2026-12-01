@@ -240,7 +240,11 @@ ShellRoot {
                 c: win.look
                 title: "Calendar"
                 headerHeight: 2 * 18 + win.headerHeight
-                contentTop: 18 + win.headerHeight + 30
+                // The logo as Tasks' (#3977): 19 px, its top 2 px over the page's line (c.top), the rows under it as there
+                titleSize: 19
+                titleY: c.top - (c.compact ? 0 : 2) - 2
+                FontMetrics { id: name17; font.family: win.look.mono; font.pixelSize: 17; font.weight: Font.Bold }
+                contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
                 bottomMargin: 24
                 Repeater {
                     model: win.sources
@@ -286,15 +290,19 @@ ShellRoot {
                 Header {
                     Layout.fillWidth: true
                     // As far from both edges, Today as New; over the list of days (a narrow window), with the list's edges
-                    Layout.leftMargin: keys.narrow ? 12 : 16; Layout.rightMargin: keys.narrow ? 12 : 16; Layout.topMargin: 16
-                    // As high as the buttons (AppButton's 28): the name stays level with the sidebar's title
-                    Layout.preferredHeight: Math.max(win.headerHeight, 28)
+                    // Tasks' room (#3977): the page's sides, and the buttons' middle where Tasks' are, level with the
+                    // sidebar's logo
+                    Layout.leftMargin: keys.narrow ? 12 : c.pad; Layout.rightMargin: keys.narrow ? 12 : c.pad
+                    Layout.topMargin: 26
+                    // As high as the buttons (AppButton's large 36)
+                    Layout.preferredHeight: 36
                     // Over the divider and the view that come after it, which would otherwise draw over its buttons' tips
                     z: 1
                     app: win
                     c: win.look
                 }
-                Rectangle { Layout.fillWidth: true; Layout.topMargin: 17; Layout.preferredHeight: 1; color: c.divider }
+                // No line under the header (#3977, as Tasks'): the calendar's own lines start below it
+                Item { Layout.fillWidth: true; Layout.preferredHeight: 18 }
 
                 SearchView {
                     id: searchView
