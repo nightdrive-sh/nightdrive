@@ -15,7 +15,7 @@ Rectangle {
     property string kind: ""          // Status.state's kind
     property bool hasSession: false
     // Its turn runs (#4005): Working, turning, as the thread's last line, under what Claude has said so far. A task's
-    // page says it here, not in its heading; the PM's pane keeps its own in its heading and leaves this off.
+    // page and the PM's pane (#4048) say it here, not in their headings.
     property bool working: false
     property int askedIn: 0           // another task whose session did this one's work and asks there (#3904)
     // A project manager's (PmPane, #3886) has its own heading, words before it starts and field's hint

@@ -221,6 +221,8 @@ Item {
         title: "Project Manager"
         lines: outbox.merged(pane.listId, pane.info.thread || [])
         kind: pane.st.kind
+        // Working as the thread's last line, as on a task's page (#4048); its heading no longer says it
+        working: pane.st.kind === "working"
         hasSession: !!pane.info.session
         // After New or End session (#3940, #4041): Start or the next line begins one, told where the project stands
         emptyTitle: hasSession ? "It has said nothing yet." : pane.info.earlier ? "No session now" : "No Project Manager yet."
@@ -265,10 +267,10 @@ Item {
             onClicked: if (pane.picksAccount) accountMenu.open(accountButton, (pane.info.accounts || []).map(
                 n => ({ text: n, act: n, glyph: n === pane.account ? "check" : "bot" })))
         }
-        // The list's mark and colours (#3935), so Working turns in violet here as on its rows and the task's page
+        // The list's mark and colours (#3935) for its other states; Working is the thread's last line (#4048)
         StatusMark {
             anchors.verticalCenter: parent.verticalCenter
-            visible: !pane.busy && stateLabel.text !== ""
+            visible: !pane.busy && stateLabel.text !== "" && pane.st.kind !== "working"
             c: pane.c
             kind: pane.st.kind
         }
@@ -277,7 +279,8 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             visible: text !== ""
             leftPadding: 2; rightPadding: 6
-            text: pane.busy ? "Starting…" : Status.labelWith(pane.st, pane.st.kind === "closed" ? "" : pane.st.kind)
+            text: pane.busy ? "Starting…"
+                : Status.labelWith(pane.st, pane.st.kind === "closed" || pane.st.kind === "working" ? "" : pane.st.kind)
             font.family: pane.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
             color: pane.busy ? pane.c.dim : pane.st.kind === "asking" ? pane.c.danger
                  : pane.st.kind === "permission" ? pane.c.warning : pane.c.primary
