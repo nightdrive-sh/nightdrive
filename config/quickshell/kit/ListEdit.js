@@ -187,6 +187,21 @@ function heading(text, from, to) {
     return { changes: changes, select: [moved(changes, from), moved(changes, to)] }
 }
 
+// Ctrl+1 … Ctrl+6: the lines become headings of that level, or plain text again when they all already are (Ctrl+0: plain text).
+// Blank lines are left as they are. Answers { changes, select }, as heading.
+function headingLevel(text, from, to, level) {
+    const lines = linesOf(text, from, to).filter(l => l.text.trim())
+    const all = lines.length && lines.every(l => { const m = l.text.match(HEADING); return m && m[1].length === level })
+    const mark = level && !all ? "#".repeat(level) + " " : ""
+    const changes = []
+    for (const line of lines.slice().reverse()) {
+        const had = line.text.match(HEADING)
+        if (had) changes.push([line.start, -had[0].length])
+        if (mark) changes.push([line.start, mark])
+    }
+    return { changes: changes, select: [moved(changes, from), moved(changes, to)] }
+}
+
 // A line's list or quote mark, as kind: "bullet" ("- "), "number" ("1. "), "task" ("- [ ] ", ticked or not), "quote"
 // ("> "), or "". at and length: the mark's place in the line, after its indent.
 function markOf(line) {

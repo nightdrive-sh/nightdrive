@@ -25,7 +25,9 @@ QtObject {
             ["⏎", "In a list: the next item; on an empty one, the list ends"],
             ["Tab  ⇧Tab", "Nest a list item under the one above, and back"],
             ["⌘B  ⌘I", "Bold, italic (again: no longer)"],
-            ["⌘K", "Link: the selection its text, a copied address its target"],
+            ["⌘K", "Link to a copied address; on a link, its address changed, or the link gone"],
+            ["Ctrl+1 … 6  Ctrl+0", "Heading of that level; plain text"],
+            ["⌘⇧M", "Show the Markdown as it is, and back"],
             ["{Select text}", "A bar over it: heading, bold, italic, code, link, lists, quote"],
             ["⌘Z  ⇧⌘Z", "Undo, redo"]] },
         { title: "Claude's drafts", keys: [
