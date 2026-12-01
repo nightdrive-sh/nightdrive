@@ -10,6 +10,11 @@ its last step and how long it has worked; one that asks you is in Needs you too)
 Claude refer to it by that, in commits too. A notification comes when one is due, with Done and Later. Claude adds and
 changes tasks with its tools too (Settings › Claude › Access › Tasks).
 
+**A new task from anywhere**: the top bar's checklist, or Hyper ⇧T in any window, opens Tasks' menu with its field ready:
+⏎ adds the task (the field stays for the next), ⇧⏎ adds it and starts Do task, Tab and ⇧Tab or a chip pick the project
+(the last one used comes first next time), the chips under it the due (Today unless changed, Tomorrow, No due). Under
+them today's tasks, a click opening one in Tasks, and Open Tasks.
+
 ## Using it
 
 A task's page has its note (Markdown, its checkboxes tick with a click), the tasks inside it, and Claude's conversation
@@ -103,6 +108,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | Keys | |
 | --- | --- |
 | Hyper T | Opens Tasks, or brings its window forward |
+| Hyper ⇧T | A new task from any window: Tasks' menu under the top bar's checklist, its field ready |
 | `?` | Tasks' keys (they are Files') |
 | `j` `k` or ↑ ↓ | Move in the list; ⏎ opens a task, Esc goes back; ← or `h` in the list goes to the sidebar |
 | `1` … `9` | A view of the sidebar by its place (Needs you, Running, Today …), from a task's page too |
@@ -194,4 +200,4 @@ Tasks sends `task.added`, `task.done` (yours), `task.ready` (Claude says it is d
 - `tasks disable` stops the notifications and takes Tasks out of the apps; your tasks stay.
 
 Needs: nothing to set up (Python and notify-send, which Nightdrive has)
-Keys: Hyper T
+Keys: Hyper T, Hyper ⇧T (a new task)
