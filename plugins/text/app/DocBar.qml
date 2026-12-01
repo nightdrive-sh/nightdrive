@@ -57,15 +57,15 @@ Item {
         id: buttons
         anchors.right: parent.right; anchors.rightMargin: 16
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 4
+        spacing: 8
         Repeater {
             model: root.actions
-            AppBarButton {
+            // The kit's large pill buttons, as Tasks' (Jari, #3977); a narrow window has the glyphs alone
+            AppButton {
                 required property var modelData
-                c: root.c
-                glyph: modelData.glyph; label: modelData.label; strong: !!modelData.strong
+                c: root.c; large: true
+                glyph: modelData.glyph; label: root.width < 520 ? "" : modelData.label; strong: !!modelData.strong
                 tip: modelData.tip; keys: modelData.keys || ""; tipAlign: "right"
-                compact: root.width < 520
                 onClicked: {
                     const id = modelData.id
                     if (id === "open") root.open()

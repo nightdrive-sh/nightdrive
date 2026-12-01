@@ -245,8 +245,8 @@ ShellRoot {
                         Row {
                             anchors.horizontalCenter: parent.horizontalCenter
                             spacing: 8
-                            AppButton { c: win.look; glyph: "folder-open"; label: "Open"; onClicked: win.pickOpen() }
-                            AppButton { c: win.look; glyph: "file-plus"; label: "New"; onClicked: win.pickNew() }
+                            AppButton { c: win.look; large: true; glyph: "folder-open"; label: "Open"; onClicked: win.pickOpen() }
+                            AppButton { c: win.look; large: true; glyph: "file-plus"; label: "New"; onClicked: win.pickNew() }
                         }
                     }
                 }
