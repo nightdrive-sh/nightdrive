@@ -185,13 +185,21 @@ Item {
         }
     }
 
-    TapHandler { acceptedModifiers: Qt.NoModifier; onTapped: line.opened() }
+    // A tap on the Done button is the button's alone (#4065): its TapHandler only watches the press, as the row's does,
+    // so the row saw the same click and opened the task's page over the list Done had just changed
+    function onDone(point) {
+        if (!doneButton.visible) return false
+        const p = doneButton.mapFromItem(line, point.position)
+        return doneButton.contains(p)
+    }
+    TapHandler { acceptedModifiers: Qt.NoModifier; onTapped: if (!line.onDone(point)) line.opened() }
     // Ctrl-click marks or lets go of it, ⇧-click marks the rows from the anchor to it, ⌘⇧-click beside the marks
     // (Marks, #3928), as in Files (FileRow.qml): not ⌘-click, which is Hyprland's window drag, so Ctrl is the physical
     // key. One handler for every modifier, as acceptedModifiers wants them exact and ⌘⇧ comes as Meta.
     TapHandler {
         acceptedModifiers: Qt.KeyboardModifierMask
         onTapped: {
+            if (line.onDone(point)) return
             const m = point.modifiers
             if (m & Qt.ShiftModifier) line.markTo((m & (Qt.ControlModifier | Qt.MetaModifier)) !== 0)
             else if (m & Qt.ControlModifier) line.toggleMark()
