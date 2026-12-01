@@ -139,7 +139,9 @@ def notice(uid):
                      [("default", "Open"), ("done", "Done"), ("later", "Later")])
     # Through the command, so the open window shows the change too
     if pressed == "done":
-        subprocess.run([str(TASKS), "done", uid], stdout=subprocess.DEVNULL)
+        # Your press, not Claude's ready (#4054), whatever environment this timer inherited
+        subprocess.run([str(TASKS), "done", uid], stdout=subprocess.DEVNULL,
+                       env=dict(os.environ, NIGHTDRIVE_TASKS_BY="user"))
     elif pressed == "later":
         subprocess.run([str(TASKS), "snooze", uid], stdout=subprocess.DEVNULL)
     elif pressed == "default":

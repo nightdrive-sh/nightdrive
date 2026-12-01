@@ -48,6 +48,7 @@ Item {
     signal opened(var task)
     signal picked(int index)          // a Ctrl-click picks the row it marks
     signal copyNumber(var task)       // a row's number chip: copied, the row stays shut (#3916)
+    signal markDone(var task)         // a ready row's Done (#4054)
     signal newTask()
     signal pickFilter()
     signal setFolder()
@@ -199,6 +200,7 @@ Item {
             row: index
             onOpened: page.opened(modelData)
             onCopyNumber: page.copyNumber(modelData)
+            onMarkDone: page.markDone(modelData)
             onToggleMark: { page.picked(index); page.marks.toggleAt(index) }
             onMarkTo: add => page.marks.markTo(index, add)
         }

@@ -6,8 +6,16 @@
 
 // The session's state: "" (none), working (a turn runs, here or in a terminal), asking, permission, replied (it ended
 // its turn: your move), done (its last line is the ✅ the task's prompt asks for), failed (the turn broke off),
-// stopped (Stop ended it), closed (nothing runs: the conversation stays, Continue goes on with it)
+// stopped (Stop ended it), closed (nothing runs: the conversation stays, Continue goes on with it), ready (Claude
+// said it is done, tasks_done: it waits for your Done, #4054; a session that works or asks again shows that instead)
 function state(task, sessions, runs) {
+    const st = sessionState(task, sessions, runs)
+    if (task.ready && !task.done && !st.running && ["working", "asking", "permission"].indexOf(st.kind) < 0)
+        st.kind = "ready"
+    return st
+}
+
+function sessionState(task, sessions, runs) {
     if (!task.session) return { kind: "", address: "", last: "", running: false }
     const live = sessions.find(s => s.id === task.session)
     const run = (runs || {})[task.session]
@@ -51,7 +59,7 @@ function outside(task, sessions) {
 }
 
 const LABELS = { working: "Working", asking: "Asks you", permission: "Wants permission", replied: "Your turn",
-                 done: "Finished", failed: "Didn't finish", stopped: "Stopped", closed: "Session closed", "": "" }
+                 done: "Finished", ready: "Ready", failed: "Didn't finish", stopped: "Stopped", closed: "Session closed", "": "" }
 function label(kind) { return LABELS[kind] || "" }
 
 // The label with what its session still runs in the background between turns (#4009): it takes messages as ever,
@@ -65,12 +73,13 @@ function labelWith(st, kind) {
 // Needs you is what needs the user now (#3920): a question (asking, permission) always; a task a session said waits for
 // them (task.waiting, track.py: a session in a terminal, which Tasks doesn't see otherwise); and a session that ended
 // its turn (replied, done) or broke off (failed), until its reply is read (seen). A task moved later (Later, or a due
-// ahead) stays out until then, unless it waits or asks. A done task's session that still asks too (#3904: done before
+// ahead) stays out until then, unless it waits or asks. A ready one (Claude said it's done, #4054) stays, read or not,
+// later or not, until your Done: only you mark a task done. A done task's session that still asks too (#3904: done before
 // its run asked about another task's commit): its question waits all the same. now: cli.py's "YYYY-MM-DDTHH:MM"
 function needsYou(task, st, now) {
     if (st.kind === "asking" || st.kind === "permission") return true
     if (task.done) return false
-    if (task.waiting) return true
+    if (task.waiting || st.kind === "ready") return true
     if (later(task, now)) return false
     if (st.kind === "replied" || st.kind === "done") return !seen(task, st)
     return st.kind === "failed"

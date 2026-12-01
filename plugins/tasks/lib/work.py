@@ -372,6 +372,7 @@ def start(ref, kind="do", text=None, model="", effort="", given="", opener="", a
     first prompt, in place of "go on", after Create plan's again.
     Returns what was done."""
     task, n, sid, where, lst = session_of(ref, given, kind)
+    track.unready(ref)     # a new turn is more work: no longer ready for the user's Done (#4054)
     extra = extra.replace("{n}", str(n))
     conf = account.choose(lst, sid, acct, transcript(sid))
     # The done tasks' worktrees whose turn was still running when they were done; not this one's, made again by
@@ -436,6 +437,8 @@ def say(ref, text, address="", replace=""):
     _, path, task = store.find(ref)
     if text.strip():
         track.answered(path, task)
+        track.unready(ref)      # your message is its next turn, typed or queued too (#4054)
+        _, path, task = store.find(ref)
     sid = task.get(SESSION)
     if replace and sid and runs.replace_queued(sid, replace, text):
         return {"number": numbering.number(task), "typed": False, "queued": True, "replaced": True, "reopened": False}

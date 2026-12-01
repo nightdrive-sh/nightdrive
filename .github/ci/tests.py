@@ -31,7 +31,10 @@ TIMEOUT = 120  # seconds per file; the slowest (mail/lib/ids_test.py) takes ~20
 DESKTOP_ENV = ("WAYLAND_DISPLAY", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "DBUS_SESSION_BUS_ADDRESS",
                "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME",
                "QS_CONFIG_PATH", "SWAYSOCK", "QT_QPA_PLATFORM", "QT_QPA_PLATFORMTHEME", "GDK_BACKEND",
-               "NIGHTDRIVE_SIGNALS")   # the bus's command: a test that wants one gives its own
+               "NIGHTDRIVE_SIGNALS",   # the bus's command: a test that wants one gives its own
+               # A Claude session's (one running the tests): Tasks takes its `tasks done` for Claude's, which only
+               # marks a task ready (#4054), so a test there would fail as it doesn't in CI
+               "CLAUDECODE", "NIGHTDRIVE_MCP", "NIGHTDRIVE_TASK", "NIGHTDRIVE_PM", "NIGHTDRIVE_TASKS_BY")
 
 
 def discover(root):

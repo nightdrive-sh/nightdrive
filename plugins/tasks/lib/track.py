@@ -10,6 +10,10 @@
   the waiting task's page points there ("Asks in #3899") instead of saying it has no session.
 - **Note added to:** the why and the decisions go at the end of the task's note (there is no log: the git history
   and the note keep them), without reading and writing back the whole note, which may be long (a release's lines).
+- **Ready:** X-NIGHTDRIVE-READY, when Claude said the task is done (#4054): only the user marks a task done, so
+  Claude's `tasks done` (its tool, or a Claude session's shell) leaves it open and ready instead, in Needs you until
+  the user's Done, whatever they have read. The user's Done clears it, and so does the task's next turn (a message to
+  its session, Continue): more work, so not ready any more.
 - **Since:** the tasks done since a moment, for the project manager's "what finished since X".
 
 Working isn't a field: a session that works shows itself (the sessions bar, Tasks' runs).
@@ -18,11 +22,13 @@ Working isn't a field: a session that works shows itself (the sessions bar, Task
 import os
 import re
 
+import ics
 import numbering
 import store
 
 WAITING = "X-NIGHTDRIVE-WAITING"
 WAITING_BY = "X-NIGHTDRIVE-WAITING-BY"
+READY = "X-NIGHTDRIVE-READY"
 WAITING_MAX = 255   # characters: a row's second line, not a note
 SINCE = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$")
 
@@ -74,6 +80,28 @@ def answered(path, task):
         if waiting(t) and waiting_by(t) == n and t.get("UID") != task.get("UID"):
             set_waiting(t, "", by=0)
             store.save(p, t)
+
+
+def ready(task):
+    """When Claude said it is done ("" when it hasn't, or it has had a turn since)"""
+    return task.get(READY).strip()
+
+
+def set_ready(task, on):
+    """Ready for the user's Done (#4054), with when it became so; off clears it. Ready waits for nothing else"""
+    if on:
+        task.set(READY, ics.stamp())
+        set_waiting(task, "", by=0)
+    else:
+        task.remove(READY)
+
+
+def unready(ref):
+    """The task's next turn begins (work.start): more work, so it isn't ready any more"""
+    _, path, task = store.find(ref)
+    if ready(task):
+        set_ready(task, False)
+        store.save(path, task)
 
 
 def append_note(task, text):

@@ -201,7 +201,9 @@ Item {
         AppButton {
             large: true
             c: page.c
-            quiet: true
+            // Claude said it is done (#4054): Done is what the page leads to, your check's tick
+            strong: page.st.kind === "ready"
+            quiet: !strong
             glyph: page.task.done ? "rotate-ccw" : "check"
             label: page.narrow ? "" : page.task.done ? "Open again" : "Done"
             onClicked: page.toggleDone()

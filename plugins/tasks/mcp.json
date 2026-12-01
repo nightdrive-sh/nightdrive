@@ -3,7 +3,7 @@
     {
       "name": "tasks_list",
       "title": "List tasks",
-      "description": "The user's tasks in Nightdrive Tasks (kept on this computer, a list per folder): each task's id, number (#N: how the user, commits and other sessions name it), title, note, list, due (YYYY-MM-DD, or YYYY-MM-DDTHH:MM local time), due_label, overdue, priority (high, low or empty), kind (its type: bug, feature, idea or empty), done, completed, parent (the id of the task it is inside), waiting (why it waits for the user, empty when it doesn't) and waiting_by (the number of the task whose session asks it, 0 when its own). view: open (default: every task not done, soonest due first, those without a due last; with list, in the list's own order, as the user sees it), today (due today or earlier, overdue included), upcoming (every open task with a due), done (the 50 done most recently), all; since gives every task done since then instead, the newest first (what finished since X). note_chars cuts each note, for a long list: tasks_get gives one task whole. Also gives now (the local time, to work out dates from) and the lists with their open counts. Use the ids with tasks_edit, tasks_done, tasks_undone, tasks_snooze, tasks_move and tasks_trash.",
+      "description": "The user's tasks in Nightdrive Tasks (kept on this computer, a list per folder): each task's id, number (#N: how the user, commits and other sessions name it), title, note, list, due (YYYY-MM-DD, or YYYY-MM-DDTHH:MM local time), due_label, overdue, priority (high, low or empty), kind (its type: bug, feature, idea or empty), done, completed, parent (the id of the task it is inside), waiting (why it waits for the user, empty when it doesn't) and waiting_by (the number of the task whose session asks it, 0 when its own) and ready (tasks_done said it is done: it waits for the user's Done). view: open (default: every task not done, soonest due first, those without a due last; with list, in the list's own order, as the user sees it), today (due today or earlier, overdue included), upcoming (every open task with a due), done (the 50 done most recently), all; since gives every task done since then instead, the newest first (what finished since X). note_chars cuts each note, for a long list: tasks_get gives one task whole. Also gives now (the local time, to work out dates from) and the lists with their open counts. Use the ids with tasks_edit, tasks_done, tasks_undone, tasks_snooze, tasks_move and tasks_trash.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -68,8 +68,8 @@
     },
     {
       "name": "tasks_done",
-      "title": "Mark a task done",
-      "description": "Marks a task in Nightdrive Tasks done (it moves to the done view). id is a task's id from tasks_list.",
+      "title": "Mark a task ready",
+      "description": "Says a task in Nightdrive Tasks is done, for the user to check: it stays open with ready true, in the user's Needs you, until they mark it done themselves (only the user marks a task done). Its next turn (a message to its session) clears ready. id is a task's id from tasks_list.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -81,9 +81,9 @@
       "command": ["tasks", "done", "--json", "--", "{id}"],
       "mask": ["title", "note"],
       "undo": ["tasks", "restore", "{undo}"],
-      "notice": "Marked {title} done",
-      "notice_many": "Marked {count} tasks done",
-      "reply": ["id", "number", "title", "undo", "done"],
+      "notice": "Marked {title} ready for your Done",
+      "notice_many": "Marked {count} tasks ready for your Done",
+      "reply": ["id", "number", "title", "undo", "done", "ready"],
       "class": "change",
       "notify": false,
       "area": "tasks"
@@ -91,7 +91,7 @@
     {
       "name": "tasks_undone",
       "title": "Mark a task not done",
-      "description": "Puts a task in Nightdrive Tasks that is done back among the open ones, as it was before it was ticked off (its due stays). id is a task's id from tasks_list (view done).",
+      "description": "Puts a task in Nightdrive Tasks that is done back among the open ones, as it was before it was ticked off (its due stays), or takes back the ready tasks_done left on it. id is a task's id from tasks_list (view done).",
       "inputSchema": {
         "type": "object",
         "properties": {

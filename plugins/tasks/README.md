@@ -2,7 +2,9 @@
 
 Your tasks, kept on your computer, and the work Claude does on them. The sidebar has *Needs you*, what needs you now: Claude
 asking (a done task's session too), a reply or a finish you haven't read (opening the task reads it; the next turn brings
-it back), or a task a session says waits for you, and why. A task moved later (Later, `z`, or a due ahead) stays out of
+it back), a task a session says waits for you, and why, or one Claude says is done: *Ready*, until you check it and
+press its row's or page's **Done** (`x`). Only you mark a task done: Claude's `tasks_done` (or `tasks done` in its
+session) leaves it Ready, read or not; its next turn clears that. A task moved later (Later, `z`, or a due ahead) stays out of
 it until then, unless it asks or waits. Then *Running* (every project's tasks whose session runs now, done ones too, with
 its last step and how long it has worked; one that asks you is in Needs you too), Today, Upcoming, your projects (lists) and Done. A task has a number (`#42`): you and
 Claude refer to it by that, in commits too. A notification comes when one is due, with Done and Later. Claude adds and
@@ -153,7 +155,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 ## In a terminal
 
 `tasks help` lists the commands: `tasks add "Buy milk" --due today --list Shopping`, `tasks list --view upcoming`, `tasks list --query milk`, `tasks
-edit ID --due fri --list Home` (`--no-due` takes the date away), `tasks done ID` (`tasks undone ID` opens it again), `tasks move ID --to up` (`down`, `top`, `bottom`, or `--before ID`, `--after ID`), `tasks snooze ID --until "tomorrow 9:00"`, `tasks trash ID`, `tasks list-new
+edit ID --due fri --list Home` (`--no-due` takes the date away), `tasks done ID` (from a Claude session it only marks it ready, `[r]`, `ready` in `--json`; `tasks undone ID` opens it again or takes ready back), `tasks move ID --to up` (`down`, `top`, `bottom`, or `--before ID`, `--after ID`), `tasks snooze ID --until "tomorrow 9:00"`, `tasks trash ID`, `tasks list-new
 Shopping`, `tasks list-rename Shopping Groceries`, `tasks list-look Groceries --icon shopping-cart --color lime` (`--palette` lists the choices), `tasks list-pin Groceries` (`--off`; `--to up`, `--before LIST`: its place among the pinned), `tasks list-archive Groceries` (`--off`), `tasks list-remove Groceries` (`--with-tasks` for one that has tasks). A due is `[DAY] [TIME]`: the day `today`, `tomorrow`,
 `mon` … `sun` (the next one), `2026-11-05`, `+3d` or a date the way Settings › Region writes it (`5.11.`, `11/5/2027`), the time `9:30`, `930`, `14` or `3pm` (alone: the next such time);
 or `+30m`, `+2h`. `tasks when "fri 930"` shows how one reads. `--json` gives what Claude reads.
@@ -181,7 +183,7 @@ NIGHTDRIVE_TASKS_NO_SIGNALS=1 qs -p ~/dotfiles/plugins/tasks/app` (and the same 
 
 ## Signals
 
-Tasks sends `task.added`, `task.done`, `task.snoozed` and `task.trashed` (with `by`: `user` or `claude`) and
+Tasks sends `task.added`, `task.done` (yours), `task.ready` (Claude says it is done), `task.snoozed` and `task.trashed` (with `by`: `user` or `claude`) and
 `task.due` when a task's time comes, each with the task's `id`, `title`, `list` and `due`, for rules ([Signals](../../docs/signals.md)):
 "when a task in the Home list comes due, turn on the hall light". `nightdrive signals watch 'task.*'` shows them.
 

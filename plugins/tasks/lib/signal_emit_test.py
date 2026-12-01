@@ -47,9 +47,13 @@ class Signals(unittest.TestCase):
                                      "due": "2030-01-02T10:00", "by": "user", "undo": t["undo"]})
         self.tasks("snooze", "--until", "2030-01-03 9:00", t["id"])
         self.assertEqual((self.signal()["t"]), "task.snoozed")
+        # Claude's done only says it is ready (#4054); the user's ticks it off
         self.tasks("done", t["id"], env={"NIGHTDRIVE_MCP": "1"})
         s = self.signal()
-        self.assertEqual((s["t"], s["data"]["by"]), ("task.done", "claude"))
+        self.assertEqual((s["t"], s["data"]["by"]), ("task.ready", "claude"))
+        self.tasks("done", t["id"])
+        s = self.signal()
+        self.assertEqual((s["t"], s["data"]["by"]), ("task.done", "user"))
         self.tasks("trash", t["id"])
         self.assertEqual(self.signal()["t"], "task.trashed")
 

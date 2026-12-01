@@ -52,18 +52,36 @@
       "kind": "event",
       "area": "tasks",
       "key": "id",
-      "summary": "A task was ticked off in Nightdrive Tasks (the window, its notification's Done, or Claude's tasks_done).",
+      "summary": "A task was ticked off in Nightdrive Tasks (the window, its notification's Done, `tasks done`). Claude's tasks_done leaves it ready instead (task.ready).",
       "data": {
         "id": "the task's id",
         "number": "its number (#N)",
         "title": "the task's title",
         "list": "the list it is in",
         "due": "when it was due, \"\" for none",
-        "by": "who ticked it: user, or claude",
+        "by": "who ticked it: user",
         "undo": "the change's undo id (tasks restore UNDO)"
       },
       "examples": ["when I finish the last task of the day", "when the backup task is done, tell me"],
       "source": "Tasks' changes, cli.py (#3770)"
+    },
+    {
+      "name": "task.ready",
+      "kind": "event",
+      "area": "tasks",
+      "key": "id",
+      "summary": "Claude said a task is done (tasks_done): it stays open, in Needs you, until you mark it done yourself.",
+      "data": {
+        "id": "the task's id",
+        "number": "its number (#N)",
+        "title": "the task's title",
+        "list": "the list it is in",
+        "due": "when it was due, \"\" for none",
+        "by": "claude",
+        "undo": "the change's undo id (tasks restore UNDO)"
+      },
+      "examples": ["when Claude finishes a task, tell me on my phone"],
+      "source": "Tasks' changes, cli.py (#4054)"
     },
     {
       "name": "task.snoozed",

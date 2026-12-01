@@ -451,6 +451,7 @@ ShellRoot {
                 onOpened: t => { win.open(t); taskWindows.arm(t) }     // a second click there: its own window
                 onPicked: i => { win.keysBack(); win.moveTo(i) }
                 onCopyNumber: t => taskEdits.copyNumber(t)
+                onMarkDone: t => taskEdits.toggleDone(t)
                 mover: reorder
                 dragOut: taskDrag
                 query: win.query

@@ -6,7 +6,7 @@ import "Status.js" as Status
 // A task in a list: a thick row with room around it. Its status mark (StatusMark), the title, the number after it
 // (a click copies it), and under them when it's due, then Claude's last line or the note's first (Status.subline); a
 // task with tasks in it says how many are done; a high priority has a flag, a type its chip (KindChip, #3898). A click
-// opens its page.
+// opens its page. One Claude said is done (ready, #4054) has a Done button at its end: you check it and tick it off.
 Item {
     id: line
     required property var c
@@ -30,6 +30,7 @@ Item {
     signal picked()
     signal toggleMark()               // Ctrl-click
     signal markTo(bool add)           // ⇧-click, ⌘⇧-click: the rows from the anchor to it
+    signal markDone()                 // the ready row's Done (#4054)
 
     // Two lines when there is something to say under the title, else one: a list of bare titles stays light
     readonly property bool twoLines: Status.subline(task, st) !== "" || st.kind !== "" || showList || inner.total > 0
@@ -64,7 +65,8 @@ Item {
     Row {
         id: top
         anchors.left: mark.right; anchors.leftMargin: 12
-        anchors.right: flag.visible ? flag.left : parent.right; anchors.rightMargin: flag.visible ? 16 : 40
+        anchors.right: flag.visible ? flag.left : doneButton.visible ? doneButton.left : parent.right
+        anchors.rightMargin: flag.visible || doneButton.visible ? 16 : 40
         y: 18
         spacing: 10
         // The title first, the number after it: the title is what a row is read by, and it elides before the
@@ -100,11 +102,26 @@ Item {
     Text {
         id: flag
         visible: line.task.priority === "high" && !line.task.done
-        anchors.right: parent.right; anchors.rightMargin: 40
+        anchors.right: doneButton.visible ? doneButton.left : parent.right
+        anchors.rightMargin: doneButton.visible ? 16 : 40
         anchors.verticalCenter: top.verticalCenter
         text: Icons.g("flag")
         font.family: Icons.familyLight; font.pixelSize: 14
         color: line.c.accent
+    }
+
+    // Done for a task Claude said is done (#4054): one press, as x and the page's Done
+    AppButton {
+        id: doneButton
+        visible: line.st.kind === "ready" && !line.task.done
+        c: line.c
+        glyph: "check"
+        label: "Done"
+        tip: "Mark it done"
+        keys: "x"
+        anchors.right: parent.right; anchors.rightMargin: 40
+        anchors.verticalCenter: parent.verticalCenter
+        onClicked: line.markDone()
     }
 
     // The note's preview ends by the title's end or about 75 letters, whichever is further (Jari, #3923): on a wide
@@ -114,7 +131,8 @@ Item {
 
     Row {
         anchors.left: top.left
-        anchors.right: parent.right; anchors.rightMargin: 40
+        anchors.right: doneButton.visible ? doneButton.left : parent.right
+        anchors.rightMargin: doneButton.visible ? 16 : 40
         anchors.top: top.bottom; anchors.topMargin: 9
         spacing: 10
         // When it's due first, under the title (Jari, #3875): read with the title, not at the far end of a wide row

@@ -98,6 +98,7 @@ def row(lst, task, now, marks=None):
             "created": ics.as_text(task.time("CREATED")), "order": order.key(task),
             "number": numbering.number(task), "parent": work.parent(task), "session": task.get(work.SESSION),
             "last": work.last_line(task) if task.get(work.SESSION) else "", "waiting": track.waiting(task),
+            "ready": bool(track.ready(task)) and not done, "ready_at": track.ready(task) if not done else "",
             "waiting_by": track.waiting_by(task), "outside": outside.of(task), "seen": marks.get(task.get("UID"))}
 
 
@@ -163,7 +164,7 @@ def cmd_list(a):
 
 
 def text_row(r):
-    mark = "[x]" if r["done"] else "[ ]"
+    mark = "[x]" if r["done"] else "[r]" if r.get("ready") else "[ ]"     # r: ready, for the user's Done (#4054)
     due = f"  ({r['due_label']})" if r["due"] else ""
     return f"{mark} {r['title']}{due}  · {r['list']}  {r['id'][:8]}"
 
@@ -312,14 +313,22 @@ def cmd_edit(a):
 
 
 def cmd_done(a):
+    """The user's Done marks it done; Claude's (its tool, a Claude session's shell) leaves it open and ready, in Needs
+    you until the user has looked and marked it done (#4054)"""
     lst, path, task = store.find(a.id)
     if is_done(task):
         raise ValueError(f"{task.get('SUMMARY')!r} is done already.")
     sid = store.snapshot([path])
+    if signal_emit.by() == "claude":
+        track.set_ready(task, True)
+        outside.note(task, numbering.number(task), own=task.get(work.SESSION))
+        store.save(path, task)
+        return changed(lst, task, sid, a, "Ready, for the user to check and mark done", "task.ready")
     task.set("STATUS", "COMPLETED")
     task.put(ics.Line("COMPLETED", {}, ics.stamp()))
     task.put(ics.Line("PERCENT-COMPLETE", {}, "100"))
     track.set_waiting(task, "", by=0)     # done waits for nothing
+    track.set_ready(task, False)
     outside.note(task, numbering.number(task), own=task.get(work.SESSION))
     store.save(path, task)
     if numbering.number(task):      # its worktree goes once its branch has landed (#3905)
@@ -328,12 +337,13 @@ def cmd_done(a):
 
 
 def cmd_undone(a):
-    """Back among the open ones, as before it was ticked: the window's Space in Done"""
+    """Back among the open ones, as before it was ticked: the window's Space in Done; a ready one (#4054) is no longer"""
     lst, path, task = store.find(a.id)
-    if not is_done(task):
+    if not is_done(task) and not track.ready(task):
         raise ValueError(f"{task.get('SUMMARY')!r} isn't done.")
     sid = store.snapshot([path])
     store.reopen(task)
+    track.set_ready(task, False)
     store.save(path, task)
     return changed(lst, task, sid, a, "Not done")
 

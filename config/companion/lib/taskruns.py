@@ -56,7 +56,10 @@ def run_of(row):
 
 
 def _call(argv, timeout=20):
-    out = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+    # The phone's taps are the user's: Tasks takes a `tasks done` from a Claude session's environment (one that
+    # started this server) for Claude's, which only marks the task ready (#4054)
+    env = dict(os.environ, NIGHTDRIVE_TASKS_BY="user")
+    out = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, env=env)
     if out.returncode != 0:
         said = (out.stderr or out.stdout).strip().splitlines()
         raise ValueError(said[-1] if said else "Tasks said no")
