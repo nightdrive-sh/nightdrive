@@ -47,6 +47,13 @@ class Nest(unittest.TestCase):
         rows = nest("today", {"p": True, "b": True})
         self.assertEqual([(r["id"], r["depth"]) for r in rows], [("p", 0), ("a", 1), ("b", 1), ("c", 2), ("o", 0)])
 
+    def test_sidebar_count(self):
+        # The sidebar's Today counts the rows of their own, as the heading: p and o, not their inner a, b, c
+        tasks = [dict(r, list_id="l", done=False, due="2026-12-01") for r in ROWS]
+        rows = status([["sources", tasks, [], {}, "2026-12-01", "2026-12-01T09:30", None]])[0]
+        self.assertEqual({r["kind"]: r["count"] for r in rows if r["kind"] in ("today", "upcoming")},
+                         {"today": 2, "upcoming": 2})
+
     def test_other_views(self):
         self.assertEqual(nest("list", {"p": True}), ROWS)
         self.assertEqual(nest("search", {}), ROWS)

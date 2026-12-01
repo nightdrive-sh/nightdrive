@@ -230,8 +230,8 @@ function sources(tasks, lists, states, today, now, fold) {
     const rows = [
         { kind: "needs", name: "Needs you", glyph: "bell-dot", count: tasks.filter(t => needsYou(t, states[t.id] || {}, now)).length },
         { kind: "running", name: "Running", glyph: "activity", count: tasks.filter(t => running(t, states[t.id] || {})).length },
-        { kind: "today", name: "Today", glyph: "sun", count: open.filter(t => t.due && t.due.slice(0, 10) <= today).length },
-        { kind: "upcoming", name: "Upcoming", glyph: "calendar", count: open.filter(t => t.due).length }
+        { kind: "today", name: "Today", glyph: "sun", count: ownRows(open.filter(t => t.due && t.due.slice(0, 10) <= today)) },
+        { kind: "upcoming", name: "Upcoming", glyph: "calendar", count: ownRows(open.filter(t => t.due)) }
     ]
     for (const r of projectRows(lists, fold)) rows.push(r)
     rows.push({ kind: "done", name: "Done", glyph: "circle-check", count: "" })
@@ -262,6 +262,13 @@ function shown(view, tasks, states, today, dayLabel, now, lists) {
     const mine = open.filter(t => t.list_id === view.id && !(t.parent && ids[t.parent]))
     return byDay(mine.filter(t => t.due), today, dayLabel)
         .concat(mine.filter(t => !t.due).sort(byDue).map(t => Object.assign({}, t, { section: "No due" })))
+}
+
+// How many rows of their own Today's or Upcoming's tasks make (nest): the sidebar's count as the heading's (#4120)
+function ownRows(rows) {
+    const here = {}
+    for (const r of rows) here[r.id] = true
+    return rows.filter(r => !(r.parent && here[r.parent] && r.parent !== r.id)).length
 }
 
 // Today and Upcoming (#4120): a task whose own parent is in the view isn't a row of its own but goes under it,
