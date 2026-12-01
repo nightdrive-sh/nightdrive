@@ -89,7 +89,7 @@ ShellRoot {
             id: title
             c: c
             text: "Games"
-            pixelSize: Math.round(15 * win.k)     // the wordmark, an SVG of the monospace: not the UI font's scale
+            pixelSize: Math.round(19 * win.k)     // the wordmark, Tasks' 19 (#3977), growing with the window; not the UI font's scale
             anchors { left: parent.left; top: parent.top; leftMargin: win.margin; topMargin: Math.round(22 * win.k) }
         }
         Text {
