@@ -11,8 +11,7 @@ AppSidebar {
     id: root
     required property var app             // the window: places, path, trashShown, sideIndex, pane, placeDrag…
     title: "Files"
-    // The logo at the other apps' size (19, #3977), centred in Files' lower header, level with the path
-    titleSize: 19
+    // The logo stays the kit's 17 (#3977): the others' 19 was too big for Files' lower, more compact header (Jari)
     spacing: 2
 
     // At the title's right, while the pointer is on its line: Settings' gear, as Mail's (⌘, opens them too)
