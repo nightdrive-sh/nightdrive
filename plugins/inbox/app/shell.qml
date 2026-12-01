@@ -183,6 +183,7 @@ ShellRoot {
                 onePane: win.onePane
                 barHeight: win.barHeight
                 barTop: win.barTop
+                firstRow: win.rowsTop
                 focus: true
                 onBack: win.listOpen = true
                 onArchive: win.archive()

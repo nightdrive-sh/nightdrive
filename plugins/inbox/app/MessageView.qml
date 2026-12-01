@@ -14,6 +14,9 @@ Item {
     property bool onePane: false
     property int barHeight: 54
     property int barTop: 12              // the bar's buttons' top, level with the sidebar's logo (#3977)
+    property real firstRow: 87           // the list's first row's top: the title's capitals start level with it (Jari, #3977)
+    FontMetrics { id: headFont; font.family: root.c.font; font.pixelSize: root.c.titleSize; font.weight: Theme.weight.demibold }
+    readonly property real capTop: headFont.ascent + headFont.tightBoundingRect("T").y
     signal back()
     signal archive()
     signal toggleRead()
@@ -69,7 +72,7 @@ Item {
         Column {
             id: page
             visible: !!root.message
-            x: root.margin; y: 33           // as Mail's message under its bar
+            x: root.margin; y: Math.max(8, Math.round(root.firstRow - bar.height - root.capTop))
             width: Math.min(root.width - 2 * root.margin, 900)
             spacing: 22
             // Each part over the ones after it: a tip (the Session and task buttons', a command's card) reaches down
