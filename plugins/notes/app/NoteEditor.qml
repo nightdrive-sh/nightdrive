@@ -183,4 +183,7 @@ Item {
             }
         }
     }
+
+    // Over a selection: heading, bold, italic, code, link, lists and quote (FormatBar.qml)
+    FormatBar { c: root.c; area: area; flick: flick; help: help }
 }

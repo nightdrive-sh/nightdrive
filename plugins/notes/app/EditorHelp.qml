@@ -4,8 +4,9 @@ import "ListEdit.js" as ListEdit
 
 // The editor's help with Markdown (NoteEditor.qml): Enter goes on with a list (and ends it on an empty item), Tab and
 // ⇧Tab nest a list item and take it back, ⌘B and ⌘I make the selection bold and italic (or no longer), ⌘K makes it a
-// link. The text stays the Markdown it is: each helps with typing what one would type anyway, and nothing else is
-// changed. The rules are ListEdit.js's.
+// link; the floating bar over a selection (FormatBar.qml) does those and headings, lists, quotes and code. The text
+// stays the Markdown it is: each helps with typing what one would type anyway, and nothing else is changed. The rules
+// are ListEdit.js's.
 //
 // Undo: TextEdit's own stack, so ⌘Z undoes the help as it undoes typing. A change in two places (bold's two "**")
 // is two steps on that stack, as QML can't group them; such a change is noted here (steps), and ⌘Z and ⇧⌘Z take its
@@ -65,6 +66,20 @@ QtObject {
         const r = ListEdit.emphasis(area.text, area.selectionStart, area.selectionEnd, mark)
         apply(r.changes)
         area.select(r.select[0], r.select[1])
+        return true
+    }
+    // The floating bar's buttons (FormatBar.qml), by name: the keys' bold, italic and link, and the line formats, whose
+    // selection stays on the same text so the next press can go on from there (a heading smaller, a list off again)
+    function format(kind) {
+        const a = area, from = a.selectionStart, to = a.selectionEnd
+        if (kind === "bold") return emphasis("**")
+        if (kind === "italic") return emphasis("_")
+        if (kind === "link") return link()
+        const r = kind === "heading" ? ListEdit.heading(a.text, from, to)
+                : kind === "code" ? ListEdit.code(a.text, from, to)
+                : ListEdit.lines(a.text, from, to, kind)
+        apply(r.changes)
+        a.select(r.select[0], r.select[1])
         return true
     }
     function link() {

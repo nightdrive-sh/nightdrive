@@ -28,6 +28,7 @@ QtObject {
             ["Tab  ⇧Tab", "Nest a list item under the one above, and back"],
             ["⌘B  ⌘I", "Bold, italic (again: no longer)"],
             ["⌘K", "Link: the selection its text, a copied address its target"],
+            ["{Select text}", "A bar over it: heading, bold, italic, code, link, lists, quote"],
             ["⌘Z  ⇧⌘Z", "Undo, redo"]] },
         { title: "Window", keys: [
             ["?", "These keys"],

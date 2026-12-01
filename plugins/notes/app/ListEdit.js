@@ -142,6 +142,104 @@ function link(text, from, to, clip) {
     return { changes: changes, select: [at, at] }
 }
 
+// The floating bar's line formats (FormatBar.qml): the lines from..to touches, each { start, end, text }. A selection
+// that ends at a line's start (whole lines dragged over) leaves that line out, as shift does.
+function linesOf(text, from, to) {
+    if (to > from && text[to - 1] === "\n") to--
+    const out = []
+    let start = lineAt(text, from).start
+    while (true) {
+        const line = lineAt(text, start)
+        out.push(line)
+        if (line.end >= to || line.end >= text.length) break
+        start = line.end + 1
+    }
+    return out
+}
+
+// Where a place ends up after changes made in order: an insert at or before it moves it on (text put at a line's start
+// goes before a selection that starts there), a removal before it takes back what it took
+function moved(changes, p) {
+    for (const c of changes) {
+        if (typeof c[1] === "string") { if (c[0] <= p) p += c[1].length }
+        else if (p > c[0]) p -= Math.min(-c[1], p - c[0])
+    }
+    return p
+}
+
+const HEADING = /^[ \t]{0,3}(#{1,6})[ \t]+/
+const QUOTE = /^([ \t]*)>[ \t]?/
+
+// Heading: the lines become "# " headings, again "## ", then "### ", then plain text again: the step after the first
+// line's. Blank lines are left as they are. Answers { changes, select }, as emphasis.
+function heading(text, from, to) {
+    const lines = linesOf(text, from, to)
+    const m = lines[0].text.match(HEADING)
+    const level = m ? m[1].length : 0
+    const mark = level >= 3 ? "" : "#".repeat(level + 1) + " "
+    const changes = []
+    for (const line of lines.slice().reverse()) {
+        if (!line.text.trim()) continue
+        const had = line.text.match(HEADING)
+        if (had) changes.push([line.start, -had[0].length])
+        if (mark) changes.push([line.start, mark])
+    }
+    return { changes: changes, select: [moved(changes, from), moved(changes, to)] }
+}
+
+// A line's list or quote mark, as kind: "bullet" ("- "), "number" ("1. "), "task" ("- [ ] ", ticked or not), "quote"
+// ("> "), or "". at and length: the mark's place in the line, after its indent.
+function markOf(line) {
+    const it = item(line)
+    if (it) {
+        const kind = it.box !== null ? "task" : /\d/.test(it.marker) ? "number" : "bullet"
+        return { kind: kind, at: it.indent.length, length: it.content - it.indent.length }
+    }
+    const q = line.match(QUOTE)
+    if (q) return { kind: "quote", at: q[1].length, length: q[0].length - q[1].length }
+    return { kind: "", at: (line.match(/^[ \t]*/)[0]).length, length: 0 }
+}
+
+// List, numbered list, task list or quote over the lines: when every line with text already is one, its mark goes
+// (back to plain lines); else each line's mark becomes this one, numbers counted from 1, the indent kept. Blank lines
+// are left as they are.
+function lines(text, from, to, kind) {
+    const all = linesOf(text, from, to).filter(l => l.text.trim())
+    if (!all.length) {
+        const mark = kind === "number" ? "1. " : kind === "task" ? "- [ ] " : kind === "quote" ? "> " : "- "
+        return { changes: [[from, mark]], select: [from + mark.length, from + mark.length] }
+    }
+    const off = all.every(l => markOf(l.text).kind === kind)
+    const changes = []
+    let n = all.length
+    for (const line of all.slice().reverse()) {
+        const m = markOf(line.text)
+        const at = line.start + m.at
+        if (m.length) changes.push([at, -m.length])
+        if (!off) changes.push([at, kind === "number" ? n + ". " : kind === "task" ? "- [ ] " : kind === "quote" ? "> " : "- "])
+        n--
+    }
+    return { changes: changes, select: [moved(changes, from), moved(changes, to)] }
+}
+
+// Code: within a line, the selection in backticks (or out of them, as emphasis); over several lines, a fenced block
+// around those lines, or no longer one when they are already fenced
+function code(text, from, to) {
+    if (!text.slice(from, to).replace(/\n$/, "").includes("\n")) return emphasis(text, from, to, "`")
+    const lines = linesOf(text, from, to)
+    const first = lines[0], last = lines[lines.length - 1]
+    const before = first.start > 0 ? lineAt(text, first.start - 1) : null
+    const after = last.end < text.length ? lineAt(text, last.end + 1) : null
+    const fence = l => l && /^\s*```\s*$/.test(l.text)
+    if (fence(before) && fence(after)) {
+        const changes = [[last.end, -(after.end - last.end)], [before.start, -(first.start - before.start)]]
+        return { changes: changes, select: [moved(changes, from), moved(changes, to)] }
+    }
+    // The selection stays on the lines: its end at the last one's end is before the closing fence, not after it
+    const changes = [[last.end, "\n```"], [first.start, "```\n"]]
+    return { changes: changes, select: [from + 4, to <= last.end ? to + 4 : to + 8] }
+}
+
 // The task boxes in a note, in order: the place of each one's mark (the x or the space between its brackets). Code
 // blocks are left out, as reading shows them as code; the k-th box here is the k-th one Markdown.html draws.
 function boxes(md) {
