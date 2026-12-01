@@ -268,11 +268,13 @@ ShellRoot {
             if (openId !== t.id) open(t)
             Qt.callLater(taskPage.editNote)
         }
-        // w: the quick moves under the due (DueMenu): the page's due, or the picked row in the list; ⇧W the whole panel
+        // w: the quick moves under the due (DueMenu): the page's due, or the marked ones in the list (#4098), else its
+        // picked row; ⇧W the whole panel
         function editDue(t) {
-            if (!t) return
+            const ts = !openTask && marks.count ? marks.tasks : t ? [t] : []
+            if (!ts.length) return
             const anchor = openTask ? taskPage.dueItem : taskList.listView.itemAtIndex(current)
-            dueMenu.open(anchor || taskPage, t)
+            dueMenu.open(anchor || taskPage, ts.length > 1 ? ts : ts[0])
         }
         function editDueAll(t) { if (t) duePanel.open(t) }
         // b: the type (KindMenu, #3898) of the page's task, else the marked ones or the picked row; f: show one type

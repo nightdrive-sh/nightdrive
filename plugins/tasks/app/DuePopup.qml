@@ -9,11 +9,14 @@ import qs.kit
 // month, ⏎ saves the day they are on, Tab goes to the time (⏎ there saves both, Tab back). Esc or a click outside
 // closes it. It floats as AppMenu does: no scrim, a soft shadow, moved up to the window's content item so
 // nothing on the page covers it. The whole panel (w: DuePanel) still has the words (fri, +3d), Later and priority.
+// The list's marked tasks (#4098) come as an array: the day goes to them all, and the time when one is typed, else
+// each keeps its own; the time field starts empty and no day is shown picked.
 Item {
     id: root
     required property QtObject c
     required property var edits         // TaskEdits
     property var task: null
+    property var tasks: []              // the marked ones (#4098); task is then the first
     property var then: null             // a new task's due (NewTaskPrompt, #3911): the pick goes to it, nothing saved
     property bool shown: false
     property string cursor: ""          // the month shown: a day of it, "YYYY-MM-DD"
@@ -24,11 +27,14 @@ Item {
     property Item anchorItem: null
     readonly property int edge: 6
 
+    // t: a task, or the marked tasks
     function open(anchor, t, then) {
         if (!t) return
+        tasks = Array.isArray(t) && t.length > 1 ? t : []
+        if (Array.isArray(t)) { if (!t.length) return; t = t[0] }
         task = t
         root.then = then || null
-        const due = t.due || ""
+        const due = tasks.length ? "" : t.due || ""
         day = due.slice(0, 10)
         cursor = day || Regional.iso(new Date())
         time.text = due.length > 10 ? Regional.time(due.slice(11, 16)) : ""
@@ -47,10 +53,13 @@ Item {
     function save(d) {
         if (!task) return
         const due = { day: d || cursor, time: time.text.trim() }
-        if (then) then(due); else edits.save(task, due)
+        if (then) then(due); else if (tasks.length) edits.setDueAll(tasks, due); else edits.save(task, due)
         close()
     }
-    function clear() { if (then) then(null); else if (task) edits.clearDue(task); close() }
+    function clear() {
+        if (then) then(null); else if (tasks.length) edits.setDueAll(tasks, null); else if (task) edits.clearDue(task)
+        close()
+    }
     function step(n) {
         const d = new Date(cursor + "T12:00")
         d.setDate(d.getDate() + n)
@@ -141,7 +150,7 @@ Item {
                     AppButton {
                         large: true
                         anchors.bottom: time.bottom
-                        visible: !!root.task && !!root.task.due
+                        visible: root.tasks.length ? root.tasks.some(x => x.due) : !!root.task && !!root.task.due
                         c: root.c; quiet: true; glyph: "x"; label: "No due"
                         onClicked: root.clear()
                     }

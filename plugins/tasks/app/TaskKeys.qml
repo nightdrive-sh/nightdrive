@@ -91,7 +91,7 @@ QtObject {
         }
 
         // Marks (#3928), as in Files: v, ⇧↓ ⇧↑ (⇧J ⇧K) on the way; Esc lets them go before it ends a search.
-        // While any are marked, a x d act on them all
+        // While any are marked, a x d b w act on them all (w through editDue, #4098)
         const marked = a.marks.count > 0
         if (alt && (k === Qt.Key_Up || k === Qt.Key_Down)) a.mover.step(k === Qt.Key_Up ? -1 : 1)
         else if (t === "v") a.marks.toggle()
@@ -166,7 +166,7 @@ QtObject {
                                   ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], ["⌘K", "Go to a project (type to find it)"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings"]] },
         { title: "Several at once", keys: [["v", "Mark the task, or let it go (then the next)"], ["⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"],
                                            ["Ctrl-click", "Mark one"], ["⇧-click", "Mark from the picked row to it"], ["⌘A", "Mark every task shown"],
-                                           ["a  x  d  b", "Ask about, done, trash, type the marked ones"], ["Esc", "Let them go"]] },
+                                           ["a  x  d  b  w", "Ask about, done, trash, type, move the marked ones"], ["Esc", "Let them go"]] },
         { title: "Search, order", keys: [["/  ⌘F", "Search every project (#42 finds a number)"], ["⏎  ↓", "To the tasks found"],
                                          ["Esc", "End the search"], ["f", "Only bugs, features or ideas, or every type"],
                                          ["⌥↑  ⌥↓", "Move a task without a due (or drag it)"]] },

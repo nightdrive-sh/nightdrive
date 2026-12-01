@@ -39,11 +39,12 @@ QtObject {
         else each(ts, "undone", n => "Opened " + n)
     }
     function trashAll(ts) { each(ts, "trash", n => n + " to the trash") }
-    // verb: the command, or the command and its options (["edit", "--kind", "bug"])
+    // verb: the command, or the command and its options (["edit", "--kind", "bug"]), or a function giving them for a
+    // task (setDueAll: each keeps its own time)
     function each(ts, verb, words) {
         const sids = [], failed = []
         let left = ts.length
-        for (const t of ts) cli.run([].concat(verb, ["--json", t.id]), (d, err) => {
+        for (const t of ts) cli.run([].concat(typeof verb === "function" ? verb(t) : verb, ["--json", t.id]), (d, err) => {
             if (d && d.undo) sids.push(d.undo)
             if (!d) failed.push(num(t) + ": " + err)
             if (d && verb === "trash" && app.openId === t.id) app.openId = ""
@@ -166,6 +167,18 @@ QtObject {
         if (t.done) { toast.show(num(t) + " is done."); return }
         cli.run(["snooze", "--json"].concat(until ? ["--until", until] : []).concat([t.id]),
                 (d, err) => done(d, err, r => "#" + (r.number || "") + " later: " + r.due_label))
+    }
+
+    // w on the marked tasks (#4098): DueMenu's or DuePopup's day for them all; a time typed in DuePopup for them all
+    // too, else each keeps its own. null takes the due away
+    function setDueAll(ts, due) {
+        if (!due) { each(ts, ["edit", "--no-due"], n => n + ": no due"); return }
+        const when = t => {
+            const own = (t.due || "").length > 10 ? t.due.slice(11, 16) : ""
+            const time = due.time || own
+            return ["edit", "--due=" + due.day + (time ? " " + time : "")]
+        }
+        each(ts, when, n => n + ": due " + dayLabel(due.day, app.today))
     }
 
     function clearDue(t) {
