@@ -185,7 +185,7 @@ ID…` asks Ask's question (`--questions` lists them, `--text T` one of your own
 skipped; Claude's `tasks_ask`) and
 `tasks runs` what runs, `tasks land ID` takes a task's branch into its checkout, `tasks unland ID` reverts its landings there (`--head SHA`: one) and `tasks worktrees` lists the worktrees. `tasks run ID` and `tasks message ID TEXT` are Claude's `tasks_run` and `tasks_message` (`tasks
 help`). A project manager: `tasks project LIST` opens the window at it, `tasks pm show|start|say|stop|permit|new|earlier|back LIST` as
-above, `tasks pm message LIST TEXT` is Claude's `tasks_pm_message`. `tasks import-dashboard FILE` takes a Dashboard `todo_list` JSON in as a list of its own (`--list NAME`), with its numbers.
+above, `tasks pm message LIST TEXT` is Claude's `tasks_pm_message`.
 
 To try something apart from your own tasks, give it a tasks folder of its own:
 `NIGHTDRIVE_TASKS_DIR=~/.local/share/nightdrive/tasks-test XDG_STATE_HOME=~/.local/state/tasks-test

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tasks' commands in cli.py's parser (app/PLAN.md): a task whole, its session started or written to, its
-conversation, a project's folder, and the test import from the Dashboard.
+conversation, a project's folder, its worktree and what it lands.
 
     cli.py show [--json] ID                  the task, its note whole, and the tasks inside it
     cli.py start [--json] [--plan] [--question KEY] [--account NAME] ID   Do task (or Create plan): a turn of its
@@ -43,10 +43,8 @@ conversation, a project's folder, and the test import from the Dashboard.
                                              one opened (the only one, when none is named); sandbox:menu:NAME,
                                              :level:NAME, :launcher, :desktop: what opens in the sandbox
     cli.py worktrees [--json] [--tidy]       the tasks' worktrees (--tidy: removes the done, landed ones)
-    cli.py import-dashboard [--json] [--list NAME] FILE    a Dashboard todo_list JSON, as a list of its own
 """
 
-import json
 import os
 from datetime import datetime
 
@@ -54,7 +52,6 @@ import account
 import ask
 import connectors
 import attach
-import dashboard_import
 import handoff
 import landing
 import mcp_servers
@@ -306,13 +303,6 @@ def cmd_worktrees(a):
     return "\n".join(lines) or "No worktrees."
 
 
-def cmd_import(a):
-    with open(a.file, encoding="utf-8") as f:
-        data = json.load(f)
-    out = dashboard_import.run(data, a.list)
-    return out if a.json else f"Imported {out['added']} tasks into {out['list']} ({out['skipped']} there already)."
-
-
 def add_commands(command):
     """The commands in cli.py's parser: command(name, fn) gives a subparser with --json"""
     command("show", cmd_show).add_argument("id")
@@ -381,6 +371,3 @@ def add_commands(command):
     c.add_argument("id")
     c.add_argument("target", nargs="?")
     command("worktrees", cmd_worktrees).add_argument("--tidy", action="store_true")
-    c = command("import-dashboard", cmd_import)
-    c.add_argument("--list", default="Dashboard")
-    c.add_argument("file")

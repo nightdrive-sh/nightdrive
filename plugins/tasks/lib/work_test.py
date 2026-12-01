@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tasks' data (app/PLAN.md): `python3 plugins/tasks/lib/work_test.py`. A task gets a number and is found by
-it, goes inside another, the Dashboard's tasks come in with their numbers once, a project has a folder, and Do task
-runs a turn of the session it records inside Tasks (runs.py, turn.py), in that folder, with a fake Claude."""
+it, goes inside another, a project has a folder, and Do task runs a turn of the session it records inside Tasks
+(runs.py, turn.py), in that folder, with a fake Claude."""
 
 import json
 import os
@@ -82,24 +82,6 @@ class Work(unittest.TestCase):
         self.tasks("add", "--", "Plan me")
         self.tasks("edit", "--note-file", "-", "1", stdin="# Plan\n\n- [ ] one\n")
         self.assertEqual(self.tasks("show", "--json", "1")["note"], "# Plan\n\n- [ ] one")
-
-    def test_dashboard_import(self):
-        f = self.home / "dash.json"
-        f.write_text(json.dumps({"tasks": [
-            {"id": 3174, "title": "Companion roadmap", "status": "open", "deadline": "2026-12-03"},
-            {"id": 3183, "title": "Shell 1", "status": "open", "parent": 3174},
-            {"id": 3183, "description": "Step one of [#3174](task:3174).",
-             "items": [{"text": "Repo", "done": True}, {"text": "TestFlight", "done": False}]},
-            {"id": 12, "title": "Old", "status": "done", "completed_at": "2026-10-01T08:00:00.000000Z"}]}))
-        out = self.tasks("import-dashboard", "--json", str(f))
-        self.assertEqual((out["added"], out["list"]), (3, "Dashboard"))
-        shell = self.tasks("show", "--json", "3183")
-        self.assertEqual(shell["note"], "Step one of #3174.\n\n- [x] Repo\n- [ ] TestFlight")
-        self.assertEqual(self.tasks("show", "--json", "3174")["tasks"][0]["number"], 3183)
-        self.assertTrue(self.tasks("show", "--json", "12")["done"])
-        self.assertEqual(self.tasks("show", "--json", "3174")["due"], "2026-12-03")
-        self.assertEqual(self.tasks("import-dashboard", "--json", str(f))["added"], 0)   # again: nothing twice
-        self.assertEqual(self.tasks("add", "--json", "--", "New")["number"], 3184)       # new ones carry on above
 
     # Claude Code replaced by one that writes down how it was called, a row for each message it is given on stdin
     # (stream-json, as turn.py gives them: its prompt appended to argv, where a command line's would be), starts the

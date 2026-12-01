@@ -96,7 +96,6 @@ Usage: tasks [command]
   land ID        the task's branch into its project's checkout (Claude's tasks_land; --card: what its card shows)
   try ID [TARGET]   its worktree's change tried: an app's window from it, or a terminal there (--list: what there is)
   worktrees      the tasks' worktrees (--tidy: removes those of done tasks whose branch has landed)
-  import-dashboard FILE   a Dashboard todo_list JSON as a list of its own (--list NAME)
   list-new NAME          a new list
   list-rename LIST NAME  give a list another name (LIST: its name or id)
   list-remove LIST       remove a list (--with-tasks: its tasks go to the trash with it, else one with tasks stays)
@@ -129,7 +128,7 @@ case ${1:-open} in
               change start "${2#\#}" >/dev/null 2>&1 || { open_ipc open "${2#\#}"; } ;;
   search)     open_ready; shift; ipc search "$*" ;;
   lists|list|when|show|thread|runs|asks|try|attachments) cli "$@" ;;
-  add|edit|done|undone|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|list-pin|start|say|run|message|ask|stop|permit|terminal|folder|mcp|import-dashboard|pm|land|worktrees|attach|detach) change "$@" ;;
+  add|edit|done|undone|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|list-pin|start|say|run|message|ask|stop|permit|terminal|folder|mcp|pm|land|worktrees|attach|detach) change "$@" ;;
   due)        python3 "$APP_DIR/lib/due.py" check ;;
   enable)     enable ;;
   disable)    disable ;;

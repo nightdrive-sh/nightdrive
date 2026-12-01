@@ -127,16 +127,3 @@ attachments, people and sharing (the Lab projects are yours only), runs on anoth
 3. Hub: numbers kept unique across computers (a number taken on two computers before they synced: the newer task
    gets the next free one, and its note says it was renumbered). Also a short copy of the conversation for other computers and Companion.
 4. Moving over: Nightdrive and Cold Start '74 from the Dashboard, then the new window becomes Tasks.
-
-## The test import
-
-`tasks import-dashboard FILE --list NAME` reads the JSON the Dashboard's `todo_list` gives. It keeps:
-
-- the numbers
-- titles and descriptions
-- items, as checkboxes in the note
-- parents
-- deadlines as dues
-- done
-
-It goes into a list of its own, so it can be deleted whole. Nothing in the Dashboard changes.
