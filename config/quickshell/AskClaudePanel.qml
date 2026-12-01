@@ -35,7 +35,6 @@ Item {
     FontMetrics { id: fieldLine; font { family: Theme.font; pixelSize: p.fieldFontSize + 2 } }
     readonly property int threadFontSize: 15   // the conversation's: bigger than the field's, it's what you read
     readonly property int fieldAbove: 10    // more room between the conversation and the field
-    readonly property int tileInset: 6      // the Send button from the field's edges
     readonly property color fieldColor: Theme.sel   // your requests' bubbles: the theme's highlight, clear on the glass
     readonly property int fieldSide: 6      // and on its left and right, inside the card's pad (the keys keep in line)
     property color background: "transparent"   // the card's, for the conversation's fade
@@ -79,24 +78,33 @@ Item {
         width: p.width - 2 * (p.pad + p.fieldSide)
         height: field.height
 
-        // The field's room, Send in it at the right; no ground of its own: a hairline sets it off from the conversation
-        Item {
+        // The field in a box of its own with the send arrow at its right, as Tasks' message field (Jari, #3977): the
+        // "↵ Send" tile went, ⏎ still sends
+        Rectangle {
             id: fieldBox
             width: parent.width
             height: field.height
+            radius: 12
+            color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55)
+            border.width: 1
+            border.color: field.edit.activeFocus ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.6) : Theme.border
         }
-        // On the field's last line, as far from the field's right edge as from its top and bottom
-        AskClaudeSendButton {
-            id: sendTile
+        // On the field's last line, as Tasks' arrow: the theme's colour once there is something to send
+        Text {
+            id: sendArrow
             visible: p.sendKey !== ""
-            anchors { right: fieldBox.right; rightMargin: p.tileInset }
-            y: fieldBox.height - field.minHeight + p.tileInset
-            height: field.minHeight - 2 * p.tileInset
-            onClicked: { if (p.session.ask(field.text)) field.begin(""); else p.refuse() }
+            anchors { right: fieldBox.right; rightMargin: 16 }
+            y: fieldBox.height - field.minHeight / 2 - height / 2
+            text: Icons.g("arrow-up")
+            font.family: Icons.familyMedium; font.pixelSize: 18
+            color: field.text.trim() ? Theme.primary : Qt.darker(Theme.dim, 1.4)
+            TapHandler { onTapped: { if (p.session.ask(field.text)) field.begin(""); else p.refuse() } }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
         }
         AskClaudeField {
             id: field
-            width: fieldBox.width - (sendTile.visible ? sendTile.width + p.tileInset : 0)
+            x: 4           // the field keeps its own left room: its words 16 from the box's edge, as Tasks'
+            width: fieldBox.width - 4 - (sendArrow.visible ? 16 + sendArrow.width + 12 : 16)
             baseSize: p.fieldFontSize
             minHeight: p.lineH
             // Claude asks about a dictation (#3155): write or dictate the answer

@@ -41,7 +41,6 @@ SessionsInbox 1.0 SessionsInbox.qml
 AskClaudePanel 1.0 AskClaudePanel.qml
 DictationToast 1.0 DictationToast.qml
 AskClaudeGlyph 1.0 AskClaudeGlyph.qml
-AskClaudeSendButton 1.0 AskClaudeSendButton.qml
 SessionsAsk 1.0 SessionsAsk.qml
 SessionsNew 1.0 SessionsNew.qml
 SessionsNewPanel 1.0 SessionsNewPanel.qml
