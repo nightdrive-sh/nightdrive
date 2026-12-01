@@ -81,8 +81,8 @@ Flickable {
     AppButton {
         id: sendButton
         visible: card.p !== null && card.p.emails.length > 0
-        anchors.right: editButton.left; anchors.rightMargin: 8; y: 16; z: 1
-        c: card.c
+        anchors.right: editButton.left; anchors.rightMargin: 8; y: card.buttonsY; z: 1
+        c: card.c; large: card.width >= 420
         glyph: "send"; label: card.width < 420 ? "" : "Send email"
         tip: "A new email to them"; keys: "w"
         onClicked: app.write()
@@ -101,11 +101,13 @@ Flickable {
         onChosen: address => card.app.use("write", address)
     }
     function chooseEmail() { emailMenu.show(card.p.emails) }
+    // The buttons' top: the large ones' middle level with the sidebar's logo and the search (Calendar's header, #3977)
+    readonly property int buttonsY: width >= 420 ? 26 : 16
     AppButton {
         id: editButton
         visible: card.p !== null
-        anchors.right: parent.right; anchors.rightMargin: 16; y: 16; z: 1
-        c: card.c
+        anchors.right: parent.right; anchors.rightMargin: card.width >= 420 ? card.c.pad : 16; y: card.buttonsY; z: 1
+        c: card.c; large: card.width >= 420
         glyph: "pencil"; label: card.width < 420 ? "" : "Edit"
         tip: "Edit the contact"; keys: "⌘E  e"
         onClicked: card.edit()

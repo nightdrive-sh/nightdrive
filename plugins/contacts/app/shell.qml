@@ -284,7 +284,11 @@ ShellRoot {
                 c: win.look
                 title: "Contacts"
                 headerHeight: 2 * 18 + win.headerHeight
-                contentTop: 18 + win.headerHeight + win.headerGap
+                // The logo as Tasks' and Calendar's (#3977): 19 px, its top 2 px over the page's line, the rows as there
+                titleSize: 19
+                titleY: c.top - (c.compact ? 0 : 2) - 2
+                FontMetrics { id: name17; font.family: win.look.mono; font.pixelSize: 17; font.weight: Font.Bold }
+                contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
                 bottomMargin: 24
                 Repeater {
                     model: win.sources
@@ -320,15 +324,16 @@ ShellRoot {
                         Layout.fillWidth: true
                         Layout.leftMargin: 28
                         Layout.rightMargin: 14
-                        Layout.topMargin: 16
-                        Layout.preferredHeight: win.headerHeight
+                        // Calendar's header room (#3977): the middle of its 36 px level with the sidebar's logo
+                        Layout.topMargin: 26
+                        Layout.preferredHeight: 36
                         spacing: 8
                         AppSearchField {
                             id: searchField
                             Layout.fillWidth: true
-                            Layout.preferredHeight: win.headerHeight
+                            Layout.preferredHeight: 36
                             c: win.look
-                            pixelSize: Theme.size.body
+                            pixelSize: Theme.size.text
                             placeholder: "Search names, numbers, addresses"
                             onEdited: win.filter(win.contact ? win.contact.id : "")
                             onEscapePressed: { text = ""; win.filter(win.contact ? win.contact.id : ""); list.forceActiveFocus() }
@@ -338,17 +343,14 @@ ShellRoot {
                         AppIconButton {
                             visible: win.accounts.length > 0
                             c: win.look
+                            implicitWidth: 36; implicitHeight: 36; glyphSize: 17
                             glyph: "user-plus"; glyphColor: c.dim; hoverColor: c.sel
                             tip: "New contact"; keys: "⌘N"
                             onClicked: win.newContact()
                         }
                     }
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.topMargin: 17
-                        Layout.preferredHeight: 1
-                        color: c.divider
-                    }
+                    // No line under the search (#3977, as Calendar's and Tasks')
+                    Item { Layout.fillWidth: true; Layout.preferredHeight: 18 }
                     FocusScope {
                         id: list
                         Layout.fillWidth: true
