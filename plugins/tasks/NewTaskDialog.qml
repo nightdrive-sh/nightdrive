@@ -2,19 +2,21 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
-import Quickshell.Wayland
 import qs
 import qs.kit
 
-// Tasks' New task over the whole desktop (#4088): a window of its own in the shell (plugin-parts lists it as one of the
-// plugin's dialogs while Tasks is on), only for adding a task. Hyper Space (bindings.lua), the launcher's Add task
-// (TasksLevels.qml) and the top bar menu's Add task open it on the focused screen. The card is the Tasks window's own
-// New task (the kit's AppPrompt): what is typed is the task, ⏎ adds it, ⇧⏎ adds it and starts Do task, ⌃⇧⏎ adds it
-// and opens it in the Tasks window (`tasks task N`, #4100), Esc or a click outside closes it. Under the field the project it goes in and its due, as chips (Tab, then ← →); the project last
+// Tasks' New task from anywhere (#4088): a window of its own in the shell (plugin-parts lists it as one of the plugin's
+// dialogs while Tasks is on), only for adding a task. Hyper Space (bindings.lua), the launcher's Add task
+// (TasksLevels.qml) and the top bar menu's Add task open it on the focused screen. A floating window (#4104), no longer
+// an overlay that dimmed the desktop and held the keyboard: what is behind stays in sight and usable, and a drag on the
+// card (or ⌘ and a drag) moves it aside. Its rule is in hyprland.lua. The card is the Tasks window's own New task (the
+// kit's AppPrompt, bare: the card is the window): what is typed is the task, ⏎ adds it, ⇧⏎ adds it and starts Do task,
+// ⌃⇧⏎ adds it and opens it in the Tasks window (`tasks task N`, #4100), Esc closes it. Under the field the project it
+// goes in and its due, as chips (Tab, then ← →); the project last
 // added to is kept for the next time (STATE_FILE), the due starts at Today each time, as in the window. Everything is
 // `tasks …` as it is: nothing is worked out here. A failed add opens the card again with the text and the error.
 //   qs ipc call newTask open | toggle | close
-PanelWindow {
+FloatingWindow {
     id: win
 
     readonly property var dues: [{ id: "today", name: "Today" }, { id: "tomorrow", name: "Tomorrow" },
@@ -32,8 +34,6 @@ PanelWindow {
     property alias due: dueChips.picked
 
     function show(text, error) {
-        const f = Hyprland.focusedMonitor
-        screen = (f && Quickshell.screens.find(s => s.name === f.name)) || Quickshell.screens[0]
         if (!error) due = "today"
         open = true
         prompt.ask("New task", text || "", t => win.add(t, ""), -1, error || "", t => win.add(t, "do"),
@@ -41,11 +41,19 @@ PanelWindow {
         lists.running = true
     }
     function hide() { if (prompt.visible) prompt.answer(false); open = false }
+    // Already open behind another window: brought forward with what is typed in it, rather than started again. By its
+    // address, as Hyprland ignores Qt's requestActivate here and a title alone could match another app's window
+    function raise() {
+        const t = Hyprland.toplevels.values.find(t => t.title === win.title && t.wayland && t.wayland.appId === "org.quickshell")
+        if (t) Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.focus({ window = "address:0x${t.address}" })`])
+        prompt.input.forceActiveFocus()
+    }
+    readonly property bool inFront: prompt.input.Window.active
 
     IpcHandler {
         target: "newTask"
-        function open(): void { win.show("", "") }
-        function toggle(): void { if (win.open) win.hide(); else win.show("", "") }
+        function open(): void { if (win.open) win.raise(); else win.show("", "") }
+        function toggle(): void { if (!win.open) win.show("", ""); else if (win.inFront) win.hide(); else win.raise() }
         function close(): void { win.hide() }
     }
 
@@ -61,18 +69,25 @@ PanelWindow {
     }
 
     visible: open
-    anchors { top: true; bottom: true; left: true; right: true }
-    color: "transparent"
-    exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "new-task"
+    // Closed by Hyprland (⌘Q, ⌘W) as by Esc
+    onVisibleChanged: if (!visible) hide()
+    title: "New task"
+    color: look.solid
+    // The card's own size, fixed: Hyprland floats a window that can't be resized, and it grows as the chips or a
+    // failed add's error come in
+    implicitWidth: 560
+    implicitHeight: Math.max(1, Math.ceil(prompt.fullHeight))
+    minimumSize: Qt.size(implicitWidth, implicitHeight)
+    maximumSize: Qt.size(implicitWidth, implicitHeight)
 
     AppLook { id: look }
 
     AppPrompt {
         id: prompt
         c: look
+        bare: true
+        cardWidth: win.width
+        cardTop: 0
         altLabel: "Add and do"
         thirdLabel: "Add and open"
         onClosed: win.open = false

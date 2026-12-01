@@ -20,9 +20,11 @@ run's own task, not each piece. One with a run of its own goes to Review as any 
 takes it out again.
 
 **A new task from anywhere**: Hyper Space in any window, Add task in the launcher, or Add task in the menu of the top
-bar's checklist opens New task over the desktop, only for that: ⏎ adds the task and closes it, ⇧⏎ adds it and starts
-Do task, ⌃⇧⏎ (the Ctrl key) adds it and opens it in Tasks, Esc closes it. **Project** and **Due** under the field (Tab, then ← →, or a click) pick where it goes (the last
-one used comes first next time) and when (Today unless changed, Tomorrow, No due). Hyper Space again closes it.
+bar's checklist opens New task, a small floating window, only for that: ⏎ adds the task and closes it, ⇧⏎ adds it and
+starts Do task, ⌃⇧⏎ (the Ctrl key) adds it and opens it in Tasks, Esc closes it. **Project** and **Due** under the field
+(Tab, then ← →, or a click) pick where it goes (the last one used comes first next time) and when (Today unless changed,
+Tomorrow, No due). The desktop stays in sight and usable behind it: drag the window aside by its card, and Hyper Space
+brings it back forward; pressed in it, it closes it.
 
 ## Using it
 
@@ -120,7 +122,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | Keys | |
 | --- | --- |
 | Hyper T | Opens Tasks, or brings its window forward |
-| Hyper Space | New task, from any window; again closes it |
+| Hyper Space | New task, from any window; again brings it forward, or closes it |
 | `?` | Tasks' keys (they are Files') |
 | `j` `k` or ↑ ↓ | Move in the list; ⏎ opens a task, Esc goes back; ← or `h` in the list goes to the sidebar |
 | `1` … `9` | A view of the sidebar by its place (Needs you, Running, Today …), from a task's page too |
