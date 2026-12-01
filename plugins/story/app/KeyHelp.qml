@@ -16,6 +16,7 @@ QtObject {
             ["⌥←  ⇧Tab", "Move out of its group"],
             ["Del  ⌘⌫", "Move to the trash (⌘Z puts it back)"],
             ["s  ⌘O", "Another story, or a new one"],
+            ["c", "To Claude's field (its question, when it asks one)"],
             ["{Click a group's glyph}", "Fold it, unfold it"],
             ["{Right click}", "What can be done to it"]] },
         { title: "Writing", keys: [
@@ -27,6 +28,11 @@ QtObject {
             ["⌘K", "Link: the selection its text, a copied address its target"],
             ["{Select text}", "A bar over it: heading, bold, italic, code, link, lists, quote"],
             ["⌘Z  ⇧⌘Z", "Undo, redo"]] },
+        { title: "Claude", keys: [
+            ["⏎", "Send (⇧⏎ a new line)"],
+            ["↑", "In the empty field: change your message still queued"],
+            ["Esc", "To the tree"],
+            ["⌘J", "Into Claude's field; in it, hide Claude"]] },
         { title: "Window", keys: [
             ["⌘\\", "Show or hide the tree"],
             ["?", "These keys"],

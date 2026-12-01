@@ -1,6 +1,6 @@
 # Story
 
-A writing app for stories, with Claude as your helper (coming next). Each story is a folder of Markdown files in `~/Documents/Stories`: an overview of what the story is, a file for each character, and the story itself in a tree on the left: groups in groups as deep as you like (chapters, the days in each, the story and dialogue files of a day), in the order you give them. The file you pick is written in the middle, with the same Markdown help as Notes.
+A writing app for stories, with Claude as your helper on the right. Each story is a folder of Markdown files in `~/Documents/Stories`: an overview of what the story is, a file for each character, and the story itself in a tree on the left: groups in groups as deep as you like (chapters, the days in each, the story and dialogue files of a day), in the order you give them. The file you pick is written in the middle, with the same Markdown help as Notes, and the story's own Claude is on the right: ask it who someone is or what fits the story.
 
 ![Story: a story's chapters, days and files in a tree on the left, a dialogue being written in the middle](story.jpg)
 
@@ -20,12 +20,15 @@ A writing app for stories, with Claude as your helper (coming next). Each story 
 | `Delete` or ⌘⌫ | Move to the trash; Undo (⌘Z) in the notice puts it back in its place |
 | `s` or ⌘O | Another story, or a new one |
 | ⌘\ | Hide or show the tree |
+| `c` in the tree, ⌘J | To Claude's field (its question, when it asks one); ⌘J in it hides Claude |
+| `Esc` in Claude's field | Back to the tree; ↑ in the empty field changes your message still queued |
 
 - A new story gets its folder with `Overview.md` (what the story is, which Claude reads beside the text) and `Characters/`. Every story is a folder in `~/Documents/Stories`, and Story opens the one you had last.
 - The folders on disk are the tree: a group is a folder (`Chapter 1/Day 1/`), its files are in it, and its own text, when it has one, is the file named after it inside (`Chapter 1/Chapter 1.md`). So the story reads the same in Files or any editor, and two days can each have their `Dialogue.md`.
 - The order at every level is kept in the story's `.story.json`, not in the file names. Adding something in a file makes it a group: `Day 1.md` becomes `Day 1/Day 1.md`, its text kept. Moving a file or group moves it on disk, with all in it.
 - Files and folders added elsewhere (Files, Claude) come last in their group; one removed leaves the tree.
 - Writing is Notes': the Markdown as it is in the file, `Enter` going on with a list, ⌘B ⌘I ⌘K, and a bar over selected text for headings, lists, quotes and code. It saves by itself a moment after you stop typing. A change made elsewhere shows at once; if you have unsaved text then, Keep mine (⌘S) or Keep theirs.
+- Each story has one Claude conversation, kept when you close Story: it works in the story's folder and reads `Overview.md` and `Characters/` before it answers about the story. It knows them from the story's `.claude/CLAUDE.md`, made with the story (or with its first question) and yours to add to; it writes only when asked. ⋯ starts a new conversation, ✕ hides the pane until ⌘J. It runs as Tasks' sessions do (Tasks' `tasks chat`): what Claude would run that needs your OK comes as Allow and Deny over the field.
 - A right click on a row has the same: write, new file after it or in it, rename, move, trash.
 
 ## Commands
@@ -36,10 +39,11 @@ A writing app for stories, with Claude as your helper (coming next). Each story 
 | `story new NAME`, `story projects` | A new story; the stories, `*` the open one |
 | `story show NAME` | Open Story on that story |
 | `story -p NAME tree` | A story's groups and files in their order (`create`, `note`, `rename`, `move`, `trash`, `read`, `write` too: `story help`) |
+| `story -p NAME chat show` | The story's Claude conversation (`chat say -- TEXT` a line to it; `stop`, `new`) |
 | `story install` | Story among the desktop's apps (`uninstall` takes it out; the stories stay) |
 | `story restart`, `story quit`, `story log` | After a change to the app; quit; its log |
 
 The commands that answer with something take `--json`.
 `STORIES_DIR` points the command and the window at another folder.
 
-Needs: python3
+Needs: python3, and Tasks (its Claude runs through it) with Claude Code

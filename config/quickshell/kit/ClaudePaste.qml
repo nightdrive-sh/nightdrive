@@ -6,7 +6,7 @@ import "ClaudePasted.js" as Pasted
 // on each to take it back. lib/paste.py keeps each where it stays (a task's attachments, or Tasks' own folder for a
 // project manager and New task), never in /tmp, so the thread's thumbnail and Claude's Read still find it later.
 // message(text) gives what is sent: the words, then a line per picture (ClaudePasted.js), and empties the row.
-// The kit's (ClaudeThread's field, Tasks' New task): `cli` runs Tasks' paste and unpaste (Tasks' Cli: run(args, then));
+// The kit's (ClaudeThread's field, Tasks' New task): `cli` runs Tasks' paste and unpaste (Tasks' Cli, an AppCli);
 // without one, nothing is pasted.
 Flow {
     id: box

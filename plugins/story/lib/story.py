@@ -14,6 +14,8 @@ reading and writing its files, as the window's editor saves them (MarkdownSaver:
     story.py [-p PROJECT] read ID [--json]
     story.py [-p PROJECT] write ID [--md5 MD5] [--expect MD5] [--json]     the text on stdin
     story.py [-p PROJECT] pick [ID] [--json]
+    story.py [-p PROJECT] chat ACTION [OPTION…] [-- TEXT…]    the story's Claude: tasks chat's (chat.py)
+    story.py prefs [--claude shown|hidden] [--json]          the window's choices
 
 PROJECT is the window's last one by default. ID is a file's or group's path in the project, as tree gives it."""
 
@@ -25,6 +27,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import chat  # noqa: E402
 import projects  # noqa: E402
 from projects import Conflict, StoryError  # noqa: E402
 from tree import Tree, title_of  # noqa: E402
@@ -117,6 +120,11 @@ def parser():
     s = sub.add_parser("write"); s.add_argument("id"); s.add_argument("--json", action="store_true")
     s.add_argument("--md5"); s.add_argument("--expect")
     s = sub.add_parser("pick"); s.add_argument("id", nargs="?"); s.add_argument("--json", action="store_true")
+    # The story's Claude (chat.py): what follows the action is tasks chat's
+    s = sub.add_parser("chat"); s.add_argument("action"); s.add_argument("rest", nargs=argparse.REMAINDER)
+    s.set_defaults(json=False)
+    s = sub.add_parser("prefs"); s.add_argument("--json", action="store_true")
+    s.add_argument("--claude", choices=("shown", "hidden"))
     return p
 
 
@@ -127,8 +135,14 @@ def run(args):
         return rows, "\n".join(("* " if r["current"] else "  ") + r["name"] for r in rows) or "No stories yet."
     if args.command == "new":
         made = projects.new_project(args.name)
+        chat.guide(made["name"], made["path"])
         return made, f"Made {projects.home(made['path'])}"
+    if args.command == "prefs":
+        prefs = projects.prefs(claude=args.claude)
+        return prefs, "\n".join(f"{k}: {v}" for k, v in prefs.items())
     name, root = project(args)
+    if args.command == "chat":
+        chat.run(name, root, args.action, args.rest)
     if args.command == "pick":
         return projects.pick(name, args.id), f"Story: {name}"
     if args.command == "read":

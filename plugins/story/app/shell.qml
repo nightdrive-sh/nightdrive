@@ -6,14 +6,15 @@ import qs
 import qs.kit
 
 // Story, Nightdrive's writing app for stories in ~/Documents/Stories: the story's groups and files in a tree on the
-// left (TreeSidebar: chapters, days, their files), the one picked written in the middle (StoryEditor, Notes' Markdown editing from the kit), and room on
-// the right for the story's Claude (#4117). This file holds the window together: the tree's keys (their sheet:
-// KeyHelp.qml), the changes to the tree through story.py (Actions), the IPC, and quitting once what was written is saved.
+// left (TreeSidebar: chapters, days, their files), the one picked written in the middle (StoryEditor, Notes' Markdown
+// editing from the kit), and the story's own Claude on the right (StoryClaude, #4117: the kit's ClaudeThread). This
+// file holds the window together: the tree's keys (their sheet: KeyHelp.qml), the changes to the tree through story.py
+// (Actions), the IPC, and quitting once what was written is saved.
 ShellRoot {
     FloatingWindow {
         id: win
         title: "Story"
-        implicitWidth: 1200
+        implicitWidth: 1440
         implicitHeight: 760
         color: c.bg
         onClosed: win.quit()
@@ -28,6 +29,24 @@ ShellRoot {
         Timer { interval: 5000; running: true; repeat: true; onTriggered: store.refresh() }
 
         property bool sidebarShown: true            // ⌘\ hides the tree for writing alone
+        // ⌘J or the pane's ✕ hides the story's Claude, and the choice is kept (story prefs)
+        property bool claudeShown: true
+        Process {
+            id: prefsReader
+            command: store.command.concat(["prefs", "--json"])
+            running: true
+            stdout: StdioCollector { onStreamFinished: { try { win.claudeShown = JSON.parse(text).claude !== "hidden" } catch (e) {} } }
+        }
+        function showClaude(on, focus) {
+            if (on !== claudeShown) {
+                claudeShown = on
+                Quickshell.execDetached(store.command.concat(["prefs", "--claude", on ? "shown" : "hidden"]))
+            }
+            if (on && focus) Qt.callLater(claude.focusField)
+            else if (!on && claude.activeFocus) toTree()
+        }
+        // c in the tree, ⌘J: the keys into Claude's field (its question card when one waits), the pane shown
+        function toClaude() { showClaude(true, false); Qt.callLater(claude.focusForward) }
         function failed(message) { toast.show(message, { danger: true }) }
 
         // A change to the tree waits for what was written to be saved: a rename or move of the open file would leave a
@@ -164,6 +183,9 @@ ShellRoot {
             function refresh(): void { store.refresh() }
             // `story show NAME`: that story open
             function pick(name: string): void { store.refresh(); win.openStory(name) }
+            // The story's Claude: shown or hidden, and a line to it as the pane's field sends it (tests, #4117)
+            function claude(shown: bool): void { win.showClaude(shown, false) }
+            function ask(text: string): void { win.showClaude(true, false); claude.send(text) }
         }
 
         Shortcut { sequence: "Ctrl+Q"; onActivated: win.quit() }
@@ -172,6 +194,11 @@ ShellRoot {
         Shortcut { sequence: "F2"; enabled: !namePanel.visible; onActivated: win.rename() }
         Shortcut { sequences: ["Ctrl+O", "Meta+O"]; enabled: !namePanel.visible; onActivated: win.storyMenu(null) }
         Shortcut { sequences: ["Ctrl+\\", "Meta+\\"]; onActivated: win.sidebarShown = !win.sidebarShown }
+        // Shown and in it: hidden; else into its field
+        Shortcut {
+            sequences: ["Ctrl+J", "Meta+J"]
+            onActivated: win.claudeShown && claude.activeFocus ? win.showClaude(false) : win.toClaude()
+        }
 
         RowLayout {
             id: content
@@ -214,6 +241,7 @@ ShellRoot {
                     else if (e.text === "n") win.newFile(false)
                     else if (e.text === "r") win.rename()
                     else if (e.text === "s") win.storyMenu(null)
+                    else if (e.text === "c") win.toClaude()
                     else if (k === Qt.Key_Delete || (k === Qt.Key_Backspace && ctrl)) win.trash()
                     else if (k === Qt.Key_Z && ctrl && toast.act()) {}
                     else if (k === Qt.Key_Escape) win.write()
@@ -232,7 +260,22 @@ ShellRoot {
                 onDone: win.toTree()
                 onMessage: (text, danger) => toast.show(text, { danger: danger })
             }
-            // The story's Claude goes here, on the right (#4117)
+            // The story's Claude, on the right (#4117): a card with room around it, as Tasks' PM pane
+            Item {
+                visible: win.claudeShown
+                Layout.preferredWidth: win.width < 1300 ? 360 : 420
+                Layout.fillHeight: true
+                StoryClaude {
+                    id: claude
+                    anchors.fill: parent
+                    anchors.topMargin: 14; anchors.bottomMargin: 14; anchors.rightMargin: 14
+                    c: win.look
+                    store: store
+                    toast: toast
+                    onHide: win.showClaude(false)
+                    onLeave: win.toTree()
+                }
+            }
         }
 
         AppPrompt {

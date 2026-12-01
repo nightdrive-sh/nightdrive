@@ -1,6 +1,6 @@
 #!/bin/bash
 # story: Nightdrive Story, a writing app for stories (plugins/story, README.md): its window, with a story's files in a
-# tree, the text in the middle and (next) Claude beside it, and the commands the window uses on the stories in
+# tree, the text in the middle and the story's Claude beside it, and the commands the window uses on the stories in
 # ~/Documents/Stories (lib/story.py).
 set -uo pipefail
 
@@ -65,6 +65,11 @@ Usage: story [-p STORY] [command]
   write ID           its whole text replaced by stdin (--json; --expect MD5: only while it is still that text, else
                      exit status 3; --md5 MD5: only if stdin is that text, whole), as the window saves
 
+  chat show          STORY's Claude: its conversation (--json: with its session and state)
+  chat say -- TEXT   a line to it, as the pane's field sends it (stop, new: its turn stopped, a new conversation;
+                     permit -- allow|deny: what it waits to be allowed; the options are tasks chat's)
+
+  prefs              the window's choices (--claude shown|hidden: the Claude pane) (--json)
   install            Story among the desktop's apps, and ~/Documents/Stories
   uninstall          take it out again (your stories stay)
   restart            close and open again (after a change to the app)
@@ -81,7 +86,7 @@ if [[ ${1:-} == -p || ${1:-} == --project ]]; then project=("$1" "${2:-}"); shif
 case ${1:-open} in
   show)      [[ -n ${2:-} ]] || { usage >&2; exit 2; }
              python3 "$STORY_PY" -p "$2" pick >/dev/null || exit 1; open_ready; ipc pick "$2" ;;
-  projects|tree|read) python3 "$STORY_PY" "${project[@]}" "$@" ;;
+  projects|tree|read|chat|prefs) python3 "$STORY_PY" "${project[@]}" "$@" ;;
   new|create|note|rename|move|trash|restore|write|pick) python3 "$STORY_PY" "${project[@]}" "$@"; changed ;;
   install)   install_app ;;
   uninstall) uninstall_app ;;

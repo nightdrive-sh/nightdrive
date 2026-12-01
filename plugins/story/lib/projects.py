@@ -106,6 +106,17 @@ def pick(name, file_id=None):
     return {"project": name, "open": state.get("open", {}).get(name, "")}
 
 
+def prefs(**given):
+    """The window's own choices (the Claude pane shown or hidden), kept with its state; given ones (not None) set"""
+    state = read_state()
+    kept = state.get("prefs") if isinstance(state.get("prefs"), dict) else {}
+    changed = {k: v for k, v in given.items() if v is not None}
+    if changed:
+        state["prefs"] = kept = dict(kept, **changed)
+        write_state(state)
+    return dict({"claude": "shown"}, **kept)
+
+
 def list_projects():
     cur = current()
     return [dict(brief(n), current=n == cur, open=read_state().get("open", {}).get(n, "")) for n in project_names()]
