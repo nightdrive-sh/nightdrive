@@ -21,10 +21,11 @@ Item {
         spacing: 0
         RowLayout {
             Layout.fillWidth: true
-            Layout.leftMargin: 28
-            Layout.rightMargin: 28
-            // As high as the tallest it holds (an album's cover, the buttons), so it centres in the bar
-            Layout.preferredHeight: root.nav.onePane ? 40 : 30
+            // Tasks' indent (#3977)
+            Layout.leftMargin: root.c.pad + 16
+            Layout.rightMargin: root.c.pad + 16
+            // As high as the tallest it holds (an album's cover, the large buttons), so it centres in the bar
+            Layout.preferredHeight: root.nav.onePane ? 40 : 36
             spacing: 10
             // The way back: a button the size of the album buttons, its arrow where the title starts
             // in a section's own view. In one pane a finger's size, and in a section's own view too,
@@ -32,9 +33,9 @@ Item {
             AppIconButton {
                 visible: root.nav.stack.length > 1 || root.nav.onePane
                 Layout.leftMargin: root.nav.onePane ? -16 : -8
-                implicitWidth: root.nav.onePane ? 40 : 30; implicitHeight: root.nav.onePane ? 40 : 28; radius: root.nav.onePane ? 8 : 7
+                implicitWidth: root.nav.onePane ? 40 : 36; implicitHeight: root.nav.onePane ? 40 : 36; radius: 8
                 c: root.c
-                glyph: "arrow-left"; glyphSize: root.nav.onePane ? 17 : 16
+                glyph: "arrow-left"; glyphSize: 17
                 tip: root.nav.stack.length > 1 ? "Back" : "Sections"; keys: "Esc"
                 onClicked: root.nav.back()
             }

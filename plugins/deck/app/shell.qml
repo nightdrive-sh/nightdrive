@@ -21,7 +21,7 @@ ShellRoot {
         onClosed: Qt.quit()
 
         // The look, as Mail's: the apps' kit (kit/AppLook.qml)
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
 
         readonly property string home: Quickshell.env("HOME")
         readonly property string deckBin: home + "/.local/bin/deck"
@@ -100,7 +100,11 @@ ShellRoot {
                     c: win.look
                     title: "Deck"
                     headerHeight: win.headerHeight
-                    contentTop: win.listTop
+                    // The logo as Tasks', Calendar's and Contacts' (#3977): 19 px, its top 2 px over the page's line
+                    titleSize: 19
+                    titleY: c.top - (c.compact ? 0 : 2) - 2
+                    FontMetrics { id: name17; font.family: win.look.mono; font.pixelSize: 17; font.weight: Font.Bold }
+                    contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
                     Repeater {
                         model: win.nav.sections
                         delegate: AppNavRow {
@@ -131,16 +135,17 @@ ShellRoot {
                         id: viewHeader
                         win: win
                         Layout.fillWidth: true
-                        Layout.preferredHeight: win.headerHeight
+                        // Contacts' header (#3977): 36 high, level with the sidebar's logo, no line under it
+                        Layout.topMargin: c.top - (c.compact ? 0 : 2) - 7
+                        Layout.preferredHeight: 36
                     }
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: c.divider }
                     ViewList {
                         id: viewList
                         win: win
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        Layout.leftMargin: 12
-                        Layout.rightMargin: 12
+                        Layout.leftMargin: c.pad        // the rows' words at Tasks' indent (#3977)
+                        Layout.rightMargin: c.pad
                     }
                 }
             }

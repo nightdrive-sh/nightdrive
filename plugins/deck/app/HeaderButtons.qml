@@ -53,7 +53,7 @@ RowLayout {
         // In one pane the glyphs alone, the tip saying what each does
         delegate: AppButton {
             required property var modelData
-            c: root.win.look
+            c: root.win.look; large: !root.nav.onePane     // Tasks' page buttons (#3977)
             glyph: modelData.glyph; label: root.nav.onePane ? "" : modelData.label
             on: !!modelData.on || modelData.glyph === "check"
             tip: root.nav.onePane ? modelData.label + ": " + modelData.tip : modelData.tip; keys: modelData.keys
@@ -70,7 +70,7 @@ RowLayout {
         // The one to press keeps its label in one pane, the others are their glyphs
         delegate: AppButton {
             required property var modelData
-            c: root.win.look
+            c: root.win.look; large: !root.nav.onePane
             glyph: modelData.glyph; label: root.nav.onePane && !modelData.strong && modelData.glyph ? "" : modelData.label
             tip: root.nav.onePane && modelData.tip ? modelData.label + ": " + modelData.tip : ""; keys: modelData.keys || ""
             strong: modelData.strong
