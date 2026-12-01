@@ -76,7 +76,8 @@ Item {
         title: page.view.name || ""
         glyph: page.look.icon || ""
         glyphColor: page.look.color || page.c.dim
-        clickableSubtitle: page.view.kind === "list"
+        // Only a folder shown is clicked to change it: the count alone opens nothing (#4134)
+        clickableSubtitle: page.view.kind === "list" && !!page.folder
         onSubtitleClicked: page.setFolder()
         // A long folder is cut in its middle, so the count and the folder's own name stay in sight (Jari, #3881)
         subtitle: {
@@ -85,8 +86,9 @@ Item {
             const m = page.marks ? page.marks.count : 0
             const count = (n === 0 ? "" : n + (n === 1 ? " task" : " tasks")) + (m ? ", " + m + " marked" : "")
             if (page.view.kind !== "list") return count
-            // The worktree setting stays in the project's menu only: here it was noise (Jari, #3988)
-            return [count, page.folder ? page.folder.replace(/^\/home\/[^/]+/, "~") : "No folder for Claude yet"]
+            // The worktree setting stays in the project's menu only: here it was noise (Jari, #3988). No folder, no
+            // line about it either (Jari, #4134): the project's menu sets one, and a run asks for it when it needs one
+            return [count, page.folder ? page.folder.replace(/^\/home\/[^/]+/, "~") : ""]
                    .filter(x => x).join("   ·   ")
         }
         // The project's manager (PmPane, #3886): shown, its glyph in the theme's colour
