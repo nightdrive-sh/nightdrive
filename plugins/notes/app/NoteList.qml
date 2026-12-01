@@ -24,8 +24,11 @@ AppSidebar {
     // Beside the folders, the one picked shows there, and the search field takes the title's line; without them the
     // title says which folder or tag the list is
     title: navShown ? "" : store.scopeName
-    contentTop: navShown ? 16 : headerHeight + 13
-    headerLine: true                     // the line under the note's header runs on under the search (or the title)
+    // Beside the folders the search is level with their logo, and the first note's top with All notes' (rowsTop: the
+    // folders' contentTop), as Contacts' and Deck's (#3977); no line under the header
+    property real rowsTop: 0
+    readonly property int searchTop: c.top - (c.compact ? 0 : 2) - 7
+    contentTop: navShown ? searchTop : headerHeight + 13
     titleItems: [
         AppIconButton {
             visible: !root.navShown
@@ -46,9 +49,10 @@ AppSidebar {
         id: field
         Layout.fillWidth: true
         Layout.leftMargin: 28; Layout.rightMargin: 20
-        Layout.bottomMargin: root.navShown ? 29 : 10    // beside the folders, its first note level with All notes
+        Layout.preferredHeight: 36
+        Layout.bottomMargin: root.navShown ? Math.max(10, root.rowsTop - root.searchTop - 36 - 2) : 10     // 2: the list's own top room
         c: root.c
-        pixelSize: Theme.size.body
+        pixelSize: Theme.size.text
         placeholder: "Search notes"
         onEdited: root.search.query = text
         onReturnPressed: root.searchDone(false)

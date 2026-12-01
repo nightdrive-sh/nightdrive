@@ -13,15 +13,16 @@ Rectangle {
     property int glyphSize: 14         // a bar of glyphs alone (Files' header) takes them a little bigger
     property string label: ""
     property bool compact: false
+    property bool large: false         // a page's size, as AppButton's large: 36 high, 14 px words (Notes, #3977)
     property bool strong: false        // what Enter does (Notes' Edit): a quiet fill and the accent, still no frame
     property string tip: ""
     property string keys: ""
     property string tipAlign: "left"
     readonly property alias hovered: hover.hovered
     signal clicked()
-    implicitWidth: row.implicitWidth + 20
-    implicitHeight: 30
-    radius: 8
+    implicitWidth: row.implicitWidth + (large ? 24 : 20)
+    implicitHeight: large ? 36 : 30
+    radius: large ? 9 : 8
     z: hovered ? 1 : 0
     color: strong ? (hovered ? c.sel : c.hover) : hovered ? c.hover : "transparent"
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
@@ -32,13 +33,13 @@ Rectangle {
         spacing: 7
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: Icons.g(root.glyph); font.family: Icons.family; font.pixelSize: root.glyphSize
+            text: Icons.g(root.glyph); font.family: Icons.family; font.pixelSize: root.large ? root.glyphSize + 2 : root.glyphSize
             color: root.strong ? root.c.accent : root.hovered ? root.c.text : root.c.dim
         }
         Text {
             visible: !root.compact && root.label !== ""
             anchors.verticalCenter: parent.verticalCenter
-            text: root.label; font.family: root.c.font; font.pixelSize: Theme.size.small
+            text: root.label; font.family: root.c.font; font.pixelSize: root.large ? Theme.size.text : Theme.size.small
             color: root.strong ? root.c.title : root.hovered ? root.c.text : root.c.dim
         }
     }

@@ -53,21 +53,22 @@ Item {
     readonly property real endWidth: editing ? statusText.implicitWidth : newFull.implicitWidth
     readonly property bool labels: fullRow.implicitWidth + 16 + endWidth + 14 <= width - start
 
-    // Under the buttons, so their tips lie over it (NoteView puts the whole bar over the note's text)
-    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: root.c.divider }
+    // No line under it (#3977, as the other apps'). Its buttons' middle level with the sidebar's logo and the search
+    readonly property real lineOffset: c.top - (c.compact ? 0 : 2) - 7 + 18 - height / 2
 
     Row {
         id: fullRow
         visible: false
         spacing: 2
-        Repeater { model: root.actions; delegate: AppBarButton { required property var modelData; c: root.c; glyph: modelData.glyph; label: modelData.label } }
+        Repeater { model: root.actions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.glyph; label: modelData.label } }
     }
-    AppBarButton { id: newFull; visible: false; c: root.c; glyph: "plus"; label: "New" }
+    AppBarButton { id: newFull; visible: false; large: true; c: root.c; glyph: "plus"; label: "New" }
 
     AppIconButton {
         id: backButton
         visible: root.onePane
         anchors.left: parent.left; anchors.leftMargin: 16; anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: root.lineOffset
         c: root.c; glyph: "arrow-left"; tip: "The notes"; keys: "Esc"; tipAlign: "left"
         onClicked: root.back()
     }
@@ -76,12 +77,13 @@ Item {
         // In one pane centred in the room after the back button, as in Mail
         readonly property real end: root.width - 14 - (statusText.visible ? statusText.width : newButton.width) - 16
         x: root.onePane ? Math.max(root.start, Math.min((root.width - width) / 2, end - width)) : root.start
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: root.lineOffset
         spacing: 2
         Repeater {
             model: root.actions
             delegate: AppBarButton {
                 required property var modelData
+                large: true
                 c: root.c; glyph: modelData.glyph; label: modelData.label; compact: !root.labels; strong: !!modelData.strong
                 tip: modelData.tip; keys: modelData.keys
                 onClicked: root.act(modelData.id)
@@ -93,6 +95,7 @@ Item {
         id: newButton
         visible: !root.editing
         anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: root.lineOffset; large: true
         c: root.c; glyph: "plus"; label: "New"; compact: !root.labels && root.hasNote
         tip: "New note"; keys: "n"; tipAlign: "right"
         onClicked: root.newNote()
@@ -102,6 +105,7 @@ Item {
         id: statusText
         visible: root.editing
         anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: root.lineOffset
         textFormat: Text.PlainText
         text: root.status
         font.family: root.c.font; font.pixelSize: Theme.size.small

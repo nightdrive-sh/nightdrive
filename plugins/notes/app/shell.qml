@@ -18,7 +18,7 @@ ShellRoot {
         color: c.bg
         onClosed: win.quit()
 
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         Store { id: store }
         NoteSearch {
             id: search
@@ -230,6 +230,7 @@ ShellRoot {
                 visible: win.sidebarShown
                 showNew: win.onePane
                 navShown: win.navShown
+                rowsTop: nav.contentTop
                 drag: drag
                 onShowNav: win.toFolders()
                 onNewNote: win.newNote("")
