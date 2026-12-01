@@ -162,8 +162,9 @@ Item {
             persistentSelection: true
             font.family: root.c.font; font.pixelSize: Theme.size.text
             color: root.c.body
-            selectionColor: Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.35)
-            selectedTextColor: root.c.title
+            // The kit's selection colour, as every app's fields and Tasks' text: a see-through tint of the theme's
+            // colour barely showed on some themes (#4093, #4001)
+            selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText
             cursorDelegate: Rectangle { width: 2; color: root.c.primary; visible: area.cursorVisible }
             onCursorRectangleChanged: flick.follow(cursorRectangle)
             onTextChanged: if (root.dirty && !root.conflicted) autosave.restart()

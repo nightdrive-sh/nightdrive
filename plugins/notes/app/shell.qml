@@ -277,6 +277,8 @@ ShellRoot {
                     sheet.pressed(e)
                     // Writing: the editor has the keys, and what it lets through (an arrow at the text's end) isn't a reading key
                     if (e.accepted || view.editing) return
+                    // ⌘C: the text selected in the note (AppText never takes the keys itself, #4093)
+                    if (AppSelection.isCopy(e) && AppSelection.copy()) { e.accepted = true; return }
                     if (k === Qt.Key_Down || k === Qt.Key_J) win.step(1)
                     else if (k === Qt.Key_Up || k === Qt.Key_K) win.step(-1)
                     else if (k === Qt.Key_Home && store.shown.length) win.pick(store.shown[0].id)

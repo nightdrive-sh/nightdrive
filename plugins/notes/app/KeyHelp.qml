@@ -20,6 +20,7 @@ QtObject {
             ["⌘B", "Show or hide the sidebars"],
             ["{Click a #tag}", "Its notes"],
             ["{Click a box}", "Tick or untick the task"],
+            ["⌘C", "Copy the text selected with the mouse"],
             ["Esc", "Narrow window: the notes"]] },
         { title: "Writing", keys: [
             ["Esc", "Back to reading"],

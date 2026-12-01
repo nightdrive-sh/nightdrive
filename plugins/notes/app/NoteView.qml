@@ -4,7 +4,8 @@ import qs.kit
 import "kit/Markdown.js" as Markdown
 
 // The open note, laid out as Mail's message: its buttons in the bar at the top (NoteBar), then its header (NoteHeader:
-// title, when it was saved, its file) and its Markdown as formatted text to read (kit/Markdown.js), scrolling together; or,
+// title, when it was saved, its file) and its Markdown as formatted text to read and select (kit/Markdown.js, AppText),
+// scrolling together; or,
 // while it is written in (edit(), Enter), the text as it is in the file in NoteEditor under the bar. A link opens in the
 // browser. Apostrophe is still a click away (Open in Apostrophe). The reading keys are shell.qml's, the writing ones
 // NoteEditor's.
@@ -110,11 +111,15 @@ Item {
         clip: true
         contentHeight: Math.max(page.y + page.implicitHeight + 40, height)   // the whole view takes the double click
         boundsBehavior: Flickable.StopAtBounds
-        // A double click writes in the note (the cursor at its end, as Edit: a place in the formatted text doesn't map
-        // to one in the Markdown). Inside the Flickable, which would take the press from a handler outside it.
+        // A double click beside the text writes in the note (the cursor at its end, as Edit: a place in the formatted
+        // text doesn't map to one in the Markdown); on the text it selects a word, as in any text (#4093). Inside the
+        // Flickable, which would take the press from a handler outside it.
         TapHandler {
             enabled: !!root.note && !root.renaming      // a double click in the title being written in selects a word
-            onDoubleTapped: root.edit()
+            onDoubleTapped: point => {
+                const p = page.mapFromItem(null, point.scenePosition)
+                if (!page.contains(p)) root.edit()
+            }
         }
         // The note's title, date and file over its text, scrolling with it as a message's header does in Mail
         NoteHeader {
@@ -128,22 +133,23 @@ Item {
             onRenamed: (id, title) => root.renamed(id, title)
             onDone: root.forceActiveFocus()
         }
-        Text {
+        // Selectable and copyable while reading (AppText, as Tasks' note: #4093): a drag selects, ⌘C copies
+        // (shell.qml), a click on a link, a #tag or a task box still acts. It never takes the keyboard, so the reading
+        // keys stay the view's.
+        AppText {
             id: page
             x: root.margin; y: noteHeader.visible ? noteHeader.y + noteHeader.height + 24 : 24
             width: Math.min(root.width - 2 * root.margin, 760)
-            wrapMode: Text.Wrap
-            textFormat: Text.RichText
-            text: Markdown.mark(Markdown.html(root.body, root.c), root.marks, root.c)
-            font.family: root.c.font; font.pixelSize: Theme.size.text
+            c: root.c
+            rich: true
+            content: Markdown.mark(Markdown.html(root.body, root.c), root.marks, root.c)
+            font.pixelSize: Theme.size.text
             lineHeight: 1.35        // Tasks' note's: long text reads easier with room between its lines
-            color: root.c.body
             onLinkActivated: link => {
                 if (/^box:\d+$/.test(link)) boxes.toggle(+link.slice(4))
                 else if (link.startsWith("tag:")) root.tagPicked(link.slice(4))
                 else if (/^(https?:\/\/|mailto:)/i.test(link)) Qt.openUrlExternally(link)
             }
-            HoverHandler { cursorShape: page.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
         }
     }
 
