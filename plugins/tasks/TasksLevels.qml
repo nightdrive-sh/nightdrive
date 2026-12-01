@@ -3,7 +3,7 @@ import Quickshell
 import qs
 
 // Tasks' part of the launcher (plugin-parts lists it while the plugin is on), #4057: a new task from anywhere. Tasks at
-// the launcher's root, Hyper ⇧T (bindings.lua) and the top bar menu's Add task open it with the field selected: what is
+// the launcher's root, Hyper Space (bindings.lua) and the top bar menu's Add task open it with the field selected: what is
 // typed is the task, ⏎ adds it (the field is ready for the next), ⇧⏎ adds it and starts Do task, as the window's New
 // task does. Project and Due under it pick where it goes and when (today unless changed, as in the window); the project
 // last added to is kept for the next time (STATE_FILE). Then today's tasks (⏎ opens one in Tasks) and Open Tasks.

@@ -3,7 +3,7 @@ import Quickshell
 import qs
 
 // Tasks' menu, from the top bar's checklist (#4057): today's tasks (a click opens one in Tasks), and at the bottom Add
-// task, which opens the launcher's Tasks with its field ready (TasksLevels.qml, as Hyper ⇧T does), and Open Tasks. The
+// task, which opens the launcher's Tasks with its field ready (TasksLevels.qml, as Hyper Space does), and Open Tasks. The
 // list is `tasks list --view today --json` as it is: nothing is worked out here.
 Column {
     id: m
