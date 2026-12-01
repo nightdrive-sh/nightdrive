@@ -54,7 +54,7 @@ AppSidebar {
     title: "Tasks"
     // The logo this much higher (Jari tried 4, #3977), and a big window 2 px higher still; the rows stay where
     // they were (logoLift added back), so only the logo moves
-    readonly property int logoLift: 0
+    readonly property int logoLift: 2
     titleSize: 19       // 2 px over the kit's 17 (Jari, #3977); the rows stay where they were at 17 (name17)
     titleY: c.top - (c.compact ? 0 : 2) - logoLift
     FontMetrics { id: name17; font.family: c.mono; font.pixelSize: 17; font.weight: Font.Bold }
