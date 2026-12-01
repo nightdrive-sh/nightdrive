@@ -4,7 +4,8 @@ import QtQuick
 // `tasks say` has even returned, and stays so until the thread read back has it, as the session's own pending line
 // (lib/pending.py: queued, sent, failed) or in its conversation. One that didn't go stays red with Retry. An answer on
 // the question card too (#3896): Claude Code writes it to the conversation only once it has read it.
-// Kept by key (a task's id, a project's for its PM), so a page left and opened again still has them.
+// Kept by key (a task's id, a project's for its PM, a story's), so a page left and opened again still has them. The
+// kit's, for every ClaudeThread: Tasks' task page and PM pane, Story's Claude.
 QtObject {
     id: box
     property var items: ({})          // key → [{ id, text, matches, base, state, at, chosen?, error? }]

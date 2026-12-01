@@ -4,8 +4,8 @@ import qs
 import qs.kit
 
 // A task's attachments on its page (#3894): the files kept beside it (lib/attach.py), which Claude's tasks_attach and a
-// drop from Files put there. A picture is a thumbnail, as FileRefs shows a reply's, and a click shows it big
-// (ImagePreview, ← → through the task's pictures); another file is its name, and a click opens it in its own app. The ×
+// drop from Files put there. A picture is a thumbnail, as the kit's AppFileRefs shows a reply's, and a click shows it big
+// (AppImagePreview, ← → through the task's pictures); another file is its name, and a click opens it in its own app. The ×
 // under the pointer moves one to Tasks' trash. Read with `tasks attachments` whenever the task is read again (the
 // window's load(), which watch.py starts when the folder changes), as the task rows don't carry them.
 Column {
@@ -50,7 +50,7 @@ Column {
     LazyLoader {
         id: preview
         active: false
-        ImagePreview { c: box.c; onDismissed: preview.active = false }
+        AppImagePreview { c: box.c; onDismissed: preview.active = false }
     }
 
     Text {

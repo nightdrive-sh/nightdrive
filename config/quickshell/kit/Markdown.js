@@ -24,7 +24,7 @@ function inline(text, c) {
     let s = text.replace(/`([^`]+)`/g, (m, code) => { codes.push(code); return "\u0000" + (codes.length - 1) + "\u0000" })
     s = escape(s)
     s = s.replace(/!?\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^)]*&quot;)?\)/g, (m, label, url) => {
-        if (!/^(https?:\/\/|mailto:)/i.test(url)) return label     // a link to a file or elsewhere: its text alone
+        if (!/^(https?:\/\/|mailto:|ref:)/i.test(url)) return label     // a link to a file or elsewhere: its text alone (ref: ClaudeReply.refs)
         return `<a href="${url}" style="color:${c.primary}; text-decoration:none">${label || url}</a>`
     })
     s = s.replace(/(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g,

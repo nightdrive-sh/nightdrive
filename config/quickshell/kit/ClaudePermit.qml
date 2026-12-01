@@ -171,7 +171,7 @@ Rectangle {
                     color: card.c.text
                 }
                 // The pictures it names (/tmp/… screenshots), shown big on a click (#3893)
-                FileRefs { width: parent.width; c: card.c; text: q.modelData.question || "" }
+                AppFileRefs { width: parent.width; c: card.c; text: q.modelData.question || "" }
                 Flow {
                     width: parent.width
                     spacing: 8

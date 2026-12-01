@@ -1,4 +1,5 @@
 import QtQuick
+import qs.kit
 
 // What is written to the open task's session from its page (Thread's field) and the answers on its question card,
 // each shown in the thread at once by the outbox (#3926): faint until the session has it, Queued while a turn runs,
@@ -12,7 +13,7 @@ Item {
     signal sent()                         // a message went: the thread, the tasks and the runs change
     signal answered()                     // Allow, Deny or answers went: the runs change
 
-    Outbox { id: box }
+    ClaudeOutbox { id: box }
 
     function send(text) {
         const t = app.openTask, st = app.states[t.id] || {}

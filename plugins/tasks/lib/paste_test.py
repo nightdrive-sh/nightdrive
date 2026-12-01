@@ -118,9 +118,9 @@ class Paste(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "needs node, to run the window's JavaScript")
 class Message(unittest.TestCase):
-    """app/Pasted.js: the pictures go as lines Claude reads, and your line in the thread shows them as thumbnails"""
+    """kit/ClaudePasted.js: the pictures go as lines Claude reads, and your line in the thread shows them as thumbnails"""
     def js(self, expr):
-        code = (HERE.parent / "app/Pasted.js").read_text().replace(".pragma library", "")
+        code = (HERE.parents[2] / "config/quickshell/kit/ClaudePasted.js").read_text().replace(".pragma library", "")
         p = subprocess.run(["node", "-e", code + f"\nprocess.stdout.write(JSON.stringify({expr}));"],
                            capture_output=True, text=True, timeout=30)
         self.assertEqual(p.returncode, 0, p.stderr)

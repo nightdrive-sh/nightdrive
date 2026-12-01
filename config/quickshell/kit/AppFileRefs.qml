@@ -4,14 +4,14 @@ import qs
 
 // The files a text names, under it (#3893): Claude's questions and replies point at screenshots in /tmp ("before and
 // after: /tmp/n3890/before-crop.png and after-crop.png") that couldn't be opened from Tasks. Pictures only, as a
-// thumbnail with its name; a click shows it big over the screen (ImagePreview: ← → through them, Esc). A bare name
+// thumbnail with its name; a click shows it big over the screen (AppImagePreview: ← → through them, Esc). A bare name
 // right after a path ("…/before.png and after.png") is read in that path's folder. One that doesn't load (gone, or not
 // a file) isn't shown, so a path in a command or a code block costs nothing. A task's own files: Attachments (#3894).
 Flow {
     id: refs
     required property var c
     property string text: ""
-    property var files: find(text)          // or given: your pasted pictures (Thread, #3937)
+    property var files: find(text)          // or given: your pasted pictures (ClaudeThread, #3937)
     visible: files.length > 0
     spacing: 8
 
@@ -37,7 +37,7 @@ Flow {
     LazyLoader {
         id: preview
         active: false
-        ImagePreview { c: refs.c; onDismissed: preview.active = false }
+        AppImagePreview { c: refs.c; onDismissed: preview.active = false }
     }
     function openAt(i) {
         if (!files.length) return

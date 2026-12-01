@@ -3,11 +3,11 @@ import Quickshell
 import Quickshell.Wayland
 import qs
 
-// The pictures a text names, big (#3893, Jari): a click on a thumbnail (FileRefs) opens it over the whole screen, as
+// The pictures a text names, big (#3893, Jari): a click on a thumbnail (AppFileRefs) opens it over the whole screen, as
 // Files' big preview does (QuickLook.qml: a layer, not a window, so no Hyprland rule and the keyboard while it is open),
 // not only over Tasks' window, where a small window made it small. ← → (or h l) go through that text's pictures, Esc,
 // Space or a click beside the picture closes it, and the window under it gets the keys back. Never larger than the
-// picture itself. FileRefs makes it only while it shows (a LazyLoader), so a reply with pictures costs no window.
+// picture itself. AppFileRefs makes it only while it shows (a LazyLoader), so a reply with pictures costs no window.
 PanelWindow {
     id: root
     required property var c

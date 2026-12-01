@@ -109,13 +109,15 @@ Item {
             font.family: root.c.font; font.pixelSize: Theme.size.small
             color: root.c.dim
         }
-        PasteBox {
+        ClaudePaste {
             id: pastes
             width: parent.width
+            cli: pasteRunner
             c: root.c
             toast: root.toast
         }
     }
+    Cli { id: pasteRunner }
     DuePopup { id: popup; c: root.c; edits: root.edits; onClosed: Qt.callLater(root.back) }
     DueMenu {
         id: dueMenu

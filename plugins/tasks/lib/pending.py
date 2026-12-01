@@ -8,7 +8,7 @@ window, `tasks say`, tasks_message, tasks_pm_message):
 - failed   the last turn's prompt when that turn ended (error, or a Stop) before it began: it never got there, and
            the window offers Retry. Not once the conversation has gone on since (in a terminal): that is older news
 Each is {role: user, kind: text, text, pending, at}, after the conversation's own lines. What the window sends
-shows before the command returns too: that one is the window's own (app/Outbox.qml)."""
+shows before the command returns too: that one is the window's own (the kit's ClaudeOutbox.qml)."""
 
 import json
 import os

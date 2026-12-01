@@ -136,7 +136,7 @@ Item {
         if (again.chosen) permit(true, again.chosen)
         else send(again.text)
     }
-    Outbox { id: outbox }
+    ClaudeOutbox { id: outbox }
     AppMenu {
         id: accountMenu
         c: pane.c

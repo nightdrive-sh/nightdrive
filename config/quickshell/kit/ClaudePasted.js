@@ -2,7 +2,7 @@
 
 // The pictures pasted into a message (#3937, lib/paste.py) go to Claude as lines of their own after its words,
 // "[Image: /…/pasted-2026-11-30-112005.png]", as a terminal names a pasted picture: Claude reads the file by that path.
-// The thread shows them back as thumbnails, not as those lines. Pure, so lib/pasted_test.py runs it in node.
+// The thread shows them back as thumbnails, not as those lines. Pure, so Tasks' lib/paste_test.py runs it in node.
 
 const MARK = /^\[Image: (\/[^\]\n]+)\]$/
 

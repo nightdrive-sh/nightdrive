@@ -1,15 +1,17 @@
 import QtQuick
 import qs
-import qs.kit
-import "Pasted.js" as Pasted
+import "ClaudePasted.js" as Pasted
 
 // The pictures pasted (⌘V) or dropped into a message field before it is sent (#3937): thumbnails under the field, a ×
 // on each to take it back. lib/paste.py keeps each where it stays (a task's attachments, or Tasks' own folder for a
 // project manager and New task), never in /tmp, so the thread's thumbnail and Claude's Read still find it later.
-// message(text) gives what is sent: the words, then a line per picture (Pasted.js), and empties the row.
+// message(text) gives what is sent: the words, then a line per picture (ClaudePasted.js), and empties the row.
+// The kit's (ClaudeThread's field, Tasks' New task): `cli` runs Tasks' paste and unpaste (Tasks' Cli: run(args, then));
+// without one, nothing is pasted.
 Flow {
     id: box
     required property var c
+    property var cli: null
     property var toast: null
     property var where: []              // paste.py's --task ID, --list LIST, or nothing: New task's
     property var files: []              // [{name, path}]
@@ -17,7 +19,6 @@ Flow {
     visible: files.length > 0
     spacing: 8
 
-    Cli { id: cli }
     function fail(err) { if (toast) toast.show(err, { danger: true }) }
 
     // ⌘V (or ⇧Insert) in a field: StandardKey.Paste is Ctrl+V; ⌘ comes as Ctrl or Meta
@@ -27,6 +28,7 @@ Flow {
     }
     // The clipboard's picture; when it has none, its text as the field pastes it itself
     function paste(field) {
+        if (!cli) { if (field) field.paste(); return }
         cli.run(["paste", "--json"].concat(where, ["--"]), (d, err) => {
             if (!d) { fail(err); return }
             if (d.pasted.length) take(d.pasted)
@@ -36,7 +38,7 @@ Flow {
     // Files dropped on the field: its pictures; false when none is one, so the drop can go elsewhere
     function drop(paths) {
         const pics = paths.filter(p => /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(p))
-        if (!pics.length) return false
+        if (!pics.length || !cli) return false
         cli.run(["paste", "--json"].concat(where, ["--"], pics), (d, err) => { if (d) take(d.pasted); else fail(err) })
         return true
     }
@@ -44,11 +46,11 @@ Flow {
     function remove(i) {
         const f = files[i]
         files = files.filter((_, j) => j !== i)
-        cli.run(["unpaste", "--json", "--", f.path], (d, err) => { if (!d) fail(err) })
+        if (cli) cli.run(["unpaste", "--json", "--", f.path], (d, err) => { if (!d) fail(err) })
     }
     // Cancelled (New task's Esc): none stays behind
     function discard() {
-        if (files.length) cli.run(["unpaste", "--json", "--"].concat(files.map(f => f.path)), () => {})
+        if (files.length && cli) cli.run(["unpaste", "--json", "--"].concat(files.map(f => f.path)), () => {})
         files = []
     }
     function message(text) {

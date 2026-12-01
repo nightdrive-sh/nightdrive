@@ -64,6 +64,8 @@ CASES = {
     "paragraph_ends": "1. a\n2. b\n\nAfter\n\n1. new",
     # #2016: tags as lib/tags.py reads them
     "tags": "#idea and #työ/koti, task #2016, page#part, `#code`, [#in a link](https://a.b/#x) (#paren)",
+    # ClaudeReply.refs' links (#4117): an app's own names; a file's link stays its text
+    "refs": "Draft [d3](ref:d3) and [a file](notes/x.md)",
     # #3209: pipe tables, aligned, with Markdown in their cells
     "table": ("Before\n| Task | What | Try |\n| :--- | :---: | ---: |\n| #1 | **bold** | `./play --skip` |\n"
               "| [site](https://a.b) | `a \\| b` and a\\|b | |\nshort | row\n\nAfter"),
@@ -179,6 +181,11 @@ class Lists(unittest.TestCase):
 
     def test_hash_tags_are_links(self):
         self.assertEqual(re.findall(r'href="tag:([^"]+)"', self.out["tags"]["html"]), ["idea", "työ/koti", "paren"])
+
+    def test_ref_links_and_no_file_links(self):
+        html = self.out["refs"]["html"]
+        self.assertEqual(re.findall(r'href="([^"]+)"', html), ["ref:d3"])
+        self.assertIn("a file", html)
 
     def cells(self, name):
         rows = re.findall(r"<tr>(.*?)</tr>", self.out[name]["html"])
