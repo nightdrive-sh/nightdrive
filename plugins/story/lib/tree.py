@@ -1,14 +1,13 @@
-"""A story's tree: its files and folders in the order the user gave them, a file under another where it belongs there
-(a dialogue under its scene), kept in the project's .story.json rather than in the file names. A node is
-{"id": its path in the project, "children": [...]}; a folder's id is its folder ("Characters"), a file's its file
-("Characters/Jack.md").
+"""A story's tree: groups that hold items in the order the user gave them, to any depth (Chapter 1 › Day 1 › its
+story and dialogue files), kept in the project's .story.json. The disk mirrors the tree, so the story reads the same in
+Files or any editor: a group is a folder, a file is a Markdown file in its group's folder, and a group's own text, when
+it has one, is the note in its folder named after it ("Chapter 1/Chapter 1.md"). A node is {"id": its path in the
+project, "children": [...]}: "Chapter 1", "Chapter 1/Day 1/Dialogue.md".
 
-The disk decides what there is: the tree is read against the folder each time, so a file made, renamed or removed
-elsewhere (Files, Claude) shows as it is. One gone leaves the tree, the files under it taking its place; one new comes
-last in its folder. The tree decides the order and the nesting.
+The disk decides what there is: the tree is read against the folder each time, so what is made, renamed or removed
+elsewhere (Files, Claude) shows as it is; something new comes last in its group. The tree decides the order.
 
-A file lives in the folder of its nearest folder above it in the tree (the project's own for none): nesting a file
-under another changes nothing on disk, and moving one into or out of a folder moves its file, with the files under it."""
+A file gets an item under it by becoming a group: "Day 1.md" becomes "Day 1/Day 1.md", its text kept as the group's."""
 
 import json
 import os
@@ -18,11 +17,18 @@ from pathlib import Path
 from projects import ORDER_FILE, StoryError, clean_name
 
 SUFFIX = ".md"
+TRASHED_KEEP = 20          # the trashed nodes' order kept for restore: the latest so many
 NIGHTDRIVE = Path(__file__).resolve().parents[3] / "bin/nightdrive"   # this checkout's, for its files trash
 
 
-def hidden(rel):
-    return any(part.startswith(".") for part in Path(rel).parts)
+def note_of(group):
+    """A group's own text: its folder's note named after it."""
+    return os.path.join(group, os.path.basename(group) + SUFFIX)
+
+
+def title_of(nid):
+    name = os.path.basename(nid)
+    return name[:-len(SUFFIX)] if name.endswith(SUFFIX) else name
 
 
 class Tree:
@@ -33,56 +39,58 @@ class Tree:
     # Reading -----------------------------------------------------------------------------------------------------
 
     def stored(self):
+        """The order file's tree; its trashed nodes (what was under them, in order, for restore) go to self.trashed."""
         try:
             data = json.loads((self.path / ORDER_FILE).read_text(encoding="utf-8"))
-            tree = data.get("tree", []) if isinstance(data, dict) else []
-            return tree if isinstance(tree, list) else []
         except (OSError, ValueError):
-            return []
+            data = {}
+        data = data if isinstance(data, dict) else {}
+        trashed = data.get("trashed")
+        self.trashed = trashed if isinstance(trashed, dict) else {}
+        tree = data.get("tree", [])
+        return tree if isinstance(tree, list) else []
 
     def on_disk(self):
-        """Every folder and Markdown file in the project, but hidden ones, by id."""
+        """Every group (folder) and file in the project by id, but hidden ones and the groups' own notes."""
         found = {}
         for dirpath, dirs, files in os.walk(self.path):
             dirs[:] = sorted((d for d in dirs if not d.startswith(".")), key=str.casefold)
-            rel = Path(dirpath).relative_to(self.path)
+            rel = os.path.relpath(dirpath, self.path)
+            rel = "" if rel == "." else rel
             for d in dirs:
-                found[str(rel / d) if str(rel) != "." else d] = "folder"
+                found[os.path.join(rel, d)] = "group"
             for f in files:
-                if f.endswith(SUFFIX) and not f.startswith("."):
-                    found[str(rel / f) if str(rel) != "." else f] = "file"
+                if f.endswith(SUFFIX) and not f.startswith(".") and not (rel and f == os.path.basename(rel) + SUFFIX):
+                    found[os.path.join(rel, f)] = "file"
         return found
 
     def synced(self, stored):
+        """The stored order over what is on disk: a node kept where its path says it is, one gone left out (what is
+        under it on disk is gone with it, or comes back as new), one new last in its group, by name."""
         disk = self.on_disk()
+        self.kinds = disk
         seen = set()
 
-        def keep(nodes):
+        def keep(nodes, parent):
             out = []
             for n in nodes:
                 if not isinstance(n, dict) or not isinstance(n.get("id"), str):
                     continue
-                kids = keep(n.get("children") or [])
-                if n["id"] in disk and n["id"] not in seen:
-                    seen.add(n["id"])
-                    out.append({"id": n["id"], "children": kids})
-                else:
-                    out.extend(kids)       # gone: the files under it take its place
+                nid = n["id"]
+                if nid in disk and nid not in seen and os.path.dirname(nid) == parent:
+                    seen.add(nid)
+                    out.append({"id": nid, "children": keep(n.get("children") or [], nid)})
             return out
 
-        nodes = keep(stored)
-        # What isn't in the tree yet comes last in its folder's node (the top for the project's own), by name
+        nodes = keep(stored, "")
         for rel in sorted((r for r in disk if r not in seen), key=lambda r: (r.count("/"), r.casefold())):
-            parent = os.path.dirname(rel)
-            node = {"id": rel, "children": []}
-            holder = self.find(parent, nodes)
-            (holder[0]["children"] if holder else nodes).append(node)
+            holder = self.find(os.path.dirname(rel), nodes)
+            (holder[0]["children"] if holder else nodes).append({"id": rel, "children": []})
             seen.add(rel)
-        self.kinds = disk
         return nodes
 
     def find(self, nid, nodes=None):
-        """(node, siblings it is in, parent node or None), or None."""
+        """(node, the siblings it is among, its parent node or None), or None."""
         def walk(siblings, parent):
             for n in siblings:
                 if n["id"] == nid:
@@ -102,14 +110,22 @@ class Tree:
     def kind(self, nid):
         return self.kinds.get(nid, "file")
 
+    def doc(self, nid):
+        """The file a node's text is in: a file's own, a group's note ("" for a group without one)."""
+        if self.kind(nid) == "file":
+            return nid
+        note = note_of(nid)
+        return note if (self.path / note).is_file() else ""
+
     def rows(self):
-        """The tree in order, flat, as the window lists it: id, title, kind, depth, parent, children's count."""
+        """The tree in order, flat, as the window lists it: id, title, kind, depth, parent, how many items it holds,
+        and doc, the file its text is in."""
         out = []
 
         def walk(nodes, depth, parent):
             for n in nodes:
                 out.append({"id": n["id"], "title": title_of(n["id"]), "kind": self.kind(n["id"]), "depth": depth,
-                            "parent": parent, "children": len(n["children"])})
+                            "parent": parent, "children": len(n["children"]), "doc": self.doc(n["id"])})
                 walk(n["children"], depth + 1, n["id"])
         walk(self.nodes, 0, "")
         return out
@@ -119,94 +135,118 @@ class Tree:
             return [dict({"id": n["id"]}, **({"children": plain(n["children"])} if n["children"] else {}))
                     for n in nodes]
         tmp = self.path / (ORDER_FILE + ".tmp")
-        tmp.write_text(json.dumps({"version": 1, "tree": plain(self.nodes)}, indent=2, ensure_ascii=False) + "\n",
-                       encoding="utf-8")
+        data = {"version": 1, "tree": plain(self.nodes)}
+        if self.trashed:
+            data["trashed"] = dict(list(self.trashed.items())[-TRASHED_KEEP:])
+        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         os.replace(tmp, self.path / ORDER_FILE)
 
-    # Where files live ----------------------------------------------------------------------------------------------
+    # Paths ---------------------------------------------------------------------------------------------------------
 
-    def folder_for(self, parent):
-        """The folder (an id, "" the project's) a file directly under parent lives in."""
-        if parent is None:
-            return ""
-        if self.kind(parent["id"]) == "folder":
-            return parent["id"]
-        return os.path.dirname(parent["id"])
-
-    def parent_of(self, node):
-        hit = self.find(node["id"])
-        return hit[2] if hit else None
+    def taken(self, rel):
+        """A name is taken as a file or as a group: "Day 1.md" and "Day 1/" can't both be."""
+        base = rel[:-len(SUFFIX)] if rel.endswith(SUFFIX) else rel
+        return any(os.path.lexists(self.path / p) for p in (base, base + SUFFIX))
 
     def free(self, folder, name, suffix=SUFFIX, keep=None):
         """folder/name + suffix, numbered when that is taken ("Scene 2.md"); keep counts as free (a rename's own)."""
         rel, n = os.path.join(folder, name + suffix), 2
-        while os.path.lexists(self.path / rel) and rel != keep:
+        while self.taken(rel) and rel != keep:
             rel, n = os.path.join(folder, f"{name} {n}{suffix}"), n + 1
         return rel
 
+    def relabel(self, node, new):
+        """A node's id, and those under it (their paths start with a group's), after its path changed on disk."""
+        old = node["id"]
+        def walk(n):
+            kind = self.kinds.pop(n["id"], "file")
+            n["id"] = new + n["id"][len(old):]
+            self.kinds[n["id"]] = kind
+            for c in n["children"]:
+                walk(c)
+        walk(node)
+
+    def group(self, node):
+        """A file made a group, so something can go under it: "Day 1.md" becomes "Day 1/" with its text as the
+        group's note, "Day 1/Day 1.md". A group stays as it is."""
+        nid = node["id"]
+        if self.kind(nid) == "group":
+            return
+        folder = nid[:-len(SUFFIX)]
+        if os.path.lexists(self.path / folder):
+            raise StoryError(f"{folder} is there already: rename one of them first.")
+        (self.path / folder).mkdir()
+        os.rename(self.path / nid, self.path / note_of(folder))
+        self.kinds.pop(nid, None)
+        self.kinds[folder] = "group"
+        node["id"] = folder
+
     # Changes -------------------------------------------------------------------------------------------------------
 
-    def create(self, title, under=None, after=None, text=None):
-        """A new file titled so: the last under `under`, or right after `after` beside it, or last at the top."""
+    def create(self, title, under=None, after=None, group=False):
+        """A new file titled so (a group with group): the last under `under` (a file there becomes a group), right
+        after `after`, or last at the top. Its text is its heading."""
         title = clean_name(title, "title")
         if under:
             parent = self.node(under)[0]
-            siblings, at = parent["children"], len(parent["children"])
+            self.group(parent)
+            siblings, at, folder = parent["children"], len(parent["children"]), parent["id"]
         elif after:
             node, siblings, parent = self.node(after)
-            at = siblings.index(node) + 1
+            at, folder = siblings.index(node) + 1, os.path.dirname(node["id"])
         else:
-            parent, siblings, at = None, self.nodes, len(self.nodes)
-        rel = self.free(self.folder_for(parent), title)
-        body = f"# {title}\n\n" if text is None else text
-        with open(self.path / rel, "x", encoding="utf-8") as f:
-            f.write(body)
-        self.kinds[rel] = "file"
+            siblings, at, folder = self.nodes, len(self.nodes), ""
+        if group:
+            rel = self.free(folder, title, "")
+            (self.path / rel).mkdir()
+            doc, kind = note_of(rel), "group"
+        else:
+            rel = self.free(folder, title)
+            doc, kind = rel, "file"
+        with open(self.path / doc, "x", encoding="utf-8") as f:
+            f.write(f"# {title}\n\n")
+        self.kinds[rel] = kind
         siblings.insert(at, {"id": rel, "children": []})
         self.save()
         return rel
 
+    def note(self, nid):
+        """A group's own text made, for writing in it: its heading."""
+        if self.kind(self.node(nid)[0]["id"]) != "group":
+            return nid
+        doc = note_of(nid)
+        if not (self.path / doc).exists():
+            (self.path / doc).write_text(f"# {title_of(nid)}\n\n", encoding="utf-8")
+        return doc
+
     def rename(self, nid, title):
-        """A new name for a file or folder, its heading too when the file's first line named it so."""
+        """A new name for a file or group (a group's note with it), and its heading when it named it so."""
         node = self.node(nid)[0]
         title = clean_name(title, "title")
         old_title = title_of(nid)
-        folder = os.path.dirname(nid)
-        is_folder = self.kind(nid) == "folder"
-        rel = self.free(folder, title, "" if is_folder else SUFFIX, keep=nid)
+        is_group = self.kind(nid) == "group"
+        rel = self.free(os.path.dirname(nid), title, "" if is_group else SUFFIX, keep=nid)
         if rel != nid:
             os.rename(self.path / nid, self.path / rel)
-            self.relabel(node, nid, rel)
-        if not is_folder:
-            p = self.path / rel
-            text = p.read_text(encoding="utf-8")
+            if is_group and (self.path / rel / (old_title + SUFFIX)).exists():
+                os.rename(self.path / rel / (old_title + SUFFIX), self.path / note_of(rel))
+            self.relabel(node, rel)
+        doc = self.path / (note_of(rel) if is_group else rel)
+        if doc.is_file():
+            text = doc.read_text(encoding="utf-8")
             first, sep, rest = text.partition("\n")
             if first.strip() == f"# {old_title}":
-                p.write_text(f"# {title}{sep}{rest}", encoding="utf-8")
+                doc.write_text(f"# {title}{sep}{rest}", encoding="utf-8")
         self.save()
         return rel
 
-    def relabel(self, node, old, new):
-        """A node's id from old to new, and a folder's nodes under it with it (their files moved with the folder)."""
-        kind = self.kinds.pop(node["id"], "file")
-        node["id"] = new
-        self.kinds[new] = kind
-        if kind == "folder":
-            def walk(nodes):
-                for n in nodes:
-                    if n["id"].startswith(old + "/"):
-                        k = self.kinds.pop(n["id"], "file")
-                        n["id"] = new + n["id"][len(old):]
-                        self.kinds[n["id"]] = k
-                    walk(n["children"])
-            walk(node["children"])
-
     def move(self, nid, how=None, under=None, index=None):
-        """up, down (among its siblings), in (the last under the one above it), out (right after its parent); or
-        under a node ("" the top) at index (the end without one). Its file follows its new folder."""
+        """up, down (among its siblings), in (the last under the one above it, which becomes a group if it is a
+        file), out (right after its group); or under a node ("" the top) at index (the end without one). Its file
+        or folder moves to its new group's folder."""
         node, siblings, parent = self.node(nid)
         i = siblings.index(node)
-        if how == "up" or how == "down":
+        if how in ("up", "down"):
             j = i - 1 if how == "up" else i + 1
             if 0 <= j < len(siblings):
                 siblings[i], siblings[j] = siblings[j], siblings[i]
@@ -220,66 +260,63 @@ class Tree:
             if parent is None:
                 return nid
             grand = self.find(parent["id"])
-            target = grand[2]
-            at = grand[1].index(parent) + 1
+            target, at = grand[2], grand[1].index(parent) + 1
         elif under is not None:
-            target = self.node(under)[0] if under else None
-            at = index
+            target, at = (self.node(under)[0] if under else None), index
             if target is not None and (target is node or self.within(target["id"], node)):
-                raise StoryError("A file can't go under itself or one under it.")
+                raise StoryError("It can't go under itself or under something in it.")
         else:
             raise StoryError("Move it how? --up, --down, --in, --out or --under ID.")
-        moves = self.relocations(node, self.folder_for(target))
-        for _, new in moves:
-            if os.path.lexists(self.path / new):
-                raise StoryError(f"{new} is there already: rename one of them first.")
+        folder = "" if target is None else (target["id"] if self.kind(target["id"]) == "group"
+                                            else target["id"][:-len(SUFFIX)])
+        new = os.path.join(folder, os.path.basename(nid))
+        if new != nid and self.taken(new):
+            raise StoryError(f"{new} is there already: rename one of them first.")
+        if target is not None:
+            self.group(target)
         siblings.remove(node)
         into = target["children"] if target is not None else self.nodes
-        if target is not None and target is parent and at is not None and at > i:
+        if target is parent and at is not None and at > i:
             at -= 1           # the same list, one shorter now
         into.insert(len(into) if at is None else max(0, min(at, len(into))), node)
-        for old_node, new in moves:
-            (self.path / new).parent.mkdir(parents=True, exist_ok=True)
-            old = old_node["id"]
-            os.rename(self.path / old, self.path / new)
-            self.relabel(old_node, old, new)
+        if new != nid:
+            os.rename(self.path / nid, self.path / new)
+            self.relabel(node, new)
         self.save()
         return node["id"]
 
     def within(self, nid, node):
         return any(n["id"] == nid or self.within(nid, n) for n in node["children"])
 
-    def relocations(self, node, folder):
-        """The (node, new id) moves that put node in folder: a file's own nodes under it live beside it, so they go
-        too; a folder takes what is in it along."""
-        new = os.path.join(folder, os.path.basename(node["id"]))
-        if new == node["id"]:
-            return []
-        moves = [(node, new)]
-        if self.kind(node["id"]) != "folder":
-            for child in node["children"]:
-                moves += self.relocations(child, folder)
-        return moves
-
     def trash(self, nid):
-        """The file to the trash (`nightdrive files trash`, which Files and restore() put back), the files under it
-        taking its place. A folder only when nothing is in it. The answer has the trash's names and the place it
-        had, for restore()."""
+        """The file or group, with all in it, to the trash (`nightdrive files trash`, which Files and restore() put
+        back). The answer has the trash's names, how many files went, and the place it had, for restore()."""
         node, siblings, parent = self.node(nid)
-        if self.kind(nid) == "folder" and any(self.path.joinpath(nid).iterdir()):
-            raise StoryError(f"{nid} isn't empty: move or trash what is in it first.")
+        files = sum(1 for _ in (self.path / nid).rglob("*" + SUFFIX)) if self.kind(nid) == "group" else 1
         answer = nightdrive("trash", "--json", "--", str(self.path / nid))
         i = siblings.index(node)
-        siblings[i:i + 1] = node["children"]
+        del siblings[i]
         self.kinds.pop(nid, None)
+        if node["children"]:
+            self.trashed.pop(nid, None)
+            self.trashed[nid] = [{"id": c["id"], "children": c["children"]} for c in node["children"]]
         self.save()
-        return {"names": answer.get("names", []), "under": parent["id"] if parent else "", "index": i}
+        return {"names": answer.get("names", []), "files": files, "under": parent["id"] if parent else "", "index": i}
 
     def restore(self, nid, names, under, index):
-        """trash()'s undo: the file back from the trash, and in the place it had (the files that were under it stay
-        where they went)."""
+        """trash()'s undo: back from the trash, and in the place it had."""
         nightdrive("restore", "--", *names)
-        self.nodes = self.synced(self.stored())
+        stored = self.stored()
+        # What was under it, in its order: put back into the stored tree before it is read against the disk
+        inside = self.trashed.pop(nid, [])
+
+        def put(nodes, parent):
+            if parent == under:
+                nodes.append({"id": nid, "children": inside})
+                return True
+            return any(put(n.get("children") or [], n.get("id")) for n in nodes if isinstance(n, dict))
+        put(stored, "")
+        self.nodes = self.synced(stored)
         if self.find(nid) and (not under or self.find(under)):
             return self.move(nid, under=under, index=index)
         return nid
@@ -296,8 +333,3 @@ def nightdrive(*args):
         return json.loads(done.stdout)
     except ValueError:
         return {}
-
-
-def title_of(nid):
-    name = os.path.basename(nid)
-    return name[:-len(SUFFIX)] if name.endswith(SUFFIX) else name

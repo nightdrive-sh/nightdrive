@@ -26,10 +26,10 @@ Item {
     readonly property bool open: ed.open
     readonly property bool busy: ed.busy
     property string fresh: ""                  // a new note's text as notes create made it; "" for any other note
-    readonly property bool blankNew: open && fresh !== "" && (ed.area.text.trim() === "" || ed.area.text.trim() === fresh.trim())
+    readonly property bool blankNew: open && fresh !== "" && (ed.text.trim() === "" || ed.text.trim() === fresh.trim())
     // The title as it is being written, for the header: the first line's heading
     readonly property string heading: {
-        const m = ed.area.text.match(/^\s*#{1,6}[ \t]+(.*?)[ \t#]*(\n|$)/)
+        const m = ed.text.match(/^\s*#{1,6}[ \t]+(.*?)[ \t#]*(\n|$)/)
         return m ? m[1] : ""
     }
     readonly property string status: blankNew && !ed.conflicted ? "New: kept once you write in it" : ed.status

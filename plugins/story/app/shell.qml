@@ -5,8 +5,8 @@ import Quickshell.Io
 import qs
 import qs.kit
 
-// Story, Nightdrive's writing app for stories in ~/Documents/Stories: the story's files in a tree on the left
-// (TreeSidebar), the one picked written in the middle (StoryEditor, Notes' Markdown editing from the kit), and room on
+// Story, Nightdrive's writing app for stories in ~/Documents/Stories: the story's groups and files in a tree on the
+// left (TreeSidebar: chapters, days, their files), the one picked written in the middle (StoryEditor, Notes' Markdown editing from the kit), and room on
 // the right for the story's Claude (#4117). This file holds the window together: the tree's keys (their sheet:
 // KeyHelp.qml), the changes to the tree through story.py (Actions), the IPC, and quitting once what was written is saved.
 ShellRoot {
@@ -45,18 +45,35 @@ ShellRoot {
 
         // The tree's keyboard, and back to the text
         function toTree() { tree.forceActiveFocus() }
-        function write() { if (store.file) editor.focusText() }
+        // ⏎: the text picked written in; a group without a text of its own gets one (its note, its heading in it)
+        function write() {
+            if (store.file) return editor.focusText()
+            const row = store.row
+            if (row && row.kind === "group") win.whenSaved(() => actions.note(row.id, r => {
+                editor.focusNext = true
+                editor.carry = 1000000000
+                store.follow(r.id)
+            }, win.failed))
+        }
+        // ← and →: a group folded and unfolded; ← on what is in one goes to its group
+        function fold(on) {
+            const row = store.row
+            if (!row) return
+            if (row.kind === "group" && row.children && !!store.folded[row.id] !== on) store.fold(row.id, on)
+            else if (on && row.parent) store.pick(row.parent)
+            else if (!on) win.write()
+        }
 
-        // New file (n: after the row picked; ⇧N: under it), its title asked first
+        // New file, its title asked first: n after the row picked, beside it (a new day after a day, a new file after a
+        // day's file); ⇧N in it, last (a file there becomes a group: Day 1.md › Day 1/, its text kept)
         function newFile(under) {
             if (!store.project) return newStory()
             const row = store.row
-            const parent = under && row ? row.id : ""
-            const after = !under && row && row.kind === "file" ? row.id : ""
-            // A folder picked: the new file goes into it
-            const into = !under && row && row.kind === "folder" ? row.id : parent
-            namePanel.ask(into ? "New file under " + store.rows.find(r => r.id === into).title : "New file", "", title => {
-                if (title) win.whenSaved(() => actions.create(title, into, into ? "" : after, r => {
+            const into = under && row ? row.id : ""
+            const after = !under && row ? row.id : ""
+            const parent = into ? row : after ? store.rows.find(r => r.id === row.parent) : null
+            namePanel.ask(parent ? "New file in " + parent.title : "New file", "", title => {
+                if (title) win.whenSaved(() => actions.create(title, into, after, r => {
                     editor.focusNext = true             // written in at once, under its heading
                     editor.carry = 1000000000          // at its end, below the heading
                     store.follow(r.id)
@@ -78,7 +95,8 @@ ShellRoot {
                 win.whenSaved(() => actions.rename(row.id, title, win.moved, win.failed))
             })
         }
-        // up, down, in (under the one above), out (after its parent): its file follows a folder it goes into or out of
+        // up, down, in (the last in the one above, which becomes a group if it is a file), out (after its group): its
+        // file or folder moves with it
         function move(how) {
             const row = store.row
             if (!row) return
@@ -91,10 +109,11 @@ ShellRoot {
             if (!row) return
             const i = store.index
             win.whenSaved(() => actions.trash(row.id, r => {
-                // The row below it picked, else the one above
-                const rest = store.rows.filter(x => x.id !== row.id)
+                // The row below it picked, else the one above (not one that was in it)
+                const rest = store.shown.filter(x => x.id !== row.id && !x.id.startsWith(row.id + "/"))
                 store.follow(rest.length ? rest[Math.min(i, rest.length - 1)].id : "")
-                toast.show("Moved " + r.title + " to the trash", { action: "Undo", run: () =>
+                const what = row.kind === "group" ? r.title + (r.files > 1 ? " and the files in it" : "") : r.title
+                toast.show("Moved " + what + " to the trash", { action: "Undo", run: () =>
                     actions.restore(r, back => store.follow(back.id), win.failed) })
             }, win.failed))
         }
@@ -120,17 +139,18 @@ ShellRoot {
             win.whenSaved(() => { store.open(name); store.refresh() })
         }
         function rowMenu(anchor, row) {
-            const file = row.kind === "file"
             menu.kind = "row"
             menu.search = false
-            menu.open(anchor, (file ? [{ text: "Write in it", glyph: "pencil", detail: "⏎", act: "write" }] : []).concat([
-                { text: "New file under it", glyph: "file-plus", detail: "⇧N", act: "under" },
+            menu.open(anchor, [
+                { text: row.doc ? "Write in it" : "Write a text of its own", glyph: "pencil", detail: "⏎", act: "write" },
+                { text: "New file after it", glyph: "file-plus", detail: "n", act: "after" },
+                { text: "New file in it", glyph: "folder-plus", detail: "⇧N", act: "under" },
                 { text: "Rename", glyph: "text-cursor-input", detail: "r", act: "rename" },
                 { text: "Move up", glyph: "arrow-up", detail: "⌥↑", act: "up" },
                 { text: "Move down", glyph: "arrow-down", detail: "⌥↓", act: "down" },
-                { text: "Move under the one above", glyph: "indent-increase", detail: "⌥→", act: "in" },
-                { text: "Move out from under", glyph: "indent-decrease", detail: "⌥←", act: "out" },
-                { text: "Move to the trash", glyph: "trash-2", detail: "Del", act: "trash" }]))
+                { text: "Move into the one above", glyph: "indent-increase", detail: "⌥→", act: "in" },
+                { text: "Move out of its group", glyph: "indent-decrease", detail: "⌥←", act: "out" },
+                { text: "Move to the trash", glyph: "trash-2", detail: "Del", act: "trash" }])
         }
 
         // What was written is saved before Story goes, then what is still running or waiting (next)
@@ -187,7 +207,9 @@ ShellRoot {
                     else if (k === Qt.Key_Up || k === Qt.Key_K) store.step(-1)
                     else if (k === Qt.Key_Home) store.step(-store.rows.length)
                     else if (k === Qt.Key_End) store.step(store.rows.length)
-                    else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || e.text === "e") win.write()
+                    else if (k === Qt.Key_Left || k === Qt.Key_H) win.fold(true)
+                    else if (k === Qt.Key_Right || k === Qt.Key_L) win.fold(false)
+                    else if (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "e") win.write()
                     else if (e.text === "N" || e.text === "a") win.newFile(true)
                     else if (e.text === "n") win.newFile(false)
                     else if (e.text === "r") win.rename()
@@ -233,6 +255,7 @@ ShellRoot {
                 }
                 if (item.act === "write") win.write()
                 else if (item.act === "under") win.newFile(true)
+                else if (item.act === "after") win.newFile(false)
                 else if (item.act === "rename") win.rename()
                 else if (item.act === "trash") win.trash()
                 else win.move(item.act)

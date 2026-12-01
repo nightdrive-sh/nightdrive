@@ -6,15 +6,17 @@ QtObject {
     readonly property var groups: [
         { title: "The tree", keys: [
             ["↑ ↓  j k", "Move, opening each file"],
-            ["⏎  e  Esc", "Write in it"],
-            ["n  ⌘N", "New file after it (in a folder: in it)"],
-            ["⇧N  a  ⇧⌘N", "New file under it (a dialogue under its scene)"],
+            ["← →  h l", "Fold a group, unfold it (←: to its group)"],
+            ["⏎  e  Esc", "Write in it (a group: a text of its own)"],
+            ["n  ⌘N", "New file after it (a day after a day)"],
+            ["⇧N  a  ⇧⌘N", "New file in it (a file in a day); a file gets a group"],
             ["F2  r", "Rename"],
             ["⌥↑ ⌥↓", "Move up, down"],
-            ["⌥→  Tab", "Move under the one above"],
-            ["⌥←  ⇧Tab", "Move out from under"],
+            ["⌥→  Tab", "Move into the one above"],
+            ["⌥←  ⇧Tab", "Move out of its group"],
             ["Del  ⌘⌫", "Move to the trash (⌘Z puts it back)"],
             ["s  ⌘O", "Another story, or a new one"],
+            ["{Click a group's glyph}", "Fold it, unfold it"],
             ["{Right click}", "What can be done to it"]] },
         { title: "Writing", keys: [
             ["Esc", "To the tree"],

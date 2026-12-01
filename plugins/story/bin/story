@@ -51,12 +51,15 @@ Usage: story [-p STORY] [command]
   show STORY         open Story on STORY
 
   These act on STORY (-p), the window's last one by default; ID is a file's path in it, as tree gives it:
-  tree               its files in their order, a file under another indented (--json)
-  create TITLE       a new file TITLE.md, last at the top (--under ID: last under ID; --after ID: right after it) (--json)
-  rename ID TITLE    a new name, its file's and its heading's (--json)
-  move ID HOW        --up, --down, --in (under the one above), --out (after its parent), or --under ID [--index N]
-                     ("" the top); its file follows the folder it is in now (--json)
-  trash ID           to the trash, the files under it taking its place; a folder only when empty (--json)
+  tree               its groups and files in their order, what is in a group indented (--json: each with the
+                     file its text is in, doc)
+  create TITLE       a new file TITLE.md, last at the top (--under ID: last in ID, a file there becoming a group;
+                     --after ID: right after it; --group: a group, TITLE/TITLE.md its text) (--json)
+  note ID            a group's own text, made to write in: ID/ID.md (--json)
+  rename ID TITLE    a new name, its file's or folder's and its heading's (--json)
+  move ID HOW        --up, --down, --in (into the one above), --out (after its group), or --under ID [--index N]
+                     ("" the top); its file or folder moves with it (--json)
+  trash ID           to the trash, a group with all in it (--json)
   restore ID NAME…   trash's undo: back from the trash (NAME: trash's names) and to its place (--under ID --index N)
   read ID            its text (--json: with its path and md5)
   write ID           its whole text replaced by stdin (--json; --expect MD5: only while it is still that text, else
@@ -79,7 +82,7 @@ case ${1:-open} in
   show)      [[ -n ${2:-} ]] || { usage >&2; exit 2; }
              python3 "$STORY_PY" -p "$2" pick >/dev/null || exit 1; open_ready; ipc pick "$2" ;;
   projects|tree|read) python3 "$STORY_PY" "${project[@]}" "$@" ;;
-  new|create|rename|move|trash|restore|write|pick) python3 "$STORY_PY" "${project[@]}" "$@"; changed ;;
+  new|create|note|rename|move|trash|restore|write|pick) python3 "$STORY_PY" "${project[@]}" "$@"; changed ;;
   install)   install_app ;;
   uninstall) uninstall_app ;;
   help|-h|--help) usage ;;

@@ -4,7 +4,7 @@ import Quickshell.Io
 import qs
 import qs.kit
 
-// The writing area: the file picked in the tree, its title over its text, written in with Notes' Markdown editing (the
+// The writing area: the file picked in the tree (or a group's own text, its note), its title over its text, written in with Notes' Markdown editing (the
 // kit's MarkdownEditor: the help as one types, the format bar over a selection, saving by itself through `story write`,
 // a change made elsewhere taken in or held as a conflict to settle here). Always writing, no reading view: a story is
 // written, and its Markdown reads as it is. The text keeps to a column in the middle, as a page.
@@ -16,23 +16,23 @@ Item {
     signal done()                              // Esc: the keyboard to the tree
 
     readonly property var file: store.file
-    readonly property string want: file ? file.id : ""
+    readonly property string want: file ? file.doc : ""     // the file its text is in (a group's note)
     readonly property bool busy: ed.busy
-    readonly property bool writing: ed.area.activeFocus
+    readonly property bool writing: ed.focused
     property int carry: -1                     // the cursor to keep when the open file comes back under a new id
     property bool focusNext: false             // the keyboard into the next file once it has been read
     readonly property int margin: Math.max(c.compact ? 24 : 40, (width - ed.maxWidth) / 2)
 
     function flush(close) { ed.flush(close) }
     // The keyboard in the text: now, or once the file picked has been read
-    function focusText() { if (ed.open && ed.fileId === want) ed.area.forceActiveFocus(); else if (want) focusNext = true }
+    function focusText() { if (ed.open && ed.fileId === want) ed.focusText(); else focusNext = true }
     // Before a rename or move of the open file: its place is kept when it comes back under its new id
-    function keepPlace() { carry = ed.area.cursorPosition }
+    function keepPlace() { carry = ed.cursor }
 
     // Another file picked: what was written saved, the field empty until the new one has been read (FileView)
     onWantChanged: {
         if (ed.fileId === want) return
-        focusNext = focusNext || ed.area.activeFocus      // writing on in the next one: a rename or move of this one
+        focusNext = focusNext || ed.focused      // writing on in the next one: a rename or move of this one
         ed.flush()
         ed.clear()
     }
@@ -65,17 +65,36 @@ Item {
             Text {
                 id: title
                 x: root.margin; anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(ed.maxWidth, parent.width - 2 * root.margin) - status.width - 16
+                readonly property real room: Math.min(ed.maxWidth, parent.width - 2 * root.margin) - status.width - 16
+                width: Math.min(implicitWidth, room * 0.7)
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 text: root.file ? root.file.title : ""
                 color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.lead
                 font.weight: Theme.weight.demibold
             }
+            // The groups it is in, as two days can each have their Dialogue: "Chapter 1 › Day 2"
+            Text {
+                anchors.left: title.right; anchors.leftMargin: 12; anchors.baseline: title.baseline
+                width: Math.max(0, title.room - title.width - 12)
+                textFormat: Text.PlainText
+                elide: Text.ElideLeft
+                text: {
+                    const names = []
+                    for (let p = root.file ? root.file.parent : ""; p; ) {
+                        const r = root.store.rows.find(x => x.id === p)
+                        if (!r) break
+                        names.unshift(r.title)
+                        p = r.parent
+                    }
+                    return names.join("  ›  ")
+                }
+                color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
+            }
             Row {
                 id: status
                 anchors.verticalCenter: parent.verticalCenter
-                x: title.x + title.width + 16
+                x: root.margin + Math.min(ed.maxWidth, parent.width - 2 * root.margin) - width     // at the column's right
                 spacing: 8
                 AppButton { c: root.c; visible: ed.conflicted; label: "Keep mine"; keys: "⌘S"; onClicked: ed.keepMine() }
                 AppButton { c: root.c; visible: ed.conflicted; quiet: true; label: "Keep theirs"; onClicked: ed.keepTheirs(watch.text()) }
@@ -109,9 +128,12 @@ Item {
         room: parent.width - 48
         c: root.c
         size: 13
-        title: !root.store.project ? "Every story has its own folder" : root.store.row ? root.store.row.title : "Nothing to write in yet"
+        readonly property var row: root.store.row
+        title: !root.store.project ? "Every story has its own folder" : row ? row.title : "Nothing to write in yet"
         text: root.store.error || (!root.store.project ? "with an overview of what it is, and a file for each character."
-            : root.store.row ? "A folder: pick a file in it, or n for a new one." : "n makes a file.")
+            : row ? "A group of " + row.children + (row.children === 1 ? " item" : " items")
+                    + ". ⏎ writes a text of its own for it, ⇧N adds an item in it."
+            : "n makes a file.")
         danger: root.store.error !== ""
     }
 }

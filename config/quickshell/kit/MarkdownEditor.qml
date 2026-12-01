@@ -14,6 +14,8 @@ import qs
 // unsettled keeps what was written in a file of its own (aside(), named after asideTitle), so nothing is lost.
 //
 // What the app adds stays in the app: Notes' new note left empty and its file named after its title (NoteEditor.qml).
+// The app goes through the properties and functions here (text, cursor, focused, focusText, insert), never the text
+// field inside: how the editor shows the Markdown is its own (#4092 makes it a preview written in directly).
 Item {
     id: root
     required property QtObject c
@@ -34,9 +36,14 @@ Item {
     readonly property bool dirty: open && area.text !== base
     readonly property bool busy: saver.busy
     readonly property string status: conflicted ? "Changed elsewhere" : saver.busy ? "Saving…" : dirty ? "Edited" : "Saved"
-    readonly property alias area: area
-    readonly property alias help: help
-    readonly property alias saver: saver
+    readonly property string text: area.text            // the text as it is now, saved or not
+    readonly property int cursor: area.cursorPosition   // where the cursor is in text
+    readonly property bool focused: area.activeFocus    // the keyboard is in the text
+    readonly property alias saver: saver                // its signals (Notes' discarded), and discard()
+
+    function focusText() { if (open) area.forceActiveFocus() }
+    // Text put in at the cursor, as if typed (one step of undo)
+    function insert(text) { area.insert(area.cursorPosition, text) }
 
     readonly property int saveDelay: 800        // ms after the last key: soon enough that little is ever unsaved
 

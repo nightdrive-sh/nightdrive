@@ -17,13 +17,34 @@ Item {
     property var projects: []               // { name, path, files, current, open }
     property string project: ""             // the open story's name
     property string path: ""                // its folder
-    property var rows: []                   // { id, title, kind, depth, parent, children }
+    property var rows: []                   // { id, title, kind (file, group), depth, parent, children, doc }
     property string picked: ""              // the row the tree's keys are on, and the file open when it is a file
     property bool loaded: false
     property string error: ""
-    readonly property int index: rows.findIndex(r => r.id === picked)
-    readonly property var row: index >= 0 ? rows[index] : null
-    readonly property var file: row && row.kind === "file" ? row : null
+    readonly property var row: rows.find(r => r.id === picked) || null
+    // What is written in: a file, or a group with a text of its own (its doc)
+    readonly property var file: row && row.doc ? row : null
+
+    // Groups folded in the tree (by id, for this window only): what is in them hides
+    property var folded: ({})
+    function fold(id, on) { const f = Object.assign({}, folded); if (on) f[id] = true; else delete f[id]; folded = f }
+    readonly property var shown: {
+        const byId = {}
+        for (const r of rows) byId[r.id] = r
+        return rows.filter(r => {
+            for (let p = r.parent; p; p = byId[p] ? byId[p].parent : "") if (folded[p]) return false
+            return true
+        })
+    }
+    readonly property int index: shown.findIndex(r => r.id === picked)
+    // A row picked inside a folded group (a file made or moved there): its groups unfolded
+    function reveal(id) {
+        const r = rows.find(x => x.id === id)
+        let f = null
+        for (let p = r ? r.parent : ""; p; p = (rows.find(x => x.id === p) || {}).parent || "")
+            if (folded[p]) { f = f || Object.assign({}, folded); delete f[p] }
+        if (f) folded = f
+    }
 
     // A story picked: its tree read, and the file it had open last (projects' open) picked once it is
     function open(name, fileId) {
@@ -42,7 +63,7 @@ Item {
         if (project) Quickshell.execDetached(inProject.concat(["pick"], file ? [picked] : []))
     }
     function pick(id) { if (id === picked) return; picked = id; if (file) remember() }
-    function step(d) { if (rows.length) pick(rows[Math.max(0, Math.min(rows.length - 1, (index < 0 ? 0 : index) + d))].id) }
+    function step(d) { if (shown.length) pick(shown[Math.max(0, Math.min(shown.length - 1, (index < 0 ? 0 : index) + d))].id) }
 
     function refresh() {
         if (project) { if (!lister.running) lister.running = true; else again = true }
@@ -82,14 +103,15 @@ Item {
                     if (r.project !== store.project) return
                     store.rows = r.rows
                     store.path = r.path
+                    store.reveal(store.picked)
                     store.error = ""
                 } catch (e) {
                     store.error = "The story couldn't be read: " + e
                 }
                 store.loaded = true
                 // Nothing picked, or the one picked gone (trashed, renamed elsewhere): the first file
-                if (store.index < 0) {
-                    const first = store.rows.find(r => r.kind === "file")
+                if (!store.row) {
+                    const first = store.rows.find(r => r.doc)
                     store.picked = first ? first.id : ""
                 }
             }

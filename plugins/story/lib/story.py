@@ -5,7 +5,8 @@ reading and writing its files, as the window's editor saves them (MarkdownSaver:
     story.py projects [--json]
     story.py new NAME [--json]
     story.py [-p PROJECT] tree [--json]
-    story.py [-p PROJECT] create TITLE [--under ID | --after ID] [--json]
+    story.py [-p PROJECT] create TITLE [--under ID | --after ID] [--group] [--json]
+    story.py [-p PROJECT] note ID [--json]                  a group's own text, made to write in
     story.py [-p PROJECT] rename ID TITLE [--json]
     story.py [-p PROJECT] move ID (--up | --down | --in | --out | --under ID [--index N]) [--json]
     story.py [-p PROJECT] trash ID [--json]
@@ -14,7 +15,7 @@ reading and writing its files, as the window's editor saves them (MarkdownSaver:
     story.py [-p PROJECT] write ID [--md5 MD5] [--expect MD5] [--json]     the text on stdin
     story.py [-p PROJECT] pick [ID] [--json]
 
-PROJECT is the window's last one by default. ID is a file's or folder's path in the project, as tree gives it."""
+PROJECT is the window's last one by default. ID is a file's or group's path in the project, as tree gives it."""
 
 import argparse
 import hashlib
@@ -89,7 +90,7 @@ def stdin_text():
 
 def print_tree(rows):
     for r in rows:
-        print("  " * r["depth"] + (r["title"] + "/" if r["kind"] == "folder" else r["title"]))
+        print("  " * r["depth"] + (r["title"] + "/" if r["kind"] == "group" else r["title"]))
 
 
 def parser():
@@ -100,6 +101,7 @@ def parser():
         sub.add_parser(name).add_argument("--json", action="store_true")
     s = sub.add_parser("new"); s.add_argument("name"); s.add_argument("--json", action="store_true")
     s = sub.add_parser("create"); s.add_argument("title"); s.add_argument("--json", action="store_true")
+    s.add_argument("--group", action="store_true")
     g = s.add_mutually_exclusive_group(); g.add_argument("--under"); g.add_argument("--after")
     s = sub.add_parser("rename"); s.add_argument("id"); s.add_argument("title"); s.add_argument("--json", action="store_true")
     s = sub.add_parser("move"); s.add_argument("id"); s.add_argument("--json", action="store_true")
@@ -110,7 +112,7 @@ def parser():
     s.add_argument("--index", type=int)
     s = sub.add_parser("restore"); s.add_argument("id"); s.add_argument("names", nargs="+")
     s.add_argument("--under", default=""); s.add_argument("--index", type=int); s.add_argument("--json", action="store_true")
-    for name in ("trash", "read"):
+    for name in ("trash", "read", "note"):
         s = sub.add_parser(name); s.add_argument("id"); s.add_argument("--json", action="store_true")
     s = sub.add_parser("write"); s.add_argument("id"); s.add_argument("--json", action="store_true")
     s.add_argument("--md5"); s.add_argument("--expect")
@@ -141,14 +143,18 @@ def run(args):
         rows = tree.rows()
         return {"project": name, "path": str(root), "rows": rows}, rows
     if args.command == "create":
-        nid = tree.create(args.title, args.under, args.after)
-        return brief(name, root, nid, (root / nid).read_text(encoding="utf-8")), f"Made {nid}"
+        nid = tree.create(args.title, args.under, args.after, args.group)
+        doc = tree.doc(nid)
+        return dict(brief(name, root, nid, (root / doc).read_text(encoding="utf-8")), doc=doc), f"Made {nid}"
+    if args.command == "note":
+        doc = tree.note(args.id)
+        return dict(brief(name, root, args.id), doc=doc), f"Write in {doc}"
     if args.command == "rename":
         nid = tree.rename(args.id, args.title)
-        return dict(brief(name, root, nid), old_id=args.id), f"Renamed to {nid}"
+        return dict(brief(name, root, nid), old_id=args.id, doc=tree.doc(nid)), f"Renamed to {nid}"
     if args.command == "move":
         nid = tree.move(args.id, args.how, args.under, args.index)
-        return dict(brief(name, root, nid), old_id=args.id), f"Moved {args.id}" + (f" to {nid}" if nid != args.id else "")
+        return dict(brief(name, root, nid), old_id=args.id, doc=tree.doc(nid)), f"Moved {args.id}" + (f" to {nid}" if nid != args.id else "")
     if args.command == "trash":
         r = tree.trash(args.id)
         return dict(r, project=name, id=args.id, title=title_of(args.id)), f"Moved {args.id} to the trash"

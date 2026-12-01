@@ -63,20 +63,20 @@ ShellRoot {
             const s = ed.step++
             if (s === 0) {
                 ed.load("a.md", "# A\n\nhello", -1)
-                ed.log.cursor = ed.area.cursorPosition
-                ed.area.insert(ed.area.length, " world")
+                ed.log.cursor = ed.cursor
+                ed.insert(" world")
                 ed.log.dirty = ed.dirty
                 ed.flush()                       // onSaved goes on
             } else if (s === 1) {
                 ed.log.dirtyAfter = ed.dirty
                 ed.outside("# A\n\nchanged elsewhere")      // nothing unsaved: taken in
-                ed.log.taken = ed.area.text
-                ed.area.insert(ed.area.length, "!")
+                ed.log.taken = ed.text
+                ed.insert("!")
                 ed.outside("# A\n\nagain elsewhere")        // something unsaved: a conflict
                 ed.log.conflicted = ed.conflicted
                 ed.log.status = ed.status
                 ed.keepTheirs("# A\n\nagain elsewhere")
-                ed.log.theirs = ed.area.text
+                ed.log.theirs = ed.text
                 ed.log.conflictedAfter = ed.conflicted
                 w.finish()
             }

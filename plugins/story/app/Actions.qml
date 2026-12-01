@@ -15,6 +15,8 @@ Item {
         const where = under ? ["--under", under] : after ? ["--after", after] : []
         run(store.inProject.concat(["create", "--json"], where, ["--", title]), then, failed)
     }
+    // A group's own text made (its note), to write in
+    function note(id, then, failed) { run(store.inProject.concat(["note", "--json", "--", id]), then, failed) }
     function rename(id, title, then, failed) { run(store.inProject.concat(["rename", "--json", "--", id, title]), then, failed) }
     // how: up, down, in, out
     function move(id, how, then, failed) { run(store.inProject.concat(["move", "--json", "--" + how, "--", id]), then, failed) }

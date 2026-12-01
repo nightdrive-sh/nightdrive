@@ -50,39 +50,52 @@ class StoryTest(unittest.TestCase):
         self.assertTrue((self.root / "Characters").is_dir())
         self.assertEqual(titles(self.root), ["Overview", "Characters"])
 
-    def test_a_file_under_another_and_the_order_kept(self):
+    def test_chapters_days_and_files_to_any_depth(self):
         self.p("create", "Chapter 1")
-        self.p("create", "Dialogue", "--under", "Chapter 1.md")
-        self.p("create", "Jack", "--under", "Characters")
+        self.p("create", "Day 1", "--under", "Chapter 1.md")          # the chapter's file becomes its group
+        self.p("create", "Story", "--under", "Chapter 1/Day 1.md")
+        self.p("create", "Dialogue", "--after", "Chapter 1/Day 1/Story.md")
+        self.p("create", "Day 2", "--after", "Chapter 1/Day 1")
+        self.p("create", "Story", "--under", "Chapter 1/Day 2.md")      # the same name in another day
         self.p("create", "Prologue", "--after", "Overview.md")
-        # Nested in the tree only: the dialogue's file stays beside its scene's
-        self.assertTrue((self.root / "Dialogue.md").is_file())
-        self.assertTrue((self.root / "Characters/Jack.md").is_file())
-        self.assertEqual(titles(self.root),
-                         ["Overview", "Prologue", "Characters", "  Jack", "Chapter 1", "  Dialogue"])
-        self.assertEqual((self.root / "Dialogue.md").read_text(), "# Dialogue\n\n")
+        self.assertEqual(titles(self.root), ["Overview", "Prologue", "Characters", "Chapter 1", "  Day 1",
+                                             "    Story", "    Dialogue", "  Day 2", "    Story"])
+        # The disk mirrors it, each group's own text its folder's note
+        for f in ("Chapter 1/Chapter 1.md", "Chapter 1/Day 1/Day 1.md", "Chapter 1/Day 1/Story.md",
+                  "Chapter 1/Day 1/Dialogue.md", "Chapter 1/Day 2/Story.md"):
+            self.assertTrue((self.root / f).is_file(), f)
+        self.assertEqual((self.root / "Chapter 1/Day 1/Dialogue.md").read_text(), "# Dialogue\n\n")
+        rows = {r["id"]: r for r in Tree(self.root).rows()}
+        self.assertEqual(rows["Chapter 1/Day 1"]["doc"], "Chapter 1/Day 1/Day 1.md")
+        self.assertEqual(rows["Characters"]["doc"], "")              # a group without a text of its own
+
+    def test_a_group_made_and_its_note(self):
+        self.p("create", "Chapter 2", "--group")
+        self.assertTrue((self.root / "Chapter 2/Chapter 2.md").is_file())
+        code, r, _ = self.p("note", "Characters", "--json")
+        self.assertEqual(r["doc"], "Characters/Characters.md")
+        self.assertEqual((self.root / r["doc"]).read_text(), "# Characters\n\n")
 
     def test_moves_up_down_in_and_out(self):
         self.p("create", "A")
         self.p("create", "B")
         self.p("move", "B.md", "--up")
         self.assertEqual(titles(self.root), ["Overview", "Characters", "B", "A"])
-        self.p("move", "A.md", "--in")
+        code, r, _ = self.p("move", "A.md", "--in", "--json")       # under B, which becomes a group
+        self.assertEqual(r["id"], "B/A.md")
         self.assertEqual(titles(self.root), ["Overview", "Characters", "B", "  A"])
-        self.p("move", "A.md", "--out")
+        self.assertTrue((self.root / "B/B.md").is_file())
+        self.p("move", "B/A.md", "--out")
         self.assertEqual(titles(self.root), ["Overview", "Characters", "B", "A"])
+        self.assertTrue((self.root / "A.md").is_file())
 
-    def test_into_a_folder_and_out_the_file_moves_with_those_under_it(self):
-        self.p("create", "Jack")
-        self.p("create", "Notes on Jack", "--under", "Jack.md")
-        code, r, _ = self.p("move", "Jack.md", "--in", "--json")
-        self.assertEqual(r["id"], "Characters/Jack.md")
-        self.assertTrue((self.root / "Characters/Notes on Jack.md").is_file())
-        self.assertFalse((self.root / "Jack.md").exists())
-        self.assertEqual(titles(self.root), ["Overview", "Characters", "  Jack", "    Notes on Jack"])
-        self.p("move", "Characters/Jack.md", "--out")
-        self.assertTrue((self.root / "Jack.md").is_file())
-        self.assertTrue((self.root / "Notes on Jack.md").is_file())
+    def test_a_group_moves_with_all_in_it(self):
+        self.p("create", "Day 1")
+        self.p("create", "Story", "--under", "Day 1.md")
+        self.p("create", "Chapter 1")
+        self.p("move", "Day 1", "--under", "Chapter 1.md")
+        self.assertTrue((self.root / "Chapter 1/Day 1/Story.md").is_file())
+        self.assertEqual(titles(self.root), ["Overview", "Characters", "Chapter 1", "  Day 1", "    Story"])
 
     def test_a_move_onto_a_name_taken_is_refused(self):
         self.p("create", "Jack", "--under", "Characters")
@@ -92,30 +105,30 @@ class StoryTest(unittest.TestCase):
         self.assertIn("there already", err)
         self.assertTrue((self.root / "Jack.md").is_file())
 
+    def test_a_name_taken_as_a_file_or_a_group_gets_a_number(self):
+        self.p("create", "Day 1", "--group")
+        code, r, _ = self.p("create", "Day 1", "--json")
+        self.assertEqual(r["id"], "Day 1 2.md")
+
     def test_rename_renames_the_file_and_its_heading(self):
         self.p("create", "Chaper 1")
         self.p("create", "Talk", "--under", "Chaper 1.md")
-        code, r, _ = self.p("rename", "Chaper 1.md", "Chapter 1", "--json")
-        self.assertEqual((r["id"], r["old_id"]), ("Chapter 1.md", "Chaper 1.md"))
-        self.assertEqual((self.root / "Chapter 1.md").read_text(), "# Chapter 1\n\n")
+        code, r, _ = self.p("rename", "Chaper 1", "Chapter 1", "--json")
+        self.assertEqual((r["id"], r["old_id"], r["doc"]), ("Chapter 1", "Chaper 1", "Chapter 1/Chapter 1.md"))
+        self.assertEqual((self.root / "Chapter 1/Chapter 1.md").read_text(), "# Chapter 1\n\n")
+        self.assertTrue((self.root / "Chapter 1/Talk.md").is_file())
         self.assertEqual(titles(self.root), ["Overview", "Characters", "Chapter 1", "  Talk"])
-
-    def test_renaming_a_folder_keeps_what_is_in_it(self):
-        self.p("create", "Jack", "--under", "Characters")
-        self.p("rename", "Characters", "Cast")
-        self.assertTrue((self.root / "Cast/Jack.md").is_file())
-        self.assertEqual(titles(self.root), ["Overview", "Cast", "  Jack"])
 
     def test_the_disk_wins_over_the_order_file(self):
         self.p("create", "Scene")
         self.p("create", "Line", "--under", "Scene.md")
-        (self.root / "Scene.md").unlink()                  # removed in Files: what was under it takes its place
-        (self.root / "Characters/Darlene.md").write_text("# Darlene\n")     # made by Claude: last in its folder
-        self.assertEqual(titles(self.root), ["Overview", "Characters", "  Darlene", "Line"])
+        self.p("create", "Other")
+        (self.root / "Other.md").unlink()                                  # removed in Files
+        (self.root / "Characters/Darlene.md").write_text("# Darlene\n")     # made by Claude: last in its group
+        self.assertEqual(titles(self.root), ["Overview", "Characters", "  Darlene", "Scene", "  Line"])
         # Read only: the order file is written at the next change, not by a look at the tree
-        self.p("move", "Line.md", "--up")
-        self.assertEqual(titles(self.root), ["Overview", "Line", "Characters", "  Darlene"])
-        self.assertNotIn("Scene.md", (self.root / ".story.json").read_text())
+        self.p("move", "Scene", "--up")
+        self.assertNotIn("Other.md", (self.root / ".story.json").read_text())
 
     def test_write_checks_what_it_writes_over(self):
         text = "# Overview\n\nNew text\n"
