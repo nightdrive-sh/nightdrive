@@ -99,6 +99,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 
 | Keys | |
 | --- | --- |
+| Hyper T | Opens Tasks, or brings its window forward |
 | `?` | Tasks' keys (they are Files') |
 | `j` `k` or ↑ ↓ | Move in the list; ⏎ opens a task, Esc goes back; ← or `h` in the list goes to the sidebar |
 | `1` … `9` | A view of the sidebar by its place (Needs you, Running, Today …), from a task's page too |
@@ -188,3 +189,4 @@ Tasks sends `task.added`, `task.done`, `task.snoozed` and `task.trashed` (with `
 - `tasks disable` stops the notifications and takes Tasks out of the apps; your tasks stay.
 
 Needs: nothing to set up (Python and notify-send, which Nightdrive has)
+Keys: Hyper T
