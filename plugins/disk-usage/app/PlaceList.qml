@@ -10,6 +10,10 @@ AppSidebar {
     property var places: []
     property string current: ""          // the place on show
     property real cleanable: 0           // Clean up's total, 0 until it is known
+    // The keys are here (h at a scan's top, shell.qml): keyIndex is the row they picked, the places, Choose, Clean up
+    property bool keyed: false
+    property int keyIndex: 0
+    function keyPicked(i, own) { return keyed ? keyIndex === i : own }
     signal picked(int index)
     signal choose()
     signal cleanUp()
@@ -26,11 +30,16 @@ AppSidebar {
             glyph: modelData.glyph
             label: modelData.name
             count: modelData.total !== undefined ? Fmt.bytes(modelData.total) : ""
-            selected: modelData.path === root.current
+            selected: root.keyPicked(index, modelData.path === root.current)
+            active: root.keyed
             onClicked: root.picked(index)
         }
     }
-    AppNavRow { c: root.c; glyph: "folder-search"; label: "Choose a folder…"; onClicked: root.choose() }
+    AppNavRow {
+        c: root.c; glyph: "folder-search"; label: "Choose a folder…"
+        selected: root.keyPicked(root.places.length, false); active: root.keyed
+        onClicked: root.choose()
+    }
     Item { Layout.fillHeight: true }
     AppNavRow {
         c: root.c
@@ -38,6 +47,7 @@ AppSidebar {
         label: "Clean up"
         count: root.cleanable > 0 ? Fmt.bytes(root.cleanable) : ""
         countColor: root.c.primary
+        selected: root.keyPicked(root.places.length + 1, false); active: root.keyed
         onClicked: root.cleanUp()
     }
 }

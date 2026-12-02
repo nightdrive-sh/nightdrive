@@ -141,7 +141,7 @@ Item {
                     tint: root.app.tints[index] || root.c.faint
                     hot: root.app.hot === index
                     selected: index === root.app.current
-                    active: list.activeFocus
+                    active: list.activeFocus && root.app.pane === "list"     // the sidebar's while it has the keys
                     onOpen: { root.app.current = index; root.app.enter(index) }
                 }
             }

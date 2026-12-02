@@ -251,28 +251,65 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
         Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
 
+        // The sidebar's keys (#4129): h ← at the top of a scan go there, j k walk its rows (the places, then Choose a
+        // folder and Clean up) without opening them, as a place may not be scanned yet; l ⏎ → open the one picked,
+        // h ← Esc come back as it was
+        property string pane: "list"
+        property int sideIndex: 0
+        onSidebarShownChanged: if (!sidebarShown) pane = "list"
+        function toSide() {
+            if (!sidebarShown) return
+            sideIndex = Math.max(0, scanner.places.findIndex(p => p.path === placePath)); pane = "side"
+            c.keyboard = true                  // the picked row's frame, as Tab's: the kit's moved() frames only arrows, j k
+        }
+        function sideMove(d) { sideIndex = Math.max(0, Math.min(scanner.places.length + 1, sideIndex + d)) }
+        function sideOpen() {
+            const i = sideIndex, n = scanner.places.length
+            pane = "list"
+            if (i < n) pickPlace(i); else if (i === n) chooseFolder(); else cleanUp()
+        }
+        // g starts a pair, as in every Nightdrive app: gg the first row (⇧G the last)
+        property bool gPending: false
+        Timer { id: gTimer; interval: 800; onTriggered: win.gPending = false }
+
         // The list's keys (KeySheet below lists them)
         function pressed(e) {
-            const k = e.key, ctrl = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
+            const k = e.key, t = e.text, ctrl = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
             c.moved(e)                         // the arrows show the keys' frame (AppPointer)
             if (sheet.shown && k !== Qt.Key_Question) { sheet.pressed(e); e.accepted = true; return }
+            const side = pane === "side"
+            if (gPending && !ctrl) {
+                gPending = false; gTimer.stop()
+                if (t === "g") { side ? sideMove(-99) : move(-rows.length); e.accepted = true; return }
+            }
             if (ctrl && k === Qt.Key_Down) stepPlace(1)
             else if (ctrl && k === Qt.Key_Up) stepPlace(-1)
             else if (ctrl && k === Qt.Key_C) copyPath(current)
             else if (ctrl) return
+            else if (t === "g") { gPending = true; gTimer.restart() }
+            else if (k >= Qt.Key_1 && k <= Qt.Key_9) { pane = "list"; pickPlace(k - Qt.Key_1) }
+            else if (side) {
+                if (k === Qt.Key_Down || k === Qt.Key_J) sideMove(1)
+                else if (k === Qt.Key_Up || k === Qt.Key_K) sideMove(-1)
+                else if (k === Qt.Key_Home) sideMove(-99)
+                else if (k === Qt.Key_End || t === "G") sideMove(99)
+                else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || k === Qt.Key_L) sideOpen()
+                else if (k === Qt.Key_Left || k === Qt.Key_H || k === Qt.Key_Escape) pane = "list"
+                else { sheet.pressed(e); return }
+            }
             else if (k === Qt.Key_Down || k === Qt.Key_J) move(1)
             else if (k === Qt.Key_Up || k === Qt.Key_K) move(-1)
             else if (k === Qt.Key_PageDown) move(10)
             else if (k === Qt.Key_PageUp) move(-10)
             else if (k === Qt.Key_Home) move(-rows.length)
-            else if (k === Qt.Key_End) move(rows.length)
+            else if (k === Qt.Key_End || t === "G") move(rows.length)
             else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || k === Qt.Key_L) enter(current)
+            else if ((k === Qt.Key_Left || k === Qt.Key_H) && trail.length <= 1) toSide()
             else if (k === Qt.Key_Left || k === Qt.Key_H || k === Qt.Key_Backspace) up()
             else if (k === Qt.Key_Escape) { if (scanning) stopScan(); else up() }
             else if (k === Qt.Key_O) showInFiles(current)
             else if (k === Qt.Key_C) copyPath(current)
             else if (k === Qt.Key_Delete) trashItem(current)
-            else if (k >= Qt.Key_1 && k <= Qt.Key_9) pickPlace(k - Qt.Key_1)
             else { sheet.pressed(e); return }
             e.accepted = true
         }
@@ -307,8 +344,10 @@ ShellRoot {
                 bottomMargin: 18
                 places: scanner.places
                 current: win.placePath
+                keyed: win.pane === "side"
+                keyIndex: win.sideIndex
                 cleanable: cleanPanel.total
-                onPicked: index => { win.pickPlace(index); folder.list.forceActiveFocus() }
+                onPicked: index => { win.pane = "list"; win.pickPlace(index); folder.list.forceActiveFocus() }
                 onChoose: win.chooseFolder()
                 onCleanUp: win.cleanUp()
             }
@@ -352,9 +391,9 @@ ShellRoot {
             id: sheet
             c: win.look
             groups: [
-                { title: "Folders", keys: [["↑ ↓  j k", "Previous, next"], ["⏎  →  l", "Open the folder (a file: show it in Files)"], ["←  h  ⌫  Esc", "Up a folder"],
-                                          ["PgUp PgDn", "Ten up, down"], ["o", "Show in Files"], ["c  ⌘C", "Copy the path"], ["Delete", "Move to the Trash (asks first)"]] },
-                { title: "Window", keys: [["1 – 9", "A place in the sidebar"], ["Ctrl ↑ ↓", "Previous, next place"], ["⌘O", "Choose a folder"], ["⌘R", "Scan again"],
+                { title: "Folders", keys: [["↑ ↓  j k", "Previous, next"], ["⏎  →  l", "Open the folder (a file: show it in Files)"], ["←  h  ⌫  Esc", "Up a folder (h ← at the top: the sidebar)"],
+                                          ["gg  ⇧G  Home End", "First, last"], ["PgUp PgDn", "Ten up, down"], ["o", "Show in Files"], ["c  ⌘C", "Copy the path"], ["Delete", "Move to the Trash (asks first)"]] },
+                { title: "Window", keys: [["1 – 9", "A place in the sidebar"], ["j k  l ⏎  h Esc {sidebar}", "Move, open it, back to the list"], ["Ctrl ↑ ↓", "Previous, next place"], ["⌘O", "Choose a folder"], ["⌘R", "Scan again"],
                                          ["Esc", "Stop a scan"], ["⌘⇧⌫", "Clean up"], ["⌘B", "Hide or show the sidebar"]] }
             ]
         }

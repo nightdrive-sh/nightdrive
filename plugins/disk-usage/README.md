@@ -11,7 +11,8 @@ What takes up the space on your disk, folder by folder, biggest first: a bar sho
 | `?` | Disk Usage's keys |
 | ↑ ↓ or `j` `k` | Move in the list |
 | `Enter` → or `l` | Open the folder (on a file: show it in Files) |
-| ← `h` ⌫ or `Esc` | Up a folder |
+| ← `h` ⌫ or `Esc` | Up a folder; at the top of the scan ← and `h` go to the sidebar, where ↑ ↓ `j` `k` move, `Enter` → `l` open the place picked and ← `h` `Esc` come back |
+| `gg` `G`, Home End | First, last |
 | `o` | Show in Files |
 | `c` or ⌘C | Copy the path |
 | `Delete` | Move to the Trash, after asking |
