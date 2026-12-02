@@ -20,6 +20,8 @@ AppRow {
     // With Tab in the folders (Panes.qml), the open one is only marked
     selected: picked || index === win.current && !win.picked.length && panes.at === "list"
     marked: index === win.current
+    // Cut with x, until p moves it (Cut.qml): faint, as a cut file in Files
+    opacity: win.cuts.has(modelData) ? 0.5 : 1
     active: panes.at === "list" && !win.picked.length
     // With threads picked, the keyboard's place among them
     border.color: index === win.current && win.picked.length ? c.line : selected && active ? c.frame : "transparent"

@@ -4,12 +4,38 @@ import QtQuick
 // every pane (Panes.qml), so this is where a key acts on the folders, the list or the open thread. Apart from
 // ThreadList.qml so the list's look and its keys can each be read on their own.
 QtObject {
+    id: root
     required property var win
     required property var ops           // Actions.qml
     required property var writer        // Writing.qml
     required property var panes
     required property var sheet
     required property var reader
+    required property var cut           // Cut.qml: x and p
+
+    // gg: the first g waits a moment for the second, as in Tasks (#4131)
+    property bool gPending: false
+    readonly property Timer gTimer: Timer { interval: 800; onTriggered: root.gPending = false }
+    // gg Home: 0, ⇧G End: 1, else -1. By the text, as Tasks: G is ⇧G whatever sent it
+    function edge(e, k, plain) {
+        const t = e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier) ? "" : e.text
+        if (gPending) { gPending = false; gTimer.stop(); if (t === "g") return 0 }
+        if (k === Qt.Key_Home && plain) return 0
+        if (k === Qt.Key_End && plain || t === "G") return 1
+        if (t === "g") { gPending = true; gTimer.restart() }
+        return -1
+    }
+    // The first or last row of what the keys are on: the folders, the list (keeping marks while marking), or with the
+    // thread alone on show (one pane) the top or the foot of the thread
+    function goTo(last) {
+        if (panes.at === "folders") win.pickFolder(last ? win.folders.length - 1 : 0, true)
+        else if (win.onePane && win.readerOpen) win.scrollMessage(last ? reader.contentHeight : -reader.contentHeight)
+        else {
+            const i = last ? win.threads.length - 1 : 0
+            if (win.marking) win.moveMarking(i)
+            else if (i >= 0 && i !== win.current) win.open(i)
+        }
+    }
 
     function pressed(e) {
         const k = e.key
@@ -18,16 +44,23 @@ QtObject {
         if (win.searcher.optionKey(e)) return
         // The list takes most keys before they reach the sheet: any but ? closes it here.
         if (win.cheats && k !== Qt.Key_Question && sheet.modifierKeys.indexOf(k) < 0) win.cheats = false
-        if (panes.pressed(e)) { e.accepted = true; return }
         const ctrl = e.modifiers & Qt.ControlModifier
         const alt = e.modifiers & Qt.AltModifier
         const shift = e.modifiers & Qt.ShiftModifier
+        const plain = !(ctrl || alt || shift || e.modifiers & Qt.MetaModifier)
+        // Before the folders' keys, as gg ⇧G Home End go to the first and last folder there
+        const to = edge(e, k, plain)
+        if (to >= 0) { goTo(to); e.accepted = true; return }
+        if (gPending) { e.accepted = true; return }
+        if (panes.pressed(e)) { e.accepted = true; return }
         // ⇧↑ ⇧↓ (⇧K ⇧J) pick threads from the open one on; ⌘A (Ctrl+A) picks them all, Esc none
         if (shift && (k === Qt.Key_Down || k === Qt.Key_J)) win.pickRange(win.current + 1)
         else if (shift && (k === Qt.Key_Up || k === Qt.Key_K)) win.pickRange(win.current - 1)
         else if ((ctrl || e.modifiers & Qt.MetaModifier) && k === Qt.Key_A) win.pickAll()
         else if (k === Qt.Key_Escape && win.picked.length) win.open(win.current)
-        else if ((k === Qt.Key_Escape || k === Qt.Key_Left) && win.readerOpen) win.readerOpen = false
+        else if ((k === Qt.Key_Escape || k === Qt.Key_Left || plain && k === Qt.Key_H) && win.readerOpen) win.readerOpen = false
+        // Esc lets a cut go once it has nothing else to close (Cut.qml)
+        else if (k === Qt.Key_Escape && cut.threads.length) { cut.clear(); win.say("") }
         else if (k === Qt.Key_Right && win.onePane && !win.readerOpen) win.openReader()
         else if (ctrl && k === Qt.Key_Down && win.folder < win.folders.length - 1) win.pickFolder(win.folder + 1)
         else if (ctrl && k === Qt.Key_Up && win.folder > 0) win.pickFolder(win.folder - 1)
@@ -67,6 +100,9 @@ QtObject {
         else if (k === Qt.Key_U && shift) ops.markAllRead(win.folder, true)
         else if (k === Qt.Key_U) ops.toggleRead()
         else if (k === Qt.Key_M && !ctrl) win.menus.moveMenu()      // your own folders (SortMenus.qml)
+        // x cuts the thread (or the picked ones), p moves them into the folder on show, as m and a drag do (#4126)
+        else if (k === Qt.Key_X && plain) cut.take()
+        else if (k === Qt.Key_P && plain) cut.paste()
         else if (k >= Qt.Key_1 && k < Qt.Key_1 + win.folders.length) win.pickFolder(k - Qt.Key_1)
         else if (k === Qt.Key_PageDown || k === Qt.Key_PageUp) win.scrollMessage((k === Qt.Key_PageUp ? -1 : 1) * (reader.height - 80))
         else if (k === Qt.Key_Space) win.scrollMessage((e.modifiers & Qt.ShiftModifier ? -1 : 1) * (reader.height - 80))

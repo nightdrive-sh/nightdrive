@@ -8,12 +8,13 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 | --- | --- |
 | `?` | Mail's keys. The ⌘ keys follow Mac Mail; on a PC keyboard they are Ctrl |
 | ↑ ↓ or `j` `k` | Move in the list |
+| `gg` ⇧G, Home End | The first or last thread (in the folders: folder) |
 | `Space` ⇧Space | Page through the message |
 | `/` or ⌘F | Search the account's folders but Spam and Trash (notmuch's query syntax); each thread shows the folder it is in. `Esc` clears it |
 | ⌥F, or `Tab` in the search | While searching: only the folder picked (also how Spam and Trash are searched), or all again |
 | `1`–`9` or Ctrl+↑ Ctrl+↓ | Inbox, Sent, Drafts, Archive, Spam, Trash, then your own folders |
 | ⌘B | Hide or show the folders |
-| `Tab` ⇧Tab | Keys to the folders and back |
+| `h` ← or `Tab` | Keys to the folders, where `j` `k` (↑ ↓) pick one; `l` → `Enter` `Esc` or `Tab` go back to the list |
 | Ctrl+Tab Ctrl+⇧Tab | The next account |
 | `Enter` or `o` `l` | The thread in a window of its own (in Drafts, the draft) |
 | `t` | Text, HTML on the dark page, or HTML as it was sent |
@@ -21,6 +22,7 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 | `u` ⇧U | Mark unread; mark the whole folder (or what a search found) read |
 | `a` `d` (⌘⌫) `!` | Archive, Trash, spam (in Spam: not spam) |
 | `m` | Move to one of your own folders (or a new one), which sorts the sender there from now on (below) |
+| `x` `p` | Cut the thread (or the selected ones), then `p` in another folder moves them there, as `m` or a drag does; ⌘Z takes it back, `Esc` lets the cut go |
 | ⌘Z | Undo |
 | `v` | Select the thread and go on to the next, as in Files; `j` `k` then keep what is selected. `Esc` lets go |
 | ⇧↑ ⇧↓ ⌘A | Select several threads (Ctrl-click adds one) |

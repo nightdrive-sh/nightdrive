@@ -14,7 +14,9 @@ QtObject {
 
     // The folder a thread is in: the one picked, or in a search of all folders the one it was found in (Search.qml).
     // What the keys and buttons do follows it: a thread found in Archive has no Archive button.
-    function dirOf(t) { return folders[win.homeOf(t)].dir }
+    // A cut thread (Cut.qml) keeps the folder it was cut from, as another folder shows by the time it is pasted
+    function homeOf(t) { return t.cutFrom !== undefined ? t.cutFrom : win.homeOf(t) }
+    function dirOf(t) { return folders[homeOf(t)].dir }
     // The open thread's (or the first picked one's), for the buttons and d ! in Trash and Spam
     function hereDir() { const ts = win.targets(); return ts.length ? dirOf(ts[0]) : folders[win.folder].dir }
 
@@ -32,11 +34,12 @@ QtObject {
         // Other threads than the open one (dragged to a folder): the open one stays open
         const openId = win.threads[win.current] ? win.threads[win.current].thread : ""
         const keep = !ts.some(t => t.thread === openId)
-        const at = Math.min.apply(null, ts.map(t => win.threads.findIndex(x => x.thread === t.thread)))
+        // (none of them in the list: pasted from another folder, Cut.qml, so the first opens if none is open)
+        const at = Math.max(0, Math.min.apply(null, ts.map(t => win.threads.findIndex(x => x.thread === t.thread))))
         if (ts.length > 1) text += ": " + ts.length + " threads"
         const groups = []
         for (const t of ts) {
-            const h = win.homeOf(t), g = groups.find(x => x.home === h)
+            const h = homeOf(t), g = groups.find(x => x.home === h)
             if (g) g.threads.push(t); else groups.push({ home: h, threads: [t] })
         }
         const undos = []
@@ -161,9 +164,14 @@ QtObject {
         if (!t || i === -1) return
         // On New folder: its name asked for, then the threads sorted into it, as m's New folder… does
         if (i === -2) { win.menus.newFolder(j => sortInto(j, t)); return }
+        moveInto(i, t)
+    }
+    // Threads into folder i, as a drop or p (Cut.qml) puts them there: into your own folder sorting their senders, to
+    // the inbox from one of yours ending that, anywhere else a plain move; ⌘Z takes each back
+    function moveInto(i, t) {
         const to = folders[i].dir
         if (folders[i].own) { sortInto(i, t); return }
-        if (to === "INBOX" && t.some(x => folders[win.homeOf(x)].own)) { unsort(t); return }
+        if (to === "INBOX" && t.some(x => folders[homeOf(x)].own)) { unsort(t); return }
         moveThread(to, to === "Trash" ? "Moved to Trash" : to === "Archive" ? "Archived" : to === "Spam" ? "Marked as spam"
                        : dirOf(t[0]) === "Spam" ? "Not spam: moved to Inbox" : "Moved to Inbox", t)
     }

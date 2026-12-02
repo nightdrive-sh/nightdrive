@@ -19,7 +19,7 @@ Rectangle {
     readonly property QtObject c: win.look
     readonly property alias list: list
     readonly property alias search: search
-    ListKeys { id: keys; win: root.win; ops: root.ops; writer: root.writer; panes: root.panes; sheet: root.sheet; reader: root.reader }
+    ListKeys { id: keys; win: root.win; ops: root.ops; writer: root.writer; panes: root.panes; sheet: root.sheet; reader: root.reader; cut: root.win.cuts }
     Layout.preferredWidth: win.onePane ? (win.readerOpen ? 0 : -1) : Math.max(250, Math.min(370, win.width * 0.3 - 30))
     Layout.fillWidth: win.onePane && !win.readerOpen
     Layout.fillHeight: true
