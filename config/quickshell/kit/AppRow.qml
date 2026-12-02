@@ -18,7 +18,7 @@ Rectangle {
     color: checked ? (selected ? c.checkedPicked : c.checked) : selected ? c.sel : marked || hovered ? c.hover : "transparent"
     border.color: selected && active ? c.frame : "transparent"
     border.width: selected && active ? 2 : 1
-    // The pointer moving onto this row makes it where ↓ ↑ j k go on from; the list scrolling it under a still pointer
+    // The pointer moving onto this row makes it the row ↓ ↑ j k pick; the list scrolling it under a still pointer
     // doesn't, and takes that away from the row it scrolled off (AppLook.stepFrom, #4155). The pointer
     // leaving the list keeps it: put aside, the mouse still marks the place
     HoverHandler {

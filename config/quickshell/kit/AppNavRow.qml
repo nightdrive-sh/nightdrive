@@ -33,7 +33,7 @@ Rectangle {
     // Tab's frame, as AppRow's: the list beside it shows its row only marked meanwhile
     border.color: dropTarget ? c.primary : selected && active ? c.frame : "transparent"
     border.width: selected && active && !dropTarget ? 2 : 1
-    // Where ↓ ↑ j k go on from, as AppRow's (a list of these: Story's tree; AppLook.stepFrom, #4155)
+    // The row ↓ ↑ j k pick, as AppRow's (a list of these: Story's tree; AppLook.stepFrom, #4155)
     HoverHandler {
         id: hover
         cursorShape: Qt.PointingHandCursor

@@ -44,7 +44,7 @@ ListView {
         const g = gPending
         gPending = false; gTimer.stop()
         if (g && t === "g") { nav.moveTo(0); e.accepted = true; return }
-        // On from the row the pointer last moved onto, else the picked one (AppLook.stepFrom, #4155)
+        // The row the pointer last moved onto, else on from the picked one (AppLook.stepFrom, #4155)
         if (k === Qt.Key_Down || k === Qt.Key_J) nav.moveTo(win.look.stepFrom(list, currentIndex, 1))
         else if (k === Qt.Key_Up || k === Qt.Key_K) {
             const i = win.look.stepFrom(list, currentIndex, -1)

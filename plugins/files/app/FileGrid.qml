@@ -50,7 +50,7 @@ Item {
     }
 
     // A step of d tiles: off the top nothing; down past the last tile, to it if it is on a line below, as Finder does
-    // A line down or up (pointed) goes on from the tile the pointer last moved onto, else the picked one (AppLook.stepFrom,
+    // A line down or up (pointed) picks the tile the pointer last moved onto, else goes on from the picked one (AppLook.stepFrom,
     // #4155); along a line and marking, from the picked one
     function step(d, mark, pointed) {
         const a = app, n = a.rows.length

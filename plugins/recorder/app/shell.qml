@@ -114,7 +114,7 @@ ShellRoot {
                 else if ((k === Qt.Key_Down && shift) || e.text === "J") marks.markMove(1)
                 else if ((k === Qt.Key_Up && shift) || e.text === "K") marks.markMove(-1)
                 else if (ctrl && k === Qt.Key_A) marks.all()
-                // On from the recording the pointer last moved onto, else the one picked (AppLook.stepFrom, #4155)
+                // The recording the pointer last moved onto, else on from the one picked (AppLook.stepFrom, #4155)
                 else if (k === Qt.Key_Down || k === Qt.Key_J) store.step(c.stepFrom(recordingList, store.index, 1) - store.index)
                 else if (k === Qt.Key_Up || k === Qt.Key_K) store.step(c.stepFrom(recordingList, store.index, -1) - store.index)
                 else if (e.text === "p") player.toggle()

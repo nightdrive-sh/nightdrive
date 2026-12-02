@@ -48,7 +48,7 @@ QtObject {
             pointedRow = null
     }
 
-    // ↓ ↑ j k go on from the row the pointer last moved onto, if it moved there after the list's own pick, as the place
+    // ↓ ↑ j k pick the row the pointer last moved onto, if it moved there after the list's own pick, as the place
     // the user is looking at (#4155): a list scrolled with the mouse kept going on from its pick, out of sight, or from
     // the top. The latest wins: the pointer moving onto a row (AppRow) sets it, the next key that moves takes it away.
     // A list scrolling under a still pointer isn't a move (track), and drops it, as that row isn't the one pointed at.
@@ -75,13 +75,14 @@ QtObject {
         else if (pointedRow !== row) pointedRow = null
     }
     // The row to go to from current (the list's pick, -1 for none) by d (±1, a grid's ±columns) in view (a ListView or
-    // GridView), not clamped: from the row pointed at if the pointer moved there last, else from current, else the top
-    // row in sight (d's own row: the list isn't sent back to its start). Taking it uses the pointed row up.
+    // GridView), not clamped: the row pointed at itself if the pointer moved there last (the keys take up the row under
+    // the mouse; from it on when it is already the pick, as after a click), else from current, else the top row in sight
+    // (d's own row: the list isn't sent back to its start). Taking it uses the pointed row up.
     function stepFrom(view, current, d) {
         const r = pointedRow
         pointedRow = null
         const i = r && view ? rowIndex(view, r) : -1
-        if (i >= 0) return i + d
+        if (i >= 0) return i === current ? i + d : i
         if (current >= 0 || !view) return current + d
         return topRow(view)
     }

@@ -14,7 +14,7 @@ AppSidebar {
     required property QtObject store
     required property QtObject search    // NoteSearch
     readonly property alias field: field
-    readonly property alias view: list      // where ↓ ↑ j k go on from the row pointed at (AppLook.stepFrom)
+    readonly property alias view: list      // ↓ ↑ j k pick the row pointed at in it (AppLook.stepFrom)
     signal searchDone(bool clear)        // ⏎ or ↓ in the field: to the notes found; Esc (clear): the search ended
     property bool active: false          // the keys move between the notes: the open one has the kit's frame
     property bool showNew: false         // one pane: the note's header, where New is, doesn't show beside the list

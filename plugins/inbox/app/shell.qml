@@ -229,7 +229,7 @@ ShellRoot {
             else if (e.text === "v" && !narrowMessage) sel.markNext()
             else if (sel.marking && (k === Qt.Key_Down || k === Qt.Key_J)) sel.moveMarking(1)
             else if (sel.marking && (k === Qt.Key_Up || k === Qt.Key_K)) sel.moveMarking(-1)
-            // On from the message the pointer last moved onto, else the one picked (AppLook.stepFrom, #4155)
+            // The message the pointer last moved onto, else on from the one picked (AppLook.stepFrom, #4155)
             else if (k === Qt.Key_Down || k === Qt.Key_J) { sel.clear(); store.step(c.stepFrom(list.view, store.index, 1) - store.index) }
             else if (k === Qt.Key_Up || k === Qt.Key_K) { sel.clear(); store.step(c.stepFrom(list.view, store.index, -1) - store.index) }
             else if (k === Qt.Key_Home) { sel.clear(); store.pickAt(0) }

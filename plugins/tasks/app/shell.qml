@@ -249,7 +249,7 @@ ShellRoot {
         property string pane: "list"            // where the keys are: the list or the sidebar (Tab)
         function picked() { return keys ? shown[current] || null : null }
         // The first key shows a row picked but hidden (the search's first) where it is; the next ones move it
-        // ↓ ↑ j k go on from the task the pointer last moved onto, before the picked one, even as the first key; with
+        // ↓ ↑ j k pick the task the pointer last moved onto, before going on from the picked one, even as the first key; with
         // neither, from the top row in sight (AppLook.stepFrom, #4155, #4156)
         function move(n) {
             if (!shown.length) return

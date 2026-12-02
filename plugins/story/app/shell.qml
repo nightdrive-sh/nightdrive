@@ -253,7 +253,7 @@ ShellRoot {
                     else if (alt && k === Qt.Key_Down) win.move("down")
                     else if ((alt && k === Qt.Key_Right) || k === Qt.Key_Tab) win.move("in")
                     else if ((alt && k === Qt.Key_Left) || k === Qt.Key_Backtab) win.move("out")
-                    // On from the row the pointer last moved onto, else the picked one (AppLook.stepFrom, #4155)
+                    // The row the pointer last moved onto, else on from the picked one (AppLook.stepFrom, #4155)
                     else if (k === Qt.Key_Down || k === Qt.Key_J) store.pickAt(c.stepFrom(tree.view, store.index, 1))
                     else if (k === Qt.Key_Up || k === Qt.Key_K) store.pickAt(c.stepFrom(tree.view, store.index, -1))
                     else if (k === Qt.Key_Home) store.step(-store.rows.length)

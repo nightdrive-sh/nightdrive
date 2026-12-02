@@ -238,7 +238,7 @@ FloatingWindow {
         if (columnsShown) columns.again()
     }
     function pick(p) { keep = p; settle() }
-    // ↓ ↑ j k: on from the row the pointer last moved onto, else the picked one, else the top one in sight
+    // ↓ ↑ j k: the row the pointer last moved onto, else on from the picked one, else the top one in sight
     // (AppLook.stepFrom, #4155)
     function move(d) { moveTo(c.stepFrom(view, current, d)) }
     function moveTo(i) {

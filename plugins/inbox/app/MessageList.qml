@@ -12,7 +12,7 @@ AppSidebar {
     id: root
     required property QtObject store
     readonly property alias field: field
-    readonly property alias view: list      // where ↓ ↑ j k go on from the row pointed at (AppLook.stepFrom)
+    readonly property alias view: list      // ↓ ↑ j k pick the row pointed at in it (AppLook.stepFrom)
     signal searchDone(bool clear)        // ⏎ or ↓ in the field: to the messages; Esc (clear): the search ended
     property bool active: false          // the keys move between the messages: the open one has the kit's frame
     property bool navShown: true

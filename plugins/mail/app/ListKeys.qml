@@ -37,7 +37,7 @@ QtObject {
         }
     }
 
-    // ↓ ↑ j k: on from the thread the pointer last moved onto, else the open one (AppLook.stepFrom, #4155)
+    // ↓ ↑ j k: the thread the pointer last moved onto, else on from the open one (AppLook.stepFrom, #4155)
     function step(d) {
         if (!win.threads.length) return
         const i = Math.max(0, Math.min(win.look.stepFrom(win.list, win.current, d), win.threads.length - 1))
