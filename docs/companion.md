@@ -16,7 +16,7 @@ Nightdrive on an iPad or a phone: your Claude Code sessions, a big dictation but
 
 Needs Tailscale, logged in, on the computer and the iPad (Settings › Tailscale). Then **Settings › Companion** (or `nightdrive companion on`) turns it on and shows the address: `https://<computer>.<tailnet>.ts.net:8443`. Open that on the iPad in Safari, then Share › *Add to Home Screen*.
 
-Or use **Nightdrive's iOS app** (iPad and iPhone, in TestFlight for now): type or paste the address when it first opens, and it shows the same page. It asks for the microphone once and keeps it (the web app asks again now and then), dictates with the device's own speech recognition, and can be the computer's microphone (above). It holds one computer at a time: when it can't reach it, *Change computer* takes another address.
+Or use **Nightdrive's iOS app** (iPad and iPhone, in TestFlight for now): type or paste the address when it first opens, and it shows the same page. It asks for the microphone once and keeps it (the web app asks again now and then), dictates with the device's own speech recognition, and can be the computer's microphone (above). It knows several computers and shows one at a time: tap the computer's name at the top (or *Change computer* when it can't reach it) to pick another, add one or set the [Hub](hub.md)'s address, each with whether it answers now. With a Hub, the app keeps its own copy of Tasks and syncs it in the background; a change made without the Hub waits there and goes when it answers. The addresses are kept in the device's Keychain.
 
 `nightdrive companion off` turns it off, `url` prints the address, `status --json` says how it is. It is off until you turn it on, and starts with the desktop while it is on. While no page has it open, the server sleeps: it costs no battery.
 
@@ -24,7 +24,7 @@ If Tailscale refuses (*Run once: sudo tailscale set --operator=$USER*), run that
 
 ## Limits
 
-- Several computers: each has its own address, and a web app of its own on the iPad; the app shows one at a time.
+- Several computers: each has its own address, and a web app of its own on the iPad; the app knows them all and shows one at a time.
 - Sending text and Stop bring the session's window to the front on the computer, as Send to Claude does.
 - A permission request for an edit, a write, an MCP tool or a long command has *Review*: it shows what it would do whole (the file, the text taken out and put in, the tool's input), with Deny and Allow under it. A character that wouldn't show is written out as ⟨U+…⟩. One over 200,000 characters is answered in the terminal.
 - A question with choices or a permission request stays here as long as it is open in the terminal, up to a day, and goes once it is answered anywhere. With an older Claude Code, which keeps no record of its sessions, it is here for about ten minutes, and not when it was asked while you were in that session's window (unless you were away): then answer it in its terminal (the tile says so).

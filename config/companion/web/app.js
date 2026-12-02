@@ -17,6 +17,8 @@ top.addEventListener("click", e => {
   if (e.target.closest(".update")) location.reload();
   if (e.target.closest(".usage-btn")) openUsage();
   if (e.target.closest(".inbox-btn")) openInbox();
+  // In Nightdrive's iOS app (bridge 3), the computer's name opens the app's computers and Hub (protocol.md › The app)
+  if (e.target.closest(".brand") && window.nightdrive?.settings) window.nightdrive.settings();
   const p = e.target.closest(".presence");
   if (p) togglePresence(p);
 });
@@ -51,7 +53,7 @@ function render(state) {
   if (state?.web) loadedWeb ??= state.web;
   const stale = state?.web && state.web !== loadedWeb;
   top.innerHTML = `
-    <div class="brand"><img src="/logo.svg" height="18" alt="Nightdrive"><span>${esc(state?.host || "Nightdrive")}</span><i class="link ${store.online ? "" : "off"}"
+    <div class="brand${window.nightdrive?.settings ? " app" : ""}"><img src="/logo.svg" height="18" alt="Nightdrive"><span>${esc(state?.host || "Nightdrive")}</span><i class="link ${store.online ? "" : "off"}"
       title="${store.online ? "Connected" : "No connection"}"></i></div>
     ${state?.demo ? '<span class="demo">Demo</span>' : ""}
     ${presenceSwitch(state)}

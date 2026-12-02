@@ -32,6 +32,7 @@ svg { flex: none; }
 .brand { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 10px; height: 40px; padding: 0 14px; }
 .brand img { display: block; height: 18px; width: auto; }   /* the mark without its frame (web/logo.svg) */
 .brand span { color: var(--accent); }
+.brand.app { cursor: pointer; }      /* in the iOS app: opens its computers and Hub */
 .link { width: 8px; height: 8px; border-radius: 4px; background: var(--ok); }
 .link.off { background: var(--danger); }
 .summary { color: var(--muted); font-size: 13px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
