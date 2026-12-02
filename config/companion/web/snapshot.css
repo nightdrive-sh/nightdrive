@@ -16,3 +16,6 @@ body.has-snap .sessions { display: none; }
 .snap-task { display: inline-flex; align-items: center; gap: 2px; color: var(--primary); }
 .snap .empty { grid-column: 1 / -1; color: var(--dim); }
 @media (max-width: 600px) { .snap { grid-template-columns: minmax(0, 1fr); } }
+/* In the left column beside Tasks (#3401): it takes Sessions' room, and gives it up to the Tasks tab as Sessions does */
+.left > .snap { min-height: 0; }
+body.tab-tasks .snap { display: none; }
