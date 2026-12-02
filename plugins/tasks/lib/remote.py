@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+"""A project whose folder is on another computer (#4203, part of #4186): `tasks folder LIST HOST:PATH`, the folder
+written as scp writes one (HOST an ssh name: a Host in ~/.ssh/config, or user@host).
+
+Its runs work there and Tasks shows them as its own:
+- **On the host** the same turn.py and permit.py run, in a transient systemd user unit (remote_agent.py starts it), so
+  a run goes on when the connection drops or this computer sleeps. Its runs folder is the host's
+  (~/.local/state/nightdrive/remote-runs), Claude Code its own, found by its full path (a non-interactive ssh has a
+  short PATH). Only the standard library of Python 3.9 there (feature-dev's), and nothing installed by hand: each
+  connection brings what it runs (BUNDLE), unpacked once per version into ~/.local/share/nightdrive/remote.
+- **Here** mirror.py keeps the run's files, over one ssh connection: SID.jsonl, SID.ask.json and Claude Code's
+  transcript come in, SID.queue and SID.answer.json go out, and SID.pid says a turn runs (the mirror's pid). The
+  window, `tasks thread`, Allow/Deny and the queue then read and write the same files as for a run here.
+- No worktree, Try or Land (Jari 2.12., #4186: the host's own CLAUDE.md decides how it works there), and the
+  session's MCP servers are the host's own Claude Code's (Nightdrive's tools there are #4204's).
+
+Every connection is `ssh HOST python3 -c BOOT`: BOOT reads one line, a small program (STAGE) that unpacks the bundle
+when the host hasn't this version yet (it asks for it with a line, "bundle") and then runs remote_agent.main(args),
+whose answers are JSON lines on stdout.
+"""
+
+import base64
+import fcntl
+import hashlib
+import io
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tarfile
+import time
+import zlib
+from pathlib import Path
+
+import runs
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[2]
+MIRROR = HERE / "mirror.py"
+# What runs on the host, as the repo has it (permit.py finds config/mcp two folders up): turn.py, permit.py and the
+# part of Nightdrive's MCP server permit.py is built on (modulefinder's list; remote_test checks it imports alone)
+BUNDLE = tuple(f"plugins/tasks/lib/{n}.py" for n in ("turn", "permit", "plan_mode", "remote_agent")) + tuple(
+    f"config/mcp/{n}.py" for n in ("server", "confirm", "registry", "access", "allowed", "areas", "levels", "mask",
+                                   "invisible", "pace", "run"))
+# ssh itself; a test gives another command (one that runs it here), and an option or two can come with it
+SSH = shlex.split(os.environ.get("NIGHTDRIVE_TASKS_SSH") or "ssh")
+# No password question (nobody sees it), and a dead link noticed within ~30 s, so the mirror connects again
+SSH_OPTS = ("-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=10",
+            "-o", "ServerAliveCountMax=3")
+BOOT = "import sys,zlib,base64;exec(zlib.decompress(base64.b64decode(sys.stdin.readline())))"
+# HOST:PATH: a host has no slash, colon or space, and a local path begins with / ~ or . anyway
+HOST_PATH = re.compile(r"^([^\s/:~.][^\s/:]*):(\S.*)$")
+CALL_TIMEOUT = 60       # s: a launch, stop or check
+STARTED_WAIT = 8        # s: how long launch waits for the mirror to say the turn runs, so the window shows it
+REVIVE_EVERY = 30       # s: at most this often a mirror is started again for a run whose mirror ended
+# What the host's turn gets of the environment Tasks gives a turn here: the rest are this computer's paths
+REMOTE_ENV = ("NIGHTDRIVE_TASKS_PERMISSION_MODE",)
+# What the mirror needs of the caller's environment (a systemd unit starts with the user manager's)
+MIRROR_ENV = runs.PASS + ("NIGHTDRIVE_TASKS_SSH", "SSH_AUTH_SOCK", "HOME")
+
+STAGE = '''
+import os, sys, io, base64, shutil, tarfile, time, zlib
+H = {hash!r}
+top = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "nightdrive", "remote")
+root = os.path.join(top, H)
+if not os.path.isfile(os.path.join(root, "ok")):
+    sys.stdout.write("bundle\\n")
+    sys.stdout.flush()
+    tmp = root + ".%d" % os.getpid()
+    tarfile.open(fileobj=io.BytesIO(zlib.decompress(base64.b64decode(sys.stdin.readline())))).extractall(tmp)
+    open(os.path.join(tmp, "ok"), "w").close()
+    try:
+        os.rename(tmp, root)
+    except OSError:
+        shutil.rmtree(tmp, ignore_errors=True)
+    for old in os.listdir(top):
+        p = os.path.join(top, old)
+        if old != H and time.time() - os.path.getmtime(p) > 7 * 86400:
+            shutil.rmtree(p, ignore_errors=True)
+else:
+    sys.stdout.write("ready\\n")
+    sys.stdout.flush()
+sys.path.insert(0, os.path.join(root, "plugins", "tasks", "lib"))
+import remote_agent
+remote_agent.main({args!r})
+'''
+
+_bundle = None
+
+
+def parse(folder):
+    """(host, path there) of HOST:PATH, None for a folder here"""
+    m = HOST_PATH.match(folder or "")
+    return (m.group(1), m.group(2)) if m else None
+
+
+def join(host, path):
+    return f"{host}:{path}"
+
+
+def files(sid):
+    return {k: runs.RUNS / f"{sid}{s}" for k, s in (("remote", ".remote"), ("mirror", ".mirror.json"),
+                                                  ("lock", ".mirror.lock"), ("transcript", ".transcript.jsonl"),
+                                                  ("revive", ".revive"))}
+
+
+def transcript(sid):
+    """Where the mirror keeps the session's transcript (work.transcript looks here first)"""
+    return files(sid)["transcript"]
+
+
+def folder_of(sid):
+    """HOST:PATH of a session run on another computer, "" for one run here"""
+    try:
+        return files(sid)["remote"].read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def terminal_hint(where, sid):
+    host, path = parse(where)
+    return (f"This session runs on {host}: open it there with `ssh -t {host} "
+            f"{shlex.quote(f'cd {path} && claude --resume {sid}')}`.")
+
+
+# The connection
+
+def bundle():
+    """(hash, the line that carries it): the files a host runs, as a gzipped tar, base64 on one line"""
+    global _bundle
+    if _bundle is None:
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w") as tar:
+            for rel in BUNDLE:
+                data = (REPO / rel).read_bytes()
+                info = tarfile.TarInfo(rel)
+                info.size, info.mode, info.mtime = len(data), 0o644, 0
+                tar.addfile(info, io.BytesIO(data))
+        raw = buf.getvalue()
+        _bundle = (hashlib.sha256(raw).hexdigest()[:16], base64.b64encode(zlib.compress(raw, 9)) + b"\n")
+    return _bundle
+
+
+def ssh_argv(host):
+    return [*SSH, *SSH_OPTS, host, "python3 -u -c " + shlex.quote(BOOT)]
+
+
+def connect(host, args):
+    """An ssh connection to host running remote_agent.main(args), the bundle given when it asks: the process, with
+    its stdin and stdout as text lines (stderr: ssh's and Python's complaints)"""
+    h, line = bundle()
+    stage = base64.b64encode(zlib.compress(STAGE.format(hash=h, args=args).encode("utf-8"))) + b"\n"
+    p = subprocess.Popen(ssh_argv(host), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        p.stdin.write(stage)
+        p.stdin.flush()
+        first = p.stdout.readline().strip()
+        if first == b"bundle":
+            p.stdin.write(line)
+            p.stdin.flush()
+        elif first != b"ready":
+            p.kill()
+            raise ValueError(unreachable(host, p))
+    except BrokenPipeError:
+        p.kill()
+        raise ValueError(unreachable(host, p))
+    return p
+
+
+def unreachable(host, p):
+    try:
+        err = p.stderr.read().decode("utf-8", "replace").strip()
+    except (OSError, ValueError):
+        err = ""
+    last = err.splitlines()[-1] if err else "no answer"
+    if "python3" in err and ("not found" in err or "No such file" in err):
+        last = "it has no python3"
+    return f"Couldn't reach {host} over ssh: {last}"
+
+
+def call(host, args):
+    """One request (launch, stop, check): remote_agent's answer, or ValueError with its error"""
+    p = connect(host, args)
+    try:
+        p.stdin.close()
+        out, err = p.communicate(timeout=CALL_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        raise ValueError(f"{host} didn't answer in {CALL_TIMEOUT} s.")
+    for raw in reversed(out.decode("utf-8", "replace").splitlines()):
+        try:
+            got = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(got, dict):
+            if got.get("error"):
+                raise ValueError(got["error"])
+            return got
+    said = err.decode("utf-8", "replace").strip().splitlines()
+    raise ValueError(f"{host}: {said[-1] if said else 'no answer'}")
+
+
+# What Tasks asks of a host
+
+def check(folder):
+    """The folder looked at on its host: {dir (its full path there), claude, python, systemd, linger, warning}"""
+    host, path = parse(folder)
+    got = call(host, ["check", path])
+    if not got.get("exists"):
+        raise ValueError(f"No such folder on {host}: {got.get('dir') or path}")
+    warn = []
+    if not got.get("claude"):
+        warn.append(f"Claude Code isn't on {host} (looked in ~/.local/bin and on PATH): install it there first.")
+    if got.get("systemd") and got.get("linger") is False:
+        warn.append(f"Lingering is off on {host}: a run stops when your last login there ends. "
+                    f"`sudo loginctl enable-linger {got.get('user') or 'USER'}` there keeps it going.")
+    return dict(got, warning=" ".join(warn))
+
+
+def remote_spec(spec):
+    """What the host's turn.py is given: the spec without this computer's paths (its account's folder, MCP servers,
+    tasks folder), its folder the host's"""
+    out = {k: spec.get(k) for k in ("sid", "number", "name", "mode", "prompt", "model", "effort", "opener",
+                                    "project", "system")}
+    out.update(dir=parse(spec["dir"])[1], mcp=None, claude="",
+               env={k: v for k, v in (spec.get("env") or {}).items() if k not in runs.PASS or k in REMOTE_ENV})
+    return out
+
+
+def queued_texts(sid):
+    try:
+        lines = runs.files(sid)["queue"].read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        try:
+            t = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(t, str) and t.strip():
+            out.append(t)
+    return out
+
+
+def launch(sid, spec):
+    """runs.launch's turn on the session's host: the spec there and a turn started (or, when Claude is kept there for
+    its background commands, the prompt queued for it), and the mirror running here"""
+    host, _ = parse(spec["dir"])
+    got = call(host, ["launch", {"spec": remote_spec(spec), "queue": queued_texts(sid)}])
+    runs.RUNS.mkdir(parents=True, exist_ok=True)
+    files(sid)["remote"].write_text(spec["dir"] + "\n", encoding="utf-8")
+    if got.get("held"):
+        runs.say(sid, spec["prompt"])
+    ensure_mirror(sid)
+    end = time.time() + STARTED_WAIT
+    while time.time() < end and not (runs.running(sid) or runs.held(sid)):
+        time.sleep(0.1)
+    return got
+
+
+def stop(sid):
+    host, _ = parse(folder_of(sid))
+    call(host, ["stop", sid])
+
+
+# The mirror
+
+def mirror_seen(sid):
+    try:
+        return int(json.loads(files(sid)["mirror"].read_text(encoding="utf-8")).get("seen") or 0)
+    except (OSError, ValueError, AttributeError):
+        return 0
+
+
+def mirror_alive(sid):
+    """Whether a mirror holds the session's lock"""
+    path = files(sid)["lock"]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        fcntl.flock(f, fcntl.LOCK_UN)
+    return False
+
+
+def ensure_mirror(sid):
+    """A mirror that knows of the launch just made: the running one when it has seen it (it acknowledges the remote
+    file's time, mirror.py ack), else a new one. A mirror about to end as nothing ran sees the new time first, or ends
+    and leaves the lock to a new one"""
+    marker = files(sid)["remote"]
+    os.utime(marker)
+    at = marker.stat().st_mtime_ns
+    end = time.time() + 3
+    while time.time() < end:
+        if not mirror_alive(sid):
+            start_mirror(sid)
+            return
+        if mirror_seen(sid) >= at:
+            return
+        time.sleep(0.1)
+
+
+def revive(sid):
+    """A mirror again for a run whose mirror ended mid-turn (runs.pid_of finds its pid gone), at most every
+    REVIVE_EVERY s"""
+    mark = files(sid)["revive"]
+    try:
+        if time.time() - mark.stat().st_mtime < REVIVE_EVERY:
+            return
+    except OSError:
+        pass
+    mark.touch()
+    if not mirror_alive(sid):
+        start_mirror(sid)
+
+
+def start_mirror(sid):
+    argv = [sys.executable, str(MIRROR), sid]
+    env = {k: os.environ[k] for k in MIRROR_ENV if k in os.environ}
+    if runs.systemd_here():
+        for _ in range(2):      # a mirror that just ended may still hold its unit's name for a moment
+            p = subprocess.run(["systemd-run", "--user", "--quiet", "--collect", f"--unit=nightdrive-mirror-{sid[:8]}",
+                                *[f"--setenv={k}={v}" for k, v in env.items()], *argv],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               timeout=20)
+            if p.returncode == 0:
+                return
+            time.sleep(0.5)
+    subprocess.Popen(argv, env={**os.environ, **env}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)

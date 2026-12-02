@@ -39,7 +39,8 @@ Item {
     function askFolder(listId, name, then, why) {
         if (chooser.running) return
         cli.run(["folder", "--json", listId], cur => {
-            const now = cur && cur.folder ? cur.folder : ""
+            // A folder on another computer (HOST:PATH, #4203) isn't one Files can show: it starts from home then
+            const now = cur && cur.folder && !cur.host ? cur.folder : ""
             if (why) toast.show(why)
             chooser.job = { listId: listId, name: name, then: then, why: why, now: now }
             // Files installed (its command on PATH), its picker from this checkout: the same version as Tasks, so a
@@ -54,9 +55,17 @@ Item {
                  job.why || "A folder on this computer, e.g. ~/dotfiles. Each computer has its own; it isn't synced.",
                  job.now, path => setFolder(job.listId, path, job.then), "Save")
     }
+    // HOST:PATH, an ssh name and the folder there (#4203): its runs work on that computer, mirrored here
+    function askRemote(job) {
+        ask.open("Where on another computer does Claude work on " + job.name + "?",
+                 "HOST:PATH, as ssh and scp take it, e.g. feature-dev:~/Projects/app. The host needs Claude Code, "
+                 + "python3 and a key ssh logs in with unasked.",
+                 job.remote || "", path => setFolder(job.listId, path, job.then), "Save")
+    }
     function setFolder(listId, path, then) {
         cli.run(["folder", "--json", listId, path], (d, err) => {
             if (!d) { toast.show(err, { danger: true }); return }
+            if (d.warning) toast.show(d.warning)
             readFolder()
             if (then) then()
         })
@@ -85,8 +94,10 @@ Item {
                            { text: "Icon and colour…", act: "look", glyph: "palette" },
                            list.archived ? { text: "Unarchive", act: "unarchive", glyph: "archive-restore" }
                            : list.pinned > 0 ? { text: "Unpin", act: "unpin", glyph: "pin-off" } : { text: "Pin", act: "pin", glyph: "pin" },
-                           { text: "Set folder for Claude…", act: "folder", glyph: "folder" }]
-            if (d && d.folder)
+                           { text: "Set folder for Claude…", act: "folder", glyph: "folder" },
+                           { text: "Folder on another computer…", act: "remote", glyph: "server",
+                             detail: d && d.host ? d.host : "" }]
+            if (d && d.folder && !d.host)
                 items.push({ text: "A worktree for each task", act: on ? "worktree-off" : "worktree-on", glyph: "git-branch",
                              checked: on, note: on ? "Each run on a branch of its own, until it lands"
                                                    : "Runs work in the folder itself" })
@@ -104,10 +115,12 @@ Item {
             // The account its new sessions start on, with more than one (synced by the Hub, as its icon)
             accounts = d && d.accounts ? d.accounts : []
             account = d ? d.account || "" : ""
-            if (accounts.length > 1)
+            // Neither for a project on another computer: its runs are the host's Claude Code's, with its own (#4203)
+            const here = !(d && d.host)
+            if (accounts.length > 1 && here)
                 items.push({ text: "Claude account…", act: "account", glyph: "user", detail: account || "not set" })
             // The MCP servers its sessions get (#3966): read when picked, as they come from its folder and account
-            items.push({ text: "MCP servers…", act: "mcp", glyph: "plug" })
+            if (here) items.push({ text: "MCP servers…", act: "mcp", glyph: "plug" })
             // Out of the sidebar, Today and Upcoming; ⌘K finds it under Archived (#3945)
             if (!list.archived) items.push({ text: "Archive", act: "archive", glyph: "archive" })
             items.push({ text: "Delete…", act: "delete", glyph: "trash" })
@@ -194,6 +207,8 @@ Item {
             else if (item.act === "archive" || item.act === "unarchive") root.app.pinner.archive(l, item.act === "archive")
             else if (item.act === "delete") root.listEdits.remove(l)
             else if (item.act === "folder") root.askFolder(l.id, l.name, null)
+            else if (item.act === "remote") Qt.callLater(() => root.cli.run(["folder", "--json", l.id], cur =>
+                root.askRemote({ listId: l.id, name: l.name, then: null, remote: cur && cur.host ? cur.folder : "" })))
             else if (item.act === "worktree-on" || item.act === "worktree-off") root.setWorktree(l, item.act === "worktree-on")
             else if (item.act === "land-auto" || item.act === "land-ask") root.setLand(l, item.act === "land-auto")
             else if (item.act === "land-word") Qt.callLater(() => root.askWord(l))

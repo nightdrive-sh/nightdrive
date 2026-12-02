@@ -28,7 +28,8 @@ conversation, a project's folder, its worktree and what it lands.
                                              the user or land by themselves (#3921) and its Land button's word
                                              ("": made from the branch, #3991), the Claude account its new sessions
                                              run on ("": the caller's, #3895), and whether they get the claude.ai
-                                             connectors (#3960)
+                                             connectors (#3960). PATH as HOST:PATH is a folder on another
+                                             computer, reached over ssh (#4203, remote.py)
     cli.py mcp [--json] [--on NAME…] [--off NAME…] [--reset] [--put STATE] [--state] LIST
                                              the MCP servers its sessions get (#3966, mcp_servers.py): each with its
                                              scope and whether it is on; --reset: Claude Code's own again; --state
@@ -58,6 +59,7 @@ import landing
 import mcp_servers
 import numbering
 import pending
+import remote
 import runs
 import runs_bar
 import store
@@ -165,8 +167,9 @@ def cmd_thread(a):
 
 def cmd_folder(a):
     lst = store.find_list(a.list)
+    found = {}
     if a.path or a.clear:
-        work.set_folder(lst, "" if a.clear else a.path)
+        found = work.set_folder(lst, "" if a.clear else a.path) or {}
     if a.worktree:
         work.set_worktree(lst, a.worktree == "on")
     if a.land:
@@ -180,8 +183,15 @@ def cmd_folder(a):
     out = {"list": lst["name"], "folder": work.folder(lst), "worktree": work.worktree_on(lst),
            "land": landing.mode(lst), "land_word": landing.own_word(lst), "base": base_of(work.folder(lst)),
            "connectors": connectors.on(lst), **account.info(lst)}
+    out["host"] = (remote.parse(out["folder"]) or ("",))[0]     # on another computer (#4203), "" here
+    if found:
+        out.update(claude=found.get("claude", ""), warning=found.get("warning", ""))
     if a.json:
         return out
+    if out["host"]:
+        return f"{out['folder']}, on {out['host']}: its runs work there, mirrored here" + (
+            f" (Claude Code at {out['claude']})" if out.get("claude") else "") + (
+            "\n" + out["warning"] if out.get("warning") else "")
     if not out["folder"]:
         return f"{lst['name']} has no folder on this computer."
     return out["folder"] + (", a worktree for each task" if out["worktree"] else "") + (

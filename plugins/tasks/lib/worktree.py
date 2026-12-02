@@ -42,8 +42,9 @@ def toplevel(folder):
 
 
 def ours(path):
-    """In a worktree this file makes (in ROOT), whether it is there now or not"""
-    return bool(path) and ROOT.resolve() in Path(path).resolve().parents
+    """In a worktree this file makes (in ROOT), whether it is there now or not. Only an absolute path: HOST:PATH
+    (remote.py) would resolve inside the caller's folder, which may be a worktree itself"""
+    return bool(path) and Path(path).is_absolute() and ROOT.resolve() in Path(path).resolve().parents
 
 
 def path_for(folder, n):

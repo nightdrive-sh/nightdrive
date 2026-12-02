@@ -14,6 +14,9 @@ Per session, in Tasks' state folder (runs/):
 - SID.queue    what was written while a turn ran, one JSON string a line: the next turn's prompt
 - SID.ask.json what Claude wants to run and its auto mode would ask about (permit.py), until the window answers
                in SID.answer.json (answer())
+- SID.remote, SID.mirror.json, SID.transcript.jsonl  a run on another computer (remote.py, #4203): its folder
+               there, the mirror's place in its files, and its transcript as mirrored. The files above are then
+               copies of the host's, kept by mirror.py over ssh, and SID.pid holds the mirror's pid while a turn runs
 - SID.settings.json  how the session was started (its folder, model, effort, opener, config: its Claude account's
                folder, account.py; asked: only Ask so far), so a later turn, Continue or a terminal
                goes on alike (#3868): Claude Code finds a conversation only from the folder it was started in
@@ -61,9 +64,16 @@ def systemd_here():
 def pid_of(sid):
     try:
         pid = int(files(sid)["pid"].read_text().strip())
+    except (OSError, ValueError):
+        return 0
+    try:
         os.kill(pid, 0)
         return pid
-    except (OSError, ValueError):
+    except OSError:
+        # A run on another computer whose mirror ended mid-turn (this computer restarted): a new one picks it up
+        if files(sid)["pid"].with_suffix(".remote").exists():
+            import remote
+            remote.revive(sid)
         return 0
 
 
@@ -133,6 +143,9 @@ def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener=
             spec["env"]["CLAUDE_CONFIG_DIR"] = config
     spec["env"].update(env or {})
     store.write(f["spec"], json.dumps(spec, ensure_ascii=False, indent=1) + "\n")
+    import remote   # here: remote imports this file
+    if remote.parse(folder):
+        return remote.launch(sid, spec)     # on another computer, its files mirrored here (#4203)
     # Claude still runs, kept for a command it left in the background: only it can take the turn, so turn.py takes
     # it from the queue (its mode and model from the spec just written)
     if held(sid):
@@ -228,6 +241,9 @@ def take_left(sid):
 
 
 def stop(sid):
+    import remote
+    if remote.folder_of(sid):
+        return remote.stop(sid)
     if systemd_here():
         subprocess.run(["systemctl", "--user", "stop", unit(sid)], stdin=subprocess.DEVNULL,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)

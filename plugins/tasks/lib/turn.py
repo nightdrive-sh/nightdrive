@@ -27,6 +27,7 @@ import plan_mode
 
 RUNS = Path(os.environ.get("NIGHTDRIVE_RUNS") or "")
 PERMIT = Path(__file__).resolve().parent / "permit.py"
+TAKEN_ENV = "NIGHTDRIVE_TAKEN"   # a run on another computer: take_queue writes down what it took (remote_agent.py)
 ERR_CHARS = 300          # of Claude's stderr in a failed turn's message
 # An Ask turn (ask.py, #3918): Claude Code's default mode, in which what isn't allowed here is asked on the task's
 # page. It reads freely; a file it would write is refused, and a change to the tasks (done, split, a note) is a
@@ -62,12 +63,26 @@ def append(path, obj):
 
 
 def take_queue(path):
-    """What waits, as one prompt (several messages, a blank line between), and the file emptied; "" when none"""
+    """What waits, as one prompt (several messages, a blank line between), and the file emptied; "" when none.
+    On another computer (remote_agent.py, NIGHTDRIVE_TAKEN set) the queue is a copy of the one in Tasks, written by
+    the mirror: taken under its lock, and what was taken written down (SID.taken), so Tasks drops the same messages"""
+    if not os.environ.get(TAKEN_ENV):
+        return _take(path)
+    with open(path.parent / (path.name + ".lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        texts = _take(path, joined=False)
+        if texts:
+            with open(path.with_suffix(".taken"), "a", encoding="utf-8") as log:
+                log.write("".join(json.dumps(t, ensure_ascii=False) + "\n" for t in texts))
+    return "\n\n".join(texts)
+
+
+def _take(path, joined=True):
     taking = path.with_suffix(".taking")
     try:
         os.replace(path, taking)       # atomic: a message written now goes into a new queue file
     except OSError:
-        return ""
+        return "" if joined else []
     try:
         with open(taking, encoding="utf-8") as f:
             # An edit of a queued message (runs.replace_queued) may be writing the file: it ends before this reads
@@ -75,7 +90,8 @@ def take_queue(path):
             texts = [json.loads(l) for l in f.read().splitlines() if l.strip()]
     finally:
         taking.unlink(missing_ok=True)
-    return "\n\n".join(t for t in texts if isinstance(t, str) and t.strip())
+    texts = [t for t in texts if isinstance(t, str) and t.strip()]
+    return "\n\n".join(texts) if joined else texts
 
 
 def wants_extras(prompt):
@@ -105,8 +121,9 @@ def argv(spec, resume, extras=False):
         a += ["--disallowedTools", *denied]
     if not extras:
         a += ["--disable-slash-commands"]
-    permit = {"mcpServers": {"tasks": {"command": sys.executable, "args": [str(PERMIT), spec["sid"]],
-                                          "env": {"NIGHTDRIVE_RUNS": str(RUNS)}}}}
+    # Claude Code gives an MCP server only the variables named here (and a few of its own): the taken log's too
+    penv = {"NIGHTDRIVE_RUNS": str(RUNS), **({TAKEN_ENV: "1"} if os.environ.get(TAKEN_ENV) else {})}
+    permit = {"mcpServers": {"tasks": {"command": sys.executable, "args": [str(PERMIT), spec["sid"]], "env": penv}}}
     # The project's MCP servers, when it picked them (mcp_servers.py, #3966): only those, and Tasks' own
     if spec.get("mcp") is not None:
         permit["mcpServers"] = {**spec["mcp"], **permit["mcpServers"]}

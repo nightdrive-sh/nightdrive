@@ -35,11 +35,13 @@ import mcp_servers
 import numbering
 import pending
 import rehash
+import remote
 import runs
 import steps
 import store
 import track
 import worktree
+from folders import FOLDERS, WORKTREES, folder, folders, set_folder, set_worktree, worktree_on, worktree_settings  # noqa: F401
 from ics import Line
 
 HERE = Path(__file__).resolve().parent
@@ -48,8 +50,6 @@ REPO = HERE.parents[2]
 TERMINAL = Path(os.environ.get("NIGHTDRIVE_TASKS_TERMINAL") or REPO / "config/hypr/scripts/terminal-or-claude")
 COMPANION = REPO / "config/companion/lib"
 CONFIG = store.CONFIG    # ~/.config/nightdrive/tasks, a test folder's own beside it
-FOLDERS = CONFIG / "folders.json"
-WORKTREES = CONFIG / "worktrees.json"   # {list id: false}: the projects that run in their checkout itself
 SESSION = "X-NIGHTDRIVE-SESSION"
 ASKED = "X-NIGHTDRIVE-ASKED"    # a session that only answered Ask's questions, set aside when the work began
 ASKED_CHARS = 2000      # of its last answer, in the work's first prompt
@@ -92,54 +92,7 @@ def set_parent(task, uid):
         task.remove("RELATED-TO")
 
 
-# The project's folder, this computer's
-
-def folders():
-    try:
-        return json.loads(FOLDERS.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-
-
-def folder(lst):
-    path = folders().get(lst["id"], "")
-    return path if path and os.path.isdir(os.path.expanduser(path)) else ""
-
-
-def set_folder(lst, path):
-    every = folders()
-    if path:
-        full = os.path.abspath(os.path.expanduser(path))
-        if not os.path.isdir(full):
-            raise ValueError(f"No such folder: {path}")
-        every[lst["id"]] = full
-    else:
-        every.pop(lst["id"], None)
-    store.write(FOLDERS, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
-
-
-def worktree_on(lst, where=""):
-    """Whether the project's runs get worktrees: unless switched off, when its folder is in a git repo"""
-    if worktree_settings().get(lst["id"]) is False:
-        return False
-    where = where or folder(lst)
-    return bool(where) and bool(worktree.toplevel(where))
-
-
-def worktree_settings():
-    try:
-        return json.loads(WORKTREES.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-
-
-def set_worktree(lst, on):
-    every = worktree_settings()
-    if on:
-        every.pop(lst["id"], None)
-    else:
-        every[lst["id"]] = False
-    store.write(WORKTREES, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
+# The project's folder: folders.py (FOLDERS, folder(), set_folder(), worktree_on() … are used from here too)
 
 
 # The session
@@ -154,6 +107,8 @@ def transcript(sid):
     """The session's conversation file, or "" when it has none yet (started, nothing said)"""
     if not sid:
         return ""
+    if remote.transcript(sid).is_file():    # a run on another computer: its transcript as mirror.py copies it
+        return str(remote.transcript(sid))
     for conf in config_dirs():
         found = glob.glob(os.path.join(conf, "projects", "*", f"{sid}.jsonl"))
         if found:
@@ -298,6 +253,8 @@ def place(lst, sid, given, n, ask=False):
     has begun elsewhere. A worktree removed once its task was done is made again at the same place, on its branch.
     ask: a new session for Ask's question, which only reads: the project's folder itself, no worktree made for it."""
     kept = runs.settings(sid).get("dir", "") if sid else ""
+    if remote.parse(given or kept):     # on another computer (remote.py): there, as it is, no worktree
+        return given or kept
     if given:
         full = os.path.abspath(os.path.expanduser(given))
         if not os.path.isdir(full):
@@ -311,6 +268,8 @@ def place(lst, sid, given, n, ask=False):
     if not where:
         raise ValueError(f"{lst['name']} has no folder for Claude to work in on this computer: "
                          f"tasks folder {lst['name']!r} PATH sets one.")
+    if remote.parse(where):
+        return where
     if worktree.ours(kept) or (not kept and not ask and worktree_on(lst, where)):
         return worktree.ensure(where, n)
     return where
@@ -407,6 +366,8 @@ def terminal(ref, kind="do", text=None, model="", effort="", given="", backgroun
     task, n, sid, where, lst = session_of(ref, given)
     if runs.running(sid):
         raise ValueError(f"#{n} has a turn running here: Stop it first, or wait for it to end.")
+    if remote.parse(where):
+        raise ValueError(remote.terminal_hint(where, sid))
     conf = account.choose(lst, sid, acct, transcript(sid))
     kept = runs.remember(sid, dir=where, model=model, effort=effort, config=conf)
     resumed = bool(transcript(sid))
@@ -497,8 +458,8 @@ def stop(ref):
 # The worktree (#3905)
 
 def worktree_of(lst, task):
-    """The task's worktree, or None"""
-    return worktree.find(numbering.number(task), folder(lst))
+    """The task's worktree, or None (always for a project on another computer: Tasks makes none there)"""
+    return None if remote.parse(folder(lst)) else worktree.find(numbering.number(task), folder(lst))
 
 
 def land(ref):

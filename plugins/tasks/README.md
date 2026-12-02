@@ -107,6 +107,16 @@ at your screen's scale, with the menu or launcher level the change is in open, a
 (`tasks try ID [app:NAME|terminal|sandbox]`, `--list`; `sandbox:menu:NAME`, `sandbox:level:NAME`, `sandbox:launcher`,
 `sandbox:desktop` pick what opens). A branch that changes only documentation (`*.md`, `docs/`) has no Try, only Land.
 
+A project's folder can be on another computer: ⋯ menu › **Folder on another computer…**, or `tasks folder LIST
+HOST:PATH` (HOST as ssh knows it: a `Host` in `~/.ssh/config`, or `user@host`). Its runs then work there, in a systemd
+user unit of their own, and go on when the connection drops or this computer sleeps; Tasks mirrors them over one ssh
+connection, catching up once it is back, so the thread, Allow and Deny, Stop and your messages work as for a folder here.
+The host needs Claude Code (signed in; found in `~/.local/bin` or on its PATH), `python3` (3.9 is enough), and an ssh key
+that logs in without a question; Tasks brings what runs there itself. Lingering keeps a run going after your last login
+there ends (`sudo loginctl enable-linger USER` on the host; `tasks folder` warns when it's off). Tasks makes no worktree
+there and shows no Try or Land: the host's own `CLAUDE.md` decides how Claude works, and its sessions get the host's
+Claude account and MCP servers, not this computer's. **Terminal** tells you the `ssh` command that opens the session there.
+
 Claude's sessions hand work on the same way: `tasks_run` starts one on a task (a first message, plan mode, effort,
 model, another folder such as a worktree, a Claude account; Opus at medium unless given, kept for the turns after; `terminal` opens it in
 a terminal instead), shown beside the session that started it in the sessions bar, and `tasks_message` writes to a

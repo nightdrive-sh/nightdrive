@@ -1,0 +1,377 @@
+#!/usr/bin/env python3
+"""Tasks on the computer a project's folder is on (#4203, remote.py): what an ssh connection from Tasks runs there,
+unpacked beside turn.py and permit.py. remote_agent.main(args), args [op, …]:
+- check PATH       the folder, Claude Code, Python, systemd and lingering there, for `tasks folder`
+- launch {spec, queue}  a turn of the session: its spec written, its queue as Tasks has it, turn.py started in a
+                   transient systemd user unit (setsid without a user manager); or, when Claude is kept for its
+                   background commands (SID.hold), only the spec: Tasks queues the prompt for it
+- stop SID         ends the turn, as Tasks' Stop does here
+- serve {sid, events, transcript, taken}  the mirror's connection (mirror.py): until stdin ends, sends what is new
+                   in SID.jsonl and Claude Code's transcript from the places given, what turn.py and permit.py took
+                   from the queue (SID.taken), and the run's state; takes the queue Tasks has and the answers
+                   (Allow/Deny) to write here
+Answers and messages are JSON lines on stdout.
+
+The queue here is a copy of the one in Tasks: only the mirror writes it, under SID.queue.lock, and only when it has
+seen everything taken so far (seen), so a message taken meanwhile isn't put back. A message that comes while no turn
+runs (it was written as the last one ended) starts a turn, as turn.py's own last look does for a run in Tasks.
+
+Standard library and Python 3.9 only (feature-dev's), as turn.py: a host has nothing of Nightdrive installed.
+"""
+
+import fcntl
+import glob
+import json
+import os
+import pwd
+import queue
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+TURN = HERE / "turn.py"
+RUNS = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "nightdrive/remote-runs"
+# Where Claude Code's installer and npm put it; a non-interactive ssh's PATH has none of them
+CLAUDES = ("~/.local/bin/claude", "~/.claude/local/claude", "~/.npm-global/bin/claude", "~/.bun/bin/claude",
+           "/usr/local/bin/claude", "/opt/homebrew/bin/claude", "/usr/bin/claude")
+TAKEN_ENV = "NIGHTDRIVE_TAKEN"      # turn.take_queue then writes down what it takes
+POLL = 0.3          # s
+BEAT = 10           # s: the state is sent at least this often, so the mirror knows the link is alive
+CHUNK = 1 << 20     # bytes of a file in one message
+FIND_EVERY = 2      # s: how often a transcript not there yet is looked for
+STARTED_WAIT = 3    # s: launch waits for turn.py's pid file
+
+
+def path(sid, suffix):
+    return RUNS / f"{sid}{suffix}"
+
+
+def unit(sid):
+    return f"nightdrive-remote-task-{sid[:8]}"
+
+
+def say(obj):
+    sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+def user():
+    try:
+        return pwd.getpwuid(os.getuid()).pw_name
+    except KeyError:
+        return os.environ.get("USER", "")
+
+
+def claude_path():
+    given = os.environ.get("NIGHTDRIVE_CLAUDE")
+    for c in ((given,) if given else ()) + CLAUDES:
+        p = os.path.expanduser(c)
+        if os.path.isfile(p) and os.access(p, os.X_OK):
+            return p
+    return shutil.which("claude") or ""
+
+
+def systemd_here():
+    run = os.environ.get("XDG_RUNTIME_DIR") or ""
+    return bool(run) and os.path.exists(os.path.join(run, "systemd/private")) and bool(shutil.which("systemd-run"))
+
+
+def linger():
+    """Whether the user manager outlives the last login (loginctl), None when that can't be told"""
+    try:
+        p = subprocess.run(["loginctl", "show-user", user(), "-p", "Linger", "--value"], capture_output=True,
+                           text=True, timeout=10, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    v = p.stdout.strip()
+    return v == "yes" if v in ("yes", "no") else None
+
+
+def full(d):
+    return os.path.abspath(os.path.expanduser(d))
+
+
+def alive(file):
+    """The pid in a pid file when it runs, else 0"""
+    try:
+        pid = int(json.loads(file.read_text(encoding="utf-8"))["pid"]) if file.suffix == ".hold" \
+            else int(file.read_text().strip())
+        os.kill(pid, 0)
+        return pid
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0
+
+
+def read_json(file):
+    try:
+        return json.loads(file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def write_json(file, obj):
+    tmp = file.with_suffix(file.suffix + ".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    os.replace(tmp, file)
+
+
+# check, launch, stop
+
+def check(d):
+    return {"dir": full(d), "exists": os.path.isdir(full(d)), "claude": claude_path(), "user": user(),
+            "python": "%d.%d" % sys.version_info[:2], "systemd": systemd_here(),
+            "linger": linger() if systemd_here() else None}
+
+
+def launch(a):
+    spec = a["spec"]
+    sid = spec["sid"]
+    d = full(spec["dir"])
+    if not os.path.isdir(d):
+        return {"error": f"No such folder on this host: {d}"}
+    claude = claude_path()
+    if not claude:
+        return {"error": "Claude Code isn't on the host (looked in ~/.local/bin and on PATH): install it there."}
+    if alive(path(sid, ".pid")):
+        return {"error": "A turn of this session runs on the host already: what you write waits for it."}
+    spec.update(dir=d, claude=claude)
+    RUNS.mkdir(parents=True, exist_ok=True)
+    write_json(path(sid, ".json"), spec)
+    if alive(path(sid, ".hold")):
+        return {"held": True}
+    with locked(sid):
+        put_queue(sid, a.get("queue") or [])
+    return dict(start(sid), linger=linger() if systemd_here() else None, claude=claude)
+
+
+def start(sid):
+    """turn.py for the session's spec, in a unit of its own; {started} or {error}"""
+    env = {"NIGHTDRIVE_RUNS": str(RUNS), TAKEN_ENV: "1",
+           # Claude's own commands get the login's PATH and the folder Claude Code is in, not the user manager's
+           "PATH": os.pathsep.join([os.path.dirname(claude_path()), os.environ.get("PATH") or "/usr/bin:/bin"])}
+    argv = [sys.executable, str(TURN), sid]
+    if systemd_here():
+        p = subprocess.run(["systemd-run", "--user", "--quiet", "--collect", f"--unit={unit(sid)}",
+                            *[f"--setenv={k}={v}" for k, v in env.items()], "--property=KillMode=mixed", *argv],
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20)
+        if p.returncode:
+            return {"error": "systemd-run on the host: " + ((p.stderr or p.stdout).strip() or "failed")}
+    else:
+        subprocess.Popen(argv, env={**os.environ, **env}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    end = time.time() + STARTED_WAIT
+    while time.time() < end and not alive(path(sid, ".pid")):
+        time.sleep(0.05)
+    return {"started": True}
+
+
+def stop(sid):
+    if systemd_here():
+        subprocess.run(["systemctl", "--user", "stop", unit(sid)], stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+    else:
+        pid = alive(path(sid, ".pid")) or alive(path(sid, ".hold"))
+        if pid:
+            os.kill(pid, signal.SIGTERM)
+    return {"stopped": True}
+
+
+# The queue, a copy of Tasks'
+
+@contextmanager
+def locked(sid):
+    RUNS.mkdir(parents=True, exist_ok=True)
+    with open(path(sid, ".queue.lock"), "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def taken(sid):
+    """What turn.py and permit.py took from the queue so far, in order"""
+    try:
+        lines = path(sid, ".taken").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            out.append("")
+    return out
+
+
+def queued(sid):
+    try:
+        lines = path(sid, ".queue").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    return [t for t in (json.loads(l) for l in lines if l.strip()) if isinstance(t, str)]
+
+
+def put_queue(sid, texts):
+    """The queue as texts, whole (under the lock)"""
+    q = path(sid, ".queue")
+    if texts:
+        tmp = q.with_suffix(".queue.tmp")
+        tmp.write_text("".join(json.dumps(t, ensure_ascii=False) + "\n" for t in texts), encoding="utf-8")
+        os.replace(tmp, q)
+    else:
+        try:
+            q.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def sync_queue(sid, texts, seen):
+    """Tasks' queue here, when Tasks has seen all that was taken; a message new here with no turn to take it starts
+    one. Returns whether it was written"""
+    with locked(sid):
+        if len(taken(sid)) != seen:
+            return False
+        before = queued(sid)
+        put_queue(sid, texts)
+    new = [t for t in texts if t not in before]
+    if new and not alive(path(sid, ".pid")) and not alive(path(sid, ".hold")):
+        kick(sid)
+    return True
+
+
+def kick(sid):
+    """A turn for what waits in the queue, as turn.py would have taken it had it come a moment earlier"""
+    os.environ[TAKEN_ENV] = "1"
+    os.environ["NIGHTDRIVE_RUNS"] = str(RUNS)
+    sys.path.insert(0, str(HERE))
+    from turn import take_queue
+    spec = read_json(path(sid, ".json"))
+    if not spec:
+        return
+    prompt = take_queue(path(sid, ".queue"))
+    if prompt:
+        spec["prompt"] = prompt
+        write_json(path(sid, ".json"), spec)
+        start(sid)
+
+
+# serve: the mirror's connection
+
+def find_transcript(sid, spec):
+    conf = ((spec or {}).get("env") or {}).get("CLAUDE_CONFIG_DIR") or os.environ.get("CLAUDE_CONFIG_DIR")
+    dirs = [conf] if conf else [str(Path.home() / ".claude")] + sorted(glob.glob(str(Path.home() / ".claude-*")))
+    for d in dirs:
+        found = glob.glob(os.path.join(d, "projects", "*", f"{sid}.jsonl"))
+        if found:
+            return Path(found[0])
+    return None
+
+
+def tail(name, file, at):
+    """What is new in file after at, whole lines, as messages; returns the new place"""
+    if file is None:
+        return at
+    try:
+        size = file.stat().st_size
+    except OSError:
+        return at
+    if size < at:                       # made again, or cut: the mirror starts it over
+        say({"op": "reset", "file": name})
+        at = 0
+    while at < size:
+        with open(file, "rb") as f:
+            f.seek(at)
+            data = f.read(min(size - at, CHUNK))
+        cut = data.rfind(b"\n")
+        if cut < 0 and len(data) < CHUNK:
+            break                       # a line still being written
+        data = data[:cut + 1] if cut >= 0 else data
+        say({"op": "tail", "file": name, "at": at, "to": at + len(data), "data": data.decode("utf-8", "replace")})
+        at += len(data)
+    return at
+
+
+def state(sid):
+    pid = alive(path(sid, ".pid"))
+    started = 0
+    if pid:
+        try:
+            started = int(path(sid, ".pid").stat().st_mtime * 1000)
+        except OSError:
+            pid = 0
+    hold = read_json(path(sid, ".hold")) if alive(path(sid, ".hold")) else None
+    spec = read_json(path(sid, ".json")) or {}
+    return {"running": bool(pid), "started": started, "hold": (hold or {}).get("tasks") if hold else None,
+            "ask": read_json(path(sid, ".ask.json")) if pid else None, "mode": spec.get("mode", "")}
+
+
+def serve(a):
+    sid = a["sid"]
+    at = {"events": int(a.get("events") or 0), "transcript": int(a.get("transcript") or 0)}
+    seen = int(a.get("taken") or 0)
+    inbox = queue.Queue()
+
+    def read():
+        for line in sys.stdin:
+            try:
+                inbox.put(json.loads(line))
+            except ValueError:
+                pass
+        inbox.put(None)
+    threading.Thread(target=read, daemon=True).start()
+
+    spec = read_json(path(sid, ".json"))
+    transcript, looked = None, 0.0
+    last, beat = None, 0.0
+    while True:
+        if transcript is None and time.time() - looked > FIND_EVERY:
+            transcript, looked = find_transcript(sid, spec), time.time()
+        at["events"] = tail("events", path(sid, ".jsonl"), at["events"])
+        at["transcript"] = tail("transcript", transcript, at["transcript"])
+        took = taken(sid)
+        if seen > len(took):            # the host's runs folder was emptied: from the start again
+            seen = 0
+        if len(took) > seen:
+            say({"op": "taken", "texts": took[seen:], "count": len(took)})
+            seen = len(took)
+        now = state(sid)
+        if now != last or time.time() - beat > BEAT:
+            say(dict(now, op="state"))
+            last, beat = now, time.time()
+        try:
+            msg = inbox.get(timeout=POLL)
+        except queue.Empty:
+            continue
+        while msg is not None:
+            if msg.get("op") == "queue":
+                sync_queue(sid, [t for t in msg.get("texts") or [] if isinstance(t, str)], int(msg.get("seen") or 0))
+            elif msg.get("op") == "answer" and isinstance(msg.get("answer"), dict):
+                write_json(path(sid, ".answer.json"), msg["answer"])
+                say({"op": "answered", "id": msg["answer"].get("id")})
+            try:
+                msg = inbox.get_nowait()
+            except queue.Empty:
+                break
+        if msg is None:
+            return
+
+
+def main(args):
+    op = args[0]
+    try:
+        if op == "serve":
+            serve(args[1])
+            return
+        out = {"check": lambda: check(args[1]), "launch": lambda: launch(args[1]),
+               "stop": lambda: stop(args[1])}[op]()
+    except (OSError, subprocess.SubprocessError, KeyError, ValueError) as e:
+        out = {"error": f"{op} on the host: {e}"}
+    say(out)
+
+
+if __name__ == "__main__":
+    main([sys.argv[1], json.loads(sys.argv[2])])
