@@ -7,7 +7,8 @@ import qs.kit
 // first line of text; while a search is on, the notes it found, each over the first line where the words are. A click
 // opens one; in a narrow window the list takes the whole width while it shows (shell.qml's onePane). Its title is the
 // folder or tag picked (NavSidebar.qml), and while that sidebar is hidden a button by it shows it. A row dragged sideways
-// goes to a folder there (NoteDrag.qml).
+// goes to a folder there (NoteDrag.qml). Marked notes (Marks.qml) have the kit's checked bar, cut ones (x) are faded
+// until p moves them.
 AppSidebar {
     id: root
     required property QtObject store
@@ -18,6 +19,8 @@ AppSidebar {
     property bool showNew: false         // one pane: the note's header, where New is, doesn't show beside the list
     property bool navShown: true         // the folders and tags beside it
     required property QtObject drag      // NoteDrag
+    required property QtObject marks     // Marks
+    property var cutSet: ({})            // Batch.cutSet: {id: true} for the notes x cut
     signal picked(string id)
     signal newNote()
     signal showNav()
@@ -94,8 +97,21 @@ AppSidebar {
             implicitHeight: 58
             c: root.c
             selected: index === root.store.index
+            checked: root.marks.has(modelData)
+            opacity: root.cutSet[modelData.id] ? 0.5 : 1
             active: root.active
-            TapHandler { onTapped: root.picked(row.modelData.id) }
+            TapHandler { acceptedModifiers: Qt.NoModifier; onTapped: root.picked(row.modelData.id) }
+            // Ctrl-click marks or lets go of it, ⇧-click marks the notes from the picked one to it, ⌘⇧-click beside the
+            // marks, as in Files and Tasks: not ⌘-click, which is Hyprland's window drag. One handler for every
+            // modifier, as acceptedModifiers wants them exact and ⌘⇧ comes as Meta.
+            TapHandler {
+                acceptedModifiers: Qt.KeyboardModifierMask
+                onTapped: {
+                    const m = point.modifiers
+                    if (m & Qt.ShiftModifier) root.marks.markTo(row.index, (m & (Qt.ControlModifier | Qt.MetaModifier)) !== 0)
+                    else if (m & Qt.ControlModifier) root.marks.toggleAt(row.index)
+                }
+            }
             // Dragged (towards the folders) it moves; the wheel still scrolls the list
             DragHandler {
                 target: null
@@ -125,7 +141,9 @@ AppSidebar {
                         id: dateText
                         anchors.right: parent.right; anchors.baseline: titleText.baseline
                         text: root.when(row.modelData.modified)
-                        font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.c.faint
+                        // Faint fell too low on the checked bar of a marked note: lighter there, as Files' (FileRow.quiet)
+                        font.family: root.c.font; font.pixelSize: Theme.size.small
+                        color: row.checked ? Qt.lighter(root.c.dim, 1.3) : root.c.faint
                     }
                 }
                 Text {

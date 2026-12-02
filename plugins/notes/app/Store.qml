@@ -94,13 +94,16 @@ Item {
         }
     }
 
-    // Trashed here: out of the list at once, the note below it (else above) shown instead
-    function forget(id) {
-        const i = shown.findIndex(n => n.id === id)
-        notes = notes.filter(n => n.id !== id)
-        if (found !== null) found = found.filter(n => n.id !== id)
+    // Trashed or moved away here: out of the list at once, the note below the open one (else above) shown instead
+    // when it is among them
+    function forgetAll(ids) {
+        const gone = {}
+        for (const id of ids) gone[id] = true
+        const i = shown.findIndex(n => n.id === picked)
+        notes = notes.filter(n => !gone[n.id])
+        if (found !== null) found = found.filter(n => !gone[n.id])
         // Not one outside the folder or tag shown: a folder left empty shows no note
-        if (picked === id) picked = i >= 0 && shown.length ? shown[Math.min(i, shown.length - 1)].id
+        if (gone[picked]) picked = i >= 0 && shown.length ? shown[Math.min(i, shown.length - 1)].id
             : notes.length && !scopeFolder && !scopeTag ? notes[0].id : ""
         raw = ""
         refresh()

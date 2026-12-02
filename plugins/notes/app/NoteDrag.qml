@@ -2,7 +2,7 @@ import QtQuick
 import qs
 
 // A note dragged from the list onto a folder in the sidebar (#2016), as Mail drags a thread: the note's title by the
-// pointer, the folder under it marked (NavSidebar.dropPath), and dropped there it moves (shell.qml's moveNote, Undo in
+// pointer, the folder under it marked (NavSidebar.dropPath), and dropped there it moves (Batch.move, Undo in
 // the toast). Over the whole window; dropped elsewhere, or on its own folder, nothing happens.
 Rectangle {
     id: root

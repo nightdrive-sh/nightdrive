@@ -8,8 +8,9 @@ import qs.kit
 // Notes, Nightdrive's window for the Markdown notes in ~/Notes: the folders and tags (NavSidebar), the notes in the one
 // picked, newest first (NoteList), and the open one, written in where it is (NoteView, NoteEditor: Enter or a click
 // puts the keyboard in its text, Esc takes it out). Apostrophe still opens one (⇧Enter), and Claude writes through the
-// notes command (mcp.json). This file holds the window together: the narrow window's turns, the IPC, the list's keys
-// while the keyboard isn't in the text (their sheet: KeyHelp.qml) and quitting once what was written is saved.
+// notes command (mcp.json). This file holds the window together: the narrow window's turns, the IPC, the changes to a
+// note as a whole and quitting once what was written is saved. The list's keys are NoteKeys.qml's, the marks Marks.qml's,
+// what acts on several notes at once (move, trash, cut) Batch.qml's.
 ShellRoot {
     FloatingWindow {
         id: win
@@ -31,8 +32,17 @@ ShellRoot {
         // The notes changed (a save, Claude, another app): the search's answer may have too
         Connections { target: store; function onRawChanged() { if (search.active && store.raw) search.run() } }
         NoteActions { id: actions; command: store.command }
-        NoteDrag { id: drag; c: win.look; sidebar: nav; onDropped: (id, folder) => win.moveNote(id, folder) }
+        // A marked note dragged takes the other marked ones with it
+        NoteDrag { id: drag; c: win.look; sidebar: nav
+                   onDropped: (id, folder) => batch.move(marks.ids[id] ? batch.targets() : [id], folder) }
         KeyHelp { id: keyHelp }
+        Marks { id: marks; store: store; step: d => win.step(d) }
+        Batch { id: batch; win: win; store: store; actions: actions; view: view; marks: marks; toast: toast }
+        NoteKeys {
+            id: keys
+            win: win; store: store; view: view; nav: nav; marks: marks; batch: batch
+            search: search; toast: toast; movePanel: movePanel
+        }
         readonly property QtObject look: c
 
         // The list is read again every few seconds: Apostrophe, Files or a sync may add, rename or remove a note
@@ -137,24 +147,7 @@ ShellRoot {
                 if (r.renamed) toast.show("Renamed to " + r.title, { action: "Undo", run: () => win.unrename(r) })
             }, win.failed))
         }
-        // Move (m, a drag onto a folder): the note into the folder ("" the top; one not there yet is made). Moved out of
-        // the folder or tag shown, the open one gives way to the note below it, as when trashed; Undo moves it back.
-        function moveNote(id, folder) {
-            if (id === store.picked && !view.leave(false)) return
-            win.whenSaved(() => actions.move(id, folder, r => {
-                if (!r.moved) return
-                if (store.under(store.scopeFolder, r.folder) && store.picked === id) store.follow(r.id)
-                else if (store.picked === id) store.forget(id)
-                else store.refresh()
-                toast.show("Moved " + r.title + " to " + (r.folder || "Notes"), { action: "Undo", run: () =>
-                    actions.unmove(r, back => store.follow(back.id), win.failed) })
-            }, win.failed))
-        }
-        function askMove() {
-            if (!view.leave(false) || !store.note) return
-            const id = store.note.id
-            movePanel.ask(store.note, folder => win.moveNote(id, folder))
-        }
+        // Move (m, a drag onto a folder, x then p) and Trash (d, Delete, ⌘⌫): Batch.qml, for the marked notes too
         // New folder (+ by the sidebar's title): in the folder picked, shown at once
         function newFolder() {
             const inside = store.scopeTag ? "" : store.scopeFolder
@@ -176,16 +169,6 @@ ShellRoot {
         function pickTag(tag) { store.pickTag(tag); if (onePane) { listOpen = true; navOpen = false } }
 
         function unrename(r) { actions.unrename(r, back => store.follow(back.id), win.failed) }
-        // No question first: the trash keeps it, and the toast's Undo (⌘Z) puts it back
-        function trashNote() {
-            if (!view.leave(false) || !store.note) return
-            const id = store.note.id
-            win.whenSaved(() => actions.trash(id, r => {
-                store.forget(id)
-                toast.show("Moved " + r.title + " to the trash", { action: "Undo", run: () =>
-                    actions.restore(r.names, () => store.follow(id), win.failed) })
-            }, win.failed))
-        }
 
         // What was written is saved before Notes goes: the note left as Esc leaves it (saved, refiled, or gone if
         // a new one is empty), or with a conflict unsettled, its text kept aside (NoteEditor.flush); then what is
@@ -247,6 +230,8 @@ ShellRoot {
                 c: win.look
                 store: store
                 search: search
+                marks: marks
+                cutSet: batch.cutSet
                 onSearchDone: clear => win.searchDone(clear)
                 active: view.activeFocus
                 onPicked: id => win.pick(id)
@@ -268,39 +253,17 @@ ShellRoot {
                 onNewNote: win.newNote("")
                 onRename: win.renameNote()
                 onRenamed: (id, title) => win.renameTo(id, title)
-                onTrash: win.trashNote()
+                onTrash: if (store.note) batch.trash([store.note.id])     // its header's button: that note alone
                 onWroteIn: (id, was) => win.refile(id, was)
                 onTagPicked: tag => win.pickTag(tag)
                 onMessage: (text, danger) => toast.show(text, { danger: danger })
 
                 Keys.onPressed: e => {
-                    const k = e.key, shift = e.modifiers & Qt.ShiftModifier
                     win.look.moved(e)              // Tab and the arrows show the keys' frame (AppPointer)
                     sheet.pressed(e)
                     // Writing: the editor has the keys, and what it lets through (an arrow at the text's end) isn't one of these
                     if (e.accepted || view.editing) return
-                    if (k === Qt.Key_Down || k === Qt.Key_J) win.step(1)
-                    else if (k === Qt.Key_Up || k === Qt.Key_K) win.step(-1)
-                    else if (k === Qt.Key_Home && store.shown.length) win.pick(store.shown[0].id)
-                    else if (k === Qt.Key_End && store.shown.length) win.pick(store.shown[store.shown.length - 1].id)
-                    else if (e.text === "/") win.find()
-                    else if (e.text === "n") win.newNote("")
-                    else if (e.text === "r") win.renameNote()
-                    else if (e.text === "m") win.askMove()
-                    else if (e.text === "f") win.toFolders()
-                    else if (e.text === "d" || k === Qt.Key_Delete || (k === Qt.Key_Backspace && (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))))
-                        win.trashNote()
-                    else if (k === Qt.Key_Z && (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) && toast.act()) {}
-                    else if (k === Qt.Key_Space) view.scroll((shift ? -1 : 1) * (view.height - 120))
-                    else if (k === Qt.Key_PageDown) view.scroll(view.height - 120)
-                    else if (k === Qt.Key_PageUp) view.scroll(-(view.height - 120))
-                    else if (win.onePane && win.listOpen && (k === Qt.Key_Return || k === Qt.Key_Enter)) win.listOpen = false
-                    else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && shift) store.edit()
-                    else if (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "e") view.edit()
-                    else if (win.onePane && !win.listOpen && k === Qt.Key_Escape && store.notes.length) win.listOpen = true
-                    else if (k === Qt.Key_Escape && search.active) win.searchDone(true)
-                    else return
-                    e.accepted = true
+                    e.accepted = keys.press(e)
                 }
             }
         }

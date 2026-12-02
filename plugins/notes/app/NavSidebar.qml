@@ -7,8 +7,8 @@ import qs.kit
 // one and the list beside shows only its notes (Store.scope*). + by Folders makes one in the folder picked; an empty
 // folder has a trash button under the pointer. A note dragged from the list is dropped on a folder here (NoteDrag.qml).
 //
-// From the keyboard (f, shell.qml): ↑ ↓ pick as they move, ⏎ Esc or Tab go back to the notes, Delete takes an empty folder
-// away.
+// From the keyboard (f, h or ← in the list: NoteKeys.qml): ↑ ↓ j k pick as they move, l → ⏎ h Esc or Tab go back to the
+// notes, 1–9 pick the rows in order (from the list too), Delete takes an empty folder away.
 AppSidebar {
     id: root
     required property QtObject store
@@ -41,15 +41,21 @@ AppSidebar {
         const i = Math.max(0, Math.min(entries.length - 1, current + d))
         pick(entries[i])
     }
+    // 1–9 (#4130): All notes, then the folders, then the tags, as they are listed
+    function pickAt(i) { if (i < entries.length) pick(entries[i]) }
 
     Keys.onPressed: e => {
         const k = e.key
+        root.c.moved(e)                  // j k and the arrows show the keys' frame here too (AppPointer)
         if (k === Qt.Key_Down || k === Qt.Key_J) step(1)
         else if (k === Qt.Key_Up || k === Qt.Key_K) step(-1)
         else if (k === Qt.Key_Home) step(-entries.length)
         else if (k === Qt.Key_End) step(entries.length)
         else if ((k === Qt.Key_Delete || e.text === "d") && store.scopeFolder && !store.scopeTag) root.removeFolder(store.scopeFolder)
-        else if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape, Qt.Key_Tab, Qt.Key_Right, Qt.Key_F].indexOf(k) >= 0) root.done()
+        else if (k >= Qt.Key_1 && k <= Qt.Key_9) pickAt(k - Qt.Key_1)
+        // Back to the notes: l → as into them, h as Tasks' sidebar (#4129), f as it came
+        else if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape, Qt.Key_Tab, Qt.Key_Right, Qt.Key_F, Qt.Key_L, Qt.Key_H].indexOf(k) >= 0)
+            root.done()
         else return
         e.accepted = true
     }

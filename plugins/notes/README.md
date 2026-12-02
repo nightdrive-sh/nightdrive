@@ -9,7 +9,11 @@ Your notes as Markdown files in `~/Notes`, in a window to read and write them: y
 | Keys | |
 | --- | --- |
 | `?` | Notes' keys |
-| ↑ ↓ or `j` `k` | Move in the list (`Home` `End`: the newest, the oldest) |
+| ↑ ↓ or `j` `k` | Move in the list (`gg` ⇧G, `Home` `End`: the newest, the oldest) |
+| `h` or ← | To the folders and tags (as `f`): `j` `k` pick one, `l` → or `Enter` back to the notes |
+| `1` … `9` | All notes, a folder or a tag, by its place in the sidebar |
+| `v` | Mark the note, or let it go; ⇧↑ ⇧↓ (⇧K ⇧J) mark on the way, ⌘A all, Ctrl-click one, ⇧-click up to it, `Esc` lets go. `d`, `m`, `x` and a drag onto a folder act on the marked ones |
+| `x`, then `p` | Cut the note (or the marked ones), then `p` in another folder moves them there; `Esc` lets a cut go |
 | `/` or ⌘F | Search: the notes whose title or text has every word, the first line with them under each; the words are marked in the note. `Enter` or ↓ to the notes found, `Esc` back to every note |
 | `n` or ⌘N | New note: it opens to write in, its title first after `# ` (New in the bar over the note too) |
 | F2 or `r` | Rename, or click the title: write it where it is, Enter saves and Esc puts it back. The note's heading and its file name follow it |
