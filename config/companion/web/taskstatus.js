@@ -45,10 +45,11 @@ function row(t) {
   };
 }
 
-// The lists as Tasks' sidebar has them (Status.projectRows): how many open tasks each has
+// The lists as Tasks' sidebar has them (Status.projectRows): how many open tasks each has, those inside another too,
+// as cli.py's lists_json counts them for the window (#4218: counting the top level only, Nightdrive's 143 read 100)
 function lists(rows) {
   const open = {};
-  for (const r of rows) if (!r.done && !r.parent) open[r.list_id] = (open[r.list_id] || 0) + 1;
+  for (const r of rows) if (!r.done) open[r.list_id] = (open[r.list_id] || 0) + 1;
   return data.lists.map(l => ({ ...l, open: open[l.id] || "" }));
 }
 
