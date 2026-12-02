@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""Which microphone dictation listens through with the lid closed (#4168, docs/dictation.md › The lid closed).
+
+With the lid closed a laptop's own microphone hears nothing, and Voxtype would record silence. Dictation then takes the
+first microphone that is there, in the order chosen in Settings › Sound › Dictation (DictationLevels.qml):
+  companion   Nightdrive's iOS app, open in front (#3173: bin/companion mic; whether it is ready only it knows)
+  bluetooth   Bluetooth headphones: already in headset mode, or in music mode with a headset mode to switch to (bt-mic)
+  display     a display's or a webcam's microphone (USB)
+  usb         any other USB microphone
+A kind that is off is never used. The choice is kept in ~/.config/nightdrive/dictation.json: {"order": [...], "off": [...]}.
+
+  dictate-mic mics [--json]    the kinds in their order, on or off, and what is connected for each
+  dictate-mic order KIND…      a new order (kinds left out keep theirs, after these)
+  dictate-mic on|off|toggle KIND
+  dictate-mic move KIND -1|1   one step up or down (the launcher's Ctrl+Up/Down)
+  dictate-mic pick             for hypr/scripts/dictate: the candidates in order, one per line, tab-separated:
+                                 companion            -          the app
+                                 source               NODE       LABEL   (a microphone that is there now)
+                                 bluetooth            CARD       LABEL   (headphones to switch to headset mode first)
+  dictate-mic route NODE       Voxtype's recording stream (an ALSA client of PipeWire) moves to NODE: waits up to 2 s
+                               for the stream to appear. Its first moments come from the built-in mic, which hears
+                               nothing then. WirePlumber doesn't remember the move: the next recording is Voxtype's own
+                               again.
+`nightdrive dictation …` runs this.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+KINDS = ["companion", "bluetooth", "display", "usb"]
+NAMES = {"companion": "Companion app", "bluetooth": "Bluetooth headphones", "display": "Display or webcam",
+         "usb": "USB microphone"}
+HOME = os.path.expanduser("~")
+SETTINGS = os.path.join(HOME, ".config/nightdrive/dictation.json")
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "")
+COMPANION_SOCK = os.path.join(RUNTIME, "nightdrive/companion-mic.sock") if RUNTIME else ""
+LID = os.path.join(RUNTIME, "nightdrive-lid") if RUNTIME else ""
+# A webcam or display by its name, where the device doesn't say its form factor (most don't)
+CAMERA = re.compile(r"webcam|camera|\bcam\b|facecam|brio|\bc9\d\d\b|kiyo|display|monitor|ultrafine", re.I)
+STREAM = re.compile(r"^alsa_capture\.voxtype")   # Voxtype's recording, as PipeWire's ALSA plugin names it
+ROUTE_WAIT = 2.0
+
+
+# ---- settings ----
+def load():
+    try:
+        with open(SETTINGS) as f:
+            s = json.load(f)
+    except (OSError, ValueError):
+        s = {}
+    order = [k for k in s.get("order", []) if k in KINDS] if isinstance(s.get("order"), list) else []
+    order = list(dict.fromkeys(order)) + [k for k in KINDS if k not in order]
+    off = [k for k in s.get("off", []) if k in KINDS] if isinstance(s.get("off"), list) else []
+    return {"order": order, "off": sorted(set(off), key=order.index)}
+
+
+def save(s):
+    os.makedirs(os.path.dirname(SETTINGS), exist_ok=True)
+    tmp = SETTINGS + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(s, f)
+        f.write("\n")
+    os.replace(tmp, SETTINGS)
+
+
+# ---- PipeWire ----
+def dump():
+    """pw-dump's objects; DICTATE_MIC_DUMP names a file of them instead (the tests)."""
+    path = os.environ.get("DICTATE_MIC_DUMP")
+    try:
+        if path:
+            with open(path) as f:
+                return json.load(f)
+        out = subprocess.run(["pw-dump"], capture_output=True, text=True, timeout=5).stdout
+        return json.loads(out or "[]")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return []
+
+
+def props(o):
+    return (o.get("info") or {}).get("props") or {}
+
+
+def usb_port(bus_path):
+    """A USB device's port from its bus path (pci-0000:00:14.0-usb-0:2:1.0 → …-usb-0:2), its interfaces left out:
+    a webcam's audio and video are interfaces of one device."""
+    if not bus_path or "-usb-" not in bus_path:
+        return ""
+    return re.sub(r":\d+\.\d+$", "", bus_path)
+
+
+def default_source(objs):
+    for o in objs:
+        if o.get("type") == "PipeWire:Interface:Metadata" and props(o).get("metadata.name") == "default":
+            for m in o.get("metadata") or []:
+                if m.get("key") == "default.audio.source":
+                    v = m.get("value")
+                    return (v.get("name") if isinstance(v, dict) else "") or ""
+    return ""
+
+
+def kind_of(dev, video_ports):
+    """bluetooth, display or usb for a microphone's device, or None for a built-in one (it hears nothing with the lid
+    closed: a laptop's own, the headphone jack's)."""
+    p = props(dev)
+    if p.get("device.api") == "bluez5":
+        return "bluetooth"
+    port = usb_port(p.get("device.bus-path", ""))
+    if p.get("device.bus") != "usb" and not port:
+        return None
+    name = " ".join(str(p.get(k, "")) for k in ("device.description", "device.product.name", "device.nick"))
+    if p.get("device.form-factor") == "webcam" or CAMERA.search(name) or (port and port in video_ports):
+        return "display"
+    return "usb"
+
+
+def headset_profile(dev):
+    """Bluetooth headphones' headset mode (HFP: a microphone), when they have one; as bt-mic's list."""
+    prof = (dev.get("info") or {}).get("params") or {}
+    return any(str(x.get("name", "")).startswith("headset-head-unit") and x.get("available") != "no"
+               for x in prof.get("EnumProfile") or [])
+
+
+def active_profile(dev):
+    prof = ((dev.get("info") or {}).get("params") or {}).get("Profile") or []
+    return str(prof[0].get("name", "")) if prof else ""
+
+
+def devices(objs):
+    """{kind: [{how, id, label}]}: the microphones there now, the default one first within its kind."""
+    devs = {o["id"]: o for o in objs if o.get("type") == "PipeWire:Interface:Device"}
+    video_ports = {usb_port(props(d).get("device.bus-path", "")) for d in devs.values()
+                   if props(d).get("media.class") == "Video/Device"} - {""}
+    default = default_source(objs)
+    found = {k: [] for k in KINDS}
+    with_source = set()
+    for o in objs:
+        p = props(o)
+        if o.get("type") != "PipeWire:Interface:Node" or p.get("media.class") != "Audio/Source":
+            continue
+        dev = devs.get(p.get("device.id"))
+        kind = kind_of(dev, video_ports) if dev else None
+        if not kind:
+            continue
+        with_source.add(dev["id"])
+        label = (props(dev).get("device.description") if kind == "bluetooth" else None) or p.get("node.description") \
+            or p.get("node.name", "")
+        found[kind].append({"how": "source", "id": p.get("node.name", ""), "label": label,
+                            "default": p.get("node.name") == default})
+    # Headphones in music mode have no microphone yet: dictate switches them to headset mode (bt-mic use)
+    for d in devs.values():
+        p = props(d)
+        if p.get("device.api") == "bluez5" and d["id"] not in with_source and headset_profile(d) \
+                and not active_profile(d).startswith("headset-head-unit"):
+            found["bluetooth"].append({"how": "bluetooth", "id": p.get("device.name", ""),
+                                       "label": p.get("device.description") or p.get("device.name", ""),
+                                       "default": False})
+    for k in found:
+        found[k].sort(key=lambda m: not m["default"])   # stable: otherwise as PipeWire lists them
+    return found
+
+
+def companion_ready():
+    """Companion's server runs (its microphone socket): whether the app is open in front only it knows."""
+    return bool(COMPANION_SOCK) and os.path.exists(COMPANION_SOCK)
+
+
+def lid():
+    try:
+        with open(LID) as f:
+            return f.read().strip() or "unknown"
+    except OSError:
+        return "unknown"
+
+
+def candidates(s, found):
+    out = []
+    for k in s["order"]:
+        if k in s["off"]:
+            continue
+        if k == "companion":
+            if companion_ready():
+                out.append({"kind": k, "how": "companion", "id": "-", "label": "the app"})
+        else:
+            out.extend({"kind": k, **{x: m[x] for x in ("how", "id", "label")}} for m in found[k])
+    return out
+
+
+def mics_json():
+    s = load()
+    found = devices(dump())
+    rows = []
+    for k in s["order"]:
+        if k == "companion":
+            there = ["set up"] if companion_ready() else []
+        else:
+            there = [m["label"] for m in found[k]]
+        rows.append({"kind": k, "name": NAMES[k], "on": k not in s["off"], "connected": there})
+    c = candidates(s, found)
+    return {"lid": lid(), "order": rows, "first": c[0] if c else None}
+
+
+# ---- routing Voxtype's stream ----
+def route(node):
+    """Moves Voxtype's recording stream to NODE once it appears; 1 when it didn't within ROUTE_WAIT."""
+    end = time.monotonic() + ROUTE_WAIT
+    while time.monotonic() < end:
+        for o in dump():
+            p = props(o)
+            if o.get("type") == "PipeWire:Interface:Node" and p.get("media.class") == "Stream/Input/Audio" \
+                    and STREAM.match(p.get("node.name", "")):
+                r = subprocess.run(["pw-metadata", "-n", "default", str(o["id"]), "target.object", node],
+                                   capture_output=True, timeout=5)
+                return 0 if r.returncode == 0 else 1
+        time.sleep(0.05)
+    return 1
+
+
+def usage():
+    print("usage: dictate-mic mics [--json] | order KIND… | on|off|toggle KIND | move KIND -1|1 | pick | route NODE\n"
+          f"kinds: {' '.join(KINDS)}", file=sys.stderr)
+    return 2
+
+
+def main(argv):
+    cmd = argv[0] if argv else "mics"
+    args = argv[1:]
+    if cmd == "mics":
+        j = mics_json()
+        if "--json" in args:
+            print(json.dumps(j))
+            return 0
+        print("With the lid closed, dictation listens through the first of these that is there:")
+        for i, r in enumerate(j["order"], 1):
+            print(f"  {i}. {'on ' if r['on'] else 'off'}  {r['name']:<22} {', '.join(r['connected']) or '-'}")
+        print(f"Now: {j['first']['label'] if j['first'] else 'none'} (lid {j['lid']})")
+        return 0
+    if cmd == "pick":
+        for c in candidates(load(), devices(dump())):
+            print(f"{c['how']}\t{c['id']}\t{c['label']}")
+        return 0
+    if cmd == "route" and len(args) == 1:
+        return route(args[0])
+    s = load()
+    if cmd == "order" and args:
+        bad = [k for k in args if k not in KINDS]
+        if bad:
+            print(f"unknown: {' '.join(bad)} (kinds: {' '.join(KINDS)})", file=sys.stderr)
+            return 2
+        s["order"] = list(dict.fromkeys(args)) + [k for k in s["order"] if k not in args]
+    elif cmd in ("on", "off", "toggle") and len(args) == 1 and args[0] in KINDS:
+        k = args[0]
+        turn_on = k in s["off"] if cmd == "toggle" else cmd == "on"
+        s["off"] = [x for x in s["off"] if x != k] + ([] if turn_on else [k])
+    elif cmd == "move" and len(args) == 2 and args[0] in KINDS and args[1] in ("-1", "1"):
+        i = s["order"].index(args[0])
+        j = i + int(args[1])
+        if not 0 <= j < len(KINDS):
+            return 1
+        s["order"][i], s["order"][j] = s["order"][j], s["order"][i]
+    else:
+        return usage()
+    s["off"] = [k for k in s["order"] if k in s["off"]]
+    save(s)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

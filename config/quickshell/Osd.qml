@@ -23,8 +23,8 @@ Toast {
     // Muted, the level means nothing: the card is text like the mic's ("Mic off"), no grey bar (#3048)
     readonly property bool textMode: mode === "dnd" || mode === "mic" || mode === "note" || volumeMuted
     readonly property real level: mode === "volume" ? volume : brightness
-    // Longer texts ("Unable to listen", a note) need a wider card
-    cardWidth: mode === "note" ? 340 : mode === "mic" && micLabel !== "" ? 350 : 280
+    // Longer texts ("Unable to listen", a note) need a wider card; the centred text clears the icon on both sides
+    cardWidth: mode === "note" || mode === "mic" && micLabel !== "" ? Math.max(mode === "note" ? 340 : 350, msg.implicitWidth + 96) : 280
 
     IpcHandler {
         target: "osd"
@@ -33,6 +33,8 @@ Toast {
         function dnd(on: bool): void { osd.mode = "dnd"; osd.dnd = on; osd.show() }
         function mic(): void { osd.mode = "mic"; osd.micLabel = ""; micProc.running = true }
         function micblocked(): void { osd.mode = "mic"; osd.micMuted = true; osd.micLabel = "Unable to listen - mic muted"; osd.show() }   // F5 with the mic muted
+        // F5 with the lid closed and no other microphone (hypr/scripts/dictate, #4168): a little longer, it's news
+        function micnone(text: string): void { osd.mode = "mic"; osd.micMuted = true; osd.micLabel = text; osd.show(2500) }
         function note(icon: string, text: string, ms: int): void { osd.mode = "note"; osd.noteIcon = icon; osd.noteText = text; osd.show(ms) }
         function kbd(): void { osd.mode = "kbd"; brightProc.dev = "kbd"; brightProc.running = true }
     }
@@ -92,6 +94,7 @@ Toast {
         }
     }
     Text {
+        id: msg
         anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
         visible: osd.textMode
         text: (osd.volumeMuted ? "Muted" : osd.mode === "note" ? osd.noteText : osd.mode === "mic" ? (osd.micLabel !== "" ? osd.micLabel : (osd.micMuted ? "Mic off" : "Mic on"))

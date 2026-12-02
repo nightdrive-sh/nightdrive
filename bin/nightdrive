@@ -87,6 +87,7 @@ usage() {
   row "hub join URL|sync|status"  "Nightdrive Hub: apps' files (Tasks) on your other computers; timer on|off, leave (--json)"
   row "backup setup REPO|run|status" "This computer backed up with restic, daily: snapshots, check, restore, timer on|off, restic ARGS (--json)"
   row "companion [on|off|url]"   "Companion: your Claude sessions and dictation on an iPad over Tailscale; status (--json)"
+  row "dictation [order|on|off]" "The microphones dictation takes with the lid closed, in order (--json); order KIND…, on|off KIND"
   row "mcp"                      "Nightdrive's MCP server for Claude (stdio: Claude Code starts it)"
   row "mcp install|remove"       "Register it in Claude Code and allow its tools, or take that away (asks first; --dry-run shows)"
   row "mcp status"               "Whether Claude Code has it, and its tools are allowed (--json)"
@@ -192,6 +193,7 @@ case ${1:-} in
   game-mode) exec "$scripts/game-mode" "${@:2}" ;;                    # Settings › Hardware
   games) exec "$scripts/games" "${@:2}" ;;                            # Launcher › Games, the Xbox button
   companion) exec "$repo/bin/companion" "${@:2}" ;;                   # Settings › Companion (docs/companion.md)
+  dictation) exec "$scripts/dictate-mic" "${@:2}" ;;                  # Sound › Dictation (docs/dictation.md)
   hub) exec python3 "$repo/config/hub/lib/cli.py" "${@:2}" ;;           # Nightdrive Hub's client (config/hub/README.md)
   backup) exec python3 "$repo/config/backup/lib/cli.py" "${@:2}" ;;     # restic, daily (docs/backup.md)
   software) exec "$scripts/software" "${@:2}" ;;                       # Install/Remove › Software without the launcher

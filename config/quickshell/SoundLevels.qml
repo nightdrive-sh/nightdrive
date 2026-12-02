@@ -155,6 +155,8 @@ Item {
         // Bluetooth headphones' own page (modes, battery, equalizer), while they are connected
         const bt = sinks.find(d => d.bt)
         if (bt) r.push({ kind: "nav", name: "Headphones", glyph: "headphones", target: "headphones", summary: bt.name, extra: "headphones airpods noise" })
+        // Which microphones dictation takes with the lid closed (DictationLevels.qml)
+        r.push({ kind: "nav", name: "Dictation", glyph: "mic", target: "dictation", extra: "dictation microphone lid closed" })
         r.push({ kind: "action", name: "Sound settings…", glyph: "settings", cmd: ["pavucontrol"] })
         return r
     }

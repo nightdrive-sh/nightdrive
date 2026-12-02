@@ -10,6 +10,15 @@
       "area": "sound-display"
     },
     {
+      "name": "dictation_mics",
+      "title": "Dictation's microphones",
+      "description": "Which microphones dictation (F5) takes with the lid closed, when the computer's own hears nothing: the kinds in their order (companion: Nightdrive's iOS app; bluetooth: headphones, switched to headset mode for it; display: a display's or webcam's; usb), whether each is on, what of each is connected now, and first: the one it would take now (null: none, and dictation says so instead of recording). The user changes them in Settings › Sound › Dictation.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["nightdrive", "dictation", "mics", "--json"],
+      "class": "read",
+      "area": "sound-display"
+    },
+    {
       "name": "sound_volume",
       "title": "Set the volume",
       "description": "Set the volume of the sound output now (0–100, as the volume keys: never louder than 100), mute or unmute it, or both. Answers with the volume and mute after.",

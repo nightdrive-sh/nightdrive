@@ -10,6 +10,8 @@ import Quickshell.Io
 //   voxtype-audio-bridge turns them into one JSON line each ({"peak":…,"rms":…,"vad":…}). It runs only while dictating.
 // - $XDG_RUNTIME_DIR/dictate-remote, kept by Companion's server while Nightdrive's iOS app listens instead (the lid
 //   closed, #3173: config/companion/lib/mic.py): waiting NAME, listening NAME, transcribing NAME. No level frames then.
+// - $XDG_RUNTIME_DIR/dictate-mic: the microphone Voxtype records from with the lid closed (AirPods, a webcam: #4168,
+//   hypr/scripts/dictate-mic), named on the card beside the level. Gone when it's the computer's own.
 // Also plays the sound cues, like macOS dictation: rising once the mic is really listening, falling when it stops.
 Item {
     id: dictation
@@ -21,6 +23,7 @@ Item {
     readonly property string remoteStep: remote.split(" ")[0]
     // Which microphone listens: the app's device ("iPad"), or "" for the computer's own
     readonly property string source: remote ? (remote.split(" ").slice(1).join(" ") || "App") : ""
+    property string localMic: ""      // Voxtype's microphone when it isn't the built-in one (the lid closed)
     readonly property string current: remote ? (remoteStep === "transcribing" ? "transcribing" : "recording") : daemonState
     readonly property bool busy: current !== "idle" && current !== ""
     readonly property bool shown: busy && (!suppressed || remote !== "")
@@ -71,6 +74,15 @@ Item {
         onFileChanged: reload()
         onLoaded: dictation.remote = (text() || "").trim()
         onLoadFailed: dictation.remote = ""
+    }
+
+    FileView {
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/run/user/1000") + "/dictate-mic"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: dictation.localMic = (text() || "").trim()
+        onLoadFailed: dictation.localMic = ""
     }
 
     Process {

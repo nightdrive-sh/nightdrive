@@ -9,8 +9,12 @@
 #   (stop, fn-up).
 # dictate post-process: Voxtype's post-process (the daemon's config copy names it): your own cleanup, then
 #   dictation.done on the signal bus (docs/signals.md, #3774) with how much was said, never the words.
-# With the lid closed the built-in mic hears nothing: Nightdrive's iOS app listens instead when it is open and ready
-#   (Companion, #3173: bin/companion mic, config/companion/lib/mic.py). Its words go where Voxtype's would have.
+# With the lid closed the built-in mic hears nothing: dictation takes the first microphone that is there, in the order of
+#   Settings › Sound › Dictation (dictate-mic, #4168): Nightdrive's iOS app when it is open and ready (Companion, #3173:
+#   bin/companion mic, config/companion/lib/mic.py; its words go where Voxtype's would have), Bluetooth headphones
+#   (switched to headset mode by bt-mic, and back to music mode BT_IDLE s after the last dictation), a display's or
+#   webcam's mic, a USB mic. Voxtype's stream is moved to it (dictate-mic route). With none, the card says so and
+#   nothing records.
 vt="$HOME/.local/bin/voxtype-onnx"
 run=${XDG_RUNTIME_DIR:-/run/user/$UID}
 # Your own cleanup of the text before it's typed (not in the repo, docs/dictation.md): text in on stdin, out on stdout
@@ -20,12 +24,34 @@ claude_txt="$run/dictate-claude.txt"   # where a dictation to Claude is written,
 held="$run/dictate-held"               # the key is down: a start that tried the app and fell back checks it
 remote="$run/dictate-remote"           # the app's dictation is going on (Companion's server keeps it, for the toast)
 companion="$scripts/../../../bin/companion"
+mic="$scripts/dictate-mic"
+mic_file="$run/dictate-mic"            # the microphone that listens with the lid closed, named on the card
+bt_mark="$run/dictate-bt"              # dictation switched headphones to headset mode: back to music mode when quiet
+BT_IDLE=30                             # seconds after the last dictation before they go back to music mode
 
-# The app instead of the built-in mic: only with the lid closed and Companion's server running. Returns once the app
-# listens, or 1 (none ready, or it didn't answer in 2.5 s)
-remote_start() {
-  [[ $(cat "$run/nightdrive-lid" 2>/dev/null) == closed && -S $run/nightdrive/companion-mic.sock ]] || return 1
-  "$companion" mic start >/dev/null 2>&1
+# With the lid closed: the first microphone of dictate-mic's order that can listen. Sets lid_how: remote (the app
+# listens), local (Voxtype records, its stream moved to lid_node, named lid_label) or "" (the key was let go
+# meanwhile); 1 when none can. The loop's own commands get no stdin: it is the list.
+lid_pick() {
+  lid_how="" lid_node="" lid_label=""
+  local how id label
+  while IFS=$'\t' read -r how id label; do
+    [[ -e $held ]] || return 0
+    case $how in
+      companion)   # returns once the app listens, or fails (none ready, or it didn't answer in 2.5 s)
+        [[ -S $run/nightdrive/companion-mic.sock ]] && "$companion" mic start >/dev/null 2>&1 </dev/null \
+          && { lid_how=remote; return 0; } ;;
+      source) lid_how=local lid_node=$id lid_label=$label; return 0 ;;
+      bluetooth)   # music mode has no microphone: a second or two to switch, shown so the wait isn't a mystery
+        qs ipc call osd note headphones "$label: headset mode for dictation" 2000 >/dev/null 2>&1 </dev/null
+        if "$scripts/bt-mic" use "$id" >/dev/null 2>&1 </dev/null; then
+          touch "$bt_mark"
+          lid_how=local lid_node=$(pactl get-default-source </dev/null) lid_label=$label
+          return 0
+        fi ;;
+    esac
+  done < <("$mic" pick 2>/dev/null)
+  return 1
 }
 
 # Ask Claude gets the text (⌘⇧): in its toast when that is ready, else a terminal's Claude Code
@@ -125,14 +151,23 @@ case $1 in
     rm -f "$run/dictate-fn"
     [[ -e $run/dictate-fn-active ]] && { rm -f "$run/dictate-fn-active"; "$0" stop; } ;;
   start|claude-start)
-    rm -f "$claude_txt"
+    rm -f "$claude_txt" "$mic_file"
     touch "$held"
+    [[ -e $bt_mark ]] && touch "$bt_mark"   # a dictation now: the headphones' way back to music mode waits again
     # Without Claude Code it's plain dictation: there's nothing else the text could go to
     file=(); [[ $1 == claude-start && -x $HOME/.local/bin/claude ]] && { : >"$claude_txt"; file=(--file="$claude_txt"); }
-    if remote_start; then
+    lid_how="" lid_node=""
+    [[ $(cat "$run/nightdrive-lid" 2>/dev/null) == closed ]] && { lid_pick || lid_how=none; }
+    if [[ $lid_how == remote ]]; then
       [[ -e $claude_txt ]] && qs ipc call askClaude dictating >/dev/null 2>&1
     elif [[ ! -e $held ]]; then
-      rm -f "$claude_txt"       # let go while the app was tried: its stop has ended it, nothing to record
+      rm -f "$claude_txt"       # let go while a microphone was tried: its stop has ended it, nothing to record
+      # headphones switched after that stop: their wait for music mode starts here
+      [[ -e $bt_mark ]] && setsid -f "$0" bt-idle </dev/null >/dev/null 2>&1
+    elif [[ $lid_how == none ]]; then
+      # Rather than a recording of silence: said at once, and the stop has nothing to stop
+      qs ipc call osd micnone "No microphone hears you: lid closed"
+      touch "$run/dictate-blocked"
     elif wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -q MUTED; then
       qs ipc call osd micblocked
       touch "$run/dictate-blocked"
@@ -142,10 +177,23 @@ case $1 in
       # doesn't show first
       [[ -e $claude_txt ]] && qs ipc call askClaude dictating >/dev/null 2>&1
       accurate hold
+      [[ -n $lid_node ]] && printf '%s\n' "$lid_label" >"$mic_file"
       "$vt" record start "${file[@]}" >/dev/null 2>&1
+      [[ -n $lid_node ]] && { "$mic" route "$lid_node" </dev/null >/dev/null 2>&1 & }
     fi ;;
+  bt-idle)
+    # Headphones dictation switched to headset mode go back to music mode BT_IDLE s after the last dictation (stop
+    # touches the mark; a later dictation touches it again and its own stop starts another wait)
+    sleep "$BT_IDLE"
+    [[ -e $bt_mark && ! -e $held ]] || exit 0
+    (( $(date +%s) - $(stat -c %Y "$bt_mark") >= BT_IDLE - 1 )) || exit 0
+    state=$(cat "$run/voxtype/state" 2>/dev/null)
+    [[ $state == recording || $state == transcribing ]] && exit 0
+    rm -f "$bt_mark"
+    "$scripts/bt-mic" release ;;
   stop)
     rm -f "$held"
+    [[ -e $bt_mark ]] && { touch "$bt_mark"; setsid -f "$0" bt-idle </dev/null >/dev/null 2>&1; }
     # If the start was blocked, there is nothing to stop
     if [[ -e $run/dictate-blocked ]]; then rm -f "$run/dictate-blocked" "$claude_txt"
     elif [[ -e $remote ]]; then

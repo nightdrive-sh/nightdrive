@@ -27,8 +27,23 @@ voxtype-onnx setup --download --model parakeet-tdt-0.6b-v3-int8
 
 The settings are in `config/voxtype/config.toml`, which `link.sh` links into `~/.config/voxtype/`. `hypr/scripts/dictate`
 starts the daemon with the best model installed, and handles the keys and the muted-mic check. The mic is the MacBook's
-own on a Mac, and the default one elsewhere. With the lid closed it is Nightdrive's iOS app, when it is open on an iPad
-or iPhone ([Companion](companion.md)): the card names the device instead of showing the level.
+own on a Mac, and the default one elsewhere; with the lid closed, the next one there (below).
+
+## The lid closed
+
+With the lid closed a laptop's own microphone hears nothing, so dictation takes the first of these that is there:
+
+1. Nightdrive's iOS app, open in front on an iPad or iPhone ([Companion](companion.md)): the card names the device
+   instead of showing the level.
+2. Bluetooth headphones (AirPods). In music mode they have no microphone: the first dictation switches them to headset
+   mode, which takes a second or two (a card says so), and they go back to music mode 30 s after the last one.
+3. A display's or webcam's microphone.
+4. A USB microphone.
+
+The card names the microphone beside the level. When none is there, it says "No microphone hears you: lid closed" as
+soon as you press the key, and nothing is recorded. **Settings › Sound › Dictation** turns each off or on (Enter) and
+changes the order (Ctrl+↑/↓); `nightdrive dictation` shows the same (`--json`), and `nightdrive dictation order
+bluetooth usb`, `on`/`off KIND` change it (kinds: `companion`, `bluetooth`, `display`, `usb`).
 
 ## Accurate dictation
 
