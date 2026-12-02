@@ -4,9 +4,10 @@ import "Kinds.js" as Kinds
 
 // A task's mark where a checkbox used to be: what its Claude session is doing (Status.js). Working turns; asking and
 // permission are red and orange; replied and done are a dot in the theme colour, as an unread message; failed a red
-// alert; a closed or stopped session a hollow ring; no session, its type's glyph, faint (bug, blocks, lightbulb: a
-// ring there read as a checkbox to tick, #4222), or a faint ring for one without a type, so the row still has a mark
-// (#3870 took it away, but a row without it looked empty, #4216; a dot in its place was too faint, #4222). A done
+// alert; no session, a closed or stopped one or an effort waiting for its tasks inside, the task's type's glyph
+// (bug, blocks, lightbulb: a ring there read as a checkbox to tick, #4222), faint, or dim as its ring was for a closed or
+// stopped session; without a type, a ring there, so the row still has a mark (#3870 took it away, but a row without
+// it looked empty, #4216; a dot in its place was too faint, #4222). A done
 // task: a check; one Claude said is done, waiting for your Done (ready, #4054): a ringed check in the theme colour;
 // one whose branch waits to land (land, #4066): a merge in it.
 Item {
@@ -14,8 +15,9 @@ Item {
     required property var c
     property string kind: ""
     property bool done: false
-    property string taskKind: ""     // the task's type (Kinds.js): its glyph stands for a session it hasn't got
-    readonly property bool bare: kind === "" && !done
+    property string taskKind: ""     // the task's type (Kinds.js): its glyph where no session has a word to say
+    // Nothing for the user to act on from the session: the type speaks for the row (#4222)
+    readonly property bool bare: !done && ["", "effort", "closed", "stopped"].indexOf(kind) >= 0
     readonly property var typeOf: bare ? Kinds.of(taskKind) : null
     implicitWidth: 22
     implicitHeight: 22
@@ -42,7 +44,7 @@ Item {
                       : m.kind === "permission" ? "shield-alert" : "message-circle-question")
         font.family: Icons.familyLight
         font.pixelSize: m.typeOf ? 16 : 17
-        color: m.done ? m.c.dim : m.tint
+        color: m.done || (m.typeOf && (m.kind === "closed" || m.kind === "stopped")) ? m.c.dim : m.tint
         // Spin's shared clock, 20 frames a second, not one animation per mark at the display's rate (#3989). Upright
         // when not turning, so the next glyph (asking's question mark) doesn't stand tilted (#3931).
         rotation: m.spinning ? Spin.angle : 0
