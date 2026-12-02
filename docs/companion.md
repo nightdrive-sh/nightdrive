@@ -16,18 +16,20 @@ Nightdrive on an iPad or a phone: your Claude Code sessions, a big dictation but
 
 Needs Tailscale, logged in, on the computer and the iPad (Settings › Tailscale). Then **Settings › Companion** (or `nightdrive companion on`) turns it on and shows the address: `https://<computer>.<tailnet>.ts.net:8443`. Open that on the iPad in Safari, then Share › *Add to Home Screen*.
 
+Or use **Nightdrive's iOS app** (iPad and iPhone, in TestFlight for now): type or paste the address when it first opens, and it shows the same page. It asks for the microphone once and keeps it (the web app asks again now and then), dictates with the device's own speech recognition, and can be the computer's microphone (above). It holds one computer at a time: when it can't reach it, *Change computer* takes another address.
+
 `nightdrive companion off` turns it off, `url` prints the address, `status --json` says how it is. It is off until you turn it on, and starts with the desktop while it is on. While no page has it open, the server sleeps: it costs no battery.
 
 If Tailscale refuses (*Run once: sudo tailscale set --operator=$USER*), run that once in a terminal and turn it on again.
 
 ## Limits
 
-- Several computers: each has its own address, and a web app of its own on the iPad.
+- Several computers: each has its own address, and a web app of its own on the iPad; the app shows one at a time.
 - Sending text and Stop bring the session's window to the front on the computer, as Send to Claude does.
 - A permission request for an edit, a write, an MCP tool or a long command has *Review*: it shows what it would do whole (the file, the text taken out and put in, the tool's input), with Deny and Allow under it. A character that wouldn't show is written out as ⟨U+…⟩. One over 200,000 characters is answered in the terminal.
 - A question with choices or a permission request stays here as long as it is open in the terminal, up to a day, and goes once it is answered anywhere. With an older Claude Code, which keeps no record of its sessions, it is here for about ten minutes, and not when it was asked while you were in that session's window (unless you were away): then answer it in its terminal (the tile says so).
 - A page that didn't load whole (a file lost on the way) loads once more by itself; when that fails too, it says so, with *Reload*.
-- Dictation uses the browser's speech recognition (Apple's). Where there is none, a tap opens a box to write in.
+- Dictation uses the browser's speech recognition (Apple's); in the app, the device's own. Where there is none, a tap opens a box to write in.
 - Only your own Tailscale user gets in, from their own devices (not a tagged one, not over Funnel); nothing else on the computer reaches the server. Anyone with that login's device in hand can type into your sessions, and a command in a slot runs on the computer as you: keep the iPad locked.
 - A device that opens Companion for the first time (by its Tailscale name) shows a notification, with *Turn Companion off*: `nightdrive rules mute default:companion.connected` stops it. Devices connecting and leaving pass on the signal bus ([signals.md](signals.md)).
 - How the page and the server talk: [config/companion/protocol.md](../config/companion/protocol.md).
