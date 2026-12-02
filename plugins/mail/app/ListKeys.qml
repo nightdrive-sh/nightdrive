@@ -37,6 +37,13 @@ QtObject {
         }
     }
 
+    // ↓ ↑ j k: on from the thread the pointer last moved onto, else the open one (AppLook.stepFrom, #4155)
+    function step(d) {
+        if (!win.threads.length) return
+        const i = Math.max(0, Math.min(win.look.stepFrom(win.list, win.current, d), win.threads.length - 1))
+        if (i !== win.current) win.open(i)
+    }
+
     function pressed(e) {
         const k = e.key
         win.look.moved(e)              // Tab and the arrows show the keys' frame (AppPointer)
@@ -71,12 +78,12 @@ QtObject {
         else if (k === Qt.Key_V && !ctrl && !(win.onePane && win.readerOpen)) win.markNext()
         else if (win.marking && (k === Qt.Key_Down || k === Qt.Key_J)) win.moveMarking(win.current + 1)
         else if (win.marking && (k === Qt.Key_Up || k === Qt.Key_K)) win.moveMarking(win.current - 1)
-        else if (win.listOnly && (k === Qt.Key_Down || k === Qt.Key_J)) win.open(Math.min(win.current + 1, win.threads.length - 1))
-        else if (win.listOnly && (k === Qt.Key_Up || k === Qt.Key_K)) win.open(Math.max(win.current - 1, 0))
+        else if (win.listOnly && (k === Qt.Key_Down || k === Qt.Key_J)) step(1)
+        else if (win.listOnly && (k === Qt.Key_Up || k === Qt.Key_K)) step(-1)
         else if (win.listOnly && k === Qt.Key_PageDown) win.open(Math.min(win.current + 10, win.threads.length - 1))
         else if (win.listOnly && k === Qt.Key_PageUp) win.open(Math.max(win.current - 10, 0))
-        else if ((k === Qt.Key_J || (alt || !win.readerOpen) && k === Qt.Key_Down) && win.current < win.threads.length - 1) win.open(win.current + 1)
-        else if ((k === Qt.Key_K || (alt || !win.readerOpen) && k === Qt.Key_Up) && win.current > 0) win.open(win.current - 1)
+        else if (k === Qt.Key_J || (alt || !win.readerOpen) && k === Qt.Key_Down) step(1)
+        else if (k === Qt.Key_K || (alt || !win.readerOpen) && k === Qt.Key_Up) step(-1)
         else if ((alt || !win.readerOpen) && (k === Qt.Key_Up || k === Qt.Key_Down)) {}
         else if (k === Qt.Key_Down) win.scrollMessage(win.arrowStep)
         else if (k === Qt.Key_Up) win.scrollMessage(-win.arrowStep)

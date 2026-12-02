@@ -50,10 +50,12 @@ Item {
     }
 
     // A step of d tiles: off the top nothing; down past the last tile, to it if it is on a line below, as Finder does
-    function step(d, mark) {
+    // A line down or up (pointed) goes on from the tile the pointer last moved onto, else the picked one (AppLook.stepFrom,
+    // #4155); along a line and marking, from the picked one
+    function step(d, mark, pointed) {
         const a = app, n = a.rows.length
         if (!n) return
-        const from = a.current < 0 ? 0 : a.current
+        const from = pointed && !mark ? c.stepFrom(grid, a.current, d) - d : a.current < 0 ? 0 : a.current
         let to = from + d
         if (to < 0) return
         if (to >= n) {
@@ -75,8 +77,8 @@ Item {
         if ((k === Qt.Key_Left || t === "h") && first && !(shift && k === Qt.Key_Left)) return false
         if (k === Qt.Key_Left || t === "h") step(-1, shift && k === Qt.Key_Left)
         else if (k === Qt.Key_Right || t === "l") step(1, shift && k === Qt.Key_Right)
-        else if (k === Qt.Key_Down || t === "j") step(columns, shift && k === Qt.Key_Down)
-        else if (k === Qt.Key_Up || t === "k") step(-columns, shift && k === Qt.Key_Up)
+        else if (k === Qt.Key_Down || t === "j") step(columns, shift && k === Qt.Key_Down, true)
+        else if (k === Qt.Key_Up || t === "k") step(-columns, shift && k === Qt.Key_Up, true)
         else if (t === "+" || t === "=" || k === Qt.Key_Plus) app.tileStep(1)       // = is + without ⇧ on a US keyboard
         else if (t === "-" || k === Qt.Key_Minus) app.tileStep(-1)
         else return false

@@ -245,9 +245,12 @@ ShellRoot {
         property string pane: "list"            // where the keys are: the list or the sidebar (Tab)
         function picked() { return keys ? shown[current] || null : null }
         // The first key shows the picked row where it is; the next ones move it
+        // ↓ ↑ j k go on from the task the pointer last moved onto, before the picked one, even as the first key
+        // (AppLook.stepFrom, #4155)
         function move(n) {
-            if (!keys) { keys = true; return }
-            current = Math.max(0, Math.min(shown.length - 1, current + n))
+            if (!keys && !(c.pointedRow && c.rowIndex(taskList.listView, c.pointedRow) >= 0)) { keys = true; return }
+            keys = true
+            current = Math.max(0, Math.min(shown.length - 1, c.stepFrom(taskList.listView, current, n)))
         }
         function moveTo(i) { keys = true; current = Math.max(0, Math.min(shown.length - 1, i)) }
         function page() { return 6 }

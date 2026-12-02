@@ -33,7 +33,13 @@ Rectangle {
     // Tab's frame, as AppRow's: the list beside it shows its row only marked meanwhile
     border.color: dropTarget ? c.primary : selected && active ? c.frame : "transparent"
     border.width: selected && active && !dropTarget ? 2 : 1
-    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+    // Where ↓ ↑ j k go on from, as AppRow's (a list of these: Story's tree; AppLook.stepFrom, #4155)
+    HoverHandler {
+        id: hover
+        cursorShape: Qt.PointingHandCursor
+        onPointChanged: if (hovered) root.c.hoverRow(root, point.scenePosition)
+        onHoveredChanged: if (hovered) root.c.hoverRow(root, point.scenePosition)
+    }
     TapHandler { onTapped: root.clicked(); onDoubleTapped: root.doubleClicked() }
     Text {
         id: glyphText

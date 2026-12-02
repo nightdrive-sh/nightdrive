@@ -180,9 +180,10 @@ ShellRoot {
             folder.listView.positionViewAtIndex(current, ListView.Contain)
         }
         function up() { goTo(trail.length - 2) }
+        // On from the row the pointer last moved onto, else the one picked (AppLook.stepFrom, #4155)
         function move(d) {
             if (!rows.length) return
-            current = Math.max(0, Math.min(rows.length - 1, current + d))
+            current = Math.max(0, Math.min(rows.length - 1, c.stepFrom(folder.listView, current, d)))
             folder.listView.positionViewAtIndex(current, ListView.Contain)
         }
 

@@ -154,8 +154,9 @@ ColumnLayout {
                 root.gPending = false; gTimer.stop()
                 if (e.text === "g") { root.current = 0; e.accepted = true; return }
             }
-            if (k === Qt.Key_Down || k === Qt.Key_J) root.current = Math.min(n - 1, root.current + 1)
-            else if (k === Qt.Key_Up || k === Qt.Key_K) root.current = Math.max(0, root.current - 1)
+            // On from the snapshot the pointer last moved onto, else the picked one (AppLook.stepFrom, #4155)
+            if (k === Qt.Key_Down || k === Qt.Key_J) root.current = Math.max(0, Math.min(n - 1, root.c.stepFrom(list, root.current, 1)))
+            else if (k === Qt.Key_Up || k === Qt.Key_K) root.current = Math.max(0, Math.min(n - 1, root.c.stepFrom(list, root.current, -1)))
             else if (k === Qt.Key_Return || k === Qt.Key_Enter) root.restore(root.current)
             else if (e.text === "r" || k === Qt.Key_F2) root.rename(root.current)
             else if (e.text === "c") root.duplicate(root.current)

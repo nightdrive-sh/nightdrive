@@ -68,6 +68,7 @@ Item {
     }
     function pick(id) { if (id === picked) return; picked = id; if (file) remember() }
     function step(d) { if (shown.length) pick(shown[Math.max(0, Math.min(shown.length - 1, (index < 0 ? 0 : index) + d))].id) }
+    function pickAt(i) { if (shown.length) pick(shown[Math.max(0, Math.min(shown.length - 1, i))].id) }
 
     function refresh() {
         if (project) { if (!lister.running) lister.running = true; else again = true }

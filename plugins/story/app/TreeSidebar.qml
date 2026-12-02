@@ -19,6 +19,7 @@ AppSidebar {
     signal rowMenu(Item anchor, var row)     // a right click on a row
     signal newFile()
     readonly property Item storyAnchor: storyRow   // the stories' menu opens under it, from the keys too
+    readonly property alias view: list      // where ↓ ↑ j k go on from the row pointed at (AppLook.stepFrom)
     title: "Story"
     titleSize: 19
     titleY: c.top - (c.compact ? 0 : 2) - 2

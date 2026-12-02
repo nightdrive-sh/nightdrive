@@ -114,8 +114,9 @@ ShellRoot {
                 else if ((k === Qt.Key_Down && shift) || e.text === "J") marks.markMove(1)
                 else if ((k === Qt.Key_Up && shift) || e.text === "K") marks.markMove(-1)
                 else if (ctrl && k === Qt.Key_A) marks.all()
-                else if (k === Qt.Key_Down || k === Qt.Key_J) store.step(1)
-                else if (k === Qt.Key_Up || k === Qt.Key_K) store.step(-1)
+                // On from the recording the pointer last moved onto, else the one picked (AppLook.stepFrom, #4155)
+                else if (k === Qt.Key_Down || k === Qt.Key_J) store.step(c.stepFrom(recordingList, store.index, 1) - store.index)
+                else if (k === Qt.Key_Up || k === Qt.Key_K) store.step(c.stepFrom(recordingList, store.index, -1) - store.index)
                 else if (e.text === "p") player.toggle()
                 else if (k === Qt.Key_Left) player.skip(-player.step)
                 else if (k === Qt.Key_Right) player.skip(player.step)
@@ -157,6 +158,7 @@ ShellRoot {
                 AppPointer { c: win.look }         // the pointer hides the keys' frame
 
                 RecordingList {
+                    id: recordingList
                     visible: !win.onePane || !win.viewOpen
                     Layout.preferredWidth: win.onePane ? -1 : win.width < 1000 ? 300 : 340
                     Layout.fillWidth: win.onePane

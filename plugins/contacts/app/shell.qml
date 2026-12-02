@@ -142,9 +142,10 @@ ShellRoot {
             list.forceActiveFocus()
         }
         readonly property QtObject panes: Panes { win: win; list: list; card: card }
+        // On from the contact the pointer last moved onto, else the one picked (AppLook.stepFrom, #4155)
         function move(d) {
             if (!shown.length) return
-            current = Math.max(0, Math.min(shown.length - 1, current + d))
+            current = Math.max(0, Math.min(shown.length - 1, c.stepFrom(listView, current, d)))
             listView.positionViewAtIndex(current, ListView.Contain)
             card.contentY = 0
         }

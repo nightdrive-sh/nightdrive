@@ -27,7 +27,7 @@ font chosen in Settings › Theme › Font gets a scale and a weight shift with 
 | `AppNavSection` | A heading among the sidebar's rows (Projects, Folders), with a button at its right when given a `glyph` (`clicked`); with `folds` the heading itself opens and closes the rows under it (`open`, `toggled`, a chevron: Tasks' More) |
 | `AppOption` | ⌥ + a character key with a Mac layout, whose ⌥ Qt doesn't see as Alt (⌥2 comes as "@"): hand it the presses and releases (`pressed(e)`, `released(e)`), then `alt(e)` and `key(e)` (⌥2's key is `Qt.Key_2`). ⌥ + an arrow or ⏎ comes as Alt from Hyprland (`hypr/option-keys.lua`) |
 | `AppPointer` | In the window's RowLayout: the pointer moving hides the keys' frame (`c.keyboard`: the app's key handlers call `c.moved(e)`, which only Tab and the arrows turn on) and brings back the hover colour any key put away (`c.pointerAway`: `AppRow`, `AppNavRow`) |
-| `AppRow` | A list row's ground, for a `ListView` delegate: `selected`, `marked` (the keyboard's place, list not focused), `checked` (marked for what the keys do next, as Files' marked files: a bar in the theme's colour, `c.checked`, stronger when also selected), `active` (the keys are here: a frame) |
+| `AppRow` | A list row's ground, for a `ListView` delegate: `selected`, `marked` (the keyboard's place, list not focused), `checked` (marked for what the keys do next, as Files' marked files: a bar in the theme's colour, `c.checked`, stronger when also selected), `active` (the keys are here: a frame); the pointer moving onto it makes it where j k go on from (`c.stepFrom`) |
 | `AppPageHeader` | A page's top: its name big (`c.titleSize`, its capitals level with the sidebar's name), a `glyph` in its colour before it, a `subtitle` under it (`clickableSubtitle`), buttons at its right (its content); `titleShown: false` leaves the place to a search (`nameItem`) |
 | `AppButton` | A pill with a glyph and a label (Play, New task): plain, `strong` (filled with the theme colour: the one the view leads to) or `quiet` (no ground till the pointer); `tinted` on a coloured card; `large` a page's size (36 px; else 28, a toolbar's); `on`, `busy` (the glyph turns), a tip with its key (`tipAlign`), `cap`: a key as a cap in the pill, after the label ("▷ Start [S]") |
 | `AppBarButton` | A frameless button of the bar over a view (Mail's message, Notes' note): glyph and name, dim until hovered; `strong` for what Enter does; `compact` keeps the glyph alone, `glyphSize` (14) for a bar of glyphs alone, a tip with its key (`tipAlign`) |
@@ -91,6 +91,11 @@ v marks (⇧↑ ⇧↓, ⌘A, Esc lets go), x cuts, c copies, p pastes or moves 
 takes these, and gives a key of its own only to what none of them means there. The exceptions: in Mail r replies, as in
 every mail app; p plays where nothing can be pasted (Deck, Recorder, Inbox, Files' preview); Calendar's hjkl move in
 its grid. ⌘D is Hyprland's (the Drawer) and never reaches an app: Tasks' Done is Ctrl D.
+
+j k (↑ ↓) go on from the row the pointer last moved onto, if it moved there after the list's pick, else from the
+picked row, else from the top row in sight, never the list's start (#4155). A list scrolling under a still pointer isn't a
+move. The app's step asks the kit: `c.stepFrom(view, current, d)` gives the row to go to (not clamped); `AppRow` and
+`AppNavRow` know when the pointer moves onto them, and `c.moved(e)` lets the place go on any other key.
 
 The parts hold the look; what the app shows in them, and what its keys do, stay in the app. When an app needs a part to
 do a little more, give the part a property with the old behaviour as its default, so the other apps don't change.

@@ -8,15 +8,6 @@ import QtQuick
 HoverHandler {
     id: root
     required property QtObject c
-    readonly property int still: 3      // px the pointer may stray: a nudged desk isn't the mouse put to use
-    property point last: Qt.point(-1, -1)
-    // A frame redrawn under a pointer standing still is no move
-    onPointChanged: {
-        const p = point.scenePosition
-        if (Math.abs(p.x - last.x) > still || Math.abs(p.y - last.y) > still) {
-            last = p
-            c.keyboard = false
-            c.pointerAway = false
-        }
-    }
+    // A frame redrawn under a pointer standing still is no move (AppLook.track)
+    onPointChanged: c.track(point.scenePosition)
 }

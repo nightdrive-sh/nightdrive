@@ -35,11 +35,76 @@ QtObject {
         if (k !== Qt.Key_Shift && k !== Qt.Key_Control && k !== Qt.Key_Meta && k !== Qt.Key_Alt && k !== Qt.Key_AltGr
             && k !== Qt.Key_Super_L && k !== Qt.Key_Super_R && k !== Qt.Key_Hyper_L && k !== Qt.Key_Hyper_R)
             pointerAway = true
+        else return
         if (k === Qt.Key_Tab || k === Qt.Key_Backtab || k === Qt.Key_Up || k === Qt.Key_Down || k === Qt.Key_Left
             || k === Qt.Key_Right || k === Qt.Key_Home || k === Qt.Key_End
             || (k === Qt.Key_J || k === Qt.Key_K || k === Qt.Key_H || k === Qt.Key_L || k === Qt.Key_G)
                && !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)))
             keyboard = true
+        // Any other key (gg, d, ⇧↓) picks or moves rows itself, so a row pointed at before it is no longer
+        // the latest place for ↓ ↑ j k to go on from (stepFrom)
+        const step = k === Qt.Key_Up || k === Qt.Key_Down || k === Qt.Key_J || k === Qt.Key_K
+        if (!(step && !(e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier))))
+            pointedRow = null
+    }
+
+    // ↓ ↑ j k go on from the row the pointer last moved onto, if it moved there after the list's own pick, as the place
+    // the user is looking at (#4155): a list scrolled with the mouse kept going on from its pick, out of sight, or from
+    // the top. The latest wins: the pointer moving onto a row (AppRow) sets it, the next key that moves takes it away.
+    // A list scrolling under a still pointer isn't a move (track), and drops it, as that row isn't the one pointed at.
+    readonly property int still: 3          // px the pointer may stray: a nudged desk isn't the mouse put to use
+    property point pointerScene: Qt.point(-1, -1)
+    property real pointerMovedAt: 0
+    property Item pointedRow: null          // the AppRow, not its index: rows coming in above it keep it right
+    // The pointer at p (a scene position): a real move hides the keys' frame and brings the hover colour back
+    // (AppPointer.qml). Both AppPointer and AppRow call it, whichever hears the event first, so it says whether the
+    // pointer moved just now rather than in this call.
+    function track(p) {
+        if (Math.abs(p.x - pointerScene.x) > still || Math.abs(p.y - pointerScene.y) > still) {
+            pointerScene = p
+            pointerMovedAt = Date.now()
+            keyboard = false
+            pointerAway = false
+        }
+        return Date.now() - pointerMovedAt < 150
+    }
+    // The pointer over row (an AppRow, an AppNavRow) at p: the pointed row if it moved there, none if the list scrolled
+    // another row under it
+    function hoverRow(row, p) {
+        if (track(p)) pointedRow = row
+        else if (pointedRow !== row) pointedRow = null
+    }
+    // The row to go to from current (the list's pick, -1 for none) by d (±1, a grid's ±columns) in view (a ListView or
+    // GridView), not clamped: from the row pointed at if the pointer moved there last, else from current, else the top
+    // row in sight (d's own row: the list isn't sent back to its start). Taking it uses the pointed row up.
+    function stepFrom(view, current, d) {
+        const r = pointedRow
+        pointedRow = null
+        const i = r && view ? rowIndex(view, r) : -1
+        if (i >= 0) return i + d
+        if (current >= 0 || !view) return current + d
+        return topRow(view)
+    }
+    // A row's index in view: its middle in the view's content, -1 when it isn't one of view's (another list's row)
+    function rowIndex(view, row) {
+        if (!row.visible || !view.contentItem) return -1
+        let p = row
+        while (p && p !== view) p = p.parent
+        if (!p) return -1
+        const m = row.mapToItem(view.contentItem, row.width / 2, row.height / 2)
+        return view.indexAt(m.x, m.y)
+    }
+    // The first row whole in sight; a row cut at the top only if nothing else is
+    function topRow(view) {
+        let first = -1
+        for (let y = 1; y < view.height; y += 4) {
+            const i = view.indexAt(view.contentX + 4, view.contentY + y)
+            if (i < 0) continue
+            if (first < 0) first = i
+            const it = view.itemAtIndex(i)
+            if (!it || it.y >= view.contentY - 1) return i
+        }
+        return Math.max(first, 0)
     }
     readonly property color frame: keyboard ? Qt.rgba(primary.r, primary.g, primary.b, 0.5) : "transparent"
     readonly property color sel: Theme.sel

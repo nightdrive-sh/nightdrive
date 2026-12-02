@@ -83,7 +83,8 @@ ShellRoot {
         }
         // Another note leaves the one shown, saved (not with a conflict to settle: NoteView.leave)
         function pick(id) { if (!view.leave()) return; store.picked = id; listOpen = false; navOpen = false; view.home() }
-        function step(d) { if (!view.leave()) return; store.step(d); view.home() }
+        // ↓ ↑ j k: on from the note the pointer last moved onto, else the one picked (AppLook.stepFrom, #4155)
+        function step(d) { if (!view.leave()) return; store.step(c.stepFrom(list.view, store.index, d) - store.index); view.home() }
 
         // Search (/, ⌘F): the field in the sidebar, shown first if it was hidden; what was written saved first.
         // ⏎ or ↓ there goes to the notes found (the keys move in them), Esc ends the search: every note again.

@@ -44,9 +44,11 @@ ListView {
         const g = gPending
         gPending = false; gTimer.stop()
         if (g && t === "g") { nav.moveTo(0); e.accepted = true; return }
-        if (k === Qt.Key_Down || k === Qt.Key_J) nav.moveTo(currentIndex + 1)
+        // On from the row the pointer last moved onto, else the picked one (AppLook.stepFrom, #4155)
+        if (k === Qt.Key_Down || k === Qt.Key_J) nav.moveTo(win.look.stepFrom(list, currentIndex, 1))
         else if (k === Qt.Key_Up || k === Qt.Key_K) {
-            if (currentIndex > 0) nav.moveTo(currentIndex - 1)
+            const i = win.look.stepFrom(list, currentIndex, -1)
+            if (i >= 0) nav.moveTo(i)
             else if (nav.view.kind === "search") win.searchField.forceActiveFocus()
         }
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) act.activate(row)
