@@ -1,5 +1,5 @@
-// Back with a swipe from the left edge, as an iPhone app has it: the session's view (detail.js) follows the finger and
-// goes to the list when let go past the middle or flicked; short of that it slides back. Made here because Safari's own
+// Back with a swipe from the left edge, as an iPhone app has it: the session's view (detail.js), or an app's view to the
+// home's cards (home.js), follows the finger and goes back when let go past the middle or flicked; short of that it slides back. Made here because Safari's own
 // edge gesture does nothing in the app added to the home screen; in a Safari tab (navigator.standalone false) the
 // page leaves the edge to Safari, whose gesture goes back in the history (detail.js pushes a step for the view).
 // It stays out of the way of the rest: only a press that starts at the edge, moves sideways before it moves down or
@@ -14,8 +14,10 @@ const SKIP = "button, a, input, textarea, select, [contenteditable]";
 
 export const swipeOn = navigator.standalone !== false;
 
-// el slides; back() runs once it has gone (the caller closes the view)
-export function edgeSwipe(el, back) {
+// el slides; back() runs once it has gone (the caller closes the view). from: the element whose left edge the press
+// starts at and that hears it (an app's view in the page's column starts at the body's edge, home.js); when(e): whether
+// this press is the swipe's at all (not one in a view open over it)
+export function edgeSwipe(el, back, { from = el, when = () => true } = {}) {
   if (!swipeOn) return;
   let t = null;    // { x, y, at, on, pts: [[x, at]] } while a press is followed
   const move = x => { el.style.transform = x ? `translateX(${x}px)` : ""; };
@@ -24,14 +26,15 @@ export function edgeSwipe(el, back) {
     move(x);
     setTimeout(() => { el.style.transition = ""; el.classList.remove("swiping"); then?.(); }, SLIDE_MS);
   };
-  el.addEventListener("touchstart", e => {
+  from.addEventListener("touchstart", e => {
     t = null;
-    if (e.touches.length !== 1 || el.style.transition) return;
+    if (e.touches.length !== 1 || el.style.transition || !when(e)) return;
     const p = e.touches[0];
-    if (p.clientX > parseFloat(getComputedStyle(el).paddingLeft) + EDGE_PX || e.target.closest(SKIP)) return;
+    const edge = from.getBoundingClientRect().left + parseFloat(getComputedStyle(from).paddingLeft) + EDGE_PX;
+    if (p.clientX > edge || e.target.closest(SKIP)) return;
     t = { x: p.clientX, y: p.clientY, at: e.timeStamp, on: false, pts: [] };
   }, { passive: true });
-  el.addEventListener("touchmove", e => {
+  from.addEventListener("touchmove", e => {
     if (!t) return;
     const p = e.touches[0], dx = p.clientX - t.x, dy = p.clientY - t.y;
     if (!t.on) {
@@ -56,6 +59,6 @@ export function edgeSwipe(el, back) {
     const away = e.type === "touchend" && (x > el.clientWidth / 2 || (v > FLICK && x > FLICK_MIN_PX));
     if (away) slide(el.clientWidth, back); else slide(0);
   };
-  el.addEventListener("touchend", end);
-  el.addEventListener("touchcancel", end);
+  from.addEventListener("touchend", end);
+  from.addEventListener("touchcancel", end);
 }

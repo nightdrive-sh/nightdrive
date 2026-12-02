@@ -1,16 +1,6 @@
-/* The left column's tabs (Sessions, Tasks) and the Tasks view (tasks.js, tasksheet.js, #3401). */
-.left { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
-.left > .sessions { flex: 1; min-height: 0; }
-.tabs { display: flex; gap: 4px; align-self: flex-start; background: var(--card); border-radius: 12px; padding: 4px; }
-.tabs button { height: 34px; padding: 0 16px; border-radius: 9px; color: var(--muted); font-weight: 500;
-               display: inline-flex; align-items: center; gap: 8px; }
-.tabs button.on { background: var(--sel); color: var(--accent); }
-.tabs .count:empty { display: none; }
-.tabs .count { font-size: var(--fs-caption); font-weight: 600; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
-               background: var(--primary); color: var(--bg); display: inline-flex; align-items: center; justify-content: center; }
+/* The Tasks view (tasks.js, tasksheet.js, #3401), opened from its card on the home (home.css). */
 section.tasks { display: none; }
-body.tab-tasks .left > .sessions { display: none; }
-body.tab-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 
 .tk-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .tk-views { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
@@ -80,12 +70,11 @@ body.tab-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .tk-kid svg { color: var(--ok); }
 .tk-kid .dot { width: 14px; height: 14px; border-radius: 7px; border: 1.5px solid var(--border); flex: none; }
 
-/* On a phone and an iPad upright: the tabs above the column; Tasks takes the page without the dictation's panel */
+/* On a phone and an iPad upright: Tasks takes the page without the dictation's panel */
 @media (max-width: 900px), (orientation: portrait) {
-  .left { min-height: auto; }
-  body.tab-tasks .side { display: none; }
-  body.tab-tasks .board { flex-direction: column; }
-  body.tab-tasks .left { flex: 1; min-height: 0; }
+  body.app-tasks .side { display: none; }
+  body.app-tasks .board { flex-direction: column; }
+  body.app-tasks .left { flex: 1; min-height: 0; }
 }
 @media (max-width: 600px) {
   .tk-head { flex-wrap: wrap; }

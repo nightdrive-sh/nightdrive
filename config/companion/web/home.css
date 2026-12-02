@@ -1,0 +1,44 @@
+/* The page's left column: the home's cards (home.js, #4189), or the app opened from one (Sessions, Tasks) */
+.left { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; position: relative; }
+.left > .sessions { flex: 1; min-height: 0; }
+body:not(.app-sessions) .left > .sessions { display: none; }
+section.home { display: none; }
+body.at-home section.home { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+                            grid-auto-rows: minmax(200px, calc((100% - 16px) / 2)); gap: 16px; overflow-y: auto; align-content: start; }
+/* Swiped back (swipe.js): the view slides off its column over the cards, which wait under it where they will be */
+.left:has(> .swiping) > section.home { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+                                       grid-auto-rows: minmax(200px, calc((100% - 16px) / 2)); gap: 16px; align-content: start;
+                                       position: absolute; inset: 0; overflow: hidden; }
+.left > .swiping { position: relative; z-index: 1; background: var(--bg); box-shadow: -12px 0 32px rgba(0, 0, 0, .5); }
+
+/* A card: the app's icon in its box and a chevron at the top, its name and its one state at the bottom, as big as the
+   column gives (two in a row, two rows: room for Notes and Inbox to come) */
+.app-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px 24px; min-width: 0;
+            display: flex; flex-direction: column; gap: 6px; cursor: pointer; color: var(--dim); position: relative; }
+.app-card:active { filter: brightness(1.15); }
+.app-top { display: flex; align-items: flex-start; margin-bottom: auto; }
+.app-ic { width: 60px; height: 60px; border-radius: 16px; background: var(--sel); color: var(--accent);
+          display: flex; align-items: center; justify-content: center; }
+.app-name { font-size: var(--fs-heading); font-weight: 500; color: var(--title); padding-top: 14px; }
+.app-state { font-size: var(--fs-body); color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px;
+             min-height: 1.45em; }
+.app-state .sep { color: var(--dim); }
+.app-state .need { display: inline-flex; align-items: center; gap: 7px; color: var(--text); }
+.app-state .need i { width: 8px; height: 8px; border-radius: 4px; background: var(--caution); }
+.app-state .due b { font-weight: 600; color: var(--accent); }
+
+@media (max-width: 900px), (orientation: portrait) {
+  .left { min-height: auto; }
+  body.at-home section.home, .left:has(> .swiping) > section.home { grid-auto-rows: 200px; overflow: visible; }
+}
+@media (max-width: 600px) {
+  body.at-home section.home, .left:has(> .swiping) > section.home { grid-auto-rows: 168px; gap: 12px; }
+  .app-card { padding: 16px 18px; border-radius: 16px; }
+  .app-ic { width: 48px; height: 48px; border-radius: 13px; }
+  .app-ic svg { width: 26px; height: 26px; }
+  .app-name { padding-top: 10px; }
+  /* Names in line under the icons, each state's part on a line of its own: "3 need you · 2 working" broke at the dot */
+  .app-top { margin-bottom: 0; }
+  .app-state { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; flex: none; }
+  .app-state .sep { display: none; }
+}

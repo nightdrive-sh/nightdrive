@@ -1,4 +1,4 @@
-// The Tasks view (#3401): Today, Upcoming and each project, beside Sessions in the page's left column (its tabs). A
+// The Tasks view (#3401): Today, Upcoming and each project, in the page's left column, opened from its card (home.js). A
 // tap on the circle marks a task done (and again, not done); on the row, it opens to be edited (tasksheet.js); a
 // task's count (2/5) shows its open tasks inside it under it. A task no computer has numbered yet (added on the phone)
 // reads "new" until one does. In the app the tasks are its own copy, synced through the Hub (taskdata.js), so this
@@ -8,30 +8,20 @@ import { icon } from "./icons.js";
 import { byDay, data, dayLabel, dueLabel, edit, inside, listName, load, onTasks, overdue, rows, ticked,
          todayCount } from "./taskdata.js";
 import { openAdd, openEdit } from "./tasksheet.js";
+import { app, onApp } from "./home.js";
 
-const KEEP_TAB = "nightdrive.tab";            // localStorage: the left column's tab, sessions or tasks
 const KEEP_VIEW = "nightdrive.tasks.view";    // today, upcoming or a list's id
 const LOOK_MS = 3000;           // how often the open view asks again: a change from elsewhere shows within seconds
-const LOOK_HIDDEN_MS = 60000;   // with Sessions in front, for the tab's count only
+const LOOK_HIDDEN_MS = 60000;   // with another view in front, for the home's card only
 
-const tabs = document.querySelector(".tabs");
 const box = document.querySelector("section.tasks");
 box.innerHTML = `<div class="tk-head"><div class="tk-views"></div><span class="tk-sync"></span>
   <button class="pill main tk-add" aria-label="Add a task">${icon("plus", 18)}<span>Add</span></button></div>
   <div class="tk-list"></div>`;
 const views = box.querySelector(".tk-views"), list = box.querySelector(".tk-list"), sync = box.querySelector(".tk-sync");
-let tab = localStorage.getItem(KEEP_TAB) === "tasks" ? "tasks" : "sessions";
 let view = localStorage.getItem(KEEP_VIEW) || "today";
 const opened = new Set();       // tasks opened to show their tasks inside
 let shown = { views: "", list: "", sync: "" };
-
-function setTab(t, look = true) {
-  tab = t;
-  localStorage.setItem(KEEP_TAB, t);
-  document.body.classList.toggle("tab-tasks", t === "tasks");
-  for (const b of tabs.querySelectorAll("[data-tab]")) b.classList.toggle("on", b.dataset.tab === t);
-  if (t === "tasks" && look) load();
-}
 
 function setView(v) {
   view = v;
@@ -77,8 +67,6 @@ const EMPTY = { today: "Nothing due today", upcoming: "Nothing coming up" };
 
 function render() {
   const count = todayCount();
-  const badge = tabs.querySelector(".count");
-  if (badge) badge.textContent = count || "";
   if (!data.lists.some(l => l.id === view) && view !== "today" && view !== "upcoming" && data.loaded) view = "today";
   const v = [["today", "Today", count], ["upcoming", "Upcoming", 0], ...data.lists.map(l => [l.id, l.name, 0])]
     .map(([id, name, c]) => `<button class="tk-view${id === view ? " on" : ""}" data-view="${esc(id)}">${esc(name)}${c ? `<b>${c}</b>` : ""}</button>`)
@@ -109,10 +97,6 @@ async function tick(t) {
   }
 }
 
-tabs.addEventListener("click", e => {
-  const b = e.target.closest("[data-tab]");
-  if (b) setTab(b.dataset.tab);
-});
 box.addEventListener("click", e => {
   const v = e.target.closest("[data-view]");
   if (v) return setView(v.dataset.view);
@@ -133,16 +117,16 @@ box.addEventListener("click", e => {
 });
 
 onTasks(render);
-setTab(tab, false);
+onApp(id => { if (id === "tasks") { lastLook = Date.now(); load(); } });
 render();
 load();
-// The view asks again every few seconds while it is in front, and seldom behind Sessions (for its tab's count)
+// The view asks again every few seconds while it is in front, and seldom behind another (for the home's card)
 let lastLook = Date.now();
 setInterval(() => {
   if (document.visibilityState !== "visible") return;
-  const every = tab === "tasks" ? LOOK_MS : LOOK_HIDDEN_MS;
+  const every = app() === "tasks" ? LOOK_MS : LOOK_HIDDEN_MS;
   if (Date.now() - lastLook >= every) { lastLook = Date.now(); load(); }
 }, 1000);
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && tab === "tasks") { lastLook = Date.now(); load(); }
+  if (document.visibilityState === "visible" && app() === "tasks") { lastLook = Date.now(); load(); }
 });

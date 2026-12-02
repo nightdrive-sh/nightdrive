@@ -38,7 +38,15 @@ svg { flex: none; }
 @media (display-mode: standalone) { html, body { height: 100vh; } }
 
 .app { height: 100%; display: flex; flex-direction: column; gap: 13px; }
-.top { display: flex; align-items: center; gap: 14px; min-height: 44px; flex-wrap: wrap; }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px; min-height: 44px; }
+/* Its three parts (app.js): ← home and the demo's chip on the left, the computer and Away in the middle, the rest right */
+.top-l, .top-c, .top-r { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.top-r { justify-content: flex-end; }
+/* ← to the home's cards (home.js), as the usage's button; on the home itself it keeps its place, unseen */
+.home-btn { width: 44px; height: 44px; border-radius: 10px; background: var(--card); color: var(--accent); flex: none;
+            display: flex; align-items: center; justify-content: center; }
+.home-btn:active { filter: brightness(1.4); }
+body.at-home .home-btn { visibility: hidden; }
 /* The bar's parts 44 px high, a touch target's least, its words the main text's size (#4183) */
 .brand { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 10px; height: 44px; padding: 0 14px; min-width: 0; }
 .brand img { display: block; height: 20px; width: auto; }   /* the mark without its frame (web/logo.svg) */
@@ -47,8 +55,6 @@ svg { flex: none; }
 .brand.tappable { cursor: pointer; }     /* in the iOS app: opens its computers and Hub (not .app, the page's column) */
 .link { width: 8px; height: 8px; border-radius: 4px; background: var(--ok); }
 .link.off { background: var(--danger); }
-.summary { color: var(--muted); font-size: var(--fs-text); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.summary i { width: 8px; height: 8px; border-radius: 4px; background: var(--caution); display: inline-block; }
 .spacer { flex: 1; }
 /* The usage's icon in the corner; usage.js opens its box */
 .usage-btn { width: 44px; height: 44px; border-radius: 10px; background: var(--card); color: var(--accent);
@@ -56,9 +62,7 @@ svg { flex: none; }
 .usage-btn:active { filter: brightness(1.4); }
 .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .bar > div { height: 100%; border-radius: 3px; background: var(--primary); }
-/* In the middle of the bar, whatever is beside it; in the flow on a narrow screen (below) */
-.top { position: relative; }
-.update { position: absolute; left: 50%; transform: translateX(-50%); height: 44px; border-radius: 10px; background: var(--sel); color: var(--text); padding: 0 6px 0 14px;
+.update { height: 44px; border-radius: 10px; background: var(--sel); color: var(--text); padding: 0 6px 0 14px;
           display: flex; align-items: center; gap: 12px; font-size: var(--fs-body); }
 .update b { font-weight: 500; color: var(--bg); background: var(--primary); border-radius: 7px; padding: 5px 10px; }
 .demo { color: var(--caution); font-size: var(--fs-small); border: 1px solid var(--caution); border-radius: 6px; padding: 3px 9px; flex: none; }
@@ -323,7 +327,6 @@ html.kb .detail { padding-bottom: 8px; }
   .dictate { min-height: 0; padding: 16px; gap: 12px; }
   .dictate .head, .dictate .hint { display: none; }
   .mic { width: 120px; height: 120px; }
-  .update { position: static; transform: none; }
   .actions .head { display: none; }
   .actions .slots { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .slot { height: 56px; padding: 0; justify-content: center; }
@@ -332,9 +335,12 @@ html.kb .detail { padding-bottom: 8px; }
 }
 @media (max-width: 600px) {
   .sessions { grid-template-columns: minmax(0, 1fr); }
-  .summary { display: none; }
-  /* The bar on one row: the computer's name gives way, and the demo's chip goes (the demo is for a wide screen) */
-  .top { flex-wrap: nowrap; gap: 10px; }
+  /* The bar's middle takes what the sides leave, centred in it: the computer's name gives way, and the demo's chip
+     goes (the demo is for a wide screen) */
+  .top { grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; }
+  .top-c { justify-content: center; gap: 8px; }
+  .brand { gap: 8px; padding: 0 10px; }   /* room for the computer's name between ← and Inbox */
+  .top-r { gap: 10px; }
   .demo { display: none; }
   /* End, Write and Answer on one row: Answer from its own width, growing into what is left, instead of 220px */
   .dfoot .pill.main { flex: 1 1 auto; }

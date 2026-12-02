@@ -9,5 +9,12 @@ body.machine-off :is(.sessions, .dictate, .actions)::after {
   border: 1px solid var(--border); color: var(--muted); font-size: var(--fs-body); line-height: 1.5; text-align: center;
   white-space: pre-line; pointer-events: none;
 }
+/* The home's card of an app that needs the computer (home.js): dimmed and not pressed (its view would only say the
+   same), the note in place of its state, which is the last one heard */
+body.machine-off .app-card.needs-computer { pointer-events: none; }
+body.machine-off .app-card.needs-computer > * { opacity: .4; }
+body.machine-off .app-card.needs-computer .app-state { display: none; }
+body.machine-off .app-card.needs-computer::after { content: attr(data-off); white-space: pre-line; font-size: var(--fs-body);
+                                                    color: var(--muted); line-height: 1.45; }
 /* The bar's buttons that ask the computer (Inbox, usage, Away) */
 body.machine-off .top :is(.inbox-btn, .usage-btn, .presence) { opacity: .35; pointer-events: none; }

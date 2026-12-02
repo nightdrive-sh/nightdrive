@@ -1,6 +1,7 @@
-// The page: the bar at the top (the computer, at it or away, what needs you, a new version to reload, the usage's
-// icon) and the theme's colours.
-// The tiles, dictation and actions are their own files; each listens to the state.
+// The page: the bar at the top (← home in an app's view, the computer and at it or away in the middle, a new version to
+// reload, Inbox and the usage's icon) and the theme's colours. What needs you and what works is the Sessions card's
+// (home.js, #4189).
+// The home, the tiles, dictation and actions are their own files; each listens to the state.
 import { connect, esc, store, subscribe } from "./api.js";
 import "./sessions.js";
 import "./snapshot.js";
@@ -8,6 +9,7 @@ import "./dictate.js";
 import "./actions.js";
 import "./mic.js";
 import "./tasks.js";
+import { goHome, needCount } from "./home.js";
 import { icon } from "./icons.js";
 import { openUsage } from "./usage.js";
 import { presenceSwitch, togglePresence } from "./presence.js";
@@ -19,6 +21,7 @@ const top = document.querySelector(".top");
 // may be newer; in a browser, the first state's
 let loadedWeb = (await appInfo())?.web || null;
 top.addEventListener("click", e => {
+  if (e.target.closest(".home-btn")) goHome();
   if (e.target.closest(".update")) location.reload();
   if (e.target.closest(".usage-btn")) openUsage();
   if (e.target.closest(".inbox-btn")) openInbox();
@@ -50,24 +53,20 @@ function offline(on) {
 }
 
 function render(state) {
-  const list = state?.sessions || [];
-  // What needs you: one that asks you something (a PM's too), or one that finished while you were away, not done
-  // with ✅ and not a PM (a project manager waits for you most of the time: it would always count)
-  const need = list.filter(s => s.state === "permission" || s.asks || (s.wants && !s.done && !s.pm)).length;
-  const work = list.filter(s => s.state === "working").length;
+  const need = needCount(state?.sessions || []);
   if (state?.web && !state.cached) loadedWeb ??= state.web;
   const stale = state?.web && state.web !== loadedWeb;
+  // Three parts, the middle one centred on the bar: ← (hidden on the home, app.css) and the demo's chip; the computer
+  // and Away; the rest
   top.innerHTML = `
-    <div class="brand${window.nightdrive?.settings ? " tappable" : ""}"><img src="/logo.svg" height="18" alt="Nightdrive"><span>${esc(state?.host || "Nightdrive")}</span><i class="link ${store.online ? "" : "off"}"
+    <div class="top-l"><button class="home-btn" aria-label="Home">${icon("chevron-left", 24)}</button>
+      ${state?.demo ? '<span class="demo">Demo</span>' : ""}</div>
+    <div class="top-c"><div class="brand${window.nightdrive?.settings ? " tappable" : ""}"><img src="/logo.svg" height="18" alt="Nightdrive"><span>${esc(state?.host || "Nightdrive")}</span><i class="link ${store.online ? "" : "off"}"
       title="${store.online ? "Connected" : "No connection"}"></i></div>
-    ${state?.demo ? '<span class="demo">Demo</span>' : ""}
-    ${presenceSwitch(state)}
-    <div class="summary">${need ? `<i></i><span>${need} need${need === 1 ? "s" : ""} you</span>` : ""}
-      ${work ? `<span>${need ? "· " : ""}${work} working</span>` : ""}</div>
-    <span class="spacer"></span>
-    ${stale ? '<button class="update">New version available<b>Reload</b></button>' : ""}
-    ${inboxButton(state)}
-    <button class="usage-btn" aria-label="Usage">${icon("gauge", 22)}</button>`;
+      ${presenceSwitch(state)}</div>
+    <div class="top-r">${stale ? '<button class="update">New version available<b>Reload</b></button>' : ""}
+      ${inboxButton(state)}
+      <button class="usage-btn" aria-label="Usage">${icon("gauge", 22)}</button></div>`;
   theme(state?.theme);
   offline(!store.online);
   document.title = need ? `(${need}) Nightdrive` : "Nightdrive";

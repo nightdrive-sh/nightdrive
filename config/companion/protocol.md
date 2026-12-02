@@ -144,7 +144,7 @@ shows it at once and its own undo has it too.
 
 ### The Tasks view
 
-The page's Tasks tab (`web/tasks.js`, #3401): Today, Upcoming and each project; add, done, and a task's title, due
+The page's Tasks view, opened from its card on the home (`web/tasks.js`, #3401; `web/home.js`, #4189): Today, Upcoming and each project; add, done, and a task's title, due
 and note. Nightdrive's iOS app answers these three itself, from its own copy of the tasks synced through the Hub
 (nightdrive-companion's `TasksCopy.swift`), so they work with the computer off and with no network; the computer
 answers them from Tasks' files (`lib/taskview.py`, its changes through the `tasks` command; the demo's in a folder of

@@ -1,6 +1,6 @@
 // The computer off or out of reach (#4071). Nightdrive's iOS app keeps a copy of this page and opens it from there
-// (nightdrive://, protocol.md › The app's copy), so the page comes up with no computer at all: Sessions, Dictate and
-// Actions are the computer's, so they dim and say so, with when it was last heard from. The app's last look at the
+// (nightdrive://, protocol.md › The app's copy), so the page comes up with no computer at all: Sessions (its home card
+// too), Dictate and Actions are the computer's, so they dim and say so, with when it was last heard from. The app's last look at the
 // computer comes from GET /app/info, the app's own answer (in a browser there is none: the page came from the
 // computer, so it was heard from this load).
 // The theme, the computer's name and the actions of the last state are kept here, so a page opened with the computer
@@ -67,7 +67,7 @@ function show(on) {
     for (const fn of listeners) fn(on, store.state?.host || info?.host || "");
   }
   const text = on ? note() : "";
-  for (const el of document.querySelectorAll(".sessions, .dictate, .actions")) {
+  for (const el of document.querySelectorAll(".sessions, .dictate, .actions, .app-card.needs-computer")) {
     if (on) el.dataset.off = text; else delete el.dataset.off;
   }
 }
