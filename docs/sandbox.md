@@ -34,9 +34,10 @@ nightdrive-localsend.service && nightdrive plugins installed'` (LocalSend). A pl
 `~/.local/share/nightdrive/plugins/` is picked up like one of the repo's, which is handy for trying one out.
 
 For a window of an app, not the desktop itself, there is a lighter way on a running Nightdrive:
-`nightdrive testwin [--size W[xH]] [--scale S] [--shot FILE] -- CMD` opens what CMD starts on a headless screen of its
-own, far off the desk, fullscreen there and without the keyboard, takes its picture with `--shot` and closes it.
-`--keep` leaves it open (`testwin shot NAME FILE`, `close NAME`, `list`). Only a program it starts goes there: a new
+`nightdrive testwin [--size W[xH]] [--scale S] [--shot FILE] -- CMD` opens what CMD starts on a headless screen far
+off the desk, at that size and without the keyboard, takes its picture with `--shot` and closes it. The screen is made
+once and kept, the sessions' windows side by side on it (one waits while it's full), so the desk's screens don't
+change with each test. `--keep` leaves it open (`testwin shot NAME FILE`, `close NAME`, `list`). Only a program it starts goes there: a new
 window of one that already runs (a browser, Ghostty) opens where that one is. `testwin keys NAME KEY…` types into a
 kept one (`j`, `Return`, `ctrl+s`, `shift+Tab`: xkb key names): a Qt app reads keys only in its active window, so the
 test window has the keyboard for that moment, once you aren't typing, and gives it back (exit 3 if a key of yours came

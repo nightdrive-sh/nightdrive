@@ -62,6 +62,8 @@ def displays():
         monitors = json.loads(out) if out else None
     except json.JSONDecodeError:
         return None
+    # Not the test screen Claude's own test windows open on, far off (nightdrive testwin, kept once made: #4213)
+    monitors = [m for m in monitors or [] if not m.get("name", "").startswith("HEADLESS-AGENT-")]
     if not monitors:
         return None
     return [f"{m['name']}: {m['width']}×{m['height']} @ {round(m['refreshRate'])} Hz, scale {m['scale']:g}"

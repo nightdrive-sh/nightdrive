@@ -17,8 +17,8 @@
 -- While a layer has the keyboard (the launcher, a menu: keyboard-layer.lua, #3206), Hyprland gave the window none, and
 -- any focus dispatch here would take the keyboard from the layer: then nothing is focused.
 --
--- One started by `nightdrive testwin` (NIGHTDRIVE_TESTWIN=<output> in its environment, set whether or not a session
--- started it) goes to that test screen instead, out of sight (test-display.lua, #3933).
+-- One started by `nightdrive testwin` (NIGHTDRIVE_TESTWIN=<its name> in its environment, set whether or not a session
+-- started it) goes to its slot on the test screen instead, out of sight (test-display.lua, #3933).
 
 local MARK = "\0CLAUDECODE=1\0"   -- in /proc/PID/environ, NUL-separated (a NUL is put before the first variable)
 
@@ -92,7 +92,7 @@ hl.on("window.open", function (w)
     local test = kind ~= true and kind or nil
     local prev = before(w)
     if w.group then w.group:remove(w) end
-    local away = test and TestDisplay.is(test) and TestDisplay.take(w, test)
+    local away = test and TestDisplay.take(w, test)
     local now = hl.get_active_window()
     if now and now.address == w.address and not held() then
         if prev then

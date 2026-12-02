@@ -171,7 +171,9 @@ Remove it from there (nightdrive sandbox down), or use one of your own: nightdri
   echo "$repo" > "$state/repo"   # which checkout down cleans the placeholders of
   # --init: `sleep infinity` as PID 1 doesn't reap, and the top bar's scripts would pile up as zombies.
   # label=disable instead of :Z, which would relabel the repo on the host.
-  podman run -d --init --name "$NAME" --hostname nightdrive \
+  # --shm-size: the windows' buffers live in /dev/shm, and podman's 64 MB held the desktop's (~40 MB) and little more: a
+  # picture of a big screen (grim, testwin's test screen) didn't fit, and Hyprland died of SIGBUS writing to it (#4213).
+  podman run -d --init --shm-size=512m --name "$NAME" --hostname nightdrive \
     --label "nightdrive.repo=$repo" --label "nightdrive.sandbox=${id:-main}" \
     --userns=keep-id:uid=1000,gid=1000 --security-opt label=disable --tz=local "${opts[@]}" \
     -v "$repo":/home/nd/nightdrive:ro \

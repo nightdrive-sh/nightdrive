@@ -60,7 +60,8 @@ reload() {
 
 case ${1:-} in
   list)
-    hyprctl -j monitors | jq -r '.[] | [.name, (.description | if . == "" then "-" else . end), .width, .height, .scale] | @tsv' |
+    # Not the test screen agents' test windows open on, far off and kept (nightdrive testwin, #4213)
+    hyprctl -j monitors | jq -r '.[] | select(.name | startswith("HEADLESS-AGENT-") | not) | [.name, (.description | if . == "" then "-" else . end), .width, .height, .scale] | @tsv' |
     while IFS=$'\t' read -r name desc w h cur; do
       # Candidates the panel divides into whole pixels; 1.333 is 4/3, 1.667 is 5/3
       # A VM's: any that leaves a desktop of 640×400 (its window may be small), and 1 and the current one always

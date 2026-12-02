@@ -46,9 +46,10 @@ apply_current() {
 apply() {
   local state=$1 ws
   # The built-in screen's workspace: its windows move to the external display with the lid closed, but that one stays
-  # on its own workspace, so it switches to this one if its own is empty
+  # on its own workspace, so it switches to this one if its own is empty. Not the test screen (nightdrive testwin), kept
+  # far off once made
   ws=$(hyprctl monitors -j | python3 -c 'import json,sys; print(next((m["activeWorkspace"]["id"] for m in json.load(sys.stdin) if m["name"].startswith("eDP")), ""))')
-  ext=$(hyprctl monitors -j | python3 -c 'import json,sys; print(next((m["activeWorkspace"]["id"] for m in json.load(sys.stdin) if not m["name"].startswith("eDP")), ""))')
+  ext=$(hyprctl monitors -j | python3 -c 'import json,sys; print(next((m["activeWorkspace"]["id"] for m in json.load(sys.stdin) if not m["name"].startswith(("eDP", "HEADLESS-AGENT-"))), ""))')
   [[ -n $ext ]] && hyprctl workspaces -j | python3 -c 'import json,sys; sys.exit(0 if any(w["id"] == '"$ext"' and w["windows"] == 0 for w in json.load(sys.stdin)) else 1)' || ws=""
   echo "$state" > "$XDG_RUNTIME_DIR/nightdrive-lid"
   log "lid $state (built-in screen on workspace ${ws:-none})"
