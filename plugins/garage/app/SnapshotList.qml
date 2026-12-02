@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import qs.kit
 
 // A VM's snapshots: its title with Take snapshot, and the list (a name, when, and the space it alone keeps), each row's
-// buttons telling their keys in their tips (KeyHelp.qml has them all). Tab from the page comes here (focusList), Tab or Esc goes back (leave). Taking, restoring,
+// buttons telling their keys in their tips (KeyHelp.qml has them all). Tab or l from the page comes here (focusList), Tab, Esc or h goes back (leave). Taking, restoring,
 // duplicating and deleting need the VM stopped, as qemu-img writes the disk then: their buttons show while it runs too,
 // and say so at the page's foot when clicked. A name changes any time (garage-ctl rename: names.json only). Restoring and deleting ask first: what changed since, or the snapshot, is gone.
 ColumnLayout {
@@ -33,6 +33,9 @@ ColumnLayout {
         if (savingHere && snaps.some(s => s.tag === saving.tag)) saving = null
     }
     function focusList() { if (snaps.length) list.forceActiveFocus() }
+    // g starts a pair, as in every Nightdrive app: gg the first snapshot (⇧G the last)
+    property bool gPending: false
+    Timer { id: gTimer; interval: 800; onTriggered: root.gPending = false }
     function ask(f) { returnHere = list.activeFocus; f() }
     // 7286358016 → "6.8 GB", 434438144 → "414 MB"
     function bytes(n) {
@@ -147,13 +150,21 @@ ColumnLayout {
         Keys.onPressed: e => {
             const k = e.key, n = root.snaps.length
             root.c.moved(e)
+            if (root.gPending) {
+                root.gPending = false; gTimer.stop()
+                if (e.text === "g") { root.current = 0; e.accepted = true; return }
+            }
             if (k === Qt.Key_Down || k === Qt.Key_J) root.current = Math.min(n - 1, root.current + 1)
             else if (k === Qt.Key_Up || k === Qt.Key_K) root.current = Math.max(0, root.current - 1)
             else if (k === Qt.Key_Return || k === Qt.Key_Enter) root.restore(root.current)
             else if (e.text === "r" || k === Qt.Key_F2) root.rename(root.current)
             else if (e.text === "c") root.duplicate(root.current)
             else if (e.text === "d" || k === Qt.Key_Delete) root.remove(root.current)
-            else if (k === Qt.Key_Escape || k === Qt.Key_Tab || k === Qt.Key_Backtab) root.leave()
+            else if (k === Qt.Key_Home) root.current = 0
+            else if (k === Qt.Key_End || e.text === "G") root.current = n - 1
+            else if (e.text === "g") { root.gPending = true; gTimer.restart() }
+            // h ← back to the VMs, as every app's h goes from its list to the sidebar (#4129)
+            else if (k === Qt.Key_Escape || k === Qt.Key_Tab || k === Qt.Key_Backtab || k === Qt.Key_Left || e.text === "h") root.leave()
             else return
             e.accepted = true
         }

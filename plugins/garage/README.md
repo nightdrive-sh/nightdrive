@@ -8,6 +8,8 @@ Virtual machines from a ready-made Fedora image or any ISO, fast enough to forge
 | --- | --- |
 | Hyper G | Open Garage |
 | `?` | Garage's keys |
+| ↑ ↓ or `j` `k` | The VM above or below (`gg` `G` Home End: first, last); `1`–`9` the VM by its place in the sidebar |
+| → or `l` | To the VM's snapshots, where ↑ ↓ `j` `k` `gg` `G` Home End move and ← `h` Esc come back (in a narrow window ← `h` show the VMs, → `l` the page) |
 | `n` or ⌘N | New VM |
 | `s` | Start, or shut down |
 | ⇧S | Pull the plug |

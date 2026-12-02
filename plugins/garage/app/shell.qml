@@ -29,6 +29,10 @@ ShellRoot {
         property bool showNew: false
         property bool showSettings: false
         function step(d) { const n = ctl.vms.length; if (n) picked = ctl.vms[(index + d + n) % n].name }
+        function pickAt(i) { if (ctl.vms.length) picked = ctl.vms[Math.max(0, Math.min(ctl.vms.length - 1, i))].name }
+        // g starts a pair on the page, as in every Nightdrive app: gg the first VM (⇧G the last)
+        property bool gPending: false
+        Timer { id: gTimer; interval: 800; onTriggered: win.gPending = false }
 
         // Narrow windows: below onePaneMax the list and the page take turns, as in Deck: Esc on the page shows the list,
         // a click or Enter on a VM its page. ⌘B shows and hides the sidebar, in a wide window too.
@@ -128,8 +132,26 @@ ShellRoot {
                     const k = e.key, v = win.vm
                     win.look.moved(e)              // Tab and the arrows show the keys' frame (AppPointer)
                     if (sheet.shown) { sheet.shown = false; e.accepted = true; return }
+                    const plain = !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier))
+                    if (win.gPending) {
+                        win.gPending = false; gTimer.stop()
+                        if (e.text === "g") { win.pickAt(0); e.accepted = true; return }
+                    }
+                    // The page's keys are the sidebar's (it shows them active): j k move between the VMs; l → go to the
+                    // snapshots (Tab), whose h ← come back; in a narrow window h ← show the VMs, l → the page (#4129)
                     if (k === Qt.Key_Down || k === Qt.Key_J) win.step(1)
                     else if (k === Qt.Key_Up || k === Qt.Key_K) win.step(-1)
+                    else if (k === Qt.Key_Home) win.pickAt(0)
+                    else if (k === Qt.Key_End || e.text === "G") win.pickAt(ctl.vms.length - 1)
+                    else if (e.text === "g") { win.gPending = true; gTimer.restart() }
+                    // 1–9: the sidebar's VMs by their place (#4130), from the snapshots too (their keys come on here)
+                    else if (plain && e.text.length === 1 && e.text >= "1" && e.text <= "9") {
+                        const vm = ctl.vms[Number(e.text) - 1]
+                        if (vm) { win.pick(vm.name); page.forceActiveFocus() }
+                    }
+                    else if (win.onePane && !win.listOpen && (k === Qt.Key_Left || e.text === "h") && ctl.vms.length) win.listOpen = true
+                    else if (win.onePane && win.listOpen && (k === Qt.Key_Right || e.text === "l")) win.listOpen = false
+                    else if (k === Qt.Key_Right || e.text === "l") page.focusSnapshots()
                     else if (win.onePane && win.listOpen && (k === Qt.Key_Return || k === Qt.Key_Enter)) win.listOpen = false
                     else if (win.onePane && !win.listOpen && k === Qt.Key_Escape && ctl.vms.length) win.listOpen = true
                     else if (e.text === "n") win.showNew = true
