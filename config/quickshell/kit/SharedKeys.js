@@ -7,6 +7,8 @@
 //   import "kit/SharedKeys.js" as Shared                 (beside the app's kit link)
 //   Shared.line("new", "New note")   → ["n  ⌘N", "New note"]: the shared keys, the app's own words
 //   Shared.group("Window", ["help", "quit"])            → { title: "Window", keys: [["?", "These keys"], ["⌘Q", "Quit"]] }
+//   Shared.like("back", "← ⌫  h", "Up a folder")        → ["← ⌫  h", "Up a folder"]: some of back's keys, and keys of
+//                                                         the app's own (⌫), where not all of them work or more do
 //
 // A wording never changes the key: an app that needs another key for a shared meaning, or a shared key for another
 // meaning, says so in exceptions, with why. The body between the markers is plain JSON, so the test reads it without
@@ -40,6 +42,8 @@ const DATA = (
     { "app": "mail",     "key": "r",  "what": "Reply to all",            "why": "as in every mail app; rename is F2 there" },
     { "app": "files",    "key": "⌘N", "what": "A new window",            "why": "as in every file manager; n and a make a file" },
     { "app": "files",    "key": "p",  "what": "In the big preview: play", "why": "nothing is pasted into a preview" },
+    { "app": "files",    "key": "←",  "what": "In the big preview: a sound 5 s back (→ on)", "why": "a player's keys there, where nothing goes back" },
+    { "app": "notes",    "key": "⏎",  "what": "While writing: a new line, a list's next item", "why": "the keyboard is in the text then" },
     { "app": "deck",     "key": "p",  "what": "Play the album, song or radio", "why": "a player has nothing to paste" },
     { "app": "deck",     "key": "n",  "what": "What plays: its album or radio", "why": "a player makes nothing new (Now playing)" },
     { "app": "deck",     "key": "r",  "what": "Pick for me: an album",   "why": "a player renames nothing (Random)" },
@@ -74,6 +78,14 @@ function line(id, what) {
 // A sheet's group of shared rows: ids are ids, or [id, what] for the app's own words
 function group(title, ids) {
     return { title: title, keys: ids.map(i => Array.isArray(i) ? line(i[0], i[1]) : line(i)) }
+}
+
+// A row whose keys mean what ids (an id or a list of them) mean, written as the app has them: some of the shared keys
+// (where not all of them work there, as Files' n without ⌘N) and keys of its own beside them (Files' ⌫ beside h ←). The
+// test holds each shared key in it to ids, so it can't give one to something else. Shared.line where all of them work.
+function like(ids, keys, what) {
+    for (const id of [].concat(ids)) if (!entry(id)) console.warn("SharedKeys: no key " + id)
+    return [keys, what]
 }
 
 // The exceptions of one app ("mail")

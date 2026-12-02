@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.kit
+import "kit/SharedKeys.js" as Shared
 
 // A message window: the thread, with the reading keys and replies of its own. Esc or ⌘W closes it. Apart from
 // shell.qml, which opens one for a double click or Enter in the list (win.openWindow).
@@ -86,7 +87,7 @@ FloatingWindow {
         id: keys
         c: win.look
         groups: [
-            { title: "Read", keys: [["↑ ↓", "Scroll"], ["Space ⇧Space", "Page down, up"], ["t", "HTML or text"], ["⇧H", "HTML in the browser"], ["Esc  ⌘W", "Close the window"]] },
+            { title: "Read", keys: [Shared.like("move", "↑ ↓", "Scroll"), ["Space ⇧Space", "Page down, up"], ["t", "HTML or text"], ["⇧H", "HTML in the browser"], Shared.like("close", "Esc  ⌘W", "Close the window")] },
             { title: "Write", keys: [["r", "Reply to all"], ["⇧R", "Reply to the sender only"], ["f", "Forward"], ["⌘⇧C", "Reply with Claude"]] }
         ]
     }

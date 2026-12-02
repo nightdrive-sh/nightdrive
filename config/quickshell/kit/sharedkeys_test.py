@@ -5,7 +5,8 @@ converted app's sheet gives no shared key to something else without an exception
 The sheets are checked, not the handlers: an app declares its keys as data there (["keys", "what"]), and its handlers
 match keys in ways of their own (Qt.Key_*, e.text, a context per pane), too varied to read. An app is converted when its
 sheet takes its shared rows with Shared.line / Shared.group; until then it is in PENDING with the task that converts it,
-and PENDING may only shrink. The list's body is JSON between two marker lines, read here without Quickshell; the helpers
+and PENDING may only shrink. A Shared.like row may hold some of its ids' keys and keys of the app's own, but no
+other shared key. The list's body is JSON between two marker lines, read here without Quickshell; the helpers
 run in Quickshell (offscreen) when it is there."""
 
 import json
@@ -41,7 +42,6 @@ APPS = {
 }
 # Apps whose sheets don't take the shared rows yet, with the task that converts them (#4245's plan)
 PENDING = {
-    "files": 4250, "notes": 4250, "mail": 4250,
     "tasks": 4251, "inbox": 4251, "recorder": 4251,
     "deck": 4252, "contacts": 4252, "calendar": 4252, "disk-usage": 4252, "garage": 4252, "story": 4252,
     "text": 4252, "displays": 4252, "claude-access": 4252,
@@ -55,7 +55,11 @@ DOCS = {
 MODIFIERS = {"⌘", "⇧", "⌥", "⌃", "Ctrl", "Alt", "Shift", "Super", "Meta"}
 NOT_KEYS = re.compile(r"^([…–-]|click|double|.*-click)$", re.I)
 ALIASES = {"Delete": "Del", "Enter": "⏎", "Return": "⏎", "Backspace": "⌫"}
-SHARED_USE = re.compile(r"\bShared\.(line|group)\s*\(")
+SHARED_USE = re.compile(r"\bShared\.(line|group|like)\s*\(")
+# Shared.like(ids, "keys", …): ids is "id" or ["id", …]
+LIKE = re.compile(r'\bShared\.like\(\s*(\[[^\]]*\]|"[^"]*")\s*,\s*"((?:[^"\\]|\\.)*)"')
+# A Shortcut's sequences: ["/", "Ctrl+F"] are the handler's, not a sheet's row
+SEQUENCES = re.compile(r"\bsequences\s*:\s*\[[^\]]*\]")
 ROW = re.compile(r'\[\s*"((?:[^"\\]|\\.)*)"\s*,\s*"(?:[^"\\]|\\.)*"\s*[\],]')
 
 
@@ -193,7 +197,18 @@ class Sheets(unittest.TestCase):
             self.assertTrue(SHARED_USE.search(text), "%s isn't in PENDING but has no Shared.line" % app)
             for used in re.findall(r'\bShared\.line\(\s*"([^"]+)"', text):
                 self.assertIn(used, self.ids, "%s: Shared.line(%r) names no shared key" % (app, used))
-            for row in ROW.findall(text):
+            for ids, keys in LIKE.findall(text):
+                ids = re.findall(r'"([^"]+)"', ids)
+                for i in ids:
+                    self.assertIn(i, self.ids, "%s: Shared.like(%r) names no shared key" % (app, i))
+                mine = {t for k in self.data["keys"] if k["id"] in ids for t in tokens(k["keys"])}
+                self.assertTrue(any(t in mine for t in tokens(keys)), "%s: Shared.like(%s, %r) has none of their keys"
+                                % (app, ids, keys))
+                for t in tokens(keys):
+                    if t in self.shared and t not in mine:
+                        self.assertIn((app, t), self.allowed, "%s: Shared.like(%s, %r) holds %s, another shared key's: "
+                                      "split the row, or add an exception with why" % (app, ids, keys, t))
+            for row in ROW.findall(SEQUENCES.sub("", LIKE.sub("", text))):
                 for t in tokens(row):
                     if t in self.shared:
                         self.assertIn((app, t), self.allowed,
@@ -211,7 +226,8 @@ ShellRoot {
         onTriggered: {
             console.warn("RESULT " + JSON.stringify({
                 line: Shared.line("new"), worded: Shared.line("new", "New note"), unknown: Shared.line("nope"),
-                group: Shared.group("Window", ["help", ["quit", "Close it"]]), mail: Shared.exceptionsOf("mail").length }))
+                group: Shared.group("Window", ["help", ["quit", "Close it"]]), mail: Shared.exceptionsOf("mail").length,
+                like: Shared.like(["back", "close"], "h  Esc", "Up") }))
             Qt.quit()
         }
     }
@@ -236,6 +252,7 @@ class Helpers(unittest.TestCase):
         self.assertEqual(out["unknown"], ["?", "nope"])
         self.assertEqual(out["group"], {"title": "Window", "keys": [["?", "These keys"], ["⌘Q", "Close it"]]})
         self.assertEqual(out["mail"], 1)
+        self.assertEqual(out["like"], ["h  Esc", "Up"])
 
 
 if __name__ == "__main__":

@@ -110,13 +110,14 @@ Notes, Mail; Tasks' projects; #4248), r (F2) rename, d (Del ⌘⌫) delete, s se
 lets go), x cuts, c copies, v pastes or moves there, as ⌘X ⌘C ⌘V (p too, as in ranger; #4244), ⌘Z undoes, ? shows the
 keys, ⌘Q quits. A new app takes these, and gives a key of its own only to what none of them means there. The exceptions
 today: Mail's r replies; Files' ⌘N opens a window; p plays where nothing can be pasted (Deck, Recorder, Inbox, Files'
-preview), and Deck's n and r are its own; Calendar's hjkl move in its grid; where nothing is selected s is the app's
+preview, where ← → seek), and Deck's n and r are its own; Calendar's hjkl move in its grid; Notes' ⏎ is the text's while writing; where nothing is selected s is the app's
 own (Garage, Story), and where it is, what s did moved to ⇧S. The user's side of this list is the README's Keys in
 every app; both name every key and exception, as `sharedkeys_test.py` checks.
 
 A key sheet (KeySheet, ?) takes its shared rows from the list, in the app's own words: `import "kit/SharedKeys.js" as
 Shared`, then `Shared.line("new", "New note")` gives `["n  ⌘N", "New note"]` and `Shared.group("Window", ["help",
-"quit"])` a whole group; a row of the app's own is written as before. The sheet is where the test looks, not the
+"quit"])` a whole group; `Shared.like("back", "← ⌫  h", "Up a folder")` a row with some of a meaning's keys, or keys
+of the app's own beside them, where not all of the shared ones work there; a row of the app's own is written as before. The sheet is where the test looks, not the
 handlers, so keep it saying what `shell.qml` does. `sharedkeys_test.py` fails when a sheet gives a shared key to a row
 of its own without an exception, when an app with a sheet isn't in its `APPS`, and when an app in `PENDING` (not
 converted yet, with the task that converts it) already takes the shared rows. ⌘D is Hyprland's (the Drawer) and never

@@ -7,6 +7,7 @@ import qs.kit
 import "sender.js" as Sender
 import "links.js" as Links
 import "fresh.js" as Fresh
+import "kit/SharedKeys.js" as Shared
 
 // Nightdrive Mail: folders, thread list and the open thread, over notmuch.
 // This file holds the window's state (account, folder, threads, the open and picked ones), reading them over notmuch
@@ -559,15 +560,15 @@ ShellRoot {
         property alias cheats: sheet.shown
 
         readonly property var keyHelp: [
-            { title: "Read", keys: [["↑ ↓  j k", "Previous, next"], ["gg ⇧G  Home End", "First, last"], ["⏎  o  l", "Open in a window"], ["Esc  ←  h", "Back to the list (narrow window)"], ["PgUp PgDn", "In the list alone: a page in it"], ["↑ ↓", "In the thread alone: scroll it"], ["Space ⇧Space  PgDn PgUp", "Page down, up"], ["t", "HTML or text"], ["⇧H", "HTML in the browser"],
-                                    ["⌘F  /", "Search all folders but Spam, Trash"], ["⌥F  Tab", "Search only this folder, or all"], ["Esc", "Clear the search"]] },
-            { title: "Act", keys: [["a", "Archive"], ["d  ⌫  ⌘⌫", "Move to Trash (in Trash: delete)"], ["!", "Spam (in Spam: not spam)"], ["m", "Move to your folder, or a new one: its sender's mail goes there too"], ["x", "Cut (Esc: let go)"], ["v  p", "Move what was cut into this folder"], ["⌘Z", "Undo"], ["u", "Unread (again: read)"], ["⇧U", "Mark all read"], ["⌘R", "Fetch new mail"],
-                                   ["s", "Select, and on to the next"], ["⇧↑ ⇧↓  ⇧-click", "Select several"], ["Ctrl-click", "Select or leave out"], ["⌘A", "Select all"]] },
-            { title: "Write", keys: [["⌘N  n", "New message"], ["r", "Reply to all"], ["⇧R", "Reply to the sender only"], ["f", "Forward"],
-                                     ["⏎", "Continue a draft (in Drafts)"], ["⌘⇧C", "Reply with Claude"], ["⌘⇧C", "…from the selected text"],
-                                     ["⌘⇧A", "Attach files"], ["⌘V", "Paste: copied files are attached"],
-                                     ["Ctrl ⏎", "Send"], ["⌘S", "Save in Drafts"], ["Esc", "Close (Esc Esc: throw away)"]] },
-            { title: "Folders", keys: [["Ctrl ↑ ↓", "Previous, next"], ["1 – 9", "Go to a folder"], ["h  ←  Tab", "To the folders"], ["j k  ↑ ↓", "In the folders: previous, next"], ["l  →  ⏎  Tab", "Back to the list"], ["Ctrl Tab  Ctrl ⇧Tab", "Next, previous account"], ["⌘⇧N", "New folder of your own"], ["⌘⇧⌫", "Empty Trash (in Spam: Spam)"], ["⌫", "In the folders: delete your own folder"], ["F2", "In the folders: rename your own folder (or double-click it)"], ["⌘B", "Hide or show"], ["⌘,", "Settings"]] }
+            { title: "Read", keys: [Shared.line("move"), Shared.line("ends"), Shared.line("open", "Open in a window"), Shared.like(["close", "back"], "Esc  ←  h", "Back to the list (narrow window)"), ["PgUp PgDn", "In the list alone: a page in it"], Shared.like("move", "↑ ↓", "In the thread alone: scroll it"), ["Space ⇧Space  PgDn PgUp", "Page down, up"], ["t", "HTML or text"], ["⇧H", "HTML in the browser"],
+                                    Shared.line("search", "Search all folders but Spam, Trash"), ["⌥F  Tab", "Search only this folder, or all"], Shared.line("close", "Clear the search")] },
+            { title: "Act", keys: [["a", "Archive"], Shared.like("delete", "d  ⌫  ⌘⌫", "Move to Trash (in Trash: delete)"), ["!", "Spam (in Spam: not spam)"], ["m", "Move to your folder, or a new one: its sender's mail goes there too"], Shared.like("cut", "x", "Cut (Esc: let go)"), Shared.like("paste", "v  p", "Move what was cut into this folder"), Shared.line("undo"), ["u", "Unread (again: read)"], ["⇧U", "Mark all read"], ["⌘R", "Fetch new mail"],
+                                   Shared.like("select", "s", "Select, and on to the next"), Shared.like("select", "⇧↑ ⇧↓  ⇧-click", "Select several"), ["Ctrl-click", "Select or leave out"], Shared.like("select", "⌘A", "Select all")] },
+            { title: "Write", keys: [Shared.line("new", "New message"), ["r", "Reply to all"], ["⇧R", "Reply to the sender only"], ["f", "Forward"],
+                                     Shared.like("open", "⏎", "Continue a draft (in Drafts)"), ["⌘⇧C", "Reply with Claude"], ["⌘⇧C", "…from the selected text"],
+                                     ["⌘⇧A", "Attach files"], Shared.like("paste", "⌘V", "Paste: copied files are attached"),
+                                     ["Ctrl ⏎", "Send"], ["⌘S", "Save in Drafts"], Shared.line("close", "Close (Esc Esc: throw away)")] },
+            { title: "Folders", keys: [["Ctrl ↑ ↓", "Previous, next"], Shared.line("views", "Go to a folder"), Shared.like("back", "h  ←  Tab", "To the folders"), Shared.line("move", "In the folders: previous, next"), Shared.like("open", "l  →  ⏎  Tab", "Back to the list"), ["Ctrl Tab  Ctrl ⇧Tab", "Next, previous account"], Shared.line("newFolder", "New folder of your own"), ["⌘⇧⌫", "Empty Trash (in Spam: Spam)"], ["⌫", "In the folders: delete your own folder"], Shared.like("rename", "F2", "In the folders: rename your own folder (or double-click it)"), ["⌘B", "Hide or show"], ["⌘,", "Settings"]] }
         ]
 
         KeySheet { id: sheet; c: win.look; groups: win.keyHelp }
