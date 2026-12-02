@@ -12,6 +12,7 @@ QtObject {
             ["/  ⌘F", "Search the titles and text (Esc: every note)"],
             ["⏎  e", "Write: the keyboard into the note (a click in it too)"],
             ["n  ⌘N", "New note: its title on the first line, then write"],
+            ["⌘⇧N", "New folder, in the folder picked"],
             ["F2  r", "Rename (or click the title): Enter saves"],
             ["d  Del  ⌘⌫", "Move to the trash, or the marked ones (⌘Z puts them back)"],
             ["m", "Move to a folder, or the marked ones (or drag onto one)"],

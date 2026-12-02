@@ -36,6 +36,8 @@ QtObject {
             else if (k === Qt.Key_B) a.toggleSidebar()
             else if (k === Qt.Key_K) a.jumper.jump()
             else if (k === Qt.Key_Comma) a.openSettings()       // Settings (#3930; Ask's rows moved to its Edit…, #3980)
+            // ⌘⇧N: a new project, as a new folder is in Files, Notes and Mail: the projects are the sidebar's folders (#4248)
+            else if (k === Qt.Key_N && shift) a.listOps.create()
             else if (k === Qt.Key_N) a.jumper.newTask("")     // as n, the desktop's ⌘N (#3897)
             else if (k === Qt.Key_A) { if (!a.openTask && a.pane === "list") a.marks.all() }      // every row marked (#3928)
             // Ctrl+D: done, or open again (#4097: x is to cut, as in Files; ⌘D is the desktop's Drawer, so the key is Ctrl).
@@ -204,7 +206,7 @@ QtObject {
         { title: "Search, order", keys: [["/  ⌘F", "Search every project (#42 finds a number)"], ["⏎  ↓", "To the tasks found"],
                                          ["Esc", "End the search"], ["f", "Only bugs, features or ideas, or every type"],
                                          ["⌥↑  ⌥↓", "Move a task without a due (or drag it)"]] },
-        { title: "Projects", keys: [["⇧N {in the list}", "New project"], ["r  F2 {sidebar}", "Rename the project"],
+        { title: "Projects", keys: [["⇧N {in the list}  ⌘⇧N", "New project"], ["r  F2 {sidebar}", "Rename the project"],
                                     ["d  Del {sidebar}", "Delete it, with its tasks (Undo)"], ["⋯  right click", "Rename, pin, folder, delete"],
                                     ["⌥↑  ⌥↓ {sidebar}", "Move a pinned project (or drag it)"],
                                     ["Space {sidebar}", "Open or close More: the projects not pinned"]] },

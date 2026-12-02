@@ -651,6 +651,7 @@ learnt in one works in the next. `?` shows an app's own.
 | `s` | Select and go on to the next; ⇧↑ ⇧↓ on the way, ⌘A all, `Esc` lets go |
 | `c` `x` `v` | Copy, cut, paste (or move there), as ⌘C ⌘X ⌘V; `p` pastes too |
 | `n` `r` `d` | New, rename, delete (F2 renames, Delete deletes) |
+| ⌘⇧N | New folder (Files, Notes, Mail; a project in Tasks) |
 | ⌘Z | Undo |
 | `Esc` | Close or go back |
 

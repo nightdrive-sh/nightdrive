@@ -25,7 +25,7 @@ AppSidebar {
     FontMetrics { id: name17; font.family: root.c.mono; font.pixelSize: 17; font.weight: Font.Bold }
     contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
     titleItems: AppIconButton {
-        c: root.c; glyph: "folder-plus"; tip: "New folder"; tipAlign: "right"
+        c: root.c; glyph: "folder-plus"; tip: "New folder"; keys: "⌘⇧N"; tipAlign: "right"
         onClicked: root.newFolder()
     }
 

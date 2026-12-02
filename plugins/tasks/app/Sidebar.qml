@@ -106,7 +106,7 @@ AppSidebar {
                 visible: entry.project && (entry.index === 0 || ["list", "more"].indexOf(side.sources[entry.index - 1].kind) < 0)
                 c: side.c
                 text: "Projects"
-                glyph: "plus"; tip: "New project"; keys: "⇧N"
+                glyph: "plus"; tip: "New project"; keys: "⇧N  ⌘⇧N"
                 onClicked: side.newList()
             }
             Item { implicitHeight: entry.modelData.kind === "done" ? (side.c.compact ? 12 : 18) : 0 }

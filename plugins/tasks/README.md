@@ -187,7 +187,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `t` | Try the task's change from its worktree (the row's or the page's **Try**) |
 | Ctrl L | Land its branch (**Vie deviin**), once it waits to land: on its page or its row in the list |
 | `/` or ⌘F | Search every project and Done: words in a title or note, or `#42` (also `tasks search WORDS`) |
-| `⇧N` in the list | New project (also the + by Projects) |
+| `⇧N` in the list, ⌘⇧N | New project (also the + by Projects) |
 | ⌥↑ ⌥↓ | Move a task in its project or in Today (or drag it): tasks with a due go by date, and among those due the same day (or at the same time) and those without a due the order is yours; a move never changes a due |
 | Drag on a task's page | The tasks inside it have an order of their own, whatever their dues: drag one up or down (⌘Z takes it back). One made or moved inside goes last |
 | Drag to a project | A task dropped on another project in the sidebar moves there (⌘Z takes it back) |

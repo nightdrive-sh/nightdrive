@@ -491,6 +491,8 @@ ShellRoot {
         // ⌘R fetches new mail now (`nightmail sync`, which shows it once indexed), as Mac Mail's Get New Mail
         Shortcut { sequence: "Ctrl+R"; onActivated: { win.reload(true); nm.nightmail(["sync"]) } }
         Shortcut { sequences: ["Ctrl+N", "Meta+N"]; onActivated: win.compose("new") }
+        // ⌘⇧N: a new folder of your own, as in Files and every app whose sidebar has folders (#4248)
+        Shortcut { sequences: ["Ctrl+Shift+N", "Meta+Shift+N"]; enabled: !win.needsAccount; onActivated: win.menus.newFolder() }
         Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
         Shortcut { sequences: ["Meta+,", "Ctrl+,"]; onActivated: win.showSettings = !win.showSettings }
         Shortcut { sequence: "Ctrl+Z"; onActivated: ops.undo() }
@@ -565,7 +567,7 @@ ShellRoot {
                                      ["⏎", "Continue a draft (in Drafts)"], ["⌘⇧C", "Reply with Claude"], ["⌘⇧C", "…from the selected text"],
                                      ["⌘⇧A", "Attach files"], ["⌘V", "Paste: copied files are attached"],
                                      ["Ctrl ⏎", "Send"], ["⌘S", "Save in Drafts"], ["Esc", "Close (Esc Esc: throw away)"]] },
-            { title: "Folders", keys: [["Ctrl ↑ ↓", "Previous, next"], ["1 – 9", "Go to a folder"], ["h  ←  Tab", "To the folders"], ["j k  ↑ ↓", "In the folders: previous, next"], ["l  →  ⏎  Tab", "Back to the list"], ["Ctrl Tab  Ctrl ⇧Tab", "Next, previous account"], ["⌘⇧⌫", "Empty Trash (in Spam: Spam)"], ["⌫", "In the folders: delete your own folder"], ["F2", "In the folders: rename your own folder (or double-click it)"], ["⌘B", "Hide or show"], ["⌘,", "Settings"]] }
+            { title: "Folders", keys: [["Ctrl ↑ ↓", "Previous, next"], ["1 – 9", "Go to a folder"], ["h  ←  Tab", "To the folders"], ["j k  ↑ ↓", "In the folders: previous, next"], ["l  →  ⏎  Tab", "Back to the list"], ["Ctrl Tab  Ctrl ⇧Tab", "Next, previous account"], ["⌘⇧N", "New folder of your own"], ["⌘⇧⌫", "Empty Trash (in Spam: Spam)"], ["⌫", "In the folders: delete your own folder"], ["F2", "In the folders: rename your own folder (or double-click it)"], ["⌘B", "Hide or show"], ["⌘,", "Settings"]] }
         ]
 
         KeySheet { id: sheet; c: win.look; groups: win.keyHelp }

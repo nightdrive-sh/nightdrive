@@ -194,6 +194,8 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; enabled: !view.editing; onActivated: win.toggleSidebar() }
         Shortcut { sequence: "Ctrl+Q"; onActivated: win.quit() }
         Shortcut { sequences: ["Ctrl+N", "Meta+N"]; enabled: !namePanel.visible && !movePanel.visible; onActivated: win.newNote("") }
+        // ⌘⇧N: a new folder, as in Files and every app whose sidebar has folders (#4248)
+        Shortcut { sequences: ["Ctrl+Shift+N", "Meta+Shift+N"]; enabled: !namePanel.visible && !movePanel.visible; onActivated: win.newFolder() }
         Shortcut { sequence: "F2"; enabled: !namePanel.visible && !movePanel.visible; onActivated: win.renameNote() }
         Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: !namePanel.visible && !movePanel.visible; onActivated: win.find() }
 
