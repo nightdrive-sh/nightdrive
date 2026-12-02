@@ -27,6 +27,10 @@ keys gives the test window the keyboard for a moment (hypr/test-keys.lua): a Qt 
 window, which on Wayland is the focused one, so Hyprland's send_shortcut alone never reached one (#4160). It waits until
 the user isn't typing and no launcher or menu has the keyboard, gives it back after, and exits 3 when a key of the
 user's came in that moment (it may have gone to the test window).
+
+Under the session's lock (the login screen after a start) no window is drawn and keys reach none: shot, keys and check
+exit 4 saying so. A picture all of one colour (a window not drawn yet, a black one) gets a warning on stderr, and its
+colour as "blank" in --json (testwin_shot.py, #4241).
 """
 import argparse
 import json
@@ -41,6 +45,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from testwin_slots import (DIR, PREFIX, WINDOW, Lock, free_spot, read_slot, screen_name, screen_size,  # noqa: E402
                            slot_path, slots, write_slot)
+from testwin_shot import LOCKED, blank, locked  # noqa: E402
 
 DEFAULT_WIDTH, DEFAULT_HEIGHT = 1400, 900
 WINDOW_TIMEOUT = 20      # s for the window to come
@@ -294,17 +299,24 @@ def geometry(name):
 
 
 def shoot(name, path):
-    """The window's slot, at its screen's scale: the window fills it (test-display.lua), and nothing else is there."""
+    """The window's slot, at its screen's scale: the window fills it (test-display.lua), and nothing else is there.
+    (path, its colour when it is all one: a warning says so (#4241))."""
     g = geometry(name)
     if not g:
         die(f"no test window {name} (nightdrive testwin list)")
+    if locked():
+        die(LOCKED, 4)
     path = os.path.abspath(path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    r = subprocess.run(["grim", "-g", f"{g[0]},{g[1]} {g[2]}x{g[3]}", path], capture_output=True, text=True,
-                       timeout=20)
+    region = f"{g[0]},{g[1]} {g[2]}x{g[3]}"
+    r = subprocess.run(["grim", "-g", region, path], capture_output=True, text=True, timeout=20)
     if r.returncode != 0:
         die(f"grim: {r.stderr.strip()}")
-    return path
+    colour = blank(region)
+    if colour:
+        print(f"testwin: the picture is all one colour ({colour}): the window hadn't drawn yet (a longer --wait), "
+              "drew nothing, or the session got locked", file=sys.stderr)
+    return path, colour
 
 
 def chord(text):
@@ -346,6 +358,8 @@ def send_keys(name, keys):
         if said not in ("typing", "layer", "busy"):
             die(f"Hyprland's config has no test keys (hypr/test-keys.lua): reload it, or update Nightdrive ({said})")
         if time.monotonic() > end:
+            if said == "layer" and locked():
+                die(LOCKED, 4)
             why = {"typing": "you kept typing", "layer": "a launcher or menu kept the keyboard",
                    "busy": "other keys were being sent"}[said]
             die(f"no keys sent in {KEYS_TIMEOUT} s: {why}")
@@ -413,6 +427,8 @@ def run(args):
     if not args.cmd:
         die("no command: nightdrive testwin [options] -- CMD [ARG…]", 2)
     w, h = parse_size(args.size)
+    if args.shot and locked():
+        die(LOCKED, 4)      # before the program starts: its picture would be black
     name = f"{WINDOW}{os.getpid()}"
     # The slot first, so the window has its place as it maps; the program's pid is written over ours once it runs
     screen = place(name, w, h, args.scale)
@@ -420,14 +436,15 @@ def run(args):
     try:
         proc = start(name, args.cmd, w, h, args.scale, args.timeout)
         time.sleep(args.wait)
-        shot = shoot(name, args.shot) if args.shot else None
+        shot, colour = shoot(name, args.shot) if args.shot else (None, None)
         kept = args.keep
     finally:
         if not kept:
             close(name)
     if args.json:
         # "output" is the name shot, keys and close take, as when each window had an output of its own
-        print(json.dumps({"output": name, "screen": screen, "pid": proc.pid, "shot": shot, "kept": kept}))
+        print(json.dumps({"output": name, "screen": screen, "pid": proc.pid, "shot": shot, "blank": colour,
+                          "kept": kept}))
     else:
         if shot:
             print(shot)
@@ -441,6 +458,8 @@ def check(as_json):
     when one stood still or a key didn't come."""
     if not shutil.which("qs"):
         die("needs Quickshell (qs)")
+    if locked():
+        die(LOCKED, 4)
     name = f"{WINDOW}{os.getpid()}"
     place(name, 300, 200, 1.0)
     with tempfile.TemporaryDirectory() as tmp:
@@ -497,7 +516,7 @@ def main(argv):
             die("nightdrive testwin shot NAME FILE", 2)
         if not read_slot(argv[1]):
             die(f"no test window {argv[1]} (nightdrive testwin list)")
-        print(shoot(argv[1], argv[2]))
+        print(shoot(argv[1], argv[2])[0])
         return
     if argv[:1] == ["keys"]:
         if len(argv) < 3:

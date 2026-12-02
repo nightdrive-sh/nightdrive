@@ -42,7 +42,8 @@ window of one that already runs (a browser, Ghostty) opens where that one is. `t
 kept one (`j`, `Return`, `ctrl+s`, `shift+Tab`: xkb key names): a Qt app reads keys only in its active window, so the
 test window has the keyboard for that moment, once you aren't typing, and gives it back (exit 3 if a key of yours came
 meanwhile). `testwin check` says whether Qt's timers, animations and keys work on such a screen as on the desk (exit 1 if
-not).
+not). While the session is locked (the login screen after a start too) no window is drawn there: a shot, keys and
+check exit 4 saying so. A picture all of one colour (a window not drawn yet) gets a warning, and `"blank"` in `--json`.
 
 `nightdrive verify` runs `sandbox check` and the shots for a change together with the repo's other checks (size guard,
 syntax, the changed files' tests) and prints only the findings and the pictures' paths, e.g. `nightdrive verify --shot
