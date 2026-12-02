@@ -6,7 +6,8 @@ notes.py hands the folder commands to main() here:
     mkdir [--json] [--] FOLDER             a new folder, FOLDER its path ("Work", "Work/Plans"); its parents made too
     rmdir [--json] [--] FOLDER             an empty folder taken away (one with anything in it is left as it is)
     move [--json] [--] NOTE FOLDER         the note into FOLDER ("" for the top), its file name kept (a number added when
-                                           that is taken); a FOLDER not there yet is made. Its own undo is a move back.
+                                           that is taken); a FOLDER not there yet is made. Its pictures go along
+                                           (pictures.py). Its own undo is a move back.
 
 A folder's path is like a note's id without the file: inside the folder, no part hidden (starting with a dot).
 """
@@ -14,6 +15,7 @@ A folder's path is like a note's id without the file: inside the folder, no part
 import os
 from pathlib import Path
 
+import pictures
 import store
 import tags as tagging
 from store import NoteError
@@ -98,7 +100,8 @@ def rmdir(folder):
 def move(who, folder):
     """The note's file into the folder, its name kept: os.rename on the same disk, so nothing is copied or half-moved. A
     name taken there gets a number, as a new note's does; the folder is made when it isn't there yet (the window's move
-    panel makes one by its name). The answer has what puts it back: a move of id to old_folder."""
+    panel makes one by its name). Its pictures go along, or its links are written to reach them (pictures.carry,
+    #4162). The answer has what puts it back: a move of id to old_folder."""
     p = store.find(who)
     folder = checked(folder, must_exist=False)
     old = store.note_id(p)
@@ -110,8 +113,10 @@ def move(who, folder):
     target, n = target_dir / p.name, 2
     while os.path.lexists(target):
         target, n = target_dir / f"{p.stem} {n}{store.SUFFIX}", n + 1
+    text = pictures.text_of(p)
     os.rename(p, target)
-    return dict(store.brief(target), old_id=old, old_folder=folder_of(old), moved=True, made=made)
+    carried = pictures.carry(p, target, text)
+    return dict(store.brief(target), old_id=old, old_folder=folder_of(old), moved=True, made=made, pictures=carried)
 
 
 # --- the terminal's text and the commands -----------------------------------------------------------------------------

@@ -117,7 +117,7 @@
     {
       "name": "notes_move",
       "title": "Move a note to a folder",
-      "description": "Moves one of the user's notes into another folder of ~/Notes (a real folder, as Files shows it), its file name kept (a number added when that name is taken there), so its id changes: the new one is in the answer. folder is a path as notes_list's folders give it (e.g. Work or Work/Plans), \"\" for the top; one that isn't there yet is made. note is an id or a title. The user is told and can undo it.",
+      "description": "Moves one of the user's notes into another folder of ~/Notes (a real folder, as Files shows it), its file name kept (a number added when that name is taken there), so its id changes: the new one is in the answer. folder is a path as notes_list's folders give it (e.g. Work or Work/Plans), \"\" for the top; one that isn't there yet is made. The note's own pictures go along and its picture links are rewritten. note is an id or a title. The user is told and can undo it.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -136,7 +136,7 @@
     {
       "name": "notes_trash",
       "title": "Move a note to the trash",
-      "description": "Moves one of the user's notes to the desktop's trash, where Files can put it back; nothing is deleted for good (there is no tool for that). note is an id or a title. The user is told and can undo it.",
+      "description": "Moves one of the user's notes to the desktop's trash, with the pictures in its text that no other note shows, where Files can put them back; nothing is deleted for good (there is no tool for that). note is an id or a title. The user is told and can undo it.",
       "inputSchema": {
         "type": "object",
         "properties": {

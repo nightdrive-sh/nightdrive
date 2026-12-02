@@ -26,7 +26,8 @@ terminal and Claude's tools (mcp.json), and the three changes Claude can make, e
                                                  rename's undo, while the note is still the text of that MD5
     notes.py refile [--json] [--] NOTE WAS       the file named after the note's title, if it was named after WAS
     notes.py trash [--json] NOTE                 to the desktop's trash (`nightdrive files trash`), where Files puts
-                                                 it back; nothing is deleted for good
+                                                 it back, with its own pictures (pictures.py); nothing is deleted for
+                                                 good
     notes.py folders | mkdir | rmdir | move …    the folders and tags, and a note moved between folders (folders.py)
 
 Without --json they print text for a terminal. An error goes to stderr in plain words, with exit status 1.
@@ -41,6 +42,7 @@ from pathlib import Path
 
 import folders
 import rename as renaming
+import pictures
 import signal_emit
 import store
 import tags as tagging
@@ -180,14 +182,16 @@ def discard(nid, expect):
 def trash(who):
     p = store.find(who)
     note = store.brief(p)
+    # Its own pictures (in its folder, linked by no other note) go with it, so restore puts them all back (#4162)
+    pics = [] if p.is_symlink() else sorted(pictures.own(p, pictures.text_of(p)))
     # Without the MCP server's variables: files would hold a note to the folders Access gives Claude's file tools,
     # which ~/Notes isn't among, and fail every time (#1863). store.find has kept the path to a note in ~/Notes
     env = {k: v for k, v in os.environ.items() if not k.startswith("NIGHTDRIVE_MCP")}
-    done = subprocess.run([str(NIGHTDRIVE), "files", "trash", "--json", "--", str(p)],
+    done = subprocess.run([str(NIGHTDRIVE), "files", "trash", "--json", "--", str(p), *map(str, pics)],
                           capture_output=True, text=True, env=env)
     if done.returncode != 0:
         raise NoteError(done.stderr.strip() or "The note couldn't be moved to the trash.")
-    return dict(json.loads(done.stdout), id=note["id"], title=note["title"])
+    return dict(json.loads(done.stdout), id=note["id"], title=note["title"], pictures=[store.note_id(x) for x in pics])
 
 
 # --- the terminal's text ----------------------------------------------------------------------------------------------
