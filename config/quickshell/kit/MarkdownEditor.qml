@@ -43,6 +43,9 @@ Item {
     property string head: ""
     property string asideTitle: fileId          // what aside() names the file it keeps a conflicted text in
     property var words: []                      // a search's words, lower case, marked in the text (Notes' search)
+    // A line that is only an HTML comment shown as an empty line but with the cursor on it (Story's draft markers,
+    // which its overlay marks instead, #4208)
+    property bool hideComments: false
     property bool tagLinks: false               // each #tag a link: ⌘ and a click on one says so (tagClicked)
     // The open file, absolute (Notes' note, Story's text): its pictures are read from beside it, and others put there.
     // "" shows only pictures whose paths are absolute, and takes none in
@@ -207,6 +210,7 @@ Item {
         c: root.c
         words: root.words
         tags: root.tagLinks
+        hideComments: root.hideComments
         imageUrl: src => images.url(src)
         imageSize: url => images.size(url)
         imagePaste: s => images.paste(s)

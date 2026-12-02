@@ -24,6 +24,7 @@ QtObject {
     property int lineHeight: 135                // the lines' height in %, as Notes' reading view (AppText's lineHeight)
     property var words: []                      // a search's words, lower case: marked where they are (LiveMarkdown)
     property bool tags: false                   // each #tag a link "tag:NAME" (LiveMarkdown's opts.tags)
+    property bool hideComments: false           // a comment line see-through but on the cursor's (LiveMarkdown)
     // Pictures in the text (#4141): a function (a path as the file has it) giving the address to read it from, or "" for
     // one not shown; null shows none (a picture is a link then). MarkdownImages has it.
     property var imageUrl: null
@@ -57,6 +58,7 @@ QtObject {
     onCChanged: render(anchor(), area.cursorPosition)
     onWordsChanged: render(anchor(), area.cursorPosition)
     onTagsChanged: render(anchor(), area.cursorPosition)
+    onHideCommentsChanged: render(anchor(), area.cursorPosition)
     onImageUrlChanged: render(anchor(), area.cursorPosition)
 
     // The selection's other end: where it started, the cursor the end that moves
@@ -74,7 +76,7 @@ QtObject {
         rendering = true
         cursorLine = lineOf(cur)
         let r = Live.render(text, c, { raw: raw, pending: pending, lineHeight: lineHeight, cursorLine: cursorLine,
-                                         words: words, tags: tags,
+                                         words: words, tags: tags, hideComments: hideComments,
                                          image: imageUrl ? { url: imageUrl, size: imageSize } : null })
         // A selection held over the new text sent Qt looking for its places in the old one ("Position '-1' out of
         // range"): it is put back below anyway
@@ -156,7 +158,8 @@ QtObject {
         const p = area.cursorPosition
         if (pending && p !== pending.at) dropPending()
         settleCursor()
-        // A blank line or a code fence takes room only with the cursor on it: drawn again as the cursor comes or goes
+        // A blank line or a code fence takes room only with the cursor on it, and a hidden comment shows only there:
+        // drawn again as the cursor comes or goes
         const line = lineOf(area.cursorPosition)
         if (line !== cursorLine && (bare(line) || bare(cursorLine))) render(anchor(), area.cursorPosition)
     }
@@ -164,7 +167,7 @@ QtObject {
     function bare(n) {
         if (n < 0 || raw) return false
         const line = text.split("\n")[n]
-        return line !== undefined && (!line.trim() || /^\s*(```|~~~)/.test(line))
+        return line !== undefined && (!line.trim() || /^\s*(```|~~~)/.test(line) || (hideComments && /^\s*<!--.*-->\s*$/.test(line)))
     }
     // The cursor out of a hidden mark (Marks.settle): after the user moved it, or after deleting, which may leave it
     // at a mark's far end ("**ab** |c", ⌫: on after the b, bold)

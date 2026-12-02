@@ -182,6 +182,7 @@ Item {
             onDone: root.done()
             onMessage: (text, danger) => root.message(text, danger)
             keyFilter: e => root.draftKey(e)
+            hideComments: true                 // the draft markers: DraftLayer's card shows them (#4208)
             overlay: Component { DraftLayer { ed: root.editor; c: root.c } }
         }
     }

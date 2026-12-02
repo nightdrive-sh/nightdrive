@@ -25,7 +25,8 @@
 // marked where they are, as Markdown.mark marks them in reading), tags (each #tag a link "tag:NAME", for the app's
 // click: Notes picks its notes), image ({ url, size }: a picture's path as the file has it to the address it is
 // read from, "" for one not shown; and its size as it is drawn, [w, h], the room left for it, null for one that
-// can't be read; a picture not shown, or without opts.image, is a link)
+// can't be read; a picture not shown, or without opts.image, is a link), hideComments (a comment line see-through but
+// on the cursor's)
 
 function escape(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
 
@@ -53,6 +54,7 @@ const QUOTE = /^([ \t]*>[ \t]?)+/
 const FENCE = /^\s*(```|~~~)/
 const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/
 const COMMENT = /^\s*<!--.*-->\s*$/
+const COMMENT_ROOM = 12    // px: room under a hidden comment (opts.hideComments), for the app's marks over it
 
 // The column an indent reaches, a tab as four (Markdown.js' columns)
 function columns(indent) {
@@ -293,9 +295,16 @@ function render(md, c, opts) {
         if (k.kind === "table") { html.push(para(mb + lh + `font-family:'${c.mono}'; `, plain(line, words, c))); continue }
         if (k.kind === "rule") { levels = []; html.push(para(mb + lh + `color:${c.faint}; `, escape(line))); continue }
         // A line that is only an HTML comment (Story's draft markers, #4118) reads as a note beside the text, faint and
-        // small, shown as it is: hidden, it would still be a line the cursor could type into unseen
+        // small, shown as it is. With opts.hideComments it is unseen but on the cursor's line, so the cursor never types
+        // into a line unseen: an app marks it otherwise (Story's draft card, #4208). An opening one keeps its line's
+        // room and COMMENT_ROOM more (the card's head, its buttons); a closing one (<!-- /…) only COMMENT_ROOM.
         if (COMMENT.test(line)) {
-            html.push(para(mb + lh + `color:${c.faint}; font-size:${Math.round(12 * (c.fontScale || 1))}px; `, escape(line)))
+            const small = `font-size:${Math.round(12 * (c.fontScale || 1))}px; `
+            if (opts.hideComments && !here && /^\s*<!--\s*\//.test(line))
+                html.push(para(`margin-bottom:${below[i] + COMMENT_ROOM}px; font-size:0.1pt; line-height:100%; `, escape(line)))
+            else if (opts.hideComments && !here)
+                html.push(para(`margin-bottom:${below[i] + COMMENT_ROOM}px; ` + lh + "color:transparent; " + small, escape(line)))
+            else html.push(para(mb + lh + `color:${c.faint}; ` + small, escape(line)))
             continue
         }
 

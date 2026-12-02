@@ -6,8 +6,9 @@ import "Drafts.js" as Drafts
 // knows the text only through the editor's own places (rectAt, positionAt) and changes it only through edit(), never
 // how the editor draws it (#4092 may show the Markdown as a preview; this stays as it is).
 //
-// Each part of a draft gets a tinted card with a bar on its left, from its opening marker to its closing one, and on
-// the closing marker's line Accept and Reject for the whole draft. The draft line under the pointer, else the one the
+// Each part of a draft gets a tinted card with a bar on its left, from its opening marker to its closing one, whose
+// lines the editor leaves empty (hideComments, #4208), and on the opening marker's line Accept and Reject for the
+// whole draft, at the card's top right. The draft line under the pointer, else the one the
 // cursor is on, gets ✓ and ✕ in the margin beside it: that line accepted (plain text where it is, the draft going on
 // after it) or rejected (gone). Their keys are StoryEditor's (draftKey). Drafts.js works out every change.
 Item {
@@ -45,10 +46,14 @@ Item {
             required property var modelData
             readonly property rect head: (marks.moves, marks.ed.rectAt(modelData.from))
             readonly property rect foot: (marks.moves, marks.ed.rectAt(modelData.to))
+            // The markers' lines are unseen in the text (the editor's hideComments): the opening one is the card's
+            // head, its room and 12 px more (the kit's COMMENT_ROOM) for the buttons; the closing one takes none but
+            // those 12 px, of which the card ends a padding below the text
+            readonly property int pad: 6
             x: marks.ed.columnX - 14
-            y: head.y - 4
+            y: head.y - pad
             width: marks.ed.columnWidth + 26
-            height: foot.y + foot.height - head.y + 8
+            height: foot.y - head.y + 2 * pad
 
             Rectangle {
                 anchors.fill: parent
@@ -61,10 +66,10 @@ Item {
                 x: 0; y: 6; width: 3; height: parent.height - 12; radius: 1.5
                 color: marks.c.primary
             }
-            // The whole draft, on its closing marker's line at the column's right
+            // The whole draft, at the card's top right on its opening marker's line, as far from its top as its side
             Row {
-                anchors.right: parent.right; anchors.rightMargin: 10
-                y: card.foot.y - card.head.y + 4 + (card.foot.height - height) / 2
+                anchors.right: parent.right; anchors.rightMargin: 8
+                y: 8
                 spacing: 6
                 DraftButton {
                     c: marks.c; strong: true

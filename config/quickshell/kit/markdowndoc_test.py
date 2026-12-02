@@ -185,6 +185,20 @@ ShellRoot {
                          d.area.linkAt(tr.x + 1, tr.y + tr.height / 2)]
             ed.words = []; ed.tagLinks = false
             out.unmarked = [(d.area.text.match(/background-color/g) || []).length, d.area.linkAt(tr.x + 1, tr.y + tr.height / 2)]
+            // Comment lines hidden (Story's draft markers, #4208): every character at its place; the opening one
+            // see-through, keeping its room, the closing one none; shown again with the cursor on it
+            const drafted = "a\n<!-- draft d1: T -->\nb\n<!-- /draft d1 -->\nc"
+            ed.hideComments = true
+            ed.load("comments", drafted, 0)
+            const ly = q => d.area.positionToRectangle(drafted.indexOf(q)).y
+            const seeThrough = () => (d.area.text.match(/color:transparent/g) || []).length
+            const hidden = ly("c") - ly("b")
+            out.comments = [d.area.length === drafted.length, seeThrough()]
+            ed.moveTo(drafted.indexOf("<!-- draft") + 1)
+            d.cursorMoved()
+            out.comments.push(seeThrough())
+            ed.hideComments = false
+            out.comments.push(hidden < ly("c") - ly("b"), hidden, ly("c") - ly("b"))
             // Where a link is read from: the file's folder (base), ./ and ../ from the file's, a web address not at all
             const u = d.imageUrl
             out.urls = [u("a b.png"), u("../up.png"), u("/abs/p.png"), u("https://x.y/p.png"), u("file:///f%%20g.png")]
@@ -410,6 +424,11 @@ class Doc(unittest.TestCase):
         # Every character at its place; the word marked twice (its text and in code); the tag a link, "tag:NAME"
         self.assertEqual(self.out["words"], [True, 2, "tag:work"])
         self.assertEqual(self.out["unmarked"], [0, ""])
+
+    def test_comment_lines_hidden(self):
+        # Every character at its place, the opening marker see-through, the closing one taking less room than shown;
+        # with the cursor on the opening one it shows
+        self.assertEqual(self.out["comments"][:4], [True, 1, 0, True], self.out["comments"])
 
     def test_pictures_are_drawn_in_the_text(self):
         p = self.out["pictures"]
