@@ -101,12 +101,6 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .tk-kid svg { color: var(--ok); }
 .tk-kid .dot { width: 14px; height: 14px; border-radius: 7px; border: 1.5px solid var(--border); flex: none; }
 
-/* On a phone and an iPad upright: Tasks takes the page without the dictation's panel */
-@media (max-width: 900px), (orientation: portrait) {
-  body.app-tasks .side { display: none; }
-  body.app-tasks .board { flex-direction: column; }
-  body.app-tasks .left { flex: 1; min-height: 0; }
-}
 /* Narrow (taskside.js's .narrow): the sidebar's button by the name, the add button its icon alone */
 .tk-app.narrow .tk-menu { display: inline-flex; }
 .tk-app.narrow .tk-head { padding-left: 0; gap: 10px; }

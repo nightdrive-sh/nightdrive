@@ -1,5 +1,5 @@
 // The page: the bar at the top (← home in an app's view, the computer and at it or away in the middle, a new version to
-// reload and the usage's icon) and the theme's colours. What needs you and what works is the Sessions card's
+// reload, the usage's icon and the side panel's button, #4201) and the theme's colours. What needs you and what works is the Sessions card's
 // (home.js, #4189); Inbox and its unread count are a card of the home's too (#4200).
 // The home, the tiles, dictation and actions are their own files; each listens to the state.
 import { connect, esc, store, subscribe } from "./api.js";
@@ -12,6 +12,7 @@ import "./tasks.js";
 import { goHome, needCount } from "./home.js";
 import { icon } from "./icons.js";
 import { openUsage } from "./usage.js";
+import { onSide, sideShown, toggleSide } from "./sidepanel.js";
 import { presenceSwitch, togglePresence } from "./presence.js";
 import { appInfo, keptState } from "./off.js";
 
@@ -23,6 +24,7 @@ top.addEventListener("click", e => {
   if (e.target.closest(".home-btn")) goHome();
   if (e.target.closest(".update")) location.reload();
   if (e.target.closest(".usage-btn")) openUsage();
+  if (e.target.closest(".side-btn")) toggleSide();
   // In Nightdrive's iOS app (bridge 3), the computer's name opens the app's computers and Hub (protocol.md › The app)
   if (e.target.closest(".brand") && window.nightdrive?.settings) window.nightdrive.settings();
   const p = e.target.closest(".presence");
@@ -63,13 +65,15 @@ function render(state) {
       title="${store.online ? "Connected" : "No connection"}"></i></div>
       ${presenceSwitch(state)}</div>
     <div class="top-r">${stale ? '<button class="update">New version available<b>Reload</b></button>' : ""}
-      <button class="usage-btn" aria-label="Usage">${icon("gauge", 22)}</button></div>`;
+      <button class="usage-btn" aria-label="Usage">${icon("gauge", 22)}</button>
+      <button class="side-btn${sideShown() ? " on" : ""}" aria-label="Dictate and Actions" aria-pressed="${sideShown()}">${icon("panel-right", 22)}</button></div>`;
   theme(state?.theme);
   offline(!store.online);
   document.title = need ? `(${need}) Nightdrive` : "Nightdrive";
 }
 
 subscribe(render);
+onSide(() => render(store.state));
 setInterval(() => render(store.state), 20000);
 // Before the stream's first state, the last one's theme and slots (off.js): the app opens with the computer off too
 store.state = keptState();

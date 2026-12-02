@@ -1,0 +1,31 @@
+/* The side panel (sidepanel.js, #4201): Dictate and Actions in .side, its button in the top bar's corner. */
+.side-btn { width: 44px; height: 44px; border-radius: 10px; background: var(--card); color: var(--dim);
+            display: flex; align-items: center; justify-content: center; flex: none; }
+.side-btn.on { background: var(--sel); color: var(--accent); }
+.side-btn:active { filter: brightness(1.4); }
+.side-scrim { display: none; }
+
+/* Wide (an iPad, upright too): beside the left column; hidden, the column takes the whole width */
+@media (min-width: 601px) {
+  body.side-hidden .side { display: none; }
+}
+/* A phone: a drawer from the right over the page, under the top bar, so its button closes it again. Out to the
+   screen's edge past the body's padding (its own instead); a scrim over the rest closes it on a tap. */
+@media (max-width: 600px) {
+  .board { position: relative; }
+  .side { position: absolute; z-index: 8; top: 0; bottom: 0; right: calc(-1 * max(16px, env(safe-area-inset-right)));
+          width: min(340px, calc(100vw - 48px)); padding: 0 max(16px, env(safe-area-inset-right)) 0 14px;
+          background: var(--bg); box-shadow: -12px 0 32px rgba(0, 0, 0, .5); overflow-y: auto;
+          transform: translateX(calc(100% + 32px)); visibility: hidden;
+          transition: transform .25s ease, visibility 0s .25s; }
+  body.side-over .side { transform: none; visibility: visible; transition: transform .25s ease; }
+  .side-scrim { display: block; position: absolute; z-index: 7; inset: 0 -16px; background: rgb(0 0 0 / .5);
+                opacity: 0; pointer-events: none; transition: opacity .25s; }
+  body.side-over .side-scrim { opacity: 1; pointer-events: auto; }
+  /* the drawer is narrower than the panel beside a column: a smaller microphone */
+  .side .mic { width: 148px; height: 148px; }
+}
+/* the drawer's actions two in a row: the label, not its number key, has the room (the keys are for a keyboard's 1-6) */
+@media (max-width: 600px) {
+  .side .slot .key { display: none; }
+}

@@ -28,8 +28,7 @@ body.at-home section.home { flex: 1; min-height: 0; display: grid; grid-template
 .app-state .due b { font-weight: 600; color: var(--accent); }
 
 @media (max-width: 900px), (orientation: portrait) {
-  .left { min-height: auto; }
-  body.at-home section.home, .left:has(> .swiping) > section.home { grid-auto-rows: 200px; overflow: visible; }
+  body.at-home section.home, .left:has(> .swiping) > section.home { grid-auto-rows: 200px; }
 }
 @media (max-width: 600px) {
   body.at-home section.home, .left:has(> .swiping) > section.home { grid-auto-rows: 168px; gap: 12px; }

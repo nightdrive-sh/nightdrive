@@ -324,19 +324,10 @@ html.kb .detail { padding-bottom: 8px; }
 .toast.bad { background: #3d1f27; color: var(--danger); }
 .empty { grid-column: 1 / -1; color: var(--dim); font-size: var(--fs-body); padding: 4px 2px; }
 
-/* Portrait iPad and phones: one column, the dictation button first, the actions as a row of buttons */
+/* Portrait iPad and phones: the sessions' rows from their content. The dictation's panel stays beside the column (on a
+   phone a drawer over it), hidden with its button (sidepanel.css, #4201): no longer a strip above the column. */
 @media (max-width: 900px), (orientation: portrait) {
-  .board { flex-direction: column-reverse; justify-content: flex-end; overflow-y: auto; }
-  .side { width: auto; }
-  .sessions { overflow: visible; grid-auto-rows: minmax(190px, auto); }
-  .dictate { min-height: 0; padding: 16px; gap: 12px; }
-  .dictate .head, .dictate .hint { display: none; }
-  .mic { width: 120px; height: 120px; }
-  .actions .head { display: none; }
-  .actions .slots { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .slot { height: 56px; padding: 0; justify-content: center; }
-  .slot .label, .slot .key { display: none; }
-  .slot .ic svg { width: 22px; height: 22px; }   /* an icon alone, no text to match: the size it had */
+  .sessions { grid-auto-rows: minmax(190px, auto); }
 }
 @media (max-width: 600px) {
   .sessions { grid-template-columns: minmax(0, 1fr); }

@@ -80,7 +80,6 @@ function show(id) {
   current = id;
   document.body.classList.toggle("at-home", id === "home");
   for (const a of VIEWS) document.body.classList.toggle(`app-${a.id}`, a.id === id);
-  document.querySelector(".board").scrollTop = 0;   // a phone's column scrolls the board
   for (const fn of listeners) fn(id);
 }
 
