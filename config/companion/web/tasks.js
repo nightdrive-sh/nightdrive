@@ -16,6 +16,7 @@ import { drawer, sideHtml } from "./taskside.js";
 import { openAdd } from "./tasksheet.js";
 import { taskPage } from "./taskpage.js";
 import { app, onApp, openApp } from "./home.js";
+import { homeButton, linkMark } from "./viewhead.js";
 
 const KEEP_VIEW = "nightdrive.tasks.view";    // needs, running, today, upcoming, done or a list's id
 const KEEP_MORE = "nightdrive.tasks.more";    // More's projects shown
@@ -31,9 +32,10 @@ box.innerHTML = `<div class="tk-app">
   <div class="tk-scrim"></div>
   <div class="tk-main">
     <div class="tk-head">
+      ${homeButton(glyph("chevron-left"))}
       <button class="tk-menu" aria-label="Views and projects">${glyph("panel-left")}</button>
       <div class="tk-names"><h2 class="tk-name"></h2><div class="tk-count"></div></div>
-      <span class="tk-sync"></span>
+      <span class="tk-sync"></span>${linkMark()}
       <button class="pill main tk-add" aria-label="Add a task">${glyph("plus")}<span>New task</span></button>
     </div>
     <div class="tk-list"></div>

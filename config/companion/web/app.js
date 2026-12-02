@@ -1,5 +1,5 @@
-// The page: the bar at the top (← home in an app's view, the computer and at it or away in the middle, a new version to
-// reload, the usage's icon and the side panel's button, #4201) and the theme's colours. What needs you and what works is the Sessions card's
+// The page: the bar at the top (← home in an app's view, the computer in the middle, a new version to reload, at it or
+// away, the usage's icon and the side panel's button, #4201) and the theme's colours. What needs you and what works is the Sessions card's
 // (home.js, #4189); Inbox and its unread count are a card of the home's too (#4200).
 // The home, the tiles, dictation and actions are their own files; each listens to the state.
 import { connect, esc, store, subscribe } from "./api.js";
@@ -13,7 +13,8 @@ import { goHome, needCount } from "./home.js";
 import { icon } from "./icons.js";
 import { openUsage } from "./usage.js";
 import { onSide, sideShown, toggleSide } from "./sidepanel.js";
-import { presenceSwitch, togglePresence } from "./presence.js";
+import { presenceButton, togglePresence } from "./presence.js";
+import "./viewhead.js";
 import { appInfo, keptState } from "./off.js";
 import { reloadPage } from "./reload.js";
 
@@ -59,15 +60,15 @@ function render(state) {
   if (state?.web && !state.cached) loadedWeb ??= state.web;
   const stale = state?.web && state.web !== loadedWeb;
   if (state?.web && !state.cached) computerWeb = state.web;
-  // Three parts, the middle one centred on the bar: ← (hidden on the home, app.css) and the demo's chip; the computer
-  // and Away; the rest
+  // Three parts, the middle one centred on the bar: ← (hidden on the home, app.css) and the demo's chip; the computer;
+  // the rest, Away's moon first (#4220). On a phone the bar shows on the home only (viewhead.css): a view has its own ←
   top.innerHTML = `
     <div class="top-l"><button class="home-btn" aria-label="Home">${icon("chevron-left", 24)}</button>
       ${state?.demo ? '<span class="demo">Demo</span>' : ""}</div>
     <div class="top-c"><div class="brand${window.nightdrive?.settings ? " tappable" : ""}"><img src="/logo.svg" height="18" alt="Nightdrive"><span>${esc(state?.host || "Nightdrive")}</span><i class="link ${store.online ? "" : "off"}"
-      title="${store.online ? "Connected" : "No connection"}"></i></div>
-      ${presenceSwitch(state)}</div>
+      title="${store.online ? "Connected" : "No connection"}"></i></div></div>
     <div class="top-r">${stale ? '<button class="update">New version available<b>Reload</b></button>' : ""}
+      ${presenceButton(state)}
       <button class="usage-btn" aria-label="Usage">${icon("gauge", 22)}</button>
       <button class="side-btn${sideShown() ? " on" : ""}" aria-label="Dictate and Actions" aria-pressed="${sideShown()}">${icon("panel-right", 22)}</button></div>`;
   theme(state?.theme);

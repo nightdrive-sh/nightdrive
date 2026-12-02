@@ -13,6 +13,7 @@ import { openAdd, openDue, openEdit, openNote, openTitle } from "./tasksheet.js"
 import { noteSide, toggledBox } from "./tasknote.js";
 import { threadView } from "./taskthread.js";
 import { openDetail } from "./detail.js";
+import { linkMark } from "./viewhead.js";
 
 const WIDE_PX = 860;     // from this the note and the conversation are columns (the desktop's 980, less its margins)
 
@@ -26,7 +27,7 @@ const ROLES = { danger: "danger", primary: "primary", warning: "caution", faint:
 // box: the page's element; on: { back(), tick(task), open(task) } from tasks.js
 export function taskPage(box, on) {
   box.innerHTML = `<div class="tp-bar"><button class="tp-back">${glyph("chevron-left")}<span></span></button>
-      <span class="spacer"></span><div class="tp-btns"></div></div>
+      <span class="spacer"></span><div class="tp-btns"></div>${linkMark()}</div>
     <div class="tp-cols">
       <div class="tp-left"><div class="tp-head"></div>
         <div class="tp-segs" role="tablist"><button data-pane="0">${glyph("notebook-text")}Note</button><button data-pane="1">${glyph("message-circle")}Claude</button></div>

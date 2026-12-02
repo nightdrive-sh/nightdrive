@@ -1,18 +1,6 @@
-/* The top bar's switch between at the computer and away (presence.js): a switch named Away, off and quiet while
-   you're there, on in the caution colour when away, as a tap on a tile then does something else */
-.presence { height: 44px; border-radius: 8px; padding: 0 4px; display: flex; align-items: center; gap: 8px; flex: none;
-            font-size: var(--fs-text); color: var(--muted); }
-.presence .track { width: 36px; height: 22px; border-radius: 11px; background: var(--line); border: 1px solid var(--border);
-                   position: relative; transition: background .2s; flex: none; }
-.presence .track i { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 8px;
-                     background: var(--dim); transition: left .2s, background .2s; }
-.presence.away { color: var(--caution); }
-.presence.away .track { background: var(--caution); border-color: var(--caution); }
-.presence.away .track i { left: 16px; background: var(--bg); }
+/* The top bar's Away (presence.js): a moon left of the usage's gauge (#4220), quiet while you're at the computer, lit
+   in the caution colour while away, as a tap on a tile then does something else */
+.presence { width: 44px; height: 44px; border-radius: 10px; background: var(--card); color: var(--dim); flex: none;
+            display: flex; align-items: center; justify-content: center; transition: background .2s, color .2s; }
+.presence.away { color: var(--caution); background: color-mix(in srgb, var(--caution) 22%, var(--card)); }
 .presence:active { filter: brightness(1.4); }
-/* A phone: the switch alone (its title says what it is), so Inbox and Usage stay on the bar's row */
-@media (max-width: 410px) {
-  .top { gap: 10px; }
-  .presence .name { display: none; }
-  .presence { padding: 0; }
-}
