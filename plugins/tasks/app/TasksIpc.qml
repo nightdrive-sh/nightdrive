@@ -104,5 +104,13 @@ Item {
         }
         // f's filter (#3898): only bug, feature or idea tasks; "" shows every type again
         function filter(kind: string): void { root.app.setKindFilter(kind) }
+        // A project's "Folder on another computer…" question, as its menu's row (#4232): for tests and screenshots,
+        // which can't right-click in a test window
+        function remote(name: string): void {
+            root.app.whenRead(() => {
+                const l = root.app.lists.find(x => x.name.toLowerCase() === name.toLowerCase())
+                if (l) root.app.projects.askRemote({ listId: l.id, name: l.name, then: null, remote: "" })
+            })
+        }
     }
 }

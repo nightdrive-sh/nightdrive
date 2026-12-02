@@ -17,7 +17,7 @@ The queue here is a copy of the one in Tasks: only the mirror writes it, under S
 seen everything taken so far (seen), so a message taken meanwhile isn't put back. A message that comes while no turn
 runs (it was written as the last one ended) starts a turn, as turn.py's own last look does for a run in Tasks.
 
-Standard library and Python 3.9 only (feature-dev's), as turn.py: a host has nothing of Nightdrive installed.
+Standard library and Python 3.9 only (an older Linux host's), as turn.py: a host has nothing of Nightdrive installed.
 """
 
 import fcntl

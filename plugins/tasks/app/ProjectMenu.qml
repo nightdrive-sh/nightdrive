@@ -58,7 +58,7 @@ Item {
     // HOST:PATH, an ssh name and the folder there (#4203): its runs work on that computer, mirrored here
     function askRemote(job) {
         ask.open("Where on another computer does Claude work on " + job.name + "?",
-                 "HOST:PATH, as ssh and scp take it, e.g. feature-dev:~/Projects/app. The host needs Claude Code, "
+                 "HOST:PATH, as ssh and scp take it, e.g. server:~/Projects/app. The host needs Claude Code, "
                  + "python3 and a key ssh logs in with unasked.",
                  job.remote || "", path => setFolder(job.listId, path, job.then), "Save")
     }

@@ -138,7 +138,7 @@ def reachable(cfg, timeout=CONNECT_TIMEOUT):
 
 def ssh_target(rest):
     """(host, port) of sftp:[user@]host:/path or sftp://[user@]host[:port]/path, resolved through ~/.ssh/config as
-    ssh would (`ssh -G`): an alias such as storage-backup has its HostName and Port there."""
+    ssh would (`ssh -G`): an alias such as backup-server has its HostName and Port there."""
     if rest.startswith("//"):
         u = urlparse("sftp:" + rest)
         alias, port = u.hostname, u.port

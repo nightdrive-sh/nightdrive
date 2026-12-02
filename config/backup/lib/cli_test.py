@@ -53,13 +53,13 @@ class Settings(unittest.TestCase):
     def test_defaults(self):
         path = os.path.join(TMP, "defaults.conf")
         with open(path, "w") as f:
-            f.write("repository = sftp:storage-backup:/my machine\n")
+            f.write("repository = sftp:backup-server:/my machine\n")
         cfg = conf.load(path)
         self.assertEqual(cfg["path"], [HOME])
         self.assertEqual(cfg["keep-yearly"], conf.KEEP["keep-yearly"])
         # The repository quoted for the shell restic runs the command in
         self.assertEqual(cfg["password-cmd"],
-                         "secret-tool lookup service nightdrive-backup repository 'sftp:storage-backup:/my machine'")
+                         "secret-tool lookup service nightdrive-backup repository 'sftp:backup-server:/my machine'")
 
     def test_render_parses_back(self):
         cfg = conf.parse(conf.render("/mnt/disk/repo", ["~", "/srv"], "op read op://x"))

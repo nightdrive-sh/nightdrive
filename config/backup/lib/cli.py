@@ -344,7 +344,7 @@ def main(argv=None):
     sub = p.add_subparsers(dest="command", required=True)
     s = sub.add_parser("setup", help="the repository, its password in the keyring, and the daily timer")
     s.add_argument("repository",
-                   help="e.g. sftp:storage-backup:/home/%s, or a folder on another disk" % socket.gethostname())
+                   help="e.g. sftp:backup-server:/home/%s, or a folder on another disk" % socket.gethostname())
     s.add_argument("--path", action="append", help="what to back up (again for more); the home folder if none")
     s.add_argument("--password-cmd", help="a command that prints the password, instead of the keyring (op read …)")
     s.add_argument("--existing", action="store_true", help="a repository made before: ask for its password")

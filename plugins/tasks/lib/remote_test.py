@@ -40,7 +40,7 @@ os.execvp("sh", ["sh", "-c", cmd])
 class Parse(unittest.TestCase):
     def test_host_path(self):
         import remote
-        self.assertEqual(remote.parse("feature-dev:~/Projects/x"), ("feature-dev", "~/Projects/x"))
+        self.assertEqual(remote.parse("server:~/Projects/x"), ("server", "~/Projects/x"))
         self.assertEqual(remote.parse("jari@mac.local:/Users/jari/app"), ("jari@mac.local", "/Users/jari/app"))
         for here in ("/home/x/dotfiles", "~/dotfiles", "./x:y", "", "host:", "a/b:c"):
             self.assertIsNone(remote.parse(here), here)

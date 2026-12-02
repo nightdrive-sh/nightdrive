@@ -6,7 +6,7 @@ Its runs work there and Tasks shows them as its own:
 - **On the host** the same turn.py and permit.py run, in a transient systemd user unit (remote_agent.py starts it), so
   a run goes on when the connection drops or this computer sleeps. Its runs folder is the host's
   (~/.local/state/nightdrive/remote-runs), Claude Code its own, found by its full path (a non-interactive ssh has a
-  short PATH). Only the standard library of Python 3.9 there (feature-dev's), and nothing installed by hand: each
+  short PATH). Only the standard library of Python 3.9 there (an older Linux host's), and nothing installed by hand: each
   connection brings what it runs (BUNDLE), unpacked once per version into ~/.local/share/nightdrive/remote.
 - **Here** mirror.py keeps the run's files, over one ssh connection: SID.jsonl, SID.ask.json and Claude Code's
   transcript come in, SID.queue and SID.answer.json go out, and SID.pid says a turn runs (the mirror's pid). The

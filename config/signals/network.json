@@ -132,7 +132,7 @@
       "area": "signals",
       "summary": "A device on your Tailscale network online or not, per device. Asked every minute while Tailscale runs, so a change may take a minute or two to show.",
       "data": {
-        "peer": "its MagicDNS name's first part (ipad, feature-dev), as tailscale ping takes it",
+        "peer": "its MagicDNS name's first part (ipad, laptop), as tailscale ping takes it",
         "name": "its host name",
         "os": "its system (linux, macOS, iOS, windows)",
         "online": "true while Tailscale reaches it"

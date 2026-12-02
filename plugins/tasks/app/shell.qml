@@ -49,6 +49,7 @@ ShellRoot {
         InboxDraft { id: inboxDraft; toast: toast }
         readonly property var inbox: inboxDraft
         readonly property var pinner: projectPins
+        readonly property var projects: projectMenu
         TasksIpc { app: win }
         // A menu, panel or question over the window: the keys are its, and dictation leaves the fields alone
         readonly property bool overlaid: ask.visible || doneAsk.visible || askNew.shown || duePanel.visible || duePopup.shown

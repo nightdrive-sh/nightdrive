@@ -7,7 +7,7 @@ while Tailscale runs and the computer is awake. A local call to tailscaled, a fe
 too (a state is how things stand), then only a change. When Tailscale stops, the peers are forgotten: nothing is
 said of them until it runs again.
 
-peer is the first label of its MagicDNS name (ipad, feature-dev), as `tailscale ping` takes it; name is its host
+peer is the first label of its MagicDNS name (ipad, laptop), as `tailscale ping` takes it; name is its host
 name (an iPhone calls itself localhost, hence peer).
 """
 import json
