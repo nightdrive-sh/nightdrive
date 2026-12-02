@@ -654,10 +654,12 @@ learnt in one works in the next. `?` shows an app's own.
 | ⌘⇧N | New folder (Files, Notes, Mail; a project in Tasks) |
 | ⌘Z | Undo |
 | `Esc` | Close or go back |
+| `?` ⌘Q | The app's keys; quit |
 
-The exceptions: in Mail `r` replies; `p` plays where nothing can be pasted (Deck, Recorder, Inbox); Calendar's
-`h` `j` `k` `l` move in its grid; Files sorts with `S`, Tasks starts a Project Manager with `S`, Inbox goes to a
-message's session with `S`.
+The exceptions: in Mail `r` replies; Files opens a new window with ⌘N; `p` plays where nothing can be pasted
+(Deck, Recorder, Inbox, Files' big preview), and in Deck `n` goes to what plays and `r` picks an album; Calendar's
+`h` `j` `k` `l` move in its grid; in Garage `s` starts or stops a machine and in Story it opens the story's menu. Where
+`s` selects, what it did moved to `S`: Files sorts, Tasks starts a Project Manager, Inbox goes to a message's session.
 
 ## Make it yours
 

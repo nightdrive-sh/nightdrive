@@ -113,7 +113,8 @@ its place, with its number here.
 
 **Recipes**
 - *App* (one of Nightdrive's own, a window: Mail, Deck): a plugin folder whose `app/shell.qml` is a Quickshell config of
-  its own, built from the apps' kit (`config/quickshell/kit/README.md`: sidebar, rows, buttons, panels, key sheet), with the keys every app shares (its README: j k, h l, s x c v, d, r, n …). A
+  its own, built from the apps' kit (`config/quickshell/kit/README.md`: sidebar, rows, buttons, panels, key sheet), with the keys every app shares (`kit/SharedKeys.js`: j k, h l, s x c v, d, r, n …; its key sheet takes them with
+  `Shared.line`, and `kit/sharedkeys_test.py` lists it in `APPS`). A
   change to a kit part reaches every app: compare each app's screenshots before and after. Its command in `bin/` (one,
   named for the app) is built on `kit/app.sh`.
 - *Plugin* (an optional feature: a bar icon and menu, keys, a service): a folder `plugins/<id>/` as `plugins/README.md`
