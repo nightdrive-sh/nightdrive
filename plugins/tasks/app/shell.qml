@@ -530,4 +530,7 @@ ShellRoot {
             TaskWindows { id: taskWindows; anchors.fill: parent; z: 101; app: win; shell: shell }
         }
     }
+
+    // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
+    AppReload {}
 }

@@ -79,6 +79,8 @@ ShellRoot {
             for (const i of order) shell.open("", "", false, false, ws[i])
         }
     }
+    // A change to Files' QML reloads it once the files have settled, not on each write of a checkout (#3821)
+    AppReload {}
 
     Variants {
         id: instances

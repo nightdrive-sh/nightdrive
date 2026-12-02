@@ -57,6 +57,6 @@ no (nothing to set)". Each line links to how it is done; this file only asks.
 - Small files planned from the start, under the size guard? (AGENTS.md › Conventions)
 - Colours from `Theme.*`, text sizes by role, fonts `Theme.font` / `c.mono`, icons `Icons`, the kit's parts reused? ([plugins/README.md › The menu](plugins/README.md#the-menu), [kit/README.md](config/quickshell/kit/README.md))
 - Dates, times and numbers the user's way (`Regional`, `region.py`)? ([kit/README.md](config/quickshell/kit/README.md))
-- An app keeps its place over a reload (`AppKeep`)? ([kit/README.md](config/quickshell/kit/README.md))
+- An app reloads once its files have settled (`AppReload {}`) and keeps its place over the reload (`AppKeep`)? ([kit/README.md](config/quickshell/kit/README.md))
 - `nightdrive plugin check` and `nightdrive sandbox check` clean, and tried in the sandbox or a test window? ([plugins/README.md › Trying it out](plugins/README.md#trying-it-out), [docs/sandbox.md](docs/sandbox.md))
 - Nothing personal in the repo, machine-specific values as named constants, private parts in the local slots? (AGENTS.md › Conventions, [README › Make it yours](README.md#make-it-yours))

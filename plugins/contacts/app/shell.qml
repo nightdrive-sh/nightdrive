@@ -539,4 +539,7 @@ ShellRoot {
     }
     // Where the window is, and a contact being edited, over a reload on save (#4178)
     ContactsKeep { win: win; searchField: searchField; editor: editor }
+
+    // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
+    AppReload {}
 }

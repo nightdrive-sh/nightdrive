@@ -292,4 +292,7 @@ ShellRoot {
     }
     // Where the window is, and what is being written, over a reload on save (#4178)
     NotesKeep { win: win; store: store; view: view; list: list; nav: nav; search: search }
+
+    // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
+    AppReload {}
 }

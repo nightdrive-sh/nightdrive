@@ -207,4 +207,7 @@ ShellRoot {
     }
     // Where the window is over a reload on save (#4178)
     DeckKeep { win: win }
+
+    // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
+    AppReload {}
 }

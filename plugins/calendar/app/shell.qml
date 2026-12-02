@@ -536,4 +536,7 @@ ShellRoot {
     }
     // Where the window is, and an event being written, over a reload on save (#4178)
     CalendarKeep { win: win; eventPanel: eventPanel; searchView: searchView; editor: editor }
+
+    // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
+    AppReload {}
 }
