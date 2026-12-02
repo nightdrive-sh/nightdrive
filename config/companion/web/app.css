@@ -71,7 +71,8 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
    (no smaller than that: 150 px still holds a tile's name, two lines and its buttons) */
 .side { width: 360px; flex: none; display: flex; flex-direction: column; gap: 16px; }
 
-.sec { font-size: var(--fs-small); letter-spacing: .14em; text-transform: uppercase; font-weight: 500; color: var(--primary); }
+/* A section title in demibold, as the kit's (MenuSection) */
+.sec { font-size: var(--fs-small); letter-spacing: .14em; text-transform: uppercase; font-weight: 600; color: var(--primary); }
 .tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px;
         display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .tile.permission { border-color: var(--caution); }
@@ -116,9 +117,10 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
             color: var(--dim); font-size: var(--fs-body); text-align: center; }
 .tile.new span:first-of-type { color: var(--text); font-size: var(--fs-text); }
 
-.pill { height: 44px; border-radius: 22px; padding: 0 18px; display: inline-flex; align-items: center; justify-content: center;
+/* A button's label in medium, the one it leads to in demibold, as the kit's AppButton (plain and strong) */
+.pill { font-weight: 500; height: 44px; border-radius: 22px; padding: 0 18px; display: inline-flex; align-items: center; justify-content: center;
         gap: 8px; font-size: var(--fs-text); background: var(--hover); border: 1px solid var(--border); color: var(--text); }
-.pill.main { background: var(--sel); border-color: transparent; color: var(--accent); flex: 1; }
+.pill.main { font-weight: 600; background: var(--sel); border-color: transparent; color: var(--accent); flex: 1; }
 .pill.quiet { background: transparent; }
 .pill.danger { color: var(--danger); }
 .pill.main.on { background: var(--primary); color: var(--bg); }   /* a tile's Answer held: listening */
@@ -165,7 +167,7 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
    stood above the label. The room this and the smaller key leave lets "Play / pause" fit a landscape iPad's column. */
 .slot .ic { display: flex; flex: none; }
 .slot.set .ic { color: var(--accent); }
-.slot .label { font-size: var(--fs-lead); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slot .label { font-size: var(--fs-lead); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .slot.set { border: 1px solid var(--line); background: var(--card); color: var(--text); }
 .slot.done { border-color: var(--ok); }
 .key { width: 24px; height: 24px; border-radius: 7px; background: var(--hover); border: 1px solid var(--border); color: var(--dim);
