@@ -16,6 +16,10 @@ body.app-tasks.tk-paged .left { flex: 1; min-height: 0; }
 .tp-btns { display: flex; gap: 8px; }
 .tp-btns .pill { height: 44px; padding: 0 16px; gap: 8px; flex: none; }
 .tp-btns .g { font-size: 17px; }
+.tp-btns .turn { animation: spin 1.6s linear infinite; }
+/* What only the computer does, while it is off (taskpage.js): there, but not to be pressed */
+.tp-btns .pill.off { opacity: .38; cursor: default; }
+.tp-back { min-width: 0; } .tp-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .tp-cols { flex: 1; min-height: 0; display: flex; gap: 36px; }
 .tp-left { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; }

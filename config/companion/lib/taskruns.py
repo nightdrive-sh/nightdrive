@@ -195,6 +195,19 @@ def task_say(n, text):
     return {"queued": bool(got.get("queued")), "reopened": bool(got.get("reopened"))}
 
 
+def task_act(n, what):
+    """A task page's buttons that are the computer's (#4199), as the desktop page's: accept its plan (`tasks accept`),
+    land its branch (`tasks land --ready`, Land's own call: it is Ready after) or Later (`tasks snooze`, the
+    notification's: an hour on, or tomorrow for a day without a time). What the command answered"""
+    argv = {"accept": ["accept", "--json"], "land": ["land", "--json", "--ready"], "later": ["snooze", "--json"]}.get(what)
+    if not argv:
+        raise ValueError("No such request")
+    if not TASKS:
+        raise ValueError("Tasks isn't installed")
+    got = _call([TASKS, *argv, str(_number(n))], timeout=120 if what == "land" else 20)
+    return got if isinstance(got, dict) else {}
+
+
 def _number(n):
     """A task's number, only digits: nothing else reaches the command line"""
     if not re.fullmatch(r"[0-9]{1,9}", str(n)) or int(n) <= 0:
@@ -219,6 +232,16 @@ class Demo:
         n = _number(n)
         lines = self.said.setdefault(n, [dict(l) for l in DEMO_THREADS.get(n, [])])
         return {"number": n, "session": f"demo-session-{n}" if n in DEMO_THREADS else "", "thread": lines}
+
+    def task_act(self, n, what):
+        n = _number(n)
+        if what == "land":
+            return {"number": n, "landed": True, "base": "dev", "commits": ["demo"]}
+        if what == "later":
+            return {"number": n, "due_label": "In an hour"}
+        if what == "accept":
+            return {"number": n}
+        raise ValueError("No such request")
 
     def task_say(self, n, text):
         text = str(text or "").strip()

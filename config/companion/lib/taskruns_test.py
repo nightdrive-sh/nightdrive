@@ -191,6 +191,20 @@ class PageTest(unittest.TestCase):
         # "--": words that begin with a dash stay words
         self.assertEqual(seen, [["thread", "--json", "4199"], ["say", "--json", "4199", "--", "-n go on"]])
 
+    def test_buttons(self):
+        seen = []
+
+        def call(argv, timeout=20):
+            seen.append(argv[1:])
+            return {"number": 4199}
+        with mock.patch.object(taskruns, "TASKS", "/bin/tasks"), mock.patch.object(taskruns, "_call", call):
+            for what in ("accept", "land", "later"):
+                taskruns.task_act("4199", what)
+            with self.assertRaises(ValueError):
+                taskruns.task_act("4199", "trash")
+        self.assertEqual(seen, [["accept", "--json", "4199"], ["land", "--json", "--ready", "4199"],
+                                ["snooze", "--json", "4199"]])
+
     def test_demo(self):
         d = taskruns.Demo()
         self.assertEqual(d.task_thread(4101)["session"], "demo-session-4101")

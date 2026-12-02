@@ -9,6 +9,7 @@ import os
 import sys
 import tempfile
 import time
+import subprocess
 import unittest
 from datetime import date, datetime
 from pathlib import Path
@@ -149,6 +150,19 @@ class Computer(unittest.TestCase):
         self.assertFalse(view.edit({"uid": got["uid"], "done": False})["task"]["done"])
         with self.assertRaises(ValueError):
             view.edit({"uid": got["uid"], "title": ""})
+
+    def test_done_with_steps_of_the_users_own(self):
+        """A step not ticked refuses a plain Done; the page asked, so steps_done ticks it with the Done (#4205)"""
+        view = taskview.Computer()
+        got = view.add({"title": "With a step", "list": "Home"})["task"]
+        subprocess.run([TASKS_CMD, "edit", got["uid"], "--step", "Update the Hub", "--cmd", "nightdrive hub update"],
+                       check=True, capture_output=True)
+        got = view.one(got["uid"])
+        self.assertEqual(got["steps"], [{"text": "Update the Hub", "cmd": "nightdrive hub update", "done": ""}])
+        with self.assertRaises(ValueError):
+            view.edit({"uid": got["uid"], "done": True})
+        got = view.edit({"uid": got["uid"], "done": True, "steps_done": True})["task"]
+        self.assertTrue(got["done"])
 
 
 if __name__ == "__main__":

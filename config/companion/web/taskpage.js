@@ -4,12 +4,12 @@
 // beside Claude's conversation (taskthread.js). Wide, the two are columns; narrower, they take turns under a switch,
 // as on the desktop. The title, the due and the note open their sheets (tasksheet.js); the type and the priority
 // show, as the app's copy can't change them. Drawn again from the view's model with every look, the thread apart.
-import { esc, post, store } from "./api.js";
+import { esc, post, store, toast } from "./api.js";
 import { glyph } from "./glyph.js";
 import { data, edit } from "./taskdata.js";
 import { Kinds, Status } from "./taskstatus.js";
 import { projectTag } from "./taskrow.js";
-import { openAdd, openDue, openNote, openTitle } from "./tasksheet.js";
+import { openAdd, openDue, openEdit, openNote, openTitle } from "./tasksheet.js";
 import { noteSide, toggledBox } from "./tasknote.js";
 import { threadView } from "./taskthread.js";
 import { openDetail } from "./detail.js";
@@ -61,16 +61,50 @@ export function taskPage(box, on) {
     const status = words ? `<span class="tp-status ${TINT[st.kind] || "primary"}">${glyph(MARKS[st.kind] || "circle", st.kind === "working" ? "turn" : "")}<span>${esc(words)}</span>
       ${(st.kind === "asking" || st.kind === "permission") && sessionId(t) ? `<button class="pill tint tp-answer">Answer</button>` : ""}</span>` : "";
     const waits = t.waiting && !t.shownDone ? `<div class="tp-waits"><b class="${t.waiting_by ? "tp-asks" : ""}"${t.waiting_by ? ` data-number="${t.waiting_by}"` : ""}>${t.waiting_by ? `Asks in #${t.waiting_by} →` : "Waits for you"}</b><span>${esc(t.waiting)}</span></div>` : "";
-        // the status on the number's line, as the desktop has it where it fits; a phone's line wraps it under
+    // the status on the number's line, as the desktop has it where it fits; a phone's line wraps it under
     return `<h1 class="tp-title">${esc(t.title)}</h1><div class="tp-meta">${parts}${status}</div>${waits}`;
   }
 
-  // Stop while a turn runs (with the computer on), and Done: strong when Claude said it is done, Open again once it is
+  // The desktop page's bar, by what its state allows (TaskPage.qml): Stop while a turn runs; Edit (the title, due and
+  // note); Later, as the notification's; Land in the project's word while its branch waits ("Vie deviin"), strong
+  // once the session has ended; Accept plan in Done's place while a plan is ready; Done, strong when Claude said it
+  // is done, Open again once it is. Try stays on the computer. What only the computer does (Later, Land, Accept
+  // plan) is dimmed while it is off: the app's copy can't
   function btnsHtml(t, st) {
-    const stop = st.running && sessionId(t) ? `<button class="pill quiet tp-stop">${glyph("square")}<span>Stop</span></button>` : "";
-    const strong = st.kind === "ready" && !t.shownDone;
-    const done = `<button class="pill ${strong ? "main" : "quiet"} tp-done">${glyph(t.shownDone ? "rotate-ccw" : "check")}<span>${t.shownDone ? "Open again" : "Done"}</span></button>`;
-    return stop + done;
+    const off = !thread.on() ? " off" : "", dis = off ? " disabled" : "";
+    const b = (cls, g, label, more = "") => `<button class="pill ${cls}"${more} aria-label="${esc(label)}">${glyph(g, g === "loader-circle" ? "turn" : "")}<span>${esc(label)}</span></button>`;
+    const out = [];
+    if (st.running && sessionId(t)) out.push(b("quiet tp-stop", "square", "Stop"));
+    out.push(b("quiet tp-editall", "pencil", "Edit"));
+    if (!t.shownDone) out.push(b(`quiet tp-later${off}`, "alarm-clock", "Later", dis));
+    if (t.to_land > 0 && !t.shownDone)
+      out.push(b(`${st.kind === "land" ? "main" : "quiet"} tp-land${off}`, landing === t.id ? "loader-circle" : "git-merge",
+                 t.land_word || "Land", dis + ` title="${t.to_land} commit${t.to_land === 1 ? "" : "s"} to land; then it is Ready"`));
+    if (t.plan_ready && !t.shownDone) out.push(b(`main tp-accept${off}`, "list-checks", "Accept plan", dis));
+    else out.push(b(`${st.kind === "ready" && !t.shownDone ? "main" : "quiet"} tp-done`, t.shownDone ? "rotate-ccw" : "check", t.shownDone ? "Open again" : "Done"));
+    return out.join("");
+  }
+
+  // Land, Accept plan and Later through the computer (POST /api/tasks/N/land|accept|later): the toast says what came
+  let landing = "";
+  async function act(t, what) {
+    if (!t.number) return;
+    if (what === "land") { landing = t.uid; render(on.model()); }
+    try {
+      const r = await fetch(`/api/tasks/${t.number}/${what}`, { method: "POST", body: "{}",
+        headers: { "Content-Type": "application/json", "X-Companion": "1" } });
+      const got = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(got.error || `It didn't work (${r.status})`);
+      toast(what === "accept" ? `Plan accepted: #${t.number}`
+        : what === "later" ? `#${t.number} later: ${got.due_label || ""}`
+        : got.landed ? `#${t.number} landed in ${got.base}: ${got.commits?.length || 0} commit${got.commits?.length === 1 ? "" : "s"}, ready for your Done`
+        : got.reason || "It didn't land");
+    } catch (e) {
+      toast(e.message, true);
+    } finally {
+      if (what === "land") landing = "";
+      on.reload();
+    }
   }
 
   // The run's id in the sessions' state (taskruns.py), for Answer and Stop: only while it is in it
@@ -133,6 +167,8 @@ export function taskPage(box, on) {
     if (e.target.closest(".tp-edit, .tp-nonote")) return openNote(t);
     if (e.target.closest(".tp-addin")) return openAdd({ parent: t.uid, list: t.list });
     if (e.target.closest(".tp-done")) return on.tick(t);
+    if (e.target.closest(".tp-editall")) return openEdit(t);
+    for (const what of ["land", "accept", "later"]) if (e.target.closest(`.tp-${what}:not(.off)`)) return act(t, what);
     if (e.target.closest(".tp-answer")) return openDetail(sessionId(row));
     if (e.target.closest(".tp-stop")) return post(`/api/sessions/${encodeURIComponent(sessionId(row))}/stop`, {});
     const b = e.target.closest(".tp-box");

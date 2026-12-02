@@ -345,9 +345,12 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self._send(400, {"error": "The body isn't JSON"})
         parts = self.path.split("?")[0].strip("/").split("/")[1:]   # after "api"
-        if len(parts) == 3 and parts[0] == "tasks" and parts[2] == "say":
-            # a message from a task's page to its session (#4199): what `tasks say` answered
+        if len(parts) == 3 and parts[0] == "tasks" and parts[2] in ("say", "accept", "land", "later"):
+            # a task page's message to its session and its buttons that are the computer's (#4199): what the
+            # `tasks` command answered
             try:
+                if parts[2] != "say":
+                    return self._send(200, self.state.tasks.task_act(parts[1], parts[2]))
                 return self._send(200, self.state.tasks.task_say(parts[1], (body or {}).get("text", "")
                                                                  if isinstance(body, dict) else ""))
             except ValueError as e:

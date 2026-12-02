@@ -157,6 +157,7 @@ export function threadView(el) {
       if (Date.now() - lastLook >= every) look();
     },
     focus() { area.focus(); },
+    on: () => computerOn(),       // the page's buttons that are the computer's dim while it is off
     typing: () => document.activeElement === area,
   };
 }

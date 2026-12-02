@@ -46,6 +46,7 @@ const showDrawer = drawer(root, side, list);
 const page = taskPage(box.querySelector(".tk-page"), {
   back: () => render(),
   tick: t => tick(t),
+  reload: () => look(),
   model: () => model(),
 });
 new ResizeObserver(() => {
@@ -134,13 +135,21 @@ function render() {
   if (page.isOpen()) page.render(m);
 }
 
+// The user's Done, as the desktop's (TaskEdits.toggleDone): steps of their own not ticked ask first (#4205), and yes
+// ticks them in the same change; then open tasks inside, which go with it
 async function tick(t) {
   const done = !t.done;
+  const todo = done ? (t.steps || []).filter(x => !x.done) : [];
+  if (todo.length) {
+    const names = todo.slice(0, 3).map(x => x.text).join("; ") + (todo.length > 3 ? ` and ${todo.length - 3} more` : "");
+    const n = todo.length === 1 ? "1 step" : `${todo.length} steps`;
+    if (!await ask(`${n} not ticked: ${names}. Done?`, `${t.number ? "#" + t.number : "It"} waits for ${todo.length === 1 ? "this step" : "these steps"} of yours: yes ticks ${todo.length === 1 ? "it" : "them"} with the Done.`, todo.length === 1 ? "Done it" : "Done them")) return;
+  }
   const left = inside(t.uid).filter(x => !x.done);
   if (done && left.length && !await ask("Tasks inside", `"${t.title}" has ${left.length} open task${left.length === 1 ? "" : "s"} inside. Mark ${left.length === 1 ? "it" : "them"} done too?`, "All done")) return;
   if (done) ticked.add(t.uid);
   try {
-    await edit(t.uid, { done });
+    await edit(t.uid, todo.length ? { done, steps_done: true } : { done });
   } catch (e) {
     toast(e.message, true);
   }

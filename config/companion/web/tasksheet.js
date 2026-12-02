@@ -1,6 +1,6 @@
 // The Tasks view's sheets (tasks.js): a new task (its title, project, due and type; in a task, its project's), and
 // from a task's page (taskpage.js, #4199) its title, its due and its note, each a sheet of its own as the desktop
-// page's targets are. Save sends only what changed, so a field edited meanwhile on another device stays as the merge
+// page's targets are, or all three under its Edit. Save sends only what changed, so a field edited meanwhile on another device stays as the merge
 // leaves it (docs/hub.md).
 import { esc, sheet, toast } from "./api.js";
 import { add, addDays, data, edit, isoDay } from "./taskdata.js";
@@ -93,6 +93,24 @@ function fieldSheet(t, title, body, read) {
   s.el.querySelector(".no").onclick = s.close;
   s.el.querySelector(".yes").onclick = save;
   return { s, save };
+}
+
+// Edit on the page's bar: the title, the due and the note together, as the sheet a tap opened before the page
+export function openEdit(t) {
+  const { s, save } = fieldSheet(t, "Edit", `<input class="tk-f-title" enterkeyhint="done" maxlength="500" value="${esc(t.title)}">
+    <div class="tk-f"><span>Due</span><div class="tk-due-pick"></div></div>
+    <label class="tk-f"><span>Note</span><textarea class="tk-f-note" rows="8">${esc(t.note)}</textarea></label>`, el => {
+    const due$ = duePicker(el.querySelector(".tk-due-pick"), t.due);
+    return { change: () => {
+      const change = {};
+      const title = el.querySelector(".tk-f-title").value.trim(), note = el.querySelector(".tk-f-note").value;
+      if (title && title !== t.title) change.title = title;
+      if (due$() !== (t.due || "")) change.due = due$() || null;
+      if (note !== (t.note || "")) change.note = note;
+      return Object.keys(change).length ? change : null;
+    } };
+  });
+  s.el.querySelector(".tk-f-title").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); save(); } });
 }
 
 export function openTitle(t) {

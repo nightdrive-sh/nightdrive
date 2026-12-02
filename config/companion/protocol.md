@@ -157,23 +157,25 @@ its own). The JSON is the same both ways.
 | --- | --- | --- |
 | `GET /api/tasks[?since=V]` | | `{ version, today, lists, tasks, source, sync }`; `{ version, same: true }` while V is still the version |
 | `POST /api/tasks/add` | `{ title, list, due?, kind?, parent? }` | `{ task }`; in a task (`parent`) it goes in that one's list |
-| `POST /api/tasks/edit` | `{ uid, title?, due?, note?, done? }` | `{ task }`; only the keys given change, `due` `""`/null takes it away |
+| `POST /api/tasks/edit` | `{ uid, title?, due?, note?, done?, steps_done? }` | `{ task }`; only the keys given change, `due` `""`/null takes it away; `steps_done` ticks the steps the page asked about with the Done |
 | `GET /api/tasks/live` | | `{ sessions, runs, seen, last, lands }`: the computer's alone (the app never answers it) |
 | `GET /api/tasks/N/thread` | | `{ number, session, thread }`, `tasks thread N` (the lines as a session's log has them); the computer's alone |
+| `POST /api/tasks/N/accept`, `land`, `later` | | the page's buttons (#4199): `tasks accept N`, `tasks land --ready N` (Land's own: Ready after), `tasks snooze N`; what it answered. The computer's alone |
 | `POST /api/tasks/N/say` | `{ text }` | `{ queued, reopened }`, `tasks say N`: the next turn (kept while one runs), a session started with none; the computer's alone |
 
 - `lists`: `[{ id, name, icon, color, pinned, archived }]` by name (a list's folder and its `displayname`, `icon`,
   `color`, `pinned` and `archived` files: Tasks' look.py, pin.py, archive.py; `""`, 0 and false when it has none).
 - `tasks`: the open ones and those done in the last 2 days, each `{ uid, list, title, note, due, done, completed,
   kind, number, parent, priority, order, created, inner, session, waiting, waiting_at, waiting_by, ready_at, plan_at,
-  accepted }`: `due` and `completed` local, `YYYY-MM-DD` or
+  accepted, steps }`: `due` and `completed` local, `YYYY-MM-DD` or
   `YYYY-MM-DDTHH:MM` (null for none); `kind` bug, feature, idea or ""; `number` null until a computer numbers it (a
   task added in the app, #4072); `parent` the UID of the task it is in; `priority` high, low or ""; `order` its place
   (X-APPLE-SORT-ORDER, else the seconds from 2001 to its creation); `inner` `{ open, done }`, the count of the tasks
   inside it, done ones of any age too. What Needs you reads in the task's file (#4198): `session` its Claude
   session's id (`X-NIGHTDRIVE-SESSION`), `waiting` why it waits for you and `waiting_at` since when, `waiting_by` the
   number of the task whose session asks it (0), `ready_at` when Claude said it is done, `plan_at` when its plan is
-  ready, `accepted` its plan accepted (stamps as `20261202T093000Z`, `""` for none; a done task's are `""`).
+  ready, `accepted` its plan accepted (stamps as `20261202T093000Z`, `""` for none; a done task's are `""`), `steps`
+  the steps of the user's own (`[{ text, cmd, done }]`, #4205), which its Done asks about first.
 - `GET /api/tasks/live`, for Needs you and the rows' states while the computer answers (`lib/tasklive.py`), for the
   tasks the view has: `sessions` claude-sessions' rows of their sessions (`{ id, status, waitingFor, since, last }`),
   `runs` Tasks' runs by session id (`{ running, queued, status, message, at, started, ask: { tool, at } | null,

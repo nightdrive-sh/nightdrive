@@ -23,7 +23,8 @@ def sample(today):
     """(list, number, title, due, extra props) of the demo's tasks, dated from today"""
     d = lambda n: (today + timedelta(days=n)).strftime("%Y%m%d")
     # Needs you's reasons (Status.js): a reply not read (4101), a turn working (4102), a plan accepted (4103), a branch
-    # to land (4104), a permission asked (4105), Ready (4111), and one a terminal's session said waits for you (4108)
+    # to land (4104), a permission asked (4105), Ready (4111, with a step of the user's own), a plan ready (4107), and one
+    # a terminal's session said waits for you (4108)
     return [
         ("nightdrive", 4101, "Release notes for 0.7", f"DUE;VALUE=DATE:{d(0)}", ["CATEGORIES:feature", session(4101)]),
         ("nightdrive", 4102, "Mail: threads lose their order after a sync", f"DUE:{d(0)}T140000",
@@ -37,10 +38,12 @@ def sample(today):
                                                            "X-NIGHTDRIVE-READY:20261201T093000Z"]),
         ("nightdrive", 4105, "Tasks view on the page", "", ["RELATED-TO;RELTYPE=PARENT:demo-effort", session(4105)]),
         ("nightdrive", 4111, "Docs: the Tasks view in Companion", f"DUE;VALUE=DATE:{d(0)}",
-         ["CATEGORIES:feature", session(4111), "X-NIGHTDRIVE-READY:20261201T101500Z"]),
+         ["CATEGORIES:feature", session(4111), "X-NIGHTDRIVE-READY:20261201T101500Z",
+          'X-NIGHTDRIVE-STEPS:[{"text": "Rebuild the website"\\, "cmd": "tools/build.sh"\\, "done": ""}]']),
         ("nightdrive", 4106, "Swift port of merge.py", "", ["RELATED-TO;RELTYPE=PARENT:demo-effort",
                                                            "STATUS:COMPLETED", "COMPLETED:" + d(0) + "T080000Z"]),
-        ("nightdrive", 4107, "Idea: a widget for Today", f"DUE;VALUE=DATE:{d(5)}", ["CATEGORIES:idea"]),
+        ("nightdrive", 4107, "Idea: a widget for Today", f"DUE;VALUE=DATE:{d(5)}",
+         ["CATEGORIES:idea", "X-NIGHTDRIVE-PLAN:20261202T081000Z"]),
         ("home", 4108, "Book the car's service", f"DUE;VALUE=DATE:{d(1)}",
          ["DESCRIPTION:Winter tyres too\\, before the snow.",
           "X-NIGHTDRIVE-WAITING:Which garage: the one in town or by the highway?",

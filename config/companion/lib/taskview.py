@@ -30,6 +30,7 @@ import kind  # noqa: E402
 import numbering  # noqa: E402
 import order  # noqa: E402
 import plan  # noqa: E402
+import steps  # noqa: E402
 import store  # noqa: E402
 import track  # noqa: E402
 
@@ -69,13 +70,13 @@ def task_json(list_id, task):
 
 def needs(task):
     """What Needs you reads in the task's own file (Status.js, as cli.py's row has it), so the app's copy has it too:
-    its session's id, why it waits and since when, when Claude said it is ready or its plan is, the plan accepted.
-    A done task waits for nothing"""
+    its session's id, why it waits and since when, when Claude said it is ready or its plan is, the plan accepted, and
+    the steps of the user's own its Done asks about (#4205). A done task waits for nothing"""
     done = store.is_done(task)
     return {"session": task.get(SESSION).strip(), "waiting": "" if done else track.waiting(task),
             "waiting_at": "" if done else track.waiting_at(task), "waiting_by": track.waiting_by(task),
             "ready_at": "" if done else track.ready(task), "plan_at": "" if done else plan.ready(task),
-            "accepted": bool(plan.accepted(task))}
+            "accepted": bool(plan.accepted(task)), "steps": steps.of(task)}
 
 
 def look(folder):
@@ -244,6 +245,8 @@ class Computer(Files):
         if "done" in body:
             now = self.one(uid)
             if bool(body["done"]) != now["done"]:
-                # The phone's Done is the user's, with the tasks inside it (the page asked first)
-                call(["done", "--json", "--with-inner", "--", uid] if body["done"] else ["undone", "--json", "--", uid])
+                # The phone's Done is the user's, with the tasks inside it (the page asked first); steps_done: the
+                # steps of the user's own it asked about ticked in the same change (#4205)
+                ticks = ["--steps-done"] if body.get("steps_done") is True else []
+                call(["done", "--json", "--with-inner", *ticks, "--", uid] if body["done"] else ["undone", "--json", "--", uid])
         return {"task": self.one(uid)}
