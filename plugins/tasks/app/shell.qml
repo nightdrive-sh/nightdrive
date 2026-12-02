@@ -13,7 +13,7 @@ ShellRoot {
     id: shell
     // The view, the open task and what is written come back after Quickshell's reload on save (#4011). Out here, at
     // the top: its PersistentProperties inside the window wasn't matched to the old one, and came back empty
-    ViewKeep { id: viewKeep; app: win; history: history; page: taskPage; pm: pmPane }
+    ViewKeep { id: viewKeep; app: win; history: history; page: taskPage; pm: pmPane; windows: taskWindows }
     FloatingWindow {
         id: win
         title: "Tasks"
@@ -145,6 +145,7 @@ ShellRoot {
 
         // A reply read (#3920): its page open, with the window in front, marks it (cli.py seen, seen.py), so it leaves
         // Needs you until the next turn. A reply that comes while the page is open and in front is read too
+        readonly property bool inFront: keyRoot.Window.active      // ViewKeep's front (#4176)
         readonly property bool unreadOpen: openTask !== null && keyRoot.Window.active
                                            && Status.unread(openTask, states[openTask.id] || {})
         onUnreadOpenChanged: if (unreadOpen) Qt.callLater(markSeen)

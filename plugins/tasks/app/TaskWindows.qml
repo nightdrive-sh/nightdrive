@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 // The tasks' own windows (TaskWindow, #4051): open(t) makes one for a task, or brings forward the one already showing
 // it. And the double click on a row that opens one: its first click has opened the task's page by then, so the second
@@ -20,6 +21,35 @@ Item {
         const w = maker.createObject(shell, { main: app, openId: t.id })
         windows = windows.concat([w])
         w.ending.connect(() => windows = windows.filter(x => x !== w))
+        w.fronted.connect(() => root.fronted(w.openId))
+    }
+    // What each window shows and has written, for ViewKeep to keep over a reload, which closes them (#4176)
+    readonly property var kept: windows.map(w => w.kept)
+    signal fronted(string id)               // one of them came to the front: its task's id
+    // After a reload: the windows open again, each on its task with what was written there (ViewKeep)
+    function reopen(list) {
+        for (const k of list || []) {
+            const t = app.tasks.find(x => x.id === k.id)
+            if (!t || windows.some(w => w.openId === t.id)) continue
+            open(t)
+            windows[windows.length - 1].resume(k)
+        }
+    }
+    // The main window to the front again, when it was there before a reload that opened these after it: the newest
+    // window takes Hyprland's focus. Found by Tasks' own pid, so another Tasks (a test's) is left alone
+    function raiseMain() {
+        if (Quickshell.env("NIGHTDRIVE_TESTWIN")) return      // a test's, on a screen out of sight: never the user's keys
+        Quickshell.execDetached(["sh", "-c",
+            'a=$(hyprctl -j clients | jq -r --arg t "$1" --argjson p "$2" \'[.[] | select(.pid == $p and .title == $t)] | first | .address // empty\'); '
+            + '[ -n "$a" ] && hyprctl dispatch "hl.dsp.focus({ window = \\"address:$a\\" })"', "sh", app.title, String(pid.value)])
+    }
+    // Quickshell's pid: the shell a Process starts is its child
+    Process {
+        id: pid
+        property int value: 0
+        running: true
+        command: ["sh", "-c", "echo $PPID"]
+        stdout: StdioCollector { onStreamFinished: pid.value = parseInt(text) || 0 }
     }
     // Hyprland's focus on it, found by its title among Quickshell's windows (kit/app.sh's app_raise)
     function raise(title) {

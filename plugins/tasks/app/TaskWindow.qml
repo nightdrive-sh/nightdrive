@@ -29,6 +29,17 @@ FloatingWindow {
     onClosed: destroy()
     onVisibleChanged: if (!visible) destroy()
     signal ending()                         // TaskWindows lets go of it
+    // Kept over a reload, which closes it (ViewKeep via TaskWindows, #4176): its task, the ones before it, what is
+    // written and where the keys are; resume() puts them back in the window opened again
+    readonly property var kept: ({ id: openId, trail: trail, draft: taskPage.draft, field: taskPage.field })
+    signal fronted()                        // it came to the front (ViewKeep's front)
+    readonly property bool inFront: keyRoot.Window.active
+    onInFrontChanged: if (inFront) fronted()
+    function resume(k) {
+        trail = (k.trail || []).filter(id => tasks.some(t => t.id === id))
+        taskPage.draft = k.draft || ""
+        Qt.callLater(() => taskPage.resumeField(k.field))
+    }
     Component.onDestruction: ending()
 
     Look { id: c; compact: tw.width < 900 }

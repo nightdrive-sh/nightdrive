@@ -128,6 +128,25 @@ Item {
     readonly property real leftWidth: (width - 2 * side - 36) / 2
     property int pane: 0                    // narrow: 0 the note, 1 Claude
     property alias draft: thread.draft      // ViewKeep (#4011)
+    // Which field has the keys (the message's, the note's or none), its cursor, and the note being written: a reload
+    // put the page back without them, and what was typed next went to the list's keys (#4176)
+    readonly property var field: ({
+        where: editing && noteEdit.typing ? "note" : thread.typing ? "message" : "",
+        cursor: thread.cursor,
+        note: editing ? noteEdit.text : null,
+        noteFrom: editing ? noteEdit.original : "",
+        noteCursor: editing ? noteEdit.cursor : 0
+    })
+    function resumeField(f) {
+        if (!f || !task.id) return
+        if (typeof f.note === "string") {
+            editNote()
+            noteEdit.original = f.noteFrom
+            noteEdit.resume(f.note, f.noteCursor, f.where === "note")
+        }
+        if (f.where === "message") focusMessage()
+        thread.cursor = Math.max(0, Math.min(f.cursor || 0, thread.draft.length))
+    }
     onTaskChanged: if (task.id !== shownId) { shownId = task.id || ""; pane = 0; editing = false }
     property string shownId: ""
 

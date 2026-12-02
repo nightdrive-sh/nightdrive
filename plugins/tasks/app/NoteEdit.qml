@@ -23,6 +23,15 @@ Item {
         edit.cursorPosition = edit.length
         edit.forceActiveFocus()
     }
+    // What is written and where, kept over a reload (ViewKeep, #4176); resume() puts it back after start()
+    readonly property string text: edit.text
+    readonly property bool typing: edit.focus
+    readonly property int cursor: edit.cursorPosition
+    function resume(text, cursor, typing) {
+        edit.text = text
+        edit.cursorPosition = Math.max(0, Math.min(cursor, edit.length))
+        if (!typing) edit.focus = false
+    }
     function leave() {
         if (dirty && !warned) { warned = true; warnTimer.restart(); return }
         cancel()

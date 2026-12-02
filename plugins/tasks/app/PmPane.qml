@@ -29,6 +29,8 @@ Item {
     readonly property bool picksAccount: (info.accounts || []).length > 1 && !info.session
     readonly property string account: picksAccount && picked ? picked : info.account || ""
     property alias draft: thread.draft    // ViewKeep (#4011)
+    readonly property bool typing: thread.typing    // and the keys in its field, with the cursor (#4176)
+    property alias cursor: thread.cursor
     signal hide()
     signal changed()                      // a turn started or stopped: the window reads its runs again
 

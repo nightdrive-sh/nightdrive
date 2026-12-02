@@ -51,6 +51,10 @@ Rectangle {
     property var refTip: null         // ClaudeReply.refTip: a ref's tip (id => its words), the same in both
     signal openRef(string id)
     property alias draft: field.text  // what is written, kept over a reload (ViewKeep, #4011)
+    // The field has the keys, and where its cursor is: kept over a reload too (#4176). focus, not activeFocus, so a
+    // window that loses the desktop's focus (as the old one does as a reload replaces it) still says so
+    readonly property bool typing: field.focus
+    property alias cursor: field.cursorPosition
     function focusField() { field.forceActiveFocus() }
     // A press anywhere in the window outside the field's box (outside the card, while its buttons have the keys) takes
     // the keys from it, so the window's keys work again and what is written stays (#3947: x went into the PM's field)
