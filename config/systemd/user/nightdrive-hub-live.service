@@ -1,0 +1,16 @@
+# Nightdrive Hub: a sync within seconds of a change on this computer or on the Hub (nightdrive hub live,
+# config/hub/lib/live.py). On and off with the timer: `nightdrive hub join URL`, `nightdrive hub timer on|off`, `leave`.
+# A Hub out of reach isn't a failure: it waits and tries again by itself.
+[Unit]
+Description=Sync apps' files with Nightdrive Hub on every change
+After=network-online.target
+OnFailure=nightdrive-unit-failed@%n.service
+
+[Service]
+ExecStart=%h/.local/bin/nightdrive hub live
+Restart=on-failure
+RestartSec=30
+Nice=10
+
+[Install]
+WantedBy=default.target

@@ -14,17 +14,20 @@ The Hub is a server on one of your machines, reached over Tailscale: [its reposi
 nightdrive hub join https://<machine>.<tailnet>.ts.net:8470
 ```
 
-That syncs once and then every few minutes. **Settings › Hub** shows the Hub, when the last sync went through, what each
+That syncs once and then on every change: a task added or done on one computer (or on the Hub, from the phone) is on
+the others within seconds. A quiet Hub costs one request a minute, and a sync every few minutes catches what that
+missed (the computer asleep, the Hub away). **Settings › Hub** shows the Hub, when the last sync went through, what each
 app's last sync did, and *Sync now*. In a terminal:
 
 ```sh
 nightdrive hub sync              # now (--json for the result)
 nightdrive hub status [--json]   # the last sync, and what waits to be sent
-nightdrive hub timer on|off      # the sync every few minutes
+nightdrive hub timer on|off      # the sync on every change and every few minutes
 nightdrive hub leave             # stop syncing; every file stays on this computer
 ```
 
-A Hub out of reach (a laptop away from home) isn't an error: the changes wait on the computer and go with the next sync.
+A Hub out of reach (a laptop away from home) isn't an error: the changes wait on the computer and go as soon as it is
+in reach again.
 
 ## The same task edited on two computers
 

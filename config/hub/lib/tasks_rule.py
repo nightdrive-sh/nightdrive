@@ -31,6 +31,11 @@ class TasksRule(apps.Rule):
     def root(self):
         return str(store.DATA)
 
+    def watcher(self):
+        # The Tasks window's own watch on the vdir (lists, tasks and attachments' folders, one made later too)
+        import watch
+        return watch.Watcher(self.root())
+
     def accept(self, path):
         # A list's folder and a file in it (task.ics, displayname, color): what a vdir holds, and a task's attachments
         # in its folder beside it (list/task.files/name, #3894). Anything else deeper or at the top is no list's, so

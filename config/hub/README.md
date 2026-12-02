@@ -5,12 +5,22 @@ apps' files between one person's computers (Tasks first). Every computer keeps a
 each what changed and keeps every version. Its rules are the Hub's `docs/protocol.md`.
 
 ```sh
-nightdrive hub join https://hub.tailnet.ts.net   # remember the Hub, sync once, then every 5 minutes (systemd timer)
+nightdrive hub join https://hub.tailnet.ts.net   # remember the Hub, sync once, then on every change (below)
 nightdrive hub sync                              # now; --json for the status, --allow-deletes (below)
 nightdrive hub status [--json]                   # the last sync, and what waits to be sent (Settings › Hub shows it)
-nightdrive hub timer on|off
+nightdrive hub timer on|off                      # the live service and the 5-minute timer
+nightdrive hub live                              # the service itself (nightdrive-hub-live.service)
 nightdrive hub leave                             # stop syncing; the files stay
 ```
+
+## When it syncs
+
+`nightdrive-hub-live.service` (`lib/live.py`) syncs within a second or two of a change on either side: an inotify
+watch on each app's folder (a burst of writes is one look, and only files that differ from the manifest start a sync,
+so a sync's own writes don't), and one waiting `changes?wait=50` request per collection to the Hub, which answers as
+soon as another device writes. Its own writes coming back from the Hub start nothing. A Hub out of reach is tried
+again after 2, 5, 15, 30 and then 60 s, and the first answer starts a sync. `nightdrive-hub-sync.timer` (5 minutes,
+and on waking) stays as the fallback. The service and the timer go on and off together.
 
 ## What it does with your files
 
@@ -40,6 +50,7 @@ nightdrive hub leave                             # stop syncing; the files stay
 | --- | --- |
 | `lib/cli.py` | the command, status, timer |
 | `lib/sync.py` | one sync of one collection: first from the Hub, then to it |
+| `lib/live.py` | the service that starts a sync on a change here or on the Hub |
 | `lib/manifest.py` | what this computer and the Hub last agreed on (`~/.local/state/nightdrive/hub/<collection>.json`) |
 | `lib/fresh.py` | a fresh start's choice: which side of a difference is newer |
 | `lib/bases.py` | the content of that agreement, kept for a merge (`…/hub/base/<collection>/`) |

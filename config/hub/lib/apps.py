@@ -10,7 +10,9 @@ is the app's to say, because only the app knows its files (#3391 › Ristiriidat
   keeps their agreed version (bases.py);
 - keep_both(path, data): an edit made here lost the race to the Hub's and couldn't be merged: keep this side too,
   so nothing is lost;
-- put_away(path): the file was deleted on another device: move it out of the app's sight, never unlink it.
+- put_away(path): the file was deleted on another device: move it out of the app's sight, never unlink it;
+- watcher(): an inotify watch on the app's folder for `nightdrive hub live` (live.py), or None: then its changes go
+  with the timer's sync.
 
 Rule is the cautious default every app starts from: the other side of a conflict and a deleted file go to the state
 folder (settings.kept_dir), where they wait for a person. An app with a better answer overrides it (tasks_rule.py).
@@ -51,6 +53,9 @@ class Rule:
 
     def keeps_base(self, path):
         return False
+
+    def watcher(self):
+        return None
 
     def merge(self, path, base, mine, theirs):
         """bytes with both sides' changes, or None: then keep_both. The default merges nothing."""

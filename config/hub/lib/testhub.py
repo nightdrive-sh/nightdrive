@@ -3,11 +3,12 @@
 CI has only this repo, not the Hub's (~/Projects/nightdrive-hub), so the tests that sync speak to this one. It keeps
 the protocol's rules the client depends on (docs/protocol.md there): one version counter, base checked on every write
 and deletion, the same content is no change whatever the base, tombstones, 409 with the Hub's state, changes in
-pages. e2e_test.py runs the same syncs against the real Hub when its checkout is there.
+pages, a changes request that waits for a write. e2e_test.py runs the same syncs against the real Hub when its checkout is there.
 """
 import hashlib
 import json
 import threading
+import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -18,9 +19,10 @@ class Memory:
         self.server_id = str(uuid.uuid4())
         self.version = 0
         self.files = {}     # (collection, path): {"version", "hash", "body", "deleted"}
-        self.lock = threading.Lock()
+        self.lock = threading.Condition()     # a write wakes a waiting changes request (protocol.md › Changes)
         self.page = 1000    # changes per page; a test sets it small to see paging
         self.refuse = set()     # paths answered 400 bad_name, as the real Hub does for a name it won't take
+        self.closed = False     # stop(): a waiting request answers now, as a stopped Hub's connections end
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -67,8 +69,15 @@ class Handler(BaseHTTPRequestHandler):
         with self.mem.lock:
             if rest == "changes":
                 since = int(q.get("since", ["0"])[0])
-                rows = sorted(((k[1], f) for k, f in self.mem.files.items() if k[0] == coll and f["version"] > since),
-                              key=lambda r: r[1]["version"])
+                deadline = time.monotonic() + int(q.get("wait", ["0"])[0])
+                while True:
+                    rows = sorted(((k[1], f) for k, f in self.mem.files.items()
+                                   if k[0] == coll and f["version"] > since), key=lambda r: r[1]["version"])
+                    left = deadline - time.monotonic()
+                    if rows or left <= 0 or self.mem.closed:
+                        self.close_connection = self.mem.closed
+                        break
+                    self.mem.lock.wait(left)
                 page = rows[:self.mem.page]
                 cursor = page[-1][1]["version"] if page else since
                 return self.send(200, {"changes": [{"path": p, "version": f["version"], "hash": f["hash"],
@@ -103,6 +112,7 @@ class Handler(BaseHTTPRequestHandler):
             self.mem.version += 1
             self.mem.files[key] = {"version": self.mem.version, "hash": None if delete else h, "body": body,
                                    "deleted": delete}
+            self.mem.lock.notify_all()
             if delete:
                 return self.send(200, {"version": self.mem.version, "changed": True})
             self.send(200, {"version": self.mem.version, "hash": h, "size": len(body), "changed": True})
@@ -117,10 +127,10 @@ class Handler(BaseHTTPRequestHandler):
 class TestHub:
     """start() → url; .mem is the Hub's content; stop()."""
 
-    def __init__(self):
+    def __init__(self, port=0):
         self.mem = Memory()
         self.handler = type("H", (Handler,), {"mem": self.mem})
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), self.handler)
+        self.server = ThreadingHTTPServer(("127.0.0.1", port), self.handler)
         self.server.daemon_threads = True
         self.url = "http://127.0.0.1:%d" % self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
@@ -148,5 +158,8 @@ class TestHub:
         return {k[1]: f["body"] for k, f in self.mem.files.items() if k[0] == coll and not f["deleted"]}
 
     def stop(self):
+        with self.mem.lock:
+            self.mem.closed = True
+            self.mem.lock.notify_all()
         self.server.shutdown()
         self.server.server_close()

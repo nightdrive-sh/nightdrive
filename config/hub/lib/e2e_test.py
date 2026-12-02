@@ -1,4 +1,4 @@
-"""sync_test's scenarios against the real Hub (github: nightdrive-hub), started on 127.0.0.1 with a throwaway data
+"""sync_test's and live_test's scenarios against the real Hub (github: nightdrive-hub), started on 127.0.0.1 with a throwaway data
 folder: the in-memory Hub of the other tests is only as right as its reading of the protocol.
 
 Needs the Hub's checkout: ~/Projects/nightdrive-hub, or NIGHTDRIVE_HUB_SRC. Skips itself without one (CI).
@@ -14,6 +14,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import live_test  # noqa: E402
 import sync_test  # noqa: E402
 
 SRC = os.environ.get("NIGHTDRIVE_HUB_SRC") or os.path.expanduser("~/Projects/nightdrive-hub")
@@ -44,6 +45,14 @@ def start():
 
 @unittest.skipUnless(HAVE, "needs the Hub's checkout (%s or NIGHTDRIVE_HUB_SRC)" % SRC)
 class RealHubTest(sync_test.Scenarios, unittest.TestCase):
+    def start_hub(self):
+        return start()
+
+
+@unittest.skipUnless(HAVE, "needs the Hub's checkout (%s or NIGHTDRIVE_HUB_SRC)" % SRC)
+class RealHubLiveTest(live_test.Scenarios, unittest.TestCase):
+    """`nightdrive hub live` on the real Hub's waiting changes request (#4069)."""
+
     def start_hub(self):
         return start()
 

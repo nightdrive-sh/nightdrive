@@ -1,7 +1,8 @@
-# Nightdrive Hub: apps' files synced every 5 minutes, the first time a minute after login (config/hub/lib/cli.py).
+# Nightdrive Hub: apps' files synced every 5 minutes, the first time a minute after login (config/hub/lib/cli.py): a
+# fallback to nightdrive-hub-live.service, which syncs on every change, for what it missed (asleep, the Hub away).
 # On with `nightdrive hub join URL` or `nightdrive hub timer on`, off with `nightdrive hub timer off` or `leave`.
 [Unit]
-Description=Sync apps' files with Nightdrive Hub every 5 minutes
+Description=Sync apps' files with Nightdrive Hub every 5 minutes, as a fallback to the live sync
 
 [Timer]
 OnStartupSec=1min

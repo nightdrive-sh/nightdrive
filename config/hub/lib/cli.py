@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """`nightdrive hub`: this computer's side of Nightdrive Hub (#3391), which carries apps' files between devices.
 
-    nightdrive hub join URL [--no-timer]    remember the Hub, sync once, and sync every few minutes from then on
+    nightdrive hub join URL [--no-timer]    remember the Hub, sync once, and on every change from then on
     nightdrive hub sync [--quiet] [--json] [--allow-deletes]
     nightdrive hub status [--json]
-    nightdrive hub timer on|off             the sync every few minutes (systemd, nightdrive-hub-sync.timer)
+    nightdrive hub timer on|off             the sync on every change and every few minutes (systemd: the timer and
+                                            nightdrive-hub-live.service)
+    nightdrive hub live                     the service: a sync within seconds of a change here or on the Hub (live.py)
     nightdrive hub leave                    stop syncing; every file stays on this computer
 
-The timer runs `sync --quiet`. A Hub out of reach is normal for a laptop and isn't an error: the changes wait in the
+The timer runs `sync --quiet`, as a fallback to the live service. A Hub out of reach is normal for a laptop and isn't an error: the changes wait in the
 manifest, the status says so, and the next sync sends them.
 """
 import argparse
@@ -25,9 +27,12 @@ import settings  # noqa: E402
 import sync  # noqa: E402
 
 TIMER = "nightdrive-hub-sync.timer"
-# The timer's file in this repo. link.sh links it into ~/.config/systemd/user, and `systemctl disable` removes such a
-# link along with the enablement, so "on" after "off" enables it by this path, which links it again (as bin/companion).
-TIMER_SRC = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "systemd", "user", TIMER)
+LIVE = "nightdrive-hub-live.service"
+UNITS = (TIMER, LIVE)
+# The units' files in this repo. link.sh links them into ~/.config/systemd/user, and `systemctl disable` removes such a
+# link along with the enablement, so "on" after "off" enables them by this path, which links them again (as
+# bin/companion).
+UNIT_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "systemd", "user")
 
 
 def now():
@@ -35,11 +40,12 @@ def now():
 
 
 def timer(on):
-    """The systemd user timer on or off. NIGHTDRIVE_HUB_NO_TIMER leaves it alone: a test with a throwaway home still
-    talks to the person's real systemd, which must not start syncing their own files."""
+    """The live service and the timer on or off. NIGHTDRIVE_HUB_NO_TIMER leaves them alone: a test with a throwaway
+    home still talks to the person's real systemd, which must not start syncing their own files."""
     if os.environ.get("NIGHTDRIVE_HUB_NO_TIMER"):
         return "left alone (NIGHTDRIVE_HUB_NO_TIMER)"
-    cmd = ["systemctl", "--user", "enable" if on else "disable", "--now", os.path.normpath(TIMER_SRC) if on else TIMER]
+    units = [os.path.normpath(os.path.join(UNIT_DIR, u)) for u in UNITS] if on else list(UNITS)
+    cmd = ["systemctl", "--user", "enable" if on else "disable", "--now"] + units
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError("systemctl: " + (r.stderr.strip() or "failed"))
@@ -126,7 +132,7 @@ def cmd_join(a):
     print("Joined the Hub at %s (%s)." % (url, info["server"]))
     code = cmd_sync(argparse.Namespace(quiet=False, json=False, allow_deletes=False))
     if not a.no_timer:
-        print("Sync every few minutes: " + timer(True))
+        print("Sync on every change: " + timer(True))
     return code
 
 
@@ -161,6 +167,7 @@ def cmd_status(a):
     out = {"joined": bool(cfg), "url": cfg and cfg["url"], "server": cfg and cfg.get("server"),
            "state": st.get("state"), "error": st.get("error"), "last_try": st.get("last_try"),
            "last_ok": st.get("last_ok"), "collections": st.get("collections", {}), "pending": pending()}
+    out["live"] = live_running()
     # Each collection's line as the text below has it, for Settings › Hub (HubLevels.qml) and Claude's hub_status
     out["lines"] = {name: status_line(out["collections"].get(name), p) for name, p in out["pending"].items()}
     if a.json:
@@ -172,9 +179,19 @@ def cmd_status(a):
     print("Hub: %s" % cfg["url"])
     print("Last sync: %s%s" % (out["last_ok"] or "never",
                                "" if out["state"] in (None, "ok") else " (then %s: %s)" % (out["state"], out["error"])))
+    if out["live"] is not None:
+        print("Sync on every change: %s" % ("on" if out["live"] else "off (every few minutes; nightdrive hub timer on)"))
     for name, line in out["lines"].items():
         print("%s: %s" % (name.capitalize(), line))
     return 0
+
+
+def live_running():
+    """Whether nightdrive-hub-live.service runs (the sync on every change), None where it isn't asked (a test)."""
+    if os.environ.get("NIGHTDRIVE_HUB_NO_TIMER"):
+        return None
+    r = subprocess.run(["systemctl", "--user", "is-active", "--quiet", LIVE], capture_output=True)
+    return r.returncode == 0
 
 
 def status_line(rep, p):
@@ -185,12 +202,17 @@ def status_line(rep, p):
 
 
 def cmd_timer(a):
-    print("Sync every few minutes: " + timer(a.state == "on"))
+    print("Sync on every change: " + timer(a.state == "on"))
     return 0
 
 
+def cmd_live(a):
+    import live
+    return live.main()
+
+
 def cmd_leave(a):
-    print("Sync every few minutes: " + timer(False))
+    print("Sync on every change: " + timer(False))
     settings.forget_config()
     print("Left the Hub. Every file stays on this computer; nightdrive hub join URL joins again.")
     return 0
@@ -199,7 +221,7 @@ def cmd_leave(a):
 def main(argv=None):
     p = argparse.ArgumentParser(prog="nightdrive hub", description="Nightdrive Hub: apps' files on every device.")
     sub = p.add_subparsers(dest="command", required=True)
-    j = sub.add_parser("join", help="join a Hub, sync once and every few minutes from then on")
+    j = sub.add_parser("join", help="join a Hub, sync once and on every change from then on")
     j.add_argument("url", help="the Hub's address, e.g. https://hub.tailnet.ts.net")
     j.add_argument("--no-timer", action="store_true", help="sync only when asked")
     j.set_defaults(fn=cmd_join)
@@ -211,9 +233,10 @@ def main(argv=None):
     st = sub.add_parser("status", help="when the last sync was, and what waits to be sent")
     st.add_argument("--json", action="store_true")
     st.set_defaults(fn=cmd_status)
-    t = sub.add_parser("timer", help="the sync every few minutes on or off")
+    t = sub.add_parser("timer", help="the sync on every change (and every few minutes) on or off")
     t.add_argument("state", choices=["on", "off"])
     t.set_defaults(fn=cmd_timer)
+    sub.add_parser("live", help="the service that syncs on every change, here or on the Hub").set_defaults(fn=cmd_live)
     sub.add_parser("leave", help="stop syncing; the files stay").set_defaults(fn=cmd_leave)
     a = p.parse_args(argv)
     try:

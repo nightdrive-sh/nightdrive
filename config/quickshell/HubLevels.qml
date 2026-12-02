@@ -100,7 +100,9 @@ Item {
             apps.forEach(a => r.push({ kind: "stat", name: a.charAt(0).toUpperCase() + a.slice(1), glyph: a === "tasks" ? "list-checks" : "folder-sync",
                                        sub: lines[a] }))
         }
-        r.push({ kind: "note", name: "Syncs every few minutes. Leave: nightdrive hub leave" })
+        // live: nightdrive-hub-live.service, which syncs within seconds of a change here or on the Hub (#4069)
+        r.push({ kind: "note", name: (st.live === false ? "Syncs every few minutes (on every change: nightdrive hub timer on)"
+                                                         : "Syncs on every change, here or on the Hub") + ". Leave: nightdrive hub leave" })
         return r
     }
 

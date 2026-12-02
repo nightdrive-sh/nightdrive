@@ -60,12 +60,13 @@ def file_url(collection, path):
 
 
 class Client:
-    def __init__(self, url, server=None):
+    def __init__(self, url, server=None, timeout=TIMEOUT):
         u = urlsplit(url.rstrip("/"))
         if u.scheme not in ("http", "https") or not u.hostname:
             raise ValueError("A Hub's address is http(s)://HOST[:PORT], e.g. https://hub.tailnet.ts.net")
         self.scheme, self.host, self.port, self.prefix = u.scheme, u.hostname, u.port, u.path
         self.server = server        # the id every answer must carry; None until info() has told it
+        self.timeout = timeout      # longer than its wait for a waiting changes request (live.py)
         self.conn = None
 
     def close(self):
@@ -75,9 +76,9 @@ class Client:
 
     def _connect(self):
         if self.scheme == "https":
-            return http.client.HTTPSConnection(self.host, self.port, timeout=TIMEOUT,
+            return http.client.HTTPSConnection(self.host, self.port, timeout=self.timeout,
                                                context=ssl.create_default_context())
-        return http.client.HTTPConnection(self.host, self.port, timeout=TIMEOUT)
+        return http.client.HTTPConnection(self.host, self.port, timeout=self.timeout)
 
     def request(self, method, url, body=None, headers=None):
         """(status, headers, body). Opens the connection again once when a kept one has gone stale."""
@@ -143,6 +144,11 @@ class Client:
             since = d["cursor"]
             if not d.get("more"):
                 return
+
+    def wait_changes(self, collection, since, wait):
+        """One page of changes after `since`, the Hub holding the request up to `wait` seconds until there are some
+        (protocol.md › Changes, wait): {"changes", "cursor", "more"}. A Hub from before wait answers at once."""
+        return self._json("GET", "/v1/c/%s/changes?since=%d&wait=%d" % (quote(collection, safe=""), since, wait))
 
     def get(self, collection, path):
         """State of a file with its content; version 0 when the Hub never had it."""

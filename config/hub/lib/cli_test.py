@@ -80,9 +80,10 @@ class TimerTest(unittest.TestCase):
             self.assertEqual(cli.timer(False), "off")
         on, off = calls
         self.assertEqual(on[:4], ["systemctl", "--user", "enable", "--now"])
-        self.assertTrue(os.path.isabs(on[4]) and os.path.isfile(on[4]), on[4])
-        self.assertEqual(os.path.basename(on[4]), cli.TIMER)
-        self.assertEqual(off, ["systemctl", "--user", "disable", "--now", cli.TIMER])
+        for path in on[4:]:
+            self.assertTrue(os.path.isabs(path) and os.path.isfile(path), path)
+        self.assertEqual([os.path.basename(p) for p in on[4:]], [cli.TIMER, cli.LIVE])
+        self.assertEqual(off, ["systemctl", "--user", "disable", "--now", cli.TIMER, cli.LIVE])
 
 
 if __name__ == "__main__":

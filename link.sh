@@ -121,7 +121,7 @@ link "$repo/config/systemd/user/nightdrive-session.target" "$HOME/.config/system
 # The services' failure notice: OnFailure=nightdrive-unit-failed@%n.service in a unit (hypr/scripts/unit_failed.py).
 units=(nightdrive-update-check.service nightdrive-update-check.timer nightdrive-snippets.service
        nightdrive-crash-reports.service nightdrive-companion.service nightdrive-unit-failed@.service
-       nightdrive-hub-sync.service nightdrive-hub-sync.timer nightdrive-backup.service nightdrive-backup.timer
+       nightdrive-hub-sync.service nightdrive-hub-sync.timer nightdrive-hub-live.service nightdrive-backup.service nightdrive-backup.timer
        nightdrive-gamepad.service nightdrive-signals.service nightdrive-signals-logind.service
        nightdrive-signals-hyprland.service nightdrive-signals-devices.service
        nightdrive-signals-pipewire.service nightdrive-signals-downloads.service nightdrive-signals-journal.service
@@ -205,6 +205,11 @@ systemctl --user enable --now nightdrive-signals.service nightdrive-signals-logi
   nightdrive-signals-hyprland.service nightdrive-signals-devices.service \
   nightdrive-signals-pipewire.service nightdrive-signals-downloads.service \
   nightdrive-signals-journal.service 2>/dev/null || true
+# The Hub's sync on every change (#4069) came after the timer: on wherever the timer is, as `nightdrive hub timer on`
+# turns both on now. Restarted when it runs, as a long-running Python keeps the code it started with (an update).
+[[ $(systemctl --user is-enabled nightdrive-hub-sync.timer 2>/dev/null) == enabled ]] &&
+  { systemctl --user enable nightdrive-hub-live.service 2>/dev/null; systemctl --user restart nightdrive-hub-live.service \
+    2>/dev/null || true; }
 # Home Assistant's states on the bus (#3775) came after its installer had run for some: on where it is set up, unless
 # the plugin is off. Idle while no rule names an entity.
 [[ -f $HOME/.config/nightdrive/home-assistant && ! -e $HOME/.local/state/nightdrive/plugins-off/home-assistant ]] &&
