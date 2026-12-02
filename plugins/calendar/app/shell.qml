@@ -533,4 +533,6 @@ ShellRoot {
         // Last, so it shows over the panels too
         AppToast { id: toast; c: win.look }
     }
+    // Where the window is, and an event being written, over a reload on save (#4178)
+    CalendarKeep { win: win; eventPanel: eventPanel; searchView: searchView; editor: editor }
 }

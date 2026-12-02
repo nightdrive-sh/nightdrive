@@ -28,12 +28,14 @@ AppPanel {
     signal closed()
     signal editRequested(var event, string scope)
     signal deleteRequested(var event, string scope)
-    visible: false
     cardWidth: Math.min(520, width - 24)     // a narrow window (#2025): the card fits in it
     spacing: 14
 
-    function show(e) { event = e; which.picked = "this"; visible = true; forceActiveFocus() }
-    function close() { visible = false; closed() }
+    function show(e) { event = e; which.picked = "this"; shown = true; forceActiveFocus() }
+    function close() { shown = false; closed() }
+    // Shown as the app asked, not Item.visible, which goes false as a reload takes the old window down (CalendarKeep)
+    property bool shown: false
+    visible: shown
     function scope() { return !event || !event.recurring ? "" : asks ? which.picked : "this" }
     function edit() { if (event && !fixed) { const e = event, s = scope(); close(); editRequested(e, s) } }
     // Only a web address opens: an event can come from anyone, and file: or an app's own scheme would open something

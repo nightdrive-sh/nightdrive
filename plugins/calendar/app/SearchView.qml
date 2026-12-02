@@ -40,6 +40,8 @@ FocusScope {
     readonly property int shown: groups.reduce((n, g) => n + g.events.length, 0)
 
     property alias text: field.text
+    property alias cursor: field.cursorPosition     // kept over a reload (CalendarKeep)
+    readonly property bool inField: field.focus     // the field has the keys, not the results
     function open() { field.forceActiveFocus() }
     function focusList() { if (list.eventCount) list.forceActiveFocus(); else field.forceActiveFocus() }
     function search() {

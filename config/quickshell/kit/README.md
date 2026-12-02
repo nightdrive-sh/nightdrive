@@ -89,6 +89,8 @@ waits for its threads):
         onLoaded: kept => { if (kept) win.resume(kept) }   // null: a first start, as before
     }
 
+Bind `state` to the app's own properties, never to `visible` or `activeFocus`: they follow the window, and turn false as
+a reload takes the old window down, just before its state is handed on (Calendar's panels have a `shown` of their own).
 What it opens on a first start moves from `Component.onCompleted` to `onLoaded`, so a reload doesn't open it first and
 then move. The keys go back to a field after the window is laid out (`Qt.callLater`).
 

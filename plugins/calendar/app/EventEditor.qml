@@ -29,7 +29,10 @@ AppPanel {
     readonly property var writable: app.calendars.filter(x => !x.read_only)
     signal saved(var event, bool edited) // calendar add's or edit's JSON: uid, calendar_name, title, when, synced…
     signal closed()
-    visible: false
+    // Shown or not as the app asked, not Item.visible: that follows the window, and goes false as a reload takes the
+    // old window down, which would keep the form as closed (CalendarKeep, #4178)
+    property bool shown: false
+    visible: shown
     // As wide as the window lets it (#2025: every panel works in a narrow window): 600, or the window less a margin
     cardWidth: Math.min(600, width - 24)
     spacing: height < 700 ? 10 : 14     // a low window: less air, so the card fits
@@ -48,7 +51,7 @@ AppPanel {
         duration = 60
         picker.picked = writable.some(x => x.id === lastCalendar) ? lastCalendar : (writable.length ? writable[0].id : "")
         error = ""
-        visible = true
+        shown = true
         title.input.forceActiveFocus()
     }
     // An event of calendar events, its fields as they are: an all-day event's end is its last day there, as here.
@@ -70,10 +73,33 @@ AppPanel {
                              : Form.between(e.start.slice(0, 10), e.start.slice(11, 16), e.end.slice(0, 10), e.end.slice(11, 16))
         picker.picked = e.calendar
         error = ""
-        visible = true
+        shown = true
         title.input.forceActiveFocus()
     }
-    function close() { if (!busy) { visible = false; closed() } }
+    function close() { if (!busy) { shown = false; closed() } }
+
+    // The form as it is, typed and all, kept over a reload on save (CalendarKeep, #4178), and put back by resume():
+    // the texts as typed (a day half written stays so), the field with the keys and its cursor
+    readonly property var typed: [title, startDay, startTime, endDay, endTime, untilDay, location, notes]
+    readonly property var form: {
+        if (!shown) return null
+        const at = typed.findIndex(f => f.input.focus)
+        return { editing: editing, scope: scope, repeatRule: repeatRule, repeatWas: repeatWas, untilWas: untilWas,
+                 reminderWas: reminderWas, duration: duration, texts: typed.map(f => f.text), allDay: allDay.on,
+                 reminder: reminder.picked, repeat: repeat.picked, calendar: picker.picked,
+                 field: at, cursor: at >= 0 ? typed[at].input.cursorPosition : 0 }
+    }
+    function resume(f) {
+        editing = f.editing; scope = f.scope; repeatRule = f.repeatRule; repeatWas = f.repeatWas; untilWas = f.untilWas
+        reminderWas = f.reminderWas; duration = f.duration
+        allDay.on = f.allDay; reminder.picked = f.reminder; repeat.picked = f.repeat; picker.picked = f.calendar
+        typed.forEach((x, i) => x.text = f.texts[i] || "")
+        error = ""
+        shown = true
+        const x = typed[f.field] || title
+        x.input.forceActiveFocus()
+        x.input.cursorPosition = Math.min(f.cursor || 0, x.text.length)
+    }
 
     // The days and times are shown and typed the region's way (Settings › Region: 5.11.2026 14:30, 11/5/2026 2:30 PM)
     // and kept as Form.js has them ("YYYY-MM-DD", "HH:MM"): the kit's Regional writes and reads them
