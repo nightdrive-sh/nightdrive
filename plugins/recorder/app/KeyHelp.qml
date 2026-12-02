@@ -12,17 +12,23 @@ QtObject {
             ["Tab", "While recording: the recordings, or back to the strip"]] },
         { title: "Recordings", keys: [
             ["↑ ↓  j k", "Move"],
-            ["Home  End", "The newest, the oldest"],
+            ["gg ⇧G  Home End", "The newest, the oldest"],
             ["⏎", "Not recording: open it (narrow window: its own page)"],
             ["Esc", "Narrow window: back to the list"]] },
+        { title: "Marking", keys: [
+            ["v", "Mark the recording and go on (Ctrl-click)"],
+            ["⇧↑ ⇧↓  ⇧K ⇧J", "Mark on the way (⇧-click: up to it)"],
+            ["⌘A", "Mark every recording"],
+            ["d  e", "Trash or export all the marked ones"],
+            ["Esc", "Let them go"]] },
         { title: "The picked recording", keys: [
             ["p", "Play, pause"],
             ["← →", "Back, on five seconds"],
             ["r  F2", "Rename"],
-            ["e", "Export: MP3, M4A, FLAC, Opus"],
+            ["e", "Export: MP3, M4A, FLAC, Opus (marked: each of them)"],
             ["o", "Show in Files"],
             ["t", "Transcribe, or stop transcribing"],
-            ["d  ⌘⌫  Del", "To the trash"],
+            ["d  ⌘⌫  Del", "To the trash (marked: all of them)"],
             ["⌘Z", "Undo a rename or the trash"]] },
         { title: "Window", keys: [
             ["⌘,", "Settings: folder, transcription model and language"],

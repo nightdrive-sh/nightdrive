@@ -131,18 +131,21 @@ Item {
     }
 
     // --- Changing: one command at a time, the state after it applied; failed gets the command's own words. act's
-    // then gets the command's answer (rename, trash: RecordingActions) ---
+    // then gets the command's answer (rename, trash: RecordingActions), its otherwise (if any) the failure, so a run of
+    // several (the marked ones' trash) knows when the last is through ---
     signal failed(string text)
     signal saved(string name)                  // a recording was saved (Save, New): the window picks it
     property var queue: []
     property var reply: null                   // the running command's then
+    property var replyFailed: null             // … and its otherwise
     readonly property bool busy: runner.running
     function run(args) { act(args, null) }
-    function act(args, then) { queue = queue.concat([{ args: args, then: then }]); next() }
+    function act(args, then, otherwise) { queue = queue.concat([{ args: args, then: then, otherwise: otherwise }]); next() }
     function next() {
         if (runner.running || !queue.length) return
         runner.command = [store.command].concat(queue[0].args).concat(["--json"])
         reply = queue[0].then
+        replyFailed = queue[0].otherwise || null
         queue = queue.slice(1)
         runner.running = true
     }
@@ -161,7 +164,10 @@ Item {
         stdout: StdioCollector { id: out }
         stderr: StdioCollector { id: err }
         onExited: code => {
-            if (code !== 0) store.failed(err.text.trim() || "recorder failed")
+            if (code !== 0) {
+                store.failed(err.text.trim() || "recorder failed")
+                if (store.replyFailed) store.replyFailed()
+            }
             else {
                 try {
                     const st = JSON.parse(out.text)

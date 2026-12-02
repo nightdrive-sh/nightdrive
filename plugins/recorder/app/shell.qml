@@ -10,7 +10,7 @@ import qs.kit
 // strip (RecordPane: the time, the level, the mic, Pause / Save / New); otherwise it is taller, with the recordings
 // under the strip (RecordingList) and the picked one beside them (RecordingView), or in a narrow window on a page of its
 // own. Record makes it the strip, Save tall again (WindowSize). The picked recording plays in AppAudio (the kit's), and
-// RecordingActions renames, exports, shows and trashes it; TranscriptView, in the view, transcribes it. This file holds the window together: the layout, the keys
+// RecordingActions renames, exports, shows and trashes it (or the ones RecordingMarks marked); TranscriptView, in the view, transcribes it. This file holds the window together: the layout, the keys
 // (their sheet: KeyHelp.qml) and the IPC the recorder command calls when something changed elsewhere.
 ShellRoot {
     FloatingWindow {
@@ -46,6 +46,10 @@ ShellRoot {
             prompt: namePanel
             exporter: exporter
         }
+        RecordingMarks { id: marks; store: store }
+        // g starts a pair, as in Files and Tasks: gg the newest
+        property bool gPending: false
+        Timer { id: gTimer; interval: 800; onTriggered: win.gPending = false }
         readonly property QtObject look: c
 
         // The strip while recording or paused, unless l showed the recordings (expanded, until the recording ends)
@@ -91,27 +95,41 @@ ShellRoot {
                 sheet.pressed(e)
                 if (e.accepted) return
                 const enter = k === Qt.Key_Return || k === Qt.Key_Enter
+                // ⌘: Hyprland turns ⌘A into Ctrl+A, another ⌘ key may come as Meta
+                const ctrl = (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
+                const shift = (e.modifiers & Qt.ShiftModifier) !== 0
+                const gg = win.gPending && e.text === "g"
+                win.gPending = false
                 if (k === Qt.Key_Space) store.toggle()
                 else if (enter && !store.idle) store.save()
                 else if (e.text === "n") store.newOne()
                 else if (e.text === "m") win.pickMic()
                 else if (k === Qt.Key_Tab && !store.idle) win.expanded = !win.expanded
                 else if (win.strip) return         // the rest are the recordings', which the strip doesn't show
+                else if (gg) store.pickAt(0)
+                else if (e.text === "g") { win.gPending = true; gTimer.restart() }
+                else if (e.text === "G") store.pickAt(store.recordings.length - 1)
+                // Marks (#4128), as in Files: v, ⇧↓ ⇧↑ (⇧J ⇧K) on the way, ⌘A all, Esc lets go; d and e take them all
+                else if (e.text === "v") marks.toggle()
+                else if ((k === Qt.Key_Down && shift) || e.text === "J") marks.markMove(1)
+                else if ((k === Qt.Key_Up && shift) || e.text === "K") marks.markMove(-1)
+                else if (ctrl && k === Qt.Key_A) marks.all()
                 else if (k === Qt.Key_Down || k === Qt.Key_J) store.step(1)
                 else if (k === Qt.Key_Up || k === Qt.Key_K) store.step(-1)
                 else if (e.text === "p") player.toggle()
                 else if (k === Qt.Key_Left) player.skip(-player.step)
                 else if (k === Qt.Key_Right) player.skip(player.step)
                 else if (k === Qt.Key_F2 || e.text === "r") actions.rename()
-                else if (e.text === "e") actions.exportIt()
+                else if (e.text === "e") { if (marks.count) actions.exportAll(marks.recs); else actions.exportIt() }
                 else if (e.text === "o") actions.show()
                 else if (e.text === "t") view.transcribe()
                 else if (e.text === "d" || k === Qt.Key_Delete || (k === Qt.Key_Backspace && (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))))
-                    actions.trash()
+                    { if (marks.count) actions.trashAll(marks.recs); else actions.trash() }
                 else if (k === Qt.Key_Home) store.pickAt(0)
                 else if (k === Qt.Key_End) store.pickAt(store.recordings.length - 1)
                 else if (enter) win.open()
                 else if (k === Qt.Key_Escape && win.viewOpen) win.viewOpen = false
+                else if (k === Qt.Key_Escape && marks.count) marks.clear()
                 else return
                 e.accepted = true
             }
@@ -146,6 +164,7 @@ ShellRoot {
                     c: win.look
                     app: win
                     store: store
+                    marks: marks
                 }
                 Rectangle { visible: !win.onePane; Layout.fillHeight: true; implicitWidth: 1; color: win.look.divider }
                 RecordingView {
@@ -183,7 +202,10 @@ ShellRoot {
             behind: content
             c: win.look
             store: store
-            onExported: r => toast.show("Exported " + r.export.split("/").pop(), { action: "Show", run: () => store.run(["show", r.name]) })
+            // One export, its file's name; several (the marked ones), how many and as what. Show: the first in Files
+            onExported: rs => toast.show(rs.length > 1 ? "Exported " + rs.length + " recordings as " + exporter.formats[exporter.cursor].label
+                                                       : "Exported " + rs[0].export.split("/").pop(),
+                                         { action: "Show", run: () => store.run(["show", rs[0].name]) })
             onFailed: text => toast.show(text, { danger: true })
             onVisibleChanged: if (!visible) content.forceActiveFocus()
         }

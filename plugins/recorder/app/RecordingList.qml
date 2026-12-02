@@ -4,12 +4,14 @@ import qs
 import qs.kit
 
 // The recordings in the folder, newest first (Store.recordings): ↑ ↓ move, ⏎ opens one (in a narrow window, its own
-// page). Empty, a line on how to make the first; a folder that can't be read, what went wrong.
+// page), the marked ones (RecordingMarks) have the kit's checked bar and the header counts them. Empty, a line on how to
+// make the first; a folder that can't be read, what went wrong.
 Item {
     id: list
     required property QtObject c
     required property var app
     required property var store
+    required property var marks
 
     // The header: "Recordings" and how many, level with the view's
     Text {
@@ -24,7 +26,7 @@ Item {
         anchors.right: parent.right; anchors.rightMargin: list.c.pad + 16
         anchors.verticalCenter: head.verticalCenter
         visible: list.store.recordings.length > 0
-        text: list.store.recordings.length
+        text: list.marks.count ? list.marks.count + " of " + list.store.recordings.length + " marked" : list.store.recordings.length
         font.family: list.c.font; font.pixelSize: Theme.size.caption
         color: list.c.faint
     }
@@ -47,6 +49,7 @@ Item {
             c: list.c
             app: list.app
             store: list.store
+            marks: list.marks
         }
     }
 

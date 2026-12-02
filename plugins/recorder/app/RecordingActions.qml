@@ -4,6 +4,7 @@ import QtQuick
 // the window's AppPrompt), Export (e, ExportPanel), Show in Files (o) and Trash (⌘⌫, no question first: the trash keeps
 // it, and the toast's Undo, ⌘Z, puts it back). Each says in the toast how it went; rename and trash go through the
 // recorder command (`recorder rename|trash|restore|show`), so they are the same as in a terminal or Claude's tools.
+// The window's d and e take the marked ones instead, while any are (RecordingMarks, #4128): trashAll, exportAll.
 QtObject {
     id: a
     required property var store
@@ -30,21 +31,33 @@ QtObject {
         })
     }
 
-    function trash() {
-        if (!rec) return
-        const name = rec.name
-        const i = store.index
-        player.stop()
-        if (store.job(name)) store.cancelTranscript(name)
-        store.act(["trash", name], r => {
-            // The one below it is picked, as Notes does; the last one gives way to the one above
-            const rest = store.recordings.filter(x => x.name !== name)
-            store.picked = rest.length ? rest[Math.min(i, rest.length - 1)].name : ""
-            toast.show("Moved " + name + " to the trash", { action: "Undo", run: () =>
-                store.act(["restore"].concat(r.names), () => store.picked = name) })
-        })
+    function trash() { if (rec) trashAll([rec]) }
+
+    // Each to the trash in turn (`recorder trash` takes one), and one toast for them all once the last is through, its
+    // Undo putting back every one that went; one that couldn't go says why (Store's failed) and stays
+    function trashAll(recs) {
+        if (!recs.length) return
+        const names = recs.map(r => r.name)
+        const before = store.recordings
+        const i = Math.max(0, store.index)
+        if (rec && names.indexOf(rec.name) >= 0) player.stop()
+        for (const n of names) if (store.job(n)) store.cancelTranscript(n)
+        let left = names.length
+        const gone = [], files = []
+        const settle = () => {
+            if (--left > 0 || !gone.length) return
+            // The one below the picked one is picked, as Notes does; past the last, the one above
+            const rest = before.filter(x => gone.indexOf(x.name) < 0)
+            const below = before.slice(i).find(x => gone.indexOf(x.name) < 0)
+            store.picked = below ? below.name : rest.length ? rest[rest.length - 1].name : ""
+            toast.show("Moved " + (gone.length > 1 ? gone.length + " recordings" : gone[0]) + " to the trash",
+                       { action: "Undo", run: () => store.act(["restore"].concat(files), () => store.picked = gone[0]) })
+        }
+        for (const n of names)
+            store.act(["trash", n], r => { gone.push(n); for (const f of r.names || []) files.push(f); settle() }, settle)
     }
 
     function show() { if (rec) store.run(["show", rec.name]) }
     function exportIt() { if (rec) exporter.open(rec) }
+    function exportAll(recs) { exporter.openAll(recs) }
 }

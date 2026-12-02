@@ -7,32 +7,58 @@ import qs.kit
 // which also names the formats). ↑ ↓ or the format's first letter move, ⏎ or a click exports, Esc closes. One made
 // already says so, and is made again. The export runs in its own process, so recording keys go on meanwhile; the
 // panel stays until it is done, and the window says how it went (exported, failed).
+// With several marked (#4128) the panel is the same, one format for them all: each is exported in turn beside its own
+// WAV, as one is, so a recording's files stay together (a rename or the trash takes its exports along); the row counts
+// them as it goes, and one that fails doesn't stop the rest.
 AppPanel {
     id: p
     required property var store
-    signal exported(var result)
+    signal exported(var results)              // export --json's answers, one per recording
     signal failed(string text)
-    property var rec: null
+    property var recs: []                     // the recordings to export: the picked one, or the marked ones
+    readonly property var rec: recs.length ? recs[0] : null
     property int cursor: 0
     property var formats: []                  // [{ format, label, about }]
-    readonly property bool busy: runner.running
+    property var pending: []                  // the names still to export, one process each
+    property var results: []                  // export --json's answers so far
+    property var failures: []                 // and the errors
+    readonly property bool busy: runner.running || pending.length > 0
+    readonly property int doneCount: results.length + failures.length
     cardWidth: Math.min(440, parent ? parent.width - 32 : 440)
     visible: false
 
-    function open(r) {
-        if (!r) return
-        rec = r
+    function open(r) { if (r) openAll([r]) }
+    function openAll(list) {
+        if (!list || !list.length || busy) return
+        recs = list
         if (!formats.length) lister.running = true
         visible = true
         forceActiveFocus()
     }
     function close() { if (!busy) visible = false }
-    function made(fmt) { return !!rec && rec.exports.some(e => e.endsWith("." + fmt)) }
+    // Made already: for several, only when every one has it
+    function made(fmt) { return recs.length > 0 && recs.every(r => r.exports.some(e => e.endsWith("." + fmt))) }
     function choose(i) {
-        if (busy || i < 0 || i >= formats.length) return
+        if (busy || !recs.length || i < 0 || i >= formats.length) return
         cursor = i
-        runner.command = [store.command, "export", rec.name, formats[i].format, "--json"]
+        results = []; failures = []
+        pending = recs.map(r => r.name)
+        next()
+    }
+    function next() {
+        if (!pending.length) { finish(); return }
+        runner.command = [store.command, "export", pending[0], formats[cursor].format, "--json"]
+        pending = pending.slice(1)
         runner.running = true
+    }
+    // All through: the window told; the panel closes unless one failed, so it can be tried again
+    function finish() {
+        store.refresh()
+        if (results.length) exported(results)
+        if (failures.length)
+            failed(failures.length === 1 && recs.length === 1 ? failures[0]
+                   : failures.length + " of " + recs.length + " couldn't be exported: " + failures[0])
+        else visible = false
     }
     onOutsideTapped: close()
 
@@ -58,18 +84,16 @@ AppPanel {
         stdout: StdioCollector { id: out }
         stderr: StdioCollector { id: err }
         onExited: code => {
-            if (code === 0) {
-                try { p.exported(JSON.parse(out.text)) } catch (e) {}
-                p.visible = false
-            } else p.failed(err.text.trim() || "The export failed.")
-            p.store.refresh()
+            if (code === 0) { try { p.results = p.results.concat([JSON.parse(out.text)]) } catch (e) {} }
+            else p.failures = p.failures.concat([err.text.trim() || "The export failed."])
+            p.next()
         }
     }
 
     Text {
         width: parent.width
         elide: Text.ElideRight; textFormat: Text.PlainText
-        text: "Export " + (p.rec ? p.rec.name : "")
+        text: "Export " + (p.recs.length > 1 ? p.recs.length + " recordings" : p.rec ? p.rec.name : "")
         font.family: p.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold
         color: p.c.title
     }
@@ -108,7 +132,8 @@ AppPanel {
                     id: mark
                     anchors.right: parent.right; anchors.rightMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
-                    text: p.busy && index === p.cursor ? "Exporting…" : p.made(modelData.format) ? Icons.g("check") : ""
+                    text: p.busy && index === p.cursor ? (p.recs.length > 1 ? "Exporting " + (p.doneCount + 1) + "/" + p.recs.length + "…" : "Exporting…")
+                        : p.made(modelData.format) ? Icons.g("check") : ""
                     font.family: p.busy && index === p.cursor ? p.c.font : Icons.family
                     font.pixelSize: p.busy && index === p.cursor ? Theme.size.small : 12
                     color: p.busy ? p.c.dim : p.c.accent
@@ -119,8 +144,8 @@ AppPanel {
     Text {
         width: parent.width
         wrapMode: Text.Wrap
-        text: "Saved beside the recording in " + (p.store.folder || "~/Recordings").replace(/^\/home\/[^/]+/, "~")
-              + "; one made already is made again."
+        text: (p.recs.length > 1 ? "Each saved beside its recording in " : "Saved beside the recording in ")
+              + (p.store.folder || "~/Recordings").replace(/^\/home\/[^/]+/, "~") + "; one made already is made again."
         font.family: p.c.font; font.pixelSize: Theme.size.caption
         color: p.c.faint
     }
