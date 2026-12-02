@@ -185,8 +185,8 @@ its own). The JSON is the same both ways.
   added) and `glyphs.js`, Icons.qml's code points for the icon font, which is `fonts/lucide` (the windows' light
   stroke). They are in the manifest (The app's copy) as served.
 - A task's thread is the computer's alone: the page keeps the last one read of the last 12 tasks on the device
-  (localStorage), and in the app with the computer off (no answer to `/api/tasks/live` for 15 s) shows that, read only,
-  with no field to write in.
+  (localStorage), and in the app with the computer off (the app's 503 for the thread, or no connection) shows that,
+  read only, with no field to write in.
 - `done: true` closes the tasks inside it too (the page asks first); `false` takes the task alone back.
 - `source`: `computer` or `app`; `sync` is the app's, null on the computer: `{ reach: reachable|offline|noHub|unknown,
   pending, last, problem }`, `pending` the changes waiting for the Hub and `last` the last sync (epoch ms).

@@ -9,7 +9,6 @@ import { glyph } from "./glyph.js";
 import { inApp } from "./off.js";
 import { logHTML } from "./steps.js";
 import { line } from "./threadline.js";
-import { liveAt } from "./taskstatus.js";
 
 const KEEP = "nightdrive.tasks.threads";   // localStorage: { number: { at, lines } }, the last KEPT tasks read
 const KEPT = 12;
@@ -17,7 +16,6 @@ const KEEP_LINES = 300;      // the newest lines of each kept, their texts cut t
 const KEEP_TEXT = 3000;
 const LIVE_MS = 3000;        // how often an open page reads it again while its session works or asks
 const IDLE_MS = 12000;       // and otherwise
-const FRESH_MS = 15000;      // the computer's last answer (GET /api/tasks/live) this recent: it is on
 const AT_END_PX = 40;
 
 function kept() { try { return JSON.parse(localStorage.getItem(KEEP) || "{}"); } catch { return {}; } }
@@ -30,9 +28,6 @@ function keep(n, lines) {
   try { localStorage.setItem(KEEP, JSON.stringify(all)); } catch { /* full: the page goes on without it */ }
 }
 
-// In a browser the page came from the computer; in the app it is on while its last answer is fresh
-export const computerOn = () => !inApp || Date.now() - liveAt < FRESH_MS;
-
 // The thread inside el (an element of the page's), for the task t ({number, session, done, …}) and its state st
 export function threadView(el) {
   el.innerHTML = `<div class="tt-log"></div>
@@ -42,13 +37,18 @@ export function threadView(el) {
   const log = el.querySelector(".tt-log"), off = el.querySelector(".tt-off"), write = el.querySelector(".tt-write");
   const area = el.querySelector("textarea");
   let t = null, st = {}, lines = null, readAt = 0, from = "", sig = "", lastLook = 0, looking = false;
+  // Whether the thread's own request was last answered. Not GET /api/tasks/live's, which a computer may not answer
+  // (a Companion without Tasks' lib beside it) while it answers this. In the app a computer that is off gets its 503
+  // at once (AppScheme); in a browser the page came from the computer, so it is on until a request fails
+  let reached = !inApp;
+  const computerOn = () => reached;
   const open = new Set();          // the steps' folds opened
   const sent = [];                 // your words on their way, until the thread has them
   const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < AT_END_PX;
 
   function empty() {
     if (!t.number) return ["Not numbered yet", "A task added here gets its number, and can have a session, once the computer has it."];
-    if (lines === null && !computerOn()) return ["The conversation is on the computer", "It shows here when the computer is on."];
+    if (lines === null && !computerOn() && lastLook) return ["The conversation is on the computer", "It shows here when the computer is on."];
     if (lines === null) return ["", "Loading…"];
     if (t.session) return ["The session has said nothing yet.", ""];
     if (t.waiting_by) return [`No session of its own: #${t.waiting_by}'s session did its work and asks there.`, ""];
@@ -81,14 +81,10 @@ export function threadView(el) {
     if (!t?.number || looking) return;
     const n = t.number;
     lastLook = Date.now();
-    if (!computerOn()) {
-      const k = kept()[n];
-      if (k && lines === null) { lines = k.lines; readAt = k.at; from = "kept"; }
-      return draw();
-    }
     looking = true;
     try {
       const r = await fetch(`/api/tasks/${n}/thread`);
+      reached = r.status !== 503;         // the app's answer for a computer that is off; any other is the computer's
       const got = await r.json();
       if (!r.ok) throw new Error(got.error || r.status);
       if (t?.number !== n) return;
@@ -98,7 +94,9 @@ export function threadView(el) {
       keep(n, lines);
       // your words are there now: no longer shown as on their way
       for (let i = sent.length - 1; i >= 0; i--) if (lines.some(l => l.role === "user" && l.text.trim() === sent[i])) sent.splice(i, 1);
-    } catch {
+    } catch (e) {
+      if (e instanceof TypeError) reached = false;     // no connection at all
+      if (t?.number !== n) return;
       const k = kept()[n];
       if (k && lines === null) { lines = k.lines; readAt = k.at; from = "kept"; }
     } finally {

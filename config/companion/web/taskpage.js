@@ -11,7 +11,7 @@ import { Kinds, Status } from "./taskstatus.js";
 import { projectTag } from "./taskrow.js";
 import { openAdd, openDue, openNote, openTitle } from "./tasksheet.js";
 import { noteSide, toggledBox } from "./tasknote.js";
-import { computerOn, threadView } from "./taskthread.js";
+import { threadView } from "./taskthread.js";
 import { openDetail } from "./detail.js";
 
 const WIDE_PX = 860;     // from this the note and the conversation are columns (the desktop's 980, less its margins)
@@ -67,7 +67,7 @@ export function taskPage(box, on) {
 
   // Stop while a turn runs (with the computer on), and Done: strong when Claude said it is done, Open again once it is
   function btnsHtml(t, st) {
-    const stop = st.running && computerOn() && sessionId(t) ? `<button class="pill quiet tp-stop">${glyph("square")}<span>Stop</span></button>` : "";
+    const stop = st.running && sessionId(t) ? `<button class="pill quiet tp-stop">${glyph("square")}<span>Stop</span></button>` : "";
     const strong = st.kind === "ready" && !t.shownDone;
     const done = `<button class="pill ${strong ? "main" : "quiet"} tp-done">${glyph(t.shownDone ? "rotate-ccw" : "check")}<span>${t.shownDone ? "Open again" : "Done"}</span></button>`;
     return stop + done;
