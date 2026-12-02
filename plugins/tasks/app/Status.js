@@ -300,34 +300,46 @@ function ownRows(rows) {
     return rows.filter(r => !(r.parent && here[r.parent] && r.parent !== r.id)).length
 }
 
-// Today and Upcoming (#4120): a task whose own parent is in the view isn't a row of its own but goes under it,
-// indented, shown only while the parent's count (0/8) is open (open: {id: true}, InnerFold.qml). One whose parent
-// isn't there stays a row of its own, so it isn't lost, and names the task it is in (`inside`). Every row gets its
-// `depth` and `nested`, how many of the view's rows are under it; a nested row takes its parent's heading (`section`),
-// so Upcoming's days stay in one piece. Other views are as they were
+// Every list view, a project's, Today, Upcoming and the search (#4120, #4175): a row with open tasks inside has their
+// count as a chip (InnerChip), and while it is open (open: {id: true}, InnerFold.qml) all its open inner tasks are
+// rows under it, indented, the view's or not; done ones are only in the count. A row with one of its tasks above it in
+// the view (its parent, or that one's parent) isn't a row of its own but goes under that one, so it isn't shown twice.
+// One whose tasks aren't in the view stays a row of its own and names the task it is in (`inside`). Every row gets
+// its `depth` and `nested`, the number of open tasks under it; an inner row takes its parent's heading (`section`), so
+// Upcoming's days stay in one piece, and keeps its own in `ownSection` for its due (dueText). Other views are as they were
+const NESTED_VIEWS = { list: true, today: true, upcoming: true, search: true }
 function nest(rows, view, tasks, open) {
-    if (!view || (view.kind !== "today" && view.kind !== "upcoming")) return rows
-    const here = {}, byId = {}, under = {}, top = []
-    for (const r of rows) here[r.id] = true
+    if (!view || !NESTED_VIEWS[view.kind]) return rows
+    const here = {}, byId = {}, kids = {}
+    for (const r of rows) here[r.id] = r
     for (const t of tasks) byId[t.id] = t
-    for (const r of rows) {
-        if (r.parent && here[r.parent] && r.parent !== r.id) (under[r.parent] = under[r.parent] || []).push(r)
-        else top.push(r)
+    for (const t of tasks) if (t.parent && t.parent !== t.id && !t.done) (kids[t.parent] = kids[t.parent] || []).push(t)
+    for (const id in kids) kids[id].sort((a, b) => cmp(a.order, b.order) || (a.number || 0) - (b.number || 0))
+    // Under a task of the view, through open ones only: a done one between them isn't opened, and would hide it
+    function under(r) {
+        if (r.done) return false
+        let p = r.parent
+        for (let n = 0; p && p !== r.id && n < 50; n++) {
+            const up = byId[p]
+            if (!up || up.done) return false
+            if (here[p]) return true
+            p = up.parent
+        }
+        return false
     }
     const out = [], seen = {}
     function put(r, depth, section) {
         if (seen[r.id]) return
         seen[r.id] = true
-        const kids = under[r.id] || []
-        const row = Object.assign({}, r, { depth: depth, nested: kids.length })
-        // Its own heading kept for its due (dueText): under another day's heading it says its own
-        if (depth && section !== undefined && section !== r.section) { row.section = section; row.ownSection = r.section }
+        const inner = kids[r.id] || []
+        const row = Object.assign({}, here[r.id] || r, { depth: depth, nested: inner.length })
+        if (depth && section !== undefined && section !== row.section) { row.ownSection = row.section || ""; row.section = section }
         const up = !depth && r.parent ? byId[r.parent] : null
         if (up) row.inside = { number: up.number || 0, title: up.title || "" }
         out.push(row)
-        if (open && open[r.id]) for (const k of kids) put(k, depth + 1, row.section)
+        if (open && open[r.id]) for (const k of inner) put(k, depth + 1, row.section)
     }
-    for (const r of top) put(r, 0, r.section)
+    for (const r of rows) if (!under(r)) put(r, 0, r.section)
     return out
 }
 

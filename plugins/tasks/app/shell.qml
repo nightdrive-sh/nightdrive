@@ -80,7 +80,7 @@ ShellRoot {
         property var arranged: null
         // f shows one type's tasks only (KindMenu, #3898), in every view and the search
         readonly property string kindFilter: kindMenu.filter
-        // Today's and Upcoming's inner tasks under their own, open from its count (Status.nest, InnerFold, #4120)
+        // A task's open inner tasks under it, open from its count (Status.nest, InnerFold, #4120, #4175)
         readonly property var shown: arranged || Status.nest(Status.shown(view, tasks, states, today, day => taskEdits.dayLabel(day, today), now, lists)
                                                      .filter(t => !kindFilter || t.kind === kindFilter), view, tasks, innerFold.open)
         InnerFold { id: innerFold; app: win }

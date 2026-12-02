@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 
-// Which tasks have their inner tasks open under them in Today and Upcoming (#4120, Status.nest): a click on a row's
+// Which tasks have their inner tasks open under them in the list views (#4120, #4175, Status.nest): a click on a row's
 // count (0/8) or Space on the picked row opens or closes it. Kept by task id for the window's life (and over a QML
 // reload), so it stays as left when the view changes and back.
 Item {
@@ -16,7 +16,7 @@ Item {
         property string open: "{}"
     }
 
-    // Only a row with view's tasks under it opens; the picked row stays picked, and one closed away gives its place to
+    // Only a row with open tasks inside opens; the picked row stays picked, and one closed away gives its place to
     // the task it was in
     function toggle(task) {
         if (!task || !(task.nested > 0)) return

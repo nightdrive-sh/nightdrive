@@ -29,34 +29,51 @@ Item {
     // The rows a task moves among: the same due ("" for none), in a project or Today; those rows are side by side
     readonly property bool ordered: app.view.kind === "list" || app.view.kind === "today"
     function group(i) { return app.shown[i].due || "" }
-    // Not an inner task open under its own in Today (#4120): it goes with it, and moves on that task's page
+    // Not an inner task open under its own (#4120, #4175): it goes with it, and moves on that task's page
     function movable(i) { return ordered && i >= 0 && i < app.shown.length && !app.shown[i].depth }
     function together(i, j) { return movable(i) && movable(j) && group(i) === group(j) }
+    // The next row of its own up (-1) or down (+1) from `i`, past the inner tasks open under one (#4175)
+    function near(i, d) {
+        let j = i + d
+        while (j >= 0 && j < app.shown.length && app.shown[j].depth) j += d
+        return j
+    }
     // The first and the last index of the rows the one at `i` moves among
     function span(i) {
         let lo = i, hi = i
-        while (together(i, lo - 1)) lo--
-        while (together(i, hi + 1)) hi++
+        while (together(i, near(lo, -1))) lo = near(lo, -1)
+        while (together(i, near(hi, 1))) hi = near(hi, 1)
         return { lo: lo, hi: hi }
+    }
+    // A row and the inner tasks open under it: they move together
+    function blockEnd(rows, i) {
+        let j = i + 1
+        while (j < rows.length && rows[j].depth) j++
+        return j
     }
     function refused(i) { toast.show("Tasks are moved in their project or in Today: this view goes by date") }
 
     // ⌥↑ (-1) ⌥↓ (+1): the picked task one place up or down among those due when it is; at their end it stays
     function step(d) {
-        const from = app.current, to = from + d
+        const from = app.current
+        let to
         if (from < 0) return                // none picked (#4156)
         if (!movable(from)) { refused(from); return }
+        to = near(from, d)
         if (!together(from, to)) return
         const id = app.shown[from].id
-        send(d < 0 ? ["--before", app.shown[to].id] : ["--after", app.shown[to].id], id, from, to)
+        send(d < 0 ? ["--before", app.shown[to].id] : ["--after", app.shown[to].id], id, from)
     }
 
-    // The rows with the one at `from` now at `to`, picked, before the files say so; then cli.py writes it
-    function send(where, id, from, to) {
+    // The rows with the one at `from` (and those open under it) before or after the other, picked, before the files say
+    // so; then cli.py writes it
+    function send(where, id, from) {
         const rows = app.shown.slice()
-        const moved = rows.splice(from, 1)[0]
-        rows.splice(to, 0, moved)
-        app.arrange(rows, to)
+        const moved = rows.splice(from, blockEnd(rows, from) - from)
+        let at = rows.findIndex(r => r.id === where[1])
+        if (where[0] === "--after") at = blockEnd(rows, at)
+        rows.splice.apply(rows, [at, 0].concat(moved))
+        app.arrange(rows, at)
         pending++
         cli.run(["move", "--json"].concat(where).concat(["--", id]), (d, err) => {
             pending--
@@ -102,10 +119,14 @@ Item {
         if (!dragging) return
         const f = from, s = slot, rows = app.shown, hi = range.hi
         from = -1; slot = -1
+        if (s < 0) return
+        // A gap among the tasks open under a row is the gap after them (#4175)
+        let t = s
+        while (t < rows.length && rows[t].depth) t++
         // The gap just before or after itself: it stays
-        if (s < 0 || s === f || s === f + 1) return
+        if (t === f || t === blockEnd(rows, f)) return
         // Past the last of its span, after that one: the row below is another due's
-        send(s <= hi ? ["--before", rows[s].id] : ["--after", rows[hi].id], rows[f].id, f, s > f ? s - 1 : s)
+        send(t <= hi ? ["--before", rows[t].id] : ["--after", rows[hi].id], rows[f].id, f)
     }
 
     // Near the view's top or bottom edge, the rows scroll under the dragged one

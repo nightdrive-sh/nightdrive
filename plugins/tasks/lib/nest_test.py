@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Inner tasks under their own in Today and Upcoming (#4120): `.github/ci/check.py --test plugins/tasks/lib/nest_test.py`.
-app/Status.js's nest() folds a task whose parent is in the view under it, shows it only while the parent is open,
-gives it the parent's heading, names the parent of one whose parent isn't there, and leaves a project's view alone."""
+"""Inner tasks under their own in the list views (#4120, #4175): `.github/ci/check.py --test plugins/tasks/lib/nest_test.py`.
+app/Status.js's nest() folds a task whose parent is in the view under it, shows a task's open inner tasks (the view's
+or not, done ones only counted) while it is open, gives them the parent's heading, names the parent of one whose
+parent isn't there, and leaves Needs you, Running and Done alone."""
 
 import sys
 import unittest
@@ -54,9 +55,26 @@ class Nest(unittest.TestCase):
         self.assertEqual({r["kind"]: r["count"] for r in rows if r["kind"] in ("today", "upcoming")},
                          {"today": 2, "upcoming": 2})
 
+    def test_not_in_view(self):
+        # A project's view (#4175): its top rows only, and the open inner tasks of p from every task, done ones counted
+        # out; d is p's but not in the view
+        tasks = TASKS + [{"id": "d", "parent": "p", "order": 0}, {"id": "e", "parent": "p", "done": True}]
+        rows = status([["nest", [ROWS[0]], {"kind": "list"}, tasks, {}]])[0]
+        self.assertEqual([(r["id"], r["nested"]) for r in rows], [("p", 3)])
+        rows = status([["nest", [ROWS[0]], {"kind": "list"}, tasks, {"p": True}]])[0]
+        self.assertEqual([(r["id"], r["depth"]) for r in rows], [("p", 0), ("d", 1), ("a", 1), ("b", 1)])
+        # One without a heading of its own says its whole due under p's
+        self.assertEqual(rows[1]["section"], "Overdue")
+        self.assertEqual(rows[1]["ownSection"], "")
+
+    def test_grandparent(self):
+        # c's parent b isn't in the view but p, b's parent, is: c goes under p's b, not in a row of its own
+        rows = status([["nest", [ROWS[0], ROWS[4]], {"kind": "search"}, TASKS, {"p": True, "b": True}]])[0]
+        self.assertEqual([(r["id"], r["depth"]) for r in rows], [("p", 0), ("a", 1), ("b", 1), ("c", 2)])
+
     def test_other_views(self):
-        self.assertEqual(nest("list", {"p": True}), ROWS)
-        self.assertEqual(nest("search", {}), ROWS)
+        self.assertEqual(nest("needs", {"p": True}), ROWS)
+        self.assertEqual(nest("done", {}), ROWS)
 
 
 if __name__ == "__main__":

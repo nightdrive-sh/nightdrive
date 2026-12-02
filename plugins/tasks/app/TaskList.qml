@@ -82,7 +82,7 @@ Item {
         onSubtitleClicked: page.setFolder()
         // A long folder is cut in its middle, so the count and the folder's own name stay in sight (Jari, #3881)
         subtitle: {
-            // The rows of their own: Today's and Upcoming's inner tasks under their task aren't counted (#4120)
+            // The rows of their own: inner tasks open under their task aren't counted (#4120)
             const n = page.tasks.filter(t => !t.depth).length
             const m = page.marks ? page.marks.count : 0
             const count = (n === 0 ? "" : n + (n === 1 ? " task" : " tasks")) + (m ? ", " + m + " marked" : "")

@@ -7,8 +7,8 @@ import "Status.js" as Status
 // (a click copies it), and under them when it's due, then Claude's last line or the note's first (Status.subline); a
 // task with tasks in it says how many are done; a high priority has a flag, a type its chip (KindChip, #3898). A click
 // opens its page. One Claude said is done (ready, #4054) has a Done button at its end: you check it and tick it off;
-// one whose branch waits to land (#4066), Try and Land. In Today and Upcoming (#4120) its count of inner tasks is a chip
-// that opens the view's ones under it, indented (depth), and one whose task isn't in the view says which it is in.
+// one whose branch waits to land (#4066), Try and Land. In the list views (#4120, #4175) its count of inner tasks is a chip
+// that opens its open ones under it, indented (depth), and one whose task isn't in the view says which it is in.
 Item {
     id: line
     required property var c
@@ -39,8 +39,8 @@ Item {
     signal tryIt(Item anchor)         // the Try of a row whose branch waits to land (#4066), its menu under anchor
     signal land()                     // and its Land
     property bool landing: false      // its Land runs: the button turns
-    property int depth: 0             // under its task in Today and Upcoming (Status.nest, #4120): indented
-    property int nested: 0            // the view's tasks under it: its count is a chip that opens or closes them
+    property int depth: 0             // under its task (Status.nest, #4120): indented
+    property int nested: 0            // its open tasks inside: its count is a chip that opens or closes them
     property bool expanded: false
     signal toggleInner()
     readonly property real indent: depth * 34

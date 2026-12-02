@@ -94,7 +94,7 @@ Item {
         function newFromInbox(id: string, list: string): void { root.app.whenRead(() => root.app.jumper.newFromInbox(id, list)) }
         // `tasks search WORDS`: the search with these words, as / and typing them would
         function search(words: string): void { root.app.openSearch(words) }
-        // Task N's inner tasks open or closed under it in Today or Upcoming, as a click on its count (#4120); answers
+        // Task N's inner tasks open or closed under it, as a click on its count (#4120); answers
         // "open", "closed", or "" when the view has none of them under it
         function fold(number: int): string {
             const t = root.app.shown.find(x => x.number === number && !(x.depth > 0)) || root.app.shown.find(x => x.number === number)

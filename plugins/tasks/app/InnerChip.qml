@@ -2,7 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 
-// A row's count of its inner tasks (0/8) in Today and Upcoming (#4120), where the view's own ones are folded under it:
+// A row's count of its inner tasks (0/8) in every list view (#4120, #4175), while some are open:
 // a click opens them under the row, another closes them (InnerFold). The chevron says which way it goes. A soft
 // ground of the theme colour, as the number chip beside the title, so it reads as a thing to click; a click here never
 // opens the row (ReleaseWithinBounds takes the press, as NumberChip's).
