@@ -6,7 +6,7 @@ body.machine-off .sessions .empty { visibility: hidden; }   /* "No sessions" isn
 body.machine-off :is(.sessions, .dictate, .actions)::after {
   content: attr(data-off); position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1;
   max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 12px; background: var(--card);
-  border: 1px solid var(--border); color: var(--muted); font-size: 13px; line-height: 1.5; text-align: center;
+  border: 1px solid var(--border); color: var(--muted); font-size: var(--fs-body); line-height: 1.5; text-align: center;
   white-space: pre-line; pointer-events: none;
 }
 /* The bar's buttons that ask the computer (Inbox, usage, Away) */

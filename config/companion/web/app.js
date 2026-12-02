@@ -65,7 +65,7 @@ function render(state) {
     <span class="spacer"></span>
     ${stale ? '<button class="update">New version available<b>Reload</b></button>' : ""}
     ${inboxButton(state)}
-    <button class="usage-btn" aria-label="Usage">${icon("gauge", 20)}</button>`;
+    <button class="usage-btn" aria-label="Usage">${icon("gauge", 22)}</button>`;
   theme(state?.theme);
   offline(!store.online);
   document.title = need ? `(${need}) Nightdrive` : "Nightdrive";

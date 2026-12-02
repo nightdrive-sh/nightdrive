@@ -18,7 +18,7 @@ let view = null;     // { el, list, msg: the one open, whole, or null, stamp: th
 // The top bar's button: the mailbox, the unread count on it
 export function inboxButton(state) {
   const n = state?.inbox?.unread || 0;
-  return `<button class="inbox-btn" aria-label="Inbox${n ? `, ${n} unread` : ""}">${icon("inbox", 20)}
+  return `<button class="inbox-btn" aria-label="Inbox${n ? `, ${n} unread` : ""}">${icon("inbox", 22)}
     ${n ? `<b>${n > 99 ? "99+" : n}</b>` : ""}</button>`;
 }
 

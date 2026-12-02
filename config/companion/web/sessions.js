@@ -65,7 +65,7 @@ function question(s) {
   const qs = s.question.questions;
   return `<article class="tile ask" data-act="focus" data-id="${esc(s.id)}">
     ${head(s)}
-    <div class="say">${esc(qs[0].question)}${qs.length > 1 ? ` <span class="more-q">+${qs.length - 1} more</span>` : ""}</div>
+    <div class="say">${esc(plain(qs[0].question))}${qs.length > 1 ? ` <span class="more-q">+${qs.length - 1} more</span>` : ""}</div>
     <div class="fill"></div>
     <div class="row">
       ${SHOW(s)}
