@@ -16,6 +16,10 @@ not merged but written new, and the calendar's own lines around the VTODO (a VTI
 A task's place in its list (X-APPLE-SORT-ORDER, order.py) is merged as a field, but a place that lost isn't written
 in the notes: a number there would say nothing, and the task is still in the list where the newer move put it (#3507).
 
+A task's number (X-NIGHTDRIVE-NUMBER, numbering.py) given on two computers at once keeps the one that reached the Hub
+first, whichever side is newer, without a line in the notes: once on the Hub, other computers may have it in a session
+or a commit already, and the other was never seen beyond the computer that gave it (#4072).
+
 No base (a first sync, a new Hub) or two files that aren't the same task: None, and the caller keeps both.
 """
 
@@ -32,6 +36,8 @@ LABELS = {"SUMMARY": "Title", "DESCRIPTION": "Notes", "STATUS": "Done", "DUE": "
           "DTSTART": "Starts", "CATEGORIES": "Tags", COMPONENTS: "Reminders"}
 # Fields whose losing value isn't worth a line in the notes: the newer side's wins without a trace
 QUIET = {"X-APPLE-SORT-ORDER"}
+# Fields the Hub's side keeps when both changed them, quietly (see the module's docstring)
+FIRST = {"X-NIGHTDRIVE-NUMBER"}
 OTHER = "another computer"  # the Hub doesn't say which device wrote its version
 
 
@@ -155,6 +161,8 @@ def merge(base, mine, theirs, here="this computer"):
     order = torder + [k for k in morder if k not in torder]
     for key in order:
         value, gone, side = pick(key, bf.get(key), mf.get(key), tf.get(key), mine_newer)
+        if side and key in FIRST:
+            value, side = tf.get(key), None
         if value is not None:
             chosen[key] = value
         if side and key not in QUIET:

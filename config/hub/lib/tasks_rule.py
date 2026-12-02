@@ -4,9 +4,10 @@ per task (plugins/tasks/lib/store.py).
 A task edited on two devices is merged field by field from the version both last agreed on (Tasks' merge.py,
 #3397): a value that lost goes in the task's notes. When it can't be (no agreed version: a first sync, a new Hub; a
 file that isn't a task) both are kept (#3395): the Hub's stays in the task's place, and this computer's becomes a task
-of its own beside it, with a UID of its own and the computer's name after its title ("Buy milk (laptop)"), so both
-show in the window and the person picks. A task deleted on another device goes to Tasks' own trash (30 days), as a
-deletion in the window does.
+of its own beside it, with a UID and a number of its own and the computer's name after its title ("Buy milk
+(laptop)"), so both show in the window and the person picks. A task that comes without a number (from Companion) gets
+the next free one here, and of two tasks with one number the newer moves (numbering.after_pull, #4072). A task deleted
+on another device goes to Tasks' own trash (30 days), as a deletion in the window does.
 """
 import os
 import shutil
@@ -22,6 +23,7 @@ TASKS_LIB = Path(__file__).resolve().parents[3] / "plugins/tasks/lib"
 sys.path.insert(0, str(TASKS_LIB))
 import ics  # noqa: E402
 import merge as task_merge  # noqa: E402
+import numbering  # noqa: E402
 import store  # noqa: E402
 
 
@@ -52,6 +54,11 @@ class TasksRule(apps.Rule):
         m = task_merge.merge(base, mine, theirs, apps.host())
         return m.text.encode("utf-8") if m else None
 
+    def after_pull(self, paths):
+        root = Path(self.root())
+        full = [root / p for p in paths if p.endswith(".ics") and p.count("/") == 1]
+        return [str(Path(p).relative_to(root)) for p in numbering.after_pull(full)] if full else []
+
     def keep_both(self, path, data):
         if not path.endswith(".ics"):
             # A list's name renamed on two devices: the Hub's name stays, this one waits in the state folder
@@ -66,6 +73,11 @@ class TasksRule(apps.Rule):
         task.set("UID", str(uuid.uuid4()))
         full = store.path_for({"path": Path(self.root()) / folder}, task)
         task.set("SUMMARY", "%s (%s)" % (task.get("SUMMARY"), apps.host()))
+        # And a number of its own: the original keeps its #N, which a session or a commit may name (#4072)
+        old = numbering.number(task)
+        if old is not None:
+            task.remove(numbering.NUMBER)
+            numbering.renumbered(task, old, numbering.highest() + 1, numbering.COPY)
         task.touch()
         store.write(full, str(task))
         return "%s/%s" % (folder, full.name)

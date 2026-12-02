@@ -178,6 +178,20 @@ class Merge(unittest.TestCase):
         self.assertIn("SUMMARY:A\r\nPRIORITY:1\r\n", text)
         self.assertTrue(text.endswith("END:VCALENDAR\r\n"))
 
+    def test_a_number_given_on_two_computers_keeps_the_hubs(self):
+        # Companion's task numbered here and on another computer at once (#4072): the Hub's stays, even when this
+        # side is newer, and the other number isn't worth a line in the notes
+        base = vtodo("SUMMARY:Call", modified=EARLY)
+        mine = vtodo("SUMMARY:Call back", "X-NIGHTDRIVE-NUMBER:8", modified=LATE)
+        theirs = vtodo("SUMMARY:Call", "X-NIGHTDRIVE-NUMBER:7", modified=EARLY)
+        m = merge(base, mine, theirs)
+        t = task(m.text)
+        self.assertEqual((t.get("X-NIGHTDRIVE-NUMBER"), t.get("SUMMARY"), t.get("DESCRIPTION")), ("7", "Call back", ""))
+        self.assertEqual(m.lost, [])
+        # One side alone gave it: that side's, as any field
+        t = task(merge(base, mine, base).text)
+        self.assertEqual(t.get("X-NIGHTDRIVE-NUMBER"), "8")
+
 
 if __name__ == "__main__":
     unittest.main()

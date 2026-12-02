@@ -4,6 +4,7 @@ A process per device because Tasks' store reads where its folder is once, when i
 timer runs it. NIGHTDRIVE_HUB_NO_TIMER keeps `join` from turning on the person's real systemd timer: a test's home is
 throwaway, their systemd isn't.
 """
+import hashlib
 import json
 import os
 import shutil
@@ -16,7 +17,11 @@ LIB = os.path.dirname(os.path.abspath(__file__))
 CLI = os.path.join(LIB, "cli.py")
 
 
-def vtodo(uid, summary, extra=""):
+def vtodo(uid, summary, extra="", number=True):
+    """A task file as Tasks writes it, with a number of its own (the same for the same UID, so two sides of one task
+    agree); number=False: as Companion writes one, without (#4072)."""
+    if number and "X-NIGHTDRIVE-NUMBER" not in extra:
+        extra += "X-NIGHTDRIVE-NUMBER:%d\r\n" % (int(hashlib.sha1(uid.encode()).hexdigest()[:7], 16) + 1)
     return ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nBEGIN:VTODO\r\nUID:%s\r\nSUMMARY:%s\r\n%s"
             "STATUS:NEEDS-ACTION\r\nEND:VTODO\r\nEND:VCALENDAR\r\n" % (uid, summary, extra))
 

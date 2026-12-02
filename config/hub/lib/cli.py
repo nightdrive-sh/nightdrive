@@ -108,6 +108,8 @@ def summary(rep):
         parts.append("%d edited on two devices: both kept" % len(rep["kept_both"]))
     if rep["revived"]:
         parts.append("%d deleted elsewhere but edited here: kept" % len(rep["revived"]))
+    if rep.get("adjusted"):
+        parts.append("%d given a task number" % len(rep["adjusted"]))
     if rep["skipped"]:
         parts.append("%d the Hub refused (%s)" % (len(rep["skipped"]), ", ".join(sorted(rep["skipped"]))))
     if rep["held_deletes"]:

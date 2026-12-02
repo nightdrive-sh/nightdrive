@@ -57,6 +57,10 @@ class TasksRuleTest(unittest.TestCase):
         copy = found[new[5:-4]]
         self.assertEqual(copy.get("SUMMARY"), "My side (%s)" % apps.host())
         self.assertEqual(copy.get("DUE"), "20261201")          # the rest of this side as it was
+        # A number of its own: the original's stays with the task in its place (#4072)
+        n = int(found["abc"].get("X-NIGHTDRIVE-NUMBER"))
+        self.assertEqual(copy.get("X-NIGHTDRIVE-NUMBER"), str(n + 1))
+        self.assertIn("Renumbered: #%d" % n, copy.get("DESCRIPTION"))
         # A second conflict on the same task doesn't overwrite the first copy
         again = self.rule.keep_both("home/abc.ics", mine)
         self.assertNotEqual(again, new)

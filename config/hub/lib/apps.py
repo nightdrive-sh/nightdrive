@@ -11,6 +11,8 @@ is the app's to say, because only the app knows its files (#3391 › Ristiriidat
 - keep_both(path, data): an edit made here lost the race to the Hub's and couldn't be merged: keep this side too,
   so nothing is lost;
 - put_away(path): the file was deleted on another device: move it out of the app's sight, never unlink it;
+- after_pull(paths): what to change in the files a sync just fetched before it sends this computer's changes (Tasks:
+  a task's number, #4072); returns the paths it changed. The default changes nothing;
 - watcher(): an inotify watch on the app's folder for `nightdrive hub live` (live.py), or None: then its changes go
   with the timer's sync.
 
@@ -60,6 +62,9 @@ class Rule:
     def merge(self, path, base, mine, theirs):
         """bytes with both sides' changes, or None: then keep_both. The default merges nothing."""
         return None
+
+    def after_pull(self, paths):
+        return []
 
     def full(self, path):
         return os.path.join(self.root(), *path.split("/"))

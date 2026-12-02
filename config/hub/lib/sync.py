@@ -13,6 +13,8 @@ last agreed on, manifest.py). The rules, in short:
 - A fresh start (the first sync, another Hub, or this Hub restored from a backup: manifest.start) has no agreement with
   the Hub to go by, so it only adds and merges: identical files match by hash, nothing is deleted on either side, and
   what this computer agreed on before tells which side is newer (fresh.py); only when it can't, both are merged or kept.
+- After the fetch and before the send, the app's rule may change what came in (after_pull: Tasks gives a task from
+  Companion its number, #4072); those changes go to the Hub in the same sync.
 - Many files gone here at once (emptied by mistake) aren't sent as deletions unless asked: `--allow-deletes`. A folder
   gone altogether (a disk not mounted) stops the collection's sync until it is back.
 
@@ -40,6 +42,7 @@ class Report:
         self.kept_both = []         # paths whose two sides were both kept
         self.merged = []            # paths whose two sides were merged into one
         self.revived = []           # paths deleted elsewhere but edited here: brought back
+        self.adjusted = []          # paths the app's rule changed after the fetch (after_pull): sent with the rest
         self.skipped = {}           # path: why the Hub refused it
         self.held_deletes = 0       # deletions held back by the guard
         self.fresh = False
@@ -48,7 +51,8 @@ class Report:
     def as_json(self):
         return {"collection": self.collection, "fetched": self.fetched, "sent": self.sent,
                 "deleted_here": self.deleted_here, "deleted_there": self.deleted_there,
-                "kept_both": self.kept_both, "merged": self.merged, "revived": self.revived, "skipped": self.skipped,
+                "kept_both": self.kept_both, "merged": self.merged, "revived": self.revived, "adjusted": self.adjusted,
+                "skipped": self.skipped,
                 "held_deletes": self.held_deletes, "fresh": self.fresh, "missing": self.missing}
 
     def changed_here(self):
@@ -62,6 +66,7 @@ class Sync:
         self.man = mf.Manifest(self.name)
         self.bases = hubbases.Bases(self.name, rule)
         self.report = Report(self.name)
+        self.pulled = []            # paths written from the Hub in this sync's pull, for the rule's after_pull
 
     # Files here
 
@@ -158,6 +163,7 @@ class Sync:
             data, _ = self.settle(path, self.read(path), st.body)
         self.write(path, data, here)
         self.agreed(path, st.version, st.hash, st.body)
+        self.pulled.append(path)
 
     # To the Hub
 
@@ -259,6 +265,8 @@ class Sync:
             return self.report
         try:
             self.pull()
+            if self.pulled:
+                self.report.adjusted = self.rule.after_pull(self.pulled)
             self.push()
             self.man.finish()
         finally:

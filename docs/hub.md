@@ -38,7 +38,14 @@ so nothing is lost. A field cleared on one computer and changed on the other kee
 
 When there is no earlier version both agreed on (the first sync of a computer that already had tasks), both are kept
 instead: the Hub's in the task's place, and this computer's as a task of its own beside it, its title followed by the
-computer's name. Delete the one you don't want.
+computer's name, and a number of its own. Delete the one you don't want.
+
+## Task numbers
+
+A task added on the Hub without a number (from Companion) gets the next free number on the first computer that syncs
+it, and every other computer gets the same one. Two computers that gave the same number to two tasks before they
+synced keep it for the older task; the newer gets the next free one, and its notes say *Renumbered: #N …*. When two
+computers number one task at once, the number that reached the Hub first stays.
 
 ## Deletions
 
