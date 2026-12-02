@@ -66,6 +66,7 @@ ShellRoot {
         // The thread list and its search (ThreadList.qml), which most of what is below moves and reads
         readonly property ListView list: threadList.list
         readonly property Item search: threadList.search
+        readonly property Item readerView: reader     // the open thread (MailKeep keeps its scroll)
 
         // Settings (⌘,), kept in ~/.config/nightmail/settings.json.
         property var settings: ({ composeFloats: true, view: 0 })
@@ -196,7 +197,8 @@ ShellRoot {
         signal reloaded()
         function reload(keep, at) {
             const was = keep && current >= 0 ? threads[current] : undefined
-            const id = was ? was.thread : ""
+            // The first read after a reload on save opens the thread that was open (MailKeep)
+            const id = was ? was.thread : mailKeep.takeThread()
             finder.threads(list => {
                 win.reloaded()
                 setThreads(list, keep || at !== undefined)
@@ -471,7 +473,7 @@ ShellRoot {
                 needsAccount = false
                 accounts = r.accounts
                 sorter.load()
-                acct = Math.max(0, accounts.findIndex(a => a.id === settings.account))
+                acct = Math.max(0, accounts.findIndex(a => a.id === (mailKeep.account || settings.account)))
                 reload(false)
             })
         }
@@ -570,6 +572,8 @@ ShellRoot {
     }
 
     ComposeWindow { id: composeWin; win: win; writer: writer }
+    // Where the window is, and what is being written, over a reload on save (#4178)
+    MailKeep { id: mailKeep; win: win; composeWin: composeWin; writer: writer }
 
     // win and ops are given as it opens (openWindow): bound here, they came out undefined in the window
     Component { id: messageWindow; MessageWindow {} }
