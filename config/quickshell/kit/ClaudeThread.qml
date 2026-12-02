@@ -160,7 +160,6 @@ Rectangle {
         // As a chat: laid out from the bottom, the newest first in the model, so the newest is in sight and stays
         // there as lines come; scrolling up reads back
         verticalLayoutDirection: ListView.BottomToTop
-        model: thread.grouped(thread.lines).reverse()
         boundsBehavior: Flickable.StopAtBounds
         // A conversation that fits doesn't scroll: laid out from the bottom, the touchpad's scroll would pull it to
         // the top and the view put it back, a jump each time
@@ -169,9 +168,44 @@ Rectangle {
         // moving the thread. The wheel, the touchpad (TouchScroll) and a finger on a touch screen still scroll (#3998).
         acceptedButtons: Qt.NoButton
         TouchScroll { view: list; enabled: list.contentHeight > list.height }
+
+        // A new line is a row inserted, never a new model: a new model (a JS array, as it was) put the view back at
+        // the newest, so while a session worked and you read back (to copy a block, #4150) each line it wrote threw
+        // you to the end. Inserted, the rows in sight stay where they are; at the newest, the view shows what comes.
+        // keys: one element per row, the newest first, n its place in rows (oldest first), which a new line doesn't
+        // change; a row's content (a run of steps growing, a pending line arrived) follows rows without a new element.
+        // Another thread (where) starts over at its newest.
+        property var rows: []
+        property string shownWhere: ""
+        model: ListModel { id: keys }
+        function relist() {
+            const next = thread.grouped(thread.lines)
+            const was = keys.count
+            const follow = atYEnd
+            if (shownWhere !== thread.where) {
+                shownWhere = thread.where
+                keys.clear()
+                rows = next
+                keys.append(next.map((_, i) => ({ n: next.length - 1 - i })))
+                positionViewAtBeginning()
+                return
+            }
+            if (next.length < was) keys.remove(0, was - next.length)     // gone from the newest end first
+            rows = next
+            for (let n = was; n < next.length; n++) keys.insert(0, { n: n })
+            if (follow && next.length !== was) positionViewAtBeginning()
+        }
+        Component.onCompleted: relist()
+        Connections {
+            target: thread
+            function onLinesChanged() { list.relist() }
+            function onWhereChanged() { list.relist() }
+        }
+
         delegate: Item {
             id: said
-            required property var modelData
+            required property int n
+            readonly property var modelData: list.rows[n] || ({})
             // Another session's message (transcript.said_line's "from", #3938): the user's turn, but not yours
             readonly property var from: modelData.from || null
             readonly property bool mine: modelData.role === "user" && !from
