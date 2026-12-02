@@ -213,7 +213,7 @@ ShellRoot {
             const gg = win.gPending && e.text === "g"
             win.gPending = false
             // Mail's keys where they mean the same (#3672): 1–3 the views as Mail's 1–6 its folders, Tab the sidebar,
-            // s (v) selects and goes on, o l open; the message's buttons moved to ⌥1 … ⌥8 for them
+            // s selects and goes on, o l open; the message's buttons moved to ⌥1 … ⌥8 for them
             const narrowList = win.onePane && win.listOpen && !win.navOpen
             const narrowMessage = win.onePane && !win.listOpen
             // ⇧↓ ⇧↑ (⇧J ⇧K) select from the open message on, ⌘A (Ctrl+A) every one, Esc none (Selection.qml)
@@ -225,8 +225,8 @@ ShellRoot {
             else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) win.toFolders()
             else if (alt && digit >= Qt.Key_1 && digit <= Qt.Key_8) win.ask(digit - Qt.Key_1)
             else if (!cmd && !alt && k >= Qt.Key_1 && k <= Qt.Key_3) store.pickView(win.views[k - Qt.Key_1])
-            // Files' s (and v, as Vim's, #4244): select and go on; j k then keep what is selected. Moving on otherwise leaves it, as Mail's arrows do
-            else if ((e.text === "s" || e.text === "v") && !narrowMessage) sel.markNext()
+            // Files' s (#4244): select and go on; j k then keep what is selected. Moving on otherwise leaves it, as Mail's arrows do
+            else if (e.text === "s" && !narrowMessage) sel.markNext()
             else if (sel.marking && (k === Qt.Key_Down || k === Qt.Key_J)) sel.moveMarking(1)
             else if (sel.marking && (k === Qt.Key_Up || k === Qt.Key_K)) sel.moveMarking(-1)
             // The message the pointer last moved onto, else on from the one picked (AppLook.stepFrom, #4155)

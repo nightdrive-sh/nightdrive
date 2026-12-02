@@ -110,7 +110,7 @@ ShellRoot {
                 else if (e.text === "g") { win.gPending = true; gTimer.restart() }
                 else if (e.text === "G") store.pickAt(store.recordings.length - 1)
                 // Marks (#4128), as in Files: v, ⇧↓ ⇧↑ (⇧J ⇧K) on the way, ⌘A all, Esc lets go; d and e take them all
-                else if (e.text === "s" || e.text === "v") marks.toggle()      // s marks in every app, v as Vim's (#4244)
+                else if (e.text === "s") marks.toggle()      // s marks in every app (#4244)
                 else if ((k === Qt.Key_Down && shift) || e.text === "J") marks.markMove(1)
                 else if ((k === Qt.Key_Up && shift) || e.text === "K") marks.markMove(-1)
                 else if (ctrl && k === Qt.Key_A) marks.all()

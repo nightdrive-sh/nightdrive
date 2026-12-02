@@ -2,7 +2,7 @@ import QtQuick
 
 // The list's keys while the keyboard isn't in the note's text (their sheet: KeyHelp.qml), the apps' shared ones
 // (kit/README.md, #4097): j k move, gg ⇧G (Home End) the first and last, h ← the folders (NavSidebar's keys there),
-// 1–9 the sidebar's rows, s (v) ⇧J ⇧K ⌘A mark (Marks.qml), d m x act on the marked ones or the picked one and p moves
+// 1–9 the sidebar's rows, s ⇧J ⇧K ⌘A mark (Marks.qml), d m x act on the marked ones or the picked one and p moves
 // what x cut here (Batch.qml), Esc lets go. press(e) does what e asks and answers whether it was one of these.
 QtObject {
     id: root
@@ -39,8 +39,8 @@ QtObject {
             else return false
             return true
         }
-        // Marks first: ⇧J ⇧K are J K with ⇧, which would move. s marks in every app, v as Vim's (#4244)
-        if (t === "s" || t === "v") marks.toggle()
+        // Marks first: ⇧J ⇧K are J K with ⇧, which would move. s marks in every app (#4244)
+        if (t === "s") marks.toggle()
         else if ((k === Qt.Key_Down && shift) || t === "J") marks.markMove(1)
         else if ((k === Qt.Key_Up && shift) || t === "K") marks.markMove(-1)
         else if (k === Qt.Key_Escape && marks.count) marks.clear()
@@ -58,7 +58,7 @@ QtObject {
         else if (t === "r") win.renameNote()
         else if (t === "m") batch.askMove(movePanel)
         else if (t === "x") batch.cutNotes()
-        else if (t === "p") batch.paste()
+        else if (t === "v" || t === "p") batch.paste()     // v as ⌘V, p beside it (#4244)
         else if (t === "f") win.toFolders()
         else if (t === "d" || k === Qt.Key_Delete) batch.trash(batch.targets())
         else if (k === Qt.Key_Space) view.scroll((shift ? -1 : 1) * (view.height - 120))

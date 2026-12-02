@@ -162,8 +162,8 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `j` `k` or ↓ ↑ on a task's page | Pick a task inside it; ⏎, → or `l` opens it, ↑ from the first or Esc lets go |
 | `a` | Ask: Create plan, or a question to Claude about the task: Still relevant?, Next step? … (also `tasks ask --question KEY ID…`) |
 | `⌃D` | Done, or open again |
-| `s` (or `v`), `⇧↓` `⇧↑` (`⇧J` `⇧K`), Ctrl-click, `⇧`-click, `⌘A` | Mark several tasks in the list: `a` then asks about them all (e.g. Still relevant? for ten old ones), `⌃D` marks them done, `d` trashes them, `w` gives them all one due (each keeps its own time unless you type one), `x` cuts them; one Undo for all; Esc lets them go |
-| `x`, `p` | `x` cuts the marked tasks, the picked one, or the task whose page is open (their rows fade); `p` moves them into the project on show (out of the tasks they were in), or on a task's page inside that task. The tasks inside them go along, one Undo for all; Esc in the list lets go of the cut |
+| `s`, `⇧↓` `⇧↑` (`⇧J` `⇧K`), Ctrl-click, `⇧`-click, `⌘A` | Mark several tasks in the list: `a` then asks about them all (e.g. Still relevant? for ten old ones), `⌃D` marks them done, `d` trashes them, `w` gives them all one due (each keeps its own time unless you type one), `x` cuts them; one Undo for all; Esc lets them go |
+| `x`, `v` | `x` cuts the marked tasks, the picked one, or the task whose page is open (their rows fade); `v` (or `p`) moves them into the project on show (out of the tasks they were in), or on a task's page inside that task. The tasks inside them go along, one Undo for all; Esc in the list lets go of the cut |
 | `e` | Write the note (Markdown; ⌘S saves) |
 | Space | The open tasks inside the picked one, shown under it or hidden (as a click on its `› 0/8`) |
 | Space on a task's page | A long note whole, or back to its first lines (also Show more, Show less, or a click on its faded end) |

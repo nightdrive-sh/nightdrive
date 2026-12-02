@@ -21,7 +21,7 @@ QtObject {
             ["← →", "Play the sound before or after: compare a few quickly"],
             ["Space  ⇧Space", "Scroll the message"]] },
         { title: "Selecting", keys: [
-            ["s  v", "Select and go on: j k keep what is selected"],
+            ["s", "Select and go on: j k keep what is selected"],
             ["⇧↑ ⇧↓", "Select from the open message (⇧-click, Ctrl-click)"],
             ["⌘A", "Select every message: a, u and d act on them all"],
             ["Esc", "Only one again"]] },

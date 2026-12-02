@@ -74,8 +74,8 @@ QtObject {
         else if (ctrl && (k === Qt.Key_Up || k === Qt.Key_Down)) {}
         // The arrows move in the list, as in Mac Mail (Space pages through the message); with the thread
         // alone on show they scroll it, and j k or ⌥ arrows move on. Only the list on show: PgUp PgDn too
-        // Files' s (and v, as Vim's, #4244): mark and go on; j k then move among the marks without dropping them (shell.qml, markNext)
-        else if ((k === Qt.Key_S || k === Qt.Key_V) && !ctrl && !(win.onePane && win.readerOpen)) win.markNext()
+        // Files' s (#4244): mark and go on; j k then move among the marks without dropping them (shell.qml, markNext)
+        else if (k === Qt.Key_S && !ctrl && !(win.onePane && win.readerOpen)) win.markNext()
         else if (win.marking && (k === Qt.Key_Down || k === Qt.Key_J)) win.moveMarking(win.current + 1)
         else if (win.marking && (k === Qt.Key_Up || k === Qt.Key_K)) win.moveMarking(win.current - 1)
         else if (win.listOnly && (k === Qt.Key_Down || k === Qt.Key_J)) step(1)
@@ -109,7 +109,7 @@ QtObject {
         else if (k === Qt.Key_M && !ctrl) win.menus.moveMenu()      // your own folders (SortMenus.qml)
         // x cuts the thread (or the picked ones), p moves them into the folder on show, as m and a drag do (#4126)
         else if (k === Qt.Key_X && plain) cut.take()
-        else if (k === Qt.Key_P && plain) cut.paste()
+        else if ((k === Qt.Key_V || k === Qt.Key_P) && plain) cut.paste()     // v as ⌘V, p beside it (#4244)
         else if (k >= Qt.Key_1 && k < Qt.Key_1 + win.folders.length) win.pickFolder(k - Qt.Key_1)
         else if (k === Qt.Key_PageDown || k === Qt.Key_PageUp) win.scrollMessage((k === Qt.Key_PageUp ? -1 : 1) * (reader.height - 80))
         else if (k === Qt.Key_Space) win.scrollMessage((e.modifiers & Qt.ShiftModifier ? -1 : 1) * (reader.height - 80))

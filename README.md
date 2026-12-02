@@ -648,8 +648,8 @@ learnt in one works in the next. `?` shows an app's own.
 | `gg` `G`, Home End | First, last |
 | `1`–`9` | The sidebar's rows |
 | `/` ⌘F | Search |
-| `s` (or `v`) | Select and go on to the next; ⇧↑ ⇧↓ on the way, ⌘A all, `Esc` lets go |
-| `c` `x` `p` | Copy, cut, paste (or move there) |
+| `s` | Select and go on to the next; ⇧↑ ⇧↓ on the way, ⌘A all, `Esc` lets go |
+| `c` `x` `v` | Copy, cut, paste (or move there), as ⌘C ⌘X ⌘V; `p` pastes too |
 | `n` `r` `d` | New, rename, delete (F2 renames, Delete deletes) |
 | ⌘Z | Undo |
 | `Esc` | Close or go back |

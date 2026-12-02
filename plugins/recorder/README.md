@@ -13,7 +13,7 @@ Hyper R opens it: the recordings, newest first, under the microphone's level and
 | Space | Record, pause, go on |
 | ⏎ | Save; not recording, open the picked recording |
 | ↑ ↓ or `j` `k` | Move in the recordings; `gg` ⇧G (Home End) the newest, the oldest |
-| `s` (or `v`), ⇧↑ ⇧↓ (⇧K ⇧J), ⌘A | Mark the recording and go on; mark on the way; mark every one. Ctrl-click marks one, ⇧-click up to it, `Esc` lets go. `d` and `e` then take all the marked ones |
+| `s`, ⇧↑ ⇧↓ (⇧K ⇧J), ⌘A | Mark the recording and go on; mark on the way; mark every one. Ctrl-click marks one, ⇧-click up to it, `Esc` lets go. `d` and `e` then take all the marked ones |
 | `n` | New: save, and start the next one at once |
 | `m` | The microphone to record from (remembered; not in the middle of a piece: pause first) |
 | `p`, ← → | Play or pause the picked recording; back or on five seconds |

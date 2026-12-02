@@ -161,7 +161,7 @@ FloatingWindow {
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) taskRuns.enterKey()     // none while Claude asks (#4056)
         else if (t === "P") taskRuns.start("plan")         // ⇧P (#4097)
         else if (t === "x") cutTasks.cut(task)
-        else if (t === "p") cutTasks.paste()               // the cut tasks inside this one (#4125)
+        else if (t === "v" || t === "p") cutTasks.paste()  // the cut tasks inside this one (#4125); v as ⌘V (#4244)
         else if (t === "m" || t === "i") taskPage.focusMessage()
         else if (k === Qt.Key_Right || t === "l") taskPage.focusForward()
         else if (t === "t") taskRuns.tryIt()

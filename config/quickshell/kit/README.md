@@ -105,8 +105,8 @@ default), restart, quit, log and settings. The app's own commands come first in 
 The apps share their keys, as vim and ranger have them (#4097), so a key learnt in one works in the next: j k (↑ ↓)
 move in a list, l ⏎ o open, h ← back (from a list to the sidebar, where j k move and l returns), 1–9 the sidebar's rows,
 gg ⇧G and Home End the first and last, / ⌘F search, Esc closes or goes back, n new, r (F2) rename, d (Del ⌘⌫) delete,
-s selects (marks) and goes on, with v beside it for Vim's hands (⇧↑ ⇧↓, ⌘A, Esc lets go; #4244), x cuts, c copies, p
-pastes or moves there, ⌘Z undoes, ? shows the keys. A new app takes these, and gives a key of its own only to what none
+s selects (marks) and goes on (⇧↑ ⇧↓, ⌘A, Esc lets go), x cuts, c copies, v pastes or moves there, as ⌘X ⌘C ⌘V (p
+too, as in ranger; #4244), ⌘Z undoes, ? shows the keys. A new app takes these, and gives a key of its own only to what none
 of them means there. The exceptions: in Mail r replies, as in every mail app; p plays where nothing can be pasted (Deck,
 Recorder, Inbox, Files' preview); Calendar's hjkl move in its grid; where nothing is selected s is the app's own
 (Garage: start or stop, Story: the story's menu), and where it is, what s did moved to ⇧S (Files' sort, Tasks' Project

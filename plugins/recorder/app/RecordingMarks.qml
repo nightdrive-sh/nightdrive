@@ -1,6 +1,6 @@
 import QtQuick
 
-// Several recordings marked at once (#4128), as Files and Tasks mark theirs (plugins/tasks/app/Marks.qml): s (v) marks the
+// Several recordings marked at once (#4128), as Files and Tasks mark theirs (plugins/tasks/app/Marks.qml): s marks the
 // picked one and steps down, ⇧↓ ⇧↑ (⇧J ⇧K) mark on the way, Ctrl-click marks one, ⇧-click the rows from the picked one
 // to it, ⌘A all of them, Esc lets go. While any are marked, d and e act on them all (RecordingActions). Kept by name, so
 // the list read again every few seconds keeps them; a recording gone (trashed, renamed elsewhere) loses its mark.
@@ -19,7 +19,7 @@ QtObject {
         names = m
     }
     function toggleAt(i) { const r = store.recordings[i]; set(r, !has(r)) }
-    // s (v): the picked one marked or let go, then the next one picked, so s s s marks three in a row
+    // s: the picked one marked or let go, then the next one picked, so s s s marks three in a row
     function toggle() { if (store.index >= 0) { toggleAt(store.index); store.step(1) } }
     // ⇧↓ ⇧↑: the row left and the one come to are both marked
     function markMove(d) {

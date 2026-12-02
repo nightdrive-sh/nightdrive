@@ -2,7 +2,7 @@ import QtQuick
 
 // Files' keys, yazi's letters and the desktop's ⌘ keys side by side (⌘ reaches the app as Ctrl or Meta). Moving and opening
 // take hjkl and the arrows alone: ⌘ + an arrow is the window manager's. g starts a pair: gg the first row, gh home,
-// gd Downloads. Space is the big preview (Quick Look's key), so marking is s (v too), ⇧↑ ⇧↓ and Ctrl-click. press(e) does what e asks and answers whether it was one of these; the window's handler passes on the
+// gd Downloads. Space is the big preview (Quick Look's key), so marking is s, ⇧↑ ⇧↓ and Ctrl-click. press(e) does what e asks and answers whether it was one of these; the window's handler passes on the
 // rest. In the sidebar (Tab, or h at a place's top) the moving keys walk its rows instead; 1–9 pick its rows.
 QtObject {
     id: root
@@ -93,12 +93,12 @@ QtObject {
         else if (k === Qt.Key_Left || t === "h") a.out()   // up a folder; at a place's top, to the sidebar (#4129)
         else if (k === Qt.Key_Backspace) a.up()
         else if (k === Qt.Key_Space) a.quick.toggle()
-        // s selects in every Nightdrive app, v as Vim's visual mode beside it (#4244)
-        else if (t === "s" || t === "v") a.toggleMark()
+        // s selects in every Nightdrive app; v pastes, beside x c as ⌘X ⌘C ⌘V (#4244)
+        else if (t === "s") a.toggleMark()
         else if (k === Qt.Key_Escape) a.letGo()
-        else if (t === "c") a.acts.copy(false)       // c, x, p: copy, cut, paste in every Nightdrive app (#4097)
+        else if (t === "c") a.acts.copy(false)       // c, x, v (p): copy, cut, paste in every Nightdrive app (#4097, #4244)
         else if (t === "x") a.acts.copy(true)
-        else if (t === "p") a.acts.paste()
+        else if (t === "v" || t === "p") a.acts.paste()
         else if (t === "d" || k === Qt.Key_Delete) a.trashShown ? a.acts.askDelete() : a.acts.trashPicked()
         else if (t === "u" && a.trashShown) a.acts.restorePicked()
         else if (t === "r" || k === Qt.Key_F2) a.acts.askRename()

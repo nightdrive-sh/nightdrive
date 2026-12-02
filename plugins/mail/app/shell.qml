@@ -352,7 +352,7 @@ ShellRoot {
             anchorId = threads[a].thread
             current = i; marking = false
         }
-        // s (v) marks the thread the keyboard is on (or unmarks it) and goes on to the next, as in Files. While marking,
+        // s marks the thread the keyboard is on (or unmarks it) and goes on to the next, as in Files. While marking,
         // j k move the keyboard and keep the marks (ListKeys.qml); any other way of opening a thread drops them. With
         // the last mark gone the next thread opens, so the keys never act on one that isn't shown.
         property bool marking: false
@@ -559,8 +559,8 @@ ShellRoot {
         readonly property var keyHelp: [
             { title: "Read", keys: [["↑ ↓  j k", "Previous, next"], ["gg ⇧G  Home End", "First, last"], ["⏎  o  l", "Open in a window"], ["Esc  ←  h", "Back to the list (narrow window)"], ["PgUp PgDn", "In the list alone: a page in it"], ["↑ ↓", "In the thread alone: scroll it"], ["Space ⇧Space  PgDn PgUp", "Page down, up"], ["t", "HTML or text"], ["⇧H", "HTML in the browser"],
                                     ["⌘F  /", "Search all folders but Spam, Trash"], ["⌥F  Tab", "Search only this folder, or all"], ["Esc", "Clear the search"]] },
-            { title: "Act", keys: [["a", "Archive"], ["d  ⌫  ⌘⌫", "Move to Trash (in Trash: delete)"], ["!", "Spam (in Spam: not spam)"], ["m", "Move to your folder, or a new one: its sender's mail goes there too"], ["x", "Cut (Esc: let go)"], ["p", "Move what was cut into this folder"], ["⌘Z", "Undo"], ["u", "Unread (again: read)"], ["⇧U", "Mark all read"], ["⌘R", "Fetch new mail"],
-                                   ["s  v", "Select, and on to the next"], ["⇧↑ ⇧↓  ⇧-click", "Select several"], ["Ctrl-click", "Select or leave out"], ["⌘A", "Select all"]] },
+            { title: "Act", keys: [["a", "Archive"], ["d  ⌫  ⌘⌫", "Move to Trash (in Trash: delete)"], ["!", "Spam (in Spam: not spam)"], ["m", "Move to your folder, or a new one: its sender's mail goes there too"], ["x", "Cut (Esc: let go)"], ["v  p", "Move what was cut into this folder"], ["⌘Z", "Undo"], ["u", "Unread (again: read)"], ["⇧U", "Mark all read"], ["⌘R", "Fetch new mail"],
+                                   ["s", "Select, and on to the next"], ["⇧↑ ⇧↓  ⇧-click", "Select several"], ["Ctrl-click", "Select or leave out"], ["⌘A", "Select all"]] },
             { title: "Write", keys: [["⌘N  n", "New message"], ["r", "Reply to all"], ["⇧R", "Reply to the sender only"], ["f", "Forward"],
                                      ["⏎", "Continue a draft (in Drafts)"], ["⌘⇧C", "Reply with Claude"], ["⌘⇧C", "…from the selected text"],
                                      ["⌘⇧A", "Attach files"], ["⌘V", "Paste: copied files are attached"],

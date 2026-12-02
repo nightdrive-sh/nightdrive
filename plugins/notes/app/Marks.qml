@@ -1,6 +1,6 @@
 import QtQuick
 
-// Several notes picked at once in the list (#4127), as Files and Tasks mark theirs (plugins/tasks/app/Marks.qml): s (v) marks
+// Several notes picked at once in the list (#4127), as Files and Tasks mark theirs (plugins/tasks/app/Marks.qml): s marks
 // the picked note and steps down, ⇧↓ ⇧↑ (⇧J ⇧K) mark on the way, Ctrl-click marks one, ⇧-click the notes from the
 // picked one to it (⌘⇧-click beside the marks before), ⌘A all of them, Esc lets go. While any are marked, d, m and x
 // act on them all (Batch.qml). The marks are the list's: a note that leaves it (another folder or tag picked, a
@@ -21,7 +21,7 @@ QtObject {
         ids = m
     }
     function toggleAt(i) { const n = store.shown[i]; set(n, !has(n)) }
-    // s (v): the picked note marked or let go, then the next one picked, so s s s marks three in a row
+    // s: the picked note marked or let go, then the next one picked, so s s s marks three in a row
     function toggle() {
         if (store.index < 0) return
         toggleAt(store.index)

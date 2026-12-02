@@ -22,9 +22,9 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 | `u` ⇧U | Mark unread; mark the whole folder (or what a search found) read |
 | `a` `d` (⌘⌫) `!` | Archive, Trash, spam (in Spam: not spam) |
 | `m` | Move to one of your own folders (or a new one), which sorts the sender there from now on (below) |
-| `x` `p` | Cut the thread (or the selected ones), then `p` in another folder moves them there, as `m` or a drag does; ⌘Z takes it back, `Esc` lets the cut go |
+| `x` `v` | Cut the thread (or the selected ones), then `v` (or `p`) in another folder moves them there, as `m` or a drag does; ⌘Z takes it back, `Esc` lets the cut go |
 | ⌘Z | Undo |
-| `s` (or `v`) | Select the thread and go on to the next, as in Files; `j` `k` then keep what is selected. `Esc` lets go |
+| `s` | Select the thread and go on to the next, as in Files; `j` `k` then keep what is selected. `Esc` lets go |
 | ⇧↑ ⇧↓ ⌘A | Select several threads (Ctrl-click adds one) |
 | ⌘⇧⌫ | Empty Trash, or in Spam empty Spam: asks first, and can't be undone (`d` in Trash deletes one for good) |
 
