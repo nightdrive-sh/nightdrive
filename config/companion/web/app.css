@@ -223,6 +223,14 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 .md code { background: var(--bg); border-radius: 5px; padding: 1px 5px; color: var(--accent); font-family: var(--mono); font-size: 12px; }
 .md pre { background: var(--bg); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
 .md pre code { padding: 0; background: none; white-space: pre; }
+/* a block's copy button (copy.js) in its top right corner, over the code's end when a line runs that far (#4177) */
+.md .pre { position: relative; margin: 0 0 10px; }
+.md .pre > pre { margin: 0; padding-right: 44px; }
+.md .copy { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; border-radius: 8px; background: var(--card);
+            color: var(--muted); display: flex; align-items: center; justify-content: center; }
+.md .copy:active { filter: brightness(1.4); }
+.md .copy.done { color: var(--accent); }
+.md > .pre:last-child { margin-bottom: 0; }
 .md table { border-collapse: collapse; font-size: 12px; display: block; overflow-x: auto; }
 .md th, .md td { border: 1px solid var(--line); padding: 5px 9px; text-align: left; vertical-align: top; }
 .md th { color: var(--muted); font-weight: 500; }

@@ -3,6 +3,7 @@
 // Safe by construction: every piece of text goes through esc() first, and only the tags made here are added; a link is
 // one only when it is http(s), and opens outside the app.
 import { esc } from "./api.js";
+import { copyButton } from "./copy.js";
 
 const FENCE = /^\s*(```|~~~)/;
 const BULLET = /^(\s*)[-*+]\s+(.*)$/;
@@ -57,6 +58,22 @@ function list(lines, at) {
   return [`<${tag}>${items.map(t => `<li>${t}</li>`).join("")}</${tag}>`, i];
 }
 
+// A command written inline (`sudo rpm -e …`) as a fenced block of its own, so it gets its copy button: a question
+// names the command you should run, and selecting it out of a sentence was the only way to copy it. The same rule as
+// Tasks' card (kit/Markdown.js liftCommands, #4153): a span with a space and at least LIFT_MIN characters; a short `-e`
+// or `tasks show` stays in its sentence. Not inside a fence, nor in a table row, whose cell a fence would break (#4177).
+const LIFT_MIN = 20;
+export function liftCommands(md) {
+  let fenced = false;
+  return String(md ?? "").replace(/\r\n?/g, "\n").split("\n").map(line => {
+    if (FENCE.test(line)) { fenced = !fenced; return line; }
+    if (fenced || /^\s*\|/.test(line)) return line;
+    // the sentence's mark right after a lifted command goes with it: a "." or "?" alone under the block read as a stray
+    return line.replace(/`([^`\n]+)`([.,;:!?]*)/g, (all, code) =>
+      /\s/.test(code.trim()) && code.trim().length >= LIFT_MIN ? "\n```\n" + code.trim() + "\n```\n" : all);
+  }).join("\n");
+}
+
 export function markdown(text) {
   const lines = String(text ?? "").replace(/\r/g, "").split("\n");
   const out = [];
@@ -69,7 +86,7 @@ export function markdown(text) {
       const code = [];
       for (i++; i < lines.length && !lines[i].trim().startsWith(close); i++) code.push(lines[i]);
       i++;
-      out.push(`<pre><code>${esc(code.join("\n"))}</code></pre>`);
+      out.push(`<div class="pre"><pre><code>${esc(code.join("\n"))}</code></pre>${copyButton()}</div>`);
       continue;
     }
     const h = line.match(HEADING);

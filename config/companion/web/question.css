@@ -28,3 +28,5 @@
 /* Answers on their way (question.js pending): the button that sent them turns, the others rest */
 .qs.sending .opt:not(.busy) { opacity: .45; }
 .opt.busy { border-color: var(--primary); }
+/* A command lifted out of the question (#4177) wraps instead of scrolling: on a phone all of it shows before you copy it */
+.qtext .pre pre code { white-space: pre-wrap; overflow-wrap: anywhere; }

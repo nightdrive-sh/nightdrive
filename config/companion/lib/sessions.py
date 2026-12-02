@@ -402,7 +402,9 @@ DEMO_EDIT_INPUT = {"file_path": "~/Projects/nightdrive-website/data/docs.json", 
 DEMO_EDIT = {"tool": "Edit", "what": DEMO_EDIT_INPUT["file_path"], "request": "demoedit", "allow": True, "review": True}
 
 DEMO_QUESTION = {"request": "demoask", "questions": [
-    {"question": "Which order should threads sort in?", "header": "Order", "multiSelect": False, "options": [
+    # Markdown and a command written inline, which the card lifts into a block with a copy button (#4177)
+    {"question": "Which order should threads sort in? **Newest reply** is how `mail sort` works now; your current "
+                 "setting is in `nightdrive mail config get threads.order --json`.", "header": "Order", "multiSelect": False, "options": [
         {"label": "Newest reply", "description": "A thread moves up when someone answers in it, as in most mail apps."},
         {"label": "First message", "description": "Threads keep the place of the mail that started them."}]},
     {"question": "Where should the order be set?", "header": "Setting", "multiSelect": True, "options": [
