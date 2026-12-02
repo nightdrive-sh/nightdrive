@@ -276,8 +276,8 @@ The page's address in the app is `nightdrive://<host>-<port>/` (an origin per co
 - `GET /app/info` is the app's own answer: `{ "web": "<the copy's version>", "host": "laptop", "seen": 1796199610366 }`,
   `seen` being when the computer last answered (epoch ms) or `null`.
 
-With the computer gone (the stream failing from the start, or for 10 s), the page dims Sessions, Dictate and Actions and
-the bar's Inbox, usage and Away, with *<computer> isn't on* and *Last seen 14:32* over each (`web/off.js`). It keeps the
+With the computer gone (the stream failing from the start, or for 10 s), the page dims Sessions (its card too), Inbox's card,
+Dictate, Actions and the bar's usage and Away, with *<computer> isn't on* and *Last seen 14:32* over each (`web/off.js`). It keeps the
 last state's theme, name and actions in `localStorage`, so a page opened with the computer off has its colours and slots.
 
 ## The snapshot

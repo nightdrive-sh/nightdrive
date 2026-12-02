@@ -12,7 +12,7 @@ body.at-home section.home { flex: 1; min-height: 0; display: grid; grid-template
 .left > .swiping { position: relative; z-index: 1; background: var(--bg); box-shadow: -12px 0 32px rgba(0, 0, 0, .5); }
 
 /* A card: the app's icon in its box and a chevron at the top, its name and its one state at the bottom, as big as the
-   column gives (two in a row, two rows: room for Notes and Inbox to come) */
+   column gives (two in a row: Sessions, Tasks, Inbox, room for Notes to come) */
 .app-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px 24px; min-width: 0;
             display: flex; flex-direction: column; gap: 6px; cursor: pointer; color: var(--dim); position: relative; }
 .app-card:active { filter: brightness(1.15); }

@@ -11,7 +11,7 @@ export function away() {
 }
 
 // The switch, for app.js's top bar: a switch named Away, on in the caution colour (the tiles act differently), off
-// quiet. A switch, not "At the computer" spelled out: on a phone that pushed Inbox and Usage onto a row of their own.
+// quiet. A switch, not "At the computer" spelled out: on a phone that pushed the bar's buttons onto a row of their own.
 export function presenceSwitch(state) {
   const p = state?.presence;
   if (!p) return "";

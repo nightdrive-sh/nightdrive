@@ -1,7 +1,7 @@
 // Nightdrive Inbox on the page (#3187, protocol.md › Inbox): the messages the computer's Inbox keeps, over the whole
 // screen. Wide (an iPad on its side) the list and the message open side by side; narrower (a phone, an iPad upright)
 // the list, and a message over it with Back. Opening a message marks it read, as the window does; Mark unread and
-// Archive are under it. The top bar's mailbox (inboxButton) opens the view and shows how many are unread.
+// Archive are under it. The home's Inbox card (home.js, #4200) opens the view and shows how many are unread.
 // The view and an open message are steps in the browser's history, so Back and the edge swipe (swipe.js) go back one.
 // The state's inbox.stamp changes with any message: the list (and the open message) are read again then.
 import { esc, get, post, store, subscribe, toast } from "./api.js";
@@ -14,13 +14,6 @@ import { fetchTask, taskButtonHTML, taskDoneClick } from "./taskdone.js";
 const WIDE = "(min-width: 900px) and (orientation: landscape)";
 const DAY_MS = 864e5;
 let view = null;     // { el, list, msg: the one open, whole, or null, stamp: the list's }
-
-// The top bar's button: the mailbox, the unread count on it
-export function inboxButton(state) {
-  const n = state?.inbox?.unread || 0;
-  return `<button class="inbox-btn" aria-label="Inbox${n ? `, ${n} unread` : ""}">${icon("inbox", 22)}
-    ${n ? `<b>${n > 99 ? "99+" : n}</b>` : ""}</button>`;
-}
 
 const wide = () => matchMedia(WIDE).matches;
 

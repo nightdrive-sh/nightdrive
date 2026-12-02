@@ -1,10 +1,4 @@
-/* Nightdrive Inbox (inbox.js): the top bar's mailbox, and the view over the whole screen (a .detail, as a session's) */
-.inbox-btn { position: relative; width: 44px; height: 44px; border-radius: 10px; background: var(--card); color: var(--accent);
-             display: flex; align-items: center; justify-content: center; flex: none; }
-.inbox-btn:active { filter: brightness(1.4); }
-.inbox-btn b { position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; border-radius: 10px; padding: 0 5px;
-               background: var(--primary); color: var(--bg); font-size: var(--fs-caption); font-weight: 700; line-height: 20px; text-align: center; }
-
+/* Nightdrive Inbox (inbox.js): the view over the whole screen (a .detail, as a session's), opened from the home's card */
 /* Wide: the list beside the message; narrower (below): one at a time */
 .ibox { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 16px; }
 .ilist, .imsg { min-height: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }

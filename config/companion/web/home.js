@@ -1,6 +1,8 @@
-// The home (#4189): the page opens on a big card for each app (Sessions, Tasks; Notes and Inbox to come), each with
+// The home (#4189): the page opens on a big card for each app (Sessions, Tasks, Inbox; Notes to come), each with
 // its name, icon and one short state; a tap opens the app's view in the page's left column, and ← in the top bar's
 // corner (app.js) or a swipe from the left edge goes back to the cards. The dictation's panel beside it stays as it was.
+// Inbox's card (#4200) opens its view over the whole screen instead (inbox.js), as the top bar's mailbox did: the
+// list and a message side by side want the width the dictation's panel takes.
 // An app's view is a step in the browser's history, so Back (Safari's edge gesture in a tab) goes home too; a session's
 // view (detail.js) and the Inbox (inbox.js) are steps on top of it.
 // A card whose app needs the computer (Sessions) dims with the computer off, as its view does (off.js, #4071); Tasks
@@ -8,6 +10,7 @@
 import { esc, store, subscribe } from "./api.js";
 import { icon } from "./icons.js";
 import { data as tasks, onTasks, todayCount } from "./taskdata.js";
+import { openInbox } from "./inbox.js";
 import { edgeSwipe } from "./swipe.js";
 
 const left = document.querySelector(".left");
@@ -36,11 +39,20 @@ function tasksState() {
   return n ? `<span class="due"><b>${n}</b> due today</span>` : "<span>Nothing due today</span>";
 }
 
-// computer: the app needs the computer, so its card dims with it off (off.js)
+function inboxState() {
+  if (store.state?.cached || !store.state?.inbox) return "";
+  const n = store.state.inbox.unread || 0;
+  return n ? `<span class="due"><b>${n}</b> unread</span>` : "<span>All read</span>";
+}
+
+// computer: the app needs the computer, so its card dims with it off (off.js); open: it opens over the page, not as a
+// view in the left column
 const APPS = [
   { id: "sessions", name: "Sessions", icon: "terminal", state: sessionsState, computer: true },
   { id: "tasks", name: "Tasks", icon: "list-checks", state: tasksState },
+  { id: "inbox", name: "Inbox", icon: "inbox", state: inboxState, computer: true, open: openInbox },
 ];
+const VIEWS = APPS.filter(a => !a.open);
 
 box.innerHTML = APPS.map(a => `<div class="app-card${a.computer ? " needs-computer" : ""}" role="button" tabindex="0"
     data-app="${a.id}" aria-label="${esc(a.name)}">
@@ -63,16 +75,18 @@ export const app = () => current;
 export function onApp(fn) { listeners.push(fn); }
 
 function show(id) {
-  if (id !== "home" && !APPS.some(a => a.id === id)) id = "home";
+  if (id !== "home" && !VIEWS.some(a => a.id === id)) id = "home";
   if (id === current) return;
   current = id;
   document.body.classList.toggle("at-home", id === "home");
-  for (const a of APPS) document.body.classList.toggle(`app-${a.id}`, a.id === id);
+  for (const a of VIEWS) document.body.classList.toggle(`app-${a.id}`, a.id === id);
   document.querySelector(".board").scrollTop = 0;   // a phone's column scrolls the board
   for (const fn of listeners) fn(id);
 }
 
 export function openApp(id) {
+  const own = APPS.find(a => a.id === id)?.open;
+  if (own) return own();
   if (id === current) return;
   if (history.state?.app) history.replaceState({ app: id }, ""); else history.pushState({ app: id }, "");
   show(id);
@@ -106,7 +120,7 @@ if (history.state?.app) history.replaceState(null, "");
 const swipe = (el, id, also = () => true) => edgeSwipe(el, () => { goHome(); el.style.transform = ""; },
   { from: document.body, when: e => current === id && also() && !e.target.closest(".detail, .scrim") });
 const snapped = () => document.body.classList.contains("has-snap");
-for (const a of APPS) swipe(left.querySelector(`section.${a.id}`), a.id, a.id === "sessions" ? () => !snapped() : undefined);
+for (const a of VIEWS) swipe(left.querySelector(`section.${a.id}`), a.id, a.id === "sessions" ? () => !snapped() : undefined);
 const snap = left.querySelector(".snap");
 if (snap) swipe(snap, "sessions", snapped);
 

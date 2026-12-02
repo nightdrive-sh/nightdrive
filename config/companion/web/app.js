@@ -1,6 +1,6 @@
 // The page: the bar at the top (← home in an app's view, the computer and at it or away in the middle, a new version to
-// reload, Inbox and the usage's icon) and the theme's colours. What needs you and what works is the Sessions card's
-// (home.js, #4189).
+// reload and the usage's icon) and the theme's colours. What needs you and what works is the Sessions card's
+// (home.js, #4189); Inbox and its unread count are a card of the home's too (#4200).
 // The home, the tiles, dictation and actions are their own files; each listens to the state.
 import { connect, esc, store, subscribe } from "./api.js";
 import "./sessions.js";
@@ -13,7 +13,6 @@ import { goHome, needCount } from "./home.js";
 import { icon } from "./icons.js";
 import { openUsage } from "./usage.js";
 import { presenceSwitch, togglePresence } from "./presence.js";
-import { inboxButton, openInbox } from "./inbox.js";
 import { appInfo, keptState } from "./off.js";
 
 const top = document.querySelector(".top");
@@ -24,7 +23,6 @@ top.addEventListener("click", e => {
   if (e.target.closest(".home-btn")) goHome();
   if (e.target.closest(".update")) location.reload();
   if (e.target.closest(".usage-btn")) openUsage();
-  if (e.target.closest(".inbox-btn")) openInbox();
   // In Nightdrive's iOS app (bridge 3), the computer's name opens the app's computers and Hub (protocol.md › The app)
   if (e.target.closest(".brand") && window.nightdrive?.settings) window.nightdrive.settings();
   const p = e.target.closest(".presence");
@@ -65,7 +63,6 @@ function render(state) {
       title="${store.online ? "Connected" : "No connection"}"></i></div>
       ${presenceSwitch(state)}</div>
     <div class="top-r">${stale ? '<button class="update">New version available<b>Reload</b></button>' : ""}
-      ${inboxButton(state)}
       <button class="usage-btn" aria-label="Usage">${icon("gauge", 22)}</button></div>`;
   theme(state?.theme);
   offline(!store.online);
