@@ -467,41 +467,6 @@ def cmd_trash(a):
     return changed(lst, task, sid, a, "Moved to the trash", "task.trashed")
 
 
-def cmd_move(a):
-    """Another place in its list's order, among the tasks due at the same time as it (order.group): only the moved
-    task's file is written, unless there is no room (order.py). Before or after a task of another list with the same
-    due (Today shows them together), it goes among every list's. Next to a task inside the same task as it, or with
-    --inside, it goes among those alone, whatever their dues (inside.py)"""
-    lst, path, task = store.find(a.id)
-    if is_done(task):
-        raise ValueError(f"{task.get('SUMMARY')!r} is done: only open tasks have a place in the list.")
-    near = store.find(a.before or a.after) if (a.before or a.after) else None
-    among = inside.group(task, near and near[2], a.inside)
-    if among:
-        loaded, rows = among
-    else:
-        if near and order.due(near[2]) != order.due(task):
-            raise ValueError(f"{task.get('SUMMARY')!r} moves only among the tasks due when it is: "
-                             "a move never changes the due (tasks edit --due does).")
-        scope = None if near and order.due(task) and near[0]["id"] != lst["id"] else lst
-        loaded = store.load(scope)
-        rows = order.ordered(order.group([t for _, _, t in loaded if not is_done(t)], task))
-    uid = task.get("UID")
-    at = order.target(rows, uid, **{a.to: True} if a.to else {},
-                      before=a.before and near[2].get("UID"), after=a.after and near[2].get("UID"))
-    if at is None:
-        return changed(lst, task, store.snapshot([]), a, "Stays")
-    others = [t for t in rows if t.get("UID") != uid]
-    values = order.place(others, at)
-    files = {t.get("UID"): p for _, p, t in loaded}
-    writes = [(path if t is None else files[t.get("UID")], task if t is None else t, v) for t, v in values.items()]
-    sid = store.snapshot([p for p, _, _ in writes])
-    for p, t, v in writes:
-        order.write(t, v)
-        store.save(p, t)
-    return changed(lst, task, sid, a, "Moved")
-
-
 def cmd_restore(a):
     paths = store.restore(a.undo)
     out = {"restored": [str(p.relative_to(store.DATA)) for p in paths]}
@@ -571,13 +536,7 @@ def parser():
     c.add_argument("id")
     command("trash", cmd_trash).add_argument("id")
     command("restore", cmd_restore).add_argument("undo")
-    c = command("move", cmd_move)
-    where = c.add_mutually_exclusive_group(required=True)
-    where.add_argument("--to", choices=("up", "down", "top", "bottom"))
-    where.add_argument("--before")
-    where.add_argument("--after")
-    c.add_argument("--inside", action="store_true", help="among the tasks inside the same task, whatever their dues")
-    c.add_argument("id")
+    order.add_commands(command)
     lists.add_commands(command)
     look.add_commands(command)
     pin.add_commands(command)

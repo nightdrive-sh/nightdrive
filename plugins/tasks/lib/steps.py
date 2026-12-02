@@ -20,6 +20,10 @@ import ics
 STEPS = "X-NIGHTDRIVE-STEPS"
 TEXT_MAX = 255      # a line on the page and in the question, not a note
 CMD_MAX = 2000      # a command, maybe a long one, but not a script
+# What a worktree run's first prompt says of them (work.WORKTREE): its report alone went unseen
+PROMPT = ("A step the user must take themselves once it lands (a command to run, a restart, a build to send) goes on the "
+          "task with tasks_edit step (and step_command), not only in your reply: the task shows it, and the user's Done "
+          "asks about it.")
 
 
 def of(task):

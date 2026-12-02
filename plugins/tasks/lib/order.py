@@ -112,3 +112,51 @@ def target(rows, moving, up=False, down=False, top=False, bottom=False, before=N
 
 def write(task, value):
     task.put(ics.Line(FIELD, {}, str(value)))
+
+
+def cmd_move(a):
+    """Another place in its list's order, among the tasks due at the same time as it (group): only the moved
+    task's file is written, unless there is no room (py). Before or after a task of another list with the same
+    due (Today shows them together), it goes among every list's. Next to a task inside the same task as it, or with
+    --inside, it goes among those alone, whatever their dues (inside.py)"""
+    import cli          # cli imports this module: its change answer is read when the command runs
+    import inside
+    import store
+    lst, path, task = store.find(a.id)
+    if store.is_done(task):
+        raise ValueError(f"{task.get('SUMMARY')!r} is done: only open tasks have a place in the list.")
+    near = store.find(a.before or a.after) if (a.before or a.after) else None
+    among = inside.group(task, near and near[2], a.inside)
+    if among:
+        loaded, rows = among
+    else:
+        if near and due(near[2]) != due(task):
+            raise ValueError(f"{task.get('SUMMARY')!r} moves only among the tasks due when it is: "
+                             "a move never changes the due (tasks edit --due does).")
+        scope = None if near and due(task) and near[0]["id"] != lst["id"] else lst
+        loaded = store.load(scope)
+        rows = ordered(group([t for _, _, t in loaded if not store.is_done(t)], task))
+    uid = task.get("UID")
+    at = target(rows, uid, **{a.to: True} if a.to else {},
+                      before=a.before and near[2].get("UID"), after=a.after and near[2].get("UID"))
+    if at is None:
+        return cli.changed(lst, task, store.snapshot([]), a, "Stays")
+    others = [t for t in rows if t.get("UID") != uid]
+    values = place(others, at)
+    files = {t.get("UID"): p for _, p, t in loaded}
+    writes = [(path if t is None else files[t.get("UID")], task if t is None else t, v) for t, v in values.items()]
+    sid = store.snapshot([p for p, _, _ in writes])
+    for p, t, v in writes:
+        write(t, v)
+        store.save(p, t)
+    return cli.changed(lst, task, sid, a, "Moved")
+
+
+def add_commands(command):
+    c = command("move", cmd_move)
+    where = c.add_mutually_exclusive_group(required=True)
+    where.add_argument("--to", choices=("up", "down", "top", "bottom"))
+    where.add_argument("--before")
+    where.add_argument("--after")
+    c.add_argument("--inside", action="store_true", help="among the tasks inside the same task, whatever their dues")
+    c.add_argument("id")
