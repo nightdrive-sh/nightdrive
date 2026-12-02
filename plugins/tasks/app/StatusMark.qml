@@ -4,9 +4,9 @@ import "Kinds.js" as Kinds
 
 // A task's mark where a checkbox used to be: what its Claude session is doing (Status.js). Working turns; asking and
 // permission are red and orange; replied and done are a dot in the theme colour, as an unread message; failed a red
-// alert; a closed or stopped session a hollow ring; no session, its type's glyph, faint (bug, sparkles, lightbulb:
-// a ring there read as a checkbox to tick, #4222), or a faint ring for one without a type, so the row still has a mark
-// (#3870 took it away, but a row without it looked empty, #4216). A done task: a check; one Claude said is done, waiting for your
+// alert; a closed or stopped session a hollow ring; no session, its type's glyph, faint (bug, blocks, lightbulb), or a
+// faint dot for one without a type: a ring there read as a checkbox to tick (#4222), and none left the row looking
+// empty (#3870, #4216). A done task: a check; one Claude said is done, waiting for your
 // Done (ready, #4054): a ringed check in the theme colour; one whose branch waits to land (land, #4066): a merge in it.
 Item {
     id: m
@@ -14,11 +14,12 @@ Item {
     property string kind: ""
     property bool done: false
     property string taskKind: ""     // the task's type (Kinds.js): its glyph stands for a session it hasn't got
-    readonly property var typeOf: kind === "" && !done ? Kinds.of(taskKind) : null
+    readonly property bool bare: kind === "" && !done
+    readonly property var typeOf: bare ? Kinds.of(taskKind) : null
     implicitWidth: 22
     implicitHeight: 22
 
-    readonly property bool glyph: done || typeOf !== null || ["working", "asking", "permission", "failed", "ready", "land", "plan"].indexOf(kind) >= 0
+    readonly property bool glyph: done || bare || ["working", "asking", "permission", "failed", "ready", "land", "plan"].indexOf(kind) >= 0
     readonly property color tint: kind === "asking" || kind === "failed" ? c.danger : kind === "permission" ? c.warning
                                 : kind === "working" || kind === "replied" || kind === "done" || kind === "ready" || kind === "land" || kind === "plan" ? c.primary : c.faint
 
@@ -36,7 +37,7 @@ Item {
         id: icon
         anchors.centerIn: parent
         visible: m.glyph
-        text: Icons.g(m.done ? "check" : m.typeOf ? m.typeOf.icon : m.kind === "ready" ? "circle-check" : m.kind === "land" ? "git-merge" : m.kind === "plan" ? "list-checks" : m.kind === "working" ? "loader-circle" : m.kind === "failed" ? "circle-alert"
+        text: Icons.g(m.done ? "check" : m.typeOf ? m.typeOf.icon : m.bare ? "dot" : m.kind === "ready" ? "circle-check" : m.kind === "land" ? "git-merge" : m.kind === "plan" ? "list-checks" : m.kind === "working" ? "loader-circle" : m.kind === "failed" ? "circle-alert"
                       : m.kind === "permission" ? "shield-alert" : "message-circle-question")
         font.family: Icons.familyLight
         font.pixelSize: m.typeOf ? 16 : 17

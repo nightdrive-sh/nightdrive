@@ -46,7 +46,7 @@ PanelWindow {
         if (s) return s.state === "working" ? "" : "in the bar"
         return [t.overdue ? "late" : "", manyLists ? t.list : ""].filter(x => x).join(" · ")
     }
-    function kindIcon(k) { return k === "bug" ? "bug" : k === "feature" ? "sparkles" : k === "idea" ? "lightbulb" : "circle" }
+    function kindIcon(k) { return k === "bug" ? "bug" : k === "feature" ? "blocks" : k === "idea" ? "lightbulb" : "circle" }
 
     Sh {
         id: proc

@@ -5,7 +5,7 @@
 // row's chip (KindChip), the page's pick and the menus (KindMenu)
 var all = [
     { id: "bug", label: "Bug", plural: "Bugs", icon: "bug" },
-    { id: "feature", label: "Feature", plural: "Features", icon: "sparkles" },
+    { id: "feature", label: "Feature", plural: "Features", icon: "blocks" },
     { id: "idea", label: "Idea", plural: "Ideas", icon: "lightbulb" }
 ]
 
