@@ -15,6 +15,9 @@ mode=${1:-full}
 by="command"
 [[ $2 == --by && -n $3 ]] && by=$3
 signals=$(dirname "$0")/signals
+# slurp's look: a 1 px border, and the selection's size shown beside it as it is dragged (as a Mac's ⌘⇧4), in the
+# screen's points, which are Hyprland's coordinates, so a drag measures things too (#4152). Esc after it takes nothing.
+SLURP_OPTS=(-w 1 -d)
 
 # A selection is already running (slurp open): a second press cancels it instead of starting a new capture
 if [[ $mode != full && $mode != fullclip ]] && pgrep -x slurp >/dev/null; then pkill -x slurp; exit 0; fi
@@ -42,7 +45,7 @@ pick_window() {
   ws=$(hyprctl -j activeworkspace | jq .id)
   hyprctl -j clients | jq -r --argjson ws "$ws" \
     '.[] | select(.workspace.id == $ws and .mapped and (.hidden | not)) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"' \
-    | slurp -r
+    | slurp "${SLURP_OPTS[@]}" -r
 }
 
 # The notification: "Screenshot" with the launcher's glyph for the kind (Tools › Screenshot: crop, app-window, monitor),
@@ -64,7 +67,7 @@ clip=${XDG_RUNTIME_DIR:-/run/user/$UID}/screenshots
 case "$mode" in
   clip|winclip|fullclip)
     case $mode in
-      clip)    geom=$(slurp) || exit 0; what=Region; glyph=crop ;;
+      clip)    geom=$(slurp "${SLURP_OPTS[@]}") || exit 0; what=Region; glyph=crop ;;
       winclip) geom=$(pick_window) || exit 0; what=Window; glyph=app-window ;;
       *)       geom=""; what=Screen; glyph=monitor ;;
     esac
@@ -78,7 +81,7 @@ dir="$(xdg-user-dir PICTURES)/Screenshots"   # e.g. ~/Kuvat on a Finnish system
 mkdir -p "$dir"
 file=$dir/$(date +%Y-%m-%d_%H-%M-%S).png
 case "$mode" in
-  region) geom=$(slurp) || exit 0;        grim -g "$geom" "$file"; glyph=crop ;;
+  region) geom=$(slurp "${SLURP_OPTS[@]}") || exit 0;        grim -g "$geom" "$file"; glyph=crop ;;
   window) geom=$(pick_window) || exit 0;  grim -g "$geom" "$file"; glyph=app-window ;;
   *)      grim "$file"; glyph=monitor ;;
 esac

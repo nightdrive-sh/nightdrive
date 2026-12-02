@@ -73,7 +73,7 @@
   ⌘ ⇧ D              Put the window in the drawer / take it back out (a tab alone, out of its group; back on its workspace, into the group again)
 
 ## Screenshots
-  ⌘ ⇧ S              Region to the clipboard
+  ⌘ ⇧ S              Region to the clipboard (its size in points shows as you drag, so it measures too: Esc takes nothing)
   ⌘ ⌥ S              Window to the clipboard (click the window)
   ⌘ ⌥ ⇧ S            Whole screen to the clipboard (Save in the notification keeps a copy in Downloads)
   ⌘ ⌃ S              Text in a region to the clipboard (OCR; no picture is kept)

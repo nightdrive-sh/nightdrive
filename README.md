@@ -623,7 +623,7 @@ which app is yours to choose (Launcher › Settings › Apps › App shortcuts).
 | ⌘ ⇧ E | Emoji |
 | ⌘ ⇧ C | Claude writes, in any app ([Claude writes](#claude-writes)) |
 | ⌘ ⌃ C | Send the selection, files or a picture to a Claude Code session ([Send to Claude](#send-to-claude)) |
-| ⌘ ⇧ S | Screenshot of a region, to the clipboard (Save in the notification keeps a copy) |
+| ⌘ ⇧ S | Screenshot of a region, to the clipboard (Save in the notification keeps a copy); its size in points shows as you drag, so Esc after it just measures |
 | ⌘ ⌥ S / ⌘ ⌥ ⇧ S | Screenshot of a window / of the screen |
 | ⌘ ⌃ S | The text in a region to the clipboard (OCR, English; other languages: their `tesseract-langpack-<lang>`, and e.g. `eng+fin` in `~/.config/nightdrive/ocr-languages`) |
 | Hyper B / F / E / M / P | Browser / Files / Email / Music / 1Password |

@@ -6,6 +6,7 @@
 set -o pipefail
 LANG_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/nightdrive/ocr-languages
 DEFAULT_LANGS=eng
+SLURP_OPTS=(-w 1 -d)   # as screenshot's: a 1 px border and the selection's size as it is dragged (#4152)
 MIN_SCALE=2   # tesseract reads small text badly: a scale 1 screen is captured at twice its pixels
 
 # "Screenshot" with the Text row's glyph; it doesn't chime, the shutter has played (as in screenshot)
@@ -23,7 +24,7 @@ for l in ${langs//+/ }; do
   grep -qx "$l" <<<"$have" || { notify -u critical "No tesseract language $l" "sudo dnf install tesseract-langpack-$l"; exit 1; }
 done
 
-geom=$(slurp) || exit 0
+geom=$(slurp "${SLURP_OPTS[@]}") || exit 0
 
 # grim captures at the greatest output scale; on a lower one, capture at MIN_SCALE so small text is big enough
 scale=$(hyprctl -j monitors 2>/dev/null | jq '[.[].scale] | max // 1')
