@@ -55,13 +55,49 @@ def _text(path, long=False):
 
 
 def _image_size(path):
+    """The picture's size as it is shown: the window turns it as its EXIF says (Image's autoTransform), so a phone's
+    photo stored on its side (orientation 5–8) has its sides swapped here too, or the big preview fits it wrong (#4259)"""
     try:
         import gi
         gi.require_version("GdkPixbuf", "2.0")
         from gi.repository import GdkPixbuf
         _, w, h = GdkPixbuf.Pixbuf.get_file_info(str(path))
-        return [w, h] if w > 0 else None
+        if w <= 0:
+            return None
+        return [h, w] if jpeg_orientation(path) in (5, 6, 7, 8) else [w, h]
     except Exception:
+        return None
+
+
+def jpeg_orientation(path):
+    """A JPEG's EXIF orientation (1–8), or None: read from its APP1 segment only, which comes first. GdkPixbuf has it
+    only once the header is decoded, past an iPhone photo's first megabytes"""
+    import struct
+    try:
+        with open(path, "rb") as f:
+            if f.read(2) != b"\xff\xd8":
+                return None
+            while True:
+                marker = f.read(2)
+                if len(marker) < 2 or marker[0] != 0xFF or marker[1] in (0xD9, 0xDA):   # end, or the picture starts
+                    return None
+                size = struct.unpack(">H", f.read(2))[0]
+                if marker[1] != 0xE1:
+                    f.seek(size - 2, 1)
+                    continue
+                seg = f.read(size - 2)
+                if seg[:6] != b"Exif\0\0":
+                    continue
+                t = seg[6:]
+                end = "<" if t[:2] == b"II" else ">"
+                ifd = struct.unpack(end + "I", t[4:8])[0]
+                for i in range(struct.unpack(end + "H", t[ifd:ifd + 2])[0]):
+                    e = ifd + 2 + i * 12
+                    if struct.unpack(end + "H", t[e:e + 2])[0] == 0x0112:
+                        v = struct.unpack(end + "H", t[e + 8:e + 10])[0]
+                        return v if 1 <= v <= 8 else None
+                return None
+    except (OSError, struct.error):
         return None
 
 

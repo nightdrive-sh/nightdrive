@@ -45,6 +45,7 @@ Column {
                     clip: true
                     Image {
                         id: pic
+                        autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
                         anchors.fill: parent; anchors.margins: 1
                         source: modelData.path ? "file://" + modelData.path : ""
                         fillMode: Image.PreserveAspectFit

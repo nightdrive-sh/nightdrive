@@ -59,6 +59,7 @@ Item {
     clip: true
     Image {
         id: image
+        autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
         visible: root.shown
         x: root.zoomed ? root.ox : (root.width - width) / 2
         y: root.zoomed ? root.oy : (root.height - height) / 2

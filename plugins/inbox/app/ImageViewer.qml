@@ -33,6 +33,7 @@ Rectangle {
 
     Image {
         id: pic
+        autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
         anchors.fill: parent
         anchors.margins: 24
         anchors.bottomMargin: 52

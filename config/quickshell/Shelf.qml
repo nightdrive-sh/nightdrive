@@ -207,6 +207,7 @@ Scope {
                                 color: Theme.sel
                                 clip: true
                                 Image {
+                                    autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
                                     anchors.fill: parent
                                     visible: shelf.isImage(chip.modelData)
                                     source: visible ? chip.modelData : ""

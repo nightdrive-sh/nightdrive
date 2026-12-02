@@ -77,6 +77,7 @@ Column {
                     color: hover.hovered ? box.c.hover : Qt.rgba(box.c.line.r, box.c.line.g, box.c.line.b, 0.35)
                     Image {
                         id: thumb
+                        autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
                         x: 4; y: 4
                         width: 200; height: 120
                         source: item.modelData.image ? "file://" + item.modelData.path : ""

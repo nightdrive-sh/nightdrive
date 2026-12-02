@@ -30,6 +30,7 @@ AskClaudeCard {
                 clip: true
                 Image {
                     id: thumb
+                    autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
                     anchors.fill: parent
                     source: c.path !== "" && !c.big ? "file://" + c.path : ""
                     sourceSize { width: c.thumbW * 2; height: c.thumbH * 2 }   // sharp on a scale-2 screen
@@ -69,6 +70,7 @@ AskClaudeCard {
         // As wide as the card, its height at most bigMaxH; a click makes it small again
         Image {
             id: large
+            autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
             visible: c.big
             width: parent.width
             height: status === Image.Ready && implicitWidth > 0

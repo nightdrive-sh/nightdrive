@@ -25,6 +25,7 @@ Rectangle {
         visible: img.status === Image.Ready
         Image {
             id: img
+            autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
             anchors.fill: parent
             fillMode: Image.PreserveAspectCrop
             asynchronous: true

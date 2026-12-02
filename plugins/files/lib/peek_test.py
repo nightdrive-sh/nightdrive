@@ -1,7 +1,8 @@
 """peek.py on sounds (#3416): each kind the preview plays is marked audio with its length, a cover is drawn once and a
 sound without one is remembered as such (an empty file), and a video gets its length beside its frame. Made with ffmpeg
 in a throwaway folder and XDG_CACHE_HOME. And a PDF peeked by several at once (the pane and the big preview, #3614):
-each gets its first page, drawn once."""
+each gets its first page, drawn once. And a photo stored on its side (EXIF orientation 6) has its size as it is shown,
+sides swapped, as the window turns it (#4259)."""
 import json, os, shutil, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 
@@ -111,6 +112,57 @@ class PdfAtOnce(unittest.TestCase):
         self.assertTrue(peek.peek(pdf)["picture"])
         self.assertFalse(old.exists())
         self.assertTrue(young.exists())
+
+
+def _exif(orientation, little=True):
+    """An APP1 Exif segment with only an orientation tag, in either byte order"""
+    import struct
+    e = "<" if little else ">"
+    tiff = (b"II" if little else b"MM") + struct.pack(e + "HI", 42, 8) + struct.pack(e + "H", 1) \
+        + struct.pack(e + "HHI", 0x0112, 3, 1) + struct.pack(e + "HH", orientation, 0) + struct.pack(e + "I", 0)
+    body = b"Exif\0\0" + tiff
+    return b"\xff\xe1" + struct.pack(">H", len(body) + 2) + body
+
+
+class Orientation(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def jpeg(self, name, app1=b""):
+        try:
+            import gi
+            gi.require_version("GdkPixbuf", "2.0")
+            from gi.repository import GdkPixbuf
+        except (ImportError, ValueError):
+            self.skipTest("needs GdkPixbuf")
+        pb = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 40, 30)
+        pb.fill(0x336699ff)
+        plain = self.tmp / "plain.jpg"
+        pb.savev(str(plain), "jpeg", [], [])
+        raw = plain.read_bytes()
+        p = self.tmp / name
+        p.write_bytes(raw[:2] + app1 + raw[2:])     # right after SOI, where a camera writes it
+        return p
+
+    def test_sideways_photo_has_its_sides_swapped(self):
+        for little in (True, False):
+            with self.subTest(little=little):
+                p = self.jpeg("side.jpg", _exif(6, little))
+                self.assertEqual(peek.jpeg_orientation(p), 6)
+                self.assertEqual(peek.peek(p)["pixels"], [30, 40])
+
+    def test_upright_and_untagged_keep_theirs(self):
+        for name, app1 in (("up.jpg", _exif(1)), ("down.jpg", _exif(3)), ("none.jpg", b"")):
+            with self.subTest(name):
+                self.assertEqual(peek.peek(self.jpeg(name, app1))["pixels"], [40, 30])
+
+    def test_not_a_jpeg_has_none(self):
+        p = self.tmp / "a.png"
+        p.write_bytes(b"\x89PNG\r\n\x1a\n")
+        self.assertIsNone(peek.jpeg_orientation(p))
 
 
 if __name__ == "__main__":

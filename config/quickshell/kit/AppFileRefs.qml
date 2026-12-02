@@ -71,6 +71,7 @@ Flow {
                 color: hover.hovered ? refs.c.hover : Qt.rgba(refs.c.line.r, refs.c.line.g, refs.c.line.b, 0.35)
                 Image {
                     id: thumb
+                    autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
                     x: 4; y: 4
                     width: 200; height: 120
                     source: ref.file ? "" : "file://" + ref.modelData.path

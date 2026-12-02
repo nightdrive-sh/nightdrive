@@ -128,6 +128,7 @@ Item {
             }
             Image {
                 id: thumb
+                autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
                 height: parent.height
                 width: 180
                 source: "file://" + item.modelData.abs

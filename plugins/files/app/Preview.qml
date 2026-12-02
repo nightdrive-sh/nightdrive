@@ -73,6 +73,7 @@ Rectangle {
 
             Image {
                 id: pic
+                autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
                 visible: source != "" && status !== Image.Error
                 Layout.fillWidth: true
                 Layout.preferredHeight: visible ? Math.min(root.height * 0.5, paintedHeight || 200) : 0

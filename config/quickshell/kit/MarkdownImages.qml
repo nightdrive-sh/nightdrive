@@ -136,6 +136,7 @@ Item {
         Item {
             required property string modelData
             Image {
+                autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
                 source: parent.modelData
                 asynchronous: true
                 cache: false
@@ -168,6 +169,7 @@ Item {
                 x: at.x; y: at.y + (at.height > sz[1] + 0.5 ? at.height - sz[1] - fm.descent : 0)
                 width: sz[0]; height: sz[1]
                 Image {
+                    autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
                     anchors.fill: parent
                     source: pic.im ? pic.im.url : ""
                     sourceSize: Qt.size(Math.ceil(pic.width * root.dpr), Math.ceil(pic.height * root.dpr))

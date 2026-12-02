@@ -54,6 +54,7 @@ Item {
         spacing: 18
         Image {
             id: cover
+            autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
             visible: status === Image.Ready
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(320, root.height * 0.45); height: width

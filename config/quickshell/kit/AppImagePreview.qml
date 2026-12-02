@@ -34,6 +34,7 @@ PanelWindow {
     MouseArea { anchors.fill: parent; onClicked: root.dismissed() }
     Image {
         id: pic
+        autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
         anchors.centerIn: parent
         width: Math.min(parent.width * 0.92, implicitWidth); height: Math.min(parent.height * 0.88, implicitHeight)
         source: root.files.length ? "file://" + root.files[root.index].path : ""

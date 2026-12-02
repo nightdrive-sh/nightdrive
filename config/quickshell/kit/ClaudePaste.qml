@@ -85,6 +85,7 @@ Flow {
                 color: Qt.rgba(box.c.line.r, box.c.line.g, box.c.line.b, 0.35)
                 Image {
                     id: thumb
+                    autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
                     x: 4; y: 4
                     width: 120; height: 72
                     source: pic.image ? "file://" + pic.modelData.path : ""
