@@ -5,13 +5,13 @@
     cli.py list [--json] [--list NAME] [--view open|today|upcoming|done|all] [--query TEXT] [--since WHEN]
                 [--note-chars N] [--kind bug|feature|idea|none]
     cli.py add [--json] [--list NAME] [--due WHEN] [--note TEXT] [--priority high|normal|low] [--waiting WHY]
-               [--kind bug|feature|idea] TITLE
-    cli.py add --json --stdin       the same as JSON on stdin: {title, list, day, time, note, priority, kind} (the window)
+               [--kind bug|feature|idea] [--repeat RULE] TITLE
+    cli.py add --json --stdin       the same as JSON on stdin: {title, list, day, time, note, priority, kind, repeat}
     cli.py when [--json] [--day DAY] [--time TIME] [WHEN]     how a due reads: {due, label}
     cli.py edit [--json] [--title T] [--due WHEN | --no-due] [--note T] [--note-append T] [--list NAME] [--priority P]
-                [--waiting WHY] [--kind bug|feature|idea|none] ID
+                [--waiting WHY] [--kind bug|feature|idea|none] [--repeat RULE] ID
     cli.py edit --json --stdin      the same as JSON: {id, and what changes of title, day, time, list, note, priority,
-                                    kind}
+                                    kind, repeat}
     cli.py done [--json] ID         cli.py undone [--json] ID       cli.py snooze [--json] [--until WHEN] ID
     cli.py accept [--json] ID       a plan Claude said is ready accepted: the task stays open as an effort (plan.py)
     cli.py trash [--json] ID        cli.py restore [--json] UNDO
@@ -36,6 +36,7 @@ A task is named by its UID (or the start of one) or by its number (#42 or 42, nu
 row's waiting_by names that task, whose thread has the question), --note-append adds to the end of the note,
 list --since keeps the tasks done since then and --note-chars cuts the notes (track.py: what sessions track, #3878).
 --kind is the task's type, bug, feature or idea (kind.py, #3898); list --kind keeps that type's ("none": the untyped).
+--repeat makes it repeat (repeat.py, #4181): monthly:1, weekly:mon, yearly:12-24 ("" stops it); its Done adds the next.
 
 Each change prints, with --json, the task as `list` gives it and `undo`: the id `restore` takes to put back what the
 change changed (Claude's undo, config/mcp/undo.py). Errors go to stderr, written for a reader, with exit status 1.
@@ -64,6 +65,7 @@ import order
 import outside
 import paste
 import pm
+import repeat
 import seen
 import signal_emit
 import store
@@ -110,7 +112,8 @@ def row(lst, task, now, marks=None):
             "ready": bool(track.ready(task)) and not done, "ready_at": track.ready(task) if not done else "",
             "plan_ready": bool(plan.ready(task)) and not done, "plan_at": plan.ready(task) if not done else "",
             "accepted": bool(plan.accepted(task)),
-            "waiting_by": track.waiting_by(task), "outside": outside.of(task), "seen": marks.get(task.get("UID"))}
+            "waiting_by": track.waiting_by(task), "outside": outside.of(task), "seen": marks.get(task.get("UID")),
+            "repeat": repeat.of(task), "repeat_label": repeat.label(repeat.of(task))}
 
 
 def by_due(r):
@@ -178,7 +181,7 @@ def cmd_list(a):
 def text_row(r):
     mark = ("[x]" if r["done"] else "[r]" if r.get("ready")     # r: ready, for the user's Done (#4054)
             else "[p]" if r.get("plan_ready") else "[ ]")          # p: its plan, for the user's Accept plan (#4121)
-    due = f"  ({r['due_label']})" if r["due"] else ""
+    due = f"  ({r['due_label']}" + (f", {r['repeat_label'][:1].lower() + r['repeat_label'][1:]}" if r.get("repeat") else "") + ")" if r["due"] else ""
     return f"{mark} {r['title']}{due}  · {r['list']}  {r['id'][:8]}"
 
 
@@ -205,6 +208,7 @@ def from_stdin(a):
     if a.priority not in PRIORITY:
         raise ValueError(f"No priority {a.priority!r}: high, normal or low.")
     a.kind = d.get("kind") or ""
+    a.repeat = d.get("repeat") or ""
     return when.at(d.get("day"), d.get("time"))
 
 
@@ -219,6 +223,7 @@ def cmd_add(a):
     task.set("DESCRIPTION", a.note or "")
     task.set("PRIORITY", PRIORITY[a.priority])
     kind.set_kind(task, a.kind)
+    repeat.set_rule(task, repeat.parse(a.repeat, due))
     held = None
     if a.parent:
         up_list, _, up = store.find(a.parent)
@@ -268,6 +273,7 @@ def edit_stdin(a):
     a.priority = d.get("priority")
     a.waiting = d.get("waiting")    # "" when the user says it no longer waits
     a.kind = d.get("kind")          # "" for none
+    a.repeat = d.get("repeat")      # "" stops it
     if "day" in d or "time" in d:
         a.due_value = when.at(d.get("day"), d.get("time"))
         a.due_set = True
@@ -286,9 +292,9 @@ def cmd_edit(a):
     if a.note_file:
         a.note = sys.stdin.read() if a.note_file == "-" else open(a.note_file, encoding="utf-8").read()
     if a.title is None and a.note is None and a.list is None and a.priority is None and not a.due_set \
-            and a.parent is None and a.waiting is None and a.note_append is None and a.kind is None:
+            and a.parent is None and a.waiting is None and a.note_append is None and a.kind is None and a.repeat is None:
         raise ValueError("Nothing to change: give --title, --due (or --no-due), --note, --note-append, --list, "
-                         "--priority, --kind, --parent or --waiting.")
+                         "--priority, --kind, --repeat, --parent or --waiting.")
     if a.note is not None and a.note_append is not None:
         raise ValueError("Give the whole note (--note) or what to add to it (--note-append), not both.")
     lst, path, task = store.find(a.id)
@@ -323,6 +329,8 @@ def cmd_edit(a):
         kind.set_kind(task, a.kind)
     if a.due_set:
         set_due(task, a.due_value)
+    if a.repeat is not None:     # after the due: a bare "monthly" takes its day from the new one
+        repeat.set_rule(task, repeat.parse(a.repeat, task.time("DUE")))
     # Another list is another folder: the same file name there, the old one gone, both in the snapshot so the undo
     # puts it back where it was
     dest_list = store.find_list(a.list, make=True) if a.list is not None else lst
@@ -382,13 +390,17 @@ def cmd_done(a):
     closed = [(lst, path, task)] + left
     above = inner_done.up(task, every)
     up = inner_done.review(task, every, {x[2].get("UID") for x in closed})
-    sid = store.snapshot([x[1] for x in closed] + ([up[1]] if up else []))
+    nexts = repeat.follow(closed)    # a repeating task's next time (#4181), in the snapshot so Undo takes it away
+    sid = store.snapshot([x[1] for x in closed] + ([up[1]] if up else []) + [p for _, p, _ in nexts])
     outside.note(task, n, own=task.get(work.SESSION))
     for _, p, t in closed:
         inner_done.close(t)
         store.save(p, t)
     if up:
         store.save(up[1], up[2])
+    for l, p, t in nexts:
+        store.save(p, t)
+        signal_emit.change("task.added", row(l, t, datetime.now()))
     # The rest of the change's signals (changed() sends the task's own): a rule may follow any of them
     for l, _, t in left + ([up] if up else []):
         signal_emit.change("task.done" if is_done(t) else "task.ready", row(l, t, datetime.now()))
@@ -397,8 +409,11 @@ def cmd_done(a):
             work.tidy(only=numbering.number(t))
     outcome = ("done, with its " + inner_done.count(len(left)) if left
                else f"done, as a piece of #{numbering.number(above[2])}'s run" if claude else "done")
+    if nexts:
+        outcome += f"; it repeats: the next is #{numbering.number(nexts[0][2])}, due {when.label(nexts[0][2].time('DUE'))}"
     return changed(lst, task, sid, a, outcome[0].upper() + outcome[1:], "task.done", outcome=outcome,
-                   open_inside=0, closed_inside=len(left), review=numbering.number(up[2]) if up else 0)
+                   open_inside=0, closed_inside=len(left), review=numbering.number(up[2]) if up else 0,
+                   next=numbering.number(nexts[0][2]) if nexts else 0, next_due=ics.as_text(nexts[0][2].time("DUE")) if nexts else None)
 
 
 def ask_inner(n, left):
@@ -520,6 +535,7 @@ def parser():
     c.add_argument("--parent")
     c.add_argument("--waiting", default="")
     c.add_argument("--kind", default="", help="its type: bug, feature or idea")
+    c.add_argument("--repeat", default="", help=repeat.HELP)
     c.add_argument("--stdin", action="store_true")
     c.add_argument("title", nargs="*")
     c = command("when", cmd_when)
@@ -538,6 +554,7 @@ def parser():
     c.add_argument("--note-append")
     c.add_argument("--waiting", help="why it waits for the user; empty: it no longer does")
     c.add_argument("--kind", help="its type: bug, feature or idea; none (or empty) takes it away")
+    c.add_argument("--repeat", help=repeat.HELP + "; empty: it no longer repeats")
     c.add_argument("--stdin", action="store_true")
     c.add_argument("id", nargs="?", default="")
     c = command("done", cmd_done)

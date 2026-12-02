@@ -52,6 +52,7 @@ Item {
         return "In " + (p.number ? "#" + p.number + " " : "") + t
     }
 
+    readonly property bool repeats: !!task.repeat && !task.done     // lib/repeat.py's rule (#4181)
     // Two lines when there is something to say under the title, else one: a list of bare titles stays light
     readonly property bool twoLines: Status.subline(task, st) !== "" || st.kind !== "" || showList || inner.total > 0
                                      || dueText !== "" || insideText !== ""
@@ -94,7 +95,8 @@ Item {
         Text {
             id: title
             width: Math.min(implicitWidth, top.width - (chip.visible ? chip.width + top.spacing : 0)
-                                                     - (kindChip.visible ? kindChip.width + top.spacing : 0))
+                                                     - (kindChip.visible ? kindChip.width + top.spacing : 0)
+                                                     - (topRepeat.visible ? topRepeat.width + top.spacing : 0))
             anchors.verticalCenter: parent.verticalCenter
             text: line.task.title
             elide: Text.ElideRight
@@ -116,6 +118,15 @@ Item {
             c: line.c
             kind: line.task.kind || ""
             anchors.verticalCenter: parent.verticalCenter
+        }
+        // A repeating task's mark (#4181) when no due is under the title to go with
+        Text {
+            id: topRepeat
+            visible: line.repeats && line.dueText === ""
+            anchors.verticalCenter: parent.verticalCenter
+            text: Icons.g("repeat")
+            font.family: Icons.familyLight; font.pixelSize: 14
+            color: line.c.dim
         }
     }
     // A high priority's flag at the row's end (DuePanel, !)
@@ -196,13 +207,27 @@ Item {
         anchors.rightMargin: actions.visible ? 16 : 40
         anchors.top: top.bottom; anchors.topMargin: 9
         spacing: 10
-        // When it's due first, under the title (Jari, #3875): read with the title, not at the far end of a wide row
-        Text {
+        // When it's due first, under the title (Jari, #3875): read with the title, not at the far end of a wide row. A
+        // repeating task's mark after it (#4181); where the view's heading says the day, after the title (topRepeat)
+        Row {
             id: due
-            visible: text !== ""
-            text: line.dueText
-            font.family: line.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
-            color: line.task.overdue ? line.c.danger : /^Today/.test(line.task.due_label || "") ? line.c.primary : line.c.dim   // today in the theme's colour (#3885)
+            visible: dueWords.visible
+            spacing: 5
+            Text {
+                id: dueWords
+                visible: text !== ""
+                text: line.dueText
+                font.family: line.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
+                color: line.task.overdue ? line.c.danger : /^Today/.test(line.task.due_label || "") ? line.c.primary : line.c.dim   // today in the theme's colour (#3885)
+            }
+            Text {
+                id: repeatMark
+                visible: line.repeats
+                anchors.verticalCenter: parent.verticalCenter
+                text: Icons.g("repeat")
+                font.family: Icons.familyLight; font.pixelSize: 13
+                color: dueWords.color
+            }
         }
         Text {
             visible: due.visible && (project.visible || line.afterTag)

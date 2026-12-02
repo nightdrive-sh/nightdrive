@@ -316,7 +316,8 @@ Item {
             Pick {
                 id: duePick
                 visible: !!page.task.due_label || !page.task.done
-                label: page.task.due_label || "Add a due"
+                // A repeating task's rule after its day (#4181): "Fri 1.1. · Monthly on the 1st"
+                label: (page.task.due_label || "Add a due") + (page.task.repeat && !page.task.done ? " · " + page.task.repeat_label : "")
                 // Today in the theme's colour, as late is in red (Jari, #3885)
                 tint: page.task.overdue ? page.c.danger : /^Today/.test(page.task.due_label || "") ? page.c.primary
                     : page.task.due_label ? page.c.dim : page.c.faint

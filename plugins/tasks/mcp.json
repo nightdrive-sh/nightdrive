@@ -3,7 +3,7 @@
     {
       "name": "tasks_list",
       "title": "List tasks",
-      "description": "The user's tasks in Nightdrive Tasks (kept on this computer, a list per folder): each task's id, number (#N: how the user, commits and other sessions name it), title, note, list, due (YYYY-MM-DD, or YYYY-MM-DDTHH:MM local time), due_label, overdue, priority (high, low or empty), kind (its type: bug, feature, idea or empty), done, completed, parent (the id of the task it is inside), waiting (why it waits for the user, empty when it doesn't) and waiting_by (the number of the task whose session asks it, 0 when its own) and ready (tasks_done said it is done: it waits for the user's Done). view: open (default: every task not done, soonest due first, those without a due last; with list, in the list's own order, as the user sees it), today (due today or earlier, overdue included), upcoming (every open task with a due), done (the 50 done most recently), all; since gives every task done since then instead, the newest first (what finished since X). note_chars cuts each note, for a long list: tasks_get gives one task whole. Also gives now (the local time, to work out dates from) and the lists with their open counts. Use the ids with tasks_edit, tasks_done, tasks_undone, tasks_snooze, tasks_move and tasks_trash.",
+      "description": "The user's tasks in Nightdrive Tasks (kept on this computer, a list per folder): each task's id, number (#N: how the user, commits and other sessions name it), title, note, list, due (YYYY-MM-DD, or YYYY-MM-DDTHH:MM local time), due_label, overdue, priority (high, low or empty), kind (its type: bug, feature, idea or empty), done, completed, parent (the id of the task it is inside), waiting (why it waits for the user, empty when it doesn't) and waiting_by (the number of the task whose session asks it, 0 when its own) and ready (tasks_done said it is done: it waits for the user's Done), and repeat (its rule, as monthly:1, when it repeats; repeat_label in words). view: open (default: every task not done, soonest due first, those without a due last; with list, in the list's own order, as the user sees it), today (due today or earlier, overdue included), upcoming (every open task with a due), done (the 50 done most recently), all; since gives every task done since then instead, the newest first (what finished since X). note_chars cuts each note, for a long list: tasks_get gives one task whole. Also gives now (the local time, to work out dates from) and the lists with their open counts. Use the ids with tasks_edit, tasks_done, tasks_undone, tasks_snooze, tasks_move and tasks_trash.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -52,16 +52,17 @@
           "priority": {"type": "string", "enum": ["high", "normal", "low"], "title": "Priority"},
           "parent": {"type": "string", "title": "Inside", "description": "A task this one goes inside (its id or its number, e.g. 3183): a step of a bigger task. It goes in that task's list, after the tasks already inside it (tasks_move orders them)"},
           "waiting": {"type": "string", "title": "Waits for", "description": "Why it waits for the user (a decision, a yes, a test), at most 255 characters: it shows in their Needs you"},
-          "kind": {"type": "string", "enum": ["bug", "feature", "idea"], "title": "Type", "description": "bug: something broken; feature: something new or changed; idea: a thought for later, not yet work"}
+          "kind": {"type": "string", "enum": ["bug", "feature", "idea"], "title": "Type", "description": "bug: something broken; feature: something new or changed; idea: a thought for later, not yet work"},
+          "repeat": {"type": "string", "title": "Repeats", "description": "Makes it repeat: weekly:mon … weekly:sun, monthly:1 … monthly:31 (a shorter month: its last day), yearly:MM-DD (yearly:12-24), or weekly, monthly, yearly alone for the due's day. Only one time is open at once: the user's Done leaves it in Done and adds the next time as a new task due on the rule's next day after this one's due. Without a due it gets the rule's first day"}
         },
         "required": ["title"],
         "additionalProperties": false
       },
-      "command": ["tasks", "add", "--json", ["--due", "{due}"], ["--list", "{list}"], ["--note", "{note}"], ["--priority", "{priority}"], ["--parent", "{parent}"], ["--waiting", "{waiting}"], ["--kind", "{kind}"], "--", "{title}"],
+      "command": ["tasks", "add", "--json", ["--due", "{due}"], ["--list", "{list}"], ["--note", "{note}"], ["--priority", "{priority}"], ["--parent", "{parent}"], ["--waiting", "{waiting}"], ["--kind", "{kind}"], ["--repeat", "{repeat}"], "--", "{title}"],
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Added the task {title}",
       "notice_many": "Added {count} tasks",
-      "reply": ["id", "number", "title", "undo", "list", "due_label"],
+      "reply": ["id", "number", "title", "undo", "list", "due_label", "repeat"],
       "class": "change",
       "notify": false,
       "area": "tasks"
@@ -83,7 +84,7 @@
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "{title}: {outcome}",
       "notice_many": "Marked {count} tasks done or ready for your Done",
-      "reply": ["id", "number", "title", "undo", "done", "ready", "plan_ready", "accepted", "outcome", "open_inside", "review"],
+      "reply": ["id", "number", "title", "undo", "done", "ready", "plan_ready", "accepted", "outcome", "open_inside", "review", "next"],
       "class": "change",
       "notify": false,
       "area": "tasks"
@@ -150,12 +151,13 @@
           "parent": {"type": "string", "title": "Inside", "description": "Move it inside this task (an id or a number), after the tasks already inside it"},
           "list": {"type": "string", "title": "List", "description": "The list's name to move it to"},
           "priority": {"type": "string", "enum": ["high", "normal", "low"], "title": "Priority"},
-          "kind": {"type": "string", "enum": ["bug", "feature", "idea", "none"], "title": "Type", "description": "bug, feature or idea; none takes the type away"}
+          "kind": {"type": "string", "enum": ["bug", "feature", "idea", "none"], "title": "Type", "description": "bug, feature or idea; none takes the type away"},
+          "repeat": {"type": "string", "title": "Repeats", "description": "Makes it repeat (weekly:mon, monthly:1, yearly:12-24, or weekly, monthly, yearly alone for the due's day); \"\" stops it repeating. The user's Done then adds the next time as a new task"}
         },
         "required": ["id"],
         "additionalProperties": false
       },
-      "command": ["tasks", "edit", "--json", ["--title", "{title}"], ["--due", "{due}"], ["--no-due", "{clear_due}"], ["--note", "{note}"], ["--note-append", "{note_append}"], ["--list", "{list}"], ["--priority", "{priority}"], ["--parent", "{parent}"], ["--waiting", "{waiting}"], ["--kind", "{kind}"], "--", "{id}"],
+      "command": ["tasks", "edit", "--json", ["--title", "{title}"], ["--due", "{due}"], ["--no-due", "{clear_due}"], ["--note", "{note}"], ["--note-append", "{note_append}"], ["--list", "{list}"], ["--priority", "{priority}"], ["--parent", "{parent}"], ["--waiting", "{waiting}"], ["--kind", "{kind}"], ["--repeat", "{repeat}"], "--", "{id}"],
       "mask": ["title", "note"],
       "undo": ["tasks", "restore", "{undo}"],
       "notice": "Changed the task {title}",

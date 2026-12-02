@@ -33,8 +33,9 @@ QtObject {
         const inside = t.done ? [] : Status.openInside(t, app.tasks)
         const go = () => {
             cli.run([t.done ? "undone" : "done", "--json"].concat(inside.length ? ["--with-inner"] : [], [t.id]),
-                    (d, err) => done(d, err, () => (t.done ? "Opened " : "Done: ") + num(t)
-                                                   + (inside.length ? " and " + tasksInside(inside.length) : "")))
+                    (d, err) => done(d, err, r => (t.done ? "Opened " : "Done: ") + num(t)
+                                                   + (inside.length ? " and " + tasksInside(inside.length) : "")
+                                                   + (r && r.next ? " · it repeats: #" + r.next + " is next" : "")))   // #4181
             if (after) after()
         }
         if (inside.length) askInside(num(t) + " has " + inside.length + " open task" + (inside.length === 1 ? "" : "s") + " inside", inside, go)
@@ -241,6 +242,12 @@ QtObject {
             return ["edit", "--due=" + due.day + (time ? " " + time : "")]
         }
         each(ts, when, n => n + ": due " + dayLabel(due.day, app.today))
+    }
+
+    // DueMenu's Repeat… (#4181): a rule as lib/repeat.py reads it (monthly:1, weekly:mon, yearly:12-24), "" stops it.
+    // --repeat= so an empty one is still a value
+    function setRepeat(t, rule, words) {
+        cli.run(["edit", "--json", "--repeat=" + rule, t.id], (d, err) => done(d, err, () => num(t) + (rule ? ": " + words : " no longer repeats")))
     }
 
     function clearDue(t) {
