@@ -5,7 +5,11 @@
 // alone: the app passes it on, and says it isn't on when it isn't.
 import { store } from "./api.js";
 
-export const data = { messages: [], total: 0, unread: 0, version: "", sync: null, source: "", error: "", loaded: false };
+// scope: the list asked for, the sidebar's Archive and the search's words (#4256); unread is always the inbox's.
+// archived, query: what the answer says it is. An answerer that doesn't know them (an iOS app from before #4256) says
+// neither: its archive is then unknown (noArchive) and the search is the page's own over the rows (shownRows)
+export const data = { messages: [], total: 0, unread: 0, version: "", sync: null, source: "", error: "", loaded: false,
+                      scope: { archived: false, query: "" }, archived: false, query: "", noArchive: false };
 const listeners = [];
 export function onInbox(fn) { listeners.push(fn); }
 const changed = () => { for (const fn of listeners) fn(data); };
@@ -23,16 +27,50 @@ async function call(path, body) {
   return answer;
 }
 
-export async function load() {
+let asked = 0;      // the newest look: an older one's answer, for a scope left meanwhile, is dropped
+
+// The list (scope: another one to show, else the one shown); the home's card looks with none
+export async function load(scope) {
+  if (scope) {
+    const query = String(scope.query ?? data.scope.query).trim().replace(/\s+/g, " ");
+    const archived = !!(scope.archived ?? data.scope.archived);
+    if (query !== data.scope.query || archived !== data.scope.archived) data.version = "";
+    data.scope = { archived, query };
+  }
+  const mine = ++asked, { archived, query } = data.scope;
+  const params = new URLSearchParams();
+  if (data.version) params.set("since", data.version);
+  if (archived) params.set("archived", "1");
+  if (query) params.set("q", query);
   try {
-    const got = await call(`/api/inbox${data.version ? `?since=${encodeURIComponent(data.version)}` : ""}`);
-    if (!got.same) Object.assign(data, { messages: got.messages || [], total: got.total || 0, unread: got.unread || 0 });
+    const got = await call(`/api/inbox${params.size ? `?${params}` : ""}`);
+    if (mine !== asked) return;
+    if (!got.same) {
+      Object.assign(data, { messages: got.messages || [], total: got.total || 0, unread: got.unread || 0,
+                            archived: got.archived === true, query: typeof got.query === "string" ? got.query : "" });
+      data.noArchive = archived && !data.archived;
+      if (data.noArchive) data.messages = [];
+    }
     Object.assign(data, { version: got.version || "", sync: got.sync || null, source: got.source || "", error: "",
                           loaded: true });
   } catch (e) {
+    if (mine !== asked) return;
     data.error = e.message || "No answer";
   }
   changed();
+}
+
+// What a sender's words are, for the page's own search (the window's query.py has the message's text too)
+const hay = m => [m.title, senderLabel(m), m.task ? `#${m.task}` : ""].join(" ").toLowerCase();
+
+// The rows the view shows: Unread is the inbox's unread ones, and the one open stays among them once read, as the
+// window's does until it looks again; the search is the page's own when the answerer didn't search
+export function shownRows(view, openId) {
+  let rows = data.messages;
+  if (view === "unread") rows = rows.filter(m => !m.read || m.id === openId);
+  const words = data.scope.query.toLowerCase().split(" ").filter(Boolean);
+  if (words.length && data.query !== data.scope.query) rows = rows.filter(m => words.every(w => hay(m).includes(w)));
+  return rows;
 }
 
 // The next look reads it all again: a change made here made it newer
@@ -40,14 +78,24 @@ const stale = () => { data.version = ""; };
 
 export const readMessage = id => call(`/api/inbox/${encodeURIComponent(id)}`);
 
-// read, unread, archive, unarchive: the row changes here at once, the list is read again after
+// read, unread, archive, unarchive: the row changes here at once, the list is read again after. The inbox's unread
+// count follows by what changed, as the rows shown may be the archive's or a search's
 export async function mark(id, what) {
   await call(`/api/inbox/${encodeURIComponent(id)}/${what}`, {});
   stale();
   const row = data.messages.find(m => m.id === id);
-  if (what === "archive") data.messages = data.messages.filter(m => m.id !== id);
-  else if (what !== "unarchive" && row) row.read = what === "read" ? row.read || true : null;
-  data.unread = data.messages.filter(m => !m.read).length;
+  const unreadRow = row && !row.read, inbox = !data.scope.archived;
+  if (what === "archive" && inbox) {
+    data.messages = data.messages.filter(m => m.id !== id);
+    if (unreadRow) data.unread--;
+  } else if (what === "unarchive" && !inbox) {
+    data.messages = data.messages.filter(m => m.id !== id);
+    if (unreadRow) data.unread++;
+  } else if ((what === "read" || what === "unread") && row) {
+    row.read = what === "read" ? row.read || true : null;
+    if (inbox && unreadRow !== !row.read) data.unread += row.read ? -1 : 1;
+  }
+  data.unread = Math.max(0, data.unread);
   changed();
 }
 

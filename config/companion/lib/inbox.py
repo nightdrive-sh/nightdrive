@@ -69,6 +69,21 @@ def public(msg):
     return out
 
 
+def scoped(stamp, archived, query):
+    """The version of what a list shows: the stamp, and which list it is, so a since= from another never answers same"""
+    if not archived and not query:
+        return stamp
+    return f"{stamp}-{zlib.crc32(f'{int(bool(archived))}|{query}'.encode()):08x}"
+
+
+def demo_match(m, query):
+    """The window's search (config/inbox/query.py matches_search) over a demo message: every word somewhere"""
+    s = m.get("from") or {}
+    hay = " ".join([m.get("title") or "", m.get("body") or "", s.get("name") or "", s.get("app") or "",
+                    s.get("project") or "", f"#{m['task']}" if m.get("task") else ""]).lower()
+    return all(w in hay for w in query.lower().split())
+
+
 class Inbox:
     def __init__(self):
         self.sig = None
@@ -100,14 +115,20 @@ class Inbox:
                 pass    # the last count stays; the next look tries again
         return {**self.counts, "stamp": self.sig or ""}
 
-    def list(self, since=None):
-        """The newest LIMIT in the inbox; {version, same} while since is still the version (the page looks often)"""
-        version = self.stamp()
+    def list(self, since=None, archived=False, query=""):
+        """The newest LIMIT in the inbox, or in the archive, with every word of query in each (the window's search:
+        title, text, sender, task); {version, same} while since is still the version (the page looks often). The answer
+        says which it is (archived, query), so the page knows an answerer that doesn't know them (an older iOS app's
+        copy) from an empty archive. unread is always the inbox's, for the sidebar's counts."""
+        query = " ".join(str(query or "").split())
+        version = scoped(self.stamp(), archived, query)
         if since and since == version:
             return {"version": version, "same": True}
-        got = run("list", "--limit", str(LIMIT))
+        got = run("list", "--limit", str(LIMIT), *(["--archived"] if archived else []),
+                  *(["--search", query] if query else []))
         return {"version": version, "messages": [public(m) for m in got.get("messages") or []],
-                "total": got.get("total", 0), "unread": got.get("unread", 0), "source": "computer", "sync": None}
+                "total": got.get("total", 0), "unread": got.get("unread", 0), "archived": bool(archived),
+                "query": query, "source": "computer", "sync": None}
 
     def show(self, mid, mark_read=False):
         args = ["show", message_id(mid)] + (["--mark-read"] if mark_read else [])
@@ -192,14 +213,18 @@ class Demo(Inbox):
         live = [m for m in self.msgs if not m["archived_at"]]
         return {"unread": sum(1 for m in live if not m["read"]), "total": len(live), "stamp": self.stamp()}
 
-    def list(self, since=None):
-        version = self.stamp()
+    def list(self, since=None, archived=False, query=""):
+        query = " ".join(str(query or "").split())
+        version = scoped(self.stamp(), archived, query)
         if since and since == version:
             return {"version": version, "same": True}
-        live = [{k: v for k, v in m.items() if k not in ("body", "files")} for m in self.msgs if not m["archived_at"]]
-        return {"version": version, "total": len(live), "unread": sum(1 for m in live if not m["read"]),
+        shown = [{k: v for k, v in m.items() if k not in ("body", "files")} for m in self.msgs
+                 if bool(m["archived_at"]) == bool(archived) and demo_match(m, query)]
+        return {"version": version, "total": len(shown),
+                "unread": sum(1 for m in self.msgs if not m["read"] and not m["archived_at"]),
                 "messages": [public({**m, "attachments": len(m["attachments"]), "actions": len(m["actions"])})
-                             for m in live], "source": "computer", "sync": None}
+                             for m in shown], "archived": bool(archived), "query": query,
+                "source": "computer", "sync": None}
 
     def show(self, mid, mark_read=False):
         m = self._find(mid)

@@ -247,7 +247,7 @@ changes with its sync), with `?since=`.
 
 | Request | Body | Answer |
 | --- | --- | --- |
-| `GET /api/inbox[?since=V]` | | `{ version, messages, total, unread, source, sync }`; `{ version, same: true }` while V is still the version |
+| `GET /api/inbox[?since=V&archived=1&q=WORDS]` | | `{ version, messages, total, unread, archived, query, source, sync }`; `{ version, same: true }` while V is still the version |
 | `GET /api/inbox/ID` | | the message whole: message.json's fields, `attachments: [{ name, type, size, url }]`, `actions` (each whole); 404 |
 | `GET /api/inbox/ID/files/NAME` | | one of its files, only one it lists; byte ranges; 404 |
 | `POST /api/inbox/ID/read` | | `{ ok }`: read (the page does when it opens one); `read` keeps its first time |
@@ -260,6 +260,12 @@ changes with its sync), with `?since=`.
   `at`; then the id), each with message.json's fields but `body` (`id`, `title`, `at`, `updated`, `read`,
   `archived_at`, `task`, `made`, `host`, `from`), `attachments` and `actions` as counts. `unread` counts every
   message not archived and not read; `total` those not archived.
+- `archived=1` gives the archive's instead (`archived_at` set), `q` those with every word in the title, text, sender
+  or task number, case aside (the window's sidebar and search: `inbox list --archived --search`, #4256). The answer
+  says which it is (`archived` true, `query` the words, spaces folded) and `unread` stays the inbox's, for the
+  sidebar's counts; `version` differs per list, so a `since` from another never answers `same`. An answerer without
+  them (an iOS app from before #4256) says neither: the page then shows no archive, and searches the titles and
+  senders of the rows it has. Unread is the inbox's list narrowed by the page.
 - `from` is its sender as config/inbox/sender.py has it (`kind` claude, app or other); the page makes the lines the
   window shows from it (`web/inboxdata.js`, as query.py does), and adds ` · laptop` when `host` isn't the page's
   computer (the state's `host`).

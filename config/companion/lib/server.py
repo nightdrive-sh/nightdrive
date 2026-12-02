@@ -263,8 +263,11 @@ class Handler(BaseHTTPRequestHandler):
         box = self.state.inbox
         try:
             if not parts:
-                # ?since=VERSION answers {same: true} while nothing changed: the page looks every few seconds
-                return self._send(200, box.list((parse_qs(self.path.partition("?")[2]).get("since") or [None])[0]))
+                # ?since=VERSION answers {same: true} while nothing changed: the page looks every few seconds;
+                # ?archived=1 the archive, ?q=WORDS those with every word (the sidebar and the search, #4256)
+                q = parse_qs(self.path.partition("?")[2])
+                return self._send(200, box.list((q.get("since") or [None])[0], (q.get("archived") or [""])[0] == "1",
+                                                (q.get("q") or [""])[0]))
             if len(parts) == 1:
                 return self._send(200, box.show(parts[0]))
             if len(parts) == 3 and parts[1] == "files":

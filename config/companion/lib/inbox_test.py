@@ -71,6 +71,23 @@ class StoreTest(unittest.TestCase):
         box.read(mid)
         self.assertNotIn("same", box.list(got["version"]))
 
+    def test_archive_and_search(self):
+        # the sidebar's Archive and the list's search (#4256): the window's own --archived and --search
+        box = inbox.Inbox()
+        old = self.post("Backup finished", "--body", "4 812 songs")
+        self.post("Have a look")
+        box.archive(old)
+        got = box.list(archived=True)
+        self.assertEqual(([m["title"] for m in got["messages"]], got["archived"], got["query"]),
+                         (["Backup finished"], True, ""))
+        self.assertEqual(got["unread"], 1)        # the inbox's, for the sidebar, whatever is shown
+        self.assertEqual([m["title"] for m in box.list(query="  songs ")["messages"]], [])
+        found = box.list(archived=True, query="SONGS 4")
+        self.assertEqual(([m["title"] for m in found["messages"]], found["query"]), (["Backup finished"], "SONGS 4"))
+        # a since= from another list never answers same
+        self.assertNotIn("same", box.list(box.list()["version"], archived=True))
+        self.assertEqual(box.list(got["version"], archived=True), {"version": got["version"], "same": True})
+
     def test_press_goes_through_the_command(self):
         box = inbox.Inbox()
         mid = self.post("Run", "--action", "run", "Go", "true", "--dir", self.tmp.name)
@@ -138,6 +155,14 @@ class DemoTest(unittest.TestCase):
         self.assertNotEqual(box.state()["stamp"], st["stamp"])
         path, _ = box.file(mid, "icon.png")
         self.assertTrue(os.path.isfile(path))
+
+    def test_archive_and_search_in_memory(self):
+        box = inbox.Demo()
+        box.archive("20261120-091000-0c2d")
+        arch = box.list(archived=True)
+        self.assertEqual(([m["id"] for m in arch["messages"]], arch["unread"]), (["20261120-091000-0c2d"], 1))
+        self.assertEqual([m["id"] for m in box.list(query="cold menus")["messages"]], ["20261119-213000-7e88"])
+        self.assertEqual(box.list(archived=True, query="songs")["total"], 1)
 
     def test_buttons_only_say(self):
         box = inbox.Demo()

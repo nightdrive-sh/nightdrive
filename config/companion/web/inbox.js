@@ -6,6 +6,11 @@
 // each saying which it was left on, readable with the computer off; read and archived reach the computers when it
 // syncs. The message's buttons are inboxbuttons.js's: those that act on the computer dim while it is off. They come
 // first, under the title, as the desktop's MessageView has them (#4196): under a picture they were out of sight.
+// The sidebar, as the window's (NavSidebar.qml, #4256): Inbox, Unread and Archive, the inbox's unread count by the
+// first two; the search over the list (the window's: title, text, sender), in the list picked. With room (an iPad on
+// its side) the sidebar stands beside the list, else it is a drawer over it behind the button by the list's title, as
+// the Notes view's folders. Unread is the inbox's list narrowed here; the archive and the search are the answerer's
+// (inboxdata.js), the search the page's own over titles and senders where it doesn't know them.
 // The view and an open message are steps in the browser's history, so Back and the edge swipe (swipe.js) go back one.
 // The list is looked at again every few seconds while the view is open, and when the state's inbox.stamp changes.
 import { esc, store, subscribe, toast } from "./api.js";
@@ -14,14 +19,22 @@ import { markdown } from "./markdown.js";
 import { isMedia, keepPlayers, playerFallback, players } from "./media.js";
 import { edgeSwipe } from "./swipe.js";
 import { fetchTask, taskButtonHTML, taskDoneClick } from "./taskdone.js";
-import { data, load as loadList, mark, onInbox, readMessage, senderLabel, senderShort } from "./inboxdata.js";
+import { glyph } from "./glyph.js";
+import { data, load as loadList, mark, onInbox, readMessage, senderLabel, senderShort, shownRows } from "./inboxdata.js";
 import { buttonClick, buttonsHTML } from "./inboxbuttons.js";
 
 const WIDE = "(min-width: 900px) and (orientation: landscape)";
 const DAY_MS = 864e5;
 const LOOK_MS = 5000;   // the list looked at again this often while the view is open (a ?since= look: small)
-let view = null;        // { el, msg: the one open, whole, or null }
-let lastLook = 0;
+const SEARCH_MS = 250;  // typed words wait this long for the next key before the list is asked for them
+// The sidebar's rows, as the window's NavSidebar.qml
+const VIEWS = [
+  { key: "inbox", glyph: "mailbox", label: "Inbox" },
+  { key: "unread", glyph: "mail", label: "Unread" },
+  { key: "archive", glyph: "archive", label: "Archive" },
+];
+let view = null;        // { el, msg: the one open, whole, or null, scope: inbox|unread|archive, drawer }
+let lastLook = 0, searchTimer = 0;
 
 const wide = () => matchMedia(WIDE).matches;
 
@@ -55,13 +68,61 @@ export function openInbox() {
   // × in the top right corner, as on a sheet; Back (a message on a narrow screen) stays on the left
   el.innerHTML = `<header class="dhead"><div class="who"><b>Inbox</b><span class="count"></span></div>
     <span class="spacer"></span><button class="close" aria-label="Close">${icon("x", 18)}</button></header>
-    <div class="ibox"><nav class="ilist" aria-label="Messages"></nav><article class="imsg"></article></div>`;
+    <div class="ibox"><nav class="iside" aria-label="Inbox, unread and archive"></nav>
+      <section class="ilist"><div class="ilhead">
+          <button class="ifold" aria-label="Inbox, unread and archive">${glyph("folder-tree")}</button><b class="iscope"></b></div>
+        <input class="isearch" type="search" placeholder="Search inbox" aria-label="Search the messages" autocomplete="off">
+        <nav class="irows" aria-label="Messages"></nav></section>
+      <article class="imsg"></article></div>`;
   document.body.append(el);
-  view = { el, msg: null };
+  view = { el, msg: null, scope: "inbox", drawer: false };
   el.addEventListener("click", click);
+  const field = el.querySelector(".isearch");
+  field.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => find(field.value), SEARCH_MS);
+  });
+  field.addEventListener("keydown", e => {
+    if (e.key === "Escape" && field.value) { e.stopPropagation(); field.value = ""; find(""); }
+    else if (e.key === "Enter") { clearTimeout(searchTimer); find(field.value); field.blur(); }
+  });
   playerFallback(el.querySelector(".imsg"));
   edgeSwipe(el, back);
-  load();
+  renderSide();
+  load({ archived: false, query: "" });
+}
+
+// A row of the sidebar picked: its list, the message open there closed (it may not be in the one picked)
+function pick(key) {
+  const v = view;
+  v.drawer = false;
+  if (key === v.scope) return renderSide();
+  v.scope = key;
+  if (v.msg) { v.msg = null; if (history.state?.msg) history.back(); }
+  renderSide();
+  renderList();
+  renderMsg();
+  load({ archived: key === "archive" });
+}
+
+// The search's words: the list asked for again with them (an empty field, the whole list)
+function find(words) {
+  if (!view || words.trim().replace(/\s+/g, " ") === data.scope.query) return;
+  load({ query: words });
+}
+
+function renderSide() {
+  const { el, scope, drawer } = view;
+  el.classList.toggle("drawer", drawer);
+  const name = VIEWS.find(x => x.key === scope).label;
+  el.querySelector(".iscope").textContent = name;
+  el.querySelector(".isearch").placeholder = `Search ${name.toLowerCase()}`;
+  // The inbox's unread count by Inbox and Unread; the archive has none to count (as the window's)
+  el.querySelector(".iside").innerHTML = VIEWS.map(x => {
+    const n = x.key !== "archive" && data.unread ? data.unread : "";
+    return `<button class="ts-row${x.key === scope ? " on" : ""}${n ? " needs" : ""}" data-scope="${x.key}">
+      ${glyph(x.glyph)}<span>${x.label}</span><b>${n}</b></button>`;
+  }).join("");
 }
 
 // Back: from a message to the list on a narrow screen, else out of the view
@@ -86,19 +147,23 @@ function closeView() {
 
 function shut() {
   if (!view) return;
+  clearTimeout(searchTimer);
   view.el.remove();
   view = null;
+  loadList({ archived: false, query: "" });      // the home's card reads the inbox's list again
 }
 
-async function load() {
+async function load(scope) {
   if (!view) return;
   const v = view;
   lastLook = Date.now();
-  await loadList();
+  await loadList(scope);
   if (view !== v) return;
+  renderSide();
   renderList();
-  // Nothing opens by itself, wide either: opening marks a message read, and only a look should
-  if (v.msg && !data.messages.some(m => m.id === v.msg.id)) { v.msg = null; renderMsg(); }    // archived elsewhere
+  // Nothing opens by itself, wide either: opening marks a message read, and only a look should. One the search left
+  // out stays open, as the window's
+  if (v.msg && !data.scope.query && !data.messages.some(m => m.id === v.msg.id)) { v.msg = null; renderMsg(); }    // archived elsewhere
   else if (v.msg && data.messages.find(m => m.id === v.msg.id)?.updated !== v.msg.updated) open(v.msg.id, { step: false });
   else if (!v.msg) renderMsg();
 }
@@ -115,11 +180,19 @@ function countLine() {
   return [unread, sync].filter(Boolean).join(" · ");
 }
 
+// The list's empty words, as the window's MessageList.qml
+function emptyLine() {
+  if (data.noArchive) return "The archive opens here once the app is updated, or from the computer's own page.";
+  if (data.scope.query) return `No message has ${data.scope.query}`;
+  return view.scope === "archive" ? "Nothing archived yet." : view.scope === "unread" ? "Nothing unread."
+    : "Nothing in the Inbox";
+}
+
 function renderList() {
   const { msg, el } = view;
   el.querySelector(".count").textContent = countLine();
-  const rows = data.messages;
-  el.querySelector(".ilist").innerHTML = !data.loaded ? `<div class="empty">${esc(data.error || "Loading…")}</div>`
+  const rows = shownRows(view.scope, msg?.id);
+  el.querySelector(".irows").innerHTML = !data.loaded ? `<div class="empty">${esc(data.error || "Loading…")}</div>`
     : rows.length ? rows.map(m => `
       <button class="irow${m.read ? "" : " unread"}${msg?.id === m.id ? " on" : ""}" data-id="${esc(m.id)}">
         <i class="dot"></i>
@@ -128,7 +201,7 @@ function renderList() {
         <span class="ifrom">${esc(senderShort(m))}${task(m, senderShort(m))}</span>
         ${m.attachments ? `<span class="ifiles">${icon("paperclip", 13)}${esc(m.attachments)}</span>` : ""}
       </button>`).join("")
-    : '<div class="empty">Nothing in the Inbox</div>';
+    : `<div class="empty">${esc(emptyLine())}</div>`;
 }
 
 function files(list) {
@@ -146,7 +219,7 @@ function renderMsg(top = true) {
   el.classList.toggle("reading", !!msg);
   const pane = el.querySelector(".imsg");
   if (!msg) {
-    pane.innerHTML = data.messages.length ? '<div class="empty">Pick a message</div>' : "";
+    pane.innerHTML = shownRows(view.scope).length ? '<div class="empty">Pick a message</div>' : "";
     return;
   }
   const scroll = pane.querySelector(".ibody")?.scrollTop || 0;
@@ -165,7 +238,9 @@ function renderMsg(top = true) {
       <button class="pill iread" data-do="${msg.read ? "unread" : "read"}" aria-label="${msg.read ? "Mark unread" : "Mark read"}">${icon("mail", 16)}<span>${msg.read ? "Mark unread" : "Mark read"}</span></button>
       <span class="spacer"></span>
       ${taskButtonHTML(Number(msg.task))}
-      <button class="pill main" data-do="archive">${icon("archive", 16)}<span>Archive</span></button>
+      ${msg.archived_at
+        ? `<button class="pill main" data-do="unarchive">${glyph("archive-restore")}<span>Back to Inbox</span></button>`
+        : `<button class="pill main" data-do="archive">${icon("archive", 16)}<span>Archive</span></button>`}
     </div>`);
   if (!top) pane.querySelector(".ibody").scrollTop = scroll;
 }
@@ -185,7 +260,7 @@ async function open(id, { step = true } = {}) {
   const was = v.msg?.id;
   v.msg = msg;
   if (step && !wide() && !history.state?.msg) history.pushState({ inbox: true, msg: id }, "");
-  if (!msg.read) {
+  if (!msg.read && !msg.archived_at) {      // the archive's stay as they are, as in the window
     msg.read = true;
     mark(id, "read").catch(() => {});      // the list's dot goes at once (mark), the next look has it as it is
   }
@@ -203,9 +278,10 @@ async function act(what) {
     return toast(e.message || "It didn't work", true);
   }
   if (view !== v) return;
-  if (what === "archive") {
-    const id = msg.id;
-    toast("Archived", false, { label: "Undo", run: () => mark(id, "unarchive").then(load, e => toast(e.message, true)) });
+  if (what === "archive" || what === "unarchive") {
+    const id = msg.id, undo = what === "archive" ? "unarchive" : "archive";
+    toast(what === "archive" ? "Archived" : "Back in the Inbox", false,
+          { label: "Undo", run: () => mark(id, undo).then(() => load(), e => toast(e.message, true)) });
     v.msg = null;
     if (history.state?.msg) history.back();
     return load();
@@ -216,6 +292,11 @@ async function act(what) {
 }
 
 function click(e) {
+  const side = e.target.closest("[data-scope]");
+  if (side) return pick(side.dataset.scope);
+  if (e.target.closest(".ifold")) { view.drawer = !view.drawer; return renderSide(); }
+  // a tap beside the drawer closes it, and does nothing else
+  if (view.drawer && !e.target.closest(".iside")) { view.drawer = false; return renderSide(); }
   if (e.target.closest(".iback")) return back();
   if (e.target.closest(".dhead .close")) return history.state?.msg ? history.go(-2) : back();
   const row = e.target.closest(".irow");
@@ -234,7 +315,7 @@ subscribe(state => {
   if (stamp && seenStamp && stamp !== seenStamp) view ? load() : loadList();
   seenStamp = stamp || seenStamp;
 });
-onInbox(() => { if (view) renderList(); });
+onInbox(() => { if (view) { renderSide(); renderList(); } });
 setInterval(() => {
   if (view && document.visibilityState === "visible" && Date.now() - lastLook >= LOOK_MS) load();
 }, 1000);
