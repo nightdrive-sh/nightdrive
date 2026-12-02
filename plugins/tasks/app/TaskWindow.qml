@@ -166,7 +166,7 @@ FloatingWindow {
         Keys.onPressed: e => {
             if (ask.visible || doneAsk.visible || askNew.shown || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown
                 || kindMenu.shown || taskPage.editing) return
-            // A key a message field left unused stays there; Esc takes the keys back (shell.qml's fieldKey, #4045)
+            // A key a message field left unused stays there; Esc takes the keys back (ListKeys' fieldKey, #4045)
             const f = keyRoot.Window.activeFocusItem
             if (f && f !== keyRoot && f.readOnly === false && typeof f.cursorPosition === "number") {
                 if (e.key === Qt.Key_Escape) tw.keysBack()

@@ -245,98 +245,39 @@ ShellRoot {
         }
 
         function askFolder(listId, name, then, why) { projectMenu.askFolder(listId, name, then, why) }
-        // The keys' work (TaskKeys.qml): the picked row, moving in the list and the sidebar, and what changes a task
+        // The keys' work (TaskKeys.qml): the picked row, moving in the list and the sidebar, the menus a key opens
+        // (ListKeys, #4159)
         property string pane: "list"            // where the keys are: the list or the sidebar (Tab)
-        function picked() { return keys ? shown[current] || null : null }
-        // The first key shows a row picked but hidden (the search's first) where it is; the next ones move it
-        // ↓ ↑ j k pick the task the pointer last moved onto, before going on from the picked one, even as the first key; with
-        // neither, from the top row in sight (AppLook.stepFrom, #4155, #4156)
-        function move(n) {
-            if (!shown.length) return
-            const pointed = c.pointedRow && c.rowIndex(taskList.listView, c.pointedRow) >= 0
-            if (!keys && current >= 0 && !pointed) { keys = true; return }
-            keys = true
-            current = Math.max(0, Math.min(shown.length - 1, c.stepFrom(taskList.listView, current, n)))
+        ListKeys {
+            id: listKeys; app: win; look: c; list: taskList; page: taskPage; keyRoot: keyRoot
+            dueMenu: dueMenu; duePanel: duePanel; kindMenu: kindMenu; askMenu: askMenu
         }
-        function moveTo(i) { keys = true; current = Math.max(0, Math.min(shown.length - 1, i)) }
+        function picked() { return listKeys.picked() }
+        function move(n) { listKeys.move(n) }
+        function moveTo(i) { listKeys.moveTo(i) }
         function page() { return 6 }
-        // Tab as the arrows: the first one shows the list's picked row (with none, the top one in sight: #3881, #4156),
-        // the next one goes to the sidebar; back in the list its row shows again
-        function switchPane() {
-            if (pane === "list" && !keys && shown.length) { showPicked(); return }
-            pane = pane === "side" || !sidebarShown ? "list" : "side"
-            if (pane === "list" && shown.length) showPicked()
-        }
-        function showPicked() {
-            if (current < 0) current = Math.min(c.topRow(taskList.listView), shown.length - 1)
-            keys = true
-        }
-        // More isn't a view: the keys pass over it (⏎ on nothing opens it: ⌘K finds every project)
-        function sideMove(n) {
-            let i = Math.max(0, Math.min(sources.length - 1, source + n))
-            if (sources[i] && sources[i].kind === "more") i = i + n >= 0 && i + n < sources.length ? i + n : source
-            pickSource(i)
-        }
+        function switchPane() { listKeys.switchPane() }
+        function sideMove(n) { listKeys.sideMove(n) }
         function focusMessage() { taskPage.focusMessage() }
         function editQueued() { return openTask ? taskPage.editQueued() : "" }
         function focusForward() { taskPage.focusForward() }
         function innerKey(e) { return taskPage.innerKey(e) }
         function toggleNote() { taskPage.toggleNote() }
-        // e: the note as Markdown on the task's page (opened first from the list); w: DuePanel
-        function editNote(t) {
-            if (!t) return
-            if (openId !== t.id) open(t)
-            Qt.callLater(taskPage.editNote)
-        }
-        // w: the quick moves under the due (DueMenu): the page's due, or the marked ones in the list (#4098), else its
-        // picked row; ⇧W the whole panel
-        function editDue(t) {
-            const ts = !openTask && marks.count ? marks.tasks : t ? [t] : []
-            if (!ts.length) return
-            const anchor = openTask ? taskPage.dueItem : taskList.listView.itemAtIndex(current)
-            dueMenu.open(anchor || taskPage, ts.length > 1 ? ts : ts[0])
-        }
-        function editDueAll(t) { if (t) duePanel.open(t) }
-        // b: the type (KindMenu, #3898) of the page's task, else the marked ones or the picked row; f: show one type
-        function pickKind(t) {
-            const ts = !openTask && marks.count ? marks.tasks : t ? [t] : []
-            const anchor = openTask ? taskPage.kindItem : taskList.listView.itemAtIndex(current)
-            kindMenu.pick(anchor || taskPage, ts)
-        }
-        function pickKindFilter() { kindMenu.pickFilter(taskList.filterItem) }
-        function setKindFilter(k) { kindMenu.filter = ["bug", "feature", "idea"].indexOf(k) >= 0 ? k : ""; unpick() }
-        // a: Ask's questions about the task (AskMenu, #3918), under its page's Ask or its row
-        // the marked ones in the list, when there are any (#3928)
-        function askAbout(t) {
-            const ts = !openTask && marks.count ? marks.tasks : t ? [t] : []
-            if (!ts.length) return
-            const anchor = openTask ? taskPage.askItem : taskList.listView.itemAtIndex(current)
-            askMenu.open(anchor || taskPage, ts)
-        }
+        function editNote(t) { listKeys.editNote(t) }
+        function editDue(t) { listKeys.editDue(t) }
+        function editDueAll(t) { listKeys.editDueAll(t) }
+        function pickKind(t) { listKeys.pickKind(t) }
+        function pickKindFilter() { listKeys.pickKindFilter() }
+        function setKindFilter(k) { listKeys.setKindFilter(k) }
+        function askAbout(t) { listKeys.askAbout(t) }
         // ⌘,, the sidebar's gear, `tasks settings` (SettingsPanel, #3930)
         function openSettings() { settingsPanel.open() }
         // The Ask menu's Edit… (AskEdit, #3980): its rows, Create plan and the questions
         function editAsk(row) { askEdit.open(row) }
         function started() { load(); pollRuns() }     // a turn begun: its state read soon
         function pollRuns() { readRuns.running = true }
-        // The field that has them lets go first: keyRoot taking the focus alone may leave a field inside it with it
-        function keysBack() {
-            const f = keyRoot.Window.activeFocusItem
-            if (f && f !== keyRoot) f.focus = false
-            keyRoot.forceActiveFocus()
-        }
-        // A key a field writing a message (the task's or the PM's) left unused comes up to keyRoot: an arrow at its
-        // first or last line, Backspace in an empty one. Taken as the app's, it changed the task or the view under
-        // the text (#4045). Only Esc leaves the field; ⌘ keys still work from it (⌘K, ⌘F …). Answers whether it was
-        // such a key, now spent.
-        function fieldKey(e) {
-            const f = keyRoot.Window.activeFocusItem
-            if (!f || f === keyRoot || f.readOnly !== false || typeof f.cursorPosition !== "number") return false
-            if (e.key === Qt.Key_Escape) { keysBack(); e.accepted = true; return true }
-            if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) return false
-            e.accepted = true
-            return true
-        }
+        function keysBack() { listKeys.keysBack() }
+        function fieldKey(e) { return listKeys.fieldKey(e) }
         TaskKeys { id: taskKeys; app: win; toast: toast }
         // What is written on the open task's page and the question card's answers, shown in its thread at once (#3926)
         TaskTalk {
