@@ -164,7 +164,8 @@ ColumnLayout {
             else if (k === Qt.Key_End || e.text === "G") root.current = n - 1
             else if (e.text === "g") { root.gPending = true; gTimer.restart() }
             // h ← back to the VMs, as every app's h goes from its list to the sidebar (#4129)
-            else if (k === Qt.Key_Escape || k === Qt.Key_Tab || k === Qt.Key_Backtab || k === Qt.Key_Left || e.text === "h") root.leave()
+            else if (e.text === "h") { root.c.keyboard = true; root.leave() }   // framed as ←: moved() frames only arrows, j k
+            else if (k === Qt.Key_Escape || k === Qt.Key_Tab || k === Qt.Key_Backtab || k === Qt.Key_Left) root.leave()
             else return
             e.accepted = true
         }

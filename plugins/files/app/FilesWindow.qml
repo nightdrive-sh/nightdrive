@@ -376,6 +376,7 @@ FloatingWindow {
     function toSide() {
         const i = places.entries.findIndex(e => trashShown ? e.kind === "trash" : e.path === path)
         sideIndex = Math.max(0, i); header.field.focus = false; listScope.forceActiveFocus(); pane = "side"
+        look.keyboard = true                 // the picked row's frame, as Tab's: the kit's moved() frames only arrows, j k
     }
     function sideMove(d) { sideIndex = Math.max(0, Math.min(places.entries.length - 1, sideIndex + d)) }
     // Back to the list, in the place picked if it is another one (the trash shown isn't read again)
