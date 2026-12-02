@@ -78,12 +78,18 @@ Item {
     function moveTo(position) { area.deselect(); area.cursorPosition = Math.max(0, Math.min(position - head.length, area.length)) }
 
     // The overlay's places, in the editor's own coordinates: where a place in the text is shown now (its line's height),
-    // and the place shown at a point. They change as it scrolls (scrollY) and as the text or its width does.
+    // and the place shown at a point. Places in the field are places in the Markdown (MarkdownDoc), so these hold
+    // with its marks hidden. They change as it scrolls (scrollY) and as it is drawn (drawn) or its width changes.
+    // The overlay reads drawn rather than text: the Markdown changes a moment before the field has drawn it anew, and
+    // a place asked for between the two isn't there yet
+    readonly property string drawn: doc.shown
     readonly property real scrollY: flick.contentY
     readonly property real columnX: area.x              // the text's column: from here, columnWidth wide
     readonly property real columnWidth: area.width
     function rectAt(position) {
-        const r = area.positionToRectangle(position - head.length)
+        const p = position - head.length
+        if (p < 0 || p > area.length) return Qt.rect(0, 0, 0, 0)     // not in the field (yet: see drawn)
+        const r = area.positionToRectangle(p)
         return Qt.rect(area.x + r.x, area.y + r.y - flick.contentY, r.width, r.height)
     }
     function positionAt(x, y) { return head.length + area.positionAt(x - area.x, y - area.y + flick.contentY) }

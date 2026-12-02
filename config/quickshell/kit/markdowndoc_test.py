@@ -28,6 +28,8 @@ CASES = {
     "never_before_a_heading_mark": ("|# Title", [], "# |Title"),
     "left_from_a_heading_to_the_line_above": ("a\n# |T", ["Left"], "a|\n# T"),
     "right_to_the_next_lines_text": ("a|\n- b", ["Right"], "a\n- |b"),
+    # A comment line (Story's draft markers) is shown as it is: the cursor steps into it as into any text
+    "a_comment_line_is_text": ("a|\n<!-- draft d1 -->\nb", ["Right", "Right"], "a\n<|!-- draft d1 -->\nb"),
     "a_link_is_its_text": ("[a link](https://x.y/z)|.", ["Left", "Left"], "[a li|nk](https://x.y/z)."),
     "typing_goes_on_in_bold": ("**ab|**", ["type:c"], "**abc|**"),
     "backspace_a_letter": ("**abc|**", ["Backspace"], "**ab|**"),

@@ -18,7 +18,7 @@ Item {
 
     readonly property var parts: Drafts.parts(ed.text)
     // Read by every binding that places something: the places move as the text, its scroll or its width do
-    readonly property var moves: [ed.text, ed.scrollY, ed.columnWidth, width]
+    readonly property var moves: [ed.drawn, ed.scrollY, ed.columnWidth, width]
 
     // The draft line the margin's buttons are for: under the pointer (in the text or the margin), else the cursor's
     readonly property var pointed: hover.hovered && parts.length

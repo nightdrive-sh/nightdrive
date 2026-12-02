@@ -15,8 +15,8 @@
 // never goes before; "open" and "close": an inline pair's), and spans, each pair as { a, b, c, d } (its opening mark
 // a..b, its text b..c, its closing one c..d).
 //
-// Tables and rules are shown as the text they are, in the code's font or dimmed: a table's cells can't be laid out
-// without moving its characters. A code block's fences take no room but on the cursor's line, as blank lines.
+// Tables, rules and comment lines are shown as the text they are, in the code's font or dimmed: a table's cells can't
+// be laid out without moving its characters. A code block's fences take no room but on the cursor's line, as blank lines.
 
 // The opts: raw (every mark shown, nothing formatted: the file as it is), pending (an empty pair the cursor is in, as
 // ⌘B with nothing selected leaves: { at, mark }, hidden though it holds nothing yet), words (a search's, lower case:
@@ -45,6 +45,7 @@ const HEADING = /^( {0,3}#{1,6}[ \t]+)/
 const QUOTE = /^([ \t]*>[ \t]?)+/
 const FENCE = /^\s*(```|~~~)/
 const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/
+const COMMENT = /^\s*<!--.*-->\s*$/
 
 // The column an indent reaches, a tab as four (Markdown.js' columns)
 function columns(indent) {
@@ -270,6 +271,12 @@ function render(md, c, opts) {
         if (k.kind === "code") { html.push(para(mb + mono, plain(line, words, c))); continue }
         if (k.kind === "table") { html.push(para(mb + lh + `font-family:'${c.mono}'; `, plain(line, words, c))); continue }
         if (k.kind === "rule") { levels = []; html.push(para(mb + lh + `color:${c.faint}; `, escape(line))); continue }
+        // A line that is only an HTML comment (Story's draft markers, #4118) reads as a note beside the text, faint and
+        // small, shown as it is: hidden, it would still be a line the cursor could type into unseen
+        if (COMMENT.test(line)) {
+            html.push(para(mb + lh + `color:${c.faint}; font-size:${Math.round(12 * (c.fontScale || 1))}px; `, escape(line)))
+            continue
+        }
 
         const st = new Array(line.length)
         let m, from = 0, style = mb + lh, wrap = null
