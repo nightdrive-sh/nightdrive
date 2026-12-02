@@ -207,7 +207,9 @@ hl.bind(mod .. " + X", hl.dsp.send_shortcut({ mods = "CTRL",  key = "X" }))
 -- The apps' own keys, sent as Ctrl+…: undo / redo / select all / save / reload / reload without the cache / find / new tab /
 -- downloads (⌘Z / ⌘⇧Z / ⌘A / ⌘S / ⌘R / ⌘⇧R / ⌘F / ⌘T / ⌘J). Not in terminals (any of them, and their floating windows): there
 -- Ctrl+Z would suspend the running program, Ctrl+A jumps to the start of the line, Ctrl+S freezes the output (XOFF),
--- Ctrl+R searches the shell's history and Ctrl+J is Enter. The launcher over a terminal gets them all the same
+-- Ctrl+R searches the shell's history and Ctrl+J is Enter. The launcher over a terminal gets them all the same.
+-- The other ⌘ letters the desktop leaves free (⌘N ⌘O ⌘P ⌘L ⌘B ⌘I ⌘U ⌘K ⌘G ⌘E ⌘Y) are Mac Keyboard Shortcuts', in keyd
+-- (plugins/keyd/app.conf, #3295): Hyprland never sees them then, so a ⌘ + letter bound here must stay off that list.
 for _, k in ipairs({ { "", "Z" }, { " SHIFT", "Z" }, { "", "A" }, { "", "S" }, { "", "R" }, { " SHIFT", "R" },
                      { "", "F" }, { "", "T" }, { "", "J" } }) do
     local shift, key = k[1], k[2]
