@@ -4,6 +4,10 @@ Hold **F5** or **Fn** on a Mac, **Insert** on a PC (or another key: below), spea
 With **⌘⌥** held too, it goes to [Ask Claude](claude.md) instead and is sent when you let go: Ask Claude's speech bubble
 (sessions bar or top bar) shows it listening, Claude working and then that it has answered.
 
+In one of Nightdrive's apps with no text field in use, the words go to the app's own field and wait there for Enter:
+in Tasks, the open task's Claude (when it has a session), else the project's Project Manager on show. The same goes
+for [Companion](companion.md)'s Dictate.
+
 It runs fully offline with [Voxtype](https://github.com/peteonrails/voxtype) and NVIDIA's Parakeet model, on the CPU (about 1.4 s for 6 s of speech on an M2 Max).
 
 Voxtype is installed by hand:

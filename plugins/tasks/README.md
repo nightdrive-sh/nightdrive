@@ -177,6 +177,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | ↑ in the empty message field | Edit your last message still queued for the next turn (↑ again: the one before); ⏎ saves it in its place, Esc cancels |
 | → on a task's page | To Claude's question: ← → pick a button, ⏎ presses it, ↓ goes to the message field, Esc back; with no question, to the message field. A click on a task takes the keys back from a field, what is written there stays |
 | `⇧M` | Show or hide the Project Manager |
+| Dictation | With no field in use: into the task's message field (when it has a session), in a project's list the Project Manager's, to send with ⏎ |
 | `s` | Start the project's Project Manager, while it has no session (as **Start** in its pane) |
 | `c` | Copy the number (a click on it does too); `⇧C` copies the note |
 | `⌘C` | Copy the text selected with the mouse in the conversation, the note or Claude's question; with none, the number |

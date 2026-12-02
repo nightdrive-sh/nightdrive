@@ -50,6 +50,24 @@ ShellRoot {
         readonly property var inbox: inboxDraft
         readonly property var pinner: projectPins
         TasksIpc { app: win }
+        // A menu, panel or question over the window: the keys are its, and dictation leaves the fields alone
+        readonly property bool overlaid: ask.visible || doneAsk.visible || askNew.shown || duePanel.visible || duePopup.shown
+            || dueMenu.shown || priorityMenu.shown || kindMenu.shown || jumpMenu.shown || projectMenu.shown || projectLook.visible
+        // Dictation with no field in use (#4221): the open task's Claude when it has a session, else the project's manager
+        // on show. Its words are typed into the field and wait there: Enter sends them
+        AppDictation {
+            ipc: true
+            more: taskWindows.windows.map(w => w.dictation)
+            pick: () => {
+                if (win.overlaid || listEdits.busy) return ""
+                if (win.openTask) {
+                    if (!win.openTask.session || !taskPage.visible) return ""
+                    taskPage.focusMessage(); return "task"
+                }
+                if (pmPane.visible) { pmPane.focusField(); return "pm" }
+                return ""
+            }
+        }
 
         property var tasks: []
         property var lists: []
@@ -282,9 +300,7 @@ ShellRoot {
             anchors.fill: parent
             focus: true
             Keys.onPressed: e => {
-                if (ask.visible || doneAsk.visible || askNew.shown || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown || kindMenu.shown || jumpMenu.shown || taskPage.editing
-                    || listEdits.busy || projectMenu.shown || projectLook.visible
-                    || taskList.searchBar.typing) return
+                if (win.overlaid || taskPage.editing || listEdits.busy || taskList.searchBar.typing) return
                 if (win.fieldKey(e)) return
                 c.moved(e)                     // Tab and the arrows show the keys' frame (AppPointer)
                 sheet.pressed(e)

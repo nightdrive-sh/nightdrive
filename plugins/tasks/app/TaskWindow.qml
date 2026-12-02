@@ -43,6 +43,17 @@ FloatingWindow {
     Component.onDestruction: ending()
 
     Look { id: c; compact: tw.width < 900 }
+    // Dictation with no field in use (#4221): its task's Claude, when it has a session. The main window's AppDictation
+    // answers the IPC and asks this one while this window is in front
+    AppDictation {
+        id: dictationSpot
+        pick: () => {
+            if (ask.visible || doneAsk.visible || askNew.shown || duePanel.visible || duePopup.shown || dueMenu.shown
+                || priorityMenu.shown || kindMenu.shown || !tw.openTask || !tw.openTask.session) return ""
+            taskPage.focusMessage(); return "task"
+        }
+    }
+    readonly property var dictation: dictationSpot
     readonly property QtObject look: c
 
     // What the helpers read of their `app` (TaskTalk, TaskRuns, TaskEdits, UndoSteps, AskMenu, KindMenu, DuePanel)

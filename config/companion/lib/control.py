@@ -95,6 +95,8 @@ def type_text(addr, text, submit):
 def _paste(addr, text, submit):
     if addr:
         bring_up(addr)
+    elif app_field() and _wtype(text):
+        return      # typed into the app's own field (Tasks' PM, a task's Claude), as dictation types: no Enter, no clipboard
     try:
         old = subprocess.run(["wl-paste", "--no-newline", "--type", "text"], capture_output=True, timeout=2)
         old = old.stdout if old.returncode == 0 else None
@@ -110,6 +112,27 @@ def _paste(addr, text, submit):
         subprocess.run(["wl-copy"], input=old, timeout=5)
     else:
         subprocess.run(["wl-copy", "--clear"], timeout=5)
+
+
+def app_field():
+    """Into the window in front: one of Nightdrive's apps gives its dictation field the keys first when none of its text
+    fields has them (`dictate field`, kit/AppDictation.qml, #4221), so the words land in Tasks' PM or task field rather
+    than as keys in its list. The field's name ("pm", "task") when it did; "" for none, a field already in use or any
+    failure, and the paste goes on as before."""
+    try:
+        said = subprocess.run([f"{SCRIPTS}/dictate", "field"], capture_output=True, text=True, timeout=2).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return "" if said in ("", "typing") else said
+
+
+def _wtype(text):
+    """The words typed as keys (wtype, as dictation's), True once typed: a Qt app's field takes them as it takes the
+    keyboard, where a paste needs its clipboard reading to work."""
+    try:
+        return subprocess.run(["wtype", "--", text], capture_output=True, timeout=20).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def stop(addr):
