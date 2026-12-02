@@ -3,7 +3,8 @@
 Nightdrive Hub keeps your apps' data the same on all your computers, through a small server of your own instead of a
 paid cloud. It syncs Tasks and Notes (where the Notes plugin is on); Recorder and Inbox come later. Every computer
 keeps a full copy and works on it, online or not: the Hub only carries the changes between them and keeps every
-version. A task's attachments (files dropped on it, Claude's screenshots) sync with it, and a note's pictures with it.
+version. A task's attachments (files dropped on it, Claude's screenshots) sync with it, and a note's pictures with it. With [Companion](companion.md) on, a computer also leaves its Claude Code sessions there as they were
+when it last looked (`companion/<computer>/sessions.json`), for the iOS app to show while the computer is off.
 
 ## Joining a Hub
 

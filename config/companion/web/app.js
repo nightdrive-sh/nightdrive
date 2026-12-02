@@ -3,6 +3,7 @@
 // The tiles, dictation and actions are their own files; each listens to the state.
 import { connect, esc, store, subscribe } from "./api.js";
 import "./sessions.js";
+import "./snapshot.js";
 import "./dictate.js";
 import "./actions.js";
 import "./mic.js";

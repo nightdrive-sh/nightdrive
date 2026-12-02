@@ -4,6 +4,7 @@ Server-Sent Events stream that gets the whole state when it changes.
 """
 import json
 import os
+import signal
 import socket
 import socketserver
 import subprocess
@@ -21,6 +22,8 @@ import mic
 import mic_socket
 import presence
 import sessions
+import sleepwatch
+import snapshot
 import taskruns
 try:
     import taskview
@@ -33,6 +36,7 @@ POLL = 1.5          # seconds between looks at the desktop
 USAGE_EVERY = 60    # seconds between asks for the plan's usage (claude-usage caches it for two minutes itself)
 KEEPALIVE = 15      # seconds between pings on a quiet event stream: the page reconnects when they stop
 FRESH_WAIT = 5      # seconds a page opening the stream waits for a look made after it came, before the last one
+SLEEP_LOOK = 2      # seconds the snapshot before sleep waits for a fresh look, before it writes the last one
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "web")
 THEME = os.path.expanduser("~/.cache/nightdrive/theme.json")
 USAGE = os.path.expanduser("~/.config/topbar/scripts/claude-usage")
@@ -65,6 +69,7 @@ class State:
         self.cond = threading.Condition()
         self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
         self.devices = None if demo else devices.Devices()  # which devices have it open, on the signal bus (devices.py)
+        self.snapshot = None if demo else snapshot.Writer()  # the sessions on the Hub, for the app (snapshot.py)
         self.actions = control.DEMO_CONFIG if demo else control.CONFIG
         self.json = "{}"
         self.version = 0
@@ -112,6 +117,7 @@ class State:
                     text = json.dumps(built, ensure_ascii=False)
                     if self.presence_file:
                         self.presence_file.write(built["presence"])
+                    self._offer(built["sessions"])
                 except Exception as e:   # a look that failed keeps the last state; the next one tries again
                     print("companion: look failed:", e, flush=True)
                     text = self.json
@@ -120,12 +126,39 @@ class State:
                         self.json, self.version = text, self.version + 1
                     self.built = time.time()
                     self.cond.notify_all()
-            elif self.presence_file:
-                self.presence_file.remove()     # nobody looks now: the hook goes by the window, as without Companion
-            # Nobody watching: no looks until a page opens the stream. A look runs claude-sessions, ~0.3 s of CPU:
-            # every POLL seconds all day, a fifth of a core on a laptop's battery for a page nobody had open.
-            self.wake.wait(POLL if self.watchers else None)
+            else:
+                if self.presence_file:
+                    self.presence_file.remove()     # nobody looks now: the hook goes by the window, as without Companion
+                if self._snapshots():
+                    try:
+                        self._offer(self.sessions.look())
+                    except Exception as e:
+                        print("companion: look failed:", e, flush=True)
+                    with self.cond:
+                        self.built = time.time()
+                        self.cond.notify_all()
+            # Nobody watching: no looks until a page opens the stream, but for the Hub's snapshot once a minute. A look
+            # runs claude-sessions, ~0.3 s of CPU: every POLL seconds all day, a fifth of a core on a laptop's battery
+            # for a page nobody had open.
+            self.wake.wait(POLL if self.watchers else snapshot.MIN_GAP if self._snapshots() else None)
             self.wake.clear()
+
+    def _snapshots(self):
+        """A Hub is joined: the sessions go there (snapshot.py)"""
+        return bool(self.snapshot) and self.snapshot.joined()
+
+    def _offer(self, found):
+        # a look without Hyprland's answer (it went first at logout) would write every window's session as ended
+        if self.snapshot and not self.sessions.blind:
+            self.snapshot.offer(found)
+
+    def before_sleep(self):
+        """sleepwatch.py: a look now, and the snapshot written with it, while logind waits"""
+        came = time.time()
+        self.wake.set()
+        with self.cond:
+            self.cond.wait_for(lambda: self.built >= came, timeout=SLEEP_LOOK)
+        self.snapshot.flush()
 
     def watch(self, delta):
         """A page opened (1) or closed (-1) the event stream; the loop wakes either way, a new page gets a look at once."""
@@ -400,6 +433,14 @@ def serve(port, demo):
     state = State(demo)
     Handler.state = state
     threading.Thread(target=state.loop, daemon=True).start()
+    if state.snapshot:
+        sleepwatch.start(state.before_sleep, state._snapshots)
+
+        def stopping(*_):
+            # stopped (logout, shutdown, nightdrive companion off): the last look goes to the Hub, as it was
+            state.snapshot.flush()
+            raise SystemExit(0)
+        signal.signal(signal.SIGTERM, stopping)
     if demo:
         Handler.port = port
         httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)

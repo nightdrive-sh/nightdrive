@@ -13,6 +13,10 @@ const OFF_MS = 10000;                // a connection lost this long is the compu
 let info = null;                     // the app's: { web, host, seen } (seen: epoch ms of its last answer, or null)
 let since = null;                    // when the page last lost the computer
 let timer = null;
+const listeners = [];                // onOff's: (off, host)
+
+// fn(off, host) when the computer goes off or comes back: the sessions' snapshot (snapshot.js)
+export function onOff(fn) { listeners.push(fn); }
 
 // The app's copy's version and its last look at the computer; null in a browser
 export async function appInfo() {
@@ -39,7 +43,7 @@ function keep(state) {
 }
 
 // "14:32" today, "yesterday 14:32", "Mon 1 Dec 14:32" before
-function when(ms) {
+export function when(ms) {
   const d = new Date(ms), now = new Date();
   const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const day = n => new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
@@ -55,8 +59,13 @@ function note() {
   return `${host} isn't on` + (seen ? `\nLast seen ${when(seen)}` : "");
 }
 
+let wasOff = false;
 function show(on) {
   document.body.classList.toggle("machine-off", on);
+  if (on !== wasOff) {
+    wasOff = on;
+    for (const fn of listeners) fn(on, store.state?.host || info?.host || "");
+  }
   const text = on ? note() : "";
   for (const el of document.querySelectorAll(".sessions, .dictate, .actions")) {
     if (on) el.dataset.off = text; else delete el.dataset.off;

@@ -17,7 +17,7 @@ import { away } from "./presence.js";
 const grid = document.querySelector(".sessions");
 
 // A tile's message without Markdown's marks (bold, code, a heading's #): the full view renders them, here they're noise
-function plain(text) {
+export function plain(text) {
   return text.replace(/\*\*|__|`/g, "").replace(/^#+\s+/, "").replace(/^\s*[-*]\s+/, "");
 }
 
@@ -33,7 +33,7 @@ function head(s) {
 // Asking you something (a permission request, a question in its terminal): the question in red, even a PM's; a PM:
 // the robot, breathing while it works, never done; working: the turning spinner; finished while you were away: your
 // turn; done (its last reply signs off with ✅): the green check; otherwise waiting: the grey prompt
-function mark(s) {
+export function mark(s) {
   if (s.state === "permission" || s.asks) return [icon("message-circle-question", 18, 2), "var(--danger)"];
   if (s.pm) return [s.state === "working" ? `<span class="breathe">${icon("bot")}</span>` : icon("bot"), "var(--accent)"];
   if (s.state === "working") return [`<span class="spin">${icon("loader")}</span>`, "var(--text)"];

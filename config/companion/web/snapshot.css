@@ -1,0 +1,18 @@
+/* The sessions as the computer last left them (snapshot.js, #4073): in place of the live tiles while the computer is
+   off, dimmed and without buttons, under a line saying when they were read */
+body.has-snap .sessions { display: none; }
+.snap { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-rows: auto; gap: 16px; overflow-y: auto; align-content: start; }
+.snap[hidden] { display: none; }
+.snap-note { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; color: var(--muted);
+             font-size: var(--fs-body); }
+.snap .tile { opacity: .55; min-height: 150px; }   /* the note's row as low as its line */
+.snap .tile:not([data-task]) { cursor: default; }
+.snap .tile[data-task] { cursor: pointer; }
+.snap .tile[data-task]:active { filter: brightness(1.15); }
+.snap :is(.spin, .breathe) { animation: none; }     /* nothing is working now: the state as it was, still */
+.snap-options { margin: 6px 0 0; padding-left: 1.2em; }
+.snap-foot { color: var(--dim); font-size: var(--fs-small); min-height: 24px; }
+.snap-task { display: inline-flex; align-items: center; gap: 2px; color: var(--primary); }
+.snap .empty { grid-column: 1 / -1; color: var(--dim); }
+@media (max-width: 600px) { .snap { grid-template-columns: minmax(0, 1fr); } }

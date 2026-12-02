@@ -262,6 +262,32 @@ With the computer gone (the stream failing from the start, or for 10 s), the pag
 the bar's Inbox, usage and Away, with *<computer> isn't on* and *Last seen 14:32* over each (`web/off.js`). It keeps the
 last state's theme, name and actions in `localStorage`, so a page opened with the computer off has its colours and slots.
 
+## The snapshot
+
+The app shows the sessions as the computer last left them while it is off (#4073). When a Hub is joined (`nightdrive hub
+join`), the server writes `companion/<host>/sessions.json` there (`lib/snapshot.py`, the Hub's own collection, which
+the computers' sync leaves alone):
+
+```json
+{ "format": 1, "host": "laptop", "at": 1796199610366,
+  "sessions": [{ "id": "0x5d1e", "project": "mail", "name": "Thread sort order", "state": "waiting", "asks": "",
+                 "last": "…", "question": { "questions": [{ "question": "…", "header": "Order", "options": [ … ] }] } }] }
+```
+
+`at` is when the sessions were read (epoch ms). A session has the state's fields the tiles show (`id`, `project`,
+`name`, `topic`, `task`, `run`, `pm`, `state`, `since`, `started`, `done`, `asks`, `last` cut to 400 characters, and
+`permission` as `{tool, what}` or `question` without its `request`): no request id that answers it, no folder and no
+Review text, which may hold a file's content. It is written when the sessions change, at most once a minute, every 10
+minutes when they don't (so `at` says how fresh it is after a crash), and before sleep or shutdown: the server holds a
+logind delay inhibitor while a Hub is joined (`lib/sleepwatch.py`) and writes a fresh look then, and the last look when
+it stops. With nobody watching, it looks once a minute for this alone. A look without Hyprland's answer (gone at
+logout) isn't written, so the windows' sessions don't read as ended.
+
+The app syncs the collection read only and answers `GET /app/snapshot/<host>` from its copy (404 when it has none).
+With the computer off, the page (`web/snapshot.js`) shows those tiles in place of Sessions, dimmed and without
+buttons, under *<computer> isn't on · as it was at 14:32*; a Tasks run's tile fires `nightdrive:open-task`
+(`{number}`), which the Tasks view takes to open the task. Back on, the live tiles return.
+
 ## The microphone
 
 With the lid closed, the computer's dictation key listens through the app instead of the built-in microphone

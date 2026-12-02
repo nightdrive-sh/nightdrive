@@ -130,11 +130,16 @@ class Sessions:
         self.listed = {}               # the windows the last look found running Claude Code → (transcript, dir, started)
         self.active = {}               # the window that has the keyboard: where the dictation button types
         self.runs = {}                 # the Tasks runs the last look found: their id → taskruns.Run
+        self.blind = False             # the last look had no answer from Hyprland
 
     def look(self):
         # The bar's last scan while it is a few seconds old (topbar/scripts/cached, #3999), else a scan of its own
         found = _run_json([os.path.join(os.path.dirname(SESSIONS), "cached"), "claude-sessions", "5000", SESSIONS], []) if SESSIONS else []
-        clients = {c.get("address"): c for c in _run_json(["hyprctl", "-j", "clients"], [])}
+        got = _run_json(["hyprctl", "-j", "clients"], None)
+        # No answer from Hyprland (gone at logout or shutdown): the windows' sessions are unseen, not ended, so the
+        # Hub's snapshot (snapshot.py) keeps the look before
+        self.blind = not isinstance(got, list)
+        clients = {c.get("address"): c for c in got or []}
         win = _run_json(["hyprctl", "-j", "activewindow"], {})
         active = win.get("address", "") if isinstance(win, dict) else ""
         out, seen, listed, runs = [], {}, {}, {}
