@@ -186,7 +186,10 @@ Item {
         c: root.c
         words: root.words
         tags: root.tagLinks
-        onTextChanged: if (root.dirty && !root.conflicted) autosave.restart()
+        // From doc.text itself, not root.dirty: this handler may run before root.text's binding has the change, and a
+        // lone change from a saved text (one key, a draft accepted whole) then read dirty as false and never saved by
+        // itself (#4158)
+        onTextChanged: if (root.open && root.head + text !== root.base && !root.conflicted) autosave.restart()
     }
     MarkdownHelp { id: help; doc: doc; onMessage: (text, danger) => root.message(text, danger) }
 

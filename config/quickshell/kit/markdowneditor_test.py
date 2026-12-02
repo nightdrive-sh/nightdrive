@@ -55,8 +55,13 @@ ShellRoot {
             command: ["python3", "%(fake)s", "%(root)s"]
             property var log: ({})
             property int step: 0
-            onSaved: (id, text, answer) => { if (!twice) log.saved = text; next.start() }
+            onSaved: (id, text, answer) => {
+                if (auto) { log.autoSaved = text; w.finish(); return }
+                if (!twice) log.saved = text
+                next.start()
+            }
             property bool twice: false
+            property bool auto: false
             onConflictedChanged: if (conflicted && twice) log.twiceConflict = true
         }
         Timer { id: next; interval: 50; onTriggered: w.run() }
@@ -92,9 +97,17 @@ ShellRoot {
             } else if (s === 2) {
                 ed.log.twiceBusy = ed.busy
                 if (ed.busy) { ed.step--; return }
-                w.finish()
+                ed.log.twiceText = ed.base
+                // One change from a saved text and no flush(): it saves by itself after saveDelay (#4158: the
+                // handler read dirty before its binding had the change, so a lone key or a draft accepted whole
+                // waited for Esc or quitting)
+                ed.load("a.md", ed.base, -1)
+                ed.auto = true
+                ed.insert("?")
+                giveUp.start()
             }
         }
+        Timer { id: giveUp; interval: 3000; onTriggered: { ed.log.autoSaved = null; w.finish() } }
         Component.onCompleted: next.start()
         Timer { running: true; interval: 15000; onTriggered: { console.warn("RESULT {}"); Qt.quit() } }
     }
@@ -145,7 +158,11 @@ class Editor(unittest.TestCase):
 
     def test_a_save_asked_again_while_one_runs_is_no_conflict(self):
         self.assertNotIn("twiceConflict", self.out)
-        self.assertEqual(self.saved, "# A\n\nhello world twice!")
+        self.assertEqual(self.out["twiceText"], "# A\n\nhello world twice!")
+
+    def test_one_change_saves_by_itself(self):
+        self.assertEqual(self.out["autoSaved"], "# A\n\nhello world twice!?")
+        self.assertEqual(self.saved, "# A\n\nhello world twice!?")
 
 
 if __name__ == "__main__":
