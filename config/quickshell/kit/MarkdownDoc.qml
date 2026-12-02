@@ -22,6 +22,8 @@ QtObject {
     required property QtObject c
     property bool raw: false                    // the Markdown as it is, every mark shown (⌘⇧M)
     property int lineHeight: 135                // the lines' height in %, as Notes' reading view (AppText's lineHeight)
+    property var words: []                      // a search's words, lower case: marked where they are (LiveMarkdown)
+    property bool tags: false                   // each #tag a link "tag:NAME" (LiveMarkdown's opts.tags)
 
     property string text: ""
     readonly property int cursorPosition: area.cursorPosition
@@ -46,6 +48,8 @@ QtObject {
 
     onRawChanged: render(anchor(), area.cursorPosition)
     onCChanged: render(anchor(), area.cursorPosition)
+    onWordsChanged: render(anchor(), area.cursorPosition)
+    onTagsChanged: render(anchor(), area.cursorPosition)
 
     // The selection's other end: where it started, the cursor the end that moves
     function anchor() { return area.cursorPosition === area.selectionStart ? area.selectionEnd : area.selectionStart }
@@ -61,7 +65,8 @@ QtObject {
     function render(a, cur) {
         rendering = true
         cursorLine = lineOf(cur)
-        let r = Live.render(text, c, { raw: raw, pending: pending, lineHeight: lineHeight, cursorLine: cursorLine })
+        let r = Live.render(text, c, { raw: raw, pending: pending, lineHeight: lineHeight, cursorLine: cursorLine,
+                                         words: words, tags: tags })
         // A selection held over the new text sent Qt looking for its places in the old one ("Position '-1' out of
         // range"): it is put back below anyway
         area.deselect()

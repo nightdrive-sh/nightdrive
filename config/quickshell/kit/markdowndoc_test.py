@@ -160,6 +160,15 @@ ShellRoot {
             ed.outside("# U\n\nbody")          // renamed elsewhere while "!" is unsaved: no conflict
             out.renamed = [ed.text, ed.conflicted, ed.dirty]
             ed.split = null
+            // A search's words marked, and #tags as links for the app (Notes, #4136): every character still at its place
+            const tagged = "Find the #work word, and `word` in code"
+            ed.words = ["word"]; ed.tagLinks = true
+            ed.load("words", tagged, 0)
+            const tr = d.area.positionToRectangle(tagged.indexOf("#work") + 2)
+            out.words = [d.area.length === tagged.length, (d.area.text.match(/background-color/g) || []).length,
+                         d.area.linkAt(tr.x + 1, tr.y + tr.height / 2)]
+            ed.words = []; ed.tagLinks = false
+            out.unmarked = [(d.area.text.match(/background-color/g) || []).length, d.area.linkAt(tr.x + 1, tr.y + tr.height / 2)]
             // A change the field makes itself (an input method's text): into the Markdown once it is done
             ed.load("native", "ab", 1)
             d.area.insert(1, "X")
@@ -228,6 +237,11 @@ class Doc(unittest.TestCase):
 
     def test_the_fields_own_change_goes_into_the_markdown(self):
         self.assertEqual(self.out["native"], "aX|b")
+
+    def test_search_words_are_marked_and_tags_are_links(self):
+        # Every character at its place; the word marked twice (its text and in code); the tag a link, "tag:NAME"
+        self.assertEqual(self.out["words"], [True, 2, "tag:work"])
+        self.assertEqual(self.out["unmarked"], [0, ""])
 
     def test_no_key_falls_through(self):
         self.assertNotIn("not taken", self.log)

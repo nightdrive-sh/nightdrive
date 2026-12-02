@@ -6,9 +6,10 @@ import qs
 import qs.kit
 
 // Notes, Nightdrive's window for the Markdown notes in ~/Notes: the folders and tags (NavSidebar), the notes in the one
-// picked, newest first (NoteList), and the open one, to read or to write in (NoteEditor, Enter). Apostrophe still opens
-// one (⇧Enter), and Claude writes through the notes command (mcp.json). This file holds the window together: the narrow
-// window's turns, the IPC, the reading keys (their sheet: KeyHelp.qml) and quitting once what was written is saved.
+// picked, newest first (NoteList), and the open one, written in where it is (NoteView, NoteEditor: Enter or a click
+// puts the keyboard in its text, Esc takes it out). Apostrophe still opens one (⇧Enter), and Claude writes through the
+// notes command (mcp.json). This file holds the window together: the narrow window's turns, the IPC, the list's keys
+// while the keyboard isn't in the text (their sheet: KeyHelp.qml) and quitting once what was written is saved.
 ShellRoot {
     FloatingWindow {
         id: win
@@ -58,7 +59,7 @@ ShellRoot {
         property bool navForKeys: false
         function toFolders() {
             if (nav.activeFocus) return fromFolders()
-            if (!view.leave()) return
+            view.release()
             navForKeys = !navShown
             if (onePane) { listOpen = true; navOpen = true }
             else if (navForKeys) { sidebarChoice = true; navChoice = true }
@@ -70,14 +71,14 @@ ShellRoot {
             navForKeys = false
             view.forceActiveFocus()
         }
-        // Another note leaves the one being written, saved (not with a conflict to settle: NoteView.leave)
+        // Another note leaves the one shown, saved (not with a conflict to settle: NoteView.leave)
         function pick(id) { if (!view.leave()) return; store.picked = id; listOpen = false; navOpen = false; view.home() }
         function step(d) { if (!view.leave()) return; store.step(d); view.home() }
 
-        // Search (/, ⌘F): the field in the sidebar, shown first if it was hidden; the note being written left, saved.
+        // Search (/, ⌘F): the field in the sidebar, shown first if it was hidden; what was written saved first.
         // ⏎ or ↓ there goes to the notes found (the keys move in them), Esc ends the search: every note again.
         function find() {
-            if (!view.leave()) return
+            view.release()
             if (onePane) listOpen = true; else sidebarChoice = true
             list.field.forceActiveFocus()
         }
@@ -127,8 +128,9 @@ ShellRoot {
             namePanel.ask("New title", title, t => { if (t && t !== title) win.renameTo(id, t) })
         }
         // The renamed note stays shown, under its new id, if it still is the one shown (another may have been picked
-        // while its title was written in)
+        // while its title was written in). What was written is saved first, under the name it had.
         function renameTo(id, title) {
+            view.release()
             win.whenSaved(() => actions.rename(id, title, r => {
                 if (store.picked === id) store.follow(r.id)
                 else store.refresh()
@@ -275,10 +277,8 @@ ShellRoot {
                     const k = e.key, shift = e.modifiers & Qt.ShiftModifier
                     win.look.moved(e)              // Tab and the arrows show the keys' frame (AppPointer)
                     sheet.pressed(e)
-                    // Writing: the editor has the keys, and what it lets through (an arrow at the text's end) isn't a reading key
+                    // Writing: the editor has the keys, and what it lets through (an arrow at the text's end) isn't one of these
                     if (e.accepted || view.editing) return
-                    // ⌘C: the text selected in the note (AppText never takes the keys itself, #4093)
-                    if (AppSelection.isCopy(e) && AppSelection.copy()) { e.accepted = true; return }
                     if (k === Qt.Key_Down || k === Qt.Key_J) win.step(1)
                     else if (k === Qt.Key_Up || k === Qt.Key_K) win.step(-1)
                     else if (k === Qt.Key_Home && store.shown.length) win.pick(store.shown[0].id)

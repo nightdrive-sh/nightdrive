@@ -38,7 +38,10 @@ Item {
     property var split: null
     property string head: ""
     property string asideTitle: fileId          // what aside() names the file it keeps a conflicted text in
+    property var words: []                      // a search's words, lower case, marked in the text (Notes' search)
+    property bool tagLinks: false               // each #tag a link: ⌘ and a click on one says so (tagClicked)
     signal done()                               // Esc
+    signal tagClicked(string tag)               // its name, without the #
     signal message(string text, bool danger)    // for the window's toast
     signal saved(string id, string text, var answer)    // the command's answer to a save of this file
 
@@ -54,6 +57,7 @@ Item {
     readonly property bool raw: doc.raw                 // the Markdown shown as it is (⌘⇧M)
     readonly property int cursor: head.length + area.cursorPosition    // where the cursor is in text
     readonly property bool focused: area.activeFocus    // the keyboard is in the text
+    readonly property string hoveredLink: area.hoveredLink  // the link under the pointer, as a browser shows its address
     readonly property alias saver: saver                // its signals (Notes' discarded), and discard()
     readonly property alias doc: doc                    // its text and keys, for the kit's tests (markdowndoc_test.py)
 
@@ -68,6 +72,8 @@ Item {
         const at = cursor >= 0 ? cursor - h : ListEdit.moved(inBody, area.cursorPosition)
         doc.edit(inBody, at, at)
     }
+    // The text scrolled by d pixels (an app's Space and Page keys while the keyboard is elsewhere)
+    function scroll(d) { flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, flick.contentY + d)) }
     // The cursor at a place in the text, in sight
     function moveTo(position) { area.deselect(); area.cursorPosition = Math.max(0, Math.min(position - head.length, area.length)) }
 
@@ -172,6 +178,8 @@ Item {
         id: doc
         area: area
         c: root.c
+        words: root.words
+        tags: root.tagLinks
         onTextChanged: if (root.dirty && !root.conflicted) autosave.restart()
     }
     MarkdownHelp { id: help; doc: doc; onMessage: (text, danger) => root.message(text, danger) }
@@ -234,7 +242,11 @@ Item {
             // ⌘ and a click opens a link (a plain click writes in it); a click on a task box ticks it
             TapHandler {
                 acceptedModifiers: Qt.ControlModifier | Qt.MetaModifier
-                onTapped: ev => { const l = area.linkAt(ev.position.x, ev.position.y); if (l) Qt.openUrlExternally(l) }
+                onTapped: ev => {
+                    const l = area.linkAt(ev.position.x, ev.position.y)
+                    if (l.startsWith("tag:")) root.tagClicked(l.slice(4))
+                    else if (l) Qt.openUrlExternally(l)
+                }
             }
             TapHandler {
                 acceptedModifiers: Qt.NoModifier

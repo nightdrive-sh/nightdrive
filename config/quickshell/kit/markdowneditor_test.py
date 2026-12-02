@@ -55,7 +55,9 @@ ShellRoot {
             command: ["python3", "%(fake)s", "%(root)s"]
             property var log: ({})
             property int step: 0
-            onSaved: (id, text, answer) => { log.saved = text; next.start() }
+            onSaved: (id, text, answer) => { if (!twice) log.saved = text; next.start() }
+            property bool twice: false
+            onConflictedChanged: if (conflicted && twice) log.twiceConflict = true
         }
         Timer { id: next; interval: 50; onTriggered: w.run() }
         function finish() { console.warn("RESULT " + JSON.stringify(ed.log)); Qt.quit() }
@@ -78,6 +80,18 @@ ShellRoot {
                 ed.keepTheirs("# A\n\nagain elsewhere")
                 ed.log.theirs = ed.text
                 ed.log.conflictedAfter = ed.conflicted
+                // Saved again before the first answers (the save by itself, then Esc or another note, as Notes leaves
+                // a note it shows): the waiting save is checked against what the first wrote, no conflict (#4136)
+                ed.load("a.md", ed.log.saved, -1)
+                ed.twice = true
+                ed.insert(" twice")
+                ed.flush()
+                ed.flush()
+                ed.insert("!")
+                ed.flush()
+            } else if (s === 2) {
+                ed.log.twiceBusy = ed.busy
+                if (ed.busy) { ed.step--; return }
                 w.finish()
             }
         }
@@ -118,7 +132,6 @@ class Editor(unittest.TestCase):
     def test_typing_is_saved_through_the_command(self):
         self.assertTrue(self.out["dirty"])
         self.assertEqual(self.out["saved"], "# A\n\nhello world")
-        self.assertEqual(self.saved, "# A\n\nhello world")
         self.assertFalse(self.out["dirtyAfter"])
 
     def test_a_change_elsewhere_is_taken_in_when_nothing_is_unsaved(self):
@@ -129,6 +142,10 @@ class Editor(unittest.TestCase):
         self.assertEqual(self.out["status"], "Changed elsewhere")
         self.assertEqual(self.out["theirs"], "# A\n\nagain elsewhere")
         self.assertFalse(self.out["conflictedAfter"])
+
+    def test_a_save_asked_again_while_one_runs_is_no_conflict(self):
+        self.assertNotIn("twiceConflict", self.out)
+        self.assertEqual(self.saved, "# A\n\nhello world twice!")
 
 
 if __name__ == "__main__":

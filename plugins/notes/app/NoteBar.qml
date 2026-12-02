@@ -3,49 +3,43 @@ import qs
 import qs.kit
 
 // The bar over the open note, as Mail's over a message: its buttons and nothing else, the note's title and date being
-// the note's own header (NoteHeader.qml) at the top of what scrolls. Reading: Edit, Rename, Trash and Apostrophe, and New at
-// the bar's end (also with no note at all). Writing: Done, or with a conflict its two ways out, and whether it is saved. In one
-// pane a back button to the list first, and the buttons centred in the room after it, as in Mail. As high as the
-// sidebars' headers, so the line under it runs on under their titles and the search (AppSidebar.headerLine).
+// the note's own header (NoteHeader.qml) at the top of what scrolls. Rename, Trash and Apostrophe, or with a conflict its
+// two ways out; at the bar's end New (also with no note at all), or while the keyboard is in the text whether it is
+// saved. There is no Edit: the note is always written in where it is (#4136). In one pane a back button to the list
+// first, and the buttons centred in the room after it, as in Mail. As high as the sidebars' headers, so the line under
+// it runs on under their titles and the search (AppSidebar.headerLine).
 Item {
     id: root
     required property QtObject c
     property bool onePane: false
-    property bool editing: false
+    property bool editing: false         // the keyboard in the text (or a new note still empty): the status shows
     property bool hasNote: false
     property bool conflicted: false
-    property string status: ""           // NoteEditor.status, while writing
+    property string status: ""           // NoteEditor.status
     property int margin: 40              // the note's own, so the first button stands over its text
     signal back()
-    signal edit()
     signal newNote()
     signal rename()
     signal trash()
     signal apostrophe()
     signal keepTheirs()
     signal keepMine()
-    signal done()
     height: 62
     // What the bar offers now, as Mail's actions: each a kit AppBarButton (frameless, as Mail's), its name shown while every name fits (labels)
-    readonly property var actions: editing ? (conflicted ? [
+    readonly property var actions: conflicted ? [
             { id: "mine", glyph: "save", label: "Keep mine", strong: true, tip: "Write yours over the one saved elsewhere", keys: "⌘S" },
             { id: "theirs", glyph: "rotate-ccw", label: "Keep theirs", tip: "Drop what you wrote since, take the saved one", keys: "" }
-        ] : [
-            { id: "done", glyph: "check", label: "Done", strong: true, tip: "Back to reading (it saves by itself)", keys: "Esc" }
-        ]) : !hasNote ? [] : [
-            { id: "edit", glyph: "pencil", label: "Edit", strong: true, tip: "Write in it here", keys: "⏎  e" },
+        ] : !hasNote ? [] : [
             { id: "rename", glyph: "text-cursor-input", label: "Rename", tip: "Rename", keys: "F2  r" },
             { id: "trash", glyph: "trash-2", label: "Trash", tip: "Move to the trash", keys: "d  Del" },
             { id: "apostrophe", glyph: "external-link", label: "Apostrophe", tip: "Open in Apostrophe", keys: "⇧⏎" }
         ]
     function act(id) {
-        if (id === "edit") edit()
-        else if (id === "rename") rename()
+        if (id === "rename") rename()
         else if (id === "trash") trash()
         else if (id === "apostrophe") apostrophe()
         else if (id === "mine") keepMine()
         else if (id === "theirs") keepTheirs()
-        else if (id === "done") done()
     }
     // Names on while the buttons with their names and New's (or the saved state) fit beside each other; else glyphs
     // alone, and the tips say the rest. Measured from copies with their names, as Mail measures its bar.
@@ -102,7 +96,7 @@ Item {
         onClicked: root.newNote()
     }
 
-    // While writing, whether what is written is saved, at the bar's end: the editor's own first line is the title
+    // While writing, whether what is written is saved, at the bar's end
     Text {
         id: statusText
         visible: root.editing

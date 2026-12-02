@@ -19,7 +19,9 @@
 // without moving its characters. A code block's fences take no room but on the cursor's line, as blank lines.
 
 // The opts: raw (every mark shown, nothing formatted: the file as it is), pending (an empty pair the cursor is in, as
-// ⌘B with nothing selected leaves: { at, mark }, hidden though it holds nothing yet)
+// ⌘B with nothing selected leaves: { at, mark }, hidden though it holds nothing yet), words (a search's, lower case:
+// marked where they are, as Markdown.mark marks them in reading), tags (each #tag a link "tag:NAME", for the app's
+// click: Notes picks its notes)
 
 function escape(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
 
@@ -105,8 +107,31 @@ function inline(line, base, from, st, out, pending) {
     emphasis(STRIKE, "s", 0)
     for (TAG.lastIndex = 0; (m = TAG.exec(mask));) {
         const a = m.index + m[1].length
-        set(a, a + m[2].length, "tag")
+        set(a, a + m[2].length, "tag", m[2])
     }
+}
+
+// The search's words, as one expression (longest first, case aside), or null for none
+function wordsPattern(words) {
+    if (!words || !words.length) return null
+    return new RegExp(words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+                           .sort((a, b) => b.length - a.length).join("|"), "gi")
+}
+// Where they are in a line: its characters' styles flagged (a hidden mark stays hidden)
+function markWords(line, st, re) {
+    if (!re) return
+    let m
+    for (re.lastIndex = 0; (m = re.exec(line));) {
+        if (!m[0].length) { re.lastIndex++; continue }
+        for (let i = m.index; i < m.index + m[0].length; i++) st[i] = Object.assign({}, st[i], { mark: true })
+    }
+}
+// A line shown as the text it is (code, a table): only the search's words marked in it
+function plain(line, re, c) {
+    if (!re) return escape(line)
+    const st = new Array(line.length)
+    markWords(line, st, re)
+    return spans(line, 0, line.length, st, c, 0, false)
 }
 
 // The HTML of a line's characters a..b, by their styles: each run of alike ones a span
@@ -124,7 +149,8 @@ function spans(line, a, b, st, c, size, full) {
 function same(x, y) {
     x = x || {}; y = y || {}
     return !!x.hide === !!y.hide && !!x.b === !!y.b && !!x.i === !!y.i && !!x.s === !!y.s && !!x.code === !!y.code
-        && (x.link || "") === (y.link || "") && !!x.tag === !!y.tag
+        && (x.link || "") === (y.link || "") && (x.tag || "") === (y.tag || "") && !!x.mark === !!y.mark
+        && !!x.tagLink === !!y.tagLink
 }
 function piece(text, s, c, size, full) {
     if (s.hide) return `<span style="${full ? HIDE_FULL : HIDE}">${text}</span>`
@@ -134,9 +160,12 @@ function piece(text, s, c, size, full) {
     if (s.s) style += "text-decoration:line-through; "
     if (s.code) style += `font-family:'${c.mono}'; color:${c.accent}; `
     if (s.tag) style += `color:${c.primary}; `
+    // The search's word: reading's mark (Markdown.mark), the theme's primary faded
+    if (s.mark) style += `background-color:${Qt.rgba(c.primary.r, c.primary.g, c.primary.b, 0.4)}; color:${c.title}; `
     const span = style ? `<span style="${style}">${text}</span>` : text
-    // A link is one too (an <a>, a character's place the same): ⌘ and a click opens it
-    if (s.link) return `<a href="${escape(s.link).replace(/"/g, "&quot;")}" style="color:${c.primary}; text-decoration:none">${span}</a>`
+    // A link is one too (an <a>, a character's place the same): ⌘ and a click opens it; a #tag the same with opts.tags
+    const href = s.link || (s.tagLink && s.tag ? "tag:" + s.tag.slice(1) : "")
+    if (href) return `<a href="${escape(href).replace(/"/g, "&quot;")}" style="color:${c.primary}; text-decoration:none">${span}</a>`
     return span
 }
 
@@ -214,6 +243,7 @@ function render(md, c, opts) {
     const para = (style, body) => body === "" ? `<p style="-qt-paragraph-type:empty; ${P}${style}"></p>`
                                                : `<p style="${P}${style}">${body}</p>`
     const kinds = opts.raw ? [] : layout(lines, opts.cursorLine)
+    const words = wordsPattern(opts.words)
     // Each line's room below it: the gap after its block when it is the block's last line, else none
     const below = new Array(lines.length).fill(0)
     for (let i = 0, lastLine = -1; i <= lines.length; i++) {
@@ -237,8 +267,8 @@ function render(md, c, opts) {
         }
         const mono = `font-family:'${c.mono}'; color:${c.accent}; `
         if (k.kind === "fence") { html.push(para(mb + mono + `color:${c.faint}; `, escape(line))); continue }
-        if (k.kind === "code") { html.push(para(mb + mono, escape(line))); continue }
-        if (k.kind === "table") { html.push(para(mb + lh + `font-family:'${c.mono}'; `, escape(line))); continue }
+        if (k.kind === "code") { html.push(para(mb + mono, plain(line, words, c))); continue }
+        if (k.kind === "table") { html.push(para(mb + lh + `font-family:'${c.mono}'; `, plain(line, words, c))); continue }
         if (k.kind === "rule") { levels = []; html.push(para(mb + lh + `color:${c.faint}; `, escape(line))); continue }
 
         const st = new Array(line.length)
@@ -279,6 +309,8 @@ function render(md, c, opts) {
             out.runs.push({ from: base, to: base + from, kind: "prefix" })
         }
         inline(line, base, from, st, out, opts.pending)
+        if (opts.tags) for (let q = 0; q < st.length; q++) if (st[q] && st[q].tag && !st[q].link) st[q] = Object.assign({}, st[q], { tagLink: true })
+        markWords(line, st, words)
         const full = line.slice(from).trim() === ""
         const body = spans(line, 0, line.length, st, c, 0, full)
         html.push(wrap ? wrap[0] + body + wrap[1] : para(style, body))
