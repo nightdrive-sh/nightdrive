@@ -29,6 +29,7 @@ STATE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}
 WAITING_GLYPH = "✳"
 LETTER = re.compile(r"[A-Za-z0-9À-ɏ]")
 REQUEST = re.compile(r"[A-Za-z0-9]{1,32}")      # mktemp's random part, in claude-notify
+QUICKSHELL_CLASS = "org.quickshell"           # every Quickshell window's, Nightdrive's apps too
 MAX_ANSWER = 4000                               # characters of one answer (words of your own)
 
 
@@ -266,11 +267,16 @@ class Sessions:
 
 def _active(win, found):
     """The active window as the dictation button shows it: a session by its name and project (and Enter sends the words
-    as its prompt), any other window by its class and title."""
+    as its prompt), any other window by its class and title. Nightdrive's own apps (Tasks, Mail, Notes, Files) are all
+    Quickshell windows of one class, org.quickshell, so they go by their title, which the kit's app sets to its name
+    (kit/app.sh: APP_TITLE) (#4188)."""
     s = next((s for s in found if s["id"] == win.get("address")), None)
     if s:
         return {"session": s["id"], "name": s["name"] or s["project"], "detail": s["project"] if s["name"] else ""}
-    return {"session": "", "name": win.get("class", "") or "a window", "detail": win.get("title", "")}
+    cls, title = win.get("class", ""), win.get("title", "")
+    if cls == QUICKSHELL_CLASS and title:
+        return {"session": "", "name": title, "detail": ""}
+    return {"session": "", "name": cls or "a window", "detail": title}
 
 
 def _bar_order():

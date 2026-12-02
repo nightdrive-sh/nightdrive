@@ -37,6 +37,20 @@ class WindowTest(unittest.TestCase):
             s.window("0xa1")
 
 
+class ActiveTest(unittest.TestCase):
+    def test_nightdrive_app_by_its_title(self):
+        win = {"address": "0x1", "class": "org.quickshell", "title": "Tasks"}
+        self.assertEqual(sessions._active(win, [])["name"], "Tasks")
+
+    def test_other_window_by_its_class(self):
+        win = {"address": "0x2", "class": "kitty", "title": "~/dotfiles"}
+        self.assertEqual(sessions._active(win, []), {"session": "", "name": "kitty", "detail": "~/dotfiles"})
+
+    def test_quickshell_without_a_title(self):
+        win = {"address": "0x3", "class": "org.quickshell", "title": ""}
+        self.assertEqual(sessions._active(win, [])["name"], "org.quickshell")
+
+
 class OrderTest(unittest.TestCase):
     def test_pms_first_in_the_bars_order(self):
         def pm(addr, started):
