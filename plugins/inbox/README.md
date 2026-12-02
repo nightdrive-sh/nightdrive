@@ -12,13 +12,13 @@ session can leave one whether this window is installed or not.
 | `?` | Inbox's keys. Mail's where they mean the same, so one hand works both |
 | ↑ ↓ or `j` `k` | Move in the list (`gg` ⇧G or `Home` `End`: the newest, the oldest) |
 | `/` or ⌘F | Search the titles, text and senders. `Enter` or ↓ to the messages, `Esc` back to every one |
-| `v` | Select the message and go on to the next, as in Files and Mail; `j` `k` then keep what is selected. `Esc` lets go |
+| `s` (or `v`) | Select the message and go on to the next, as in Files and Mail; `j` `k` then keep what is selected. `Esc` lets go |
 | ⌘A, ⇧↑ ⇧↓ | Select every message shown; select from the open one up or down. ⇧-click selects a range, Ctrl-click one more or one less, `Esc` only one again |
 | `a` | Archive: out of the way, kept in Archive (there: back to the inbox). ⌘Z in the notice undoes it |
 | `u` ⇧U | Mark read or unread; mark every message shown read |
 | `d` (⌘⌫) | Delete the message and its files for good, after asking |
 | ⌥1 … ⌥8 | Press the message's buttons in order |
-| `s`, `t` | Go to the session that left it; open its task |
+| `S`, `t` | Go to the session that left it; open its task |
 | ⇧T | Make a task of it in Tasks; once made, open that task |
 | `i` | Its first picture over the whole window: ← → the others, `Esc` back, `o` in the image viewer |
 | `p`, ← → | Play or pause its sound file; play the one before or after, to compare a few |

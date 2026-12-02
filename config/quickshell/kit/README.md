@@ -105,10 +105,12 @@ default), restart, quit, log and settings. The app's own commands come first in 
 The apps share their keys, as vim and ranger have them (#4097), so a key learnt in one works in the next: j k (↑ ↓)
 move in a list, l ⏎ o open, h ← back (from a list to the sidebar, where j k move and l returns), 1–9 the sidebar's rows,
 gg ⇧G and Home End the first and last, / ⌘F search, Esc closes or goes back, n new, r (F2) rename, d (Del ⌘⌫) delete,
-v marks (⇧↑ ⇧↓, ⌘A, Esc lets go), x cuts, c copies, p pastes or moves there, ⌘Z undoes, ? shows the keys. A new app
-takes these, and gives a key of its own only to what none of them means there. The exceptions: in Mail r replies, as in
-every mail app; p plays where nothing can be pasted (Deck, Recorder, Inbox, Files' preview); Calendar's hjkl move in
-its grid. ⌘D is Hyprland's (the Drawer) and never reaches an app: Tasks' Done is Ctrl D.
+s selects (marks) and goes on, with v beside it for Vim's hands (⇧↑ ⇧↓, ⌘A, Esc lets go; #4244), x cuts, c copies, p
+pastes or moves there, ⌘Z undoes, ? shows the keys. A new app takes these, and gives a key of its own only to what none
+of them means there. The exceptions: in Mail r replies, as in every mail app; p plays where nothing can be pasted (Deck,
+Recorder, Inbox, Files' preview); Calendar's hjkl move in its grid; where nothing is selected s is the app's own
+(Garage: start or stop, Story: the story's menu), and where it is, what s did moved to ⇧S (Files' sort, Tasks' Project
+Manager, Inbox's session). The user's side of this list is the README's Keys in every app. ⌘D is Hyprland's (the Drawer) and never reaches an app: Tasks' Done is Ctrl D.
 
 j k (↑ ↓) pick the row the pointer last moved onto, if it moved there after the list's pick (on from it if it is the
 pick already), else go on from the picked row, else start at the top row in sight, never the list's start (#4155). A list scrolling under a still pointer isn't a

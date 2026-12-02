@@ -74,8 +74,8 @@ QtObject {
         else if (ctrl && (k === Qt.Key_Up || k === Qt.Key_Down)) {}
         // The arrows move in the list, as in Mac Mail (Space pages through the message); with the thread
         // alone on show they scroll it, and j k or ⌥ arrows move on. Only the list on show: PgUp PgDn too
-        // Files' v: mark and go on; j k then move among the marks without dropping them (shell.qml, markNext)
-        else if (k === Qt.Key_V && !ctrl && !(win.onePane && win.readerOpen)) win.markNext()
+        // Files' s (and v, as Vim's, #4244): mark and go on; j k then move among the marks without dropping them (shell.qml, markNext)
+        else if ((k === Qt.Key_S || k === Qt.Key_V) && !ctrl && !(win.onePane && win.readerOpen)) win.markNext()
         else if (win.marking && (k === Qt.Key_Down || k === Qt.Key_J)) win.moveMarking(win.current + 1)
         else if (win.marking && (k === Qt.Key_Up || k === Qt.Key_K)) win.moveMarking(win.current - 1)
         else if (win.listOnly && (k === Qt.Key_Down || k === Qt.Key_J)) step(1)

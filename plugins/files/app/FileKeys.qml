@@ -2,7 +2,7 @@ import QtQuick
 
 // Files' keys, yazi's letters and the desktop's ⌘ keys side by side (⌘ reaches the app as Ctrl or Meta). Moving and opening
 // take hjkl and the arrows alone: ⌘ + an arrow is the window manager's. g starts a pair: gg the first row, gh home,
-// gd Downloads. Space is the big preview (Quick Look's key), so marking is v, ⇧↑ ⇧↓ and Ctrl-click. press(e) does what e asks and answers whether it was one of these; the window's handler passes on the
+// gd Downloads. Space is the big preview (Quick Look's key), so marking is s (v too), ⇧↑ ⇧↓ and Ctrl-click. press(e) does what e asks and answers whether it was one of these; the window's handler passes on the
 // rest. In the sidebar (Tab, or h at a place's top) the moving keys walk its rows instead; 1–9 pick its rows.
 QtObject {
     id: root
@@ -93,7 +93,8 @@ QtObject {
         else if (k === Qt.Key_Left || t === "h") a.out()   // up a folder; at a place's top, to the sidebar (#4129)
         else if (k === Qt.Key_Backspace) a.up()
         else if (k === Qt.Key_Space) a.quick.toggle()
-        else if (t === "v") a.toggleMark()
+        // s selects in every Nightdrive app, v as Vim's visual mode beside it (#4244)
+        else if (t === "s" || t === "v") a.toggleMark()
         else if (k === Qt.Key_Escape) a.letGo()
         else if (t === "c") a.acts.copy(false)       // c, x, p: copy, cut, paste in every Nightdrive app (#4097)
         else if (t === "x") a.acts.copy(true)
@@ -112,8 +113,8 @@ QtObject {
         else if (t === "T") a.acts.openTerminal()
         else if (t === "o") a.openPicked()
         else if (t === "O") a.openWith.start()          // yazi's open interactively (OpenWith)
-        else if (t === "s") a.cycleSort()
-        else if (t === "S") a.reversed = !a.reversed
+        else if (t === "S") a.cycleSort()            // ⇧S: s selects (#4244)
+        else if (t === ",") a.reversed = !a.reversed
         else if (t === "~") a.go(a.home, "")
         else if (t === "i") a.previewChoice = !a.previewShown
         else if (t === "I") a.info.ask()

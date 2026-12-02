@@ -131,7 +131,7 @@ task's session, a line before it saying who wrote. Access asks the first time pe
 such a message is a card of its own, *Message from session* and its task's #N, which a click opens, not your bubble.
 
 Each project can have a **Project Manager**: a Claude session beside the project's tasks (on the right; in a narrow
-window, its button by the project's name or `⇧M`). **Start** in its empty pane (`s`) starts it with a short review of where
+window, its button by the project's name or `⇧M`). **Start** in its empty pane (`⇧S`) starts it with a short review of where
 the project stands (what runs, what waits for you, what is due, where the last session left off) and what it would do
 next; it starts nothing until you answer. Or write to it there: the first line starts it, in the project's folder. It
 plans the work with you, one question at a time, splits it into tasks, starts their sessions and follows
@@ -162,7 +162,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `j` `k` or ↓ ↑ on a task's page | Pick a task inside it; ⏎, → or `l` opens it, ↑ from the first or Esc lets go |
 | `a` | Ask: Create plan, or a question to Claude about the task: Still relevant?, Next step? … (also `tasks ask --question KEY ID…`) |
 | `⌃D` | Done, or open again |
-| `v`, `⇧↓` `⇧↑` (`⇧J` `⇧K`), Ctrl-click, `⇧`-click, `⌘A` | Mark several tasks in the list: `a` then asks about them all (e.g. Still relevant? for ten old ones), `⌃D` marks them done, `d` trashes them, `w` gives them all one due (each keeps its own time unless you type one), `x` cuts them; one Undo for all; Esc lets them go |
+| `s` (or `v`), `⇧↓` `⇧↑` (`⇧J` `⇧K`), Ctrl-click, `⇧`-click, `⌘A` | Mark several tasks in the list: `a` then asks about them all (e.g. Still relevant? for ten old ones), `⌃D` marks them done, `d` trashes them, `w` gives them all one due (each keeps its own time unless you type one), `x` cuts them; one Undo for all; Esc lets them go |
 | `x`, `p` | `x` cuts the marked tasks, the picked one, or the task whose page is open (their rows fade); `p` moves them into the project on show (out of the tasks they were in), or on a task's page inside that task. The tasks inside them go along, one Undo for all; Esc in the list lets go of the cut |
 | `e` | Write the note (Markdown; ⌘S saves) |
 | Space | The open tasks inside the picked one, shown under it or hidden (as a click on its `› 0/8`) |
@@ -178,7 +178,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | → on a task's page | To Claude's question: ← → pick a button, ⏎ presses it, ↓ goes to the message field, Esc back; with no question, to the message field. A click on a task takes the keys back from a field, what is written there stays |
 | `⇧M` | Show or hide the Project Manager |
 | Dictation | With no field in use: into the task's message field (when it has a session), in a project's list the Project Manager's, to send with ⏎ |
-| `s` | Start the project's Project Manager, while it has no session (as **Start** in its pane) |
+| `⇧S` | Start the project's Project Manager, while it has no session (as **Start** in its pane) |
 | `c` | Copy the number (a click on it does too); `⇧C` copies the note |
 | `⌘C` | Copy the text selected with the mouse in the conversation, the note or Claude's question; with none, the number |
 | `r` or F2 | Rename (a project, in the sidebar) |

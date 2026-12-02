@@ -15,7 +15,7 @@ QtObject {
             ["F2  r", "Rename (or click the title): Enter saves"],
             ["d  Del  ⌘⌫", "Move to the trash, or the marked ones (⌘Z puts them back)"],
             ["m", "Move to a folder, or the marked ones (or drag onto one)"],
-            ["v  ⇧J ⇧K  ⌘A", "Mark: this one, on the way, all (Esc lets go)"],
+            ["s v  ⇧J ⇧K  ⌘A", "Mark: this one, on the way, all (Esc lets go)"],
             ["{Ctrl Click  ⇧Click}", "Mark one; the notes up to it"],
             ["x  p", "Cut the note or the marked ones; p in another folder moves them there"],
             ["f", "Folders and tags, as h"],

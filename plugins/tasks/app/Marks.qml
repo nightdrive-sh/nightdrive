@@ -1,6 +1,6 @@
 import QtQuick
 
-// Several tasks picked at once in the list (#3928), as Files marks files (plugins/files/app/FilesWindow.qml): v marks
+// Several tasks picked at once in the list (#3928), as Files marks files (plugins/files/app/FilesWindow.qml): s (v) marks
 // the picked row and steps down, ⇧↓ ⇧↑ (⇧J ⇧K) mark on the way, Ctrl-click marks one, ⇧-click the rows from the anchor
 // to it (⌘⇧-click beside the marks before), ⌘A all of them, Esc lets go. While any are marked, a asks about them all
 // (AskMenu), Ctrl+D marks them done (or opens them again, when all are done), d moves them to the trash, w gives them a
@@ -21,7 +21,7 @@ QtObject {
         ids = m
     }
     function toggleAt(i) { const t = app.shown[i]; set(t, !has(t)) }
-    // v: the picked row marked or let go, then the next one picked, so v v v marks three in a row
+    // s (v): the picked row marked or let go, then the next one picked, so s s s marks three in a row
     function toggle() {
         if (!app.keys) { app.move(1); return }      // the first key shows the picked row, as the arrows' does
         toggleAt(app.current); app.move(1)

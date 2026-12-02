@@ -13,7 +13,7 @@ QtObject {
             ["⇧U", "Mark every message shown read"],
             ["d  ⌫  ⌘⌫", "Delete for good, after asking"],
             ["⌥1 … ⌥8", "Press the message's button (a command asks first)"],
-            ["s", "Go to the session that left it"],
+            ["⇧S", "Go to the session that left it"],
             ["t", "Open its task"],
             ["⇧T", "Make a task of it in Tasks (made: open that task)"],
             ["i", "Its first picture over the window (← → the others)"],
@@ -21,7 +21,7 @@ QtObject {
             ["← →", "Play the sound before or after: compare a few quickly"],
             ["Space  ⇧Space", "Scroll the message"]] },
         { title: "Selecting", keys: [
-            ["v", "Select and go on: j k keep what is selected"],
+            ["s  v", "Select and go on: j k keep what is selected"],
             ["⇧↑ ⇧↓", "Select from the open message (⇧-click, Ctrl-click)"],
             ["⌘A", "Select every message: a, u and d act on them all"],
             ["Esc", "Only one again"]] },

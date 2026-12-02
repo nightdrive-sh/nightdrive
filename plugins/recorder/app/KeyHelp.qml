@@ -16,7 +16,7 @@ QtObject {
             ["⏎", "Not recording: open it (narrow window: its own page)"],
             ["Esc", "Narrow window: back to the list"]] },
         { title: "Marking", keys: [
-            ["v", "Mark the recording and go on (Ctrl-click)"],
+            ["s  v", "Mark the recording and go on (Ctrl-click)"],
             ["⇧↑ ⇧↓  ⇧K ⇧J", "Mark on the way (⇧-click: up to it)"],
             ["⌘A", "Mark every recording"],
             ["d  e", "Trash or export all the marked ones"],

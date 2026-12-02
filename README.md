@@ -636,6 +636,28 @@ which app is yours to choose (Launcher › Settings › Apps › App shortcuts).
 
 The full list is in [`config/hypr/SHORTCUTS.md`](config/hypr/SHORTCUTS.md).
 
+### Keys in every app
+
+Nightdrive's own apps (Mail, Files, Notes, Tasks, Inbox, Recorder, Deck, Contacts, Calendar…) share their keys, so one
+learnt in one works in the next. `?` shows an app's own.
+
+| Keys | Action |
+|---|---|
+| `j` `k`, ↑ ↓ | Move in a list |
+| `l` `o` ⏎ / `h` ← | Open / back (from the list to the sidebar) |
+| `gg` `G`, Home End | First, last |
+| `1`–`9` | The sidebar's rows |
+| `/` ⌘F | Search |
+| `s` (or `v`) | Select and go on to the next; ⇧↑ ⇧↓ on the way, ⌘A all, `Esc` lets go |
+| `c` `x` `p` | Copy, cut, paste (or move there) |
+| `n` `r` `d` | New, rename, delete (F2 renames, Delete deletes) |
+| ⌘Z | Undo |
+| `Esc` | Close or go back |
+
+The exceptions: in Mail `r` replies; `p` plays where nothing can be pasted (Deck, Recorder, Inbox); Calendar's
+`h` `j` `k` `l` move in its grid; Files sorts with `S`, Tasks starts a Project Manager with `S`, Inbox goes to a
+message's session with `S`.
+
 ## Make it yours
 
 - **Machine settings.** The installer writes the machine's own into `config/hypr/local.lua`: the display scale and the

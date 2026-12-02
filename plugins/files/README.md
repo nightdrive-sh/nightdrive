@@ -30,8 +30,8 @@ found by a search for "files" or "nautilus" after Files.
 | `t` `t` from the list: columns | As yazi has them: the folder above, this one, and the picked folder's files or the file's preview. How many folders above show depends only on the window's width (none in a narrow one, up to three in a wide one), so nothing moves as you go. ← → or `h` `l` from column to column; the keys act in the middle one. They stay in the window until `t` (not kept for the next one); a search's results and the trash show as the list. A double click opens a row in any column. An archive looked into shows its folders as columns too |
 | `+` `-` | Larger or smaller thumbnails in the grid (96, 128 or 192 px), the same in every folder |
 | `.` | Hidden files (⌘⇧. too) |
-| `s` `S` | Sort by name, time, size or type; the other way round (a click on a column's title too) |
-| `v` | Mark the file and go on to the next; ⇧↑ ⇧↓ mark on the way, ⌘A marks all, Esc unmarks. With the mouse Ctrl-click (the Control key: ⌘-click moves the window) marks one, ⇧-click the files from the one last clicked or picked to it (in place of the marks before), ⌘⇧-click adds them; in a filter or a search only the files shown |
+| `S` `,` | Sort by name, time, size or type; the other way round (a click on a column's title too) |
+| `s` (or `v`) | Mark the file and go on to the next; ⇧↑ ⇧↓ mark on the way, ⌘A marks all, Esc unmarks. With the mouse Ctrl-click (the Control key: ⌘-click moves the window) marks one, ⇧-click the files from the one last clicked or picked to it (in place of the marks before), ⌘⇧-click adds them; in a filter or a search only the files shown |
 | `c` `x` `p` or ⌘C ⌘X ⌘V | Copy, cut, paste here: the marked files, else the picked one. A copy pastes as the files in a file browser, as their paths (one a line) in a terminal or a text field, and as attachments in Mail |
 | `d` or Delete | To the trash, after asking: the question names the files (a few, then how many more); ⏎ moves them, Esc or any letter typed keeps them |
 | ⌘⌫ | To the trash at once, as Finder does (Undo or ⌘Z brings them back); still asks about home's own folders and the sidebar's |

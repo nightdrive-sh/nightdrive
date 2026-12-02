@@ -114,7 +114,7 @@ Item {
             else toast.show(err, { danger: true })
         })
     }
-    // s in the project's list (#4039): Start while the pane is empty, as its button; with a session, where to write
+    // ⇧S in the project's list (#4039): Start while the pane is empty, as its button; with a session, where to write
     function startKey() {
         if (busy || pane.info.session === undefined) return     // still reading what it has
         if (pane.info.session) toast.show((view.name || "The project") + "'s Project Manager has a session: m writes to it")
@@ -252,7 +252,7 @@ Item {
         hint: hasSession ? "Message the Project Manager…" : "Message it: starts the Project Manager…"
         // Start (#3961): a session without a line written, which begins with a review of where the project stands
         startLabel: "Start"
-        startKey: "S"                     // TaskKeys: s in the project's list (#4039); the cap as the key looks, a capital (Jari)
+        startKey: "⇧S"                    // TaskKeys: ⇧S in the project's list (#4039, #4244: s selects)
         starting: pane.busy
         onStart: pane.begin()
         // A picture pasted for it is kept in Tasks' own folder for the project (lib/paste.py, #3937)

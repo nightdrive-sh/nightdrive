@@ -107,11 +107,11 @@ QtObject {
             return true
         }
 
-        // Marks (#3928), as in Files: v, ⇧↓ ⇧↑ (⇧J ⇧K) on the way; Esc lets them go before it ends a search.
+        // Marks (#3928), as in Files: s (v as Vim's, #4244), ⇧↓ ⇧↑ (⇧J ⇧K) on the way; Esc lets them go before it ends a search.
         // While any are marked, a d b w x and Ctrl+D act on them all (w through editDue, #4098; x cuts them, #4125)
         const marked = a.marks.count > 0
         if (alt && (k === Qt.Key_Up || k === Qt.Key_Down)) a.mover.step(k === Qt.Key_Up ? -1 : 1)
-        else if (t === "v") a.marks.toggle()
+        else if (t === "s" || t === "v") a.marks.toggle()
         else if ((k === Qt.Key_Down && shift) || t === "J") a.marks.markMove(1)
         else if ((k === Qt.Key_Up && shift) || t === "K") a.marks.markMove(-1)
         else if (k === Qt.Key_Escape && marked) a.marks.clear()
@@ -145,9 +145,9 @@ QtObject {
         // x cuts the marked tasks or the picked one, p moves the cut ones into the project on show (CutTasks, #4125)
         else if (t === "x") a.clip.cut(task)
         else if (t === "p") a.clip.paste()
-        // A project's manager (PmPane, #3886): m i write to it, s starts it (#4039), ⇧M shows or hides it
+        // A project's manager (PmPane, #3886): m i write to it, ⇧S starts it (#4039; s selects, #4244), ⇧M shows or hides it
         else if (t === "m" || t === "i") a.focusPm()
-        else if (t === "s") a.startPm()
+        else if (t === "S") a.startPm()
         else if (t === "M") { if (a.view.kind === "list") a.togglePm() }
         else if (t === "f") a.pickKindFilter()        // only bugs, features or ideas (#3898)
         else if (k === Qt.Key_Space) a.inners.toggle(task)     // the inner tasks, open or closed under it (#4120, #4175)
@@ -195,7 +195,7 @@ QtObject {
                                   ["→ ⏎  l  o", "Open the task's page"], ["↓ ↑  j k {on a page}", "The tasks inside it: ⏎ → l o open one, Esc lets go"], ["⇧O  double click", "The task in a window of its own"], ["← ⌫  h  Esc", "Back to the list"],
                                   ["Tab  ←  h", "Sidebar, tasks (j k pick a view there)"], ["1 … 9", "Needs you, Running, Today, Upcoming, the projects, Done (on a page too)"],
                                   ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], ["⌘K", "Go to a project (type to find it), or a task by its number"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings"]] },
-        { title: "Several at once", keys: [["v", "Mark the task, or let it go (then the next)"], ["⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"],
+        { title: "Several at once", keys: [["s  v", "Mark the task, or let it go (then the next)"], ["⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"],
                                            ["Ctrl-click", "Mark one"], ["⇧-click", "Mark from the picked row to it"], ["⌘A", "Mark every task shown"],
                                            ["a  Ctrl D  d  b  w", "Ask about, done, trash, type, due the marked ones"], ["Esc", "Let them go"]] },
         { title: "Cut, paste", keys: [["x", "Cut the marked tasks, the picked one, or the page's task"],
@@ -213,7 +213,7 @@ QtObject {
                                   ["a", "Ask: Create plan, or a question (Still relevant?, Next step? …); Edit… at its foot"],
                                   ["m  i", "Write to the session (Esc: back to the keys)"],
                                   ["→  l {on a page}", "To Claude's question (← → a button, Space presses, ⏎ picks an option, ↓ the field, Esc back), else the field"], ["⇧T", "The session in a terminal of its own"],
-                                  ["m  i {in a project}", "Write to its Project Manager (its question first, when it asks)"], ["s {in a project}", "Start its Project Manager: it reviews where the project stands"],
+                                  ["m  i {in a project}", "Write to its Project Manager (its question first, when it asks)"], ["⇧S {in a project}", "Start its Project Manager: it reviews where the project stands"],
                                   ["⇧M", "Show or hide the Project Manager"],
                                   ["t", "Try its change from its worktree (an app's window, a terminal)"],
                                   ["Ctrl L", "Land its branch (Vie deviin) once it waits to land: it is in Review then"]] },
