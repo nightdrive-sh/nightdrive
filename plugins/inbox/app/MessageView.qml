@@ -102,7 +102,7 @@ Item {
                 wrapMode: Text.Wrap
                 textFormat: Text.RichText
                 text: root.message && root.message.body ? Markdown.html(root.message.body, root.c) : ""
-                font.family: root.c.font; font.pixelSize: Theme.size.body     // a touch smaller than a note's: a report to skim
+                font.family: root.c.font; font.pixelSize: Theme.size.text     // long text to read, as a message in Mail (#4145)
                 color: root.c.body
                 // Only addresses on the web: a box or a #tag (Notes' own links) does nothing here
                 onLinkActivated: link => { if (/^(https?:\/\/|mailto:)/i.test(link)) Qt.openUrlExternally(link) }
