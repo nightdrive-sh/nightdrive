@@ -110,6 +110,8 @@ Item {
         command: root.store.command
         margin: root.margin
         tagLinks: true
+        // Its pictures beside it, in its folder (#4141)
+        filePath: fileId ? root.store.root + "/" + fileId : ""
         asideTitle: root.store.note ? root.store.note.title : root.noteId
         onDone: root.done()
         onMessage: (text, danger) => root.message(text, danger)

@@ -21,6 +21,10 @@ import "ListEdit.js" as ListEdit
 // never the text field inside: how the editor shows the Markdown is its own (#4092: formatted, written in as it
 // reads). What an app draws over the text (Story's drafts, #4118) is its overlay, placed with rectAt and positionAt
 // in the editor's own coordinates, and its keys come to keyFilter first: neither needs to know how the text is shown.
+//
+// Pictures (#4141): ![](path) is drawn as the picture, as wide as the text at most, and is one character to the keys.
+// With filePath set, a picture dropped from Files or pasted (⌘V) is copied beside the file (imageDir) and linked where
+// it was put; a click shows it big. MarkdownImages.qml has it all.
 Item {
     id: root
     required property QtObject c
@@ -40,6 +44,11 @@ Item {
     property string asideTitle: fileId          // what aside() names the file it keeps a conflicted text in
     property var words: []                      // a search's words, lower case, marked in the text (Notes' search)
     property bool tagLinks: false               // each #tag a link: ⌘ and a click on one says so (tagClicked)
+    // The open file, absolute (Notes' note, Story's text): its pictures are read from beside it, and others put there.
+    // "" shows only pictures whose paths are absolute, and takes none in
+    property string filePath: ""
+    property string imageDir: ""                // where a picture put in is copied ("" the file's folder)
+    property string imageBase: ""               // what its link is relative to ("" the file's folder)
     signal done()                               // Esc
     signal tagClicked(string tag)               // its name, without the #
     signal message(string text, bool danger)    // for the window's toast
@@ -60,6 +69,7 @@ Item {
     readonly property string hoveredLink: area.hoveredLink  // the link under the pointer, as a browser shows its address
     readonly property alias saver: saver                // its signals (Notes' discarded), and discard()
     readonly property alias doc: doc                    // its text and keys, for the kit's tests (markdowndoc_test.py)
+    readonly property alias images: images              // its pictures' sizes, for the same
 
     function focusText() { if (open) area.forceActiveFocus() }
     // Text put in at the cursor, as if typed (one step of undo)
@@ -110,6 +120,7 @@ Item {
         fileId = id
         base = text
         conflicted = false
+        images.forget()
         const n = cut(text)
         head = text.slice(0, n)
         const body = text.slice(n)
@@ -186,14 +197,30 @@ Item {
         c: root.c
         words: root.words
         tags: root.tagLinks
+        imageUrl: src => images.url(src)
+        imageSize: url => images.size(url)
+        imagePaste: s => images.paste(s)
         // From doc.text itself, not root.dirty: this handler may run before root.text's binding has the change, and a
         // lone change from a saved text (one key, a draft accepted whole) then read dirty as false and never saved by
         // itself (#4158)
         onTextChanged: if (root.open && root.head + text !== root.base && !root.conflicted) autosave.restart()
     }
+    MarkdownImages {
+        id: images
+        c: root.c
+        doc: doc
+        filePath: root.filePath
+        dir: root.imageDir
+        base: root.imageBase
+        onMessage: (text, danger) => root.message(text, danger)
+        // Where links are read from changed (another file): its pictures drawn anew
+        onToBaseChanged: { forget(); redraw() }
+    }
     MarkdownHelp { id: help; doc: doc; onMessage: (text, danger) => root.message(text, danger) }
 
     Timer { id: autosave; interval: root.saveDelay; onTriggered: root.flush() }
+    // The pictures drawn again at the text's new width, once it has settled
+    Timer { id: rewidth; interval: 150; onTriggered: images.redraw() }
 
     Flickable {
         id: flick
@@ -246,6 +273,7 @@ Item {
             cursorDelegate: Rectangle { width: 2; color: root.c.primary; visible: area.cursorVisible }
             onCursorRectangleChanged: flick.follow(cursorRectangle)
             onCursorPositionChanged: doc.cursorMoved()
+            onWidthChanged: rewidth.restart()
             // A change the field made itself (an input method's text), taken into the Markdown once it is done
             onTextChanged: if (!doc.rendering) Qt.callLater(doc.native)
             // ⌘ and a click opens a link (a plain click writes in it); a click on a task box ticks it
@@ -259,7 +287,7 @@ Item {
             }
             TapHandler {
                 acceptedModifiers: Qt.NoModifier
-                onTapped: ev => doc.tapBox(ev.position.x, ev.position.y)
+                onTapped: ev => doc.tapBox(ev.position.x, ev.position.y) || images.tap(ev.position.x, ev.position.y)
             }
 
             Keys.onPressed: e => {
@@ -277,6 +305,36 @@ Item {
                 e.accepted = true
             }
         }
+    }
+
+    // Pictures dropped from Files: put in where they are let go, a line marking the place as they are dragged
+    DropArea {
+        id: drop
+        anchors.fill: parent
+        enabled: root.open && root.filePath !== "" && !root.raw
+        keys: ["text/uri-list"]
+        property int at: -1
+        function place(e) {
+            const p = area.mapFromItem(drop, e.x, e.y)
+            at = images.placeAt(p.x, p.y)
+        }
+        onEntered: e => place(e)
+        onPositionChanged: e => place(e)
+        onExited: at = -1
+        onDropped: e => {
+            const files = e.urls.map(u => decodeURIComponent(u.toString().replace(/^file:\/\//, ""))).filter(p => p.startsWith("/"))
+            const at = drop.at
+            drop.at = -1
+            if (!files.length) return
+            e.acceptProposedAction()
+            images.add(files, at)
+        }
+    }
+    Rectangle {
+        visible: drop.containsDrag && drop.at >= 0
+        readonly property rect r: drop.at >= 0 ? root.rectAt(root.head.length + drop.at) : Qt.rect(0, 0, 0, 0)
+        x: r.x - 1; y: r.y; width: 2; height: Math.max(r.height, 18)
+        color: root.c.primary
     }
 
     Loader { anchors.fill: parent; active: root.overlay !== null && root.open; sourceComponent: root.overlay }

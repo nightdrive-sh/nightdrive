@@ -31,6 +31,19 @@ def title_of(nid):
     return name[:-len(SUFFIX)] if name.endswith(SUFFIX) else name
 
 
+def pictures_only(folder):
+    """A folder of pictures and no text (Images, where the editor puts the texts' pictures: #4141) is no group. An empty
+    one is: a group just made."""
+    from images import is_image     # images.py uses this file's names
+    pictures = False
+    for _, _, files in os.walk(folder):
+        for f in files:
+            if f.endswith(SUFFIX):
+                return False
+            pictures = pictures or is_image(f)
+    return pictures
+
+
 class Tree:
     def __init__(self, path):
         self.path = Path(path)
@@ -56,7 +69,8 @@ class Tree:
         """Every group (folder) and file in the project by id, but hidden ones and the groups' own notes."""
         found = {}
         for dirpath, dirs, files in os.walk(self.path):
-            dirs[:] = sorted((d for d in dirs if not d.startswith(".")), key=str.casefold)
+            dirs[:] = sorted((d for d in dirs if not d.startswith(".") and not pictures_only(Path(dirpath) / d)),
+                             key=str.casefold)
             rel = os.path.relpath(dirpath, self.path)
             rel = "" if rel == "." else rel
             for d in dirs:

@@ -174,6 +174,11 @@ Item {
             command: root.store.inProject
             margin: root.margin
             asideTitle: root.file ? root.file.title : fileId
+            // Pictures put in the text go in the story's Images folder, linked from the story's folder, so a text
+            // keeps them as it moves in the tree (#4141)
+            filePath: fileId && root.store.path ? root.store.path + "/" + fileId : ""
+            imageDir: root.store.path ? root.store.path + "/Images" : ""
+            imageBase: root.store.path
             onDone: root.done()
             onMessage: (text, danger) => root.message(text, danger)
             keyFilter: e => root.draftKey(e)

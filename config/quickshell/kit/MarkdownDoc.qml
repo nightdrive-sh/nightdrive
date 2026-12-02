@@ -24,6 +24,12 @@ QtObject {
     property int lineHeight: 135                // the lines' height in %, as Notes' reading view (AppText's lineHeight)
     property var words: []                      // a search's words, lower case: marked where they are (LiveMarkdown)
     property bool tags: false                   // each #tag a link "tag:NAME" (LiveMarkdown's opts.tags)
+    // Pictures in the text (#4141): a function (a path as the file has it) giving the address to read it from, or "" for
+    // one not shown; null shows none (a picture is a link then). MarkdownImages has it.
+    property var imageUrl: null
+    property var imageSize: null                // a function (its address): its size as drawn, [w, h]
+    // A paste: a function (the clipboard's text) that says true when it took it as pictures (MarkdownImages.paste)
+    property var imagePaste: null
 
     property string text: ""
     readonly property int cursorPosition: area.cursorPosition
@@ -32,6 +38,7 @@ QtObject {
     readonly property int length: text.length
 
     property var marks: Marks.make([], [])      // where the hidden marks are, as the last render put them
+    property var images: []                     // the pictures, as the last render drew them: { from, to, src, url }
     property var pending: null                  // an empty pair the cursor is in (⌘B with nothing selected): { at, mark }
     property bool rendering: false
     property bool moving: false                 // the cursor is being put somewhere by this, not the user
@@ -50,6 +57,7 @@ QtObject {
     onCChanged: render(anchor(), area.cursorPosition)
     onWordsChanged: render(anchor(), area.cursorPosition)
     onTagsChanged: render(anchor(), area.cursorPosition)
+    onImageUrlChanged: render(anchor(), area.cursorPosition)
 
     // The selection's other end: where it started, the cursor the end that moves
     function anchor() { return area.cursorPosition === area.selectionStart ? area.selectionEnd : area.selectionStart }
@@ -66,7 +74,8 @@ QtObject {
         rendering = true
         cursorLine = lineOf(cur)
         let r = Live.render(text, c, { raw: raw, pending: pending, lineHeight: lineHeight, cursorLine: cursorLine,
-                                         words: words, tags: tags })
+                                         words: words, tags: tags,
+                                         image: imageUrl ? { url: imageUrl, size: imageSize } : null })
         // A selection held over the new text sent Qt looking for its places in the old one ("Position '-1' out of
         // range"): it is put back below anyway
         area.deselect()
@@ -78,7 +87,8 @@ QtObject {
             r = Live.render(text, c, { raw: true })
             area.text = r.html
         }
-        marks = Marks.make(r.runs, r.spans)
+        marks = Marks.make(r.runs, r.spans, r.atoms)
+        images = r.atoms || []
         shown = area.getText(0, area.length)
         moving = true
         const n = area.length
@@ -182,6 +192,8 @@ QtObject {
     function native() {
         if (rendering) return
         const now = area.getText(0, area.length)
+        // Nothing changed: Qt says so too as it loads a picture's room (MarkdownImages), which mustn't lose the selection
+        if (now === shown) return
         const cur = area.cursorPosition
         const tail = Math.max(0, now.length - cur)
         const oldEnd = Math.max(0, shown.length - tail)
@@ -263,7 +275,20 @@ QtObject {
     }
     function paste() {
         const s = (Quickshell.clipboardText || "").replace(/\r\n?/g, "\n")
+        if (imagePaste && imagePaste(s)) return
         if (s) type(s, "")
+    }
+
+    // The picture drawn at x, y in the field, or null
+    function imageAt(x, y) {
+        if (raw) return null
+        for (const im of images) {
+            const a = area.positionToRectangle(im.from), b = area.positionToRectangle(im.from + 1)
+            // Its right edge where the place after it is, unless that went on to the next line (a picture as wide
+            // as the text)
+            if (y >= a.y && y <= a.y + a.height && x >= a.x && (b.y > a.y || x <= b.x)) return im
+        }
+        return null
     }
 
     // A click at x, y in the field: on a task item's box (left of its text, where Qt draws it), ticked or unticked

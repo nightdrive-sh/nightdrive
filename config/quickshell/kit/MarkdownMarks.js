@@ -8,17 +8,26 @@
 // Marks next to each other ("**_" closing bold and opening italic, or a line's "- " and a "**" after it) are one zone:
 // to the eye a zone is one place, so the cursor stops at one end of it (settle), and never before a line's mark
 // ("# ", "- [ ] "), where it would write in front of it.
+//
+// A picture (![](path), #4141) is an atom: drawn as one character, so the cursor is only ever before or after it, ← →
+// step over it whole, ⌫ after it and ⌦ before it take it whole, and a selection with a part of it takes all of it.
 
-// The marks as one render left them: zones (runs next to each other, each { from, to, kinds, runs }), and the pairs
-function make(runs, spans) {
+// The marks as one render left them: zones (runs next to each other, each { from, to, kinds, runs }), the pairs and
+// the atoms ({ from, to }, in order)
+function make(runs, spans, atoms) {
     const zones = []
     for (const r of runs) {
         const z = zones[zones.length - 1]
         if (z && z.to === r.from) { z.to = r.to; z.kinds.push(r.kind); z.runs.push(r) }
         else zones.push({ from: r.from, to: r.to, kinds: [r.kind], runs: [r] })
     }
-    return { zones: zones, spans: spans }
+    return { zones: zones, spans: spans, atoms: atoms || [] }
 }
+
+// The atom p is inside (not at its ends), the one starting at p, the one ending at p: or null
+function atomIn(m, p) { return m.atoms.find(a => a.from < p && p < a.to) || null }
+function atomAt(m, p) { return m.atoms.find(a => a.from === p) || null }
+function atomBefore(m, p) { return m.atoms.find(a => a.to === p) || null }
 
 // The zone holding the character at i, or null
 function zoneAt(m, i) {
@@ -75,6 +84,8 @@ function prev(s, i) {
 // (pending) keeps the cursor between its marks.
 function settle(m, text, p, pending) {
     if (pending && p === pending.at) return p
+    const at = atomIn(m, p)
+    if (at) return at.to
     const z = zoneAt(m, p) || zoneBefore(m, p)
     if (!z) return p
     if (isPrefix(z) || z.from === lineStart(text, z.from)) return z.to
@@ -87,14 +98,16 @@ function right(m, text, p) {
     const z = zoneAt(m, p)
     const q = z ? z.to : p
     if (q >= text.length) return q
-    return settle(m, text, next(text, q))
+    const at = atomAt(m, q)
+    return settle(m, text, at ? at.to : next(text, q))
 }
 function left(m, text, p) {
     if (p <= 0) return settle(m, text, 0)
     const z = zoneBefore(m, p) || zoneAt(m, p - 1)
     const q = z ? z.from : p
     if (q <= 0) return settle(m, text, 0)
-    return settle(m, text, prev(text, q))
+    const at = atomBefore(m, q)
+    return settle(m, text, at ? at.from : prev(text, q))
 }
 
 // The changes that take from..to, the marks there kept: a pair partly in it keeps its marks (bold on what is left of
@@ -102,6 +115,10 @@ function left(m, text, p) {
 // stays when from is in it ("# " of a heading whose text is taken); the marks of the lines after from's go with them,
 // as those lines join it. Changes last place first, each [at, -n].
 function cut(m, text, from, to) {
+    for (const a of m.atoms) {                  // a picture goes whole or not at all
+        if (a.from < from && from < a.to) from = a.from
+        if (a.from < to && to < a.to) to = a.to
+    }
     let lo = from, hi = to
     const keep = {}, extra = []
     const ls = lineStart(text, from), z0 = zoneAt(m, ls)
@@ -144,7 +161,8 @@ function backspace(m, text, p) {
     }
     const z = zoneBefore(m, p)
     const q = z ? z.from : p
-    const g = prev(text, q)
+    const at = atomBefore(m, q)
+    const g = at ? at.from : prev(text, q)
     const changes = cut(m, text, g, q)
     return { changes: changes, cursor: ListEdit.moved(changes, g) }
 }
@@ -161,7 +179,8 @@ function del(m, text, p) {
         const to = isPrefix(nz) && nz.from === le + 1 ? nz.runs[0].to : le + 1
         return { changes: [[le, -(to - le)]], cursor: p }
     }
-    const changes = cut(m, text, q, next(text, q))
+    const at = atomAt(m, q)
+    const changes = cut(m, text, q, at ? at.to : next(text, q))
     return { changes: changes, cursor: ListEdit.moved(changes, p) }
 }
 

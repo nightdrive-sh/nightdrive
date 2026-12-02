@@ -69,6 +69,13 @@ class StoryTest(unittest.TestCase):
         self.assertEqual(rows["Chapter 1/Day 1"]["doc"], "Chapter 1/Day 1/Day 1.md")
         self.assertEqual(rows["Characters"]["doc"], "")              # a group without a text of its own
 
+    def test_a_folder_of_pictures_is_no_group(self):
+        # The texts' pictures (#4141) go in Images; an empty folder is still a group (one just made)
+        (self.root / "Images").mkdir()
+        (self.root / "Images" / "cabin.jpg").write_bytes(b"x")
+        (self.root / "Empty").mkdir()
+        self.assertEqual(titles(self.root), ["Overview", "Characters", "Empty"])
+
     def test_a_group_made_and_its_note(self):
         self.p("create", "Chapter 2", "--group")
         self.assertTrue((self.root / "Chapter 2/Chapter 2.md").is_file())

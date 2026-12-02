@@ -13,7 +13,9 @@
 // so a note doesn't move as it goes from reading to writing. Besides the HTML, render() answers where the hidden marks are, for the editor's cursor and deleting
 // (MarkdownDoc.qml): runs, each { from, to, kind } (kind "prefix": a line's mark, "# " or "- [ ] ", which the cursor
 // never goes before; "open" and "close": an inline pair's), and spans, each pair as { a, b, c, d } (its opening mark
-// a..b, its text b..c, its closing one c..d).
+// a..b, its text b..c, its closing one c..d), and atoms, each { from, to, src, url }: a picture (![alt](path), #4141),
+// whose "!" is drawn as the picture, one character as Qt's <img> is, and the rest hidden, so the cursor and the keys
+// take it as one character (MarkdownMarks.js).
 //
 // Tables, rules and comment lines are shown as the text they are, in the code's font or dimmed: a table's cells can't
 // be laid out without moving its characters. A code block's fences take no room but on the cursor's line, as blank lines.
@@ -21,7 +23,9 @@
 // The opts: raw (every mark shown, nothing formatted: the file as it is), pending (an empty pair the cursor is in, as
 // ⌘B with nothing selected leaves: { at, mark }, hidden though it holds nothing yet), words (a search's, lower case:
 // marked where they are, as Markdown.mark marks them in reading), tags (each #tag a link "tag:NAME", for the app's
-// click: Notes picks its notes)
+// click: Notes picks its notes), image ({ url, size }: a picture's path as the file has it to the address it is
+// read from, "" for one not shown; and its size as it is drawn, [w, h], the room left for it, null for one that
+// can't be read; a picture not shown, or without opts.image, is a link)
 
 function escape(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
 
@@ -30,9 +34,12 @@ const HIDE = "font-size:0.1pt; color:transparent"
 // A line's marks with nothing after them ("# " still to be written, "- " an empty item) are kept their full size
 // (see-through): with only marks of no size the line would have no height, and the cursor on it neither
 const HIDE_FULL = "color:transparent"
+// A see-through pixel: a picture's room in the text
+const BLANK = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg=="
 
 // Where each kind of inline mark is, as regular expressions over the line with what is already taken masked out
 const CODE = /`([^`\n]+)`/g
+const IMAGE = /!\[([^\]\n]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
 const LINK = /(!?\[)([^\]\n]*)(\]\(([^)\s]+)(?:\s+"[^"]*")?\))/g
 const URL = /(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g
 const BOLD = /(\*\*|__)(\S(?:.*?\S)?)\1/g
@@ -57,7 +64,7 @@ function columns(indent) {
 // One line's inline formatting: a style for each of its characters (an object of flags, shared where alike), the
 // hidden marks' runs and the pairs' spans, at base (the line's place in the file). from: where its text starts (past
 // its line mark). pending: an empty pair at this line's place, kept hidden.
-function inline(line, base, from, st, out, pending) {
+function inline(line, base, from, st, out, pending, image) {
     const n = line.length
     let mask = line.slice(0, from).replace(/./g, "\u0001") + line.slice(from)
     const take = (a, b) => { mask = mask.slice(0, a) + "\u0001".repeat(b - a) + mask.slice(b) }
@@ -80,6 +87,17 @@ function inline(line, base, from, st, out, pending) {
         pair(a, a + 1, d - 1, d)
         set(a + 1, d - 1, "code")
         take(a + 1, d - 1)              // nothing inside code is Markdown
+    }
+    // A picture: its "!" drawn as it, the rest of its Markdown hidden, the whole one atom for the keys
+    if (image) for (IMAGE.lastIndex = 0; (m = IMAGE.exec(mask));) {
+        const url = image.url(m[2])
+        const size = url ? image.size(url) : null
+        if (!size) continue                 // not a file here, or not one to read: its link shows
+        const a = m.index, d = a + m[0].length
+        set(a, a + 1, "img", size)
+        set(a + 1, d, "hide")
+        out.atoms.push({ from: base + a, to: base + d, src: m[2], url: url })
+        take(a, d)
     }
     for (LINK.lastIndex = 0; (m = LINK.exec(mask));) {
         const a = m.index, b = a + m[1].length, c = b + m[2].length, d = c + m[3].length
@@ -151,10 +169,13 @@ function same(x, y) {
     x = x || {}; y = y || {}
     return !!x.hide === !!y.hide && !!x.b === !!y.b && !!x.i === !!y.i && !!x.s === !!y.s && !!x.code === !!y.code
         && (x.link || "") === (y.link || "") && (x.tag || "") === (y.tag || "") && !!x.mark === !!y.mark
-        && !!x.tagLink === !!y.tagLink
+        && !!x.tagLink === !!y.tagLink && !x.img && !y.img
 }
 function piece(text, s, c, size, full) {
     if (s.hide) return `<span style="${full ? HIDE_FULL : HIDE}">${text}</span>`
+    // Room for it, see-through: the picture is drawn over it (MarkdownImages), as Qt would decode a picture in the text
+    // again each time it draws the text, a big one at every key
+    if (s.img) text = `<img src="${BLANK}" width="${s.img[0]}" height="${s.img[1]}">`
     let style = ""
     if (s.b) style += "font-weight:700; "          // reading's <b>
     if (s.i) style += "font-style:italic; "
@@ -236,7 +257,7 @@ function gap(prev, next) {
 function render(md, c, opts) {
     opts = opts || {}
     const lines = md.split("\n")
-    const out = { runs: [], spans: [] }
+    const out = { runs: [], spans: [], atoms: [] }
     const html = []
     const sizes = [0, 22, 19, 17, 15, 14, 14].map(n => Math.round(n * (c.fontScale || 1)))
     const lh = opts.lineHeight ? `line-height:${opts.lineHeight}%; ` : ""
@@ -315,7 +336,10 @@ function render(md, c, opts) {
             for (let q = 0; q < from; q++) st[q] = { hide: true }
             out.runs.push({ from: base, to: base + from, kind: "prefix" })
         }
-        inline(line, base, from, st, out, opts.pending)
+        const atoms = out.atoms.length
+        inline(line, base, from, st, out, opts.pending, opts.image)
+        // A line with a picture in it: the lines' height (a %) would stretch the picture's line with it
+        if (out.atoms.length > atoms && lh) { style = style.replace(lh, ""); if (wrap) wrap[0] = wrap[0].replace(lh, "") }
         if (opts.tags) for (let q = 0; q < st.length; q++) if (st[q] && st[q].tag && !st[q].link) st[q] = Object.assign({}, st[q], { tagLink: true })
         markWords(line, st, words)
         const full = line.slice(from).trim() === ""

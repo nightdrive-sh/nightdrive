@@ -10,9 +10,12 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
+import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -73,6 +76,17 @@ CASES = {
     "backspaces_are_one_step": ("abc|", ["Backspace", "Backspace", "undo"], "abc|"),
     "word_backspace_keeps_marks": ("x **ab|** c", ["alt+Backspace"], "x | c"),
     "shift_right_selects_over_marks": ("a|**b**", ["shift+Right"], "a«**b»**"),
+    # A picture (#4141) is one character to the keys: pic.png is beside the test's file (PICTURES)
+    "right_over_a_picture": ("a|![](pic.png)b", ["Right"], "a![](pic.png)|b"),
+    "left_over_a_picture": ("a![](pic.png)|b", ["Left"], "a|![](pic.png)b"),
+    "never_inside_a_picture": ("a![](pi|c.png)b", [], "a![](pic.png)|b"),
+    "backspace_takes_a_picture": ("a![](pic.png)|b", ["Backspace"], "a|b"),
+    "delete_takes_a_picture": ("a|![](pic.png)b", ["Delete"], "a|b"),
+    "undo_brings_a_picture_back": ("a![](pic.png)|b", ["Backspace", "undo"], "a![](pic.png)|b"),
+    "a_selection_into_a_picture_takes_it": ("«a![]»(pic.png)b", ["Backspace"], "|b"),
+    "typing_after_a_picture": ("![alt](pic.png)|", ["type:x"], "![alt](pic.png)x|"),
+    "shift_left_selects_a_picture": ("a![](pic.png)|", ["shift+Left"], "a«![](pic.png)»"),
+    "a_picture_on_the_web_is_a_link": ("![](https://x.y/p.png)|", ["Left"], "![](https://x.y/p.png|)"),
 }
 
 SHELL = r'''
@@ -86,7 +100,7 @@ ShellRoot {
         id: w
         implicitWidth: 700; implicitHeight: 500
         AppLook { id: look }
-        MarkdownEditor { id: ed; width: w.width; height: w.height; c: look; command: ["true"] }
+        MarkdownEditor { id: ed; width: w.width; height: w.height; c: look; command: ["true"]; filePath: "%(pictures)s/note.md" }
         // Notes' reading view's text, as NoteView has it: the editor lays a note out as it does
         AppText { id: reading; visible: false; width: 600; c: look; rich: true; font.pixelSize: Theme.size.text; lineHeight: 1.35 }
         readonly property var cases: %(cases)s
@@ -171,20 +185,162 @@ ShellRoot {
                          d.area.linkAt(tr.x + 1, tr.y + tr.height / 2)]
             ed.words = []; ed.tagLinks = false
             out.unmarked = [(d.area.text.match(/background-color/g) || []).length, d.area.linkAt(tr.x + 1, tr.y + tr.height / 2)]
+            // Where a link is read from: the file's folder (base), ./ and ../ from the file's, a web address not at all
+            const u = d.imageUrl
+            out.urls = [u("a b.png"), u("../up.png"), u("/abs/p.png"), u("https://x.y/p.png"), u("file:///f%%20g.png")]
+            ed.imageBase = "/story"
+            out.urls.push(u("Images/a.png"), u("./here.png"))
+            ed.imageBase = ""
             // A change the field makes itself (an input method's text): into the Markdown once it is done
             ed.load("native", "ab", 1)
             d.area.insert(1, "X")
             Qt.callLater(() => {
                 out.native = picture(d)
-                console.warn("RESULT " + JSON.stringify(out))
-                Qt.quit()
+                // Pictures last: their sizes are learnt as they load
+                const pics = "x\n![](pic.png)\n![wide](sub/wide%%20one.png)\ny ![](gone.png)"
+                ed.load("pictures", pics, 0)
+                w.out = out
+                settle.start()
             })
+        }
+        property var out: null
+        // The pictures once each is drawn its size or known missing (or after 5 s, which fails the test)
+        Timer {
+            id: settle; interval: 50; repeat: true
+            property int tries: 0
+            onTriggered: {
+                const d = ed.doc
+                if (++tries < 100 && Object.keys(ed.images.sizes).length < 3) return
+                stop()
+                Qt.callLater(() => { w.pictures(w.out); w.pasting() })
+            }
+        }
+        // ⌘V of a picture (the test's wl-paste gives one) and of a picture file's path: each copied and linked
+        function pasting() {
+            ed.load("pasting", "a", 1)
+            key(ed.doc, "ctrl+V")
+            pasted.step = 0; pasted.start()
+        }
+        Timer {
+            id: pasted; interval: 50; repeat: true
+            property int step: 0
+            property int tries: 0
+            onTriggered: {
+                const d = ed.doc
+                if (++tries < 100 && d.text.indexOf("](") < 0) return
+                tries = 0
+                if (step === 0) {
+                    w.out.pasted = w.picture(d)
+                    step = 1
+                    ed.load("pasting2", "b", 1)
+                    w.out.pathTaken = d.imagePaste("%(pictures)s/sub/wide one.png")
+                    return
+                }
+                stop()
+                w.out.pastedPath = w.picture(d)
+                console.warn("RESULT " + JSON.stringify(w.out)); Qt.quit()
+            }
+        }
+        function pictures(out) {
+            const d = ed.doc
+            const pics = d.text
+            // Pictures (#4141): each drawn as one character, its own size or the text's width at most
+            const pa = d.area.positionToRectangle(pics.indexOf("![](")), pb = d.area.positionToRectangle(pics.indexOf("![](") + 1)
+            const wa = d.area.positionToRectangle(pics.indexOf("![wide")), wb = d.area.positionToRectangle(pics.indexOf("![wide") + 1)
+            out.pictures = { lengths: [pics.length, d.area.length], count: d.images.length, imgs: (d.area.text.match(/<img/g) || []).length,
+                             small: [Math.round(pb.x - pa.x), Math.round(pa.height)], wide: [Math.round(wb.x - wa.x), Math.round(wa.height), Math.round(d.area.width)],
+                             hit: !!d.imageAt(pa.x + 10, pa.y + pa.height / 2), miss: !!d.imageAt(pb.x + 30, pa.y + pa.height / 2),
+                             urls: d.images.map(i => i.url.replace("file://%(pictures)s", "")) }
+            key(d, "ctrl+shift+M")
+            out.pictures.raw = [(d.area.text.match(/<img/g) || []).length, d.area.length]
+            key(d, "ctrl+shift+M")
         }
         Timer { running: true; interval: 100; onTriggered: w.run() }
         Timer { running: true; interval: 20000; onTriggered: { console.warn("RESULT {}"); Qt.quit() } }
     }
 }
 '''
+
+
+# The clipboard as wl-paste has it: a picture (and a browser's HTML beside it)
+WL_PASTE = """#!/bin/sh
+case "$*" in
+  *--list-types*) printf 'text/html\\nimage/png\\n' ;;
+  *image/png*) cat '%s' ;;
+esac
+"""
+
+
+def png(w, h):
+    """A plain grey picture of w x h, as a PNG"""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = b"".join(b"\0" + b"\x80" * w for _ in range(h))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+class Copy(unittest.TestCase):
+    """markdown_image.py: pictures put in a text, copied beside it (#4141)"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.story = self.tmp / "story"
+        self.story.mkdir()
+        self.src = self.tmp / "Downloads"
+        self.src.mkdir()
+
+    def add(self, *files, folder=None, base=None):
+        run = subprocess.run([sys.executable, "-I", str(HERE / "markdown_image.py"), "add",
+                              "--dir", str(folder or self.story / "Images"), "--base", str(base or self.story), "--", *map(str, files)],
+                             capture_output=True, text=True, check=True)
+        return json.loads(run.stdout)
+
+    def test_a_picture_is_copied_and_linked(self):
+        (self.src / "my cat (1).png").write_bytes(png(2, 2))
+        self.assertEqual(self.add(self.src / "my cat (1).png")["links"], ["Images/my%20cat%20%281%29.png"])
+        self.assertTrue((self.story / "Images" / "my cat (1).png").is_file())
+
+    def test_the_same_picture_again_is_not_copied_twice(self):
+        (self.src / "a.png").write_bytes(png(2, 2))
+        self.add(self.src / "a.png")
+        self.assertEqual(self.add(self.src / "a.png")["links"], ["Images/a.png"])
+        self.assertEqual(sorted(p.name for p in (self.story / "Images").iterdir()), ["a.png"])
+
+    def test_another_of_the_same_name_keeps_both(self):
+        (self.story / "Images").mkdir()
+        (self.story / "Images" / "a.png").write_bytes(png(3, 3))
+        (self.src / "a.png").write_bytes(png(2, 2))
+        self.assertEqual(self.add(self.src / "a.png")["links"], ["Images/a%202.png"])
+
+    def test_one_in_the_folder_already_stays_where_it_is(self):
+        (self.story / "Ch").mkdir()
+        (self.story / "Ch" / "map.jpg").write_bytes(b"x")
+        self.assertEqual(self.add(self.story / "Ch" / "map.jpg")["links"], ["Ch/map.jpg"])
+        self.assertFalse((self.story / "Images").exists())
+
+    def test_beside_the_file_with_letters_kept(self):
+        (self.src / "kesä.webp").write_bytes(b"x")
+        r = self.add(self.src / "kesä.webp", folder=self.story, base=self.story)
+        self.assertEqual(r["links"], ["kesä.webp"])
+
+    def test_the_clipboards_picture_is_saved(self):
+        stub = self.tmp / "bin"
+        stub.mkdir()
+        (self.src / "shot.png").write_bytes(png(4, 4))
+        (stub / "wl-paste").write_text(WL_PASTE % (self.src / "shot.png"))
+        (stub / "wl-paste").chmod(0o755)
+        run = subprocess.run([sys.executable, "-I", str(HERE / "markdown_image.py"), "paste", "--dir", str(self.story / "Images"),
+                              "--base", str(self.story)], capture_output=True, text=True, check=True,
+                             env=dict(os.environ, PATH=f"{stub}:{os.environ.get('PATH', '')}"))
+        link = json.loads(run.stdout)["links"][0]
+        self.assertRegex(link, r"^Images/pasted-\d{8}-\d{6}\.png$")
+        self.assertEqual((self.story / link).read_bytes(), png(4, 4))
+
+    def test_what_isnt_a_picture_is_skipped(self):
+        (self.src / "notes.pdf").write_bytes(b"x")
+        self.assertEqual(self.add(self.src / "notes.pdf", self.src / "gone.png"), {"links": [], "skipped": ["notes.pdf", "gone.png"]})
 
 
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
@@ -197,14 +353,24 @@ class Doc(unittest.TestCase):
             (app / "kit").symlink_to(HERE)
             for name in ("Theme.qml", "Icons.qml", "TouchScroll.qml"):
                 (app / name).symlink_to(QUICKSHELL / name)
-            (app / "shell.qml").write_text(SHELL % {"cases": json.dumps(CASES)})
-            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
+            pictures = Path(tmp) / "notes"
+            (pictures / "sub").mkdir(parents=True)
+            (pictures / "pic.png").write_bytes(png(120, 60))
+            (pictures / "sub" / "wide one.png").write_bytes(png(2000, 100))
+            (app / "shell.qml").write_text(SHELL % {"cases": json.dumps(CASES), "pictures": pictures})
+            # A wl-paste of the test's own, whose clipboard holds a picture: never the desktop's
+            stub = Path(tmp) / "bin"
+            stub.mkdir()
+            (stub / "wl-paste").write_text(WL_PASTE % (pictures / "pic.png"))
+            (stub / "wl-paste").chmod(0o755)
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1", PATH=f"{stub}:{os.environ.get('PATH', '')}")
             run = subprocess.run(["qs", "-p", str(app)], env=env, capture_output=True, text=True, timeout=60)
         log = run.stdout + run.stderr
         found = re.search(r"RESULT (\{.*\})", log)
         if not found or found.group(1) == "{}":
             raise AssertionError("MarkdownDoc didn't run:\n" + log)
         cls.out = json.loads(found.group(1))
+        cls.out["pictures_dir"] = str(pictures)
         cls.log = log
 
     def test_cases(self):
@@ -244,6 +410,34 @@ class Doc(unittest.TestCase):
         # Every character at its place; the word marked twice (its text and in code); the tag a link, "tag:NAME"
         self.assertEqual(self.out["words"], [True, 2, "tag:work"])
         self.assertEqual(self.out["unmarked"], [0, ""])
+
+    def test_pictures_are_drawn_in_the_text(self):
+        p = self.out["pictures"]
+        self.assertEqual(p["lengths"][0], p["lengths"][1])          # each one character, its Markdown hidden
+        self.assertEqual((p["count"], p["imgs"]), (2, 2))             # gone.png isn't there: its link shows
+        self.assertEqual(p["small"][0], 120)                        # its own size
+        self.assertGreaterEqual(p["small"][1], 60)
+        width, height, column = p["wide"]
+        self.assertLessEqual(width, column)                         # as wide as the text at most, its proportions kept
+        self.assertGreater(width, column - 40)
+        self.assertLess(abs(height - width / 20), 4)
+        self.assertEqual(p["urls"], ["/pic.png", "/sub/wide%20one.png"])
+        self.assertEqual((p["hit"], p["miss"]), (True, False))      # a click on one, not beside it
+
+    def test_ctrl_v_puts_a_picture_in(self):
+        self.assertRegex(self.out["pasted"], r"^a!\[\]\(pasted-\d{8}-\d{6}\.png\)\|$")
+        # A picture's path (files copied in Files): under the file's folder already, so linked where it is
+        self.assertTrue(self.out["pathTaken"])
+        self.assertEqual(self.out["pastedPath"], "b![](sub/wide%20one.png)|")
+
+    def test_ctrl_shift_m_shows_a_pictures_link(self):
+        self.assertEqual(self.out["pictures"]["raw"], [0, self.out["pictures"]["lengths"][0]])
+
+    def test_where_pictures_are_read_from(self):
+        d = self.out["pictures_dir"]
+        self.assertEqual(self.out["urls"], [
+            f"file://{d}/a%20b.png", f"file://{d.rsplit('/', 1)[0]}/up.png", "file:///abs/p.png", "", "file:///f%20g.png",
+            "file:///story/Images/a.png", f"file://{d}/here.png"])
 
     def test_no_key_falls_through(self):
         self.assertNotIn("not taken", self.log)
