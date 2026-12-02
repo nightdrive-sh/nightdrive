@@ -65,6 +65,9 @@
 .nmd table { border-collapse: collapse; display: block; overflow-x: auto; }
 .nmd th, .nmd td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; }
 .nmd .npic { display: block; max-width: 100%; max-height: 70vh; border-radius: 8px; margin: 8px 0; }
+/* A task box in the item's margin, as a task's note has it (taskpage.css .tp-box) */
+.nmd li.tp-boxed { list-style: none; position: relative; }
+.nmd li.tp-boxed.on { color: var(--dim); }
 .nmd .ntag { display: inline; padding: 0; color: var(--accent); font: inherit; }
 .nmd .nempty { color: var(--dim); }
 .nstate { padding: 6px 20px 10px; font-size: var(--fs-small); color: var(--dim); min-height: 1em; }
