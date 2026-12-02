@@ -4,13 +4,18 @@ account, and any app can leave one without a server running.
     ~/.local/share/nightdrive/inbox/<id>/message.json      the message (below)
     ~/.local/share/nightdrive/inbox/<id>/<attachment>      its files, copied in, so they outlive /tmp and the project
     ~/.local/share/nightdrive/inbox/<id>/history/<n>.json  the message before update n, for its undo (revert)
-    ~/.local/share/nightdrive/inbox/archive/<id>/          an archived one, as it was
 
-message.json: {v, id, title, body, at, updated, read, from, task, made, attachments: [{name, type, size}], actions: [...]}
+message.json: {v, id, title, body, at, updated, read, archived_at, host, from, task, made,
+attachments: [{name, type, size}], actions: [...]}
 (actions.py says what an action is, sender.py what from is; made: the number of the task made from it in Nightdrive
-Tasks, #3955, absent until then). at and updated are ISO 8601 with the offset; read is the
-time it was read, or null. Every write goes through a temporary file and a rename under one lock, so the window, the
-command and Claude's tools can work on the same message at once without one write eating another's.
+Tasks, #3955, absent until then; host: the computer it was left on). at and updated are ISO 8601 with the offset; read
+and archived_at are the time it was read or archived, or null. A loaded message has `archived` (a bool) from
+archived_at. Every write goes through a temporary file and a rename under one lock, so the window, the command and
+Claude's tools can work on the same message at once without one write eating another's.
+
+Archiving is a field, not a move (#3513): the Hub syncs the folder, and a move would be a deletion and a new message
+there, every attachment sent again. An inbox from before had archive/<id>/: migrate() brings those back in their place.
+The Hub's merge of two computers' edits is hub_merge.py's.
 """
 import contextlib
 import copy
@@ -20,13 +25,14 @@ import os
 import re
 import secrets
 import shutil
+import socket
 import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
 
 VERSION = 1
-ARCHIVE = "archive"
+ARCHIVE = "archive"     # before #3513: archived messages' folder, now only migrate() reads it
 HISTORY = "history"
 MESSAGE = "message.json"
 ID = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{4}$")   # 20261119-095210-a3f1: sorts by time, unique enough per second
@@ -39,6 +45,11 @@ class InboxError(Exception):
 def root():
     data = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local/share")
     return Path(data) / "nightdrive" / "inbox"
+
+
+def host():
+    """This computer's short name: which one a message was left on (the Hub brings every computer's, #3513)."""
+    return socket.gethostname().split(".")[0] or "this computer"
 
 
 def now_iso():
@@ -67,15 +78,58 @@ def write_json(path, data):
 def new_id(base):
     while True:
         mid = time.strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(2)
-        if not (base / mid).exists() and not (base / ARCHIVE / mid).exists():
+        if not (base / mid).exists():
             return mid
 
 
-def folder(mid, archived=None):
-    """The message's folder: where it is now (archived=None), or in the inbox or the archive. None when it isn't."""
+def migrate():
+    """An inbox from before #3513 to the Hub's shape, once: archive/<id>/ back to <id>/ with archived_at (its last
+    change, the best guess of when), and host on every message (this computer: they were all left here). Cheap when
+    there is nothing to do, so every reader may call it."""
     base = root()
-    places = {False: [base / mid], True: [base / ARCHIVE / mid], None: [base / mid, base / ARCHIVE / mid]}[archived]
-    return next((p for p in places if (p / MESSAGE).is_file()), None)
+    old = base / ARCHIVE
+    marker = base / ".v2"
+    if marker.exists() and not old.exists():
+        return
+    with locked():
+        if old.is_dir():
+            for p in list(old.iterdir()):
+                if not ID.match(p.name) or not (p / MESSAGE).is_file() or (base / p.name).exists():
+                    continue        # not a message, or one by its id is in the inbox already: left for a person
+                try:
+                    msg = json.loads((p / MESSAGE).read_text())
+                except (OSError, ValueError):
+                    continue
+                msg["archived_at"] = msg.get("archived_at") or msg.get("updated") or msg.get("at") or now_iso()
+                write_json(p / MESSAGE, msg)
+                os.rename(p, base / p.name)
+            with contextlib.suppress(OSError):
+                old.rmdir()         # only when every one went
+        for p in base.iterdir():
+            if not ID.match(p.name) or not (p / MESSAGE).is_file():
+                continue
+            try:
+                msg = json.loads((p / MESSAGE).read_text())
+            except (OSError, ValueError):
+                continue
+            if not msg.get("host"):
+                msg["host"] = host()
+                write_json(p / MESSAGE, msg)
+        marker.touch()
+
+
+def folder(mid, archived=None):
+    """The message's folder, when it is there and in the inbox (archived=False), the archive (True) or either (None)."""
+    path = root() / mid
+    if not ID.match(mid) or not (path / MESSAGE).is_file():
+        return None
+    if archived is not None:
+        try:
+            if load(path)["archived"] != archived:
+                return None
+        except InboxError:
+            return None
+    return path
 
 
 def load(path):
@@ -83,7 +137,7 @@ def load(path):
         msg = json.loads((path / MESSAGE).read_text())
     except (OSError, ValueError) as e:
         raise InboxError(f"message {path.name} can't be read: {e}")
-    msg["archived"] = path.parent.name == ARCHIVE
+    msg["archived"] = bool(msg.get("archived_at"))
     return msg
 
 
@@ -102,21 +156,25 @@ def resolve(ref):
     raise InboxError(f"no message {ref}" if not hits else f"{ref} matches {len(hits)} messages: give more of the id")
 
 
-def every_folder(archived=None):
+def every_folder():
+    migrate()
     base = root()
-    places = {False: [base], True: [base / ARCHIVE], None: [base, base / ARCHIVE]}[archived]
-    return [p for place in places if place.is_dir()
-            for p in place.iterdir() if ID.match(p.name) and (p / MESSAGE).is_file()]
+    if not base.is_dir():
+        return []
+    return [p for p in base.iterdir() if ID.match(p.name) and (p / MESSAGE).is_file()]
 
 
 def messages(archived=False):
-    """The messages, the most recently changed first (an update brings one back to the top, as it is new again)."""
+    """The messages, the most recently changed first (an update brings one back to the top, as it is new again):
+    the inbox's (archived=False), the archive's (True) or all (None)."""
     found = []
-    for p in every_folder(archived):
+    for p in every_folder():
         try:
-            found.append(load(p))
+            msg = load(p)
         except InboxError:
             continue   # one broken file shouldn't hide the rest
+        if archived is None or msg["archived"] == archived:
+            found.append(msg)
     return sorted(found, key=lambda m: (m.get("updated") or m.get("at") or "", m["id"]), reverse=True)
 
 
@@ -128,7 +186,7 @@ def create(title, body, sender, task, actions, attach):
         try:
             stamp = now_iso()
             msg = {"v": VERSION, "id": mid, "title": title, "body": body, "at": stamp, "updated": stamp,
-                   "read": None, "from": sender, "task": task, "attachments": attach(tmp, []), "actions": actions}
+                   "read": None, "archived_at": None, "host": host(), "from": sender, "task": task, "attachments": attach(tmp, []), "actions": actions}
             save(tmp, msg)
             os.rename(tmp, base / mid)   # appears whole: a listing never sees one without its files
         except BaseException:
@@ -200,15 +258,15 @@ def set_made(mid, number):
 
 
 def set_archived(mid, archived=True):
-    with locked() as base:
+    """A field, not a move (#3513): the first time it was archived is kept, as read's is."""
+    with locked():
         path = folder(mid)
         if path is None:
             raise InboxError(f"no message {mid}")
-        dest = (base / ARCHIVE / mid) if archived else (base / mid)
-        if path != dest:
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            os.rename(path, dest)
-    return load(dest)
+        msg = load(path)
+        msg["archived_at"] = (msg.get("archived_at") or now_iso()) if archived else None
+        save(path, msg)
+    return load(path)
 
 
 def delete(mid):

@@ -2,6 +2,7 @@
 from `list --json` rather than working them out itself, so the command, Claude and the window agree."""
 import re
 
+import store
 from sender import HOME, label
 
 
@@ -16,10 +17,20 @@ def short_label(sender):
     return "A command in " + str(sender.get("dir") or "?").replace(str(HOME), "~", 1)
 
 
+def elsewhere(msg):
+    """The computer it was left on when that isn't this one (the Hub brings every computer's messages, #3513), else
+    "": its buttons that act on that computer's files, sessions and worktrees work only there (press.LOCAL)."""
+    host = msg.get("host") or ""
+    return host if host and host != store.host() else ""
+
+
 def decorate(summary):
-    """A list row with its sender's lines, for the window."""
+    """A list row with its sender's lines, for the window; one left on another computer says which."""
     sender = summary.get("from") or {}
-    return {**summary, "sender": {"label": label(sender), "short": short_label(sender), "kind": sender.get("kind")}}
+    away = elsewhere(summary)
+    on = f" · {away}" if away else ""
+    return {**summary, "elsewhere": away,
+            "sender": {"label": label(sender) + on, "short": short_label(sender) + on, "kind": sender.get("kind")}}
 
 
 def words(text):

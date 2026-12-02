@@ -85,7 +85,7 @@ def base_dir(a):
 
 def summary(msg):
     """A message as list gives it: no body, the counts of its files and buttons."""
-    keys = ("id", "title", "at", "updated", "read", "from", "task", "made", "archived")
+    keys = ("id", "title", "at", "updated", "read", "from", "task", "made", "archived", "host")
     out = {k: msg.get(k) for k in keys}
     out["attachments"] = len(msg.get("attachments") or [])
     out["actions"] = len(msg.get("actions") or [])

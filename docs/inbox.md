@@ -49,7 +49,13 @@ it (Tasks does, `--archive` archives it too); a run button only with `--yes`, an
 that would land); a try one with several things to try lists them, `--target` picks one. An app names itself with `--app NAME`; a message from neither a Claude session nor an app is marked as such.
 
 Files can come from your home folder or `/tmp`, up to 10 per message and 25 MB each, and never hidden ones (`~/.ssh`,
-`.env`). The messages are in `~/.local/share/nightdrive/inbox`, one folder each, the archived ones in its `archive/`.
+`.env`). The messages are in `~/.local/share/nightdrive/inbox`, one folder each; an archived one says so in its
+`message.json` (`archived_at`).
+
+With a [Hub](hub.md), every computer's messages are on every computer, and read or archived on one is read or
+archived on all. A message left on another computer has its name after the sender (*Claude · laptop*); its buttons
+that act on that computer (open, run, session, Try, Land) are dimmed there and only say where they work, while a
+task's and an address's work anywhere.
 
 On the signal bus ([signals.md](signals.md)) a message sends `inbox.new`, `inbox.updated`, `inbox.read` (once) and
 `inbox.archived`, with its id, title, sender and task but never its text, so a rule can act on them.

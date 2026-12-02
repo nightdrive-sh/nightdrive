@@ -47,7 +47,7 @@ class StoreTest(unittest.TestCase):
         with self.assertRaises(store.InboxError):
             store.create("x", "", SENDER, None, [], broken)
         self.assertEqual(store.messages(), [])
-        self.assertEqual([p.name for p in store.root().iterdir() if not p.name.startswith(".lock")], [])
+        self.assertEqual([p.name for p in store.root().iterdir() if not p.name.startswith(".")], [])
 
     def test_newest_first_and_an_update_comes_back_to_the_top(self):
         a = self.post("A")
@@ -116,6 +116,38 @@ class StoreTest(unittest.TestCase):
         self.assertIsNone(store.folder(mid))
         with self.assertRaises(store.InboxError):
             store.delete(mid)
+
+    def test_archived_is_a_field_and_the_folder_stays(self):
+        mid = self.post()["id"]
+        path = store.folder(mid)
+        store.set_archived(mid)
+        self.assertEqual(store.folder(mid), path, "archiving moves nothing: the Hub would send it all again")
+        self.assertTrue(json.loads((path / "message.json").read_text())["archived_at"])
+        self.assertIsNone(store.folder(mid, archived=False))
+        self.assertEqual(store.folder(mid, archived=True), path)
+
+    def test_a_message_says_which_computer_it_was_left_on(self):
+        self.assertEqual(self.post()["host"], store.host())
+
+    def test_migrate_brings_the_old_archive_folder_back(self):
+        base = store.root()
+        old = base / "archive" / "20260101-000000-beef"
+        old.mkdir(parents=True)
+        (old / "pic.png").write_bytes(b"png")
+        (old / "message.json").write_text(json.dumps({"v": 1, "id": old.name, "title": "Old", "body": "",
+                                                       "at": "2026-01-01T00:00:00+02:00",
+                                                       "updated": "2026-01-02T00:00:00+02:00", "read": None}))
+        live = base / "20260103-000000-cafe"
+        live.mkdir()
+        (live / "message.json").write_text(json.dumps({"v": 1, "id": live.name, "title": "Live", "body": "",
+                                                        "at": "2026-01-03T00:00:00+02:00", "read": None}))
+        self.assertEqual([m["title"] for m in store.messages(True)], ["Old"])
+        self.assertFalse((base / "archive").exists())
+        self.assertEqual((base / old.name / "pic.png").read_bytes(), b"png")
+        msgs = {m["title"]: m for m in store.messages(None)}
+        self.assertEqual(msgs["Old"]["archived_at"], "2026-01-02T00:00:00+02:00")
+        self.assertFalse(msgs["Live"]["archived"])
+        self.assertEqual({m["host"] for m in msgs.values()}, {store.host()})
 
     def test_root_follows_xdg_data_home(self):
         self.assertEqual(store.root(), Path(self.tmp.name) / "nightdrive" / "inbox")

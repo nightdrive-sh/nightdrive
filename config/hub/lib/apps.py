@@ -133,11 +133,14 @@ def plugin_module(lib, name):
 
 
 def rules():
-    """{collection: rule} of the apps this computer has: Tasks always (#3395), Notes where it is on (#3399); Recorder
-    and Inbox come in Hub 7 and 8."""
+    """{collection: rule} of the apps this computer has: Tasks always (#3395), Notes (#3399) and Inbox (#3513) where
+    they are on; Recorder comes in Hub 8."""
+    import inbox_rule
     import notes_rule
     import tasks_rule
     found = [tasks_rule.TasksRule()]
     if notes_rule.wanted():
         found.append(notes_rule.NotesRule())
+    if inbox_rule.wanted():
+        found.append(inbox_rule.InboxRule())
     return {r.name: r for r in found}

@@ -92,6 +92,7 @@ Item {
                 width: parent.width
                 c: root.c
                 actions: root.message ? root.message.actions || [] : []
+                elsewhere: root.message ? root.message.elsewhere || "" : ""
                 onPress: i => root.press(String(i))
                 onAsk: i => root.ask(i)
             }

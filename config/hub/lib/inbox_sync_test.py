@@ -1,0 +1,155 @@
+"""Inbox between two devices through a Hub (inbox_rule.py, #3513): each device a throwaway home with an inbox, the Hub
+in memory (testhub.py). A message and its files travel, read and archived meet, an update is news again, an undone
+message goes, an old archive folder is migrated. The same scenarios run against the real Hub in e2e_test.py.
+
+    .github/ci/check.py --test config/hub/lib/inbox_sync_test.py
+"""
+import json
+import os
+import shutil
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import client as hubclient  # noqa: E402
+import devices  # noqa: E402
+import testhub  # noqa: E402
+
+READ = "2026-12-02T13:00:00+02:00"
+
+
+class Inbox:
+    """A device's inbox, written as config/inbox/store.py writes it (the store's own code runs in the device's sync)."""
+
+    def __init__(self, device):
+        self.root = os.path.join(device.home, ".local/share/nightdrive/inbox")
+        os.makedirs(self.root, exist_ok=True)       # an inbox folder: this computer syncs Inbox (inbox_rule.wanted)
+
+    def post(self, mid, title, files=None, host="a", **kw):
+        d = os.path.join(self.root, mid)
+        os.makedirs(d)
+        atts = []
+        for name, data in (files or {}).items():
+            with open(os.path.join(d, name), "wb") as f:
+                f.write(data)
+            atts.append({"name": name, "type": "application/octet-stream", "size": len(data)})
+        stamp = "2026-12-02T12:00:00+02:00"
+        self.write(mid, {"v": 1, "id": mid, "title": title, "body": "", "at": stamp, "updated": stamp, "read": None,
+                         "archived_at": None, "host": host, "from": {"kind": "app", "app": "Test"}, "task": None,
+                         "attachments": atts, "actions": [], **kw})
+
+    def msg(self, mid):
+        try:
+            with open(os.path.join(self.root, mid, "message.json")) as f:
+                return json.load(f)
+        except FileNotFoundError:
+            return None
+
+    def write(self, mid, msg):
+        with open(os.path.join(self.root, mid, "message.json"), "w") as f:
+            json.dump(msg, f, indent=1)
+
+    def change(self, mid, **kw):
+        self.write(mid, {**self.msg(mid), **kw})
+
+    def files(self, mid):
+        d = os.path.join(self.root, mid)
+        return sorted(os.listdir(d)) if os.path.isdir(d) else None
+
+
+M1 = "20261202-120000-aaaa"
+
+
+class Scenarios:
+    """The scenarios, for any Hub: a subclass gives start_hub() -> (url, stop)."""
+
+    def setUp(self):
+        self.url, self.stop_hub = self.start_hub()
+        self.a, self.b = devices.Device("a"), devices.Device("b")
+        self.ia, self.ib = Inbox(self.a), Inbox(self.b)
+
+    def tearDown(self):
+        self.a.close()
+        self.b.close()
+        self.stop_hub()
+
+    def join_both(self):
+        self.a.run("join", self.url)
+        self.b.run("join", self.url)
+
+    def on_hub(self):
+        hub = hubclient.Client(self.url)
+        live = {}
+        try:
+            for changes, _ in hub.changes("inbox", 0):
+                for c in changes:
+                    live[c["path"]] = not c["deleted"]
+        finally:
+            hub.close()
+        return sorted(p for p, alive in live.items() if alive)
+
+    def test_a_message_and_its_files_travel_but_not_its_history(self):
+        self.ia.post(M1, "Build done", {"shot.png": b"\x89PNG"})
+        os.makedirs(os.path.join(self.ia.root, M1, "history"))
+        with open(os.path.join(self.ia.root, M1, "history", "1.json"), "w") as f:
+            f.write("{}")
+        self.join_both()
+        self.assertEqual(self.ib.files(M1), ["message.json", "shot.png"])
+        self.assertEqual(self.ib.msg(M1)["host"], "a")
+        self.assertEqual(self.on_hub(), [M1 + "/message.json", M1 + "/shot.png"])
+
+    def test_read_here_archived_there_meet(self):
+        self.ia.post(M1, "Build done")
+        self.join_both()
+        self.ia.change(M1, read=READ)
+        self.ib.change(M1, archived_at=READ)
+        self.a.sync()
+        self.b.sync()
+        self.a.sync()
+        for i in (self.ia, self.ib):
+            self.assertEqual((i.msg(M1)["read"], i.msg(M1)["archived_at"]), (READ, READ))
+
+    def test_an_update_is_news_again_on_both(self):
+        self.ia.post(M1, "Build done")
+        self.join_both()
+        self.ib.change(M1, read=READ)
+        self.b.sync()
+        self.ia.change(M1, body="Failed after all", updated="2026-12-02T14:00:00+02:00", read=None)
+        self.a.sync()
+        self.b.sync()
+        self.a.sync()
+        for i in (self.ia, self.ib):
+            self.assertEqual((i.msg(M1)["body"], i.msg(M1)["read"]), ("Failed after all", None))
+
+    def test_a_message_deleted_elsewhere_goes_with_its_folder(self):
+        self.ia.post(M1, "Oops", {"log.txt": b"x"})
+        self.join_both()
+        os.makedirs(os.path.join(self.ib.root, M1, "history"))
+        shutil.rmtree(os.path.join(self.ia.root, M1))
+        self.a.sync()
+        self.b.sync()
+        self.assertIsNone(self.ib.files(M1))
+        self.assertEqual(self.on_hub(), [])
+
+    def test_an_old_archive_folder_is_migrated_before_the_first_sync(self):
+        old = os.path.join(self.ia.root, "archive")
+        os.makedirs(old)
+        self.ia.root, root = old, self.ia.root
+        self.ia.post(M1, "Archived long ago", {"a.png": b"png"})
+        self.ia.root = root
+        self.join_both()
+        self.assertFalse(os.path.exists(old))
+        msg = self.ib.msg(M1)
+        self.assertTrue(msg["archived_at"])
+        self.assertEqual(self.ib.files(M1), ["a.png", "message.json"])
+        self.assertEqual(self.on_hub(), [M1 + "/a.png", M1 + "/message.json"])
+
+
+class MemoryHubTest(Scenarios, unittest.TestCase):
+    def start_hub(self):
+        hub = testhub.TestHub()
+        return hub.url, hub.stop
+
+
+if __name__ == "__main__":
+    unittest.main()

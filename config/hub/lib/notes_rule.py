@@ -13,18 +13,17 @@ from pathlib import Path
 
 import apps
 import settings
+import tree_watch
 
 REPO = Path(__file__).resolve().parents[3]       # resolve(): ~/.config/hub is a link
 NOTES_LIB = REPO / "plugins/notes/lib"
 FILES_LIB = REPO / "plugins/files/lib"
-TASKS_LIB = REPO / "plugins/tasks/lib"
 # The plugins the desktop has on, one id a line (bin/nightdrive.d/plugins.sh › plugins_installed)
 PLUGINS_ON = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "nightdrive/plugins"
 
 hub_rules = apps.plugin_module(NOTES_LIB, "hub_rules")
 store = hub_rules.store
 trash = apps.plugin_module(FILES_LIB, "trash")
-watch = apps.plugin_module(TASKS_LIB, "watch")
 
 
 def wanted():
@@ -34,24 +33,6 @@ def wanted():
         return "notes" in PLUGINS_ON.read_text().split()
     except OSError:
         return store.ROOT.is_dir()
-
-
-class Watcher(watch.Watcher):
-    """Tasks' inotify watch, on every folder of the notes at any depth (Tasks' lists are one level)."""
-
-    def setup(self):
-        if not os.path.isdir(self.root):
-            return super().setup()
-        for wd, path in list(self.dirs.items()):
-            if path != self.root and not path.startswith(self.root + os.sep):
-                watch.libc.inotify_rm_watch(self.fd, wd)
-                del self.dirs[wd]
-        known = set(self.dirs.values())
-        for d, dirs, _ in os.walk(self.root):
-            dirs[:] = [x for x in dirs if not x.startswith(".") and not os.path.islink(os.path.join(d, x))]
-            if d not in known:
-                self.add(d)
-        return True
 
 
 class NotesRule(apps.Rule):
@@ -69,7 +50,7 @@ class NotesRule(apps.Rule):
         return hub_rules.is_note(path)
 
     def watcher(self):
-        return Watcher(self.root())
+        return tree_watch.Watcher(self.root())
 
     def read(self, path):
         with open(self.full(path), "rb") as f:

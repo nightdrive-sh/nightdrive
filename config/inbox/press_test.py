@@ -73,6 +73,22 @@ class PressTest(unittest.TestCase):
         self.assertEqual(self.wait_for(self.project / "where.txt"), str(self.project))
         self.assertTrue(Path(done["log"]).parent.is_dir())
 
+    def test_a_message_left_on_another_computer(self):
+        # The Hub brings every computer's messages (#3513): its own buttons work there, a task and an address anywhere
+        mid = self.jcli("post", "Build", "--action", "run", "Again", "true",
+                        "--action", "url", "Open it", "https://example.com", "--task", "77")["id"]
+        folder = self.home / ".local/share/nightdrive/inbox" / mid / "message.json"
+        msg = json.loads(folder.read_text())
+        folder.write_text(json.dumps({**msg, "host": "far-away-laptop"}))
+        shown = self.jcli("show", mid)
+        self.assertEqual(shown["elsewhere"], "far-away-laptop")
+        self.assertTrue(shown["sender"]["short"].endswith(" · far-away-laptop"))
+        self.assertIn("left on far-away-laptop", self.jcli("press", mid, "0", "--yes", ok=False))
+        self.assertIn("left on far-away-laptop", self.jcli("press", mid, "session", ok=False))
+        self.assertEqual(self.jcli("press", mid, "1")["opened"], "https://example.com")
+        self.assertEqual(self.jcli("press", mid, "task")["copied"], "#77")
+        self.assertEqual(self.jcli("show", self.jcli("post", "Here")["id"])["elsewhere"], "")
+
     def test_open_url_and_the_senders_task(self):
         mid = self.jcli("post", "Site", "--action", "url", "Open it", "https://example.com")["id"]
         self.assertEqual(self.jcli("press", mid, "0")["opened"], "https://example.com")

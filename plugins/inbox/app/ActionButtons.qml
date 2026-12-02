@@ -11,6 +11,9 @@ Flow {
     id: root
     required property QtObject c
     property var actions: []             // Store.message.actions (a run one with its line: cli.py's full())
+    property string elsewhere: ""        // the computer it was left on, when not this one (#3513): its own buttons work there
+    readonly property var local: ["open", "run", "session", "try", "land"]     // press.py's LOCAL
+    function away(a) { return elsewhere !== "" && local.indexOf(a.kind) >= 0 }
     signal press(int index)
     signal ask(int index)                // a run button: its card first; try and land: TaskButtons
     spacing: 10
@@ -21,7 +24,8 @@ Flow {
     function stateOf(a) { return a.state ? a.state.state : "" }
     function landed(a) { return (a.kind === "land" || a.kind === "try") && stateOf(a) === "landed" }
     function tipOf(a) {
-        return a.kind === "open" ? a.path : a.kind === "url" ? a.url : a.kind === "session" ? "Go to the session"
+        return away(a) ? "Works on " + elsewhere + ", where it was left"
+            : a.kind === "open" ? a.path : a.kind === "url" ? a.url : a.kind === "session" ? "Go to the session"
             : a.kind === "task" ? "Open task #" + a.task
             : landed(a) ? "#" + a.task + " has landed in " + a.state.base + (a.state.landed.length ? " (" + a.state.landed[0] + ")" : "")
             : stateOf(a) === "error" ? a.state.reason
@@ -45,15 +49,16 @@ Flow {
             c: root.c; glyph: landed && modelData.kind === "land" ? "check" : root.glyphs[modelData.kind] || "circle"
             label: landed && modelData.kind === "land" ? "Landed in " + modelData.state.base : modelData.label
             // Done, or not doable: greyed but not disabled, so its tip says why and a click only says so (TaskButtons)
-            opacity: landed || root.stateOf(modelData) === "error"
+            opacity: landed || root.away(modelData) || root.stateOf(modelData) === "error"
                      || modelData.kind === "land" && root.stateOf(modelData) === "nothing" ? 0.5 : 1
             tip: root.tipOf(modelData); tipAlign: "left"
             keys: index < 8 ? "⌥" + (index + 1) : ""      // shell.qml presses the first eight from the keyboard
-            onClicked: asks ? root.ask(index) : root.press(index)
+            // Away: no card first, the press itself says where it works (a toast)
+            onClicked: asks && !root.away(modelData) ? root.ask(index) : root.press(index)
 
             // The command, from the button's left edge, as wide as the buttons' row at most (a long one wraps)
             Rectangle {
-                visible: button.run && button.hovered
+                visible: button.run && button.hovered && !root.away(button.modelData)
                 x: 0; y: button.height + 6
                 width: Math.min(line.implicitWidth + 20, root.width - button.x)
                 height: line.implicitHeight + 12

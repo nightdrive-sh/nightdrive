@@ -1,7 +1,7 @@
 # Hub
 
 Nightdrive Hub keeps your apps' data the same on all your computers, through a small server of your own instead of a
-paid cloud. It syncs Tasks and Notes (where the Notes plugin is on); Recorder and Inbox come later. Every computer
+paid cloud. It syncs Tasks, and Notes and Inbox where their plugins are on; Recorder comes later. Every computer
 keeps a full copy and works on it, online or not: the Hub only carries the changes between them and keeps every
 version. A task's attachments (files dropped on it, Claude's screenshots) sync with it, and a note's pictures with it. With [Companion](companion.md) on, a computer also leaves its Claude Code sessions there as they were
 when it last looked (`companion/<computer>/sessions.json`), for the iOS app to show while the computer is off.
@@ -56,6 +56,19 @@ and empty folders stay on their computer.
 - A note deleted on another computer goes to the trash here, where Files restores it.
 - Two notes whose names differ only by case (`Plan.md`, `plan.md`) are one file on the phone, so Notes doesn't make
   such names: the second is *Plan 2*.
+
+## Inbox
+
+Inbox syncs its messages (`~/.local/share/nightdrive/inbox`), each with its files: every computer's on every computer,
+each saying which one it was left on.
+
+- Read on one computer is read on all, and archived on one is archived on all. When two computers marked one
+  message before they synced, both marks stay; a message its sender updated meanwhile is unread again, as an update
+  makes it here.
+- A message's buttons that act on the computer it was left on (open, run, session, Try, Land) work only there.
+- A message taken back by its sender (`inbox_post`'s undo) goes from every computer. Its undo of an update stays on
+  the computer that made the update.
+- The first sync sends the whole inbox, archive too, pictures and all.
 
 ## Task numbers
 

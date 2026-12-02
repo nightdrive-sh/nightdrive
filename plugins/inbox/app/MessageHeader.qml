@@ -59,8 +59,11 @@ Column {
         topPadding: 2
         AppButton {
             visible: root.from.kind === "claude"
+            readonly property string away: root.message ? root.message.elsewhere || "" : ""
+            opacity: away ? 0.5 : 1         // its session is on the computer it was left on (#3513)
             c: root.c; glyph: "bot"; label: "Session"; tipAlign: "left"
-            tip: "Go back to the session that left it (its terminal, or resumed in a new one)"
+            tip: away ? "The session is on " + away + ", where it was left"
+                      : "Go back to the session that left it (its terminal, or resumed in a new one)"
             onClicked: root.press("session")
         }
         AppButton {

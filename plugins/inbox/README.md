@@ -47,5 +47,8 @@ session can leave one whether this window is installed or not.
 The messages are `nightdrive inbox`'s: `post`, `list` (`--search`), `show`, `read`, `archive`, `delete` and
 `press` (docs/inbox.md).
 
+With a [Hub](../../docs/hub.md), every computer's messages are here, read and archived alike everywhere; one left on
+another computer names it after its sender, and its buttons that act there are dimmed.
+
 Needs: nothing to set up
 Keys: Hyper I

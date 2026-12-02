@@ -29,11 +29,16 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
+import query
 import task_buttons
 from store import InboxError
 
 REPO = Path(__file__).resolve().parent.parent.parent
 HISTORY = REPO / "config/topbar/scripts/claude-history"
+# Buttons that act on the computer the message was left on: its files, its programs, its sessions, its task runs'
+# worktrees. On another computer (the Hub brings every one's messages, #3513) they only say where they work; a task's
+# number and an address work anywhere, Tasks syncs too.
+LOCAL = ("open", "run", "session", "try", "land")
 
 
 def settings():
@@ -103,6 +108,9 @@ def press(msg, which, yes=False, pick=""):
     """Does what the button says; returns what happened, for --json."""
     action = target(msg, which)
     kind = action["kind"]
+    away = query.elsewhere(msg)
+    if away and kind in LOCAL:
+        raise InboxError(f"left on {away}: its {action['label']} button works there")
     out = {"id": msg["id"], "kind": kind, "label": action["label"]}
     if kind in ("open", "url"):
         what = action["path"] if kind == "open" else action["url"]
