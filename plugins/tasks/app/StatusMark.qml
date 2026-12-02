@@ -3,9 +3,9 @@ import qs
 
 // A task's mark where a checkbox used to be: what its Claude session is doing (Status.js). Working turns; asking and
 // permission are red and orange; replied and done are a dot in the theme colour, as an unread message; failed a red
-// alert; a closed or stopped session a hollow ring; no session, nothing (its faint ring read as a checkbox, #3870).
-// A done task: a check; one Claude said is done, waiting for your Done (ready, #4054): a ringed check in the theme
-// colour; one whose branch waits to land (land, #4066): a merge in it.
+// alert; a closed or stopped session a hollow ring; no session, a faint ring, so the row still has a mark (#3870 took
+// it away, but a row without it looked empty, #4216). A done task: a check; one Claude said is done, waiting for your
+// Done (ready, #4054): a ringed check in the theme colour; one whose branch waits to land (land, #4066): a merge in it.
 Item {
     id: m
     required property var c
@@ -20,7 +20,7 @@ Item {
 
     Rectangle {
         anchors.centerIn: parent
-        visible: !m.glyph && m.kind !== ""
+        visible: !m.glyph
         width: m.kind === "replied" || m.kind === "done" ? 10 : 14
         height: width
         radius: width / 2
