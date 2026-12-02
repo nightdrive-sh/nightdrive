@@ -16,14 +16,15 @@ What it follows, each by its own signals, never by polling but the disks (device
   statvfs     disk.low, every 10 min (/ and the home folder's disk)                 dev_disk.py
 
 A service that isn't there (no Bluetooth, no UDisks2) is left out; the rest work. Sending never waits (a datagram),
-and a bus that isn't running loses the signal, nothing else.
+and a bus that isn't running loses an event; a state goes again once it is back (sender.py).
 """
-import argparse, json, os, socket, subprocess, sys, time
+import argparse, functools, os, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import wire  # noqa: E402
+import sender  # noqa: E402
 import dev_audio, dev_disk, dev_links, dev_modes, dev_power, dev_sun, dev_volume  # noqa: E402
 
 UPOWER, UPOWER_PATH = "org.freedesktop.UPower", "/org/freedesktop/UPower"
@@ -36,17 +37,8 @@ PACTL_RETRY_S = 5          # PipeWire restarted: `pactl subscribe` again after t
 UPOWER_BATTERY = 2         # UPower's Device.Type
 
 
-class Sender:
-    def __init__(self, directory):
-        self.path = os.path.join(directory, "emit.sock")
-        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-
-    def __call__(self, topic, data, kind="event"):
-        msg = {"t": topic, "kind": kind, "src": "devices", "ts": round(time.time(), 3), "data": data}
-        try:
-            self.sock.sendto(json.dumps(msg, ensure_ascii=False).encode(), self.path)
-        except OSError as e:
-            print(f"devices: {topic} not sent ({e.strerror or e})", flush=True)
+# The sensors' shared sender (sender.py): a state the bus missed while away goes again once it is back (#3801)
+Sender = functools.partial(sender.Sender, src="devices")
 
 
 def zone():

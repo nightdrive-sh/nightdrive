@@ -50,6 +50,22 @@ class Bus:
         shutil.rmtree(self.root, ignore_errors=True)
         return err
 
+    def down(self, kill=False):
+        """The broker gone and its dir kept, for a start() again in the same place: a restart (#3801). kill is a
+        crash's SIGKILL, which saves nothing as it goes; its sockets stay behind, removed here so start() waits for
+        the new ones rather than take the old ones for them."""
+        if kill:
+            self.proc.kill()
+        else:
+            self.proc.terminate()
+        err = self.proc.communicate(timeout=STOP_S)[1]
+        for name in ("signals.sock", "emit.sock"):
+            try:
+                os.unlink(os.path.join(self.dir, name))
+            except FileNotFoundError:
+                pass
+        return err
+
     def stream(self):
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         s.connect(os.path.join(self.dir, "signals.sock"))

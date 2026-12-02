@@ -1,7 +1,7 @@
 """The bus's memory: the last signals, and the latest value of every state topic (Dashboard #3747 › Väylä).
 
-Only in memory, never on disk: what passes the bus (who mailed, what was downloaded) is private, and a restart of the
-broker or a logout clears it. A new watcher or Claude asks it what happened lately (`recent`) and how things stand
+Only in memory, never on disk: what passes the bus (who mailed, what was downloaded) is private, and a logout clears
+it. A restart of the broker clears the ring; the states it keeps in the runtime dir, which is memory too (states_file.py). A new watcher or Claude asks it what happened lately (`recent`) and how things stand
 (`state`: power.ac, dnd, place.current) without waiting for the next change.
 """
 import collections

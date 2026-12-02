@@ -11,31 +11,24 @@ windows.json has its. Another handler goes beside them in run().
 
 At the start, and again when Hyprland restarts, the open windows come from hyprctl without an event each: only the
 states (the focused window and workspace) are sent then. Without Hyprland it waits for one, RETRY_S apart.
-Sending never waits (a datagram, wire.py), and a bus that isn't running loses the signal, nothing else.
+Sending never waits (a datagram, wire.py), and a bus that isn't running loses an event; a
+state goes again once it is back (sender.py).
 """
-import argparse, json, os, select, socket, subprocess, sys, time
+import argparse, functools, json, os, select, socket, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import wire  # noqa: E402
+import sender  # noqa: E402
 import hypr_apps, hypr_displays, hypr_games, hypr_keyboard, hypr_windows  # noqa: E402
 
 RETRY_S = 2            # s between tries to reach Hyprland's socket
 HYPRCTL_TIMEOUT = 5    # s
 
 
-class Sender:
-    def __init__(self, directory):
-        self.path = os.path.join(directory, "emit.sock")
-        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-
-    def __call__(self, topic, data, kind="event"):
-        msg = {"t": topic, "kind": kind, "src": "hyprland", "ts": round(time.time(), 3), "data": data}
-        try:
-            self.sock.sendto(json.dumps(msg).encode(), self.path)
-        except OSError as e:
-            print(f"hyprland: {topic} not sent ({e.strerror or e})", flush=True)
+# The sensors' shared sender (sender.py): a state the bus missed while away goes again once it is back (#3801)
+Sender = functools.partial(sender.Sender, src="hyprland")
 
 
 def socket_dir():

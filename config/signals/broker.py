@@ -34,6 +34,7 @@ from history import History  # noqa: E402
 from limits import Coalesce, Flood, FLOOD_RATE, log  # noqa: E402,F401  (FLOOD_RATE: the tests read it here)
 from alarms import Alarms  # noqa: E402
 from holds import Holds  # noqa: E402
+import states_file  # noqa: E402
 from rules_engine import Engine  # noqa: E402
 
 MAX_OUT = 1024 * 1024    # bytes queued for one slow watcher before it is dropped
@@ -57,6 +58,10 @@ class Broker:
         self.dir = directory
         self.sel = selectors.DefaultSelector()
         self.history = History()
+        # The states from before a restart, as they were: not delivered again, so no rule fires for them (#3801)
+        self.states = states_file.Keeper(os.path.join(directory, states_file.NAME))
+        for msg in states_file.load(self.states.path):
+            self.history.retained[(msg["t"], msg.get("key", ""))] = msg
         self.flood = Flood()
         self.coalesce = Coalesce(self.flood)
         self.load_catalogue()
@@ -127,6 +132,7 @@ class Broker:
         self.paths = (stream, emit)
 
     def close(self):
+        self.states.tick(self.history.state(), time.monotonic(), force=True)
         for p in getattr(self, "paths", ()):
             try:
                 os.unlink(p)
@@ -139,6 +145,8 @@ class Broker:
         while self.running:
             due = self.coalesce.next()
             wait = 1.0 if due is None else min(1.0, max(0.0, due - time.monotonic()))
+            save = self.states.wait(time.monotonic())
+            wait = wait if save is None else min(wait, save)
             for key, mask in self.sel.select(timeout=wait):
                 key.data(key.fileobj, mask)
             if due is not None:
@@ -146,6 +154,7 @@ class Broker:
                     self.deliver(msg)
             self.rules.tick()
             self.holds.tick()
+            self.states.tick(self.history.state(), time.monotonic())
         self.close()
 
     def accept(self, server, mask):
@@ -319,6 +328,8 @@ class Broker:
         if "v" not in msg:
             msg, _ = wire.normalise(msg, time.time())
         self.history.add(msg)
+        if msg["kind"] == "state":
+            self.states.changed()
         line = None
         for c in list(self.clients.values()):
             if c.watch is not None and c.watch(msg["t"]):

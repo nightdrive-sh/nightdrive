@@ -17,13 +17,16 @@ What it sends (power.json has each one's data):
 Before sleep, rules on sleep.before get a moment to run: while there are any, the sensor holds a delay inhibitor and
 lets it go DELAY_S after sending sleep.before (logind waits for it, at most its InhibitDelayMaxSec). With none, no
 inhibitor, so a sleep is exactly as fast as before; hypridle's wait for the lock runs beside it, not after it.
-Sending never waits (a datagram, wire.py), and a bus that isn't running loses the signal, nothing else.
+Sending never waits (a datagram, wire.py), and a bus that isn't running loses an event; a
+state goes again once it is back (sender.py).
 """
-import argparse, json, os, socket, sys, time
+import argparse, functools, os, sys, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, HERE)
 import wire  # noqa: E402
+import sender  # noqa: E402
 
 LOGIN1 = "org.freedesktop.login1"
 MANAGER = "/org/freedesktop/login1"
@@ -113,19 +116,8 @@ def sleep_rules_wanted(rules_path):
     return any(r["on"] != "clock" and wire.matcher([r["on"]])("sleep.before") for r in rules_store.read(rules_path))
 
 
-class Sender:
-    def __init__(self, directory):
-        self.path = os.path.join(directory, "emit.sock")
-        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-
-    def __call__(self, topic, data, kind="event"):
-        msg = {"t": topic, "kind": kind, "src": "logind", "ts": round(time.time(), 3), "data": data}
-        try:
-            self.sock.sendto(json.dumps(msg).encode(), self.path)
-            return True
-        except OSError as e:
-            print(f"logind: {topic} not sent ({e.strerror or e})", flush=True)
-            return False
+# The sensors' shared sender (sender.py): a state the bus missed while away goes again once it is back (#3801)
+Sender = functools.partial(sender.Sender, src="logind")
 
 
 def run(directory):

@@ -211,7 +211,9 @@ runs a command asks each time.
 
 The bus is one small process (`nightdrive-signals.service`, in the session) and nothing it does makes a sender wait:
 sending a signal takes under 10 ms as a command. It remembers the last 1000 signals and the latest of each state, in
-memory only: nothing is written to disk, and a restart or logging out forgets them. Each topic passes at most 20 a
+memory only: nothing is written to disk, and logging out forgets them. A restart of the bus forgets the signals but
+keeps the states (in `$XDG_RUNTIME_DIR`, which is memory too), and the sensors send again a state that changed while it
+was down, so `signals state` and a rule's `--while` hold across it. Each topic passes at most 20 a
 second; a flood beyond that is dropped and told in its log (`journalctl --user -u nightdrive-signals`). A state is
 never dropped: when it changes faster (focus, a slider), its latest value passes a few times a second, so the last
 one always arrives. Its sockets
