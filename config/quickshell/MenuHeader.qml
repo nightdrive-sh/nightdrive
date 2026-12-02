@@ -27,11 +27,18 @@ Item {
     // a divider (less than MenuSection's apart: the rows above it already end in their own padding)
     property bool apart: false
     readonly property int lead: apart ? 8 : 0
+    // What the right side takes, so a long title (a printer's or device's full name, #4139) ends in … before it
+    // instead of running under the subtitle and past the menu's edge
+    readonly property real rightRoom: edgeRoom + (action !== "" ? actionPill.width + 10 : 0)
+        + (subtitle !== "" ? subtitleText.implicitWidth : 0)
+        + (subtitle !== "" || action !== "" || edgeRoom > 0 ? 12 : 0)
 
     height: 26 + lead
     Text {
         id: titleText
         anchors { left: parent.left; verticalCenter: parent.verticalCenter; verticalCenterOffset: h.lead / 2 }
+        width: h.width > 0 ? Math.min(implicitWidth, Math.max(0, h.width - h.rightRoom)) : implicitWidth
+        elide: Text.ElideRight
         text: h.title.toUpperCase()
         textFormat: Text.PlainText   // a title may be a device's name: never markup
         color: Theme.primary
@@ -39,6 +46,7 @@ Item {
         font { family: Theme.font; pixelSize: h.apart ? Theme.size.caption : Theme.size.small; weight: Theme.weight.demibold; letterSpacing: 0.6 }
     }
     Text {
+        id: subtitleText
         visible: h.subtitle !== ""
         anchors { right: h.action !== "" ? actionPill.left : parent.right; rightMargin: h.action !== "" ? 10 : h.edgeRoom
                   baseline: titleText.baseline }
