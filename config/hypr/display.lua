@@ -3,6 +3,14 @@
 -- require("display")({ scale = MONITOR_SCALE, builtin = BUILTIN_DISPLAY }).
 
 local HOME = os.getenv("HOME")
+
+-- No auto HDR: by default Hyprland switches a screen whose EDID says HDR into HDR (PQ, BT.2020) while a fullscreen
+-- window's surface is HDR (YouTube in Brave). Nightdrive sets no screen to 10-bit or HDR, and a driver without
+-- HDR_OUTPUT_METADATA (Asahi's) can't tell the screen, which then shows the PQ signal as SDR: washed-out colours and
+-- "wide color gamut is enabled but the display is not in 10-bit mode" (#4217). A machine with working HDR sets it back
+-- in local.lua: hl.config({ render = { cm_auto_hdr = 1 } }).
+hl.config({ render = { cm_auto_hdr = 0 } })
+
 -- Where the screens are and which is the main one, as the Displays window saves it: the main display is the first
 -- external one below, with workspaces 1–9
 local Arrangement = require("arrangement")

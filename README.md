@@ -645,6 +645,8 @@ The full list is in [`config/hypr/SHORTCUTS.md`](config/hypr/SHORTCUTS.md).
 - **X11 apps** (REAPER, Steam, Discord) draw at the screen's full resolution, so they are sharp but small on a scaled
   screen: turn up the app's own scale or zoom in its settings.
 - **Per-machine overrides** go to `config/hypr/local.lua`, which git ignores.
+- **HDR** stays off: a fullscreen HDR video doesn't switch the screen to HDR, as that washed out the colours on screens
+  and drivers without it. Where HDR works, `hl.config({ render = { cm_auto_hdr = 1 } })` in `local.lua` turns it on.
 - **Keybindings** are in [`config/hypr/bindings.lua`](config/hypr/bindings.lua), a plugin's in its own folder. Apps
   open with Hyper (Caps Lock, `MOD3`) + a letter, chosen in the Launcher (Settings › Apps › App shortcuts); a Hyper key
   bound in `local.lua` (`hl.bind("MOD3 + D", …)`) is a default that a choice there replaces.
