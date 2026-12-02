@@ -253,7 +253,10 @@ Rectangle {
             Rectangle {
                 id: bubble
                 visible: !said.tool && !said.from
-                anchors.right: said.mine ? parent.right : undefined
+                // Yours at the right edge, Claude's at the left. An x, not anchors.right: a row keeps its delegate when
+                // its content changes (a pending line of yours whose place a session's message took, so the row is now
+                // Claude's reply), and an anchor let go leaves x where it was, the reply shifted right and cut (#4174)
+                x: said.mine ? parent.width - width : 0
                 width: said.mine ? Math.min(parent.width * 0.85, Math.max(words.visible ? words.implicitWidth : 0,
                                                                           said.parts.files.length * 216 - 8) + 28)
                                : parent.width
