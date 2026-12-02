@@ -6,7 +6,8 @@ import qs.kit
 // of their own, whatever their dues (lib/inside.py, #4095): a row dragged up or down goes there, as a project's rows
 // do (Reorder.qml). The rows change at once, and `cli.py move --before/--after` writes the moved task's place behind
 // them (TaskEdits.moveInside, a step for ⌘Z); the next read puts the files' own order back. The done ones stay after
-// the open, where they are.
+// the open, where they are. ↓ ↑ j k pick a row on the page (key, #4165), as the list's rows: ⏎ → l o open it, ↑ from
+// the first or Esc lets go, so the page's own keys (⏎ Do task, → the field) are back.
 Column {
     id: box
     required property var c
@@ -15,6 +16,44 @@ Column {
     signal openTask(var task)
     signal addInside()
     signal move(var task, var where)        // ["--before", id] or ["--after", id]
+    property string owner: ""                // the page's task: each keeps its own pick, so back from one inside finds it
+    property Flickable scroller: null       // the page, scrolled to show the picked row
+
+    // The picked row by its task's id, not its place: a drag or a reload keeps it on the same task
+    property var picks: ({})
+    readonly property string pickedId: picks[owner] || ""
+    readonly property int picked: rows.findIndex(t => t.id === pickedId)
+    function pickAt(i) {
+        const p = Object.assign({}, picks)
+        if (i >= 0 && i < rows.length) p[owner] = rows[i].id; else delete p[owner]
+        picks = p
+        if (i >= 0) Qt.callLater(reveal)
+    }
+    // The page's keys that move among the rows (TaskKeys, TaskWindow ask first); false when e isn't one of them
+    function key(e) {
+        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier | Qt.ShiftModifier)) return false
+        const k = e.key, t = e.text
+        if (k === Qt.Key_Down || t === "j") {
+            if (!rows.length) return false
+            pickAt(Math.min(rows.length - 1, picked + 1))
+            return true
+        }
+        if (picked < 0) return false
+        if (k === Qt.Key_Up || t === "k") pickAt(picked - 1)
+        else if (k === Qt.Key_Escape) pickAt(-1)
+        else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || t === "l" || t === "o") openTask(rows[picked])
+        else return false
+        return true
+    }
+    function reveal() {
+        const row = rowsRepeater.itemAt(picked)
+        if (!row || !scroller) return
+        const y = row.mapToItem(scroller.contentItem, 0, 0).y, room = 24
+        let to = scroller.contentY
+        if (y - room < to) to = y - room
+        else if (y + row.height + room > to + scroller.height) to = y + row.height + room - scroller.height
+        scroller.contentY = Math.max(0, Math.min(to, scroller.contentHeight - scroller.height))
+    }
 
     // The rows as moved, until the files are read again
     property var arranged: null
@@ -71,16 +110,20 @@ Column {
             width: parent.width
             spacing: 4
             Repeater {
+                id: rowsRepeater
                 model: box.rows
-                delegate: Rectangle {
+                // The kit's row ground (AppRow), as the list's: the picked row's colour, its frame while the keys move
+                delegate: AppRow {
                     id: rowItem
                     required property var modelData
                     required property int index
                     readonly property var st: box.states[modelData.id] || { kind: "", last: "" }
+                    c: box.c
                     width: list.width
                     height: box.rowHeight
-                    radius: 8
-                    color: hover.hovered || drag.active ? box.c.hover : "transparent"
+                    selected: index === box.picked
+                    active: selected
+                    marked: drag.active
                     opacity: drag.active ? 0.45 : 1
                     StatusMark {
                         id: mark
@@ -106,7 +149,6 @@ Column {
                         font.strikeout: rowItem.modelData.done
                         color: rowItem.modelData.done ? box.c.dim : box.c.text
                     }
-                    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: box.openTask(rowItem.modelData) }
                     // With the mouse or touchpad, as the list's rows (TaskLine): a touch screen's drag scrolls the page.
                     // The page (a Flickable) mustn't take the drag over once it has started

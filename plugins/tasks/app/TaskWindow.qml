@@ -131,7 +131,8 @@ FloatingWindow {
             return true
         }
         // Esc closes the window once no task before is left to go back to; ← ⌫ h only go back, never close it
-        if (k === Qt.Key_Escape || ((k === Qt.Key_Left || k === Qt.Key_Backspace || t === "h") && trail.length)) back()
+        if (task && taskPage.innerKey(e)) {}               // ↓ ↑ j k among the tasks inside, ⏎ → l o open one (#4165)
+        else if (k === Qt.Key_Escape || ((k === Qt.Key_Left || k === Qt.Key_Backspace || t === "h") && trail.length)) back()
         else if (!task) return false
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) taskRuns.enterKey()     // none while Claude asks (#4056)
         else if (t === "P") taskRuns.start("plan")         // ⇧P (#4097)

@@ -133,6 +133,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `⇧O`, a double click on a task | The task in a window of its own, beside the list (also `tasks window N`): its page with the same keys; a task inside it opens there too, Esc goes back and then closes it |
 | `n` `⌘N` | New task, in the project on show, or on a task's page in its project (also `tasks new [LIST]`; `tasks new --inbox ID` makes it from an Inbox message, as its Make a task does): ⏎ adds it, `⇧⏎` adds it and starts Do task, `⌃⇧⏎` (Ctrl) adds it and opens its page. It is due today unless you change it (`Tab`) or pick No due |
 | `⇧N` on a task's page | A task inside it |
+| `j` `k` or ↓ ↑ on a task's page | Pick a task inside it; ⏎, → or `l` opens it, ↑ from the first or Esc lets go |
 | `a` | Ask: Create plan, or a question to Claude about the task: Still relevant?, Next step? … (also `tasks ask --question KEY ID…`) |
 | `⌃D` | Done, or open again |
 | `v`, `⇧↓` `⇧↑` (`⇧J` `⇧K`), Ctrl-click, `⇧`-click, `⌘A` | Mark several tasks in the list: `a` then asks about them all (e.g. Still relevant? for ten old ones), `⌃D` marks them done, `d` trashes them, `w` gives them all one due (each keeps its own time unless you type one), `x` cuts them; one Undo for all; Esc lets them go |

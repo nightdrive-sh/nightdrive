@@ -64,7 +64,8 @@ QtObject {
 
         // A task's page: its buttons' keys, and back to the list
         if (a.openTask) {
-            if (k === Qt.Key_Escape || k === Qt.Key_Left || k === Qt.Key_Backspace || t === "h") a.openId = ""
+            if (a.innerKey(e)) {}                          // ↓ ↑ j k among the tasks inside, ⏎ → l o open one (#4165)
+            else if (k === Qt.Key_Escape || k === Qt.Key_Left || k === Qt.Key_Backspace || t === "h") a.openId = ""
             else if (enter) a.work.enterKey()              // the strong button: Do task, Continue, Go to session or Stop (none while Claude asks, #4056)
             else if (t === "P") a.work.start("plan")       // ⇧P: p is to paste, as in Files (#4097)
             else if (t === "x") a.clip.cut(task)             // this task cut, to go into another project or task (#4125)
@@ -190,7 +191,7 @@ QtObject {
     // For the key sheet (KeySheet in shell.qml)
     readonly property var groups: [
         { title: "Moving", keys: [["↑ ↓  j k", "Previous, next task"], ["gg  ⇧G", "First, last"],
-                                  ["→ ⏎  l  o", "Open the task's page"], ["⇧O  double click", "The task in a window of its own"], ["← ⌫  h  Esc", "Back to the list"],
+                                  ["→ ⏎  l  o", "Open the task's page"], ["↓ ↑  j k {on a page}", "The tasks inside it: ⏎ → l o open one, Esc lets go"], ["⇧O  double click", "The task in a window of its own"], ["← ⌫  h  Esc", "Back to the list"],
                                   ["Tab  ←  h", "Sidebar, tasks (j k pick a view there)"], ["1 … 9", "Needs you, Running, Today, Upcoming, the projects, Done (on a page too)"],
                                   ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], ["⌘K", "Go to a project (type to find it), or a task by its number"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings"]] },
         { title: "Several at once", keys: [["v", "Mark the task, or let it go (then the next)"], ["⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"],

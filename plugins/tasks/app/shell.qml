@@ -280,6 +280,7 @@ ShellRoot {
         function focusMessage() { taskPage.focusMessage() }
         function editQueued() { return openTask ? taskPage.editQueued() : "" }
         function focusForward() { taskPage.focusForward() }
+        function innerKey(e) { return taskPage.innerKey(e) }
         function toggleNote() { taskPage.toggleNote() }
         // e: the note as Markdown on the task's page (opened first from the list); w: DuePanel
         function editNote(t) {

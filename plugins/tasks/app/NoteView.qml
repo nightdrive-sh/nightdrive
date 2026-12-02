@@ -15,6 +15,7 @@ Flickable {
     required property var c
     property var toast: null
     readonly property alias attachments: files
+    readonly property alias innerList: innerList
     property var task: ({})
     property var inner: []
     property var states: ({})
@@ -160,8 +161,11 @@ Flickable {
 
         // The tasks inside it, a drag ordering them (#4095)
         InnerList {
+            id: innerList
             width: parent.width
             c: view.c
+            owner: view.task.id || ""
+            scroller: view
             inner: view.inner
             states: view.states
             onOpenTask: t => view.openTask(t)

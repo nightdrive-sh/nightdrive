@@ -83,6 +83,13 @@ Item {
     // →: Claude's question card if one waits, else the message field (#3947)
     function focusForward() { pane = 1; thread.focusForward() }
     function letGo(scenePoint) { thread.letGo(scenePoint) }
+    // ↓ ↑ j k among the tasks inside, ⏎ → l o open the picked one (InnerList.key, #4165); on a narrow page the note
+    // comes forward for them. False when e isn't one of those keys, for the page's own
+    function innerKey(e) {
+        if (editing || !note.innerList.key(e)) return false
+        pane = 0
+        return true
+    }
 
     // Starting a run (#4004): the pressed button's own glyph becomes the list's working mark and turns in its place,
     // on Spin's shared clock, until the button is Stop. Not a mark beside it (#3925): the row of buttons stayed
