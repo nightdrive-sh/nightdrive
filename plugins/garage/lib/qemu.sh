@@ -208,27 +208,45 @@ guest_scale() {
 }
 
 # Text typed into it (#1872), for an installer's console, which has no clipboard: lib/typekeys.py, on stdin or from the
-# host's clipboard (--clipboard: the window's v). --keymap: the layout the guest's console has, us (an installer's) or fi
+# host's clipboard (--clipboard: the window's ⇧P). --keymap: the layout the guest has, us, fi or fi-mac; by default the
+# one a VM from a disk image got at its first boot (vm.conf's KEYMAP, lib/firstboot.sh: the host's), else us, which an
+# ISO's installer has (#3658)
 TYPEKEYS=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/typekeys.py
+TYPE_KEYMAPS=(us "fi" fi-mac)
 type_text() {
-  local name=${1:-} keymap=us clip=0
+  local name=${1:-} keymap="" clip=0
   shift || true
   while (($#)); do
     case $1 in
-      --keymap) keymap=${2:-}; shift 2 || die "--keymap us|fi" ;;
+      --keymap) keymap=${2:-}; shift 2 || die "--keymap us|fi|fi-mac" ;;
       --clipboard) clip=1; shift ;;
-      *) die "type NAME [--keymap us|fi] [--clipboard]" ;;
+      *) die "type NAME [--keymap us|fi|fi-mac] [--clipboard]" ;;
     esac
   done
   need "$name"; running "$name" || die "$name isn't running"
   [[ $(vm_state "$name") == paused* ]] && die "$name is paused: resume it first"
-  [[ $keymap == us || $keymap == "fi" ]] || die "Keymap: us or fi"
+  if [[ -z $keymap ]]; then
+    # An ISO's VM, or one from an image made before vm.conf kept it, has none: us
+    keymap=$(type_keymap "$(sed -n 's/^KEYMAP=//p' "$(dir "$name")/vm.conf" | tail -1)")
+  elif [[ " ${TYPE_KEYMAPS[*]} " != *" $keymap "* ]]; then
+    die "Keymap: us, fi or fi-mac"
+  fi
   if ((clip)); then
     local text; text=$(wl-paste -n -t text 2>/dev/null) && [[ -n $text ]] || die "Nothing to type: the clipboard has no text"
     printf '%s' "$text" | (cd "$(dir "$name")" && python3 -I "$TYPEKEYS" qmp.sock "$name" "$keymap")
   else
     (cd "$(dir "$name")" && python3 -I "$TYPEKEYS" qmp.sock "$name" "$keymap")
   fi
+}
+
+# type_keymap KEYMAP: the one of TYPE_KEYMAPS typed by for a console keymap (localectl's name): itself, else its
+# language's (fi-winkeys, fi-nodeadkeys: fi), else us
+type_keymap() {
+  local k
+  for k in "$1" "${1%%-*}"; do
+    [[ -n $k && " ${TYPE_KEYMAPS[*]} " == *" $k "* ]] && { printf '%s' "$k"; return; }
+  done
+  printf us
 }
 
 # Its SDL window's address and workspace, found by qemu's pid ("" while it has none)

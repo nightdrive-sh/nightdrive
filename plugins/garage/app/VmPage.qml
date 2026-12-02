@@ -48,8 +48,8 @@ Item {
     }
     function shutDown() { if (root.running && (!root.stopping || root.slow)) root.ctl.power("stop", root.vm.name) }
     function forceOff() { if (root.running) root.ctl.power("kill", root.vm.name) }
-    // ⇧P: the clipboard's text typed into its console as keys on a US keyboard, as an installer's has, which has no
-    // clipboard of its own (#1872: garage-ctl type)
+    // ⇧P: the clipboard's text typed into it as keys, for an installer's console, which has no clipboard of its own
+    // (#1872: garage-ctl type): by the layout a VM from an image got at its first boot, else a US one (#3658)
     function typeClipboard() {
         if (!root.running || root.paused) root.ctl.error = "Start " + root.vm.name + " to type into it"
         else root.act(["type", root.vm.name, "--clipboard"])

@@ -2,7 +2,8 @@
 # qemu/KVM VMs for the Garage window (app/) and the garage command, one folder each under
 # ~/.local/share/nightdrive/garage/NAME:
 #   vm.conf      MEM (MB), CPUS, ISO (in its drive while set; it boots after the disk), SSH_PORT (its own: lib/ssh.sh),
-#                USER (for ssh, if known): KEY=VALUE lines, read by read_conf
+#                USER (for ssh, if known), KEYMAP (a VM from an image: the layout its first boot gave it, for type):
+#                KEY=VALUE lines, read by read_conf
 #   disk.qcow2   the disk; snapshots are internal to it (qemu-img snapshot, only while the VM is stopped)
 #   vars.raw     the UEFI variables
 #   names.json   the snapshots' names, by tag ({ "s1761400000": "Before KDE update" }), as qemu-img can't rename one
@@ -32,8 +33,9 @@
 #   garage-ctl ssh-sync                      ~/.ssh/config.d/garage written again from the VMs
 #   garage-ctl ssh-key                       JSON: the ssh key a VM from an image gets ({ from, type, name }, {} for none)
 #   garage-ctl synctime NAME                 its clock to the host's (after the host slept), through its guest agent
-#   garage-ctl type NAME [--keymap fi]       the text on stdin (--clipboard: the clipboard's) typed into it as keys,
-#                                            on a US keyboard as an installer's console has (fi: a Finnish one)
+#   garage-ctl type NAME [--keymap K]        the text on stdin (--clipboard: the clipboard's) typed into it as keys,
+#                                            by the layout a VM from an image got at its first boot, else US as an
+#                                            installer's console has (K: us, fi or fi-mac)
 #   garage-ctl clip NAME [--clipboard]       the text on stdin (--clipboard: the clipboard's) onto its clipboard,
 #                                            through its guest agent (lib/clip.sh)
 #   garage-ctl snapshot NAME TAG [LABEL]     take one (LABEL: the name it shows, else its tag)

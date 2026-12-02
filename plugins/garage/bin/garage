@@ -87,7 +87,7 @@ case ${1:-open} in
     [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "Bad name: $name" >&2; exit 1; }
     "$GARAGE_CTL" ssh-sync || exit 1      # its block there, if it hasn't had one yet
     exec ssh -- "$name" "${@:3}" ;;
-  # garage type [NAME] [--keymap fi]: what is piped in, else the clipboard (#1872)
+  # garage type [NAME] [--keymap K]: what is piped in, else the clipboard (#1872)
   type)
     shift
     arg=""; [[ -n ${1:-} && $1 != -* ]] && { arg=$1; shift; }

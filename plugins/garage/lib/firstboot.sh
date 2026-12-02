@@ -24,6 +24,14 @@ partx -u "$dev"
 case $(findmnt -no FSTYPE /) in ext4) resize2fs "$src" ;; xfs) xfs_growfs / ;; btrfs) btrfs filesystem resize max / ;; esac
 ) || true'
 
+# The host's console keymap ("" when unset), which a VM from an image gets at its first boot: create_image keeps it in
+# vm.conf too (KEYMAP), so that garage type types by it (lib/qemu.sh, #3658)
+host_keymap() {
+  local k; k=$(localectl status 2>/dev/null | awk -F': ' '/VC Keymap/ { print $2 }')
+  [[ $k == "(unset)" ]] && k=""
+  printf '%s' "$k"
+}
+
 # firstboot_creds NAME USER PASSWORD: firstboot/ in its folder
 firstboot_creds() {
   local name=$1 user=$2 pass=$3 d; d=$(dir "$1")
@@ -31,8 +39,7 @@ firstboot_creds() {
   [[ -n $pass ]] || die "A password for $user"
   local hash keymap tz key
   hash=$(printf '%s' "$pass" | openssl passwd -6 -stdin) || die "openssl couldn't hash the password"
-  keymap=$(localectl status 2>/dev/null | awk -F': ' '/VC Keymap/ { print $2 }')
-  [[ $keymap == "(unset)" ]] && keymap=""
+  keymap=$(host_keymap)
   tz=$(timedatectl show -p Timezone --value 2>/dev/null || true)
   key=$(host_key | cut -f2)     # lib/ssh.sh: a key file's, else the ssh agent's (1Password)
 

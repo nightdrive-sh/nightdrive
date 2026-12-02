@@ -85,8 +85,8 @@ create_image() {
   if ! { unpack "$f" "$d/disk.qcow2" &&
          qemu-img resize -q "$d/disk.qcow2" "${disk}G" &&
          cp "$FW_VARS" "$d/vars.raw" &&
-         printf 'MEM=%s\nCPUS=%s\nISO=""\nSSH_PORT=%s\nUSER=%s\n' $((mem * 1024)) "$cpus" "$(free_port)" "$user" \
-           > "$d/vm.conf"; } 2>"$log"; then
+         printf 'MEM=%s\nCPUS=%s\nISO=""\nSSH_PORT=%s\nUSER=%s\nKEYMAP=%s\n' $((mem * 1024)) "$cpus" "$(free_port)" \
+           "$user" "$(host_keymap)" > "$d/vm.conf"; } 2>"$log"; then
     local why; why=$(grep . "$log" | tail -1 | sed 's/.*: //')
     rm -rf "$d" "$log"; die "$name couldn't be made from $(jq -r .name <<<"$e")${why:+: $why}"
   fi

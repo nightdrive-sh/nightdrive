@@ -5,8 +5,9 @@
 
 An installer's console (an ISO's, before ssh is up) has no clipboard, and qemu's SDL window shares none, so the text
 is typed: QMP's send-key, one key and its modifiers at a time (#1872). A key press is a key on the guest's keyboard,
-not a character, so it goes by the layout the guest's console has: "us", which an installer starts with, or "fi"
-(Finnish, PC). The host's own layout doesn't matter. Every character is looked up before anything is typed: one the
+not a character, so it goes by the layout the guest has: "us", which an installer starts with, "fi" (Finnish, PC) or
+"fi-mac" (Finnish, Macintosh: what a VM made from a disk image on an Asahi Mac gets at its first boot, lib/firstboot.sh,
+#3658). The host's own layout doesn't matter. Every character is looked up before anything is typed: one the
 layout has no key for stops it all, with its line and column, rather than half a command typed.
 
 Exit 1 with a line the window can show.
@@ -22,7 +23,9 @@ MAX_CHARS = 20000   # a paste that size is a mistake, not a command
 TIMEOUT = 5
 
 # Keys by qemu's names (qcodes), which are a US keyboard's: a letter is its key, "shift" or "alt_r" (AltGr) before it a
-# modifier held with it. Built from the rows below: the character each key types alone, with Shift, with AltGr
+# modifier held with it. Built from the rows below: the character each key types alone, with Shift, with AltGr and
+# (optionally) with Shift and AltGr. "fi-mac" follows XKB's fi(mac), i.e. se(mac), which the guest's desktop and lock
+# screen use; its console map (kbd's xkb/fi-mac.map) is made from it, and the two differ only in keys left out here
 ROW_KEYS = ["grave_accent", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "minus", "equal",
             "bracket_left", "bracket_right", "semicolon", "apostrophe", "backslash", "less", "comma", "dot", "slash"]
 LAYOUTS = {
@@ -33,15 +36,21 @@ LAYOUTS = {
     "fi": ("§1234567890+´" "å¨" "öä" "'" "<" ",.-",
            "½!\"#¤%&/()=?`" "Å^" "ÖÄ" "*" ">" ";:_",
            "  @£$€ {[]}\\ " " ~" "  " " " "|" "   "),
+    "fi-mac": ("§1234567890+ " "å¨" "öä" "'" "<" ",.-",
+               "°!\"#¤%&/()=?`" "Å^" "ÖÄ" "*" ">" ";:_",
+               " ©@£$  |[]}\\ " " ~" "øæ" "@" "|" "   ",
+               "       \\{}"),
 }
-# Dead keys in the Finnish layout: pressed alone they wait for the next one, so a space after makes the character
+# Dead keys: pressed alone they wait for the next one, so a space after makes the character. The Mac layout has none
 DEAD = {"fi": set("´`^~¨")}
 
 
 def keymap(name):
-    alone, shifted, altgr = LAYOUTS[name]
+    alone, shifted, altgr, *rest = LAYOUTS[name]
+    both = rest[0] if rest else ""
     keys = {}
-    for row, mods in ((altgr, ["alt_r"]), (shifted, ["shift"]), (alone, [])):
+    # Later rows win: a character two keys type goes by the one with fewer modifiers
+    for row, mods in ((both, ["shift", "alt_r"]), (altgr, ["alt_r"]), (shifted, ["shift"]), (alone, [])):
         # A missing key in a row ("" for the US keyboard's 102nd key) leaves the positions after it where they are
         positions = [k for k in ROW_KEYS if not (name == "us" and k == "less")]
         for key, ch in zip(positions, row):
@@ -50,7 +59,7 @@ def keymap(name):
     for c in "abcdefghijklmnopqrstuvwxyz":
         keys[c] = [[c]]
         keys[c.upper()] = [["shift", c]]
-    if name == "fi":
+    if name in ("fi", "fi-mac"):
         keys["€"] = [["alt_r", "e"]]
     for c in DEAD.get(name, ()):
         if c in keys:
