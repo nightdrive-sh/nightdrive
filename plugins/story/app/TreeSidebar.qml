@@ -49,6 +49,7 @@ AppSidebar {
     ListView {
         id: list
         TouchScroll { view: list }
+        visible: root.store.project !== ""     // else the empty text below shares the height with it, half way down
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
@@ -97,14 +98,20 @@ AppSidebar {
         }
     }
 
-    AppEmpty {
+    // In an Item of the column's room: the layout would stretch AppEmpty to the sidebar's edges, past its own width
+    // (its room less the margins), and its centred lines ran to both edges (#4194)
+    Item {
         visible: root.store.loaded && !root.store.project
         Layout.fillWidth: true
         Layout.fillHeight: true
-        c: root.c
-        room: root.width - 32
-        size: 13
-        title: "No stories yet."
-        text: "Click above to start one: it gets a folder in ~/Documents/Stories."
+        AppEmpty {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 12
+            c: root.c
+            room: parent.width - 48
+            size: 13
+            title: "No stories yet."
+            text: "Click above to start one: it gets a folder in ~/\u2060Documents/\u2060Stories."   // word joiners: the path breaks after no slash
+        }
     }
 }
