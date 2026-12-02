@@ -26,7 +26,7 @@ ShellRoot {
         onClosed: visible = false
         // Shown again: what rested while hidden is read at once, so the page isn't left behind
         // and no row is picked: the window opens on its view as a new one does (#4156)
-        onVisibleChanged: if (visible && opened) { unpick(); load(); readSessions.running = true; readRuns.running = true; readThread() }
+        onVisibleChanged: if (visible && opened) { unpick(); load(); reads.sessions(); pollRuns(); readThread() }
 
         // Compact under 900 (a quarter of the screen is ~740): less room around the sidebar and the pages (#3881)
         Look { id: c; compact: win.width < 900 }
@@ -51,16 +51,12 @@ ShellRoot {
         readonly property var pinner: projectPins
         TasksIpc { app: win }
 
-        // This checkout's own, not ~/.config's: a worktree of a branch runs beside the live desktop
-        readonly property string sessionsScript: Quickshell.shellDir + "/../../../config/topbar/scripts/claude-sessions"
         property var tasks: []
         property var lists: []
         property string today: ""
         property string now: ""                 // cli.py's "YYYY-MM-DDTHH:MM": a task moved later leaves Needs you till then
         property var sessions: []
         property var runs: ({})                 // the turns run inside Tasks (cli.py runs: runs.py), by session
-        property string sessionsText: ""       // their outputs as they came: a read the same as the last sets nothing
-        property string runsText: ""
         readonly property var states: {
             const out = {}, counts = Status.innerCounts(tasks)
             for (const t of tasks) out[t.id] = Status.state(t, sessions, runs, counts)
@@ -184,57 +180,15 @@ ShellRoot {
             cli.run(["seen", "--json", "--last=" + ((states[t.id] || {}).last || ""), t.id], d => { marking = ""; if (d) load() })
         }
 
-        function load() {
-            if (reorder.busy) return            // its last move reads again
-            cli.run(["list", "--json", "--view", "all"], (d, err, text) => {
-                if (!d) { toast.show(err, { danger: true }); return }
-                if (reorder.busy) return
-                // The same as the last read (a run's end, a file written back as it was): nothing to redo. A read
-                // set anew works out every task's state and the rows again, 10–60 ms the window can't draw in: a
-                // hitch in what is being typed (#3957)
-                if (text === loadedText && opened && !arranged && !keptList) return
-                loadedText = text
-                // The view on show stays when the rows above it change (a project pinned, made or gone, here or on
-                // another computer): its row is found again by what it is
-                // Not on the first read: the view then is source's placeholder, which the first read picks itself
-                const was = searching || !opened ? null : view
-                tasks = d.tasks
-                lists = d.lists
-                today = d.now.slice(0, 10)
-                now = d.now
-                arranged = null
-                // The window opens on Needs you when something waits there, else Today (Jari, #3885); only the first read,
-                // and after a reload on save the view it was on instead (ViewKeep, #4011)
-                if (!opened) {
-                    opened = true
-                    Qt.callLater(afterFirstRead)
-                    if (viewKeep.restore()) return
-                    if (sources.length && sources[0].kind === "needs" && sources[0].count > 0) { pickSource(0); return }
-                    const todayRow = sources.findIndex(x => x.kind === "today")
-                    if (todayRow >= 0) source = todayRow
-                }
-                if (keptList) {
-                    const i = sources.findIndex(x => x.kind === "list" && x.id === keptList)
-                    keptList = ""
-                    if (i >= 0) { pickSource(i); return }
-                }
-                if (was && was.kind) refind(was)
-                if (current >= 0) current = Math.min(current, shown.length - 1)
-            })
+        // What is read and when: every list, the open task's conversation, the sessions and the runs (Reads, #4197)
+        Reads {
+            id: reads
+            app: win; cli: cli; threadCli: threadCli; toast: toast; viewKeep: viewKeep; threads: threads; talk: talk
+            reorder: reorder; runs: taskRuns
         }
-        // A list made, renamed or brought back (ListEdits, UndoSteps) is picked once the window has read again
-        property string keptList: ""
-        property string loadedText: ""     // load()'s last output, as it came
-        function keepList(id) { keptList = id }
-        function readThread() {
-            const t = openTask
-            if (!t || !t.session) return
-            // Only something new replaces it: a new model would put a conversation scrolled back at its end again
-            threadCli.run(["thread", "--json", t.id], d => {
-                if (d) { talk.outbox.seen(t.id, d.thread); threads.keep(t.id, d.thread) }
-                if (d && openTask && openTask.id === t.id && JSON.stringify(d.thread) !== JSON.stringify(lines)) lines = d.thread
-            })
-        }
+        function load() { reads.load() }
+        function readThread() { reads.readThread() }
+        function keepList(id) { reads.keptList = id }
         function pickSource(i) {
             const row = sources[i]
             if (row && row.kind === "more") { projectPins.toggle(); return }      // More folds or unfolds (#3908)
@@ -307,7 +261,7 @@ ShellRoot {
         // The Ask menu's Edit… (AskEdit, #3980): its rows, Create plan and the questions
         function editAsk(row) { askEdit.open(row) }
         function started() { load(); pollRuns() }     // a turn begun: its state read soon
-        function pollRuns() { readRuns.running = true }
+        function pollRuns() { reads.pollRuns() }
         function keysBack() { listKeys.keysBack() }
         function fieldKey(e) { return listKeys.fieldKey(e) }
         TaskKeys { id: taskKeys; app: win; toast: toast }
@@ -315,61 +269,11 @@ ShellRoot {
         TaskTalk {
             id: talk
             app: win; cli: cli; toast: toast
-            onSent: { win.readThread(); win.load(); readRuns.running = true }
-            onAnswered: readRuns.running = true
+            onSent: { win.readThread(); win.load(); win.pollRuns() }
+            onAnswered: win.pollRuns()
         }
 
-        Component.onCompleted: { load(); projectMenu.readFolder(); readSessions.running = true }
-        // A sync, Claude's tools or `tasks` in a terminal change the files: lib/watch.py says when (as the old window)
-        Process {
-            running: true
-            command: ["python3", Quickshell.shellDir + "/../lib/watch.py"]
-            stdout: SplitParser { onRead: reread.restart() }
-        }
-        Timer { id: reread; interval: 150; onTriggered: win.load() }
-        // The files' changes are read while hidden too (watch.py above), so a page opened over IPC finds a new task
-        Timer { interval: 60000; running: win.reading; repeat: true; onTriggered: win.load() }
-        // The sessions, as the sessions bar reads them; and the open task's conversation while its session lives
-        Process {
-            id: readSessions
-            // The sessions bar's own scan (Claude.qml keeps it every 4 s) while it is younger than 6 s, not a second
-            // one: 0.27 s of a core each time (#3999). Without the bar running, this one scans
-            command: [win.sessionsScript.replace(/claude-sessions$/, "cached"), "claude-sessions", "6000", win.sessionsScript]
-            stdout: StdioCollector {
-                // Mostly the same as 4 s ago: then nothing is set. A new array, even an equal one, works out every
-                // task's state, the sidebar and the rows again, up to 26 ms in which a key typed doesn't show (#3957)
-                onStreamFinished: {
-                    if (text === win.sessionsText) return
-                    win.sessionsText = text
-                    try { win.sessions = JSON.parse(text) } catch (e) { win.sessions = [] }
-                }
-            }
-        }
-        Timer { interval: 4000; running: win.reading; repeat: true; onTriggered: if (!readSessions.running) readSessions.running = true }
-        // The turns run inside Tasks, a little more often: a running one's end shows soon. A turn that ended reads the
-        // tasks again, for its last line
-        Process {
-            id: readRuns
-            command: ["python3", Quickshell.shellDir + "/../lib/cli.py", "runs", "--json"]
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    // As the sessions' (above): only a change is set, which is seldom (#3957)
-                    if (text === win.runsText) return
-                    let r = {}
-                    try { r = JSON.parse(text) } catch (e) { return }
-                    win.runsText = text
-                    const ended = Object.keys(r).some(k => (win.runs[k] || {}).at !== r[k].at || (win.runs[k] || {}).running !== r[k].running)
-                    win.runs = r
-                    if (ended) { win.load(); win.readThread(); taskRuns.readTrial() }
-                }
-            }
-        }
-        Timer { interval: 2000; running: win.reading; repeat: true; triggeredOnStart: true; onTriggered: if (!readRuns.running) readRuns.running = true }
-        Timer {
-            interval: 3000; repeat: true
-            running: win.visible && win.openTask !== null && !!win.openTask.session
-            onTriggered: win.readThread()
-        }
+        Component.onCompleted: { load(); projectMenu.readFolder(); reads.sessions() }
 
         Item {
             id: keyRoot
@@ -489,7 +393,7 @@ ShellRoot {
                 app: win; cli: cli; toast: toast
                 view: win.view
                 onHide: { win.pmChoice = false; win.keysBack() }
-                onChanged: { win.load(); readRuns.running = true }
+                onChanged: { win.load(); win.pollRuns() }
             }
             // A task dragged out of the window, as a line Claude reads it by (TaskDrag.qml, #3881)
             TaskDrag { id: taskDrag; c: win.look; sidebar: side; edits: taskEdits }

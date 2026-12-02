@@ -1,0 +1,131 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// What the window reads and when (#4197, split from shell.qml): every list (load), the open task's conversation
+// (readThread), the sessions as the sessions bar has them, and the turns run inside Tasks. What is read is set on the
+// window (tasks, lists, sessions, runs), which works out the views from it.
+Item {
+    id: reads
+    required property var app           // shell.qml: tasks, lists, sessions, runs, opened, arranged, the view's picks
+    required property var cli
+    required property var threadCli     // the conversation's own, not behind a read of every list (#3956)
+    required property var toast
+    required property var viewKeep
+    required property var threads       // ThreadCache
+    required property var talk          // TaskTalk: its outbox learns what came
+    required property var reorder
+    required property var runs          // TaskRuns: a trial read again when a turn ends
+
+    // This checkout's own, not ~/.config's: a worktree of a branch runs beside the live desktop
+    readonly property string sessionsScript: Quickshell.shellDir + "/../../../config/topbar/scripts/claude-sessions"
+    property string sessionsText: ""    // their outputs as they came: a read the same as the last sets nothing
+    property string runsText: ""
+    property string loadedText: ""      // load()'s last output, as it came
+    // A list made, renamed or brought back (ListEdits, UndoSteps) is picked once the window has read again
+    property string keptList: ""
+
+    function sessions() { readSessions.running = true }
+    function pollRuns() { readRuns.running = true }
+
+    function load() {
+        if (reorder.busy) return            // its last move reads again
+        cli.run(["list", "--json", "--view", "all"], (d, err, text) => {
+            if (!d) { toast.show(err, { danger: true }); return }
+            if (reorder.busy) return
+            // The same as the last read (a run's end, a file written back as it was): nothing to redo. A read
+            // set anew works out every task's state and the rows again, 10–60 ms the window can't draw in: a
+            // hitch in what is being typed (#3957)
+            if (text === loadedText && app.opened && !app.arranged && !keptList) return
+            loadedText = text
+            // The view on show stays when the rows above it change (a project pinned, made or gone, here or on
+            // another computer): its row is found again by what it is
+            // Not on the first read: the view then is source's placeholder, which the first read picks itself
+            const was = app.searching || !app.opened ? null : app.view
+            app.tasks = d.tasks
+            app.lists = d.lists
+            app.today = d.now.slice(0, 10)
+            app.now = d.now
+            app.arranged = null
+            // The window opens on Needs you when something waits there, else Today (Jari, #3885); only the first read,
+            // and after a reload on save the view it was on instead (ViewKeep, #4011)
+            if (!app.opened) {
+                app.opened = true
+                Qt.callLater(app.afterFirstRead)
+                if (viewKeep.restore()) return
+                const sources = app.sources
+                if (sources.length && sources[0].kind === "needs" && sources[0].count > 0) { app.pickSource(0); return }
+                const todayRow = sources.findIndex(x => x.kind === "today")
+                if (todayRow >= 0) app.source = todayRow
+            }
+            if (keptList) {
+                const i = app.sources.findIndex(x => x.kind === "list" && x.id === keptList)
+                keptList = ""
+                if (i >= 0) { app.pickSource(i); return }
+            }
+            if (was && was.kind) app.refind(was)
+            if (app.current >= 0) app.current = Math.min(app.current, app.shown.length - 1)
+        })
+    }
+    function readThread() {
+        const t = app.openTask
+        if (!t || !t.session) return
+        // Only something new replaces it: a new model would put a conversation scrolled back at its end again
+        threadCli.run(["thread", "--json", t.id], d => {
+            if (d) { talk.outbox.seen(t.id, d.thread); threads.keep(t.id, d.thread) }
+            if (d && app.openTask && app.openTask.id === t.id && JSON.stringify(d.thread) !== JSON.stringify(app.lines)) app.lines = d.thread
+        })
+    }
+
+    // A sync, Claude's tools or `tasks` in a terminal change the files: lib/watch.py says when (as the old window)
+    Process {
+        running: true
+        command: ["python3", Quickshell.shellDir + "/../lib/watch.py"]
+        stdout: SplitParser { onRead: reread.restart() }
+    }
+    Timer { id: reread; interval: 150; onTriggered: reads.load() }
+    // The files' changes are read while hidden too (watch.py above), so a page opened over IPC finds a new task
+    Timer { interval: 60000; running: app.reading; repeat: true; onTriggered: reads.load() }
+    // The sessions, as the sessions bar reads them; and the open task's conversation while its session lives
+    Process {
+        id: readSessions
+        // The sessions bar's own scan (Claude.qml keeps it every 4 s) while it is younger than 6 s, not a second
+        // one: 0.27 s of a core each time (#3999). Without the bar running, this one scans
+        command: [reads.sessionsScript.replace(/claude-sessions$/, "cached"), "claude-sessions", "6000", reads.sessionsScript]
+        stdout: StdioCollector {
+            // Mostly the same as 4 s ago: then nothing is set. A new array, even an equal one, works out every
+            // task's state, the sidebar and the rows again, up to 26 ms in which a key typed doesn't show (#3957)
+            onStreamFinished: {
+                if (text === reads.sessionsText) return
+                reads.sessionsText = text
+                try { reads.app.sessions = JSON.parse(text) } catch (e) { reads.app.sessions = [] }
+            }
+        }
+    }
+    Timer { interval: 4000; running: app.reading; repeat: true; onTriggered: if (!readSessions.running) readSessions.running = true }
+    // The turns run inside Tasks, a little more often: a running one's end shows soon. A turn that ended reads the
+    // tasks again, for its last line
+    Process {
+        id: readRuns
+        command: ["python3", Quickshell.shellDir + "/../lib/cli.py", "runs", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                // As the sessions' (above): only a change is set, which is seldom (#3957)
+                if (text === reads.runsText) return
+                let r = {}
+                try { r = JSON.parse(text) } catch (e) { return }
+                reads.runsText = text
+                const was = reads.app.runs
+                const ended = Object.keys(r).some(k => (was[k] || {}).at !== r[k].at || (was[k] || {}).running !== r[k].running)
+                reads.app.runs = r
+                if (ended) { reads.load(); reads.readThread(); reads.runs.readTrial() }
+            }
+        }
+    }
+    Timer { interval: 2000; running: app.reading; repeat: true; triggeredOnStart: true; onTriggered: if (!readRuns.running) readRuns.running = true }
+    Timer {
+        interval: 3000; repeat: true
+        running: app.visible && app.openTask !== null && !!app.openTask.session
+        onTriggered: reads.readThread()
+    }
+}
