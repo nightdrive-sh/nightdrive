@@ -42,7 +42,6 @@ APPS = {
 }
 # Apps whose sheets don't take the shared rows yet, with the task that converts them (#4245's plan)
 PENDING = {
-    "tasks": 4251, "inbox": 4251, "recorder": 4251,
     "deck": 4252, "contacts": 4252, "calendar": 4252, "disk-usage": 4252, "garage": 4252, "story": 4252,
     "text": 4252, "displays": 4252, "claude-access": 4252,
 }

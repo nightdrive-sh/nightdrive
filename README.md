@@ -657,8 +657,9 @@ learnt in one works in the next. `?` shows an app's own.
 | `?` ⌘Q | The app's keys; quit |
 
 The exceptions: in Mail `r` replies; Files opens a new window with ⌘N; `p` plays where nothing can be pasted
-(Deck, Recorder, Inbox, Files' big preview, where ← → go back and on in a sound), and in Notes ⏎ writes a new line
-while writing; in Deck `n` goes to what plays and `r` picks an album; Calendar's
+(Deck, Recorder, Inbox, Files' big preview; in the last three ← → go back and on in a sound, in Inbox to the one before or after);
+⏎ writes a new line in Notes while writing, does the task on a task's page in Tasks, and saves in Recorder while it
+records; in Deck `n` goes to what plays and `r` picks an album; Calendar's
 `h` `j` `k` `l` move in its grid; in Garage `s` starts or stops a machine and in Story it opens the story's menu. Where
 `s` selects, what it did moved to `S`: Files sorts, Tasks starts a Project Manager, Inbox goes to a message's session.
 

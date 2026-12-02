@@ -3,6 +3,7 @@ import Quickshell
 import qs
 import qs.kit
 import "Status.js" as Status
+import "kit/SharedKeys.js" as Shared
 
 // A task in a window of its own (#4051): a double click on its row, ⇧O, `tasks window N`. Its page as the main window
 // shows it (TaskPage), with the page's keys; Esc or ⌘W closes it. The tasks, their states and the sessions are the
@@ -287,14 +288,14 @@ FloatingWindow {
             id: sheet
             c: tw.look
             groups: [
-                { title: "This window", keys: [["Esc", "Close it (or back to the task before)"], ["⌘W", "Close it"], ["⌘R", "Read the tasks again"]] },
+                { title: "This window", keys: [Shared.line("close", "Close it (or back to the task before)"), ["⌘W", "Close it"], ["⌘R", "Read the tasks again"]] },
                 { title: "Claude", keys: [["⏎", "Do task, Continue, or Stop while it works (not while Claude asks)"], ["⇧P", "Create plan"], ["a", "Ask"],
-                                          ["m  i", "Write to the session (Esc: back to the keys)"], ["→  l", "To Claude's question, else the field"],
+                                          ["m  i", "Write to the session (Esc: back to the keys)"], Shared.like("open", "→  l", "To Claude's question, else the field"),
                                           ["t", "Try its change"], ["⇧T", "The session in a terminal of its own"]] },
                 { title: "Changing", keys: [["Ctrl D", "Done (closes the window), or open again"], ["⇧N", "A task inside it"],
-                                            ["c  ⌘C", "Copy the number"], ["⇧C", "Copy the note"], ["r  F2", "Rename"], ["d  ⌘⌫", "To the trash"],
+                                            Shared.line("copy", "Copy the number"), ["⇧C", "Copy the note"], Shared.line("rename"), Shared.like("delete", "d  ⌘⌫", "To the trash"),
                                             ["e", "Write the note"], ["Space", "A long note whole, or folded"], ["w  ⇧W", "Due"], ["!", "High priority"], ["b", "Type"], ["z", "Later"],
-                                            ["⌘Z", "Undo the last change made here"]] }
+                                            Shared.line("undo", "Undo the last change made here")] }
             ]
         }
         AppPrompt {
