@@ -4,10 +4,10 @@ by sender: mail dragged into it brings that sender's later mail there too (sorti
 are real IMAP folders, so a phone sees them.
 
     folders.py list                    {"folders": {ACCOUNT: ["Offers", …]}}, by name
-    folders.py create ACCOUNT NAME     {"folder": NAME, "channel": the isyncrc channel added, or null}
+    folders.py create ACCOUNT NAME     {"folder": NAME, "channel": the mbsync channel added (isync.py), or null}
     folders.py delete ACCOUNT NAME     its mail back to the inbox, its rules gone, then the folder here, on the server
-                                       and in isyncrc: {"moved": N, "rules": [removed], "server": true|false}
-    folders.py rename ACCOUNT OLD NEW  on the server, here (its mail and sync state along), in isyncrc and in its rules:
+                                       and its channel: {"moved": N, "rules": [removed], "server": true|false}
+    folders.py rename ACCOUNT OLD NEW  on the server, here (its mail and sync state along), its channel and its rules:
                                        {"folder": NEW, "was": OLD, "rules": N, "server": true|false, "channel": name|null}
 
 A folder is a maildir at ~/Mail/<account>/<NAME>, at the top: nested ones (Work/2025) aren't Mail's to show, as

@@ -102,14 +102,17 @@ same way by \"More accounts\", and ask again after each."
 # holds the lock, not the commands, so that call can't keep it after the fetch.
 # A failed mbsync is mail.sync.failed on the signal bus (lib/signal_emit.py), with its last error line; its errors still
 # go to stderr (the journal), and the status is mbsync's.
+# mbsync reads lib/isync.py's config: isyncrc, joined with the channels of your own folders where Mail added some (#3824).
 fetch() {
   mkdir -p "$(dirname "$FETCH_LOCK")"
   (($#)) || set -- -a
   local what=$* status err
   [[ $what == -a ]] && what=all
   err=$(mktemp) || return 1
+  # Joined under the lock, so a folder made or deleted meanwhile is in it or not, never half
   MAIL_ERR=$err MAIL_WHAT=$what flock -o "$FETCH_LOCK" sh -c '"$0" fetching >/dev/null 2>&1 &
-    mbsync -q "$@" 2>"$MAIL_ERR"; s=$?; cat "$MAIL_ERR" >&2
+    rc=$(python3 "${0%/bin/*}/lib/isync.py" config) || rc=${XDG_CONFIG_HOME:-$HOME/.config}/isyncrc
+    mbsync -c "$rc" -q "$@" 2>"$MAIL_ERR"; s=$?; cat "$MAIL_ERR" >&2
     if [ $s != 0 ]; then python3 "${0%/bin/*}/lib/signal_emit.py" failed "$MAIL_WHAT" <"$MAIL_ERR"; exit $s; fi
     notmuch new --quiet' "$APP_DIR/bin/nightmail" "$@"
   status=$?

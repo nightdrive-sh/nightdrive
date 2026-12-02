@@ -656,7 +656,7 @@
     {
       "name": "mail_folder_create",
       "title": "New mail folder",
-      "description": "Make one of the user's own folders in a Nightdrive Mail account: a real IMAP folder, on the server after the next sync (where the account syncs a channel per folder, Mail adds one to isyncrc). Mail dragged into it, or sorted with mail_sort, brings its sender's mail there from then on. The user can undo it.",
+      "description": "Make one of the user's own folders in a Nightdrive Mail account: a real IMAP folder, on the server after the next sync (where the account syncs a channel per folder, Mail adds one to its own isyncrc-folders). Mail dragged into it, or sorted with mail_sort, brings its sender's mail there from then on. The user can undo it.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -696,7 +696,7 @@
     {
       "name": "mail_folder_delete",
       "title": "Delete a mail folder",
-      "description": "Delete one of the user's own folders in Nightdrive Mail (mail_folders): its mail goes back to the inbox (unannounced), its sorting rules end, and the folder is deleted here, on the server and in isyncrc. It can't be undone. The user allows it on Nightdrive's card. Delete only when the user asked to.",
+      "description": "Delete one of the user's own folders in Nightdrive Mail (mail_folders): its mail goes back to the inbox (unannounced), its sorting rules end, and the folder is deleted here, on the server and in Mail's sync channels. It can't be undone. The user allows it on Nightdrive's card. Delete only when the user asked to.",
       "inputSchema": {
         "type": "object",
         "properties": {

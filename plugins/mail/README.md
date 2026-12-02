@@ -84,7 +84,7 @@ Below Trash, after a gap, are the account's own folders, such as Offers for adve
 - ⌫ on one of your folders after Tab deletes it, after asking: its mail goes back to the inbox, unannounced, its rules end, and it is deleted on the server too.
 - Settings (⌘,) lists the account's rules, each with ✕ (or ⌫).
 - Mail sorts new mail on this computer, as it arrives: while it is off, new mail waits in the inbox, on your phone too, and is sorted at the next sync. The rules are kept in `~/.config/nightmail/rules.json`.
-- An account whose `isyncrc` syncs each folder by a channel of its own (Gmail, iCloud) gets a channel for each new folder, after a comment saying Mail added it; renaming the folder renames it, deleting the folder takes it away again. One with `Patterns *` and `Create Both` needs none.
+- An account whose `isyncrc` syncs each folder by a channel of its own (Gmail, iCloud) gets a channel for each new folder in Mail's own `~/.config/nightmail/isyncrc-folders`, never in `isyncrc`, which stays as you wrote it; renaming the folder renames it, deleting the folder takes it away again. One with `Patterns *` and `Create Both` needs none. mbsync reads one file, so Mail's sync joins the two (`nightmail sync`); a plain `mbsync -a` leaves those folders out.
 
 ## Notifications
 

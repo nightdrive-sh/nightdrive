@@ -43,12 +43,12 @@ QtObject {
         onLoadFailed: sorter.rules = []
     }
 
-    // Folders: made empty (and given a channel in isyncrc where the account needs one), or deleted with their mail
+    // Folders: made empty (and given an mbsync channel where the account needs one), or deleted with their mail
     // going back to the inbox and their rules ending (folders.py)
     // done comes once the folders have been read again, so the window's list holds the change
     function create(account, name, done) { call("folders.py", ["create", account, name], r => load(() => done(r))) }
     function remove(account, name, done) { call("folders.py", ["delete", account, name], r => load(() => done(r))) }
-    // Renamed here, on the server, in isyncrc and in its rules (#3791); renamed() before the folders are read again,
+    // Renamed here, on the server, in its channel and its rules (#3791); renamed() before the folders are read again,
     // so the window keeps showing the folder by its new name
     signal renamed(string account, string was, string now)
     function rename(account, name, to, done) {
