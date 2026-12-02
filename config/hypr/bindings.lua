@@ -320,11 +320,13 @@ hl.bind(mod .. " + SHIFT + J", function() NIGHTDRIVE_TOGGLESPLIT() end)
 -- window (#3164: going through the tabs first took several presses to leave a group); ⌃⌥⌘←/→ switch its tabs
 -- (window-groups.lua)
 hl.config({ binds = { movefocus_cycles_groupfirst = false,
-    -- the arrows stay in the space: at a screen's edge they do nothing instead of going on to the next display (#3730);
-    -- a window goes to another display with ⌘⇧§ or ⌘⇧ 1…0
+    -- Hyprland's own step to the next display went there with no window too (#3730): at a screen's edge ⌘ + an arrow
+    -- goes on only to a window on the screen beside (monitor-focus.lua, #4193); a window goes to another display with
+    -- ⌘⇧§ or ⌘⇧ 1…0
     window_direction_monitor_fallback = false } })
+require("monitor-focus")
 for _, dir in ipairs({ "left", "right", "up", "down" }) do
-    hl.bind(mod .. " + " .. dir,             hl.dsp.focus({ direction = dir }))
+    hl.bind(mod .. " + " .. dir,             function() NIGHTDRIVE_FOCUS(dir) end)
     hl.bind(mod .. " + SHIFT + " .. dir,     function() NIGHTDRIVE_SWAP(dir) end)   -- slides (appearance.lua)
 end
 require("window-groups")   -- ⌘⇧G: a group of tabs or none; ⌘⌥⇧ arrows: into the group that way, or out of its own
