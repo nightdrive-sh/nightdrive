@@ -1,0 +1,95 @@
+/* The left column's tabs (Sessions, Tasks) and the Tasks view (tasks.js, tasksheet.js, #3401). */
+.left { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.left > .sessions { flex: 1; min-height: 0; }
+.tabs { display: flex; gap: 4px; align-self: flex-start; background: var(--card); border-radius: 12px; padding: 4px; }
+.tabs button { height: 34px; padding: 0 16px; border-radius: 9px; color: var(--muted); font-weight: 500;
+               display: inline-flex; align-items: center; gap: 8px; }
+.tabs button.on { background: var(--sel); color: var(--accent); }
+.tabs .count:empty { display: none; }
+.tabs .count { font-size: var(--fs-caption); font-weight: 600; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+               background: var(--primary); color: var(--bg); display: inline-flex; align-items: center; justify-content: center; }
+section.tasks { display: none; }
+body.tab-tasks .left > .sessions { display: none; }
+body.tab-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+
+.tk-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.tk-views { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.tk-views::-webkit-scrollbar { display: none; }
+.tk-view { flex: none; height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--line); color: var(--muted);
+           display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.tk-view.on { background: var(--sel); border-color: transparent; color: var(--accent); }
+.tk-view b { font-size: var(--fs-caption); font-weight: 600; color: var(--primary); }
+.tk-view.on b { color: var(--accent); }
+.tk-sync { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-caption); color: var(--dim); }
+.tk-sync.tappable { cursor: pointer; }
+.tk-sync .bad { color: var(--danger); }
+.tk-add { flex: none; height: 40px; gap: 6px; padding: 0 16px; }
+.tk-add.pill.main { flex: none; }
+
+.tk-list { flex: 1; min-height: 0; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+           padding: 6px 0; }
+.tk-day { font-size: var(--fs-caption); letter-spacing: .1em; text-transform: uppercase; font-weight: 500; color: var(--primary);
+          padding: 14px 18px 6px; }
+.tk-empty { color: var(--dim); text-align: center; padding: 48px 16px; }
+.tk-row { display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px calc(14px + var(--depth) * 30px);
+          min-height: 56px; cursor: pointer; }
+.tk-row + .tk-row { border-top: 1px solid var(--line); }
+.tk-row:active:not(:has(button:active)) { background: var(--hover); }
+.tk-check { width: 26px; height: 26px; flex: none; border-radius: 13px; border: 2px solid var(--border); color: var(--bg);
+            display: inline-flex; align-items: center; justify-content: center; }
+.tk-row.done .tk-check { background: var(--ok); border-color: var(--ok); }
+.tk-body { flex: 1; min-width: 0; }
+.tk-title { color: var(--title); overflow-wrap: anywhere; }
+.tk-row.done .tk-title { color: var(--dim); text-decoration: line-through; }
+.tk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: var(--fs-caption); color: var(--dim); margin-top: 2px; }
+.tk-meta:empty { display: none; }
+.tk-num { font-family: var(--mono); font-size: var(--fs-caption); }
+.tk-new { font-size: var(--fs-caption); color: var(--caution); border: 1px solid color-mix(in srgb, var(--caution) 50%, transparent);
+          border-radius: 6px; padding: 0 6px; font-style: normal; }
+.tk-due.late { color: var(--danger); }
+.tk-kind { border-radius: 6px; padding: 0 6px; background: var(--hover); }
+.tk-kind.bug { color: var(--danger); }
+.tk-kind.feature { color: var(--accent); }
+.tk-kind.idea { color: var(--caution); }
+.tk-noted { display: inline-flex; }
+.tk-inner { flex: none; height: 32px; padding: 0 6px 0 10px; border-radius: 16px; background: var(--hover); color: var(--muted);
+            font-size: var(--fs-caption); display: inline-flex; align-items: center; gap: 2px; }
+.tk-inner svg { transition: transform .15s; }
+.tk-inner.on svg { transform: rotate(90deg); }
+
+/* The sheets: a new task, a task opened. The title field stays 16 px: Safari on iOS zooms into a smaller one */
+.tk-sheet .tk-f-title { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; height: 46px; padding: 0 12px;
+                        font-size: 16px; }
+.tk-sheet .tk-f { display: flex; flex-direction: column; align-items: stretch; gap: 6px; color: var(--muted); font-size: var(--fs-small); }
+.tk-sheet .tk-f select { height: 40px; font-size: var(--fs-text); }
+.tk-sheet .tk-f textarea { min-height: 110px; }
+.tk-about { font-size: var(--fs-caption); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tk-quick, .tk-kinds { display: flex; gap: 6px; flex-wrap: wrap; }
+.tk-quick button, .tk-kinds button { height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid var(--line); color: var(--muted); }
+.tk-quick button.on, .tk-kinds button.on { background: var(--sel); border-color: transparent; color: var(--accent); }
+.tk-when { display: flex; gap: 8px; margin-top: 4px; }
+.tk-when input { height: 40px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 0 10px;
+                 font-size: var(--fs-text); color-scheme: dark; }
+.tk-when input:disabled { opacity: .4; }
+.tk-kids { display: flex; flex-direction: column; background: var(--bg); border-radius: 10px; padding: 4px 12px; }
+.tk-kid { display: flex; align-items: center; gap: 10px; min-height: 36px; color: var(--text); }
+.tk-kid span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tk-kid em { font-style: normal; font-family: var(--mono); font-size: var(--fs-caption); color: var(--dim); }
+.tk-kid em.tk-new { font-family: var(--font); color: var(--caution); }
+.tk-kid.done span { color: var(--dim); text-decoration: line-through; }
+.tk-kid svg { color: var(--ok); }
+.tk-kid .dot { width: 14px; height: 14px; border-radius: 7px; border: 1.5px solid var(--border); flex: none; }
+
+/* On a phone and an iPad upright: the tabs above the column; Tasks takes the page without the dictation's panel */
+@media (max-width: 900px), (orientation: portrait) {
+  .left { min-height: auto; }
+  body.tab-tasks .side { display: none; }
+  body.tab-tasks .board { flex-direction: column; }
+  body.tab-tasks .left { flex: 1; min-height: 0; }
+}
+@media (max-width: 600px) {
+  .tk-head { flex-wrap: wrap; }
+  .tk-views { order: 3; flex-basis: 100%; }
+  .tk-sync { flex: 1; }
+  .tk-row { padding-right: 10px; }
+}

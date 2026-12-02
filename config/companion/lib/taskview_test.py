@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""The Tasks view's requests on the computer (taskview.py, #3401): the JSON the page reads from Tasks' files, the
+look that answers "same" while nothing changed, and add and edit through the real `tasks` command on a throwaway
+store; the demo's own changes (taskview_demo.py), which write the files as the iOS app does.
+
+    .github/ci/check.py --test config/companion/lib/taskview_test.py
+"""
+import os
+import sys
+import tempfile
+import time
+import unittest
+from datetime import date, datetime
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+TMP = tempfile.mkdtemp(prefix="taskview-test-")
+# Tasks' folders before its library is imported: store.py reads them once
+os.environ["NIGHTDRIVE_TASKS_DIR"] = os.path.join(TMP, "tasks")
+os.environ["XDG_STATE_HOME"] = os.path.join(TMP, "state")
+os.environ["XDG_CONFIG_HOME"] = os.path.join(TMP, "config")
+sys.path.insert(0, str(HERE))
+import taskruns  # noqa: E402
+import taskview  # noqa: E402
+import taskview_demo  # noqa: E402
+
+TASKS_CMD = str(HERE.parents[2] / "plugins/tasks/bin/tasks")
+
+
+def write(path, *props, uid="u1"):
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Test//EN", "BEGIN:VTODO", f"UID:{uid}",
+             "DTSTAMP:20261201T080000Z", "CREATED:20261201T080000Z", *props, "END:VTODO", "END:VCALENDAR"]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\r\n".join(lines) + "\r\n")
+
+
+class Read(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(dir=TMP))
+        (self.root / "home").mkdir()
+        (self.root / "home/displayname").write_text("Home\n")
+        write(self.root / "home/a.ics", "SUMMARY:Pay\\, now", "DUE;VALUE=DATE:20261203", "X-NIGHTDRIVE-NUMBER:12",
+              "CATEGORIES:Errands,bug", "PRIORITY:1", "DESCRIPTION:Line one\\nline two", uid="a")
+        write(self.root / "home/b.ics", "SUMMARY:Inside", "RELATED-TO;RELTYPE=PARENT:a", "STATUS:NEEDS-ACTION",
+              "DUE:20261202T143000", uid="b")
+        write(self.root / "home/c.ics", "SUMMARY:Old done", "RELATED-TO;RELTYPE=PARENT:a", "STATUS:COMPLETED",
+              "COMPLETED:20261101T100000Z", uid="c")
+        write(self.root / "home/d.ics", "SUMMARY:Done today", "STATUS:COMPLETED", "COMPLETED:20261202T080000Z",
+              uid="d")
+        (self.root / "home/broken.ics").write_text("not a task")
+        self.files = taskview.Files(self.root)
+        self.now = datetime(2026, 12, 2, 12, 0)
+
+    def test_fields_as_the_page_reads_them(self):
+        got = self.files.read(now=self.now)
+        self.assertEqual(got["lists"], [{"id": "home", "name": "Home"}])
+        self.assertEqual(got["today"], "2026-12-02")
+        by = {t["uid"]: t for t in got["tasks"]}
+        a = by["a"]
+        self.assertEqual((a["title"], a["note"], a["due"], a["number"], a["kind"], a["priority"], a["list"]),
+                         ("Pay, now", "Line one\nline two", "2026-12-03", 12, "bug", "high", "home"))
+        self.assertEqual(a["inner"], {"open": 1, "done": 1})       # the old done one counts, though not sent
+        self.assertEqual((by["b"]["parent"], by["b"]["due"], by["b"]["number"]), ("a", "2026-12-02T14:30", None))
+        self.assertTrue(by["d"]["done"])                             # done within DONE_DAYS: still sent
+        self.assertNotIn("c", by)                                    # done a month ago: not
+        self.assertEqual(len(by), 3)                                 # the broken file is skipped
+
+    def test_same_until_a_file_changes(self):
+        first = self.files.read(now=self.now)
+        self.assertEqual(self.files.read(first["version"]), {"version": first["version"], "same": True})
+        time.sleep(0.01)
+        write(self.root / "home/b.ics", "SUMMARY:Inside, renamed", "RELATED-TO;RELTYPE=PARENT:a", uid="b")
+        again = self.files.read(first["version"], now=self.now)
+        self.assertNotIn("same", again)
+        self.assertIn("Inside, renamed", [t["title"] for t in again["tasks"]])
+
+    def test_due_fields(self):
+        self.assertEqual(taskview.due_fields("2026-12-04"), {"day": "2026-12-04", "time": ""})
+        self.assertEqual(taskview.due_fields("2026-12-04T09:30"), {"day": "2026-12-04", "time": "09:30"})
+        self.assertEqual(taskview.due_fields(None), {"day": "", "time": ""})
+        with self.assertRaises(ValueError):
+            taskview.due_fields("tomorrow; rm -rf")
+
+
+class Demo(unittest.TestCase):
+    def test_add_edit_done_with_the_tasks_inside(self):
+        demo = taskview_demo.Demo(today=date(2026, 12, 2))
+        new = demo.add({"title": "Buy coffee beans", "list": "home", "due": "2026-12-04T09:30", "kind": "idea"})["task"]
+        self.assertEqual((new["number"], new["due"], new["kind"], new["list"]), (None, "2026-12-04T09:30", "idea", "home"))
+        got = demo.edit({"uid": new["uid"], "title": "Buy beans", "due": None, "note": "Dark roast"})["task"]
+        self.assertEqual((got["title"], got["due"], got["note"]), ("Buy beans", None, "Dark roast"))
+        demo.edit({"uid": "demo-effort", "done": True})
+        by = {t["uid"]: t for t in demo.read()["tasks"]}
+        self.assertTrue(by["demo-effort"]["done"])
+        self.assertTrue(all(t["done"] for t in by.values() if t["parent"] == "demo-effort"))
+        with self.assertRaises(ValueError):
+            demo.add({"title": " "})
+        with self.assertRaises(ValueError):
+            demo.edit({"uid": "../x"})
+
+
+@unittest.skipUnless(os.access(TASKS_CMD, os.X_OK), "no tasks command")
+class Computer(unittest.TestCase):
+    """Through the real `tasks` command, on the throwaway store set above"""
+
+    def setUp(self):
+        self.old = taskruns.TASKS
+        taskruns.TASKS = TASKS_CMD
+
+    def tearDown(self):
+        taskruns.TASKS = self.old
+
+    def test_add_gets_a_number_and_edit_and_done_go_through(self):
+        view = taskview.Computer()
+        got = view.add({"title": "--not an option", "list": "Home", "due": "2026-12-24", "kind": "bug"})["task"]
+        self.assertEqual((got["title"], got["due"], got["kind"]), ("--not an option", "2026-12-24", "bug"))
+        self.assertIsInstance(got["number"], int)                    # the computer numbers its own at once
+        inner = view.add({"title": "Inside", "parent": got["uid"]})["task"]
+        self.assertEqual((inner["parent"], inner["list"]), (got["uid"], got["list"]))
+        got = view.edit({"uid": got["uid"], "title": "Renamed", "due": "2026-12-25T10:00", "note": "N"})["task"]
+        self.assertEqual((got["title"], got["due"], got["note"]), ("Renamed", "2026-12-25T10:00", "N"))
+        got = view.edit({"uid": got["uid"], "due": ""})["task"]
+        self.assertIsNone(got["due"])
+        got = view.edit({"uid": got["uid"], "done": True})["task"]
+        self.assertTrue(got["done"])
+        self.assertTrue(view.one(inner["uid"])["done"])             # with the tasks inside, as the page asked
+        self.assertFalse(view.edit({"uid": got["uid"], "done": False})["task"]["done"])
+        with self.assertRaises(ValueError):
+            view.edit({"uid": got["uid"], "title": ""})
+
+
+if __name__ == "__main__":
+    unittest.main()

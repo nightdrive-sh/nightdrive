@@ -22,6 +22,11 @@ import mic_socket
 import presence
 import sessions
 import taskruns
+try:
+    import taskview
+    import taskview_demo
+except ImportError:     # a copy of Companion without the repo's Tasks beside it (the app's simulator tests)
+    taskview = taskview_demo = None
 import webfiles
 
 POLL = 1.5          # seconds between looks at the desktop
@@ -55,6 +60,8 @@ class State:
         self.presence_file = None if demo else presence.StateFile()   # for claude-notify (#3065); not the demo's
         self.inbox = inbox.Demo() if demo else inbox.Inbox()
         self.tasks = taskruns.Demo() if demo else taskruns     # task(n), mark(n, done): a task's Done from the page
+        # The Tasks view's (web/tasks.js), from Tasks' files or the demo's own
+        self.taskview = None if taskview is None else taskview_demo.Demo() if demo else taskview.Computer()
         self.cond = threading.Condition()
         self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
         self.devices = None if demo else devices.Devices()  # which devices have it open, on the signal bus (devices.py)
@@ -177,6 +184,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(404, {"error": str(e)})
         if parts[:2] == ["api", "inbox"]:
             return self._inbox(parts[2:])
+        if parts == ["api", "tasks"] and self.state.taskview:
+            # the Tasks view's (taskview.py); ?since=VERSION answers {same: true} when nothing changed
+            since = (parse_qs(self.path.partition("?")[2]).get("since") or [None])[0]
+            return self._send(200, self.state.taskview.read(since))
         if len(parts) == 3 and parts[:2] == ["api", "tasks"]:
             # a task's number and whether it is done, for its Done button (a run's view, an Inbox message's #N)
             try:
@@ -281,6 +292,8 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self._send(400, {"error": "The body isn't JSON"})
         parts = self.path.split("?")[0].strip("/").split("/")[1:]   # after "api"
+        if parts in (["tasks", "add"], ["tasks", "edit"]) and self.state.taskview:
+            return self._taskview(parts[1], body if isinstance(body, dict) else {})
         try:
             self._route(parts, body)
         except (ValueError, KeyError) as e:
@@ -289,6 +302,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(500, {"error": f"It didn't work: {e}"})
         self.state.wake.set()
         self._send(200, {"ok": True})
+
+    def _taskview(self, what, body):
+        """The Tasks view's add and edit (taskview.py): the task as it is now, for the page to show at once"""
+        try:
+            return self._send(200, getattr(self.state.taskview, what)(body))
+        except (ValueError, KeyError, LookupError, taskview.store.NotFound) as e:
+            return self._send(400, {"error": str(e)})
+        except (OSError, subprocess.SubprocessError) as e:
+            return self._send(500, {"error": f"It didn't work: {e}"})
 
     def _route(self, parts, body):
         demo, ses = self.state.demo, self.state.sessions

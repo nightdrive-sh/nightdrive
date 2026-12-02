@@ -1,0 +1,125 @@
+"""The demo's Tasks view (taskview.py): a few made-up tasks in a folder of its own, changed there only, the computer's
+Tasks untouched. Its changes are written to the files directly, as the iOS app writes its copy (no `tasks` command,
+no numbers: a task added here stays "new", as one added on the phone does until a computer numbers it).
+"""
+import tempfile
+import uuid
+from datetime import date, datetime, timedelta
+
+import taskview
+from taskview import Files, due_fields, ics, kind, store, text, uid_of
+
+LISTS = {"nightdrive": "Nightdrive", "home": "Home"}
+
+
+def sample(today):
+    """(list, number, title, due, extra props) of the demo's tasks, dated from today"""
+    d = lambda n: (today + timedelta(days=n)).strftime("%Y%m%d")
+    return [
+        ("nightdrive", 4101, "Release notes for 0.7", f"DUE;VALUE=DATE:{d(0)}", ["CATEGORIES:feature"]),
+        ("nightdrive", 4102, "Mail: threads lose their order after a sync", f"DUE:{d(0)}T140000", ["CATEGORIES:bug"]),
+        ("nightdrive", 4103, "Companion: Tasks in the app", f"DUE;VALUE=DATE:{d(-1)}", ["UID:demo-effort"]),
+        ("nightdrive", 4104, "The Hub's merge cases", "", ["RELATED-TO;RELTYPE=PARENT:demo-effort"]),
+        ("nightdrive", 4105, "Tasks view on the page", "", ["RELATED-TO;RELTYPE=PARENT:demo-effort"]),
+        ("nightdrive", 4106, "Swift port of merge.py", "", ["RELATED-TO;RELTYPE=PARENT:demo-effort",
+                                                           "STATUS:COMPLETED", "COMPLETED:" + d(0) + "T080000Z"]),
+        ("nightdrive", 4107, "Idea: a widget for Today", f"DUE;VALUE=DATE:{d(5)}", ["CATEGORIES:idea"]),
+        ("home", 4108, "Book the car's service", f"DUE;VALUE=DATE:{d(1)}",
+         ["DESCRIPTION:Winter tyres too\\, before the snow."]),
+        ("home", 4109, "Pay the electricity bill", f"DUE;VALUE=DATE:{d(3)}", []),
+        ("home", None, "Buy coffee", f"DUE;VALUE=DATE:{d(0)}", []),
+        ("home", 4110, "Return the library books", f"DUE;VALUE=DATE:{d(9)}", []),
+    ]
+
+
+class Demo(Files):
+    def __init__(self, today=None):
+        self.dir = tempfile.TemporaryDirectory(prefix="companion-demo-tasks-")
+        super().__init__(self.dir.name)
+        today = today or date.today()
+        for lid, name in LISTS.items():
+            (self.root / lid).mkdir()
+            (self.root / lid / "displayname").write_text(name + "\n")
+        for i, (lid, n, title, due, extra) in enumerate(sample(today)):
+            uid = next((e[4:] for e in extra if e.startswith("UID:")), f"demo-{i}")
+            lines = ["BEGIN:VCALENDAR", "VERSION:2.0", f"PRODID:{ics.PRODID}", "BEGIN:VTODO", f"UID:{uid}",
+                     "DTSTAMP:20261201T080000Z", f"CREATED:20261201T08{i:02d}00Z", f"SUMMARY:{title}"]
+            lines += [due] if due else []
+            lines += [f"X-NIGHTDRIVE-NUMBER:{n}"] if n else []
+            lines += [e for e in extra if not e.startswith("UID:")]
+            if not any(e.startswith("STATUS:") for e in extra):
+                lines.append("STATUS:NEEDS-ACTION")
+            lines += ["END:VTODO", "END:VCALENDAR"]
+            store.write(self.root / lid / f"{uid}.ics", "\r\n".join(lines) + "\r\n")
+
+    def path(self, uid):
+        for f in self.root.glob("*/*.ics"):
+            if ics.Task(f.read_text(encoding="utf-8")).get("UID") == uid:
+                return f
+        raise ValueError("No such task")
+
+    def one(self, uid):
+        got = next((t for t in self.read()["tasks"] if t["uid"] == uid), None)
+        if not got:
+            raise ValueError("No such task")
+        return got
+
+    def add(self, body):
+        title = text(body, "title", taskview.TITLE_MAX, need=True)
+        up = uid_of(body, "parent", need=False)
+        lid = self.path(up).parent.name if up else str(body.get("list") or "")
+        if not (self.root / lid).is_dir():
+            raise ValueError("No such list")
+        task = ics.Task.new(title)
+        kind.set_kind(task, body.get("kind") or "")
+        if body.get("due"):
+            set_due(task, body["due"])
+        if up:
+            task.put(ics.Line("RELATED-TO", {"RELTYPE": "PARENT"}, up))
+        task.set("UID", str(uuid.uuid4()))
+        store.write(self.root / lid / f"{task.get('UID')}.ics", str(task))
+        return {"task": self.one(task.get("UID"))}
+
+    def edit(self, body):
+        uid = uid_of(body)
+        f = self.path(uid)
+        task = ics.Task(f.read_text(encoding="utf-8"))
+        if "title" in body:
+            task.set("SUMMARY", text(body, "title", taskview.TITLE_MAX, need=True))
+        if "note" in body:
+            task.set("DESCRIPTION", text(body, "note", taskview.NOTE_MAX) or "")
+        if "due" in body:
+            set_due(task, body["due"])
+        if "done" in body and bool(body["done"]) != store.is_done(task):
+            close(task) if body["done"] else store.reopen(task)
+            if body["done"]:
+                self.close_inside(uid)
+        task.touch()
+        store.write(f, str(task))
+        return {"task": self.one(uid)}
+
+
+    def close_inside(self, uid):
+        """Done with the tasks inside it, as the page asked (the computer's `tasks done --with-inner`)"""
+        for f in self.root.glob("*/*.ics"):
+            t = ics.Task(f.read_text(encoding="utf-8"))
+            if taskview.parent(t) == uid and not store.is_done(t):
+                close(t)
+                t.touch()
+                store.write(f, str(t))
+                self.close_inside(t.get("UID"))
+
+
+def set_due(task, due):
+    f = due_fields(due)
+    if not f["day"]:
+        task.remove("DUE")
+        return
+    day = datetime.strptime(f["day"], "%Y-%m-%d")
+    task.set_time("DUE", day.replace(hour=int(f["time"][:2]), minute=int(f["time"][3:])) if f["time"] else day.date())
+
+
+def close(task):
+    task.set("STATUS", "COMPLETED")
+    task.put(ics.Line("COMPLETED", {}, ics.stamp()))
+    task.put(ics.Line("PERCENT-COMPLETE", {}, "100"))

@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="/permission.css">
 <link rel="stylesheet" href="/presence.css">
 <link rel="stylesheet" href="/inbox.css">
+<link rel="stylesheet" href="/tasks.css">
 <link rel="stylesheet" href="/off.css">
 <style>
 /* When the page didn't load whole (boot.js): here, not in app.css, which may be the file that failed. Shown at once by
@@ -38,7 +39,12 @@
 <div class="app">
   <header class="top"></header>
   <div class="board">
-    <section class="sessions" aria-label="Claude Code sessions"></section>
+    <div class="left">
+      <nav class="tabs" aria-label="Sections"><button data-tab="sessions" class="on">Sessions</button>
+        <button data-tab="tasks">Tasks<b class="count"></b></button></nav>
+      <section class="sessions" aria-label="Claude Code sessions"></section>
+      <section class="tasks" aria-label="Tasks"></section>
+    </div>
     <aside class="side">
       <div class="dictate">
         <div class="head"><span class="sec">Dictate</span><span class="spacer"></span><span class="time"></span></div>

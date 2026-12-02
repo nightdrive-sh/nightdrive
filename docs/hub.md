@@ -40,6 +40,8 @@ When there is no earlier version both agreed on (the first sync of a computer th
 instead: the Hub's in the task's place, and this computer's as a task of its own beside it, its title followed by the
 computer's name, and a number of its own. Delete the one you don't want.
 
+Nightdrive's iOS app merges its own copy of Tasks by the same rule (the Hub's `tests/cases` hold both to it): there the device's name stands for the computer's, and its copy waits for a computer to number it.
+
 ## Notes
 
 Notes syncs `~/Notes`: the notes (`.md`) and their pictures, in folders of any depth. Other files there, hidden ones

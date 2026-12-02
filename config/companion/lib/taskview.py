@@ -1,0 +1,218 @@
+"""The page's Tasks view (web/tasks.js, #3401) from this computer: GET /api/tasks and POST /api/tasks/add|edit
+(protocol.md › The Tasks view).
+
+Nightdrive's iOS app answers the same three requests itself, from its own copy of the tasks that it syncs through
+the Hub (nightdrive-companion's TasksCopy.swift), so the view works with the computer off. In a browser the page came
+from the computer, and this answers them from Tasks' own files. The JSON is the same both ways: a change to it is a
+change to both.
+
+Reading is Tasks' library on the files (plugins/tasks/lib), with a parse kept per file until it changes, so the view's
+look every few seconds costs a stat of each file. Every change goes through the `tasks` command, as the window's
+does: its numbers, undo and signals are Tasks'.
+"""
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import taskruns
+
+# Tasks' library, from the repo this file is in (config/companion/lib -> plugins/tasks/lib), as the Hub's rule does
+TASKS_LIB = Path(__file__).resolve().parents[3] / "plugins/tasks/lib"
+if str(TASKS_LIB) not in sys.path:
+    sys.path.insert(0, str(TASKS_LIB))
+import ics  # noqa: E402
+import kind  # noqa: E402
+import numbering  # noqa: E402
+import order  # noqa: E402
+import store  # noqa: E402
+
+DONE_DAYS = 2           # a task done within this many days is still sent: ticked on the phone, it stays to be undone
+UID = re.compile(r"[A-Za-z0-9@._:-]{1,200}")
+DUE = re.compile(r"(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?")
+TITLE_MAX = 500
+NOTE_MAX = 100_000
+
+
+def priority(task):
+    """high, low or "" (normal), as Tasks' rows have it"""
+    p = task.get("PRIORITY", "0")
+    n = int(p) if p.isdigit() else 0
+    return "high" if 1 <= n <= 4 else "low" if n >= 6 else ""
+
+
+def parent(task):
+    line = task.line("RELATED-TO")
+    if line is None or line.params.get("RELTYPE", "PARENT").upper() != "PARENT":
+        return None
+    return line.value.strip() or None
+
+
+def task_json(list_id, task):
+    """One task as the view reads it (protocol.md › The Tasks view)"""
+    return {"uid": task.get("UID"), "list": list_id, "title": task.get("SUMMARY"), "note": task.get("DESCRIPTION"),
+            "due": ics.as_text(task.time("DUE")), "done": store.is_done(task),
+            "completed": ics.as_text(task.time("COMPLETED")), "kind": kind.of(task),
+            "number": numbering.number(task), "parent": parent(task), "priority": priority(task),
+            "order": order.key(task), "created": ics.as_text(task.time("CREATED"))}
+
+
+def shown(tasks, now):
+    """The tasks the view gets: the open ones and those done since DONE_DAYS ago, each with its inner tasks' count
+    (open and done, of all of them: a project's row reads 2/5)"""
+    since = ics.as_text(now - timedelta(days=DONE_DAYS))
+    inner = {}
+    for t in tasks:
+        if t["parent"]:
+            c = inner.setdefault(t["parent"], {"open": 0, "done": 0})
+            c["done" if t["done"] else "open"] += 1
+    out = []
+    for t in tasks:
+        if t["done"] and not (t["completed"] and t["completed"] >= since):
+            continue
+        out.append(dict(t, inner=inner.get(t["uid"], {"open": 0, "done": 0})))
+    return out
+
+
+class Files:
+    """Tasks' files, read when they change"""
+
+    def __init__(self, root=None):
+        self.root = Path(root) if root else store.DATA
+        self.parsed = {}        # path: ((mtime_ns, size), task json or None)
+
+    def scan(self):
+        """[(list id, path, stat)] and the lists' names, by a stat of each file"""
+        files, lists = [], []
+        if not self.root.is_dir():
+            return files, lists
+        for d in sorted(self.root.iterdir()):
+            if not d.is_dir() or d.name.startswith("."):
+                continue
+            named = d / "displayname"
+            try:
+                name = named.read_text(encoding="utf-8").strip() if named.is_file() else ""
+            except OSError:
+                name = ""
+            lists.append({"id": d.name, "name": name or d.name})
+            for f in d.iterdir():
+                if f.suffix == ".ics" and not f.name.startswith("."):
+                    try:
+                        st = f.stat()
+                    except OSError:
+                        continue
+                    files.append((d.name, f, (st.st_mtime_ns, st.st_size)))
+        lists.sort(key=lambda l: l["name"].lower())
+        return files, lists
+
+    def read(self, since=None, now=None):
+        files, lists = self.scan()
+        sig = hashlib.sha256(json.dumps([[str(f), s] for _, f, s in sorted(files, key=lambda x: str(x[1]))] +
+                                        [[l["id"], l["name"]] for l in lists]).encode()).hexdigest()[:16]
+        if since and since == sig:
+            return {"version": sig, "same": True}
+        tasks, seen = [], set()
+        for list_id, f, stat in files:
+            key = str(f)
+            seen.add(key)
+            old = self.parsed.get(key)
+            if not old or old[0] != stat:
+                try:
+                    old = (stat, task_json(list_id, ics.Task(f.read_text(encoding="utf-8", errors="replace"))))
+                except (OSError, ValueError):
+                    old = (stat, None)
+                self.parsed[key] = old
+            if old[1]:
+                tasks.append(old[1])
+        for gone in set(self.parsed) - seen:
+            del self.parsed[gone]
+        now = now or datetime.now()
+        return {"version": sig, "today": now.date().isoformat(), "lists": lists, "tasks": shown(tasks, now),
+                "source": "computer"}
+
+    def one(self, uid):
+        lst, _, task = store.find(uid)
+        every = self.read()["tasks"]
+        mine = next((t for t in every if t["uid"] == task.get("UID")), None)
+        return mine or dict(task_json(lst["id"], task), inner={"open": 0, "done": 0})
+
+
+# MARK: Changes, through the `tasks` command
+
+def due_fields(due):
+    """The page's due ("YYYY-MM-DD", "YYYY-MM-DDTHH:MM", or "" / None for none) as `tasks edit --stdin`'s day and time"""
+    if not due:
+        return {"day": "", "time": ""}
+    m = DUE.fullmatch(str(due))
+    if not m:
+        raise ValueError("A due is YYYY-MM-DD or YYYY-MM-DDTHH:MM")
+    return {"day": m.group(1), "time": m.group(2) or ""}
+
+
+def text(body, name, most, need=False):
+    v = body.get(name)
+    if v is None and not need:
+        return None
+    if not isinstance(v, str) or (need and not v.strip()):
+        raise ValueError(f"No {name}")
+    if len(v) > most:
+        raise ValueError(f"The {name} is too long")
+    return v.strip() if name == "title" else v
+
+
+def uid_of(body, name="uid", need=True):
+    v = body.get(name)
+    if not v and not need:
+        return None
+    if not isinstance(v, str) or not UID.fullmatch(v):
+        raise ValueError("No such task")
+    return v
+
+
+def call(args, stdin=None):
+    """`tasks ARGS` as the user's (taskruns' environment), its JSON answer"""
+    if not taskruns.TASKS:
+        raise ValueError("Tasks isn't installed")
+    env = dict(os.environ, NIGHTDRIVE_TASKS_BY="user")
+    out = subprocess.run([taskruns.TASKS, *args], input=stdin, capture_output=True, text=True, timeout=20, env=env)
+    if out.returncode != 0:
+        said = (out.stderr or out.stdout).strip().splitlines()
+        raise ValueError(said[-1] if said else "Tasks said no")
+    return json.loads(out.stdout) if out.stdout.strip() else {}
+
+
+class Computer(Files):
+    """The view's requests on this computer's Tasks"""
+
+    def add(self, body):
+        new = {"title": text(body, "title", TITLE_MAX, need=True), "kind": kind.check(body.get("kind") or "")}
+        lst = body.get("list")
+        if lst:
+            new["list"] = str(lst)
+        if body.get("due"):
+            new.update(due_fields(body["due"]))
+        up = uid_of(body, "parent", need=False)
+        made = call(["add", "--json", "--stdin"] + ([f"--parent={up}"] if up else []), json.dumps(new))
+        return {"task": self.one(made["id"])}
+
+    def edit(self, body):
+        uid = uid_of(body)
+        change = {"id": uid}
+        for name, most in (("title", TITLE_MAX), ("note", NOTE_MAX)):
+            v = text(body, name, most, need=name == "title" and "title" in body)
+            if v is not None:
+                change[name] = v
+        if "due" in body:
+            change.update(due_fields(body["due"]))
+        if len(change) > 1:
+            call(["edit", "--json", "--stdin"], json.dumps(change))
+        if "done" in body:
+            now = self.one(uid)
+            if bool(body["done"]) != now["done"]:
+                # The phone's Done is the user's, with the tasks inside it (the page asked first)
+                call(["done", "--json", "--with-inner", "--", uid] if body["done"] else ["undone", "--json", "--", uid])
+        return {"task": self.one(uid)}

@@ -44,7 +44,7 @@ svg { flex: none; }
 .brand img { display: block; height: 20px; width: auto; }   /* the mark without its frame (web/logo.svg) */
 .brand span { color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand .link { flex: none; }
-.brand.app { cursor: pointer; }      /* in the iOS app: opens its computers and Hub */
+.brand.tappable { cursor: pointer; }     /* in the iOS app: opens its computers and Hub (not .app, the page's column) */
 .link { width: 8px; height: 8px; border-radius: 4px; background: var(--ok); }
 .link.off { background: var(--danger); }
 .summary { color: var(--muted); font-size: var(--fs-text); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

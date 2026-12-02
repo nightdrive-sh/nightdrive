@@ -6,6 +6,7 @@ import "./sessions.js";
 import "./dictate.js";
 import "./actions.js";
 import "./mic.js";
+import "./tasks.js";
 import { icon } from "./icons.js";
 import { openUsage } from "./usage.js";
 import { presenceSwitch, togglePresence } from "./presence.js";
@@ -56,7 +57,7 @@ function render(state) {
   if (state?.web && !state.cached) loadedWeb ??= state.web;
   const stale = state?.web && state.web !== loadedWeb;
   top.innerHTML = `
-    <div class="brand${window.nightdrive?.settings ? " app" : ""}"><img src="/logo.svg" height="18" alt="Nightdrive"><span>${esc(state?.host || "Nightdrive")}</span><i class="link ${store.online ? "" : "off"}"
+    <div class="brand${window.nightdrive?.settings ? " tappable" : ""}"><img src="/logo.svg" height="18" alt="Nightdrive"><span>${esc(state?.host || "Nightdrive")}</span><i class="link ${store.online ? "" : "off"}"
       title="${store.online ? "Connected" : "No connection"}"></i></div>
     ${state?.demo ? '<span class="demo">Demo</span>' : ""}
     ${presenceSwitch(state)}

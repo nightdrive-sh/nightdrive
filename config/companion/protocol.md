@@ -142,6 +142,32 @@ shows it at once and its own undo has it too.
 | `POST /api/tasks/N/done` | | `tasks done N` (nothing when it is done already) |
 | `POST /api/tasks/N/undone` | | `tasks undone N`: back among the open ones |
 
+### The Tasks view
+
+The page's Tasks tab (`web/tasks.js`, #3401): Today, Upcoming and each project; add, done, and a task's title, due
+and note. Nightdrive's iOS app answers these three itself, from its own copy of the tasks synced through the Hub
+(nightdrive-companion's `TasksCopy.swift`), so they work with the computer off and with no network; the computer
+answers them from Tasks' files (`lib/taskview.py`, its changes through the `tasks` command; the demo's in a folder of
+its own). The JSON is the same both ways.
+
+| Request | Body | Answer |
+| --- | --- | --- |
+| `GET /api/tasks[?since=V]` | | `{ version, today, lists, tasks, source, sync }`; `{ version, same: true }` while V is still the version |
+| `POST /api/tasks/add` | `{ title, list, due?, kind?, parent? }` | `{ task }`; in a task (`parent`) it goes in that one's list |
+| `POST /api/tasks/edit` | `{ uid, title?, due?, note?, done? }` | `{ task }`; only the keys given change, `due` `""`/null takes it away |
+
+- `lists`: `[{ id, name }]` by name (a list's folder and its `displayname`).
+- `tasks`: the open ones and those done in the last 2 days, each `{ uid, list, title, note, due, done, completed,
+  kind, number, parent, priority, order, created, inner }`: `due` and `completed` local, `YYYY-MM-DD` or
+  `YYYY-MM-DDTHH:MM` (null for none); `kind` bug, feature, idea or ""; `number` null until a computer numbers it (a
+  task added in the app, #4072); `parent` the UID of the task it is in; `priority` high, low or ""; `order` its place
+  (X-APPLE-SORT-ORDER, else the seconds from 2001 to its creation); `inner` `{ open, done }`, the count of the tasks
+  inside it, done ones of any age too.
+- `done: true` closes the tasks inside it too (the page asks first); `false` takes the task alone back.
+- `source`: `computer` or `app`; `sync` is the app's, null on the computer: `{ reach: reachable|offline|noHub|unknown,
+  pending, last, problem }`, `pending` the changes waiting for the Hub and `last` the last sync (epoch ms).
+- A 400 `{ error }` for what can't be done (no title, no such task or list).
+
 ## Inbox
 
 Nightdrive Inbox's messages (docs/inbox.md), through its own command (`nightdrive inbox … --json`, `lib/inbox.py`): the
