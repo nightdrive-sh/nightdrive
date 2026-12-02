@@ -36,7 +36,7 @@ Item {
     }
     function shiftActivate(it) {}
 
-    // #1839, #2061: the font picker is on trial (the UI font isn't chosen yet and the sizes are made for JetBrains Mono),
+    // #1839, #2061: the font picker is on trial (the UI font is Inter, #3977, and the sizes are made for it; others are tried),
     // so Font shows only where the git-ignored local slot local/trials has a line "font" (README › Make it yours), not on
     // a channel: dev users would get it too. `nightdrive theme font` works without it. To lift it: true.
     readonly property string trialsFile: Quickshell.env("HOME") + "/.config/quickshell/local/trials"

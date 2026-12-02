@@ -106,16 +106,17 @@
 /* Hidden: the "Search with" button in the address bar and the "List all tabs" button */
 .searchmode-switcher, #urlbar-searchmode-switcher, #searchmode-switcher, #alltabs-button { display: none !important; }
 
-/* Fonts: JetBrains Mono Light (Thin was too thin) */
-:root, menupopup, panel, tooltip, #urlbar-input, .urlbarView { font-family: "JetBrains Mono Light", "JetBrains Mono", monospace !important; font-weight: normal !important; }
+/* Fonts: Inter, the desktop's (Theme.font), at its regular weight (#3867). Was JetBrains Mono Light. */
+:root, menupopup, panel, tooltip, #urlbar-input, .urlbarView { font-family: "Inter Variable", "Inter", sans-serif !important; font-weight: normal !important; }
 
 /* No underlines between the bars */
 #navigator-toolbox, #nav-bar, #TabsToolbar, #PersonalToolbar { border: none !important; box-shadow: none !important; }
 :root { --chrome-content-separator-color: transparent !important; }
 #navigator-toolbox::after { display: none !important; }
 
-/* Smaller font in the address bar and tabs */
-#urlbar-input, .urlbarView-row, .urlbarView-title, .urlbarView-url, .urlbarView-action, .tab-label { font-size: 12px !important; }
+/* Smaller font in the address bar and tabs: 13px, the shell's body size (Theme.size.body); Inter looks a pixel smaller
+   than the monospace at the same size, which had 12px */
+#urlbar-input, .urlbarView-row, .urlbarView-title, .urlbarView-url, .urlbarView-action, .tab-label { font-size: 13px !important; }
 
 /* Address bar left padding */
 #urlbar-input-container { padding-inline-start: 8px !important; }
@@ -147,8 +148,8 @@ panel, menupopup, .panel-subview-body, #appMenu-protonMainView {
   --arrowpanel-border-color: #292e42 !important;
 }
 
-/* Application menu: smaller font */
-#appMenu-protonMainView, #appMenu-protonMainView *, .panel-subview-body, .panel-subview-body *, panel menuitem, menupopup menuitem, menupopup menu { font-size: 12px !important; }
+/* Application menu: smaller font (13px, as the address bar and tabs) */
+#appMenu-protonMainView, #appMenu-protonMainView *, .panel-subview-body, .panel-subview-body *, panel menuitem, menupopup menuitem, menupopup menu { font-size: 13px !important; }
 
 /* Address bar suggestion list: same background as the Application menu */
 .urlbarView, .urlbarView-background, .urlbarView-body-outer, .urlbarView-body-inner {

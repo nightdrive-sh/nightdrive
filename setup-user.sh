@@ -41,7 +41,11 @@ if [[ $(git -C "$blesh_src" rev-parse HEAD 2>/dev/null) != "$BLESH_REF" || ! -e 
   make -C "$blesh_src" -s install PREFIX="$HOME/.local"
 fi
 
-echo "==> GTK: no KDE 1.7x text scaling, Papirus icons, the freedesktop sounds (Plasma's ocean is gone with it), no Print to LPR"
+echo "==> GTK: no KDE 1.7x text scaling, Inter, Papirus icons, the freedesktop sounds (Plasma's ocean is gone with it), no Print to LPR"
+# The text font is Inter, as in the shell (Theme.font), and the monospace JetBrains Mono, as in the terminals (#3867). Both
+# are set, as GTK 4 takes the font from GSettings (through the portal) over settings.ini, and GTK 3 apps read the file.
+GTK_FONT='Inter Variable 10'
+GTK_MONO='JetBrains Mono 10'
 for v in 3.0 4.0; do
   f=$HOME/.config/gtk-$v/settings.ini
   [[ -f $f ]] || { mkdir -p "$(dirname "$f")"; printf '[Settings]\n' > "$f"; }
@@ -49,7 +53,7 @@ for v in 3.0 4.0; do
   # backend: "Print to LPR" calls itself the default and came up chosen instead of CUPS' default printer, with no Job
   # page (two-sided). GTK 4 has no lpr backend, and its CUPS one is built in: no package to add (#3691).
   print=(); [[ $v == 3.0 ]] && print=('gtk-print-backends=file,cups')
-  for kv in 'gtk-xft-dpi=98304' 'gtk-icon-theme-name=Papirus-Dark' 'gtk-decoration-layout=:' 'gtk-cursor-theme-name=breeze_cursors' 'gtk-application-prefer-dark-theme=1' \
+  for kv in 'gtk-xft-dpi=98304' "gtk-font-name=$GTK_FONT" 'gtk-icon-theme-name=Papirus-Dark' 'gtk-decoration-layout=:' 'gtk-cursor-theme-name=breeze_cursors' 'gtk-application-prefer-dark-theme=1' \
             'gtk-sound-theme-name=freedesktop' "${print[@]}"; do
     k=${kv%%=*}
     if grep -q "^$k=" "$f"; then sed -i "s|^$k=.*|$kv|" "$f"; else echo "$kv" >> "$f"; fi
@@ -58,6 +62,9 @@ done
 gsettings set org.gnome.desktop.interface icon-theme 'Papirus-Dark' 2>/dev/null || true
 gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita' 2>/dev/null || true
 gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' 2>/dev/null || true
+gsettings set org.gnome.desktop.interface font-name "$GTK_FONT" 2>/dev/null || true
+gsettings set org.gnome.desktop.interface document-font-name "$GTK_FONT" 2>/dev/null || true
+gsettings set org.gnome.desktop.interface monospace-font-name "$GTK_MONO" 2>/dev/null || true
 gsettings set org.gnome.desktop.wm.preferences button-layout ':' 2>/dev/null || true
 gsettings set org.gnome.desktop.sound theme-name 'freedesktop' 2>/dev/null || true
 # No "Connection established" from nm-applet each time Wi-Fi connects (a Mac doesn't say either); losing it still shows

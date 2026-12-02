@@ -62,6 +62,8 @@ link "$repo/config/gtk-4.0/gtk.css" "$HOME/.config/gtk-4.0/gtk.css"   # GTK 4 / 
 link "$repo/config/gtk-3.0/gtk.css" "$HOME/.config/gtk-3.0/gtk.css"
 # Apostrophe is a Flatpak: it reads its own config dir (plugins/apostrophe/install.sh lets the sandbox read config/gtk-4.0)
 link "$repo/config/gtk-4.0/apostrophe.css" "$HOME/.var/app/org.gnome.gitlab.somas.Apostrophe/config/gtk-4.0/gtk.css"
+# sans-serif and system-ui are Inter, monospace JetBrains Mono, for every app that asks fontconfig (#3867)
+link "$repo/config/fontconfig/conf.d/05-nightdrive-fonts.conf" "$HOME/.config/fontconfig/conf.d/05-nightdrive-fonts.conf"
 link "$repo/config/fontconfig/conf.d/10-nerd-font-symbols.conf" "$HOME/.config/fontconfig/conf.d/10-nerd-font-symbols.conf"
 
 # EasyEffects (headphone EQ): presets as links, settings as a copy (KConfig would replace a link with a regular file)

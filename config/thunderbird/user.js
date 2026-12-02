@@ -1,6 +1,6 @@
-// JetBrains Mono Light/Regular (messages) + enable userChrome.css (UI font)
-user_pref("font.name.sans-serif.x-western", "JetBrains Mono Light");
-user_pref("font.name.serif.x-western", "JetBrains Mono Light");
+// Messages in Inter, serif ones too, as the UI, and their code in JetBrains Mono (#3867) + enable userChrome.css (UI font)
+user_pref("font.name.sans-serif.x-western", "Inter Variable");
+user_pref("font.name.serif.x-western", "Inter Variable");
 user_pref("font.name.monospace.x-western", "JetBrains Mono");
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 
