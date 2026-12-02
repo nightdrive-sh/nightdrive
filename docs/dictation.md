@@ -8,6 +8,11 @@ In one of Nightdrive's apps with no text field in use, the words go to the app's
 in Tasks, the open task's Claude (when it has a session), else the project's Project Manager on show. The same goes
 for [Companion](companion.md)'s Dictate.
 
+Dictated in the middle of a sentence (after a word or a comma), the words get a leading space and a lower-case first
+letter, except "I", acronyms and names the English dictionary knows (a Finnish name is lowered). That needs the text
+before the cursor, which Wayland doesn't give: it works in Nightdrive's apps (Tasks, Mail, Notes, Text, Story,
+Calendar, Contacts) and in GTK apps. In browsers, Electron and Qt apps and terminals the words are typed as heard.
+
 It runs fully offline with [Voxtype](https://github.com/peteonrails/voxtype) and NVIDIA's Parakeet model, on the CPU (about 1.4 s for 6 s of speech on an M2 Max).
 
 Voxtype is installed by hand:

@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.kit
 
 // Writing opens in a window of its own. To float (the default), its size is fixed while it opens, which tiling
 // compositors (Hyprland, Sway) take as a dialog and float; then it is freed so the window can be resized. Set to open
@@ -7,6 +8,9 @@ import Quickshell
 // Apart from shell.qml: the writing itself is Compose.qml, and what is done with it Writing.qml.
 FloatingWindow {
     id: composeWin
+    // The text before the cursor for dictation (kit/AppDictation.qml, #3813): the main window's asks this one in front
+    readonly property var dictation: dictationSpot
+    AppDictation { id: dictationSpot }
     required property var win
     required property var writer        // Writing.qml
     readonly property alias composer: composer

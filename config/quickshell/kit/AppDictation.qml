@@ -7,6 +7,10 @@ import Quickshell.Io
 // in front for its field and gives that field the keys, so the words land there. Nothing is sent: Enter stays the
 // user's.
 //
+// It also tells dictation what is before the cursor in the field that has the keys (`dictation before`), so words
+// dictated in the middle of a sentence get a leading space and a lower-case first letter (hypr/scripts/dictate-context,
+// #3813): Wayland gives no other program a window's text.
+//
 // One in a window of the app, anywhere inside it (it reads its window's focus). The main window's has `ipc: true` and
 // lists the others (an app's second windows) in `more`, as only one IpcHandler per target may answer.
 Item {
@@ -30,12 +34,28 @@ Item {
         return pick ? pick() || "" : ""
     }
 
+    // The field's text before the cursor (or the selection, which the words replace), its last 80 characters; null
+    // when no field has the keys
+    function textBefore() {
+        if (!typing()) return null
+        const f = Window.activeFocusItem
+        if (f.echoMode !== undefined && f.echoMode !== TextInput.Normal) return null      // a password's never sent
+        const end = typeof f.selectionStart === "number" ? Math.min(f.selectionStart, f.cursorPosition) : f.cursorPosition
+        return f.getText ? f.getText(Math.max(0, end - 80), end) : null
+    }
+
     IpcHandler {
         target: "dictation"
         enabled: root.ipc
         function focus(): string {
             const w = [root].concat(root.more || []).find(d => d && d.inFront)
             return w ? w.answer() : ""
+        }
+        // ">" and the text before the cursor (">" alone at a field's start), or "" with no field in use
+        function before(): string {
+            const w = [root].concat(root.more || []).find(d => d && d.inFront)
+            const t = w ? w.textBefore() : null
+            return t === null ? "" : ">" + t
         }
     }
 }

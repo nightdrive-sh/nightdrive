@@ -18,6 +18,8 @@ ShellRoot {
     id: shell
     FloatingWindow {
         id: win
+        // Dictation in the middle of a sentence reads the text before the cursor here (kit/AppDictation.qml, #3813)
+        AppDictation { ipc: true; more: [composeWin.dictation] }
         title: "Mail"
         implicitWidth: 1440
         implicitHeight: 900

@@ -87,7 +87,8 @@ class DictateField(unittest.TestCase):
         out = self.run_dictate("post-process", stdin="Hello there")
         self.assertEqual(out.returncode, 0)
         self.assertEqual(out.stdout, "Hello there")      # the field's name never mixes into what Voxtype types
-        self.assertEqual(self.calls(), [f"ipc --pid {pid} call dictation focus"])
+        # then the text before its cursor, to fit the words to (#3813): "pm" is no answer to that, so they stay
+        self.assertEqual(self.calls(), [f"ipc --pid {pid} call dictation focus", f"ipc --pid {pid} call dictation before"])
 
     def test_post_process_with_nothing_heard_asks_nothing(self):
         self.front(self.app())

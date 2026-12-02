@@ -14,6 +14,8 @@ import qs.kit
 ShellRoot {
     FloatingWindow {
         id: win
+        // Dictation in the middle of a sentence reads the text before the cursor here (kit/AppDictation.qml, #3813)
+        AppDictation { ipc: true }
         title: "Notes"
         implicitWidth: 900
         implicitHeight: 620

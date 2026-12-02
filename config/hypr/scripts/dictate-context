@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""Dictation that continues a sentence (#3813, docs/dictation.md).
+
+Dictated text comes as a sentence of its own: a capital first letter, no space before it. Typed after a word in the
+middle of a sentence it reads "the quick brownFox jumps". When the text before the cursor can be read, this fits the
+words to it: after a word (or a comma) a leading space and a lower-case first letter, after a space only the lower-case
+letter. At a sentence's or line's start, or when the text before the cursor can't be read, the words stay as they are.
+
+Wayland gives a program no way to read another window's text, so it is read where the app tells it:
+- Nightdrive's own apps (a Quickshell window): over their IPC, `dictation before` (kit/AppDictation.qml).
+- Other apps over AT-SPI (accessibility), when the app is on the accessibility bus and its field in front has the
+  focus: GTK 3 and 4 apps do so by themselves. Chromium-based browsers and Electron apps register only with
+  accessibility on, Qt apps only while the bus says it is on, terminals have no field: there nothing changes.
+  The accessibility bus isn't turned on here, as that would make every Qt and Chromium app build its tree for it.
+
+    dictate-context fit [--pid PID]    dictated text on stdin, the text to type on stdout (the window in front's pid
+                                       from hyprctl when not given)
+    dictate-context before [--pid PID] the text before the cursor; exit 1 when it can't be read
+
+A proper noun keeps its capital: "I", a word with more capitals (NASA, McDonald), and a word the English dictionary
+(hunspell's, where installed) has only capitalized (Monday, English, London). A Finnish name isn't known that way and is
+lowered.
+"""
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+
+CHARS = 80                  # how much of the text before the cursor is read
+ATSPI_MS = 400              # one AT-SPI call's limit: a busy app never holds the words up long
+WALK_LIMIT = 4000           # objects searched for the focus in an app without AT-SPI's Collection
+QS_TIMEOUT = 1              # seconds for a Nightdrive app's answer
+DICTIONARIES = "/usr/share/hunspell/en_[GU][BS].dic"
+# After these the words continue the sentence; after anything else (. ! ? : a line break, a dash, an opening bracket)
+# they stay as heard
+CONTINUES = ",;"
+CLOSERS = "\"')]”’»"
+
+
+def active_pid():
+    try:
+        out = subprocess.run(["hyprctl", "-j", "activewindow"], capture_output=True, text=True, timeout=1).stdout
+        return int(json.loads(out).get("pid") or 0) or None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def comm(pid):
+    try:
+        with open(f"/proc/{pid}/comm") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def before_qs(pid):
+    """A Nightdrive app's own answer: its field's text before the cursor, "" at its start; None without a field"""
+    try:
+        out = subprocess.run(["qs", "ipc", "--pid", str(pid), "call", "dictation", "before"],
+                             capture_output=True, text=True, timeout=QS_TIMEOUT)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    # The app answers ">" and the text when a field has the keys (">" alone at its start), "" when none has
+    if out.returncode != 0 or not out.stdout.startswith(">"):
+        return None
+    return out.stdout[1:].removesuffix("\n")
+
+
+def before_atspi(pid):
+    """The focused editable text's text before its caret in the app of this pid, over AT-SPI; None if there is none"""
+    try:
+        import gi
+        gi.require_version("Atspi", "2.0")
+        from gi.repository import Atspi
+    except (ImportError, ValueError):
+        return None
+    try:
+        Atspi.set_timeout(ATSPI_MS, ATSPI_MS)
+        desktop = Atspi.get_desktop(0)
+        apps = [desktop.get_child_at_index(i) for i in range(desktop.get_child_count())]
+        for app in apps:
+            if app is None or app.get_process_id() != pid:
+                continue
+            obj = focused(Atspi, app)
+            if obj is None:
+                continue
+            caret = Atspi.Text.get_caret_offset(obj)
+            if caret < 0:
+                return None
+            return Atspi.Text.get_text(obj, max(0, caret - CHARS), caret)
+    except Exception:       # a GLib.Error from a busy, closing or broken app: as if unreadable
+        return None
+    return None
+
+
+def usable(Atspi, obj):
+    states = obj.get_state_set()
+    # A terminal's text is its screen, and a password field's never read
+    return (states.contains(Atspi.StateType.FOCUSED) and states.contains(Atspi.StateType.EDITABLE)
+            and obj.get_role() not in (Atspi.Role.TERMINAL, Atspi.Role.PASSWORD_TEXT)
+            and obj.get_text_iface() is not None)
+
+
+def focused(Atspi, app):
+    """The app's focused editable text: Collection's one call where the app has it, else a walk of what is showing"""
+    coll = app.get_collection_iface()
+    if coll is not None:
+        try:
+            states = Atspi.StateSet.new([Atspi.StateType.FOCUSED])
+            rule = Atspi.MatchRule.new(states, Atspi.CollectionMatchType.ALL, None, Atspi.CollectionMatchType.NONE,
+                                       [], Atspi.CollectionMatchType.NONE, [], Atspi.CollectionMatchType.NONE, False)
+            for obj in coll.get_matches(rule, Atspi.CollectionSortOrder.CANONICAL, 5, True):
+                if usable(Atspi, obj):
+                    return obj
+            return None
+        except Exception:
+            pass
+    stack, seen = [app], 0
+    while stack and seen < WALK_LIMIT:
+        obj = stack.pop()
+        seen += 1
+        if obj is not app:
+            states = obj.get_state_set()
+            if not states.contains(Atspi.StateType.SHOWING):
+                continue
+            if usable(Atspi, obj):
+                return obj
+        n = obj.get_child_count()
+        stack.extend(c for c in (obj.get_child_at_index(i) for i in reversed(range(min(n, 500)))) if c is not None)
+    return None
+
+
+def before(pid):
+    if pid is None:
+        return None
+    if comm(pid) == "qs":
+        return before_qs(pid)
+    return before_atspi(pid)
+
+
+def dictionary():
+    """Hunspell's English words: (the lower-case ones, the capitalized ones), empty without it"""
+    lower, upper = set(), set()
+    for path in glob.glob(DICTIONARIES):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                next(f, None)                   # the word count
+                for line in f:
+                    word = line.split("/", 1)[0].strip()
+                    if word[:1].islower():
+                        lower.add(word)
+                    elif word[:1].isupper():
+                        upper.add(word)
+        except OSError:
+            pass
+    return lower, upper
+
+
+def keeps_capital(word, words=None):
+    """A first word that is a proper noun or "I" stays as it is"""
+    if word == "I" or re.fullmatch(r"I['’](m|ll|ve|d)", word):
+        return True
+    if any(c.isupper() for c in word[1:]) or any(c.isdigit() for c in word):
+        return True             # NASA, McDonald, iOS-like spellings, A4
+    lower, upper = words if words is not None else dictionary()
+    return word.lower() not in lower and word in upper
+
+
+def lower_first(text, words=None):
+    lead = len(text) - len(text.lstrip())
+    m = re.match(r"[^\W\d_]+(?:['’][^\W\d_]+)?", text[lead:])
+    if not m or not m.group()[0].isupper() or keeps_capital(m.group(), words):
+        return text
+    return text[:lead] + text[lead].lower() + text[lead + 1:]
+
+
+def fit(text, prev, words=None):
+    """The words fitted to the text before the cursor (prev; None when unknown)"""
+    if not prev or not text.strip():
+        return text
+    last = prev[-1]
+    if last in " \t":
+        stem = prev.rstrip(" \t")
+        if stem and continues(stem):
+            return lower_first(text.lstrip(" \t"), words)
+        return text
+    if continues(prev):
+        return lower_first(text if text[:1].isspace() else " " + text, words)
+    return text
+
+
+def continues(prev):
+    """The text ends mid-sentence: in a word, a number, after a comma, or a closing quote or bracket after one"""
+    stem = prev.rstrip(CLOSERS)
+    if not stem:
+        return False
+    last = stem[-1]
+    return last.isalnum() or last in CONTINUES
+
+
+def main(argv):
+    if not argv or argv[0] not in ("fit", "before"):
+        print(__doc__.split("\n\n", 2)[2].split("\n\n")[0], file=sys.stderr)
+        return 2
+    pid = None
+    if "--pid" in argv:
+        pid = int(argv[argv.index("--pid") + 1])
+    else:
+        pid = active_pid()
+    if argv[0] == "before":
+        prev = before(pid)
+        if prev is None:
+            return 1
+        print(prev)
+        return 0
+    text = sys.stdin.read()
+    try:
+        out = fit(text, before(pid))
+    except Exception:           # the words are never lost to this
+        out = text
+    sys.stdout.write(out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

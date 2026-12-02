@@ -11,7 +11,8 @@
 #   text fields has them (kit/AppDictation.qml, #4221): Tasks' PM or task Claude. Run just before the words are typed
 #   (post-process, the app's words, Companion's Dictate), so they land in that field and wait for Enter.
 # dictate post-process: Voxtype's post-process (the daemon's config copy names it): your own cleanup, then
-#   dictation.done on the signal bus (docs/signals.md, #3774) with how much was said, never the words.
+#   dictation.done on the signal bus (docs/signals.md, #3774) with how much was said, never the words, and the words
+#   fitted to the text before the cursor where it can be read (dictate-context, #3813).
 # With the lid closed the built-in mic hears nothing: dictation takes the first microphone that is there, in the order of
 #   Settings › Sound › Dictation (dictate-mic, #4168): Nightdrive's iOS app when it is open and ready (Companion, #3173:
 #   bin/companion mic, config/companion/lib/mic.py; its words go where Voxtype's would have), Bluetooth headphones
@@ -74,6 +75,15 @@ cleanup() {
   printf '%s' "$text"
 }
 
+# The words fitted to the text before the cursor in the window in front (dictate-context, #3813): a leading space and a
+# lower-case first letter in the middle of a sentence; as they are where that text can't be read, or on any failure
+fit() {
+  local out
+  if out=$(printf '%s' "$1" | timeout 2 "$scripts/dictate-context" fit 2>/dev/null) && [[ -n $out ]]; then
+    printf '%s' "$out"
+  else printf '%s' "$1"; fi
+}
+
 # dictation.done {chars, words, to}: in the background, with no hold on stdout, so Voxtype types at once. Never the
 # words themselves. An empty dictation (nothing heard) isn't one.
 done_signal() {
@@ -98,7 +108,7 @@ app_field() {
 remote_text() {
   local text; text=$(cleanup "$1")
   if [[ -e $claude_txt ]]; then done_signal "$text" claude; rm -f "$claude_txt"; to_claude "$text"
-  elif [[ -n ${text//[[:space:]]/} ]]; then done_signal "$text" typed; app_field >/dev/null; wtype -- "$text"; fi
+  elif [[ -n ${text//[[:space:]]/} ]]; then done_signal "$text" typed; app_field >/dev/null; wtype -- "$(fit "$text")"; fi
 }
 # Accurate Dictation (#3817), when the running daemon uses it: its server keeps its models in memory only around
 # dictation. hold: the key is down, start it (the models load while you speak) and keep it up while recording;
@@ -152,12 +162,13 @@ case $1 in
     hyprctl dispatch "hl.dsp.exec_cmd(\"env PATH=$HOME/.local/bin:$PATH $HOME/.config/hypr/scripts/dictate daemon\")" >/dev/null ;;
   post-process)
     text=$(cleanup "$(cat)")
-    printf '%s' "$text"
     # a dictation to Claude writes its file (start's --file) while it lasts
     to=typed; [[ -e $claude_txt ]] && to=claude
     done_signal "$text" "$to"
-    # Voxtype types what this prints once it ends: the app's field takes the keys first (#4221)
-    [[ $to == typed && -n ${text//[[:space:]]/} ]] && app_field >/dev/null
+    # Voxtype types what this prints once it ends: the app's field takes the keys first (#4221), then the words are
+    # fitted to the text before its cursor (#3813)
+    if [[ $to == typed && -n ${text//[[:space:]]/} ]]; then app_field >/dev/null; text=$(fit "$text"); fi
+    printf '%s' "$text"
     exit 0 ;;
   field) app_field ;;
   fn-down|claude-fn-down)
