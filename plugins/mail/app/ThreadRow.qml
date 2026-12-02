@@ -44,7 +44,7 @@ AppRow {
     Column {
         id: col
         anchors.left: parent.left; anchors.right: parent.right
-        anchors.leftMargin: 16; anchors.rightMargin: 16
+        anchors.leftMargin: c.rowPad; anchors.rightMargin: c.rowPad
         anchors.verticalCenter: parent.verticalCenter
         spacing: 6
         Item {
@@ -85,7 +85,7 @@ AppRow {
             Rectangle {
                 visible: row.unread
                 width: 6; height: 6; radius: 3
-                x: -11; anchors.verticalCenter: who.verticalCenter
+                x: -10; anchors.verticalCenter: who.verticalCenter
                 color: c.primary
             }
             // A file attached somewhere in the thread (Notmuch.attachments): a paperclip at the right edge, in the

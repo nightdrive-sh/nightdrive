@@ -69,6 +69,11 @@ QtObject {
     readonly property int pad: compact ? 16 : 24        // a page's sides
     readonly property int top: compact ? 22 : 30        // the first line's top: the sidebar's name, a page's heading
     readonly property int radius: 10                    // a row's, a card's corners
+    // A list beside the sidebar (Inbox's messages, Mail's threads, Notes' notes) has its rows as far from its sides as
+    // the sidebar's rows (AppNavRow's inset), and their text as far in from the row's edge as theirs, so the two panes
+    // read as one (#4147). The search over the list starts where the rows' text does: inset + rowPad.
+    readonly property int inset: compact ? 8 : 14
+    readonly property int rowPad: 14
     readonly property int textSize: Theme.size.text
     readonly property int titleSize: compact ? Theme.size.titleCompact : Theme.size.title  // a page's heading
 }

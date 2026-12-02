@@ -48,7 +48,7 @@ AppSidebar {
     AppSearchField {
         id: field
         Layout.fillWidth: true
-        Layout.leftMargin: 28; Layout.rightMargin: 20
+        Layout.leftMargin: root.c.inset + root.c.rowPad; Layout.rightMargin: 20
         Layout.preferredHeight: 36
         Layout.bottomMargin: root.navShown ? Math.max(10, root.rowsTop - root.searchTop - 36 - 2) : 10     // 2: the list's own top room
         c: root.c
@@ -63,7 +63,7 @@ AppSidebar {
     Text {
         visible: root.search.active && !!root.search.found && (root.search.found.length > 0 || root.search.error !== "")
         Layout.fillWidth: true
-        Layout.leftMargin: 28; Layout.rightMargin: 20; Layout.bottomMargin: 6
+        Layout.leftMargin: root.c.inset + root.c.rowPad; Layout.rightMargin: 20; Layout.bottomMargin: 6
         elide: Text.ElideRight
         textFormat: Text.PlainText
         text: !root.search.found ? "" : root.search.error
@@ -77,8 +77,8 @@ AppSidebar {
         TouchScroll { view: list }
         Layout.fillWidth: true
         Layout.fillHeight: true
-        Layout.leftMargin: 12
-        Layout.rightMargin: 12
+        Layout.leftMargin: root.c.inset      // as the sidebar's rows (#4147)
+        Layout.rightMargin: root.c.inset
         clip: true
         spacing: 2
         model: root.store.shown
@@ -105,8 +105,8 @@ AppSidebar {
                 onCentroidChanged: if (active) root.drag.over(centroid.scenePosition)
             }
             Column {
-                anchors.left: parent.left; anchors.leftMargin: 14
-                anchors.right: parent.right; anchors.rightMargin: 14
+                anchors.left: parent.left; anchors.leftMargin: root.c.rowPad
+                anchors.right: parent.right; anchors.rightMargin: root.c.rowPad
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 3
                 Item {

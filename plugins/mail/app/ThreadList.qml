@@ -32,6 +32,7 @@ Rectangle {
             id: search
             Layout.fillWidth: true
             Layout.margins: 28
+            Layout.leftMargin: c.inset + c.rowPad     // where the rows' text starts (#4147)
             Layout.topMargin: win.barTop    // level with the folders' logo (#3977)
             Layout.preferredHeight: 36
             Layout.bottomMargin: 0
@@ -53,7 +54,7 @@ Rectangle {
         // short, so it fits the narrowest list (250 px) as it is.
         AppSegments {
             visible: win.searcher.on
-            Layout.leftMargin: 28
+            Layout.leftMargin: c.inset + c.rowPad
             Layout.topMargin: 14
             c: win.look
             options: [{ label: "All folders", tip: "Every folder but Spam and Trash", keys: "⌥F" },
@@ -65,8 +66,8 @@ Rectangle {
             id: list
             Layout.fillWidth: true
             // The view itself is inset: ListView places its delegates at x 0.
-            Layout.leftMargin: 12
-            Layout.rightMargin: 12
+            Layout.leftMargin: c.inset      // as the folders' rows (#4147)
+            Layout.rightMargin: c.inset + 1  // and the line on the right, inside this pane (the sidebar has it outside its column)
             Layout.fillHeight: true
             clip: true
             model: win.threads
@@ -91,7 +92,7 @@ Rectangle {
         // In Trash or Spam: emptying it, which asks first
         AppKeyAction {
             readonly property string dir: win.folders[win.folder].dir
-            Layout.leftMargin: 28
+            Layout.leftMargin: c.inset + c.rowPad
             Layout.topMargin: 8
             Layout.bottomMargin: 24
             // (not over a search of all folders: what it found isn't in Trash or Spam)

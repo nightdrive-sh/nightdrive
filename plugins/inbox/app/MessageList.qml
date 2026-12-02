@@ -38,7 +38,7 @@ AppSidebar {
     AppSearchField {
         id: field
         Layout.fillWidth: true
-        Layout.leftMargin: 28; Layout.rightMargin: 20
+        Layout.leftMargin: root.c.inset + root.c.rowPad; Layout.rightMargin: 20
         Layout.preferredHeight: root.searchHeight        // held to the line's height, as Mail's
         Layout.bottomMargin: root.navShown ? Math.max(10, root.firstRow - root.searchTop - root.searchHeight - 2) : 10   // 2: the list's own top room
         c: root.c
@@ -57,8 +57,8 @@ AppSidebar {
         TouchScroll { view: list }
         Layout.fillWidth: true
         Layout.fillHeight: true
-        Layout.leftMargin: 12
-        Layout.rightMargin: 12
+        Layout.leftMargin: root.c.inset      // as the sidebar's rows (#4147)
+        Layout.rightMargin: root.c.inset
         clip: true
         spacing: 2
         model: root.store.messages
@@ -85,8 +85,8 @@ AppSidebar {
             TapHandler { acceptedModifiers: Qt.ControlModifier; onTapped: root.pickedOne(row.index) }
             Column {
                 id: rowCol
-                anchors.left: parent.left; anchors.leftMargin: 16
-                anchors.right: parent.right; anchors.rightMargin: 16
+                anchors.left: parent.left; anchors.leftMargin: root.c.rowPad
+                anchors.right: parent.right; anchors.rightMargin: root.c.rowPad
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
                 Item {
@@ -106,7 +106,7 @@ AppSidebar {
                     Rectangle {
                         visible: row.unread
                         width: 6; height: 6; radius: 3
-                        x: -11; anchors.verticalCenter: titleText.verticalCenter
+                        x: -10; anchors.verticalCenter: titleText.verticalCenter
                         color: root.c.primary
                     }
                     Text {
