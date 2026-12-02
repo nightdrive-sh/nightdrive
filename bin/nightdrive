@@ -116,7 +116,7 @@ usage() {
   row "platform [WHAT]"          "What this runs on: arch, name, machine, gpu, keyboard, pagesize"
   row "verify [--shot NAME[=IPC]]" "For coding agents: check a change in one go (size guard, syntax, its tests, sandbox, shots), only the findings"
   row "sandbox COMMAND"          "Nightdrive in a headless container: up, check, shot, ipc, vnc, down, list"
-  row "testwin [--shot FILE] -- CMD" "For coding agents: a test window on a screen out of sight, and its picture (shot, close, list, check)"
+  row "testwin [--shot FILE] -- CMD" "For coding agents: a test window on a screen out of sight, and its picture (shot, keys, close, list, check)"
   row "software-catalog"         "Rebuild Install › Software's lists from Flathub"
   row "agent-warn [\"WHAT\"]"    "For coding agents: warn before the Launcher or a menu opens"
   row "release [patch|minor|major]" "Maintainers: release dev into stable, with notes (--dry-run shows what it would do, --preview --notes FILE the website's page)"

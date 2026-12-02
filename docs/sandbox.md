@@ -37,8 +37,11 @@ For a window of an app, not the desktop itself, there is a lighter way on a runn
 `nightdrive testwin [--size W[xH]] [--scale S] [--shot FILE] -- CMD` opens what CMD starts on a headless screen of its
 own, far off the desk, fullscreen there and without the keyboard, takes its picture with `--shot` and closes it.
 `--keep` leaves it open (`testwin shot NAME FILE`, `close NAME`, `list`). Only a program it starts goes there: a new
-window of one that already runs (a browser, Ghostty) opens where that one is. `testwin check` says whether Qt's timers and
-animations run on such a screen as on the desk (exit 1 if not).
+window of one that already runs (a browser, Ghostty) opens where that one is. `testwin keys NAME KEY…` types into a
+kept one (`j`, `Return`, `ctrl+s`, `shift+Tab`: xkb key names): a Qt app reads keys only in its active window, so the
+test window has the keyboard for that moment, once you aren't typing, and gives it back (exit 3 if a key of yours came
+meanwhile). `testwin check` says whether Qt's timers, animations and keys work on such a screen as on the desk (exit 1 if
+not).
 
 `nightdrive verify` runs `sandbox check` and the shots for a change together with the repo's other checks (size guard,
 syntax, the changed files' tests) and prints only the findings and the pictures' paths, e.g. `nightdrive verify --shot

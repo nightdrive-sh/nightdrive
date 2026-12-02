@@ -10,13 +10,19 @@ already runs (a browser, Ghostty), which would open its window from the running 
 
     nightdrive testwin [--size WxH] [--scale S] [--shot FILE] [--wait SEC] [--keep] [--json] -- CMD [ARG…]
     nightdrive testwin shot NAME FILE     # another picture of a kept one (after IPC calls to it, say)
+    nightdrive testwin keys NAME KEY…     # keys to a kept one: a, Return, ctrl+s, shift+Tab (xkb key names)
     nightdrive testwin close NAME|--all
     nightdrive testwin list [--json]
-    nightdrive testwin check [--json]     # do Qt's timers and animations run on a test screen? (exit 1 if not)
+    nightdrive testwin check [--json]     # do Qt's timers, animations and keys work on a test screen? (exit 1 if not)
 
 --size takes a width alone too (the height is then DEFAULT_HEIGHT). Without --keep the window is closed once the
 picture is taken; with it, the output's name is printed for shot and close. The shell for a change to the desktop
 itself (the bar, the launcher) is still the sandbox (docs/sandbox.md).
+
+keys gives the test window the keyboard for a moment (hypr/test-keys.lua): a Qt app reads keys only in an active
+window, which on Wayland is the focused one, so Hyprland's send_shortcut alone never reached one (#4160). It waits until
+the user isn't typing and no launcher or menu has the keyboard, gives it back after, and exits 3 when a key of the
+user's came in that moment (it may have gone to the test window).
 """
 import argparse
 import json
@@ -38,9 +44,16 @@ CLOSE_GRACE = 3          # s after SIGTERM before SIGKILL
 LOG_LINES = 20           # of the program's output, when no window came
 CHECK_TIME = 2.5         # s the check's window runs
 CHECK_TICK = 100         # ms, its repeating timer's interval: at least half its ticks must come
+CHECK_KEYS = ["k", "e", "y"]   # what the check types into its window
+KEYS_TIMEOUT = 15        # s to wait for the user to stop typing (or a launcher, a menu to close) before keys
+KEYS_DONE = 2            # s for test-keys.lua to say how the keys went
+KEYS_RETRY = 0.25        # s between asks while the keyboard is in use
+MODS = {"ctrl": "CTRL", "control": "CTRL", "shift": "SHIFT", "alt": "ALT", "opt": "ALT", "option": "ALT",
+        "super": "SUPER", "cmd": "SUPER", "win": "SUPER", "meta": "SUPER"}
 
 # The check's window (#4158): nothing in it is drawn again, so only Qt's timers move it on. A repeating timer, one
-# started once the window is there, and an animation, each logged as it comes
+# started once the window is there, and an animation, each logged as it comes; and a text field with the focus, which
+# logs the keys it gets (#4160)
 PROBE = """
 import QtQuick
 import Quickshell
@@ -50,6 +63,7 @@ FloatingWindow {
     property int ticks: 0
     property real x0: 0
     Rectangle { anchors.fill: parent; color: "#223" }
+    TextEdit { anchors.fill: parent; focus: true; Keys.onPressed: e => console.warn("KEY " + e.text) }
     Timer { interval: %(tick)d; repeat: true; running: true
             onTriggered: { win.ticks++; console.warn("TICK"); if (win.ticks === 3) once.start() } }
     Timer { id: once; interval: 500; onTriggered: console.warn("ONCE") }
@@ -185,7 +199,7 @@ def close(name):
         hyprctl("output", "remove", name)
         now = next((m["name"] for m in hypr_json("monitors") if m.get("focused")), None)
         give_back(was if was and not was.startswith(PREFIX) and now != was else None, at)
-    for path in (state_path(name), state_path(name) + ".log"):
+    for path in (state_path(name), state_path(name) + ".log", state_path(name) + ".keys"):
         try:
             os.unlink(path)
         except FileNotFoundError:
@@ -202,11 +216,66 @@ def shoot(name, path):
     return path
 
 
+def chord(text):
+    """"ctrl+shift+s" as send_shortcut's {mods, key}: the modifiers before the last +, the key an xkb name."""
+    *mods, key = text.split("+") if text != "+" else ["plus"]
+    if not key or any(m.lower() not in MODS for m in mods):
+        die(f"not a key: {text} (a, Return, ctrl+s, shift+Tab; modifiers: {', '.join(sorted(set(MODS)))})", 2)
+    return {"mods": " ".join(MODS[m.lower()] for m in mods), "key": key}
+
+
+def lua(value):
+    """A Python str, list or dict as a Lua literal: JSON's string escapes are Lua's, but not its \\u (so the text
+    stays as it is) nor its lists and objects."""
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, list):
+        return "{ " + ", ".join(lua(v) for v in value) + " }"
+    return "{ " + ", ".join(f"{k} = {lua(v)}" for k, v in value.items()) + " }"
+
+
+def send_keys(name, keys):
+    """keys (chord()s) to the window on test screen name, by test-keys.lua: "ok", or "typed" when a key of the user's
+    came in the moment the window had the keyboard."""
+    wins = clients_on(name)
+    if not wins:
+        die(f"no window on {name}")
+    os.makedirs(DIR, mode=0o700, exist_ok=True)
+    done = state_path(name) + ".keys"
+    end = time.monotonic() + KEYS_TIMEOUT
+    while True:
+        try:
+            os.unlink(done)
+        except FileNotFoundError:
+            pass
+        # repl, not eval: eval answers only "ok"
+        said = hyprctl("repl", f"return NightdriveTestKeys({lua(wins[0]['address'])}, {lua(keys)}, {lua(done)})").strip()
+        if said == "started":
+            break
+        if said not in ("typing", "layer", "busy"):
+            die(f"Hyprland's config has no test keys (hypr/test-keys.lua): reload it, or update Nightdrive ({said})")
+        if time.monotonic() > end:
+            why = {"typing": "you kept typing", "layer": "a launcher or menu kept the keyboard",
+                   "busy": "other keys were being sent"}[said]
+            die(f"no keys sent in {KEYS_TIMEOUT} s: {why}")
+        time.sleep(KEYS_RETRY)
+    end = time.monotonic() + KEYS_DONE
+    while time.monotonic() < end:
+        try:
+            with open(done) as f:
+                out = f.read().strip()
+            os.unlink(done)
+            return out
+        except FileNotFoundError:
+            time.sleep(0.02)
+    die(f"test-keys.lua didn't say how the keys went in {KEYS_DONE} s")
+
+
 def stale():
     """Test screens whose program has ended (a session that died before closing its window): closed."""
     names = set(outputs())
     if os.path.isdir(DIR):
-        names |= {n for n in os.listdir(DIR) if n.startswith(PREFIX) and not n.endswith(".log")}
+        names |= {n for n in os.listdir(DIR) if n.startswith(PREFIX) and "." not in n}   # not NAME.log, NAME.keys
     for name in names:
         st = read_state(name)
         if not st or not alive(st[3]):
@@ -264,8 +333,9 @@ def run(args):
 
 
 def check(as_json):
-    """A window on a test screen of its own, whose Qt timers and animations should run there as on the desk: a test
-    that leans on one (an editor's save by itself) can then trust it. Exit 1 when one stood still."""
+    """A window on a test screen of its own, whose Qt timers and animations should run there as on the desk, and which
+    gets the keys sent to it: a test that leans on one (an editor's save by itself, a key) can then trust it. Exit 1
+    when one stood still or a key didn't come."""
     if not shutil.which("qs"):
         die("needs Quickshell (qs)")
     stale()
@@ -277,20 +347,27 @@ def check(as_json):
         try:
             start(name, ["env", "NO_COLOR=1", "qs", "-p", tmp], 300, 200, 1.0, WINDOW_TIMEOUT)
             time.sleep(CHECK_TIME)
+            typed = send_keys(name, [chord(k) for k in CHECK_KEYS]) == "typed"
+            time.sleep(0.3)
             with open(os.path.join(DIR, f"{name}.log"), errors="replace") as f:
                 lines = f.read().splitlines()
         finally:
             close(name)
     seen = lambda word: sum(1 for line in lines if line.rstrip().endswith(f"qml: {word}"))
     want = int(CHECK_TIME * 1000 / CHECK_TICK / 2)
-    out = {"ticks": seen("TICK"), "want": want, "once": seen("ONCE") > 0, "animation": seen("ANIM") > 0}
-    out["ok"] = out["ticks"] >= want and out["once"] and out["animation"]
+    keys = [line.rstrip().rpartition("qml: KEY ")[2] for line in lines if "qml: KEY " in line]
+    out = {"ticks": seen("TICK"), "want": want, "once": seen("ONCE") > 0, "animation": seen("ANIM") > 0,
+           "keys": "".join(keys), "keys_want": "".join(CHECK_KEYS), "typed": typed}
+    # A key of the user's in the moment may have come too: then the check's own ones are enough
+    got = out["keys"] == out["keys_want"] or (typed and all(k in keys for k in CHECK_KEYS))
+    out["ok"] = out["ticks"] >= want and out["once"] and out["animation"] and got
     if as_json:
         print(json.dumps(out))
     else:
         print(f'timer: {out["ticks"]} ticks in {CHECK_TIME:g} s (at least {want}); one-shot timer: '
-              f'{"fired" if out["once"] else "never fired"}; animation: {"ran" if out["animation"] else "stood still"}')
-        print("ok" if out["ok"] else "testwin: Qt's timers or animations stand still on the test screen")
+              f'{"fired" if out["once"] else "never fired"}; animation: {"ran" if out["animation"] else "stood still"}; '
+              f'keys: {out["keys"] or "none"} of {out["keys_want"]}' + (" (a key of yours came meanwhile)" if typed else ""))
+        print("ok" if out["ok"] else "testwin: Qt's timers, animations or keys don't work on the test screen")
     sys.exit(0 if out["ok"] else 1)
 
 
@@ -316,6 +393,16 @@ def main(argv):
         if argv[1] not in outputs():
             die(f"no test screen {argv[1]} (nightdrive testwin list)")
         print(shoot(argv[1], argv[2]))
+        return
+    if argv[:1] == ["keys"]:
+        if len(argv) < 3:
+            die("nightdrive testwin keys NAME KEY…", 2)
+        if argv[1] not in outputs():
+            die(f"no test screen {argv[1]} (nightdrive testwin list)")
+        if send_keys(argv[1], [chord(k) for k in argv[2:]]) == "typed":
+            print("testwin: a key of yours came while the test window had the keyboard: it may have gone there",
+                  file=sys.stderr)
+            sys.exit(3)
         return
     if argv[:1] == ["close"]:
         if argv[1:] == ["--all"]:
