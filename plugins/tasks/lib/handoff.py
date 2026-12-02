@@ -21,6 +21,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import began
 import numbering
 import outside
 import runs
@@ -148,6 +149,7 @@ def message(ref, text):
     row = in_terminal(sid)
     if row:
         type_in(row, said)
+        began.began(ref)    # its turn in a terminal: no turn.py to say so (#4235)
         return dict(out, delivered="typed")
     work.start(ref, work.last_mode(sid), said, opener=opener(who))
     return dict(out, delivered="turn")

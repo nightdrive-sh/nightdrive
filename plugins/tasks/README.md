@@ -5,7 +5,7 @@ asking (a done task's session too), a reply or a finish you haven't read (openin
 it back), a task a session says waits for you, and why, one whose branch waits to land (Try and Land on its row), or one
 Claude says is done: *Review* (a full ball in the theme colour), until you check it and
 press its row's or page's **Done** (`⌃D`, Ctrl: ⌘D is the Drawer). Only you mark a task done: Claude's `tasks_done` (or `tasks done` in its
-session) leaves it in Review, read or not; its next turn clears that. A task moved later (Later, `z`, or a due ahead) stays out of
+session) leaves it in Review, read or not; its next turn opens it again (even one you marked done, so the turn's commits get their Land), and its done there puts it in Review again. A task moved later (Later, `z`, or a due ahead) stays out of
 it until then, unless it asks or waits. Then *Running* (every project's tasks whose session runs now, done ones too, with
 its last step and how long it has worked; one that asks you is in Needs you too), Today, Upcoming, your projects (lists) and Done. A task has a number (`#42`): you and
 Claude refer to it by that, in commits too. A notification comes when one is due, with Done and Later. Claude adds and

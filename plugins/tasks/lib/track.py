@@ -15,7 +15,7 @@
 - **Ready:** X-NIGHTDRIVE-READY, when Claude said the task is done (#4054): only the user marks a task done, so
   Claude's `tasks done` (its tool, or a Claude session's shell) leaves it open and ready instead, in Needs you until
   the user's Done, whatever they have read. The user's Done clears it, and so does the task's next turn (a message to
-  its session, Continue): more work, so not ready any more.
+  its session, Continue, a queued message as its turn begins: began.py): more work, so not ready any more.
 - **Since:** the tasks done since a moment, for the project manager's "what finished since X".
 
 Working isn't a field: a session that works shows itself (the sessions bar, Tasks' runs).

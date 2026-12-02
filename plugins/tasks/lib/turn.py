@@ -28,6 +28,7 @@ import plan_mode
 RUNS = Path(os.environ.get("NIGHTDRIVE_RUNS") or "")
 PERMIT = Path(__file__).resolve().parent / "permit.py"
 REMOTE_TOOLS = Path(__file__).resolve().parent / "remote_tools.py"
+BEGAN = Path(__file__).resolve().parent / "began.py"
 TAKEN_ENV = "NIGHTDRIVE_TAKEN"   # a run on another computer: take_queue writes down what it took (remote_agent.py)
 ERR_CHARS = 300          # of Claude's stderr in a failed turn's message
 # An Ask turn (ask.py, #3918): Claude Code's default mode, in which what isn't allowed here is asked on the task's
@@ -231,6 +232,8 @@ def main(sid):
         hold_path.unlink(missing_ok=True)
         line = {"type": "nightdrive_turn", "prompt": prompt, "mode": spec["mode"], "at": now_ms()}
         append(ev, dict(line, by=by) if by else line)
+        if prompt:
+            turn_began(spec)
 
     def end(status, message):
         append(ev, {"type": "nightdrive_end", "status": status, "message": message, "at": now_ms()})
@@ -345,6 +348,19 @@ def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, stopped):
         elif not background and idle_since and time.monotonic() - idle_since > SAID_GRACE:
             closing = True                                       # its commands ended without a turn of its own
             claude.close()
+
+
+def turn_began(spec):
+    """A turn with a prompt is more work: its task neither ready nor done any more (began.py, #4235), the queue's turn
+    too, which nothing in Tasks starts. Not an Ask turn (it only reads), not a project manager's (no task), not on
+    another computer (its store isn't the task's: Tasks did it as the message was written)"""
+    if not spec.get("number") or spec.get("mode") == "ask" or os.environ.get(TAKEN_ENV):
+        return
+    try:
+        subprocess.run([sys.executable, str(BEGAN), str(spec["number"])], env=child_env(spec), timeout=20,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        pass    # the turn goes on: the task's Ready is a mark, not the work
 
 
 def handed(claude, spec, spec_path):
