@@ -12,6 +12,7 @@ already runs (a browser, Ghostty), which would open its window from the running 
     nightdrive testwin shot NAME FILE     # another picture of a kept one (after IPC calls to it, say)
     nightdrive testwin close NAME|--all
     nightdrive testwin list [--json]
+    nightdrive testwin check [--json]     # do Qt's timers and animations run on a test screen? (exit 1 if not)
 
 --size takes a width alone too (the height is then DEFAULT_HEIGHT). Without --keep the window is closed once the
 picture is taken; with it, the output's name is printed for shot and close. The shell for a change to the desktop
@@ -20,9 +21,11 @@ itself (the bar, the launcher) is still the sandbox (docs/sandbox.md).
 import argparse
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 
 PREFIX = "HEADLESS-AGENT-"
@@ -33,6 +36,26 @@ OUTPUT_TIMEOUT = 5       # s for the output to come at its size
 DEFAULT_WAIT = 1.5       # s after the window comes, for it to draw before the picture
 CLOSE_GRACE = 3          # s after SIGTERM before SIGKILL
 LOG_LINES = 20           # of the program's output, when no window came
+CHECK_TIME = 2.5         # s the check's window runs
+CHECK_TICK = 100         # ms, its repeating timer's interval: at least half its ticks must come
+
+# The check's window (#4158): nothing in it is drawn again, so only Qt's timers move it on. A repeating timer, one
+# started once the window is there, and an animation, each logged as it comes
+PROBE = """
+import QtQuick
+import Quickshell
+FloatingWindow {
+    id: win
+    implicitWidth: 300; implicitHeight: 200
+    property int ticks: 0
+    property real x0: 0
+    Rectangle { anchors.fill: parent; color: "#223" }
+    Timer { interval: %(tick)d; repeat: true; running: true
+            onTriggered: { win.ticks++; console.warn("TICK"); if (win.ticks === 3) once.start() } }
+    Timer { id: once; interval: 500; onTriggered: console.warn("ONCE") }
+    NumberAnimation on x0 { from: 0; to: 1; duration: 1000; onFinished: console.warn("ANIM") }
+}
+"""
 
 
 def hyprctl(*args):
@@ -190,6 +213,30 @@ def stale():
             close(name)
 
 
+def start(name, cmd, w, h, scale, timeout):
+    """cmd on the test screen name (made already): its process once its window is there. Its output goes to NAME.log."""
+    log = open(os.path.join(DIR, f"{name}.log"), "w")
+    try:
+        # A process group of its own, so close() ends all it started
+        proc = subprocess.Popen(cmd, env={**os.environ, "NIGHTDRIVE_TESTWIN": name},
+                                stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+    except OSError as e:
+        die(f"{cmd[0]}: {e.strerror}")
+    with open(state_path(name), "w") as f:
+        f.write(f"{w} {h} {scale} {proc.pid}\n")
+    end = time.monotonic() + timeout
+    while not clients_on(name):
+        if proc.poll() is not None or time.monotonic() > end:
+            why = f"it ended ({proc.returncode})" if proc.returncode is not None else f"none in {timeout:g} s"
+            log.flush()
+            with open(log.name, errors="replace") as f:
+                tail = "".join(f.readlines()[-LOG_LINES:])
+            die(f"no window came to the test screen: {why}. A program that already runs (a browser, Ghostty) "
+                f"opens its window from there, not on the test screen." + (f" Its output:\n{tail}" if tail else ""))
+        time.sleep(0.1)
+    return proc
+
+
 def run(args):
     if not args.cmd:
         die("no command: nightdrive testwin [options] -- CMD [ARG…]", 2)
@@ -200,25 +247,7 @@ def run(args):
     make_output(name, w, h, args.scale, os.getpid())
     kept = False
     try:
-        log = open(os.path.join(DIR, f"{name}.log"), "w")
-        try:
-            # A process group of its own, so close() ends all it started
-            proc = subprocess.Popen(args.cmd, env={**os.environ, "NIGHTDRIVE_TESTWIN": name},
-                                    stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
-        except OSError as e:
-            die(f"{args.cmd[0]}: {e.strerror}")
-        with open(state_path(name), "w") as f:
-            f.write(f"{w} {h} {args.scale} {proc.pid}\n")
-        end = time.monotonic() + args.timeout
-        while not clients_on(name):
-            if proc.poll() is not None or time.monotonic() > end:
-                why = f"it ended ({proc.returncode})" if proc.returncode is not None else f"none in {args.timeout:g} s"
-                log.flush()
-                with open(log.name, errors="replace") as f:
-                    tail = "".join(f.readlines()[-LOG_LINES:])
-                die(f"no window came to the test screen: {why}. A program that already runs (a browser, Ghostty) "
-                    f"opens its window from there, not on the test screen." + (f" Its output:\n{tail}" if tail else ""))
-            time.sleep(0.1)
+        proc = start(name, args.cmd, w, h, args.scale, args.timeout)
         time.sleep(args.wait)
         shot = shoot(name, args.shot) if args.shot else None
         kept = args.keep
@@ -232,6 +261,37 @@ def run(args):
             print(shot)
         if kept:
             print(f"{name} (nightdrive testwin shot {name} FILE; close {name})")
+
+
+def check(as_json):
+    """A window on a test screen of its own, whose Qt timers and animations should run there as on the desk: a test
+    that leans on one (an editor's save by itself) can then trust it. Exit 1 when one stood still."""
+    if not shutil.which("qs"):
+        die("needs Quickshell (qs)")
+    stale()
+    name = f"{PREFIX}{os.getpid()}"
+    make_output(name, 300, 200, 1.0, os.getpid())
+    with tempfile.TemporaryDirectory() as tmp:
+        with open(os.path.join(tmp, "shell.qml"), "w") as f:
+            f.write(PROBE % {"tick": CHECK_TICK})
+        try:
+            start(name, ["env", "NO_COLOR=1", "qs", "-p", tmp], 300, 200, 1.0, WINDOW_TIMEOUT)
+            time.sleep(CHECK_TIME)
+            with open(os.path.join(DIR, f"{name}.log"), errors="replace") as f:
+                lines = f.read().splitlines()
+        finally:
+            close(name)
+    seen = lambda word: sum(1 for line in lines if line.rstrip().endswith(f"qml: {word}"))
+    want = int(CHECK_TIME * 1000 / CHECK_TICK / 2)
+    out = {"ticks": seen("TICK"), "want": want, "once": seen("ONCE") > 0, "animation": seen("ANIM") > 0}
+    out["ok"] = out["ticks"] >= want and out["once"] and out["animation"]
+    if as_json:
+        print(json.dumps(out))
+    else:
+        print(f'timer: {out["ticks"]} ticks in {CHECK_TIME:g} s (at least {want}); one-shot timer: '
+              f'{"fired" if out["once"] else "never fired"}; animation: {"ran" if out["animation"] else "stood still"}')
+        print("ok" if out["ok"] else "testwin: Qt's timers or animations stand still on the test screen")
+    sys.exit(0 if out["ok"] else 1)
 
 
 def listing(as_json):
@@ -270,6 +330,9 @@ def main(argv):
         return
     if argv[:1] == ["list"]:
         listing("--json" in argv)
+        return
+    if argv[:1] == ["check"]:
+        check("--json" in argv)
         return
     p = argparse.ArgumentParser(prog="nightdrive testwin", description=__doc__.split("\n\n")[0])
     p.add_argument("--size", default=str(DEFAULT_WIDTH), help=f"WIDTHxHEIGHT or WIDTH (default {DEFAULT_WIDTH}x"

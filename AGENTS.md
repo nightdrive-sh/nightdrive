@@ -34,7 +34,8 @@ open anything.
 A test window (an app's test instance, a terminal, a preview for a screenshot) never opens on the user's desktop: open it
 with `nightdrive testwin [--size W[xH]] [--shot FILE] -- CMD` (`--keep`, then `testwin shot NAME FILE` and `close NAME`),
 which puts it on a headless screen out of sight and takes its picture there (widths 1400, 720, 560, 420), or in the
-sandbox. The exceptions are a window the user is meant to see (Try, a demo they asked for): started from your shell, not
+sandbox. Its timers and animations run there as on the desk (`testwin check`): a save or step that doesn't come is the
+app's. The exceptions are a window the user is meant to see (Try, a demo they asked for): started from your shell, not
 through `hyprctl dispatch exec`, it opens as a tile without the keyboard, never in a tab group (`config/hypr/agent-windows.lua`
 knows it by `CLAUDECODE=1`); it needs no agent-warn, but say it opened, as the user has to click it.
 Don't press Enter over IPC on rows that act on real things (Home Assistant devices, Power).
