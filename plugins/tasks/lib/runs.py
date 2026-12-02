@@ -39,7 +39,7 @@ RUNS = store.STATE / "runs"
 CLAUDE = Path(os.environ.get("NIGHTDRIVE_CLAUDE") or Path.home() / ".local/bin/claude")
 CUT = 6000                # transcript.LONG: the characters of a message the thread shows
 # What a turn needs of the caller's environment: a systemd unit starts with the user manager's, not the window's
-PASS = ("NIGHTDRIVE_TASKS_DIR", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "NIGHTDRIVE_TASKS_NO_SIGNALS", "NIGHTDRIVE_CLAUDE",
+PASS = ("NIGHTDRIVE_TASKS_DIR", "NIGHTDRIVE_TASKS_CONFIG", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "NIGHTDRIVE_TASKS_NO_SIGNALS", "NIGHTDRIVE_CLAUDE",
         "PATH", "CLAUDE_CONFIG_DIR", "NIGHTDRIVE_TASKS_PERMISSION_MODE")
 
 

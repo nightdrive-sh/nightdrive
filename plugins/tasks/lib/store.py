@@ -18,6 +18,12 @@ from ics import Task
 
 DATA = Path(os.environ.get("NIGHTDRIVE_TASKS_DIR")
             or Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "nightdrive/tasks")
+# This computer's settings (projects' folders, PM sessions, land modes): ~/.config, unsynced. A tasks folder of its own
+# (a test instance's NIGHTDRIVE_TASKS_DIR) gets its own beside it, so a test's projects never point at the real
+# checkouts (#3870); NIGHTDRIVE_TASKS_CONFIG names one outright.
+CONFIG = Path(os.environ.get("NIGHTDRIVE_TASKS_CONFIG")
+              or (DATA.with_name(DATA.name + "-config") if os.environ.get("NIGHTDRIVE_TASKS_DIR")
+                  else Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "nightdrive/tasks"))
 STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "nightdrive/tasks"
 UNDO = STATE / "undo"
 TRASH = STATE / "trash"

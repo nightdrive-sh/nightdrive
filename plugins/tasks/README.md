@@ -212,6 +212,8 @@ To try something apart from your own tasks, give it a tasks folder of its own:
 `NIGHTDRIVE_TASKS_DIR=~/.local/share/nightdrive/tasks-test XDG_STATE_HOME=~/.local/state/tasks-test
 NIGHTDRIVE_TASKS_NO_SIGNALS=1 qs -p ~/dotfiles/plugins/tasks/app` (and the same before `tasks`). The Hub syncs only
 `~/.local/share/nightdrive/tasks` and its trash, and the last variable keeps its changes off the signal bus and your rules.
+Such a folder keeps this computer's settings (projects' folders, managers, Land) beside it, in `tasks-test-config`, not
+in `~/.config/nightdrive/tasks`; `NIGHTDRIVE_TASKS_CONFIG` names another.
 
 ## Signals
 

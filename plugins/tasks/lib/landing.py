@@ -33,7 +33,7 @@ import numbering
 import store
 import worktree
 
-CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "nightdrive/tasks"
+CONFIG = store.CONFIG    # ~/.config/nightdrive/tasks, a test folder's own beside it
 MODES = CONFIG / "land.json"
 WORDS = CONFIG / "land-word.json"
 LANDED = store.STATE / "landed.json"

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import store
 
-CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "nightdrive/tasks"
+CONFIG = store.CONFIG    # ~/.config/nightdrive/tasks, a test folder's own beside it
 SETTINGS = CONFIG / "connectors.json"    # {list id: true}: the projects whose sessions keep them
 VAR = "ENABLE_CLAUDEAI_MCP_SERVERS"
 

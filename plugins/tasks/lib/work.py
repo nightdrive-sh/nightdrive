@@ -46,7 +46,7 @@ REPO = HERE.parents[2]
 # terminal-or-claude opens a session in a terminal; a test puts one here that only writes down how it was called
 TERMINAL = Path(os.environ.get("NIGHTDRIVE_TASKS_TERMINAL") or REPO / "config/hypr/scripts/terminal-or-claude")
 COMPANION = REPO / "config/companion/lib"
-CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "nightdrive/tasks"
+CONFIG = store.CONFIG    # ~/.config/nightdrive/tasks, a test folder's own beside it
 FOLDERS = CONFIG / "folders.json"
 WORKTREES = CONFIG / "worktrees.json"   # {list id: false}: the projects that run in their checkout itself
 SESSION = "X-NIGHTDRIVE-SESSION"

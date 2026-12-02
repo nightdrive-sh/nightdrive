@@ -33,7 +33,7 @@ SEEN = store.STATE / "notified.json"   # {uid: the due time it was notified for}
 ONE_BY_ONE = 3                         # more due at once come as one notification
 ICON = "lucide:list-checks"
 TASKS = Path(__file__).resolve().parents[1] / "bin/tasks"
-CARRY = ("NIGHTDRIVE_TASKS_DIR", "XDG_DATA_HOME", "XDG_STATE_HOME")   # store.py's folders
+CARRY = ("NIGHTDRIVE_TASKS_DIR", "NIGHTDRIVE_TASKS_CONFIG", "XDG_DATA_HOME", "XDG_STATE_HOME")   # store.py's folders
 
 
 def read_seen():
