@@ -28,6 +28,7 @@ import os
 from datetime import datetime
 from pathlib import Path
 
+import hypr_reload
 import numbering
 import store
 import worktree
@@ -207,4 +208,5 @@ def unland(ref, head=""):
     log = worktree.git(top, "log", "--format=%h %s", f"{start}..HEAD")
     return {"number": n, "checkout": top, "base": base, "commits": log.splitlines(),
             "reverted": [c for r in rows for c in r["commits"]],
+            "hypr_reloaded": hypr_reload.after(top, start, cur),   # as after a landing (#4166)
             "head": worktree.git(top, "rev-parse", "--short", "HEAD")}

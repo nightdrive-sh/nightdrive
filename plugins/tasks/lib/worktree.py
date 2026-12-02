@@ -16,6 +16,8 @@ import os
 import subprocess
 from pathlib import Path
 
+import hypr_reload
+
 ROOT = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "nightdrive/worktrees"
 BRANCH = "task/{n}"
 LAND_FROM = "nightdrive-land-from"   # in the worktree's git folder: the branch's tip before a rebase that stopped
@@ -139,7 +141,9 @@ def land(wt, n):
     full = git(i["checkout"], "rev-parse", "HEAD")
     # before and full: what `tasks unland` reverts (landing.py, #3921)
     return dict(i, landed=True, commits=log.splitlines(), head=full[:9], before=before, full=full,
-                rewritten=rewritten(i["checkout"], old_tip, before, full))
+                rewritten=rewritten(i["checkout"], old_tip, before, full),
+                # Git's rewrite of a changed hyprland.lua can leave Hyprland on its old config (#4166)
+                hypr_reloaded=hypr_reload.after(i["checkout"], before, full))
 
 
 def rewritten(top, old_tip, before, after):

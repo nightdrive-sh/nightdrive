@@ -235,7 +235,8 @@ def cmd_land(a):
     fixed = ", ".join(f"#{m}" for m in out.get("rehashed", []))
     return (f"#{out['number']}: {len(out['commits'])} commits into {out['base']}, now {out['head']}"
             + (", its worktree removed." if out["removed"] else ".")
-            + (f" Their new hashes in the notes of {fixed}." if fixed else ""))
+            + (f" Their new hashes in the notes of {fixed}." if fixed else "")
+            + (" Hyprland reloaded." if out.get("hypr_reloaded") else ""))
 
 
 # What a conflict on the user's Land asks of the task's session: the rebase is left in progress in its worktree
@@ -270,7 +271,8 @@ def cmd_unland(a):
     if a.card:
         return landing.card(a.id, a.head or "")
     out = landing.unland(a.id, a.head or "")
-    return out if a.json else f"#{out['number']}: {len(out['reverted'])} commits reverted in {out['base']}, now {out['head']}."
+    return out if a.json else (f"#{out['number']}: {len(out['reverted'])} commits reverted in {out['base']}, now {out['head']}."
+                                + (" Hyprland reloaded." if out.get("hypr_reloaded") else ""))
 
 
 def cmd_try(a):
