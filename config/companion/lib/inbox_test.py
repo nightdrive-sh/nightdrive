@@ -1,5 +1,6 @@
 """Nightdrive Inbox in Companion (inbox.py): the real inbox command on a throwaway store, read and changed as the page
-does it, its files given only from their own message, and the made-up messages of the demo.
+does it, its files given only from their own message, message.json's own fields as the app's copy has them (#4075), a
+button pressed through the command, and the made-up messages of the demo.
 
     python3 config/companion/lib/inbox_test.py
 """
@@ -53,6 +54,42 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(msg["attachments"][0]["url"], f"/api/inbox/{mid}/files/shot%20one.png")
         self.assertNotIn(self.tmp.name, str(msg))     # no path of the computer reaches the page
 
+    def test_message_json_fields_and_since(self):
+        box = inbox.Inbox()
+        mid = self.post("Fields", "--action", "url", "Docs", "https://nightdrive.sh")
+        got = box.list()
+        row = got["messages"][0]
+        # the page makes the sender's lines (inboxdata.js) from these, as from the app's copy
+        self.assertEqual(row["from"], {"kind": "app", "app": "Test"})
+        self.assertTrue(row["host"])
+        for k in ("sender", "elsewhere", "archived", "folder"):
+            self.assertNotIn(k, row)
+        self.assertEqual((row["actions"], got["source"], got["sync"]), (1, "computer", None))
+        self.assertEqual(box.list(got["version"]), {"version": got["version"], "same": True})
+        msg = box.show(mid)
+        self.assertEqual(msg["actions"], [{"kind": "url", "label": "Docs", "url": "https://nightdrive.sh"}])
+        box.read(mid)
+        self.assertNotIn("same", box.list(got["version"]))
+
+    def test_press_goes_through_the_command(self):
+        box = inbox.Inbox()
+        mid = self.post("Run", "--action", "run", "Go", "true", "--dir", self.tmp.name)
+        with self.assertRaisesRegex(inbox.InboxError, "--yes"):
+            box.press(mid, 0)                  # a run only once its card was seen
+        with self.assertRaisesRegex(inbox.InboxError, "Claude session"):
+            box.press(mid, "session")          # an app's message has no session
+        for bad in ("make", "-1", "--yes", None):
+            with self.assertRaisesRegex(inbox.InboxError, "No such button"):
+                box.press(mid, bad)
+        # Left on another computer (the Hub brought it): its run works there alone
+        path = os.path.join(os.environ["XDG_DATA_HOME"], "nightdrive/inbox", mid, "message.json")
+        with open(path) as f:
+            data = json.load(f)
+        with open(path, "w") as f:
+            json.dump({**data, "host": "elsewhere-pc"}, f)
+        with self.assertRaisesRegex(inbox.InboxError, "elsewhere-pc"):
+            box.press(mid, 0, yes=True)
+
     def test_read_and_archive_change_the_stamp(self):
         box = inbox.Inbox()
         mid = self.post("Read me")
@@ -101,6 +138,17 @@ class DemoTest(unittest.TestCase):
         self.assertNotEqual(box.state()["stamp"], st["stamp"])
         path, _ = box.file(mid, "icon.png")
         self.assertTrue(os.path.isfile(path))
+
+    def test_buttons_only_say(self):
+        box = inbox.Demo()
+        here, away = "20261120-101500-a3f1", "20261119-213000-7e88"
+        self.assertEqual(box.show(here)["actions"][1]["kind"], "run")
+        with self.assertRaises(inbox.InboxError):
+            box.press(here, 1)
+        self.assertEqual(box.press(here, 1, yes=True)["ran"][0], "python3")
+        with self.assertRaisesRegex(inbox.InboxError, "laptop"):
+            box.press(away, 0, yes=True)
+        self.assertEqual(box.list(box.list()["version"])["same"], True)
 
 
 if __name__ == "__main__":

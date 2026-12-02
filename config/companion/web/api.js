@@ -81,13 +81,21 @@ export async function get(path) {
 }
 
 let toastTimer;
-export function toast(text, bad = false) {
+// action: {label, run}, a button in it (Inbox's Undo after Archive), which keeps it a while longer
+export function toast(text, bad = false, action = null) {
   let el = document.querySelector(".toast");
   if (!el) { el = document.createElement("div"); document.body.append(el); }
-  el.className = "toast" + (bad ? " bad" : "");
+  el.className = "toast" + (bad ? " bad" : "") + (action ? " with-act" : "");
   el.textContent = text;
+  if (action) {
+    const b = document.createElement("button");
+    b.className = "toast-act";
+    b.textContent = action.label;
+    b.onclick = () => { el.remove(); action.run(); };
+    el.append(b);
+  }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.remove(), 2600);
+  toastTimer = setTimeout(() => el.remove(), action ? 6000 : 2600);
 }
 
 export function esc(s) {

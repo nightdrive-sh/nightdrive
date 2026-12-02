@@ -233,28 +233,52 @@ signals. The JSON is the same both ways.
 
 ## Inbox
 
-Nightdrive Inbox's messages (docs/inbox.md), through its own command (`nightdrive inbox … --json`, `lib/inbox.py`): the
-store and its rules are the Inbox's, the same for its window, Claude's tools and this page. The state has
-`"inbox": { "unread": 3, "total": 16, "stamp": "afba79a1" }`; `stamp` changes with any message (a new one, read,
-archived, added to), and the page reads the list again then while its view is open.
+Nightdrive Inbox's messages (docs/inbox.md), over the whole screen from the home's card (`web/inbox.js`; the requests
+`web/inboxdata.js`, the buttons `web/inboxbuttons.js`). Nightdrive's iOS app answers the reads and the marks itself,
+from its own copy of the inbox synced through the Hub (the Hub's `inbox` collection and its rule, the Hub's
+protocol.md › Apps' rules, `tests/cases/inbox_merge.json`), so a message opens with the computer off, pictures and all;
+the computer answers them through its own command (`nightdrive inbox … --json`, `lib/inbox.py`), so the store and its
+rules are the Inbox's, the same for its window, Claude's tools and this page (#4075). The JSON is the same both ways:
+message.json's own fields (config/inbox/store.py). A button is the computer's alone (`press`, below).
 
-`GET /api/inbox` → `{ "messages": [...], "total": 16, "unread": 3 }`, the newest 100 not archived, as `inbox list
---json` gives them (`id`, `title`, `at`, `read`, `task`, `sender: { short, label }`, `attachments`: how many) without
-`from`. `GET /api/inbox/ID` → the message whole: its `body` (Markdown) and `attachments: [{ name, type, size, url }]`,
-`actions` as a count. `GET /api/inbox/ID/files/NAME` → one of its files, only one it lists. 404 when it isn't there.
-It answers byte ranges (`Range: bytes=…` → 206 with `Content-Range`, 416 past the end): iOS's `<audio>` and `<video>`
-play nothing without them. `?as=m4a` on an audio file gives it as AAC (`audio/mp4`), converted by ffmpeg once and kept
-in `~/.cache/nightdrive/companion/media` (30 days unused): the page asks for that when the browser can't play the file
-itself, as Safari can't Ogg/Opus (`lib/media.py`, `web/media.js`). Video isn't converted.
+The computer's state has `"inbox": { "unread": 3, "total": 16, "stamp": "afba79a1" }`; `stamp` changes with any
+message, and the page looks at the list again then. It also looks every 5 s while the view is open (the app's copy
+changes with its sync), with `?since=`.
 
-| Request | Body | Does |
+| Request | Body | Answer |
 | --- | --- | --- |
-| `POST /api/inbox/ID/read` | | Marks it read (the page does when it opens one) |
-| `POST /api/inbox/ID/unread` | | Marks it unread |
-| `POST /api/inbox/ID/archive` | | Moves it to the archive |
-| `POST /api/inbox/ID/unarchive` | | Back in the Inbox |
+| `GET /api/inbox[?since=V]` | | `{ version, messages, total, unread, source, sync }`; `{ version, same: true }` while V is still the version |
+| `GET /api/inbox/ID` | | the message whole: message.json's fields, `attachments: [{ name, type, size, url }]`, `actions` (each whole); 404 |
+| `GET /api/inbox/ID/files/NAME` | | one of its files, only one it lists; byte ranges; 404 |
+| `POST /api/inbox/ID/read` | | `{ ok }`: read (the page does when it opens one); `read` keeps its first time |
+| `POST /api/inbox/ID/unread` | | `{ ok }`: `read` null |
+| `POST /api/inbox/ID/archive` | | `{ ok }`: `archived_at` set (its first time kept) |
+| `POST /api/inbox/ID/unarchive` | | `{ ok }`: `archived_at` null, back in the Inbox (the toast's Undo) |
+| `POST /api/inbox/ID/press` | `{ which, yes, target }` | the computer's alone: what the button did, `inbox press --json`'s answer; 400 `{ error }` with why not |
 
-`ID` is a whole id (`20261120-133100-da82`). The buttons (open, run, session, task) and push are not here yet.
+- `messages`: the newest 100 not archived (`archived_at` null), the most recently updated first (`updated`, else
+  `at`; then the id), each with message.json's fields but `body` (`id`, `title`, `at`, `updated`, `read`,
+  `archived_at`, `task`, `made`, `host`, `from`), `attachments` and `actions` as counts. `unread` counts every
+  message not archived and not read; `total` those not archived.
+- `from` is its sender as config/inbox/sender.py has it (`kind` claude, app or other); the page makes the lines the
+  window shows from it (`web/inboxdata.js`, as query.py does), and adds ` · laptop` when `host` isn't the page's
+  computer (the state's `host`).
+- `source` and `sync` as the Tasks view's (`"computer"` and `null` from the computer).
+- A mark changes that field alone, never `updated`: the Hub's merge takes the sender's fields by `updated`.
+- `ID` is a whole id (`20261120-133100-da82`). Ranges (`Range: bytes=…` → 206 with `Content-Range`, 416 past the
+  end): iOS's `<audio>` and `<video>` play nothing without them. `?as=m4a` on an audio file gives it as AAC
+  (`audio/mp4`), converted by ffmpeg on the computer once and kept in `~/.cache/nightdrive/companion/media` (30 days
+  unused): the page asks for that when the browser can't play the file itself, as Safari can't Ogg/Opus
+  (`lib/media.py`, `web/media.js`). Video isn't converted. The app gives its copy's file as it is, and passes `?as=m4a`
+  on to the computer while it is on.
+- `press`: `which` is a button's place among `actions` (`"0"` the first) or `"session"`, the sender's own session;
+  `yes` for a run or land button, once its card has shown it (a run's command and folder, a land's commits: a land
+  without `yes` answers `{ ask: true, commits, base, checkout }` for the card); `target` for a try button with several
+  things to try (its answer without one: `{ choose: [{ id, label, ready }] }`). Open, run, session, try and land act on
+  the computer the message was left on (press.py's LOCAL): elsewhere they answer 400 with where they work, and the page
+  dims them, as it does while the computer is off. An address opens in the device's browser and a task in the page's
+  Tasks view (`nightdrive:open-task`), so they are never pressed. The app passes `press` on to the computer, 503 while
+  it is off. Push isn't here yet.
 
 ## Actions
 
@@ -323,7 +347,7 @@ The page's address in the app is `nightdrive://<host>-<port>/` (an origin per co
 - `GET /app/info` is the app's own answer: `{ "web": "<the copy's version>", "host": "laptop", "seen": 1796199610366 }`,
   `seen` being when the computer last answered (epoch ms) or `null`.
 
-With the computer gone (the stream failing from the start, or for 10 s), the page dims Sessions (its card too), Inbox's card,
+With the computer gone (the stream failing from the start, or for 10 s), the page dims Sessions (its card too),
 Dictate, Actions and the bar's usage and Away, with *<computer> isn't on* and *Last seen 14:32* over each (`web/off.js`). It keeps the
 last state's theme, name and actions in `localStorage`, so a page opened with the computer off has its colours and slots.
 

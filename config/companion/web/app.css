@@ -347,3 +347,5 @@ html.kb .detail { padding-bottom: 8px; }
   /* a tile's three buttons (a finished session's Show, End and Answer, #3219) inside its edges */
   .tile .row .pill { padding: 0 14px; }
 }
+.toast.with-act { display: flex; align-items: center; gap: 14px; padding-right: 8px; }
+.toast-act { color: var(--title); font-weight: 600; padding: 4px 10px; border-radius: 14px; }

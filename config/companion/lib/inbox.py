@@ -6,12 +6,15 @@ The state carries only the unread count and a stamp that changes with any messag
 list and a message whole when its view is open (protocol.md › Inbox). The stamp costs a few stats a look, and the
 command runs only when it changes, not every POLL.
 
-Buttons (open, run, session, task) and push are later work (#3187's follow-ups): this shows, marks read and archives.
+The JSON is message.json's own fields (its sender's `from`, the `host` it was left on, its buttons), not the window's
+lines made from them: Nightdrive's iOS app answers the same requests from its own copy synced through the Hub (#4075),
+and the page makes the lines (web/inboxdata.js) either way. A button is pressed on the computer alone (press).
 """
 import json
 import mimetypes
 import os
 import re
+import socket
 import subprocess
 import sys
 import zlib
@@ -47,17 +50,22 @@ def run(*args):
     return json.loads(p.stdout or "null")
 
 
+# The window's own (query.decorate, store.load): the page makes its lines from `from` and `host`, as the app's copy has
+# only message.json to answer with
+NOT_SENT = ("folder", "sender", "elsewhere", "archived")
+
+
 def public(msg):
-    """A message for the page: its files as this server's addresses, not the computer's paths."""
-    out = {k: v for k, v in msg.items() if k not in ("folder", "from")}
+    """A message for the page: message.json's fields, its files as this server's addresses, not the computer's paths."""
+    out = {k: v for k, v in msg.items() if k not in NOT_SENT}
     files = msg.get("attachments")
     # a list row has the count of its files, a message shown whole the files themselves
     out["attachments"] = [{"name": f["name"], "type": f.get("type") or "", "size": f.get("size") or 0,
                            "url": f"/api/inbox/{msg['id']}/files/{quote(f['name'])}"}
                           for f in files if isinstance(f, dict) and f.get("name")] \
         if isinstance(files, list) else int(files or 0)
-    if isinstance(msg.get("actions"), list):
-        out["actions"] = len(msg["actions"])
+    if isinstance(msg.get("actions"), list):     # show's: each button whole (a run's `line`, a land's `state` too)
+        out["actions"] = [a for a in msg["actions"] if isinstance(a, dict)]
     return out
 
 
@@ -92,10 +100,14 @@ class Inbox:
                 pass    # the last count stays; the next look tries again
         return {**self.counts, "stamp": self.sig or ""}
 
-    def list(self):
+    def list(self, since=None):
+        """The newest LIMIT in the inbox; {version, same} while since is still the version (the page looks often)"""
+        version = self.stamp()
+        if since and since == version:
+            return {"version": version, "same": True}
         got = run("list", "--limit", str(LIMIT))
-        return {"messages": [public(m) for m in got.get("messages") or []], "total": got.get("total", 0),
-                "unread": got.get("unread", 0)}
+        return {"version": version, "messages": [public(m) for m in got.get("messages") or []],
+                "total": got.get("total", 0), "unread": got.get("unread", 0), "source": "computer", "sync": None}
 
     def show(self, mid, mark_read=False):
         args = ["show", message_id(mid)] + (["--mark-read"] if mark_read else [])
@@ -118,28 +130,53 @@ class Inbox:
     def archive(self, mid, undo=False):
         run("archive", message_id(mid), *(["--undo"] if undo else []))
 
+    def press(self, mid, which, yes=False, target=""):
+        """A button pressed, as the window's (press.py): N, or the sender's session or task. What it did, for the page"""
+        which = str(which)
+        if not (which.isdigit() or which in PRESSABLE):
+            raise InboxError("No such button")
+        return run("press", message_id(mid), which, *(["--yes"] if yes else []),
+                   *(["--target", str(target)] if target else []))
 
+
+# The sender's own session, which the window offers without a button. Its task and the one made from it open in the
+# page's own Tasks view; Make a task opens Tasks' New task on the computer's screen, of no use from here
+PRESSABLE = ("session",)
+
+HERE = socket.gethostname().split(".")[0]     # the demo's messages left on this computer, as store.host() names it
+SID = "6f1d2c3b-0a9e-4c2d-8b1a-3e5f7a9c0d12"
 DEMO = [
     {"id": "20261120-101500-a3f1", "title": "Companion: the Inbox view, have a look", "at": "2026-11-20T10:15:00+02:00",
      "task": 3187, "body": "The Inbox is in Companion now:\n\n- the messages, **newest first**\n- read and archive\n\n"
      "| Size | Layout |\n| --- | --- |\n| iPhone | the list, a message over it |\n| iPad | both side by side |",
-     "sender": {"short": "#3187 Companion inbox", "label": "#3187 Companion inbox · dotfiles"},
+     "from": {"kind": "claude", "session": SID, "name": "#3187 Companion inbox", "dir": "/home/demo/dotfiles",
+              "project": "dotfiles", "account": "default"},
+     "actions": [{"kind": "url", "label": "The docs", "url": "https://nightdrive.sh"},
+                 {"kind": "run", "label": "Run the tests", "argv": ["python3", "-m", "unittest", "-q"],
+                  "dir": "/home/demo/dotfiles"},
+                 {"kind": "task", "label": "#3187", "task": 3187}],
      "files": [("icon.png", "image/png")]},
     {"id": "20261120-091000-0c2d", "title": "Deck: the night's backup finished", "at": "2026-11-20T09:10:00+02:00",
-     "body": "4 812 songs, 0 errors.", "sender": {"short": "Deck", "label": "Deck"}, "files": []},
+     "body": "4 812 songs, 0 errors.", "from": {"kind": "app", "app": "Deck"}, "files": []},
     {"id": "20261119-213000-7e88", "title": "Cold Start: new menus to try", "at": "2026-11-19T21:30:00+02:00",
      "read": "2026-11-19T22:00:00+02:00", "task": 2741, "body": "Start the game and open the pause menu.",
-     "sender": {"short": "#2741 menus", "label": "#2741 menus · cold-start"}, "files": [("logo.svg", "image/svg+xml")]},
+     "host": "laptop",
+     "from": {"kind": "claude", "session": SID, "name": "#2741 menus", "dir": "/home/demo/cold-start",
+              "project": "cold-start", "account": "default"},
+     "actions": [{"kind": "run", "label": "Start the game", "argv": ["godot", "--path", "."],
+                  "dir": "/home/demo/cold-start"}],
+     "files": [("logo.svg", "image/svg+xml")]},
 ]
 
 
 class Demo(Inbox):
-    """Made-up messages kept in memory (companion demo): read and archive work on them, nothing on the disk changes."""
+    """Made-up messages kept in memory (companion demo): read and archive work on them, nothing on the disk changes,
+    and a button press only says what it would have done."""
 
     def __init__(self):
         super().__init__()
-        self.msgs = [{"read": None, "task": None, "archived": False, "actions": 0, **m,
-                      "attachments": [{"name": n, "type": t, "size": 0} for n, t in m["files"]]} for m in DEMO]
+        self.msgs = [{"read": None, "task": None, "archived_at": None, "host": HERE, "actions": [], "updated": m["at"],
+                      **m, "attachments": [{"name": n, "type": t, "size": 0} for n, t in m["files"]]} for m in DEMO]
 
     def _find(self, mid):
         m = next((m for m in self.msgs if m["id"] == message_id(mid)), None)
@@ -147,16 +184,22 @@ class Demo(Inbox):
             raise InboxError("No such message")
         return m
 
-    def state(self):
-        live = [m for m in self.msgs if not m["archived"]]
-        stamp = "|".join(f"{m['id']}{m['read']}{m['archived']}" for m in self.msgs)
-        return {"unread": sum(1 for m in live if not m["read"]), "total": len(live),
-                "stamp": format(zlib.crc32(stamp.encode()), "08x")}
+    def stamp(self):
+        return format(zlib.crc32("|".join(f"{m['id']}{m['read']}{m['archived_at']}" for m in self.msgs).encode()),
+                      "08x")
 
-    def list(self):
-        live = [{k: v for k, v in m.items() if k not in ("body", "files")} for m in self.msgs if not m["archived"]]
-        return {"messages": [public({**m, "attachments": len(m["attachments"])}) for m in live],
-                "total": len(live), "unread": sum(1 for m in live if not m["read"])}
+    def state(self):
+        live = [m for m in self.msgs if not m["archived_at"]]
+        return {"unread": sum(1 for m in live if not m["read"]), "total": len(live), "stamp": self.stamp()}
+
+    def list(self, since=None):
+        version = self.stamp()
+        if since and since == version:
+            return {"version": version, "same": True}
+        live = [{k: v for k, v in m.items() if k not in ("body", "files")} for m in self.msgs if not m["archived_at"]]
+        return {"version": version, "total": len(live), "unread": sum(1 for m in live if not m["read"]),
+                "messages": [public({**m, "attachments": len(m["attachments"]), "actions": len(m["actions"])})
+                             for m in live], "source": "computer", "sync": None}
 
     def show(self, mid, mark_read=False):
         m = self._find(mid)
@@ -173,4 +216,18 @@ class Demo(Inbox):
         self._find(mid)["read"] = None if unread else "2026-11-20T12:00:00+02:00"
 
     def archive(self, mid, undo=False):
-        self._find(mid)["archived"] = not undo
+        self._find(mid)["archived_at"] = None if undo else "2026-11-20T12:00:00+02:00"
+
+    def press(self, mid, which, yes=False, target=""):
+        m = self._find(mid)
+        which = str(which)
+        if which == "session":
+            return {"id": mid, "kind": "session", "label": "Session", "session": SID}
+        if not which.isdigit() or int(which) >= len(m["actions"]):
+            raise InboxError(f"no button {which}")
+        a = m["actions"][int(which)]
+        if a["kind"] == "run" and not yes:
+            raise InboxError("a run button runs only with --yes, once its command and folder have been seen")
+        if m["host"] != HERE and a["kind"] in ("open", "run", "session", "try", "land"):
+            raise InboxError(f"left on {m['host']}: its {a['label']} button works there")
+        return {"id": mid, "kind": a["kind"], "label": a["label"], "ran": a.get("argv"), "dir": a.get("dir")}

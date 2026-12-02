@@ -5,12 +5,13 @@
 // list and a message side by side want the width the dictation's panel takes. Notes' (#4074) does the same (notes.js).
 // An app's view is a step in the browser's history, so Back (Safari's edge gesture in a tab) goes home too; a session's
 // view (detail.js) and the Inbox (inbox.js) are steps on top of it.
-// A card whose app needs the computer (Sessions) dims with the computer off, as its view does (off.js, #4071); Tasks
-// and Notes work from the app's own copy then, so their cards don't.
+// A card whose app needs the computer (Sessions) dims with the computer off, as its view does (off.js, #4071); Tasks,
+// Inbox (#4075) and Notes work from the app's own copy then, so their cards don't.
 import { esc, store, subscribe } from "./api.js";
 import { icon } from "./icons.js";
 import { data as tasks, onTasks, todayCount } from "./taskdata.js";
 import { openInbox } from "./inbox.js";
+import { data as inbox, onInbox } from "./inboxdata.js";
 import { data as notes, onNotes } from "./notedata.js";
 import { openNotes } from "./notes.js";
 import { edgeSwipe } from "./swipe.js";
@@ -41,9 +42,10 @@ function tasksState() {
   return n ? `<span class="due"><b>${n}</b> due today</span>` : "<span>Nothing due today</span>";
 }
 
+// From the Inbox's own look (inboxdata.js: the app's copy, or the computer), else the state's count
 function inboxState() {
-  if (store.state?.cached || !store.state?.inbox) return "";
-  const n = store.state.inbox.unread || 0;
+  const n = inbox.loaded ? inbox.unread : store.state?.cached ? null : store.state?.inbox?.unread;
+  if (n == null) return "";
   return n ? `<span class="due"><b>${n}</b> unread</span>` : "<span>All read</span>";
 }
 
@@ -58,7 +60,7 @@ function notesState() {
 const APPS = [
   { id: "sessions", name: "Sessions", icon: "terminal", state: sessionsState, computer: true },
   { id: "tasks", name: "Tasks", icon: "list-checks", state: tasksState },
-  { id: "inbox", name: "Inbox", icon: "inbox", state: inboxState, computer: true, open: openInbox },
+  { id: "inbox", name: "Inbox", icon: "inbox", state: inboxState, open: openInbox },
   { id: "notes", name: "Notes", icon: "note", state: notesState, open: openNotes },
 ];
 const VIEWS = APPS.filter(a => !a.open);
@@ -136,4 +138,5 @@ document.body.classList.add("at-home");
 subscribe(render);
 onTasks(render);
 onNotes(render);
+onInbox(render);
 render();

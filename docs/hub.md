@@ -74,6 +74,9 @@ each saying which one it was left on.
   the computer that made the update.
 - The first sync sends the whole inbox, archive too, pictures and all.
 
+Nightdrive's iOS app keeps its own copy of the inbox by the same rules ([Companion](companion.md)): read and archived
+there reach the computers when it syncs, and a message's buttons that act on a computer work while it is on.
+
 ## Task numbers
 
 A task added on the Hub without a number (from Companion) gets the next free number on the first computer that syncs

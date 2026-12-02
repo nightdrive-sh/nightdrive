@@ -66,3 +66,14 @@
   .ifoot:has([data-task-done]) .iread { flex: none; width: 44px; padding: 0; }
   .ifoot:has([data-task-done]) .iread span { display: none; }
 }
+
+/* A message's buttons (inboxbuttons.js): those on the computer dim while it is off (off.js) or when it was left on
+   another computer; a tap on one says why */
+.ibuttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.ibtn { gap: 8px; border: 1px solid var(--border); color: var(--text); text-decoration: none; max-width: 100%; }
+.ibtn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ibtn .g { font-size: 16px; }
+.ibtn.dim, body.machine-off .ibtn.local { opacity: .45; }
+.icmd { margin: 0; background: var(--bg); border-radius: 8px; padding: 10px 12px; font-family: var(--mono);
+        font-size: var(--fs-body); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
+.ipick { justify-content: flex-start; border: 1px solid var(--border); }

@@ -263,7 +263,8 @@ class Handler(BaseHTTPRequestHandler):
         box = self.state.inbox
         try:
             if not parts:
-                return self._send(200, box.list())
+                # ?since=VERSION answers {same: true} while nothing changed: the page looks every few seconds
+                return self._send(200, box.list((parse_qs(self.path.partition("?")[2]).get("since") or [None])[0]))
             if len(parts) == 1:
                 return self._send(200, box.show(parts[0]))
             if len(parts) == 3 and parts[1] == "files":
@@ -368,6 +369,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(500, {"error": f"It didn't work: {e}"})
         if len(parts) == 2 and parts[0] == "notes":
             return self._send(*noteview.post(self.state.noteview, parts[1], body))
+        if len(parts) == 3 and parts[0] == "inbox" and parts[2] == "press":
+            return self._press(parts[1], body if isinstance(body, dict) else {})
         if parts in (["tasks", "add"], ["tasks", "edit"]) and self.state.taskview:
             return self._taskview(parts[1], body if isinstance(body, dict) else {})
         try:
@@ -378,6 +381,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(500, {"error": f"It didn't work: {e}"})
         self.state.wake.set()
         self._send(200, {"ok": True})
+
+    def _press(self, mid, body):
+        """A message's button, as the window's (inbox.py › press): what it did, or 400 with why not (left elsewhere)"""
+        try:
+            return self._send(200, self.state.inbox.press(mid, body.get("which"), bool(body.get("yes")),
+                                                          body.get("target") or ""))
+        except ValueError as e:     # InboxError too
+            return self._send(400, {"error": str(e)})
+        except (OSError, subprocess.SubprocessError) as e:
+            return self._send(500, {"error": f"It didn't work: {e}"})
 
     def _taskview(self, what, body):
         """The Tasks view's add and edit (taskview.py): the task as it is now, for the page to show at once"""
