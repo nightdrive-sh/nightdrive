@@ -398,9 +398,7 @@ def cmd_done(a):
         store.save(p, t)
     if up:
         store.save(up[1], up[2])
-    for l, p, t in nexts:
-        store.save(p, t)
-        signal_emit.change("task.added", row(l, t, datetime.now()))
+    repeat.save(nexts, lambda l, t: signal_emit.change("task.added", row(l, t, datetime.now())))
     # The rest of the change's signals (changed() sends the task's own): a rule may follow any of them
     for l, _, t in left + ([up] if up else []):
         signal_emit.change("task.done" if is_done(t) else "task.ready", row(l, t, datetime.now()))
@@ -409,11 +407,9 @@ def cmd_done(a):
             work.tidy(only=numbering.number(t))
     outcome = ("done, with its " + inner_done.count(len(left)) if left
                else f"done, as a piece of #{numbering.number(above[2])}'s run" if claude else "done")
-    if nexts:
-        outcome += f"; it repeats: the next is #{numbering.number(nexts[0][2])}, due {when.label(nexts[0][2].time('DUE'))}"
+    outcome += repeat.said(nexts)
     return changed(lst, task, sid, a, outcome[0].upper() + outcome[1:], "task.done", outcome=outcome,
-                   open_inside=0, closed_inside=len(left), review=numbering.number(up[2]) if up else 0,
-                   next=numbering.number(nexts[0][2]) if nexts else 0, next_due=ics.as_text(nexts[0][2].time("DUE")) if nexts else None)
+                   open_inside=0, closed_inside=len(left), review=numbering.number(up[2]) if up else 0, **repeat.reply(nexts))
 
 
 def ask_inner(n, left):

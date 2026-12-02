@@ -165,3 +165,26 @@ def follow(closed):
         if new is not None:
             out.append((lst, store.path_for(lst, new), new))
     return out
+
+
+def save(nexts, told):
+    """follow()'s next times written, and each told (its task.added signal)"""
+    import store
+    for lst, path, task in nexts:
+        store.save(path, task)
+        told(lst, task)
+
+
+def said(nexts):
+    """Done's outcome goes on with the next time, if one came"""
+    if not nexts:
+        return ""
+    import when
+    task = nexts[0][2]
+    return f"; it repeats: the next is #{numbering.number(task)}, due {when.label(task.time('DUE'))}"
+
+
+def reply(nexts):
+    """Done's --json: next, the next time's number (0 for none), and next_due"""
+    task = nexts[0][2] if nexts else None
+    return {"next": numbering.number(task) if task else 0, "next_due": ics.as_text(task.time("DUE")) if task else None}
