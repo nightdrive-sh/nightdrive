@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.kit
+import "Markdown.js" as Markdown
 
 // What Claude waits for in a turn (permit.py), over the message field. Something its auto mode would ask: the tool
 // and what it would run, with Allow and Deny. A question with choices (AskUserQuestion, #3868): each question with
@@ -160,15 +161,12 @@ Rectangle {
                 // apart from the previous question's (col's 10 plus this)
                 spacing: 6
                 topPadding: index > 0 ? 10 : 0
-                AppText {
+                // As Claude's reply reads (its Markdown, addresses open in the browser, #3984), at the text's size
+                // (Jari, #3885); a command written inline becomes a block with a copy button (#4153)
+                ClaudeReply {
                     width: parent.width
                     c: card.c
-                    content: q.modelData.question || ""
-                    links: true            // its addresses open in the browser (#3984)
-                    onLinkActivated: link => Qt.openUrlExternally(link)
-                    font.pixelSize: Theme.size.text     // a step up from 13 (Jari, #3885)
-                    lineHeight: 1.3
-                    color: card.c.text
+                    text: Markdown.liftCommands(q.modelData.question || "")
                 }
                 // The pictures it names (/tmp/… screenshots), shown big on a click (#3893)
                 AppFileRefs { width: parent.width; c: card.c; text: q.modelData.question || "" }

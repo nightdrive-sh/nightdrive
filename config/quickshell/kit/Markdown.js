@@ -58,6 +58,21 @@ function refLinks(md, refs) {
         : piece.replace(refs, (all, id) => "[" + all + "](ref:" + encodeURIComponent(id) + ")")).join("")
 }
 
+// A command written inline (`sudo rpm -e …`) as a fenced block of its own, so ClaudeReply gives it a copy button
+// (#4153): Claude's question card names the command the user should run, and selecting it out of a sentence was the
+// only way to copy it. A span counts as a command when it has a space and is at least LIFT_MIN long; a short `-e` or
+// `tasks show` stays in its sentence. Not inside a fence, nor in a table row, whose cell a fence would break.
+const LIFT_MIN = 20
+function liftCommands(md) {
+    let fenced = false
+    return md.replace(/\r\n?/g, "\n").split("\n").map(line => {
+        if (/^\s*(```|~~~)/.test(line)) { fenced = !fenced; return line }
+        if (fenced || /^\s*\|/.test(line)) return line
+        return line.replace(/`([^`\n]+)`/g, (all, code) => /\s/.test(code.trim()) && code.trim().length >= LIFT_MIN
+            ? "\n```\n" + code.trim() + "\n```\n" : all)
+    }).join("\n")
+}
+
 // The column a list marker's indent reaches, a tab as four
 function columns(indent) {
     let n = 0

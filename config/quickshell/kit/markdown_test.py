@@ -33,12 +33,15 @@ ShellRoot {
             const c = { primary: Qt.rgba(0, 0, 1, 1), accent: "green", line: "gray", dim: "gray", title: "white", mono: "JetBrains Mono" }
             const out = {}
             for (const [name, md] of Object.entries(%s)) {
-                // The numbers case first gets Tasks' #N as ref: links (refLinks, #4148)
-                const html = Markdown.html(name === "numbers" ? Markdown.refLinks(md, /\\B(#\\d{1,6})\\b/g) : md, c)
+                // The numbers case first gets Tasks' #N as ref: links (refLinks, #4148), lift its commands as blocks
+                // (liftCommands, #4153)
+                const src = name === "numbers" ? Markdown.refLinks(md, /\\B(#\\d{1,6})\\b/g)
+                          : name === "lift" ? Markdown.liftCommands(md) : md
+                const html = Markdown.html(src, c)
                 edit.textFormat = TextEdit.RichText
                 edit.text = html
                 edit.textFormat = TextEdit.MarkdownText
-                out[name] = { html: html, qt: edit.text }
+                out[name] = { html: html, qt: edit.text, md: src }
             }
             console.warn("RESULT " + JSON.stringify(out))
             Qt.quit()
@@ -76,6 +79,10 @@ CASES = {
     "not_table": "a | b\n\n| x |\n| --- | --- |\n\n---",
     # #4040: code in the look's monospace, not fontconfig's
     "code": "Run `fc-match monospace` here.\n\n```\nlet a = 1\n```",
+    # #4153: a command written inline in Claude's question becomes a block (a copy button); short code, a fence's
+    # and a table's stay
+    "lift": ("Did you run `sudo rpm -e kernel-fairydust-7.2.12` (the old one), with `-e` or `tasks show`?\n"
+             "```\n`echo inside a fence here`\n```\n| `a command in a table cell` |"),
 }
 
 
@@ -225,6 +232,11 @@ class Lists(unittest.TestCase):
         html = self.out["code"]["html"]
         self.assertIn("<code style=\"font-family:'JetBrains Mono'; ", html)
         self.assertIn("<pre style=\"font-family:'JetBrains Mono'; ", html)
+
+    def test_inline_commands_lifted_as_blocks(self):
+        self.assertEqual(self.out["lift"]["md"],
+                         "Did you run \n```\nsudo rpm -e kernel-fairydust-7.2.12\n```\n (the old one), with `-e` or"
+                         " `tasks show`?\n```\n`echo inside a fence here`\n```\n| `a command in a table cell` |")
 
     def test_task_numbers_as_ref_links(self):
         html = self.out["numbers"]["html"]
