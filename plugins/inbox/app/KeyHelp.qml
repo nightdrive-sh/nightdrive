@@ -6,7 +6,7 @@ QtObject {
     readonly property var groups: [
         { title: "Messages", keys: [
             ["↑ ↓  j k", "Move"],
-            ["Home  End", "The newest, the oldest"],
+            ["gg ⇧G  Home End", "The newest, the oldest"],
             ["/  ⌘F", "Search the titles, text and senders (Esc: every message)"],
             ["a", "Archive (in the archive: back to the inbox); ⌘Z undoes"],
             ["u", "Mark read or unread"],
@@ -28,11 +28,11 @@ QtObject {
         { title: "Views", keys: [
             ["1 – 3", "Inbox, Unread, Archive"],
             ["Ctrl ↑ ↓", "Previous, next"],
-            ["Tab ⇧Tab", "To the sidebar (↑ ↓ pick), and back"],
+            ["h ←  Tab", "To the sidebar (j k pick; l ⏎ → back)"],
             ["⌘B", "Show or hide the sidebars"]] },
         { title: "Window", keys: [
             ["⏎  o  l  →", "Narrow window: open the message"],
-            ["Esc  ←", "Narrow window: the messages"],
+            ["Esc  ←  h", "Narrow window: the messages"],
             ["?", "These keys"],
             ["⌘Q", "Quit"]] }
     ]

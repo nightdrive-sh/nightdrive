@@ -3,8 +3,8 @@ import qs
 import QtQuick.Layouts
 import qs.kit
 
-// The sidebar: Inbox, Unread and Archive. From the keyboard (Tab, shell.qml): ↑ ↓ pick, ⏎ Esc or Tab back to the
-// messages.
+// The sidebar: Inbox, Unread and Archive. From the keyboard (Tab, h or ←: shell.qml): ↑ ↓ (j k) pick, l ⏎ → Esc or Tab
+// back to the messages, as Tasks' sidebar; the picked row's frame shows the keys are here.
 AppSidebar {
     id: root
     required property QtObject store
@@ -24,11 +24,13 @@ AppSidebar {
 
     Keys.onPressed: e => {
         const k = e.key
+        root.c.moved(e)                  // j k and the arrows here show the picked row's frame too (AppLook)
         if (k === Qt.Key_Down || k === Qt.Key_J) step(1)
         else if (k === Qt.Key_Up || k === Qt.Key_K) step(-1)
         else if (k === Qt.Key_Home) step(-views.length)
         else if (k === Qt.Key_End) step(views.length)
-        else if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape, Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Right].indexOf(k) >= 0) root.done()
+        else if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape, Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Right].indexOf(k) >= 0
+                 || e.text === "l" || e.text === "h") root.done()
         else return
         e.accepted = true
     }

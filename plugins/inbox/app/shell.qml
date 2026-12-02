@@ -52,6 +52,9 @@ ShellRoot {
         onOnePaneChanged: { listOpen = true; navOpen = false }
         function toggleSidebar() { if (onePane) { listOpen = !listOpen; navOpen = false } else sidebarChoice = !sidebarShown }
         property bool navForKeys: false
+        // g starts a pair, as in Files and Tasks: gg the newest message
+        property bool gPending: false
+        Timer { id: gTimer; interval: 800; onTriggered: win.gPending = false }
         function toFolders() {
             if (nav.activeFocus) return fromFolders()
             navForKeys = !navShown
@@ -207,6 +210,8 @@ ShellRoot {
             if (e.accepted) return
             const cmd = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
             const alt = option.alt(e), digit = option.key(e)
+            const gg = win.gPending && e.text === "g"
+            win.gPending = false
             // Mail's keys where they mean the same (#3672): 1–3 the views as Mail's 1–6 its folders, Tab the sidebar,
             // v selects and goes on, o l open; the message's buttons moved to ⌥1 … ⌥8 for them
             const narrowList = win.onePane && win.listOpen && !win.navOpen
@@ -228,10 +233,16 @@ ShellRoot {
             else if (k === Qt.Key_Up || k === Qt.Key_K) { sel.clear(); store.step(-1) }
             else if (k === Qt.Key_Home) { sel.clear(); store.pickAt(0) }
             else if (k === Qt.Key_End) { sel.clear(); store.pickAt(store.messages.length - 1) }
+            else if (gg) { sel.clear(); store.pickAt(0) }
+            else if (e.text === "g") { win.gPending = true; gTimer.restart() }
+            else if (e.text === "G" || shift && k === Qt.Key_G) { sel.clear(); store.pickAt(store.messages.length - 1) }
             // Narrow: Enter, o, l or → open the message in the list's place (Mail's and Files' open), Esc or ← back;
             // ← → stay the sounds' while a message with sounds is on show
             else if (narrowList && (enter || e.text === "o" || e.text === "l" || k === Qt.Key_Right)) { if (store.message) win.listOpen = false }
-            else if (narrowMessage && k === Qt.Key_Left && !view.sounds.any) win.listOpen = true
+            else if (narrowMessage && (e.text === "h" || k === Qt.Key_Left && !view.sounds.any)) win.listOpen = true
+            // h (← where the sounds don't have it) a step out to the sidebar, as in Tasks: j k pick there, l ⏎ → back
+            // The frame shows where the keys went: the kit's moved() sets it for the arrows, Tab and j k, not for h
+            else if (!narrowMessage && (e.text === "h" || k === Qt.Key_Left && !view.sounds.any)) { win.look.keyboard = true; win.toFolders() }
             else if (e.text === "/") win.find()
             else if (e.text === "a") win.archive()
             else if (e.text === "U" || shift && k === Qt.Key_U) ops.allRead()
