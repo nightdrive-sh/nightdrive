@@ -6,7 +6,7 @@ import "kit/Markdown.js" as Markdown
 import "Status.js" as Status
 
 // The left side of a task's page: its note as Markdown (the kit's Markdown.js), whose checkboxes tick with a click and
-// whose #numbers open that task, then the tasks inside it (InnerList), each a row to open and drag, and a line to add one, then its
+// whose #numbers open that task (a right click copies one), then the tasks inside it (InnerList), each a row to open and drag, and a line to add one, then its
 // attachments (Attachments, #3894). A long note shows its first lines only, fading out, so the tasks inside stay on the
 // screen (#4086): Show more (a click on the fade, or Space) opens it whole, Show less closes it; each task's choice is
 // kept for the session. A right click on a web or email link opens the kit's link menu (Open Link, Copy URL, #4101).
@@ -50,7 +50,7 @@ Flickable {
     // A task's number in the text (#3174, not inside a word or a link) as a link to it
     function linked(html) {
         return html.replace(/(^|[\s(>])#(\d{1,6})\b(?![^<]*<\/a>)/g,
-            (m, before, n) => `${before}<a href="task:${n}" style="color:${c.accent}; text-decoration:none">#${n}</a>`)
+            (m, before, n) => `${before}<a href="ref:%23${n}" style="color:${c.accent}; text-decoration:none">#${n}</a>`)
     }
 
     Column {
@@ -102,16 +102,16 @@ Flickable {
                     font.pixelSize: view.c.textSize
                     onLinkActivated: link => {
                         if (/^box:\d+$/.test(link)) view.toggleBox(+link.slice(4))
-                        else if (/^task:\d+$/.test(link)) view.openNumber(+link.slice(5))
+                        else if (/^ref:%23\d+$/.test(link)) view.openNumber(+link.slice(7))
                         else Qt.openUrlExternally(link)
                     }
-                    // A right click on a link: Open Link, Copy URL (#4101). Not on a box or a #number, the app's own
-                    // links, which a menu would only offer to copy as box:3 or task:12
+                    // A right click on a link: Open Link, Copy URL (#4101); on a #number a copy of it, as in the
+                    // thread (a ref: link, AppLinkMenu, #4148). Not on a box, which a menu would only copy as box:3
                     TapHandler {
                         acceptedButtons: Qt.RightButton
                         onTapped: point => {
                             const link = noteText.linkAt(point.position.x, point.position.y)
-                            if (link && !/^(box|task):/.test(link)) linkMenu.at(noteText, point.position)
+                            if (link && !/^box:/.test(link)) linkMenu.at(noteText, point.position)
                         }
                     }
                 }
@@ -179,5 +179,5 @@ Flickable {
         }
     }
 
-    AppLinkMenu { id: linkMenu; c: view.c; onCopied: if (view.toast) view.toast.show("Copied") }
+    AppLinkMenu { id: linkMenu; c: view.c; onCopied: what => { if (view.toast) view.toast.show(what ? "Copied " + what : "Copied") } }
 }

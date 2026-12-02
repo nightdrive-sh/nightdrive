@@ -8,7 +8,8 @@ import "Markdown.js" as Markdown
 // button, so the reply is cut at its fences and each piece shown on its own. An app adds its own under it (Tasks'
 // MessageText: the done card) by giving the thread its own reply that wraps this one.
 // refs (a RegExp with the g flag, its first group the id) makes what it matches a link outside code, and a click on one
-// openRef(id): for an app's own names in a reply (a draft's id in Story, #4118).
+// openRef(id): for an app's own names in a reply (a draft's id in Story, #4118; a task's #N in Tasks, #4148). Not inside
+// code, a link or an address (Markdown.refLinks). A right click on one copies its id (AppLinkMenu).
 Column {
     id: root
     required property var c
@@ -20,12 +21,6 @@ Column {
     spacing: 12
 
     readonly property string refScheme: "ref:"
-    // The Markdown with each ref a link of its own scheme, outside `code` spans
-    function linked(md) {
-        if (!refs) return md
-        return md.split(/(`[^`\n]*`)/).map((piece, i) => i % 2 ? piece
-            : piece.replace(refs, (all, id) => "[" + all + "](" + refScheme + encodeURIComponent(id) + ")")).join("")
-    }
     function open(link) {
         if (link.startsWith(refScheme)) root.openRef(decodeURIComponent(link.slice(refScheme.length)))
         else Qt.openUrlExternally(link)
@@ -63,7 +58,7 @@ Column {
                 width: parent.width
                 c: root.c
                 rich: true
-                content: part.modelData.code ? "" : Markdown.html(root.linked(part.modelData.text), root.c)
+                content: part.modelData.code ? "" : Markdown.html(Markdown.refLinks(part.modelData.text, root.refs), root.c)
                 lineHeight: 1.3
                 font.pixelSize: root.textSize
                 linkMenu: root.linkMenu

@@ -7,7 +7,8 @@ import QtQuick
 // selects (Qt keeps a mouse drag in a TextEdit from flicking its view); the wheel and the touchpad still scroll.
 // TextEdit has no lineHeight, so the text is always given as rich text with the CSS line-height Qt does read on <p>, <li>
 // and <td> (task boxes are a table): plain text is escaped into one paragraph that keeps its spaces and new lines.
-// links: true makes the web addresses in plain text links too (rich text has its own, from Markdown.js).
+// links: true makes the web addresses in plain text links too (rich text has its own, from Markdown.js); refs an app's
+// own names (ClaudeReply.refs).
 // A click on a link always reaches onLinkActivated: TextEdit's own activation misses many clicks (below).
 // linkMenu (the view's AppLinkMenu): a right click on a link opens it, Open Link and Copy URL (#4085); elsewhere a
 // right click does nothing, as before, and the selection stays.
@@ -19,18 +20,23 @@ TextEdit {
     property real lineHeight: 1           // proportional, as Text's
     property bool links: false            // plain text: its http(s) addresses become links
     property var linkMenu: null           // an AppLinkMenu for a right click on a link
+    property var refs: null               // plain text: a RegExp of an app's own names, made ref: links (ClaudeReply)
 
     readonly property string css: lineHeight !== 1 ? "line-height:" + Math.round(lineHeight * 100) + "%;" : ""
     function escaped(s) {
         return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\r\n?/g, "\n")
     }
-    // Plain text with its addresses as links, each part escaped. The end of an address leaves out the punctuation
-    // that closes a sentence or a bracket, as Markdown.js does.
+    // Plain text with its addresses as links (links), and what refs matches as ref: links (ClaudeReply.refs: a task's
+    // #N in Tasks' thread, #4148), each part escaped. The end of an address leaves out the punctuation that closes a
+    // sentence or a bracket, as Markdown.js does.
     function linked(s) {
         const look = "color:" + (c.primary !== undefined ? c.primary : color) + "; text-decoration:none"
+        const a = (href, text) => "<a href=\"" + href + "\" style=\"" + look + "\">" + text + "</a>"
+        const own = part => refs ? escaped(part).replace(refs, (all, id) => a("ref:" + encodeURIComponent(id), all))
+                                 : escaped(part)
+        if (!links) return own(s)
         return s.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'])/i).map((part, i) =>
-            i % 2 ? "<a href=\"" + escaped(part).replace(/"/g, "&quot;") + "\" style=\"" + look + "\">" + escaped(part) + "</a>"
-                  : escaped(part)).join("")
+            i % 2 ? a(escaped(part).replace(/"/g, "&quot;"), escaped(part)) : own(part)).join("")
     }
     function styled(html) {
         if (!css) return html
@@ -39,7 +45,7 @@ TextEdit {
                    .replace(/<(p|li|td)(?=[\s>])(?![^>]*\bstyle\s*=)/gi, (m, tag) => "<" + tag + " style=\"" + css + "\"")
     }
 
-    text: rich ? styled(content) : "<p style=\"white-space:pre-wrap;" + css + "\">" + (links ? linked(content) : escaped(content)).replace(/\n/g, "<br>") + "</p>"
+    text: rich ? styled(content) : "<p style=\"white-space:pre-wrap;" + css + "\">" + (links || refs ? linked(content) : escaped(content)).replace(/\n/g, "<br>") + "</p>"
     textFormat: TextEdit.RichText
     wrapMode: TextEdit.Wrap
     readOnly: true

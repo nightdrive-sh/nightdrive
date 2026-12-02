@@ -54,7 +54,7 @@ answer. While a turn runs, *Working* turns as the conversation's last line, a pr
 session: under its card). The field under the conversation writes to the session: written while a turn runs, it waits for the next, or
 comes with Claude's next question; while a question waits, it answers it (several questions: Claude reads it as your
 answer to them all). A reply whose last line is exactly `✅ Valmis: #N` (how a finished turn ends) shows that line as a
-card: *Ready to review · #N* (the task's status after Claude's done; Done stays yours; *Plan ready · #N* for a plan), in another thread (the PM's) with the task's title, which a click opens. A right click on a link in the conversation or the note: Open Link or Copy URL (an email link: New Message or Copy Email Address). What
+card: *Ready to review · #N* (the task's status after Claude's done; Done stays yours; *Plan ready · #N* for a plan), in another thread (the PM's) with the task's title, which a click opens. A task's number (`#42`) in the conversation or the note is a link: a click opens the task, a right click copies `#42`. A right click on a link in the conversation or the note: Open Link or Copy URL (an email link: New Message or Copy Email Address). What
 you send shows at once, faint until the session has taken it (*Queued* while it waits for the next turn); one that
 didn't go stays red with Retry. ↑ in the empty field brings your last queued message back into it (↑ again, the one
 before): ⏎ puts the changed words in its place in the queue, emptied it goes, Esc leaves it as it was. Writing to a done task opens it again and gives the session your message as its next

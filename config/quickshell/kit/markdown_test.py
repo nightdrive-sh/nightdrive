@@ -2,7 +2,8 @@
 """How Notes reads lists and tables (Markdown.js, MarkdownTable.js; #2056, #3209): `python3 config/quickshell/kit/markdown_test.py`. A numbered list goes on
 counting after a list nested in it (it started again at 1), lists nest at several levels, bullets and numbers mixed,
 task boxes keep their order for TaskBoxes.qml, a blank line between items keeps one list, and "7." starts at 7. A
-#tag is a link to its notes, where lib/tags.py reads one (#2016). Code is in the look's monospace (#4040).
+#tag is a link to its notes, where lib/tags.py reads one (#2016). Code is in the look's monospace (#4040). refLinks makes a
+task's #N a link, outside code, links and addresses (#4148).
 
 Markdown.js is QML's JavaScript, so it runs in Quickshell (offscreen): the HTML it makes is read back here as an
 outline of what Qt shows, and the bug's case is also checked against Qt's own numbering (its document as Markdown)."""
@@ -32,7 +33,8 @@ ShellRoot {
             const c = { primary: Qt.rgba(0, 0, 1, 1), accent: "green", line: "gray", dim: "gray", title: "white", mono: "JetBrains Mono" }
             const out = {}
             for (const [name, md] of Object.entries(%s)) {
-                const html = Markdown.html(md, c)
+                // The numbers case first gets Tasks' #N as ref: links (refLinks, #4148)
+                const html = Markdown.html(name === "numbers" ? Markdown.refLinks(md, /\\B(#\\d{1,6})\\b/g) : md, c)
                 edit.textFormat = TextEdit.RichText
                 edit.text = html
                 edit.textFormat = TextEdit.MarkdownText
@@ -46,6 +48,8 @@ ShellRoot {
 """
 
 CASES = {
+    # A task's #N is a link in a reply, but not in code, a link or an address, nor inside a word or a colour (#4148)
+    "numbers": "See #4118:n and (#3295), **#4147**. Not `#12`, [#13](https://a.b/#14), https://a.b/c#15, page#16, #1234567.",
     # The bug: "3." after a nested list was drawn as 1.
     "nested": "1. First\n2. Second\n   - a\n   - b\n3. Third",
     "levels": ("1. One\n   - bullet\n     1. deep\n     2. deeper\n        - deepest\n   - bullet two\n"
@@ -221,6 +225,16 @@ class Lists(unittest.TestCase):
         html = self.out["code"]["html"]
         self.assertIn("<code style=\"font-family:'JetBrains Mono'; ", html)
         self.assertIn("<pre style=\"font-family:'JetBrains Mono'; ", html)
+
+    def test_task_numbers_as_ref_links(self):
+        html = self.out["numbers"]["html"]
+        self.assertEqual(re.findall(r'<a href="ref:%23(\d+)"[^>]*>#(\d+)</a>', html),
+                         [("4118", "4118"), ("3295", "3295"), ("4147", "4147")])
+        self.assertIn("#12</code>", html)
+        self.assertIn('<a href="https://a.b/#14"', html)
+        self.assertIn('<a href="https://a.b/c#15"', html)
+        self.assertIn("page#16", html)
+        self.assertIn("#1234567", html)
 
     def test_tags_balance(self):
         for name, result in self.out.items():

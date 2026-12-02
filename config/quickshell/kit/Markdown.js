@@ -48,6 +48,16 @@ function tags(s, c) {
         `${before}<a href="tag:${tag}" style="color:${c.primary}; text-decoration:none">#${tag}</a>`)).join("")
 }
 
+// An app's own names in Markdown as links of the ref: scheme (ClaudeReply.refs: Story's drafts #4118, Tasks' #N
+// #4148): refs a RegExp with the g flag, its first group the id the link carries, its whole match the link's text. Not
+// inside `code`, a link already written or a web address, where a link would only break the one there.
+const REF_SKIP = /(`[^`\n]*`|!?\[[^\]\n]*\]\([^)\n]*\)|https?:\/\/[^\s<]+)/
+function refLinks(md, refs) {
+    if (!refs) return md
+    return md.split(REF_SKIP).map((piece, i) => i % 2 ? piece
+        : piece.replace(refs, (all, id) => "[" + all + "](ref:" + encodeURIComponent(id) + ")")).join("")
+}
+
 // The column a list marker's indent reaches, a tab as four
 function columns(indent) {
     let n = 0

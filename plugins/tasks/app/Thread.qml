@@ -4,7 +4,7 @@ import qs.kit
 
 // A task's or the project manager's conversation: the kit's ClaudeThread (#4117, shared with Story) with what is
 // Tasks' own. Claude's replies end in a done card (MessageText, #4091), another session's message has its heading
-// (SessionMessage, #3938), a picture pasted is kept with the task or the project (lib/paste.py through Cli), and the
+// (SessionMessage, #3938), a task's #N is a link to it (refs, #4148), a picture pasted is kept with the task or the project (lib/paste.py through Cli), and the
 // empty pane says what a task's state means: no session yet, one that asks in another task (#3904), or a terminal's
 // session at work on it (#3994) with Show terminal.
 ClaudeThread {
@@ -19,6 +19,10 @@ ClaudeThread {
     signal showOutside()
     readonly property bool inTerminal: !hasSession && !askedIn && !!outside
     property bool reopens: false       // a done task's: a message opens it again and is its session's turn (#4015)
+    // A task's #N in the conversation, Claude's or yours, is a link (ClaudeReply.refs, #4148): a click opens the task,
+    // a right click copies #N. Not inside a word (a page's #12), nor past six digits (a colour's #123456)
+    refs: /\B(#\d{1,6})\b/g
+    onOpenRef: id => openNumber(parseInt(id.slice(1)))
 
     emptyTitle: hasSession ? "The session has said nothing yet."
               : askedIn ? "No session of its own: #" + askedIn + "'s session did its work and asks there."
@@ -49,6 +53,7 @@ ClaudeThread {
     reply: Component {
         MessageText {
             c: thread.c
+            refs: thread.refs
             tasks: thread.tasks
             own: thread.own
             onOpenNumber: n => thread.openNumber(n)
@@ -57,6 +62,7 @@ ClaudeThread {
     fromReply: Component {
         SessionMessage {
             c: thread.c
+            refs: thread.refs
             tasks: thread.tasks
             own: thread.own
             onOpenNumber: n => thread.openNumber(n)
