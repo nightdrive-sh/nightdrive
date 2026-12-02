@@ -108,6 +108,8 @@ def summary(rep):
         parts.append("%d edited on two devices: both kept" % len(rep["kept_both"]))
     if rep["revived"]:
         parts.append("%d deleted elsewhere but edited here: kept" % len(rep["revived"]))
+    if rep.get("renamed"):
+        parts.append("%d renamed on one device: kept under the new name" % len(rep["renamed"]))
     if rep.get("adjusted"):
         parts.append("%d given a task number" % len(rep["adjusted"]))
     if rep["skipped"]:

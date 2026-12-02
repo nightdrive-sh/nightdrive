@@ -1,9 +1,9 @@
 # Hub
 
 Nightdrive Hub keeps your apps' data the same on all your computers, through a small server of your own instead of a
-paid cloud. Tasks is the first app it syncs; Notes, Recorder and Inbox come later. Every computer keeps a full copy and
-works on it, online or not: the Hub only carries the changes between them and keeps every version. A task's
-attachments (files dropped on it, Claude's screenshots) sync with it.
+paid cloud. It syncs Tasks and Notes (where the Notes plugin is on); Recorder and Inbox come later. Every computer
+keeps a full copy and works on it, online or not: the Hub only carries the changes between them and keeps every
+version. A task's attachments (files dropped on it, Claude's screenshots) sync with it, and a note's pictures with it.
 
 ## Joining a Hub
 
@@ -40,6 +40,20 @@ When there is no earlier version both agreed on (the first sync of a computer th
 instead: the Hub's in the task's place, and this computer's as a task of its own beside it, its title followed by the
 computer's name, and a number of its own. Delete the one you don't want.
 
+## Notes
+
+Notes syncs `~/Notes`: the notes (`.md`) and their pictures, in folders of any depth. Other files there, hidden ones
+and empty folders stay on their computer.
+
+- A note edited on two computers before they synced is kept twice: the other computer's in its place, and this one's
+  beside it as *Title (laptop)*, the computer's name in its title and file name. Keep what you want of the two.
+- A note renamed (its file follows its title) or moved to another folder on one computer, and edited on another
+  meanwhile, keeps the edit under its new name; the old name doesn't come back. Only when it was edited on both sides
+  too are both kept.
+- A note deleted on another computer goes to the trash here, where Files restores it.
+- Two notes whose names differ only by case (`Plan.md`, `plan.md`) are one file on the phone, so Notes doesn't make
+  such names: the second is *Plan 2*.
+
 ## Task numbers
 
 A task added on the Hub without a number (from Companion) gets the next free number on the first computer that syncs
@@ -57,7 +71,7 @@ computers number one task at once, the number that reached the Hub first stays.
 
 ## When the Hub is lost
 
-Every computer has all the files, so losing the Hub loses no tasks. Set up a new one (`install-server.sh`, the same
+Every computer has all the files, so losing the Hub loses no tasks or notes. Set up a new one (`install-server.sh`, the same
 address or another) and join it on each computer (`nightdrive hub join URL`; at the same address the next sync notices
 by itself). The first computer fills the new Hub, and the others add what only they have. Nothing is deleted on any
 of them, even a task deleted while the Hub was gone (it comes back: delete it again). Each computer remembers what its

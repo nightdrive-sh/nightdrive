@@ -11,6 +11,10 @@ is the app's to say, because only the app knows its files (#3391 › Ristiriidat
 - keep_both(path, data): an edit made here lost the race to the Hub's and couldn't be merged: keep this side too,
   so nothing is lost;
 - put_away(path): the file was deleted on another device: move it out of the app's sight, never unlink it;
+- moved(path, old, candidates), carry(path, to, edit, old), moved_away(path, to): a rename, which the Hub sees as a
+  new file and a deletion (Notes: a note's file follows its title). moved finds the file whose content was `old` among
+  the paths one side made since the last sync; carry puts the other side's edit of the old name there; moved_away lets
+  the old name go once its content is in the new one. The default knows no renames (a task's name never changes);
 - after_pull(paths): what to change in the files a sync just fetched before it sends this computer's changes (Tasks:
   a task's number, #4072); returns the paths it changed. The default changes nothing;
 - watcher(): an inotify watch on the app's folder for `nightdrive hub live` (live.py), or None: then its changes go
@@ -19,9 +23,11 @@ is the app's to say, because only the app knows its files (#3391 › Ristiriidat
 Rule is the cautious default every app starts from: the other side of a conflict and a deleted file go to the state
 folder (settings.kept_dir), where they wait for a person. An app with a better answer overrides it (tasks_rule.py).
 """
+import importlib
 import os
 import shutil
 import socket
+import sys
 import time
 
 import settings
@@ -66,6 +72,19 @@ class Rule:
     def after_pull(self, paths):
         return []
 
+    def moved(self, path, old, candidates):
+        """Of candidates (paths new on one side), the one that is path's content `old` under another name, or None."""
+        return None
+
+    def carry(self, path, to, edit, old):
+        """Puts `edit`, the other side's edit of path made before it knew of the move, into `to`; False when `to` was
+        changed too, and then both are kept as without a move."""
+        return False
+
+    def moved_away(self, path, to):
+        """path, its content in `to` now (moved there), goes here. The default puts it away as a deletion."""
+        self.put_away(path)
+
     def full(self, path):
         return os.path.join(self.root(), *path.split("/"))
 
@@ -95,8 +114,30 @@ class Rule:
             d = os.path.dirname(d)
 
 
+def plugin_module(lib, name):
+    """Imports `name` from a plugin's lib folder with that folder's own modules. Tasks, Notes and Files each have
+    modules of the same names (store.py, trash.py), which one process can't hold under one name: the folder's are taken
+    out of sys.modules again once imported, so the next plugin's `import store` finds its own, and the module keeps the
+    ones it imported. So such a module mustn't import its own folder's modules later, inside a function."""
+    lib = str(lib)
+    own = {f[:-3] for f in os.listdir(lib) if f.endswith(".py")}
+    saved = {k: sys.modules.pop(k) for k in own if k in sys.modules}
+    sys.path.insert(0, lib)
+    try:
+        return importlib.import_module(name)
+    finally:
+        sys.path.remove(lib)
+        for k in own:
+            sys.modules.pop(k, None)
+        sys.modules.update(saved)
+
+
 def rules():
-    """{collection: rule} of the apps this computer has. Tasks only in this piece (#3395); Notes, Recorder and Inbox
-    come in Hub 6 and 7."""
+    """{collection: rule} of the apps this computer has: Tasks always (#3395), Notes where it is on (#3399); Recorder
+    and Inbox come in Hub 7 and 8."""
+    import notes_rule
     import tasks_rule
-    return {r.name: r for r in (tasks_rule.TasksRule(),)}
+    found = [tasks_rule.TasksRule()]
+    if notes_rule.wanted():
+        found.append(notes_rule.NotesRule())
+    return {r.name: r for r in found}

@@ -13,6 +13,10 @@ last agreed on, manifest.py). The rules, in short:
 - A fresh start (the first sync, another Hub, or this Hub restored from a backup: manifest.start) has no agreement with
   the Hub to go by, so it only adds and merges: identical files match by hash, nothing is deleted on either side, and
   what this computer agreed on before tells which side is newer (fresh.py); only when it can't, both are merged or kept.
+- A rename is a new file and a deletion (Notes: a note's file follows its title). When one side renamed a file and
+  the other edited it meanwhile, the app's rule may know the new name by its content (Rule.moved): the edit goes there
+  instead of bringing the old name back, and the old name goes. An unchanged file renamed elsewhere goes as the rule
+  says (Rule.moved_away: Notes without a copy in the trash, its content being in the new name).
 - After the fetch and before the send, the app's rule may change what came in (after_pull: Tasks gives a task from
   Companion its number, #4072); those changes go to the Hub in the same sync.
 - Many files gone here at once (emptied by mistake) aren't sent as deletions unless asked: `--allow-deletes`. A folder
@@ -43,6 +47,7 @@ class Report:
         self.merged = []            # paths whose two sides were merged into one
         self.revived = []           # paths deleted elsewhere but edited here: brought back
         self.adjusted = []          # paths the app's rule changed after the fetch (after_pull): sent with the rest
+        self.renamed = []           # [old, new]: renamed on one side, the old name's edit or deletion followed it
         self.skipped = {}           # path: why the Hub refused it
         self.held_deletes = 0       # deletions held back by the guard
         self.fresh = False
@@ -51,7 +56,7 @@ class Report:
     def as_json(self):
         return {"collection": self.collection, "fetched": self.fetched, "sent": self.sent,
                 "deleted_here": self.deleted_here, "deleted_there": self.deleted_there,
-                "kept_both": self.kept_both, "merged": self.merged, "revived": self.revived, "adjusted": self.adjusted,
+                "kept_both": self.kept_both, "merged": self.merged, "revived": self.revived, "adjusted": self.adjusted, "renamed": self.renamed,
                 "skipped": self.skipped,
                 "held_deletes": self.held_deletes, "fresh": self.fresh, "missing": self.missing}
 
@@ -67,6 +72,8 @@ class Sync:
         self.bases = hubbases.Bases(self.name, rule)
         self.report = Report(self.name)
         self.pulled = []            # paths written from the Hub in this sync's pull, for the rule's after_pull
+        self.made_there = []        # of those, the ones new to this computer: where a rename on the Hub may have gone
+        self._made_here = None      # paths new here since the last sync (made_here)
 
     # Files here
 
@@ -105,6 +112,26 @@ class Sync:
             return merged, None
         return theirs, self.keep_both(path, mine)
 
+    # Renames
+
+    def made_here(self):
+        """Paths new here since the last agreement (made, or renamed to): where a rename here may have gone. Read once
+        per sync, before the push agrees on them."""
+        if self._made_here is None:
+            self._made_here = [p for p, h in mf.scan(self.rule.root(), self.rule.accept).items()
+                               if not (self.man.get(p) or {}).get("h")]
+        return self._made_here
+
+    def follow(self, path, m, edit, candidates):
+        """path was renamed on one side (to one of candidates) and edited on the other (`edit`): the edit goes into the
+        new name when the rule knows it and it wasn't edited there too. Returns the new name, or None."""
+        old = self.bases.get(path, m["h"]) if m else None
+        to = self.rule.moved(path, old, candidates) if old is not None else None
+        if to and self.rule.carry(path, to, edit, old):
+            self.report.renamed.append([path, to])
+            return to
+        return None
+
     def agreed(self, path, version, hash_, data=None):
         """The manifest's agreement on path, with its content kept as the base of a later merge (hash_ None: deleted)."""
         self.man.set(path, version, hash_)
@@ -133,8 +160,17 @@ class Sync:
             if here is None:
                 self.agreed(path, c["version"], None)
             elif m and m["h"] == here:
-                self.rule.put_away(path)
-                self.report.deleted_here += 1
+                to = self.rule.moved(path, self.read(path), self.made_there)
+                if to:
+                    self.rule.moved_away(path, to)
+                    self.report.renamed.append([path, to])
+                else:
+                    self.rule.put_away(path)
+                    self.report.deleted_here += 1
+                self.agreed(path, c["version"], None)
+            elif (to := self.follow(path, m, self.read(path), self.made_there)):
+                # Renamed on another device, edited here: the edit is in the new name, which the push sends
+                self.rule.moved_away(path, to)
                 self.agreed(path, c["version"], None)
             else:
                 # Edited here (or never agreed on): the edit wins. Recorded as the tombstone with no content, so the
@@ -156,6 +192,11 @@ class Sync:
         st = self.hub.get(self.name, path)
         if st.deleted or st.version == 0:
             return      # deleted since the list was made: its tombstone is in a later page
+        if here is None and m and m["h"] and self.follow(path, m, st.body, self.made_here()):
+            # Renamed here, edited on another device: the edit is in the new name; agreed at the Hub's version, the
+            # old name's deletion goes with the push
+            self.agreed(path, st.version, st.hash, st.body)
+            return
         data = st.body
         if here is not None and not (m and m["h"] == here) and way != fresh.HUBS:
             # Both sides changed (or a fresh start found two different files): merged, or the Hub's in place and ours
@@ -164,11 +205,15 @@ class Sync:
         self.write(path, data, here)
         self.agreed(path, st.version, st.hash, st.body)
         self.pulled.append(path)
+        if here is None and not m:
+            self.made_there.append(path)
 
     # To the Hub
 
     def push(self):
         local = mf.scan(self.rule.root(), self.rule.accept)
+        if self._made_here is None:
+            self._made_here = [p for p, h in local.items() if not (self.man.get(p) or {}).get("h")]
         self.bases.fill(self.man, local, self.read)
         changed, gone = self.man.pending(local)
         for path in changed:
@@ -237,6 +282,14 @@ class Sync:
             elif st.version == 0:
                 self.man.drop(path)
                 self.bases.drop(path)
+            elif (to := self.follow(path, m, st.body, self.made_here())):
+                # Renamed here, edited on another device since the pull: the edit is in the new name, sent again, and
+                # the old name's deletion made on the edit's version
+                self.agreed(path, st.version, st.hash, st.body)
+                h = self.local_hash(to)
+                if h:
+                    list(self.push_one(to, h))
+                self.delete_one(path)
             else:
                 # Edited on another device since: the edit wins, it comes back here
                 self.write(path, st.body, None)

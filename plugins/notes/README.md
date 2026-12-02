@@ -1,6 +1,6 @@
 # Notes
 
-Your notes as Markdown files in `~/Notes`, in a window to read and write them: your folders and #tags on the left, the notes in the one you pick newest first, the note you pick beside them, ready to write in. Claude can find, read and write them too. They are plain files, so any editor, Files and a sync folder work with them as they are.
+Your notes as Markdown files in `~/Notes`, in a window to read and write them: your folders and #tags on the left, the notes in the one you pick newest first, the note you pick beside them, ready to write in. Claude can find, read and write them too. They are plain files, so any editor, Files and a sync folder work with them as they are; [Nightdrive Hub](../../docs/hub.md#notes) keeps them the same on your computers, a rename and an edit made on two of them included.
 
 ![Notes: the folders and tags, the notes in the one picked, and a note with its list and task boxes](notes.jpg)
 

@@ -1,7 +1,7 @@
 # Nightdrive Hub: the client
 
 Nightdrive's side of [Nightdrive Hub](https://github.com/nightdrive-sh/nightdrive-hub), a small server that carries
-apps' files between one person's computers (Tasks first). Every computer keeps a full copy and reads it; the Hub tells
+apps' files between one person's computers (Tasks, and Notes where its plugin is on). Every computer keeps a full copy and reads it; the Hub tells
 each what changed and keeps every version. Its rules are the Hub's `docs/protocol.md`.
 
 ```sh
@@ -35,6 +35,12 @@ and on waking) stays as the fallback. The service and the timer go on and off to
   the newest.
 - With no agreed version (a first sync) both are kept: the Hub's stays in place and this computer's becomes a task of
   its own, its title followed by the computer's name.
+- Notes (`lib/notes_rule.py`, its rules in `plugins/notes/lib/hub_rules.py`): `.md` and pictures under `~/Notes`.
+  A note edited on both sides is kept twice, this computer's as `Title (host).md` with the heading to match. A rename
+  is a new file and a deletion on the Hub: the sync asks the rule which file new on one side (made here since the last
+  sync, or new in this pull) holds the old name's agreed content (the same bytes, or the same text under another
+  heading), and puts the other side's edit there instead of bringing the old name back (`Rule.moved`, `carry`,
+  `moved_away`). A deleted note goes to the freedesktop trash (Files'), a renamed one without a copy there.
 - A new Hub (another server id), a Hub restored from a copy, or one put back by hand (its newest version older than
   one this computer has seen): a fresh start. Files with the same content match, nothing is deleted on either side, and
   the manifest from before tells which side of a difference is newer (`lib/fresh.py`: it keeps a few earlier contents
@@ -55,10 +61,11 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 | `lib/fresh.py` | a fresh start's choice: which side of a difference is newer |
 | `lib/bases.py` | the content of that agreement, kept for a merge (`…/hub/base/<collection>/`) |
 | `lib/client.py` | the Hub's requests |
-| `lib/apps.py`, `lib/tasks_rule.py` | each app's folder and its answer to a conflict or a deletion |
+| `lib/apps.py`, `lib/tasks_rule.py`, `lib/notes_rule.py` | each app's folder and its answer to a conflict, a rename or a deletion |
 | `lib/settings.py` | `~/.config/nightdrive/hub.json` (the Hub joined), the state folder, the lock |
 | `lib/testhub.py`, `lib/devices.py` | for the tests: a Hub in memory, devices with homes of their own |
 | `lib/newhub_test.py` | a Hub replaced or restored, against the Hub in memory and the real one |
+| `lib/notes_sync_test.py` | Notes between two devices: renames, copies, the trash (e2e_test runs it on the real Hub) |
 
 `e2e_test.py` runs the sync scenarios against the real Hub when its checkout is in `~/Projects/nightdrive-hub` (or
 `NIGHTDRIVE_HUB_SRC`), as `merge_sync_test.py` does its merges; the other tests need nothing.
