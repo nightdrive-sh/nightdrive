@@ -68,7 +68,9 @@ function liftCommands(md) {
     return md.replace(/\r\n?/g, "\n").split("\n").map(line => {
         if (/^\s*(```|~~~)/.test(line)) { fenced = !fenced; return line }
         if (fenced || /^\s*\|/.test(line)) return line
-        return line.replace(/`([^`\n]+)`/g, (all, code) => /\s/.test(code.trim()) && code.trim().length >= LIFT_MIN
+        // the sentence's mark right after a lifted command goes with it: a "." or "?" alone under the block read as a
+        // stray (#4179, as Companion's markdown.js has it)
+        return line.replace(/`([^`\n]+)`([.,;:!?]*)/g, (all, code) => /\s/.test(code.trim()) && code.trim().length >= LIFT_MIN
             ? "\n```\n" + code.trim() + "\n```\n" : all)
     }).join("\n")
 }

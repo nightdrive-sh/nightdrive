@@ -80,8 +80,9 @@ CASES = {
     # #4040: code in the look's monospace, not fontconfig's
     "code": "Run `fc-match monospace` here.\n\n```\nlet a = 1\n```",
     # #4153: a command written inline in Claude's question becomes a block (a copy button); short code, a fence's
-    # and a table's stay
+    # and a table's stay; the sentence's mark right after a lifted command goes with it (#4179), a short one's stays
     "lift": ("Did you run `sudo rpm -e kernel-fairydust-7.2.12` (the old one), with `-e` or `tasks show`?\n"
+             "It is in `sudo dnf install kernel-devel`.\n"
              "```\n`echo inside a fence here`\n```\n| `a command in a table cell` |"),
 }
 
@@ -236,7 +237,7 @@ class Lists(unittest.TestCase):
     def test_inline_commands_lifted_as_blocks(self):
         self.assertEqual(self.out["lift"]["md"],
                          "Did you run \n```\nsudo rpm -e kernel-fairydust-7.2.12\n```\n (the old one), with `-e` or"
-                         " `tasks show`?\n```\n`echo inside a fence here`\n```\n| `a command in a table cell` |")
+                         " `tasks show`?\nIt is in \n```\nsudo dnf install kernel-devel\n```\n\n```\n`echo inside a fence here`\n```\n| `a command in a table cell` |")
 
     def test_task_numbers_as_ref_links(self):
         html = self.out["numbers"]["html"]
