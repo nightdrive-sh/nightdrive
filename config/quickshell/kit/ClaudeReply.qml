@@ -75,7 +75,7 @@ Column {
                 width: parent.width
                 height: code.implicitHeight + 24
                 radius: 8
-                color: root.c.code
+                color: root.c.codeBlock
                 property bool copied: false
                 AppText {
                     id: code

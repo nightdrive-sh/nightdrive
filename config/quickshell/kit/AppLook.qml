@@ -10,6 +10,9 @@ QtObject {
     readonly property color solid: Qt.rgba(bg.r, bg.g, bg.b, 1)
     readonly property color raised: Qt.lighter(solid, 1.35)     // a sidebar, a card, a message field: a step up
     readonly property color line: Qt.lighter(solid, 1.6)
+    // A code block's background in Claude's replies (ClaudeReply), a shade over raised. Not named code: Markdown.js takes
+    // c.code as an opt-in to boxed code blocks, which a note (Notes, Inbox) doesn't have; Tasks' Look opts in with it (#4138)
+    readonly property color codeBlock: Qt.lighter(solid, 1.5)
     readonly property color divider: Qt.rgba(line.r, line.g, line.b, 0.55)   // the lines between the panes, quieter
     // Under the pointer: the selected row's colour, fainter, so a row you point at never looks picked
     readonly property color hover: Qt.rgba(sel.r, sel.g, sel.b, 0.45)
