@@ -40,6 +40,7 @@ Item {
     signal permit(bool allow, var chosen)   // Allow or Deny what the turn waits for, or a question's answers
     signal toggleDone()
     signal toggleBox(int k)
+    signal tickStep(int k, bool on)    // a step of the user's own ticked or opened again (UserSteps, #4205)
     signal openNumber(int n)
     signal openTask(var task)
     signal addInside()
@@ -411,6 +412,14 @@ Item {
                 font.family: page.c.font; font.pixelSize: Theme.size.body
                 color: page.c.dim
             }
+        }
+        // What the user does themselves before its Done (lib/steps.py, #4205): commands to copy, boxes to tick
+        UserSteps {
+            width: parent.width
+            c: page.c
+            steps: page.task.steps || []
+            done: !!page.task.done
+            onTick: (k, on) => page.tickStep(k, on)
         }
     }
 

@@ -215,6 +215,11 @@ function children(task, tasks) {
 }
 
 // Its open tasks inside, at any depth (#4084): the user's Done asks first, as it marks them done too (lib/inner_done.py)
+// The steps the user does themselves not ticked yet (lib/steps.py, #4205): the row's mark, Done's question
+function openSteps(task) {
+    return (task && !task.done && task.steps || []).filter(s => !s.done)
+}
+
 function openInside(task, tasks) {
     const out = [], seen = {}
     let level = [task.id]

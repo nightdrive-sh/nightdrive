@@ -21,6 +21,12 @@ them all back). A task inside the one a run works on, which that run finishes it
 run's own task, not each piece. One with a run of its own goes to Review as any other. A new task inside one in Review
 takes it out again.
 
+**Your own steps.** What only you can do before a task is done (a command to run, a restart, a build to send) a session
+puts on the task (`tasks edit ID --step TEXT --cmd CMD`, Claude's `tasks_edit`), not only in its report: its row says
+*1 step*, its page lists them under *Yours to do*, each command in a block with a copy button and a box to tick
+(`tasks step ID --tick K|all`, `--untick K`, `--remove K`). Your Done with one not ticked asks first (*1 step not
+ticked: … Done?*) and ticks them with the Done (`tasks done --steps-done ID`); one Undo puts it all back.
+
 **A new task from anywhere**: Hyper Space in any window, Add task in the launcher, or Add task in the menu of the top
 bar's checklist opens New task, a small floating window, only for that: ⏎ adds the task and closes it, ⇧⏎ adds it and
 starts Do task, ⌃⇧⏎ (the Ctrl key) adds it and opens it in Tasks, Esc closes it. **Project** and **Due** under the field

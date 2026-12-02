@@ -1,0 +1,63 @@
+import QtQuick
+import qs
+import qs.kit
+
+// The steps the user does themselves on a task's page (lib/steps.py, #4205), under its heading: each with a box to
+// tick and its command, if it has one, as a code block with a copy button (the kit's ClaudeReply, as in a reply:
+// #4177). A session adds them (tasks_edit step) where its report alone went unseen; the Done asks about those not
+// ticked. Hidden when there are none.
+Column {
+    id: root
+    required property var c
+    property var steps: []
+    property bool done: false            // a done task's steps: shown, but its boxes stay as they are
+    signal tick(int k, bool on)
+    visible: steps.length > 0
+    spacing: 8
+
+    Text {
+        text: "Yours to do"
+        font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
+        color: root.steps.some(s => !s.done) && !root.done ? root.c.warning : root.c.dim
+    }
+    Repeater {
+        model: root.steps
+        delegate: Column {
+            id: step
+            required property var modelData
+            required property int index
+            width: root.width
+            spacing: 6
+            Row {
+                width: parent.width
+                spacing: 10
+                Text {
+                    id: box
+                    anchors.top: parent.top; anchors.topMargin: 1
+                    text: Icons.g(step.modelData.done ? "square-check-big" : "square")
+                    font.family: Icons.familyLight; font.pixelSize: 17
+                    color: step.modelData.done ? root.c.primary : boxHover.hovered ? root.c.title : root.c.dim
+                    HoverHandler { id: boxHover; enabled: !root.done; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { enabled: !root.done; onTapped: root.tick(step.index, !step.modelData.done) }
+                }
+                Text {
+                    width: parent.width - box.width - parent.spacing
+                    text: step.modelData.text
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.family: root.c.font; font.pixelSize: Theme.size.body
+                    font.strikeout: !!step.modelData.done
+                    color: step.modelData.done ? root.c.dim : root.c.text
+                }
+            }
+            ClaudeReply {
+                visible: !!step.modelData.cmd
+                x: box.width + 10
+                width: parent.width - x
+                c: root.c
+                textSize: Theme.size.body
+                text: step.modelData.cmd ? "```\n" + step.modelData.cmd + "\n```" : ""
+            }
+        }
+    }
+}

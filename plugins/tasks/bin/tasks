@@ -63,9 +63,12 @@ Usage: tasks [command]
   add TITLE      a new task (--list NAME, a new list if there is none; --due WHEN; --note TEXT; --priority high|low;
                  --kind bug|feature|idea; --parent ID: inside that task)
   edit ID        change a task (--title T; --due WHEN or --no-due; --note TEXT or --note-file FILE; --list NAME,
-                 moves it; --priority P; --kind K, none takes it away; --parent ID, "" out of any)
+                 moves it; --priority P; --kind K, none takes it away; --parent ID, "" out of any; --step TEXT
+                 [--cmd CMD]: a step you do yourself, a command to run, which your Done asks about)
   done ID        mark a task done (ID: from list, or the start of one); one with open tasks inside asks first
-                 (--with-inner: they are done too); Claude's done leaves it in Review, or Plan ready when tasks inside are open
+                 (--with-inner: they are done too), as one with your steps not ticked (--steps-done: they are ticked);
+                 Claude's done leaves it in Review, or Plan ready when tasks inside are open
+  step ID        your steps on it: --tick K, --untick K, --remove K (K: its number from 1, or all)
   done-here N    the window's Done on #N, which asks there when tasks inside it are open
   undone ID      back among the open ones (a task done)
   accept ID      accept the plan Claude said is ready: the task stays open, waiting for its tasks inside
@@ -135,7 +138,7 @@ case ${1:-open} in
               change start "${2#\#}" >/dev/null 2>&1 || { open_ipc open "${2#\#}"; } ;;
   search)     open_ready; shift; ipc search "$*" ;;
   lists|list|when|show|thread|runs|asks|try|attachments) cli "$@" ;;
-  add|edit|done|undone|accept|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|list-pin|start|say|run|message|ask|stop|permit|terminal|folder|mcp|pm|land|worktrees|attach|detach) change "$@" ;;
+  add|edit|done|step|undone|accept|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|list-pin|start|say|run|message|ask|stop|permit|terminal|folder|mcp|pm|land|worktrees|attach|detach) change "$@" ;;
   due)        python3 "$APP_DIR/lib/due.py" check ;;
   enable)     enable ;;
   disable)    disable ;;

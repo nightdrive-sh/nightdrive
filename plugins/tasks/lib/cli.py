@@ -9,10 +9,11 @@
     cli.py add --json --stdin       the same as JSON on stdin: {title, list, day, time, note, priority, kind, repeat}
     cli.py when [--json] [--day DAY] [--time TIME] [WHEN]     how a due reads: {due, label}
     cli.py edit [--json] [--title T] [--due WHEN | --no-due] [--note T] [--note-append T] [--list NAME] [--priority P]
-                [--waiting WHY] [--kind bug|feature|idea|none] [--repeat RULE] ID
+                [--waiting WHY] [--kind bug|feature|idea|none] [--repeat RULE] [--step TEXT [--cmd CMD]] ID
     cli.py edit --json --stdin      the same as JSON: {id, and what changes of title, day, time, list, note, priority,
                                     kind, repeat}
-    cli.py done [--json] ID         cli.py undone [--json] ID       cli.py snooze [--json] [--until WHEN] ID
+    cli.py done [--json] [--with-inner] [--steps-done] ID           cli.py step [--json] (--tick|--untick|--remove K) ID
+    cli.py undone [--json] ID       cli.py snooze [--json] [--until WHEN] ID
     cli.py accept [--json] ID       a plan Claude said is ready accepted: the task stays open as an effort (plan.py)
     cli.py trash [--json] ID        cli.py restore [--json] UNDO
     cli.py seen [--json] [--last TEXT] ID      its reply read: out of Needs you until the next turn (seen.py)
@@ -68,6 +69,7 @@ import pm
 import repeat
 import seen
 import signal_emit
+import steps
 import store
 import track
 import when
@@ -113,7 +115,7 @@ def row(lst, task, now, marks=None):
             "plan_ready": bool(plan.ready(task)) and not done, "plan_at": plan.ready(task) if not done else "",
             "accepted": bool(plan.accepted(task)),
             "waiting_by": track.waiting_by(task), "outside": outside.of(task), "seen": marks.get(task.get("UID")),
-            "repeat": repeat.of(task), "repeat_label": repeat.label(repeat.of(task))}
+            "repeat": repeat.of(task), "repeat_label": repeat.label(repeat.of(task)), "steps": steps.of(task)}
 
 
 def by_due(r):
@@ -292,9 +294,12 @@ def cmd_edit(a):
     if a.note_file:
         a.note = sys.stdin.read() if a.note_file == "-" else open(a.note_file, encoding="utf-8").read()
     if a.title is None and a.note is None and a.list is None and a.priority is None and not a.due_set \
-            and a.parent is None and a.waiting is None and a.note_append is None and a.kind is None and a.repeat is None:
+            and a.parent is None and a.waiting is None and a.note_append is None and a.kind is None and a.repeat is None \
+            and a.step is None:
         raise ValueError("Nothing to change: give --title, --due (or --no-due), --note, --note-append, --list, "
-                         "--priority, --kind, --repeat, --parent or --waiting.")
+                         "--priority, --kind, --repeat, --parent, --waiting or --step.")
+    if a.cmd is not None and a.step is None:
+        raise ValueError("--cmd is a step's command: give the step with --step.")
     if a.note is not None and a.note_append is not None:
         raise ValueError("Give the whole note (--note) or what to add to it (--note-append), not both.")
     lst, path, task = store.find(a.id)
@@ -319,6 +324,8 @@ def cmd_edit(a):
         track.append_note(task, a.note_append)
     if a.waiting is not None:
         track.set_waiting(task, a.waiting)
+    if a.step is not None:      # one the user does themselves (#4205): their Done asks about it
+        steps.add(task, a.step, a.cmd)
     # A session outside Tasks saying why the task waits or writing its note works on it (outside.py, #3994); a line
     # added to another task's note (a release line, a side note) doesn't, unless it names that task's own work (#4002)
     if a.waiting or a.note is not None or outside.its_work(a.note_append, numbering.number(task)):
@@ -384,7 +391,12 @@ def cmd_done(a):
         store.save(path, task)
         return changed(lst, task, sid, a, "In Review, for the user to check and mark done", "task.ready",
                        outcome="in Review", open_inside=0, review=0)
-    if left and not a.with_inner and not ask_inner(n, left):
+    # Steps of the user's own not ticked (#4205): their Done asks first, as the window's does, and yes ticks them
+    todo = steps.open_steps(task)
+    if todo and not a.steps_done and not steps.ask(n, todo):
+        raise ValueError(f"#{n} has {steps.count(len(todo))} not ticked ({todo[0]['text']}"
+                         f"{' …' if len(todo) > 1 else ''}): `tasks done --steps-done {n}` ticks them and marks it done.")
+    if left and not a.with_inner and not inner_done.ask(n, left):
         raise ValueError(f"#{n} has {inner_done.count(len(left))}, which a done task would leave open: "
                          f"`tasks done --with-inner {n}` marks them done too.")
     closed = [(lst, path, task)] + left
@@ -393,6 +405,8 @@ def cmd_done(a):
     nexts = repeat.follow(closed)    # a repeating task's next time (#4181), in the snapshot so Undo takes it away
     sid = store.snapshot([x[1] for x in closed] + ([up[1]] if up else []) + [p for _, p, _ in nexts])
     outside.note(task, n, own=task.get(work.SESSION))
+    if todo:
+        steps.tick(task)
     for _, p, t in closed:
         inner_done.close(t)
         store.save(p, t)
@@ -411,17 +425,6 @@ def cmd_done(a):
     return changed(lst, task, sid, a, outcome[0].upper() + outcome[1:], "task.done", outcome=outcome,
                    open_inside=0, closed_inside=len(left), review=numbering.number(up[2]) if up else 0, **repeat.reply(nexts))
 
-
-def ask_inner(n, left):
-    """The user's Done in a terminal on a task with open tasks inside: whether they go too (y), else nothing is done"""
-    if not (sys.stdin.isatty() and sys.stderr.isatty()):
-        return False
-    names = "\n".join(f"  #{numbering.number(t)} {t.get('SUMMARY')}" for _, _, t in left)
-    sys.stderr.write(f"#{n} has {inner_done.count(len(left))}:\n{names}\nMark them done too? [y/N] ")
-    try:
-        return input().strip().lower() in ("y", "yes")
-    except EOFError:
-        return False
 
 
 def cmd_undone(a):
@@ -551,10 +554,13 @@ def parser():
     c.add_argument("--waiting", help="why it waits for the user; empty: it no longer does")
     c.add_argument("--kind", help="its type: bug, feature or idea; none (or empty) takes it away")
     c.add_argument("--repeat", help=repeat.HELP + "; empty: it no longer repeats")
+    c.add_argument("--step", help="a step the user does themselves (#4205), added to its list")
+    c.add_argument("--cmd", help="the step's command to run, shown as a block to copy")
     c.add_argument("--stdin", action="store_true")
     c.add_argument("id", nargs="?", default="")
     c = command("done", cmd_done)
     c.add_argument("--with-inner", action="store_true", help="the open tasks inside it done too (the user's Done)")
+    c.add_argument("--steps-done", action="store_true", help="its steps of the user's own ticked too (#4205)")
     c.add_argument("id")
     command("undone", cmd_undone).add_argument("id")
     c = command("snooze", cmd_snooze)
@@ -583,6 +589,7 @@ def parser():
     ask.add_commands(command)
     attach.add_commands(command)
     paste.add_commands(command)
+    steps.add_commands(command)
     return p
 
 

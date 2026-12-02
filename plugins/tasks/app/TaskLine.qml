@@ -96,6 +96,7 @@ Item {
             id: title
             width: Math.min(implicitWidth, top.width - (chip.visible ? chip.width + top.spacing : 0)
                                                      - (kindChip.visible ? kindChip.width + top.spacing : 0)
+                                                     - (stepsChip.visible ? stepsChip.width + top.spacing : 0)
                                                      - (topRepeat.visible ? topRepeat.width + top.spacing : 0))
             anchors.verticalCenter: parent.verticalCenter
             text: line.task.title
@@ -117,6 +118,13 @@ Item {
             id: kindChip
             c: line.c
             kind: line.task.kind || ""
+            anchors.verticalCenter: parent.verticalCenter
+        }
+        // Steps of yours not ticked (#4205): a command to run before its Done
+        StepsChip {
+            id: stepsChip
+            c: line.c
+            task: line.task
             anchors.verticalCenter: parent.verticalCenter
         }
         // A repeating task's mark (#4181) when no due is under the title to go with

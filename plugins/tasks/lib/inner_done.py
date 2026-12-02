@@ -116,3 +116,16 @@ def close(task):
 
 def count(n):
     return f"{n} open task{'s' if n != 1 else ''} inside"
+
+
+def ask(n, left):
+    """The user's Done in a terminal on a task with open tasks inside: whether they go too (y), else nothing is done"""
+    import sys
+    if not (sys.stdin.isatty() and sys.stderr.isatty()):
+        return False
+    names = "\n".join(f"  #{numbering.number(t)} {t.get('SUMMARY')}" for _, _, t in left)
+    sys.stderr.write(f"#{n} has {count(len(left))}:\n{names}\nMark them done too? [y/N] ")
+    try:
+        return input().strip().lower() in ("y", "yes")
+    except EOFError:
+        return False

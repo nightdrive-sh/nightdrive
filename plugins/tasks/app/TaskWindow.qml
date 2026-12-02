@@ -234,6 +234,7 @@ FloatingWindow {
             // Done closes the window, the task finished with (as the main window's page goes back to its list)
             onToggleDone: { const t = tw.openTask; taskEdits.finish(t, () => { if (t && !t.done) tw.visible = false }) }
             onToggleBox: k => taskEdits.toggleBox(tw.openTask, k)
+            onTickStep: (k, on) => taskEdits.tickStep(tw.openTask, k, on)
             onOpenNumber: n => tw.openNumber(n)
             onOpenTask: t => tw.open(t)
             onAddInside: taskEdits.add(tw.openTask.id, "", "")

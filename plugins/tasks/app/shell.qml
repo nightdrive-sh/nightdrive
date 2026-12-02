@@ -432,6 +432,7 @@ ShellRoot {
                 // Done goes back to the list, the task finished with (Jari, #3885); Open again stays on the page
                 onToggleDone: { const t = win.openTask; taskEdits.finish(t, () => { if (t && !t.done) win.openId = "" }) }
                 onToggleBox: k => taskEdits.toggleBox(win.openTask, k)
+                onTickStep: (k, on) => taskEdits.tickStep(win.openTask, k, on)
                 onOpenNumber: n => win.openNumber(n)
                 onOpenTask: t => win.open(t)
                 onAddInside: taskEdits.add(win.openTask.id, "", "")

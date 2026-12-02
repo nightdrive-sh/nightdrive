@@ -27,19 +27,38 @@ QtObject {
     }
 
     // Done, or open again (Done's rows). A task with open tasks inside asks first, as Done marks them done too
-    // (--with-inner, #4084); after() runs once it goes ahead (the page closes), not on the question's Cancel
+    // (--with-inner, #4084); after() runs once it goes ahead (the page closes), not on the question's Cancel. Steps of
+    // the user's own not ticked (#4205) ask before that, and yes ticks them in the same change (--steps-done)
     function toggleDone(t, after) {
         if (!t) return
         const inside = t.done ? [] : Status.openInside(t, app.tasks)
+        const todo = Status.openSteps(t)
         const go = () => {
-            cli.run([t.done ? "undone" : "done", "--json"].concat(inside.length ? ["--with-inner"] : [], [t.id]),
+            cli.run([t.done ? "undone" : "done", "--json"].concat(inside.length ? ["--with-inner"] : [],
+                                                                   todo.length ? ["--steps-done"] : [], [t.id]),
                     (d, err) => done(d, err, r => (t.done ? "Opened " : "Done: ") + num(t)
                                                    + (inside.length ? " and " + tasksInside(inside.length) : "")
                                                    + (r && r.next ? " · it repeats: #" + r.next + " is next" : "")))   // #4181
             if (after) after()
         }
-        if (inside.length) askInside(num(t) + " has " + inside.length + " open task" + (inside.length === 1 ? "" : "s") + " inside", inside, go)
-        else go()
+        const then = () => inside.length ? askInside(num(t) + " has " + inside.length + " open task" + (inside.length === 1 ? "" : "s") + " inside", inside, go)
+                                         : go()
+        if (todo.length && confirm) askSteps(num(t) + " waits", todo, then)
+        else then()
+    }
+    // "1 step not ticked: Update the Hub. Done?" Yes ticks them and goes on to Done (#4205)
+    function askSteps(who, todo, then) {
+        const names = todo.slice(0, 3).map(s => s.text).join("; ") + (todo.length > 3 ? " and " + (todo.length - 3) + " more" : "")
+        confirm.ask((todo.length === 1 ? "1 step" : todo.length + " steps") + " not ticked: " + names + ". Done?",
+                    who + " for " + (todo.length === 1 ? "this step" : "these steps") + " of yours: yes ticks "
+                    + (todo.length === 1 ? "it" : "them") + " with the Done, and Undo puts it all back.",
+                    then, todo.length === 1 ? "Done it" : "Done them")
+    }
+    // A step ticked or opened again on the task's page (UserSteps); k from 0
+    function tickStep(t, k, on) {
+        if (!t) return
+        cli.run(["step", "--json", on ? "--tick" : "--untick", String(k + 1), t.id],
+                (d, err) => done(d, err, () => (on ? "Ticked a step of " : "Unticked a step of ") + num(t)))
     }
     // The ready task's own step (#4121): a plan ready is accepted (`tasks accept`: it stays open as an effort, out of
     // Needs you), anything else done as toggleDone. The row's and page's button and Ctrl+D on one task
@@ -74,9 +93,14 @@ QtObject {
             if (!marked[i.id]) extra.push(i)
         }
         const tops = open.filter(t => !covered[t.id])
-        const go = () => each(tops, extra.length ? ["done", "--with-inner"] : "done", n => "Done: " + n)
-        if (extra.length) askInside((extra.length === 1 ? "1 task" : extra.length + " tasks") + " inside these are still open", extra, go)
-        else go()
+        // Their steps of yours not ticked (#4205): one question for them all, before the one about tasks inside
+        const todo = [].concat.apply([], open.map(t => Status.openSteps(t).map(s => ({ text: num(t) + " " + s.text }))))
+        const go = () => each(tops, ["done"].concat(extra.length ? ["--with-inner"] : [], todo.length ? ["--steps-done"] : []),
+                              n => "Done: " + n)
+        const then = () => extra.length ? askInside((extra.length === 1 ? "1 task" : extra.length + " tasks") + " inside these are still open", extra, go)
+                                        : go()
+        if (todo.length && confirm) askSteps("These tasks wait", todo, then)
+        else then()
     }
     function trashAll(ts) { each(ts, "trash", n => n + " to the trash") }
     // verb: the command, or the command and its options (["edit", "--kind", "bug"]), or a function giving them for a

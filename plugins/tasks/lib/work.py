@@ -274,7 +274,9 @@ live one) doesn't change until your branch lands. Commit to {branch} as you go, 
 rebases {branch} onto {base} and fast-forwards {top} (never `tasks land` from a shell, never a push); `tasks unland {n}`
 takes it back. On a conflict, resolve it here and land again; ask the user when the resolution isn't clear. Run nothing
 from here that acts on the live desktop (link.sh, nightdrive restart, a plugin install): it would take this worktree's
-files."""
+files. A step the user must take themselves once it lands (a command to run, a restart, a build to send) goes on
+the task with tasks_edit step (and step_command), not only in your reply: the task shows it, and the user's Done asks
+about it (#4205)."""
 LAND = {
     landing.ASK: "Landing it in {base} is the user's, and you don't ask about it: when the work is committed and "
                  "tested, mark the task done (tasks_done) and end your turn, with no question about trying or landing "
