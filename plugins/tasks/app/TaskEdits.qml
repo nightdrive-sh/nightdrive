@@ -34,9 +34,16 @@ QtObject {
         const inside = t.done ? [] : Status.openInside(t, app.tasks)
         const todo = Status.openSteps(t)
         const go = () => {
+            // Shown at once (#4219): the command and the read after it take ~0.6 s, which the button seemed to ignore
+            const ids = {}
+            ids[t.id] = true
+            for (const i of inside) ids[i.id] = true
+            const when = t.done ? null : (app.now || new Date().toISOString().slice(0, 16))
+            show(x => !ids[x.id] ? null : Object.assign({}, x, { done: !t.done, completed: when },
+                                                        x.id === t.id && todo.length ? { steps: tickAll(x.steps, when) } : {}))
             cli.run([t.done ? "undone" : "done", "--json"].concat(inside.length ? ["--with-inner"] : [],
                                                                    todo.length ? ["--steps-done"] : [], [t.id]),
-                    (d, err) => done(d, err, r => (t.done ? "Opened " : "Done: ") + num(t)
+                    (d, err) => settled(d) && done(d, err, r => (t.done ? "Opened " : "Done: ") + num(t)
                                                    + (inside.length ? " and " + tasksInside(inside.length) : "")
                                                    + (r && r.next ? " · it repeats: #" + r.next + " is next" : "")))   // #4181
             if (after) after()
@@ -57,9 +64,20 @@ QtObject {
     // A step ticked or opened again on the task's page (UserSteps); k from 0
     function tickStep(t, k, on) {
         if (!t) return
+        const when = on ? (app.now || new Date().toISOString().slice(0, 16)) : ""
+        show(x => x.id !== t.id ? null : Object.assign({}, x, {
+            steps: (x.steps || []).map((s, i) => i === k ? Object.assign({}, s, { done: when }) : s) }))
         cli.run(["step", "--json", on ? "--tick" : "--untick", String(k + 1), t.id],
-                (d, err) => done(d, err, () => (on ? "Ticked a step of " : "Unticked a step of ") + num(t)))
+                (d, err) => settled(d) && done(d, err, () => (on ? "Ticked a step of " : "Unticked a step of ") + num(t)))
     }
+    // A change shown before its command returns (#4219): f gives a task as it will be. settled(d) lets the reads go
+    // again; a failure reads the tasks as they are, and its toast says why
+    function show(f) { if (app.patchTasks) app.patchTasks(f) }
+    function settled(d) {
+        if (app.settled) app.settled(!!d)
+        return true
+    }
+    function tickAll(steps, when) { return (steps || []).map(s => s.done ? s : Object.assign({}, s, { done: when })) }
     // The ready task's own step (#4121): a plan ready is accepted (`tasks accept`: it stays open as an effort, out of
     // Needs you), anything else done as toggleDone. The row's and page's button and Ctrl+D on one task
     function finish(t, after) {

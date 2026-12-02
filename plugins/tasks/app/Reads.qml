@@ -24,6 +24,19 @@ Item {
     property string loadedText: ""      // load()'s last output, as it came
     // A list made, renamed or brought back (ListEdits, UndoSteps) is picked once the window has read again
     property string keptList: ""
+    // Changes shown before their command returns (TaskEdits' Done and a step's box, #4219): a read that comes meanwhile
+    // would show the old state for a moment, so it is let go; the change's own read after its command brings it all
+    property int held: 0
+
+    // f(task) gives the task as it will be, or null to leave it; the rows and the page show it at once
+    function patch(f) { held++; app.tasks = app.tasks.map(t => f(t) || t) }
+    // Its command returned: ok, the read it starts shows the change; failed, the tasks are read again as they are
+    function settle(ok) {
+        held = Math.max(0, held - 1)
+        if (ok) return
+        loadedText = ""
+        load()
+    }
 
     function sessions() { readSessions.running = true }
     function pollRuns() { readRuns.running = true }
@@ -32,7 +45,7 @@ Item {
         if (reorder.busy) return            // its last move reads again
         cli.run(["list", "--json", "--view", "all"], (d, err, text) => {
             if (!d) { toast.show(err, { danger: true }); return }
-            if (reorder.busy) return
+            if (reorder.busy || held) return
             // The same as the last read (a run's end, a file written back as it was): nothing to redo. A read
             // set anew works out every task's state and the rows again, 10–60 ms the window can't draw in: a
             // hitch in what is being typed (#3957)

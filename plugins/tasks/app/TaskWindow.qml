@@ -61,6 +61,8 @@ FloatingWindow {
     readonly property var inbox: main.inbox
     readonly property var work: taskRuns
     function load() { main.load() }
+    function patchTasks(f) { main.patchTasks(f) }
+    function settled(ok) { main.settled(ok) }
     function started() { main.started(); readThread() }
     function pollRuns() { main.pollRuns() }
     function keepList(id) { main.keepList(id) }

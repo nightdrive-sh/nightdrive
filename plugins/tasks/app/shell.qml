@@ -187,6 +187,8 @@ ShellRoot {
             reorder: reorder; runs: taskRuns
         }
         function load() { reads.load() }
+        function patchTasks(f) { reads.patch(f) }            // shown before its command returns (#4219)
+        function settled(ok) { reads.settle(ok) }
         function readThread() { reads.readThread() }
         function keepList(id) { reads.keptList = id }
         function pickSource(i) {
