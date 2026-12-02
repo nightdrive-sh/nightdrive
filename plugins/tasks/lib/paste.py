@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""A picture pasted (⌘V) or dropped into a message field (#3937): kept where it stays, so the message can name it.
+"""A picture pasted (⌘V) or a file dropped into a message field (#3937, #4172): kept where it stays, so the message can
+name it.
 
-Claude reads a picture by its path ("[Image: /…/pasted-….png]" in the message, Thread.qml), and one in /tmp would be
-gone after a reboot, the thread's thumbnail with it. A task's field (its Claude pane) keeps it as the task's attachment
+Claude reads a file by its path ("[Image: /…/pasted-….png]" or "[File: /…/notes.pdf]" in the message,
+kit/ClaudePasted.js), and one in /tmp would be gone after a reboot, the thread's thumbnail with it. A task's field (its Claude pane) keeps it as the task's attachment
 (attach.py, #3894); a project manager's, or New task's before the task exists, in Tasks' own folder,
-`<state>/pasted/<list>/` (or `new/`), from which New task attaches its pictures to the task it adds.
+`<state>/pasted/<list>/` (or `new/`), from which New task attaches its files to the task it adds.
 
-    cli.py paste [--json] [--task ID | --list LIST] [FILE...]   the clipboard's picture, or the image FILEs given;
-                                                                {"pasted": [{name, path}]}, empty when it has none
+    cli.py paste [--json] [--task ID | --list LIST] [FILE...]   the clipboard's picture (or files copied in a file
+                                                                manager), or the FILEs given (a drop; not folders);
+                                                                {"pasted": [{name, path, image}]}, empty when it has none
     cli.py unpaste [--json] PATH...     one taken back before it was sent (✕): an attachment to the trash, one of
                                         Tasks' own deleted
 """
@@ -36,8 +38,8 @@ def clipboard_types():
 
 
 def from_clipboard(tmp):
-    """The clipboard's picture as files in tmp: an image (a screenshot, a copied picture), or the picture files copied
-    in a file manager (text/uri-list); [] when it holds none (text: the field pastes it itself)"""
+    """The clipboard's picture as files in tmp: an image (a screenshot, a copied picture), or the files copied in a
+    file manager (text/uri-list); [] when it holds none (text: the field pastes it itself)"""
     types = clipboard_types()
     for mime, suffix in TYPES:
         if mime in types:
@@ -52,7 +54,7 @@ def from_clipboard(tmp):
     if "text/uri-list" in types:
         p = subprocess.run(["wl-paste", "--no-newline", "--type", "text/uri-list"], capture_output=True, text=True,
                            timeout=5)
-        return pictures(uri_paths(p.stdout))
+        return files_among(uri_paths(p.stdout))
     return []
 
 
@@ -61,13 +63,13 @@ def uri_paths(text):
     return [unquote(u[7:]) for u in text.splitlines() if u.startswith("file://")]
 
 
-def pictures(paths):
-    """The picture files among paths (a drop may bring others: they aren't the field's)"""
-    return [Path(p) for p in paths if Path(p).suffix.lower() in attach.IMAGES and Path(p).is_file()]
+def files_among(paths):
+    """The files among paths: a folder dropped or copied isn't one Claude can be given whole, so it is left out"""
+    return [Path(p) for p in paths if Path(p).is_file()]
 
 
 def keep(files, task=None, lst=""):
-    """Copies the pictures where they stay: the task's attachments, else Tasks' own folder for the list"""
+    """Copies the files where they stay: the task's attachments, else Tasks' own folder for the list"""
     if task is not None:
         names = attach.attach(task, files)
         d = attach.folder(task)
@@ -82,11 +84,12 @@ def keep(files, task=None, lst=""):
             name = attach.free_name(d, attach.clean_name(f.name))
             shutil.copyfile(f, d / name)
             names.append(name)
-    return [{"name": n, "path": str(d / n)} for n in names]
+    # image: shown as a thumbnail and sent as "[Image: …]"; another file as a chip and "[File: …]" (ClaudePasted.js)
+    return [{"name": n, "path": str(d / n), "image": Path(n).suffix.lower() in attach.IMAGES} for n in names]
 
 
 def unpaste(paths):
-    """Takes back pictures pasted but not sent: only Tasks' own (an attachment or one in its pasted folder), never
+    """Takes back files pasted but not sent: only Tasks' own (an attachment or one in its pasted folder), never
     another file, so a wrong path can't delete one of the user's"""
     done = []
     for p in paths:
@@ -96,7 +99,7 @@ def unpaste(paths):
         elif f.is_relative_to(store.DATA.resolve()) and f.parent.name.endswith(attach.SUFFIX) and f.is_file():
             attach.detach(f.parent.with_suffix(".ics"), [f.name])
         else:
-            raise ValueError(f"{p} isn't a pasted picture: nothing was removed.")
+            raise ValueError(f"{p} isn't a pasted file: nothing was removed.")
         done.append(str(f))
     return done
 
@@ -106,9 +109,9 @@ def unpaste(paths):
 def cmd_paste(a):
     task = store.find(a.task)[1] if a.task else None
     with tempfile.TemporaryDirectory() as tmp:
-        files = pictures(a.files) if a.files else from_clipboard(tmp)
+        files = files_among(a.files) if a.files else from_clipboard(tmp)
         if a.files and not files:
-            raise ValueError("No picture among the files: nothing was pasted.")
+            raise ValueError("No file among them (a folder can't go with a message): nothing was pasted.")
         out = keep(files, task, a.list or "") if files else []
     if a.json:
         return {"pasted": out}

@@ -7,11 +7,13 @@ import qs
 // thumbnail with its name; a click shows it big over the screen (AppImagePreview: ← → through them, Esc). A bare name
 // right after a path ("…/before.png and after.png") is read in that path's folder. One that doesn't load (gone, or not
 // a file) isn't shown, so a path in a command or a code block costs nothing. A task's own files: Attachments (#3894).
+// Files given with image false (another file dropped into your message, #4172) show as chips (AppFileChip) instead.
 Flow {
     id: refs
     required property var c
     property string text: ""
-    property var files: find(text)          // or given: your pasted pictures (ClaudeThread, #3937)
+    property var files: find(text)          // or given: your pasted pictures and files (ClaudeThread, #3937)
+    readonly property var pictures: files.filter(f => f.image !== false)
     visible: files.length > 0
     spacing: 8
 
@@ -40,9 +42,9 @@ Flow {
         AppImagePreview { c: refs.c; onDismissed: preview.active = false }
     }
     function openAt(i) {
-        if (!files.length) return
+        if (!pictures.length) return
         preview.active = true
-        preview.item.open(files, i)
+        preview.item.open(pictures, i)
     }
 
     Repeater {
@@ -50,11 +52,20 @@ Flow {
         delegate: Item {
             id: ref
             required property var modelData
-            visible: thumb.status === Image.Ready
-            width: Math.max(thumb.paintedWidth + 8, label.width)
-            height: thumb.paintedHeight + 10 + label.height
+            readonly property bool file: modelData.image === false
+            visible: file || thumb.status === Image.Ready
+            width: file ? chip.width : Math.max(thumb.paintedWidth + 8, label.width)
+            height: file ? chip.height : thumb.paintedHeight + 10 + label.height
+            AppFileChip {
+                id: chip
+                visible: ref.file
+                c: refs.c
+                name: ref.modelData.name
+                path: ref.modelData.path
+            }
             // A picture: its thumbnail in a frame, the name under it
             Rectangle {
+                visible: !ref.file
                 width: thumb.paintedWidth + 8; height: thumb.paintedHeight + 8
                 radius: 8
                 color: hover.hovered ? refs.c.hover : Qt.rgba(refs.c.line.r, refs.c.line.g, refs.c.line.b, 0.35)
@@ -62,7 +73,7 @@ Flow {
                     id: thumb
                     x: 4; y: 4
                     width: 200; height: 120
-                    source: "file://" + ref.modelData.path
+                    source: ref.file ? "" : "file://" + ref.modelData.path
                     sourceSize.width: 400
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
@@ -71,6 +82,7 @@ Flow {
             }
             Text {
                 id: label
+                visible: !ref.file
                 y: thumb.paintedHeight + 10
                 width: Math.max(thumb.paintedWidth, 60)
                 text: ref.modelData.name
@@ -78,9 +90,8 @@ Flow {
                 font.family: refs.c.font; font.pixelSize: Theme.size.caption
                 color: refs.c.faint
             }
-            HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-            required property int index
-            TapHandler { onTapped: refs.openAt(ref.index) }
+            HoverHandler { id: hover; enabled: !ref.file; cursorShape: Qt.PointingHandCursor }
+            TapHandler { enabled: !ref.file; onTapped: refs.openAt(refs.pictures.indexOf(ref.modelData)) }
         }
     }
 }

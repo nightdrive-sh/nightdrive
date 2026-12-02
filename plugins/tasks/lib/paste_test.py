@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A picture pasted or dropped into a message field (#3937): kept with the task, or in Tasks' own folder for a project
+"""A picture pasted or a file dropped into a message field (#3937, #4172): kept with the task, or in Tasks' own folder for a project
 manager and New task, never from the clipboard's text, and taken back only when it is Tasks' own. The clipboard is a
 fake wl-paste on PATH. `.github/ci/check.py --test plugins/tasks/lib/paste_test.py`."""
 
@@ -83,21 +83,29 @@ class Paste(unittest.TestCase):
         self.clipboard(text_plain="hello")
         self.assertEqual(self.tasks("paste", "--json", "--list", "x")["pasted"], [])
 
-    def test_picture_files_copied_in_a_file_manager(self):
-        shot = self.home / "my shot.png"
+    def test_files_copied_in_a_file_manager(self):
+        shot, doc = self.home / "my shot.png", self.home / "notes.txt"
         shot.write_bytes(PNG)
-        self.clipboard(text_uri__list=f"file://{str(shot).replace(' ', '%20')}\r\nfile://{self.home}/notes.txt\r\n")
+        doc.write_text("notes")
+        self.clipboard(text_uri__list=f"file://{str(shot).replace(' ', '%20')}\r\nfile://{doc}\r\n"
+                                      f"file://{self.home}/gone.txt\r\n")
         got = self.tasks("paste", "--json")["pasted"]
-        self.assertEqual([g["name"] for g in got], ["my shot.png"])
+        self.assertEqual([(g["name"], g["image"]) for g in got], [("my shot.png", True), ("notes.txt", False)])
         self.assertEqual(Path(got[0]["path"]).parent, self.state / "pasted/new")
 
-    def test_a_drop_takes_only_pictures(self):
-        shot, doc = self.home / "a.webp", self.home / "a.pdf"
+    def test_a_drop_takes_any_file_but_not_a_folder(self):
+        shot, doc, folder = self.home / "a.webp", self.home / "a.pdf", self.home / "folder"
         shot.write_bytes(b"RIFF")
         doc.write_bytes(b"%PDF")
-        got = self.tasks("paste", "--json", "--list", "x", str(shot), str(doc))["pasted"]
-        self.assertEqual([g["name"] for g in got], ["a.webp"])
-        self.assertNotEqual(self.tasks("paste", "--json", "--list", "x", str(doc), ok=False).returncode, 0)
+        folder.mkdir()
+        uid = self.tasks("add", "--json", "--", "Read it")["id"]
+        got = self.tasks("paste", "--json", "--task", uid, str(shot), str(doc), str(folder))["pasted"]
+        self.assertEqual([(g["name"], g["image"]) for g in got], [("a.webp", True), ("a.pdf", False)])
+        self.assertEqual(Path(got[1]["path"]).read_bytes(), b"%PDF")
+        # A task's file becomes its attachment, a picture or not
+        names = [f["name"] for f in self.tasks("attachments", "--json", uid)["attachments"]]
+        self.assertEqual(sorted(names), ["a.pdf", "a.webp"])
+        self.assertNotEqual(self.tasks("paste", "--json", "--list", "x", str(folder), ok=False).returncode, 0)
 
     def test_unpaste_takes_back_only_tasks_own(self):
         uid = self.tasks("add", "--json", "--", "Look at it")["id"]
@@ -136,6 +144,15 @@ class Message(unittest.TestCase):
         # Pictures alone, and words without any
         self.assertEqual(self.js(f'split(join("", {files}))')["text"], "")
         self.assertEqual(self.js('split("[Image: not a path] hi")'), {"text": "[Image: not a path] hi", "files": []})
+
+    def test_another_file_goes_as_a_file_line(self):
+        files = '[{path: "/s/t.files/a.pdf", image: false}, {path: "/s/t.files/b.png", image: true}, {path: "/s/c.jpg"}]'
+        sent = self.js(f'join("Read this", {files})')
+        self.assertEqual(sent, "Read this\n\n[File: /s/t.files/a.pdf]\n\n[Image: /s/t.files/b.png]\n\n[Image: /s/c.jpg]")
+        back = self.js(f"split({json.dumps(sent)})")
+        self.assertEqual(back["text"], "Read this")
+        self.assertEqual([[f["name"], f["image"]] for f in back["files"]],
+                         [["a.pdf", False], ["b.png", True], ["c.jpg", True]])
 
 
 if __name__ == "__main__":

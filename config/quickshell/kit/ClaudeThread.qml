@@ -7,8 +7,8 @@ import "ClaudePasted.js" as Pasted
 // per run of them: "3 steps · Bash, Read", a click opens them (Jari #3885), the newest at the bottom; Working as the
 // last line while a turn runs; what the turn waits to be allowed or asks over the field (ClaudePermit). What you write
 // comes out as send(text): the app sends it to the session (Tasks: tasks say, tasks pm say, tasks chat say). A picture
-// pasted (⌘V) or dropped on the field goes with it (ClaudePaste, #3937), as a thumbnail under the field until then and
-// in your line after: only with pasteCli and pasteWhere, which are Tasks'.
+// pasted (⌘V) or a file dropped on the field goes with it (ClaudePaste, #3937, #4172), as a thumbnail or a file chip
+// under the field until then and in your line after: only with pasteCli and pasteWhere, which are Tasks'.
 // An app gives it its own reply and another session's message (reply, fromReply: Components whose item takes text,
 // linkMenu, and from): Tasks' add the done card and the session's heading; without them a reply is the kit's
 // ClaudeReply, whose refs make an app's own names links (openRef).
@@ -213,7 +213,7 @@ Rectangle {
             readonly property bool open: tool && !!thread.opened[modelData.key]
             readonly property string pending: mine ? modelData.pending || "" : ""
             readonly property bool failed: pending === "failed"
-            // Yours, without its picture lines, which show as thumbnails (ClaudePasted.js)
+            // Yours, without its file lines, which show as thumbnails and chips (ClaudePasted.js)
             readonly property var parts: mine ? Pasted.split(modelData.text) : ({ text: "", files: [] })
             width: list.width
             // Steps sit closer under the message they follow than the list's spacing: the row is 7 px lower than its
@@ -287,7 +287,7 @@ Rectangle {
                     lineHeight: 1.3
                     font.pixelSize: Theme.size.text
                 }
-                // The pictures you pasted, a click shows them big (#3937)
+                // The pictures you pasted, a click shows them big (#3937), and the files you dropped (#4172)
                 AppFileRefs {
                     id: ownPics
                     x: 14
@@ -419,19 +419,26 @@ Rectangle {
         height: Math.max(46, field.contentHeight + 26) + (pastes.visible ? pastes.height + 10 : 0) + editNote.room
         radius: 12
         color: thread.c.solid
-        border.width: 1
-        border.color: field.activeFocus ? Qt.rgba(thread.c.primary.r, thread.c.primary.g, thread.c.primary.b, 0.6) : thread.c.divider
+        border.width: fileDrop.containsDrag ? 2 : 1
+        border.color: fileDrop.containsDrag ? thread.c.primary
+                    : field.activeFocus ? Qt.rgba(thread.c.primary.r, thread.c.primary.g, thread.c.primary.b, 0.6) : thread.c.divider
         // The whole box is the field's: a click anywhere in it puts the keys there, at the end of what is written
         // (the text itself is one line high, a small target)
         HoverHandler { cursorShape: Qt.IBeamCursor }
         TapHandler {
             onTapped: if (!field.activeFocus) { field.forceActiveFocus(); field.cursorPosition = field.length }
         }
-        // A picture file dropped on the field goes with the message; another file is the page's (a task's attachment)
+        // Files dropped on the field go with the message, any kind (#4172): kept as the paste is (ClaudePaste), so a
+        // task's also become its attachments. Dropped elsewhere on a task's page they are only attached. Without a
+        // place to keep them (pasteCli, pasteWhere: Story's, a task page being left) the drop isn't the field's
         DropArea {
+            id: fileDrop
             anchors.fill: parent
             keys: ["text/uri-list"]
-            onEntered: d => { if (!d.urls.some(u => /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(u.toString()))) d.accepted = false }
+            onEntered: d => {
+                if (!thread.pasteCli || !thread.pasteWhere.length || !d.urls.some(u => u.toString().startsWith("file:///")))
+                    d.accepted = false
+            }
             onDropped: d => {
                 const paths = d.urls.map(u => decodeURIComponent(u.toString().replace(/^file:\/\//, "")))
                                     .filter(p => p.startsWith("/"))
@@ -509,6 +516,29 @@ Rectangle {
             font.family: Icons.familyMedium; font.pixelSize: 16
             color: field.text.trim() || pastes.files.length || thread.editing ? thread.c.primary : thread.c.faint
             TapHandler { onTapped: thread.submit() }
+        }
+        // While files are dragged over the field: what a drop here does, apart from the page's own drop (attach)
+        Rectangle {
+            visible: fileDrop.containsDrag
+            anchors.fill: parent; anchors.margins: 2
+            radius: 10
+            color: Qt.rgba(thread.c.solid.r, thread.c.solid.g, thread.c.solid.b, 0.92)
+            Row {
+                anchors.centerIn: parent
+                spacing: 8
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Icons.g("paperclip")
+                    font.family: Icons.familyMedium; font.pixelSize: 15
+                    color: thread.c.primary
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Drop to send with your message"
+                    font.family: thread.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
+                    color: thread.c.primary
+                }
+            }
         }
     }
     // A right click on a link: Open Link, Copy URL (#4085); on an app's own ref, a copy of it (#4148)

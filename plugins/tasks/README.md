@@ -68,11 +68,12 @@ and after screenshots, a report), copied beside the task's file (`<list>/<task>.
 take them. Pictures show as thumbnails under the note, other files by name (a click opens them); the × under the pointer
 moves one to the trash. They follow the task to another list and to the trash, and the Hub syncs them; at most 50 MB a
 file (`tasks attach ID FILE…`, `tasks attachments ID`, `tasks detach ID NAME…`).
-**A picture in a message**: ⌘V with a screenshot or a copied picture on the clipboard (or a picture file dropped on the
-field) in a task's Claude pane, the project manager's or New task puts it under the field, × takes it back; more than
-one goes too. Claude gets its path and reads it, and your line in the thread shows it as a thumbnail. A task's picture
-becomes its attachment; a project manager's is kept in `~/.local/state/nightdrive/tasks/pasted/` (`tasks paste`,
-`tasks unpaste`).
+**A picture or file in a message**: ⌘V with a screenshot or a copied picture on the clipboard (or files copied in Files)
+in a task's Claude pane, the project manager's or New task puts it under the field, and so does any file dropped on a
+task's or the project manager's field (not a folder); × takes it back, and more than one goes too. Claude gets its path and
+reads it; your line in the thread shows a picture as a thumbnail, another file by name (a click opens it). A task's file
+becomes its attachment (dropped elsewhere on the page it is only attached); a project manager's is kept in
+`~/.local/state/nightdrive/tasks/pasted/` (`tasks paste`, `tasks unpaste`).
 
 In a project whose folder is a git repo, each task's run gets a worktree of its own, so runs don't share one tree and
 nothing reaches your checkout half done: `~/.local/share/nightdrive/worktrees/<repo>-N` on branch `task/N`, made from

@@ -2,10 +2,11 @@ import QtQuick
 import qs
 import "ClaudePasted.js" as Pasted
 
-// The pictures pasted (⌘V) or dropped into a message field before it is sent (#3937): thumbnails under the field, a ×
-// on each to take it back. lib/paste.py keeps each where it stays (a task's attachments, or Tasks' own folder for a
-// project manager and New task), never in /tmp, so the thread's thumbnail and Claude's Read still find it later.
-// message(text) gives what is sent: the words, then a line per picture (ClaudePasted.js), and empties the row.
+// The pictures pasted (⌘V) and the files dropped into a message field before it is sent (#3937, #4172): thumbnails and
+// file chips (AppFileChip) under the field, a × on each to take it back. lib/paste.py keeps each where it stays (a
+// task's attachments, or Tasks' own folder for a project manager and New task), never in /tmp, so the thread's
+// thumbnail and Claude's Read still find it later. message(text) gives what is sent: the words, then a line per file
+// (ClaudePasted.js), and empties the row.
 // The kit's (ClaudeThread's field, Tasks' New task): `cli` runs Tasks' paste and unpaste (Tasks' Cli, an AppCli);
 // without one, nothing is pasted.
 Flow {
@@ -14,8 +15,8 @@ Flow {
     property var cli: null
     property var toast: null
     property var where: []              // paste.py's --task ID, --list LIST, or nothing: New task's
-    property var files: []              // [{name, path}]
-    signal pasted()                     // a picture came in: a task's page reads its attachments again
+    property var files: []              // [{name, path, image}]
+    signal pasted()                     // a file came in: a task's page reads its attachments again
     visible: files.length > 0
     spacing: 8
 
@@ -35,11 +36,11 @@ Flow {
             else if (field) field.paste()
         })
     }
-    // Files dropped on the field: its pictures; false when none is one, so the drop can go elsewhere
+    // Files dropped on the field, any kind (#4172): paste.py leaves folders out and says so when only those came;
+    // false without a cli, so the drop can go elsewhere
     function drop(paths) {
-        const pics = paths.filter(p => /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(p))
-        if (!pics.length || !cli) return false
-        cli.run(["paste", "--json"].concat(where, ["--"], pics), (d, err) => { if (d) take(d.pasted); else fail(err) })
+        if (!paths.length || !cli) return false
+        cli.run(["paste", "--json"].concat(where, ["--"], paths), (d, err) => { if (d) take(d.pasted); else fail(err) })
         return true
     }
     function take(list) { files = files.concat(list); pasted() }
@@ -65,9 +66,20 @@ Flow {
             id: pic
             required property var modelData
             required property int index
-            width: thumb.status === Image.Ready ? thumb.paintedWidth + 8 : 72
-            height: thumb.status === Image.Ready ? thumb.paintedHeight + 8 : 72
+            readonly property bool image: Pasted.isPicture(modelData)
+            width: !image ? chip.width : thumb.status === Image.Ready ? thumb.paintedWidth + 8 : 72
+            height: !image ? chip.height : thumb.status === Image.Ready ? thumb.paintedHeight + 8 : 72
+            // Another file: its name, a click opens it (room at its right for the ×)
+            AppFileChip {
+                id: chip
+                visible: !pic.image
+                c: box.c
+                name: pic.modelData.name
+                path: pic.modelData.path
+                room: 26
+            }
             Rectangle {
+                visible: pic.image
                 anchors.fill: parent
                 radius: 8
                 color: Qt.rgba(box.c.line.r, box.c.line.g, box.c.line.b, 0.35)
@@ -75,17 +87,17 @@ Flow {
                     id: thumb
                     x: 4; y: 4
                     width: 120; height: 72
-                    source: "file://" + pic.modelData.path
+                    source: pic.image ? "file://" + pic.modelData.path : ""
                     sourceSize.width: 240
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
                     horizontalAlignment: Image.AlignLeft; verticalAlignment: Image.AlignTop
                 }
             }
-            // Always there, not only under the pointer: it is how a picture pasted by mistake goes
+            // Always there, not only under the pointer: it is how a file pasted by mistake goes
             Rectangle {
                 anchors.right: parent.right; anchors.top: parent.top
-                anchors.margins: 6
+                anchors.margins: pic.image ? 6 : 8
                 width: 20; height: 20; radius: 10
                 color: xHover.hovered ? box.c.danger : Qt.rgba(0, 0, 0, 0.6)
                 Text {
