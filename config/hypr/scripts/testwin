@@ -30,6 +30,10 @@ user's came in that moment (it may have gone to the test window). A key is named
 (testwin_keys.py): "?", a typo, or a name the layout has only shifted (question on a Finnish one: shift+plus) exits 2
 before any key is sent, and a window closed before its keys exits 1, never a Lua error on the user's screen (#4260).
 
+A layer of the program (a layer-shell surface: Files' Quick Look) that asks for the keyboard gets it from Hyprland on
+the test screen too, out of the user's sight: hypr/test-layers.lua gives it back, or closes the program when the layer is
+exclusive, and then shot and keys exit 1 saying so (#4261).
+
 Under the session's lock (the login screen after a start) no window is drawn and keys reach none: shot, keys and check
 exit 4 saying so. A picture all of one colour (a window not drawn yet, a black one) gets a warning on stderr, and its
 colour as "blank" in --json (testwin_shot.py, #4241).
@@ -241,6 +245,19 @@ def give_back(monitor, at, window):
         hyprctl("dispatch", f"hl.dsp.cursor.move({{ x = {at[0]}, y = {at[1]} }})")
 
 
+def layer_closed(name):
+    """Exit 1 if test-layers.lua closed the program: a layer of its asked for the keyboard, which Hyprland gives it on
+    the test screen too, out of the user's sight (#4261). Its file says "<namespace> exclusive"."""
+    try:
+        with open(state_path(name) + ".layer") as f:
+            namespace = (f.read().split() or ["?"])[0]
+    except OSError:
+        return
+    die(f"{name} was closed: its layer {namespace} asked for the keyboard, which Hyprland gives a layer on the test "
+        "screen too, away from the user. Ask for none under testwin (NIGHTDRIVE_TESTWIN is set): "
+        "WlrKeyboardFocus.None, as Files' Quick Look does")
+
+
 def close(name):
     """A test window: its program, its windows and its slot. The test screen stays."""
     st = read_slot(name)
@@ -257,7 +274,7 @@ def close(name):
                 break
     for c in clients_on(name):
         hyprctl("dispatch", f'hl.dsp.window.close({{ window = "address:{c["address"]}" }})')
-    for path in (slot_path(name), state_path(name) + ".log", state_path(name) + ".keys"):
+    for path in (slot_path(name), *(state_path(name) + ext for ext in (".log", ".keys", ".layer"))):
         try:
             os.unlink(path)
         except FileNotFoundError:
@@ -306,6 +323,7 @@ def shoot(name, path):
     g = geometry(name)
     if not g:
         die(f"no test window {name} (nightdrive testwin list)")
+    layer_closed(name)
     if locked():
         die(LOCKED, 4)
     path = os.path.abspath(path)
@@ -345,6 +363,7 @@ def send_keys(name, keys):
     any is sent), 1 when the window closed before its keys."""
     wins = clients_on(name)
     if not wins:
+        layer_closed(name)
         die(f"no window on {name}")
     os.makedirs(DIR, mode=0o700, exist_ok=True)
     done = state_path(name) + ".keys"
@@ -376,6 +395,7 @@ def send_keys(name, keys):
                 out = f.read().strip()
             os.unlink(done)
             if out == "gone":
+                layer_closed(name)
                 die(f"the window on {name} closed before its keys (none sent after)")
             return out
         except FileNotFoundError:
@@ -443,6 +463,7 @@ def run(args):
     try:
         proc = start(name, args.cmd, w, h, args.scale, args.timeout)
         time.sleep(args.wait)
+        layer_closed(name)
         shot, colour = shoot(name, args.shot) if args.shot else (None, None)
         kept = args.keep
     finally:

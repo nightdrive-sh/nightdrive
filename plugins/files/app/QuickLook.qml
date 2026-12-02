@@ -27,7 +27,10 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "nightdrive-files-preview"
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    // None in `nightdrive testwin`: Hyprland gives a layer the keyboard on whichever screen it is, the test screen
+    // too, and the user's keys went to one nobody saw (#4261). testwin keys then reach the app's window instead.
+    WlrLayershell.keyboardFocus: Quickshell.env("NIGHTDRIVE_TESTWIN") ? WlrKeyboardFocus.None
+                                                                    : WlrKeyboardFocus.Exclusive
 
     function toggle() { if (open) close(); else if (file) { screen = app.screen; open = true; keys.forceActiveFocus(); read() } }
     function close() { open = false; app.toList() }
