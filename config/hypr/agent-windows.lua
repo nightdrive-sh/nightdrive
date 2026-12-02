@@ -6,10 +6,14 @@
 -- rules.lua), and so does anything started through Hyprland (hyprctl dispatch exec) or another program's running
 -- instance (a browser's new window, Ghostty's): those still open as any window does.
 --
--- Hyprland has no rule that matches a process, and window.open_early comes after the rules are read and the window is
--- mapped and focused. So it is undone here at once, before Hyprland reads the next key: this runs inside the map, and
--- no key can reach the new window in between. A group the window joined as it opened (group.auto_group, when you were
--- in one; never in a project manager's space, pm-space.lua) lets it go again, so its tab shown before shows again.
+-- Hyprland has no rule that matches a process, but its map runs window.open_early after the rules are read and before
+-- the window joins a group or is focused (Window.cpp's map, 0.57). There the window gets no_focus, and group.auto_group
+-- is off until window.open, which comes after the group's choice and before the focus's: so the keyboard never leaves
+-- the window you type in. Taking it back afterwards (as before, #4185) still flashed: the window you typed in went
+-- inactive and active again within a few milliseconds, its border and its text field's cursor blinking each time a
+-- session opened a test window, and a group you were in showed the new tab for a frame. no_focus is lifted once the
+-- map is over, so the window can be clicked into as any other.
+-- The focus is still given back in window.open when it went there anyway (a Hyprland whose order differs).
 -- While a layer has the keyboard (the launcher, a menu: keyboard-layer.lua, #3206), Hyprland gave the window none, and
 -- any focus dispatch here would take the keyboard from the layer: then nothing is focused.
 --
@@ -42,11 +46,50 @@ local function before(w)
     return prev
 end
 
-hl.on("window.open", function (w)
+-- What an agent's window is: its test screen's name (from testwin) or true, else nil
+local function agent(w)
     local env = environ(w)
-    if not env then return end
+    if not env then return nil end
     local test = env:match("\0NIGHTDRIVE_TESTWIN=([^\0]+)")
-    if not (test or env:find(MARK, 1, true)) then return end
+    if test then return test end
+    return env:find(MARK, 1, true) and true or nil
+end
+
+-- Windows in their map: address -> { kind = agent(w), regroup = auto_group to turn back on }
+local mapping = {}
+
+-- auto_group back as it was, once the group's choice for this window is made
+local function regroup(p)
+    if p.regroup then
+        p.regroup = false
+        hl.config({ group = { auto_group = true } })
+    end
+end
+
+hl.on("window.open_early", function (w)
+    local kind = w and agent(w)
+    if not kind then return end
+    local p = { kind = kind, regroup = hl.get_config("group.auto_group") == true }
+    mapping[w.address] = p
+    local win = "address:" .. w.address
+    hl.dispatch(hl.dsp.window.set_prop({ prop = "no_focus", value = "1", window = win }))
+    if p.regroup then hl.config({ group = { auto_group = false } }) end
+    -- After the map (a timer runs only once it has returned): it can be focused again, and auto_group is back even if
+    -- window.open never came
+    hl.timer(function ()
+        regroup(p)
+        if mapping[w.address] == p then mapping[w.address] = nil end
+        pcall(hl.dispatch, hl.dsp.window.set_prop({ prop = "no_focus", value = "unset", window = win }))
+    end, { timeout = 1, type = "oneshot" })
+end)
+
+hl.on("window.open", function (w)
+    if not w then return end
+    local p = mapping[w.address]
+    local kind = p and p.kind or agent(w)
+    if not kind then return end
+    if p then regroup(p) end
+    local test = kind ~= true and kind or nil
     local prev = before(w)
     if w.group then w.group:remove(w) end
     local away = test and TestDisplay.is(test) and TestDisplay.take(w, test)

@@ -158,16 +158,38 @@ def cursor():
         return None
 
 
-def give_back(monitor, at):
-    """The focus back to the screen that had it and the pointer back where it was (#4105). Hyprland moves the pointer
-    as an output goes (to a corner of its first screen), and its focus on a screen warps the pointer to the middle of
-    the screen's window: a session closing its test window threw the user's pointer to the middle of the window they
-    were in (most often Tasks, which runs the sessions). So the focus goes with cursor.no_warps on for that call only
-    (hypr/quiet-focus.lua; a config older than #4076, without it, gets the plain focus), then the pointer is put back."""
+# Run in one go inside Hyprland (no event comes between): the pointer back, which takes the focused screen with it
+# (Hyprland's warp sets it, keyboard untouched), then a focus only where one is still wrong. A focus dispatch to the
+# window that has the keyboard isn't a no-op: Hyprland turns its activated state off and on again, so its border and
+# its text field's cursor blinked each time a test screen went (#4185). Hence no focus "to be sure".
+GIVE_BACK_LUA = """
+local mon, x, y, win = %s, %s, %s, %s
+if x and y then hl.dispatch(hl.dsp.cursor.move({ x = x, y = y })) end
+local focus = require("quiet-focus")
+local m = hl.get_active_monitor()
+if mon and not (m and m.name == mon) then
+    focus({ monitor = mon })
+elseif win then
+    local w = hl.get_active_window()
+    if not (w and w.address == win) and hl.get_window("address:" .. win) then focus({ window = "address:" .. win }) end
+end
+return "ok"
+"""
+
+
+def give_back(monitor, at, window):
+    """The focused screen, the pointer and the keyboard's window back where they were (#4105, #4185). Hyprland moves
+    the pointer as an output goes (to the middle of its first screen) and the focused screen with it, which a focus on
+    the screen gave back but warped the pointer to the middle of its window (most often Tasks, which runs the
+    sessions) and blinked that window as if it had lost the keyboard. So the pointer goes back first, and a focus comes
+    only for what that didn't put back (hypr/quiet-focus.lua, without a warp); a config without it (older than #4076)
+    gets the plain dispatches."""
+    lua = GIVE_BACK_LUA % (json.dumps(monitor) if monitor else "nil", at[0] if at else "nil", at[1] if at else "nil",
+                           json.dumps(window) if window else "nil")
+    if hyprctl("repl", lua).strip() == "ok":
+        return
     if monitor:
-        lua = f'require("quiet-focus")({{ monitor = {json.dumps(monitor)} }})'
-        if hyprctl("eval", lua).startswith("error"):
-            hyprctl("dispatch", f'hl.dsp.focus({{ monitor = {json.dumps(monitor)} }})')
+        hyprctl("dispatch", f'hl.dsp.focus({{ monitor = {json.dumps(monitor)} }})')
     if at and cursor() != at:
         hyprctl("dispatch", f"hl.dsp.cursor.move({{ x = {at[0]}, y = {at[1]} }})")
 
@@ -195,10 +217,10 @@ def close(name):
         # Hyprland hands the focus to its first screen as an output goes (the laptop's, while the user was on the
         # external one), and the pointer with it: both back where they were, the screen keeping its window
         was = next((m["name"] for m in hypr_json("monitors") if m.get("focused")), None)
+        window = (hypr_json("activewindow") or {}).get("address")
         at = cursor()
         hyprctl("output", "remove", name)
-        now = next((m["name"] for m in hypr_json("monitors") if m.get("focused")), None)
-        give_back(was if was and not was.startswith(PREFIX) and now != was else None, at)
+        give_back(was if was and not was.startswith(PREFIX) else None, at, window)
     for path in (state_path(name), state_path(name) + ".log", state_path(name) + ".keys"):
         try:
             os.unlink(path)
