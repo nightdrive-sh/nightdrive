@@ -1,4 +1,8 @@
-/* Companion's look: the menus' (quickshell/Theme.qml). The theme's colours come with the state (app.js sets them). */
+/* Companion's look: the menus' (quickshell/Theme.qml). The theme's colours come with the state (app.js sets them).
+   Inter for the UI, as the shell's; JetBrains Mono for what is typed as is or lines up: code, commands, paths, a tool's
+   input. The computer serves both (server.py FONTS): an iPad has neither. Inter is one variable file for every weight. */
+@font-face { font-family: "Inter Variable"; font-weight: 100 900; font-style: normal; src: url(/fonts/inter); }
+@font-face { font-family: "Inter Variable"; font-weight: 100 900; font-style: italic; src: url(/fonts/inter-italic); }
 @font-face { font-family: "JetBrains Mono"; font-weight: 400; src: url(/fonts/regular); }
 @font-face { font-family: "JetBrains Mono"; font-weight: 500; src: url(/fonts/medium); }
 @font-face { font-family: "JetBrains Mono"; font-weight: 700; src: url(/fonts/bold); }
@@ -6,7 +10,8 @@
   --bg: #0b0b0d; --card: #16121b; --hover: #1f1528; --sel: #35253d; --border: #3a2f45; --line: #2a2232;
   --text: #c9bdd3; --muted: #aea3b5; --dim: #9486a3; --accent: #e0bff2; --primary: #c071eb; --soft: #b17bcb;
   --title: #ffffff; --danger: #f7768e; --caution: #e0af68; --ok: #9ece6a;
-  --font: "JetBrains Mono", ui-monospace, monospace;
+  --font: "Inter Variable", Inter, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
   color-scheme: dark;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -76,7 +81,7 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 .tile .say.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.4em), transparent);
                   mask-image: linear-gradient(to bottom, #000 calc(100% - 2.4em), transparent); }
 .tile .say ~ .fill { display: none; }
-.tile .code { background: var(--bg); border-radius: 8px; padding: 10px 12px; font-size: 12px; color: var(--accent);
+.tile .code { background: var(--bg); border-radius: 8px; padding: 10px 12px; font: 12px/1.45 var(--mono); color: var(--accent);
               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile .code.quiet { color: var(--dim); }
 .tile .code { flex: none; }   /* a command keeps its line on a low tile; the message is what gives way */
@@ -187,10 +192,10 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
                        white-space: nowrap; min-width: 0; }
 .msg.from .from-head svg { color: var(--accent); flex: none; }
 .msg.from .from-head b { font-weight: 600; flex: none; }
-.msg.from .chip { flex: none; font-family: ui-monospace, monospace; font-size: 11px; color: var(--accent); border-radius: 10px;
+.msg.from .chip { flex: none; font-family: var(--mono); font-size: 11px; color: var(--accent); border-radius: 10px;
                   padding: 1px 8px; background: color-mix(in srgb, var(--primary) 14%, transparent); }
 .msg.from .title { overflow: hidden; text-overflow: ellipsis; color: var(--muted); opacity: 0.7; }
-.msg.tool { font-size: 12px; color: var(--dim); background: var(--bg); border-radius: 8px; padding: 6px 10px; white-space: nowrap;
+.msg.tool { font: 12px/1.45 var(--mono); color: var(--dim); background: var(--bg); border-radius: 8px; padding: 6px 10px; white-space: nowrap;
             overflow: hidden; text-overflow: ellipsis; flex: none; }
 /* A turn's work, or a run of steps, as one quiet line opened by a tap (steps.js); a failed or denied step, and the newest at work, show */
 .steps { align-self: flex-start; max-width: 100%; font: inherit; font-size: 12px; color: var(--dim); background: none; border: 0;
@@ -214,7 +219,7 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 .md h3, .md h4, .md h5, .md h6 { margin: 14px 0 6px; font-size: 14px; font-weight: 500; color: var(--title); }
 .md h3 { font-size: 15px; }
 .md b { font-weight: 600; color: var(--title); }
-.md code { background: var(--bg); border-radius: 5px; padding: 1px 5px; color: var(--accent); font-size: 12px; }
+.md code { background: var(--bg); border-radius: 5px; padding: 1px 5px; color: var(--accent); font-family: var(--mono); font-size: 12px; }
 .md pre { background: var(--bg); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
 .md pre code { padding: 0; background: none; white-space: pre; }
 .md table { border-collapse: collapse; font-size: 12px; display: block; overflow-x: auto; }
@@ -243,7 +248,7 @@ html.kb .detail { padding-bottom: 8px; }
 .dfoot .meta { font-size: 13px; color: var(--muted); }   /* a state in brackets, as a tile's words: nothing to do here */
 .dfoot .heard { flex-basis: 100%; font-size: 15px; color: var(--accent); line-height: 1.45; }   /* Answer held: the words */
 .dfoot .code { flex-basis: 100%; background: var(--card); border: 1px solid var(--caution); border-radius: 10px; padding: 10px 12px;
-               font-size: 12px; color: var(--accent); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow-y: auto; }
+               font: 12px/1.45 var(--mono); color: var(--accent); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow-y: auto; }
 
 /* The usage box (usage.js): each account, its windows with their bars */
 .use-acct { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; }

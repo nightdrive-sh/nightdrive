@@ -32,8 +32,11 @@ FRESH_WAIT = 5      # seconds a page opening the stream waits for a look made af
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "web")
 THEME = os.path.expanduser("~/.cache/nightdrive/theme.json")
 USAGE = os.path.expanduser("~/.config/topbar/scripts/claude-usage")
-# The menus' font, served to the iPad (which hasn't got it): name in the URL → fontconfig's style
-FONTS = {"regular": "Regular", "medium": "Medium", "bold": "Bold"}
+# The shell's fonts, served to the iPad (which hasn't got them): name in the URL → fontconfig's family and style. Inter
+# (the UI's, Theme.qml) is one variable file for every weight; JetBrains Mono is for code, paths and commands.
+FONTS = {"inter": ("Inter Variable", "Regular"), "inter-italic": ("Inter Variable", "Italic"),
+         "regular": ("JetBrains Mono", "Regular"), "medium": ("JetBrains Mono", "Medium"),
+         "bold": ("JetBrains Mono", "Bold")}
 FONT_TYPES = {".otf": "font/otf", ".ttf": "font/ttf", ".woff2": "font/woff2", ".woff": "font/woff"}
 MAX_BODY = 64 * 1024  # bytes a request's body may have: a send is at most control.MAX_TEXT characters
 # The page's own files and nothing else: a text that got into the page as markup can't load or send anywhere, and no
@@ -62,13 +65,16 @@ def web_version():
     return format(zlib.crc32("|".join(parts).encode()), "08x")   # not hash(): it changes with each start
 
 
-def font_file(style):
+def font_file(family, style):
     try:
-        path = subprocess.run(["fc-match", "-f", "%{file}", f"JetBrains Mono:style={style}"], capture_output=True,
+        path = subprocess.run(["fc-match", "-f", "%{file}", f"{family}:style={style}"], capture_output=True,
                               text=True, timeout=5).stdout
     except (OSError, subprocess.SubprocessError):
         return None
-    return path if "jetbrains" in path.lower() and os.path.splitext(path)[1] in FONT_TYPES else None
+    # fc-match always answers with something: only the family's own file, never a fallback passed off as it
+    # (Inter's files are InterVariable*.ttf, JetBrains Mono's JetBrainsMono*.ttf)
+    ok = os.path.basename(path).lower().startswith(family.split()[0].lower())
+    return path if ok and os.path.splitext(path)[1] in FONT_TYPES else None
 
 
 class State:
@@ -242,7 +248,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, f.read(), ctype + ("; charset=utf-8" if ctype.startswith("text/") else ""))
 
     def _font(self, name):
-        path = font_file(FONTS[name]) if name in FONTS else None
+        path = font_file(*FONTS[name]) if name in FONTS else None
         if not path:
             return self._send(404, {"error": "No such font"})
         with open(path, "rb") as f:

@@ -34,7 +34,7 @@
 .ibody .md { font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
 .ibody .md > :first-child { margin-top: 0; }
 .ibody .md a { color: var(--accent); }
-.ibody .md code { background: var(--bg); border-radius: 4px; padding: 1px 4px; font-size: 13px; }
+.ibody .md code { background: var(--bg); border-radius: 4px; padding: 1px 4px; font-family: var(--mono); font-size: 13px; }
 .ibody .md pre { background: var(--bg); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
 .ibody .md pre code { padding: 0; }
 .ibody .md table { border-collapse: collapse; display: block; overflow-x: auto; }
