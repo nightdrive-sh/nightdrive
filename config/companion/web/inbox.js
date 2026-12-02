@@ -4,7 +4,8 @@
 // Undo in the toast after an archive. The home's Inbox card (home.js, #4200) opens the view and shows how many are unread.
 // In Nightdrive's iOS app the messages are its own copy, synced through the Hub (inboxdata.js, #4075): every computer's,
 // each saying which it was left on, readable with the computer off; read and archived reach the computers when it
-// syncs. The message's buttons are inboxbuttons.js's: those that act on the computer dim while it is off.
+// syncs. The message's buttons are inboxbuttons.js's: those that act on the computer dim while it is off. They come
+// first, under the title, as the desktop's MessageView has them (#4196): under a picture they were out of sight.
 // The view and an open message are steps in the browser's history, so Back and the edge swipe (swipe.js) go back one.
 // The list is looked at again every few seconds while the view is open, and when the state's inbox.stamp changes.
 import { esc, store, subscribe, toast } from "./api.js";
@@ -156,9 +157,9 @@ function renderMsg(top = true) {
         <span>${esc(senderLabel(msg))} · ${esc(stamp(msg.at))}${task(msg, senderLabel(msg))}</span></div>
     </div>
     <div class="ibody">
+      ${buttonsHTML(msg)}
       ${msg.body ? `<div class="md">${markdown(msg.body)}</div>` : ""}
       ${files(msg.attachments || [])}
-      ${buttonsHTML(msg)}
     </div>
     <div class="row ifoot">
       <button class="pill iread" data-do="${msg.read ? "unread" : "read"}" aria-label="${msg.read ? "Mark unread" : "Mark read"}">${icon("mail", 16)}<span>${msg.read ? "Mark unread" : "Mark read"}</span></button>
