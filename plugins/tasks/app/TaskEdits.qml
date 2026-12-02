@@ -59,7 +59,7 @@ QtObject {
                     + ". Undo puts them all back.", go)
     }
 
-    // The list's marked tasks (Marks, #3928): x marks the open ones done, or opens them all again when all are done;
+    // The list's marked tasks (Marks, #3928): Ctrl+D marks the open ones done, or opens them all again when all are done;
     // d moves them to the trash. One after another through cli.py, then one toast and one step for ⌘Z. Those with
     // open tasks inside ask first, as toggleDone; a marked one inside another marked one goes with it (#4084)
     function toggleDoneAll(ts) {

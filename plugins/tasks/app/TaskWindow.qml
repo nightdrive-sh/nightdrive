@@ -107,6 +107,7 @@ FloatingWindow {
 
     UndoSteps { id: undoSteps; app: tw; cli: cli; toast: toast }
     TaskEdits { id: taskEdits; app: tw; cli: cli; toast: toast; undos: undoSteps; ask: ask; askNew: askNew; confirm: doneAsk }
+    CutTasks { id: cutTasks; app: tw; edits: taskEdits; toast: toast; shared: main.clip }     // x p, the main window's cut (#4125)
     TaskTalk {
         id: talk
         app: tw; cli: cli; toast: toast
@@ -134,6 +135,8 @@ FloatingWindow {
         else if (!task) return false
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) taskRuns.enterKey()     // none while Claude asks (#4056)
         else if (t === "P") taskRuns.start("plan")         // ⇧P (#4097)
+        else if (t === "x") cutTasks.cut(task)
+        else if (t === "p") cutTasks.paste()               // the cut tasks inside this one (#4125)
         else if (t === "m" || t === "i") taskPage.focusMessage()
         else if (k === Qt.Key_Right || t === "l") taskPage.focusForward()
         else if (t === "t") taskRuns.tryIt()

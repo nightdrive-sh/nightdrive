@@ -90,6 +90,9 @@ ShellRoot {
         // Several tasks marked at once (Marks, #3928): another view drops them, a read the ones gone from it
         Marks { id: markSet; app: win }
         readonly property var marks: markSet
+        // x and p: tasks cut, to move into a project or inside a task (#4125)
+        CutTasks { id: cutTasks; app: win; edits: taskEdits; toast: toast }
+        readonly property var clip: cutTasks
         readonly property string viewKey: (view.kind || "") + ":" + (view.id || "")
         onViewKeyChanged: { markSet.clear(); Qt.callLater(history.note) }
         onQueryChanged: Qt.callLater(history.note)
@@ -454,6 +457,7 @@ ShellRoot {
                 current: win.keys ? win.current : -1
                 active: win.pane === "list"
                 marks: markSet
+                cut: cutTasks.ids
                 onOpened: t => { win.open(t); taskWindows.arm(t) }     // a second click there: its own window
                 onPicked: i => { win.keysBack(); win.moveTo(i) }
                 onCopyNumber: t => taskEdits.copyNumber(t)

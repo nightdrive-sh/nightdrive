@@ -17,7 +17,10 @@ Item {
     property var inner: ({ total: 0, done: 0 })
     property bool selected: false
     property bool marked: false       // the keys' place while they are in the sidebar (AppRow)
-    property bool checked: false      // marked for Ask, x and d (Marks, #3928): the kit's bar
+    property bool checked: false      // marked for Ask, Ctrl D and d (Marks, #3928): the kit's bar
+    property bool cut: false          // cut by x, until p moves it (CutTasks, #4125): faded, as Files' cut files
+    property bool reordering: false   // a drag moves it in the list: fainter still
+    opacity: reordering ? 0.45 : cut ? 0.5 : 1
     property bool active: false       // the keys are in the list: the picked row has the kit's frame
     property bool showList: false     // a view that mixes projects names the task's
     property var look: ({})           // its project's icon and colour (ProjectTag, #3882)
@@ -314,13 +317,13 @@ Item {
                 moving = false
                 line.dragOut.release(line)
             }
-            line.opacity = active && moving ? 0.45 : 1
+            line.reordering = active && moving
         }
         onCentroidChanged: {
             if (!active) return
             const p = centroid.scenePosition, w = line.Window.window
             if (w && (p.x < 0 || p.y < 0 || p.x >= w.width || p.y >= w.height)) {
-                if (moving) { line.mover.cancel(); moving = false; line.opacity = 1 }
+                if (moving) { line.mover.cancel(); moving = false; line.reordering = false }
                 line.dragOut.leave()
                 line.dragOut.start(line, line.task)
             } else {

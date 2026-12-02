@@ -296,6 +296,8 @@ def cmd_edit(a):
         up = store.find(a.parent)[2] if a.parent else None
         if up is not None and up.get("UID") == task.get("UID"):
             raise ValueError("A task can't go inside itself.")
+        if up is not None and any(x[2].get("UID") == task.get("UID") for x in inner_done.ancestors(up, store.load())):
+            raise ValueError("A task can't go inside a task inside it.")
         if up is not None and work.parent(task) != up.get("UID"):
             inside.put_last(task, up.get("UID"))     # after the tasks already in it, not by when it was made
         work.set_parent(task, up.get("UID") if up is not None else "")

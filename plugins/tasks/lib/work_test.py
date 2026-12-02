@@ -77,6 +77,10 @@ class Work(unittest.TestCase):
         self.assertEqual(self.tasks("show", "--json", "#1")["tasks"], [])
         self.assertIn("No task #9", self.tasks("show", "9", ok=False).stderr)
         self.assertIn("inside itself", self.tasks("edit", "--parent", "1", "1", ok=False).stderr)
+        # Nor inside a task inside it, at any depth: the two would be inside each other (#4125's paste)
+        self.tasks("add", "--json", "--parent", "#2", "--", "Thicker")
+        self.tasks("edit", "--json", "--parent", "1", "2")
+        self.assertIn("a task inside it", self.tasks("edit", "--parent", "3", "1", ok=False).stderr)
 
     def test_note_file(self):
         self.tasks("add", "--", "Plan me")

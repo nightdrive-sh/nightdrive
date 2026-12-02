@@ -67,6 +67,8 @@ QtObject {
             if (k === Qt.Key_Escape || k === Qt.Key_Left || k === Qt.Key_Backspace || t === "h") a.openId = ""
             else if (enter) a.work.enterKey()              // the strong button: Do task, Continue, Go to session or Stop (none while Claude asks, #4056)
             else if (t === "P") a.work.start("plan")       // ⇧P: p is to paste, as in Files (#4097)
+            else if (t === "x") a.clip.cut(task)             // this task cut, to go into another project or task (#4125)
+            else if (t === "p") a.clip.paste()               // the cut tasks inside this one (#4125)
             else if (t === "m" || t === "i") a.focusMessage()
             else if (k === Qt.Key_Right || t === "l") a.focusForward()    // Claude's question's buttons, else the field (#3947)
             else if (t === "t") a.work.tryIt()               // Try: its worktree's change beside the live one (#3913)
@@ -105,7 +107,7 @@ QtObject {
         }
 
         // Marks (#3928), as in Files: v, ⇧↓ ⇧↑ (⇧J ⇧K) on the way; Esc lets them go before it ends a search.
-        // While any are marked, a d b w and Ctrl+D act on them all (w through editDue, #4098)
+        // While any are marked, a d b w x and Ctrl+D act on them all (w through editDue, #4098; x cuts them, #4125)
         const marked = a.marks.count > 0
         if (alt && (k === Qt.Key_Up || k === Qt.Key_Down)) a.mover.step(k === Qt.Key_Up ? -1 : 1)
         else if (t === "v") a.marks.toggle()
@@ -115,6 +117,7 @@ QtObject {
         else if (marked && t === "b") a.pickKind(null)
         else if (marked && (t === "d" || k === Qt.Key_Delete)) a.edits.trashAll(a.marks.tasks)
         else if (k === Qt.Key_Escape && a.searching) a.closeSearch()
+        else if (k === Qt.Key_Escape && a.clip.count) a.clip.clear()      // after the search's: a cut there goes on (#4125)
         else if (k === Qt.Key_Down || t === "j") a.move(1)
         else if (k === Qt.Key_Up || t === "k") a.move(-1)
         else if (k === Qt.Key_PageDown) a.move(a.page())
@@ -136,6 +139,9 @@ QtObject {
         else if (t === "a") { if (!task && a.shown.length) a.moveTo(a.current); a.askAbout(a.picked()) }
         else if (t === "P") { if (task) { a.open(task); a.work.start("plan") } }     // ⇧P (#4097)
         else if (t === "t") { if (task) a.work.tryIt(task, null) }     // Try, as the row's button (#4146); its menu in the middle
+        // x cuts the marked tasks or the picked one, p moves the cut ones into the project on show (CutTasks, #4125)
+        else if (t === "x") a.clip.cut(task)
+        else if (t === "p") a.clip.paste()
         // A project's manager (PmPane, #3886): m i write to it, s starts it (#4039), ⇧M shows or hides it
         else if (t === "m" || t === "i") a.focusPm()
         else if (t === "s") a.startPm()
@@ -188,7 +194,10 @@ QtObject {
                                   ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], ["⌘K", "Go to a project (type to find it), or a task by its number"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings"]] },
         { title: "Several at once", keys: [["v", "Mark the task, or let it go (then the next)"], ["⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"],
                                            ["Ctrl-click", "Mark one"], ["⇧-click", "Mark from the picked row to it"], ["⌘A", "Mark every task shown"],
-                                           ["a  Ctrl D  d  b  w", "Ask about, done, trash, type, move the marked ones"], ["Esc", "Let them go"]] },
+                                           ["a  Ctrl D  d  b  w", "Ask about, done, trash, type, due the marked ones"], ["Esc", "Let them go"]] },
+        { title: "Cut, paste", keys: [["x", "Cut the marked tasks, the picked one, or the page's task"],
+                                      ["p {in a project}", "Move the cut tasks into it, with the tasks inside them"],
+                                      ["p {on a page}", "Move the cut tasks inside this task"], ["Esc {in the list}", "Let go of the cut"]] },
         { title: "Search, order", keys: [["/  ⌘F", "Search every project (#42 finds a number)"], ["⏎  ↓", "To the tasks found"],
                                          ["Esc", "End the search"], ["f", "Only bugs, features or ideas, or every type"],
                                          ["⌥↑  ⌥↓", "Move a task without a due (or drag it)"]] },

@@ -20,7 +20,8 @@ Item {
     property bool active: true        // the keys are in the list, not the sidebar: its picked row is framed, else marked
     property var mover: null          // Reorder: a row dragged to another place
     property var dragOut: null        // TaskDrag: a row dragged out of the window
-    property var marks: null          // Marks: the rows marked for Ask, x and d (#3928)
+    property var marks: null          // Marks: the rows marked for Ask, Ctrl D and d (#3928)
+    property var cut: ({})            // CutTasks' ids: their rows faded until p moves them (#4125)
     property string query: ""
     // The clock for a working row's duration (Status.duration, #3899): a minute's step shows within 10 s
     property real now: Date.now()
@@ -197,6 +198,7 @@ Item {
             selected: index === page.current && page.active
             marked: index === page.current && !page.active
             checked: page.marks !== null && page.marks.ids[modelData.id] === true
+            cut: page.cut[modelData.id] === true
             active: page.active
             showList: page.view.kind !== "list" && !page.searching
             look: page.looks[modelData.list_id] || ({})
