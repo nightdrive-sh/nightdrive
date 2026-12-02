@@ -18,7 +18,7 @@ Themes). Choices: ~/.local/state/theme-color, ~/.local/state/nightdrive/theme-lo
   theme fonts          "family<TAB>installed?<TAB>current?": the fonts on trial (FONTS) for Settings › Theme › Font
   theme font [FAMILY]  prints / sets the menus', launcher's and apps' font (an installed family, e.g. "DM Sans";
                        `default`: Inter). Kept apart from the themes while other fonts are tried (#1839)
-  theme apply          writes ~/.cache/nightdrive/: theme.json (Quickshell), notify-icons, fuzzel.ini, hyprlock.conf,
+  theme apply          writes ~/.cache/nightdrive/: theme.json (Quickshell), notify-icons, hyprlock.conf,
                        hyprtoolkit.conf (the polkit password prompt),
                        gtk-colors.css (imported by config/gtk-*/gtk.css), the look's files for the terminals and
                        Hyprland (look.lua), nightdrive-colors.css in the Firefox and Thunderbird profiles and Apostrophe,
@@ -53,7 +53,7 @@ APOSTROPHE = f"{HOME}/.var/app/org.gnome.gitlab.somas.Apostrophe/config/gtk-4.0"
 AERC_STYLESET = f"{HOME}/.config/aerc/stylesets/default"
 AERC_MARK = "# written by theme"
 
-# Roles as the original violets (Theme.qml, fuzzel, hyprlock, voxtype, top bar)
+# Roles as the original violets (Theme.qml, hyprlock, voxtype, top bar)
 BASE = {
     "primary": "#c071eb",   # borders, highlights
     "accent":  "#e0bff2",   # selected text and icons
@@ -62,7 +62,7 @@ BASE = {
     "card":    "#16121b",   # a card inside a menu (Ferry's list)
     "border":  "#3a2f45",
     "text":    "#c9bdd3",
-    "muted":   "#aea3b5",   # notification and fuzzel text
+    "muted":   "#aea3b5",   # notification text
     "dim":     "#9486a3",
     "soft":    "#b17bcb",   # top bar active workspace (white icons)
     "deep":    "#5c247b",   # top bar highlights (black icons)
@@ -71,7 +71,7 @@ BASE_HUE = 279
 # Colours the theme doesn't change (Theme.qml): the menus' background and the state colours, for the GTK windows
 FIXED = {"bg": "#0b0b0d", "danger": "#f7768e", "warning": "#e0af68", "ok": "#9ece6a"}
 
-# The look, apart from the theme colour: the background of the terminals and the apps that share it (launcher, fuzzel,
+# The look, apart from the theme colour: the background of the terminals and the apps that share it (launcher,
 # Firefox, Thunderbird, Apostrophe; Default: Tokyo Night's #1a1b26 10 % darker and a touch more violet, with the blurred wallpaper showing
 # through a little), the active and inactive window borders and the shadow. Opacities in per cent, shadow-size in px.
 # Its values and keys come from the Default theme.
@@ -281,10 +281,6 @@ def apply():
         for name in files:
             os.makedirs(icons + d[len(src):], exist_ok=True)
             write(f"{icons}{d[len(src):]}/{name}", open(f"{d}/{name}").read().replace(BASE["muted"], p["muted"]))
-    write(f"{OUT}/fuzzel.ini", "# written by theme\n[colors]\n"
-          f"background={bg[1:]}{alpha(op)}\n"
-          f"text={hx['muted']}ff\ninput={hx['muted']}ff\nprompt={hx['primary']}ff\nmatch={hx['primary']}ff\nselection={hx['sel']}ff\n"
-          f"selection-text={hx['accent']}ff\nselection-match={hx['primary']}ff\nborder={hx['primary']}ff\n")
     write(f"{OUT}/hyprlock.conf", f"# written by theme\n$primary = rgb({hx['primary']})\n$accent = rgb({hx['accent']})\n")
     # hyprtoolkit windows (hyprpolkitagent's password prompt): config/hypr/hyprtoolkit.conf sources this
     write(f"{OUT}/hyprtoolkit.conf", "# written by theme\n" + "".join(f"{k} = rgba({hx[v] if v in hx else FIXED[v][1:]}ff)\n"

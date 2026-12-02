@@ -31,7 +31,6 @@ kitty
 xdg-terminal-exec
 firefox
 quickshell
-fuzzel
 swaybg
 wl-clipboard
 # The launcher's calculator (qalc: maths, units, currencies; Calculator.qml)

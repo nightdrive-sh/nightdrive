@@ -686,7 +686,7 @@ The full list is in [`config/hypr/SHORTCUTS.md`](config/hypr/SHORTCUTS.md).
 - The menus use ordinary command-line tools such as `wpctl`, `nmcli`, `bluetoothctl`, `upower`, `tailscale`, `cliphist` and `dnf`.
   There are no daemons of their own.
 - The theme script (`config/hypr/scripts/theme`) derives every shade from one colour. It writes a small file for Quickshell,
-  fuzzel, hyprlock and GTK (`config/gtk-*/gtk.css` imports it), then reloads them.
+  hyprlock and GTK (`config/gtk-*/gtk.css` imports it), then reloads them.
 - Deck writes its playing state to a small JSON file. The bar, the music menu and the Launcher read that file.
 
 ## Good to know
