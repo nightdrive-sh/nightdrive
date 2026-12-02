@@ -287,7 +287,9 @@ ShellRoot {
             // The story's Claude, on the right (#4117): a card with room around it, as Tasks' PM pane
             Item {
                 visible: win.claudeShown
-                Layout.preferredWidth: win.width < 1300 ? 360 : 420
+                // In a narrow window it gives way to the text, down to 240 (#4194): at 720 its 360 left the editor ~150 px,
+                // and the editor's empty text wrapped a word to a line
+                Layout.preferredWidth: win.width < 1300 ? Math.max(240, Math.min(360, (win.width - (tree.visible ? tree.width : 0)) * 0.45)) : 420
                 Layout.fillHeight: true
                 StoryClaude {
                     id: claude
