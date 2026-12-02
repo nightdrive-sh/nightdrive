@@ -1,0 +1,156 @@
+// A task's own page in the Tasks view (#4199), in the list's place as the desktop window's TaskPage: back to the list
+// (or the task it was opened from) and the buttons on a bar, then its title, its number, project, due, priority and
+// type, what its session does and why it waits for you; under them the note and the tasks inside it (tasknote.js)
+// beside Claude's conversation (taskthread.js). Wide, the two are columns; narrower, they take turns under a switch,
+// as on the desktop. The title, the due and the note open their sheets (tasksheet.js); the type and the priority
+// show, as the app's copy can't change them. Drawn again from the view's model with every look, the thread apart.
+import { esc, post, store } from "./api.js";
+import { glyph } from "./glyph.js";
+import { data, edit } from "./taskdata.js";
+import { Kinds, Status } from "./taskstatus.js";
+import { projectTag } from "./taskrow.js";
+import { openAdd, openDue, openNote, openTitle } from "./tasksheet.js";
+import { noteSide, toggledBox } from "./tasknote.js";
+import { computerOn, threadView } from "./taskthread.js";
+import { openDetail } from "./detail.js";
+
+const WIDE_PX = 860;     // from this the note and the conversation are columns (the desktop's 980, less its margins)
+
+// StatusMark.qml, as the rows' (taskrow.js)
+const MARKS = { ready: "circle-check", land: "git-merge", plan: "list-checks", working: "loader-circle",
+                failed: "circle-alert", permission: "shield-alert", asking: "message-circle-question",
+                replied: "message-circle", done: "circle-check", closed: "circle-dashed", stopped: "circle-stop" };
+const TINT = { asking: "danger", permission: "caution", closed: "dim", failed: "danger" };
+const ROLES = { danger: "danger", primary: "primary", warning: "caution", faint: "dim" };
+
+// box: the page's element; on: { back(), tick(task), open(task) } from tasks.js
+export function taskPage(box, on) {
+  box.innerHTML = `<div class="tp-bar"><button class="tp-back">${glyph("chevron-left")}<span></span></button>
+      <span class="spacer"></span><div class="tp-btns"></div></div>
+    <div class="tp-cols">
+      <div class="tp-left"><div class="tp-head"></div>
+        <div class="tp-segs" role="tablist"><button data-pane="0">${glyph("notebook-text")}Note</button><button data-pane="1">${glyph("message-circle")}Claude</button></div>
+        <div class="tp-side"></div></div>
+      <div class="tp-right"></div>
+    </div>`;
+  const head = box.querySelector(".tp-head"), side = box.querySelector(".tp-side"), btns = box.querySelector(".tp-btns");
+  const backLabel = box.querySelector(".tp-back span");
+  const thread = threadView(box.querySelector(".tp-right"));
+  let uid = "", stack = [], backTo = "", pane = 0, row = null, shown = { head: "", side: "", btns: "" };
+
+  new ResizeObserver(() => box.classList.toggle("wide", box.clientWidth >= WIDE_PX)).observe(box);
+  const setPane = p => {
+    pane = p;
+    box.dataset.pane = p;
+    for (const b of box.querySelectorAll(".tp-segs [data-pane]")) b.classList.toggle("on", +b.dataset.pane === p);
+  };
+  setPane(0);
+
+  function headHtml(t, st, m) {
+    const list = m.lists.find(l => l.id === t.list_id);
+    const dueTint = t.overdue ? "danger" : /^Today/.test(t.due_label || "") ? "primary" : t.due_label ? "dim" : "faint";
+    const k = Kinds?.of(t.kind || "");
+    const parts = [
+      t.number ? `<span class="tk-num big">#${t.number}</span>` : `<span class="tk-new">new</span>`,
+      list && list.name !== backTo ? projectTag(list) : "",
+      t.due_label || !t.shownDone ? `<button class="tp-pick tp-due ${dueTint}">${esc(t.due_label || "Add a due")}${t.repeat && !t.shownDone ? " · " + esc(t.repeat_label || "repeats") : ""}</button>` : "",
+      t.priority === "high" || t.priority === "low" ? `<span class="tp-pick ${t.priority === "high" ? "accent" : "dim"}">${t.priority === "high" ? "High priority" : "Low priority"}</span>` : "",
+      k ? `<span class="tp-pick ${Kinds.tint(ROLES, t.kind)}">${glyph(k.icon)}${esc(k.label)}</span>` : "",
+    ].filter(Boolean).join("");
+    const words = st.kind && st.kind !== "working" ? Status.labelWith(st) : st.kind === "working" ? `Working · ${Status.duration(st.since, m.now)}` : "";
+    const status = words ? `<span class="tp-status ${TINT[st.kind] || "primary"}">${glyph(MARKS[st.kind] || "circle", st.kind === "working" ? "turn" : "")}<span>${esc(words)}</span>
+      ${(st.kind === "asking" || st.kind === "permission") && sessionId(t) ? `<button class="pill tint tp-answer">Answer</button>` : ""}</span>` : "";
+    const waits = t.waiting && !t.shownDone ? `<div class="tp-waits"><b class="${t.waiting_by ? "tp-asks" : ""}"${t.waiting_by ? ` data-number="${t.waiting_by}"` : ""}>${t.waiting_by ? `Asks in #${t.waiting_by} →` : "Waits for you"}</b><span>${esc(t.waiting)}</span></div>` : "";
+        // the status on the number's line, as the desktop has it where it fits; a phone's line wraps it under
+    return `<h1 class="tp-title">${esc(t.title)}</h1><div class="tp-meta">${parts}${status}</div>${waits}`;
+  }
+
+  // Stop while a turn runs (with the computer on), and Done: strong when Claude said it is done, Open again once it is
+  function btnsHtml(t, st) {
+    const stop = st.running && computerOn() && sessionId(t) ? `<button class="pill quiet tp-stop">${glyph("square")}<span>Stop</span></button>` : "";
+    const strong = st.kind === "ready" && !t.shownDone;
+    const done = `<button class="pill ${strong ? "main" : "quiet"} tp-done">${glyph(t.shownDone ? "rotate-ccw" : "check")}<span>${t.shownDone ? "Open again" : "Done"}</span></button>`;
+    return stop + done;
+  }
+
+  // The run's id in the sessions' state (taskruns.py), for Answer and Stop: only while it is in it
+  function sessionId(t) {
+    const id = t.session ? "run-" + t.session : "";
+    return id && (store.state?.sessions || []).some(s => s.id === id) ? id : "";
+  }
+
+  function render(m) {
+    if (!uid || !m) return;
+    row = m.rows.find(r => r.id === uid);
+    if (!row) return close();
+    const st = m.states[uid] || {};
+    backLabel.textContent = stack.length ? "#" + (stack[stack.length - 1].number || "") : backTo;
+    const h = headHtml(row, st, m), s = noteSide(row, m), b = btnsHtml(row, st);
+    if (h !== shown.head) head.innerHTML = h;
+    if (s !== shown.side) side.innerHTML = s;
+    if (b !== shown.btns) btns.innerHTML = b;
+    shown = { head: h, side: s, btns: b };
+    thread.show({ ...row, uid: row.id }, st);
+  }
+
+  function open(id, from, m) {
+    if (uid && id !== uid) stack.push({ uid, number: row?.number });
+    else if (!uid) stack = [];
+    if (!uid) backTo = from;
+    uid = id;
+    shown = { head: "", side: "", btns: "" };
+    setPane(0);
+    box.closest(".tk-app").classList.add("paged");
+    document.body.classList.add("tk-paged");
+    box.scrollTop = 0;
+    render(m);
+  }
+
+  function close() {
+    uid = ""; stack = []; row = null;
+    box.closest(".tk-app").classList.remove("paged");
+    document.body.classList.remove("tk-paged");
+  }
+
+  function back(m) {
+    const prev = stack.pop();
+    if (!prev) { close(); return on.back(); }
+    uid = prev.uid;
+    shown = { head: "", side: "", btns: "" };
+    render(m);
+  }
+
+  const task = () => data.tasks.find(x => x.uid === uid);
+  box.addEventListener("click", async e => {
+    const t = task();
+    if (!t) return;
+    const m = on.model();
+    if (e.target.closest(".tp-back")) return back(m);
+    const p = e.target.closest(".tp-segs [data-pane]");
+    if (p) return setPane(+p.dataset.pane);
+    if (e.target.closest(".tp-title")) return openTitle(t);
+    if (e.target.closest(".tp-due")) return openDue(t);
+    if (e.target.closest(".tp-edit, .tp-nonote")) return openNote(t);
+    if (e.target.closest(".tp-addin")) return openAdd({ parent: t.uid, list: t.list });
+    if (e.target.closest(".tp-done")) return on.tick(t);
+    if (e.target.closest(".tp-answer")) return openDetail(sessionId(row));
+    if (e.target.closest(".tp-stop")) return post(`/api/sessions/${encodeURIComponent(sessionId(row))}/stop`, {});
+    const b = e.target.closest(".tp-box");
+    if (b) return edit(t.uid, { note: toggledBox(t.note, +b.dataset.box) }).catch(() => {});
+    const n = e.target.closest("[data-number]");
+    if (n) {
+      const to = data.tasks.find(x => Number(x.number) === Number(n.dataset.number));
+      return to ? open(to.uid, backTo, m) : null;
+    }
+    const r = e.target.closest(".tk-row");
+    const kid = r && data.tasks.find(x => x.uid === r.dataset.uid);
+    if (!kid) return;
+    if (e.target.closest(".tk-check, .tk-done")) return on.tick(kid);
+    open(kid.uid, backTo, m);
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && uid && !document.querySelector(".scrim") && !thread.typing()) back(on.model());
+  });
+
+  return { open, close, render, isOpen: () => !!uid };
+}

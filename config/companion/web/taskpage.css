@@ -1,0 +1,101 @@
+/* A task's page in the Tasks view (taskpage.js, tasknote.js, taskthread.js, #4199): in the list's place, as the
+   desktop's TaskPage. The rows inside it are tasks.css's. */
+.tk-page { display: none; }
+.tk-app.paged .tk-head, .tk-app.paged .tk-list { display: none; }
+.tk-app.paged .tk-page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 0 4px 0 22px; }
+/* The page wants its two columns: the dictation's panel gives its room while a task is open */
+body.app-tasks.tk-paged .side { display: none; }
+body.app-tasks.tk-paged .board { flex-direction: column; }
+body.app-tasks.tk-paged .left { flex: 1; min-height: 0; }
+
+.tp-bar { display: flex; align-items: center; gap: 10px; min-height: 44px; flex: none; }
+.tp-back { display: inline-flex; align-items: center; gap: 4px; height: 44px; padding: 0 12px 0 4px; margin-left: -10px; border-radius: 10px;
+           color: var(--muted); font-size: var(--fs-text); }
+.tp-back .g { font-size: 22px; color: var(--accent); }
+.tp-back:active { background: var(--hover); }
+.tp-btns { display: flex; gap: 8px; }
+.tp-btns .pill { height: 44px; padding: 0 16px; gap: 8px; flex: none; }
+.tp-btns .g { font-size: 17px; }
+
+.tp-cols { flex: 1; min-height: 0; display: flex; gap: 36px; }
+.tp-left { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; }
+.tp-right { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
+/* Narrower: the head, then the note or Claude under the switch, the left column scrolling as one */
+.tk-page:not(.wide) .tp-cols { flex-direction: column; gap: 0; }
+.tk-page:not(.wide) .tp-left { flex: none; overflow: visible; padding-bottom: 12px; }
+.tk-page:not(.wide)[data-pane="1"] .tp-side { display: none; }
+.tk-page:not(.wide)[data-pane="0"] .tp-right { display: none; }
+.tk-page:not(.wide)[data-pane="0"] .tp-cols { overflow-y: auto; }
+.tk-page:not(.wide)[data-pane="0"] .tp-left { flex: 1; }
+.tk-page.wide .tp-segs { display: none; }
+
+.tp-head { display: flex; flex-direction: column; gap: 12px; }
+.tp-title { margin: 6px 0 0; font-size: 30px; line-height: 1.12; font-weight: 600; letter-spacing: -.4px; color: var(--title);
+            overflow-wrap: anywhere; cursor: text; }
+.tk-app.narrow .tp-title { font-size: 24px; }
+.tp-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; font-size: var(--fs-body); }
+.tk-num.big { font-size: 14px; line-height: 26px; padding: 0 10px; border-radius: 13px; }
+/* The line's targets (TaskPage's Pick): a ground of their own under the finger */
+.tp-pick { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; margin: 0 -4px; border-radius: 6px; font-size: var(--fs-body); }
+button.tp-pick:active { background: var(--hover); }
+.tp-pick .g { font-size: 13px; }
+.tk-app .faint { color: var(--dim); opacity: .7; } .tk-app .accent { color: var(--accent); }
+.tp-status { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; font-size: var(--fs-body); }
+.tp-status .g { font-size: 17px; }
+.tp-status .turn { animation: spin 1.6s linear infinite; }
+.tp-status .pill { margin-left: 6px; height: 32px; }
+.tp-waits { display: flex; gap: 10px; font-size: var(--fs-body); }
+.tp-waits b { font-weight: 500; color: var(--primary); flex: none; }
+.tp-waits .tp-asks { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.tp-waits span { color: var(--dim); }
+
+/* Note | Claude, at the right of a narrow page (AppSegments) */
+.tp-segs { display: flex; align-self: flex-start; background: var(--card); border-radius: 10px; padding: 3px; gap: 2px; margin-top: 4px; }
+.tp-segs button { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 8px; color: var(--dim);
+                  font-size: var(--fs-body); }
+.tp-segs button.on { background: var(--sel); color: var(--accent); }
+.tp-segs .g { font-size: 15px; }
+
+/* The note's side (NoteView) */
+.tp-side { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.tp-sec { display: flex; align-items: center; gap: 10px; font-size: var(--fs-text); font-weight: 600; color: var(--title); min-height: 32px; }
+.tp-sec em { font-style: normal; font-weight: 500; color: var(--dim); }
+.tp-insec { margin-top: 14px; }
+.tp-edit { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; margin-left: -4px; border-radius: 8px;
+           font-weight: 500; color: var(--dim); }
+.tp-edit .g { color: var(--accent); }
+.tp-edit:active, .tp-addin:active, .tp-nonote:active { background: var(--hover); }
+.tp-note { font-size: var(--fs-text); line-height: 1.55; color: var(--text); }
+/* A box in the item's margin, so the text flows as a line (a flex item would split it at each link) */
+.tp-note li.tp-boxed { list-style: none; position: relative; }
+.tp-note li.tp-boxed.on { color: var(--dim); }
+.tp-box { position: absolute; left: -28px; top: -1px; width: 26px; height: 26px; display: inline-flex; align-items: center;
+          justify-content: center; font-size: 17px; color: var(--primary); }
+.tp-ref { display: inline; font: inherit; color: var(--accent); padding: 0; margin: 0; border: 0; background: none; height: auto; min-width: 0; text-decoration: underline; text-underline-offset: 3px;
+          text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.tp-nonote { text-align: left; color: var(--dim); font-size: var(--fs-text); padding: 6px 0; border-radius: 8px; }
+.tp-inner .tk-row { margin: 2px 0 2px -8px; }
+.tp-addin { display: inline-flex; align-items: center; gap: 10px; align-self: flex-start; height: 40px; padding: 0 12px; margin-left: -4px;
+            border-radius: 10px; color: var(--dim); font-size: var(--fs-text); }
+.tp-addin .g { font-size: 17px; color: var(--primary); }
+
+/* Claude's conversation (Thread): the lines are app.css's .msg, as in a session's view */
+.tt-log { flex: 1; min-height: 0; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+          padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.tk-page:not(.wide) .tt-log { min-height: 240px; }
+.tt-empty { margin: auto; text-align: center; display: flex; flex-direction: column; gap: 8px; max-width: 28em; color: var(--dim);
+            font-size: var(--fs-body); }
+.tt-empty b { color: var(--muted); font-weight: 500; font-size: var(--fs-text); }
+.tt-off { display: flex; align-items: center; gap: 8px; font-size: var(--fs-caption); color: var(--dim); }
+.tt-off[hidden], .tt-write[hidden] { display: none; }
+.tt-write { display: flex; gap: 10px; align-items: flex-end; flex: none; }
+.tt-write textarea { flex: 1; min-height: 46px; max-height: 200px; resize: none; background: var(--card); border: 1px solid var(--border);
+                     border-radius: 12px; padding: 11px 14px; font-size: 16px; line-height: 1.4; color: var(--text); }
+.tt-go { flex: none; width: 46px; height: 46px; border-radius: 23px; background: var(--sel); color: var(--accent); font-size: 19px;
+         display: inline-flex; align-items: center; justify-content: center; }
+
+.tk-app.narrow .tk-page { padding-left: 0; }
+.tk-app.narrow .tp-btns .pill { width: 44px; padding: 0; justify-content: center; }
+.tk-app.narrow .tp-btns .pill span { display: none; }
+.tk-sheet .tk-f-note { min-height: 240px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+                       font-size: 16px; line-height: 1.45; }

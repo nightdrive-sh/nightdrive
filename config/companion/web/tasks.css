@@ -83,7 +83,6 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
                         font-size: 16px; }
 .tk-sheet .tk-f { display: flex; flex-direction: column; align-items: stretch; gap: 6px; color: var(--muted); font-size: var(--fs-small); }
 .tk-sheet .tk-f select { height: 40px; font-size: var(--fs-text); }
-.tk-sheet .tk-f textarea { min-height: 110px; }
 .tk-about { font-size: var(--fs-caption); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tk-quick, .tk-kinds { display: flex; gap: 6px; flex-wrap: wrap; }
 .tk-quick button, .tk-kinds button { height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid var(--line); color: var(--muted); }
@@ -92,14 +91,6 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .tk-when input { height: 40px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 0 10px;
                  font-size: var(--fs-text); color-scheme: dark; }
 .tk-when input:disabled { opacity: .4; }
-.tk-kids { display: flex; flex-direction: column; background: var(--bg); border-radius: 10px; padding: 4px 12px; }
-.tk-kid { display: flex; align-items: center; gap: 10px; min-height: 36px; color: var(--text); }
-.tk-kid span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.tk-kid em { font-style: normal; font-family: var(--mono); font-size: var(--fs-caption); color: var(--dim); }
-.tk-kid em.tk-new { font-family: var(--font); color: var(--caution); }
-.tk-kid.done span { color: var(--dim); text-decoration: line-through; }
-.tk-kid svg { color: var(--ok); }
-.tk-kid .dot { width: 14px; height: 14px; border-radius: 7px; border: 1.5px solid var(--border); flex: none; }
 
 /* Narrow (taskside.js's .narrow): the sidebar's button by the name, the add button its icon alone */
 .tk-app.narrow .tk-menu { display: inline-flex; }

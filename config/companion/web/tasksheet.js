@@ -1,9 +1,9 @@
-// The Tasks view's sheets (tasks.js): a new task (its title, project, due and type) and a task opened to be edited
-// (its title, due and note, done or not, and the tasks inside it to read). Save sends only what changed, so a field
-// edited meanwhile on another device stays as the merge leaves it (docs/hub.md).
+// The Tasks view's sheets (tasks.js): a new task (its title, project, due and type; in a task, its project's), and
+// from a task's page (taskpage.js, #4199) its title, its due and its note, each a sheet of its own as the desktop
+// page's targets are. Save sends only what changed, so a field edited meanwhile on another device stays as the merge
+// leaves it (docs/hub.md).
 import { esc, sheet, toast } from "./api.js";
-import { icon } from "./icons.js";
-import { add, addDays, data, dueLabel, edit, inside, isoDay, listName } from "./taskdata.js";
+import { add, addDays, data, edit, isoDay } from "./taskdata.js";
 
 const KINDS = [["", "None"], ["bug", "Bug"], ["feature", "Feature"], ["idea", "Idea"]];
 
@@ -45,13 +45,14 @@ function kindPicker(el, kind) {
 const buttons = yes => `<div class="row"><span class="spacer"></span><button class="pill no">Cancel</button>
   <button class="pill main yes">${yes}</button></div>`;
 
-// list: the project it goes in (the view's), else the first; due: the view's day (Today's)
-export function openAdd({ list = null, due = null } = {}) {
+// list: the project it goes in (the view's), else the first; due: the view's day (Today's); parent: the task it goes
+// in (a task's page's Add a task inside), whose project it takes
+export function openAdd({ list = null, due = null, parent = null } = {}) {
   if (!data.lists.length) return toast("No projects yet: make one in Tasks on the computer", true);
   const into = list || data.lists.find(l => l.name === "Tasks")?.id || data.lists[0].id;
-  const s = sheet(`<div class="row"><span class="sec">New task</span></div>
+  const s = sheet(`<div class="row"><span class="sec">${parent ? "New task inside" : "New task"}</span></div>
     <input class="tk-f-title" placeholder="Title" enterkeyhint="done" maxlength="500">
-    <label class="tk-f"><span>Project</span><select class="tk-f-list">${data.lists.map(l =>
+    <label class="tk-f"${parent ? " hidden" : ""}><span>Project</span><select class="tk-f-list">${data.lists.map(l =>
       `<option value="${esc(l.id)}"${l.id === into ? " selected" : ""}>${esc(l.name)}</option>`).join("")}</select></label>
     <div class="tk-f"><span>Due</span><div class="tk-due-pick"></div></div>
     <div class="tk-f"><span>Type</span><div class="tk-kinds"></div></div>
@@ -65,7 +66,7 @@ export function openAdd({ list = null, due = null } = {}) {
     yes.disabled = true;
     try {
       await add({ title: title.value.trim(), list: s.el.querySelector(".tk-f-list").value, due: due$() || null,
-                  kind: kind$() });
+                  kind: kind$(), ...(parent ? { parent } : {}) });
       s.close();
     } catch (e) {
       yes.disabled = false;
@@ -78,40 +79,46 @@ export function openAdd({ list = null, due = null } = {}) {
   title.focus();
 }
 
-function insideList(uid) {
-  const kids = inside(uid);
-  if (!kids.length) return "";
-  return `<div class="tk-f"><span>Inside</span><div class="tk-kids">${kids.map(k =>
-    `<div class="tk-kid${k.done ? " done" : ""}">${k.done ? icon("check", 14, 2.5) : '<i class="dot"></i>'}<span>${esc(k.title)}</span>
-      ${k.number ? `<em>#${k.number}</em>` : '<em class="tk-new">new</em>'}</div>`).join("")}</div></div>`;
-}
-
-export function openEdit(t) {
-  const about = [t.number ? `#${t.number}` : "new: gets its number from the computer", listName(t.list),
-                 t.kind, t.done && t.completed ? `done ${dueLabel(t.completed).toLowerCase()}` : ""].filter(Boolean);
-  const s = sheet(`<div class="row"><span class="sec">Task</span><span class="tk-about">${esc(about.join(" · "))}</span></div>
-    <input class="tk-f-title" enterkeyhint="done" maxlength="500" value="${esc(t.title)}">
-    <div class="tk-f"><span>Due</span><div class="tk-due-pick"></div></div>
-    <label class="tk-f"><span>Note</span><textarea class="tk-f-note" rows="5">${esc(t.note)}</textarea></label>
-    ${insideList(t.uid)}
-    <div class="row"><button class="pill tk-done">${t.done ? `${icon("check", 16)}<span>Mark not done</span>`
-      : `${icon("circle-check-big", 16)}<span>Mark done</span>`}</button>
-      <span class="spacer"></span><button class="pill no">Cancel</button><button class="pill main yes">Save</button></div>`,
-    { cls: "tk-sheet" });
-  const title = s.el.querySelector(".tk-f-title"), note = s.el.querySelector(".tk-f-note");
-  const due$ = duePicker(s.el.querySelector(".tk-due-pick"), t.due);
-  const save = async (more = {}) => {
-    const change = { ...more };
-    if (title.value.trim() && title.value.trim() !== t.title) change.title = title.value.trim();
-    if (due$() !== (t.due || "")) change.due = due$() || null;
-    if (note.value !== (t.note || "")) change.note = note.value;
+// One field's sheet for a task's page: body is its HTML, value() what it reads, apply(v) the change to send
+function fieldSheet(t, title, body, read) {
+  const s = sheet(`<div class="row"><span class="sec">${title}</span><span class="tk-about">${t.number ? "#" + t.number : ""}</span></div>
+    ${body}${buttons("Save")}`, { cls: "tk-sheet" });
+  const value = read(s.el);
+  const save = async () => {
+    const change = value.change();
     s.close();
-    if (!Object.keys(change).length) return;
+    if (!change) return;
     try { await edit(t.uid, change); } catch (e) { toast(e.message, true); }
   };
-  title.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); save(); } });
   s.el.querySelector(".no").onclick = s.close;
-  s.el.querySelector(".yes").onclick = () => save();
-  // Done from here: the circle's own tap, with the edits so far (the tasks inside it go too, as there)
-  s.el.querySelector(".tk-done").onclick = () => save({ done: !t.done });
+  s.el.querySelector(".yes").onclick = save;
+  return { s, save };
+}
+
+export function openTitle(t) {
+  const { s, save } = fieldSheet(t, "Title", `<input class="tk-f-title" enterkeyhint="done" maxlength="500" value="${esc(t.title)}">`,
+    el => ({ change: () => {
+      const v = el.querySelector(".tk-f-title").value.trim();
+      return v && v !== t.title ? { title: v } : null;
+    } }));
+  const title = s.el.querySelector(".tk-f-title");
+  title.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); save(); } });
+  title.focus();
+}
+
+export function openDue(t) {
+  fieldSheet(t, "Due", `<div class="tk-due-pick"></div>`, el => {
+    const due$ = duePicker(el.querySelector(".tk-due-pick"), t.due);
+    return { change: () => due$() !== (t.due || "") ? { due: due$() || null } : null };
+  });
+}
+
+// The note as Markdown, as the desktop's NoteEdit writes it
+export function openNote(t) {
+  const { s } = fieldSheet(t, "Note", `<textarea class="tk-f-note" rows="12" placeholder="Markdown: - [ ] a box to tick">${esc(t.note)}</textarea>`,
+    el => ({ change: () => {
+      const v = el.querySelector(".tk-f-note").value;
+      return v !== (t.note || "") ? { note: v } : null;
+    } }));
+  s.el.querySelector(".tk-f-note").focus();
 }

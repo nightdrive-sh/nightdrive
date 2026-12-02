@@ -167,6 +167,34 @@ def mark(n, done):
         _call([TASKS, "done" if done else "undone", "--json", str(_number(n))])
 
 
+def _cut(lines):
+    """A thread's lines as the page takes them: dicts only, each text at most LONG characters"""
+    return [dict(l, text=l["text"][:LONG]) if len(l.get("text", "")) > LONG else l
+            for l in lines or [] if isinstance(l, dict)]
+
+
+def task_thread(n):
+    """Task N's conversation for its page in the Tasks view (#4199): `tasks thread N`, {number, session, thread}"""
+    if not TASKS:
+        raise ValueError("Tasks isn't installed")
+    got = _call([TASKS, "thread", "--json", str(_number(n))], timeout=30)
+    got = got if isinstance(got, dict) else {}
+    return {"number": int(got.get("number") or 0), "session": str(got.get("session") or ""),
+            "thread": _cut(got.get("thread"))}
+
+
+def task_say(n, text):
+    """A message to task N's session from its page (#4199), as Tasks' own field: `tasks say N` (the next turn, kept
+    while one runs; a task with no session gets one started with it; a done one is opened again)"""
+    text = str(text or "").strip()
+    if not text:
+        raise ValueError("Nothing to say")
+    if not TASKS:
+        raise ValueError("Tasks isn't installed")
+    got = _call([TASKS, "say", "--json", str(_number(n)), "--", text])
+    return {"queued": bool(got.get("queued")), "reopened": bool(got.get("reopened"))}
+
+
 def _number(n):
     """A task's number, only digits: nothing else reaches the command line"""
     if not re.fullmatch(r"[0-9]{1,9}", str(n)) or int(n) <= 0:
@@ -179,12 +207,51 @@ class Demo:
 
     def __init__(self):
         self.done = set()
+        self.said = {}          # number: its thread, with what was said here
 
     def task(self, n):
         return {"number": _number(n), "title": f"Demo task #{_number(n)}", "done": _number(n) in self.done}
 
     def mark(self, n, done):
         (self.done.add if done else self.done.discard)(_number(n))
+
+    def task_thread(self, n):
+        n = _number(n)
+        lines = self.said.setdefault(n, [dict(l) for l in DEMO_THREADS.get(n, [])])
+        return {"number": n, "session": f"demo-session-{n}" if n in DEMO_THREADS else "", "thread": lines}
+
+    def task_say(self, n, text):
+        text = str(text or "").strip()
+        if not text:
+            raise ValueError("Nothing to say")
+        self.task_thread(n)["thread"].append({"role": "user", "kind": "text", "text": text})
+        return {"queued": False, "reopened": False}
+
+
+# The demo's conversations (taskview_demo's tasks with a session), as `tasks thread --json` has them
+DEMO_THREADS = {
+    4101: [
+        {"role": "user", "kind": "text", "text": "Do task #4101: Release notes for 0.7"},
+        {"role": "assistant", "kind": "text", "text": "I'll gather the release lines from the task first."},
+        {"role": "assistant", "kind": "tool", "text": "Bash: tasks show 3706", "status": "ok"},
+        {"role": "assistant", "kind": "tool", "text": "Read: RELEASING.md", "status": "ok"},
+        {"role": "assistant", "kind": "text", "text": "The notes are drafted in **docs/releases/0.7.0.md**:\n\n"
+         "- Tasks in Companion, with the computer off\n- Mail's threads keep their order\n\n"
+         "Do you want the picture from the last release reused, or a new one?"},
+    ],
+    4102: [
+        {"role": "user", "kind": "text", "text": "Do task #4102: Mail: threads lose their order after a sync"},
+        {"role": "assistant", "kind": "text", "text": "Reproducing it with a sync of the test account."},
+        {"role": "assistant", "kind": "tool", "text": "Bash: mail sync --account test", "status": "ok"},
+        {"role": "assistant", "kind": "tool", "text": "Grep: sort_key", "status": "running"},
+    ],
+    4111: [
+        {"role": "user", "kind": "text", "text": "Do task #4111: Docs: the Tasks view in Companion"},
+        {"role": "assistant", "kind": "tool", "text": "Edit: docs/companion.md", "status": "ok"},
+        {"role": "assistant", "kind": "text", "text": "Done: docs/companion.md has the Tasks view's section, "
+         "and the README links to it. Committed as `a1b2c3d`."},
+    ],
+}
 
 
 def show(run):
@@ -211,8 +278,6 @@ def thread(run):
     if key and kept and kept[0] == key:
         return kept[1]
     got = _call(run.argv("thread") if run.task else run.argv("show"), timeout=30)
-    lines = got.get("thread") if isinstance(got, dict) else None
-    lines = [dict(l, text=l["text"][:LONG]) if len(l.get("text", "")) > LONG else l
-             for l in lines or [] if isinstance(l, dict)]
+    lines = _cut(got.get("thread") if isinstance(got, dict) else None)
     _threads[run.sid] = (key, lines)
     return lines

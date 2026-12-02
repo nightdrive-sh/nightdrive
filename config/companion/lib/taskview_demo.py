@@ -29,7 +29,10 @@ def sample(today):
         ("nightdrive", 4102, "Mail: threads lose their order after a sync", f"DUE:{d(0)}T140000",
          ["CATEGORIES:bug", session(4102)]),
         ("nightdrive", 4103, "Companion: Tasks in the app", f"DUE;VALUE=DATE:{d(-1)}",
-         ["UID:demo-effort", "X-NIGHTDRIVE-PLAN-ACCEPTED:20261201T090000Z"]),
+         ["UID:demo-effort", "X-NIGHTDRIVE-PLAN-ACCEPTED:20261201T090000Z",
+          "DESCRIPTION:The page's Tasks view answered by the app from its own copy\\, synced through the Hub.\\n\\n"
+          "## Plan\\n\\n- [x] The copy's merge (#4104)\\n- [ ] The view on the page (#4105)\\n"
+          "- [ ] Docs: `docs/companion.md`"]),
         ("nightdrive", 4104, "The Hub's merge cases", "", ["RELATED-TO;RELTYPE=PARENT:demo-effort", session(4104),
                                                            "X-NIGHTDRIVE-READY:20261201T093000Z"]),
         ("nightdrive", 4105, "Tasks view on the page", "", ["RELATED-TO;RELTYPE=PARENT:demo-effort", session(4105)]),

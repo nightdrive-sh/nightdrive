@@ -231,6 +231,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, self.state.tasklive.read())
             except (OSError, ValueError, subprocess.SubprocessError) as e:
                 return self._send(500, {"error": f"Tasks didn't answer: {e}"})
+        if len(parts) == 4 and parts[:2] == ["api", "tasks"] and parts[3] == "thread":
+            # its session's conversation, for its page in the Tasks view (#4199)
+            try:
+                return self._send(200, self.state.tasks.task_thread(parts[2]))
+            except (ValueError, OSError, subprocess.SubprocessError) as e:
+                return self._send(404, {"error": str(e)})
         if len(parts) == 3 and parts[:2] == ["api", "tasks"]:
             # a task's number and whether it is done, for its Done button (a run's view, an Inbox message's #N)
             try:
@@ -339,6 +345,15 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self._send(400, {"error": "The body isn't JSON"})
         parts = self.path.split("?")[0].strip("/").split("/")[1:]   # after "api"
+        if len(parts) == 3 and parts[0] == "tasks" and parts[2] == "say":
+            # a message from a task's page to its session (#4199): what `tasks say` answered
+            try:
+                return self._send(200, self.state.tasks.task_say(parts[1], (body or {}).get("text", "")
+                                                                 if isinstance(body, dict) else ""))
+            except ValueError as e:
+                return self._send(400, {"error": str(e)})
+            except (OSError, subprocess.SubprocessError) as e:
+                return self._send(500, {"error": f"It didn't work: {e}"})
         if parts in (["tasks", "add"], ["tasks", "edit"]) and self.state.taskview:
             return self._taskview(parts[1], body if isinstance(body, dict) else {})
         try:

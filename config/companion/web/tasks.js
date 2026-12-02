@@ -1,8 +1,9 @@
 // The Tasks view (#3401), opened from its card on the home (home.js), drawn as the desktop window is (#4198): the
 // sidebar (taskside.js: Needs you, Running, Today, Upcoming, the projects, Done; a drawer on a phone) and the view's
 // list under its name and count, rows as the window's (taskrow.js). What is in a view, in what order, and what a row
-// says are the window's own Status.js, Kinds.js and NewTask.js (taskstatus.js). A tap on a row opens it to be edited
-// (tasksheet.js); on its mark it is ticked done (and again, not done); its count opens its open tasks inside under it.
+// says are the window's own Status.js, Kinds.js and NewTask.js (taskstatus.js). A tap on a row opens its page in the
+// list's place (taskpage.js, #4199); on its mark it is ticked done (and again, not done); its count opens its open
+// tasks inside under it.
 // A task no computer has numbered yet (added on the phone) reads "new" until one does. In the app the tasks are its
 // own copy, synced through the Hub (taskdata.js), so this view works with the computer off and with no network; its
 // line at the top says how the sync stands. The computer adds its sessions' states while it answers (tasklive.py).
@@ -12,7 +13,8 @@ import { data, edit, inside, load, onTasks, ticked } from "./taskdata.js";
 import { loadLive, model, shown, sources, Status } from "./taskstatus.js";
 import { taskRow, projectTag } from "./taskrow.js";
 import { drawer, sideHtml } from "./taskside.js";
-import { openAdd, openEdit } from "./tasksheet.js";
+import { openAdd } from "./tasksheet.js";
+import { taskPage } from "./taskpage.js";
 import { app, onApp, openApp } from "./home.js";
 
 const KEEP_VIEW = "nightdrive.tasks.view";    // needs, running, today, upcoming, done or a list's id
@@ -35,11 +37,17 @@ box.innerHTML = `<div class="tk-app">
       <button class="pill main tk-add" aria-label="Add a task">${glyph("plus")}<span>New task</span></button>
     </div>
     <div class="tk-list"></div>
+    <div class="tk-page"></div>
   </div></div>`;
 const root = box.querySelector(".tk-app"), side = box.querySelector(".tk-side"), rowsBox = box.querySelector(".ts-rows");
 const list = box.querySelector(".tk-list"), sync = box.querySelector(".tk-sync");
 const nameBox = box.querySelector(".tk-name"), countBox = box.querySelector(".tk-count");
 const showDrawer = drawer(root, side, list);
+const page = taskPage(box.querySelector(".tk-page"), {
+  back: () => render(),
+  tick: t => tick(t),
+  model: () => model(),
+});
 new ResizeObserver(() => {
   const narrow = root.clientWidth < NARROW_PX;
   if (narrow !== root.classList.contains("narrow")) { root.classList.toggle("narrow", narrow); showDrawer(false); }
@@ -58,6 +66,7 @@ function setView(id) {
   localStorage.setItem(KEEP_VIEW, id);
   ticked.clear();
   places = [];
+  page.close();
   showDrawer(false);
   render();
   list.scrollTop = 0;
@@ -122,6 +131,7 @@ function render() {
   if (y !== shownHtml.sync) sync.innerHTML = y;
   sync.classList.toggle("tappable", !!window.nightdrive?.settings && !!data.sync);
   shownHtml = { side: s, list: l, sync: y, head };
+  if (page.isOpen()) page.render(m);
 }
 
 async function tick(t) {
@@ -162,8 +172,16 @@ box.addEventListener("click", e => {
     opened[t.uid] ? delete opened[t.uid] : opened[t.uid] = true;
     return render();
   }
-  openEdit(t);
+  openPage(t);
 });
+
+// The view's name for the page's Back (the desktop's backTo): a project's, or Needs you, Today …
+function openPage(t) {
+  const m = model();
+  if (!m) return;
+  const name = view.kind === "list" ? m.lists.find(l => l.id === view.id)?.name : sources(m, fold).find(s => s.kind === view.kind)?.name;
+  page.open(t.uid, name || "Tasks", m);
+}
 
 // A Tasks run's tile in the sessions' snapshot (snapshot.js, #4073): its task, opened here. The copy is read first
 // when the task isn't in it yet (the app opened with the computer off a moment ago, or a run started after the last
@@ -176,7 +194,7 @@ addEventListener("nightdrive:open-task", async e => {
   const find = () => data.tasks.find(x => x.number && Number(x.number) === n);
   if (!find()) { lastLook = Date.now(); await load(); }
   const t = find();
-  if (t) openEdit(t); else toast(`#${n} isn't in Tasks' copy`, true);
+  if (t) openPage(t); else toast(`#${n} isn't in Tasks' copy`, true);
 });
 
 // The tasks (from the copy in the app) and the computer's part of them, asked for together

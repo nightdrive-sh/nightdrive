@@ -166,5 +166,38 @@ class DoneTest(unittest.TestCase):
         self.assertFalse(d.task("7")["done"])
 
 
+class PageTest(unittest.TestCase):
+    """A task's page in the Tasks view (#4199): its thread `tasks thread N`, a message `tasks say N -- TEXT`"""
+
+    def test_thread_and_say(self):
+        seen = []
+
+        def call(argv, timeout=20):
+            seen.append(argv[1:])
+            if argv[1] == "thread":
+                return {"number": 4199, "session": "abc", "thread": [
+                    {"role": "assistant", "kind": "text", "text": "x" * (taskruns.LONG + 10)}, "junk"]}
+            return {"queued": True}
+        with mock.patch.object(taskruns, "TASKS", "/bin/tasks"), mock.patch.object(taskruns, "_call", call):
+            got = taskruns.task_thread("4199")
+            said = taskruns.task_say(4199, "  -n go on ")
+            with self.assertRaises(ValueError):
+                taskruns.task_say(4199, "   ")
+            with self.assertRaises(ValueError):
+                taskruns.task_thread("-h")
+        self.assertEqual((got["number"], got["session"], len(got["thread"])), (4199, "abc", 1))
+        self.assertEqual(len(got["thread"][0]["text"]), taskruns.LONG)
+        self.assertEqual(said, {"queued": True, "reopened": False})
+        # "--": words that begin with a dash stay words
+        self.assertEqual(seen, [["thread", "--json", "4199"], ["say", "--json", "4199", "--", "-n go on"]])
+
+    def test_demo(self):
+        d = taskruns.Demo()
+        self.assertEqual(d.task_thread(4101)["session"], "demo-session-4101")
+        self.assertEqual(d.task_thread(4110)["thread"], [])
+        d.task_say(4110, "Hello")
+        self.assertEqual(d.task_thread("4110")["thread"][-1]["text"], "Hello")
+
+
 if __name__ == "__main__":
     unittest.main()

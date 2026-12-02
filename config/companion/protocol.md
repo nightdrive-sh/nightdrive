@@ -145,8 +145,9 @@ shows it at once and its own undo has it too.
 ### The Tasks view
 
 The page's Tasks view, opened from its card on the home (`web/tasks.js`, #3401; `web/home.js`, #4189), drawn as the
-desktop window is (#4198): its sidebar (`web/taskside.js`) and rows (`web/taskrow.js`); add, done, and a task's title,
-due and note. What a view has, its order and a row's words are the window's own `Status.js`, `Kinds.js` and
+desktop window is (#4198): its sidebar (`web/taskside.js`) and rows (`web/taskrow.js`); add, done, and a task's page
+(#4199: `web/taskpage.js`, its note and tasks inside `web/tasknote.js`, its conversation `web/taskthread.js`), where its
+title, due and note change. What a view has, its order and a row's words are the window's own `Status.js`, `Kinds.js` and
 `NewTask.js` (`web/taskstatus.js` is the shim to them), served as they are under `shared/` (below). Nightdrive's iOS app answers these three itself, from its own copy of the tasks synced through the Hub
 (nightdrive-companion's `TasksCopy.swift`), so they work with the computer off and with no network; the computer
 answers them from Tasks' files (`lib/taskview.py`, its changes through the `tasks` command; the demo's in a folder of
@@ -158,6 +159,8 @@ its own). The JSON is the same both ways.
 | `POST /api/tasks/add` | `{ title, list, due?, kind?, parent? }` | `{ task }`; in a task (`parent`) it goes in that one's list |
 | `POST /api/tasks/edit` | `{ uid, title?, due?, note?, done? }` | `{ task }`; only the keys given change, `due` `""`/null takes it away |
 | `GET /api/tasks/live` | | `{ sessions, runs, seen, last, lands }`: the computer's alone (the app never answers it) |
+| `GET /api/tasks/N/thread` | | `{ number, session, thread }`, `tasks thread N` (the lines as a session's log has them); the computer's alone |
+| `POST /api/tasks/N/say` | `{ text }` | `{ queued, reopened }`, `tasks say N`: the next turn (kept while one runs), a session started with none; the computer's alone |
 
 - `lists`: `[{ id, name, icon, color, pinned, archived }]` by name (a list's folder and its `displayname`, `icon`,
   `color`, `pinned` and `archived` files: Tasks' look.py, pin.py, archive.py; `""`, 0 and false when it has none).
@@ -181,6 +184,9 @@ its own). The JSON is the same both ways.
   from `plugins/tasks/app` as ES modules (the `.pragma library` line left out, an `export` of their top-level names
   added) and `glyphs.js`, Icons.qml's code points for the icon font, which is `fonts/lucide` (the windows' light
   stroke). They are in the manifest (The app's copy) as served.
+- A task's thread is the computer's alone: the page keeps the last one read of the last 12 tasks on the device
+  (localStorage), and in the app with the computer off (no answer to `/api/tasks/live` for 15 s) shows that, read only,
+  with no field to write in.
 - `done: true` closes the tasks inside it too (the page asks first); `false` takes the task alone back.
 - `source`: `computer` or `app`; `sync` is the app's, null on the computer: `{ reach: reachable|offline|noHub|unknown,
   pending, last, problem }`, `pending` the changes waiting for the Hub and `last` the last sync (epoch ms).
