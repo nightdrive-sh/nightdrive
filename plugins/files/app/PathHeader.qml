@@ -132,7 +132,7 @@ RowLayout {
         Layout.fillWidth: true
         Layout.minimumWidth: 90         // the scope beside it gives way first
         c: root.c
-        placeholder: root.app.below ? "Search by name" : "Filter by name"
+        placeholder: root.app.inContents && root.app.below ? "Search in files" : root.app.below ? "Search by name" : "Filter by name"
         onEdited: root.app.filter = text
         onReturnPressed: root.app.toList()
         onDownPressed: root.app.toList()
@@ -147,8 +147,8 @@ RowLayout {
         color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
         Layout.rightMargin: 8
     }
-    // The filter's scope, at the field's end: a click (or Tab, ⌘F again) turns it between this folder and all of home
-    // (outside home: the folder and the ones below it). Not a second search button: the one field does both, as the
+    // The filter's scope, at the field's end: a click (or Tab, ⌘F again) turns it from this folder to all of home by name,
+    // then to the text in home's files (outside home: the folder and the ones below it). Not a second search button: the one field does both, as the
     // Mac's ⌘F does with the folder and "This Mac"
     Rectangle {
         id: scope
@@ -168,7 +168,7 @@ RowLayout {
             textFormat: Text.PlainText
             elide: Text.ElideMiddle
             text: !root.app.below ? (root.app.path === root.app.home ? "This folder" : scope.place)
-                : root.app.inHome ? "Home" : scope.place + " and below"
+                : (root.app.inContents ? "Text in " : "") + (root.app.inHome ? (root.app.inContents ? "home" : "Home") : scope.place + " and below")
             color: root.app.below ? root.c.primary : scopeHover.hovered ? root.c.text : root.c.dim
             font.family: root.c.font; font.pixelSize: Theme.size.caption
         }
@@ -178,7 +178,8 @@ RowLayout {
         Tip {
             x: parent.width - width; y: parent.height + 6
             c: root.c; hovered: scopeHover.hovered; keys: "Tab"
-            text: root.app.below ? "Only this folder"
+            text: root.app.below && root.app.inContents ? "Only this folder"
+                : root.app.below ? "The text inside the files, rather than their names"
                 : root.app.inHome ? "All of home, every folder in it" : "This folder and every folder below it"
         }
     }

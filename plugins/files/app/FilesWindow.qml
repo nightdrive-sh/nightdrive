@@ -129,6 +129,7 @@ FloatingWindow {
     readonly property string searchRoot: inHome ? home : path
     Search { id: search; app: win; folder: win.searchRoot; words: win.filter; hidden: win.showHidden; onChanging: win.hold(); onRebuilt: win.settle() }
     property alias below: search.on
+    property alias inContents: search.contents     // below, in the files' text rather than their names (rg, #3298)
     readonly property bool searching: !trashShown && search.active
     readonly property alias search: search
     property string placeDrag: ""         // the sidebar folder being dragged to another place in it
@@ -322,20 +323,27 @@ FloatingWindow {
         else if (pickRequest) pickBar.cancel()
     }
 
-    // The filter (/, ⌘F): the field in the header narrows the rows as it is typed into. Its scope is this folder, or with
-    // below all of home (f starts there; Tab, ⌘F again or a click on the scope in the field turns it)
-    function startFilter(deep) {
+    // The filter (/, ⌘F): the field in the header narrows the rows as it is typed into. Its scope is this folder, with
+    // below all of home by name, and with inContents too the text in home's files (f starts at the names, F at the text;
+    // Tab, ⌘F again or a click on the scope in the field goes on to the next of the three)
+    function startFilter(deep, text) {
         if (trashShown) return
         if (inArchive) deep = false        // an archive's folder is filtered, there's no search below it
-        if (deep !== undefined) below = deep
-        else if (filtering && header.field.activeFocus) below = !below
+        if (deep !== undefined) { below = deep; inContents = !!deep && !!text }
+        else if (filtering && header.field.activeFocus) nextScope()
         filtering = true; header.field.text = filter; pane = "list"; header.field.forceActiveFocus()
+    }
+    // This folder → names below → text below → this folder
+    function nextScope() {
+        if (!below) below = true
+        else if (!inContents) inContents = true
+        else { below = false; inContents = false }
     }
     readonly property bool fieldFocused: header.field.activeFocus
     readonly property var filterField: header.field
     // The field keeps the keys: Tab's own move to the next item comes after this handler, so focus goes back once it has
-    function toggleScope() { if (inArchive) return; below = !below; if (filtering) { header.field.forceActiveFocus(); Qt.callLater(() => { if (filtering) header.field.forceActiveFocus() }) } }
-    function endFilter() { filtering = false; filter = ""; below = false; header.field.text = ""; toList() }
+    function toggleScope() { if (inArchive) return; nextScope(); if (filtering) { header.field.forceActiveFocus(); Qt.callLater(() => { if (filtering) header.field.forceActiveFocus() }) } }
+    function endFilter() { filtering = false; filter = ""; below = false; inContents = false; header.field.text = ""; toList() }
 
     // s goes through the orders, S (or the same column's title again) turns it round
     readonly property var sorts: ["name", "modified", "size", "type"]
@@ -485,7 +493,7 @@ FloatingWindow {
         c: win.look
         groups: [
             { title: "Moving", keys: [Shared.line("move"), Shared.like("open", "→ ⏎  l  o", "Open: into a folder, a file in its app"), Shared.like("open", "→  l {on an archive}", "Look into it, read-only (⏎ extracts it)"), Shared.like("open", "⏎ {on a program}", "Asks: Run, Run in Terminal (⌘⏎)"), ["⇧O", "Open with: pick the app (⌘⏎: always)"], Shared.like("back", "← ⌫  h", "Up a folder (h ← at a sidebar place's top: the sidebar)"), Shared.line("ends"), ["⌥← ⌥→", "Back, forward"], ["~  gh  gd", "Home, home, Downloads"], ["⌘L", "Go to a folder by its path"]] },
-            { title: "Looking", keys: [["Space", "The big preview (↑ ↓ through the files, Space closes)"], ["p  ←  →", "In it, a sound: play or pause, 5 s back or on"], ["i", "The preview at the right"], ["⇧I  ⌘I", "Info: whose it is, who may read or run it"], Shared.line("search", "Filter by name (Esc: all again)"), ["f  Tab", "Search all of home (Tab: back to this folder)"], [".", "Hidden files"], ["⇧S  ,", "Sort by name, time, size, type; turn round"], ["t", "Thumbnails in a grid, columns, the list again"], ["+  −", "Larger, smaller thumbnails"], ["⌘B", "The sidebar"], ["⌘,", "Settings: Normal or Compact rows"]] },
+            { title: "Looking", keys: [["Space", "The big preview (↑ ↓ through the files, Space closes)"], ["p  ←  →", "In it, a sound: play or pause, 5 s back or on"], ["i", "The preview at the right"], ["⇧I  ⌘I", "Info: whose it is, who may read or run it"], Shared.line("search", "Filter by name (Esc: all again)"), ["f  Tab", "Search all of home by name (Tab: in the text)"], ["⇧F", "Search the text in home's files (Tab: this folder)"], [".", "Hidden files"], ["⇧S  ,", "Sort by name, time, size, type; turn round"], ["t", "Thumbnails in a grid, columns, the list again"], ["+  −", "Larger, smaller thumbnails"], ["⌘B", "The sidebar"], ["⌘,", "Settings: Normal or Compact rows"]] },
             { title: "Marking", keys: [Shared.like("select", "s", "Mark, and on to the next"), Shared.like("select", "⇧↑ ⇧↓", "Mark on the way"), Shared.like("select", "⌘A", "Mark all"), ["Ctrl-click", "Mark one (⌘-click moves the window)"], ["⇧-click  ⌘⇧-click", "Mark up to it, add up to it"], Shared.line("close", "No marks")] },
             { title: "Changing", keys: [Shared.line("copy", "Copy (pastes as the paths in a terminal)"), Shared.line("cut"), Shared.line("paste", "Paste here"), Shared.like("delete", "d  Del", "To the trash, after asking (⏎ yes, Esc no)"), Shared.like("delete", "⌘⌫", "To the trash at once (⌘Z brings it back)"), Shared.line("rename"), Shared.like("new", "n  a", "New file (end with / for a folder)"), Shared.line("newFolder"), ["z", "Compress: zip, tar.gz, tar.xz, tar"], ["m", "Mail: attached to a new message"], ["⌘P", "Print: the printer, copies, pages, two-sided"], Shared.like("open", "⏎  e", "Extract an archive here (⌘O: open it in its app)"), Shared.like(["copy", "paste"], "c {then} p", "In an archive: take files out, into a folder"), Shared.line("undo")] },
             { title: "Places", keys: [["Tab", "Sidebar, list"], Shared.like(["move", "open", "back", "close"], "j k  l ⏎  h Esc {sidebar}", "Move, go there, back to the list"), Shared.line("views", "The sidebar's places, by their place"), ["⌘N", "A new window, in this folder"], ["⇧T", "A terminal in this folder"], ["b", "Bookmark the picked folder, or not"], ["{Drag}", "Onto a folder or the sidebar: moved; from another app: copied"], ["{Drag in the sidebar}", "A folder to another place, or to the other group"]] },

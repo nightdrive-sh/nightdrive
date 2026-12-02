@@ -26,6 +26,7 @@ QtObject {
         filtering: win.filtering,
         filter: win.filter,
         below: win.below,
+        contents: win.inContents,
         // focus, not activeFocus: a window not in front (Hyprland gave another the keys) still has its field
         typing: win.filtering && win.filterField.focus,
         cursor: win.filterField.cursorPosition,
@@ -67,7 +68,7 @@ QtObject {
         win.columnsOn = !!k.columns
         if (k.scroll > 0) scrollTo = k.scroll
         if (k.filtering && !k.trash) {
-            win.startFilter(!!k.below)
+            win.startFilter(!!k.below, !!k.contents)
             win.filter = k.filter || ""
             win.filterField.text = win.filter
             win.filterField.cursorPosition = Math.min(k.cursor || 0, win.filter.length)

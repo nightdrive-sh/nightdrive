@@ -4,7 +4,8 @@ import qs.kit
 import "Format.js" as Format
 
 // A file or folder in the list: its glyph, name, size and when it changed (in the trash: the folder it came from and
-// when it went; found by a search, the folder it is in after its name). Marked (Space) it shows a tick in the accent; cut (x), it is faded until pasted. A click picks it, a
+// when it went; found by a search, the folder it is in after its name, and by a search in the files' text the first
+// line that has the words before that). Marked (Space) it shows a tick in the accent; cut (x), it is faded until pasted. A click picks it, a
 // double click opens it; dragged, it goes out as text/uri-list with the other marked ones (the window's FileDrag), and
 // a folder's row takes a drop itself.
 AppRow {
@@ -74,22 +75,62 @@ AppRow {
     // its full width first, and the folder at least a third of the room once both don't fit
     readonly property real room: second.x - (glyph.x + glyph.width + 10) - 12
     readonly property bool hasFolder: row.file.folder !== undefined && row.file.folder !== ""
+    readonly property bool hasMatch: row.file.text !== undefined          // grep.py's row (#3298)
+    // A narrow row with a match has no room for the folder too: the line matters more there (the preview says where)
+    readonly property bool showFolder: hasFolder && (!hasMatch || room > 420)
     Text {
         id: nameText
         textFormat: Text.PlainText
         anchors.left: glyph.right; anchors.leftMargin: 10
         anchors.verticalCenter: parent.verticalCenter
-        width: row.hasFolder ? Math.min(implicitWidth, Math.max(row.room * 0.66, row.room - folderText.implicitWidth - 12)) : row.room
+        width: row.hasMatch ? Math.min(implicitWidth, row.room * (row.showFolder ? 0.35 : 0.45))
+            : row.hasFolder ? Math.min(implicitWidth, Math.max(row.room * 0.66, row.room - folderText.implicitWidth - 12)) : row.room
         elide: Text.ElideMiddle
         text: row.file.name
         font.family: row.c.font; font.pixelSize: Theme.size.text
         color: row.isMarked ? row.c.accent : row.selected ? row.c.title : row.c.text
     }
+    // The first line with the words: its number, faint, then the line with the words in the primary colour (the scope's) and how many more
+    // lines have them. It gets what the name leaves, but the folder keeps at least a fifth of the room
+    Text {
+        id: matchText
+        visible: row.hasMatch
+        textFormat: Text.StyledText
+        anchors.left: nameText.right; anchors.leftMargin: 12
+        anchors.verticalCenter: parent.verticalCenter
+        readonly property real free: row.room - nameText.width - 24 - (hitsText.visible ? hitsText.implicitWidth + 8 : 0)
+        width: !visible ? 0 : !row.showFolder ? Math.min(implicitWidth, free)
+            : Math.min(implicitWidth, Math.max(row.room * 0.4, free - folderText.implicitWidth), free - row.room * 0.2)
+        elide: Text.ElideRight
+        text: row.hasMatch ? row.matchLine(row.file, free) : ""
+        font.family: row.c.font; font.pixelSize: Theme.size.small; color: row.c.dim
+    }
+    function esc(t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
+    // A line too long for the row: what comes before the words is cut to about a third of what fits (half a size's width a character), so that the
+    // row's elision at the end never hides the words themselves
+    function matchLine(f, free) {
+        const fits = free / (Theme.size.small * 0.55), keep = Math.max(4, Math.floor(fits * 0.3))
+        let t = f.text, at = f.at || 0
+        if (at > keep && t.length + String(f.line).length + 2 > fits) { t = "…" + t.slice(at - keep); at = keep + 1 }
+        const end = at + (f.len || 0)
+        return "<font color='" + row.quiet + "'>" + f.line + "</font>&nbsp;&nbsp;" + esc(t.slice(0, at))
+            + "<font color='" + row.c.primary + "'>" + esc(t.slice(at, end)) + "</font>" + esc(t.slice(end))
+    }
+    // How many more lines have them, apart from the line so that its elision never hides it
+    Text {
+        id: hitsText
+        visible: row.hasMatch && row.file.hits > 1
+        textFormat: Text.PlainText
+        anchors.left: matchText.right; anchors.leftMargin: 8
+        anchors.verticalCenter: parent.verticalCenter
+        text: visible ? "+" + (row.file.hits - 1) + (row.file.more ? "…" : "") : ""
+        font.family: row.c.font; font.pixelSize: Theme.size.small; color: row.quiet
+    }
     Text {
         id: folderText
-        visible: row.hasFolder
+        visible: row.showFolder
         textFormat: Text.PlainText
-        anchors.left: nameText.right; anchors.leftMargin: 12
+        anchors.left: hitsText.visible ? hitsText.right : row.hasMatch ? matchText.right : nameText.right; anchors.leftMargin: 12
         anchors.right: second.left; anchors.rightMargin: 12
         anchors.verticalCenter: parent.verticalCenter
         elide: Text.ElideLeft          // the nearest folders matter most

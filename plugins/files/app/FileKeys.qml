@@ -25,7 +25,7 @@ QtObject {
             if (t === "h") { a.go(a.home, ""); return true }
             if (t === "d") { a.goDownloads(); return true }
         }
-        // Tab in the filter's field turns its scope (this folder, and below); elsewhere it moves between the panes
+        // Tab in the filter's field turns its scope (this folder, names below, text below); elsewhere it moves between the panes
         if ((k === Qt.Key_Tab || k === Qt.Key_Backtab) && a.filtering && a.fieldFocused) { a.toggleScope(); return true }
         if (k === Qt.Key_Tab || k === Qt.Key_Backtab) { a.switchPane(); return true }
 
@@ -107,7 +107,8 @@ QtObject {
         else if (t === "m") a.mailFiles.send()
         else if (t === "e") a.extractPicked()
         else if (t === "/") a.startFilter()
-        else if (t === "f" || t === "F") a.startFilter(true)
+        else if (t === "f") a.startFilter(true)
+        else if (t === "F") a.startFilter(true, true)       // the text in the files (rg), the scope after f's
         else if (t === ".") a.showHidden = !a.showHidden
         else if (t === "t") a.toggleView()
         else if (t === "T") a.acts.openTerminal()
