@@ -13,6 +13,9 @@
 // Mono's x-height is Inter's (0.55 em), so it reads the same size at the text's px; Qt's rich text has no em sizes anyway.
 function mono(c) { return c.mono ? `font-family:'${c.mono}'; ` : "" }
 
+// **bold**'s weight: the look's strong (AppLook, the theme's DemiBold), 600 for a look without one (#4190)
+function strong(c) { return c.strong || 600 }
+
 function escape(s) {
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 }
@@ -29,7 +32,7 @@ function inline(text, c) {
     })
     s = s.replace(/(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g,
                   (m, before, url) => `${before}<a href="${url}" style="color:${c.primary}; text-decoration:none">${url}</a>`)
-    s = s.replace(/\*\*(\S(?:.*?\S)?)\*\*|__(\S(?:.*?\S)?)__/g, (m, a, b) => `<b>${a || b}</b>`)
+    s = s.replace(/\*\*(\S(?:.*?\S)?)\*\*|__(\S(?:.*?\S)?)__/g, (m, a, b) => `<span style="font-weight:${strong(c)}">${a || b}</span>`)
     s = s.replace(/(^|[^\w*])\*(\S(?:.*?\S)?)\*(?!\w)|(^|[^\w_])_(\S(?:.*?\S)?)_(?!\w)/g,
                   (m, p1, a, p2, b) => `${p1 || p2 || ""}<i>${a || b}</i>`)
     s = s.replace(/~~(\S(?:.*?\S)?)~~/g, "<s>$1</s>")

@@ -177,7 +177,7 @@ function piece(text, s, c, size, full) {
     // again each time it draws the text, a big one at every key
     if (s.img) text = `<img src="${BLANK}" width="${s.img[0]}" height="${s.img[1]}">`
     let style = ""
-    if (s.b) style += "font-weight:700; "          // reading's <b>
+    if (s.b) style += `font-weight:${c.strong || 600}; `   // reading's bold (Markdown.strong, #4190)
     if (s.i) style += "font-style:italic; "
     if (s.s) style += "text-decoration:line-through; "
     if (s.code) style += `font-family:'${c.mono}'; color:${c.accent}; `

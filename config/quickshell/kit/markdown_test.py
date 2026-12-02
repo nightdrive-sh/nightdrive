@@ -219,7 +219,7 @@ class Lists(unittest.TestCase):
 
     def test_table_cells_keep_their_markdown(self):
         html = self.out["table"]["html"]
-        self.assertIn("<b>bold</b>", html)
+        self.assertIn('<span style="font-weight:600">bold</span>', html)
         self.assertIn('<a href="https://a.b"', html)
         # A hyphen in code doesn't break the line: "--skip" stays whole in a narrow column
         self.assertIn("-\u2060-\u2060skip", html)

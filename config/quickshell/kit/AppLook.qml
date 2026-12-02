@@ -129,6 +129,9 @@ QtObject {
     readonly property string font: Theme.font
     readonly property string mono: Theme.mono           // Nightdrive's own monospace, for code, paths and commands
     readonly property real fontScale: Theme.fontScale   // for sizes given in JS (Markdown.js' headings)
+    // **bold** in Markdown (Markdown.js, LiveMarkdown.js): DemiBold, not rich text's <b> (Bold), which in a reply full
+    // of task numbers and leads read too heavy beside Inter's regular (#4190); the headings' weight, so still apart
+    readonly property int strong: Theme.weight.demibold
     // Text sizes and weights come by role from Theme.size and Theme.weight (Theme.qml), not as numbers, so the apps read
     // alike and follow the font's scale (another font than Inter: #3861)
 
