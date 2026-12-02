@@ -31,6 +31,8 @@ try:
     import tasklive
 except ImportError:     # a copy of Companion without the repo's Tasks beside it (the app's simulator tests)
     taskview = taskview_demo = tasklive = None
+import noteview
+import noteview_demo
 import sharedjs
 import webfiles
 
@@ -43,6 +45,7 @@ WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
 THEME = os.path.expanduser("~/.cache/nightdrive/theme.json")
 USAGE = os.path.expanduser("~/.config/topbar/scripts/claude-usage")
 MAX_BODY = 64 * 1024  # bytes a request's body may have: a send is at most control.MAX_TEXT characters
+NOTE_BODY = 4 * 1024 * 1024     # a note's save: its whole text (noteview.TEXT_MAX characters)
 # The page's own files and nothing else: a text that got into the page as markup can't load or send anywhere, and no
 # other page can frame it to catch a tap
 SECURITY_HEADERS = {
@@ -70,6 +73,8 @@ class State:
         self.taskview = None if taskview is None else taskview_demo.Demo() if demo else taskview.Computer()
         # and what only this computer knows of them: sessions, runs, branches to land (tasklive.py, #4198)
         self.tasklive = None if taskview is None else (tasklive.Demo if demo else tasklive.Live)(self.taskview)
+        # The Notes view's (web/notes.js, #4074), from ~/Notes or the demo's own, through the `notes` command
+        self.noteview = noteview_demo.Demo() if demo else noteview.Computer()
         self.cond = threading.Condition()
         self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
         self.devices = None if demo else devices.Devices()  # which devices have it open, on the signal bus (devices.py)
@@ -221,6 +226,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(404, {"error": str(e)})
         if parts[:2] == ["api", "inbox"]:
             return self._inbox(parts[2:])
+        if parts[:2] == ["api", "notes"]:
+            # the Notes view's (noteview.py): the list, a search, a note, a picture in one
+            code, body, ctype = noteview.get(self.state.noteview, parts[2:], parse_qs(self.path.partition("?")[2]))
+            return self._send(code, body, ctype or "application/json")
         if parts == ["api", "tasks"] and self.state.taskview:
             # the Tasks view's (taskview.py); ?since=VERSION answers {same: true} when nothing changed
             since = (parse_qs(self.path.partition("?")[2]).get("since") or [None])[0]
@@ -339,7 +348,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, {"error": "Missing X-Companion header"})
         try:
             n = int(self.headers.get("Content-Length") or 0)
-            if not 0 <= n <= MAX_BODY:
+            if not 0 <= n <= (NOTE_BODY if self.path.startswith("/api/notes/") else MAX_BODY):
                 return self._send(413, {"error": "Too long"})
             body = json.loads(self.rfile.read(n) or b"null") if n else None
         except ValueError:
@@ -357,6 +366,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"error": str(e)})
             except (OSError, subprocess.SubprocessError) as e:
                 return self._send(500, {"error": f"It didn't work: {e}"})
+        if len(parts) == 2 and parts[0] == "notes":
+            return self._send(*noteview.post(self.state.noteview, parts[1], body))
         if parts in (["tasks", "add"], ["tasks", "edit"]) and self.state.taskview:
             return self._taskview(parts[1], body if isinstance(body, dict) else {})
         try:

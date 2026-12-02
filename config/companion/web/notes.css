@@ -1,0 +1,92 @@
+/* Nightdrive Notes (notes.js, notepage.js): over the whole screen (a .detail, as the Inbox), opened from the home's card.
+   Wide with room: the folders and tags, the list and the note; wide: the list and the note, the folders a drawer over
+   the list; narrower (below): one at a time */
+.nbox { flex: 1; min-height: 0; display: grid; gap: 16px; position: relative;
+        grid-template-columns: 230px minmax(260px, 360px) minmax(0, 1fr); }
+.nside, .nlist, .nnote { min-height: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+.nside { overflow-y: auto; padding: 8px 6px; display: flex; flex-direction: column; gap: 1px; }
+.nlist { display: flex; flex-direction: column; overflow: hidden; }
+.nnote { display: flex; flex-direction: column; overflow: hidden; }
+.dhead .nsync { font-size: var(--fs-body); color: var(--dim); }
+.dhead .nsync.tappable { cursor: pointer; }
+.dhead .nsync .bad { color: var(--danger, #f7768e); }
+.nnew { gap: 6px; border: 1px solid var(--border); }
+
+.nnav { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 40px;
+        padding: 0 10px 0 calc(10px + var(--depth, 0) * 14px); border-radius: 9px; text-align: left; color: var(--muted); }
+.nnav span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nnav em { font-style: normal; font-size: var(--fs-small); color: var(--dim); }
+.nnav .g { font-size: 18px; }
+.nnav.on { background: var(--sel); color: var(--title); }
+.nnav:active { background: var(--hover); }
+.nsec { padding: 14px 10px 4px; font-size: var(--fs-small); color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+
+.nlhead { display: flex; align-items: center; gap: 8px; padding: 10px 12px 4px; min-height: 40px; }
+.nlhead b { font-weight: 500; color: var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nfold { display: none; width: 36px; height: 36px; border-radius: 9px; align-items: center; justify-content: center; }
+.nfold .g { font-size: 19px; }
+.nsearch { margin: 4px 10px 8px; height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 10px;
+           border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 16px; outline: none; }
+.nsearch:focus { border-color: var(--primary); }
+.nrows { flex: 1; min-height: 0; overflow-y: auto; padding: 0 6px 6px; display: flex; flex-direction: column; gap: 2px; }
+.nrows .empty { padding: 14px; }
+.nrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; align-items: baseline;
+        text-align: left; padding: 10px 12px; border-radius: 10px; min-height: 56px; }
+.nrow.on { background: var(--sel); }
+.nrow:active { background: var(--hover); }
+.ntitle { color: var(--title); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nwhen { font-size: var(--fs-small); color: var(--dim); }
+.nexc { grid-column: 1 / -1; font-size: var(--fs-small); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nfolder { grid-column: 1 / -1; font-size: var(--fs-small); color: var(--dim); display: inline-flex; align-items: center; gap: 4px; }
+
+/* The note */
+.nhead { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px 20px; border-bottom: 1px solid var(--line); }
+.nhead .who { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nhead .who b { font-size: var(--fs-heading); font-weight: 500; color: var(--title); overflow-wrap: anywhere; }
+.nhead .who span { font-size: var(--fs-small); color: var(--dim); }
+.nhead .pill { gap: 6px; flex: none; }
+.ntrash { width: 44px; padding: 0; border: 1px solid var(--border); }
+.nback { display: none; }
+.nconf:empty { display: none; }
+.nconflict { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 16px;
+             border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--caution, #e0af68) 12%, transparent); }
+.nconflict span { flex: 1 1 220px; color: var(--title); }
+.nbody { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; -webkit-user-select: text; user-select: text; }
+.nbody.editing { padding: 0; display: flex; }
+.ntext { flex: 1; min-width: 0; box-sizing: border-box; resize: none; border: none; outline: none; background: transparent;
+         color: var(--text); padding: 16px 20px; font: 16px/1.55 var(--mono); }
+.nmd { font-size: var(--fs-text); line-height: 1.6; overflow-wrap: anywhere; }
+.nmd > :first-child { margin-top: 0; }
+.nmd a { color: var(--accent); }
+.nmd code { background: var(--bg); border-radius: 4px; padding: 1px 4px; font-family: var(--mono); font-size: var(--fs-body); }
+.nmd pre { background: var(--bg); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+.nmd pre code { padding: 0; }
+.nmd blockquote { margin: 0; padding-left: 12px; border-left: 3px solid var(--sel); color: var(--muted); }
+.nmd table { border-collapse: collapse; display: block; overflow-x: auto; }
+.nmd th, .nmd td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; }
+.nmd .npic { display: block; max-width: 100%; max-height: 70vh; border-radius: 8px; margin: 8px 0; }
+.nmd .ntag { display: inline; padding: 0; color: var(--accent); font: inherit; }
+.nmd .nempty { color: var(--dim); }
+.nstate { padding: 6px 20px 10px; font-size: var(--fs-small); color: var(--dim); min-height: 1em; }
+.nstate:empty { display: none; }
+.nstate.bad { color: var(--danger, #f7768e); }
+
+/* Wide, but not room for three: the folders are a drawer over the list, behind the button by its title */
+@media (max-width: 1179px) {
+  .nbox { grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); }
+  .nside { display: none; position: absolute; z-index: 2; top: 0; bottom: 0; left: 0; width: min(280px, 85vw);
+           box-shadow: 12px 0 32px rgba(0, 0, 0, .45); }
+  .notes.drawer .nside { display: flex; }
+  .nfold { display: flex; }
+}
+@media (max-width: 899px), (orientation: portrait) {
+  .nbox { grid-template-columns: minmax(0, 1fr); }
+  .notes.reading .nlist, .notes:not(.reading) .nnote { display: none; }
+  .notes.reading.drawer .nside { display: none; }
+  .nback { display: flex; }
+  .nhead { padding: 10px 12px 8px; }
+  .nbody { padding: 14px 16px; }
+  .ntext { padding: 14px 16px; }
+  .nnote:empty { display: none; }
+}
+.nnote:empty::after { content: "Pick a note, or write a new one"; margin: auto; color: var(--dim); }

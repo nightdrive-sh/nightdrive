@@ -194,6 +194,43 @@ its own). The JSON is the same both ways.
   pending, last, problem }`, `pending` the changes waiting for the Hub and `last` the last sync (epoch ms).
 - A 400 `{ error }` for what can't be done (no title, no such task or list).
 
+## Notes
+
+The page's Notes view, opened from its card on the home (`web/notes.js`, #4074) over the whole screen as the Inbox is,
+drawn as the desktop window: the folders and tags, the notes newest first with the search, and a note
+(`web/notepage.js`, its Markdown `web/notemd.js`, the requests `web/notedata.js`). Nightdrive's iOS app answers these
+itself, from its own copy of `~/Notes` synced through the Hub (nightdrive-companion's `NotesCopy.swift`, the Hub's
+`notes` collection and its rule, the Hub's protocol.md › Apps' rules), so they work with the computer off and with no
+network; the computer answers them through the `notes` command (`lib/noteview.py`; the demo's in a folder of its own),
+so the window's rules hold: the file named after the title, the check against a save made meanwhile, the trash, the
+signals. The JSON is the same both ways.
+
+| Request | Body | Answer |
+| --- | --- | --- |
+| `GET /api/notes[?since=V]` | | `{ version, notes, folders, tags, source, sync }`; `{ version, same: true }` while V is still the version |
+| `GET /api/notes/search?q=WORDS` | | `{ query, notes }`: those with every word in the title or text, each with `lines`, the first 3 that have one |
+| `GET /api/notes/note?id=ID` | | `{ note }`: its row with `text` (the file as it is, `\r\n` and all) and `md5` (of the text's UTF-8); 404 |
+| `GET /api/notes/file?id=PATH` | | a picture in the notes (Notes' kinds: `.png`, `.jpg`, …), for a note's `![](…)`; 404 |
+| `POST /api/notes/save` | `{ id, text, expect }` | `{ note }` with its new `md5`; only while the file is still the text of `expect`, else `409 { error, conflict: true, note }`, the note as it is now (with `text` and `md5`) |
+| `POST /api/notes/save` | `{ folder, text }` | `{ note }`: a new note in `folder` (`""` the top), named after its heading as Notes names one (`Title.md`, `Title 2.md`; `Untitled.md` without one); 400 when it has no words |
+| `POST /api/notes/refile` | `{ id, was }` | `{ note, renamed, old_id }`: its file named after its title, if it was named after `was`, the title it had when the page opened it (Notes' refile, on leaving a note written in) |
+| `POST /api/notes/trash` | `{ id }` | `{ id, trashed: true }`: to the computer's trash; in the app, deleted from its copy, which a computer's sync puts in its trash |
+
+- `notes`: every note, newest first by when its file was last written (on a device the Hub wrote it, its sync's order
+  where nothing else says), each `{ id, title, folder, modified, excerpt, tags }`: `id` its path in the notes
+  (`Work/Plan.md`), `title` its first heading or else its file name, `folder` `""` at the top, `modified` local ISO
+  with its offset, `excerpt` its first line that isn't a heading, as it reads, `tags` its #tags in order (Notes'
+  tags.py: a nested `#work/plans` counts for `#work` too).
+- `folders`: `[{ path, name, depth, own, count }]` by path (`count` its notes and those under it); `tags`:
+  `[{ name, count }]` by name. A folder with no notes in it is listed where it is a real folder (the computer's), not
+  in the app's copy: the Hub carries files.
+- `source` and `sync` as the Tasks view's.
+- Nothing hidden (a part starting with a dot), no `..`; ids and paths that aren't a note's (or a picture's) are 404.
+- A body up to 4 MiB (a note's whole text, at most 1,000,000 characters).
+- The page saves a moment after typing stops and when the note is left, then refiles it. A 409 shows *Keep theirs*
+  (its text in place) and *Keep mine* (saved again with the note's new `md5` as `expect`); the note left unpicked,
+  the page saves its text as a new note, "Title (not saved)", as the window does.
+
 ## Inbox
 
 Nightdrive Inbox's messages (docs/inbox.md), through its own command (`nightdrive inbox … --json`, `lib/inbox.py`): the

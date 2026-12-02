@@ -1,16 +1,18 @@
-// The home (#4189): the page opens on a big card for each app (Sessions, Tasks, Inbox; Notes to come), each with
+// The home (#4189): the page opens on a big card for each app (Sessions, Tasks, Inbox, Notes), each with
 // its name, icon and one short state; a tap opens the app's view in the page's left column, and ← in the top bar's
 // corner (app.js) or a swipe from the left edge goes back to the cards. The dictation's panel beside it stays as it was.
 // Inbox's card (#4200) opens its view over the whole screen instead (inbox.js), as the top bar's mailbox did: the
-// list and a message side by side want the width the dictation's panel takes.
+// list and a message side by side want the width the dictation's panel takes. Notes' (#4074) does the same (notes.js).
 // An app's view is a step in the browser's history, so Back (Safari's edge gesture in a tab) goes home too; a session's
 // view (detail.js) and the Inbox (inbox.js) are steps on top of it.
 // A card whose app needs the computer (Sessions) dims with the computer off, as its view does (off.js, #4071); Tasks
-// works from the app's own copy then, so its card doesn't.
+// and Notes work from the app's own copy then, so their cards don't.
 import { esc, store, subscribe } from "./api.js";
 import { icon } from "./icons.js";
 import { data as tasks, onTasks, todayCount } from "./taskdata.js";
 import { openInbox } from "./inbox.js";
+import { data as notes, onNotes } from "./notedata.js";
+import { openNotes } from "./notes.js";
 import { edgeSwipe } from "./swipe.js";
 
 const left = document.querySelector(".left");
@@ -45,12 +47,19 @@ function inboxState() {
   return n ? `<span class="due"><b>${n}</b> unread</span>` : "<span>All read</span>";
 }
 
+function notesState() {
+  if (!notes.loaded) return "";
+  const n = notes.notes.length;
+  return `<span>${n ? `${n} note${n === 1 ? "" : "s"}` : "No notes yet"}</span>`;
+}
+
 // computer: the app needs the computer, so its card dims with it off (off.js); open: it opens over the page, not as a
 // view in the left column
 const APPS = [
   { id: "sessions", name: "Sessions", icon: "terminal", state: sessionsState, computer: true },
   { id: "tasks", name: "Tasks", icon: "list-checks", state: tasksState },
   { id: "inbox", name: "Inbox", icon: "inbox", state: inboxState, computer: true, open: openInbox },
+  { id: "notes", name: "Notes", icon: "note", state: notesState, open: openNotes },
 ];
 const VIEWS = APPS.filter(a => !a.open);
 
@@ -107,7 +116,7 @@ box.addEventListener("keydown", e => {
 });
 addEventListener("popstate", () => {
   // a session's view or the Inbox closing leaves the app's step: its view stays
-  if (history.state?.detail || history.state?.inbox) return;
+  if (history.state?.detail || history.state?.inbox || history.state?.notes) return;
   show(history.state?.app || "home");
 });
 // A reload opens the home, as opening the app does: the app's step is left as nothing to go back to
@@ -126,4 +135,5 @@ if (snap) swipe(snap, "sessions", snapped);
 document.body.classList.add("at-home");
 subscribe(render);
 onTasks(render);
+onNotes(render);
 render();

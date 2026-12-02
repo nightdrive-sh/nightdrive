@@ -57,6 +57,10 @@ and empty folders stay on their computer.
 - Two notes whose names differ only by case (`Plan.md`, `plan.md`) are one file on the phone, so Notes doesn't make
   such names: the second is *Plan 2*.
 
+Nightdrive's iOS app keeps its own copy of the notes by the same rules ([Companion](companion.md)): a note edited there
+and on a computer before they synced is kept as *Title (iPhone)* (or *iPad*), and a note deleted there goes to the
+computers' trash.
+
 ## Inbox
 
 Inbox syncs its messages (`~/.local/share/nightdrive/inbox`), each with its files: every computer's on every computer,
