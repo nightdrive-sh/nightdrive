@@ -159,7 +159,7 @@ ShellRoot {
                 visible: win.sidebarShown
                 navShown: win.navShown
                 onShowNav: win.toFolders()
-                Layout.preferredWidth: win.onePane ? -1 : Math.max(250, Math.min(370, win.width * 0.3 - 30))
+                Layout.preferredWidth: win.onePane ? -1 : Math.max(280, Math.min(460, win.width * 0.32 - 20))   // as Mail's (#4237)
                 barHeight: win.barHeight
                 searchHeight: 36
                 searchTop: win.barTop

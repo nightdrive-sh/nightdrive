@@ -87,7 +87,7 @@ AppRow {
             Rectangle {
                 visible: row.unread
                 width: 6; height: 6; radius: 3
-                x: -10; anchors.verticalCenter: who.verticalCenter
+                x: -12; anchors.verticalCenter: who.verticalCenter     // 6 px clear of the name (#4237)
                 color: c.primary
             }
             // A file attached somewhere in the thread (Notmuch.attachments): a paperclip at the right edge, in the
@@ -96,8 +96,9 @@ AppRow {
                 id: clip
                 visible: row.modelData.attachments === true
                 anchors.right: parent.right; anchors.verticalCenter: date.verticalCenter
+                anchors.verticalCenterOffset: 1     // the glyph sits high in its line box (#4237)
                 text: Icons.g("paperclip")
-                font.family: Icons.family; font.pixelSize: 11; color: date.color
+                font.family: Icons.family; font.pixelSize: 13; color: date.color
             }
             Text {
                 id: date
@@ -129,8 +130,9 @@ AppRow {
                 spacing: 5
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenterOffset: 1
                     text: place.folder ? Icons.g(place.folder.glyph) : ""
-                    font.family: Icons.family; font.pixelSize: 11; color: c.faint
+                    font.family: Icons.family; font.pixelSize: 13; color: c.faint
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter

@@ -107,7 +107,7 @@ AppSidebar {
                     Rectangle {
                         visible: row.unread
                         width: 6; height: 6; radius: 3
-                        x: -10; anchors.verticalCenter: titleText.verticalCenter
+                        x: -12; anchors.verticalCenter: titleText.verticalCenter     // 6 px clear of the title (#4237)
                         color: root.c.primary
                     }
                     Text {
@@ -128,20 +128,22 @@ AppSidebar {
                         text: row.modelData.sender.short
                         font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.faint
                     }
-                    // Files and buttons it has, as glyphs: what is in it before it is opened
+                    // Files and buttons it has, as glyphs: what is in it before it is opened. 13 px, and 1 px down: the
+                    // glyphs sit high in their line box, so centred they looked above the text (#4237)
                     Row {
                         id: extras
                         anchors.right: parent.right; anchors.verticalCenter: fromText.verticalCenter
-                        spacing: 6
+                        anchors.verticalCenterOffset: 1
+                        spacing: 8
                         Text {
                             visible: row.modelData.attachments > 0
                             text: Icons.g("paperclip") + " " + row.modelData.attachments
-                            font.family: Icons.family; font.pixelSize: 11; color: root.c.faint
+                            font.family: Icons.family; font.pixelSize: 13; color: root.c.faint
                         }
                         Text {
                             visible: row.modelData.actions > 0
                             text: Icons.g("square-mouse-pointer")
-                            font.family: Icons.family; font.pixelSize: 11; color: root.c.faint
+                            font.family: Icons.family; font.pixelSize: 13; color: root.c.faint
                         }
                     }
                 }

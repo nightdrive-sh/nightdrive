@@ -20,7 +20,8 @@ Rectangle {
     readonly property alias list: list
     readonly property alias search: search
     ListKeys { id: keys; win: root.win; ops: root.ops; writer: root.writer; panes: root.panes; sheet: root.sheet; reader: root.reader; cut: root.win.cuts }
-    Layout.preferredWidth: win.onePane ? (win.readerOpen ? 0 : -1) : Math.max(250, Math.min(370, win.width * 0.3 - 30))
+    // A third of a wide window, up to 460: at 370 the names and subjects were cut short even in a big one (#4237)
+    Layout.preferredWidth: win.onePane ? (win.readerOpen ? 0 : -1) : Math.max(280, Math.min(460, win.width * 0.32 - 20))
     Layout.fillWidth: win.onePane && !win.readerOpen
     Layout.fillHeight: true
     clip: true
