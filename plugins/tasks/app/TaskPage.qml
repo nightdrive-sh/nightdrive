@@ -208,6 +208,8 @@ Item {
             quiet: true
             glyph: "flask-conical"
             label: page.narrow ? "" : "Try"
+            tip: "Try the change beside the live one"
+            keys: "t"
             onClicked: page.tryIt()
         }
         // Land (#4066): while its worktree's branch has commits waiting to land, for as long as it takes (the run ends
@@ -222,6 +224,7 @@ Item {
             glyph: page.landing ? "loader-circle" : "git-merge"
             label: page.narrow ? "" : page.task.land_word || "Land"
             tip: (page.task.to_land || 0) + ((page.task.to_land || 0) === 1 ? " commit" : " commits") + " to land; then it is Ready"
+            keys: "Ctrl L"
             enabled: !page.st.running
             onClicked: page.land()
         }
@@ -235,7 +238,8 @@ Item {
             quiet: !strong
             glyph: page.task.done ? "rotate-ccw" : plan ? "list-checks" : "check"
             label: page.narrow ? "" : page.task.done ? "Open again" : plan ? "Accept plan" : "Done"
-            tip: plan ? "Keep it open until its tasks inside are done" : ""
+            tip: plan ? "Keep it open until its tasks inside are done" : page.task.done ? "Open it again" : "Mark it done"
+            keys: "Ctrl D"
             onClicked: page.toggleDone()
         }
     }

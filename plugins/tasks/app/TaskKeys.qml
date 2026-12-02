@@ -47,6 +47,12 @@ QtObject {
                 else if (a.marks.count) a.edits.toggleDoneAll(a.marks.tasks)
                 else a.edits.finish(task)
             }
+            // Ctrl+L: Land ("Vie deviin", #4146), the button of a task whose branch waits to land, on its page and its
+            // row, as Ctrl+D is Done's. A Ctrl key, not a letter, as it changes the checkout's branch: a stray l can't
+            else if (k === Qt.Key_L) {
+                if (!a.openTask && a.pane === "side") return false
+                land(task)
+            }
             else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) {
                 if (a.pane === "side" && !a.openTask) a.listOps.remove(a.view)
                 else if (!a.openTask && a.marks.count) a.edits.trashAll(a.marks.tasks)
@@ -129,6 +135,7 @@ QtObject {
         else if (t === "n") a.jumper.newTask("")
         else if (t === "a") { if (!task && a.shown.length) a.moveTo(a.current); a.askAbout(a.picked()) }
         else if (t === "P") { if (task) { a.open(task); a.work.start("plan") } }     // ⇧P (#4097)
+        else if (t === "t") { if (task) a.work.tryIt(task, null) }     // Try, as the row's button (#4146); its menu in the middle
         // A project's manager (PmPane, #3886): m i write to it, s starts it (#4039), ⇧M shows or hides it
         else if (t === "m" || t === "i") a.focusPm()
         else if (t === "s") a.startPm()
@@ -138,6 +145,14 @@ QtObject {
         else if (pick(k)) {}
         else return common(e, task)
         return true
+    }
+
+    // Land as its button does (TaskRuns.land), which shows only while the branch waits and no turn runs; else says why
+    function land(task) {
+        if (!task) return
+        if (!task.to_land || task.done) toast.show("#" + task.number + " has nothing waiting to land")
+        else if ((app.states[task.id] || {}).running) toast.show("#" + task.number + " is working: it lands once its turn ends")
+        else app.work.land(task)
     }
 
     // 1–9: the sidebar's view by its place (Needs you, Running, Today …); false for any other key
@@ -188,7 +203,8 @@ QtObject {
                                   ["→  l {on a page}", "To Claude's question (← → a button, Space presses, ⏎ picks an option, ↓ the field, Esc back), else the field"], ["⇧T", "The session in a terminal of its own"],
                                   ["m  i {in a project}", "Write to its Project Manager (its question first, when it asks)"], ["s {in a project}", "Start its Project Manager: it reviews where the project stands"],
                                   ["⇧M", "Show or hide the Project Manager"],
-                                  ["t {on a page}", "Try its change from its worktree (an app's window, a terminal)"]] },
+                                  ["t", "Try its change from its worktree (an app's window, a terminal)"],
+                                  ["Ctrl L", "Land its branch (Vie deviin) once it waits to land: it is Ready then"]] },
         { title: "Changing", keys: [["n  ⌘N", "New task in this project (on a page: the task's)"], ["⇧N {on a page}", "A task inside it"], ["⇧⏎ {new task}", "Add it and start Do task"],
                                     ["Ctrl D", "Done, or open again"],
                                     ["c  ⌘C", "Copy the number (#42)"], ["⇧C", "Copy the note (Markdown)"], ["r  F2", "Rename"],

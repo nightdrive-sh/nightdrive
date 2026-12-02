@@ -146,6 +146,7 @@ Item {
             glyph: "flask-conical"
             label: "Try"
             tip: "Try the change beside the live one"
+            keys: "t"
             onClicked: line.tryIt(tryButton)
         }
         AppButton {
@@ -156,6 +157,7 @@ Item {
             glyph: line.landing ? "loader-circle" : "git-merge"
             label: line.st.landWord || "Land"
             tip: "Land its branch: the task is Ready then"
+            keys: "Ctrl L"
             onClicked: line.land()
         }
         AppButton {

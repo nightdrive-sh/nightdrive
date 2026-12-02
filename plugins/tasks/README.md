@@ -155,7 +155,8 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `r` or F2 | Rename (a project, in the sidebar) |
 | `d` | To the trash (a project, in the sidebar: with its tasks), with Undo |
 | `⇧T` | The task's session in a terminal |
-| `t` on a task's page | Try its change from its worktree |
+| `t` | Try the task's change from its worktree (the row's or the page's **Try**) |
+| Ctrl L | Land its branch (**Vie deviin**), once it waits to land: on its page or its row in the list |
 | `/` or ⌘F | Search every project and Done: words in a title or note, or `#42` (also `tasks search WORDS`) |
 | `⇧N` in the list | New project (also the + by Projects) |
 | ⌥↑ ⌥↓ | Move a task in its project or in Today (or drag it): tasks with a due go by date, and among those due the same day (or at the same time) and those without a due the order is yours; a move never changes a due |
