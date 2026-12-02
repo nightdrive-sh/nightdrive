@@ -70,6 +70,10 @@ Usage: story [-p STORY] [command]
                      <!-- /draft dN --> (--title TITLE; --after-line N: after its line N, 0 the top) (--json: its id)
   draft --replace DN draft DN's text replaced by stdin, the text around it untouched (--json)
 
+  images             every image in STORY: whose picture it is, the files whose text shows it (--json)
+  images ID          ID's pictures in their order (--add FILE…: copied in beside it, named after it; --remove IMAGE:
+                     to the trash; --move IMAGE --to N: its place, 0 the first) (--json)
+
   chat show          STORY's Claude: its conversation (--json: with its session and state)
   chat say -- TEXT   a line to it, as the pane's field sends it (stop, new: its turn stopped, a new conversation;
                      permit -- allow|deny: what it waits to be allowed; the options are tasks chat's)
@@ -91,7 +95,7 @@ if [[ ${1:-} == -p || ${1:-} == --project ]]; then project=("$1" "${2:-}"); shif
 case ${1:-open} in
   show)      [[ -n ${2:-} ]] || { usage >&2; exit 2; }
              python3 "$STORY_PY" -p "$2" pick >/dev/null || exit 1; open_ready; ipc pick "$2" ;;
-  projects|tree|read|chat|prefs|drafts) python3 "$STORY_PY" "${project[@]}" "$@" ;;
+  projects|tree|read|chat|prefs|drafts|images) python3 "$STORY_PY" "${project[@]}" "$@" ;;
   new|create|note|rename|move|trash|restore|write|pick|draft) python3 "$STORY_PY" "${project[@]}" "$@"; changed ;;
   install)   install_app ;;
   uninstall) uninstall_app ;;

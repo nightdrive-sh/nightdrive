@@ -28,6 +28,7 @@ Item {
     readonly property string text: ed.text
     readonly property var editor: ed           // for its overlay, whose own ed would hide the id
     property string seek: ""                   // a draft to show once the file it is in has been read (openDraft)
+    readonly property string characters: "Characters"     // lib/projects.py CHARACTERS: whose files get a row of pictures
 
     function flush(close) { ed.flush(close) }
     // The keyboard in the text: now, or once the file picked has been read
@@ -92,6 +93,7 @@ Item {
 
         // The file's title and where it is, and how its saving goes; a conflict's two ways out
         Item {
+            id: head
             Layout.fillWidth: true
             implicitHeight: 62
             visible: root.file !== null
@@ -129,6 +131,16 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 x: root.margin + Math.min(ed.maxWidth, parent.width - 2 * root.margin) - width     // at the column's right
                 spacing: 8
+                // A character without pictures: its first one added here (with pictures, ＋ ends their row)
+                AppIconButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: pictures.shown && !pictures.any
+                    c: root.c
+                    glyph: "image-plus"
+                    tip: "Add a picture"
+                    tipAlign: "right"
+                    onClicked: pictures.pick()
+                }
                 AppButton { c: root.c; visible: ed.conflicted; label: "Keep mine"; keys: "⌘S"; onClicked: ed.keepMine() }
                 AppButton { c: root.c; visible: ed.conflicted; quiet: true; label: "Keep theirs"; onClicked: ed.keepTheirs(watch.text()) }
                 Text {
@@ -139,6 +151,18 @@ Item {
                 }
             }
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: root.c.divider }
+        }
+
+        // A character's pictures, between its title and its text (#4142)
+        CharacterImages {
+            id: pictures
+            Layout.fillWidth: true
+            Layout.preferredHeight: implicitHeight
+            c: root.c
+            store: root.store
+            margin: root.margin
+            node: root.file && root.file.id.startsWith(root.characters + "/") ? root.file.id : ""
+            onMessage: (text, danger) => root.message(text, danger)
         }
 
         MarkdownEditor {
@@ -154,6 +178,36 @@ Item {
             onMessage: (text, danger) => root.message(text, danger)
             keyFilter: e => root.draftKey(e)
             overlay: Component { DraftLayer { ed: root.editor; c: root.c } }
+        }
+    }
+
+    // Pictures dropped from Files on a character's title or its row of pictures are its own; the text below is left
+    // to the editor's own drop
+    DropArea {
+        id: drop
+        width: parent.width
+        height: head.height + pictures.height
+        enabled: pictures.shown
+        keys: ["text/uri-list"]
+        onDropped: e => {
+            const paths = e.urls.map(u => decodeURIComponent(u.toString().replace(/^file:\/\//, "")))
+                                .filter(p => p.startsWith("/"))
+            if (!paths.length) return
+            e.acceptProposedAction()
+            pictures.add(paths)
+        }
+    }
+    Rectangle {
+        visible: drop.containsDrag
+        width: drop.width; height: drop.height
+        radius: 10
+        color: Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.12)
+        border.color: root.c.primary; border.width: 2
+        Text {
+            anchors.centerIn: parent
+            text: "Drop to add to " + (root.file ? root.file.title : "") + "'s pictures"
+            font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
+            color: root.c.primary
         }
     }
 
