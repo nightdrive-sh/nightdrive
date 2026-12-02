@@ -17,6 +17,7 @@ reading and writing its files, as the window's editor saves them (MarkdownSaver:
     story.py [-p PROJECT] drafts [--json]                  Claude's drafts in the story (drafts.py)
     story.py [-p PROJECT] draft ID [--title T] [--after-line N] [--json]     a new draft in file ID, its text on stdin
     story.py [-p PROJECT] draft --replace DRAFT [--json]    a draft's text replaced by stdin
+    story.py [-p PROJECT] images [ID] [--add FILE… | --remove IMAGE | --move IMAGE --to N] [--json]     images.py
     story.py [-p PROJECT] chat ACTION [OPTION…] [-- TEXT…]    the story's Claude: tasks chat's (chat.py)
     story.py prefs [--claude shown|hidden] [--json]          the window's choices
 
@@ -32,6 +33,7 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import chat  # noqa: E402
 import drafts  # noqa: E402
+import images  # noqa: E402
 import projects  # noqa: E402
 from projects import Conflict, StoryError  # noqa: E402
 from tree import Tree, title_of  # noqa: E402
@@ -148,6 +150,9 @@ def parser():
     s.add_argument("--md5"); s.add_argument("--expect")
     s = sub.add_parser("pick"); s.add_argument("id", nargs="?"); s.add_argument("--json", action="store_true")
     sub.add_parser("drafts").add_argument("--json", action="store_true")
+    s = sub.add_parser("images"); s.add_argument("id", nargs="?"); s.add_argument("--json", action="store_true")
+    g = s.add_mutually_exclusive_group(); g.add_argument("--add", nargs="+"); g.add_argument("--remove")
+    g.add_argument("--move"); s.add_argument("--to", type=int)
     s = sub.add_parser("draft"); s.add_argument("id", nargs="?"); s.add_argument("--json", action="store_true")
     s.add_argument("--title", default=""); s.add_argument("--after-line", type=int); s.add_argument("--replace")
     # The story's Claude (chat.py): what follows the action is tasks chat's
@@ -191,6 +196,8 @@ def run(args):
     if args.command == "tree":
         rows = tree.rows()
         return {"project": name, "path": str(root), "rows": rows}, rows
+    if args.command == "images":
+        return images.run(tree, args)
     if args.command == "create":
         nid = tree.create(args.title, args.under, args.after, args.group)
         doc = tree.doc(nid)

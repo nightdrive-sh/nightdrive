@@ -167,6 +167,8 @@ class Tree:
             for c in n["children"]:
                 walk(c)
         walk(node)
+        import images      # here, not at the top: it imports this module
+        images.follow(self, old, new)
 
     def group(self, node):
         """A file made a group, so something can go under it: "Day 1.md" becomes "Day 1/" with its text as the
@@ -182,6 +184,8 @@ class Tree:
         self.kinds.pop(nid, None)
         self.kinds[folder] = "group"
         node["id"] = folder
+        import images
+        images.follow(self, nid, folder)
 
     # Changes -------------------------------------------------------------------------------------------------------
 
@@ -295,7 +299,10 @@ class Tree:
         back). The answer has the trash's names, how many files went, and the place it had, for restore()."""
         node, siblings, parent = self.node(nid)
         files = sum(1 for _ in (self.path / nid).rglob("*" + SUFFIX)) if self.kind(nid) == "group" else 1
-        answer = nightdrive("trash", "--json", "--", str(self.path / nid))
+        # Its pictures beside it go with it, and come back with it (images.py)
+        import images
+        pictures = [str(self.path / p) for p in images.own(self, nid)]
+        answer = nightdrive("trash", "--json", "--", str(self.path / nid), *pictures)
         i = siblings.index(node)
         del siblings[i]
         self.kinds.pop(nid, None)

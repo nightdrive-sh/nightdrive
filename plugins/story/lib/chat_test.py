@@ -74,6 +74,19 @@ class ChatTest(unittest.TestCase):
         with self.assertRaises(projects.StoryError):
             chat.argv(self.name, self.root, "delete", [])
 
+    def test_rules_name_the_storys_images(self):
+        rules = chat.system(self.name, self.root)
+        self.assertIn(f'story -p "{self.name}" images', rules)
+        self.assertNotIn("The story's images now", rules)                   # none yet
+        (self.root / "Characters/Jack.md").write_text("# Jack\n")
+        (self.root / "Characters/Jack.jpg").write_bytes(b"x")
+        (self.root / "sea.png").write_bytes(b"x")
+        (self.root / "Overview.md").write_text("# Overview\n\n![](sea.png)\n")
+        rules = chat.system(self.name, self.root)
+        self.assertIn("- `Characters/Jack.jpg`: Jack's picture", rules)
+        self.assertIn("- `sea.png`, shown in Overview.md", rules)
+        self.assertIn("Read one with the Read tool", (self.root / ".claude/CLAUDE.md").read_text())
+
     def test_show_through_tasks(self):
         code, out, err = story("-p", self.name, "chat", "show", "--json")
         self.assertEqual(code, 0, err)

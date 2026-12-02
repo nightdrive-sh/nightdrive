@@ -51,6 +51,13 @@ and answers with its id. The user accepts it in Story, whole or a line at a time
 only with `story -p {quoted} draft --replace d3` (its whole new text on stdin); `story -p {quoted} drafts` lists them.
 Everything outside a draft's markers is the user's: change none of it unless asked.
 
+## Images
+
+A character's pictures are files beside its file, named after it (`{characters}/Jack.jpg`, `{characters}/Jack 2.png`),
+in the order kept in `.story.json`: the first is its main picture. Pictures shown in the text are `![](…)` in it.
+`story -p {quoted} images` lists them all, with whose each is and which files show it. Read one with the Read tool
+when you are asked how someone or something looks, or about a picture.
+
 Your own rules for this story's Claude can go below.
 """
 
@@ -70,7 +77,12 @@ window beside this conversation, and its files are in this folder: .claude/CLAUD
 5. To change a draft ("edit d3"): `story -p {quoted} draft --replace d3 <<'EOF'` … `EOF`, its whole new text; the
    text around it stays as it is. `story -p {quoted} drafts` lists them; one no longer listed was accepted or
    rejected, and is the user's text now.
-6. Keep replies short, in the language the user writes in."""
+6. The story's images (a character's pictures, those shown in its text): `story -p {quoted} images` lists them,
+   with whose each is and the files that show it. When asked how someone or something looks, or about a picture,
+   look at it with the Read tool, not only at what the text says.
+7. Keep replies short, in the language the user writes in."""
+
+PICTURES_MAX = 30     # images named in the system prompt; more are left to `story images`
 
 
 def key(root):
@@ -94,7 +106,24 @@ def guide(name, root):
     return path
 
 
-def system(name):
+def pictures(root):
+    """The story's images as the system prompt names them, so Claude knows them without asking (images.py)"""
+    import images
+    from tree import Tree
+    try:
+        found = images.everything(Tree(root))
+    except (OSError, StoryError):
+        return ""
+    if not found:
+        return ""
+    lines = [f"- `{r['path']}`" + (f": {r['title']}'s picture" if r["title"] else "")
+             + (f", shown in {', '.join(r['shown_in'])}" if r["shown_in"] else "") for r in found[:PICTURES_MAX]]
+    if len(found) > PICTURES_MAX:
+        lines.append(f"- … and {len(found) - PICTURES_MAX} more (`story images` lists them all)")
+    return "\n\nThe story's images now:\n" + "\n".join(lines)
+
+
+def system(name, root=None):
     text = SYSTEM.format(name=name, overview=OVERVIEW, characters=CHARACTERS, quoted=quoted(name))
     # The story command of the window's own checkout, which the one on PATH may not be (a checkout being tried)
     found = shutil.which("story")
@@ -103,8 +132,8 @@ def system(name):
     if os.environ.get("STORIES_DIR"):
         run.append(f"with STORIES_DIR={projects.ROOT} before it")
     if run:
-        text += "\n7. Run `story` " + " and ".join(run) + "."
-    return text
+        text += "\n8. Run `story` " + " and ".join(run) + "."
+    return text + (pictures(root) if root else "")
 
 
 def argv(name, root, action, rest):
@@ -117,7 +146,7 @@ def argv(name, root, action, rest):
     options, text = rest[:cut], rest[cut + 1:]
     if action == "say":
         guide(name, root)
-        options = ["--dir", str(root), "--name", f"{name} · Story", "--system", system(name)] + options
+        options = ["--dir", str(root), "--name", f"{name} · Story", "--system", system(name, root)] + options
     return [sys.executable, str(TASKS_CLI), "chat"] + options + [action, key(root), "--"] + text
 
 
