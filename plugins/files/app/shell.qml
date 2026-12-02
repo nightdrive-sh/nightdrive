@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.kit
 import "Format.js" as Format
 
 // Nightdrive Files: its windows (FilesWindow), one at the start and another on ⌘N, all in one Quickshell. They share the
@@ -32,9 +33,10 @@ ShellRoot {
     }
 
     // launch: open the picked file as ⏎ would; unpack: unpack the picked archive (`files extract`, #3719)
-    function open(path, select, launch, unpack) {
+    // kept: where a window was before a reload (AppKeep below)
+    function open(path, select, launch, unpack, kept) {
         made++
-        windows = windows.concat([{ id: made, path: path || "", select: select || "", launch: !!launch, unpack: !!unpack }])
+        windows = windows.concat([{ id: made, path: path || "", select: select || "", launch: !!launch, unpack: !!unpack, kept: kept || null }])
     }
     function closed(w) {
         if (last === w) last = null
@@ -62,7 +64,21 @@ ShellRoot {
     // A change to the sidebar's folders (a bookmark, one moved) reaches every window's
     function placesChanged() { for (const w of instances.instances) w.places.refresh() }
     // The settings' folder made before the first write could need it (FileView doesn't make it)
-    Component.onCompleted: { Quickshell.execDetached(["mkdir", "-p", configDir]); open("", "") }
+    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", configDir])
+
+    // Every window's place over Quickshell's reload on save (#4178): the windows open again where they were, the one
+    // last active last, so it is in front. A first start opens one window, as before
+    AppKeep {
+        name: "files"
+        state: ({ windows: instances.instances.map(w => w.place), last: instances.instances.indexOf(shell.last) })
+        onLoaded: kept => {
+            const ws = kept && kept.windows ? kept.windows : []
+            if (!ws.length) { shell.open("", ""); return }
+            const order = ws.map((w, i) => i).filter(i => i !== kept.last)
+            if (kept.last >= 0 && kept.last < ws.length) order.push(kept.last)
+            for (const i of order) shell.open("", "", false, false, ws[i])
+        }
+    }
 
     Variants {
         id: instances
@@ -72,7 +88,8 @@ ShellRoot {
             manager: shell
             key: modelData.id
             startPath: modelData.path
-            startFirst: !modelData.path && !modelData.select
+            startFirst: !modelData.kept && !modelData.path && !modelData.select
+            startKept: modelData.kept
             startSelect: modelData.select
             startOpen: modelData.launch || false
             startExtract: modelData.unpack || false

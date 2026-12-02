@@ -57,6 +57,7 @@ font chosen in Settings › Theme › Font gets a scale and a weight shift with 
 | `Spinner` | A turning glyph while something runs in the background (Mail's fetch), shown at least a moment; a tip says what runs |
 | `KeyCap` | Keys as caps: "⌘N  c" is [⌘][N] [C]; a letter is always a capital, so Shift is written: "⇧G", not "G"; "gg" is [G][G] (`or`: a "/" between the alternatives), words in braces plain text ("⏎ {on a program}"); `tint` colours them, `capSize` (22) makes them smaller |
 | `Key` | One key cap, Raycast's way: a square a little lighter than its ground, a name (esc, HYPER) wider. The launcher uses it too (`import qs.kit as Kit`) |
+| `AppKeep` | Where the app is, kept over Quickshell's reload on save (a change to its QML, a task landed in dev): `name` (its own, the same every reload), `state` bound to the place as plain values (a folder, the picked row's id, a field's text and cursor, whether it has the keys: `focus`, not `activeFocus`, which a window not in front loses); `loaded(kept)` comes once Quickshell has loaded, after `Component.onCompleted`, with the last state, or null on a first start: open as before. With `wait` the app calls `done()` once it has put the place back (after its rows come); until then nothing is written. Files, Mail, Notes (Tasks' `ViewKeep` is its own) |
 | `KeySheet` | The window's keys, on ? and Ctrl+?: `groups` `[{ title, keys: [[key, what], …] }]`. A wide window splits the groups into columns, in order and balanced, so the sheet fits without scrolling; a narrow one shows one. In a column every description starts on one line |
 | `PressGuard` | In a layer over the window (`AppPanel`, `AppMenu`, `KeySheet` have one): a click on it goes no further, as Qt 6 lets a press a handler in the layer saw reach the handlers under it too. A layer that closes on a click outside closes on the click, not the press |
 | `Regional` | Dates and times the user's way (Settings › Region, `regions.json`): `format(dateOrIso, "short" \| "day" \| "medium" \| "long" \| "time" \| "month")` (3.11.2026, Tue 3 November 2026; 11/3/2026 in the US), `time("14:30")`, `relative(date)` (a list's "when": the time today, Yesterday, the weekday this week, then the day: 9:30, Tue, 28.10.), `range(a, b)` ("2 – 8 Nov 2026"), `parse(text, baseIso)` and `parseTime(text)` back to "YYYY-MM-DD" and "HH:MM" ("" when unreadable), `weekStart`, `weekdays`, `h24`, `example`. Names stay English. A singleton over `Dates.js`, whose pure functions take the region as an argument |
@@ -77,6 +78,17 @@ font chosen in Settings › Theme › Font gets a scale and a weight shift with 
 | `Scroll.js` | Touchpad scrolling the macOS way, for `TouchScroll.qml` (the desktop's, which every app links and puts in each `ListView` or `Flickable`): slow fingers move the content pixel for pixel, quick swipes further, it glides after a lift and stops when the fingers move again; a mouse wheel keeps Qt's own. Every tunable value is in its `TUNING`; tests in `scroll_test.py` |
 | `region.py` | The same region for an app's Python (notifications, a command's output): `current()` (the region's entry: `short`, `day`, `time`…), `fmt(date, pattern)`. Found through the app's `app/kit` link (`sys.path`), as Tasks' and Calendar's `lib` do |
 | `keyring.py` | Whether the login keyring is locked, for a sync's `ExecCondition` (exit 0 when locked; `is_locked()` from Python), so a password command doesn't pop up gnome-keyring's prompt before the login. Run as `python3 "$APP_DIR/app/kit/keyring.py"` (Mail's, Contacts' and Calendar's `keyring-locked`) |
+
+An app keeps its place over a reload with one `AppKeep` in `shell.qml` (Files' `WindowPlace.qml` does it per window):
+
+    AppKeep {
+        name: "mail"
+        state: ({ folder: win.folder, open: win.openId, draft: search.text, typing: search.focus })
+        onLoaded: kept => { if (kept) win.resume(kept) }   // null: a first start, as before
+    }
+
+What it opens on a first start moves from `Component.onCompleted` to `onLoaded`, so a reload doesn't open it first and
+then move. The keys go back to a field after the window is laid out (`Qt.callLater`).
 
 The app's command (`nightmail`, `deck-window`) sources `kit/app.sh` through the same link, after setting `QS_DIR`,
 `APP_TITLE` (the window's title) and `APP_IPC` (its IpcHandler's target): it starts the window or brings it forward,

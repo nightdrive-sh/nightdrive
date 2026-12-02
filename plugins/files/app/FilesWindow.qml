@@ -22,6 +22,10 @@ FloatingWindow {
     property string startSelect: ""
     property bool startOpen: false        // and opened as ⏎ would (`files open-file`, no-app's: says no app opens it)
     property bool startExtract: false     // or unpacked beside itself (`files extract`: an archive from another app)
+    // Or where it was before Quickshell's reload on save (WindowPlace, #4178): in place of the above
+    property var startKept: null
+    WindowPlace { id: windowPlace; win: win }
+    readonly property var place: windowPlace.place
     // Another app's Open or Save window (picker.qml, lib/portal.py): the request, and PickBar under the window
     property var pickRequest: null
     title: pickRequest ? pickRequest.title : "Files"
@@ -30,6 +34,7 @@ FloatingWindow {
     color: c.bg
     onClosed: { archive.leave(); manager.closed(win) }
     Component.onCompleted: {
+        if (startKept) { places.loadCache(); windowPlace.resume(startKept); return }
         if (startPath) enter(startPath, startSelect)
         // The sidebar's last read, and so its first folder, at once (Places' cache); the fresh read checks it (onRead)
         places.loadCache()
@@ -326,6 +331,7 @@ FloatingWindow {
         filtering = true; header.field.text = filter; pane = "list"; header.field.forceActiveFocus()
     }
     readonly property bool fieldFocused: header.field.activeFocus
+    readonly property var filterField: header.field
     // The field keeps the keys: Tab's own move to the next item comes after this handler, so focus goes back once it has
     function toggleScope() { if (inArchive) return; below = !below; if (filtering) { header.field.forceActiveFocus(); Qt.callLater(() => { if (filtering) header.field.forceActiveFocus() }) } }
     function endFilter() { filtering = false; filter = ""; below = false; header.field.text = ""; toList() }
