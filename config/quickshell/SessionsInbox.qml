@@ -35,7 +35,7 @@ Rectangle {
         sourceSize { width: btn.iconW * 2; height: btn.iconW * 2 }
         source: TopBar.iconUrl(btn.unread ? "mailbox-flag-up" : "mailbox-flag-down", btn.unread ? Theme.accent : Theme.dim)
     }
-    // As the top bar's counts (#3977): its text (BarText: the bar's size, Medium, centred by the digits' ink) and colour
+    // As the top bar's counts (#3977): its text (BarText: the bar's size and weight, 550 (#4157), centred by the digits' ink) and colour
     BarText {
         id: num
         visible: btn.unread > 0
