@@ -16,8 +16,8 @@ found by a search for "files" or "nautilus" after Files.
 | → or `l` on an archive | Into it as a read-only folder (zip, tar, tar.gz, tar.xz…): its folders, the preview and Space work, ← goes back out. `c` there and `p` in a folder take out only what was marked, else the picked one; what would change it (trash, rename, paste, compress) says it can't |
 | ⏎ on a program | Asks first, every time: Run, Run in Terminal (⌘⏎) or Cancel. A program (an ELF, an AppImage, a script with `#!` and its execute bit) runs in its own folder and stays when Files closes. One that came without its execute bit, as a download does, offers Make Executable and Run. A file no app opens says so, with Open with… and, where one is known, the app to install (LibreOffice Calc for an .xlsx): an archive's app (Nautilus for a zip) never takes a document that is a zip inside |
 | `O` | Open with: the apps for the file's type, its default first, in a menu at the file; type to find any other app. ⏎ opens the file (or the marked ones) in it, ⌘⏎ also makes it the default for every file of the type |
-| ← ⌫ or `h` | Up a folder |
-| `gg` `G` | First, last |
+| ← ⌫ or `h` | Up a folder. At the top of a place, the folder a sidebar row is for (and /, the trash), `h` and ← go to the sidebar instead; ⌫ and ⌥↑ always go up |
+| `gg` `G`, Home End | First, last |
 | ⌥← ⌥→ (⌃⌘← ⌃⌘→) | Back, forward |
 | `~` `gh` `gd` | Home, home, Downloads |
 | ⌘L | Go to a folder by its path |
@@ -26,7 +26,7 @@ found by a search for "files" or "nautilus" after Files.
 | `I` or ⌘I | Info on the picked file or folder: its kind, size (a folder's is counted for up to 2 s), where it is, when it changed, its owner and group, and who may read, write and run it. A file of your own has an Executable switch (Space), as `chmod +x` gives, with Undo; the rest of the permissions are only shown |
 | `/` or ⌘F | Filter by name as you type: ⏎ back to the list with it kept, Esc shows all again |
 | `f`, or Tab in the filter | Search all of home by name, and Tab back to this folder; ⌘F again or a click on the scope at the field's end does the same. Outside home (a USB stick) it searches the folder and every one below it. Each file shows the folder it is in, ← goes there |
-| `t` | Thumbnails in a grid, then columns, then the list again (also the button in the header). Each folder keeps its list or grid; a new one is a list. In the grid `h` `j` `k` `l` and the arrows move in all four ways, ⏎ opens and ⌫ goes up |
+| `t` | Thumbnails in a grid, then columns, then the list again (also the button in the header). Each folder keeps its list or grid; a new one is a list. In the grid `h` `j` `k` `l` and the arrows move in all four ways (`h` ← at a line's first tile go up, as in the list), ⏎ opens and ⌫ goes up |
 | `t` `t` from the list: columns | As yazi has them: the folder above, this one, and the picked folder's files or the file's preview. How many folders above show depends only on the window's width (none in a narrow one, up to three in a wide one), so nothing moves as you go. ← → or `h` `l` from column to column; the keys act in the middle one. They stay in the window until `t` (not kept for the next one); a search's results and the trash show as the list. A double click opens a row in any column. An archive looked into shows its folders as columns too |
 | `+` `-` | Larger or smaller thumbnails in the grid (96, 128 or 192 px), the same in every folder |
 | `.` | Hidden files (⌘⇧. too) |
@@ -43,7 +43,8 @@ found by a search for "files" or "nautilus" after Files.
 | `e` or ⏎ | Extract the picked archive (zip, tar, tar.gz, tar.bz2, tar.xz) beside it |
 | ⌘Z | Undo the last change (also Undo in the message at the top) |
 | `b` | Bookmark the picked folder (with a file picked, the one you're in), or take it away |
-| `Tab` | Keys between the sidebar and the list |
+| `Tab` | Keys between the sidebar and the list. In the sidebar ↑ ↓ `j` `k` move (`gg` `G` Home End: first, last), ⏎ → `l` go there, Esc ← `h` back to the list |
+| `1`–`9` | The sidebar's places by their order, from the list or the sidebar (digits typed in the filter stay text) |
 | ⌘N | A new window, in the same folder |
 | `T` | A terminal in the folder on show (the one chosen in Settings › Apps › Default apps); in an archive, the folder it is in |
 | ⌘B ⌘R | Hide the sidebar, read the folder again |

@@ -70,6 +70,9 @@ Item {
         const k = e.key, t = e.text
         if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return false
         const shift = (e.modifiers & Qt.ShiftModifier) !== 0
+        // h ← at a line's first tile are the list's (FileKeys): up a folder, or the sidebar at a place's top (#4129)
+        const first = app.current <= 0 || app.current % columns === 0
+        if ((k === Qt.Key_Left || t === "h") && first && !(shift && k === Qt.Key_Left)) return false
         if (k === Qt.Key_Left || t === "h") step(-1, shift && k === Qt.Key_Left)
         else if (k === Qt.Key_Right || t === "l") step(1, shift && k === Qt.Key_Right)
         else if (k === Qt.Key_Down || t === "j") step(columns, shift && k === Qt.Key_Down)

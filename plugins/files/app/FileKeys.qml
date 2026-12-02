@@ -3,7 +3,7 @@ import QtQuick
 // Files' keys, yazi's letters and the desktop's ⌘ keys side by side (⌘ reaches the app as Ctrl or Meta). Moving and opening
 // take hjkl and the arrows alone: ⌘ + an arrow is the window manager's. g starts a pair: gg the first row, gh home,
 // gd Downloads. Space is the big preview (Quick Look's key), so marking is v, ⇧↑ ⇧↓ and Ctrl-click. press(e) does what e asks and answers whether it was one of these; the window's handler passes on the
-// rest. In the sidebar (Tab) the moving keys walk its rows instead.
+// rest. In the sidebar (Tab, or h at a place's top) the moving keys walk its rows instead; 1–9 pick its rows.
 QtObject {
     id: root
     required property var app
@@ -21,7 +21,7 @@ QtObject {
 
         if (gPending && !ctrl) {
             gPending = false; gTimer.stop()
-            if (t === "g") { a.moveTo(0); return true }
+            if (t === "g") { a.pane === "side" ? a.sideMove(-a.places.entries.length) : a.moveTo(0); return true }
             if (t === "h") { a.go(a.home, ""); return true }
             if (t === "d") { a.goDownloads(); return true }
         }
@@ -29,9 +29,16 @@ QtObject {
         if ((k === Qt.Key_Tab || k === Qt.Key_Backtab) && a.filtering && a.fieldFocused) { a.toggleScope(); return true }
         if (k === Qt.Key_Tab || k === Qt.Key_Backtab) { a.switchPane(); return true }
 
+        // 1–9: the sidebar's places (#4130); digits typed in the filter or Save's name stay theirs (their fields take them)
+        if (!ctrl && !alt && t.length === 1 && t >= "1" && t <= "9") { a.pickPlace(Number(t) - 1); return true }
+
         if (a.pane === "side") {
+            const n = a.places.entries.length
             if (k === Qt.Key_Down || t === "j") a.sideMove(1)
             else if (k === Qt.Key_Up || t === "k") a.sideMove(-1)
+            else if (k === Qt.Key_Home) a.sideMove(-n)
+            else if (k === Qt.Key_End || t === "G") a.sideMove(n)
+            else if (t === "g") { gPending = true; gTimer.restart() }
             else if (enter || k === Qt.Key_Right || t === "l") a.sideOpen()
             else if (k === Qt.Key_Escape || k === Qt.Key_Left || t === "h") a.toList()
             else return false
@@ -83,7 +90,8 @@ QtObject {
         else if (t === "g") { gPending = true; gTimer.restart() }
         else if (enter) a.openPicked()
         else if (k === Qt.Key_Right || t === "l") a.openPicked(false, true)   // an archive: into it, as a folder
-        else if (k === Qt.Key_Left || t === "h" || k === Qt.Key_Backspace) a.up()
+        else if (k === Qt.Key_Left || t === "h") a.out()   // up a folder; at a place's top, to the sidebar (#4129)
+        else if (k === Qt.Key_Backspace) a.up()
         else if (k === Qt.Key_Space) a.quick.toggle()
         else if (t === "v") a.toggleMark()
         else if (k === Qt.Key_Escape) a.letGo()

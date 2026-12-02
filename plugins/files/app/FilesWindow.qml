@@ -168,6 +168,11 @@ FloatingWindow {
         else if (searching && picked) go(Format.parent(picked.path), picked.path)
         else if (path !== "/") go(Format.parent(path), path)
     }
+    // h ← at the top of a place go to the sidebar (#4129), as h steps out of a list to the sidebar in every app; below
+    // one they go up a folder. The top is where the sidebar lights the folder's own row (a place, a bookmark, a disk),
+    // / and the trash. A search's result goes up to its folder; ⌫ and ⌥↑ always go up
+    readonly property bool atPlaceTop: !searching && !inArchive && (trashShown || path === "/" || places.entries.some(e => e.path === path))
+    function out() { if (atPlaceTop && sidebarShown) toSide(); else up() }
     function goDownloads() { if (places.data.downloads) go(places.data.downloads, "") }
     function goEntry(e) {
         if (e.kind === "trash") { if (!trashShown) history = history.concat([path]); showTrash() }
@@ -365,13 +370,22 @@ FloatingWindow {
     function toList() { pane = "list"; header.field.focus = false; listScope.forceActiveFocus() }
     function switchPane() {
         if ((pane === "side" || !sidebarShown) && pickBar.focusName()) pane = "list"   // Save's name, then the list again
-        else if (pane === "list" && sidebarShown) {
-            const i = places.entries.findIndex(e => trashShown ? e.kind === "trash" : e.path === path)
-            sideIndex = Math.max(0, i); pane = "side"
-        } else pane = "list"
+        else if (pane === "list" && sidebarShown) toSide()
+        else pane = "list"
+    }
+    function toSide() {
+        const i = places.entries.findIndex(e => trashShown ? e.kind === "trash" : e.path === path)
+        sideIndex = Math.max(0, i); header.field.focus = false; listScope.forceActiveFocus(); pane = "side"
     }
     function sideMove(d) { sideIndex = Math.max(0, Math.min(places.entries.length - 1, sideIndex + d)) }
-    function sideOpen() { const e = places.entries[sideIndex]; if (e) goEntry(e); pane = "list" }
+    // Back to the list, in the place picked if it is another one (the trash shown isn't read again)
+    function sideOpen() {
+        const e = places.entries[sideIndex]
+        if (e && !(e.kind === "trash" && trashShown)) goEntry(e)
+        pane = "list"
+    }
+    // 1–9: the sidebar's rows by their place, from either pane (#4130)
+    function pickPlace(i) { if (places.entries[i]) { sideIndex = i; sideOpen() } }
 
     Shortcut { sequence: "Ctrl+Z"; enabled: !prompt.visible && !confirm.visible && !launch.visible; onActivated: if (!toast.act()) ops.undo() }
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
@@ -460,11 +474,11 @@ FloatingWindow {
         id: sheet
         c: win.look
         groups: [
-            { title: "Moving", keys: [["↑ ↓  j k", "Previous, next"], ["→ ⏎  l  o", "Open: into a folder, a file in its app"], ["→  l {on an archive}", "Look into it, read-only (⏎ extracts it)"], ["⏎ {on a program}", "Asks: Run, Run in Terminal (⌘⏎)"], ["⇧O", "Open with: pick the app (⌘⏎: always)"], ["← ⌫  h", "Up a folder"], ["gg  ⇧G", "First, last"], ["⌥← ⌥→", "Back, forward"], ["~  gh  gd", "Home, home, Downloads"], ["⌘L", "Go to a folder by its path"]] },
+            { title: "Moving", keys: [["↑ ↓  j k", "Previous, next"], ["→ ⏎  l  o", "Open: into a folder, a file in its app"], ["→  l {on an archive}", "Look into it, read-only (⏎ extracts it)"], ["⏎ {on a program}", "Asks: Run, Run in Terminal (⌘⏎)"], ["⇧O", "Open with: pick the app (⌘⏎: always)"], ["← ⌫  h", "Up a folder (h ← at a sidebar place's top: the sidebar)"], ["gg  ⇧G  Home End", "First, last"], ["⌥← ⌥→", "Back, forward"], ["~  gh  gd", "Home, home, Downloads"], ["⌘L", "Go to a folder by its path"]] },
             { title: "Looking", keys: [["Space", "The big preview (↑ ↓ through the files, Space closes)"], ["p  ←  →", "In it, a sound: play or pause, 5 s back or on"], ["i", "The preview at the right"], ["⇧I  ⌘I", "Info: whose it is, who may read or run it"], ["/  ⌘F", "Filter by name (Esc: all again)"], ["f  Tab", "Search all of home (Tab: back to this folder)"], [".", "Hidden files"], ["s  ⇧S", "Sort by name, time, size, type; turn round"], ["t", "Thumbnails in a grid, columns, the list again"], ["+  −", "Larger, smaller thumbnails"], ["⌘B", "The sidebar"], ["⌘,", "Settings: Normal or Compact rows"]] },
             { title: "Marking", keys: [["v", "Mark, and on to the next"], ["⇧↑ ⇧↓", "Mark on the way"], ["⌘A", "Mark all"], ["Ctrl-click", "Mark one (⌘-click moves the window)"], ["⇧-click  ⌘⇧-click", "Mark up to it, add up to it"], ["Esc", "No marks"]] },
             { title: "Changing", keys: [["c  ⌘C", "Copy (pastes as the paths in a terminal)"], ["x  ⌘X", "Cut"], ["p  ⌘V", "Paste here"], ["d  Delete", "To the trash, after asking (⏎ yes, Esc no)"], ["⌘⌫", "To the trash at once (⌘Z brings it back)"], ["r  F2", "Rename"], ["n  a", "New file (end with / for a folder)"], ["⌘⇧N", "New folder"], ["z", "Compress: zip, tar.gz, tar.xz, tar"], ["m", "Mail: attached to a new message"], ["⌘P", "Print: the printer, copies, pages, two-sided"], ["⏎  e", "Extract an archive here (⌘O: open it in its app)"], ["c {then} p", "In an archive: take files out, into a folder"], ["⌘Z", "Undo"]] },
-            { title: "Places", keys: [["Tab", "Sidebar, list"], ["⌘N", "A new window, in this folder"], ["⇧T", "A terminal in this folder"], ["b", "Bookmark the picked folder, or not"], ["{Drag}", "Onto a folder or the sidebar: moved; from another app: copied"], ["{Drag in the sidebar}", "A folder to another place, or to the other group"]] },
+            { title: "Places", keys: [["Tab", "Sidebar, list"], ["j k  l ⏎  h Esc {sidebar}", "Move, go there, back to the list"], ["1–9", "The sidebar's places, by their place"], ["⌘N", "A new window, in this folder"], ["⇧T", "A terminal in this folder"], ["b", "Bookmark the picked folder, or not"], ["{Drag}", "Onto a folder or the sidebar: moved; from another app: copied"], ["{Drag in the sidebar}", "A folder to another place, or to the other group"]] },
             { title: "Trash", keys: [["u", "Put back"], ["d", "Delete for good"], ["⌘⇧⌫", "Empty the trash"]] }
         ]
     }
