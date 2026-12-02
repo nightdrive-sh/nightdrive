@@ -9,7 +9,8 @@ import "Markdown.js" as Markdown
 // MessageText: the done card) by giving the thread its own reply that wraps this one.
 // refs (a RegExp with the g flag, its first group the id) makes what it matches a link outside code, and a click on one
 // openRef(id): for an app's own names in a reply (a draft's id in Story, #4118; a task's #N in Tasks, #4148). Not inside
-// code, a link or an address (Markdown.refLinks). A right click on one copies its id (AppLinkMenu).
+// code, a link or an address (Markdown.refLinks). A right click on one copies its id (AppLinkMenu). refTip (id => its
+// words) gives one a tip when the pointer rests on it: a task's title in Tasks (#4170).
 Column {
     id: root
     required property var c
@@ -17,6 +18,7 @@ Column {
     property int textSize: Theme.size.text
     property var linkMenu: null        // the thread's AppLinkMenu: a right click on a link opens it (#4085)
     property var refs: null
+    property var refTip: null
     signal openRef(string id)
     spacing: 12
 
@@ -24,6 +26,10 @@ Column {
     function open(link) {
         if (link.startsWith(refScheme)) root.openRef(decodeURIComponent(link.slice(refScheme.length)))
         else Qt.openUrlExternally(link)
+    }
+    // AppText.linkTip: a ref's own tip, none on an address
+    function tip(link) {
+        return link.startsWith(refScheme) ? refTip(decodeURIComponent(link.slice(refScheme.length))) || "" : ""
     }
 
     // [{ code, text }] in order: the words between the fences, and each block's lines (an unclosed one to the end)
@@ -62,6 +68,7 @@ Column {
                 lineHeight: 1.3
                 font.pixelSize: root.textSize
                 linkMenu: root.linkMenu
+                linkTip: root.refTip ? root.tip : null
                 onLinkActivated: link => root.open(link)
             }
             Rectangle {

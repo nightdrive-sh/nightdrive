@@ -1,7 +1,7 @@
 import QtQuick
 import qs
 
-// A button's tip: what it does and its key, shown once the pointer has rested on it (delay). Place it with x and y
+// A button's tip: what it does and its key, shown once the pointer has rested on it (delay). A link's too (AppText.linkTip). Place it with x and y
 // beside the button, and bind hovered to the button's HoverHandler.
 // It stays where it is put only as a place: once shown, the bubble moves up to the window's content item, so it draws
 // over everything in the window (a list or a pane that comes later in the tree, a parent that clips) and is kept inside
@@ -13,6 +13,7 @@ Item {
     property string text
     property string keys
     property bool hovered: false
+    property real maxWidth: 0              // a longer text is cut short with …; 0: as long as it is
     readonly property int delay: 500       // ms under the pointer before it shows
     readonly property int edge: 6          // kept this far inside the window
     Timer { id: wait; interval: root.delay; running: root.hovered && root.text !== "" }
@@ -43,7 +44,12 @@ Item {
             id: row
             anchors.centerIn: parent
             spacing: 10
-            Text { anchors.verticalCenter: parent.verticalCenter; text: root.text; color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                width: root.maxWidth > 0 ? Math.min(implicitWidth, root.maxWidth) : implicitWidth
+                elide: Text.ElideRight
+                text: root.text; color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
+            }
             KeyCap { anchors.verticalCenter: parent.verticalCenter; visible: root.keys !== ""; c: root.c; keys: root.keys }
         }
     }

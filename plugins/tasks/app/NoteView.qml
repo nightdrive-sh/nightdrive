@@ -19,6 +19,7 @@ Flickable {
     property var task: ({})
     property var inner: []
     property var states: ({})
+    property var tasks: []            // the window's: a #N's title in a tip (#4170)
     signal toggleBox(int k)
     signal openNumber(int n)
     signal openTask(var task)
@@ -101,6 +102,9 @@ Flickable {
                     content: view.linked(Markdown.html(view.task.note || "", view.c))
                     lineHeight: 1.35
                     font.pixelSize: view.c.textSize
+                    // A #number's title, when the pointer rests on it (#4170)
+                    linkTip: link => /^ref:%23\d+$/.test(link)
+                                     ? (view.tasks.find(t => t.number === +link.slice(7)) || {}).title || "" : ""
                     onLinkActivated: link => {
                         if (/^box:\d+$/.test(link)) view.toggleBox(+link.slice(4))
                         else if (/^ref:%23\d+$/.test(link)) view.openNumber(+link.slice(7))

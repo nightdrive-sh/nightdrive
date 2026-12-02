@@ -413,6 +413,7 @@ Item {
         task: page.task
         inner: page.inner
         states: page.states
+        tasks: page.tasks
         x: page.side
         visible: (page.wide || page.pane === 0) && !page.editing
         anchors.top: head.bottom; anchors.topMargin: page.wide ? 30 : 24

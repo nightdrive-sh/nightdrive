@@ -12,6 +12,8 @@ import QtQuick
 // A click on a link always reaches onLinkActivated: TextEdit's own activation misses many clicks (below).
 // linkMenu (the view's AppLinkMenu): a right click on a link opens it, Open Link and Copy URL (#4085); elsewhere a
 // right click does nothing, as before, and the selection stays.
+// linkTip (a function of a link, its words or ""): a link the pointer rests on gets the kit's Tip under it, as a button
+// does (Tasks: a task's #N its title, #4170).
 TextEdit {
     id: t
     required property var c
@@ -21,6 +23,7 @@ TextEdit {
     property bool links: false            // plain text: its http(s) addresses become links
     property var linkMenu: null           // an AppLinkMenu for a right click on a link
     property var refs: null               // plain text: a RegExp of an app's own names, made ref: links (ClaudeReply)
+    property var linkTip: null            // link => the words of its tip, "" for none
 
     readonly property string css: lineHeight !== 1 ? "line-height:" + Math.round(lineHeight * 100) + "%;" : ""
     function escaped(s) {
@@ -58,7 +61,34 @@ TextEdit {
     selectedTextColor: c.textSelText
     onSelectedTextChanged: AppSelection.took(t)
     Component.onDestruction: if (AppSelection.current === t) AppSelection.current = null
-    HoverHandler { cursorShape: t.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }
+    HoverHandler { id: hover; cursorShape: t.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }
+
+    // The tip of the link under the pointer, under its first letter: the line's rectangles found from the pointer back
+    // to where the link starts (a link may break at the line's end: then where it starts on this line). Placed a moment
+    // later: TextEdit's hoveredLink changes before the HoverHandler has the pointer's new place
+    onHoveredLinkChanged: if (linkTip && tip.item) Qt.callLater(placeTip)
+    function placeTip() {
+        const link = hoveredLink
+        const words = link ? linkTip(link) || "" : ""
+        tip.item.text = words
+        if (!words) return
+        const p = hover.point.position
+        let i = positionAt(p.x, p.y)
+        let r = positionToRectangle(i)
+        for (let k = 0; k < 64 && i > 0; k++) {
+            const before = positionToRectangle(i - 1)
+            if (before.y !== r.y || linkAt(before.x + 1, before.y + before.height / 2) !== link) break
+            i--; r = before
+        }
+        tip.item.x = r.x
+        tip.item.y = r.y + r.height + 6
+        if (tip.item.shown) tip.item.place()
+    }
+    Loader {
+        id: tip
+        active: t.linkTip !== null
+        sourceComponent: Tip { c: t.c; maxWidth: 420; hovered: t.hoveredLink !== "" }
+    }
 
     // TextEdit activates a link only when the release finds no selection, and with selectByMouse the press itself
     // often leaves one: at scale 2 a click on a half pixel missed 3 of 10 times with no movement at all, and a pointer

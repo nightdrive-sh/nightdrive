@@ -29,6 +29,8 @@ Column {
         text: root.body
         linkMenu: root.linkMenu
         refs: root.refs
+        // A #N's title under it when the pointer rests on it: a number alone told nothing (#4170)
+        refTip: id => (root.tasks.find(t => t.number === +id.slice(1)) || {}).title || ""
         onOpenRef: id => root.openNumber(parseInt(id.slice(1)))
     }
     DoneCard {

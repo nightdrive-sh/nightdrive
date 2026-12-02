@@ -48,6 +48,7 @@ Rectangle {
     property Component reply: plainReply      // Claude's reply: its item gets text and linkMenu
     property Component fromReply: plainReply  // another session's message (transcript.said_line's from): text, from
     property var refs: null           // ClaudeReply.refs, for the kit's own reply and your lines
+    property var refTip: null         // ClaudeReply.refTip: a ref's tip (id => its words), the same in both
     signal openRef(string id)
     property alias draft: field.text  // what is written, kept over a reload (ViewKeep, #4011)
     function focusField() { field.forceActiveFocus() }
@@ -243,6 +244,7 @@ Rectangle {
                     content: said.parts.text
                     links: true            // an address you wrote opens too (#3984)
                     refs: thread.refs      // and an app's own names, as in its replies (#4148)
+                    linkTip: thread.refTip ? link => link.startsWith("ref:") ? thread.refTip(decodeURIComponent(link.slice(4))) || "" : "" : null
                     linkMenu: linkMenu
                     onLinkActivated: link => {
                         if (link.startsWith("ref:")) thread.openRef(decodeURIComponent(link.slice(4)))
@@ -483,6 +485,7 @@ Rectangle {
         ClaudeReply {
             c: thread.c
             refs: thread.refs
+            refTip: thread.refTip
             onOpenRef: id => thread.openRef(id)
         }
     }

@@ -22,6 +22,8 @@ ClaudeThread {
     // A task's #N in the conversation, Claude's or yours, is a link (ClaudeReply.refs, #4148): a click opens the task,
     // a right click copies #N. Not inside a word (a page's #12), nor past six digits (a colour's #123456)
     refs: /\B(#\d{1,6})\b/g
+    // and the pointer resting on one shows the task's title (#4170), in your lines; the replies' MessageText its own
+    refTip: id => (thread.tasks.find(t => t.number === +id.slice(1)) || {}).title || ""
     onOpenRef: id => openNumber(parseInt(id.slice(1)))
 
     emptyTitle: hasSession ? "The session has said nothing yet."
