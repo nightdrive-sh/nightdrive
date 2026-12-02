@@ -1,0 +1,13 @@
+/* The computer off or out of reach (off.js): its parts dim and can't be pressed, with a note over each (data-off: whose
+   computer, and when it was last seen) */
+body.machine-off :is(.sessions, .dictate, .actions) { position: relative; }
+body.machine-off :is(.sessions, .dictate, .actions) > * { opacity: .3; pointer-events: none; transition: opacity .3s; }
+body.machine-off .sessions .empty { visibility: hidden; }   /* "No sessions" isn't known with the computer off */
+body.machine-off :is(.sessions, .dictate, .actions)::after {
+  content: attr(data-off); position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1;
+  max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 12px; background: var(--card);
+  border: 1px solid var(--border); color: var(--muted); font-size: 13px; line-height: 1.5; text-align: center;
+  white-space: pre-line; pointer-events: none;
+}
+/* The bar's buttons that ask the computer (Inbox, usage, Away) */
+body.machine-off .top :is(.inbox-btn, .usage-btn, .presence) { opacity: .35; pointer-events: none; }

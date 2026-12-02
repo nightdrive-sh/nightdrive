@@ -10,9 +10,12 @@ import { icon } from "./icons.js";
 import { openUsage } from "./usage.js";
 import { presenceSwitch, togglePresence } from "./presence.js";
 import { inboxButton, openInbox } from "./inbox.js";
+import { appInfo, keptState } from "./off.js";
 
 const top = document.querySelector(".top");
-let loadedWeb = null;     // the page files' stamp (server.web_version) this page was loaded with
+// The page files' version (webfiles.py) this page was loaded with: in the app, its copy's (off.js), as the computer's
+// may be newer; in a browser, the first state's
+let loadedWeb = (await appInfo())?.web || null;
 top.addEventListener("click", e => {
   if (e.target.closest(".update")) location.reload();
   if (e.target.closest(".usage-btn")) openUsage();
@@ -50,7 +53,7 @@ function render(state) {
   // with ✅ and not a PM (a project manager waits for you most of the time: it would always count)
   const need = list.filter(s => s.state === "permission" || s.asks || (s.wants && !s.done && !s.pm)).length;
   const work = list.filter(s => s.state === "working").length;
-  if (state?.web) loadedWeb ??= state.web;
+  if (state?.web && !state.cached) loadedWeb ??= state.web;
   const stale = state?.web && state.web !== loadedWeb;
   top.innerHTML = `
     <div class="brand${window.nightdrive?.settings ? " app" : ""}"><img src="/logo.svg" height="18" alt="Nightdrive"><span>${esc(state?.host || "Nightdrive")}</span><i class="link ${store.online ? "" : "off"}"
@@ -70,5 +73,7 @@ function render(state) {
 
 subscribe(render);
 setInterval(() => render(store.state), 20000);
-render(null);
+// Before the stream's first state, the last one's theme and slots (off.js): the app opens with the computer off too
+store.state = keptState();
+for (const fn of store.listeners) fn(store.state);
 connect();

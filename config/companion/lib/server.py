@@ -3,14 +3,12 @@
 Server-Sent Events stream that gets the whole state when it changes.
 """
 import json
-import mimetypes
 import os
 import socket
 import socketserver
 import subprocess
 import threading
 import time
-import zlib
 from urllib.parse import parse_qs, unquote
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -24,6 +22,7 @@ import mic_socket
 import presence
 import sessions
 import taskruns
+import webfiles
 
 POLL = 1.5          # seconds between looks at the desktop
 USAGE_EVERY = 60    # seconds between asks for the plan's usage (claude-usage caches it for two minutes itself)
@@ -32,12 +31,6 @@ FRESH_WAIT = 5      # seconds a page opening the stream waits for a look made af
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "web")
 THEME = os.path.expanduser("~/.cache/nightdrive/theme.json")
 USAGE = os.path.expanduser("~/.config/topbar/scripts/claude-usage")
-# The shell's fonts, served to the iPad (which hasn't got them): name in the URL → fontconfig's family and style. Inter
-# (the UI's, Theme.qml) is one variable file for every weight; JetBrains Mono is for code, paths and commands.
-FONTS = {"inter": ("Inter Variable", "Regular"), "inter-italic": ("Inter Variable", "Italic"),
-         "regular": ("JetBrains Mono", "Regular"), "medium": ("JetBrains Mono", "Medium"),
-         "bold": ("JetBrains Mono", "Bold")}
-FONT_TYPES = {".otf": "font/otf", ".ttf": "font/ttf", ".woff2": "font/woff2", ".woff": "font/woff"}
 MAX_BODY = 64 * 1024  # bytes a request's body may have: a send is at most control.MAX_TEXT characters
 # The page's own files and nothing else: a text that got into the page as markup can't load or send anywhere, and no
 # other page can frame it to catch a tap
@@ -48,33 +41,10 @@ SECURITY_HEADERS = {
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
 }
+# The page's files, hashed for the app's copy (webfiles.py); its version is the state's `web`
+WEBFILES = webfiles.WebFiles(WEB, SECURITY_HEADERS)
 DEMO_USAGE = [{"account": "default", "windows": [{"key": "session", "percent": 62}, {"key": "weekly", "percent": 31}]},
               {"account": "work", "windows": [{"key": "session", "percent": 8}, {"key": "weekly", "percent": 74}]}]
-
-
-def web_version():
-    """A stamp of the page's files (names, sizes, times): it changes with any of them, and a page open with another
-    one offers to reload. A few stats a look, nothing read."""
-    parts = []
-    for name in sorted(os.listdir(WEB)):
-        try:
-            st = os.stat(os.path.join(WEB, name))
-        except OSError:
-            continue
-        parts.append(f"{name}:{st.st_size}:{st.st_mtime_ns}")
-    return format(zlib.crc32("|".join(parts).encode()), "08x")   # not hash(): it changes with each start
-
-
-def font_file(family, style):
-    try:
-        path = subprocess.run(["fc-match", "-f", "%{file}", f"{family}:style={style}"], capture_output=True,
-                              text=True, timeout=5).stdout
-    except (OSError, subprocess.SubprocessError):
-        return None
-    # fc-match always answers with something: only the family's own file, never a fallback passed off as it
-    # (Inter's files are InterVariable*.ttf, JetBrains Mono's JetBrainsMono*.ttf)
-    ok = os.path.basename(path).lower().startswith(family.split()[0].lower())
-    return path if ok and os.path.splitext(path)[1] in FONT_TYPES else None
 
 
 class State:
@@ -125,7 +95,7 @@ class State:
                 "inbox": self.inbox.state(),
                 # the lid is closed: the dictation key wants the app's microphone (mic.py), and the app keeps awake
                 "mic": {"wanted": not self.demo and mic.lid_closed()},
-                "actions": control.public_actions(self.actions), "web": web_version()}
+                "actions": control.public_actions(self.actions), "web": WEBFILES.version()}
 
     def loop(self):
         while True:
@@ -213,6 +183,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, self.state.tasks.task(parts[2]))
             except (ValueError, OSError, subprocess.SubprocessError) as e:
                 return self._send(404, {"error": str(e)})
+        if path == "/api/app/manifest":
+            return self._send(200, WEBFILES.manifest())
         if path.startswith("/fonts/"):
             return self._font(path.split("/")[-1])
         self._static(path)
@@ -242,19 +214,17 @@ class Handler(BaseHTTPRequestHandler):
         full = os.path.realpath(os.path.join(WEB, rel))
         if not full.startswith(WEB + os.sep) or not os.path.isfile(full):
             return self._send(404, {"error": "Not found"})
-        ctype = "application/manifest+json" if full.endswith(".webmanifest") else \
-            (mimetypes.guess_type(full)[0] or "application/octet-stream")
         with open(full, "rb") as f:
-            self._send(200, f.read(), ctype + ("; charset=utf-8" if ctype.startswith("text/") else ""))
+            self._send(200, f.read(), webfiles.content_type(full))
 
     def _font(self, name):
-        path = font_file(*FONTS[name]) if name in FONTS else None
+        path = WEBFILES.font(name)
         if not path:
             return self._send(404, {"error": "No such font"})
         with open(path, "rb") as f:
             data = f.read()
         self.send_response(200)
-        self.send_header("Content-Type", FONT_TYPES[os.path.splitext(path)[1]])
+        self.send_header("Content-Type", webfiles.FONT_TYPES[os.path.splitext(path)[1]])
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "max-age=604800")
         self.end_headers()

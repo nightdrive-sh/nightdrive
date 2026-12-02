@@ -203,6 +203,39 @@ the page: while it listens the app shows a banner of its own over the page, *Lis
 `microphone(wanted)` posts `{ id: 0, op: "microphone", wanted }`: the page says whether the computer wants this device
 as its microphone (the state's `mic.wanted`); while it does and the device is charging, the app keeps the screen on.
 
+## The app's copy
+
+The app keeps a copy of this page and opens it from there, so it opens with the computer off too (#4071).
+`GET /api/app/manifest` (`lib/webfiles.py`) lists every file the page loads, by the address it is served at, and the
+headers they are served with:
+
+```json
+{ "version": "9bfed7045671ca53", "index": "index.html",
+  "files": { "app.js": { "sha256": "…", "size": 2410, "type": "text/javascript; charset=utf-8" },
+             "fonts/inter": { "sha256": "…", "size": 875000, "type": "font/ttf" } },
+  "headers": { "Content-Security-Policy": "…", "X-Frame-Options": "DENY" } }
+```
+
+`version` is a hash of all the files' hashes, and the state's `web` is the same: a page whose files are older than the
+computer's offers to reload. The app fetches only the files whose hash changed, from their own addresses (`/app.js`,
+`/fonts/inter`), checks each against its hash and replaces its copy whole, or keeps the old one (a file changed
+meanwhile: the next look fetches it). It looks when it opens, when it is back in front, and while the computer is off,
+every 10 s while the page asks for it. A computer without the manifest (404: a Nightdrive before it) has its page
+opened from itself, as before.
+
+The page's address in the app is `nightdrive://<host>-<port>/` (an origin per computer, so each keeps its own storage):
+- its files come from the copy, with the manifest's headers, so the Content-Security-Policy holds there too;
+- `/api/…` (GET, HEAD, POST; no `.`, `..` or empty part) goes on to the same path on the computer, with only
+  `Content-Type`, `X-Companion`, `Range`, `Accept` and `Last-Event-ID` of the page's headers: `X-Companion` is the
+  page's own, never added by the app. The answer streams back as it comes (the event stream, a video's ranges). While
+  the computer doesn't answer, `503 {"error": "<computer> isn't on"}` at once;
+- `GET /app/info` is the app's own answer: `{ "web": "<the copy's version>", "host": "laptop", "seen": 1796199610366 }`,
+  `seen` being when the computer last answered (epoch ms) or `null`.
+
+With the computer gone (the stream failing from the start, or for 10 s), the page dims Sessions, Dictate and Actions and
+the bar's Inbox, usage and Away, with *<computer> isn't on* and *Last seen 14:32* over each (`web/off.js`). It keeps the
+last state's theme, name and actions in `localStorage`, so a page opened with the computer off has its colours and slots.
+
 ## The microphone
 
 With the lid closed, the computer's dictation key listens through the app instead of the built-in microphone

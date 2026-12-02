@@ -1,10 +1,15 @@
 // The server (protocol.md): the state as it streams in, requests, and the small helpers every part uses.
 
-export const store = { state: null, online: false, listeners: [] };
+// heardAt: when the computer last said anything (epoch ms), 0 before it has this load (off.js says when it was last seen)
+// failed: the stream has failed at least once this load (until then, not being online is only not yet)
+export const store = { state: null, online: false, heardAt: 0, failed: false, listeners: [] };
 
 // Nightdrive's iOS app (bridge 2 and later) can be the computer's microphone (mic.js): its event stream names this page,
 // so the server sends that page alone its start and stop (protocol.md › The microphone)
-export const micDevice = window.nightdrive?.version >= 2 ? `app-${crypto.randomUUID()}` : null;
+// (randomUUID only in a secure context, which the app's own nightdrive:// address may not count as: getRandomValues then)
+const uuid = () => crypto.randomUUID?.() ??
+  [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
+export const micDevice = window.nightdrive?.version >= 2 ? `app-${uuid()}` : null;
 const micListeners = [];
 export function onMic(fn) { micListeners.push(fn); }
 
@@ -24,7 +29,7 @@ const CHECK_MS = 5000;
 let es = null, heardAt = 0;
 
 function heard() {
-  heardAt = Date.now();
+  heardAt = store.heardAt = Date.now();
   if (!store.online) { store.online = true; changed(); }
 }
 
@@ -34,7 +39,7 @@ export function connect() {
   es = new EventSource(micDevice ? `/api/events?mic=${micDevice}` : "/api/events");
   es.addEventListener("state", e => {
     try { store.state = JSON.parse(e.data); } catch { return; }
-    heardAt = Date.now();
+    heardAt = store.heardAt = Date.now();
     store.online = true;
     changed();
   });
@@ -45,7 +50,7 @@ export function connect() {
     try { command = JSON.parse(e.data); } catch { return; }
     for (const fn of micListeners) fn(command);
   });
-  es.onerror = () => { store.online = false; changed(); };
+  es.onerror = () => { store.online = false; store.failed = true; changed(); };
 }
 
 function check() {
