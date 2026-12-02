@@ -162,6 +162,9 @@ class Deliver(unittest.TestCase):
         patch(self, claude, "launch", lambda argv: (self.launched.append(argv), (0, ""))[1])
         patch(self, claude, "status", lambda addr: self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0])
         patch(self, claude, "WAIT_MINUTES", 0)
+        self.drafts = [""]   # the input line, read again on each look (claude_draft: kitty's screen)
+        patch(self, claude.claude_draft, "draft",
+              lambda addr: self.drafts.pop(0) if len(self.drafts) > 1 else self.drafts[0])
         patch(self, claude.subprocess, "run", lambda argv, **kw: (self.warned.append(argv[1:]),
                                                                   subprocess.CompletedProcess(argv, 0))[1])
         fake = types.ModuleType("control")
@@ -188,6 +191,32 @@ class Deliver(unittest.TestCase):
         self.statuses = ["idle", "waiting"]   # a question came during the countdown
         self.assertEqual(claude.deliver(PM, "aloita")[0], 1)
         self.assertEqual(self.typed, [])
+
+    def test_not_over_a_draft_in_its_input_line(self):
+        self.running_pm()
+        self.statuses = ["idle"]
+        self.drafts = ["half written thought"]
+        code, said = claude.deliver(PM, "aloita")
+        self.assertEqual((code, self.typed, self.warned), (1, [], []))
+        self.assertIn("had a draft in its input line", said)
+        self.drafts = ["", "typed during the countdown"]
+        self.assertEqual(claude.deliver(PM, "aloita")[0], 1)
+        self.assertEqual(self.typed, [])
+
+    def test_waits_for_the_draft_to_go(self):
+        self.running_pm()
+        self.statuses = ["idle"]
+        self.drafts = ["half written", ""]   # sent or cleared by the next look
+        patch(self, claude, "WAIT_MINUTES", 1)
+        patch(self, claude.time, "sleep", lambda s: None)
+        self.assertEqual(claude.deliver(PM, "aloita")[0], 0)
+        self.assertEqual(self.typed, [("0xpm", "aloita", True)])
+
+    def test_an_unreadable_line_is_typed_into_as_before(self):
+        self.running_pm()
+        self.statuses = ["idle"]
+        self.drafts = [None]   # not kitty, or one without remote control
+        self.assertEqual(claude.deliver(PM, "aloita")[0], 0)
 
     def test_a_closed_one_is_resumed_with_it(self):
         code, _ = claude.deliver(PM, "aloita")

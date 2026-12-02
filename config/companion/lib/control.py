@@ -8,6 +8,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import threading
 import time
 
@@ -88,8 +89,21 @@ def type_text(addr, text, submit):
     text = clean(text)
     if not text:
         raise ValueError("Nothing to send")
+    if addr and submit and draft(addr):
+        # pasted after the user's half-written words, Enter would send them too (#3811); typing without Enter is
+        # meant to go on from them, so only a send is refused
+        raise ValueError("Its input line has a draft in it: nothing was sent")
     with _typing:
         _paste(addr, text, submit)
+
+
+def draft(addr):
+    """The draft in a session window's input line ("" for none or when it can't be read: hypr/scripts/claude_draft.py)."""
+    scripts = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../hypr/scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import claude_draft   # noqa: E402
+    return claude_draft.draft(addr) or ""
 
 
 def _paste(addr, text, submit):

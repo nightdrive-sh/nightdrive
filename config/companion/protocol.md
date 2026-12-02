@@ -112,7 +112,7 @@ tool's `text` is named to read: `Dashboard: log add` for `mcp__claude_ai_Dashboa
 | `POST /api/sessions/ID/allow` | `{ "request": "…" }` | Answers its permission request Allow (refused when `allow` is false; with `review`, the page sends it only from the request shown whole) |
 | `POST /api/sessions/ID/deny` | `{ "request": "…" }` | Answers it Deny |
 | `POST /api/sessions/ID/reply` | `{ "request": "…", "answers": { "Which order?": "Newest reply" } }` | Answers its `question`: every question, by its text |
-| `POST /api/sessions/ID/send` | `{ "text": "…", "submit": true }` | Types the text in its prompt; `submit` presses Enter |
+| `POST /api/sessions/ID/send` | `{ "text": "…", "submit": true }` | Types the text in its prompt; `submit` presses Enter, refused (an error, nothing typed) when its input line has a draft of the user's that Enter would send too (read in kitty only) |
 | `POST /api/sessions/ID/stop` | | Esc in its window: stops what it does |
 | `POST /api/sessions/ID/focus` | | Brings its window up on the desktop |
 | `POST /api/sessions/ID/close` | | Closes its window (⌘W): the session ends, its conversation kept |

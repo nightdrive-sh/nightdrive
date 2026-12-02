@@ -14,9 +14,14 @@ timers.py); `schedule send` runs deliver().
 - **A name, not an id, is kept for a name:** the project manager starts a new conversation each time (ndpm), so the
   one running in the morning isn't the one that ran when the line was added in the evening.
 - A session that waits for an answer (a permission, a question) isn't typed into: Enter there would answer it. It is
-  waited on for WAIT_MINUTES, then the message fails with its notification, pinned, and nothing is sent.
+  waited on for WAIT_MINUTES, then the message fails with its notification, pinned, and nothing is sent. So is one
+  whose input line holds a draft (#3811): pasted after it, the message's Enter would send the user's half-written
+  words too. The line is read from the terminal's screen (claude_draft.py: kitty, Nightdrive's default); in another
+  terminal it can't be, and the message is typed as before.
 """
 import json, os, re, shlex, shutil, subprocess, sys, time
+
+import claude_draft   # the session's input line, read from its terminal (#3811)
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 HISTORY = os.path.join(HERE, "../../topbar/scripts/claude-history")    # nightdrive sessions: running and closed
@@ -120,21 +125,34 @@ def status(address):
     return next((s.get("status") or "idle" for s in live if s.get("address") == address), "")
 
 
+def held(address):
+    """Why the session can't be typed into now, or "": it waits for an answer (Enter there would answer it), or its
+    input line holds a draft of the user's (Enter would send it with the message, #3811). A line that can't be read
+    (a terminal other than kitty) doesn't hold it."""
+    st = status(address)
+    if st in ("waiting", ""):
+        return st or "gone"
+    return "draft" if claude_draft.draft(address) else ""
+
+
+HELD = {"waiting": "{} was waiting for your answer", "draft": "{} had a draft in its input line",
+        "gone": "{}'s window closed"}
+
+
 def into_window(s, text):
-    """Typed into a running session's window → (exit code, what happened). Not while it waits for an answer."""
+    """Typed into a running session's window → (exit code, what happened). Not while it waits for an answer or the
+    user's draft is in its input line: waited on for WAIT_MINUTES, then nothing is sent."""
     name = s.get("name") or s["id"]
     deadline = time.time() + WAIT_MINUTES * 60
-    while (st := status(s["address"])) == "waiting" and time.time() < deadline:
+    while (why := held(s["address"])) in ("waiting", "draft") and time.time() < deadline:
         time.sleep(POLL)
-    if st == "waiting":
-        return 1, f"{name} was waiting for your answer: the message wasn't sent"
-    if not st:
-        return 1, f"{name}'s window closed: the message wasn't sent"
+    if why:
+        return 1, HELD[why].format(name) + ": the message wasn't sent"
     # The window comes up and takes the keyboard: the same countdown an agent gives before opening a menu
     subprocess.run([WARN, f"{name}'s window"], env={**os.environ, "AGENT_NAME": "Schedule"},
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if status(s["address"]) == "waiting":   # a question came during the countdown
-        return 1, f"{name} was waiting for your answer: the message wasn't sent"
+    if why := held(s["address"]):   # a question or a draft came during the countdown
+        return 1, HELD[why].format(name) + ": the message wasn't sent"
     if COMPANION_LIB not in sys.path:
         sys.path.insert(0, COMPANION_LIB)
     import control   # noqa: E402  Companion's typing: the clipboard, Shift+Insert, Enter, the clipboard back
