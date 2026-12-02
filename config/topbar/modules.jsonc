@@ -39,6 +39,6 @@
   { "name": "headphones",    "interval": 3,  "right": "~/.config/topbar/scripts/eq disconnect", "middle": "easyeffects" },
   { "name": "display",       "interval": 30 },
   { "name": "battery",       "interval": 10 },
-  { "name": "calendar",      "interval": 5,  "right": "~/.config/topbar/scripts/clock next", "spacing": -0.4 },
+  { "name": "calendar",      "interval": 5,  "right": "~/.config/topbar/scripts/clock next", "spacing": -0.2 },
   { "name": "notifications", "interval": 60 }
 ]
