@@ -124,8 +124,9 @@ Rectangle {
         text: chip.text
         elide: Text.ElideRight
         color: chip.asking || chip.active ? Theme.accent : chip.lead ? Theme.title : Theme.text
-        // Tasks' sidebar rows (#3977): 13, the lead in demibold as a picked row, the others plain
-        font { family: Theme.font; pixelSize: Theme.size.body; weight: chip.lead ? Theme.weight.demibold : Theme.weight.normal }   // SessionsBar.layout measures these fonts
+        // Tasks' sidebar rows (#3977): 13, the lead in demibold as a picked row, the others medium, as the bar's texts
+        // went heavier (#4157) and plain looked thin beside them
+        font { family: Theme.font; pixelSize: Theme.size.body; weight: chip.lead ? Theme.weight.demibold : Theme.weight.medium }   // SessionsBar.layout measures these fonts
     }
     Text {
         id: tg
