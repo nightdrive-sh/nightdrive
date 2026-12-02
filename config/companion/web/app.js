@@ -15,14 +15,16 @@ import { openUsage } from "./usage.js";
 import { onSide, sideShown, toggleSide } from "./sidepanel.js";
 import { presenceSwitch, togglePresence } from "./presence.js";
 import { appInfo, keptState } from "./off.js";
+import { reloadPage } from "./reload.js";
 
 const top = document.querySelector(".top");
 // The page files' version (webfiles.py) this page was loaded with: in the app, its copy's (off.js), as the computer's
 // may be newer; in a browser, the first state's
 let loadedWeb = (await appInfo())?.web || null;
+let computerWeb = null;               // the computer's, from the last state
 top.addEventListener("click", e => {
   if (e.target.closest(".home-btn")) goHome();
-  if (e.target.closest(".update")) location.reload();
+  if (e.target.closest(".update")) reloadPage(computerWeb);
   if (e.target.closest(".usage-btn")) openUsage();
   if (e.target.closest(".side-btn")) toggleSide();
   // In Nightdrive's iOS app (bridge 3), the computer's name opens the app's computers and Hub (protocol.md › The app)
@@ -56,6 +58,7 @@ function render(state) {
   const need = needCount(state?.sessions || []);
   if (state?.web && !state.cached) loadedWeb ??= state.web;
   const stale = state?.web && state.web !== loadedWeb;
+  if (state?.web && !state.cached) computerWeb = state.web;
   // Three parts, the middle one centred on the bar: ← (hidden on the home, app.css) and the demo's chip; the computer
   // and Away; the rest
   top.innerHTML = `

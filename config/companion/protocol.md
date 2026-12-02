@@ -227,9 +227,9 @@ Answers: `200 {"ok": true}`, or `4xx {"error": "…"}` with the reason in plain 
 ## The app
 
 Nightdrive's iOS app (iPhone and iPad; its own repo, `nightdrive-companion`) shows this page in a web view and adds,
-before the page's scripts run, `window.nightdrive`: `{ app: "ios", version: 3, device: "iPad", SpeechRecognition,
+before the page's scripts run, `window.nightdrive`: `{ app: "ios", version: 4, device: "iPad", SpeechRecognition,
 microphone, settings }`. A browser has no `window.nightdrive`; version 1 (no `device`, `microphone`, `remote`) is the
-app's first, version 2 has no `settings`.
+app's first, version 2 has no `settings`, version 3 (build 112) doesn't bring new files on a reload.
 
 `settings()` posts `{ id: 0, op: "settings" }`: the app opens its own screen of computers and the Hub over the page.
 The page calls it when the computer's name in its top bar is tapped.
@@ -263,8 +263,10 @@ headers they are served with:
 `version` is a hash of all the files' hashes, and the state's `web` is the same: a page whose files are older than the
 computer's offers to reload. The app fetches only the files whose hash changed, from their own addresses (`/app.js`,
 `/fonts/inter`), checks each against its hash and replaces its copy whole, or keeps the old one (a file changed
-meanwhile: the next look fetches it). It looks when it opens, when it is back in front, and while the computer is off,
-every 10 s while the page asks for it. A computer without the manifest (404: a Nightdrive before it) has its page
+meanwhile: the next look fetches it). It looks when it opens, when it is back in front, when the page loads (its own
+Reload: bridge 4) and while the computer is off, every 10 s while the page asks for it. An app before bridge 4 doesn't
+look on a reload, so there the page's Reload, while its copy (`/app/info`'s `web`) is still older than the state's,
+opens the computer's own page instead (`https://<host>:<port>/`, from its origin; web/reload.js, #4214). A computer without the manifest (404: a Nightdrive before it) has its page
 opened from itself, as before.
 
 The page's address in the app is `nightdrive://<host>-<port>/` (an origin per computer, so each keeps its own storage):
