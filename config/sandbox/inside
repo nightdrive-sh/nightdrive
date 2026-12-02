@@ -49,7 +49,9 @@ check() {
   [[ -n $(find ~/nightdrive/config -newermt '-3 seconds' -print -quit 2>/dev/null) ]] && sleep 2
   # The result, not the exit code, decides: Hyprland 0.56.2 segfaults after printing it when the Lua config made a timer
   # at load (layer-keys.lua's poll), because tearing down the config removes timers from an event loop that verify mode
-  # never made. stdbuf: through a pipe the result would sit in stdout's buffer and die with the crash.
+  # never made. verify-mode.lua now keeps our config from making any (#3722), but a crash after the result, from a timer
+  # or anything else at teardown, still shouldn't fail the check. stdbuf: through a pipe the result would sit in stdout's buffer and die with
+  # the crash.
   local rc result
   out=$(stdbuf -oL Hyprland --verify-config -c ~/.config/hypr/hyprland.lua 2>&1); rc=$?
   # only its result: the lines before it are Hyprland's start-up log

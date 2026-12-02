@@ -15,6 +15,7 @@ local BUILTIN_DISPLAY = "eDP-1"   -- a laptop's own screen (a desktop has none)
 local BAR_HEIGHT    = 36      -- the top bar in logical px (Theme.barHeight in quickshell/Theme.qml): the top corners start under it
 
 local HOME = os.getenv("HOME")
+require("verify-mode")   -- Hyprland --verify-config makes no timers, or it segfaults as it exits: verify-mode.lua
 require("region")   -- LC_TIME of Settings › Region for what starts here: region.lua
 
 -- Each part is a file of its own beside this one; the order below is the order they ran in when they were one file.
