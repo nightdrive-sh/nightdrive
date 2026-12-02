@@ -540,9 +540,9 @@ ShellRoot {
                 onPickDue: anchor => dueMenu.open(anchor, win.openTask)
                 onPickPriority: anchor => {
                     const p = win.openTask ? win.openTask.priority || "normal" : "normal"
-                    priorityMenu.open(anchor, [{ text: "High", id: "high", detail: p === "high" ? "now" : "" },
-                                               { text: "Normal", id: "normal", detail: p === "normal" ? "now" : "" },
-                                               { text: "Low", id: "low", detail: p === "low" ? "now" : "" }])
+                    priorityMenu.open(anchor, [{ text: "High", id: "high", glyph: "flag", detail: p === "high" ? "now" : "" },
+                                               { text: "Normal", id: "normal", glyph: "minus", detail: p === "normal" ? "now" : "" },
+                                               { text: "Low", id: "low", glyph: "arrow-down", detail: p === "low" ? "now" : "" }])
                 }
                 onPickKind: anchor => kindMenu.pick(anchor, win.openTask ? [win.openTask] : [])
                 onLater: taskEdits.later(win.openTask)

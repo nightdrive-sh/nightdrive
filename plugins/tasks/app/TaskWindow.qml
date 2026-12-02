@@ -231,9 +231,9 @@ FloatingWindow {
             onPickDue: anchor => dueMenu.open(anchor, tw.openTask)
             onPickPriority: anchor => {
                 const p = tw.openTask ? tw.openTask.priority || "normal" : "normal"
-                priorityMenu.open(anchor, [{ text: "High", id: "high", detail: p === "high" ? "now" : "" },
-                                           { text: "Normal", id: "normal", detail: p === "normal" ? "now" : "" },
-                                           { text: "Low", id: "low", detail: p === "low" ? "now" : "" }])
+                priorityMenu.open(anchor, [{ text: "High", id: "high", glyph: "flag", detail: p === "high" ? "now" : "" },
+                                           { text: "Normal", id: "normal", glyph: "minus", detail: p === "normal" ? "now" : "" },
+                                           { text: "Low", id: "low", glyph: "arrow-down", detail: p === "low" ? "now" : "" }])
             }
             onPickKind: anchor => kindMenu.pick(anchor, tw.openTask ? [tw.openTask] : [])
             onLater: taskEdits.later(tw.openTask)

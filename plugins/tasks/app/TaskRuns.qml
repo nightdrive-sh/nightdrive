@@ -132,7 +132,8 @@ Item {
         if (!targets.length) { toast.show("#" + t.number + " has nothing to try: its worktree changes nothing yet."); return }
         if (targets.length === 1 && targets[0].ready) { tryTarget(targets[0].id, t); return }
         tryTask = t
-        tryMenu.open(anchor, targets.map(x => ({ text: x.label + (x.ready ? "" : " (later)"), act: x.id })))
+        tryMenu.open(anchor, targets.map(x => ({ text: x.label + (x.ready ? "" : " (later)"), act: x.id,
+                                                 glyph: x.kind === "terminal" ? "square-terminal" : x.kind === "sandbox" ? "monitor" : "app-window" })))
     }
     property var tryTask: null          // the task whose Try menu is open
     function tryTarget(id, task) {

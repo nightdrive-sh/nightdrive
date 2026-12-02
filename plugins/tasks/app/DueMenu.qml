@@ -37,20 +37,20 @@ Item {
         const now = plus(0), wd = now.getDay()
         const first = new Date(now.getFullYear(), now.getMonth() + 1, 1, 12)
         const days = [
-            { text: "Today", day: iso(now) },
-            { text: "Tomorrow", day: iso(plus(1)) },
+            { text: "Today", day: iso(now), glyph: "sun" },
+            { text: "Tomorrow", day: iso(plus(1)), glyph: "sunrise" },
             // Only on Monday to Wednesday: on Thursday it is tomorrow, after Friday it has gone
-            wd >= 1 && wd <= 3 ? { text: "End of week", day: iso(next(5)) } : null,
-            wd >= 1 && wd <= 4 ? { text: "This weekend", day: iso(next(6)) } : null,
-            { text: "Next week", day: iso(next(1)) },
-            { text: "Next month", day: iso(first) }
+            wd >= 1 && wd <= 3 ? { text: "End of week", day: iso(next(5)), glyph: "calendar-range" } : null,
+            wd >= 1 && wd <= 4 ? { text: "This weekend", day: iso(next(6)), glyph: "sofa" } : null,
+            { text: "Next week", day: iso(next(1)), glyph: "calendar" },
+            { text: "Next month", day: iso(first), glyph: "calendar-days" }
         ].filter(x => x)
          // A day offered once: on Sunday Next week is Tomorrow, at a month's end Next month may be too
          .filter((x, i, all) => all.findIndex(y => y.day === x.day) === i)
         const items = days.map(x => Object.assign(x, { detail: edits.dayLabel(x.day, today) === x.text ? Regional.format(x.day, "day")
                                                                                                  : edits.dayLabel(x.day, today) }))
-        items.push({ text: "Pick a day…", act: "pick" })
-        if (tasks.length ? tasks.some(x => x.due) : t.due) items.push({ text: "No due", act: "clear" })
+        items.push({ text: "Pick a day…", act: "pick", glyph: "calendar-search" })
+        if (tasks.length ? tasks.some(x => x.due) : t.due) items.push({ text: "No due", act: "clear", glyph: "x" })
         menu.open(anchor, items)
     }
     function pick(item) {

@@ -5,7 +5,8 @@ import qs.kit
 // The projects first, as that is what one jumps between, then the views. And New task's way to its project: n outside
 // a project (Today, Upcoming…) asks for its project first, in the same menu with the projects alone, then its title
 // (Jari, #3881). Split from shell.qml (#3932). Every project, those folded under More too (#3908): the pinned first, the archived last (#3945).
-// A task's number typed goes to that task (#4143).
+// A task's number typed goes to that task (#4143). Each row has its sidebar glyph: a project its own in its colour, a view
+// its own, not the menu's default window for all (#4144).
 Item {
     id: root
     required property QtObject c
@@ -36,7 +37,8 @@ Item {
         const some = app.lists.filter(l => !!l.archived === !!archived)
         const pinned = some.filter(l => l.pinned > 0).sort((a, b) => a.pinned - b.pinned)
         return pinned.concat(some.filter(l => !(l.pinned > 0)))
-            .map(l => ({ text: l.name, detail: l.open ? String(l.open) : "", id: l.id, section: section }))
+            .map(l => ({ text: l.name, detail: l.open ? String(l.open) : "", id: l.id, section: section,
+                         glyph: l.icon || "folder", tint: l.color || "" }))
     }
     // `tasks new [LIST] --inbox ID`: the message read first; its project asked for unless one is named
     function newFromInbox(id, name) {
@@ -56,7 +58,7 @@ Item {
         forNew = false
         draft = null
         const views = app.sources.map((s, i) => ({ text: s.name, detail: s.count ? String(s.count) : "", index: i,
-                                                  section: "Views", kind: s.kind })).filter(r => r.kind !== "list" && r.kind !== "more")
+                                                  section: "Views", kind: s.kind, glyph: s.glyph })).filter(r => r.kind !== "list" && r.kind !== "more")
         menu.open(null, projects("Projects").concat(views, projects("Archived", true)))
     }
     // A number typed (4143 or #4143) finds that task, wherever it is, and ⏎ opens its page (Jari, #4143)
