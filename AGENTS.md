@@ -103,15 +103,13 @@ command, and ends with `--name ID down`. `nightdrive sandbox list` shows them al
 - A push to `main` rebuilds the website's pages by itself (`.github/workflows/website.yml`; the site's README explains
   it), but that build stops on such a missing place too: check `tools/build.sh --ref dev` there before a release.
 
-**Done**: a new feature or command is finished when it also has
-- its documentation (above), and `--json` output where a script or tool would read it;
-- a tool for Claude where one fits: the plugin's `mcp.json` or the core's `config/mcp/tools/` (plugins/README.md › Tools
-  for Claude: its class, its area in Access). A plugin that has none on purpose says `mcp=none`, else `plugin check` warns;
-- a line for the next release's notes when users will see it: a `- [ ] ` line at the end of the release's task in
-  Nightdrive Tasks (now #3706, "Nightdrive 0.7.0: julkaisu"), added with `tasks_edit` `note_append` (English, at most
-  250 characters, its task number and commit at the end). Only add it: don't read that task, to save context; only the
-  release-notes work reads them all. After a release the task is done and a new "Nightdrive X.Y.Z: julkaisu" takes its
-  place, with its number here.
+**Done**: a new app or feature is planned with [`CHECKLIST.md`](CHECKLIST.md), its plan saying which of its questions
+apply (a launcher row, Settings, keys, Claude's tools, `--json`, signals, Hub, Companion, docs, tests …), and is finished
+when each of those is answered. Its release line, when users will see it: a `- [ ] ` line at the end of the release's
+task in Nightdrive Tasks (now #3706, "Nightdrive 0.7.0: julkaisu"), added with `tasks_edit` `note_append` (English, at
+most 250 characters, its task number and commit at the end). Only add it: don't read that task, to save context; only
+the release-notes work reads them all. After a release the task is done and a new "Nightdrive X.Y.Z: julkaisu" takes
+its place, with its number here.
 
 **Recipes**
 - *App* (one of Nightdrive's own, a window: Mail, Deck): a plugin folder whose `app/shell.qml` is a Quickshell config of
