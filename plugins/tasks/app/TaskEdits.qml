@@ -107,13 +107,14 @@ QtObject {
     // task (setDueAll: each keeps its own time)
     function each(ts, verb, words) {
         const sids = [], failed = []
-        let left = ts.length
+        let left = ts.length, carried = 0
         for (const t of ts) cli.run([].concat(typeof verb === "function" ? verb(t) : verb, ["--json", t.id]), (d, err) => {
             if (d && d.undo) sids.push(d.undo)
+            if (d && d.carried) carried += d.carried
             if (!d) failed.push(num(t) + ": " + err)
             if (d && verb === "trash" && app.openId === t.id) app.openId = ""
             if (--left) return
-            const said = words(sids.length + (sids.length === 1 ? " task" : " tasks"))
+            const said = words(sids.length + (sids.length === 1 ? " task" : " tasks")) + along(carried)
             if (sids.length) undos.push({ sid: sids[0], sids: sids, id: "", list: "" }, failed.length ? "" : said)
             if (failed.length) toast.show((sids.length ? said + ". " : "") + failed.join("; "), { danger: true })
             app.marks.clear()
@@ -224,7 +225,7 @@ QtObject {
     // typed, which lib/when.py reads; priority high, normal or low
     function save(t, changes, then) {
         cli.run(["edit", "--json", "--stdin"], (d, err) => {
-            const ok = done(d, err, r => "#" + (r.number || "") + (r.due ? ": due " + r.due_label : ": no due"))
+            const ok = done(d, err, r => "#" + (r.number || "") + (r.due ? ": due " + r.due_label : ": no due") + along(r.carried))
             if (then) then(ok, err)
         }, JSON.stringify(Object.assign({ id: t.id }, changes)))
     }
@@ -253,11 +254,14 @@ QtObject {
         if (!t) return
         if (t.done) { toast.show(num(t) + " is done."); return }
         cli.run(["snooze", "--json"].concat(until ? ["--until", until] : []).concat([t.id]),
-                (d, err) => done(d, err, r => "#" + (r.number || "") + " later: " + r.due_label))
+                (d, err) => done(d, err, r => "#" + (r.number || "") + " later: " + r.due_label + along(r.carried)))
     }
 
     // w on the marked tasks (#4098): DueMenu's or DuePopup's day for them all; a time typed in DuePopup for them all
     // too, else each keeps its own. null takes the due away
+    // A due moved later takes the open tasks inside due before it along (lib/carry.py, #4209): the toast says how many
+    function along(n) { return n ? " · +" + n + (n === 1 ? " task inside" : " tasks inside") : "" }
+
     function setDueAll(ts, due) {
         if (!due) { each(ts, ["edit", "--no-due"], n => n + ": no due"); return }
         const when = t => {

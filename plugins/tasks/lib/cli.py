@@ -51,6 +51,7 @@ from datetime import datetime
 import archive
 import ask
 import attach
+import carry
 import chat
 import ics
 import inner_done
@@ -194,7 +195,7 @@ def changed(lst, task, sid, a, verb, topic=None, **extra):
     r = dict(row(lst, task, datetime.now().replace(second=0, microsecond=0)), undo=sid, **extra)
     if topic:
         signal_emit.change(topic, r)
-    return r if a.json else f"{verb}: {text_row(r)}"
+    return r if a.json else f"{verb}: {text_row(r)}" + (f"  {carry.words(r['carried'])}" if r.get("carried") else "")
 
 
 def from_stdin(a):
@@ -334,7 +335,9 @@ def cmd_edit(a):
         task.set("PRIORITY", PRIORITY[a.priority])
     if a.kind is not None:
         kind.set_kind(task, a.kind)
+    moved = []      # the tasks inside that go along to a later day (#4209)
     if a.due_set:
+        moved = carry.move(task, task.time("DUE"), a.due_value, set_due)
         set_due(task, a.due_value)
     if a.repeat is not None:     # after the due: a bare "monthly" takes its day from the new one
         repeat.set_rule(task, repeat.parse(a.repeat, task.time("DUE")))
@@ -344,15 +347,15 @@ def cmd_edit(a):
     dest = dest_list["path"] / path.name
     if dest != path and dest.exists():
         raise ValueError(f"{dest_list['name']} has a task with this file name already: nothing was changed.")
-    sid = store.snapshot(([path] if dest == path else [path, dest]) + ([held[1]] if held else []),
+    sid = store.snapshot(([path] if dest == path else [path, dest]) + ([held[1]] if held else []) + [p for p, _ in moved],
                          made=dest_list if dest_list.get("made") else None)
     store.save(dest, task)
-    if held:
-        store.save(held[1], held[2])
+    for p, inner in ([held[1:]] if held else []) + moved:
+        store.save(p, inner)
     if dest != path:
         path.unlink()
         attach.move(path, dest)     # its attachments go with it (#3894)
-    return changed(dest_list, task, sid, a, "Changed")
+    return changed(dest_list, task, sid, a, "Changed", carried=len(moved))
 
 
 def cmd_done(a):
@@ -444,10 +447,12 @@ def cmd_snooze(a):
     lst, path, task = store.find(a.id)
     now = datetime.now()
     due = when.parse(a.until, now) if a.until else when.later(task.time("DUE"), now)
-    sid = store.snapshot([path])
+    moved = carry.move(task, task.time("DUE"), due, set_due)     # the tasks inside go along (#4209)
+    sid = store.snapshot([path] + [p for p, _ in moved])
     set_due(task, due)
-    store.save(path, task)
-    return changed(lst, task, sid, a, "Moved", "task.snoozed")
+    for p, inner in [(path, task)] + moved:
+        store.save(p, inner)
+    return changed(lst, task, sid, a, "Moved", "task.snoozed", carried=len(moved))
 
 
 def cmd_seen(a):
