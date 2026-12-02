@@ -29,7 +29,7 @@ The accounts are read from ~/.config/nightmail/account.conf, one section each ([
     drafts = example/Drafts
     maildir = example                 (optional: the account's folder under ~/Mail; by default the one sent is in)
     all-mail = yes                    (optional: Archive is Gmail's All Mail, which move.py only copies out of)
-    signature = Your Name             (optional: added to new messages and replies; more lines indented)
+    signature = Your Name             (optional: added to new messages and replies after a "-- " line; more lines indented)
       Example Ltd
     suggest-model = sonnet            (optional: the Claude model that writes suggested replies)
 """
@@ -109,7 +109,13 @@ def account_id(msgid):
 
 
 def signature(acc):
-    return acc.get("signature", "").strip()
+    """The signature as Mail signs with it: the "-- " separator line, then the account's text (signature.py's: one
+    already in the file isn't doubled), so mail programs know it and leave it out of a reply's quote."""
+    lines = acc.get("signature", "").strip().split("\n")
+    if lines[0].rstrip() == "--":
+        lines = lines[1:]
+    sig = "\n".join(lines).strip()
+    return "-- \n" + sig if sig else ""
 
 
 def html_text(h):

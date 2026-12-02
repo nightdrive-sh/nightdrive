@@ -478,6 +478,15 @@ ShellRoot {
                 reload(false)
             })
         }
+        // The accounts read again (a signature changed in Settings or by `nightmail signature`), staying on this one
+        function reloadAccounts() {
+            nm.compose(["accounts"], r => {
+                if (r.error) return
+                const id = account.id
+                accounts = r.accounts
+                acct = Math.max(0, accounts.findIndex(a => a.id === id))
+            })
+        }
         onNeedsAccountChanged: if (needsAccount) setupPanel.forceActiveFocus(); else list.forceActiveFocus()
 
         // Picks up what the mail sync brought in.

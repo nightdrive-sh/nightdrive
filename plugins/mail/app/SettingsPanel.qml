@@ -2,8 +2,8 @@ import QtQuick
 import qs
 import qs.kit
 
-// Settings (⌘,): one row per choice; ←/→ or a click changes it, Esc or ⌘, closes. Under them the account's sorting
-// rules (RulesSettings.qml), which ↓ goes on into and ⌫ ends. Apart from shell.qml, which keeps the settings themselves
+// Settings (⌘,): one row per choice; ←/→ or a click changes it, Esc or ⌘, closes. Under them the account's signature
+// (SignatureSettings.qml, ⏎ edits it) and sorting rules (RulesSettings.qml), which ↓ goes on into and ⌫ ends. Apart from shell.qml, which keeps the settings themselves
 // (settings.json) and shows this panel over the window.
 AppPanel {
     id: settingsPanel
@@ -22,8 +22,10 @@ AppPanel {
     property int row: 0
     onOutsideTapped: win.showSettings = false
     readonly property int settingCount: settingRows.length
+    readonly property int signatureRow: settingCount        // then the rules, one row each
     Keys.onPressed: e => {
-        const last = settingCount + rulesList.rules.length - 1
+        if (signature.editing) return       // what the field leaves unused (↑ on its first line) isn't the panel's
+        const last = signatureRow + rulesList.rules.length
         const r = settingsPanel.settingRows[row]
         const i = r ? r.choices.findIndex(ch => ch[0] === win.settings[r.key]) : -1
         if (e.key === Qt.Key_Escape) win.showSettings = false
@@ -31,8 +33,9 @@ AppPanel {
         else if (e.key === Qt.Key_Up) row = Math.max(row - 1, 0)
         else if (r && e.key === Qt.Key_Left && i > 0) win.setting(r.key, r.choices[i - 1][0])
         else if (r && e.key === Qt.Key_Right && i < r.choices.length - 1) win.setting(r.key, r.choices[i + 1][0])
-        else if (!r && (e.key === Qt.Key_Backspace || e.key === Qt.Key_Delete)) {
-            rulesList.removeAt(row - settingCount)
+        else if (row === signatureRow && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) signature.edit()
+        else if (!r && row > signatureRow && (e.key === Qt.Key_Backspace || e.key === Qt.Key_Delete)) {
+            rulesList.removeAt(row - signatureRow - 1)
             row = Math.max(0, Math.min(row, last - 1))
         }
         else return
@@ -76,10 +79,18 @@ AppPanel {
             Text { width: parent.width; wrapMode: Text.Wrap; text: settingRow.modelData.hint; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption }
         }
     }
+    SignatureSettings {
+        id: signature
+        width: parent.width
+        win: settingsPanel.win
+        current: settingsPanel.row === settingsPanel.signatureRow
+        onEditingChanged: if (editing) settingsPanel.row = settingsPanel.signatureRow
+        onFinished: settingsPanel.forceActiveFocus()
+    }
     RulesSettings {
         id: rulesList
         width: parent.width
         win: settingsPanel.win
-        current: settingsPanel.row - settingsPanel.settingCount
+        current: settingsPanel.row - settingsPanel.signatureRow - 1
     }
 }

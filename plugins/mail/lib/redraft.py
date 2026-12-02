@@ -59,11 +59,12 @@ def answering(msgid):
 def tail(body, sig):
     """What follows the text in a draft: the signature and the quote below it (or the quote alone), "" if neither."""
     lines = body.split("\n")
-    if sig:
-        first = sig.split("\n")[0].strip()
+    # A draft from before Mail added the "-- " line (#3314) has the signature without it
+    for s in filter(None, [sig, sig[4:] if sig.startswith("-- \n") else ""]):
+        first = s.split("\n")[0].strip()
         for i, line in enumerate(lines):
             if line.strip() == first and "\n".join(l.rstrip() for l in lines[i:]).startswith(
-                    "\n".join(l.rstrip() for l in sig.split("\n"))):
+                    "\n".join(l.rstrip() for l in s.split("\n"))):
                 return "\n".join(lines[i:])
     for i, line in enumerate(lines):
         if ATTRIBUTION.match(line) and i + 1 < len(lines) and lines[i + 1].startswith(">"):

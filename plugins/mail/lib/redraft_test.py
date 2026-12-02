@@ -46,6 +46,13 @@ class Tail(unittest.TestCase):
         body = f"Jari\nwill come.\n\n{SIG}\n\n{QUOTE}"
         self.assertEqual(redraft.tail(body, SIG), f"{SIG}\n\n{QUOTE}")
 
+    def test_signature_from_before_the_separator(self):
+        """A draft saved before Mail added the "-- " line (#3314) still keeps its signature."""
+        body = f"Hei!\n\n{SIG}\n\n{QUOTE}"
+        self.assertEqual(redraft.tail(body, "-- \n" + SIG), f"{SIG}\n\n{QUOTE}")
+        body = f"Hei!\n\n-- \n{SIG}\n\n{QUOTE}"
+        self.assertEqual(redraft.tail(body, "-- \n" + SIG), f"-- \n{SIG}\n\n{QUOTE}")
+
     def test_rewritten_keeps_the_quote_as_it_is(self):
         """Claude's copy of the quote has [code hidden]: only its text above goes in, so the quote stays whole."""
         old = f"Old text\n\n{SIG}\n\n{QUOTE.replace('[code hidden]', '482913')}"
