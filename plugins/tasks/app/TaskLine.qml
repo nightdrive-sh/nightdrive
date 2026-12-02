@@ -81,6 +81,7 @@ Item {
         x: 36 + line.indent; y: 16               // 2 px over the title's centre: the ring sits with its letters' bodies
         kind: line.st.kind
         done: line.task.done
+        taskKind: line.task.kind || ""
     }
 
     Row {

@@ -1,20 +1,24 @@
 import QtQuick
 import qs
+import "Kinds.js" as Kinds
 
 // A task's mark where a checkbox used to be: what its Claude session is doing (Status.js). Working turns; asking and
 // permission are red and orange; replied and done are a dot in the theme colour, as an unread message; failed a red
-// alert; a closed or stopped session a hollow ring; no session, a faint ring, so the row still has a mark (#3870 took
-// it away, but a row without it looked empty, #4216). A done task: a check; one Claude said is done, waiting for your
+// alert; a closed or stopped session a hollow ring; no session, its type's glyph, faint (bug, sparkles, lightbulb:
+// a ring there read as a checkbox to tick, #4222), or a faint ring for one without a type, so the row still has a mark
+// (#3870 took it away, but a row without it looked empty, #4216). A done task: a check; one Claude said is done, waiting for your
 // Done (ready, #4054): a ringed check in the theme colour; one whose branch waits to land (land, #4066): a merge in it.
 Item {
     id: m
     required property var c
     property string kind: ""
     property bool done: false
+    property string taskKind: ""     // the task's type (Kinds.js): its glyph stands for a session it hasn't got
+    readonly property var typeOf: kind === "" && !done ? Kinds.of(taskKind) : null
     implicitWidth: 22
     implicitHeight: 22
 
-    readonly property bool glyph: done || ["working", "asking", "permission", "failed", "ready", "land", "plan"].indexOf(kind) >= 0
+    readonly property bool glyph: done || typeOf !== null || ["working", "asking", "permission", "failed", "ready", "land", "plan"].indexOf(kind) >= 0
     readonly property color tint: kind === "asking" || kind === "failed" ? c.danger : kind === "permission" ? c.warning
                                 : kind === "working" || kind === "replied" || kind === "done" || kind === "ready" || kind === "land" || kind === "plan" ? c.primary : c.faint
 
@@ -32,10 +36,10 @@ Item {
         id: icon
         anchors.centerIn: parent
         visible: m.glyph
-        text: Icons.g(m.done ? "check" : m.kind === "ready" ? "circle-check" : m.kind === "land" ? "git-merge" : m.kind === "plan" ? "list-checks" : m.kind === "working" ? "loader-circle" : m.kind === "failed" ? "circle-alert"
+        text: Icons.g(m.done ? "check" : m.typeOf ? m.typeOf.icon : m.kind === "ready" ? "circle-check" : m.kind === "land" ? "git-merge" : m.kind === "plan" ? "list-checks" : m.kind === "working" ? "loader-circle" : m.kind === "failed" ? "circle-alert"
                       : m.kind === "permission" ? "shield-alert" : "message-circle-question")
         font.family: Icons.familyLight
-        font.pixelSize: 17
+        font.pixelSize: m.typeOf ? 16 : 17
         color: m.done ? m.c.dim : m.tint
         // Spin's shared clock, 20 frames a second, not one animation per mark at the display's rate (#3989). Upright
         // when not turning, so the next glyph (asking's question mark) doesn't stand tilted (#3931).
