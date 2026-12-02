@@ -80,8 +80,23 @@ ShellRoot {
         property var arranged: null
         // f shows one type's tasks only (KindMenu, #3898), in every view and the search
         readonly property string kindFilter: kindMenu.filter
+        // Needs you's rows keep their places while it stays open (Status.keepPlaces, #4195): Land's Done comes where
+        // Land was. kept: the ids as last shown, and the view they were shown in; another view lets them go
+        property var kept: ({ key: "", ids: [] })
+        readonly property var viewRows: {
+            const rows = Status.shown(view, tasks, states, today, day => taskEdits.dayLabel(day, today), now, lists)
+            return view.kind === "needs" && kept.key === viewKey ? Status.keepPlaces(rows, kept.ids) : rows
+        }
+        // After the change, not in it: set there, viewRows would be worked out again inside its own change (a binding
+        // loop). And only when the ids change, else each new list would set it again, and so on
+        onViewRowsChanged: Qt.callLater(keepRows)
+        function keepRows() {
+            const ids = view.kind === "needs" ? viewRows.map(t => t.id) : []
+            const key = ids.length ? viewKey : ""
+            if (key !== kept.key || ids.join("\n") !== kept.ids.join("\n")) kept = { key: key, ids: ids }
+        }
         // A task's open inner tasks under it, open from its count (Status.nest, InnerFold, #4120, #4175)
-        readonly property var shown: arranged || Status.nest(Status.shown(view, tasks, states, today, day => taskEdits.dayLabel(day, today), now, lists)
+        readonly property var shown: arranged || Status.nest(viewRows
                                                      .filter(t => !kindFilter || t.kind === kindFilter), view, tasks, innerFold.open)
         InnerFold { id: innerFold; app: win }
         readonly property var inners: innerFold     // TaskKeys' Space

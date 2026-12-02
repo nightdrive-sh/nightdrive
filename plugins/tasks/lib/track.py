@@ -101,10 +101,11 @@ def ready(task):
     return task.get(READY).strip()
 
 
-def set_ready(task, on):
-    """Ready for the user's Done (#4054), with when it became so; off clears it. Ready waits for nothing else"""
+def set_ready(task, on, since=""):
+    """Ready for the user's Done (#4054), with when it became so (since: an ics.stamp() of an earlier moment, else
+    now); off clears it. Ready waits for nothing else"""
     if on:
-        task.set(READY, ics.stamp())
+        task.set(READY, since or ics.stamp())
         set_waiting(task, "", by=0)
     else:
         task.remove(READY)

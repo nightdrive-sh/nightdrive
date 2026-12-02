@@ -152,6 +152,15 @@ class Rules(unittest.TestCase):
         order = ["unknown", "land", "wait", "reply", "ready", "ask"]
         self.assertEqual([[t["id"] for t in r] for r in status([view, again])], [order, order])
 
+    def test_rows_keep_their_places_while_the_view_stays(self):
+        # #4195: landed, a row's Ready may be newer than its wait to land; while Needs you is open it keeps its place
+        # (the order as last shown), so Done comes where Land was. New rows come after, gone ones drop
+        rows = [task(id=i) for i in ("b", "c", "d", "a")]
+        self.assertEqual([[t["id"] for t in r] for r in status([
+            ["keepPlaces", rows, ["a", "b", "x", "c"]],
+            ["keepPlaces", rows, []],
+        ])], [["a", "b", "c", "d"], ["b", "c", "d", "a"]])
+
     def test_arrival_by_the_earliest_reason_that_holds(self):
         ms = 1_764_000_000_000
         # Waiting since ms + 10 min with a reply unread since a minute before ms: the reply's, the earlier; once

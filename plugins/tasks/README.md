@@ -10,7 +10,8 @@ it until then, unless it asks or waits. Then *Running* (every project's tasks wh
 its last step and how long it has worked; one that asks you is in Needs you too), Today, Upcoming, your projects (lists) and Done. A task has a number (`#42`): you and
 Claude refer to it by that, in commits too. A notification comes when one is due, with Done and Later. Claude adds and
 changes tasks with its tools too (Settings › Claude › Access › Tasks). Needs you lists its tasks in the order they came
-to it, the oldest first and a new question last.
+to it, the oldest first and a new question last; a row keeps its place while you stay there (after *Vie deviin*, its
+Done is where the button was).
 
 A task with tasks inside it waits for them. Claude's done on it while some are open is a plan: *Plan ready* in Needs you,
 with **Accept plan** (`⌃D`, `tasks accept ID`) where Done would be. Accepted, it stays open as an effort, out of Needs you,

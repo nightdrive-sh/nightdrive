@@ -46,7 +46,7 @@ conversation, a project's folder, its worktree and what it lands.
 """
 
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 
 import account
 import ask
@@ -248,6 +248,7 @@ def land_ready(ref):
     lands it, and the task left Ready for the user's Done, waiting for nothing. The run ended without asking about
     landing, so nobody else would. A conflict goes to the task's session as a message, which starts its turn to
     resolve it and land; the button says so."""
+    waited_at = last_commit_at(ref)
     try:
         out = work.land(ref)
     except worktree.Conflict as e:
@@ -261,10 +262,30 @@ def land_ready(ref):
         _, path, task = store.find(ref)
         # Its open tasks inside keep it out of Review until the last is done (inner_done.py, #4084)
         if not store.is_done(task) and not inner_done.open_inside(task, store.load()):
-            track.set_ready(task, True)     # waits for nothing either: its waiting was this
+            track.set_ready(task, True, since=landed_since(task, waited_at))
             store.save(path, task)
         out["ready"] = bool(track.ready(task)) and not store.is_done(task)
     return out
+
+
+def last_commit_at(ref):
+    """The task's branch's last commit time (s), read before landing's rebase restamps it: when it began to wait to
+    land, Needs you's land_at (#4195); 0 when it has no worktree (work.land says why)"""
+    lst, _, task = store.find(ref)
+    wt = work.worktree_of(lst, task)
+    at = worktree.git(wt, "log", "-1", "--format=%ct", check=False).stdout.strip() if wt else ""
+    return int(at) if at.isdigit() else 0
+
+
+def landed_since(task, waited_at):
+    """Ready's stamp for a task just landed: when it came to Needs you (#4195). Landing made it Ready anew, stamped
+    now, and Needs you, which lists the oldest arrival first (Status.js entered), dropped its row to the bottom just as
+    its Done took the place of the Land button. So the earliest of what kept it there: its Ready, its waiting (which
+    Ready clears: its waiting was this) and its branch's last commit; "" (now) when none is known"""
+    known = [s for s in (track.ready(task), track.waiting_at(task) if track.waiting(task) else "") if s]
+    if waited_at:
+        known.append(datetime.fromtimestamp(waited_at, timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
+    return min(known) if known else ""
 
 
 def cmd_unland(a):

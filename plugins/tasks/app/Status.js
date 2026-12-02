@@ -143,6 +143,17 @@ function byArrival(tasks, states, now) {
     return tasks.sort((a, b) => (at[a.id] - at[b.id]) || (a.number || 0) - (b.number || 0))
 }
 
+// Needs you's rows in the places they had while the view stays open (#4195): a row whose reason changes (its branch
+// landed, so Land gave way to Done; a question answered with another to come) keeps its place, so the next button is
+// where the last one was. order: the ids as last shown; rows new since then come after them, in their own order, and
+// the ones gone just drop. A view left and opened again starts from the arrival order (byArrival)
+function keepPlaces(rows, order) {
+    if (!order || !order.length) return rows
+    const at = {}
+    order.forEach((id, i) => { at[id] = i })
+    return rows.filter(t => t.id in at).sort((a, b) => at[a.id] - at[b.id]).concat(rows.filter(t => !(t.id in at)))
+}
+
 // Its due is ahead: a day after today's, or a time after now's. A task due today without a time isn't
 function later(task, now) {
     if (!task.due || !now) return false

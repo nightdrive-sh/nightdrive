@@ -150,6 +150,23 @@ class Landing(worktree_test.Worktree):
         row = self.waiting()
         self.assertEqual((row.get("to_land"), row["ready"], row["waiting"], row["done"]), (None, True, "", False))
 
+    def test_landed_its_ready_keeps_its_place_in_needs_you(self):
+        # #4195: Needs you lists the oldest arrival first; landing made the task Ready as of now, so its row dropped to
+        # the bottom as Done took Land's place. Its Ready is as old as its wait to land: the branch's last commit,
+        # read before the rebase restamps it, the earlier than its waiting (now)
+        self.started()
+        self.write(self.wt / "a.txt", "two\n")
+        self.env["GIT_COMMITTER_DATE"] = "2026-11-30T09:00:00Z"
+        try:
+            self.commit(self.wt, "Second (#1)")
+        finally:
+            del self.env["GIT_COMMITTER_DATE"]
+        self.tasks("edit", "--waiting", "Try or Vie deviin", "1")
+        self.assertEqual(self.waiting()["land_at"], 1_796_029_200_000)
+        self.assertTrue(self.tasks("land", "--json", "--ready", "1")["landed"])
+        row = self.waiting()
+        self.assertEqual((row["ready"], row["ready_at"]), (True, "20261130T090000Z"))
+
     def test_a_branch_of_documentation_alone_has_no_try(self):
         # #4187: Land still, but Try would only open a terminal with nothing in it to try
         self.started()
