@@ -39,6 +39,17 @@ Item {
     property bool main: true
     // false: the prompt straight away, without the logo typing itself in or the sounds (a lock later in the session)
     property bool intro: true
+    // The caller's: when another view of the same process started the intro (Date.now(), 0 = not yet). lock.qml sets it
+    // from introStarted; the greeter has one view. The startup sound played once per view that became main: twice when the
+    // focused screen became known only after the first screen's view had started it, and again for each screen that went
+    // and came back (a display's hotplug bouncing at boot), as the new surface has a new view (#3729). Now a view never
+    // starts it a second time: one made with the lock follows the intro already playing, one made later (introLate after)
+    // starts at the prompt, silent.
+    property real introStartedAt: 0
+    signal introStarted()
+    readonly property int introLate: 1000   // ms; a lock's first surfaces are all made well within it
+    // The prompt's beep belongs to the intro: not for a view that skipped it
+    property bool promptBeep: true
     onMainChanged: { if (main) input.forceActiveFocus(); view.decideSound() }
 
     // node.dont-move: EasyEffects (started with the session, under this lock) moves every stream into its own sink, and at
@@ -49,7 +60,7 @@ Item {
     }
     // The startup sound as the screen appears (it swells in slowly while the logo's cursor waits), a PC's power-on beep
     // as the prompt is printed
-    onPromptShownChanged: if (promptShown) beep("prompt")
+    onPromptShownChanged: if (promptShown && promptBeep) beep("prompt")
 
     // At boot the screen comes up before PipeWire has its outputs, and a sound started then went nowhere: the startup
     // sound waits (at most 4 s) for the default output, on a Mac (asahi-audio) for the speakers' filter, the headphone jack
@@ -68,7 +79,8 @@ Item {
             done
             [ $i -gt 0 ] && sleep 0.3    # just came up: a moment for it to be linked to the speakers
             echo playing
-            exec pw-play --volume 0.7 -P "{ node.dont-move = true }" "$1"`, "sh", view.sounds + "startup.wav"]
+            # Apart from this Process: a view whose screen goes (a hotplug at boot) took the sound with it
+            exec setsid -f pw-play --volume 0.7 -P "{ node.dont-move = true }" "$1"`, "sh", view.sounds + "startup.wav"]
         stdout: SplitParser { onRead: view.soundStarted = true }
     }
     Timer { interval: 4500; running: !view.soundStarted; onTriggered: view.soundStarted = true }
@@ -80,10 +92,18 @@ Item {
         if (soundDecided || !main || !intro) return
         soundDecided = true
         soundWait.stop()
+        // Already playing from another view: the logo here only follows it
+        if (introStartedAt > 0) { soundStarted = true; return }
         startupSound.running = true
+        introStarted()
     }
     Timer { id: soundWait; interval: 300; onTriggered: { view.soundDecided = true; view.soundStarted = true } }
     Component.onCompleted: {
+        if (view.intro && view.introStartedAt > 0 && Date.now() - view.introStartedAt > view.introLate) {
+            view.soundDecided = true; view.soundStarted = true; view.promptBeep = false
+            logo.finish(); view.promptShown = true
+            return
+        }
         if (!view.intro) view.soundStarted = true
         else if (!view.soundDecided) { soundWait.start(); view.decideSound() }
         if (!view.intro) { logo.finish(); view.promptShown = true }

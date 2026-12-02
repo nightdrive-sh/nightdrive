@@ -111,6 +111,9 @@ ShellRoot {
     property string pending: ""     // typed password, waiting for PAM's prompt
     property bool busy: false
     property string message: ""
+    // The startup sound and the logo's intro, once per lock: not again from a surface made for a screen that came back
+    // (LoginView.introStartedAt, #3729)
+    property real introStartedAt: 0
 
     function submit(pw) {
         if (busy) return
@@ -172,6 +175,8 @@ ShellRoot {
                 visible: !root.saving
                 main: surface.screen !== null && surface.screen.name === root.promptScreen
                 intro: !root.quick
+                introStartedAt: root.introStartedAt
+                onIntroStarted: root.introStartedAt = Date.now()
                 busy: root.busy
                 message: root.message
                 errorCommand: [Quickshell.env("HOME") + "/.config/hypr/scripts/sounds", "event", "error"]
