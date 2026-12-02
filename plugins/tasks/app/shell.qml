@@ -119,9 +119,14 @@ ShellRoot {
 
         // A project's manager beside its tasks (PmPane, #3886): wide, a column at the right; narrow, in the list's place
         // when asked for. ⇧M, its button by the project's name and its ✕ show or hide it (pmChoice; null: as wide)
-        readonly property bool pmWide: width - side.width >= 980
+        // Measured with the sidebar's full width, as its narrowing (sideTight) follows from pmShown
+        readonly property int sideFull: sidebarShown ? (width < 900 ? 209 : 249) : 0
+        readonly property bool pmWide: width - sideFull >= 980
         property var pmChoice: null
         readonly property bool pmShown: view.kind === "list" && !openTask && (pmChoice !== null ? pmChoice : pmWide)
+        // Half a screen (~1260) left the manager ~440 px: there the sidebar takes its compact width and the manager
+        // at least ~520, which the list gives up (#4173)
+        readonly property bool sideTight: pmShown && pmWide && width < 1400
         function togglePm() { pmChoice = !pmShown }
         function focusPm() { if (view.kind !== "list") return; pmChoice = true; Qt.callLater(pmPane.focusForward) }
         function startPm() { if (view.kind !== "list") return; pmChoice = true; pmPane.startKey() }
@@ -382,7 +387,7 @@ ShellRoot {
                 id: side
                 c: win.look
                 visible: win.sidebarShown
-                width: visible ? (win.width < 900 ? 209 : 249) : 0      // with the kit's line at its right
+                width: win.sideTight ? 209 : win.sideFull      // with the kit's line at its right
                 anchors.top: parent.top; anchors.bottom: parent.bottom
                 sources: win.sources
                 current: win.searching ? -1 : win.source
@@ -440,8 +445,9 @@ ShellRoot {
                 anchors.right: parent.right; anchors.rightMargin: win.look.pad + 16
                 anchors.top: parent.top; anchors.topMargin: win.look.top
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 24
-                // Wide: beside the list, a little under half; narrow: the list's place
-                width: win.pmWide ? Math.round((parent.width - side.width) * 0.42)
+                // Wide: beside the list, a little under half (half up to 520 px in a tight window); narrow: the list's place
+                width: win.pmWide ? Math.round(Math.max((parent.width - side.width) * 0.42,
+                                                        Math.min(520, (parent.width - side.width) * 0.5)))
                                   : parent.width - side.width - 1 - 2 * (win.look.pad + 16)
                 c: win.look
                 app: win; cli: cli; toast: toast
