@@ -202,4 +202,6 @@ ShellRoot {
         }
         AppToast { id: appToast; c: win.look }
     }
+    // Where the window is over a reload on save (#4178)
+    DeckKeep { win: win }
 }
