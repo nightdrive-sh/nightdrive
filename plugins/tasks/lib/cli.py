@@ -254,14 +254,6 @@ def cmd_when(a):
     return out if a.json else out["label"] or "No due"
 
 
-def set_due(task, due):
-    """A new due, or none; a DTSTART after it would make the task invalid, so it goes (an earlier one stays)"""
-    task.set_time("DUE", due)
-    start = task.time("DTSTART")
-    if start is not None and (due is None or when.due_at(start) > when.due_at(due)):
-        task.remove("DTSTART")
-
-
 def edit_stdin(a):
     """The window's edit as JSON: only the keys of what was changed, so a field left alone (a low priority, a due in
     another zone) stays exactly as the file has it"""
@@ -337,8 +329,7 @@ def cmd_edit(a):
         kind.set_kind(task, a.kind)
     moved = []      # the tasks inside that go along to a later day (#4209)
     if a.due_set:
-        moved = carry.move(task, task.time("DUE"), a.due_value, set_due)
-        set_due(task, a.due_value)
+        moved = carry.set_due(task, a.due_value)
     if a.repeat is not None:     # after the due: a bare "monthly" takes its day from the new one
         repeat.set_rule(task, repeat.parse(a.repeat, task.time("DUE")))
     # Another list is another folder: the same file name there, the old one gone, both in the snapshot so the undo
@@ -447,9 +438,8 @@ def cmd_snooze(a):
     lst, path, task = store.find(a.id)
     now = datetime.now()
     due = when.parse(a.until, now) if a.until else when.later(task.time("DUE"), now)
-    moved = carry.move(task, task.time("DUE"), due, set_due)     # the tasks inside go along (#4209)
+    moved = carry.set_due(task, due)     # the tasks inside go along (#4209)
     sid = store.snapshot([path] + [p for p, _ in moved])
-    set_due(task, due)
     for p, inner in [(path, task)] + moved:
         store.save(p, inner)
     return changed(lst, task, sid, a, "Moved", "task.snoozed", carried=len(moved))

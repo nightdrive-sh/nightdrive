@@ -6,14 +6,16 @@ When the due moves to a later day, each open task inside it (at any depth) due b
 the old day) gets the new day, keeping its own time of day if it had one. Those due on the new day or later, and those
 with no due, stay as they are. A due moved earlier or taken away moves nothing.
 
-cli.py's edit and snooze call it (the window's keys and DuePanel, `tasks edit --due`, tasks_edit and tasks_snooze), put
-the tasks it returns in the same snapshot, so one Undo puts them all back, and say how many as `carried`.
+cli.py's edit and snooze set every due here (set_due): the window's keys and DuePanel, `tasks edit --due`, tasks_edit
+and tasks_snooze. They put the tasks it returns in the same snapshot, so one Undo puts them all back, and say how many
+as `carried`.
 """
 
 from datetime import datetime
 
 import inner_done
 import store
+import when
 
 
 def day(due):
@@ -39,14 +41,23 @@ def along(task, old, new):
     return out
 
 
-def move(task, old, new, set_due):
-    """along()'s tasks with their new due set (set_due: cli.py's, which keeps a DTSTART valid), as (path, task), to
-    snapshot and save with the task itself"""
-    out = []
-    for _, path, inner, due in along(task, old, new):
-        set_due(inner, due)
-        out.append((path, inner))
-    return out
+def set_due(task, due):
+    """A new due, or none, for the task and the tasks inside that go along with it, returned as (path, task) to snapshot
+    and save with it (not saved here: the snapshot comes first)"""
+    moved = []
+    for _, path, inner, own in along(task, task.time("DUE"), due):
+        one(inner, own)
+        moved.append((path, inner))
+    one(task, due)
+    return moved
+
+
+def one(task, due):
+    """A DTSTART after the due would make the task invalid, so it goes (an earlier one stays)"""
+    task.set_time("DUE", due)
+    start = task.time("DTSTART")
+    if start is not None and (due is None or when.due_at(start) > when.due_at(due)):
+        task.remove("DTSTART")
 
 
 def words(n):
