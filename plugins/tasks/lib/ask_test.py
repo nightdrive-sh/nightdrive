@@ -48,7 +48,8 @@ class Ask(unittest.TestCase):
 
     def test_saved_before_modes(self):
         """A file of questions saved before rows had modes (#3930): each a question, Create plan first"""
-        f = self.home / "config/nightdrive/tasks/ask.json"
+        # A test's tasks folder (NIGHTDRIVE_TASKS_DIR) keeps its settings beside it, not in ~/.config (#3870)
+        f = self.home / "tasks-config/ask.json"
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps([{"key": "x", "title": "X?", "prompt": "X? #{n}", "glyph": "link"}]))
         got = self.tasks("ask", "--json", "--questions")
