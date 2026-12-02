@@ -536,4 +536,6 @@ ShellRoot {
         }
         AppToast { id: toast; c: win.look }
     }
+    // Where the window is, and a contact being edited, over a reload on save (#4178)
+    ContactsKeep { win: win; searchField: searchField; editor: editor }
 }

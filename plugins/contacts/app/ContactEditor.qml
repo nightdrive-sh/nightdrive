@@ -77,6 +77,46 @@ FocusScope {
                                            family: words.length > 1 ? words[words.length - 1] : "",
                                            emails: [{ label: "home", value: email || "", ref: -1, orig: null }] })
     }
+    // Kept over a reload on save (ContactsKeep, #4178): the draft as typed, and the field with the keys as its place in
+    // the draft ("given", "phones.0.value") with its cursor. EditField writes the draft in place, which tells no one,
+    // so ContactsKeep reads these again now and then while the editor is open
+    property Item lastField: null
+    function fieldOf(item) { for (let i = item; i; i = i.parent) if (i.target !== undefined && i.key !== undefined && i.input !== undefined) return i; return null }
+    function pathOf(f) {
+        if (!f || !draft) return ""
+        if (f.target === draft) return f.key
+        for (const l of ["phones", "emails", "urls", "addresses"]) {
+            const i = (draft[l] || []).indexOf(f.target)
+            if (i >= 0) return l + "." + i + "." + f.key
+        }
+        return ""
+    }
+    function place() {
+        const path = pathOf(lastField)
+        return { draft: draft, original: original, choices: choices.map(x => x.id),
+                 field: path, cursor: path && lastField.input ? lastField.input.cursorPosition : 0 }
+    }
+    function findField(item, target, key) {
+        for (const ch of item.children) {
+            if (ch.target === target && ch.key === key && ch.input !== undefined) return ch
+            const f = findField(ch, target, key)
+            if (f) return f
+        }
+        return null
+    }
+    function resume(p) {
+        choices = p.choices.map(id => app.everyone.find(x => x.id === id)).filter(x => x)
+        error = ""
+        draft = p.draft
+        original = p.original
+        Qt.callLater(() => {
+            const at = (p.field || "given").split(".")
+            const target = at.length === 3 ? (draft[at[0]] || [])[parseInt(at[1])] : draft
+            const f = findField(form, target, at[at.length - 1]) || given
+            f.forceActiveFocus()
+            if (f.input) f.input.cursorPosition = Math.min(p.cursor || 0, f.input.text.length)
+        })
+    }
     function dirty() { return draft !== null && JSON.stringify(draft) !== original }
     function pick(i) {
         if (isNew) draft = Object.assign({}, draft, { account: app.accounts[i].id })
@@ -176,7 +216,13 @@ FocusScope {
         }
         Connections {
             target: ed.Window.window
-            function onActiveFocusItemChanged() { if (ed.visible) scroller.reveal(ed.Window.window.activeFocusItem) }
+            function onActiveFocusItemChanged() {
+                const item = ed.Window.window.activeFocusItem
+                if (!ed.visible) return
+                scroller.reveal(item)
+                const f = ed.fieldOf(item)
+                if (f) ed.lastField = f
+            }
         }
 
         ColumnLayout {
