@@ -288,4 +288,6 @@ ShellRoot {
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
         AppToast { id: toast; c: win.look }
     }
+    // Where the window is, and what is being written, over a reload on save (#4178)
+    NotesKeep { win: win; store: store; view: view; list: list; nav: nav; search: search }
 }

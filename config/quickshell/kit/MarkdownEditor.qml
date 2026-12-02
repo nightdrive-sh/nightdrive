@@ -66,6 +66,8 @@ Item {
     readonly property bool raw: doc.raw                 // the Markdown shown as it is (⌘⇧M)
     readonly property int cursor: head.length + area.cursorPosition    // where the cursor is in text
     readonly property bool focused: area.activeFocus    // the keyboard is in the text
+    // The text has the keys in the window, in front or not (activeFocus goes with the window): AppKeep keeps it
+    readonly property bool typing: area.focus
     readonly property string hoveredLink: area.hoveredLink  // the link under the pointer, as a browser shows its address
     readonly property alias saver: saver                // its signals (Notes' discarded), and discard()
     readonly property alias doc: doc                    // its text and keys, for the kit's tests (markdowndoc_test.py)
@@ -129,6 +131,14 @@ Item {
         doc.cursorMoved()
         flick.contentY = 0
         if (focus !== false) area.forceActiveFocus()
+    }
+    // After a reload on save (AppKeep): the file as it was read (base), with what was written and not yet saved (text)
+    // over it, which saves a moment later as typing would; a file changed meanwhile is a conflict, as while writing
+    function resume(id, text, base, cursor, focus) {
+        load(id, base, cursor, focus)
+        if (text === base || text.slice(0, head.length) !== head) return
+        doc.reset(text.slice(head.length), Math.max(0, Math.min(cursor, text.length) - head.length))
+        doc.cursorMoved()
     }
     // No file: the field empty, nothing to save (flush() first, when what was written should be kept)
     function clear() {
