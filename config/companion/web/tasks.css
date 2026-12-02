@@ -35,13 +35,16 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
           margin: 2px 6px; border-radius: 12px; cursor: pointer; min-height: 56px; }
 .tk-row:active:not(:has(button:active)) { background: var(--hover); }
 .tk-row.one { align-items: center; }
-.tk-check { width: 34px; height: 30px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+.tk-mark { width: 34px; height: 30px; flex: none; display: inline-flex; align-items: center; justify-content: center;
             font-size: 19px; margin-top: -3px; }
-.tk-row.one .tk-check { margin-top: 0; }
-.tk-check .ring { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--border); }
-.tk-check .ring.closed { border-color: var(--dim); }
-.tk-check .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--primary); }
-.tk-check .turn { animation: spin 1.6s linear infinite; }
+.tk-row.one .tk-mark { margin-top: 0; }
+.tk-mark .ring { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--border); }
+.tk-mark .ring.closed { border-color: var(--dim); }
+.tk-mark .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--primary); }
+.tk-mark .turn { animation: spin 1.6s linear infinite; }
+/* The type's glyph (StatusMark's 16 px beside 17): faint as the ring was, dim for a closed or stopped session */
+.tk-mark .type { font-size: 17px; color: var(--dim); opacity: .6; }
+.tk-mark .type.closed { opacity: 1; }
 .tk-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .tk-top { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; min-width: 0; }
 .tk-title { color: var(--title); font-size: var(--fs-lead); font-weight: 500; overflow-wrap: anywhere; min-width: 0; }

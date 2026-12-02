@@ -1,8 +1,8 @@
 // A task's row in the Tasks view as the desktop window draws it (TaskLine.qml, #4198): its status mark, the title with
 // its number and type chips, and under them its due, its project where the view mixes them, the task it is in, its
 // session's state, its tasks inside and Claude's last line or the note's first. The words are Status.js's own.
-// Touch differs where it must: the mark is a button that ticks the task done (the desktop has keys and a menu for that),
-// a task with no session shows a faint ring there to tap, and the row's Done is for one Claude said is done.
+// The mark follows StatusMark.qml's rules and is only a mark, not a button (#4236: a ring to tap read as the desktop's
+// checkbox, which it no longer is): Done is on the task's page (#4199), and the row's Done for one Claude said is done.
 import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
 import { Kinds, Status } from "./taskstatus.js";
@@ -12,14 +12,19 @@ const MARKS = { ready: ["circle-check", "primary"], land: ["git-merge", "primary
                 working: ["loader-circle", "primary"], failed: ["circle-alert", "danger"],
                 permission: ["shield-alert", "caution"], asking: ["message-circle-question", "danger"] };
 
+// No session, or one with nothing for the user to act on: the type speaks for the row (StatusMark's bare, #4222)
+const BARE = ["", "effort", "closed", "stopped"];
+
 function mark(t, st) {
-  const label = t.shownDone ? "Mark not done" : "Mark done";
+  const closed = st.kind === "closed" || st.kind === "stopped";
+  const type = !t.shownDone && BARE.includes(st.kind) ? Kinds?.of(t.kind || "") : null;
   let inner;
   if (t.shownDone) inner = glyph("check", "dim");
+  else if (type) inner = glyph(type.icon, "type" + (closed ? " closed" : ""));
   else if (MARKS[st.kind]) inner = glyph(MARKS[st.kind][0], MARKS[st.kind][1] + (st.kind === "working" ? " turn" : ""));
   else if (st.kind === "replied" || st.kind === "done") inner = `<span class="dot"></span>`;
-  else inner = `<span class="ring${st.kind === "closed" || st.kind === "stopped" ? " closed" : ""}"></span>`;
-  return `<button class="tk-check" aria-label="${label}">${inner}</button>`;
+  else inner = `<span class="ring${closed ? " closed" : ""}"></span>`;
+  return `<span class="tk-mark" aria-hidden="true">${inner}</span>`;
 }
 
 // KindChip.qml: the type's glyph and name in its tint. Kinds.tint picks a theme role from its c: here the roles are

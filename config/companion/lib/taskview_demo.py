@@ -44,6 +44,9 @@ def sample(today):
                                                            "STATUS:COMPLETED", "COMPLETED:" + d(0) + "T080000Z"]),
         ("nightdrive", 4107, "Idea: a widget for Today", f"DUE;VALUE=DATE:{d(5)}",
          ["CATEGORIES:idea", "X-NIGHTDRIVE-PLAN:20261202T081000Z"]),
+        # A bug and an idea with no session: their rows show the type's glyph where a ring was (#4236)
+        ("nightdrive", 4112, "Deck: the queue skips a song after a seek", f"DUE;VALUE=DATE:{d(0)}", ["CATEGORIES:bug"]),
+        ("nightdrive", 4113, "Idea: Tasks on the watch", f"DUE;VALUE=DATE:{d(0)}", ["CATEGORIES:idea"]),
         ("home", 4108, "Book the car's service", f"DUE;VALUE=DATE:{d(1)}",
          ["DESCRIPTION:Winter tyres too\\, before the snow.",
           "X-NIGHTDRIVE-WAITING:Which garage: the one in town or by the highway?",
