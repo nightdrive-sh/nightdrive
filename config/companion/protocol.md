@@ -286,7 +286,8 @@ logout) isn't written, so the windows' sessions don't read as ended.
 The app syncs the collection read only and answers `GET /app/snapshot/<host>` from its copy (404 when it has none).
 With the computer off, the page (`web/snapshot.js`) shows those tiles in place of Sessions, dimmed and without
 buttons, under *<computer> isn't on · as it was at 14:32*; a Tasks run's tile fires `nightdrive:open-task`
-(`{number}`), which the Tasks view takes to open the task. Back on, the live tiles return.
+(`{number}`, cancelable), which the Tasks view (`web/tasks.js`) takes: it opens with the task over it, read from the
+app's copy first when the copy doesn't have it yet. Back on, the live tiles return.
 
 ## The microphone
 

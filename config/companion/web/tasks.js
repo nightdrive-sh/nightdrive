@@ -116,13 +116,18 @@ box.addEventListener("click", e => {
   openEdit(t);
 });
 
-// A Tasks run's tile in the sessions' snapshot (snapshot.js, #4073): its task, opened here
-addEventListener("nightdrive:open-task", e => {
-  const t = data.tasks.find(x => x.number && Number(x.number) === e.detail?.number);
-  if (!t) return;
+// A Tasks run's tile in the sessions' snapshot (snapshot.js, #4073): its task, opened here. The copy is read first
+// when the task isn't in it yet (the app opened with the computer off a moment ago, or a run started after the last
+// look), so the tap doesn't fall through to snapshot.js's "#N is in Tasks" (#4192)
+addEventListener("nightdrive:open-task", async e => {
+  const n = Number(e.detail?.number);
+  if (!n) return;
   e.preventDefault();
   openApp("tasks");
-  openEdit(t);
+  const find = () => data.tasks.find(x => x.number && Number(x.number) === n);
+  if (!find()) { lastLook = Date.now(); await load(); }
+  const t = find();
+  if (t) openEdit(t); else toast(`#${n} isn't in Tasks' copy`, true);
 });
 
 onTasks(render);

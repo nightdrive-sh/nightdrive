@@ -84,7 +84,7 @@ onOff((on, name) => {
   if (on) look(); else { clearTimeout(timer); render(null); }
 });
 
-// A Tasks run's tile opens its task in Tasks (#3401's view, which takes the event); without that view, it says which
+// A Tasks run's tile opens its task in Tasks' view (tasks.js takes the event); without that view, it says which
 box.addEventListener("click", e => {
   const t = e.target.closest("[data-task]");
   if (!t) return;
