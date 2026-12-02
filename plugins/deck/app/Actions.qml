@@ -18,14 +18,15 @@ Item {
         else if (row.kind === "nowplaying") nav.openPlaying()
         else if (row.kind === "track") player.ctl(["play-song", row.data.uri, nav.view.album.uri])
         else if (row.kind === "song") player.ctl(["play-song", row.data.uri, row.data.album.uri])
+        else if (row.kind === "christmas") playChristmas(row.data.uri)
     }
     // l (#4129): opens as Enter does, but never plays a song: a letter that moves about the lists shouldn't start music
     function open(row) {
-        if (row && row.kind !== "track" && row.kind !== "song") activate(row)
+        if (row && row.kind !== "track" && row.kind !== "song" && row.kind !== "christmas") activate(row)
     }
     function play(row) {
         const a = row && win.page.albumOf(row)
-        if (row && (row.kind === "track" || row.kind === "song")) activate(row)
+        if (row && (row.kind === "track" || row.kind === "song" || row.kind === "christmas")) activate(row)
         else if (row && row.kind === "genre") playRadio(row.data)
         else if (nav.view.kind === "station" && (!row || row.kind === "radiotrack")) playRadio(nav.view.genre)
         else if (a) player.ctl(["play-album", a.uri])
@@ -43,6 +44,11 @@ Item {
         radioWait.restart()
         player.ctl(["radio", g.id])
     }
+    // Christmas is a radio of Deck's own list (`deck ctl radio christmas [song]`): a song picked plays first, then the
+    // rest in a shuffle; without one it starts from a random song. Deck has the list at hand, so it starts at once.
+    function playChristmas(uri) {
+        player.ctl(uri ? ["radio", "christmas", uri] : ["radio", "christmas"])
+    }
     function genreRow(g) { return { kind: "genre", title: g.name, fav: win.lib.favorites.indexOf(g.id) >= 0, data: g } }
     // Pick for me: Deck draws an album from the shelf or Curated that hasn't played in this round
     function pick(from) {
@@ -55,6 +61,7 @@ Item {
         else if (row.kind === "song") player.ctl(["queue-song", row.data.uri, row.data.album.uri])
         else if (row.kind === "album") player.ctl(["queue-album", row.data.uri])
         else if (row.kind === "radiotrack") player.ctl(["queue-song", row.data.uri, row.data.album_uri])
+        else if (row.kind === "christmas") player.ctl(["queue-song", row.data.uri, row.data.album.uri])
         else return
         note = "Queued: " + row.title
     }

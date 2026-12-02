@@ -7,6 +7,7 @@ QtObject {
     id: root
     required property var win
 
+    // Christmas comes last, in its season only, so 1–6 stay the same all year (it is 7)
     readonly property var sections: [
         { id: "shelf", name: "Shelf", glyph: "library" },
         { id: "curated", name: "Curated", glyph: "sparkles" },
@@ -14,7 +15,7 @@ QtObject {
         { id: "search", name: "Search", glyph: "search" },
         { id: "queue", name: "Queue", glyph: "list-music" },
         { id: "history", name: "History", glyph: "history" }
-    ]
+    ].concat(win.lib.christmasSeason ? [{ id: "christmas", name: "Christmas", glyph: "tree-pine" }] : [])
     property string section: "shelf"
     property var stack: [{ kind: "shelf" }]
     property var cursors: [0]                    // the selected row in each view of the stack below the top one
@@ -153,6 +154,10 @@ QtObject {
         if (info.album_uri) {
             if (view.kind === "album" && view.album.uri === info.album_uri) return
             openAlbum({ uri: info.album_uri, name: info.album, artist: info.artist })
+        } else if (radio && radio.genre === "christmas" && sections.some(s => s.id === "christmas")) {
+            // Christmas has a section of its own: its list, where the playing song is marked
+            if (section !== "christmas") pickSection("christmas")
+            moveTo(win.lib.christmas.findIndex(t => t.uri === info.track_uri))
         } else if (radio) {
             if (view.kind === "station" && view.genre.id === radio.genre) return
             const g = win.lib.genres.find(g => g.id === radio.genre) || { id: radio.genre, name: win.lib.genreName(radio.name) }

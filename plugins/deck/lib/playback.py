@@ -227,7 +227,21 @@ def genres():
         artists = list(dict.fromkeys(s.get("name", "").split(" · ")[0] for s in g.get("seeds") or []))
         out.append({"id": g["id"], "name": g["name"], "artists": [a for a in artists if a],
                     **({"own": True} if g.get("own") else {})})
-    return out
+    xmas = christmas()
+    return out + [xmas] if xmas else out
+
+
+def christmas():
+    """Deck's Christmas songs, a radio of their own (`deck christmas --json`, Deck 0.1.3 on), in their season only: so
+    "play some Christmas music" finds them. None out of season or from an older Deck."""
+    try:
+        j = json.loads(deck("christmas", "--json"))
+    except (Failed, ValueError):
+        return None
+    if not isinstance(j, dict) or not j.get("season"):
+        return None
+    artists = list(dict.fromkeys(t.get("artist", "") for t in j.get("tracks") or []))
+    return {"id": "christmas", "name": "Christmas", "artists": [a for a in artists if a][:12]}
 
 
 def radio(genre):

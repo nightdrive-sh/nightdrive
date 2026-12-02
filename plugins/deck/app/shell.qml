@@ -24,7 +24,8 @@ ShellRoot {
         AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
 
         readonly property string home: Quickshell.env("HOME")
-        readonly property string deckBin: home + "/.local/bin/deck"
+        // DECK_BIN: a Deck build being tried, in a test window, while the installed one goes on playing
+        readonly property string deckBin: Quickshell.env("DECK_BIN") || home + "/.local/bin/deck"
         readonly property string runtime: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/deck"
         readonly property int headerHeight: 62      // the view's title bar, a line under it whatever it holds; the sidebar's title beside it
         readonly property int listGap: 12           // from the line to the first row, and to the sidebar's first section
@@ -76,6 +77,7 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl+4", "Meta+4"]; onActivated: win.nav.pickSection("search") }
         Shortcut { sequences: ["Ctrl+5", "Meta+5"]; onActivated: win.nav.pickSection("queue") }
         Shortcut { sequences: ["Ctrl+6", "Meta+6"]; onActivated: win.nav.pickSection("history") }
+        Shortcut { sequences: ["Ctrl+7", "Meta+7"]; enabled: win.lib.christmasSeason; onActivated: win.nav.pickSection("christmas") }
         // Ctrl+↑ ↓ the previous and next section, as Mail's folders
         Shortcut { sequence: "Ctrl+Up"; onActivated: win.nav.stepSection(-1) }
         Shortcut { sequence: "Ctrl+Down"; onActivated: win.nav.stepSection(1) }

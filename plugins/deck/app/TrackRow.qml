@@ -15,7 +15,7 @@ AppRow {
     // The playing track, or the album it plays from
     readonly property bool now: win.player.info !== null && (
         modelData.kind === "nowplaying" ||
-        (modelData.kind === "track" || modelData.kind === "song" || modelData.kind === "radiotrack") && modelData.data.uri === win.player.info.track_uri
+        (modelData.kind === "track" || modelData.kind === "song" || modelData.kind === "radiotrack" || modelData.kind === "christmas") && modelData.data.uri === win.player.info.track_uri
         || modelData.kind === "album" && modelData.data.uri === win.player.info.album_uri
         || modelData.kind === "genre" && win.player.radio !== null && win.player.radio.genre === modelData.data.id)
     // An album on your shelf has the shelf's icon (Deck's green ●); a favourite genre has a star

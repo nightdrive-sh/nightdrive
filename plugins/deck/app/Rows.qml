@@ -23,6 +23,8 @@ QtObject {
             for (const a of lib.curated) out.push({ kind: "album", title: a.name, sub: a.artist + (a.year ? " · " + a.year : ""), note: a.reason || "", genre: (a.genres || []).join(", "), data: a, cover: a.uri, right: lib.heard(a.uri) })
         else if (v.kind === "radio")
             for (const g of lib.genreRows) out.push({ kind: "genre", title: g.name, fav: lib.favorites.indexOf(g.id) >= 0, right: radio && radio.genre === g.id ? "Playing" : "", data: g })
+        else if (v.kind === "christmas")
+            for (const t of lib.christmas) out.push({ kind: "christmas", title: t.name, sub: t.artist + " · " + t.album.name, data: t, cover: t.album.uri })
         else if (v.kind === "station" && radio && radio.genre === v.genre.id)
             for (const t of radio.tracks) out.push({ kind: "radiotrack", title: t.title, sub: t.artist + " · " + t.album, data: t, cover: t.album_uri })
         else if (v.kind === "search" && results) {
@@ -62,6 +64,7 @@ QtObject {
         if (v.kind === "history") return win.lib.history.length ? "What you have played in the last 30 days" : ""
         if (v.kind === "radio") return "A radio for each genre, your favourites first"
         if (v.kind === "station") return "Genre radio"
+        if (v.kind === "christmas") return win.lib.christmas.length ? win.lib.christmas.length + " Christmas songs Claude picked, played in a shuffle" : ""
         return ""
     }
     readonly property string empty: {
@@ -74,6 +77,7 @@ QtObject {
         if (v.kind === "queue") return "Nothing queued: e adds an album or a song"
         if (v.kind === "history") return "Nothing yet: the albums you play show up here"
         if (v.kind === "radio") return win.lib.genres.length ? "" : "Loading…"
+        if (v.kind === "christmas") return "Loading…"
         if (v.kind === "station") return win.act.radioStarting === v.genre.id ? "Starting the radio…" : "Play starts the radio: songs Spotify picks from the genre's artists"
         if (v.kind === "artist") return v.albums ? "No albums" : "Loading…"
         if (v.kind === "album") return v.tracks ? "No tracks" : "Loading…"
@@ -85,6 +89,7 @@ QtObject {
         if (row.kind === "song") return row.data.album
         if (row.kind === "track") return win.nav.view.album
         if (row.kind === "radiotrack") return { uri: row.data.album_uri, name: row.data.album }
+        if (row.kind === "christmas") return row.data.album
         if (row.kind === "nowplaying" && row.data.album_uri) return { uri: row.data.album_uri, name: row.data.album }
         if (row.kind === "queued" && row.data.album_uri) return { uri: row.data.album_uri, name: "" }
         return null

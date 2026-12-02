@@ -39,6 +39,7 @@ A fast, clean Spotify player for whole albums. Keep the ones you love on a shelf
 - **Pick for me** starts an album from your shelf or Curated that you haven't played in a while, drawn as from a hat: one comes again only once the others have played.
 - **Radio** plays Deck's genres, your favourites first, and your own (`deck genre add`).
 - **History** lists the albums you played in the last 30 days.
+- **Christmas** shows up from 15 November to 6 January (`7`, ⌘7): about 200 Christmas songs picked by Claude, mostly American and British, evergreens and less-heard ones. Play shuffles them; `Enter` plays from that song, then the rest in a shuffle. Needs Deck 0.1.3 or newer.
 - The music plays in `deck serve`, Deck without its screen; the window only talks to it. `deck tui` gives you Deck's own screen in a terminal.
 
 ## Setting up

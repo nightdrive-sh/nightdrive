@@ -85,5 +85,28 @@ class Genres(StandIn):
         self.assertEqual(out["title"], "Sunset")
 
 
+class Christmas(StandIn):
+    def answer(self, season):
+        tracks = [{"uri": "spotify:track:w", "name": "Last Christmas", "artist": "Wham!"},
+                  {"uri": "spotify:track:d", "name": "Christmas (Baby Please Come Home)", "artist": "Darlene Love"}]
+        xmas = json.dumps({"season": season, "tracks": tracks})
+        self.deck(f'if [ "$1" = christmas ]; then echo \'{xmas}\'; else echo \'{json.dumps(GENRES[:1])}\'; fi')
+
+    def test_in_season_it_is_a_genre_of_its_own(self):
+        self.answer(True)
+        self.assertEqual(playback.genres()[-1], {"id": "christmas", "name": "Christmas", "artists": ["Wham!", "Darlene Love"]})
+        with mock.patch.object(playback, "ctl") as ctl, mock.patch.object(playback, "start_player"), \
+                mock.patch.object(playback, "status", return_value={"track_uri": None}), \
+                mock.patch.object(playback, "wait_for", return_value={"radio": {"name": "christmas"}}):
+            playback.radio("christmas")
+        ctl.assert_called_once_with("radio", "christmas")
+
+    def test_out_of_season_or_an_older_deck_has_none(self):
+        self.answer(False)
+        self.assertEqual([g["id"] for g in playback.genres()], ["synthwave"])
+        self.deck(f'if [ "$1" = christmas ]; then {OLD_DECK}; else echo \'{json.dumps(GENRES[:1])}\'; fi')
+        self.assertEqual([g["id"] for g in playback.genres()], ["synthwave"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -63,7 +63,7 @@ Item {
     property var favorites: []
     // Deck keeps the names in lowercase; here each word starts with a capital, as the window's other titles (Indie Rock)
     function genreName(name) { return name.replace(/(^|[\s-])(\S)/g, (m, sep, ch) => sep + ch.toUpperCase()) }
-    Component.onCompleted: win.deck.run(["genre", "list"], text => genres = JSON.parse(text).map(g => ({ id: g.id, name: genreName(g.name) })), err => {})
+    function loadGenres() { win.deck.run(["genre", "list"], text => genres = JSON.parse(text).map(g => ({ id: g.id, name: genreName(g.name) })), err => {}) }
     FileView {
         path: root.win.home + "/.config/deck/genres.json"
         watchChanges: true
@@ -76,6 +76,21 @@ Item {
         const fav = favorites.map(id => genres.find(g => g.id === id)).filter(g => g)
         return fav.concat(genres.filter(g => favorites.indexOf(g.id) < 0))
     }
+
+    // Christmas: songs Claude picked (`deck christmas --json`, compiled into Deck), a section of its own only in the
+    // season Deck says (mid-November to Epiphany). Asked again every few hours, so the section comes and goes by itself
+    // in a window left open; a Deck without the command has no Christmas.
+    property var christmas: []
+    property bool christmasSeason: false
+    function loadChristmas() {
+        win.deck.run(["christmas", "--json"], text => {
+            const j = JSON.parse(text)
+            christmas = j.tracks
+            christmasSeason = j.season
+        }, err => christmasSeason = false)
+    }
+    Component.onCompleted: { loadGenres(); loadChristmas() }
+    Timer { interval: 3 * 3600 * 1000; repeat: true; running: true; onTriggered: root.loadChristmas() }
 
     readonly property var shelfUris: {
         const s = {}

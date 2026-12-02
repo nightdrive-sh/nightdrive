@@ -29,7 +29,11 @@ RowLayout {
                 ? { glyph: "check", label: "Playing", tip: "The queue plays", keys: "", act: () => {} }
                 : { glyph: "play", label: "Play", tip: "Play the queue now", keys: "", act: () => root.player.next() },
             { glyph: "trash-2", label: "Empty queue", tip: "Take everything off the queue", keys: "", act: () => { root.player.ctl(["queue-clear"]); root.act.note = "The queue is empty" } }
-        ]) : root.nav.view.kind === "station" ? [
+        ]) : root.nav.view.kind === "christmas" && root.lib.christmas.length ? [
+            root.player.radio && root.player.radio.genre === "christmas"
+                ? { glyph: "shuffle", label: "Shuffle again", tip: "Start over from a random song", keys: "", act: () => root.act.playChristmas(root.lib.christmas[Math.floor(Math.random() * root.lib.christmas.length)].uri) }
+                : { glyph: "play", label: "Play", tip: "Play the Christmas songs in a shuffle", keys: "", act: () => root.act.playChristmas("") }
+        ] : root.nav.view.kind === "station" ? [
             root.player.radio && root.player.radio.genre === root.nav.view.genre.id
                 ? { glyph: "check", label: "Playing", tip: "The radio plays", keys: "", act: () => {} }
                 : { glyph: "play", label: "Play", tip: "Play the radio", keys: "p", act: () => root.act.playRadio(root.nav.view.genre) },
