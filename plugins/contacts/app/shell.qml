@@ -370,7 +370,7 @@ ShellRoot {
                             else if (k === Qt.Key_PageUp) win.move(-10)
                             else if (k === Qt.Key_Home) win.move(-win.shown.length)
                             else if (k === Qt.Key_End) win.move(win.shown.length)
-                            else if ((k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right) && win.onePane) win.openCard()
+                            else if ((k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || (k === Qt.Key_L && !ctrl)) && win.onePane) win.openCard()
                             else if (k === Qt.Key_Space) win.scrollCard((e.modifiers & Qt.ShiftModifier ? -1 : 1) * (card.height - 80))
                             else if (k === Qt.Key_Escape && searchField.text !== "") { searchField.text = ""; win.filter(win.contact ? win.contact.id : "") }
                             else if (k === Qt.Key_Question) win.cheats = !win.cheats
@@ -525,7 +525,7 @@ ShellRoot {
             id: sheet
             c: win.look
             groups: [
-                { title: "Contacts", keys: [["↑ ↓  j k", "Previous, next"], ["⏎  →", "Open the card (a narrow window)"], ["Esc  ←", "Back to the list (on the card: ↑ ↓ scroll, j k next)"], ["PgUp PgDn", "Ten up, down"], ["Space ⇧Space", "Scroll the card"], ["Tab ⇧Tab", "Sidebar, list, card"], ["↑ ↓", "On the card after Tab: a line"], ["⏎", "…write, open or copy"], ["c  ⌘C", "…copy it"],
+                { title: "Contacts", keys: [["↑ ↓  j k", "Previous, next"], ["gg  ⇧G", "First, last (Home End)"], ["⏎  →  l", "Open the card (a narrow window)"], ["←  h", "To the sidebar (j k there, l back)"], ["Esc  ←", "Back to the list (on the card: ↑ ↓ scroll, j k next)"], ["PgUp PgDn", "Ten up, down"], ["Space ⇧Space", "Scroll the card"], ["Tab ⇧Tab", "Sidebar, list, card"], ["↑ ↓", "On the card after Tab: a line"], ["⏎", "…write, open or copy"], ["c  ⌘C", "…copy it"],
                                            ["⌘F  /", "Search"], ["Esc", "Clear the search"]] },
                 { title: "Editing", keys: [["n  ⌘N", "New contact"], ["⌘E  e", "Edit the contact"], ["w", "Send email (a menu if they have more addresses)"], ["⌘S  ⌘⏎", "Save"], ["Esc", "Leave the editor"],
                                           ["Tab", "Next field"], ["d  Delete", "Delete the contact (asks first)"]] },

@@ -8,6 +8,8 @@ Your contacts from iCloud, Google or another CardDAV server, kept in sync both w
 | --- | --- |
 | `?` | Contacts' keys |
 | ↑ ↓ or `j` `k` | Move in the list |
+| `gg` ⇧G or Home End | The first, the last contact |
+| ← or `h` | To the sidebar, where ↑ ↓ `j` `k` move and → `l` come back |
 | `Space` ⇧Space | Scroll the card |
 | `/` or ⌘F | Search names, companies, addresses and numbers (040 123 finds +358 40 123 too); `Esc` clears it |
 | `1`–`9` or Ctrl+↑ Ctrl+↓ | A row of the sidebar |
