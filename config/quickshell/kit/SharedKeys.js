@@ -47,6 +47,8 @@ const DATA = (
     { "app": "deck",     "key": "p",  "what": "Play the album, song or radio", "why": "a player has nothing to paste" },
     { "app": "deck",     "key": "n",  "what": "What plays: its album or radio", "why": "a player makes nothing new (Now playing)" },
     { "app": "deck",     "key": "r",  "what": "Pick for me: an album",   "why": "a player renames nothing (Random)" },
+    { "app": "deck",     "key": "←",  "what": "The previous track (→ the next)", "why": "a player's keys, where h and Esc go back" },
+    { "app": "deck",     "key": "o",  "what": "Where the sound plays",   "why": "a player has no file to open: o for output" },
     { "app": "recorder", "key": "p",  "what": "Play or pause",           "why": "nothing is pasted among recordings" },
     { "app": "recorder", "key": "←",  "what": "A recording 5 s back (→ on)", "why": "a player's keys, where nothing goes back" },
     { "app": "recorder", "key": "⏎",  "what": "While recording: save it", "why": "the strip is all there is then: nothing to open" },
@@ -55,8 +57,20 @@ const DATA = (
     { "app": "tasks",    "key": "⏎",  "what": "On a task's page: Do task, Continue or Stop", "why": "the page is open already: ⏎ is its strong button" },
     { "app": "calendar", "key": "h",  "what": "Previous day in the grid", "why": "the grid moves in two directions: hjkl" },
     { "app": "calendar", "key": "l",  "what": "Next day in the grid",    "why": "the grid moves in two directions: hjkl" },
+    { "app": "calendar", "key": "←",  "what": "Previous day in the grid; in an event's question or a form, the choice before", "why": "the grid moves in two directions, as h; a question's buttons and a form's calendar sideways" },
+    { "app": "calendar", "key": "j",  "what": "On an event: join its meeting", "why": "an event is one card, with nothing to move through; Join is what it is opened for" },
+    { "app": "calendar", "key": "⏎",  "what": "On an event: close it; in a new or edited one: save it", "why": "the card is open already: ⏎ is its strong button" },
+    { "app": "calendar", "key": "↓",  "what": "In a form's date: a month to pick from", "why": "a form's field opens its list downwards, as anywhere" },
     { "app": "garage",   "key": "s",  "what": "Start or stop",           "why": "nothing is selected there" },
-    { "app": "story",    "key": "s",  "what": "The story's menu",        "why": "nothing is selected there" }
+    { "app": "garage",   "key": "⏎",  "what": "In the snapshots: restore one", "why": "a snapshot has nothing to open: restoring is what it is for" },
+    { "app": "story",    "key": "s",  "what": "The story's menu",        "why": "nothing is selected there" },
+    { "app": "story",    "key": "c",  "what": "To Claude's field",       "why": "the tree copies nothing; ⌘C is the text's while writing" },
+    { "app": "story",    "key": "Esc", "what": "In the tree: write in the file", "why": "Esc goes between the tree and the text, both ways" },
+    { "app": "story",    "key": "⏎",  "what": "While writing: a list's next item; in Claude's field: send", "why": "the keyboard is in the text then" },
+    { "app": "displays", "key": "←",  "what": "Move the picked screen left (→ ↑ ↓ the other ways)", "why": "the screens are arranged in two directions; nothing goes back" },
+    { "app": "claude-access", "key": "←", "what": "The area's previous column: Read, Modify, Delete (→ the next)", "why": "the areas are a grid: two directions, as Calendar's" },
+    { "app": "claude-access", "key": "h", "what": "The area's previous column", "why": "the areas are a grid: hjkl, as Calendar's" },
+    { "app": "claude-access", "key": "l", "what": "The area's next column (the details last)", "why": "the areas are a grid: hjkl, as Calendar's" }
   ]
 }
 // shared-keys-json-end

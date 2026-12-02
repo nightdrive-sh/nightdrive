@@ -1,26 +1,27 @@
 import QtQuick
+import "kit/SharedKeys.js" as Shared
 
 // The window's keys for its key sheet (? and Ctrl+?, kit/KeySheet.qml). shell.qml does what they say: change a key
 // there, and its line here. Writing's keys are the kit's Markdown editor's, as in Notes.
 QtObject {
     readonly property var groups: [
         { title: "The tree", keys: [
-            ["↑ ↓  j k", "Move, opening each file"],
-            ["← →  h l", "Fold a group, unfold it (←: to its group)"],
-            ["⏎  e  Esc", "Write in it (a group: a text of its own)"],
-            ["n  ⌘N", "New file after it (a day after a day)"],
-            ["⇧N  a  ⇧⌘N", "New file in it (a file in a day); a file gets a group"],
-            ["F2  r", "Rename"],
+            Shared.line("move", "Move, opening each file"),
+            Shared.like(["back", "open"], "← →  h l", "Fold a group, unfold it (←: to its group)"),
+            Shared.like("open", "⏎  e  Esc", "Write in it (a group: a text of its own)"),
+            Shared.line("new", "New file after it (a day after a day)"),
+            Shared.like("newFolder", "⇧N  a  ⌘⇧N", "New file in it (a file in a day); a file gets a group"),
+            Shared.line("rename"),
             ["⌥↑ ⌥↓", "Move up, down"],
             ["⌥→  Tab", "Move into the one above"],
             ["⌥←  ⇧Tab", "Move out of its group"],
-            ["Del  ⌘⌫", "Move to the trash (⌘Z puts it back)"],
+            Shared.like("delete", "Del  ⌘⌫", "Move to the trash (⌘Z puts it back)"),
             ["s  ⌘O", "Another story, or a new one"],
             ["c", "To Claude's field (its question, when it asks one)"],
             ["{Click a group's glyph}", "Fold it, unfold it"],
             ["{Right click}", "What can be done to it"]] },
         { title: "Writing", keys: [
-            ["Esc", "To the tree"],
+            Shared.line("close", "To the tree"),
             ["⌘S", "Save now (it saves by itself); changed elsewhere: keep mine"],
             ["⏎", "In a list: the next item; on an empty one, the list ends"],
             ["Tab  ⇧Tab", "Nest a list item under the one above, and back"],
@@ -29,20 +30,20 @@ QtObject {
             ["Ctrl+1 … 6  Ctrl+0", "Heading of that level; plain text"],
             ["⌘⇧M", "Show the Markdown as it is, and back"],
             ["{Select text}", "A bar over it: heading, bold, italic, code, link, lists, quote"],
-            ["⌘Z  ⇧⌘Z", "Undo, redo"]] },
+            Shared.like("undo", "⌘Z  ⇧⌘Z", "Undo, redo")] },
         { title: "Claude's drafts", keys: [
             ["⌥⏎", "In a draft's line: accept it as your text"],
-            ["⌥⌫  ⌘⌫", "In a draft's line: reject it"],
+            Shared.like("delete", "⌥⌫  ⌘⌫", "In a draft's line: reject it"),
             ["⇧⌥⏎  ⇧⌥⌫", "Accept the whole draft, reject it"],
             ["{Click its id in Claude's reply}", "To the draft"]] },
         { title: "Claude", keys: [
             ["⏎", "Send (⇧⏎ a new line)"],
-            ["↑", "In the empty field: change your message still queued"],
-            ["Esc", "To the tree"],
+            Shared.like("move", "↑", "In the empty field: change your message still queued"),
+            Shared.line("close", "To the tree"),
             ["⌘J", "Into Claude's field; in it, hide Claude"]] },
         { title: "Window", keys: [
             ["⌘\\", "Show or hide the tree"],
-            ["?", "These keys"],
-            ["⌘Q", "Quit"]] }
+            Shared.line("help"),
+            Shared.line("quit")] }
     ]
 }

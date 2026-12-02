@@ -5,6 +5,7 @@ import Quickshell.Io
 import qs
 import qs.kit
 import "Fmt.js" as Fmt
+import "kit/SharedKeys.js" as Shared
 
 // Disk Usage: what takes up the space in a place (Home, the system disk, a folder you choose), folder by folder, biggest
 // first. lib/scan.py walks it and keeps the result, so the window opens on the last scan at once; Clean up empties what
@@ -392,10 +393,10 @@ ShellRoot {
             id: sheet
             c: win.look
             groups: [
-                { title: "Folders", keys: [["↑ ↓  j k", "Previous, next"], ["⏎  →  l", "Open the folder (a file: show it in Files)"], ["←  h  ⌫  Esc", "Up a folder (h ← at the top: the sidebar)"],
-                                          ["gg  ⇧G  Home End", "First, last"], ["PgUp PgDn", "Ten up, down"], ["o", "Show in Files"], ["c  ⌘C", "Copy the path"], ["Delete", "Move to the Trash (asks first)"]] },
-                { title: "Window", keys: [["1 – 9", "A place in the sidebar"], ["j k  l ⏎  h Esc {sidebar}", "Move, open it, back to the list"], ["Ctrl ↑ ↓", "Previous, next place"], ["⌘O", "Choose a folder"], ["⌘R", "Scan again"],
-                                         ["Esc", "Stop a scan"], ["⌘⇧⌫", "Clean up"], ["⌘B", "Hide or show the sidebar"]] }
+                { title: "Folders", keys: [Shared.line("move"), Shared.like("open", "⏎  →  l", "Open the folder (a file: show it in Files)"), Shared.like(["back", "close"], "←  h  ⌫  Esc", "Up a folder (h ← at the top: the sidebar)"),
+                                          Shared.line("ends"), ["PgUp PgDn", "Ten up, down"], Shared.like("open", "o", "Show in Files"), Shared.line("copy", "Copy the path"), Shared.like("delete", "Del", "Move to the Trash (asks first)")] },
+                { title: "Window", keys: [Shared.line("views", "A place in the sidebar"), Shared.like(["move", "open", "back", "close"], "j k  l ⏎  h Esc {sidebar}", "Move, open it, back to the list"), ["Ctrl ↑ ↓", "Previous, next place"], ["⌘O", "Choose a folder"], ["⌘R", "Scan again"],
+                                         Shared.line("close", "Stop a scan"), ["⌘⇧⌫", "Clean up"], ["⌘B", "Hide or show the sidebar"]] }
             ]
         }
     }

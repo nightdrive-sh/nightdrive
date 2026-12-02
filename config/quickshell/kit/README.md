@@ -110,8 +110,11 @@ Notes, Mail; Tasks' projects; #4248), r (F2) rename, d (Del ⌘⌫) delete, s se
 lets go), x cuts, c copies, v pastes or moves there, as ⌘X ⌘C ⌘V (p too, as in ranger; #4244), ⌘Z undoes, ? shows the
 keys, ⌘Q quits. A new app takes these, and gives a key of its own only to what none of them means there. The exceptions
 today: Mail's r replies; Files' ⌘N opens a window; p plays where nothing can be pasted (Deck, Recorder, Inbox, Files'
-preview; in the last three ← → seek, in Inbox step through the sounds), and Deck's n and r are its own; Calendar's hjkl move in its grid; ⏎ is
-the text's in Notes while writing, does the task on a Tasks page, and saves while Recorder records; where nothing is selected s is the app's
+preview; in the last three ← → seek, in Inbox step through the sounds, in Deck through the tracks), and Deck's n, r and o
+are its own; Calendar's hjkl and ← → move in its grid (j joins an event's meeting, ↓ opens a date's month); ← → ↑ ↓ move
+a screen in Displays, and ← → h l a column in Claude access; ⏎ is the text's in Notes and Story while writing, does the
+task on a Tasks page, saves while Recorder records, closes or saves a Calendar event and restores a Garage snapshot;
+Story's c goes to Claude and its Esc from the tree into the text; where nothing is selected s is the app's
 own (Garage, Story), and where it is, what s did moved to ⇧S. The user's side of this list is the README's Keys in
 every app; both name every key and exception, as `sharedkeys_test.py` checks.
 

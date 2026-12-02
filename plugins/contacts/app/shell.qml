@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.kit
+import "kit/SharedKeys.js" as Shared
 
 // Nightdrive Contacts: the accounts and groups, the contact list and the open card, over the vCards the sync keeps in
 // ~/.local/share/contacts (lib/cards.py reads them).
@@ -526,11 +527,11 @@ ShellRoot {
             id: sheet
             c: win.look
             groups: [
-                { title: "Contacts", keys: [["↑ ↓  j k", "Previous, next"], ["gg  ⇧G", "First, last (Home End)"], ["⏎  →  l", "Open the card (a narrow window)"], ["←  h", "To the sidebar (j k there, l back)"], ["Esc  ←", "Back to the list (on the card: ↑ ↓ scroll, j k next)"], ["PgUp PgDn", "Ten up, down"], ["Space ⇧Space", "Scroll the card"], ["Tab ⇧Tab", "Sidebar, list, card"], ["↑ ↓", "On the card after Tab: a line"], ["⏎", "…write, open or copy"], ["c  ⌘C", "…copy it"],
-                                           ["⌘F  /", "Search"], ["Esc", "Clear the search"]] },
-                { title: "Editing", keys: [["n  ⌘N", "New contact"], ["⌘E  e", "Edit the contact"], ["w", "Send email (a menu if they have more addresses)"], ["⌘S  ⌘⏎", "Save"], ["Esc", "Leave the editor"],
-                                          ["Tab", "Next field"], ["d  Delete", "Delete the contact (asks first)"]] },
-                { title: "Window", keys: [["Ctrl ↑ ↓", "Previous, next in the sidebar"], ["1 – 9", "Go to a row of the sidebar"], ["⌘R", "Read the contacts again"], ["⌘,", "Settings: accounts, sync"], ["⌘B", "Hide or show the sidebar"],
+                { title: "Contacts", keys: [Shared.line("move"), Shared.line("ends"), Shared.like("open", "⏎  →  l", "Open the card (a narrow window)"), Shared.line("back", "To the sidebar (j k there, l back)"), Shared.like(["close", "back"], "Esc  ←", "Back to the list (on the card: ↑ ↓ scroll, j k next)"), ["PgUp PgDn", "Ten up, down"], ["Space ⇧Space", "Scroll the card"], ["Tab ⇧Tab", "Sidebar, list, card"], Shared.like("move", "↑ ↓", "On the card after Tab: a line"), Shared.like("open", "⏎", "…write, open or copy"), Shared.line("copy", "…copy it"),
+                                           Shared.line("search"), Shared.line("close", "Clear the search")] },
+                { title: "Editing", keys: [Shared.line("new", "New contact"), ["⌘E  e", "Edit the contact"], ["w", "Send email (a menu if they have more addresses)"], ["⌘S  ⌘⏎", "Save"], Shared.line("close", "Leave the editor"),
+                                          ["Tab", "Next field"], Shared.like("delete", "d  Del", "Delete the contact (asks first)")] },
+                { title: "Window", keys: [["Ctrl ↑ ↓", "Previous, next in the sidebar"], Shared.line("views", "Go to a row of the sidebar"), ["⌘R", "Read the contacts again"], ["⌘,", "Settings: accounts, sync"], ["⌘B", "Hide or show the sidebar"],
                                          ["Click", "Copy a number, write to an address"]] }
             ]
         }

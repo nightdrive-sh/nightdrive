@@ -657,10 +657,13 @@ learnt in one works in the next. `?` shows an app's own.
 | `?` ⌘Q | The app's keys; quit |
 
 The exceptions: in Mail `r` replies; Files opens a new window with ⌘N; `p` plays where nothing can be pasted
-(Deck, Recorder, Inbox, Files' big preview; in the last three ← → go back and on in a sound, in Inbox to the one before or after);
-⏎ writes a new line in Notes while writing, does the task on a task's page in Tasks, and saves in Recorder while it
-records; in Deck `n` goes to what plays and `r` picks an album; Calendar's
-`h` `j` `k` `l` move in its grid; in Garage `s` starts or stops a machine and in Story it opens the story's menu. Where
+(Deck, Recorder, Inbox, Files' big preview; in the last three ← → go back and on in a sound, in Inbox to the one before or after,
+and in Deck to the track before or after); ⏎ writes a new line in Notes and Story while writing, does the task on a task's
+page in Tasks, saves in Recorder while it records, closes or saves an event in Calendar and restores a snapshot in Garage;
+in Deck `n` goes to what plays, `r` picks an album and `o` where the sound plays; Calendar's `h` `j` `k` `l` and ← → move
+in its grid (on an event `j` joins its meeting), ← → ↑ ↓ move a screen in Displays, and ← → `h` `l` go between Read,
+Modify and Delete in Claude access; in Garage `s` starts or stops a machine; in Story `s` opens the story's menu, `c` goes
+to Claude and Esc from the tree into the text. Where
 `s` selects, what it did moved to `S`: Files sorts, Tasks starts a Project Manager, Inbox goes to a message's session.
 
 ## Make it yours

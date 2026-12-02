@@ -5,6 +5,7 @@ import Quickshell.Io
 import qs
 import qs.kit
 import "Dates.js" as Dates
+import "kit/SharedKeys.js" as Shared
 
 // Nightdrive Calendar: the calendars in the sidebar, the month, the week, the day or the agenda on the right, over the
 // events the sync keeps in ~/.local/share/calendar (`calendar events` reads them by khal). An event opens in EventPanel;
@@ -522,12 +523,12 @@ ShellRoot {
             id: sheet
             c: win.look
             groups: [
-                { title: "Calendar", keys: [["← →  h l", "Previous, next day"], ["↑ ↓  k j", "A week back, on"], ["PgUp PgDn  [ ]", "Previous, next month, week, day, agenda's days"],
-                                           ["t", "Today"], ["⇧M  ⇧W  ⇧D  ⇧A", "Month, week, day, agenda"], ["⏎", "Open the day's first event"], ["n", "New event"], ["/", "Search"]] },
-                { title: "Agenda, search", keys: [["↑ ↓  j k", "Previous, next event"], ["⏎", "Open it"], ["d  Del", "Delete it (asks first; a recurring one: this time)"], ["/", "To the search's words"], ["Esc", "Leave the search"]] },
-                { title: "Window", keys: [["Ctrl ↑ ↓", "Previous, next calendar"], ["1 – 9", "A calendar of the sidebar"], ["⇧C", "The calendar's colour"], ["⌘R", "Sync now"], ["⌘B", "Hide or show the sidebar"], ["⌘,", "Settings: reminders, Google accounts"]] },
-                { title: "An event", keys: [["j", "Join its meeting (Teams, Meet, Zoom…)"], ["e", "Edit it"], ["d  Del  ⌫", "Delete it (asks first)"], ["← →", "A recurring one: this time, every time"], ["Esc  ⏎", "Close it"]] },
-                { title: "New or edited event", keys: [["⏎  Ctrl ⏎", "Save it"], ["Tab", "The next field"], ["← →", "Another calendar"], ["Space", "All day, on or off"], ["↓", "A day's month to pick from"], ["Esc", "Leave it"]] }
+                { title: "Calendar", keys: [["← →  h l", "Previous, next day"], Shared.like("move", "↑ ↓  k j", "A week back, on"), ["PgUp PgDn  [ ]", "Previous, next month, week, day, agenda's days"],
+                                           ["t", "Today"], ["⇧M  ⇧W  ⇧D  ⇧A", "Month, week, day, agenda"], Shared.like("open", "⏎", "Open the day's first event"), Shared.like("new", "n", "New event"), Shared.like("search", "/", "Search")] },
+                { title: "Agenda, search", keys: [Shared.line("move", "Previous, next event"), Shared.like("open", "⏎", "Open it"), Shared.like("delete", "d  Del", "Delete it (asks first; a recurring one: this time)"), Shared.like("search", "/", "To the search's words"), Shared.line("close", "Leave the search")] },
+                { title: "Window", keys: [["Ctrl ↑ ↓", "Previous, next calendar"], Shared.line("views", "A calendar of the sidebar"), ["⇧C", "The calendar's colour"], ["⌘R", "Sync now"], ["⌘B", "Hide or show the sidebar"], ["⌘,", "Settings: reminders, Google accounts"]] },
+                { title: "An event", keys: [["j", "Join its meeting (Teams, Meet, Zoom…)"], ["e", "Edit it"], Shared.like("delete", "d  Del  ⌫", "Delete it (asks first)"), ["← →", "A recurring one: this time, every time"], Shared.like("close", "Esc  ⏎", "Close it")] },
+                { title: "New or edited event", keys: [["⏎  Ctrl ⏎", "Save it"], ["Tab", "The next field"], ["← →", "Another calendar"], ["Space", "All day, on or off"], ["↓", "A day's month to pick from"], Shared.line("close", "Leave it")] }
             ]
         }
         // Last, so it shows over the panels too

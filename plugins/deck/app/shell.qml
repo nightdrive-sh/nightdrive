@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.kit
+import "kit/SharedKeys.js" as Shared
 
 // Deck's window: the shelf, Curated, genre radio, Spotify search and the queue, with the player along the bottom. The music plays in
 // `deck serve` (or a Deck in a terminal), which this only talks to: `deck ctl` for commands, its state file for what plays,
@@ -171,10 +172,10 @@ ShellRoot {
 
         readonly property QtObject look: c
         readonly property var keyHelp: [
-            { title: "Browse", keys: [["↑ ↓  j k", "Move"], ["gg  ⇧G", "First, last (Home End)"], ["⏎", "Open, or play a song"], ["l", "Open"], ["h", "Back; at a section: the sections (j k there, l back)"], ["Esc  ⌫", "Back; at a section, narrow: the sections"], ["1 … 6  ⌘1 … ⌘6", "Shelf, Curated, Radio, Search, Queue, History"], ["Ctrl ↑ ↓", "Previous, next section"], ["Tab ⇧Tab", "To the sections, and back"], ["⌘B", "Show or hide the sections"], ["⌘F  /", "Search Spotify"], ["n", "What plays: its album or radio"], ["r", "Pick for me: an album you haven't played lately"],
-                                      ["f", "A favourite genre, or not"], ["d", "Out of the queue; Not for me in Curated"]] },
+            { title: "Browse", keys: [Shared.line("move", "Move"), Shared.line("ends"), Shared.like("open", "⏎", "Open, or play a song"), Shared.like("open", "l", "Open"), Shared.like("back", "h", "Back; at a section: the sections (j k there, l back)"), Shared.like("close", "Esc  ⌫", "Back; at a section, narrow: the sections"), ["1 … 6  ⌘1 … ⌘6", "Shelf, Curated, Radio, Search, Queue, History"], ["Ctrl ↑ ↓", "Previous, next section"], ["Tab ⇧Tab", "To the sections, and back"], ["⌘B", "Show or hide the sections"], Shared.line("search", "Search Spotify"), ["n", "What plays: its album or radio"], ["r", "Pick for me: an album you haven't played lately"],
+                                      ["f", "A favourite genre, or not"], Shared.like("delete", "d", "Out of the queue; Not for me in Curated")] },
             { title: "Play", keys: [["Space", "Play, pause"], ["← →", "Previous, next track"], [", .", "Back, ahead 10 seconds"], ["p", "Play the album, song or radio"], ["e", "Queue the album or song"], ["a", "On the shelf, or off it"],
-                                    ["⌘L  Ctrl L", "Like the playing track"], ["o", "Where the sound plays"], ["?  Ctrl ?", "These keys"]] }
+                                    ["⌘L  Ctrl L", "Like the playing track"], ["o", "Where the sound plays"], Shared.like("help", "?  Ctrl ?", "These keys")] }
         ]
         KeySheet { id: keySheet; c: win.look; groups: win.keyHelp }
 

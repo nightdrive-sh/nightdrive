@@ -41,10 +41,7 @@ APPS = {
     "claude-access": ["config/claude-access/KeyHelp.qml", "config/claude-access/shell.qml"],
 }
 # Apps whose sheets don't take the shared rows yet, with the task that converts them (#4245's plan)
-PENDING = {
-    "deck": 4252, "contacts": 4252, "calendar": 4252, "disk-usage": 4252, "garage": 4252, "story": 4252,
-    "text": 4252, "displays": 4252, "claude-access": 4252,
-}
+PENDING = {}
 # Where the shared keys are written for people: the kit's README (for the apps' makers) and the README's section
 DOCS = {
     "kit README": (HERE / "README.md", "The apps share their keys", "\n\n"),
