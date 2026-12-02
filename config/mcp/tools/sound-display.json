@@ -70,11 +70,11 @@
     {
       "name": "display_brightness",
       "title": "Set the screen brightness",
-      "description": "Set the laptop screen's brightness in percent (1–100; display_status has it now). An external screen sets its own, and then this fails.",
+      "description": "Set the laptop screen's brightness in percent (0–100; display_status has it now). 0 turns the screen dark; any other value or the brightness key lights it again. An external screen sets its own, and then this fails.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "brightness": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Percent"}
+          "brightness": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Percent"}
         },
         "required": ["brightness"],
         "additionalProperties": false

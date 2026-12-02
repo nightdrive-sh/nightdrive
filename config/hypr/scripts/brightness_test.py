@@ -1,7 +1,8 @@
 """Tests for hypr/scripts/brightness: the perceptual curve between the percent shown and the device value.
 
-The script runs against a fake brightnessctl (a state file: name, class, value, max) and a fake sysfs for the panel's
-scale, so nothing touches the real backlight.
+The script runs against a fake brightnessctl (a state file: name, class, value, max), a fake sysfs for the panel's
+scale and a fake hyprctl (the outputs and their DPMS in a JSON file; absent, Hyprland isn't running), so nothing touches
+the real backlight or screens.
 """
 import json
 import os
@@ -34,15 +35,40 @@ else
 fi
 """
 
+# hyprctl: `monitors -j` from $FAKE_STATE.monitors (no file: Hyprland isn't running), `dispatch` of hl.dsp.dpms turns
+# the named output (with none, as Hyprland does, every output) off or on, `eval` is logged
+FAKE_HYPRCTL = r"""#!/usr/bin/python3 -I
+import json, os, re, sys
+path = os.environ["FAKE_STATE"] + ".monitors"
+if not os.path.exists(path):
+    sys.exit("Couldn't connect to the Hyprland socket")
+mons = json.load(open(path))
+cmd = sys.argv[1]
+if cmd == "monitors":
+    print(json.dumps(mons))
+elif cmd == "dispatch":
+    m = re.fullmatch(r'hl\.dsp\.dpms\(\{action = "(on|off)"(?:, monitor = "([^"]*)")?\}\)', sys.argv[2])
+    for mon in mons:
+        if m.group(2) in (None, mon["name"]):
+            mon["dpmsStatus"] = m.group(1) == "on"
+    json.dump(mons, open(path, "w"))
+    print("ok")
+elif cmd == "eval":
+    with open(path + ".eval", "a") as f:
+        f.write(sys.argv[2] + "\n")
+    print("ok")
+"""
 
-@unittest.skipUnless(shutil.which("awk"), "needs awk")
+
+@unittest.skipUnless(shutil.which("awk") and shutil.which("jq"), "needs awk and jq")
 class BrightnessTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir)
         bindir = os.path.join(self.dir, "bin")
         os.mkdir(bindir)
-        for name, body in (("brightnessctl", FAKE_BRIGHTNESSCTL), ("qs", "#!/bin/sh\necho \"$*\" >> \"$FAKE_STATE.osd\"\n")):
+        for name, body in (("brightnessctl", FAKE_BRIGHTNESSCTL), ("qs", "#!/bin/sh\necho \"$*\" >> \"$FAKE_STATE.osd\"\n"),
+                           ("hyprctl", FAKE_HYPRCTL)):
             path = os.path.join(bindir, name)
             with open(path, "w") as f:
                 f.write(body)
@@ -59,6 +85,22 @@ class BrightnessTest(unittest.TestCase):
         os.makedirs(os.path.join(self.sysfs, name), exist_ok=True)
         with open(os.path.join(self.sysfs, name, "scale"), "w") as f:
             f.write(scale + "\n")
+
+    def outputs(self, **dpms):
+        """Hyprland running with these outputs: name=dpms on."""
+        with open(self.state + ".monitors", "w") as f:
+            json.dump([{"name": n.replace("_", "-"), "dpmsStatus": on} for n, on in dpms.items()], f)
+
+    def dpms(self):
+        with open(self.state + ".monitors") as f:
+            return {m["name"]: m["dpmsStatus"] for m in json.load(f)}
+
+    def evals(self):
+        try:
+            with open(self.state + ".monitors.eval") as f:
+                return f.read().splitlines()
+        except FileNotFoundError:
+            return []
 
     def raw(self):
         with open(self.state) as f:
@@ -90,9 +132,67 @@ class BrightnessTest(unittest.TestCase):
             self.run_(str(self.run_()))
             self.assertEqual(self.raw(), before, p)
 
-    def test_typed_zero_stays_lit(self):
+    def test_zero_without_hyprland_writes_the_panels_zero(self):
+        self.assertEqual(self.run_("0"), 0)
+        self.assertEqual(self.raw(), 0)
+
+    def test_zero_turns_the_built_in_output_off_at_the_lowest_value(self):
+        self.outputs(eDP_1=True, DP_1=True, HEADLESS_AGENT_X100=True)
+        self.assertEqual(self.run_("0"), 0)
+        self.assertEqual(self.dpms(), {"eDP-1": False, "DP-1": True, "HEADLESS-AGENT-X100": True})
+        self.assertEqual(self.raw(), 1)   # lit when anything turns the output on again
+        self.assertEqual(self.run_(), 0)   # and it reads as 0 while dark
+        # Another screen is in use: typing there mustn't light the panel
+        self.assertIn("key_press_enables_dpms = false", self.evals()[-1])
+
+    def test_the_only_screen_wakes_on_any_key(self):
+        self.outputs(eDP_1=True, HEADLESS_AGENT_X100=True)   # testwin's screen is out of sight
         self.run_("0")
+        self.assertIn("key_press_enables_dpms = true, mouse_move_enables_dpms = true", self.evals()[-1])
+
+    def test_every_way_back_lights_it(self):
+        for back in (("up", "--quiet"), ("40",), ("1",)):
+            self.outputs(eDP_1=True)
+            self.run_("0")
+            got = self.run_(*back)
+            self.assertTrue(self.dpms()["eDP-1"], back)
+            self.assertGreater(got, 0, back)
+            self.assertIn("key_press_enables_dpms = false", self.evals()[-1], back)
+        self.assertEqual(self.raw(), 1)   # 1 %: the lowest lit value
+
+    def test_up_from_dark_is_the_lowest_lit_step(self):
+        self.outputs(eDP_1=True)
+        self.run_("0")
+        self.assertEqual(self.run_("up", "--quiet"), 4)   # device value 1 of 500, the step that went dark
         self.assertEqual(self.raw(), 1)
+
+    def test_keys_go_dark_below_the_lowest_lit_step(self):
+        self.outputs(eDP_1=True)
+        self.panel(500, 500, "linear")
+        while self.dpms()["eDP-1"]:
+            self.run_("down", "--quiet")
+        self.assertEqual(self.raw(), 1)
+        self.assertEqual(self.run_("down", "--quiet"), 0)   # stays dark
+        self.assertFalse(self.dpms()["eDP-1"])
+
+    def test_off_by_idle_isnt_dark(self):
+        # hypridle turned every screen off at 60 %: a read says 60, and up steps on from there
+        self.outputs(eDP_1=False)
+        self.panel(180, 500, "linear")
+        self.assertEqual(self.run_(), 60)
+        self.assertEqual(self.run_("up", "--quiet"), 65)
+
+    def test_a_key_woke_it(self):
+        # Hyprland lit the panel again on a key: it reads as its lowest lit value and steps on from there
+        self.outputs(eDP_1=True)
+        self.run_("0")
+        self.outputs(eDP_1=True)
+        self.assertEqual(self.run_(), 4)
+        self.run_("up", "--quiet")
+        self.assertIn("key_press_enables_dpms = false", self.evals()[-1])   # the key wake ends with the next setting
+        self.run_("4")
+        self.assertEqual(self.run_("down", "--quiet"), 0)
+        self.assertFalse(self.dpms()["eDP-1"])
 
     def test_every_step_changes_the_device_value(self):
         self.panel(500, 500, "linear")

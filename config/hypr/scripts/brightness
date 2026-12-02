@@ -2,11 +2,11 @@
 # brightness <screen|kbd> <up|down> [--quiet]: one step to the next even percent (screen 5 %, keyboard
 #   backlight 10 %) and an OSD toast.
 #   Low on the screen several percents land on the same device value: a step then goes on to the next percent that
-#   really changes it. Lower limit 0 % (the screen may go black).
+#   really changes it. Below the lowest lit step is 0 %: the screen goes dark.
 #   (1 % steps were tried: too slow across the range, #3365.)
 # brightness <screen|kbd> [PCT] [--quiet]: prints {brightness} (percent) as JSON, after setting it to PCT when given
 #   (the sliders in DisplayMenu.qml and Settings › Display, Osd.qml, `nightdrive brightness`, Claude's display_brightness
-#   in config/mcp/tools/sound-display.json). The screen never goes below 1 % this way.
+#   in config/mcp/tools/sound-display.json).
 # brightness screen dim PCT: hypridle's dimming: saves the value (`brightnessctl -c backlight -r` restores it) and
 #   lowers it to PCT, never raises it; no toast.
 # --quiet: no toast (a slider shows the value itself). up and down print the JSON too.
@@ -15,10 +15,20 @@
 # scale is "linear" (MacBook's apple-panel-bl) gets device = max * (pct/100)^GAMMA. Without it the top half of the
 # range barely changed the picture. Other panels (scale non-linear or unknown) and the keyboard stay straight.
 # This file is the only place that converts: everything else reads and sets the percent through it.
+#
+# Screen 0 % is dark (#3797). The panel's own 0 isn't: apple-panel-bl gives its lowest light for 0, 1 and 2 nits alike
+# (the Asahi DCP driver, dcp_backlight.c: calculate_dac), and bl_power only passes the driver a 0 too. So 0 % turns the
+# built-in output off in Hyprland (DPMS of that output only) and leaves the backlight at its lowest lit value, so that
+# whatever turns the output on again shows a lit screen that reads as more than 0. Dark is that pair: the output off
+# and the value at that lowest. A step up, the slider or any percent turns it on again; when the panel is the only lit
+# screen, any key or the mouse does too (Hyprland's misc key_press_enables_dpms / mouse_move_enables_dpms, set here
+# for as long as it is dark: with an external screen in use, typing there shouldn't light the panel). Without
+# Hyprland, or with no built-in output, 0 % writes the panel's 0 as before.
 GAMMA=2
 SCREEN_STEP=5
 KBD_STEP=10
 SYSFS=${BRIGHTNESS_SYSFS:-/sys/class/backlight}   # the tests point it at a fake one
+PANEL_OUTPUTS='^(eDP|LVDS|DSI)-[A-Za-z0-9-]+$'   # a laptop's own panel among Hyprland's outputs
 
 dev=$1; shift
 quiet=0 args=()
@@ -54,9 +64,43 @@ curve() {
 set_pct() { cur=$(curve raw "$1"); brightnessctl "${sel[@]}" set "$cur" >/dev/null; }
 toast() { (( quiet )) || qs ipc call osd "$osd" >/dev/null 2>&1; }
 
+# The built-in output for 0 %: its name, whether it is on, and how many other screens are lit (testwin's headless
+# screens, out of sight, don't count). Nothing without Hyprland or a built-in output; never a dpms call without a
+# name, which would turn every screen off.
+panel="" panel_on="" others=0
+if [[ $dev == screen ]]; then
+  read -r panel panel_on others < <(hyprctl monitors -j 2>/dev/null | jq -r --arg re "$PANEL_OUTPUTS" '
+    (map(select(.name | test($re))) | first) as $p | select($p != null)
+    | "\($p.name) \($p.dpmsStatus) \(map(select(.name != $p.name and .dpmsStatus and (.name | startswith("HEADLESS-") | not))) | length)"' 2>/dev/null)
+fi
+lowest=$(curve raw 1)
+dark=0
+[[ -n $panel && $panel_on == false ]] && (( cur <= lowest )) && dark=1
+wake() { hyprctl eval "hl.config({misc = {key_press_enables_dpms = $1, mouse_move_enables_dpms = $1}})" >/dev/null 2>&1; }
+go_dark() {
+  if [[ -z $panel ]]; then set_pct 0; return; fi
+  if (( others == 0 )); then wake true; else wake false; fi
+  # Off first, then the value: the driver keeps it and sets it when the output comes on again, without a dim flash now
+  hyprctl dispatch "hl.dsp.dpms({action = \"off\", monitor = \"$panel\"})" >/dev/null 2>&1
+  set_pct 1; dark=1
+}
+# Before any other setting: on again when dark, and the key wake back off (also after a key woke it, which this
+# script doesn't see)
+light() {
+  [[ -n $panel ]] || return 0
+  (( dark )) && hyprctl dispatch "hl.dsp.dpms({action = \"on\", monitor = \"$panel\"})" >/dev/null 2>&1
+  wake false; dark=0
+}
+
 case $1 in
   "") ;;
-  up|down) set_pct "$(curve step "$1")"; toast ;;
+  up)
+    # From dark, up only lights the panel again at its lowest, the step that went dark
+    was_dark=$dark; light
+    (( was_dark )) || set_pct "$(curve step up)"; toast ;;
+  down)
+    n=$(curve step down)
+    if [[ $dev == screen ]] && (( n == 0 )); then go_dark; else light; set_pct "$n"; fi; toast ;;
   dim)
     if ! [[ $2 =~ ^[0-9]{1,3}$ ]] || (( 10#$2 > 100 )); then echo "usage: brightness screen dim PCT" >&2; exit 1; fi
     to=$(curve raw "$((10#$2))"); (( to < cur )) || to=$cur
@@ -64,8 +108,7 @@ case $1 in
   *)
     if ! [[ $1 =~ ^[0-9]{1,3}$ ]] || (( 10#$1 > 100 )); then echo "Brightness is a percent, 0 to 100 (not $1)." >&2; exit 1; fi
     p=$((10#$1))
-    # 0 % turns the panel off, which a typed number shouldn't do; the keys may
-    [[ $dev == screen ]] && (( p < 1 )) && p=1
-    set_pct "$p"; toast ;;
+    if [[ $dev == screen ]] && (( p == 0 )); then go_dark; else light; set_pct "$p"; fi; toast ;;
 esac
-echo "{\"brightness\": $(curve pct)}"
+if (( dark )); then pct=0; else pct=$(curve pct); fi
+echo "{\"brightness\": $pct}"
