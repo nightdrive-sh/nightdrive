@@ -125,7 +125,11 @@ def argv(spec, resume, extras=False):
         a += ["--disable-slash-commands"]
     # Claude Code gives an MCP server only the variables named here (and a few of its own): the taken log's too
     penv = {"NIGHTDRIVE_RUNS": str(RUNS), **({TAKEN_ENV: "1"} if os.environ.get(TAKEN_ENV) else {})}
-    permit = {"mcpServers": {"tasks": {"command": sys.executable, "args": [str(PERMIT), spec["sid"]], "env": penv}}}
+    # timeout: Claude Code gives up on a call that sends nothing for 30 min (its idle limit), and the card outlived it
+    # with Allow spinning (#4243). A server's own timeout lifts its idle limit too: a minute past permit.WAIT, so its
+    # "Nobody answered" comes before Claude Code gives up
+    permit = {"mcpServers": {"tasks": {"command": sys.executable, "args": [str(PERMIT), spec["sid"]], "env": penv,
+                                       "timeout": ASK_MS + 60_000}}}
     # On another computer, Nightdrive's tools as calls the mirror makes on Tasks' computer (remote_tools.py, #4204)
     if spec.get("remote_tools"):
         permit["mcpServers"]["nightdrive"] = {"command": sys.executable, "args": [str(REMOTE_TOOLS), spec["sid"]],

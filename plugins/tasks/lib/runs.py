@@ -260,7 +260,28 @@ def asking(sid):
         ask = json.loads(files(sid)["ask"].read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    return ask if running(sid) else None
+    return ask if running(sid) and waited_for(sid, ask) else None
+
+
+ASK_LIFE = 3600 * 1000      # ms: permit.WAIT, for a card written before it said its own end
+
+
+def waited_for(sid, ask):
+    """Whether permit.py still waits for the answer (#4243): a card whose server was killed, or whose time is up,
+    left Allow spinning for hours. The pid is looked at only here: a run on another computer has its own"""
+    until = ask.get("until") or (ask.get("at") or 0) + ASK_LIFE      # one written before until was
+    if ask.get("at") and time.time() * 1000 > until:
+        return False
+    pid = ask.get("pid")
+    if not pid or files(sid)["pid"].with_suffix(".remote").exists():
+        return True
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except PermissionError:
+        return True
+    except (OSError, ValueError):
+        return False
 
 
 def questions(ask):

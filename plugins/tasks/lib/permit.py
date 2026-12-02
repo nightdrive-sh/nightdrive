@@ -4,7 +4,9 @@ ask the user (`--permission-prompt-tool mcp__tasks__ask`, turn.py). `permit.py S
 stdio for the turn.
 
 The tool writes the question to Tasks' runs folder (SID.ask.json: what Claude wants to run) and waits for the answer
-the window writes (SID.answer.json, runs.answer: allow or deny), then tells Claude. The protocol is Nightdrive's MCP
+the window writes (SID.answer.json, runs.answer: allow or deny), then tells Claude. The question goes with the call
+however it ends (#4243): Claude Code cancelling it, or this server stopped, takes the card away, and Claude Code is
+told to wait as long as the card does (turn.argv's server timeout). The protocol is Nightdrive's MCP
 server's (config/mcp/server.py), with this one tool and no instructions of its own.
 
 A question Claude asks with choices (AskUserQuestion) comes here too, as Claude Code has no one to show it to in a
@@ -22,6 +24,7 @@ Claude a no's message as it is, and transcript.py shows the words as the user's 
 
 import json
 import os
+import signal
 import sys
 import time
 import uuid
@@ -30,12 +33,15 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "config/mcp"))
 
+import claude_files  # noqa: E402
 import plan_mode  # noqa: E402
 import server  # noqa: E402  (after the path above)
+from confirm import CANCELLED  # noqa: E402  (server's: set when Claude Code cancels the call or goes away)
 from turn import take_queue  # noqa: E402
 
 RUNS = Path(os.environ.get("NIGHTDRIVE_RUNS") or "")
-WAIT = 3600          # s an answer is waited for: then it is a no, and Claude goes on knowing it
+# s an answer is waited for: then it is a no, and Claude goes on knowing it (turn.ASK_MS; a test gives a short one)
+WAIT = float(os.environ.get("NIGHTDRIVE_PERMIT_WAIT") or 3600)
 POLL = 0.25          # s between looks at the answer file
 TOOL = "ask"
 # The words' frame: transcript.py (THEIR_WORDS) knows these first lines and shows what is between the blank lines
@@ -77,11 +83,20 @@ class Permit:
         waiting = take_queue(self.queue_path) if tool == "AskUserQuestion" else ""
         if waiting:
             return verdict({"behavior": "deny", "message": MEANWHILE.format(text=waiting)})
-        if plan_mode.own_note(tool, given, self.number()):
-            return verdict({"behavior": "allow", "updatedInput": given})     # the plan to its note (#3973)
-        write(self.ask_path, {"id": qid, "tool": tool, "input": given, "at": int(time.time() * 1000)})
-        answer, answers, said = self.wait(qid)
-        self.ask_path.unlink(missing_ok=True)
+        n = self.number()
+        if plan_mode.own_note(tool, given, n) or plan_mode.own_child(tool, given, n) \
+                or claude_files.own(tool, given):
+            return verdict({"behavior": "allow", "updatedInput": given})     # the plan, its tasks (#3973), memory
+        if plan_mode.exit_here(tool, n):
+            return verdict({"behavior": "deny", "message": plan_mode.NOT_HERE.format(n=n)})
+        # pid and until: runs.asking leaves out a card no one waits for any more (this process killed, #4243)
+        now = int(time.time() * 1000)
+        write(self.ask_path, {"id": qid, "tool": tool, "input": given, "at": now, "until": now + WAIT * 1000,
+                              "pid": os.getpid()})
+        try:
+            answer, answers, said = self.wait(qid)
+        finally:
+            self.ask_path.unlink(missing_ok=True)      # answered, given up, cancelled or stopped: the card goes
         if answer == "allow":
             out = {"behavior": "allow", "updatedInput": dict(given, answers=answers) if answers else given}
             # The plan approved: out of plan mode for the rest of this turn, and the spec says do for the next
@@ -92,7 +107,7 @@ class Permit:
         if answer == "deny" and said:
             return verdict({"behavior": "deny", "message": WROTE.format(text=said)})
         return verdict({"behavior": "deny", "message": "The user said no on the task's page." if answer == "deny"
-                        else "Nobody answered on the task's page in time."})
+                        else "Nobody answered on the task's page in time."})   # a cancelled call's isn't read
 
     def number(self):
         """The session's own task (0 for a project manager's)"""
@@ -102,8 +117,10 @@ class Permit:
             return 0
 
     def wait(self, qid):
+        """The answer to question qid; None when no one answered in time, or Claude Code stopped waiting for it
+        (it cancelled the call, or went away): the card must not stay to allow nothing (#4243)"""
         end = time.time() + WAIT
-        while time.time() < end:
+        while time.time() < end and not CANCELLED.is_set():
             try:
                 a = json.loads(self.answer_path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
@@ -137,7 +154,12 @@ def write(path, obj):
     os.replace(tmp, path)          # whole or not at all: the window reads it any moment
 
 
+def stopped(signum, frame):
+    raise SystemExit(0)      # through call's finally, so its card goes with it
+
+
 def main(sid):
+    signal.signal(signal.SIGTERM, stopped)    # Claude Code ending, or restarting this server
     sys.stdin.reconfigure(encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
     try:

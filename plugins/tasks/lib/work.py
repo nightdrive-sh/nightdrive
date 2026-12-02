@@ -71,9 +71,10 @@ PLAN = """Plan task #{n} with me: {title}
 {note}
 This is task #{n} of Nightdrive Tasks (`tasks show {n}`), kept there and nowhere else: don't look for its number in
 another tracker or log it there. Change nothing yet: look into it, then ask me what you
-need to know, one question at a time. When I approve the plan, write it as the task's note
-(`tasks edit {n} --note-file FILE`). If the work is big, split it into tasks inside this one
-(`tasks add --parent {n} --note "what done looks like" TITLE`), each one a piece a session can finish."""
+need to know, one question at a time. When the plan is clear, write it as the task's note
+(`tasks edit {n} --note-file FILE`) and end your turn: I approve it on the task's page, not with ExitPlanMode. If the
+work is big, split it into tasks inside this one (`tasks add --parent {n} --note "what done looks like" TITLE`), each
+one a piece a session can finish."""
 
 
 # The task a task is in

@@ -1,11 +1,16 @@
 """Create plan's permission mode (#3973): plan until the user approves the plan, then the mode a Do task turn has.
 
 Claude Code in plan mode asks before anything that changes something, and in a turn inside Tasks every such question
-is an Allow/Deny card (permit.py). Two things that must not ask:
-- after the plan is approved (ExitPlanMode allowed on the page), the rest of the session: the turn goes on in the
-  do mode (setMode in permit.py's answer), and the spec says do, so its later turns and work.last_mode do too;
+is an Allow/Deny card (permit.py). What must not ask:
 - the plan itself written to the task's note, which the PLAN prompt asks for: `tasks edit N --note…` or tasks_edit
-  on the session's own task, changing only the note, is let through in any mode.
+  on the session's own task, changing only the note, is let through in any mode; and so are the tasks the plan is
+  split into, added inside the session's own task (`tasks add --parent N …`, tasks_add with parent N);
+- ExitPlanMode in a task's plan (#4243): Tasks has its own approval, the plan in the note, then Accept plan (a plan
+  split into tasks) or Do task, so a card to approve it beside them only waited (#3513, #4245). It is answered no
+  without a card, telling Claude where the plan goes instead (NOT_HERE); the session stays in plan mode until Do task;
+- after a plan is approved with ExitPlanMode elsewhere (a session with no task of its own), the rest of the session:
+  the turn goes on in the do mode (setMode in permit.py's answer), and the spec says do, so its later turns and
+  work.last_mode do too.
 
 Standard library only, as turn.py and permit.py: they run with the user manager's environment.
 """
@@ -24,6 +29,14 @@ MODE_ENV = "NIGHTDRIVE_TASKS_PERMISSION_MODE"
 NOTE_FLAGS = ("--note", "--note-file", "--note-append")
 NOTE_KEYS = ("note", "note_append")
 EDIT_TOOL = "mcp__nightdrive__tasks_edit"
+ADD_TOOL = "mcp__nightdrive__tasks_add"
+# A child task's flags that take a value; any other option makes the command one that asks
+ADD_FLAGS = ("--parent", "--note", "--note-file", "--kind", "--due")
+NOT_HERE = ("Not here: in Tasks a plan isn't approved with ExitPlanMode. Write the plan as task #{n}'s note (`tasks "
+            "edit {n} --note-file FILE`; your plan file will do), split big work into tasks inside it (`tasks add "
+            "--parent {n} --note \"what done looks like\" TITLE`), say in your reply that the plan is ready and end "
+            "your turn. The user approves it on the task's page: Accept plan for a plan split into tasks, Do task for "
+            "one session; until then this session stays in plan mode.")
 # A shell command is let through only when it is the one command: nothing run inside it or after it
 SHELL_RISKY = ("$(", "`", "<(", ">(")
 
@@ -49,6 +62,54 @@ def approved(spec_path):
     return do_mode(spec)
 
 
+def exit_here(tool, number):
+    """ExitPlanMode in a task's own session: Tasks' Accept plan and Do task approve it, not a card"""
+    return tool == EXIT and bool(number)
+
+
+def own_child(tool, given, number):
+    """True when the tool call only adds a task inside task number (the plan split into tasks)"""
+    if not number:
+        return False
+    if tool == ADD_TOOL:
+        return same(given.get("parent"), number)
+    if tool != "Bash":
+        return False
+    words = shell_words(str(given.get("command") or ""))
+    if not words or words[:2] != ["tasks", "add"]:
+        return False
+    parent, title, rest = None, [], iter(words[2:])
+    for w in rest:
+        if w == "--":
+            title += list(rest)
+            break
+        name = w.split("=", 1)[0]
+        if name in ADD_FLAGS:
+            value = w.split("=", 1)[1] if "=" in w else next(rest, None)
+            if value is None:
+                return False
+            if name == "--parent":
+                parent = value
+        elif not w or w.startswith("-") or set(w) <= set(";&|<>()"):
+            return False
+        else:
+            title.append(w)
+    return bool(title) and parent is not None and same(parent, number)
+
+
+def shell_words(command):
+    """The command's words when it is one command with nothing run inside it, else None"""
+    if any(s in command for s in SHELL_RISKY):
+        return None
+    try:
+        lex = shlex.shlex(command, posix=True, punctuation_chars=True)
+        lex.whitespace_split = True
+        lex.whitespace = " \t"            # an unquoted newline starts another command: it stays in a word, and fails
+        return list(lex)
+    except ValueError:
+        return None
+
+
 def own_note(tool, given, number):
     """True when the tool call only changes the note of task number (the session's own)"""
     if not number:
@@ -62,16 +123,8 @@ def own_note(tool, given, number):
 
 
 def own_note_command(command, number):
-    if any(s in command for s in SHELL_RISKY):
-        return False
-    try:
-        lex = shlex.shlex(command, posix=True, punctuation_chars=True)
-        lex.whitespace_split = True
-        lex.whitespace = " \t"            # an unquoted newline starts another command: it stays in a word, and fails
-        words = list(lex)
-    except ValueError:
-        return False
-    if words[:2] != ["tasks", "edit"]:
+    words = shell_words(command)
+    if not words or words[:2] != ["tasks", "edit"]:
         return False
     ids, flags, rest = [], 0, iter(words[2:])
     for w in rest:

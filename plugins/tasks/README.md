@@ -37,7 +37,7 @@ brings it back forward; pressed in it, it closes it.
 ## Using it
 
 A task's page has its note (Markdown, its checkboxes tick with a click; a long one shows its first lines until Show more or Space), the tasks inside it, and Claude's conversation
-on it. **Do task** starts the work; **Ask** (`a`) has the rest. Its first row, **Create plan** (`⇧P`), has Claude look and ask first (plan mode) and write the plan into the note; once you allow the plan, the session goes on as Do task does, without asking about each change. The others ask Claude a ready question about it: *Still relevant?*, *Next step?*, *Already done?*, *Split it*,
+on it. **Do task** starts the work; **Ask** (`a`) has the rest. Its first row, **Create plan** (`⇧P`), has Claude look and ask first (plan mode) and write the plan into the note; you approve it with Accept plan (a plan split into tasks) or Do task, which goes on without asking about each change. The others ask Claude a ready question about it: *Still relevant?*, *Next step?*, *Already done?*, *Split it*,
 *What blocks it?*, *Related tasks*. **Edit…** at the menu's foot adds, edits, removes and orders its rows, each with a title, a prompt, an icon and a mode: a question, a plan (as Create plan) or work (as Do task), whose prompt follows Tasks' own, the task's number, title and note; Reset brings the defaults back (`~/.config/nightdrive/tasks/ask.json`, `tasks start --question KEY ID` starts a plan or work row, Claude's `tasks_ask` asks the questions). A question only reads (the code, the git log, the other tasks), in the task's
 session or, without one, a new one in the project's folder (no worktree); the answer comes in the thread, and a change
 it proposes (done, split, a note) waits there with Allow and Deny. Do task later begins the work in its worktree,
@@ -57,7 +57,8 @@ tools and use the `tasks` command instead. This computer's choice, not synced. T
 until a message names one (`/code-review`) or a workflow: a task's run keeps them from then on, a project manager for
 that turn. What its auto mode would still ask waits on
 the page with Allow and Deny (a question with choices, with its options), and the task shows in Needs you until you
-answer. While a turn runs, *Working* turns as the conversation's last line, a project manager's too (a terminal's
+answer; the card goes once Claude stops waiting (after an hour, or the turn stopped). Claude's own memory and plan files
+(`~/.claude*/projects/*/memory/`, `~/.claude*/plans/`) are written without asking. While a turn runs, *Working* turns as the conversation's last line, a project manager's too (a terminal's
 session: under its card). The field under the conversation writes to the session: written while a turn runs, it waits for the next, or
 comes with Claude's next question; while a question waits, it answers it (several questions: Claude reads it as your
 answer to them all). A reply whose last line is exactly `✅ Valmis: #N` (how a finished turn ends) shows that line as a
