@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Nightdrive's tools for a run on another computer, this computer's side (#4204, remote_tools.py is the host's).
+
+- tools(): what the host's server offers: these tools as Nightdrive's own MCP server here lists them, so its Access
+  (Settings › Claude › Access) holds there too; remote.launch sends the list with each launch.
+- apply(sid, call): a call the host wrote, made here as that session would make it: Nightdrive's MCP server run with
+  the session's id, its task or project and its name (handoff.caller, inbox's sender), so a confirmation card, an
+  undo, a notice and Needs you are the same as for a run here. The answer is the server's, as Claude reads it.
+
+What the host names are its own: its files come in the call (remote_tools.carry_files) and are written to a folder
+of their own here, and a button that opens a path or runs a command (its folder is the host's) isn't taken.
+"""
+
+import base64
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+from pathlib import Path
+
+import runs
+
+HERE = Path(__file__).resolve().parent
+SERVER = HERE.parents[2] / "config/mcp/server.py"
+# The tools a remote session gets: its own task's (done, waiting, a note, a step), others' to read and to write to,
+# Inbox, and the project manager. Nothing that acts on this desktop
+TOOLS = ("tasks_get", "tasks_list", "tasks_add", "tasks_edit", "tasks_done", "tasks_message", "tasks_pm_message",
+         "inbox_post", "inbox_update")
+FILE_ARGS = ("attachments",)
+HOST_ACTIONS = ("open", "run")      # buttons whose path or folder would be the host's
+LIST_TIMEOUT = 30       # s
+# s: a call may wait for the user's card here (an ask once per project, a confirmation Access asks for)
+CALL_TIMEOUT = 900
+PROTOCOL = "2025-06-18"
+
+
+def session_env(sid, spec=None):
+    """The environment Nightdrive's server gets for this session: as Claude Code gives it to its servers here"""
+    spec = spec if spec is not None else read_spec(sid)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}
+    env.update(CLAUDE_CODE_SESSION_ID=sid, NIGHTDRIVE_SESSION_NAME=spec.get("name") or "",
+               NIGHTDRIVE_SESSION_DIR=spec.get("dir") or "")
+    for k in ("NIGHTDRIVE_TASK", "NIGHTDRIVE_PM"):
+        env.pop(k, None)
+    if spec.get("number"):
+        env["NIGHTDRIVE_TASK"] = str(spec["number"])
+    if spec.get("project"):
+        env["NIGHTDRIVE_PM"] = spec["project"]
+    conf = (spec.get("env") or {}).get("CLAUDE_CONFIG_DIR") or os.environ.get("CLAUDE_CONFIG_DIR")
+    if conf:
+        env["CLAUDE_CONFIG_DIR"] = conf
+    return env
+
+
+def read_spec(sid):
+    try:
+        return json.loads(runs.files(sid)["spec"].read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def rpc(messages, env, cwd, timeout):
+    """Nightdrive's MCP server given these requests (initialize first): its answers by id. Its stdin stays open until
+    the last answer: a server whose client is gone cancels the card it shows (server.listen), and tasks_pm_message
+    asks once per project"""
+    want = {m["id"] for m in messages if "id" in m}
+    lines = "".join(json.dumps(m, ensure_ascii=False) + "\n" for m in
+                    [{"jsonrpc": "2.0", "id": 0, "method": "initialize",
+                      "params": {"protocolVersion": PROTOCOL, "clientInfo": {"name": "nightdrive-remote"}}},
+                     {"jsonrpc": "2.0", "method": "notifications/initialized"}, *messages])
+    p = subprocess.Popen([sys.executable, str(SERVER)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         stderr=subprocess.DEVNULL, text=True, encoding="utf-8", env=env, cwd=cwd)
+    timer = threading.Timer(timeout, p.kill)
+    timer.start()
+    out = {}
+    try:
+        p.stdin.write(lines)
+        p.stdin.flush()
+        for line in p.stdout:
+            try:
+                m = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(m, dict) and "id" in m:
+                out[m["id"]] = m
+            if want <= set(out):
+                break
+    finally:
+        timer.cancel()
+        try:
+            p.stdin.close()
+        except OSError:
+            pass
+        try:
+            p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            p.kill()
+    if not want <= set(out) and p.returncode not in (0, None):
+        raise subprocess.TimeoutExpired(SERVER.name, timeout)
+    return out
+
+
+def tools(host="", env=None):
+    """TOOLS as this computer's server lists them, those Access leaves out left out too; [] when it can't be read"""
+    try:
+        got = rpc([{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}], env or dict(os.environ),
+                  str(Path.home()), LIST_TIMEOUT)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    listed = ((got.get(1) or {}).get("result") or {}).get("tools") or []
+    out = []
+    for t in listed:
+        if not isinstance(t, dict) or t.get("name") not in TOOLS:
+            continue
+        if t["name"] in ("inbox_post", "inbox_update"):
+            t = dict(t, description=t.get("description", "") + (
+                f" This session runs on {host or 'another computer'}: attachments are its files there, sent along; "
+                "buttons that open a path or run a command can't be given from there."))
+        out.append(t)
+    return out
+
+
+def error(text):
+    return {"content": [{"type": "text", "text": text}], "isError": True}
+
+
+def unpack(call, into):
+    """The call's arguments with its files written into the folder `into` (their paths in place of the host's
+    names); ValueError when a file named isn't in the call"""
+    args = dict(call.get("arguments") or {})
+    carried = list(call.get("files") or [])
+    for key in FILE_ARGS:
+        names = args.get(key)
+        if not isinstance(names, list):
+            continue
+        paths = []
+        for i, name in enumerate(names):
+            got = carried.pop(0) if carried else None
+            if not got or got.get("name") != name:
+                raise ValueError(f"{name} didn't come with the call")
+            safe = Path(str(name)).name.lstrip(".") or "file"
+            d = into / str(i)
+            d.mkdir()
+            (d / safe).write_bytes(base64.b64decode(got.get("data") or ""))
+            paths.append(str(d / safe))
+        args[key] = paths
+    return args
+
+
+def apply(sid, call, host=""):
+    """The MCP result of the call made here as the session (never raises: a failure is an error result)"""
+    name = call.get("name")
+    if name not in TOOLS:
+        return error(f"{name} isn't one of the tools a session on another computer has.")
+    for a in (call.get("arguments") or {}).get("actions") or []:
+        if isinstance(a, dict) and a.get("kind") in HOST_ACTIONS:
+            return error(f"The {a['kind']} button names {host or 'the host'}'s paths, which Tasks' computer can't "
+                         "reach: leave it out (a url, task or session button works).")
+    # Inbox takes files from home or /tmp, not a hidden folder: a folder of their own under /tmp, removed after
+    into = Path(tempfile.mkdtemp(prefix="nightdrive-remote-"))
+    try:
+        try:
+            args = unpack(call, into)
+        except (OSError, ValueError) as e:
+            return error(str(e))
+        try:
+            got = rpc([{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                        "params": {"name": name, "arguments": args}}], session_env(sid), str(into), CALL_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            return error(f"{name} took over {CALL_TIMEOUT} s on Tasks' computer.")
+        except (OSError, subprocess.SubprocessError) as e:
+            return error(f"Nightdrive's tools on Tasks' computer: {e}")
+        answer = got.get(1) or {}
+        if "result" in answer:
+            return answer["result"]
+        return error(((answer.get("error") or {}).get("message")) or "Nightdrive's tools didn't answer.")
+    finally:
+        shutil.rmtree(into, ignore_errors=True)

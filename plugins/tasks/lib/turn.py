@@ -27,6 +27,7 @@ import plan_mode
 
 RUNS = Path(os.environ.get("NIGHTDRIVE_RUNS") or "")
 PERMIT = Path(__file__).resolve().parent / "permit.py"
+REMOTE_TOOLS = Path(__file__).resolve().parent / "remote_tools.py"
 TAKEN_ENV = "NIGHTDRIVE_TAKEN"   # a run on another computer: take_queue writes down what it took (remote_agent.py)
 ERR_CHARS = 300          # of Claude's stderr in a failed turn's message
 # An Ask turn (ask.py, #3918): Claude Code's default mode, in which what isn't allowed here is asked on the task's
@@ -124,6 +125,10 @@ def argv(spec, resume, extras=False):
     # Claude Code gives an MCP server only the variables named here (and a few of its own): the taken log's too
     penv = {"NIGHTDRIVE_RUNS": str(RUNS), **({TAKEN_ENV: "1"} if os.environ.get(TAKEN_ENV) else {})}
     permit = {"mcpServers": {"tasks": {"command": sys.executable, "args": [str(PERMIT), spec["sid"]], "env": penv}}}
+    # On another computer, Nightdrive's tools as calls the mirror makes on Tasks' computer (remote_tools.py, #4204)
+    if spec.get("remote_tools"):
+        permit["mcpServers"]["nightdrive"] = {"command": sys.executable, "args": [str(REMOTE_TOOLS), spec["sid"]],
+                                              "env": {"NIGHTDRIVE_RUNS": str(RUNS)}}
     # The project's MCP servers, when it picked them (mcp_servers.py, #3966): only those, and Tasks' own
     if spec.get("mcp") is not None:
         permit["mcpServers"] = {**spec["mcp"], **permit["mcpServers"]}

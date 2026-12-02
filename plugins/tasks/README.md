@@ -118,6 +118,11 @@ that logs in without a question; Tasks brings what runs there itself. Lingering 
 there ends (`sudo loginctl enable-linger USER` on the host; `tasks folder` warns when it's off). Tasks makes no worktree
 there and shows no Try or Land: the host's own `CLAUDE.md` decides how Claude works, and its sessions get the host's
 Claude account and MCP servers, not this computer's. **Terminal** tells you the `ssh` command that opens the session there.
+Nightdrive's tools for the task come along: `tasks_done`, `tasks_edit` (waiting, a note, a step), `tasks_get`, `tasks_list`,
+`tasks_add`, `tasks_message`, `tasks_pm_message`, `inbox_post` and `inbox_update` are made here, as that session, so its
+Needs you, Inbox messages, cards and your Access are as for a run here. Files it attaches are copied over from the host
+(20 MB a call); a button that opens a path or runs a command can't come from there. A call made while the link is down
+waits and is made once it is back.
 
 Claude's sessions hand work on the same way: `tasks_run` starts one on a task (a first message, plan mode, effort,
 model, another folder such as a worktree, a Claude account; Opus at medium unless given, kept for the turns after; `terminal` opens it in

@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Nightdrive's tools for a run on another computer (#4204): `.github/ci/check.py --test
+plugins/tasks/lib/remote_tools_test.py`. The host's server writes a call (its files with it) and hands back the answer
+that comes; a call naming the host's paths isn't made here; and over the stand-in ssh of remote_test, a call made
+there while a run works reaches this computer's tasks and Inbox as that session, and its answer goes back."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import remote_test  # noqa: E402
+
+INIT = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}
+
+
+def mcp(runs, sid, *calls, cwd=None, env=None):
+    """remote_tools.py given initialize and these calls: its answers by id"""
+    msgs = [INIT, *({"jsonrpc": "2.0", "id": i + 2, "method": "tools/call", "params": c} for i, c in enumerate(calls))]
+    p = subprocess.run([sys.executable, str(HERE / "remote_tools.py"), sid],
+                       input="".join(json.dumps(m) + "\n" for m in msgs), capture_output=True, text=True, timeout=60,
+                       cwd=cwd or runs, env={**os.environ, **(env or {}), "NIGHTDRIVE_RUNS": str(runs)})
+    return {m["id"]: m for m in map(json.loads, p.stdout.splitlines())}
+
+
+class Server(unittest.TestCase):
+    def test_a_call_waits_for_its_answer(self):
+        with tempfile.TemporaryDirectory() as d:
+            runs = Path(d)
+            (runs / "s.tools.json").write_text(json.dumps([{"name": "inbox_post", "inputSchema": {}}]))
+            (runs / "shot.png").write_bytes(b"\x89PNG")
+
+            def answer():
+                for _ in range(100):
+                    lines = (runs / "s.calls.jsonl").read_text().splitlines() if (runs / "s.calls.jsonl").exists() \
+                        else []
+                    if lines:
+                        call = json.loads(lines[0])
+                        (runs / "s.results" / f"{call['id']}.json").write_text(json.dumps(
+                            {"content": [{"type": "text", "text": json.dumps(call["files"])}]}))
+                        return
+                    time.sleep(0.1)
+            threading.Thread(target=answer, daemon=True).start()
+            got = mcp(runs, "s", {"name": "inbox_post", "arguments": {"title": "t", "attachments": ["shot.png"]}},
+                      {"name": "tasks_trash", "arguments": {}},
+                      {"name": "inbox_post", "arguments": {"title": "t", "attachments": ["/nope.png"]}})
+            self.assertEqual(json.loads(got[2]["result"]["content"][0]["text"]),
+                             [{"name": "shot.png", "data": "iVBORw=="}])
+            self.assertIn("Unknown tool", got[3]["result"]["content"][0]["text"])
+            self.assertIn("No such file", got[4]["result"]["content"][0]["text"])
+            self.assertFalse(any((runs / "s.results").iterdir()))     # taken by the call that waited
+
+    def test_link_down(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "s.tools.json").write_text(json.dumps([{"name": "tasks_done", "inputSchema": {}}]))
+            got = mcp(Path(d), "s", {"name": "tasks_done", "arguments": {"id": "1"}},
+                      env={"NIGHTDRIVE_REMOTE_WAIT": "0.5"})
+            self.assertIn("is kept", got[2]["result"]["content"][0]["text"])
+
+
+class Here(unittest.TestCase):
+    def test_host_paths_arent_taken(self):
+        import remote_calls
+        for kind in ("open", "run"):
+            got = remote_calls.apply("s", {"name": "inbox_post", "arguments": {
+                "title": "t", "actions": [{"kind": kind, "label": "x", "path": "/etc", "command": "ls"}]}}, "h")
+            self.assertTrue(got["isError"])
+        got = remote_calls.apply("s", {"name": "inbox_post", "arguments": {"title": "t", "attachments": ["a"]}})
+        self.assertIn("didn't come", got["content"][0]["text"])
+        self.assertIn("isn't one of", remote_calls.apply("s", {"name": "files_trash"})["content"][0]["text"])
+
+
+class Remote(remote_test.Remote):
+    def test_a_run_there(self):
+        pass        # remote_test's own
+
+    def test_folder(self):
+        pass
+
+    def test_tools_there(self):
+        # The tasks plugin installed in the test's home, as `nightdrive plugins installed` says so
+        active = self.home / ".local/state/nightdrive/plugins.d/active"
+        active.parent.mkdir(parents=True)
+        active.write_text(f"tasks\t{HERE.parents[1]}\n")
+        self.tasks("add", "--list", "Nightdrive", "--", "Remote work")
+        log = self.fake_claude()
+        self.tasks("folder", "Nightdrive", f"host:{self.there}")
+        self.env["FAKE_SLEEP"] = "4"
+        sid = self.tasks("start", "--json", "1")["session"]
+        argv = self.calls(log, 1)[0]["argv"]
+        servers = json.loads(argv[argv.index("--mcp-config") + 1])["mcpServers"]
+        self.assertTrue(servers["nightdrive"]["args"][0].endswith("remote_tools.py"))
+        there = self.home / "state/nightdrive/remote-runs"
+        names = [t["name"] for t in json.loads((there / f"{sid}.tools.json").read_text())]
+        self.assertIn("tasks_done", names)
+        self.assertNotIn("files_trash", names)
+        (self.there / "shot.png").write_bytes(b"\x89PNG fake")
+        got = mcp(there, sid, {"name": "tasks_edit", "arguments": {"id": "1", "note_append": "From the host"}},
+                  {"name": "inbox_post", "arguments": {"title": "Done there", "attachments": ["shot.png"]}},
+                  {"name": "tasks_done", "arguments": {"id": "1"}}, cwd=self.there, env=self.env)
+        for i in (2, 3, 4):
+            self.assertFalse(got[i]["result"].get("isError"), got[i])
+        shown = self.tasks("show", "--json", "1")
+        self.assertIn("From the host", shown["note"])
+        self.assertTrue(shown["ready"])
+        inbox = subprocess.run([sys.executable, str(HERE.parents[2] / "config/inbox/cli.py"), "list", "--json"],
+                               capture_output=True, text=True, env=self.env, timeout=30)
+        msg = json.loads(inbox.stdout)
+        msg = (msg.get("messages") if isinstance(msg, dict) else msg)[0]
+        self.assertEqual(msg["title"], "Done there")
+        self.assertEqual((msg["from"]["session"], msg["from"]["dir"]), (sid, f"host:{self.there}"))
+        self.assertTrue(msg["from"]["name"].startswith("#1 "))
+        self.assertEqual(msg.get("attachments"), 1, msg)
+        # Done, and the mirror ends with the run, the calls made
+        self.until(lambda: not (self.home / f"state/nightdrive/tasks/runs/{sid}.pid").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

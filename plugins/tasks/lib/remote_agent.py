@@ -6,10 +6,11 @@ unpacked beside turn.py and permit.py. remote_agent.main(args), args [op, …]:
                    transient systemd user unit (setsid without a user manager); or, when Claude is kept for its
                    background commands (SID.hold), only the spec: Tasks queues the prompt for it
 - stop SID         ends the turn, as Tasks' Stop does here
-- serve {sid, events, transcript, taken}  the mirror's connection (mirror.py): until stdin ends, sends what is new
-                   in SID.jsonl and Claude Code's transcript from the places given, what turn.py and permit.py took
-                   from the queue (SID.taken), and the run's state; takes the queue Tasks has and the answers
-                   (Allow/Deny) to write here
+- serve {sid, events, transcript, taken, calls}  the mirror's connection (mirror.py): until stdin ends, sends
+                   what is new in SID.jsonl and Claude Code's transcript from the places given, what turn.py and
+                   permit.py took from the queue (SID.taken), the calls to Nightdrive's tools (SID.calls.jsonl,
+                   remote_tools.py, #4204) and the run's state; takes the queue Tasks has, the answers (Allow/Deny)
+                   and the tools' results to write here
 Answers and messages are JSON lines on stdout.
 
 The queue here is a copy of the one in Tasks: only the mirror writes it, under SID.queue.lock, and only when it has
@@ -142,6 +143,12 @@ def launch(a):
         return {"error": "A turn of this session runs on the host already: what you write waits for it."}
     spec.update(dir=d, claude=claude)
     RUNS.mkdir(parents=True, exist_ok=True)
+    # Nightdrive's tools as Tasks' computer lists them for this session (remote_calls.tools): turn.py gives Claude
+    # remote_tools.py with them, which writes the calls for the mirror
+    tools = [t for t in a.get("tools") or [] if isinstance(t, dict)]
+    if tools:
+        write_json(path(sid, ".tools.json"), tools)
+    spec["remote_tools"] = bool(tools)
     write_json(path(sid, ".json"), spec)
     if alive(path(sid, ".hold")):
         return {"held": True}
@@ -305,14 +312,69 @@ def state(sid):
             pid = 0
     hold = read_json(path(sid, ".hold")) if alive(path(sid, ".hold")) else None
     spec = read_json(path(sid, ".json")) or {}
+    try:
+        calls = path(sid, ".calls.jsonl").stat().st_size
+    except OSError:
+        calls = 0
     return {"running": bool(pid), "started": started, "hold": (hold or {}).get("tasks") if hold else None,
-            "ask": read_json(path(sid, ".ask.json")) if pid else None, "mode": spec.get("mode", "")}
+            "ask": read_json(path(sid, ".ask.json")) if pid else None, "mode": spec.get("mode", ""), "calls": calls}
+
+
+def tail_calls(sid, at):
+    """The tools' calls written since at, whole lines (a call carries its files: no chunks), as one message;
+    returns the new place"""
+    file = path(sid, ".calls.jsonl")
+    try:
+        size = file.stat().st_size
+    except OSError:
+        return at
+    if size < at:
+        at = 0                          # the runs folder was emptied: the mirror skips the ids it has done
+    if size == at:
+        return at
+    with open(file, "rb") as f:
+        f.seek(at)
+        data = f.read(size - at)
+    cut = data.rfind(b"\n")
+    if cut < 0:
+        return at                       # a call still being written
+    calls = []
+    for raw in data[:cut + 1].splitlines():
+        try:
+            c = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(c, dict) and c.get("id"):
+            calls.append(c)
+    say({"op": "calls", "at": at, "to": at + cut + 1, "calls": calls})
+    return at + cut + 1
+
+
+def put_result(sid, cid, result):
+    """A call's answer, for remote_tools.py when it still waits for it (an answer sent again after a dropped link
+    may be one taken already)"""
+    d = path(sid, ".results")
+    name = "".join(ch for ch in str(cid) if ch.isalnum())
+    if name and (d / f"{name}.wait").exists():
+        write_json(d / f"{name}.json", result)
+
+
+def drop_old_results(sid, days=1):
+    """Answers no call took and marks of calls that ended without a word (a stopped turn): gone after a day"""
+    for f in path(sid, ".results").glob("*") if path(sid, ".results").is_dir() else ():
+        try:
+            if time.time() - f.stat().st_mtime > days * 86400:
+                f.unlink()
+        except OSError:
+            pass
 
 
 def serve(a):
     sid = a["sid"]
     at = {"events": int(a.get("events") or 0), "transcript": int(a.get("transcript") or 0)}
     seen = int(a.get("taken") or 0)
+    calls_at = int(a.get("calls") or 0)
+    drop_old_results(sid)
     inbox = queue.Queue()
 
     def read():
@@ -332,6 +394,7 @@ def serve(a):
             transcript, looked = find_transcript(sid, spec), time.time()
         at["events"] = tail("events", path(sid, ".jsonl"), at["events"])
         at["transcript"] = tail("transcript", transcript, at["transcript"])
+        calls_at = tail_calls(sid, calls_at)
         took = taken(sid)
         if seen > len(took):            # the host's runs folder was emptied: from the start again
             seen = 0
@@ -352,6 +415,8 @@ def serve(a):
             elif msg.get("op") == "answer" and isinstance(msg.get("answer"), dict):
                 write_json(path(sid, ".answer.json"), msg["answer"])
                 say({"op": "answered", "id": msg["answer"].get("id")})
+            elif msg.get("op") == "result" and isinstance(msg.get("result"), dict):
+                put_result(sid, msg.get("id"), msg["result"])
             try:
                 msg = inbox.get_nowait()
             except queue.Empty:

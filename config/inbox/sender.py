@@ -71,9 +71,10 @@ def detect(app=None, env=None, cwd=None):
         return {"kind": "other", "dir": cwd}
     cdir = config_dir(env)
     rec = session_record(cdir, sid)
-    folder = rec.get("cwd") or cwd
-    return {"kind": "claude", "session": sid, "name": rec.get("name") or "", "dir": folder,
-            "project": Path(folder).name, "account": account_name(cdir)}
+    # A Tasks run on another computer (#4204) has no record here: Tasks' mirror gives its name and its HOST:PATH
+    folder = rec.get("cwd") or env.get("NIGHTDRIVE_SESSION_DIR") or cwd
+    return {"kind": "claude", "session": sid, "name": rec.get("name") or env.get("NIGHTDRIVE_SESSION_NAME") or "",
+            "dir": folder, "project": Path(folder).name, "account": account_name(cdir)}
 
 
 def same(a, b):

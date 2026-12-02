@@ -7,6 +7,10 @@ session's files in Tasks' runs folder as they are on the host:
        took from the queue (dropped from the queue here), and the state: SID.pid holds this mirror's pid while a
        turn runs there (its time the turn's start), SID.hold while Claude is kept for background commands
 - out: SID.queue as it is here (the window's messages, an edit of a queued one) and SID.answer.json (Allow/Deny)
+- both: the session's calls to Nightdrive's tools (#4204, remote_tools.py there) come in and are made here, one at a
+       time in a thread of their own (one may wait for the user's card), as the session (remote_calls.apply); each
+       answer goes back. SID.calls.json keeps the answers of the last calls, so a call made before the link dropped
+       isn't made again and its answer is sent once more
 
 A dropped connection (sleep, another network) is made again, waiting longer each time up to a minute, and goes on
 from the places kept, so nothing is lost or doubled; meanwhile the run shows as it last was. The mirror ends once the
@@ -23,6 +27,7 @@ import threading
 import time
 
 import remote
+import remote_calls
 import runs
 import store
 
@@ -31,6 +36,8 @@ POLL = 0.3          # s
 IDLE = float(os.environ.get("NIGHTDRIVE_MIRROR_IDLE") or 8)
 SILENT = 40         # s: no word from the host this long (it sends its state every 10), the link is dead
 BACKOFF = (1, 2, 5, 10, 20, 30, 60)     # s: before each new connection after a failed one
+KEPT_RESULTS = 20   # the answers of the last calls, kept in SID.calls.json
+RESEND = 900        # s: an answer this new is sent again on a new connection (remote_tools.WAIT: its call waits)
 
 
 def log(text):
@@ -44,13 +51,21 @@ class Mirror:
         self.r = remote.files(sid)
         self.host = remote.parse(remote.folder_of(sid))[0]
         kept = self.read_json(self.r["mirror"]) or {}
-        self.at = {k: int(kept.get(k) or 0) for k in ("events", "transcript", "taken")}
+        self.at = {k: int(kept.get(k) or 0) for k in ("events", "transcript", "taken", "calls")}
         self.seen = int(kept.get("seen") or 0)
         self.launched = time.time()
         self.there = None           # the host's last state
         self.sent = None            # the queue last sent, with the taken count it was sent at
         self.answer_sent = None
         self.heard = False          # whether the last connection got a word from the host
+        self.saving = threading.Lock()
+        # The tools' calls: the answers kept ([id, at, result]), the calls not yet made, the answers to send
+        self.results = (self.read_json(self.r["calls"]) or {}).get("results") or []
+        self.calls = queue.Queue()
+        self.busy = set()           # ids of calls queued or being made
+        self.outbox = queue.Queue()
+        self.calls_in = self.at["calls"]
+        threading.Thread(target=self.make_calls, daemon=True).start()
         self.save()
 
     # Files here
@@ -63,7 +78,46 @@ class Mirror:
             return None
 
     def save(self):
-        store.write(self.r["mirror"], json.dumps(dict(self.at, seen=self.seen, pid=os.getpid())) + "\n")
+        with self.saving:
+            store.write(self.r["mirror"], json.dumps(dict(self.at, seen=self.seen, pid=os.getpid())) + "\n")
+
+    # The tools' calls
+
+    def take_calls(self, msg):
+        """A batch of calls from the host: each not yet made, or being made, is queued; one made already has its
+        answer sent again (it was lost with a link). The place is kept once the batch is made"""
+        if msg.get("at") == 0 and self.calls_in:
+            self.calls_in = self.at["calls"] = 0     # the host's file was made again: the ids say what was made
+        if msg.get("at") != self.calls_in:
+            return
+        self.calls_in = msg["to"]
+        done = {r[0]: r[2] for r in self.results}
+        todo = []
+        for c in msg.get("calls") or []:
+            if c["id"] in done:
+                self.outbox.put((c["id"], done[c["id"]]))
+            elif c["id"] not in self.busy:
+                self.busy.add(c["id"])
+                todo.append(c)
+        self.calls.put((todo, msg["to"]))
+
+    def make_calls(self):
+        host = self.host
+        while True:
+            todo, to = self.calls.get()
+            for c in todo:
+                result = remote_calls.apply(self.sid, c, host)
+                self.results = (self.results + [[c["id"], int(time.time()), result]])[-KEPT_RESULTS:]
+                store.write(self.r["calls"], json.dumps({"results": self.results}, ensure_ascii=False) + "\n")
+                self.busy.discard(c["id"])
+                self.outbox.put((c["id"], result))
+            if to > self.at["calls"]:
+                self.at["calls"] = to
+                self.save()
+
+    def calls_pending(self):
+        st = self.there or {}
+        return bool(self.busy) or not self.outbox.empty() or int(st.get("calls") or 0) > self.at["calls"]
 
     def ack(self):
         """The launch time remote.launch last gave (its file's mtime): a new one is a turn to wait for"""
@@ -155,6 +209,8 @@ class Mirror:
             self.save()
         elif op == "state":
             self.apply(msg)
+        elif op == "calls":
+            self.take_calls(msg)
         elif op == "answered":
             a = self.read_json(self.f["answer"])
             if a and a.get("id") == msg.get("id"):
@@ -170,12 +226,15 @@ class Mirror:
         if a and a.get("id") != self.answer_sent:
             send(p, {"op": "answer", "answer": a})
             self.answer_sent = a.get("id")
+        while not self.outbox.empty():
+            cid, result = self.outbox.get()
+            send(p, {"op": "result", "id": cid, "result": result})
 
     def over(self):
         """The run has ended there, nothing waits here, and no launch came for IDLE s"""
         st = self.there or {}
         return (self.there is not None and not st.get("running") and st.get("hold") is None
-                and not self.queue_texts() and not self.f["answer"].exists()
+                and not self.queue_texts() and not self.f["answer"].exists() and not self.calls_pending()
                 and time.time() - self.launched > IDLE)
 
     def session(self):
@@ -192,6 +251,12 @@ class Mirror:
             inbox.put(None)
         threading.Thread(target=read, daemon=True).start()
         self.sent = self.answer_sent = None
+        # The host's place is the calls made (the rest come again), and the newest answers go once more, as one
+        # may have been lost with the last link
+        self.calls_in = self.at["calls"]
+        for cid, at, result in self.results:
+            if time.time() - at < RESEND:
+                self.outbox.put((cid, result))
         heard = time.time()
         idle_since = None
         self.heard = False

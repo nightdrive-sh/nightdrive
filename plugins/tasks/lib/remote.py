@@ -12,7 +12,9 @@ Its runs work there and Tasks shows them as its own:
   transcript come in, SID.queue and SID.answer.json go out, and SID.pid says a turn runs (the mirror's pid). The
   window, `tasks thread`, Allow/Deny and the queue then read and write the same files as for a run here.
 - No worktree, Try or Land (Jari 2.12., #4186: the host's own CLAUDE.md decides how it works there), and the
-  session's MCP servers are the host's own Claude Code's (Nightdrive's tools there are #4204's).
+  session's MCP servers are the host's own Claude Code's, and Nightdrive's tools for its task, Inbox and the
+  project manager (#4204): remote_tools.py there writes each call down, and the mirror makes it here
+  (remote_calls.py) as this session.
 
 Every connection is `ssh HOST python3 -c BOOT`: BOOT reads one line, a small program (STAGE) that unpacks the bundle
 when the host hasn't this version yet (it asks for it with a line, "bundle") and then runs remote_agent.main(args),
@@ -34,6 +36,7 @@ import time
 import zlib
 from pathlib import Path
 
+import remote_calls
 import runs
 
 HERE = Path(__file__).resolve().parent
@@ -41,7 +44,7 @@ REPO = HERE.parents[2]
 MIRROR = HERE / "mirror.py"
 # What runs on the host, as the repo has it (permit.py finds config/mcp two folders up): turn.py, permit.py and the
 # part of Nightdrive's MCP server permit.py is built on (modulefinder's list; remote_test checks it imports alone)
-BUNDLE = tuple(f"plugins/tasks/lib/{n}.py" for n in ("turn", "permit", "plan_mode", "remote_agent")) + tuple(
+BUNDLE = tuple(f"plugins/tasks/lib/{n}.py" for n in ("turn", "permit", "plan_mode", "remote_agent", "remote_tools")) + tuple(
     f"config/mcp/{n}.py" for n in ("server", "confirm", "registry", "access", "allowed", "areas", "levels", "mask",
                                    "invisible", "pace", "run"))
 # ssh itself; a test gives another command (one that runs it here), and an option or two can come with it
@@ -103,7 +106,7 @@ def join(host, path):
 def files(sid):
     return {k: runs.RUNS / f"{sid}{s}" for k, s in (("remote", ".remote"), ("mirror", ".mirror.json"),
                                                   ("lock", ".mirror.lock"), ("transcript", ".transcript.jsonl"),
-                                                  ("revive", ".revive"))}
+                                                  ("revive", ".revive"), ("calls", ".calls.json"))}
 
 
 def transcript(sid):
@@ -249,7 +252,8 @@ def launch(sid, spec):
     """runs.launch's turn on the session's host: the spec there and a turn started (or, when Claude is kept there for
     its background commands, the prompt queued for it), and the mirror running here"""
     host, _ = parse(spec["dir"])
-    got = call(host, ["launch", {"spec": remote_spec(spec), "queue": queued_texts(sid)}])
+    got = call(host, ["launch", {"spec": remote_spec(spec), "queue": queued_texts(sid),
+                                 "tools": remote_calls.tools(host)}])
     runs.RUNS.mkdir(parents=True, exist_ok=True)
     files(sid)["remote"].write_text(spec["dir"] + "\n", encoding="utf-8")
     if got.get("held"):
