@@ -68,7 +68,7 @@ def try_it(out, n, target=""):
     targets = tasks("try", "--list", "--json", "--", str(n))["targets"]
     ready = [t for t in targets if t["ready"]]
     if not targets:
-        raise InboxError(f"#{n} has nothing to try: its worktree changes nothing" +
+        raise InboxError(f"#{n} has nothing to try: its worktree changes nothing or only documentation" +
                          (", it has landed" if state(n).get("state") == "landed" else ""))
     if len(ready) == 1 and len(targets) == 1:
         return opened(out, n, ready[0]["id"])

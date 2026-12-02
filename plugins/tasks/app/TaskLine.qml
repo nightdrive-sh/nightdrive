@@ -154,7 +154,7 @@ Item {
         spacing: 8
         AppButton {
             id: tryButton
-            visible: line.st.kind === "land"
+            visible: line.st.kind === "land" && line.task.to_try !== false    // none for documentation alone (#4187)
             c: line.c
             quiet: true
             glyph: "flask-conical"

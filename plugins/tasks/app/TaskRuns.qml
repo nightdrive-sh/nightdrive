@@ -129,7 +129,7 @@ Item {
         pick(t, trial, page.tryAnchor)
     }
     function pick(t, targets, anchor) {
-        if (!targets.length) { toast.show("#" + t.number + " has nothing to try: its worktree changes nothing yet."); return }
+        if (!targets.length) { toast.show("#" + t.number + " has nothing to try: its worktree changes nothing yet, or only documentation."); return }
         if (targets.length === 1 && targets[0].ready) { tryTarget(targets[0].id, t); return }
         tryTask = t
         tryMenu.open(anchor, targets.map(x => ({ text: x.label + (x.ready ? "" : " (later)"), act: x.id,

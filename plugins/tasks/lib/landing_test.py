@@ -150,6 +150,19 @@ class Landing(worktree_test.Worktree):
         row = self.waiting()
         self.assertEqual((row.get("to_land"), row["ready"], row["waiting"], row["done"]), (None, True, "", False))
 
+    def test_a_branch_of_documentation_alone_has_no_try(self):
+        # #4187: Land still, but Try would only open a terminal with nothing in it to try
+        self.started()
+        (self.wt / "docs").mkdir()
+        self.write(self.wt / "docs/how.md", "How\n")
+        self.write(self.wt / "README.md", "More\n")
+        self.commit(self.wt, "Docs (#1)")
+        row = self.waiting()
+        self.assertEqual((row["to_land"], row["to_try"]), (1, False))
+        self.write(self.wt / "a.txt", "two\n")
+        self.commit(self.wt, "Code (#1)")
+        self.assertEqual((self.waiting()["to_land"], self.waiting()["to_try"]), (2, True))
+
     def test_a_done_task_or_one_with_nothing_new_doesnt_wait(self):
         self.started()
         self.write(self.wt / "a.txt", "two\n")

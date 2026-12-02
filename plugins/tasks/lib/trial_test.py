@@ -67,6 +67,13 @@ class Trial(unittest.TestCase):
         self.started()
         self.assertEqual(self.tasks("try", "--list", "--json", "1")["targets"], [])
         self.assertIn("changes nothing yet", self.tasks("try", "1", ok=False).stderr)
+        # Documentation alone has nothing to try (#4187); SHORTCUTS.md is the launcher's, so the shell's
+        (self.wt / "docs").mkdir()
+        self.write(self.wt / "docs/how.md", "How\n")
+        self.write(self.wt / "plugins/mail/README.md", "Mail\n")
+        self.commit(self.wt, "Docs (#1)")
+        self.assertEqual(self.tasks("try", "--list", "--json", "1")["targets"], [])
+        self.assertIn("only documentation", self.tasks("try", "1", ok=False).stderr)
         self.write(self.wt / "plugins/mail/app/shell.qml", "// Mail, better\n")     # not committed yet
         ids = lambda: [(t["id"], t["label"], t["ready"]) for t in self.tasks("try", "--list", "--json", "1")["targets"]]
         self.assertEqual(ids(), [("app:mail", "Mail", True)])

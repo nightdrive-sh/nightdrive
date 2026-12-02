@@ -11,6 +11,7 @@ What there is to try comes from the paths the branch changes (committed or not):
   that brings it up and opens TigerVNC at its VNC (try-sandbox), with what the change is in open there (sandbox_view:
   a menu, a launcher level; `sandbox:menu:NAME`, `sandbox:level:NAME`, `sandbox:launcher` or `sandbox:desktop` picks it
   by hand). Only a repo with Nightdrive's sandbox has it.
+Documentation (a *.md, docs/) has nothing to try (#4187): a branch that changes only that has no Try, only Land.
 """
 
 import json
@@ -51,11 +52,28 @@ def app_name(wt, plugin):
     return plugin.capitalize()
 
 
+def doc(path):
+    """Documentation, which Try can't open (#4187): a *.md, or anything in a docs/ folder. Not SHORTCUTS.md, which the
+    launcher and the apps' key sheets read."""
+    return path.startswith("docs/") or "/docs/" in path or (path.endswith(".md") and not path.endswith("SHORTCUTS.md"))
+
+
 def targets(wt, n):
     """What there is to try: [{id, kind (app, terminal, sandbox), label, ready}], apps first"""
-    paths = changed(wt, n)
+    return targets_of(wt, changed(wt, n))
+
+
+def tryable(wt, into):
+    """Whether the worktree's commits since into have anything to try (#4187: a waiting row's Try), from one git call;
+    what isn't committed yet is the page's (targets)"""
+    return bool(targets_of(wt, worktree.git(wt, "diff", "--name-only", f"{into}...HEAD").splitlines()))
+
+
+def targets_of(wt, paths):
     apps, shell, other = set(), False, False
     for p in paths:
+        if doc(p):
+            continue
         parts = p.split("/")
         if len(parts) > 2 and parts[0] == "plugins" and (Path(wt) / "plugins" / parts[1] / "app/shell.qml").exists():
             apps.add(parts[1])      # its lib/ too: the window runs the worktree's copy of it
@@ -151,7 +169,7 @@ def open_target(wt, n, target=""):
     """Opens one of targets() (its id; none: the only one there is). Returns what was opened."""
     every = targets(wt, n)
     if not every:
-        raise ValueError(f"#{n}'s worktree changes nothing yet.")
+        raise ValueError(f"#{n} has nothing to try: its worktree changes nothing yet, or only documentation.")
     if not target:
         ready = [t for t in every if t["ready"]]
         if len(ready) != 1:

@@ -107,7 +107,8 @@ def word(lst, base, lang="fi"):
 
 def mark_waiting(rows, lists):
     """Each open task whose worktree's branch has commits its checkout's branch lacks gets to_land (how many),
-    land_word (its Land button's word) and land_at (its last commit's time, ms: when it began to wait, #4083):
+    land_word (its Land button's word), land_at (its last commit's time, ms: when it began to wait, #4083) and to_try
+    (whether its row has Try: not for a branch of documentation alone, #4187):
     Needs you's "Vie deviin?" with Try and Land, on its row and page. rows: cli.py's
     rows; lists: {list id: list}. A repo git can't read leaves its rows as they are."""
     try:
@@ -118,7 +119,16 @@ def mark_waiting(rows, lists):
         got = ahead.get(r.get("number") or 0)
         if got and not r["done"]:
             r["to_land"], r["land_word"], r["land_at"] = got[0], word(lists.get(r["list_id"]), got[1]), got[2] * 1000
+            r["to_try"] = tryable(got[3], got[1])
     return rows
+
+
+def tryable(wt, into):
+    import trial    # here: only a waiting branch needs it
+    try:
+        return trial.tryable(wt, into)
+    except (OSError, ValueError):
+        return True     # git couldn't tell: Try says itself what there is
 
 
 # Whether tasks_land asks on the card (the MCP's asks_if)

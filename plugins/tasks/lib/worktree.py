@@ -225,15 +225,16 @@ def common_of(wt):
 
 
 def waiting():
-    """{number: (commits, base, at)}: each worktree's branch with commits its checkout's branch lacks, waiting to land
-    (#4066: Needs you's Land); at, its last commit's time (s), for when it began to wait (#4083: Needs you's order).
+    """{number: (commits, base, at, worktree)}: each worktree's branch with commits its checkout's branch lacks, waiting
+    to land (#4066: Needs you's Land); at, its last commit's time (s), for when it began to wait (#4083: Needs you's
+    order).
     Two git calls per repo, not one per task, as `tasks list --json` reads it on every change: the checkout's branch,
     and every task branch's ahead count (for-each-ref's ahead-behind, git 2.41)."""
     repos = {}
     for wt, n in every():
         top = common_of(wt)
         if top:
-            repos.setdefault(top, set()).add(n)
+            repos.setdefault(top, {})[n] = wt
     out = {}
     for top, numbers in repos.items():
         into = git(top, "symbolic-ref", "--quiet", "--short", "HEAD", check=False).stdout.strip()
@@ -245,5 +246,5 @@ def waiting():
             parts = line.split()
             n = parts[0].rsplit("/", 1)[1] if len(parts) == 4 else ""
             if n.isdigit() and int(n) in numbers and parts[1].isdigit() and int(parts[1]) > 0:
-                out[int(n)] = (int(parts[1]), into, int(parts[3]) if parts[3].isdigit() else 0)
+                out[int(n)] = (int(parts[1]), into, int(parts[3]) if parts[3].isdigit() else 0, numbers[int(n)])
     return out

@@ -98,7 +98,7 @@ Hyprland) the worktree's own [sandbox](../../docs/sandbox.md), watched and click
 tigervnc`; Remmina can't open it), signed in and with no question about its key; its desktop fills the viewer's window
 at your screen's scale, with the menu or launcher level the change is in open, and it goes down with the worktree
 (`tasks try ID [app:NAME|terminal|sandbox]`, `--list`; `sandbox:menu:NAME`, `sandbox:level:NAME`, `sandbox:launcher`,
-`sandbox:desktop` pick what opens).
+`sandbox:desktop` pick what opens). A branch that changes only documentation (`*.md`, `docs/`) has no Try, only Land.
 
 Claude's sessions hand work on the same way: `tasks_run` starts one on a task (a first message, plan mode, effort,
 model, another folder such as a worktree, a Claude account; Opus at medium unless given, kept for the turns after; `terminal` opens it in
