@@ -10,9 +10,16 @@
 -- inactive), and the focus given back. Only while the user isn't typing (last-key.lua) and no layer has the keyboard
 -- (the launcher, a menu): their key in that moment would go to the test window, so one is noted, and testwin says so.
 --
--- NightdriveTestKeys(address, keys, file) answers at once: "started", or why not now ("typing", "layer", "busy",
--- "not a test window"), and testwin asks again. The outcome goes to file: "ok", or "typed" when a key of the user's
--- came in the moment.
+-- NightdriveTestKeys(address, keys, file) answers at once: "started", or why not now ("typing", "layer", "busy"), and
+-- testwin asks again, or why never ("not a test window", "no key KEY"). The outcome goes to file: "ok", "typed" when a
+-- key of the user's came in the moment, or "gone" when the window closed before its keys.
+--
+-- No dispatch may fail in the timer (#4260): Hyprland shows a Lua error from anywhere but a hyprctl eval or repl as
+-- "Runtime error in lua" on the user's screen (ConfigManager::addError), pcall and a checked result or not. A key
+-- Hyprland can't find (question, slash: only shifted on a Finnish layout) did, a few times an evening while task runs
+-- tested key sheets. So each key is asked about first, in this call (testwin's repl, where a failure is only an answer):
+-- send_shortcut finds the key before the window, so to no window it says "key not found" or "window not found" and
+-- sends nothing. And in the timer, the window is looked for before each key.
 
 local ACTIVATE_MS = 40   -- for Qt to make the window active (a few ms when idle; a busy app's frame on top)
 local SETTLE_MS = 20     -- for the keys to be read before the window is made inactive again
@@ -20,6 +27,8 @@ local SETTLE_MS = 20     -- for the keys to be read before the window is made in
 local quiet_focus = require("quiet-focus")
 local held = require("keyboard-layer").held
 local TestDisplay = require("test-display")
+
+local NO_WINDOW = "address:0x0"   -- a window there never is, for asking about a key
 
 local busy = false
 local typed = false
@@ -34,11 +43,26 @@ local function write(path, text)
     end
 end
 
+local function shortcut(k, window)
+    return hl.dsp.send_shortcut({ mods = k.mods or "", key = k.key, window = window })
+end
+
+-- nil when Hyprland can send k, else its key: only "window not found" means it found the key
+local function unknown(k)
+    local r = hl.dispatch(shortcut(k, NO_WINDOW))
+    if type(r) == "table" and r.ok == false and r.code == "not_found" then return nil end
+    return k.key
+end
+
 -- keys: { { mods = "CTRL SHIFT", key = "s" }, … }
 function NightdriveTestKeys(address, keys, file)
     if busy then return "busy" end
     local w = hl.get_window("address:" .. address)
     if not (w and w.workspace and TestDisplay.is(w.workspace.name)) then return "not a test window" end
+    for _, k in ipairs(keys) do
+        local bad = unknown(k)
+        if bad then return "no key " .. bad end
+    end
     if held() then return "layer" end
     if NightdriveTyping and NightdriveTyping() then return "typing" end
     local prev = hl.get_active_window()
@@ -48,13 +72,16 @@ function NightdriveTestKeys(address, keys, file)
     busy, typed = true, false
     quiet_focus({ window = "address:" .. address })
     hl.timer(function ()
+        local gone = false
         for _, k in ipairs(keys) do
-            hl.dispatch(hl.dsp.send_shortcut({ mods = k.mods or "", key = k.key, window = "address:" .. address }))
+            -- closed in the moment before (or by an earlier key): its dispatch would be an error on screen
+            if not hl.get_window("address:" .. address) then gone = true break end
+            hl.dispatch(shortcut(k, "address:" .. address))
         end
         hl.timer(function ()
             if back then pcall(quiet_focus, back) end
             busy = false
-            write(file, typed and "typed" or "ok")
+            write(file, gone and "gone" or typed and "typed" or "ok")
         end, { timeout = SETTLE_MS, type = "oneshot" })
     end, { timeout = ACTIVATE_MS, type = "oneshot" })
     return "started"

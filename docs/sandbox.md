@@ -41,7 +41,9 @@ change with each test. `--keep` leaves it open (`testwin shot NAME FILE`, `close
 window of one that already runs (a browser, Ghostty) opens where that one is. `testwin keys NAME KEY…` types into a
 kept one (`j`, `Return`, `ctrl+s`, `shift+Tab`: xkb key names): a Qt app reads keys only in its active window, so the
 test window has the keyboard for that moment, once you aren't typing, and gives it back (exit 3 if a key of yours came
-meanwhile). `testwin check` says whether Qt's timers, animations and keys work on such a screen as on the desk (exit 1 if
+meanwhile). A key is named as it is unshifted on the layout: a name xkb doesn't know (`?`) or one the layout
+has only shifted (`question` on a Finnish one: send `shift+plus`) exits 2 before any key is sent, and a window
+closed before its keys exits 1. `testwin check` says whether Qt's timers, animations and keys work on such a screen as on the desk (exit 1 if
 not). While the session is locked (the login screen after a start too) no window is drawn there: a shot, keys and
 check exit 4 saying so. A picture all of one colour (a window not drawn yet) gets a warning, and `"blank"` in `--json`.
 
