@@ -1,5 +1,6 @@
 .pragma library
 
+// Companion's page imports this file as it is (config/companion/lib/sharedjs.py, #4198): plain JavaScript, no QML.
 // What Tasks shows of a task's Claude session, and which tasks a view has. Pure functions over cli.py's rows
 // (list --json: number, parent, session, last), its runs (runs --json: the turns run inside Tasks, runs.py) and
 // claude-sessions' (id, status, waitingFor, last, address: a terminal that shows the session).

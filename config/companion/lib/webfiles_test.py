@@ -15,6 +15,7 @@ from http.server import ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import server  # noqa: E402
+import sharedjs  # noqa: E402
 import webfiles  # noqa: E402
 
 
@@ -44,7 +45,12 @@ class Manifest(unittest.TestCase):
         m = self.files.manifest()
         self.assertEqual(m["index"], "index.html")
         self.assertEqual(m["headers"], {"X-Test": "1"})
-        self.assertEqual(set(m["files"]), {"index.html", "app.js", "fonts/inter"})
+        # and the desktop's files shared with the page (sharedjs.py), hashed and sized as they are served
+        self.assertEqual(set(m["files"]), {"index.html", "app.js", "fonts/inter", *sharedjs.available()})
+        for name in sharedjs.available():
+            data = sharedjs.served(name)
+            self.assertEqual((m["files"][name]["sha256"], m["files"][name]["size"]),
+                             (hashlib.sha256(data).hexdigest(), len(data)), name)
         app = m["files"]["app.js"]
         self.assertEqual(app["sha256"], hashlib.sha256(b"export {};").hexdigest())
         self.assertEqual(app["size"], 10)

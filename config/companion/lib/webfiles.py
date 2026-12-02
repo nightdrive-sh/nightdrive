@@ -13,12 +13,17 @@ import os
 import subprocess
 import threading
 
+import sharedjs
+
 FONT_TYPES = {".otf": "font/otf", ".ttf": "font/ttf", ".woff2": "font/woff2", ".woff": "font/woff"}
 # The shell's fonts, served to the iPad (which hasn't got them): name in the URL → fontconfig's family and style. Inter
 # (the UI's, Theme.qml) is one variable file for every weight; JetBrains Mono is for code, paths and commands.
 FONTS = {"inter": ("Inter Variable", "Regular"), "inter-italic": ("Inter Variable", "Italic"),
          "regular": ("JetBrains Mono", "Regular"), "medium": ("JetBrains Mono", "Medium"),
          "bold": ("JetBrains Mono", "Bold")}
+# The desktop's icon font, from this checkout (fonts/, as link.sh installs it), with the stroke the windows' rows use
+# (Icons.familyLight): the page's Tasks view draws its icons with it, by Icons.qml's code points (sharedjs.py, #4198)
+REPO_FONTS = {"lucide": os.path.join(sharedjs.REPO, "fonts/lucide-light.ttf")}
 
 
 def content_type(path):
@@ -41,12 +46,18 @@ def font_file(family, style):
     return path if ok and os.path.splitext(path)[1] in FONT_TYPES else None
 
 
-def _sha256(path):
+def _sha256(path, name=""):
+    """(sha256, size) of the file as it is served: a shared file's as the module it becomes (sharedjs.py)"""
+    if name in sharedjs.FILES:
+        data = sharedjs.served(name)
+        if data is None:
+            raise OSError(f"{name} is gone")
+        return hashlib.sha256(data).hexdigest(), len(data)
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for block in iter(lambda: f.read(1 << 16), b""):
             h.update(block)
-    return h.hexdigest()
+    return h.hexdigest(), os.path.getsize(path)
 
 
 class WebFiles:
@@ -59,18 +70,19 @@ class WebFiles:
         self._lock = threading.Lock()
         self._stamp = None
         self._manifest = None
-        self._hashes = {}                # path → ((size, mtime), sha256): only a changed file is read again
+        self._hashes = {}                # path → ((size, mtime), (sha256, size served)): only a changed file is read again
 
     def fonts(self):
         if self._fonts is None:
             self._fonts = {n: p for n, (fam, style) in FONTS.items() if (p := font_file(fam, style))}
+            self._fonts.update({n: p for n, p in REPO_FONTS.items() if os.path.isfile(p)})
         return self._fonts
 
     def font(self, name):
         return self.fonts().get(name)
 
     def _files(self):
-        """[(name in the URL, path, stat)]: the page's files, then its fonts."""
+        """[(name in the URL, path, stat)]: the page's files, the desktop's shared with it (shared/), then its fonts."""
         out = []
         for name in sorted(os.listdir(self.web)):
             path = os.path.join(self.web, name)
@@ -80,6 +92,11 @@ class WebFiles:
                 continue
             if os.path.isfile(path) and not name.startswith("."):
                 out.append((name, path, st))
+        for name, path in sorted(sharedjs.available().items()):
+            try:
+                out.append((name, path, os.stat(path)))
+            except OSError:
+                pass
         for name, path in sorted(self.fonts().items()):
             try:
                 out.append((f"fonts/{name}", path, os.stat(path)))
@@ -98,12 +115,12 @@ class WebFiles:
                 key = (st.st_size, st.st_mtime_ns)
                 known = self._hashes.get(path)
                 try:
-                    digest = known[1] if known and known[0] == key else _sha256(path)
+                    digest, size = known[1] if known and known[0] == key else _sha256(path, name)
                 except OSError:
                     continue
-                self._hashes[path] = (key, digest)
+                self._hashes[path] = (key, (digest, size))
                 ctype = FONT_TYPES[os.path.splitext(path)[1]] if name.startswith("fonts/") else content_type(name)
-                entries[name] = {"sha256": digest, "size": st.st_size, "type": ctype}
+                entries[name] = {"sha256": digest, "size": size, "type": ctype}
             whole = hashlib.sha256("".join(f"{n}:{e['sha256']}\n" for n, e in sorted(entries.items())).encode())
             self._manifest = {"version": whole.hexdigest()[:16], "index": "index.html", "files": entries,
                               "headers": dict(self.headers)}

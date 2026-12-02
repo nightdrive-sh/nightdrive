@@ -10,22 +10,38 @@ import taskview
 from taskview import Files, due_fields, ics, kind, store, text, uid_of
 
 LISTS = {"nightdrive": "Nightdrive", "home": "Home"}
+# Their look in the sidebar (taskview.look): icon, colour, pinned
+LOOKS = {"nightdrive": ("rocket", "#c071eb", "1"), "home": ("house", "#9ece6a", "")}
+
+
+def session(n):
+    """A demo task's Claude session: its id, which tasklive.Demo gives a state"""
+    return f"X-NIGHTDRIVE-SESSION:demo-session-{n}"
 
 
 def sample(today):
     """(list, number, title, due, extra props) of the demo's tasks, dated from today"""
     d = lambda n: (today + timedelta(days=n)).strftime("%Y%m%d")
+    # Needs you's reasons (Status.js): a reply not read (4101), a turn working (4102), a plan accepted (4103), a branch
+    # to land (4104), a permission asked (4105), Ready (4111), and one a terminal's session said waits for you (4108)
     return [
-        ("nightdrive", 4101, "Release notes for 0.7", f"DUE;VALUE=DATE:{d(0)}", ["CATEGORIES:feature"]),
-        ("nightdrive", 4102, "Mail: threads lose their order after a sync", f"DUE:{d(0)}T140000", ["CATEGORIES:bug"]),
-        ("nightdrive", 4103, "Companion: Tasks in the app", f"DUE;VALUE=DATE:{d(-1)}", ["UID:demo-effort"]),
-        ("nightdrive", 4104, "The Hub's merge cases", "", ["RELATED-TO;RELTYPE=PARENT:demo-effort"]),
-        ("nightdrive", 4105, "Tasks view on the page", "", ["RELATED-TO;RELTYPE=PARENT:demo-effort"]),
+        ("nightdrive", 4101, "Release notes for 0.7", f"DUE;VALUE=DATE:{d(0)}", ["CATEGORIES:feature", session(4101)]),
+        ("nightdrive", 4102, "Mail: threads lose their order after a sync", f"DUE:{d(0)}T140000",
+         ["CATEGORIES:bug", session(4102)]),
+        ("nightdrive", 4103, "Companion: Tasks in the app", f"DUE;VALUE=DATE:{d(-1)}",
+         ["UID:demo-effort", "X-NIGHTDRIVE-PLAN-ACCEPTED:20261201T090000Z"]),
+        ("nightdrive", 4104, "The Hub's merge cases", "", ["RELATED-TO;RELTYPE=PARENT:demo-effort", session(4104),
+                                                           "X-NIGHTDRIVE-READY:20261201T093000Z"]),
+        ("nightdrive", 4105, "Tasks view on the page", "", ["RELATED-TO;RELTYPE=PARENT:demo-effort", session(4105)]),
+        ("nightdrive", 4111, "Docs: the Tasks view in Companion", f"DUE;VALUE=DATE:{d(0)}",
+         ["CATEGORIES:feature", session(4111), "X-NIGHTDRIVE-READY:20261201T101500Z"]),
         ("nightdrive", 4106, "Swift port of merge.py", "", ["RELATED-TO;RELTYPE=PARENT:demo-effort",
                                                            "STATUS:COMPLETED", "COMPLETED:" + d(0) + "T080000Z"]),
         ("nightdrive", 4107, "Idea: a widget for Today", f"DUE;VALUE=DATE:{d(5)}", ["CATEGORIES:idea"]),
         ("home", 4108, "Book the car's service", f"DUE;VALUE=DATE:{d(1)}",
-         ["DESCRIPTION:Winter tyres too\\, before the snow."]),
+         ["DESCRIPTION:Winter tyres too\\, before the snow.",
+          "X-NIGHTDRIVE-WAITING:Which garage: the one in town or by the highway?",
+          "X-NIGHTDRIVE-WAITING-AT:20261201T080000Z"]),
         ("home", 4109, "Pay the electricity bill", f"DUE;VALUE=DATE:{d(3)}", []),
         ("home", None, "Buy coffee", f"DUE;VALUE=DATE:{d(0)}", []),
         ("home", 4110, "Return the library books", f"DUE;VALUE=DATE:{d(9)}", []),
@@ -40,6 +56,9 @@ class Demo(Files):
         for lid, name in LISTS.items():
             (self.root / lid).mkdir()
             (self.root / lid / "displayname").write_text(name + "\n")
+            for f, v in zip(("icon", "color", "pinned"), LOOKS.get(lid, ())):
+                if v:
+                    (self.root / lid / f).write_text(v + "\n")
         for i, (lid, n, title, due, extra) in enumerate(sample(today)):
             uid = next((e[4:] for e in extra if e.startswith("UID:")), f"demo-{i}")
             lines = ["BEGIN:VCALENDAR", "VERSION:2.0", f"PRODID:{ics.PRODID}", "BEGIN:VTODO", f"UID:{uid}",

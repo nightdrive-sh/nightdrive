@@ -29,7 +29,13 @@ import ics  # noqa: E402
 import kind  # noqa: E402
 import numbering  # noqa: E402
 import order  # noqa: E402
+import plan  # noqa: E402
 import store  # noqa: E402
+import track  # noqa: E402
+
+SESSION = "X-NIGHTDRIVE-SESSION"    # work.SESSION: work.py itself reads Claude's files, which this doesn't need
+# A list's look and place, files in its folder beside displayname that the Hub syncs with it (look.py, pin.py, archive.py)
+LOOK_FILES = ("icon", "color", "pinned", "archived")
 
 DONE_DAYS = 2           # a task done within this many days is still sent: ticked on the phone, it stays to be undone
 UID = re.compile(r"[A-Za-z0-9@._:-]{1,200}")
@@ -58,7 +64,32 @@ def task_json(list_id, task):
             "due": ics.as_text(task.time("DUE")), "done": store.is_done(task),
             "completed": ics.as_text(task.time("COMPLETED")), "kind": kind.of(task),
             "number": numbering.number(task), "parent": parent(task), "priority": priority(task),
-            "order": order.key(task), "created": ics.as_text(task.time("CREATED"))}
+            "order": order.key(task), "created": ics.as_text(task.time("CREATED")), **needs(task)}
+
+
+def needs(task):
+    """What Needs you reads in the task's own file (Status.js, as cli.py's row has it), so the app's copy has it too:
+    its session's id, why it waits and since when, when Claude said it is ready or its plan is, the plan accepted.
+    A done task waits for nothing"""
+    done = store.is_done(task)
+    return {"session": task.get(SESSION).strip(), "waiting": "" if done else track.waiting(task),
+            "waiting_at": "" if done else track.waiting_at(task), "waiting_by": track.waiting_by(task),
+            "ready_at": "" if done else track.ready(task), "plan_at": "" if done else plan.ready(task),
+            "accepted": bool(plan.accepted(task))}
+
+
+def look(folder):
+    """A list's icon, colour, place among the pinned and whether it is archived, from its folder's files: as Tasks'
+    sidebar has them (look.py, pin.py, archive.py), checked as loosely as the page needs (it only draws them)"""
+    def read(name):
+        try:
+            return (folder / name).read_text(encoding="utf-8").strip()[:40]
+        except (OSError, UnicodeDecodeError):
+            return ""
+    icon, color, pinned = read("icon"), read("color")[:7], read("pinned")
+    return {"icon": icon if re.fullmatch(r"[a-z0-9-]+", icon) else "",
+            "color": color.lower() if re.fullmatch(r"#[0-9a-fA-F]{6}", color) else "",
+            "pinned": int(pinned) if pinned.isdigit() else 0, "archived": (folder / "archived").is_file()}
 
 
 def shown(tasks, now):
@@ -98,7 +129,7 @@ class Files:
                 name = named.read_text(encoding="utf-8").strip() if named.is_file() else ""
             except OSError:
                 name = ""
-            lists.append({"id": d.name, "name": name or d.name})
+            lists.append({"id": d.name, "name": name or d.name, **look(d)})
             for f in d.iterdir():
                 if f.suffix == ".ics" and not f.name.startswith("."):
                     try:
@@ -112,7 +143,7 @@ class Files:
     def read(self, since=None, now=None):
         files, lists = self.scan()
         sig = hashlib.sha256(json.dumps([[str(f), s] for _, f, s in sorted(files, key=lambda x: str(x[1]))] +
-                                        [[l["id"], l["name"]] for l in lists]).encode()).hexdigest()[:16]
+                                        [sorted(l.items()) for l in lists]).encode()).hexdigest()[:16]
         if since and since == sig:
             return {"version": sig, "same": True}
         tasks, seen = [], set()

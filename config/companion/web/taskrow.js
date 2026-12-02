@@ -1,0 +1,86 @@
+// A task's row in the Tasks view as the desktop window draws it (TaskLine.qml, #4198): its status mark, the title with
+// its number and type chips, and under them its due, its project where the view mixes them, the task it is in, its
+// session's state, its tasks inside and Claude's last line or the note's first. The words are Status.js's own.
+// Touch differs where it must: the mark is a button that ticks the task done (the desktop has keys and a menu for that),
+// a task with no session shows a faint ring there to tap, and the row's Done is for one Claude said is done.
+import { esc } from "./api.js";
+import { glyph } from "./glyph.js";
+import { Kinds, Status } from "./taskstatus.js";
+
+// StatusMark.qml: what its session does, by its glyph and tint
+const MARKS = { ready: ["circle-check", "primary"], land: ["git-merge", "primary"], plan: ["list-checks", "primary"],
+                working: ["loader-circle", "primary"], failed: ["circle-alert", "danger"],
+                permission: ["shield-alert", "caution"], asking: ["message-circle-question", "danger"] };
+
+function mark(t, st) {
+  const label = t.shownDone ? "Mark not done" : "Mark done";
+  let inner;
+  if (t.shownDone) inner = glyph("check", "dim");
+  else if (MARKS[st.kind]) inner = glyph(MARKS[st.kind][0], MARKS[st.kind][1] + (st.kind === "working" ? " turn" : ""));
+  else if (st.kind === "replied" || st.kind === "done") inner = `<span class="dot"></span>`;
+  else inner = `<span class="ring${st.kind === "closed" || st.kind === "stopped" ? " closed" : ""}"></span>`;
+  return `<button class="tk-check" aria-label="${label}">${inner}</button>`;
+}
+
+// KindChip.qml: the type's glyph and name in its tint. Kinds.tint picks a theme role from its c: here the roles are
+// the page's CSS classes of the same colours
+const ROLES = { danger: "danger", primary: "primary", warning: "caution", faint: "dim" };
+function kindChip(id) {
+  const k = Kinds?.of(id);
+  return k ? `<span class="tk-kind ${Kinds.tint(ROLES, id)}">${glyph(k.icon)}${esc(k.label)}</span>` : "";
+}
+
+// ProjectTag.qml: its own icon in its own colour, then its name
+export function projectTag(list) {
+  if (!list) return "";
+  return `<span class="tk-tag">${glyph(list.icon || "folder", "", list.color ? `color:${list.color}` : "")}${esc(list.name)}</span>`;
+}
+
+// The task it is in, where that isn't in the view (Status.nest): "In #4061 Companion …"
+function insideText(p) {
+  if (!p) return "";
+  const t = p.title.length > 40 ? p.title.slice(0, 39).trim() + "…" : p.title;
+  return "In " + (p.number ? "#" + p.number + " " : "") + t;
+}
+
+// TaskLine's line of state words: the state, how long it has worked, the count when no chip says it
+function what(t, st, chip, now) {
+  const label = st.kind === "effort" && chip ? "" : Status.kindLabel(t, st);
+  const words = [label, st.kind === "working" ? Status.duration(st.since, now) : "",
+                 t.inner?.total && !chip && !Status.saysCount(st) ? `${st.inner.done}/${st.inner.total}` : ""].filter(x => x);
+  if (!words.length) return "";
+  const tint = st.kind === "asking" ? "danger" : st.kind === "permission" ? "caution"
+             : st.kind !== "effort" && label ? "primary" : "dim";
+  return `<span class="tk-what ${tint}">${esc(words.join("  ·  "))}</span>`;
+}
+
+// One row. kind: the view's (Status.dueText); showList: the view mixes projects; open: its inner tasks are shown
+export function taskRow(t, st, { kind, showList, open, list, now }) {
+  const due = Status.dueText(t, kind);
+  const dueTint = t.overdue ? "danger" : /^Today/.test(t.due_label || "") ? "primary" : "dim";
+  const repeats = !!t.repeat && !t.shownDone;
+  const inner = st.inner || null;
+  const chip = t.nested > 0 && inner && inner.total > 0;
+  const second = [
+    due ? `<span class="tk-due ${dueTint}">${esc(due)}${repeats ? glyph("repeat") : ""}</span>` : "",
+    showList ? projectTag(list) : "",
+    t.inside ? `<span class="tk-inside">${esc(insideText(t.inside))}</span>` : "",
+  ].filter(x => x);
+  const sub = Status.subline(t, st);
+  const tail = [
+    what({ ...t, inner }, st, chip, now),
+    chip ? `<button class="tk-inner${open ? " on" : ""}" aria-label="Tasks inside">${glyph(open ? "chevron-down" : "chevron-right")}${inner.done}/${inner.total}</button>` : "",
+    sub ? `<span class="tk-sub">${esc(sub)}</span>` : "",
+  ].filter(x => x);
+  const line = second.join('<span class="tk-sep">·</span>') + (second.length && tail.length ? '<span class="tk-sep">·</span>' : "") + tail.join("");
+  const done = !t.shownDone && st.kind === "ready" ? `<button class="pill tint tk-done" aria-label="Done">${glyph("check")}<span>Done</span></button>` : "";
+  const flag = t.priority === "high" && !t.shownDone ? glyph("flag", "tk-flag") : "";
+  return `<div class="tk-row${t.shownDone ? " done" : ""}${line ? "" : " one"}" style="--depth:${t.depth || 0}" data-uid="${esc(t.id)}">
+    ${mark(t, st)}
+    <div class="tk-body">
+      <div class="tk-top"><span class="tk-title">${esc(t.title)}</span>${t.number ? `<span class="tk-num">#${t.number}</span>`
+        : `<span class="tk-new" title="Gets its number from the computer">new</span>`}${kindChip(t.kind)}${repeats && !due ? glyph("repeat", "tk-rep") : ""}</div>
+      ${line ? `<div class="tk-meta">${line}</div>` : ""}
+    </div>${flag}${done}
+  </div>`;
+}

@@ -1,5 +1,6 @@
 .pragma library
 
+// Shared with Companion's page as it is (config/companion/lib/sharedjs.py, #4198).
 // A new task's due and the cli.py call that adds it (#3911). Pure, so lib/new_task_test.py runs it in node.
 
 // The due a new task starts with: the day of the view it is made from when that view has one of its own (view.day),

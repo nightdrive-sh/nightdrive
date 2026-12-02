@@ -144,8 +144,10 @@ shows it at once and its own undo has it too.
 
 ### The Tasks view
 
-The page's Tasks view, opened from its card on the home (`web/tasks.js`, #3401; `web/home.js`, #4189): Today, Upcoming and each project; add, done, and a task's title, due
-and note. Nightdrive's iOS app answers these three itself, from its own copy of the tasks synced through the Hub
+The page's Tasks view, opened from its card on the home (`web/tasks.js`, #3401; `web/home.js`, #4189), drawn as the
+desktop window is (#4198): its sidebar (`web/taskside.js`) and rows (`web/taskrow.js`); add, done, and a task's title,
+due and note. What a view has, its order and a row's words are the window's own `Status.js`, `Kinds.js` and
+`NewTask.js` (`web/taskstatus.js` is the shim to them), served as they are under `shared/` (below). Nightdrive's iOS app answers these three itself, from its own copy of the tasks synced through the Hub
 (nightdrive-companion's `TasksCopy.swift`), so they work with the computer off and with no network; the computer
 answers them from Tasks' files (`lib/taskview.py`, its changes through the `tasks` command; the demo's in a folder of
 its own). The JSON is the same both ways.
@@ -155,14 +157,30 @@ its own). The JSON is the same both ways.
 | `GET /api/tasks[?since=V]` | | `{ version, today, lists, tasks, source, sync }`; `{ version, same: true }` while V is still the version |
 | `POST /api/tasks/add` | `{ title, list, due?, kind?, parent? }` | `{ task }`; in a task (`parent`) it goes in that one's list |
 | `POST /api/tasks/edit` | `{ uid, title?, due?, note?, done? }` | `{ task }`; only the keys given change, `due` `""`/null takes it away |
+| `GET /api/tasks/live` | | `{ sessions, runs, seen, last, lands }`: the computer's alone (the app never answers it) |
 
-- `lists`: `[{ id, name }]` by name (a list's folder and its `displayname`).
+- `lists`: `[{ id, name, icon, color, pinned, archived }]` by name (a list's folder and its `displayname`, `icon`,
+  `color`, `pinned` and `archived` files: Tasks' look.py, pin.py, archive.py; `""`, 0 and false when it has none).
 - `tasks`: the open ones and those done in the last 2 days, each `{ uid, list, title, note, due, done, completed,
-  kind, number, parent, priority, order, created, inner }`: `due` and `completed` local, `YYYY-MM-DD` or
+  kind, number, parent, priority, order, created, inner, session, waiting, waiting_at, waiting_by, ready_at, plan_at,
+  accepted }`: `due` and `completed` local, `YYYY-MM-DD` or
   `YYYY-MM-DDTHH:MM` (null for none); `kind` bug, feature, idea or ""; `number` null until a computer numbers it (a
   task added in the app, #4072); `parent` the UID of the task it is in; `priority` high, low or ""; `order` its place
   (X-APPLE-SORT-ORDER, else the seconds from 2001 to its creation); `inner` `{ open, done }`, the count of the tasks
-  inside it, done ones of any age too.
+  inside it, done ones of any age too. What Needs you reads in the task's file (#4198): `session` its Claude
+  session's id (`X-NIGHTDRIVE-SESSION`), `waiting` why it waits for you and `waiting_at` since when, `waiting_by` the
+  number of the task whose session asks it (0), `ready_at` when Claude said it is done, `plan_at` when its plan is
+  ready, `accepted` its plan accepted (stamps as `20261202T093000Z`, `""` for none; a done task's are `""`).
+- `GET /api/tasks/live`, for Needs you and the rows' states while the computer answers (`lib/tasklive.py`), for the
+  tasks the view has: `sessions` claude-sessions' rows of their sessions (`{ id, status, waitingFor, since, last }`),
+  `runs` Tasks' runs by session id (`{ running, queued, status, message, at, started, ask: { tool, at } | null,
+  background }`, as `tasks runs --json` without what it asks), `seen` the replies read (`{ uid: { last, at } }`),
+  `last` Claude's last line by uid, `lands` the branches waiting to land by number (`{ to_land, land_word, land_at,
+  to_try }`). The page goes on without it when it fails.
+- `GET /shared/NAME`: the desktop's files the view shares (`lib/sharedjs.py`): `Status.js`, `Kinds.js`, `NewTask.js`
+  from `plugins/tasks/app` as ES modules (the `.pragma library` line left out, an `export` of their top-level names
+  added) and `glyphs.js`, Icons.qml's code points for the icon font, which is `fonts/lucide` (the windows' light
+  stroke). They are in the manifest (The app's copy) as served.
 - `done: true` closes the tasks inside it too (the page asks first); `false` takes the task alone back.
 - `source`: `computer` or `app`; `sync` is the app's, null on the computer: `{ reach: reachable|offline|noHub|unknown,
   pending, last, problem }`, `pending` the changes waiting for the Hub and `last` the last sync (epoch ms).

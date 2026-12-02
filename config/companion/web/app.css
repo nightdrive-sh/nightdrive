@@ -6,6 +6,11 @@
 @font-face { font-family: "JetBrains Mono"; font-weight: 400; src: url(/fonts/regular); }
 @font-face { font-family: "JetBrains Mono"; font-weight: 500; src: url(/fonts/medium); }
 @font-face { font-family: "JetBrains Mono"; font-weight: 700; src: url(/fonts/bold); }
+/* The desktop's icon font, with the windows' lighter stroke (Icons.familyLight): glyph.js draws by Icons.qml's code
+   points, shared (lib/sharedjs.py). Only the Tasks view uses it so far; the rest keeps icons.js's SVGs */
+@font-face { font-family: "lucide"; src: url(/fonts/lucide); font-display: block; }
+.g { font-family: "lucide"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; flex: none;
+     speak: never; -webkit-font-smoothing: antialiased; }
 :root {
   --bg: #0b0b0d; --card: #16121b; --hover: #1f1528; --sel: #35253d; --border: #3a2f45; --line: #2a2232;
   --text: #c9bdd3; --muted: #aea3b5; --dim: #9486a3; --accent: #e0bff2; --primary: #c071eb; --soft: #b17bcb;

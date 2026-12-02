@@ -1,0 +1,131 @@
+"""What the page's Tasks view knows only from this computer (#4198): GET /api/tasks/live (protocol.md › The Tasks view).
+
+The tasks themselves come from GET /api/tasks, in the iOS app from its own copy through the Hub, with their files'
+fields (waiting, ready, a plan, the session's id). What isn't in a task's file is here: its Claude session's state (a
+turn running, a question, a reply not yet read), its last line, and the branch waiting to land. The page reads Needs
+you with Tasks' own Status.js from both, as the window does; with the computer off it has the files' alone.
+
+The same pieces as Tasks' `list --json` and `runs --json` give the window (plugins/tasks/lib: runs, seen, worktree,
+landing, work's last line), for the tasks the view has, kept for a moment, as the view asks every few seconds.
+"""
+import os
+import time
+
+import sessions
+import taskview  # noqa: F401  (puts Tasks' library on the path)
+import landing  # noqa: E402
+import runs  # noqa: E402
+import seen  # noqa: E402
+import store  # noqa: E402
+import worktree  # noqa: E402
+
+KEEP = 2.0          # seconds an answer is kept: the view asks every 3 s, and two pages may ask together
+# claude-sessions' fields Status.js reads (sessionState): the rest (paths, accounts) stays on the computer
+SESSION_KEYS = ("id", "status", "waitingFor", "since", "last")
+
+
+class _Task:
+    """work.last_line() reads a task's session id with .get: this is that much of a task's file"""
+
+    def __init__(self, sid):
+        self.sid = sid
+
+    def get(self, name, default=""):
+        return self.sid if name == "X-NIGHTDRIVE-SESSION" else default
+
+
+def _sessions():
+    """claude-sessions' rows (the bar's last scan, as sessions.py reads it), with only what Status.js needs"""
+    if not sessions.SESSIONS:
+        return []
+    got = sessions._run_json([os.path.join(os.path.dirname(sessions.SESSIONS), "cached"), "claude-sessions", "5000",
+                              sessions.SESSIONS], [])
+    return [{k: f.get(k) for k in SESSION_KEYS} for f in got if isinstance(f, dict) and f.get("id")]
+
+
+def _lands(tasks):
+    """{number: {to_land, land_word, land_at, to_try}} of the open tasks whose branch waits to land (landing.py)"""
+    try:
+        ahead = worktree.waiting()
+    except (OSError, ValueError):
+        return {}
+    lists = {l["id"]: l for l in store.lists()}
+    out = {}
+    for t in tasks:
+        got = ahead.get(t.get("number") or 0)
+        if got and not t["done"]:
+            out[str(t["number"])] = {"to_land": got[0], "land_word": landing.word(lists.get(t["list"]), got[1]),
+                                     "land_at": got[2] * 1000, "to_try": landing.tryable(got[3], got[1])}
+    return out
+
+
+def _run(st):
+    """A run's state (runs.state) as Status.js reads it: what it asks only by its tool and time, not its input (a
+    command, a file's text), which the page reads from the session itself when it shows the question"""
+    ask = st.get("ask") or None
+    return {"running": bool(st.get("running")), "queued": st.get("queued") or 0, "status": st.get("status") or "",
+            "message": st.get("message") or "", "at": st.get("at") or 0, "started": st.get("started") or 0,
+            "ask": {"tool": ask.get("tool", ""), "at": ask.get("at", 0)} if isinstance(ask, dict) else None,
+            "background": [str(b)[:80] for b in st.get("background") or []]}
+
+
+def _last(sid):
+    import work     # here: it reads Claude's transcripts, which only this needs
+    try:
+        return work.last_line(_Task(sid))
+    except (OSError, ValueError):
+        return ""
+
+
+def live(tasks):
+    """The live part for these tasks (taskview's rows): {sessions, runs, seen, last, lands}"""
+    sids = {t["session"] for t in tasks if t.get("session")}
+    every = runs.every()
+    marks = seen.every()
+    return {
+        "sessions": [s for s in _sessions() if s["id"] in sids],
+        "runs": {sid: _run(st) for sid, st in every.items() if sid in sids},
+        "seen": {t["uid"]: marks[t["uid"]] for t in tasks if t["uid"] in marks},
+        # Claude's last line under an open task's title (Status.subline), as `list --json` has it
+        "last": {t["uid"]: line for t in tasks if t.get("session") and not t["done"] and (line := _last(t["session"]))},
+        "lands": _lands(tasks),
+    }
+
+
+class Live:
+    """GET /api/tasks/live on this computer, for the tasks the view (taskview.Files) has now"""
+
+    def __init__(self, files):
+        self.files = files
+        self.kept = (0.0, None)
+
+    def read(self):
+        at, got = self.kept
+        if got is None or time.monotonic() - at > KEEP:
+            got = live(self.files.read()["tasks"])
+            self.kept = (time.monotonic(), got)
+        return got
+
+
+class Demo:
+    """The demo's: one task's turn running, one asking, one replied and not read, one waiting to land"""
+
+    def __init__(self, files):
+        self.files = files
+
+    def read(self):
+        now = int(time.time() * 1000)
+        by = {t["number"]: t for t in self.files.read()["tasks"] if t.get("number")}
+        sid = lambda n: (by.get(n) or {}).get("session") or ""
+        got = {"sessions": [], "runs": {}, "seen": {}, "last": {}, "lands": {}}
+        for n, run, last in ((4102, {"running": True, "started": now - 340_000}, "Reading Mail's sync code"),
+                             (4105, {"running": True, "ask": {"tool": "Bash", "at": now - 60_000}}, ""),
+                             (4101, {"running": False, "status": "done", "at": now - 900_000},
+                              "The notes are in RELEASE.md: have a look.")):
+            if sid(n):
+                got["runs"][sid(n)] = dict({"queued": 0, "message": "", "background": []}, **run)
+                if last:
+                    got["last"][by[n]["uid"]] = last
+        if 4104 in by:
+            got["lands"]["4104"] = {"to_land": 2, "land_word": "Land", "land_at": now - 1_800_000, "to_try": True}
+        return got

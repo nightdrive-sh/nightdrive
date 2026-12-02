@@ -28,8 +28,10 @@ import taskruns
 try:
     import taskview
     import taskview_demo
+    import tasklive
 except ImportError:     # a copy of Companion without the repo's Tasks beside it (the app's simulator tests)
-    taskview = taskview_demo = None
+    taskview = taskview_demo = tasklive = None
+import sharedjs
 import webfiles
 
 POLL = 1.5          # seconds between looks at the desktop
@@ -66,6 +68,8 @@ class State:
         self.tasks = taskruns.Demo() if demo else taskruns     # task(n), mark(n, done): a task's Done from the page
         # The Tasks view's (web/tasks.js), from Tasks' files or the demo's own
         self.taskview = None if taskview is None else taskview_demo.Demo() if demo else taskview.Computer()
+        # and what only this computer knows of them: sessions, runs, branches to land (tasklive.py, #4198)
+        self.tasklive = None if taskview is None else (tasklive.Demo if demo else tasklive.Live)(self.taskview)
         self.cond = threading.Condition()
         self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
         self.devices = None if demo else devices.Devices()  # which devices have it open, on the signal bus (devices.py)
@@ -221,6 +225,12 @@ class Handler(BaseHTTPRequestHandler):
             # the Tasks view's (taskview.py); ?since=VERSION answers {same: true} when nothing changed
             since = (parse_qs(self.path.partition("?")[2]).get("since") or [None])[0]
             return self._send(200, self.state.taskview.read(since))
+        if parts == ["api", "tasks", "live"] and self.state.tasklive:
+            # what only this computer knows of them, for Needs you (tasklive.py, #4198)
+            try:
+                return self._send(200, self.state.tasklive.read())
+            except (OSError, ValueError, subprocess.SubprocessError) as e:
+                return self._send(500, {"error": f"Tasks didn't answer: {e}"})
         if len(parts) == 3 and parts[:2] == ["api", "tasks"]:
             # a task's number and whether it is done, for its Done button (a run's view, an Inbox message's #N)
             try:
@@ -255,6 +265,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def _static(self, path):
         rel = "index.html" if path in ("", "/") else path.lstrip("/")
+        # The desktop's own code, shared as ES modules (sharedjs.py, #4198)
+        if rel in sharedjs.FILES:
+            data = sharedjs.served(rel)
+            return self._send(200, data, webfiles.content_type(rel)) if data else self._send(404, {"error": "Not found"})
         full = os.path.realpath(os.path.join(WEB, rel))
         if not full.startswith(WEB + os.sep) or not os.path.isfile(full):
             return self._send(404, {"error": "Not found"})

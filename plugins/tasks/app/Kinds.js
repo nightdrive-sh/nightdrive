@@ -1,5 +1,6 @@
 .pragma library
 
+// Shared with Companion's page as it is (config/companion/lib/sharedjs.py, #4198): plain JavaScript, no QML.
 // A task's type (#3898, lib/kind.py): bug, feature or idea, a small fixed set. Their names, glyphs and tints for the
 // row's chip (KindChip), the page's pick and the menus (KindMenu)
 var all = [

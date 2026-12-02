@@ -1,32 +1,64 @@
-// The Tasks view (#3401): Today, Upcoming and each project, in the page's left column, opened from its card (home.js). A
-// tap on the circle marks a task done (and again, not done); on the row, it opens to be edited (tasksheet.js); a
-// task's count (2/5) shows its open tasks inside it under it. A task no computer has numbered yet (added on the phone)
-// reads "new" until one does. In the app the tasks are its own copy, synced through the Hub (taskdata.js), so this
-// view works with the computer off and with no network; its line at the top says how the sync stands.
+// The Tasks view (#3401), opened from its card on the home (home.js), drawn as the desktop window is (#4198): the
+// sidebar (taskside.js: Needs you, Running, Today, Upcoming, the projects, Done; a drawer on a phone) and the view's
+// list under its name and count, rows as the window's (taskrow.js). What is in a view, in what order, and what a row
+// says are the window's own Status.js, Kinds.js and NewTask.js (taskstatus.js). A tap on a row opens it to be edited
+// (tasksheet.js); on its mark it is ticked done (and again, not done); its count opens its open tasks inside under it.
+// A task no computer has numbered yet (added on the phone) reads "new" until one does. In the app the tasks are its
+// own copy, synced through the Hub (taskdata.js), so this view works with the computer off and with no network; its
+// line at the top says how the sync stands. The computer adds its sessions' states while it answers (tasklive.py).
 import { ask, esc, toast } from "./api.js";
-import { icon } from "./icons.js";
-import { byDay, data, dayLabel, dueLabel, edit, inside, listName, load, onTasks, overdue, rows, ticked,
-         todayCount } from "./taskdata.js";
+import { glyph } from "./glyph.js";
+import { data, edit, inside, load, onTasks, ticked } from "./taskdata.js";
+import { loadLive, model, shown, sources, Status } from "./taskstatus.js";
+import { taskRow, projectTag } from "./taskrow.js";
+import { drawer, sideHtml } from "./taskside.js";
 import { openAdd, openEdit } from "./tasksheet.js";
 import { app, onApp, openApp } from "./home.js";
 
-const KEEP_VIEW = "nightdrive.tasks.view";    // today, upcoming or a list's id
+const KEEP_VIEW = "nightdrive.tasks.view";    // needs, running, today, upcoming, done or a list's id
+const KEEP_MORE = "nightdrive.tasks.more";    // More's projects shown
 const LOOK_MS = 3000;           // how often the open view asks again: a change from elsewhere shows within seconds
 const LOOK_HIDDEN_MS = 60000;   // with another view in front, for the home's card only
+const NARROW_PX = 720;          // under this the sidebar is a drawer over the list
+const VIEWS = ["needs", "running", "today", "upcoming", "done"];
+const NewTask = await import("./shared/NewTask.js").catch(() => null);
 
 const box = document.querySelector("section.tasks");
-box.innerHTML = `<div class="tk-head"><div class="tk-views"></div><span class="tk-sync"></span>
-  <button class="pill main tk-add" aria-label="Add a task">${icon("plus", 18)}<span>Add</span></button></div>
-  <div class="tk-list"></div>`;
-const views = box.querySelector(".tk-views"), list = box.querySelector(".tk-list"), sync = box.querySelector(".tk-sync");
-let view = localStorage.getItem(KEEP_VIEW) || "today";
-const opened = new Set();       // tasks opened to show their tasks inside
-let shown = { views: "", list: "", sync: "" };
+box.innerHTML = `<div class="tk-app">
+  <nav class="tk-side" aria-label="Views"><div class="ts-title">Tasks</div><div class="ts-rows"></div></nav>
+  <div class="tk-scrim"></div>
+  <div class="tk-main">
+    <div class="tk-head">
+      <button class="tk-menu" aria-label="Views and projects">${glyph("panel-left")}</button>
+      <div class="tk-names"><h2 class="tk-name"></h2><div class="tk-count"></div></div>
+      <span class="tk-sync"></span>
+      <button class="pill main tk-add" aria-label="Add a task">${glyph("plus")}<span>New task</span></button>
+    </div>
+    <div class="tk-list"></div>
+  </div></div>`;
+const root = box.querySelector(".tk-app"), side = box.querySelector(".tk-side"), rowsBox = box.querySelector(".ts-rows");
+const list = box.querySelector(".tk-list"), sync = box.querySelector(".tk-sync");
+const nameBox = box.querySelector(".tk-name"), countBox = box.querySelector(".tk-count");
+const showDrawer = drawer(root, side, list);
+new ResizeObserver(() => {
+  const narrow = root.clientWidth < NARROW_PX;
+  if (narrow !== root.classList.contains("narrow")) { root.classList.toggle("narrow", narrow); showDrawer(false); }
+}).observe(root);
 
-function setView(v) {
-  view = v;
-  localStorage.setItem(KEEP_VIEW, v);
+// The view: {kind, id} as Status.js has it. One kept from before Needs you came (today, upcoming, a list) still opens
+const kept = localStorage.getItem(KEEP_VIEW) || "needs";
+let view = VIEWS.includes(kept) ? { kind: kept } : { kind: "list", id: kept };
+const fold = { open: localStorage.getItem(KEEP_MORE) === "1", keep: "" };
+const opened = {};              // tasks opened to show their tasks inside: {id: true}
+let places = [];                // Needs you's rows as last shown, in their places while it stays open (#4195)
+let shownHtml = { side: "", list: "", sync: "", head: "" };
+
+function setView(id) {
+  view = VIEWS.includes(id) ? { kind: id } : { kind: "list", id };
+  localStorage.setItem(KEEP_VIEW, id);
   ticked.clear();
+  places = [];
+  showDrawer(false);
   render();
   list.scrollTop = 0;
 }
@@ -38,51 +70,58 @@ function syncLine() {
   if (!s) return "";
   const time = s.last ? new Date(s.last).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
   const waiting = s.pending ? `${s.pending} waiting` : "";
-  if (s.reach === "noHub") return `${icon("cloud-off", 15)}<span>No Hub set</span>`;
-  if (s.reach === "offline") return `${icon("cloud-off", 15)}<span>Offline${waiting ? " · " + waiting : ""}</span>`;
-  if (s.pending) return `${icon("cloud", 15)}<span>${s.pending} to send</span>`;
-  return time ? `${icon("cloud", 15)}<span>Synced ${time}</span>` : "";
+  if (s.reach === "noHub") return `${glyph("cloud-off")}<span>No Hub set</span>`;
+  if (s.reach === "offline") return `${glyph("cloud-off")}<span>Offline${waiting ? " · " + waiting : ""}</span>`;
+  if (s.pending) return `${glyph("cloud")}<span>${s.pending} to send</span>`;
+  return time ? `${glyph("cloud")}<span>Synced ${time}</span>` : "";
 }
 
-function row({ task: t, depth }) {
-  const n = t.inner || { open: 0, done: 0 };
-  const late = overdue(t);
-  const meta = [
-    t.number ? `<span class="tk-num">#${t.number}</span>` : `<span class="tk-new" title="Gets its number from the computer">new</span>`,
-    // Upcoming's day is its heading: a row says its time alone
-    view === "upcoming" && depth === 0 ? (t.due.length > 10 ? `<span class="tk-due">${t.due.slice(11, 16)}</span>` : "")
-      : t.due ? `<span class="tk-due${late ? " late" : ""}">${esc(dueLabel(t.due))}</span>` : "",
-    depth === 0 && (view === "today" || view === "upcoming") ? `<span class="tk-in">${esc(listName(t.list))}</span>` : "",
-    t.kind ? `<span class="tk-kind ${esc(t.kind)}">${esc(t.kind)}</span>` : "",
-    t.note ? `<span class="tk-noted" aria-label="Has a note">${icon("note", 13)}</span>` : "",
-  ].join("");
-  return `<div class="tk-row${t.done ? " done" : ""}" style="--depth:${depth}" data-uid="${esc(t.uid)}">
-    <button class="tk-check" aria-label="${t.done ? "Mark not done" : "Mark done"}">${t.done ? icon("check", 14, 3) : ""}</button>
-    <div class="tk-body"><div class="tk-title">${esc(t.title || "(no title)")}</div><div class="tk-meta">${meta}</div></div>
-    ${n.open ? `<button class="tk-inner${opened.has(t.uid) ? " on" : ""}" aria-label="Tasks inside">${n.done}/${n.open + n.done}${icon("chevron-right", 15)}</button>` : ""}
-  </div>`;
-}
+// TaskList.qml's words for an empty view
+const EMPTY = {
+  needs: "Nothing waits for you. Claude's questions, its finished work and what a session waits on come here.",
+  running: "No session runs now. A task whose session works or asks you something comes here, from every project.",
+  today: "Nothing due today.", upcoming: "Nothing has a due.", done: "Nothing done in the last two days.",
+};
 
-const EMPTY = { today: "Nothing due today", upcoming: "Nothing coming up" };
+function listHtml(m, rows) {
+  if (!data.loaded) return data.error ? "" : `<div class="tk-empty">Loading…</div>`;
+  if (!rows.length) return `<div class="tk-empty">${esc(EMPTY[view.kind] || "No open tasks.")}</div>`;
+  const sections = view.kind === "upcoming" || view.kind === "list";
+  const lists = Object.fromEntries(m.lists.map(l => [l.id, l]));
+  const now = Date.now();
+  let section = null;
+  return rows.map(r => {
+    const head = sections && r.section !== section && r.section
+      ? `<div class="tk-day${r.section === "Overdue" ? " late" : ""}">${esc(r.section)}</div>` : "";
+    section = r.section;
+    return head + taskRow(r, m.states[r.id] || {}, { kind: view.kind, showList: view.kind !== "list", open: !!opened[r.id],
+                                                     list: lists[r.list_id], now });
+  }).join("");
+}
 
 function render() {
-  const count = todayCount();
-  if (!data.lists.some(l => l.id === view) && view !== "today" && view !== "upcoming" && data.loaded) view = "today";
-  const v = [["today", "Today", count], ["upcoming", "Upcoming", 0], ...data.lists.map(l => [l.id, l.name, 0])]
-    .map(([id, name, c]) => `<button class="tk-view${id === view ? " on" : ""}" data-view="${esc(id)}">${esc(name)}${c ? `<b>${c}</b>` : ""}</button>`)
-    .join("");
-  const rs = rows(view, opened);
-  let l;
-  if (!data.loaded) l = data.error ? "" : `<div class="tk-empty">Loading…</div>`;
-  else if (!rs.length) l = `<div class="tk-empty">${EMPTY[view] || "No open tasks"}</div>`;
-  else if (view === "upcoming") l = byDay(rs).map(g => `<div class="tk-day">${esc(dayLabel(g.day))}</div>${g.rows.map(row).join("")}`).join("");
-  else l = rs.map(row).join("");
-  const s = syncLine();
-  if (v !== shown.views) views.innerHTML = v;
-  if (l !== shown.list) list.innerHTML = l;
-  if (s !== shown.sync) sync.innerHTML = s;
+  const m = model();
+  if (!m) {
+    list.innerHTML = `<div class="tk-empty">Tasks' code didn't come with the page: reload it.</div>`;
+    return;
+  }
+  if (view.kind === "list" && data.loaded && !data.lists.some(l => l.id === view.id)) view = { kind: "needs" };
+  // A project not pinned stays in sight under a closed More while it is shown
+  fold.keep = view.kind === "list" ? view.id : "";
+  const srcs = sources(m, fold);
+  const here = srcs.find(s => s.kind === view.kind && (s.kind !== "list" || s.id === view.id));
+  const theList = view.kind === "list" ? m.lists.find(l => l.id === view.id) : null;
+  const rows = shown(m, { ...view, name: here?.name || theList?.name || "" }, opened, places);
+  if (view.kind === "needs") places = rows.map(r => r.id);
+  const n = rows.filter(r => !r.depth).length;
+  const head = (theList ? projectTag(theList) : esc(here?.name || "")) + `|${n ? n + (n === 1 ? " task" : " tasks") : ""}`;
+  const s = sideHtml(srcs, view), l = listHtml(m, rows), y = syncLine();
+  if (s !== shownHtml.side) rowsBox.innerHTML = s;
+  if (head !== shownHtml.head) { const [a, b] = head.split("|"); nameBox.innerHTML = a; countBox.textContent = b; }
+  if (l !== shownHtml.list) list.innerHTML = l;
+  if (y !== shownHtml.sync) sync.innerHTML = y;
   sync.classList.toggle("tappable", !!window.nightdrive?.settings && !!data.sync);
-  shown = { views: v, list: l, sync: s };
+  shownHtml = { side: s, list: l, sync: y, head };
 }
 
 async function tick(t) {
@@ -97,20 +136,30 @@ async function tick(t) {
   }
 }
 
+// A new task's due as the window gives it (NewTask.due): today's, so it shows in Today at once
+function newDue() {
+  const d = NewTask?.due(view, data.today || "");
+  return d ? d.day + (d.time ? "T" + d.time : "") : null;
+}
+
 box.addEventListener("click", e => {
   const v = e.target.closest("[data-view]");
   if (v) return setView(v.dataset.view);
-  if (e.target.closest(".tk-add")) {
-    const into = data.lists.some(l => l.id === view) ? view : null;
-    return openAdd({ list: into, due: view === "today" ? data.today : null });
+  if (e.target.closest("[data-more]")) {
+    fold.open = !fold.open;
+    localStorage.setItem(KEEP_MORE, fold.open ? "1" : "");
+    return render();
   }
-  if (e.target.closest(".tk-sync.app")) return window.nightdrive.settings();
+  if (e.target.closest(".tk-menu")) return showDrawer(!root.classList.contains("drawer"));
+  if (e.target.closest(".tk-scrim")) return showDrawer(false);
+  if (e.target.closest(".tk-add")) return openAdd({ list: view.kind === "list" ? view.id : null, due: newDue() });
+  if (e.target.closest(".tk-sync.tappable")) return window.nightdrive.settings();
   const r = e.target.closest(".tk-row");
   const t = r && data.tasks.find(x => x.uid === r.dataset.uid);
   if (!t) return;
-  if (e.target.closest(".tk-check")) return tick(t);
+  if (e.target.closest(".tk-check, .tk-done")) return tick(t);
   if (e.target.closest(".tk-inner")) {
-    opened.has(t.uid) ? opened.delete(t.uid) : opened.add(t.uid);
+    opened[t.uid] ? delete opened[t.uid] : opened[t.uid] = true;
     return render();
   }
   openEdit(t);
@@ -130,17 +179,24 @@ addEventListener("nightdrive:open-task", async e => {
   if (t) openEdit(t); else toast(`#${n} isn't in Tasks' copy`, true);
 });
 
+// The tasks (from the copy in the app) and the computer's part of them, asked for together
+async function look() {
+  lastLook = Date.now();
+  await Promise.all([load(), loadLive()]);
+  render();
+}
+
 onTasks(render);
-onApp(id => { if (id === "tasks") { lastLook = Date.now(); load(); } });
+onApp(id => { if (id === "tasks") look(); });
 render();
-load();
+let lastLook = 0;
+look();
 // The view asks again every few seconds while it is in front, and seldom behind another (for the home's card)
-let lastLook = Date.now();
 setInterval(() => {
   if (document.visibilityState !== "visible") return;
   const every = app() === "tasks" ? LOOK_MS : LOOK_HIDDEN_MS;
-  if (Date.now() - lastLook >= every) { lastLook = Date.now(); load(); }
+  if (Date.now() - lastLook >= every) look();
 }, 1000);
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && app() === "tasks") { lastLook = Date.now(); load(); }
+  if (document.visibilityState === "visible" && app() === "tasks") look();
 });

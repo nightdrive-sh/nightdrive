@@ -53,7 +53,8 @@ class Read(unittest.TestCase):
 
     def test_fields_as_the_page_reads_them(self):
         got = self.files.read(now=self.now)
-        self.assertEqual(got["lists"], [{"id": "home", "name": "Home"}])
+        self.assertEqual(got["lists"], [{"id": "home", "name": "Home", "icon": "", "color": "", "pinned": 0,
+                                          "archived": False}])
         self.assertEqual(got["today"], "2026-12-02")
         by = {t["uid"]: t for t in got["tasks"]}
         a = by["a"]
@@ -64,6 +65,27 @@ class Read(unittest.TestCase):
         self.assertTrue(by["d"]["done"])                             # done within DONE_DAYS: still sent
         self.assertNotIn("c", by)                                    # done a month ago: not
         self.assertEqual(len(by), 3)                                 # the broken file is skipped
+
+    def test_needs_you_from_the_file(self):
+        """What Needs you reads in a task's own file (#4198), so the app's copy has it too: a done one waits for nothing"""
+        write(self.root / "home/e.ics", "SUMMARY:Asks", "X-NIGHTDRIVE-SESSION:s-1", "X-NIGHTDRIVE-WAITING:Which one?",
+              "X-NIGHTDRIVE-WAITING-AT:20261202T090000Z", "X-NIGHTDRIVE-READY:20261202T100000Z",
+              "X-NIGHTDRIVE-PLAN-ACCEPTED:20261201T090000Z", uid="e")
+        write(self.root / "home/f.ics", "SUMMARY:Closed", "X-NIGHTDRIVE-WAITING:Stale", "STATUS:COMPLETED",
+              "COMPLETED:20261202T080000Z", uid="f")
+        by = {t["uid"]: t for t in self.files.read(now=self.now)["tasks"]}
+        e = by["e"]
+        self.assertEqual((e["session"], e["waiting"], e["waiting_at"], e["ready_at"], e["plan_at"], e["accepted"]),
+                         ("s-1", "Which one?", "20261202T090000Z", "20261202T100000Z", "", True))
+        self.assertEqual((by["f"]["waiting"], by["a"]["session"], by["a"]["accepted"]), ("", "", False))
+
+    def test_a_lists_look(self):
+        for name, text in (("icon", "rocket\n"), ("color", "#C071EBFF\n"), ("pinned", "2\n"), ("archived", "2026-12-01\n")):
+            (self.root / "home" / name).write_text(text)
+        self.assertEqual(self.files.read(now=self.now)["lists"],
+                         [{"id": "home", "name": "Home", "icon": "rocket", "color": "#c071eb", "pinned": 2, "archived": True}])
+        (self.root / "home/icon").write_text("<b>x</b>")
+        self.assertEqual(self.files.read(now=self.now)["lists"][0]["icon"], "")
 
     def test_same_until_a_file_changes(self):
         first = self.files.read(now=self.now)
