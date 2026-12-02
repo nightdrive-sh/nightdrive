@@ -170,7 +170,7 @@ QtObject {
         { title: "Moving", keys: [["↑ ↓  j k", "Previous, next task"], ["gg  ⇧G", "First, last"],
                                   ["→ ⏎  l  o", "Open the task's page"], ["⇧O  double click", "The task in a window of its own"], ["← ⌫  h  Esc", "Back to the list"],
                                   ["Tab  ←  h", "Sidebar, tasks (j k pick a view there)"], ["1 … 9", "Needs you, Running, Today, Upcoming, the projects, Done (on a page too)"],
-                                  ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], ["⌘K", "Go to a project (type to find it)"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings"]] },
+                                  ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], ["⌘K", "Go to a project (type to find it), or a task by its number"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings"]] },
         { title: "Several at once", keys: [["v", "Mark the task, or let it go (then the next)"], ["⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"],
                                            ["Ctrl-click", "Mark one"], ["⇧-click", "Mark from the picked row to it"], ["⌘A", "Mark every task shown"],
                                            ["a  Ctrl D  d  b  w", "Ask about, done, trash, type, move the marked ones"], ["Esc", "Let them go"]] },

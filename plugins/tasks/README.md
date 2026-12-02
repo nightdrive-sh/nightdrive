@@ -163,7 +163,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | Drag to a project | A task dropped on another project in the sidebar moves there (⌘Z takes it back) |
 | Drag out | A task dragged out of the window, into a terminal with Claude Code, goes as a line: `Task #42: "…" (Nightdrive; read it with tasks_get)` |
 | ⌘Z | Undo the last changes, one by one |
-| ⌘K | Go to a project: type a few letters of its name, ⏎ |
+| ⌘K | Go to a project: type a few letters of its name, ⏎. Or a task: type its number (4143 or #4143), ⏎ |
 | ⌥← ⌥→, the mouse's back and forward buttons | Back and forward through the views and tasks you opened, as in a browser (not while a message or the note has unsent text) |
 | `1`–`9`, ⌃↑ ⌃↓ | A row of the sidebar; ⌘B hides or shows it |
 

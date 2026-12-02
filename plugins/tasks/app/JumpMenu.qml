@@ -5,6 +5,7 @@ import qs.kit
 // The projects first, as that is what one jumps between, then the views. And New task's way to its project: n outside
 // a project (Today, Upcoming…) asks for its project first, in the same menu with the projects alone, then its title
 // (Jari, #3881). Split from shell.qml (#3932). Every project, those folded under More too (#3908): the pinned first, the archived last (#3945).
+// A task's number typed goes to that task (#4143).
 Item {
     id: root
     required property QtObject c
@@ -58,14 +59,23 @@ Item {
                                                   section: "Views", kind: s.kind })).filter(r => r.kind !== "list" && r.kind !== "more")
         menu.open(null, projects("Projects").concat(views, projects("Archived", true)))
     }
+    // A number typed (4143 or #4143) finds that task, wherever it is, and ⏎ opens its page (Jari, #4143)
+    function byNumber(q) {
+        const m = forNew ? null : /^#?(\d+)$/.exec(q)
+        const t = m ? app.tasks.find(x => x.number === Number(m[1])) : null
+        return t ? [{ text: "#" + t.number + "  " + t.title, detail: t.list || "", number: t.number, section: "Task",
+                      glyph: t.done ? "circle-check-big" : "circle" }] : []
+    }
 
     AppMenu {
         id: menu
         c: root.c
-        placeholder: root.forNew ? "Project for the new task" : "Go to a project"
+        placeholder: root.forNew ? "Project for the new task" : "Go to a project or a task's number"
         menuWidth: 360
+        typed: q => root.byNumber(q)
         onPicked: item => {
-            if (root.forNew) root.edits.add("", item.id, item.text, root.draft)
+            if (item.number) root.app.openNumber(item.number)
+            else if (root.forNew) root.edits.add("", item.id, item.text, root.draft)
             else if (item.id) root.app.pinner.show(item.id)
             else root.app.pickSource(item.index)
         }

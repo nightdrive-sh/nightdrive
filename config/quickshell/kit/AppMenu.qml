@@ -35,10 +35,15 @@ Item {
     signal closed()
 
     property var items: []
+    // query → rows put first, whatever the search: what the typed text names that isn't among the items (Tasks' ⌘K:
+    // the task whose number is typed, #4143). Called with the text as typed, trimmed; not while it is empty
+    property var typed: null
     property bool shown: false
     readonly property var shownItems: {
-        const w = root.search ? field.text.trim().toLowerCase() : ""
-        return w ? items.filter(i => (i.text || "").toLowerCase().includes(w)) : items
+        const q = root.search ? field.text.trim() : ""
+        const w = q.toLowerCase()
+        const found = w ? items.filter(i => (i.text || "").toLowerCase().includes(w)) : items
+        return q && root.typed ? (root.typed(q) || []).concat(found) : found
     }
     property int current: 0
     onShownItemsChanged: current = 0
