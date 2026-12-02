@@ -37,7 +37,7 @@ Item {
     signal markTo(bool add)           // ⇧-click, ⌘⇧-click: the rows from the anchor to it
     signal markDone()                 // the ready row's Done (#4054)
     signal tryIt(Item anchor)         // the Try of a row whose branch waits to land (#4066), its menu under anchor
-    signal land()                     // and its Land
+    signal land(string repo)          // and its Land: repo "" or the one its button names (#4212)
     property bool landing: false      // its Land runs: the button turns
     property int depth: 0             // under its task (Status.nest, #4120): indented
     property int nested: 0            // its open tasks inside: its count is a chip that opens or closes them
@@ -171,16 +171,22 @@ Item {
             keys: "t"
             onClicked: line.tryIt(tryButton)
         }
-        AppButton {
-            visible: line.st.kind === "land"
-            c: line.c
-            tinted: true
-            busy: line.landing
-            glyph: line.landing ? "loader-circle" : "git-merge"
-            label: line.st.landWord || "Land"
-            tip: "Land its branch: the task is Ready then"
-            keys: "Ctrl L"
-            onClicked: line.land()
+        // One Land per repo whose branch waits (#4212: a run with worktrees in two repos), its word naming the repo;
+        // a landed one is gone from lands. Ctrl L is the first's
+        Repeater {
+            model: line.st.kind === "land" ? Status.lands(line.task) : []
+            AppButton {
+                required property var modelData
+                required property int index
+                c: line.c
+                tinted: true
+                busy: line.landing
+                glyph: line.landing ? "loader-circle" : "git-merge"
+                label: modelData.land_word || "Land"
+                tip: "Land its branch" + (modelData.repo ? " of " + modelData.repo : "") + ": the task is Ready then"
+                keys: index === 0 ? "Ctrl L" : ""
+                onClicked: line.land(modelData.repo || "")
+            }
         }
         AppButton {
             visible: line.st.kind === "ready"

@@ -457,20 +457,41 @@ def stop(ref):
 
 # The worktree (#3905)
 
-def worktree_of(lst, task):
-    """The task's worktree, or None (always for a project on another computer: Tasks makes none there)"""
-    return None if remote.parse(folder(lst)) else worktree.find(numbering.number(task), folder(lst))
+def worktree_of(lst, task, repo=""):
+    """The task's worktree, or None (always for a project on another computer: Tasks makes none there). repo: its
+    worktree of that repo (#4212: a run may make one in another repo too), an error when it has none there"""
+    if remote.parse(folder(lst)):
+        return None
+    n = numbering.number(task)
+    if repo:
+        wt = worktree.of_repo(n, repo)
+        if not wt:
+            raise ValueError(f"#{n} has no worktree of {repo}.")
+        return wt
+    return worktree.find(n, folder(lst))
 
 
-def land(ref):
+def waiting_of(lst, task, repo=""):
+    """The worktree Land lands and Try tries: repo's when named, else the project's own, unless its branch has
+    nothing to land and exactly one other repo's has (#4212: #4198's dotfiles branch had landed, and Land without a
+    repo said "has nothing that dev doesn't have" while nightdrive-companion's waited)"""
+    wt = worktree_of(lst, task, repo)
+    if repo or remote.parse(folder(lst)) or (wt and not worktree.landed(wt, numbering.number(task))):
+        return wt
+    n = numbering.number(task)
+    others = [w for w, m in worktree.every() if m == n and w != wt and not worktree.landed(w, n)]
+    return others[0] if len(others) == 1 else wt
+
+
+def land(ref, repo=""):
     """tasks_land: the task's branch into its project's checkout (worktree.land), and the worktree removed when
-    the task is done already"""
+    the task is done already. repo: which of its worktrees, when it has them in more than one repo (#4212)"""
     lst, _, task = store.find(ref)
     n = numbering.number(task)
-    wt = worktree_of(lst, task)
+    wt = waiting_of(lst, task, repo)
     if not wt:
         raise ValueError(f"#{n} has no worktree: its work is in its project's checkout.")
-    out = worktree.land(wt, n)
+    out = dict(worktree.land(wt, n), repo=worktree.repo_of(wt))
     if out["landed"]:
         landing.record(n, out)
         # The release's line and the notes named the commits before the rebase: now they name the landed ones
@@ -480,11 +501,11 @@ def land(ref):
     return out
 
 
-def card(ref):
+def card(ref, repo=""):
     """What tasks_land's confirmation card shows: the branch, where it goes and its commits"""
     lst, _, task = store.find(ref)
     n = numbering.number(task)
-    wt = worktree_of(lst, task)
+    wt = waiting_of(lst, task, repo)
     if not wt:
         raise ValueError(f"#{n} has no worktree: its work is in its project's checkout.")
     i = worktree.info(wt, n)
@@ -492,20 +513,21 @@ def card(ref):
             "Commits": "\n".join(i["commits"]) or "none"}
 
 
-def land_state(ref):
+def land_state(ref, repo=""):
     """Where the task's branch stands, for a Land button outside Tasks (Inbox's, #3971): ready (commits its
     checkout's branch doesn't have yet), landed (none, and a landing not taken back) or nothing (neither), with the
-    commits to land or the landings' heads"""
+    commits to land or the landings' heads. repo: its worktree of that repo, and that repo's landings (#4212)"""
     lst, _, task = store.find(ref)
     n = numbering.number(task)
-    wt = worktree_of(lst, task)
+    wt = waiting_of(lst, task, repo) if not repo or worktree.of_repo(n, repo) else None
     i = worktree.info(wt, n) if wt else {}
-    rows = landing.pending(n)
+    rows = [r for r in landing.pending(n) if not repo or Path(r["checkout"]).name == repo]
     ahead = i.get("commits") or []
     state = "ready" if ahead else "landed" if rows else "nothing"
     return {"number": n, "state": state, "commits": ahead, "base": i.get("base") or (rows[0]["base"] if rows else ""),
             "checkout": i.get("checkout") or (rows[0]["checkout"] if rows else ""),
-            "landed": [r["head"][:9] for r in rows], "title": task.get("SUMMARY")}
+            "landed": [r["head"][:9] for r in rows], "title": task.get("SUMMARY"),
+            "repo": worktree.repo_of(wt) if wt else repo}
 
 
 def worktree_state(lst, task):
@@ -519,12 +541,12 @@ def worktree_state(lst, task):
         return {"worktree": str(wt), "error": str(e)}
 
 
-def try_it(ref, target="", list_only=False):
+def try_it(ref, target="", list_only=False, repo=""):
     """Try (trial.py): what the task's worktree has to try, or one of them opened"""
     import trial    # here: only Try needs it
     lst, _, task = store.find(ref)
     n = numbering.number(task)
-    wt = worktree_of(lst, task)
+    wt = waiting_of(lst, task, repo)
     if not wt:
         raise ValueError(f"#{n} has no worktree: its change is in its project's checkout already.")
     if list_only:

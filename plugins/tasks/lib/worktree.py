@@ -107,6 +107,19 @@ def find(n, folder=""):
     return found[0] if len(found) == 1 else None
 
 
+def repo_of(wt):
+    """The repo a task's worktree is of, as its folder names it: nightdrive-companion of nightdrive-companion-4198"""
+    return Path(wt).name.rsplit("-", 1)[0]
+
+
+def of_repo(n, repo):
+    """Task n's worktree of the repo named so (#4212: a task may have one in several), None when it has none there"""
+    if not repo or "/" in repo or repo.startswith("."):
+        raise ValueError(f"{repo!r} isn't a repo's name.")
+    wt = ROOT / f"{repo}-{n}"
+    return wt if (wt / ".git").exists() else None
+
+
 def land(wt, n):
     """Task n's branch into its checkout's branch: rebased onto it (merges kept), then fast-forwarded there, never
     pushed. Stops with what to do when the worktree has uncommitted changes, a rebase stops on a conflict (Conflict,
@@ -226,9 +239,9 @@ def common_of(wt):
 
 
 def waiting():
-    """{number: (commits, base, at, worktree)}: each worktree's branch with commits its checkout's branch lacks, waiting
-    to land (#4066: Needs you's Land); at, its last commit's time (s), for when it began to wait (#4083: Needs you's
-    order).
+    """{number: [(commits, base, at, worktree)]}: each worktree's branch with commits its checkout's branch lacks,
+    waiting to land (#4066: Needs you's Land), one per repo the task has a worktree in (#4212); at, its last commit's
+    time (s), for when it began to wait (#4083: Needs you's order).
     Two git calls per repo, not one per task, as `tasks list --json` reads it on every change: the checkout's branch,
     and every task branch's ahead count (for-each-ref's ahead-behind, git 2.41)."""
     repos = {}
@@ -247,5 +260,6 @@ def waiting():
             parts = line.split()
             n = parts[0].rsplit("/", 1)[1] if len(parts) == 4 else ""
             if n.isdigit() and int(n) in numbers and parts[1].isdigit() and int(parts[1]) > 0:
-                out[int(n)] = (int(parts[1]), into, int(parts[3]) if parts[3].isdigit() else 0, numbers[int(n)])
+                out.setdefault(int(n), []).append(
+                    (int(parts[1]), into, int(parts[3]) if parts[3].isdigit() else 0, numbers[int(n)]))
     return out

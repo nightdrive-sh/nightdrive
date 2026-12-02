@@ -26,6 +26,13 @@ function state(task, sessions, runs, counts) {
     return st
 }
 
+// The Land buttons of a task whose branch waits (#4212): one per repo whose branch waits ({repo, land_word, to_land}),
+// cli.py's lands; a row without them (an older cli.py, Companion's) gets one from to_land and land_word
+function lands(task) {
+    if (task.lands && task.lands.length) return task.lands
+    return task.to_land ? [{ repo: "", land_word: task.land_word || "Land", to_land: task.to_land }] : []
+}
+
 function sessionState(task, sessions, runs) {
     if (!task.session) return { kind: "", address: "", last: "", running: false }
     const live = sessions.find(s => s.id === task.session)

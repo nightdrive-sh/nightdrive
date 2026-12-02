@@ -28,8 +28,10 @@ import os
 from datetime import datetime
 from pathlib import Path
 
+import folders
 import hypr_reload
 import numbering
+import remote
 import store
 import worktree
 
@@ -109,18 +111,53 @@ def mark_waiting(rows, lists):
     """Each open task whose worktree's branch has commits its checkout's branch lacks gets to_land (how many),
     land_word (its Land button's word), land_at (its last commit's time, ms: when it began to wait, #4083) and to_try
     (whether its row has Try: not for a branch of documentation alone, #4187):
-    Needs you's "Vie deviin?" with Try and Land, on its row and page. rows: cli.py's
-    rows; lists: {list id: list}. A repo git can't read leaves its rows as they are."""
+    Needs you's "Vie deviin?" with Try and Land, on its row and page. lands: one {repo, to_land, land_word, land_at,
+    to_try} per repo whose branch waits (#4212: a task with worktrees in two repos has a Land button for each, the
+    repo in its word, and the top-level fields are the first's). rows: cli.py's rows; lists: {list id: list}. A repo
+    git can't read leaves its rows as they are."""
     try:
         ahead = worktree.waiting()
+        counts = repo_counts()
     except (OSError, ValueError):
         return rows
     for r in rows:
         got = ahead.get(r.get("number") or 0)
         if got and not r["done"]:
-            r["to_land"], r["land_word"], r["land_at"] = got[0], word(lists.get(r["list_id"]), got[1]), got[2] * 1000
-            r["to_try"] = tryable(got[3], got[1])
+            r.update(waiting_fields(lists.get(r["list_id"]), got, counts.get(r["number"], 1) > 1))
     return rows
+
+
+def repo_counts():
+    """{number: how many repos it has a worktree in}"""
+    out = {}
+    for _, n in worktree.every():
+        out[n] = out.get(n, 0) + 1
+    return out
+
+
+def waiting_fields(lst, got, many):
+    """A waiting task's to_land, land_word, land_at, to_try and lands, from worktree.waiting()'s entries for it.
+    many: it has worktrees in more than one repo, so each word names its repo ("Vie main-haaraan · nightdrive-companion")
+    even when only one still waits: the button says which it lands. The project's own word is its own repo's only."""
+    home = folders.folder(lst) if lst else ""
+    lands = []
+    for commits, base, at, wt in got:
+        repo = worktree.repo_of(wt)
+        text = word(lst, base) if not many or mine(home, wt) else default_word(base)
+        lands.append({"repo": repo, "to_land": commits, "land_word": f"{text} · {repo}" if many else text,
+                      "land_at": at * 1000, "to_try": tryable(wt, base)})
+    first = lands[0]
+    return {"to_land": first["to_land"], "land_word": first["land_word"], "land_at": min(x["land_at"] for x in lands),
+            "to_try": any(x["to_try"] for x in lands), "lands": lands}
+
+
+def mine(home, wt):
+    """Whether worktree wt is of the project's own repo (its folder is in wt's checkout)"""
+    top = worktree.common_of(wt)
+    if not home or not top or remote.parse(home):
+        return False
+    home, top = os.path.realpath(os.path.expanduser(home)), os.path.realpath(top)
+    return home == top or home.startswith(top + os.sep)
 
 
 def tryable(wt, into):

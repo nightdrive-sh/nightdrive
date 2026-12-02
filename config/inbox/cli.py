@@ -104,7 +104,8 @@ def full(msg):
     states = {}
     for b in out["actions"]:
         if b["kind"] in ("try", "land"):
-            b["state"] = states.get(b["task"]) or states.setdefault(b["task"], task_buttons.state(b["task"]))
+            key = (b["task"], b.get("repo") or "")    # a repo's branch of its own (#4212)
+            b["state"] = states.get(key) or states.setdefault(key, task_buttons.state(*key))
     return out
 
 

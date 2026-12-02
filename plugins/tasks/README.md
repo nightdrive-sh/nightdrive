@@ -89,7 +89,9 @@ the run doesn't ask: it ends, and the task waits in Needs you (its state named f
 **Try** and **Land** on its row and page for as long as it takes. Land (named for the branch, "Vie deviin" /
 "Vie main-haaraan"; the ⋯ menu's **Land button's word…** gives the project one of its own, `tasks folder LIST
 --land-word TEXT`) lands it and leaves the task Ready for your Done (`tasks land --ready ID`); on a conflict its session
-is told to resolve it and land. Claude lands only when you ask it to (`tasks_land`, no card for a run's own task;
+is told to resolve it and land. A run that also changed another repo has a worktree there too (`<that repo>-N`): each
+repo whose branch waits gets its own Land, named with the repo ("Vie main-haaraan · nightdrive-companion"), and a
+landed one's goes (`tasks land --repo NAME ID`; Ctrl L lands the first). Claude lands only when you ask it to (`tasks_land`, no card for a run's own task;
 another task's branch asks on Nightdrive's card). The branch is rebased onto yours and your checkout fast-forwarded to it,
 never pushed. The rebase gives the commits new hashes: a task's note that names one (a release line added before it
 landed) gets its new hash. Landing shows no notification; `tasks unland ID`, or Claude's undo of the change, reverts it there (a commit per landing, on the card). Either

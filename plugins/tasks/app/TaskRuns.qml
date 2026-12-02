@@ -148,15 +148,18 @@ Item {
     // without asking; this lands the branch in its checkout's branch, as tasks_land does, and leaves the task Ready
     // for your Done (`tasks land --ready`). A conflict goes to its session, which resolves it and lands.
     property string landingId: ""
-    function land(task) {
+    // repo: which of its branches, for a task with worktrees in several repos (#4212); "" is the first that waits
+    function land(task, repo) {
         const t = task || app.openTask
         if (!t || landingId) return
         landingId = t.id
-        cli.run(["land", "--json", "--ready", t.id], (d, err) => {
+        const many = Status.lands(t)
+        const which = repo || (many.length > 1 ? many[0].repo : "")
+        cli.run(["land", "--json", "--ready"].concat(which ? ["--repo", which] : []).concat([t.id]), (d, err) => {
             landingId = ""
             if (!d) { toast.show(err, { danger: true }); return }
             app.load()
-            toast.show(d.landed ? "#" + d.number + " landed in " + d.base + ": " + d.commits.length
+            toast.show(d.landed ? "#" + d.number + " landed in " + d.base + (many.length > 1 ? " of " + d.repo : "") + ": " + d.commits.length
                                   + (d.commits.length === 1 ? " commit" : " commits") + ", ready for your Done"
                                 : d.reason, { duration: 6000 })
         })

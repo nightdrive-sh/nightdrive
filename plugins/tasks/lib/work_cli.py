@@ -230,20 +230,20 @@ def cmd_mcp(a):
 
 def cmd_land(a):
     if a.card:
-        return work.card(a.id)
+        return work.card(a.id, a.repo or "")
     if a.asks:
         _, _, task = store.find(a.id)
         return landing.asks(numbering.number(task))
     if a.state:
-        out = work.land_state(a.id)
+        out = work.land_state(a.id, a.repo or "")
         return out if a.json else f"#{out['number']}: {out['state']}" + "".join("\n  " + c for c in out["commits"])
-    out = land_ready(a.id) if a.ready else work.land(a.id)
+    out = land_ready(a.id, a.repo or "") if a.ready else work.land(a.id, a.repo or "")
     if a.json:
         return out
     if not out["landed"]:
         return out["reason"]
     fixed = ", ".join(f"#{m}" for m in out.get("rehashed", []))
-    return (f"#{out['number']}: {len(out['commits'])} commits into {out['base']}, now {out['head']}"
+    return (f"#{out['number']}: {len(out['commits'])} commits into {out['base']} of {out['repo']}, now {out['head']}"
             + (", its worktree removed." if out["removed"] else ".")
             + (f" Their new hashes in the notes of {fixed}." if fixed else "")
             + (" Hyprland reloaded." if out.get("hypr_reloaded") else ""))
@@ -253,19 +253,21 @@ def cmd_land(a):
 CONFLICT = "Landing #{n} from Tasks' {word} button stopped: {why} Then land it with tasks_land."
 
 
-def land_ready(ref):
+def land_ready(ref, repo=""):
     """The user's Land (#4066), the button on a Needs you row or the task's page: the branch landed as tasks_land
     lands it, and the task left Ready for the user's Done, waiting for nothing. The run ended without asking about
     landing, so nobody else would. A conflict goes to the task's session as a message, which starts its turn to
     resolve it and land; the button says so."""
-    waited_at = last_commit_at(ref)
+    waited_at = last_commit_at(ref, repo)
     try:
-        out = work.land(ref)
+        out = work.land(ref, repo)
     except worktree.Conflict as e:
         lst, _, task = store.find(ref)
         n = numbering.number(task)
-        info = work.worktree_state(lst, task) or {}
+        wt = work.waiting_of(lst, task, repo)
+        info = worktree.info(wt, n) if wt else {}
         word = landing.word(lst, info["base"]) if info.get("base") else "Land"
+        word += f" · {repo}" if repo else ""
         work.say(ref, CONFLICT.format(n=n, word=word, why=e))
         raise ValueError(f"#{n} didn't land: {str(e).split(':', 1)[0]}. Its session resolves it and lands it.") from None
     if out["landed"]:
@@ -278,11 +280,11 @@ def land_ready(ref):
     return out
 
 
-def last_commit_at(ref):
+def last_commit_at(ref, repo=""):
     """The task's branch's last commit time (s), read before landing's rebase restamps it: when it began to wait to
     land, Needs you's land_at (#4195); 0 when it has no worktree (work.land says why)"""
     lst, _, task = store.find(ref)
-    wt = work.worktree_of(lst, task)
+    wt = work.waiting_of(lst, task, repo)
     at = worktree.git(wt, "log", "-1", "--format=%ct", check=False).stdout.strip() if wt else ""
     return int(at) if at.isdigit() else 0
 
@@ -307,7 +309,7 @@ def cmd_unland(a):
 
 
 def cmd_try(a):
-    out = work.try_it(a.id, a.target or "", a.list)
+    out = work.try_it(a.id, a.target or "", a.list, a.repo or "")
     if a.json:
         return out
     if a.list:
@@ -396,6 +398,7 @@ def add_commands(command):
     c.add_argument("--asks", action="store_true")
     c.add_argument("--ready", action="store_true", help="the user's Land button: the task left Ready (#4066)")
     c.add_argument("--state", action="store_true")
+    c.add_argument("--repo", help="its worktree of this repo, when it has them in several (#4212)")
     c.add_argument("id")
     c = command("unland", cmd_unland)
     c.add_argument("--card", action="store_true")
@@ -403,6 +406,7 @@ def add_commands(command):
     c.add_argument("id")
     c = command("try", cmd_try)
     c.add_argument("--list", action="store_true")
+    c.add_argument("--repo", help="its worktree of this repo (#4212)")
     c.add_argument("id")
     c.add_argument("target", nargs="?")
     command("worktrees", cmd_worktrees).add_argument("--tidy", action="store_true")

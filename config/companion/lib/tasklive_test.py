@@ -30,7 +30,7 @@ class Live(unittest.TestCase):
                 "s-other": {"running": True}}
         with mock.patch.object(tasklive.runs, "every", return_value=runs), \
              mock.patch.object(tasklive.seen, "every", return_value={"a": {"last": "x", "at": 1}, "zz": {}}), \
-             mock.patch.object(tasklive.worktree, "waiting", return_value={7: (2, "dev", 100, "/w"), 8: (1, "dev", 1, "/w")}), \
+             mock.patch.object(tasklive.worktree, "waiting", return_value={7: [(2, "dev", 100, "/w-7")], 8: [(1, "dev", 1, "/w-8")]}), \
              mock.patch.object(tasklive.store, "lists", return_value=[]), \
              mock.patch.object(tasklive.landing, "tryable", return_value=True), \
              mock.patch.object(tasklive, "_sessions", return_value=[{"id": "s-b", "status": "busy"}, {"id": "s-x"}]), \

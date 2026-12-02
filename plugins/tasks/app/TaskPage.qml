@@ -34,7 +34,7 @@ Item {
     property var outside: null     // a session outside Tasks working on it (Status.outside, #3994)
     signal showOutside()           // its terminal brought forward
     signal tryIt()         // its worktree's change, tried beside the live desktop (t)
-    signal land()          // its branch landed, waiting no longer (#4066)
+    signal land(string repo)   // its branch landed, waiting no longer (#4066); repo: which, when it has several (#4212)
     property bool landing: false   // its Land runs: the button turns
     signal ask()           // Ask's questions to Claude about it (a, AskMenu)
     signal permit(bool allow, var chosen)   // Allow or Deny what the turn waits for, or a question's answers
@@ -241,19 +241,25 @@ Item {
         }
         // Land (#4066): while its worktree's branch has commits waiting to land, for as long as it takes (the run ends
         // without asking). Strong once its session has ended: what the page leads to then. The word is the project's
-        AppButton {
-            large: true
-            visible: (page.task.to_land || 0) > 0 && !page.task.done
-            c: page.c
-            strong: page.st.kind === "land"
-            quiet: !strong
-            busy: page.landing
-            glyph: page.landing ? "loader-circle" : "git-merge"
-            label: page.narrow ? "" : page.task.land_word || "Land"
-            tip: (page.task.to_land || 0) + ((page.task.to_land || 0) === 1 ? " commit" : " commits") + " to land; then it is Ready"
-            keys: "Ctrl L"
-            enabled: !page.st.running
-            onClicked: page.land()
+        // One per repo whose branch waits (#4212), its word naming the repo; Ctrl L is the first's
+        Repeater {
+            model: page.task.done ? [] : Status.lands(page.task)
+            AppButton {
+                required property var modelData
+                required property int index
+                large: true
+                c: page.c
+                strong: page.st.kind === "land"
+                quiet: !strong
+                busy: page.landing
+                glyph: page.landing ? "loader-circle" : "git-merge"
+                label: page.narrow ? "" : modelData.land_word || "Land"
+                tip: (modelData.land_word && page.narrow ? modelData.land_word + ": " : "") + (modelData.to_land || 0)
+                     + ((modelData.to_land || 0) === 1 ? " commit" : " commits") + " to land; then it is Ready"
+                keys: index === 0 ? "Ctrl L" : ""
+                enabled: !page.st.running
+                onClicked: page.land(modelData.repo || "")
+            }
         }
         AppButton {
             large: true

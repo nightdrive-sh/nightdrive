@@ -107,6 +107,23 @@ class TaskButtons(unittest.TestCase):
         self.set_state("nothing", [], [])
         self.assertIn("nothing to land", self.jcli("press", mid, "1", "--yes", ok=False))
 
+    def test_a_button_of_one_repo_asks_and_lands_that_repos_branch(self):
+        # #4212: a task with worktrees in two repos has a Land for each, the repo named on the button
+        env = {"HOME": str(self.home), "PATH": f"{self.bin}:/usr/bin:/bin", "CLAUDE_CODE_SESSION_ID": SID}
+        data = {"title": "Done", "actions": [{"kind": "land", "label": "Vie main-haaraan · companion", "task": 5,
+                                              "repo": "companion"}, {"kind": "land", "task": 5, "repo": "../x"}]}
+        p = subprocess.run([sys.executable, "-I", str(CLI), "post", "--stdin-json", "--json"], input=json.dumps(data),
+                           capture_output=True, text=True, env=env, cwd=self.project)
+        self.assertIn("isn't a repo's name", p.stderr)
+        data["actions"].pop()
+        p = subprocess.run([sys.executable, "-I", str(CLI), "post", "--stdin-json", "--json"], input=json.dumps(data),
+                           capture_output=True, text=True, env=env, cwd=self.project)
+        mid = json.loads(p.stdout)["id"]
+        self.assertEqual(self.jcli("show", mid)["actions"][0]["repo"], "companion")
+        self.jcli("press", mid, "0", "--yes")
+        self.assertIn("land --state --json --repo companion -- 5", self.calls())
+        self.assertIn("land --json --ready --repo companion -- 5", self.calls())
+
     def test_without_tasks_the_state_says_why(self):
         (self.bin / "tasks").unlink()
         mid = self.post()

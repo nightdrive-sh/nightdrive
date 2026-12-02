@@ -365,7 +365,7 @@ ShellRoot {
                 onCopyNumber: t => taskEdits.copyNumber(t)
                 onMarkDone: t => taskEdits.finish(t)
                 onTryIt: (t, anchor) => taskRuns.tryIt(t, anchor)    // Try and Land while it waits to land (#4066)
-                onLand: t => taskRuns.land(t)
+                onLand: (t, repo) => taskRuns.land(t, repo)
                 onToggleInner: t => innerFold.toggle(t)
                 innerOpen: innerFold.open
                 landingId: taskRuns.landingId
@@ -424,7 +424,7 @@ ShellRoot {
                 onShowOutside: taskRuns.showOutside(win.openTask)
                 trial: taskRuns.trial
                 onTryIt: taskRuns.tryIt()
-                onLand: taskRuns.land(win.openTask)
+                onLand: repo => taskRuns.land(win.openTask, repo)
                 landing: taskRuns.landingId === win.openId && win.openId !== ""
                 picksAccount: taskRuns.picksAccount
                 account: taskRuns.account

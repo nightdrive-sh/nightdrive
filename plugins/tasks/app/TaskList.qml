@@ -51,7 +51,7 @@ Item {
     signal copyNumber(var task)       // a row's number chip: copied, the row stays shut (#3916)
     signal markDone(var task)         // a ready row's Done (#4054)
     signal tryIt(var task, Item anchor)   // a row's Try and Land, while its branch waits to land (#4066)
-    signal land(var task)
+    signal land(var task, string repo)
     signal toggleInner(var task)      // a row's count (0/8): its inner tasks open or closed under it (#4120)
     property var innerOpen: ({})      // InnerFold's open ones
     property string landingId: ""     // the task whose Land runs
@@ -225,7 +225,7 @@ Item {
             onCopyNumber: page.copyNumber(modelData)
             onMarkDone: page.markDone(modelData)
             onTryIt: anchor => page.tryIt(modelData, anchor)
-            onLand: page.land(modelData)
+            onLand: repo => page.land(modelData, repo)
             depth: modelData.depth || 0
             nested: modelData.nested || 0
             expanded: page.innerOpen[modelData.id] === true

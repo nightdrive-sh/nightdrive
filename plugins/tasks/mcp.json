@@ -391,17 +391,18 @@
     {
       "name": "tasks_land",
       "title": "Land a task's branch",
-      "description": "Takes the work of a task run in a worktree of its own (branch task/N) into its project's checkout: rebases the branch onto the branch the checkout has out (dev in Nightdrive), merges kept, and fast-forwards the checkout to it, so the change is live. Never pushes. Commit everything to the branch first. A run doesn't ask about landing: it ends, and the task waits in the user's Needs you with Try and Land buttons. It lands its own task's branch, without a card, only when the user asks it to in its thread, or by itself where the project's Land is auto and the tests pass; another task's branch asks on Nightdrive's card, which shows the commits. Never `tasks land` from a shell. On a conflict it stops with the files, the rebase left in progress: resolve it in the worktree, `git rebase --continue`, and land again; ask the user when the resolution isn't clear. A done task's worktree is removed once it has landed. The rebase gives the commits new hashes: every task's note that names an old one (the release's line, added before landing) is given the new one. number: the task's number. Returns landed, commits (the ones now in the checkout), base, head, removed, rehashed (the tasks whose notes got the new hashes), or reason when there was nothing to land. Its Undo is tasks_unland's revert.",
+      "description": "Takes the work of a task run in a worktree of its own (branch task/N) into its project's checkout: rebases the branch onto the branch the checkout has out (dev in Nightdrive), merges kept, and fast-forwards the checkout to it, so the change is live. Never pushes. Commit everything to the branch first. A run doesn't ask about landing: it ends, and the task waits in the user's Needs you with Try and Land buttons. It lands its own task's branch, without a card, only when the user asks it to in its thread, or by itself where the project's Land is auto and the tests pass; another task's branch asks on Nightdrive's card, which shows the commits. Never `tasks land` from a shell. On a conflict it stops with the files, the rebase left in progress: resolve it in the worktree, `git rebase --continue`, and land again; ask the user when the resolution isn't clear. A done task's worktree is removed once it has landed. The rebase gives the commits new hashes: every task's note that names an old one (the release's line, added before landing) is given the new one. number: the task's number; repo: which of its worktrees, when it has them in more than one repo (its folder's name before the number, nightdrive-companion of nightdrive-companion-4198); without it, the project's own, or the only other one whose branch waits. Returns landed, repo, commits (the ones now in the checkout), base, head, removed, rehashed (the tasks whose notes got the new hashes), or reason when there was nothing to land. Its Undo is tasks_unland's revert.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "number": {"type": "string", "title": "Task", "description": "The task's number"}
+          "number": {"type": "string", "title": "Task", "description": "The task's number"},
+          "repo": {"type": "string", "title": "Repo", "description": "Which repo's worktree, when the task has them in several (nightdrive-companion)", "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]*$"}
         },
         "required": ["number"],
         "additionalProperties": false
       },
-      "command": ["tasks", "land", "--json", "--", "{number}"],
-      "card": ["tasks", "land", "--card", "--json", "--", "{number}"],
+      "command": ["tasks", "land", "--json", ["--repo", "{repo}"], "--", "{number}"],
+      "card": ["tasks", "land", "--card", "--json", ["--repo", "{repo}"], "--", "{number}"],
       "asks_if": ["tasks", "land", "--asks", "--", "{number}"],
       "undo": ["tasks", "unland", "--json", "--head", "{full}", "--", "{number}"],
       "undo_asks": true,

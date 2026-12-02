@@ -48,35 +48,40 @@ def tasks(*args, timeout=TIMEOUT):
         raise InboxError(f"tasks {args[0]} answered something that isn't JSON")
 
 
-def state(n):
-    """Where task n's branch stands; state "error" with the reason when Tasks can't say"""
+def repo_args(repo):
+    """--repo for a button that names one (#4212: a task with worktrees in two repos)"""
+    return ["--repo", repo] if repo else []
+
+
+def state(n, repo=""):
+    """Where task n's branch stands (repo's, when named); state "error" with the reason when Tasks can't say"""
     try:
-        return tasks("land", "--state", "--json", "--", str(n))
+        return tasks("land", "--state", "--json", *repo_args(repo), "--", str(n))
     except InboxError as e:
         return {"number": n, "state": "error", "reason": str(e)}
 
 
-def opened(out, n, target):
+def opened(out, n, target, repo=""):
     """tried: what opened (Inbox, Terminal, Sandbox); open: it was open already, and came forward"""
-    r = tasks("try", "--json", "--", str(n), target)
+    r = tasks("try", "--json", *repo_args(repo), "--", str(n), target)
     return {**out, "task": n, "tried": r["label"], "target": target, "open": not r["opened"]}
 
 
-def try_it(out, n, target=""):
+def try_it(out, n, target="", repo=""):
     if target:
-        return opened(out, n, target)
-    targets = tasks("try", "--list", "--json", "--", str(n))["targets"]
+        return opened(out, n, target, repo)
+    targets = tasks("try", "--list", "--json", *repo_args(repo), "--", str(n))["targets"]
     ready = [t for t in targets if t["ready"]]
     if not targets:
         raise InboxError(f"#{n} has nothing to try: its worktree changes nothing or only documentation" +
-                         (", it has landed" if state(n).get("state") == "landed" else ""))
+                         (", it has landed" if state(n, repo).get("state") == "landed" else ""))
     if len(ready) == 1 and len(targets) == 1:
-        return opened(out, n, ready[0]["id"])
+        return opened(out, n, ready[0]["id"], repo)
     return {**out, "choose": targets}    # the window asks which, and presses again with its target
 
 
-def land(out, n, yes=False):
-    st = state(n)
+def land(out, n, yes=False, repo=""):
+    st = state(n, repo)
     if st["state"] == "error":
         raise InboxError(st["reason"])
     if st["state"] == "landed":
@@ -85,6 +90,6 @@ def land(out, n, yes=False):
         raise InboxError(f"#{n} has nothing to land: its branch has no commits {st.get('base') or 'its base'} lacks")
     if not yes:     # what lands, as it is now: the window's card shows it, and only its yes passes --yes
         return {**out, "task": n, "ask": True, **{k: st.get(k) for k in ("commits", "base", "checkout", "title")}}
-    done = tasks("land", "--json", "--ready", "--", str(n), timeout=LAND_TIMEOUT)   # Ready, as Tasks' Land (#4066)
-    return {**out, **{k: done.get(k) for k in ("landed", "commits", "base", "head", "checkout", "removed", "reason")},
+    done = tasks("land", "--json", "--ready", *repo_args(repo), "--", str(n), timeout=LAND_TIMEOUT)   # Ready, as Tasks' Land (#4066)
+    return {**out, **{k: done.get(k) for k in ("landed", "commits", "base", "head", "checkout", "removed", "reason", "repo")},
             "task": n}

@@ -9,6 +9,9 @@ the kinds are fixed, so the window knows how to show each one safely:
     {"kind": "try",     "label": …, "task": 3971}                    tries its run's change, as its page's Try (#3971)
     {"kind": "land",    "label": …, "task": 3971}                    lands its run's branch, as tasks_land, on a card
 
+try and land may name a repo ("repo": "nightdrive-companion"): a task's run with worktrees in two repos has a branch
+in each, and each button lands (or tries) its own (#4212).
+
 A run button is running code: it is kept as an argv (never a shell line) with the folder it runs in, and the window
 shows the whole command under the button and runs it only after the user confirms it on a card that shows it again.
 Nothing here or in the window ever runs one by itself. A land button is the same: a card shows the commits and where
@@ -30,6 +33,7 @@ LABEL_MAX = 60
 COMMAND_MAX = 4000       # characters of a run button's argv, all of it
 SESSION = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 URL = re.compile(r"^https?://[^\s]+$")
+REPO = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]{0,80}$")
 
 
 def _label(raw, kind):
@@ -95,6 +99,11 @@ def check(action, base_dir):
         out["task"] = task_number(action.get("task"))
         if not out["task"]:
             raise InboxError(f"{out['label']}: a {kind} button takes a task number")
+        repo = str(action.get("repo") or "").strip()
+        if repo and kind in ("try", "land"):
+            if not REPO.match(repo):
+                raise InboxError(f"{out['label']}: {repo!r} isn't a repo's name")
+            out["repo"] = repo
     return out
 
 
@@ -124,5 +133,6 @@ def describe(action):
     what = {"open": lambda a: a["path"], "url": lambda a: a["url"],
             "run": lambda a: f"{shlex.join(a['argv'])}   (in {a['dir']})",
             "session": lambda a: f"session {a['session']}", "task": lambda a: f"task #{a['task']}",
-            "try": lambda a: f"try #{a['task']}'s change", "land": lambda a: f"land #{a['task']}'s branch"}[kind](action)
+            "try": lambda a: f"try #{a['task']}'s change" + (f" in {a['repo']}" if a.get("repo") else ""),
+            "land": lambda a: f"land #{a['task']}'s branch" + (f" of {a['repo']}" if a.get("repo") else "")}[kind](action)
     return f"[{action['label']}] {kind}: {what}"

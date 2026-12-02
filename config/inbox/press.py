@@ -123,9 +123,9 @@ def press(msg, which, yes=False, pick=""):
             raise InboxError(f"{action['argv'][0]}: no such command")
         return {**out, "ran": action["argv"], "dir": action["dir"], "log": str(log)}
     if kind == "try":
-        return task_buttons.try_it(out, action["task"], pick)
+        return task_buttons.try_it(out, action["task"], pick, action.get("repo") or "")
     if kind == "land":
-        return task_buttons.land(out, action["task"], yes)
+        return task_buttons.land(out, action["task"], yes, action.get("repo") or "")
     if kind == "make":
         cmd = task_buttons.command()
         if not cmd or not spawn([cmd, "new", "--inbox", msg["id"]]):

@@ -47,6 +47,7 @@ def _lands(tasks):
     """{number: {to_land, land_word, land_at, to_try}} of the open tasks whose branch waits to land (landing.py)"""
     try:
         ahead = worktree.waiting()
+        counts = landing.repo_counts()
     except (OSError, ValueError):
         return {}
     lists = {l["id"]: l for l in store.lists()}
@@ -54,8 +55,9 @@ def _lands(tasks):
     for t in tasks:
         got = ahead.get(t.get("number") or 0)
         if got and not t["done"]:
-            out[str(t["number"])] = {"to_land": got[0], "land_word": landing.word(lists.get(t["list"]), got[1]),
-                                     "land_at": got[2] * 1000, "to_try": landing.tryable(got[3], got[1])}
+            # One entry per repo whose branch waits (#4212); the page shows the first's word
+            fields = landing.waiting_fields(lists.get(t["list"]), got, counts.get(t["number"], 1) > 1)
+            out[str(t["number"])] = {k: fields[k] for k in ("to_land", "land_word", "land_at", "to_try")}
     return out
 
 

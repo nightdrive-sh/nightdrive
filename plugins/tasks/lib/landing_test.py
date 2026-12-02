@@ -187,6 +187,47 @@ class Landing(worktree_test.Worktree):
         self.tasks("done", "1")
         self.assertNotIn("to_land", self.waiting())
 
+    def other_repo(self):
+        """A second repo on main, with task 1's worktree in it too, as #4198's run made one in nightdrive-companion"""
+        other = self.home / "companion"
+        other.mkdir()
+        self.git(other, "init", "-q", "-b", "main")
+        self.write(other / "c.txt", "one\n")
+        self.commit(other, "First")
+        wt = self.wt.parent / "companion-1"
+        self.git(other, "worktree", "add", "-q", "-b", "task/1", str(wt), "main")
+        self.write(wt / "c.txt", "two\n")
+        self.commit(wt, "Companion (#1)")
+        return other, wt
+
+    def test_a_task_in_two_repos_has_a_land_for_each(self):
+        # #4212: #4198's page said "Vie main-haaraan" (the companion's branch) and its press landed dotfiles' branch,
+        # which had landed already: "task/4198 has nothing that dev doesn't have"
+        self.started()
+        self.write(self.wt / "a.txt", "two\n")
+        self.commit(self.wt, "Dotfiles (#1)")
+        other, _ = self.other_repo()
+        self.tasks("folder", "--json", "--land-word", "Julkaise", "Nightdrive")   # the project's own repo's only
+        row = self.waiting()
+        self.assertEqual([(x["repo"], x["land_word"], x["to_land"]) for x in row["lands"]],
+                         [("companion", "Vie main-haaraan · companion", 1), ("dotfiles", "Julkaise · dotfiles", 1)])
+        self.assertEqual(self.tasks("land", "--state", "--json", "--repo", "companion", "1")["base"], "main")
+        out = self.tasks("land", "--json", "--ready", "--repo", "dotfiles", "1")
+        self.assertEqual((out["landed"], out["repo"], out["base"]), (True, "dotfiles", "dev"))
+        self.assertEqual((self.repo / "a.txt").read_text(), "two\n")
+        # The landed repo's button is gone; the other names its repo still, as the task has a worktree in both
+        row = self.waiting()
+        self.assertEqual([(x["repo"], x["land_word"]) for x in row["lands"]], [("companion", "Vie main-haaraan · companion")])
+        self.assertEqual(row["land_word"], "Vie main-haaraan · companion")
+        st = self.tasks("land", "--state", "--json", "--repo", "dotfiles", "1")
+        self.assertEqual((st["state"], st["repo"]), ("landed", "dotfiles"))
+        # Land without a repo, as before (Ctrl L, an old button): the one that still waits, not the landed one
+        out = self.tasks("land", "--json", "1")
+        self.assertEqual((out["landed"], out["repo"], out["base"]), (True, "companion", "main"))
+        self.assertEqual((other / "c.txt").read_text(), "two\n")
+        self.assertNotIn("to_land", self.waiting())
+        self.assertIn("no worktree of elsewhere", self.tasks("land", "--repo", "elsewhere", "1", ok=False).stderr)
+
     def test_the_users_land_on_a_conflict_tells_its_session(self):
         log = self.started()[1] and self.home / "calls.jsonl"
         self.write(self.wt / "a.txt", "mine\n")
