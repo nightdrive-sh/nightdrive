@@ -8,7 +8,7 @@ import { icon } from "./icons.js";
 import { byDay, data, dayLabel, dueLabel, edit, inside, listName, load, onTasks, overdue, rows, ticked,
          todayCount } from "./taskdata.js";
 import { openAdd, openEdit } from "./tasksheet.js";
-import { app, onApp } from "./home.js";
+import { app, onApp, openApp } from "./home.js";
 
 const KEEP_VIEW = "nightdrive.tasks.view";    // today, upcoming or a list's id
 const LOOK_MS = 3000;           // how often the open view asks again: a change from elsewhere shows within seconds
@@ -113,6 +113,15 @@ box.addEventListener("click", e => {
     opened.has(t.uid) ? opened.delete(t.uid) : opened.add(t.uid);
     return render();
   }
+  openEdit(t);
+});
+
+// A Tasks run's tile in the sessions' snapshot (snapshot.js, #4073): its task, opened here
+addEventListener("nightdrive:open-task", e => {
+  const t = data.tasks.find(x => x.number && Number(x.number) === e.detail?.number);
+  if (!t) return;
+  e.preventDefault();
+  openApp("tasks");
   openEdit(t);
 });
 

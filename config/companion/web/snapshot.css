@@ -16,6 +16,7 @@ body.has-snap .sessions { display: none; }
 .snap-task { display: inline-flex; align-items: center; gap: 2px; color: var(--primary); }
 .snap .empty { grid-column: 1 / -1; color: var(--dim); }
 @media (max-width: 600px) { .snap { grid-template-columns: minmax(0, 1fr); } }
-/* In the left column beside Tasks (#3401): it takes Sessions' room, and gives it up to the Tasks tab as Sessions does */
+/* In the left column (#3401): it takes Sessions' room, and shows only where Sessions would, opened from its home card
+   (home.js, #4189) */
 .left > .snap { min-height: 0; }
-body.tab-tasks .snap { display: none; }
+body:not(.app-sessions) .left > .snap { display: none; }

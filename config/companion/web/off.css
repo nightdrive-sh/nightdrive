@@ -14,6 +14,8 @@ body.machine-off :is(.sessions, .dictate, .actions)::after {
 body.machine-off .app-card.needs-computer { pointer-events: none; }
 body.machine-off .app-card.needs-computer > * { opacity: .4; }
 body.machine-off .app-card.needs-computer .app-state { display: none; }
+/* ... unless the app has the sessions as they were (snapshot.js): its card opens them */
+body.machine-off.has-snap .app-card.needs-computer { pointer-events: auto; }
 body.machine-off .app-card.needs-computer::after { content: attr(data-off); white-space: pre-line; font-size: var(--fs-body);
                                                     color: var(--muted); line-height: 1.45; }
 /* The bar's buttons that ask the computer (Inbox, usage, Away) */

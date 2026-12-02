@@ -102,11 +102,13 @@ if (history.state?.app) history.replaceState(null, "");
 
 // The swipe from the body's left edge slides the open app's view off its column, the cards under it (app.css .peek);
 // not one in a view or a box open over it, which has its own
-for (const a of APPS) {
-  const el = left.querySelector(`section.${a.id}`);
-  edgeSwipe(el, () => { goHome(); el.style.transform = ""; },
-            { from: document.body, when: e => current === a.id && !e.target.closest(".detail, .scrim") });
-}
+// Sessions' view is the sessions' snapshot instead while the app shows one (snapshot.js, #4073: imported before this)
+const swipe = (el, id, also = () => true) => edgeSwipe(el, () => { goHome(); el.style.transform = ""; },
+  { from: document.body, when: e => current === id && also() && !e.target.closest(".detail, .scrim") });
+const snapped = () => document.body.classList.contains("has-snap");
+for (const a of APPS) swipe(left.querySelector(`section.${a.id}`), a.id, a.id === "sessions" ? () => !snapped() : undefined);
+const snap = left.querySelector(".snap");
+if (snap) swipe(snap, "sessions", snapped);
 
 document.body.classList.add("at-home");
 subscribe(render);
