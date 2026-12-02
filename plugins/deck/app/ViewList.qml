@@ -12,6 +12,9 @@ ListView {
     readonly property var act: win.act
 
     onActiveFocusChanged: if (!activeFocus) nav.sectionsKeyed = false
+    // g starts a pair (gg: the first row, #4131); a lone g is forgotten after a moment
+    property bool gPending: false
+    readonly property Timer gTimer: Timer { interval: 800; onTriggered: list.gPending = false }
     clip: true
     focus: true
     model: win.page.rows
@@ -29,7 +32,7 @@ ListView {
     TextMetrics { id: numberMetrics; font.family: c.font; font.pixelSize: Theme.size.caption; text: String(list.count) }
     readonly property real leadWidth: Math.max(Math.ceil(numberMetrics.advanceWidth), 14)
     Keys.onPressed: e => {
-        const k = e.key, sheet = win.sheet
+        const k = e.key, t = e.text, sheet = win.sheet
         win.look.moved(e)              // Tab and the arrows show the keys' frame (AppPointer)
         if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return
         // The list takes most keys before they reach the sheet: any but ? closes it here
@@ -38,12 +41,17 @@ ListView {
         // work as ever, and what acts on a row of the view out of sight does nothing
         if (k === Qt.Key_Tab || k === Qt.Key_Backtab) { nav.tabSections(); e.accepted = true; return }
         if ((nav.sectionsOpen || nav.sectionsKeyed) && nav.sectionKey(k)) { e.accepted = true; return }
+        const g = gPending
+        gPending = false; gTimer.stop()
+        if (g && t === "g") { nav.moveTo(0); e.accepted = true; return }
         if (k === Qt.Key_Down || k === Qt.Key_J) nav.moveTo(currentIndex + 1)
         else if (k === Qt.Key_Up || k === Qt.Key_K) {
             if (currentIndex > 0) nav.moveTo(currentIndex - 1)
             else if (nav.view.kind === "search") win.searchField.forceActiveFocus()
         }
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) act.activate(row)
+        else if (k === Qt.Key_L) act.open(row)
+        else if (k === Qt.Key_H) nav.stepOut()
         else if (k === Qt.Key_Escape || k === Qt.Key_Backspace) nav.back()
         else if (k === Qt.Key_Space) player.togglePlay()
         else if (k === Qt.Key_Left) player.ctl(["previous"])
@@ -60,7 +68,9 @@ ListView {
         else if (k === Qt.Key_Period) player.seek((player.position + 10000) / player.duration)
         else if (k === Qt.Key_Question) sheet.shown = !sheet.shown
         else if (k === Qt.Key_Home) nav.moveTo(0)
-        else if (k === Qt.Key_End) nav.moveTo(count - 1)
+        else if (k === Qt.Key_End || t === "G") nav.moveTo(count - 1)
+        else if (t === "g") { gPending = true; gTimer.restart() }
+        else if (nav.pickNumber(k)) {}
         else return
         e.accepted = true
     }

@@ -14,10 +14,13 @@ A fast, clean Spotify player for whole albums. Keep the ones you love on a shelf
 | Keys | |
 | --- | --- |
 | `?` | Deck's keys |
-| ⌘1–6 or Ctrl+↑ Ctrl+↓ | Shelf, Curated, Radio, Search, Queue, History |
+| `1`–`6`, ⌘1–6 or Ctrl+↑ Ctrl+↓ | Shelf, Curated, Radio, Search, Queue, History |
+| ↑ ↓ or `j` `k` | Move in the list; `gg` ⇧G or Home End to the first or last row |
 | `/` | Search Spotify |
 | `Enter` | Open an artist or an album, play a song |
+| `l` | Open an artist, an album or a genre (never plays) |
 | `Esc` or ⌫ | Back |
+| `h` | Back; at a section's own list, to the sidebar, where `j` `k` move and `l` or `Enter` come back |
 | `Space` | Play or pause |
 | ← → | Previous or next track |
 | `,` `.` | 10 seconds back or ahead |

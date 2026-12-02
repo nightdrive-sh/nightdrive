@@ -19,6 +19,10 @@ Item {
         else if (row.kind === "track") player.ctl(["play-song", row.data.uri, nav.view.album.uri])
         else if (row.kind === "song") player.ctl(["play-song", row.data.uri, row.data.album.uri])
     }
+    // l (#4129): opens as Enter does, but never plays a song: a letter that moves about the lists shouldn't start music
+    function open(row) {
+        if (row && row.kind !== "track" && row.kind !== "song") activate(row)
+    }
     function play(row) {
         const a = row && win.page.albumOf(row)
         if (row && (row.kind === "track" || row.kind === "song")) activate(row)

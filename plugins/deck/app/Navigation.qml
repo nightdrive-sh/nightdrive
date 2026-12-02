@@ -51,6 +51,27 @@ QtObject {
         else if (sectionsOpen) sectionsOpen = false
         else openSections()
     }
+    // h from the list (#4129, the apps' shared keys): a step out, as Esc, and from a section's own view to the sections,
+    // where j k move and l comes back. ← → stay the previous and next track, so the letters do it alone.
+    function stepOut() {
+        if (stack.length > 1) back()
+        else if (onePane) openSections()
+        else if (sidebarShown) { sectionCursor = section; sectionsKeyed = true }
+    }
+    // l from the sections: back to the view as it was when the cursor is still on its section (an album opened in it
+    // stays), else that section, as Enter
+    function stepIn() {
+        if (sectionCursor !== section) { pickSection(sectionCursor); return }
+        sectionsOpen = false
+        sectionsKeyed = false
+    }
+    // 1–6 as ⌘1–6 (#4130): the list's keys only, so a digit typed in the search stays text
+    function pickNumber(k) {
+        const i = k - Qt.Key_1
+        if (i < 0 || i >= sections.length) return false
+        pickSection(sections[i].id)
+        return true
+    }
     // A key while the sections show: whether it was theirs
     function sectionKey(k) {
         if (k === Qt.Key_Down || k === Qt.Key_J) stepCursor(1)
@@ -58,6 +79,8 @@ QtObject {
         else if (k === Qt.Key_Home) sectionCursor = sections[0].id
         else if (k === Qt.Key_End) sectionCursor = sections[sections.length - 1].id
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) pickSection(sectionCursor)
+        else if (k === Qt.Key_L) stepIn()
+        else if (k === Qt.Key_H) {}          // already out: not a step back in the view out of sight
         else if (k === Qt.Key_Escape || k === Qt.Key_Backspace) { sectionsOpen = false; sectionsKeyed = false }
         // Out of sight in one pane, the view's row isn't acted on; beside the sections (Tab) it is
         else return sectionsOpen && [Qt.Key_P, Qt.Key_E, Qt.Key_A, Qt.Key_D, Qt.Key_Delete, Qt.Key_F].indexOf(k) >= 0

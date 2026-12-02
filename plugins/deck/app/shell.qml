@@ -63,7 +63,7 @@ ShellRoot {
             }
         }
 
-        // ⌘F and / search, ⌘1–6 the sections; Ctrl+Q closes the window (the music plays on). ⌘Q, Hyprland's, quits the player
+        // ⌘F and / search, ⌘1–6 the sections (plain 1–6 too, in the list's keys: ViewList); Ctrl+Q closes the window (the music plays on). ⌘Q, Hyprland's, quits the player
         // too (plugins/deck/quit-commands)
         Shortcut { sequences: ["Ctrl+F", "/"]; onActivated: win.nav.pickSection("search") }
         Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
@@ -169,7 +169,7 @@ ShellRoot {
 
         readonly property QtObject look: c
         readonly property var keyHelp: [
-            { title: "Browse", keys: [["↑ ↓  j k", "Move"], ["⏎", "Open, or play a song"], ["Esc  ⌫", "Back; at a section, narrow: the sections"], ["⌘1 … ⌘6", "Shelf, Curated, Radio, Search, Queue, History"], ["Ctrl ↑ ↓", "Previous, next section"], ["Tab ⇧Tab", "To the sections, and back"], ["⌘B", "Show or hide the sections"], ["⌘F  /", "Search Spotify"], ["n", "What plays: its album or radio"], ["r", "Pick for me: an album you haven't played lately"],
+            { title: "Browse", keys: [["↑ ↓  j k", "Move"], ["gg  ⇧G", "First, last (Home End)"], ["⏎", "Open, or play a song"], ["l", "Open"], ["h", "Back; at a section: the sections (j k there, l back)"], ["Esc  ⌫", "Back; at a section, narrow: the sections"], ["1 … 6  ⌘1 … ⌘6", "Shelf, Curated, Radio, Search, Queue, History"], ["Ctrl ↑ ↓", "Previous, next section"], ["Tab ⇧Tab", "To the sections, and back"], ["⌘B", "Show or hide the sections"], ["⌘F  /", "Search Spotify"], ["n", "What plays: its album or radio"], ["r", "Pick for me: an album you haven't played lately"],
                                       ["f", "A favourite genre, or not"], ["d", "Out of the queue; Not for me in Curated"]] },
             { title: "Play", keys: [["Space", "Play, pause"], ["← →", "Previous, next track"], [", .", "Back, ahead 10 seconds"], ["p", "Play the album, song or radio"], ["e", "Queue the album or song"], ["a", "On the shelf, or off it"],
                                     ["⌘L  Ctrl L", "Like the playing track"], ["o", "Where the sound plays"], ["?  Ctrl ?", "These keys"]] }
