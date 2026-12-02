@@ -50,6 +50,9 @@ AppSidebar {
     signal newList()
     signal menu(int index, Item anchor)
     signal settings()
+    // Narrow, in the list's place (shell.qml sideOnly, #4191): a button at the title's right takes it away again
+    property bool alone: false
+    signal hide()
 
     title: "Tasks"
     // The logo this much higher (Jari tried 4, #3977), and a big window 2 px higher still; the rows stay where
@@ -73,6 +76,15 @@ AppSidebar {
             glyph: "settings"; glyphColor: c.faint
             tip: "Settings"; keys: "⌘,"; tipAlign: "right"
             onClicked: side.settings()
+        },
+        AppIconButton {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: side.alone
+            hitSize: 44
+            c: side.c
+            glyph: "panel-left-close"
+            tip: "Back to the tasks"; keys: "Esc"; tipAlign: "right"
+            onClicked: side.hide()
         }
     ]
 

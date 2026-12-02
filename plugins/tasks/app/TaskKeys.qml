@@ -33,7 +33,7 @@ QtObject {
             else if (k === Qt.Key_Z) a.undos.undo()
             else if (k === Qt.Key_F) a.openSearch("")
             else if (k === Qt.Key_R) a.load()
-            else if (k === Qt.Key_B) a.sidebarChoice = !a.sidebarShown
+            else if (k === Qt.Key_B) a.toggleSidebar()
             else if (k === Qt.Key_K) a.jumper.jump()
             else if (k === Qt.Key_Comma) a.openSettings()       // Settings (#3930; Ask's rows moved to its Edit…, #3980)
             else if (k === Qt.Key_N) a.jumper.newTask("")     // as n, the desktop's ⌘N (#3897)
@@ -134,7 +134,8 @@ QtObject {
         }
         else if (enter || k === Qt.Key_Right || t === "l" || t === "o") { if (task) a.open(task) }
         else if (t === "O") { if (task) a.openWindow(task) }      // in a window of its own, as a double click (#4051)
-        else if (k === Qt.Key_Left || t === "h") { if (a.sidebarShown) a.pane = "side" }     // a step out, as → l go in
+        // A step out, as → l go in; in a narrow window it opens the sidebar in the list's place (#4191)
+        else if (k === Qt.Key_Left || t === "h") { if (a.sidebarShown) a.pane = "side"; else if (a.narrow) a.sideOpen = true }
         // n a new task, a asks Claude about the picked one (Jari, #3918); a shows a row picked but hidden first (the
         // search's); with none picked it does nothing (#4156)
         else if (t === "n") a.jumper.newTask("")

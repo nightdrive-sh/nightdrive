@@ -127,10 +127,21 @@ ShellRoot {
         }
         onShownChanged: markSet.prune()
 
-        // The sidebar gives way in a narrow window (as the old Tasks window's); ⌘B shows or hides it over that
+        // The sidebar gives way in a narrow window (as the old Tasks window's). There ⌘B, h, the list's sidebar button
+        // or the 1–9 keys' views open it in the list's place, the window's whole width, as Inbox's one pane (#4191): a
+        // click on a view, ⏎ l or Esc bring the list back. Wide, ⌘B hides or shows it beside the list (sidebarChoice).
         readonly property int sidebarMin: 640
+        readonly property bool narrow: width < sidebarMin
         property var sidebarChoice: null
-        readonly property bool sidebarShown: sidebarChoice !== null ? sidebarChoice : width >= sidebarMin
+        property bool sideOpen: false           // narrow: the sidebar in the list's place
+        readonly property bool sidebarShown: narrow ? sideOpen : sidebarChoice !== null ? sidebarChoice : true
+        readonly property bool sideOnly: narrow && sideOpen
+        onNarrowChanged: sideOpen = false
+        // Open, the keys go to it (j k pick a view at once); back in the list, it gives way again
+        onSideOpenChanged: pane = sideOpen ? "side" : "list"
+        onPaneChanged: if (pane === "list" && sideOnly) sideOpen = false
+        function toggleSidebar() { if (narrow) sideOpen = !sideOpen; else sidebarChoice = !sidebarShown }
+        function showSidebar() { if (narrow) sideOpen = true; else sidebarChoice = true }
 
         // A project's manager beside its tasks (PmPane, #3886): wide, a column at the right; narrow, in the list's place
         // when asked for. ⇧M, its button by the project's name and its ✕ show or hide it (pmChoice; null: as wide)
@@ -403,12 +414,19 @@ ShellRoot {
                 id: side
                 c: win.look
                 visible: win.sidebarShown
-                width: win.sideTight ? 209 : win.sideFull      // with the kit's line at its right
+                width: win.sideOnly ? parent.width : win.sideTight ? 209 : win.sideFull      // with the kit's line at its right
+                alone: win.sideOnly
+                onHide: win.sideOpen = false
                 anchors.top: parent.top; anchors.bottom: parent.bottom
                 sources: win.sources
                 current: win.searching ? -1 : win.source
                 active: win.pane === "side"
-                onPicked: i => { win.keysBack(); win.pickSource(i) }
+                // Narrow, a view picked brings the list back (More only folds or unfolds its projects)
+                onPicked: i => {
+                    const more = (win.sources[i] || {}).kind === "more"
+                    win.keysBack(); win.pickSource(i)
+                    if (win.sideOnly && !more) win.sideOpen = false
+                }
                 onNewList: listEdits.create()
                 onSettings: win.openSettings()
                 onMenu: (i, anchor) => projectMenu.open(anchor, win.sources[i])
@@ -420,7 +438,9 @@ ShellRoot {
                 anchors.left: side.right
                 anchors.right: win.pmShown && win.pmWide ? pmPane.left : parent.right
                 anchors.top: parent.top; anchors.bottom: parent.bottom
-                visible: !win.openTask && !(win.pmShown && !win.pmWide)
+                visible: !win.openTask && !(win.pmShown && !win.pmWide) && !win.sideOnly
+                sidebarHidden: !win.sidebarShown
+                onShowSidebar: win.showSidebar()
                 c: win.look
                 view: win.view
                 pmOn: win.pmShown
@@ -457,7 +477,7 @@ ShellRoot {
             }
             PmPane {
                 id: pmPane
-                visible: win.pmShown
+                visible: win.pmShown && !win.sideOnly
                 anchors.right: parent.right; anchors.rightMargin: win.look.pad + 16
                 anchors.top: parent.top; anchors.topMargin: win.look.top
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 24
@@ -478,7 +498,7 @@ ShellRoot {
                 id: taskPage
                 anchors.left: side.right
                 anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
-                visible: win.openTask !== null
+                visible: win.openTask !== null && !win.sideOnly
                 c: win.look
                 task: win.openTask || ({})
                 st: win.openTask ? win.states[win.openTask.id] : ({ kind: "", last: "", address: "" })

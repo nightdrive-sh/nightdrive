@@ -171,7 +171,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | ⌘Z | Undo the last changes, one by one |
 | ⌘K | Go to a project: type a few letters of its name, ⏎. Or a task: type its number (4143 or #4143), ⏎ |
 | ⌥← ⌥→, the mouse's back and forward buttons | Back and forward through the views and tasks you opened, as in a browser (not while a message or the note has unsent text) |
-| `1`–`9`, ⌃↑ ⌃↓ | A row of the sidebar; ⌘B hides or shows it |
+| `1`–`9`, ⌃↑ ⌃↓ | A row of the sidebar; ⌘B hides or shows it. Under 640 px it hides: ⌘B, `h` or the list's sidebar button opens it in the list's place, and a view picked (or Esc) brings the list back |
 
 - A project's ⋯ menu (or a right click on it in the sidebar) › **Icon and colour…** gives it an icon and a colour of the theme's, so projects tell apart: in the sidebar, by its name, beside its tasks in Today and Upcoming, and on a task's page (also `tasks list-look LIST --icon NAME --color NAME`; `""` goes back to the plain folder).
 - **Pin** in a project's ⋯ menu keeps it in the sidebar: with more than 5 projects and one pinned, the pinned come first in your order (drag them, or ⌥↑ ⌥↓ in the sidebar) and the rest fold under the **More** heading (a click or Space in the sidebar opens it; it stays as you left it). A new project is pinned last, so it shows. ⌘K finds every project. Also `tasks list-pin LIST` (`--off`, `--to up|down|top|bottom`).

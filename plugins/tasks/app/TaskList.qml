@@ -59,6 +59,9 @@ Item {
     signal pickFilter()
     signal setFolder()
     signal projectMenu(Item anchor)
+    // The sidebar hidden (a narrow window, or ⌘B): a button before the others shows it, so a mouse finds the views (#4191)
+    property bool sidebarHidden: false
+    signal showSidebar()
     signal togglePm()                 // the project manager beside the list (PmPane, #3886)
     property bool pmOn: false
     signal searchEdited(string text)
@@ -91,6 +94,16 @@ Item {
             // line about it either (Jari, #4134): the project's menu sets one, and a run asks for it when it needs one
             return [count, page.folder ? page.folder.replace(/^\/home\/[^/]+/, "~") : ""]
                    .filter(x => x).join("   ·   ")
+        }
+        AppIconButton {
+            c: page.c
+            anchors.verticalCenter: parent.verticalCenter
+            visible: page.sidebarHidden && !page.searching
+            glyph: "panel-left-open"; glyphSize: 17
+            hitSize: 44
+            tip: "Views and projects"
+            keys: "⌘B"
+            onClicked: page.showSidebar()
         }
         // The project's manager (PmPane, #3886): shown, its glyph in the theme's colour
         AppIconButton {
