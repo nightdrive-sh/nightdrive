@@ -26,7 +26,7 @@ Scope {
         reloadableId: "tasksView"
         property string places: ""      // History's places as JSON; "": none kept (a first start)
         property int at: -1
-        property int current: 0
+        property int current: -1
         property bool keys: false
         property int pane: 0
         property string pmChoice: ""    // the window's null, true, false as "", "on", "off"
@@ -86,7 +86,7 @@ Scope {
             history.go(p)
             // After the view: picking one sets the filter's row back to the first
             app.setKindFilter(k.kindFilter)
-            app.current = Math.max(0, Math.min(k.current, app.shown.length - 1))
+            app.current = Math.min(k.current, app.shown.length - 1)      // -1: none picked (#4156)
             app.keys = k.keys
             page.pane = k.pane
             back = true

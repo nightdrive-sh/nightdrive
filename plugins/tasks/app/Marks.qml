@@ -34,7 +34,8 @@ QtObject {
     // ⇧-click: the rows from the anchor (the row picked last by a click or the keys) to row i, in place of the marks
     // before, or beside them (add: ⌘⇧-click), as Files and Finder do
     function markTo(i, add) {
-        const a = Math.max(0, Math.min(app.current, app.shown.length - 1))
+        // With none picked yet (a view just shown, #4156) the clicked row alone
+        const a = app.current < 0 ? i : Math.min(app.current, app.shown.length - 1)
         const m = add ? Object.assign({}, ids) : {}
         for (let j = Math.min(a, i); j <= Math.max(a, i); j++) if (app.shown[j]) m[app.shown[j].id] = true
         ids = m

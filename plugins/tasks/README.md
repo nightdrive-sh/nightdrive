@@ -126,7 +126,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | Hyper T | Opens Tasks, or brings its window forward |
 | Hyper Space | New task, from any window; again brings it forward, or closes it |
 | `?` | Tasks' keys (they are Files') |
-| `j` `k` or ↑ ↓ | Move in the list; ⏎ opens a task, Esc goes back; ← or `h` in the list goes to the sidebar |
+| `j` `k` or ↑ ↓ | Move in the list; ⏎ opens a task, Esc goes back; ← or `h` in the list goes to the sidebar. A view opens with no task picked: the first key picks the one under the pointer, else the top one in sight |
 | `1` … `9` | A view of the sidebar by its place (Needs you, Running, Today …), from a task's page too |
 | ⏎ on a task's page, `⇧⏎` in the list | Do task (Continue once it has a session); `⇧⏎` leaves the list on show |
 | `⇧P` | Create plan |

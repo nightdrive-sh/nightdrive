@@ -44,6 +44,7 @@ Item {
     // ⌥↑ (-1) ⌥↓ (+1): the picked task one place up or down among those due when it is; at their end it stays
     function step(d) {
         const from = app.current, to = from + d
+        if (from < 0) return                // none picked (#4156)
         if (!movable(from)) { refused(from); return }
         if (!together(from, to)) return
         const id = app.shown[from].id

@@ -45,7 +45,7 @@ Item {
         c: menus.c
         title: "Show"
         menuWidth: 220
-        onPicked: item => { menus.filter = item.id; menus.app.current = 0 }
+        onPicked: item => { menus.filter = item.id; menus.app.unpick() }
         onClosed: menus.closed()
     }
 }

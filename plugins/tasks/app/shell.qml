@@ -25,7 +25,8 @@ ShellRoot {
         // while hidden. `tasks quit` ends it; `tasks` shows it again over IPC (TasksIpc reveal, kit/app.sh focus).
         onClosed: visible = false
         // Shown again: what rested while hidden is read at once, so the page isn't left behind
-        onVisibleChanged: if (visible && opened) { load(); readSessions.running = true; readRuns.running = true; readThread() }
+        // and no row is picked: the window opens on its view as a new one does (#4156)
+        onVisibleChanged: if (visible && opened) { unpick(); load(); readSessions.running = true; readRuns.running = true; readThread() }
 
         // Compact under 900 (a quarter of the screen is ~740): less room around the sidebar and the pages (#3881)
         Look { id: c; compact: win.width < 900 }
@@ -85,8 +86,11 @@ ShellRoot {
         InnerFold { id: innerFold; app: win }
         readonly property var inners: innerFold     // TaskKeys' Space
         function arrange(rows, index) { arranged = rows; current = index; keys = true }
-        property int current: 0
+        // The list's picked row, -1 for none: a view comes with none, and the first ↓ ↑ j k or a click picks one
+        // (#4156). The first row picked at once looked like the keys' place before any key was pressed
+        property int current: -1
         property bool keys: false           // the keys have moved in the list: its picked row shows
+        function unpick() { current = -1; keys = false }
         // Several tasks marked at once (Marks, #3928): another view drops them, a read the ones gone from it
         Marks { id: markSet; app: win }
         readonly property var marks: markSet
@@ -183,7 +187,7 @@ ShellRoot {
                     if (i >= 0) { pickSource(i); return }
                 }
                 if (was && was.kind) refind(was)
-                current = Math.max(0, Math.min(current, shown.length - 1))
+                if (current >= 0) current = Math.min(current, shown.length - 1)
             })
         }
         // A list made, renamed or brought back (ListEdits, UndoSteps) is picked once the window has read again
@@ -203,7 +207,7 @@ ShellRoot {
             const row = sources[i]
             if (row && row.kind === "more") { projectPins.toggle(); return }      // More folds or unfolds (#3908)
             const moved = row ? projectPins.picked(row) : -1
-            endSearch(); source = moved >= 0 ? moved : i; current = 0; openId = ""; projectMenu.readFolder()
+            endSearch(); source = moved >= 0 ? moved : i; unpick(); openId = ""; projectMenu.readFolder()
         }
         // The view on show picked again where its row is now, found by its kind and project (a project unpinned
         // meanwhile stays under a closed More); its index, -1 if it is gone
@@ -225,7 +229,7 @@ ShellRoot {
             Qt.callLater(() => taskList.searchBar.focusField())
         }
         function endSearch() { searching = false; query = "" }
-        function closeSearch() { endSearch(); current = 0; keysBack() }
+        function closeSearch() { endSearch(); unpick(); keysBack() }
         function searchToList() { keysBack(); if (shown.length) moveTo(0) }
         // Opened by a click too: the keys come back from a message field (the PM's, a page's), so x d a act on the
         // task at once; what was written there stays (#3947)
@@ -244,22 +248,28 @@ ShellRoot {
         // The keys' work (TaskKeys.qml): the picked row, moving in the list and the sidebar, and what changes a task
         property string pane: "list"            // where the keys are: the list or the sidebar (Tab)
         function picked() { return keys ? shown[current] || null : null }
-        // The first key shows the picked row where it is; the next ones move it
-        // ↓ ↑ j k go on from the task the pointer last moved onto, before the picked one, even as the first key
-        // (AppLook.stepFrom, #4155)
+        // The first key shows a row picked but hidden (the search's first) where it is; the next ones move it
+        // ↓ ↑ j k go on from the task the pointer last moved onto, before the picked one, even as the first key; with
+        // neither, from the top row in sight (AppLook.stepFrom, #4155, #4156)
         function move(n) {
-            if (!keys && !(c.pointedRow && c.rowIndex(taskList.listView, c.pointedRow) >= 0)) { keys = true; return }
+            if (!shown.length) return
+            const pointed = c.pointedRow && c.rowIndex(taskList.listView, c.pointedRow) >= 0
+            if (!keys && current >= 0 && !pointed) { keys = true; return }
             keys = true
             current = Math.max(0, Math.min(shown.length - 1, c.stepFrom(taskList.listView, current, n)))
         }
         function moveTo(i) { keys = true; current = Math.max(0, Math.min(shown.length - 1, i)) }
         function page() { return 6 }
-        // Tab as the arrows: the first one shows the list's picked row (the first task in a window just opened, #3881),
+        // Tab as the arrows: the first one shows the list's picked row (with none, the top one in sight: #3881, #4156),
         // the next one goes to the sidebar; back in the list its row shows again
         function switchPane() {
-            if (pane === "list" && !keys && shown.length) { keys = true; return }
+            if (pane === "list" && !keys && shown.length) { showPicked(); return }
             pane = pane === "side" || !sidebarShown ? "list" : "side"
-            if (pane === "list" && shown.length) keys = true
+            if (pane === "list" && shown.length) showPicked()
+        }
+        function showPicked() {
+            if (current < 0) current = Math.min(c.topRow(taskList.listView), shown.length - 1)
+            keys = true
         }
         // More isn't a view: the keys pass over it (⏎ on nothing opens it: ⌘K finds every project)
         function sideMove(n) {
@@ -293,7 +303,7 @@ ShellRoot {
             kindMenu.pick(anchor || taskPage, ts)
         }
         function pickKindFilter() { kindMenu.pickFilter(taskList.filterItem) }
-        function setKindFilter(k) { kindMenu.filter = ["bug", "feature", "idea"].indexOf(k) >= 0 ? k : ""; current = 0 }
+        function setKindFilter(k) { kindMenu.filter = ["bug", "feature", "idea"].indexOf(k) >= 0 ? k : ""; unpick() }
         // a: Ask's questions about the task (AskMenu, #3918), under its page's Ask or its row
         // the marked ones in the list, when there are any (#3928)
         function askAbout(t) {

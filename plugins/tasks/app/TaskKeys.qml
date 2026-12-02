@@ -134,9 +134,10 @@ QtObject {
         else if (enter || k === Qt.Key_Right || t === "l" || t === "o") { if (task) a.open(task) }
         else if (t === "O") { if (task) a.openWindow(task) }      // in a window of its own, as a double click (#4051)
         else if (k === Qt.Key_Left || t === "h") { if (a.sidebarShown) a.pane = "side" }     // a step out, as → l go in
-        // n a new task, a asks Claude about the picked one (Jari, #3918); a with no row shown yet picks the first
+        // n a new task, a asks Claude about the picked one (Jari, #3918); a shows a row picked but hidden first (the
+        // search's); with none picked it does nothing (#4156)
         else if (t === "n") a.jumper.newTask("")
-        else if (t === "a") { if (!task && a.shown.length) a.moveTo(a.current); a.askAbout(a.picked()) }
+        else if (t === "a") { if (!task && a.current >= 0) a.moveTo(a.current); a.askAbout(a.picked()) }
         else if (t === "P") { if (task) { a.open(task); a.work.start("plan") } }     // ⇧P (#4097)
         else if (t === "t") { if (task) a.work.tryIt(task, null) }     // Try, as the row's button (#4146); its menu in the middle
         // x cuts the marked tasks or the picked one, p moves the cut ones into the project on show (CutTasks, #4125)
