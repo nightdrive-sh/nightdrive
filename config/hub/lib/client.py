@@ -9,11 +9,12 @@ differently:
 - HubError: the Hub answered with an error; `code` is the protocol's (`bad_name`, `path_clash`…).
 """
 import http.client
+import io
 import json
 import ssl
 from urllib.parse import quote, urlsplit
 
-TIMEOUT = 30        # seconds: a file of 64 MiB over a slow link takes longer, but Tasks' are a few kB (Hub 7)
+TIMEOUT = 30        # seconds a send or a read may wait: a big file goes in pieces, read as it comes (transfer.py)
 PROTOCOL = 1
 # A proxy's answers when the server behind it is down: tailscale serve answers 502 while the Hub is stopped
 GATEWAY_DOWN = (502, 503, 504)
@@ -45,6 +46,10 @@ class State:
                    headers.get("Hub-Deleted") == "1", body)
 
 
+class UploadGone(Exception):
+    """The Hub doesn't know the upload (finished, or gone after a week unfinished): start it again."""
+
+
 class Conflict(Exception):
     """A 409: the write or deletion's base wasn't the Hub's version. `state` is the Hub's file now."""
 
@@ -53,10 +58,10 @@ class Conflict(Exception):
         self.state = state
 
 
-def file_url(collection, path):
+def file_url(collection, path, kind="files"):
     # Segment by segment, as protocol.md › Requests says: a "/" in a name can't occur, every other character is
     # escaped, so "My note.md" and "#1.ics" reach the Hub as they are
-    return "/v1/c/%s/files/%s" % (quote(collection, safe=""), "/".join(quote(s, safe="") for s in path.split("/")))
+    return "/v1/c/%s/%s/%s" % (quote(collection, safe=""), kind, "/".join(quote(s, safe="") for s in path.split("/")))
 
 
 class Client:
@@ -68,6 +73,7 @@ class Client:
         self.server = server        # the id every answer must carry; None until info() has told it
         self.timeout = timeout      # longer than its wait for a waiting changes request (live.py)
         self.conn = None
+        self.chunk = None           # info() tells whether the Hub takes uploads in pieces
 
     def close(self):
         if self.conn:
@@ -82,16 +88,28 @@ class Client:
 
     def request(self, method, url, body=None, headers=None):
         """(status, headers, body). Opens the connection again once when a kept one has gone stale."""
+        status, hdrs, resp = self.open(method, url, body, headers)
+        try:
+            data = resp.read()
+        except (OSError, http.client.HTTPException) as e:
+            self.close()
+            raise Offline("The answer from the Hub broke off: %s" % e)
+        if hdrs.get("Connection", "").lower() == "close":
+            self.close()
+        return status, hdrs, data
+
+    def open(self, method, url, body=None, headers=None):
+        """(status, headers, response) with the body not read yet, for a big file read as it comes (transfer.py):
+        the caller reads it all, or closes the client."""
         for attempt in (0, 1):
             if self.conn is None:
                 self.conn = self._connect()
             try:
+                if hasattr(body, "seek"):
+                    body.seek(0)        # sent again on a fresh connection: from its start
                 self.conn.request(method, self.prefix + url, body=body, headers=headers or {})
                 resp = self.conn.getresponse()
-                data = resp.read()
                 hdrs = {k.title(): v for k, v in resp.getheaders()}
-                if hdrs.get("Connection", "").lower() == "close":
-                    self.close()
                 break
             except (http.client.RemoteDisconnected, BrokenPipeError, ConnectionResetError,
                     http.client.CannotSendRequest) as e:
@@ -105,10 +123,12 @@ class Client:
         server = hdrs.get("Hub-Server")
         if resp.status in GATEWAY_DOWN and not server:
             # Every answer of a Hub's has Hub-Server, so this one is the proxy's: the Hub is down, not broken
+            self.close()
             raise Offline("The Hub at %s isn't running (%d from the proxy in front of it)" % (self.host, resp.status))
         if self.server and server and server != self.server:
+            self.close()
             raise ServerChanged("Another Hub answers at this address (%s, not %s)" % (server, self.server))
-        return resp.status, hdrs, data
+        return resp.status, hdrs, resp
 
     def _json(self, method, url, body=None, headers=None, ok=(200,)):
         status, hdrs, data = self.request(method, url, body, headers)
@@ -130,6 +150,8 @@ class Client:
         d = self._json("GET", "/v1/info")
         if d.get("protocol") != PROTOCOL or not d.get("server"):
             raise HubError(200, "protocol", "Not a Nightdrive Hub of protocol %d" % PROTOCOL)
+        # The most it takes in one piece of an upload, or None: a Hub from before big files (protocol.md › Big files)
+        self.chunk = (d.get("uploads") or {}).get("chunk")
         return d
 
     def collections(self):
@@ -179,3 +201,43 @@ class Client:
         if status != 200:
             raise self._error(status, data)
         return json.loads(data)
+
+    # Big files in pieces (protocol.md › Big files); transfer.py puts them together
+
+    def upload_start(self, collection, path, hash_, size):
+        """{"upload", "received", "size", "chunk"}: a new upload, or the unfinished one of this path and hash."""
+        return self._json("POST", file_url(collection, path, "uploads"), b"",
+                          {"Hub-Hash": hash_, "Hub-Size": str(size)})
+
+    def upload_piece(self, upload, offset, data):
+        """The bytes the Hub has of the upload after this piece; on 409 (offset) the bytes it had, to go on from.
+        UploadGone when the Hub doesn't know the upload (finished, or gone after a week)."""
+        # A file-like body goes out in small writes, each with the timeout of its own: sent as bytes, a piece of
+        # 8 MiB would have to go in TIMEOUT seconds in all, too short for a slow uplink
+        status, hdrs, data = self.request("PUT", "/v1/uploads/%s?offset=%d" % (quote(upload, safe=""), offset),
+                                          io.BytesIO(data), {"Content-Length": str(len(data)),
+                                                             "Content-Type": "application/octet-stream"})
+        if status in (200, 409):
+            d = json.loads(data or b"{}")
+            if "received" in d:
+                return d["received"]
+        if status == 404:
+            raise UploadGone(upload)
+        raise self._error(status, data)
+
+    def upload_commit(self, upload, base):
+        """As put(): {"version", "hash", "changed"}, or Conflict with the Hub's state (headers only: no content)."""
+        status, hdrs, data = self.request("POST", "/v1/uploads/%s/commit?base=%d" % (quote(upload, safe=""), base),
+                                          b"")
+        if status == 409:
+            raise Conflict(State.from_answer(hdrs, b""))
+        if status == 404:
+            raise UploadGone(upload)
+        if status != 200:
+            raise self._error(status, data)
+        return json.loads(data)
+
+    def open_read(self, collection, path, offset=0):
+        """(status, headers, response) of a read from byte `offset` on (Range), its body to read as it comes."""
+        headers = {"Range": "bytes=%d-" % offset} if offset else {}
+        return self.open("GET", file_url(collection, path), None, headers)

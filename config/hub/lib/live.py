@@ -163,7 +163,7 @@ class Watch:
         for name, rule, _ in self.watched:
             if not os.path.isdir(rule.root()):
                 continue        # the folder isn't there (yet): nothing to send, and the sync guards a lost one
-            changed, gone = mf.Manifest(name).pending(mf.scan(rule.root(), rule.accept))
+            changed, gone = mf.Manifest(name).pending(mf.scan(rule.root(), rule.accept, name))
             if changed or gone:
                 return True
         return False

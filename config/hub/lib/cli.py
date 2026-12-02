@@ -89,7 +89,7 @@ def pending():
     """{collection: {"changed": n, "deleted": n}}: what this computer has to send, read from the files now."""
     out = {}
     for name, rule in apps.rules().items():
-        changed, gone = mf.Manifest(name).pending(mf.scan(rule.root(), rule.accept))
+        changed, gone = mf.Manifest(name).pending(mf.scan(rule.root(), rule.accept, name))
         out[name] = {"changed": len(changed), "deleted": len(gone)}
     return out
 

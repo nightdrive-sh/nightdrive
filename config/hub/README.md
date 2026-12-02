@@ -1,7 +1,7 @@
 # Nightdrive Hub: the client
 
 Nightdrive's side of [Nightdrive Hub](https://github.com/nightdrive-sh/nightdrive-hub), a small server that carries
-apps' files between one person's computers (Tasks, and Notes and Inbox where their plugins are on). Every computer keeps a full copy and reads it; the Hub tells
+apps' files between one person's computers (Tasks, and Notes, Inbox and Recorder where their plugins are on). Every computer keeps a full copy and reads it; the Hub tells
 each what changed and keeps every version. Its rules are the Hub's `docs/protocol.md`.
 
 ```sh
@@ -46,6 +46,18 @@ and on waking) stays as the fallback. The service and the timer go on and off to
   merged field by field: read and archived win at their first time, the newer `updated` brings the sender's fields
   whole and makes it unread again. A message deleted elsewhere goes with its folder. Archiving is a field, not a move
   (the store's `migrate()` turns an old `archive/` folder into that before the first scan), so it sends no file again.
+- Recorder (`lib/recorder_rule.py`): `NAME.wav` and `NAME.txt` in its folder, no deeper; not `.wav.part` (a WAV being
+  joined) or exports. Two different recordings of one name: the Hub's keeps it, this one and its own transcript become
+  `NAME (host)` (`Rule.keep_file`; a transcript that came first waits under that name). A deleted one goes to the
+  freedesktop trash.
+- A file over 16 MiB (`NIGHTDRIVE_HUB_BIG`) is a big file (`lib/sync_big.py`, `lib/transfer.py`): sent in pieces of up
+  to 8 MiB (protocol.md › Big files), the Hub finding an unfinished upload again by its path and hash, so a sync after
+  a break sends only the rest and the client keeps no upload state; fetched as it comes into
+  `~/.local/state/nightdrive/hub/partial/<collection>/<hash>` and gone on with by `Range` next time (dropped after a
+  week), its hash checked before it is moved in place. Never merged: when the Hub has another file of the name, this
+  one is kept beside it (`keep_file`). A Hub without uploads in its Info gets a file up to 64 MiB as one write, and a
+  bigger one is refused (`too_large`) until it is updated. Its hash is kept by size, times and inode
+  (`…/hub/hashes/<collection>.json`), so a scan doesn't read every recording again.
 - A new Hub (another server id), a Hub restored from a copy, or one put back by hand (its newest version older than
   one this computer has seen): a fresh start. Files with the same content match, nothing is deleted on either side, and
   the manifest from before tells which side of a difference is newer (`lib/fresh.py`: it keeps a few earlier contents
@@ -66,13 +78,15 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 | `lib/fresh.py` | a fresh start's choice: which side of a difference is newer |
 | `lib/bases.py` | the content of that agreement, kept for a merge (`…/hub/base/<collection>/`) |
 | `lib/client.py` | the Hub's requests |
-| `lib/apps.py`, `lib/tasks_rule.py`, `lib/notes_rule.py`, `lib/inbox_rule.py` | each app's folder and its answer to a conflict, a rename or a deletion |
+| `lib/sync_big.py`, `lib/transfer.py` | big files: in pieces, read as they come, going on after a break |
+| `lib/apps.py`, `lib/tasks_rule.py`, `lib/notes_rule.py`, `lib/inbox_rule.py`, `lib/recorder_rule.py` | each app's folder and its answer to a conflict, a rename or a deletion |
 | `lib/settings.py` | `~/.config/nightdrive/hub.json` (the Hub joined), the state folder, the lock |
 | `lib/testhub.py`, `lib/devices.py` | for the tests: a Hub in memory, devices with homes of their own |
 | `lib/newhub_test.py` | a Hub replaced or restored, against the Hub in memory and the real one |
-| `lib/tree_watch.py` | `hub live`'s inotify watch on folders at any depth (Notes, Inbox) |
+| `lib/tree_watch.py` | `hub live`'s inotify watch on folders at any depth (Notes, Inbox, Recorder) |
 | `lib/notes_sync_test.py` | Notes between two devices: renames, copies, the trash (e2e_test runs it on the real Hub) |
 | `lib/inbox_sync_test.py` | Inbox between two devices: read and archived merged, an update, an undone message, the old archive (e2e_test too) |
+| `lib/recorder_sync_test.py` | Recorder between two devices: a cut upload and download going on, a conflict's copy, the trash (e2e_test runs those that don't break a connection) |
 
 `e2e_test.py` runs the sync scenarios against the real Hub when its checkout is in `~/Projects/nightdrive-hub` (or
 `NIGHTDRIVE_HUB_SRC`), as `merge_sync_test.py` does its merges; the other tests need nothing.

@@ -19,6 +19,8 @@ last agreed on, manifest.py). The rules, in short:
   says (Rule.moved_away: Notes without a copy in the trash, its content being in the new name).
 - After the fetch and before the send, the app's rule may change what came in (after_pull: Tasks gives a task from
   Companion its number, #4072); those changes go to the Hub in the same sync.
+- A big file (a recording) goes in pieces and is fetched as it comes, both going on after a break; it is never
+  merged (sync_big.py, transfer.py).
 - Many files gone here at once (emptied by mistake) aren't sent as deletions unless asked: `--allow-deletes`. A folder
   gone altogether (a disk not mounted) stops the collection's sync until it is back.
 
@@ -32,6 +34,7 @@ import client as hubclient
 import fresh
 import manifest as mf
 import settings
+import sync_big
 
 # Deletions made here past this many, and past half the files, are held back (a guard, not a rule for daily use)
 DELETE_GUARD = 20
@@ -64,7 +67,7 @@ class Report:
         return self.fetched + self.deleted_here + len(self.kept_both)
 
 
-class Sync:
+class Sync(sync_big.BigFiles):
     def __init__(self, hub, rule, allow_deletes=False):
         self.hub, self.rule, self.allow_deletes = hub, rule, allow_deletes
         self.name = rule.name
@@ -74,6 +77,7 @@ class Sync:
         self.pulled = []            # paths written from the Hub in this sync's pull, for the rule's after_pull
         self.made_there = []        # of those, the ones new to this computer: where a rename on the Hub may have gone
         self._made_here = None      # paths new here since the last sync (made_here)
+        rule.ours = self.ours       # the rule asks which files here aren't agreed yet (sync_big.py)
 
     # Files here
 
@@ -118,7 +122,7 @@ class Sync:
         """Paths new here since the last agreement (made, or renamed to): where a rename here may have gone. Read once
         per sync, before the push agrees on them."""
         if self._made_here is None:
-            self._made_here = [p for p, h in mf.scan(self.rule.root(), self.rule.accept).items()
+            self._made_here = [p for p, h in mf.scan(self.rule.root(), self.rule.accept, self.name).items()
                                if not (self.man.get(p) or {}).get("h")]
         return self._made_here
 
@@ -189,6 +193,8 @@ class Sync:
                 # The Hub's copy is old: agreed at its version, so the push sends this computer's with it as base
                 self.man.set(path, c["version"], c["hash"])
                 return
+        if (c.get("size") or 0) > sync_big.transfer.BIG:
+            return self.pull_big(c, here, m, way)      # read as it comes, never merged (sync_big.py)
         st = self.hub.get(self.name, path)
         if st.deleted or st.version == 0:
             return      # deleted since the list was made: its tombstone is in a later page
@@ -211,7 +217,7 @@ class Sync:
     # To the Hub
 
     def push(self):
-        local = mf.scan(self.rule.root(), self.rule.accept)
+        local = mf.scan(self.rule.root(), self.rule.accept, self.name)
         if self._made_here is None:
             self._made_here = [p for p, h in local.items() if not (self.man.get(p) or {}).get("h")]
         self.bases.fill(self.man, local, self.read)
@@ -231,6 +237,9 @@ class Sync:
 
     def push_one(self, path, h):
         """Sends one file; yields the paths of any copies a conflict made."""
+        if self.is_big(path):
+            yield from self.push_big(path, h)       # in pieces, going on after a break (sync_big.py)
+            return
         m = self.man.get(path)
         base = m["v"] if m else 0
         data = self.read(path)
@@ -322,6 +331,7 @@ class Sync:
                 self.report.adjusted = self.rule.after_pull(self.pulled)
             self.push()
             self.man.finish()
+            self.tidy_partials()
         finally:
             self.man.save()
         return self.report

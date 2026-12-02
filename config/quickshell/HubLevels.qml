@@ -97,7 +97,7 @@ Item {
         const apps = Object.keys(lines)
         if (apps.length) {
             r.push({ kind: "header", name: "Apps" })
-            apps.forEach(a => r.push({ kind: "stat", name: a.charAt(0).toUpperCase() + a.slice(1), glyph: ({ tasks: "list-checks", notes: "notebook-pen", inbox: "inbox" })[a] || "folder-sync",
+            apps.forEach(a => r.push({ kind: "stat", name: a.charAt(0).toUpperCase() + a.slice(1), glyph: ({ tasks: "list-checks", notes: "notebook-pen", inbox: "inbox", recorder: "mic" })[a] || "folder-sync",
                                        sub: lines[a] }))
         }
         // live: nightdrive-hub-live.service, which syncs within seconds of a change here or on the Hub (#4069)

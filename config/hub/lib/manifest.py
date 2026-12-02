@@ -20,6 +20,7 @@ import settings
 
 CHUNK = 1 << 20
 PAST = 8        # earlier contents remembered per file: enough to know an old copy, small for thousands of files
+CACHED = 1 << 20    # bytes: a file this big or bigger has its hash kept by its stat (Hashes)
 
 
 def file_hash(path):
@@ -41,11 +42,44 @@ def data_hash(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def scan(root, accept):
+class Hashes:
+    """Hashes of a collection's big files as last scanned, by their size, times and inode (state_dir/hashes/): a
+    sync, and `hub live` after every write, scans the whole folder, and hashing hundreds of megabytes of recordings
+    each time would take seconds (#3400). A small file is hashed every time, which costs nothing and can't be fooled.
+    The stat is taken before the read, so a file written meanwhile differs from its entry next time and is hashed
+    again."""
+
+    def __init__(self, collection):
+        self.path = settings.state_dir() / "hashes" / ("%s.json" % collection)
+        self.old = settings.read_json(self.path, {}) or {}
+        self.new = {}
+
+    def get(self, rel, full):
+        try:
+            st = os.stat(full)
+        except OSError:
+            return None
+        if st.st_size < CACHED:
+            return file_hash(full)
+        key = [st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino]
+        e = self.old.get(rel)
+        h = e[4] if e and e[:4] == key else file_hash(full)
+        if h is not None:
+            self.new[rel] = key + [h]
+        return h
+
+    def save(self):
+        if self.new != self.old:
+            settings.write_json(self.path, self.new)
+
+
+def scan(root, accept, collection=None):
     """{path: hash} of the files under root that the collection's rule accepts. Hidden files and folders are left out:
     an app's half-written temporary (`.x.tmp`), an editor's swap file, `.DS_Store`; the protocol refuses such names
-    anyway. Links are left out too: a link to a file outside the folder would send that file."""
+    anyway. Links are left out too: a link to a file outside the folder would send that file. With `collection`, big
+    files' hashes come from its Hashes when they haven't changed."""
     root = Path(root)
+    cache = Hashes(collection) if collection else None
     out = {}
     for d, dirs, files in os.walk(root):
         dirs[:] = sorted(x for x in dirs if not x.startswith(".") and not os.path.islink(os.path.join(d, x)))
@@ -55,9 +89,11 @@ def scan(root, accept):
                 continue
             rel = os.path.relpath(full, root).replace(os.sep, "/")
             if accept(rel):
-                h = file_hash(full)
+                h = cache.get(rel, full) if cache else file_hash(full)
                 if h is not None:       # gone between the listing and the read: the next sync sees it
                     out[rel] = h
+    if cache:
+        cache.save()
     return out
 
 

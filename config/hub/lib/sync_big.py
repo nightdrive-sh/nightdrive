@@ -1,0 +1,114 @@
+"""The sync's way for a big file (over transfer.BIG: a recording), apart from sync.py's, which holds a file in memory.
+
+A big file is never merged: Recorder's recordings and Inbox's attachments don't change once made, and nothing could
+merge two WAVs. So of the sync's rules a big file keeps these: nothing is deleted because it is missing, a deletion
+never wins over an edit, and when the Hub has another file of the same name, this side is kept beside it
+(Rule.keep_file: Recorder's as "NAME (host).wav") and the Hub's takes the name. Renames aren't followed: an unchanged
+big file renamed elsewhere goes as a deletion does, and its new name is fetched.
+
+The sending and fetching themselves, in pieces and going on after a break, are transfer.py's.
+"""
+import errno
+import os
+import shutil
+
+import client as hubclient
+import fresh
+import transfer
+
+
+class BigFiles:
+    """Mixed into sync.Sync: uses its rule, manifest, report and agreed()."""
+
+    def ours(self, path):
+        """Whether path here is this computer's own, not (yet) agreed with the Hub: for keep_file, which moves a
+        recording's transcript with it only then (a transcript fetched from the Hub belongs to the Hub's recording)."""
+        m = self.man.get(path)
+        h = self.local_hash(path)
+        return h is not None and not (m and m["h"] == h)
+
+    def is_big(self, path):
+        try:
+            return os.path.getsize(self.rule.full(path)) > transfer.BIG
+        except OSError:
+            return False
+
+    def pull_big(self, c, here, m, way):
+        """Fetches the Hub's big file of change c (here: this side's hash or None; way: fresh.py's answer)."""
+        path = c["path"]
+        st, part = transfer.download(self.hub, self.name, path, c["hash"])
+        if part is None:
+            return      # deleted since the list was made: its tombstone is in a later page
+        both = here is not None and not (m and m["h"] == here) and way != fresh.HUBS
+        self.place(path, st, part, keep_ours=both and self.local_hash(path) != st.hash)
+        self.pulled.append(path)
+        if here is None and not m:
+            self.made_there.append(path)
+
+    def place(self, path, st, part, keep_ours):
+        """Puts the fetched file in place, this side's first kept aside when it differs."""
+        if keep_ours:
+            self.report.kept_both.append(path)
+            self.rule.keep_file(path)
+        full = self.rule.full(path)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        move_into(part, full)
+        self.report.fetched += 1
+        self.agreed(path, st.version, st.hash)
+
+    def push_big(self, path, h):
+        """Sends one big file; yields the path of this side's copy when the Hub had another file of the name."""
+        m = self.man.get(path)
+        base = m["v"] if m else 0
+        for _ in range(3):
+            try:
+                r = transfer.upload(self.hub, self.name, path, self.rule.full(path), base, h)
+            except transfer.Changed:
+                return      # changed while it was sent: the next sync sends it as it is then
+            except hubclient.Conflict as e:
+                st = e.state
+                if st.deleted or st.version == 0:
+                    # Deleted on the Hub (or a new Hub): the file here wins over the deletion, sent on its version
+                    if m and m["h"] is not None and st.deleted:
+                        self.report.revived.append(path)
+                    base = st.version
+                    continue
+                if st.hash == h:
+                    self.agreed(path, st.version, h)
+                    return
+                # Another file of this name on the Hub: this one beside it under a name of its own, the Hub's here
+                new = self.rule.keep_file(path)
+                self.report.kept_both.append(path)
+                got, part = transfer.download(self.hub, self.name, path, st.hash)
+                if part is not None:
+                    self.place(path, got, part, keep_ours=False)
+                if new:
+                    yield new
+                return
+            except hubclient.HubError as e:
+                if e.status in (400, 413):
+                    self.report.skipped[path] = e.code
+                    return
+                raise
+            self.agreed(path, r["version"], h)
+            if r.get("changed", True):
+                self.report.sent += 1
+            return
+
+    def tidy_partials(self):
+        transfer.tidy(self.name)
+
+
+
+def move_into(src, dest):
+    """src to dest whole at once: the partial file is in the state folder, which may be another disk than the app's
+    (Recorder's folder is a setting); then copied beside dest under a hidden name first, which the scan skips."""
+    try:
+        os.replace(src, dest)
+    except OSError as e:
+        if e.errno != errno.EXDEV:
+            raise
+        tmp = os.path.join(os.path.dirname(dest), ".%s.hub-tmp" % os.path.basename(dest))
+        shutil.copyfile(src, tmp)
+        os.replace(tmp, dest)
+        os.unlink(src)

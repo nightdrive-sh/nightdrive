@@ -1,4 +1,4 @@
-"""sync_test's, live_test's, notes_sync_test's and inbox_sync_test's scenarios against the real Hub (github: nightdrive-hub), started on 127.0.0.1 with a throwaway data
+"""sync_test's, live_test's, notes_sync_test's, inbox_sync_test's and recorder_sync_test's scenarios against the real Hub (github: nightdrive-hub), started on 127.0.0.1 with a throwaway data
 folder: the in-memory Hub of the other tests is only as right as its reading of the protocol.
 
 Needs the Hub's checkout: ~/Projects/nightdrive-hub, or NIGHTDRIVE_HUB_SRC. Skips itself without one (CI).
@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import live_test  # noqa: E402
 import inbox_sync_test  # noqa: E402
 import notes_sync_test  # noqa: E402
+import recorder_sync_test  # noqa: E402
 import sync_test  # noqa: E402
 
 SRC = os.environ.get("NIGHTDRIVE_HUB_SRC") or os.path.expanduser("~/Projects/nightdrive-hub")
@@ -70,6 +71,15 @@ class RealHubNotesTest(notes_sync_test.Scenarios, unittest.TestCase):
 @unittest.skipUnless(HAVE, "needs the Hub's checkout (%s or NIGHTDRIVE_HUB_SRC)" % SRC)
 class RealHubInboxTest(inbox_sync_test.Scenarios, unittest.TestCase):
     """Inbox: read and archived merged, an update news again (#3513)."""
+
+    def start_hub(self):
+        return start()
+
+
+@unittest.skipUnless(HAVE, "needs the Hub's checkout (%s or NIGHTDRIVE_HUB_SRC)" % SRC)
+class RealHubRecorderTest(recorder_sync_test.Scenarios, unittest.TestCase):
+    """Recorder: recordings and transcripts, a conflict's copy, the trash (#3400). Against a Hub from before uploads
+    (#4263) a recording goes whole; the breaks and going on are the in-memory Hub's scenarios until then."""
 
     def start_hub(self):
         return start()

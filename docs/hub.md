@@ -1,7 +1,7 @@
 # Hub
 
 Nightdrive Hub keeps your apps' data the same on all your computers, through a small server of your own instead of a
-paid cloud. It syncs Tasks, and Notes and Inbox where their plugins are on; Recorder comes later. Every computer
+paid cloud. It syncs Tasks, and Notes, Inbox and Recorder where their plugins are on. Every computer
 keeps a full copy and works on it, online or not: the Hub only carries the changes between them and keeps every
 version. A task's attachments (files dropped on it, Claude's screenshots) sync with it, and a note's pictures with it. With [Companion](companion.md) on, a computer also leaves its Claude Code sessions there as they were
 when it last looked (`companion/<computer>/sessions.json`), for the iOS app to show while the computer is off.
@@ -77,6 +77,22 @@ each saying which one it was left on.
 Nightdrive's iOS app keeps its own copy of the inbox by the same rules ([Companion](companion.md)): read and archived
 there reach the computers when it syncs, and a message's buttons that act on a computer work while it is on.
 
+## Recorder
+
+Recorder syncs its recordings (`~/Recordings`, or the folder its settings name): each one's WAV and its transcript.
+A recording being made, and its exports (MP3 and the rest), stay on their computer.
+
+- A recording goes in pieces, and one that was cut off (a laptop's lid closed, the network gone) goes on from where it
+  was at the next sync, sending and fetching alike. A big one takes a while the first time; the Hub's other apps wait
+  behind it on that sync.
+- A transcript made later, on any computer, follows its recording.
+- Two different recordings of one name (made on two computers at the same minute): the other computer's keeps the
+  name, and this one's becomes *Name (laptop)*, its transcript with it.
+- A recording deleted on another computer goes to the trash here, where Files restores it. A renamed one is a new
+  recording on the Hub and a deletion of the old name.
+- A Hub from before pieces (its `docs/protocol.md` › Big files) takes recordings up to 64 MiB (about eleven minutes) whole
+  and keeps a longer one back until it is updated: `nightdrive hub status` shows it as refused (`too_large`).
+
 ## Task numbers
 
 A task added on the Hub without a number (from Companion) gets the next free number on the first computer that syncs
@@ -94,7 +110,7 @@ computers number one task at once, the number that reached the Hub first stays.
 
 ## When the Hub is lost
 
-Every computer has all the files, so losing the Hub loses no tasks or notes. Set up a new one (`install-server.sh`, the same
+Every computer has all the files, so losing the Hub loses no tasks, notes or recordings. Set up a new one (`install-server.sh`, the same
 address or another) and join it on each computer (`nightdrive hub join URL`; at the same address the next sync notices
 by itself). The first computer fills the new Hub, and the others add what only they have. Nothing is deleted on any
 of them, even a task deleted while the Hub was gone (it comes back: delete it again). Each computer remembers what its

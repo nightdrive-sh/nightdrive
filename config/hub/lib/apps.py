@@ -9,7 +9,7 @@ is the app's to say, because only the app knows its files (#3391 › Ristiriidat
   sides' changes, or None when the app can't merge it; keeps_base(path) says which files it merges, so the sync
   keeps their agreed version (bases.py);
 - keep_both(path, data): an edit made here lost the race to the Hub's and couldn't be merged: keep this side too,
-  so nothing is lost;
+  so nothing is lost; keep_file(path) the same for a big file (sync_big.py), moved rather than read;
 - put_away(path): the file was deleted on another device: move it out of the app's sight, never unlink it;
 - moved(path, old, candidates), carry(path, to, edit, old), moved_away(path, to): a rename, which the Hub sees as a
   new file and a deletion (Notes: a note's file follows its title). moved finds the file whose content was `old` among
@@ -96,6 +96,20 @@ class Rule:
         settings.write_atomic(free_path(str(dest)), data)
         return None
 
+    def ours(self, path):
+        """Whether the file here is this computer's own, not agreed with the Hub: the sync puts its own answer here
+        (Sync.ours). Recorder's transcript goes with its recording to a name of its own only then."""
+        return True
+
+    def keep_file(self, path):
+        """keep_both for a big file (sync_big.py), which is moved rather than read: this side goes to the state
+        folder, or under a name of its own in the collection (returned, to be sent). The Hub's then takes path."""
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        dest = free_path(str(settings.kept_dir("conflicts", self.name) / ("%s (%s %s)" % (path, host(), stamp))))
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        shutil.move(self.full(path), dest)
+        return None
+
     def put_away(self, path):
         dest = free_path(str(settings.kept_dir("trash", self.name) / path))
         os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -133,14 +147,14 @@ def plugin_module(lib, name):
 
 
 def rules():
-    """{collection: rule} of the apps this computer has: Tasks always (#3395), Notes (#3399) and Inbox (#3513) where
-    they are on; Recorder comes in Hub 8."""
+    """{collection: rule} of the apps this computer has: Tasks always (#3395), Notes (#3399), Inbox (#3513) and
+    Recorder (#3400) where they are on."""
     import inbox_rule
     import notes_rule
+    import recorder_rule
     import tasks_rule
     found = [tasks_rule.TasksRule()]
-    if notes_rule.wanted():
-        found.append(notes_rule.NotesRule())
-    if inbox_rule.wanted():
-        found.append(inbox_rule.InboxRule())
+    for mod, cls in ((notes_rule, "NotesRule"), (inbox_rule, "InboxRule"), (recorder_rule, "RecorderRule")):
+        if mod.wanted():
+            found.append(getattr(mod, cls)())
     return {r.name: r for r in found}

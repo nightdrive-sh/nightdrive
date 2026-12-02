@@ -47,6 +47,12 @@ While a recording is made or paused, the top bar shows a microphone and the time
 
 A saved recording sends `recording.done` on the signal bus ([docs/signals.md](../../docs/signals.md)): `path`, `name`, `seconds`, and `transcribing` while its transcript is made. `recording.started` and `recording.paused` follow the recording as it is made, and `recording.transcribed` comes when its transcript is written (`transcript`: the .txt). So a rule can act on them: `nightdrive rules add recording.transcribed --claude 'Summarise the recording {name}'`, or ask Claude for it in a sentence.
 
+## On your other computers
+
+With [Nightdrive Hub](../../docs/hub.md#recorder) joined, the recordings and their transcripts sync between your
+computers: one saved here is in the window there after the next sync, and a transcript made later follows it. A long
+recording goes in pieces, and one cut off goes on where it was. One being made, and exports, stay on their computer.
+
 ## With Claude
 
 In Settings › Claude › Access, the Recorder row lets Claude list your recordings and read their transcripts (on the Normal level it asks each time, as for notes), and transcribe one or rename it, with Undo in the notification. Claude doesn't record, play or delete.

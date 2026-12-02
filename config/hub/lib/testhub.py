@@ -3,7 +3,8 @@
 CI has only this repo, not the Hub's (~/Projects/nightdrive-hub), so the tests that sync speak to this one. It keeps
 the protocol's rules the client depends on (docs/protocol.md there): one version counter, base checked on every write
 and deletion, the same content is no change whatever the base, tombstones, 409 with the Hub's state, changes in
-pages, a changes request that waits for a write. e2e_test.py runs the same syncs against the real Hub when its checkout is there.
+pages, a changes request that waits for a write, uploads in pieces and reads from a byte on (protocol.md › Big files,
+#3400). e2e_test.py runs the same syncs against the real Hub when its checkout is there.
 """
 import hashlib
 import json
@@ -23,6 +24,12 @@ class Memory:
         self.page = 1000    # changes per page; a test sets it small to see paging
         self.refuse = set()     # paths answered 400 bad_name, as the real Hub does for a name it won't take
         self.closed = False     # stop(): a waiting request answers now, as a stopped Hub's connections end
+        self.chunk = 8 << 20    # Info's uploads.chunk; None: a Hub from before uploads (whole writes only)
+        self.uploads = {}       # id: {"coll", "path", "hash", "size", "data"}
+        self.pieces = []        # (id, offset) of every piece received, for a test to see where a sync went on
+        self.reads = []         # (path, offset) of every read of a file
+        self.cut_pieces = None  # a number: after that many more pieces, every next one's connection breaks unanswered
+        self.cut_read = None    # bytes: a read of a file sends this many of its body and breaks off
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -57,7 +64,10 @@ class Handler(BaseHTTPRequestHandler):
         u = urlsplit(self.path)
         q = parse_qs(u.query)
         if u.path == "/v1/info":
-            return self.send(200, {"name": "Nightdrive Hub", "protocol": 1, "server": self.mem.server_id})
+            info = {"name": "Nightdrive Hub", "protocol": 1, "server": self.mem.server_id}
+            if self.mem.chunk:
+                info["uploads"] = {"chunk": self.mem.chunk}
+            return self.send(200, info)
         if u.path == "/v1/collections":
             with self.mem.lock:
                 names = sorted({k[0] for k in self.mem.files})
@@ -83,10 +93,35 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {"changes": [{"path": p, "version": f["version"], "hash": f["hash"],
                                                     "size": len(f["body"]), "deleted": f["deleted"]} for p, f in page],
                                        "cursor": cursor, "more": len(rows) > len(page)})
-            f = self.mem.files.get((coll, unquote(rest[len("files/"):])))
+            path = unquote(rest[len("files/"):])
+            f = self.mem.files.get((coll, path))
             if f is None:
                 return self.send(404, {"error": "not_found", "message": "No such file"})
-            self.state(410 if f["deleted"] else 200, f)
+            if f["deleted"]:
+                return self.state(410, f)
+            rng = self.headers.get("Range") if self.mem.chunk else None     # a Hub from before reads whole
+            start = int(rng[len("bytes="):].rstrip("-")) if rng else 0
+            self.mem.reads.append((path, start))
+            if start >= len(f["body"]) and start:
+                return self.send(416, {"error": "range", "message": "Past the end"})
+            body = f["body"][start:]
+            hdrs = {"Hub-Version": str(f["version"]), "Hub-Hash": f["hash"]}
+            if rng:
+                hdrs["Content-Range"] = "bytes %d-%d/%d" % (start, len(f["body"]) - 1, len(f["body"]))
+            if self.mem.cut_read is not None and len(body) > self.mem.cut_read:
+                # A read that breaks off: the whole length promised, a part of it sent, the connection gone
+                cut, self.mem.cut_read = self.mem.cut_read, None
+                self.send_response(206 if rng else 200)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Hub-Server", self.mem.server_id)
+                for k, v in hdrs.items():
+                    self.send_header(k, v)
+                self.end_headers()
+                self.wfile.write(body[:cut])
+                self.wfile.flush()
+                self.close_connection = True
+                return
+            self.send(206 if rng else 200, body, hdrs)
 
     def write(self, delete):
         u = urlsplit(self.path)
@@ -118,7 +153,82 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, {"version": self.mem.version, "hash": h, "size": len(body), "changed": True})
 
     def do_PUT(self):
+        if self.path.startswith("/v1/uploads/"):
+            return self.piece()
         self.write(False)
+
+    def do_POST(self):
+        u = urlsplit(self.path)
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if u.path.startswith("/v1/uploads/") and u.path.endswith("/commit"):
+            return self.commit(u.path.split("/")[3], int(parse_qs(u.query)["base"][0]))
+        coll, _, rest = u.path[len("/v1/c/"):].partition("/")
+        path = unquote(rest[len("uploads/"):])
+        h, size = self.headers["Hub-Hash"], int(self.headers["Hub-Size"])
+        with self.mem.lock:
+            up = next((k for k, x in self.mem.uploads.items()
+                       if (x["coll"], x["path"], x["hash"]) == (coll, path, h)), None)
+            if up is None:
+                up = uuid.uuid4().hex
+                known = next((f["body"] for f in self.mem.files.values() if f["hash"] == h), None)
+                self.mem.uploads[up] = {"coll": coll, "path": path, "hash": h, "size": size,
+                                        "data": bytearray(known or b"")}
+            x = self.mem.uploads[up]
+            self.send(200, {"upload": up, "received": len(x["data"]), "size": size, "chunk": self.mem.chunk})
+
+    def piece(self):
+        u = urlsplit(self.path)
+        up = u.path.split("/")[3]
+        offset = int(parse_qs(u.query)["offset"][0])
+        if self.mem.cut_pieces is not None:
+            if self.mem.cut_pieces <= 0:
+                # The laptop's lid closed: the piece never arrives, and the connection is gone (every try, until
+                # the test sets cut_pieces back to None)
+                self.close_connection = True
+                self.connection.shutdown(2)
+                return
+            self.mem.cut_pieces -= 1
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        with self.mem.lock:
+            x = self.mem.uploads.get(up)
+            if x is None:
+                return self.send(404, {"error": "not_found", "message": "No such upload"})
+            if offset != len(x["data"]):
+                return self.send(409, {"error": "offset", "message": "Not where it ends", "received": len(x["data"])})
+            if offset + len(body) > x["size"]:
+                return self.send(400, {"error": "bad_request", "message": "Past its size"})
+            x["data"] += body
+            self.mem.pieces.append((up, offset))
+            self.send(200, {"received": len(x["data"])})
+
+    def commit(self, up, base):
+        with self.mem.lock:
+            x = self.mem.uploads.get(up)
+            if x is None:
+                return self.send(404, {"error": "not_found", "message": "No such upload"})
+            body = bytes(x["data"])
+            if len(body) != x["size"] or hashlib.sha256(body).hexdigest() != x["hash"]:
+                if len(body) == x["size"]:
+                    del self.mem.uploads[up]
+                return self.send(400, {"error": "bad_request", "message": "Not the upload's hash or size"})
+            key = (x["coll"], x["path"])
+            f = self.mem.files.get(key)
+            if f and not f["deleted"] and f["hash"] == x["hash"]:
+                del self.mem.uploads[up]
+                return self.send(200, {"version": f["version"], "hash": f["hash"], "size": len(body),
+                                       "changed": False})
+            if (f["version"] if f else 0) != base:
+                # As a write's 409, without the content (it may be big)
+                if f is None:
+                    return self.send(409, b"", {"Hub-Version": "0"})
+                if f["deleted"]:
+                    return self.send(409, b"", {"Hub-Version": str(f["version"]), "Hub-Deleted": "1"})
+                return self.send(409, b"", {"Hub-Version": str(f["version"]), "Hub-Hash": f["hash"]})
+            del self.mem.uploads[up]
+            self.mem.version += 1
+            self.mem.files[key] = {"version": self.mem.version, "hash": x["hash"], "body": body, "deleted": False}
+            self.mem.lock.notify_all()
+            self.send(200, {"version": self.mem.version, "hash": x["hash"], "size": len(body), "changed": True})
 
     def do_DELETE(self):
         self.write(True)
