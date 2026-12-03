@@ -9,6 +9,8 @@
 
 What the host names are its own: its files come in the call (remote_tools.carry_files) and are written to a folder
 of their own here, and a button that opens a path or runs a command (its folder is the host's) isn't taken.
+tasks_run (#4294) starts a run as a Do task would, in its project's folder (on its host, for one there): a `dir` it
+gives is a folder on its own host, made HOST:PATH here, and a terminal (this desktop's) can't be asked for.
 """
 
 import base64
@@ -25,10 +27,11 @@ import runs
 
 HERE = Path(__file__).resolve().parent
 SERVER = HERE.parents[2] / "config/mcp/server.py"
-# The tools a remote session gets: its own task's (done, waiting, a note, a step), others' to read and to write to,
-# Inbox, and the project manager. Nothing that acts on this desktop
-TOOLS = ("tasks_get", "tasks_list", "tasks_add", "tasks_edit", "tasks_done", "tasks_message", "tasks_pm_message",
-         "inbox_post", "inbox_update")
+# The tools a remote session gets: its own task's (done, waiting, a note, a step), others' to read, to write to and
+# to start (a project manager there hands work on, #4294), Inbox, and the project manager. Nothing that acts on this
+# desktop: tasks_run's terminal and a dir here aren't taken (run_args)
+TOOLS = ("tasks_get", "tasks_list", "tasks_add", "tasks_edit", "tasks_done", "tasks_run", "tasks_message",
+         "tasks_pm_message", "inbox_post", "inbox_update")
 FILE_ARGS = ("attachments",)
 HOST_ACTIONS = ("open", "run")      # buttons whose path or folder would be the host's
 LIST_TIMEOUT = 30       # s
@@ -119,6 +122,10 @@ def tools(host="", env=None):
             t = dict(t, description=t.get("description", "") + (
                 f" This session runs on {host or 'another computer'}: attachments are its files there, sent along; "
                 "buttons that open a path or run a command can't be given from there."))
+        if t["name"] == "tasks_run":
+            t = dict(t, description=t.get("description", "") + (
+                f" This session runs on {host or 'another computer'}: dir is a folder there (a full path or ~/…), "
+                "and terminal can't be given from there."))
         out.append(t)
     return out
 
@@ -150,6 +157,28 @@ def unpack(call, into):
     return args
 
 
+def run_args(args, host):
+    """tasks_run's arguments from a session on host: its dir, a folder on host, as Tasks names it (HOST:PATH, the full
+    path there); ValueError for a terminal, a dir on another computer, or one that isn't there"""
+    if args.get("terminal"):
+        raise ValueError("terminal opens a window on Tasks' computer, which a session on another computer can't ask "
+                         "for: leave it out (the run works inside Tasks, in the sessions bar).")
+    given = str(args.get("dir") or "").strip()
+    if not given:
+        return args
+    import remote   # here, not at the top: remote imports this module
+    named = remote.parse(given)
+    if named and named[0] != host:
+        raise ValueError(f"dir is a folder on {host or 'the host'}, not on {named[0]}.")
+    path = named[1] if named else given
+    if not (path.startswith("/") or path == "~" or path.startswith("~/")):
+        raise ValueError(f"dir is a full path on {host or 'the host'} (/… or ~/…), not {given}.")
+    if not host:
+        raise ValueError("This session's host isn't known: start it without dir.")
+    there = remote.check(remote.join(host, path))     # its full path there, or ValueError: no such folder
+    return dict(args, dir=remote.join(host, there.get("dir") or path))
+
+
 def apply(sid, call, host=""):
     """The MCP result of the call made here as the session (never raises: a failure is an error result)"""
     name = call.get("name")
@@ -164,6 +193,8 @@ def apply(sid, call, host=""):
     try:
         try:
             args = unpack(call, into)
+            if name == "tasks_run":
+                args = run_args(args, host)
         except (OSError, ValueError) as e:
             return error(str(e))
         try:

@@ -76,6 +76,15 @@ class Here(unittest.TestCase):
         self.assertIn("didn't come", got["content"][0]["text"])
         self.assertIn("isn't one of", remote_calls.apply("s", {"name": "files_trash"})["content"][0]["text"])
 
+    def test_a_run_from_there_stays_off_this_desktop(self):
+        import remote_calls
+        for args, says in (({"terminal": True}, "terminal opens a window"), ({"dir": "other:/srv"}, "not on other"),
+                           ({"dir": "srv/app"}, "full path"), ({"dir": "/srv"}, "host isn't known")):
+            with self.assertRaises(ValueError) as e:
+                remote_calls.run_args({"number": "2", **args}, "h" if "host" not in says else "")
+            self.assertIn(says, str(e.exception))
+        self.assertEqual(remote_calls.run_args({"number": "2"}, "h"), {"number": "2"})
+
 
 class Remote(remote_test.Remote):
     def test_a_run_there(self):
@@ -120,6 +129,52 @@ class Remote(remote_test.Remote):
         self.assertEqual(msg.get("attachments"), 1, msg)
         # Done, and the mirror ends with the run, the calls made
         self.until(lambda: not (self.home / f"state/nightdrive/tasks/runs/{sid}.pid").exists())
+
+    def test_a_run_started_there(self):
+        """A session there (#1's) starts #2's run with tasks_run (#4294): it works on the host, in the folder given
+        there, shown beside #1's in the sessions bar"""
+        active = self.home / ".local/state/nightdrive/plugins.d/active"
+        active.parent.mkdir(parents=True)
+        active.write_text(f"tasks\t{HERE.parents[1]}\n")
+        # Access allows Tasks, and its once-per-project card was allowed already: no desktop here to show it
+        conf = self.home / ".config/nightdrive"
+        conf.mkdir(parents=True, exist_ok=True)
+        (conf / "claude-access.json").write_text(json.dumps(
+            {"version": 2, "level": "normal", "areas": {"tasks": {"modify": "allow"}}}))
+        (conf / "claude-allowed.json").write_text(json.dumps({"version": 1, "allowed": {"tasks_run": ["Nightdrive"]}}))
+        for title in ("Remote work", "Next piece"):
+            self.tasks("add", "--list", "Nightdrive", "--", title)
+        log = self.fake_claude()
+        self.tasks("folder", "Nightdrive", f"host:{self.there}")
+        self.env["FAKE_SLEEP"] = "4"
+        sid = self.tasks("start", "--json", "1")["session"]
+        self.calls(log, 1)
+        there = self.home / "state/nightdrive/remote-runs"
+        self.assertIn("tasks_run", [t["name"] for t in json.loads((there / f"{sid}.tools.json").read_text())])
+        sub = self.there / "sub"
+        sub.mkdir()
+        got = mcp(there, sid, {"name": "tasks_run", "arguments": {"number": "2", "terminal": True}},
+                  {"name": "tasks_run", "arguments": {"number": "2", "dir": "elsewhere:/srv"}},
+                  {"name": "tasks_run", "arguments": {"number": "2", "message": "Go on from #1.", "dir": str(sub)}},
+                  cwd=self.there, env=self.env)
+        self.assertTrue(got[2]["result"]["isError"])
+        self.assertTrue(got[3]["result"]["isError"])
+        self.assertFalse(got[4]["result"].get("isError"), got[4])
+        out = json.loads(got[4]["result"]["content"][0]["text"])
+        self.assertEqual(out["dir"], f"host:{sub}")
+        second = self.calls(log, 2)[1]
+        self.assertEqual(second["cwd"], str(sub))
+        self.assertIn("Go on from #1.", second["argv"][-1])
+        # The sessions bar's row: beside #1's, in the folder there
+        bar = {r["id"]: r for r in self.tasks("runs", "--sessions", "--json")}
+        self.assertEqual((bar[out["session"]]["openerName"], bar[out["session"]]["dir"], bar[out["session"]]["task"]),
+                         ("#1 Remote work", f"host:{sub}", 2))
+        for s in (sid, out["session"]):
+            self.until(lambda: not (self.home / f"state/nightdrive/tasks/runs/{s}.pid").exists())
+        # Begun in sub, its conversation is there: another folder can't take it (as tasks_run's dir, work.place)
+        self.until(lambda: (self.home / f"state/nightdrive/tasks/runs/{out['session']}.transcript.jsonl").is_file())
+        moved = self.tasks("run", "--dir", f"host:{self.there}", "2", ok=False)
+        self.assertIn("Claude Code finds the conversation only there", moved.stderr)
 
 
 if __name__ == "__main__":

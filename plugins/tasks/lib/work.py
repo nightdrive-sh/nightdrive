@@ -264,6 +264,8 @@ def place(lst, sid, given, n, ask=False):
     ask: a new session for Ask's question, which only reads: the project's folder itself, no worktree made for it."""
     kept = runs.settings(sid).get("dir", "") if sid else ""
     if remote.parse(given or kept):     # on another computer (remote.py): there, as it is, no worktree
+        if given and kept and given != kept and transcript(sid):
+            raise ValueError(f"Its session works in {kept}: Claude Code finds the conversation only there.")
         return given or kept
     if given:
         full = os.path.abspath(os.path.expanduser(given))
