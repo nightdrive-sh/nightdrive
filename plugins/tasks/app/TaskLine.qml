@@ -81,6 +81,7 @@ Item {
         x: 36 + line.indent; y: 16               // 2 px over the title's centre: the ring sits with its letters' bodies
         kind: line.st.kind
         done: line.task.done
+        inner: line.inner                   // its tasks inside: the ring in segments, filled as they are done (#4279)
         clickable: true
         onToggled: line.markDone()          // the ring ticks it off, as Ctrl D; Ready's ball is its Done (#4275)
     }

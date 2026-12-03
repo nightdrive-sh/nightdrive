@@ -54,6 +54,14 @@ def sample(today):
         ("home", 4109, "Pay the electricity bill", f"DUE;VALUE=DATE:{d(3)}", []),
         ("home", None, "Buy coffee", f"DUE;VALUE=DATE:{d(0)}", []),
         ("home", 4110, "Return the library books", f"DUE;VALUE=DATE:{d(9)}", []),
+        # A task with tasks inside it and no session: its ring is in segments, two of four green (#4279)
+        ("home", 4114, "Get the house ready for winter", f"DUE;VALUE=DATE:{d(0)}", ["UID:demo-winter"]),
+        ("home", 4115, "Clean the gutters", "", ["RELATED-TO;RELTYPE=PARENT:demo-winter",
+                                                  "STATUS:COMPLETED", "COMPLETED:" + d(-1) + "T150000Z"]),
+        ("home", 4116, "Drain the garden hose", "", ["RELATED-TO;RELTYPE=PARENT:demo-winter",
+                                                      "STATUS:COMPLETED", "COMPLETED:" + d(0) + "T090000Z"]),
+        ("home", 4117, "Change to winter tyres", "", ["RELATED-TO;RELTYPE=PARENT:demo-winter"]),
+        ("home", 4118, "Bring the patio chairs in", "", ["RELATED-TO;RELTYPE=PARENT:demo-winter"]),
     ]
 
 

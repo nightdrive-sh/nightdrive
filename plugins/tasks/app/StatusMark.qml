@@ -12,21 +12,29 @@ import qs.kit
 // again, so Tasks works as a plain tasks app without Claude (#4275). Where clickable is set (the list's rows) a click on
 // the ring, a done task's check, Ready's ball or Land's merge is the list's Ctrl D (toggled); a turn running, asking,
 // waiting for permission or your reply isn't one to tick off while Claude is on it, so the mark only says why.
+// A task with tasks inside it (inner, from the list's rows) has a ring of segments instead, one per task inside, filled
+// green as they are done (SegmentRing, #4279); a session's marks still come first. It is a click only once every task
+// inside is done (then it ticks off as the plain ring); until then the tip says how many are left.
 Item {
     id: m
     required property var c
     property string kind: ""
     property bool done: false
     property bool clickable: false
+    property var inner: ({ total: 0, done: 0 })
     signal toggled()
     // Nothing for the user to act on from the session: a plain checkbox
     readonly property bool bare: !done && ["", "effort", "closed", "stopped"].indexOf(kind) >= 0
+    // The ring in segments, one per task inside, and how many of those are still open
+    readonly property bool segmented: bare && !!inner && inner.total > 0
+    readonly property int openInner: segmented ? inner.total - inner.done : 0
     // A click does Done (or opens a done one again) on the ring, Ready's ball and Land's merge, as the row's Done (an
     // unlanded branch still waits in Needs you); not where Claude is on it, a plan waits or a run failed (Companion's
     // marks the same, #4277)
-    readonly property bool acts: clickable && (done || bare || kind === "ready" || kind === "land")
+    readonly property bool acts: clickable && (done || (bare && openInner === 0) || kind === "ready" || kind === "land")
     readonly property string tip: !clickable ? ""
         : done ? "Open it again"
+        : openInner > 0 ? (openInner === 1 ? "1 task inside left" : openInner + " tasks inside left")
         : acts ? "Mark it done"
         : kind === "working" ? "Claude is at work on it"
         : kind === "replied" || kind === "done" ? "Your turn: the run waits for you"
@@ -42,9 +50,19 @@ Item {
                                 : kind === "working" || kind === "replied" || kind === "done" || kind === "ready" || kind === "land" || kind === "plan" ? c.primary : c.faint
     readonly property bool hot: acts && hover.hovered
 
+    SegmentRing {
+        anchors.centerIn: parent
+        visible: m.segmented
+        width: 16; height: 16
+        total: m.segmented ? m.inner.total : 0
+        done: m.segmented ? m.inner.done : 0
+        doneColor: m.c.ok
+        // Under the pointer the open segments take the theme colour, as the plain ring does, once it can be ticked
+        restColor: m.hot ? m.c.primary : m.kind === "closed" || m.kind === "stopped" ? m.c.dim : m.c.faint
+    }
     Rectangle {
         anchors.centerIn: parent
-        visible: !m.glyph
+        visible: !m.glyph && !m.segmented
         // Ready's ball is the ring's size, larger than an unread reply's dot, so the two don't read as one (#4067)
         readonly property bool filled: m.kind === "replied" || m.kind === "done" || m.kind === "ready"
         width: m.kind === "replied" || m.kind === "done" ? 10 : 14

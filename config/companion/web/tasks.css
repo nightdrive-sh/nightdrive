@@ -40,6 +40,11 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .tk-row.one .tk-mark { margin-top: 0; }
 .tk-mark .ring { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--border); }
 .tk-mark .ring.closed { border-color: var(--dim); }
+.tk-mark .seg { overflow: visible; }
+.tk-mark .seg * { fill: none; stroke-width: 2.5; }
+.tk-mark .seg .ok { stroke: var(--ok); }
+.tk-mark .seg .rest { stroke: var(--dim); opacity: .6; }
+.tk-tick:active .seg .rest { stroke: var(--primary); }
 .tk-mark .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--primary); }
 .tk-mark .turn { animation: spin 1.6s linear infinite; }
 /* The ring, Ready's mark and a done one's check are a tap (.tk-tick, #4275): a button with no look of its own, a

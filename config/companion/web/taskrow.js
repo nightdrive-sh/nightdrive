@@ -4,7 +4,8 @@
 // The mark follows StatusMark.qml's rules (#4275): a task without a session at work has a ring, which a tap ticks done
 // (a done one's check takes it back), so Tasks works as a plain tasks app without Claude; Ready's mark taps to Done,
 // as the row's Done does. A turn running and Your turn (the run waits for you) aren't taps: the run isn't through.
-// The type's glyph left the mark (#4222's), the chip says the type.
+// The type's glyph left the mark (#4222's), the chip says the type. A task with tasks inside it has a ring of
+// segments, one per task inside, filled green as they are done (SegmentRing.qml, #4279): a tap only once all are done.
 import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
 import { Kinds, Status } from "./taskstatus.js";
@@ -21,18 +22,46 @@ const BUSY = { working: "Claude is at work on it", replied: "Your turn: the run 
                done: "Your turn: the run waits for you", asking: "Your turn: the run waits for you",
                permission: "Your turn: the run waits for you", plan: "Its plan waits for you", failed: "Its run failed" };
 
+// SegmentRing.qml's ring as an SVG: one arc per task inside with a gap between them, past 12 a continuous arc of the
+// done share; drawn from the top, clockwise. Its colours are the page's (.seg .ok and .rest in tasks.css)
+const SEG = { size: 16, stroke: 2.5, gap: 1.6, maxGaps: 12 };
+function segments(done, total) {
+  const c = SEG.size / 2, r = (SEG.size - SEG.stroke) / 2;
+  const at = a => `${(c + r * Math.cos(a)).toFixed(2)} ${(c + r * Math.sin(a)).toFixed(2)}`;
+  const arc = (from, to, cls) => to - from >= 2 * Math.PI - 1e-6
+    ? `<circle class="${cls}" cx="${c}" cy="${c}" r="${r}"/>`
+    : `<path class="${cls}" d="M${at(from)}A${r} ${r} 0 ${to - from > Math.PI ? 1 : 0} 1 ${at(to)}"/>`;
+  const top = -Math.PI / 2, full = 2 * Math.PI;
+  let parts = "";
+  if (total > SEG.maxGaps) {
+    const end = top + full * Math.min(done, total) / total;
+    if (done < total) parts += arc(end, top + full, "rest");
+    if (done > 0) parts += arc(top, end, "ok");
+  } else {
+    const step = full / total, gap = total > 1 ? SEG.gap / r : 0;
+    for (let i = 0; i < total; i++) {
+      const from = top + i * step + gap / 2;
+      parts += arc(from, from + step - gap, i < done ? "ok" : "rest");
+    }
+  }
+  return `<svg class="seg" viewBox="0 0 ${SEG.size} ${SEG.size}" width="${SEG.size}" height="${SEG.size}">${parts}</svg>`;
+}
+
 function mark(t, st) {
   const closed = st.kind === "closed" || st.kind === "stopped";
   const bare = !t.shownDone && BARE.includes(st.kind);
+  const n = bare && st.inner && st.inner.total > 0 ? st.inner : null;
+  const left = n ? n.total - n.done : 0;
   let inner;
-  if (t.shownDone) inner = glyph("check", "dim");
+  if (n) inner = segments(n.done, n.total);
+  else if (t.shownDone) inner = glyph("check", "dim");
   else if (MARKS[st.kind]) inner = glyph(MARKS[st.kind][0], MARKS[st.kind][1] + (st.kind === "working" ? " turn" : ""));
   else if (st.kind === "replied" || st.kind === "done") inner = `<span class="dot"></span>`;
   else inner = `<span class="ring${closed ? " closed" : ""}"></span>`;
   // .tk-tick is the tap: tasks.js and taskpage.js tick the task with it, as with the row's Done (.tk-done)
-  const word = t.shownDone ? "Not done" : st.kind === "ready" || st.kind === "land" ? "Done" : bare ? "Mark done" : "";
+  const word = t.shownDone ? "Not done" : st.kind === "ready" || st.kind === "land" ? "Done" : bare && !left ? "Mark done" : "";
   if (word) return `<button class="tk-mark tk-tick" aria-label="${word}" title="${word}">${inner}</button>`;
-  const why = BUSY[st.kind] || "";
+  const why = left ? (left === 1 ? "1 task inside left" : `${left} tasks inside left`) : BUSY[st.kind] || "";
   return `<span class="tk-mark" aria-hidden="true"${why ? ` title="${esc(why)}"` : ""}>${inner}</span>`;
 }
 
