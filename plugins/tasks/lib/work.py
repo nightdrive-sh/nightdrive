@@ -56,20 +56,27 @@ ASKED_CHARS = 2000      # of its last answer, in the work's first prompt
 NAME_CHARS = 48     # of the title in the session's name: the sessions bar shortens it anyway
 NOTE_CHARS = 6000   # of the note in the first prompt: a longer one is read with `tasks show`
 
-# The ✅ is Tasks' Ready (Status.js): a run that wrote it with a commit or a release still waiting showed Ready (#4303,
-# Ilmoituspalvelu's #4302 "✅ … odottaa committia ja julkaisua"), so what waits is asked and set as waiting first
 DO = """Do task #{n}: {title}
 
 {note}
 This is task #{n} of Nightdrive Tasks (`tasks show {n}` gives it again, with the tasks inside it), kept there and
 nowhere else: don't look for its number in another tracker or log it there. Commit the way this project does, with
-(#{n}) at the end of the message. When a commit, a release or deploy, a test or a choice waits for me, ask it with
-AskUserQuestion and set the task's waiting (`tasks_edit` waiting: why, in a line; clear it once it no longer waits). End
-your reply with a line starting with ✅ only when nothing waits any more: after the commit and the release the project
-asks for. I mark the task done.
+(#{n}) at the end of the message. {waits} I mark the task done.
 With Nightdrive Inbox (inbox_post), a finished run also leaves one message there, to look at when I have time: what was
 done, screenshots before and after where something can be seen, the commits, and buttons (the task, and try and land
 with its number while it waits to land); add to it later with inbox_update rather than posting again."""
+
+# The ✅ is Tasks' Ready (Status.js): a run that wrote it with a commit or a release still waiting showed Ready (#4303,
+# Ilmoituspalvelu's #4302 "✅ … odottaa committia ja julkaisua"), so what waits is asked and set as waiting first.
+# Only in the project's own folder, where a commit needs the user: a run in a worktree commits unasked and doesn't ask
+# about landing (#4066), so its prompt names no AskUserQuestion (#4316), only the waiting and the ✅
+WAITS = """When a commit, a release or deploy, a test or a choice waits for me, ask it with
+AskUserQuestion and set the task's waiting (`tasks_edit` waiting: why, in a line; clear it once it no longer waits). End
+your reply with a line starting with ✅ only when nothing waits any more: after the commit and the release the project
+asks for."""
+WAITS_WORKTREE = """When something other than landing waits for me (a release or deploy, a test, a
+choice), set the task's waiting (`tasks_edit` waiting: why, in a line; clear it once it no longer waits). End your reply
+with a line starting with ✅ only when nothing waits any more."""
 
 PLAN = """Plan task #{n} with me: {title}
 
@@ -218,13 +225,15 @@ def _save_last_lines():
         pass
 
 
-def prompt(kind, n, task, lst=None, extra=""):
+def prompt(kind, n, task, lst=None, extra="", in_worktree=False):
     """Do task's or Create plan's first message; Do task's asks for a report when the project has a PM (pm.py).
-    extra: an Ask menu row's own prompt (#3980), after it, so the task's number, title and note stay in"""
+    extra: an Ask menu row's own prompt (#3980), after it, so the task's number, title and note stay in.
+    in_worktree: the run commits on a branch of its own, so what waits is set as waiting but not asked (#4316)"""
     note = task.get("DESCRIPTION").strip()
     if len(note) > NOTE_CHARS:
         note = note[:NOTE_CHARS] + "…"
-    said = (PLAN if kind == "plan" else DO).format(n=n, title=task.get("SUMMARY"), note=note + "\n" if note else "")
+    said = (PLAN if kind == "plan" else DO).format(n=n, title=task.get("SUMMARY"), note=note + "\n" if note else "",
+                                                   waits=WAITS_WORKTREE if in_worktree else WAITS)
     said += "\n\n" + extra if extra else ""
     if kind == "do" and lst is not None:
         import pm   # here: pm imports this file
@@ -326,12 +335,13 @@ def brief(n, task, text):
 
 def first(n, task, text, kind, where, lst=None, extra=""):
     """A new session's first prompt: someone's message or the task's, and where it works when that is a worktree"""
-    said = brief(n, task, text) if text is not None else prompt(kind, n, task, lst, extra)
+    ours = worktree.ours(where)
+    said = brief(n, task, text) if text is not None else prompt(kind, n, task, lst, extra, in_worktree=ours)
     before = asked_before(task)
     if before:
         said += ASKED_NOTE.format(answer=before)
     said += mcp_servers.note(lst) if lst else ""
-    if not worktree.ours(where):
+    if not ours:
         return said
     top = worktree.main_of(where)
     base = worktree.base(top)

@@ -5,7 +5,7 @@ A throwaway project folder, a git repo with no worktree, where a fake run wrote 
 ended "✅ #1 tehty, odottaa committia": its row has uncommitted, Status.js shows Uncommitted in Needs you, not Review,
 and the user's `tasks done` refuses (no terminal to ask in) until --anyway or the commit. Others' changes in the tree
 don't count, nor a run in a worktree of Tasks'. A task with waiting set asks too. Work's DO prompt says what waits is
-asked and set as waiting before the ✅."""
+asked and set as waiting before the ✅; in a worktree only set as waiting (#4316)."""
 
 import json
 import os
@@ -179,9 +179,18 @@ class Uncommitted(unittest.TestCase):
 class Prompt(unittest.TestCase):
     def test_do_asks_what_waits_before_the_check(self):
         import work
-        said = " ".join(work.DO.split())
+        said = " ".join(work.DO.format(n=1, title="T", note="", waits=work.WAITS).split())
         for words in ("AskUserQuestion", "set the task's waiting", "only when nothing waits any more",
-                      "after the commit and the release"):
+                      "after the commit and the release", "I mark the task done"):
+            self.assertIn(words, said)
+        self.assertLess(said.index("waits for me"), said.index("starting with ✅"))
+
+    def test_a_worktree_run_sets_waiting_but_asks_nothing(self):
+        # It commits unasked and doesn't ask about landing (#4066), so no AskUserQuestion in its prompt (#4316)
+        import work
+        said = " ".join(work.DO.format(n=1, title="T", note="", waits=work.WAITS_WORKTREE).split())
+        self.assertNotIn("AskUserQuestion", said)
+        for words in ("set the task's waiting", "only when nothing waits any more", "I mark the task done"):
             self.assertIn(words, said)
         self.assertLess(said.index("waits for me"), said.index("starting with ✅"))
 
