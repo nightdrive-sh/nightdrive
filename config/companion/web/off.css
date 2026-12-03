@@ -11,12 +11,14 @@ body.machine-off :is(.sessions, .dictate, .actions)::after {
 }
 /* The home's card of an app that needs the computer (home.js): dimmed and not pressed (its view would only say the
    same), the note in place of its state, which is the last one heard */
-body.machine-off .app-card.needs-computer { pointer-events: none; }
-body.machine-off .app-card.needs-computer > * { opacity: .4; }
-body.machine-off .app-card.needs-computer .app-state { display: none; }
+body.machine-off .tile.needs-computer { pointer-events: none; }
+body.machine-off .tile.needs-computer > *, body.machine-off .tile.needs-computer .tile-text > * { opacity: .4; }
+body.machine-off .tile.needs-computer .tile-state { display: none; }
 /* ... unless the app has the sessions as they were (snapshot.js): its card opens them */
-body.machine-off.has-snap .app-card[data-app="sessions"] { pointer-events: auto; }
-body.machine-off .app-card.needs-computer::after { content: attr(data-off); white-space: pre-line; font-size: var(--fs-body);
+body.machine-off.has-snap .tile[data-app="sessions"] { pointer-events: auto; }
+body.machine-off .tile.needs-computer::after { content: attr(data-off); white-space: pre-line; font-size: var(--fs-body);
                                                     color: var(--muted); line-height: 1.45; }
+/* a low card's note goes under its name, where its state was (home.css's grid) */
+body.machine-off .tile.low.needs-computer::after { grid-column: 2; grid-row: 2; line-height: 1.3; font-size: var(--fs-small); }
 /* The bar's buttons that ask the computer (usage, Away) */
 body.machine-off .top :is(.usage-btn, .presence) { opacity: .35; pointer-events: none; }

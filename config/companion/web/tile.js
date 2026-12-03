@@ -1,0 +1,24 @@
+// The home's tiles (home.js, #4282): what they share. A tile is a module's object:
+//   id      its name, the card's data-tile; name: what a screen reader says
+//   size    "tall" (content inside: Tasks, Today) or "low" (one row: Now playing, Sessions, Inbox, Notes)
+//   plugin  the computer's plugin it shows (the state's `plugins`): without it the tile isn't drawn
+//   app     the view a tap opens (home.js openApp), when it opens one
+//   computer  it needs the computer: it dims with it off (off.js, off.css), as Sessions' view does
+//   on      the data's own listeners (onTasks …) it is drawn again on, besides the state
+//   html()  its markup once; render(el) fills it, each time anything it reads may have changed
+import { esc } from "./api.js";
+import { icon } from "./icons.js";
+
+// Sets a part's markup only when it changed: render runs on every state, and a rewrite would restart a tap's :active
+export function put(el, sel, html) {
+  const part = el.querySelector(sel);
+  if (part && part.dataset.html !== html) { part.dataset.html = html; part.innerHTML = html; }
+}
+
+// A tall tile's head: a dot and its title in capitals, a chip at the right; its body and the line at its foot below
+export const tallHtml = title => `<div class="tile-head"><i class="tile-dot"></i><span class="tile-title">${esc(title)}</span>
+  <span class="spacer"></span><span class="tile-chip"></span></div><div class="tile-body"></div><div class="tile-foot"></div>`;
+
+// A low card: the app's icon in its box, its name and one short state beside it
+export const lowHtml = (ic, name) => `<span class="tile-ic">${icon(ic, 24, 1.8)}</span>
+  <div class="tile-text"><div class="tile-name">${esc(name)}</div><div class="tile-state"></div></div>`;

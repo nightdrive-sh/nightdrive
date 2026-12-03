@@ -44,6 +44,10 @@ SLEEP_LOOK = 2      # seconds the snapshot before sleep waits for a fresh look, 
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "web")
 THEME = os.path.expanduser("~/.cache/nightdrive/theme.json")
 USAGE = os.path.expanduser("~/.config/topbar/scripts/claude-usage")
+# The installed plugins that are on, a line each (`nightdrive plugins installed` writes it): the home draws a tile only
+# for an app the computer has (web/home.js, #4282). Only these are told, not the whole list.
+PLUGINS = os.path.expanduser("~/.cache/nightdrive/plugins")
+TILE_PLUGINS = ("calendar", "deck")
 MAX_BODY = 64 * 1024  # bytes a request's body may have: a send is at most control.MAX_TEXT characters
 NOTE_BODY = 4 * 1024 * 1024     # a note's save: its whole text (noteview.TEXT_MAX characters)
 # The page's own files and nothing else: a text that got into the page as markup can't load or send anywhere, and no
@@ -107,6 +111,16 @@ class State:
             pass
         return self.usage
 
+    def _plugins(self):
+        if self.demo:
+            return list(TILE_PLUGINS)
+        try:
+            with open(PLUGINS) as f:
+                on = {line.strip() for line in f}
+        except OSError:
+            return []
+        return [p for p in TILE_PLUGINS if p in on]
+
     def build(self):
         return {"host": socket.gethostname().split(".")[0], "demo": self.demo, "theme": self._theme(),
                 "usage": self._usage(), "sessions": self.sessions.look(), "active": self.sessions.active,
@@ -114,6 +128,8 @@ class State:
                 "presence": self.presence.look(),
                 # Nightdrive Inbox's unread count, and a stamp: the page reads the list again when it changes (inbox.py)
                 "inbox": self.inbox.state(),
+                # which of the home's tiles' apps the computer has (calendar, deck)
+                "plugins": self._plugins(),
                 # the lid is closed: the dictation key wants the app's microphone (mic.py), and the app keeps awake
                 "mic": {"wanted": not self.demo and mic.lid_closed()},
                 "actions": control.public_actions(self.actions), "web": WEBFILES.version()}

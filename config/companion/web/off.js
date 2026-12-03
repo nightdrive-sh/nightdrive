@@ -67,7 +67,7 @@ function show(on) {
     for (const fn of listeners) fn(on, store.state?.host || info?.host || "");
   }
   const text = on ? note() : "";
-  for (const el of document.querySelectorAll(".sessions, .dictate, .actions, .app-card.needs-computer")) {
+  for (const el of document.querySelectorAll(".sessions, .dictate, .actions, .tile.needs-computer")) {
     if (on) el.dataset.off = text; else delete el.dataset.off;
   }
 }

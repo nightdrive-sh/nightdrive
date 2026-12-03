@@ -1,83 +1,55 @@
-// The home (#4189): the page opens on a big card for each app (Sessions, Tasks, Inbox, Notes), each with
-// its name, icon and one short state; a tap opens the app's view in the page's left column, and ← in the top bar's
-// corner (app.js) or a swipe from the left edge goes back to the cards. The dictation's panel beside it stays as it was.
+// The home (#4189, a grid of tiles since #4282): the page opens on a tile for each app, the tall ones with content
+// inside (Tasks, Today) in a row of their own that fills what the column leaves, then low ones a row high (Now playing,
+// Sessions, Inbox, Notes), two in a row past a phone's width; a phone has one column that scrolls (home.css). A tile is
+// a module of its own (tile.js says what it has); this file draws them and keeps the routing: a tap opens the app's
+// view in the page's left column, and ← in the top bar's corner (app.js) or a swipe from the left edge goes back.
+// The dictation's panel beside it stays as it was.
 // Inbox's card (#4200) opens its view over the whole screen instead (inbox.js), as the top bar's mailbox did: the
 // list and a message side by side want the width the dictation's panel takes. Notes' (#4074) does the same (notes.js).
 // An app's view is a step in the browser's history, so Back (Safari's edge gesture in a tab) goes home too; a session's
 // view (detail.js) and the Inbox (inbox.js) are steps on top of it.
-// A card whose app needs the computer (Sessions) dims with the computer off, as its view does (off.js, #4071); Tasks,
-// Inbox (#4075) and Notes work from the app's own copy then, so their cards don't.
+// A tile whose app needs the computer (Sessions, Now playing) dims with the computer off, as its view does (off.js,
+// #4071); Tasks, Inbox (#4075) and Notes work from the app's own copy then, so theirs don't. A tile for a plugin the
+// computer hasn't (Calendar, Deck: the state's `plugins`) isn't drawn, and the others close up.
 import { esc, store, subscribe } from "./api.js";
-import { icon } from "./icons.js";
-import { data as tasks, onTasks, todayCount } from "./taskdata.js";
-import { openInbox } from "./inbox.js";
-import { data as inbox, onInbox } from "./inboxdata.js";
-import { data as notes, onNotes } from "./notedata.js";
-import { openNotes } from "./notes.js";
+import { tasksTile } from "./tiletasks.js";
+import { todayTile } from "./tiletoday.js";
+import { deckTile } from "./tiledeck.js";
+import { sessions, inboxCard, notesCard, needCount } from "./tilecards.js";
 import { edgeSwipe } from "./swipe.js";
+
+export { needCount };
 
 const left = document.querySelector(".left");
 const box = left.querySelector("section.home");
 
-// What needs you: one that asks you something (a PM's too), or one that finished while you were away, not done with ✅
-// and not a PM (a project manager waits for you most of the time: it would always count). app.js's title counts it too.
-export function needCount(list) {
-  return list.filter(s => s.state === "permission" || s.asks || (s.wants && !s.done && !s.pm)).length;
+// In order: the tall ones first, then the low ones
+const TILES = [tasksTile, todayTile, deckTile, sessions, inboxCard, notesCard];
+const VIEWS = TILES.filter(t => t.app && !t.open);
+
+// The tiles drawn: those whose plugin the computer has. Before the state says (no `plugins`: not heard yet, or an
+// older server) a plugin's tile waits.
+const present = () => TILES.filter(t => !t.plugin || (store.state?.plugins || []).includes(t.plugin));
+
+let drawn = "";
+function draw(list) {
+  const tall = list.filter(t => t.size === "tall"), low = list.filter(t => t.size === "low");
+  // a lone tall tile takes the row; on a phone a lone last low card does (home.css .odd), Now playing always
+  const rest = low.filter(t => t.id !== "deck");
+  box.classList.toggle("has-tall", tall.length > 0);
+  box.innerHTML = list.map(t => {
+    const cls = ["tile", t.size, t.computer && "needs-computer", t.size === "tall" && tall.length % 2 && t === tall.at(-1) && "lone",
+                 rest.length % 2 && t === rest.at(-1) && "odd", t.id === "deck" && "deck"].filter(Boolean).join(" ");
+    const tap = t.app ? ` role="button" tabindex="0" data-app="${t.app}" aria-label="${esc(t.name)}"` : "";
+    return `<div class="${cls}" data-tile="${t.id}"${tap}>${t.html()}</div>`;
+  }).join("");
 }
 
-function sessionsState() {
-  const list = store.state?.sessions || [];
-  if (store.state?.cached) return "";            // the app's kept page before the computer answers: not known
-  const need = needCount(list), work = list.filter(s => s.state === "working").length;
-  const parts = [];
-  if (need) parts.push(`<span class="need"><i></i>${need} need${need === 1 ? "s" : ""} you</span>`);
-  if (work) parts.push(`<span>${work} working</span>`);
-  if (!parts.length) parts.push(`<span>${list.length ? `${list.length} session${list.length === 1 ? "" : "s"}` : "No sessions"}</span>`);
-  return parts.join('<span class="sep">·</span>');
-}
-
-function tasksState() {
-  if (!tasks.loaded) return "";
-  const n = todayCount();
-  return n ? `<span class="due"><b>${n}</b> due today</span>` : "<span>Nothing due today</span>";
-}
-
-// From the Inbox's own look (inboxdata.js: the app's copy, or the computer), else the state's count
-function inboxState() {
-  const n = inbox.loaded ? inbox.unread : store.state?.cached ? null : store.state?.inbox?.unread;
-  if (n == null) return "";
-  return n ? `<span class="due"><b>${n}</b> unread</span>` : "<span>All read</span>";
-}
-
-function notesState() {
-  if (!notes.loaded) return "";
-  const n = notes.notes.length;
-  return `<span>${n ? `${n} note${n === 1 ? "" : "s"}` : "No notes yet"}</span>`;
-}
-
-// computer: the app needs the computer, so its card dims with it off (off.js); open: it opens over the page, not as a
-// view in the left column
-const APPS = [
-  { id: "sessions", name: "Sessions", icon: "terminal", state: sessionsState, computer: true },
-  { id: "tasks", name: "Tasks", icon: "list-checks", state: tasksState },
-  { id: "inbox", name: "Inbox", icon: "inbox", state: inboxState, open: openInbox },
-  { id: "notes", name: "Notes", icon: "note", state: notesState, open: openNotes },
-];
-const VIEWS = APPS.filter(a => !a.open);
-
-box.innerHTML = APPS.map(a => `<div class="app-card${a.computer ? " needs-computer" : ""}" role="button" tabindex="0"
-    data-app="${a.id}" aria-label="${esc(a.name)}">
-    <div class="app-top"><span class="app-ic">${icon(a.icon, 30, 1.8)}</span><span class="spacer"></span>${icon("chevron-right", 22)}</div>
-    <div class="app-name">${esc(a.name)}</div><div class="app-state"></div></div>`).join("");
-
-const shown = {};
 function render() {
-  for (const a of APPS) {
-    const s = a.state();
-    if (shown[a.id] === s) continue;
-    shown[a.id] = s;
-    box.querySelector(`[data-app="${a.id}"] .app-state`).innerHTML = s;
-  }
+  const list = present();
+  const ids = list.map(t => t.id).join(" ");
+  if (ids !== drawn) { drawn = ids; draw(list); }
+  for (const t of list) t.render(box.querySelector(`[data-tile="${t.id}"]`));
 }
 
 let current = "home";
@@ -95,7 +67,7 @@ function show(id) {
 }
 
 export function openApp(id) {
-  const own = APPS.find(a => a.id === id)?.open;
+  const own = TILES.find(t => t.app === id)?.open;
   if (own) return own();
   if (id === current) return;
   if (history.state?.app) history.replaceState({ app: id }, ""); else history.pushState({ app: id }, "");
@@ -136,7 +108,5 @@ if (snap) swipe(snap, "sessions", snapped);
 
 document.body.classList.add("at-home");
 subscribe(render);
-onTasks(render);
-onNotes(render);
-onInbox(render);
+for (const on of new Set(TILES.flatMap(t => t.on || []))) on(render);
 render();

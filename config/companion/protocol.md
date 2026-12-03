@@ -63,6 +63,7 @@ when it hears nothing for 40 s (iOS can leave a dropped connection silent).
   "active": { "session": "0x5d1f2a40", "name": "nightdrive", "detail": "Companion proto" },  // the window with the keyboard
   "presence": { "away": false, "why": "", "set": false },  // below
   "actions": [null, { "label": "Lock", "icon": "lock", "preset": "lock" }, null, null, null, null],
+  "plugins": ["calendar", "deck"],  // which of the home's tiles' apps the computer has: a tile without its app isn't drawn
   "web": "3fa2c91d"              // a stamp of web/'s files: when it changes, the page offers to reload
 }
 ```

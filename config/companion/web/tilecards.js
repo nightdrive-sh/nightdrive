@@ -1,0 +1,48 @@
+// The home's low cards for Sessions, Inbox and Notes (home.js, #4282; cards of their own since #4189): the app's name
+// and one short state, a tap opens it. Sessions dims with the computer off (off.js, #4071); Inbox (#4075) and Notes
+// work from the app's own copy then, so theirs don't. Inbox and Notes open over the whole screen (inbox.js, notes.js).
+import { store } from "./api.js";
+import { lowHtml, put } from "./tile.js";
+import { openInbox } from "./inbox.js";
+import { data as inbox, onInbox } from "./inboxdata.js";
+import { data as notes, onNotes } from "./notedata.js";
+import { openNotes } from "./notes.js";
+
+// What needs you: one that asks you something (a PM's too), or one that finished while you were away, not done with ✅
+// and not a PM (a project manager waits for you most of the time: it would always count). app.js's title counts it too.
+export function needCount(list) {
+  return list.filter(s => s.state === "permission" || s.asks || (s.wants && !s.done && !s.pm)).length;
+}
+
+function sessionsState() {
+  const list = store.state?.sessions || [];
+  if (store.state?.cached) return "";            // the app's kept page before the computer answers: not known
+  const need = needCount(list), work = list.filter(s => s.state === "working").length;
+  const parts = [];
+  if (need) parts.push(`<span class="need"><i></i>${need} need${need === 1 ? "s" : ""} you</span>`);
+  if (work) parts.push(`<span>${work} working</span>`);
+  if (!parts.length) parts.push(`<span>${list.length ? `${list.length} session${list.length === 1 ? "" : "s"}` : "No sessions"}</span>`);
+  return parts.join('<span class="sep">·</span>');
+}
+
+// From the Inbox's own look (inboxdata.js: the app's copy, or the computer), else the state's count
+function inboxState() {
+  const n = inbox.loaded ? inbox.unread : store.state?.cached ? null : store.state?.inbox?.unread;
+  if (n == null) return "";
+  return n ? `<span class="due"><b>${n}</b> unread</span>` : "<span>All read</span>";
+}
+
+function notesState() {
+  if (!notes.loaded) return "";
+  const n = notes.notes.length;
+  return `<span>${n ? `${n} note${n === 1 ? "" : "s"}` : "No notes yet"}</span>`;
+}
+
+// app: the view its tap opens; open: it opens over the page instead (Inbox, Notes)
+const card = (id, ic, name, state, more) => ({
+  id, name, size: "low", app: id, html: () => lowHtml(ic, name), render: el => put(el, ".tile-state", state()), ...more,
+});
+
+export const sessions = card("sessions", "terminal", "Sessions", sessionsState, { computer: true });
+export const inboxCard = card("inbox", "inbox", "Inbox", inboxState, { open: openInbox, on: [onInbox] });
+export const notesCard = card("notes", "note", "Notes", notesState, { open: openNotes, on: [onNotes] });
