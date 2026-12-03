@@ -1,6 +1,6 @@
 """The companion's server: the web app's files and its API (protocol.md), on a Unix socket that only tailscaled may use;
-`tailscale serve` puts it on the tailnet over HTTPS (who gets in: access.py). One thread looks at the desktop every POLL seconds and keeps the state; each page open holds a
-Server-Sent Events stream that gets the whole state when it changes.
+`tailscale serve` puts it on the tailnet over HTTPS (who gets in: access.py). One thread looks at the desktop and keeps
+the state (state.py); each page open holds a Server-Sent Events stream that gets the whole state when it changes.
 """
 import json
 import os
@@ -14,50 +14,28 @@ from urllib.parse import parse_qs, unquote
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import access
-import ask
-import ask_demo
+import calendarview
 import control
-import devices
 import inbox
 import media
 import mic
 import mic_socket
-import presence
+import noteview
 import push
 import pushwatch
-import regional
-import sessions
+import sharedjs
 import sleepwatch
-import snapshot
+import state
 import taskruns
-import vncshare
+import webfiles
 try:
     import taskview
-    import taskview_demo
-    import tasklive
 except ImportError:     # a copy of Companion without the repo's Tasks beside it (the app's simulator tests)
-    taskview = taskview_demo = tasklive = None
-import calendarview
-import calendarcopy
-import calendarview_demo
-import deckapi
-import noteview
-import noteview_demo
-import sharedjs
-import webfiles
+    taskview = None
 
-POLL = 1.5          # seconds between looks at the desktop
-USAGE_EVERY = 60    # seconds between asks for the plan's usage (claude-usage caches it for two minutes itself)
 KEEPALIVE = 15      # seconds between pings on a quiet event stream: the page reconnects when they stop
 FRESH_WAIT = 5      # seconds a page opening the stream waits for a look made after it came, before the last one
-SLEEP_LOOK = 2      # seconds the snapshot before sleep waits for a fresh look, before it writes the last one
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "web")
-THEME = os.path.expanduser("~/.cache/nightdrive/theme.json")
-USAGE = os.path.expanduser("~/.config/topbar/scripts/claude-usage")
-# The installed plugins that are on, a line each (`nightdrive plugins installed` writes it): the home draws a tile only
-# for an app the computer has (web/home.js, #4282). Only these are told, not the whole list.
-PLUGINS = os.path.expanduser("~/.cache/nightdrive/plugins")
-TILE_PLUGINS = ("calendar", "deck")
 MAX_BODY = 64 * 1024  # bytes a request's body may have: a send is at most control.MAX_TEXT characters
 NOTE_BODY = 4 * 1024 * 1024     # a note's save: its whole text (noteview.TEXT_MAX characters)
 # The page's own files and nothing else: a text that got into the page as markup can't load or send anywhere, and no
@@ -71,161 +49,12 @@ SECURITY_HEADERS = {
 }
 # The page's files, hashed for the app's copy (webfiles.py); its version is the state's `web`
 WEBFILES = webfiles.WebFiles(WEB, SECURITY_HEADERS)
-DEMO_USAGE = [{"account": "default", "windows": [{"key": "session", "percent": 62}, {"key": "weekly", "percent": 31}]},
-              {"account": "work", "windows": [{"key": "session", "percent": 8}, {"key": "weekly", "percent": 74}]}]
 
 
-class State:
-    def __init__(self, demo):
-        self.demo = demo
-        self.sessions = sessions.Demo() if demo else sessions.Sessions()
-        self.presence = presence.Demo() if demo else presence.Presence()
-        self.presence_file = None if demo else presence.StateFile()   # for claude-notify (#3065); not the demo's
-        self.inbox = inbox.Demo() if demo else inbox.Inbox()
-        self.tasks = taskruns.Demo() if demo else taskruns     # task(n), mark(n, done): a task's Done from the page
-        # The Tasks view's (web/tasks.js), from Tasks' files or the demo's own
-        self.taskview = None if taskview is None else taskview_demo.Demo() if demo else taskview.Computer()
-        # and what only this computer knows of them: sessions, runs, branches to land (tasklive.py, #4198)
-        self.tasklive = None if taskview is None else (tasklive.Demo if demo else tasklive.Live)(self.taskview)
-        # The Notes view's (web/notes.js, #4074), from ~/Notes or the demo's own, through the `notes` command
-        self.noteview = noteview_demo.Demo() if demo else noteview.Computer()
-        # Today's events for the home's Today tile (#4284), through the `calendar` command or the demo's own
-        self.calendarview = calendarview_demo.Demo() if demo else calendarview.Computer(PLUGINS)
-        self.wake = threading.Event()
-        # Settings › Region's clock, so the page writes 13:00 or 1:00 PM as the desktop does (#4340)
-        self.region = regional.Region()
-        # Deck: what it plays for the Now playing tile (#4287), and the Deck view's library, search, queue and speaker
-        # (#3186), each asked again when Deck says it changed (deckapi.py)
-        self.deck = deckapi.Deck(demo, PLUGINS, self.wake.set)
-        self.cond = threading.Condition()
-        self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
-        self.devices = None if demo else devices.Devices()  # which devices have it open, on the signal bus (devices.py)
-        self.snapshot = None if demo else snapshot.Writer()  # the sessions on the Hub, for the app (snapshot.py)
-        # and today's events, for the app's Today tile with the computer off (calendarcopy.py, #4285)
-        self.calendarcopy = None if demo else calendarcopy.Copy(self.calendarview)
-        self.push = None if demo else push.Store()     # the phone's push subscriptions (push.py, #4361)
-        self.vnc = vncshare.Demo() if demo else vncshare.Share()    # the screen for the app's Desktop view (#4362)
-        self.ask = ask_demo.Demo() if demo else ask.Ask()     # Ask Claude, the desktop's conversation (ask.py, #4397)
-        self.actions = control.DEMO_CONFIG if demo else control.CONFIG
-        self.json = "{}"
-        self.version = 0
-        self.usage = DEMO_USAGE if demo else []
-        self.usage_at = 0
-        self.watchers = 0          # pages with the event stream open: with none, no looks at all
-        self.built = 0.0           # when the last look finished
-
-    def _theme(self):
-        try:
-            with open(THEME) as f:
-                return json.load(f)
-        except (OSError, ValueError):
-            return {}
-
-    def _usage(self):
-        if self.demo or time.time() - self.usage_at < USAGE_EVERY:
-            return self.usage
-        self.usage_at = time.time()
-        try:
-            # every account's, as the Claude menu shows them: [{account, windows: [{key, percent, resetsAt}]}]
-            got = json.loads(subprocess.run([USAGE, "--all"], capture_output=True, timeout=20).stdout or "[]")
-            self.usage = got if isinstance(got, list) else [got]
-        except (OSError, subprocess.SubprocessError, ValueError):
-            pass
-        return self.usage
-
-    def _plugins(self):
-        if self.demo:
-            return list(TILE_PLUGINS)
-        try:
-            with open(PLUGINS) as f:
-                on = {line.strip() for line in f}
-        except OSError:
-            return []
-        return [p for p in TILE_PLUGINS if p in on]
-
-    def build(self):
-        built = {"host": socket.gethostname().split(".")[0], "demo": self.demo, "theme": self._theme(),
-                "usage": self._usage(), "sessions": self.sessions.look(), "active": self.sessions.active,
-                # away from the computer (locked, idle, or as set on the page): a tile's tap opens its view there
-                "presence": self.presence.look(),
-                # Nightdrive Inbox's unread count, and a stamp: the page reads the list again when it changes (inbox.py)
-                "inbox": self.inbox.state(),
-                # which of the home's tiles' apps the computer has (calendar, deck)
-                "plugins": self._plugins(),
-                # Settings › Region: {name, time}, the clock's pattern the page writes times with (web/region.js)
-                "region": self.region.state(),
-                # the lid is closed: the dictation key wants the app's microphone (mic.py), and the app keeps awake
-                "mic": {"wanted": not self.demo and mic.lid_closed()},
-                # Ask Claude's latest conversation: its tile, and the view reads its events again as `size` grows
-                "ask": self.ask.state(),
-                "actions": control.public_actions(self.actions), "web": WEBFILES.version()}
-        deck = self.deck.view.state()    # none without the Deck plugin
-        if deck is not None:
-            built["deck"] = deck
-        return built
-
-    def loop(self):
-        while True:
-            if self.watchers:
-                try:
-                    built = self.build()
-                    text = json.dumps(built, ensure_ascii=False)
-                    if self.presence_file:
-                        self.presence_file.write(built["presence"])
-                    self._offer(built["sessions"])
-                except Exception as e:   # a look that failed keeps the last state; the next one tries again
-                    print("companion: look failed:", e, flush=True)
-                    text = self.json
-                with self.cond:
-                    if text != self.json:
-                        self.json, self.version = text, self.version + 1
-                    self.built = time.time()
-                    self.cond.notify_all()
-            else:
-                if self.presence_file:
-                    self.presence_file.remove()     # nobody looks now: the hook goes by the window, as without Companion
-                if self._snapshots():
-                    try:
-                        self._offer(self.sessions.look())
-                    except Exception as e:
-                        print("companion: look failed:", e, flush=True)
-                    with self.cond:
-                        self.built = time.time()
-                        self.cond.notify_all()
-            # Nobody watching: no looks until a page opens the stream, but for the Hub's snapshot once a minute. A look
-            # runs claude-sessions, ~0.3 s of CPU: every POLL seconds all day, a fifth of a core on a laptop's battery
-            # for a page nobody had open.
-            self.wake.wait(POLL if self.watchers else snapshot.MIN_GAP if self._snapshots() else None)
-            self.wake.clear()
-
-    def _snapshots(self):
-        """A Hub is joined: the sessions go there (snapshot.py)"""
-        return bool(self.snapshot) and self.snapshot.joined()
-
-    def _offer(self, found):
-        # a look without Hyprland's answer (it went first at logout) would write every window's session as ended
-        if self.snapshot and not self.sessions.blind:
-            self.snapshot.offer(found)
-
-    def before_sleep(self):
-        """sleepwatch.py: a look now, and the snapshot written with it, while logind waits"""
-        came = time.time()
-        # the calendar's at once beside it: both within logind's few seconds
-        cal = threading.Thread(target=self.calendarcopy.flush, daemon=True) if self.calendarcopy else None
-        if cal:
-            cal.start()
-        self.wake.set()
-        with self.cond:
-            self.cond.wait_for(lambda: self.built >= came, timeout=SLEEP_LOOK)
-        self.snapshot.flush()
-        if cal:
-            cal.join(snapshot.TIMEOUT)
-
-    def watch(self, delta):
-        """A page opened (1) or closed (-1) the event stream; the loop wakes either way, a new page gets a look at once."""
-        with self.cond:
-            self.watchers += delta
-        self.wake.set()
+class State(state.State):
+    """The state, with web/'s stamp: the page offers to reload when it changes (webfiles.py)"""
+    def web(self):
+        return WEBFILES.version()
 
 
 class Handler(BaseHTTPRequestHandler):
