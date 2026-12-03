@@ -153,18 +153,22 @@ def permit(run, allow, chosen=()):
 
 
 def task(n):
-    """{number, title, done} of task N (`tasks show`), for a Done button on its run's view or an Inbox message's"""
+    """{number, title, done, waits} of task N (`tasks show`), for a Done button on its run's view or an Inbox
+    message's. waits: what its Done asks about first (#4303), its run's files uncommitted or why it waits"""
     if not TASKS:
         raise ValueError("Tasks isn't installed")
     got = _call([TASKS, "show", "--json", str(_number(n))], timeout=10)
-    return {"number": int(got.get("number") or 0), "title": str(got.get("title") or ""), "done": bool(got.get("done"))}
+    waits = [str(w)[:300] for w in got.get("waits") or [] if isinstance(w, str)]
+    return {"number": int(got.get("number") or 0), "title": str(got.get("title") or ""), "done": bool(got.get("done")),
+            "waits": waits}
 
 
-def mark(n, done):
+def mark(n, done, anyway=False):
     """Task N done (`tasks done`) or back among the open ones (`tasks undone`, the undo), as Tasks' own tick: its undo
-    and signals are Tasks'. Already so is no error: another device or the window may have ticked it meanwhile."""
+    and signals are Tasks'. Already so is no error: another device or the window may have ticked it meanwhile.
+    anyway: the page asked about what still waits (task()'s waits, #4303) and the user said yes"""
     if task(n)["done"] != done:
-        _call([TASKS, "done" if done else "undone", "--json", str(_number(n))])
+        _call([TASKS, "done" if done else "undone", "--json", *(["--anyway"] if done and anyway else []), str(_number(n))])
 
 
 def _cut(lines):
@@ -223,9 +227,9 @@ class Demo:
         self.said = {}          # number: its thread, with what was said here
 
     def task(self, n):
-        return {"number": _number(n), "title": f"Demo task #{_number(n)}", "done": _number(n) in self.done}
+        return {"number": _number(n), "title": f"Demo task #{_number(n)}", "done": _number(n) in self.done, "waits": []}
 
-    def mark(self, n, done):
+    def mark(self, n, done, anyway=False):
         (self.done.add if done else self.done.discard)(_number(n))
 
     def task_thread(self, n):

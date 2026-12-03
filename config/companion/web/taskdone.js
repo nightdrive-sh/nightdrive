@@ -2,10 +2,11 @@
 // names its task (inbox.js). A tap marks the task done in Tasks on the computer (`tasks done N`); then it reads Not done,
 // and a tap on that takes it back (`tasks undone N`), so a slip is undone where it was made. Whether a task is done
 // comes from the computer (GET /api/tasks/N) when the view opens: the window or Claude may have ticked it meanwhile.
-import { esc, get, post, toast } from "./api.js";
+import { ask, esc, get, post, toast } from "./api.js";
 import { icon } from "./icons.js";
 
 const known = new Map();     // number → done, as the computer said last (or as we made it)
+const waits = new Map();     // number → what its Done asks about first (#4303): files uncommitted, why it waits
 
 // The button's HTML, or "" until the task's state is known (fetch() first) or when it isn't a task of Tasks'
 export function taskButtonHTML(n, cls = "") {
@@ -20,20 +21,26 @@ export async function fetchTask(n, then) {
   if (!n) return;
   try {
     const t = await get(`/api/tasks/${encodeURIComponent(n)}`);
-    if (t && typeof t.done === "boolean") { known.set(n, t.done); then?.(); }
+    if (t && typeof t.done === "boolean") { known.set(n, t.done); waits.set(n, t.waits || []); then?.(); }
   } catch { /* no connection: no button */ }
 }
 
-// A tap on a Done or Not done button: true when it was one (the caller's click handler stops there)
+// A tap on a Done or Not done button: true when it was one (the caller's click handler stops there). What still
+// waits (#4303) asks first, as Tasks' own Done does, and yes sends anyway
 export function taskDoneClick(e, then) {
   const b = e.target.closest("button[data-task-done]");
   if (!b) return false;
   const n = Number(b.dataset.taskDone), done = b.dataset.to === "done";
+  const held = done ? waits.get(n) || [] : [];
   b.disabled = true;
-  post(`/api/tasks/${n}/${done ? "done" : "undone"}`).then(ok => {
+  const asked = held.length
+    ? ask(`#${n} still waits: ${held.join("; ")}. Done anyway?`, "Claude said it is done, but this isn't yet: Done leaves it as it is.", "Done anyway")
+    : Promise.resolve(true);
+  asked.then(yes => yes ? post(`/api/tasks/${n}/${done ? "done" : "undone"}`, held.length ? { anyway: true } : undefined) : null).then(ok => {
     b.disabled = false;
     if (!ok) return;
     known.set(n, done);
+    if (done) waits.delete(n);
     toast(done ? `#${n} is done in Tasks` : `#${n} is open again`);
     then?.();
   });

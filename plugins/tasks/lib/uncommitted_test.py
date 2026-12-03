@@ -97,6 +97,7 @@ class Uncommitted(unittest.TestCase):
             self.assertEqual(got[2], "1 file uncommitted in ~/project")
             self.assertEqual(got[3], ["1 file uncommitted in ~/project"])
         # The user's Done asks first: with no terminal to ask in, it refuses and says how
+        self.assertEqual(self.ok("show", self.n)["waits"], ["1 file uncommitted in ~/project"])
         p = self.cli("done", self.n)
         self.assertEqual(p.returncode, 1)
         self.assertIn("1 file uncommitted in ~/project", p.stderr)
@@ -164,6 +165,8 @@ class Uncommitted(unittest.TestCase):
         p = self.cli("done", self.n)
         self.assertEqual(p.returncode, 1)
         self.assertIn("#1 still waits: the release.", p.stderr)
+        # show --json says so too, for Companion's Done buttons on a run's view and an Inbox message
+        self.assertEqual(self.ok("show", self.n)["waits"], ["the release"])
         self.assertTrue(self.ok("done", "--anyway", self.n)["done"])
 
     def test_claudes_done_isnt_asked(self):

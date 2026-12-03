@@ -130,18 +130,20 @@ class LookTest(unittest.TestCase):
 class DoneTest(unittest.TestCase):
     """A task's Done from the page (#3975): `tasks done N`, its undo `tasks undone N`, nothing when already so"""
 
+    waits = []
+
     def calls(self, done):
         seen = []
 
         def call(argv, timeout=20):
             seen.append(argv[1:])
-            return {"number": 3975, "title": "Companion", "done": done} if argv[1] == "show" else {}
+            return {"number": 3975, "title": "Companion", "done": done, "waits": self.waits} if argv[1] == "show" else {}
         with mock.patch.object(taskruns, "TASKS", "/bin/tasks"), mock.patch.object(taskruns, "_call", call):
             return seen, taskruns.task("3975"), call
 
     def test_done_and_undo(self):
         seen, got, call = self.calls(False)
-        self.assertEqual(got, {"number": 3975, "title": "Companion", "done": False})
+        self.assertEqual(got, {"number": 3975, "title": "Companion", "done": False, "waits": []})
         with mock.patch.object(taskruns, "TASKS", "/bin/tasks"), mock.patch.object(taskruns, "_call", call):
             taskruns.mark("3975", True)
             taskruns.mark("3975", False)        # not done already: nothing runs
@@ -151,6 +153,15 @@ class DoneTest(unittest.TestCase):
         with mock.patch.object(taskruns, "TASKS", "/bin/tasks"), mock.patch.object(taskruns, "_call", call):
             taskruns.mark(3975, False)
         self.assertEqual(seen[-1], ["undone", "--json", "3975"])
+
+    def test_what_waits_is_given_and_anyway_passed(self):
+        # #4303: the page reads waits, asks, and its yes gives done --anyway
+        self.waits = ["1 file uncommitted in ~/x"]
+        seen, got, call = self.calls(False)
+        self.assertEqual(got["waits"], ["1 file uncommitted in ~/x"])
+        with mock.patch.object(taskruns, "TASKS", "/bin/tasks"), mock.patch.object(taskruns, "_call", call):
+            taskruns.mark(3975, True, anyway=True)
+        self.assertEqual(seen[-1], ["done", "--json", "--anyway", "3975"])
 
     def test_only_a_number_reaches_the_command(self):
         for bad in ("-h", "0", "12a", "../x", "", "1234567890"):
