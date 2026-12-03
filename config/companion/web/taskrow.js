@@ -1,5 +1,5 @@
-// A task's row in the Tasks view as the desktop window draws it (TaskLine.qml, #4198): its status mark, the title with
-// its number and type chips, and under them its due, its project where the view mixes them, the task it is in, its
+// A task's row in the Tasks view as the desktop window draws it (TaskLine.qml, #4198): its status mark, the title alone
+// on the top line, and under it its due, its project where the view mixes them, the task it is in, its
 // session's state, its tasks inside and Claude's last line or the note's first. The words are Status.js's own.
 // The mark follows StatusMark.qml's rules (#4275): a task without a session at work has a ring, which a tap ticks done
 // (a done one's check takes it back), so Tasks works as a plain tasks app without Claude; Ready's mark taps to Done,
@@ -110,8 +110,12 @@ export function taskRow(t, st, { kind, showList, open, list, now }) {
     t.inside ? `<span class="tk-inside">${esc(insideText(t.inside))}</span>` : "",
   ].filter(x => x);
   const sub = Status.subline(t, st);
+  // The number and type follow the state's words, before the inner tasks' chip and the note's line (#4292, #4298):
+  // the title has the top line to itself, as the desktop's
   const tail = [
     what({ ...t, inner }, st, chip, now),
+    t.number ? `<span class="tk-num">#${t.number}</span>` : `<span class="tk-new" title="Gets its number from the computer">new</span>`,
+    kindChip(t.kind),
     chip ? `<button class="tk-inner${open ? " on" : ""}" aria-label="Tasks inside">${glyph(open ? "chevron-down" : "chevron-right")}${inner.done}/${inner.total}</button>` : "",
     sub ? `<span class="tk-sub">${esc(sub)}</span>` : "",
   ].filter(x => x);
@@ -121,8 +125,7 @@ export function taskRow(t, st, { kind, showList, open, list, now }) {
   return `<div class="tk-row${t.shownDone ? " done" : ""}${line ? "" : " one"}" style="--depth:${t.depth || 0}" data-uid="${esc(t.id)}">
     ${mark(t, st)}
     <div class="tk-body">
-      <div class="tk-top"><span class="tk-title">${esc(t.title)}</span>${t.number ? `<span class="tk-num">#${t.number}</span>`
-        : `<span class="tk-new" title="Gets its number from the computer">new</span>`}${kindChip(t.kind)}${repeats && !due ? glyph("repeat", "tk-rep") : ""}</div>
+      <div class="tk-top"><span class="tk-title">${esc(t.title)}</span>${repeats && !due ? glyph("repeat", "tk-rep") : ""}</div>
       ${line ? `<div class="tk-meta">${line}</div>` : ""}
     </div>${flag}${done}
   </div>`;

@@ -30,7 +30,7 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .tk-day.late { color: var(--danger); }
 .tk-empty { color: var(--dim); text-align: center; padding: 48px 24px; max-width: 34em; margin: 0 auto; }
 
-/* A row (TaskLine.qml): the mark, the title with its chips, the line under it; a task inside another indented */
+/* A row (TaskLine.qml): the mark, the title, the line under it with the chips; a task inside another indented */
 .tk-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px 12px calc(8px + var(--depth) * 30px);
           margin: 2px 6px; border-radius: 12px; cursor: pointer; min-height: 56px; }
 .tk-row:active:not(:has(button:active)) { background: var(--hover); }
@@ -56,7 +56,8 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .tk-top { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; min-width: 0; }
 .tk-title { color: var(--title); font-size: var(--fs-lead); font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
 .tk-row.done .tk-title { color: var(--dim); text-decoration: line-through; }
-/* NumberChip, KindChip: a soft ground of their tint */
+/* NumberChip, KindChip and InnerChip on the line under the title (#4292): one size, 22 px and the small text, a soft
+   ground of their tint */
 .tk-num { flex: none; font-family: var(--mono); font-size: 12.5px; line-height: 22px; padding: 0 8px; border-radius: 11px; color: var(--accent);
           background: color-mix(in srgb, var(--primary) 14%, transparent); }
 .tk-new { flex: none; font-size: var(--fs-caption); color: var(--caution); border: 1px solid color-mix(in srgb, var(--caution) 50%, transparent);
@@ -64,6 +65,7 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .tk-kind { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-small); font-weight: 500; line-height: 22px;
            padding: 0 8px; border-radius: 11px; background: color-mix(in srgb, currentColor 14%, transparent); }
 .tk-kind .g { font-size: 12px; }
+.tk-meta > .tk-num, .tk-meta > .tk-new, .tk-meta > .tk-kind { margin-right: 8px; }
 .tk-rep { color: var(--dim); font-size: 14px; }
 .tk-meta { display: flex; align-items: center; gap: 0; font-size: var(--fs-body); color: var(--dim); min-width: 0; white-space: nowrap; }
 .tk-meta > * { flex: none; }
@@ -74,10 +76,10 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .tk-what { font-weight: 500; margin-right: 10px; }
 .tk-sub { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* InnerChip: the count of its tasks inside, which opens them under it */
-.tk-inner { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px 0 7px; margin-right: 10px; border-radius: 13px;
-            font-size: var(--fs-body); font-weight: 500; color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, transparent); }
+.tk-inner { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px 0 6px; margin-right: 10px; border-radius: 11px;
+            font-size: var(--fs-small); font-weight: 500; color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, transparent); }
 .tk-inner.on { background: color-mix(in srgb, var(--primary) 22%, transparent); }
-.tk-inner .g { font-size: 13px; }
+.tk-inner .g { font-size: 12px; }
 .tk-flag { color: var(--accent); font-size: 15px; margin-top: 4px; }
 /* The ready row's Done (TaskLine's tinted AppButton) */
 .pill.tint { height: 36px; padding: 0 14px; gap: 6px; border: none; color: var(--accent); background: color-mix(in srgb, var(--primary) 18%, transparent);
