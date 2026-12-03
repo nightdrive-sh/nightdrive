@@ -273,12 +273,23 @@ def cmd_leave(a):
     return 0
 
 
+def tcp_port(text):
+    """--port's value: a TCP port, 1 to 65535 (it goes into install-server.sh's, ssh's and tailscale serve's lines)."""
+    try:
+        n = int(text)
+    except ValueError:
+        n = 0
+    if not 1 <= n <= 65535:
+        raise argparse.ArgumentTypeError("%r isn't a port (1 to 65535)" % text)
+    return n
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="nightdrive hub", description="Nightdrive Hub: apps' files on every device.")
     sub = p.add_subparsers(dest="command", required=True)
     su = sub.add_parser("setup", help="a Hub on this computer (here) or another over ssh (USER@HOST), or join one (URL); asks when not told")
     su.add_argument("where", nargs="?", help="here, USER@HOST (ssh), or a running Hub's address")
-    su.add_argument("--port", type=int, help="the Hub's HTTPS port on the tailnet (default 8470)")
+    su.add_argument("--port", type=tcp_port, help="the Hub's HTTPS port on the tailnet (default 8470)")
     su.add_argument("--owner", help="whose Hub it is, on a tagged machine")
     su.set_defaults(fn=cmd_setup)
     j = sub.add_parser("join", help="join a Hub, sync once and on every change from then on")

@@ -6,14 +6,16 @@
 First it only looks (one ssh session, nothing written there): Linux, systemd's user services, Python 3.9+ with sqlite3,
 tar, not root, and Tailscale installed, logged in, with MagicDNS and HTTPS certificates; and Tailscale on this computer,
 which has to reach the Hub. Every fix is named in a line and it stops. A Hub answering there already is only joined.
-Otherwise it says what it will do there and asks; only after a yes does it copy the Hub's code (setup.fetch(): GitHub
-or HUB_FROM) to ~/.local/share/nightdrive/hub-src there, run its install-server.sh with ssh -t, and then the two steps
+Otherwise it fetches the Hub's code here (setup.fetch(): GitHub's pinned commit, or HUB_FROM), says which code and
+what it will do there, and asks; only after a yes does it copy the code's tracked files to ~/.local/share/nightdrive/
+hub-src there, run its install-server.sh with ssh -t, and then the two steps
 that need root there (linger, tailscale serve of the Hub's socket) with sudo over ssh -t, so the password is asked on
 that machine's sudo. Then it joins this computer to https://NAME:PORT.
 
 One ssh connection is shared by every step (ControlMaster), so a password or key is asked once.
 """
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -66,21 +68,46 @@ fi
 
 
 def is_target(where):
-    """True for what goes over ssh: USER@HOST, ssh://…, ssh:NAME (a URL or here is something else)."""
+    """True for what goes over ssh: USER@HOST, ssh://…, ssh:NAME (a URL or here is something else). Whether ssh may
+    be given it is bad_target's."""
     return where.startswith(("ssh://", "ssh:")) or ("@" in where and "://" not in where)
+
+
+# Whatever is handed to ssh as its destination (after ssh:'s prefix): no spaces or control characters, and no part
+# that ssh could read as an option (#4349: "-oProxyCommand=…" from the launcher or Claude's tools)
+TARGET = re.compile(r"^(ssh://)?([A-Za-z0-9_.][A-Za-z0-9_.+-]*@)?[A-Za-z0-9_\[][A-Za-z0-9._:\[\]%-]*$")
+
+
+def ssh_target(where):
+    """The destination ssh gets for where: ssh:NAME's NAME, else where itself."""
+    return where[4:] if where.startswith("ssh:") and not where.startswith("ssh://") else where
+
+
+def bad_target(where):
+    """Why where can't go to ssh, or None."""
+    if not TARGET.match(ssh_target(where)):
+        return "%r isn't an ssh login: USER@HOST, ssh://USER@HOST[:PORT] or ssh:NAME (a Host in ~/.ssh/config)" % (
+            clean(where),)
+    return None
+
+
+def clean(text):
+    """text without control characters (the other machine's words, printed here)."""
+    return "".join(c for c in str(text) if c.isprintable())
 
 
 class Ssh:
     """ssh to one target, one connection shared by every call."""
 
     def __init__(self, target):
-        self.target = target[4:] if target.startswith("ssh:") and not target.startswith("ssh://") else target
+        self.target = ssh_target(target)
         # A short path: a socket's name may be at most ~100 bytes
         self.dir = tempfile.mkdtemp(prefix="ndhub-ssh-", dir="/tmp")
         self.opts = ["-o", "ControlMaster=auto", "-o", "ControlPath=%s/c" % self.dir, "-o", "ControlPersist=600"]
 
     def cmd(self, command, tty=False):
-        return ["ssh"] + self.opts + (["-t"] if tty else []) + [self.target, command]
+        # "--": the target is never read as an option, whatever bad_target missed
+        return ["ssh"] + self.opts + (["-t"] if tty else []) + ["--", self.target, command]
 
     def run(self, command, input=None, tty=False):
         """Captured: (code, out, err). tty: shown as it comes, sudo asking there (its code only)."""
@@ -91,7 +118,7 @@ class Ssh:
         return r.returncode, r.stdout, r.stderr
 
     def close(self):
-        subprocess.run(["ssh"] + self.opts + ["-O", "exit", self.target], capture_output=True, timeout=15)
+        subprocess.run(["ssh"] + self.opts + ["-O", "exit", "--", self.target], capture_output=True, timeout=15)
         shutil.rmtree(self.dir, ignore_errors=True)
 
 
@@ -100,10 +127,11 @@ def probe(ssh):
     code, out, err = ssh.run("sh -s", input=PROBE)
     if code == 255 or "os=" not in out:
         raise RuntimeError("Couldn't reach %s over ssh: %s\nCheck that ssh %s works in your terminal (a key, or "
-                           "the password), then run this again." % (ssh.target, (err or out).strip() or
+                           "the password), then run this again." % (ssh.target, clean((err or out).strip()) or
                                                                     "exit %d" % code, ssh.target))
     head, _, status = out.partition("\n---\n")
-    facts = dict(ln.split("=", 1) for ln in head.splitlines() if "=" in ln)
+    # Printed here, so without the other machine's control characters
+    facts = dict((k, clean(v)) for k, v in (ln.split("=", 1) for ln in head.splitlines() if "=" in ln))
     facts["status"] = status if facts.get("tailscale") == "yes" else None
     return facts
 
@@ -141,16 +169,33 @@ def local_login():
         return None
 
 
+def tracked(src):
+    """The files git tracks in src that are there (a deletion not committed left out), for tar's --null -T -; None
+    when src isn't a git checkout."""
+    r = setup.git(src, "ls-files", "-z")
+    if r.returncode:
+        return None
+    return [f for f in r.stdout.split("\0") if f and os.path.lexists(os.path.join(src, f))]
+
+
 def copy(ssh, src):
-    """The checkout (no .git) to DEST there, swapped in whole. True when it went."""
+    """The checkout's tracked files (`git ls-files`: no .git, nothing left over or hidden that isn't the Hub's) to
+    DEST there, swapped in whole. True when it went."""
+    files = tracked(src)
+    if not files:
+        print("Couldn't list the Hub's files in %s: it should be a git checkout of nightdrive-hub" % src,
+              file=sys.stderr)
+        return False
     unpack = ('d=%s; rm -rf "$d.new" && mkdir -p "$d.new" && tar -xf - -C "$d.new" && rm -rf "$d" && '
               'mv "$d.new" "$d"' % DEST)
-    tar = subprocess.Popen(["tar", "-C", str(src), "-cf", "-", "--exclude=.git", "--exclude=__pycache__", "."],
-                           stdout=subprocess.PIPE)
+    tar = subprocess.Popen(["tar", "-C", str(src), "-cf", "-", "--no-recursion", "--null", "-T", "-"],
+                           stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    tar.stdin.write(b"".join(os.fsencode(f) + b"\0" for f in files))
+    tar.stdin.close()
     r = subprocess.run(ssh.cmd(sh(unpack)), stdin=tar.stdout, capture_output=True, text=True, timeout=300)
     tar.stdout.close()
     if tar.wait() or r.returncode:
-        print("Couldn't copy the Hub's code to %s: %s" % (ssh.target, (r.stderr or r.stdout).strip()),
+        print("Couldn't copy the Hub's code to %s: %s" % (ssh.target, clean((r.stderr or r.stdout).strip())),
               file=sys.stderr)
         return False
     print("The Hub's code: copied to ~/%s there" % DEST)
@@ -186,6 +231,10 @@ def confirm(question):
 
 
 def setup_there(target, port=None, owner=None):
+    why = bad_target(target)
+    if why:
+        print(why, file=sys.stderr)
+        return 2
     port = port or setup.PORT
     here_fixes, _ = setup.tailscale()
     ssh = Ssh(target)
@@ -217,8 +266,14 @@ def setup_there(target, port=None, owner=None):
                 print("%s is tagged in Tailscale, so it has no user to let in: say whose Hub it is with "
                       "nightdrive hub setup %s --owner you@example.com" % (ssh.target, target))
                 return 1
+        # Fetched before the question, so it can say which code runs there (nothing there is changed yet)
+        try:
+            src, what = setup.fetch()
+        except RuntimeError as e:
+            print(e, file=sys.stderr)
+            return 1
         print("\nOn %s (%s, %s), this will:" % (ssh.target, me["name"], facts["python"]))
-        print("  - copy the Hub's code to ~/%s" % DEST)
+        print("  - copy the Hub's code to ~/%s: %s" % (DEST, what))
         print("  - run its install-server.sh --port %d%s: the Hub as %s's own systemd service, its data in "
               "~/nightdrive-hub, a copy each night" % (port, " --owner " + owner if owner else "", facts["user"]))
         print("  - with sudo there, where it asks for the password: loginctl enable-linger (it keeps running when "
@@ -227,11 +282,6 @@ def setup_there(target, port=None, owner=None):
         if not confirm("Go ahead?"):
             print("Nothing changed on %s." % ssh.target)
             return 0
-        try:
-            src = setup.fetch()
-        except RuntimeError as e:
-            print(e, file=sys.stderr)
-            return 1
         if not copy(ssh, src):
             return 1
         cmd = "cd %s && bash install-server.sh --port %d" % (DEST, port)

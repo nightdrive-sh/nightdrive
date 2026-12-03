@@ -8,6 +8,7 @@ until the sudo'd serve has run.
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -17,7 +18,8 @@ import devices  # noqa: E402
 import testhub  # noqa: E402
 from setup_test import FAKE_TAILSCALE, status  # noqa: E402
 
-# ssh [-o X]… [-t] [-O exit] TARGET COMMAND: logs "TARGET [tty] COMMAND", runs COMMAND in the other home
+# ssh [-o X]… [-t] [-O exit] -- TARGET COMMAND: logs "TARGET [tty] COMMAND", runs COMMAND in the other home. Without
+# the "--" it refuses, as a target could then be read as an option (#4349)
 FAKE_SSH = """#!/bin/sh
 tty=""
 while [ $# -gt 0 ]; do
@@ -25,7 +27,8 @@ while [ $# -gt 0 ]; do
         -o) shift 2 ;;
         -t) tty=" tty"; shift ;;
         -O) exit 0 ;;
-        *) break ;;
+        --) shift; break ;;
+        *) echo "fake ssh: no -- before $1" >&2; exit 255 ;;
     esac
 done
 target="$1"; shift
@@ -55,6 +58,13 @@ TOOLS = ("sh", "bash", "uname", "id", "tar", "mkdir", "rm", "mv", "cat")
 REMOTE_DNS = "server.tail1234.ts.net."
 
 
+def git_commit(path):
+    """path made a git checkout with everything in it committed."""
+    env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    for cmd in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "c"]):
+        subprocess.run(["git", "-C", path] + cmd, check=True, env=env)
+
+
 class RemoteTest(unittest.TestCase):
     def setUp(self):
         self.hub = testhub.TestHub()
@@ -64,11 +74,14 @@ class RemoteTest(unittest.TestCase):
         for d in (self.bin, self.rbin, self.rhome):
             os.makedirs(d)
         self.checkout = os.path.join(h, "nightdrive-hub")
-        os.makedirs(os.path.join(self.checkout, ".git"))
+        os.makedirs(self.checkout)
         self.write(os.path.join(self.checkout, "install-server.sh"), FAKE_INSTALL)
-        self.write(os.path.join(self.checkout, ".git", "HEAD"), "ref\n")
-        # Here: ssh, tar and tailscale. There: the tools a shell needs, python3, and the fakes
-        os.symlink(shutil.which("tar"), os.path.join(self.bin, "tar"))
+        git_commit(self.checkout)
+        # Not git's: left out of the copy (only `git ls-files` goes, #4349)
+        self.write(os.path.join(self.checkout, ".env"), "SECRET=1\n", 0o600)
+        # Here: ssh, tar, git and tailscale. There: the tools a shell needs, python3, and the fakes
+        for t in ("tar", "git"):
+            os.symlink(shutil.which(t), os.path.join(self.bin, t))
         self.write(os.path.join(self.bin, "ssh"), FAKE_SSH)
         self.write(os.path.join(self.bin, "tailscale"), FAKE_TAILSCALE)
         for t in TOOLS:
@@ -130,6 +143,11 @@ class RemoteTest(unittest.TestCase):
         out = self.setup()
         self.assertIn("On me@server (server.tail1234.ts.net, %s), this will:" % os.path.join(self.rbin, "python3"),
                       out)
+        # Which code, named before the question
+        code = "  - copy the Hub's code to ~/.local/share/nightdrive/hub-src: Nightdrive Hub from %s (HUB_FROM, commit " \
+            % os.path.realpath(self.checkout)
+        self.assertIn(code, out)
+        self.assertLess(out.index(code), out.index("Go ahead?"))
         self.assertIn("Joined the Hub at %s" % self.hub.url, out)
         self.assertTrue(self.d.status()["joined"])
         self.assertTrue(any(c == "tasks" for c, _ in self.hub.mem.files))
@@ -181,6 +199,26 @@ class RemoteTest(unittest.TestCase):
         self.assertTrue(all(ln.startswith("garage ") for ln in self.lines("ssh.log")))
 
     # Stops before anything changes
+
+    def test_a_target_that_ssh_would_read_as_an_option(self):
+        for target in ("-oProxyCommand=touch$IFS/tmp/x@y", "ssh:-oProxyCommand=x", "me@-oProxyCommand=x",
+                       "ssh://-o@x", "me@server\x1b[2J", "me @server"):
+            out = self.setup("--", target, code=2)
+            self.assertIn("isn't an ssh login", out)
+            self.assertNotIn("\x1b", out)
+        self.assertEqual(self.lines("ssh.log"), [])
+
+    def test_port_out_of_range(self):
+        for port in ("0", "65536", "-1", "x"):
+            self.assertIn("isn't a port", self.setup("me@server", "--port", port, code=2))
+        self.assertEqual(self.lines("ssh.log"), [])
+
+    def test_the_other_machines_words_printed_without_control_characters(self):
+        self.status_there(status(dns="evil\x1b]0;x\x07.ts.net."))
+        out = self.setup(code=1)
+        self.assertIn("isn't a DNS name", out)
+        self.assertNotIn("\x1b", out)
+        self.assert_untouched()
 
     def test_unreachable(self):
         open(os.path.join(self.d.home, "down"), "w").close()

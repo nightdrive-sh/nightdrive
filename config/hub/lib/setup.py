@@ -6,7 +6,8 @@
     nightdrive hub setup USER@HOST [--port N] [--owner LOGIN]   the Hub on another Linux machine over ssh (remote.py)
 
 "here" checks Tailscale first (installed, tailscaled running, logged in, MagicDNS and HTTPS certificates), naming
-every fix in a line and stopping; then fetches the Hub's code (GitHub, or the checkout in HUB_FROM), runs its
+every fix in a line and stopping; then fetches the Hub's code (GitHub's commit HUB_REF, or the checkout in HUB_FROM),
+says which it is, runs its
 install-server.sh, which does only what isn't done yet, and joins this computer to the Hub it serves. A Hub that
 answers here already and a computer joined to it are left as they are, so running it again does nothing new.
 
@@ -15,6 +16,7 @@ run in their terminal, never run from here.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -26,6 +28,11 @@ import client as hubclient  # noqa: E402
 import settings  # noqa: E402
 
 REPO = "https://github.com/nightdrive-sh/nightdrive-hub"
+# The Hub's code a new Hub runs: this commit, never whatever the repo's default branch has now, as install-server.sh
+# runs right before the sudo steps (#4349). Moved by hand with Nightdrive's releases (release-pins warns when HUB_TAG
+# isn't the Hub's newest tag); HUB_TAG is its release tag, empty while the Hub has none.
+HUB_REF = "9860b95272cf4d23393ca6f101e577bf36b33bdc"
+HUB_TAG = ""
 PORT = 8470                 # install-server.sh's own default: 443 is often a web server's already
 ADMIN_DNS = "https://login.tailscale.com/admin/dns"
 CHECK_TIMEOUT = 15          # seconds for the Hub's first answer through tailscale serve (it gets a certificate)
@@ -63,12 +70,21 @@ def read_status(text):
         fixes.append("Tailscale isn't logged in here: sudo tailscale up, and log in at the address it shows")
         return fixes, None
     me = st.get("Self") or {}
-    name = (me.get("DNSName") or "").rstrip(".")
+    name = me.get("DNSName")
+    name = name.rstrip(".") if isinstance(name, str) else ""
     if not name:
         fixes.append("Your tailnet has no MagicDNS names: turn MagicDNS on at %s" % ADMIN_DNS)
+    elif not DNS_NAME.match(name):
+        # It goes into the Hub's URL and is printed: from another machine (remote.py) it is that machine's word
+        fixes.append("Tailscale's name for it isn't a DNS name: %r" % name)
+        name = ""
     if not st.get("CertDomains"):
         fixes.append("Your tailnet has no HTTPS certificates: turn on HTTPS Certificates at %s" % ADMIN_DNS)
     return fixes, {"name": name, "tagged": bool(me.get("Tags"))}
+
+
+# A MagicDNS name: labels of letters, digits and hyphens, at least two of them
+DNS_NAME = re.compile(r"^(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.(?!-)[A-Za-z0-9-]{1,63}(?<!-))+$")
 
 
 def answers(url):
@@ -82,29 +98,58 @@ def answers(url):
         hub.close()
 
 
+def git(src, *args):
+    """git in src, captured; a missing repo fails instead of asking a login, and no git fails as git would."""
+    cmd = ["git", "-C", str(src)] + list(args)
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=300,
+                              env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+    except OSError as e:
+        return subprocess.CompletedProcess(cmd, 127, "", "git: %s" % e)
+
+
+def label():
+    """What the pinned code is called: "Nightdrive Hub v0.1.0 (9860b95272cf)", or the commit alone without a tag."""
+    return "Nightdrive Hub %s(%s)" % (HUB_TAG + " " if HUB_TAG else "", HUB_REF[:12])
+
+
 def fetch():
-    """The checkout whose install-server.sh runs: HUB_FROM's, or GitHub's cloned (pulled when it is there).
-    Raises RuntimeError with what went wrong."""
+    """(checkout, what it is) for the code whose install-server.sh runs: HUB_FROM's, or GitHub's commit HUB_REF,
+    fetched into src_dir() (only the missing objects when it was fetched before) and checked out there, with nothing
+    else left in the folder. Raises RuntimeError with what went wrong."""
     own = os.environ.get("HUB_FROM")
     if own:
         src = Path(own).expanduser().resolve()
         if not (src / "install-server.sh").is_file():
             raise RuntimeError("HUB_FROM=%s has no install-server.sh: it should be a checkout of nightdrive-hub" % own)
-        print("The Hub's code: %s (HUB_FROM)" % src)
-        return src
+        return src, "Nightdrive Hub from %s (HUB_FROM%s)" % (src, own_commit(src))
     src = src_dir()
-    if (src / ".git").is_dir():
-        cmd, what = ["git", "-C", str(src), "pull", "--ff-only", "-q"], "updated"
-    else:
-        src.parent.mkdir(parents=True, exist_ok=True)
-        cmd, what = ["git", "clone", "-q", "--depth", "1", REPO, str(src)], "fetched"
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=300,
-                       env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))      # a missing repo fails, not asks a login
-    if r.returncode:
-        raise RuntimeError("Couldn't get the Hub's code from %s: %s\nWith a checkout of your own: "
-                           "HUB_FROM=DIR nightdrive hub setup here" % (REPO, (r.stderr or r.stdout).strip()))
-    print("The Hub's code: %s from %s" % (what, REPO))
-    return src
+    src.mkdir(parents=True, exist_ok=True)
+    # Fetched by its commit from REPO itself, not a remote's branch: an earlier clone's origin and branches are moot
+    steps = ([] if (src / ".git").is_dir() else [("init", "-q")]) + [
+        ("fetch", "-q", "--depth", "1", REPO, HUB_REF),
+        ("checkout", "-q", "--force", "--detach", "FETCH_HEAD"),
+        ("clean", "-q", "-f", "-d", "-x")]
+    for step in steps:
+        r = git(src, *step)
+        if r.returncode:
+            raise RuntimeError("Couldn't get the Hub's code (%s) from %s: %s\nWith a checkout of your own: "
+                               "HUB_FROM=DIR nightdrive hub setup …" % (HUB_REF[:12], REPO,
+                                                                         (r.stderr or r.stdout).strip()))
+    head = git(src, "rev-parse", "HEAD").stdout.strip()
+    if head != HUB_REF:
+        raise RuntimeError("The Hub's code in %s is %s, not the pinned %s: remove the folder and run this again"
+                           % (src, head[:12] or "?", HUB_REF[:12]))
+    return src, label()
+
+
+def own_commit(src):
+    """", commit 1234abcd5678" (with ", and changes not committed") for a git checkout, else ""."""
+    head = git(src, "rev-parse", "HEAD")
+    if head.returncode:
+        return ""
+    dirty = git(src, "status", "--porcelain", "--untracked-files=no").stdout.strip()
+    return ", commit %s%s" % (head.stdout.strip()[:12], ", and changes not committed" if dirty else "")
 
 
 def install(src, port, owner):
@@ -150,10 +195,11 @@ def here(port=None, owner=None):
               "nightdrive hub setup here --owner you@example.com")
         return 1
     try:
-        src = fetch()
+        src, what = fetch()
     except RuntimeError as e:
         print(e, file=sys.stderr)
         return 1
+    print("The Hub's code: " + what)
     code = install(src, port, owner)
     if code:
         print("\nThe Hub's install stopped (above). Fix what it says, then run nightdrive hub setup here again.")

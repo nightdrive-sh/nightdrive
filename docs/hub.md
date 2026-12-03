@@ -25,13 +25,13 @@ nightdrive hub setup URL         # join a Hub that runs already
 ```
 
 **Here** checks Tailscale (installed, logged in, MagicDNS and HTTPS certificates on), fetches [the Hub's
-code](https://github.com/nightdrive-sh/nightdrive-hub) (`HUB_FROM=DIR` for a checkout of your own) and runs its
-`install-server.sh`. Two steps need sudo once, and it prints them for your terminal: `tailscale serve` and `loginctl
+code](https://github.com/nightdrive-sh/nightdrive-hub) at the commit this Nightdrive release pins, says which
+(`Nightdrive Hub v… (commit)`; `HUB_FROM=DIR` for a checkout of your own) and runs its `install-server.sh`. Two steps need sudo once, and it prints them for your terminal: `tailscale serve` and `loginctl
 enable-linger`; run them and `setup here` again.
 
 **Over ssh**, that machine needs Linux with systemd, Python 3.9 or newer with sqlite3, tar, Tailscale logged in to your
 tailnet, and a user of yours who may use sudo (not root). Nothing changes there until you answer yes to what setup
-lists; then it copies the Hub's code there, runs `install-server.sh` and the two sudo steps there (sudo asks for that
+lists, which names the Hub's code; then it copies that code's tracked files there, runs `install-server.sh` and the two sudo steps there (sudo asks for that
 machine's password). On a tagged machine the Hub's owner is your Tailscale login here.
 
 **By hand** (a machine without ssh, or to see each step): on the machine that will be the Hub, clone the Hub's code and

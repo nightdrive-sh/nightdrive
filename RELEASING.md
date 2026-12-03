@@ -5,7 +5,8 @@ For the session that makes a release. A release, and pushing, are the user's dec
 
 - `nightdrive release [patch|minor|major]` makes one from `dev`: the plugins' versions (`plugins bump`,
   plugins/README.md › Versions), the notes as a new section of `CHANGELOG.md`, the website's docs check, a warning when
-  Deck or Ferry has a newer release than the one pinned (`DECK_REF` in `plugins/deck/install.sh`, `plugins/ferry/pin`;
+  Deck, Ferry or the Hub has a newer release than the one pinned (`DECK_REF` in `plugins/deck/install.sh`,
+  `plugins/ferry/pin`, `HUB_REF`/`HUB_TAG` in `config/hub/lib/setup.py`, the code `nightdrive hub setup` installs;
   `config/hypr/scripts/release-pins`), then the commit, the tag `vX.Y.Z`, `main` moved to it, the push, the GitHub
   release and, once the website has rebuilt, its publishing (its `tools/publish.sh`). `--dry-run` shows what it would do.
 - Release notes are for users, in plain words: what they can now do, what works better, what they need to do. Never

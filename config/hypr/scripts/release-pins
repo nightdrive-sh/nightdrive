@@ -3,6 +3,8 @@
 # silently: `nightdrive release` (and --dry-run) runs this before a release and warns, without stopping it.
 #   Deck:  DECK_REF/DECK_TAG in plugins/deck/install.sh (the source build) against Deck's newest vX.Y.Z tag; Deck
 #          tags its releases without GitHub release pages. Also that DECK_REF is that tag's commit.
+#   Hub:   HUB_REF/HUB_TAG in config/hub/lib/setup.py (what `nightdrive hub setup` installs) against the Hub's newest
+#          vX.Y.Z tag, as Deck's; an empty HUB_TAG is fine while the Hub has no release tag.
 #   Ferry: tag= in plugins/ferry/release.conf (written by plugins/ferry/pin) against Ferry's latest GitHub release,
 #          the one pin takes by default.
 # release-pins [REPO]: prints a line per pin; exit 1 when one is behind or wrong, 2 when GitHub couldn't be asked.
@@ -10,11 +12,14 @@ set -euo pipefail
 
 DECK_REPO=https://github.com/nightdrive-sh/deck
 FERRY_REPO=https://github.com/nightdrive-sh/ferry
+HUB_REPO=https://github.com/nightdrive-sh/nightdrive-hub
 
 repo=${1:-$(cd "$(dirname "$(readlink -f "$0")")/../../.." && pwd)}
 rc=0
 warn() { echo "!!  $*"; rc=1; }
 unknown() { echo "??  $*"; (( rc )) || rc=2; }
+# Tag $1's commit in $tags (git ls-remote --tags): an annotated tag's ^{} line, else its own
+commit() { awk -v t="refs/tags/$1" '$2 == t { l = $1 } $2 == t "^{}" { p = $1 } END { print p ? p : l }' <<<"$tags"; }
 https() { curl --proto '=https' --tlsv1.2 -fsS --max-time 15 "$@"; }
 
 # Deck: the newest release tag (pre-releases, v1.0.0-rc.1, left out) and its commit (an annotated tag's ^{} line)
@@ -25,7 +30,6 @@ if ! tags=$(git ls-remote --tags "$DECK_REPO" 'v*' 2>/dev/null); then
 else
   latest=$(awk '{ sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2 }' <<<"$tags" |
     grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -uV | tail -1)
-  commit() { awk -v t="refs/tags/$1" '$2 == t { l = $1 } $2 == t "^{}" { p = $1 } END { print p ? p : l }' <<<"$tags"; }
   if [[ -z $latest ]]; then unknown "Deck: no release tags at $DECK_REPO"
   elif [[ $(commit "$deck_tag") != "$deck_ref" ]]; then
     warn "Deck: DECK_REF ${deck_ref:0:12} isn't the commit of $deck_tag ($(commit "$deck_tag" | cut -c1-12)) in plugins/deck/install.sh"
@@ -33,6 +37,24 @@ else
     warn "Deck: pinned $deck_tag, released $latest: move DECK_REF and DECK_TAG in plugins/deck/install.sh" \
       "(git -C ~/Projects/deck rev-parse '$latest^{commit}')"
   else echo "ok  Deck $deck_tag"; fi
+fi
+
+# Hub: the same, from setup.py; no tag yet is no release yet
+hub_ref=$(sed -nE 's/^HUB_REF = "([0-9a-f]{40})".*/\1/p' "$repo/config/hub/lib/setup.py")
+hub_tag=$(sed -nE 's/^HUB_TAG = "(.*)".*/\1/p' "$repo/config/hub/lib/setup.py")
+if ! tags=$(git ls-remote --tags "$HUB_REPO" 'v*' 2>/dev/null); then
+  unknown "Hub: couldn't list the tags of $HUB_REPO (pinned ${hub_tag:-${hub_ref:0:12}})"
+else
+  latest=$(awk '{ sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2 }' <<<"$tags" |
+    grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -uV | tail -1) || true
+  if [[ -z $hub_ref ]]; then warn "Hub: no HUB_REF (40 hex) in config/hub/lib/setup.py"
+  elif [[ -n $hub_tag && $(commit "$hub_tag") != "$hub_ref" ]]; then
+    warn "Hub: HUB_REF ${hub_ref:0:12} isn't the commit of $hub_tag ($(commit "$hub_tag" | cut -c1-12)) in config/hub/lib/setup.py"
+  elif [[ -n $latest && $hub_tag != "$latest" ]]; then
+    warn "Hub: pinned ${hub_tag:-${hub_ref:0:12}}, released $latest: move HUB_REF and HUB_TAG in config/hub/lib/setup.py" \
+      "(git -C ~/Projects/nightdrive-hub rev-parse '$latest^{commit}')"
+  elif [[ -z $latest ]]; then echo "ok  Hub ${hub_ref:0:12} (no release tag yet)"
+  else echo "ok  Hub $hub_tag"; fi
 fi
 
 # Is version tag $1 newer than $2 (vX.Y.Z or vX.Y.Z-beta.N)? sort -V alone puts 1.0.0 before 1.0.0-beta.2, but a full
