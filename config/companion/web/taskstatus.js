@@ -85,12 +85,3 @@ export function shown(m, view, open, order) {
 export function needsRows(m) {
   return Status.shown({ kind: "needs", name: "Needs you" }, m.rows, m.states, m.today, dayLabel, m.now, m.lists);
 }
-
-// A Needs you row's reason in a word, for the home's tile: a question first (it asks even when it waits on something
-// else), then what the user said it waits on, then its state's. tint: tasks.css's colour classes, as the row's words
-export function needsChip(t, st) {
-  if (st.kind === "asking" || st.kind === "permission") return { word: "Asks", tint: st.kind === "asking" ? "danger" : "caution" };
-  if (t.waiting || st.kind === "uncommitted") return { word: "Waits", tint: "caution" };
-  const by = { ready: "Ready", land: "Ready", plan: "Plan", replied: "Reply", done: "Reply", failed: "Failed" };
-  return { word: by[st.kind] || "Waits", tint: st.kind === "failed" ? "danger" : "primary" };
-}

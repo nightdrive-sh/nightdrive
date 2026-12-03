@@ -48,7 +48,7 @@ function segments(done, total) {
   return `<svg class="seg" viewBox="0 0 ${SEG.size} ${SEG.size}" width="${SEG.size}" height="${SEG.size}">${parts}</svg>`;
 }
 
-function mark(t, st) {
+function mark(t, st, still) {
   const closed = st.kind === "closed" || st.kind === "stopped";
   const bare = !t.shownDone && BARE.includes(st.kind);
   const n = bare && st.inner && st.inner.total > 0 ? st.inner : null;
@@ -61,7 +61,7 @@ function mark(t, st) {
   else inner = `<span class="ring${closed ? " closed" : ""}"></span>`;
   // .tk-tick is the tap: tasks.js and taskpage.js tick the task with it, as with the row's Done (.tk-done)
   const word = t.shownDone ? "Not done" : st.kind === "ready" || st.kind === "land" ? "Done" : bare && !left ? "Mark done" : "";
-  if (word) return `<button class="tk-mark tk-tick" aria-label="${word}" title="${word}">${inner}</button>`;
+  if (word && !still) return `<button class="tk-mark tk-tick" aria-label="${word}" title="${word}">${inner}</button>`;
   const why = left ? (left === 1 ? "1 task inside left" : `${left} tasks inside left`) : BUSY[st.kind] || "";
   return `<span class="tk-mark" aria-hidden="true"${why ? ` title="${esc(why)}"` : ""}>${inner}</span>`;
 }
@@ -98,8 +98,9 @@ function what(t, st, chip, now) {
   return `<span class="tk-what ${tint}">${esc(words.join("  ·  "))}</span>`;
 }
 
-// One row. kind: the view's (Status.dueText); showList: the view mixes projects; open: its inner tasks are shown
-export function taskRow(t, st, { kind, showList, open, list, now }) {
+// One row. kind: the view's (Status.dueText); showList: the view mixes projects; open: its inner tasks are shown;
+// still: drawn where a tap only opens the task (the home's Tasks tile, #4283): its mark isn't a tick, no Done
+export function taskRow(t, st, { kind, showList, open, list, now, still }) {
   const due = Status.dueText(t, kind);
   const dueTint = t.overdue ? "danger" : /^Today/.test(t.due_label || "") ? "primary" : "dim";
   const repeats = !!t.repeat && !t.shownDone;
@@ -121,10 +122,10 @@ export function taskRow(t, st, { kind, showList, open, list, now }) {
     sub ? `<span class="tk-sub">${esc(sub)}</span>` : "",
   ].filter(x => x);
   const line = second.join('<span class="tk-sep">·</span>') + (second.length && tail.length ? '<span class="tk-sep">·</span>' : "") + tail.join("");
-  const done = !t.shownDone && st.kind === "ready" ? `<button class="pill tint tk-done" aria-label="Done">${glyph("check")}<span>Done</span></button>` : "";
+  const done = !still && !t.shownDone && st.kind === "ready" ? `<button class="pill tint tk-done" aria-label="Done">${glyph("check")}<span>Done</span></button>` : "";
   const flag = t.priority === "high" && !t.shownDone ? glyph("flag", "tk-flag") : "";
   return `<div class="tk-row${t.shownDone ? " done" : ""}${line ? "" : " one"}" style="--depth:${t.depth || 0}" data-uid="${esc(t.id)}">
-    ${mark(t, st)}
+    ${mark(t, st, still)}
     <div class="tk-body">
       <div class="tk-top"><span class="tk-title">${esc(t.title)}</span>${repeats && !due ? glyph("repeat", "tk-rep") : ""}</div>
       ${line ? `<div class="tk-meta">${line}</div>` : ""}

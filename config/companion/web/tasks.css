@@ -87,8 +87,9 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .tk-done { align-self: center; }
 
 /* The theme's roles as a tint (Status.js's, Kinds.tint's) */
-.tk-app .primary { color: var(--primary); } .tk-app .danger { color: var(--danger); }
-.tk-app .caution { color: var(--caution); } .tk-app .dim { color: var(--dim); }
+/* The rows of the home's Tasks tile too (tiletasks.js, #4283): the same rows */
+:is(.tk-app, .nt-rows) .primary { color: var(--primary); } :is(.tk-app, .nt-rows) .danger { color: var(--danger); }
+:is(.tk-app, .nt-rows) .caution { color: var(--caution); } :is(.tk-app, .nt-rows) .dim { color: var(--dim); }
 
 /* The sheets: a new task, a task opened. The title field stays 16 px: Safari on iOS zooms into a smaller one */
 .tk-sheet .tk-f-title { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; height: 46px; padding: 0 12px;

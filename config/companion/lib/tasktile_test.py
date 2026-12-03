@@ -53,7 +53,7 @@ async function page(live) {
   globalThis.fetch = async () => live ? { ok: true, json: async () => live } : { ok: false, status: 502 };
   await P.loadLive();
   const m = P.model();
-  return P.needsRows(m).map(t => [t.number, S.labelWith(m.states[t.id]), P.needsChip(t, m.states[t.id]).word]);
+  return P.needsRows(m).map(t => [t.number, S.labelWith(m.states[t.id])]);
 }
 
 const none = { sessions: [], runs: {}, seen: {}, last: {}, last_before: {}, lands: {} };
@@ -109,22 +109,22 @@ class TileMatchesNeedsYou(unittest.TestCase):
     def test_same_tasks_in_the_same_order(self):
         desk = [n for n, _ in self.got["desktop"]]
         self.assertTrue(desk, "the demo has tasks in Needs you")
-        self.assertEqual([n for n, _, _ in self.got["page"]], desk)
-        # and in the same states, by the window's words
-        self.assertEqual([[n, w] for n, w, _ in self.got["page"]], self.got["desktop"])
+        self.assertEqual([n for n, _ in self.got["page"]], desk)
+        # and in the same states, by the window's words (the tile's rows are the Tasks view's, which says them)
+        self.assertEqual(self.got["page"], self.got["desktop"])
 
-    def test_chips(self):
-        chips = {n: c for n, _, c in self.got["page"]}
+    def test_states(self):
         # 4108 a terminal's session said waits, 4104 a branch to land, 4111 Ready, 4107 a plan, 4101 a reply
         # unread, 4105 a permission asked
-        self.assertEqual(chips, {4108: "Waits", 4104: "Ready", 4111: "Ready", 4107: "Plan", 4101: "Reply", 4105: "Asks"})
+        self.assertEqual(dict(map(tuple, self.got["page"])), {4108: "", 4104: "Land?", 4111: "Review", 4107: "Plan ready",
+                                                             4101: "Your turn", 4105: "Wants permission"})
 
     def test_computer_off(self):
-        off = [n for n, _, _ in self.got["pageOff"]]
+        off = [n for n, _ in self.got["pageOff"]]
         self.assertEqual(off, [n for n, _ in self.got["desktopOff"]])
         # what the files say stays: waiting, Ready (4104's own ready too), the plan; the sessions' go
         self.assertEqual(set(off), {4108, 4104, 4111, 4107})
-        self.assertEqual({n: c for n, _, c in self.got["pageOff"]}, {4108: "Waits", 4104: "Ready", 4111: "Ready", 4107: "Plan"})
+        self.assertEqual(dict(map(tuple, self.got["pageOff"])), {4108: "", 4104: "Review", 4111: "Review", 4107: "Plan ready"})
 
 
 if __name__ == "__main__":

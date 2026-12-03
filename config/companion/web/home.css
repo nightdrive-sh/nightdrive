@@ -33,29 +33,21 @@ section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
 .tile-foot:empty { display: none; }
 .tile-foot .due b { font-weight: 600; color: var(--accent); }
 
-/* Tasks' rows (tiletasks.js, #4283): Needs you's, a chip with the reason, the title and its number, the row's line
-   under it; as many as fit, the head's chip saying how many there are */
-.nt-rows { display: flex; flex-direction: column; padding-top: 4px; }
-.nt-row { all: unset; box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px; padding: 9px 2px;
-          border-bottom: 1px solid var(--line); cursor: pointer; min-width: 0; }
-.nt-row:last-child { border-bottom: none; }
-.nt-row[hidden] { display: none; }
-.nt-row:active { filter: brightness(1.3); }
-.nt-row:focus-visible { outline: 2px solid var(--primary); border-radius: 6px; }
-.nt-chip { flex: none; width: 52px; text-align: center; font-size: var(--fs-caption); font-weight: 600; line-height: 20px;
-           border-radius: 6px; margin-top: 1px; color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, transparent); }
-.nt-chip.caution { color: var(--caution); background: color-mix(in srgb, var(--caution) 14%, transparent); }
-.nt-chip.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
-.nt-text { flex: 1; min-width: 0; display: block; line-height: 1.35; }
-.nt-title { color: var(--title); font-size: var(--fs-body); }
-.nt-num { font-family: var(--mono); font-size: var(--fs-caption); color: var(--muted); margin-left: 3px; white-space: nowrap; }
-.nt-sub { display: block; font-size: var(--fs-small); color: var(--muted); white-space: nowrap; overflow: hidden;
-          text-overflow: ellipsis; margin-top: 1px; }
-/* A narrow tile (an iPad upright, the side panel open): the chip goes over the title, which gets the whole width */
+/* Tasks' rows (tiletasks.js, #4283): the Tasks view's own (taskrow.js, tasks.css), closer to the tile's edge, no lines
+   between them nor under the head; as many as fit, the head's chip saying how many there are */
+.tile[data-tile="tasks"] .tile-head { border-bottom: none; padding-bottom: 4px; }
+.nt-rows { display: flex; flex-direction: column; }
+.nt-rows .tk-row { margin: 0 -8px; padding: 10px 8px 10px 0; }
+.nt-rows .tk-row[hidden] { display: none; }
+.nt-rows .tk-row:focus-visible { outline: 2px solid var(--primary); }
+/* The line under the title wraps rather than running past the tile's edge; Claude's line goes under when it can't
+   have a few words beside the chips */
+.nt-rows .tk-meta { flex-wrap: wrap; row-gap: 6px; }
+.nt-rows .tk-sub { flex: 1 1 8em; }
+/* A narrow tile (an iPad upright, the side panel open): the due, the state and the number only, no dots between */
 @container (max-width: 300px) {
-  .nt-row { flex-direction: column; align-items: stretch; gap: 4px; }
-  .nt-chip { align-self: flex-start; }
-  .nt-chip { width: auto; padding: 0 8px; }
+  .nt-rows :is(.tk-sep, .tk-tag, .tk-kind) { display: none; }
+  .nt-rows .tk-meta > :not(:last-child) { margin-right: 10px; }
 }
 .nt-empty { height: 100%; display: flex; align-items: center; justify-content: center; color: var(--muted);
             font-size: var(--fs-body); }
@@ -93,8 +85,7 @@ section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
   .tile-ic { left: 14px; border-radius: 11px; }
   /* Tasks' rows (#4283): the tile as high as its first five, the head's chip counting them all */
   .tile.tall .tile-body { flex: none; overflow: visible; }
-  .nt-row:nth-child(n + 6) { display: none; }
-  .nt-row:nth-child(5) { border-bottom: none; }
+  .nt-rows .tk-row:nth-child(n + 6) { display: none; }
   .nt-empty { padding: 40px 0; }
   .tile-name { font-size: var(--fs-text); }
   /* each part of a state on a line of its own: "3 need you · 2 working" broke at the dot */

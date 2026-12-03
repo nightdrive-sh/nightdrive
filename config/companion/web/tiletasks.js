@@ -4,26 +4,18 @@
 // come from the app's own copy too (taskdata.js), so with the computer off the tile still has what the tasks' files
 // say (waiting for you, Ready, a plan); its sessions, replies and branches to land come with its live part
 // (/api/tasks/live), which tasks.js asks for on the home too while the computer answers.
+// The rows are the Tasks view's own (taskrow.js, still: a tap only opens the task, no tick or Done), so they look as
+// its Needs you does: the mark, the title, the line with the state's words and the number chip.
 // A tap on a row opens its task's page (nightdrive:open-task, tasks.js); anywhere else, the Tasks view on Needs you.
-import { esc } from "./api.js";
 import { tallHtml, put } from "./tile.js";
 import { data as tasks, onTasks, todayCount } from "./taskdata.js";
-import { model, needsChip, needsRows, onLive, Status } from "./taskstatus.js";
+import { model, needsRows, onLive, Status } from "./taskstatus.js";
+import { taskRow } from "./taskrow.js";
 
 function due() {
   if (!tasks.loaded) return "";
   const n = todayCount();
   return n ? `<span class="due"><b>${n}</b> due today</span>` : "<span>Nothing due today</span>";
-}
-
-// One row: its reason's chip, the title with its number, and the line under it the Tasks view's row has (Status.subline)
-function row(t, st) {
-  const chip = needsChip(t, st);
-  const sub = Status.subline(t, st);
-  return `<button class="nt-row" data-number="${t.number || ""}" aria-label="${esc(chip.word + ": " + t.title)}">
-    <span class="nt-chip ${chip.tint}">${chip.word}</span>
-    <span class="nt-text"><span class="nt-title">${esc(t.title)}</span> ${t.number ? `<span class="nt-num">#${t.number}</span>` : ""}
-      ${sub ? `<span class="nt-sub">${esc(sub)}</span>` : ""}</span></button>`;
 }
 
 let count = "";
@@ -34,13 +26,16 @@ function body() {
   const rows = needsRows(m);
   count = rows.length ? String(rows.length) : "";
   if (!rows.length) return `<div class="nt-empty">Nothing needs you</div>`;
-  return `<div class="nt-rows">${rows.map(t => row(t, m.states[t.id] || {})).join("")}</div>`;
+  const lists = Object.fromEntries(m.lists.map(l => [l.id, l]));
+  const now = Date.now();
+  return `<div class="nt-rows">${rows.map(t => taskRow(t, m.states[t.id] || {},
+    { kind: "needs", showList: true, list: lists[t.list_id], now, still: true })).join("")}</div>`;
 }
 
 // A row's tap: its task's page in the Tasks view; a task no computer has numbered yet opens the view on Needs you
 function tap(e) {
-  const r = e.target.closest(".nt-row");
-  const n = Number(r?.dataset.number);
+  const r = e.target.closest(".tk-row");
+  const n = Number(tasks.tasks.find(t => t.uid === r?.dataset.uid)?.number);
   if (n) dispatchEvent(new CustomEvent("nightdrive:open-task", { detail: { number: n }, cancelable: true }));
   else dispatchEvent(new CustomEvent("nightdrive:tasks-view", { detail: { view: "needs" } }));
   return true;
@@ -49,7 +44,7 @@ function tap(e) {
 // Only whole rows: one the body cuts off is hidden (the head's chip has the count of them all). Again on each render
 // and when the tile's size changes (a turn of the iPad, the side panel)
 function fit(bodyEl) {
-  const rows = [...bodyEl.querySelectorAll(".nt-row")];
+  const rows = [...bodyEl.querySelectorAll(".tk-row")];
   for (const r of rows) r.hidden = false;
   const bottom = bodyEl.getBoundingClientRect().bottom;
   for (const r of rows) r.hidden = r.getBoundingClientRect().bottom > bottom + 1;
