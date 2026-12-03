@@ -1,0 +1,29 @@
+/* The home's Now playing tile (tiledeck.js, #4288): the cover in the low card's box (home.css), the title and
+   artist · album beside it, the playhead under them, the buttons at the right. ♡ only where the tile has room. */
+.tile.deck { grid-template-columns: var(--ic) minmax(0, 1fr) auto; grid-template-rows: auto auto auto; }
+.tile.deck .tile-ic { overflow: hidden; }
+.tile.deck .tile-ic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* one line, cut with … (a phone's .tile-state is a column, which wouldn't cut it) */
+.tile.deck .tile-state { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.dk-bar { grid-column: 2; grid-row: 3; display: flex; align-items: center; gap: 8px; padding-top: 6px;
+          font-size: var(--fs-caption); color: var(--muted); font-variant-numeric: tabular-nums; }
+.dk-bar[hidden] { display: none; }
+.dk-track { flex: 1; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.dk-fill { display: block; height: 100%; width: 0; background: var(--primary); transition: width 1s linear; }
+
+.dk-btns { grid-column: 3; grid-row: 1 / 4; display: flex; align-items: center; gap: 2px; margin-right: -6px; }
+.dk-btn { width: 38px; height: 38px; border: none; border-radius: 19px; background: none; color: var(--text);
+          display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
+.dk-btn:active { background: var(--sel); }
+.dk-btn.filled svg { fill: currentColor; }
+.dk-btn.dk-main { width: 44px; height: 44px; border-radius: 22px; background: var(--primary); color: var(--bg); margin: 0 4px; }
+.dk-btn.dk-main:active { filter: brightness(1.15); }
+.dk-like { color: var(--muted); }
+.dk-like.liked { color: var(--primary); }
+.dk-like.liked svg { fill: currentColor; }
+@container (max-width: 420px) { .dk-like { display: none; } }
+@container (max-width: 300px) { .dk-btn:not(.dk-main) { display: none; } }
+
+/* The computer off (off.css dims the card and puts its note where the state was): no playhead, the last track */
+body.machine-off .tile.deck .dk-bar { display: none; }
