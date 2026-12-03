@@ -73,7 +73,7 @@ export function writeBar(el, id, { atEnd, toEnd }) {
   // Pressed, the button would take the focus and the keyboard would drop between words: the field keeps it
   bar.querySelector(".go").addEventListener("pointerdown", e => e.preventDefault());
   bar.querySelector(".close").addEventListener("click", close);
-  // The bar's clicks are its own: the view's handler (detail.js) takes .close as closing the whole view
+  // The bar's clicks are its own: the view's handler (detail.js) acts on the buttons under it
   bar.addEventListener("click", e => e.stopPropagation());
 
   return {

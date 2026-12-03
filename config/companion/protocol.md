@@ -136,7 +136,7 @@ desktop: its window comes to the front, as with ⌘⌃C (Send to Claude), and no
 
 ## Tasks
 
-A task's Done, on a Tasks run's view (beside ×) and on an Inbox message that names its `task` (beside Archive), #3975:
+A task's Done, at the end of a Tasks run's view's head and on an Inbox message that names its `task` (beside Archive), #3975:
 it reads Not done once the task is, which takes it back. Through the `tasks` command (`lib/taskruns.py`), so Tasks
 shows it at once and its own undo has it too.
 

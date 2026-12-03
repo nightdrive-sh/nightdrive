@@ -1,6 +1,6 @@
 // A session's own view, over the whole screen: what it said and did lately (GET /api/sessions/ID/log: your prompts,
 // Claude's texts, its tool calls), read again every REFRESH_MS while it is open, and the session's buttons below it.
-// A tap on a tile opens it; × or Esc closes it. It stays at the end as new lines come, unless you scrolled up to read.
+// A tap on a tile opens it; ← in its head or Esc goes back. It stays at the end as new lines come, unless you scrolled up to read.
 // A question with choices shows whole above the buttons, to answer there (question.js). Answer is held to talk, as
 // on a tile (let go and it is sent), and Write beside it, or a tap on Answer, opens a field under the conversation
 // to type in, which scrolls while you write (writebar.js; keyboard.js keeps it above an on-screen keyboard).
@@ -21,6 +21,8 @@ import { onPending, reconcile } from "./pending.js";
 import { writeBar } from "./writebar.js";
 import { onViewport } from "./keyboard.js";
 import { fetchTask, taskButtonHTML, taskDoneClick } from "./taskdone.js";
+import { backButton } from "./appframe.js";
+import { linkMark } from "./viewhead.js";
 
 const REFRESH_MS = 2000;
 const AT_END_PX = 40;      // this close to the bottom still counts as following along
@@ -33,7 +35,7 @@ export function openDetail(id) {
   const el = document.createElement("div");
   el.className = "detail";
   el.setAttribute("role", "dialog");
-  el.innerHTML = '<header class="dhead"></header><div class="log"></div><footer class="dfoot"></footer>';
+  el.innerHTML = '<header class="dhead af-head"></header><div class="log"></div><footer class="dfoot"></footer>';
   document.body.append(el);
   view = { id, el, timer: setInterval(load, REFRESH_MS), log: [], logSig: "", headSig: "", footSig: "", holding: false,
            open: new Set() };
@@ -43,7 +45,7 @@ export function openDetail(id) {
   box.addEventListener("scroll", () => { if (view) view.following = atEnd(box); }, { passive: true });
   view.bar = writeBar(el, id, { atEnd: () => atEnd(box), toEnd: () => { box.scrollTop = box.scrollHeight; } });
   el.addEventListener("click", e => {
-    if (e.target.closest(".close")) return close();
+    if (e.target.closest(".dhead [data-back]")) return close();
     if (questionClick(e)) return;
     if (taskDoneClick(e, () => frame(store.state))) return;
     if (pendingClick(e, view.id, send)) return;
@@ -62,7 +64,7 @@ export function openDetail(id) {
   if (s?.run && s.task) fetchTask(s.task, () => frame(store.state));
 }
 
-// × , Esc, End and the swipe go back in the history; popstate then shuts the view, as it does for the browser's Back
+// ←, Esc, End and the swipe go back in the history; popstate then shuts the view, as it does for the browser's Back
 function close() {
   if (history.state?.detail) history.back(); else shut();
 }
@@ -163,8 +165,11 @@ function frame(state) {
   const [text, colour] = s ? label(s) : ["Ended", "var(--dim)"];
   // Under the name, after its project: what it is doing (Working · 5 min), where the eye already is
   const what = `<em style="color:${colour}">${esc(text)}</em>`;
-  const head = `<div class="who"><b>${esc(s ? s.name || s.project : "The session has ended")}</b><span>${s?.name ? `${esc(s.project)} · ${what}` : what}</span></div>
-    <span class="spacer"></span>${s?.run ? taskButtonHTML(s.task, "dtask") : ""}<button class="close" aria-label="Close">${icon("x", 20)}</button>`;
+  // The head as the apps' frame's (#4372, appframe.css .af-head): ← back where it was opened from (the home, Sessions,
+  // a task's page), the name over its line, a Tasks run's Done and the connection's dot (a phone's) at its end
+  const head = `${backButton()}<div class="af-names"><h2 class="af-name">${esc(s ? s.name || s.project : "The session has ended")}</h2>
+    <div class="af-count">${s?.name ? `${esc(s.project)} · ${what}` : what}</div></div>
+    ${s?.run ? taskButtonHTML(s.task, "dtask") : ""}${linkMark()}`;
   const foot = s ? buttons(s) : "";
   // the field for writing while the session takes words: not while a question or a permission waits on its answer
   view.bar.shown(!!s && !s.question && s.state !== "permission");

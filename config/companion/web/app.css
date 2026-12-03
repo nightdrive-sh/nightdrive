@@ -188,13 +188,15 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
                    max(16px, calc(env(safe-area-inset-bottom) - 8px)) max(16px, env(safe-area-inset-left)); }
 /* Swiped from the left edge (swipe.js): its edge's shadow over the list it uncovers */
 .detail.swiping { box-shadow: -12px 0 32px rgba(0, 0, 0, .5); }
-.dhead { display: flex; align-items: center; gap: 14px; min-height: 44px; }
-.dhead .who { min-width: 0; display: flex; flex-direction: column; }
-.dhead .who b { font-size: var(--fs-heading); font-weight: 500; color: var(--title); }
-.dhead .who span, .dhead .who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dhead .who span { font-size: var(--fs-body); color: var(--dim); }
-.dhead .who em { font-style: normal; }
-.dhead .pill.dtask { flex: none; height: 44px; padding: 0 14px; }   /* a Tasks run's Done, beside × (#3975) */
+/* Its head is the apps' frame's (appframe.css .af-head, #4372): ← and the name as Tasks' head has them, here at the
+   view's own edge (no sidebar beside it), the name a size less on a phone as there */
+.detail > .dhead { flex: none; padding: 0; }
+.dhead .af-count em { font-style: normal; }
+/* a long name or line ends in … (the frame's name is a flex box for Tasks' tag, which takes no ellipsis) */
+.dhead .af-name { display: block; }
+.dhead .af-count { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dhead .pill.dtask { flex: none; height: 44px; padding: 0 14px; }   /* a Tasks run's Done, at the head's end (#3975) */
+@media (max-width: 719px) { .dhead .af-name { font-size: 21px; } }
 .close { width: 44px; height: 44px; border-radius: 22px; background: var(--hover); border: 1px solid var(--border); flex: none;
          display: flex; align-items: center; justify-content: center; }
 .log { flex: 1; min-height: 0; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
