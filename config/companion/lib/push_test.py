@@ -313,6 +313,7 @@ class Plaintext(unittest.TestCase):
         self.assertEqual(self.p("session.done", name="x", window="0x1", last="✅ Valmis: #1")["body"],
                          "✅ Valmis: #1")
         self.assertEqual(self.p("askclaude.answered", status="done", name="Bins")["body"], "Bins")
+        self.assertEqual(self.p("askclaude.answered", status="done")["open"], "ask")    # its tap opens Ask Claude's view
         self.assertIsNone(self.p("askclaude.answered", status="cancelled"))
 
     def test_remind(self):

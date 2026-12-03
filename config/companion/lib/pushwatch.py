@@ -60,7 +60,8 @@ def payload(msg):
     if t == "askclaude.answered":
         if d.get("status") != "done":
             return None
-        return {"title": "Ask Claude", "body": _name(d, "The answer is ready"), "app": "claude"}
+        # its tap opens Ask Claude's view (web/ask.js), the conversation it answered in (#4397)
+        return {"title": "Ask Claude", "body": _name(d, "The answer is ready"), "app": "claude", "open": "ask"}
     if t == "remind.came":
         return {"title": "Reminder", "body": str(d.get("text") or ""), "app": "remind"}
     return None

@@ -56,6 +56,46 @@ class Module(unittest.TestCase):
             self.assertEqual(p.returncode, 0, p.stderr)
             self.assertEqual(json.loads(p.stdout), ["ready", True, "Bug", {"day": "2026-12-02", "time": ""}, True])
 
+    def test_an_import_becomes_an_es_import(self):
+        got = sharedjs.module('.pragma library\n.import "AskClaudeTools.js" as Tools\n\nfunction read(s) {}\n')
+        self.assertIn('import * as Tools from "./AskClaudeTools.js";', got)
+        self.assertNotIn(".import", got)
+
+    @unittest.skipUnless(NODE, "needs node to import the modules")
+    def test_ask_claudes_reading_as_the_page_uses_it(self):
+        # the page's Ask Claude view (askdata.js, #4397): the toast's own reading of a turn, its unsure mark taken off
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("AskClaudeEvents.js", "AskClaudeTools.js", "AskClaudeUnsure.js", "AskClaudeCards.js"):
+                with open(os.path.join(d, name), "wb") as f:
+                    f.write(sharedjs.served("shared/" + name))
+            with open(os.path.join(d, "package.json"), "w") as f:
+                f.write('{"type": "module"}')
+            prog = """
+            const E = await import(process.argv[2] + "/AskClaudeEvents.js"), U = await import(process.argv[2] + "/AskClaudeUnsure.js");
+            const C = await import(process.argv[2] + "/AskClaudeCards.js");
+            const s = { entries: [], live: "", busy: false, dictated: false, unsure: false, turnAt: 0,
+              add(e) { this.entries.push(e) }, update(p, c) { this.entries = this.entries.map(e => p(e) ? Object.assign({}, e, c(e)) : e) },
+              flush() { if (!this.live) return; const t = this.live.trim(); this.live = ""; this.unsure = U.unsure(t);
+                        this.add({ kind: "text", text: U.strip(t) }) },
+              newTurn() {}, reloadCards() {}, checkChanges() {}, ended() {} };
+            const lines = [{ type: "nightdrive_turn", prompt: "Call Ville", at: 1, dictated: true },
+              { type: "stream_event", event: { type: "content_block_start", content_block: { type: "tool_use", id: "t", name: "mcp__nightdrive__contacts_find" } } },
+              { type: "assistant", message: { content: [{ type: "tool_use", id: "t", input: { query: "Ville" } }] } },
+              { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t", is_error: false }] } },
+              { type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "[?] Which Ville?" } } },
+              { type: "stream_event", event: { type: "content_block_stop" } },
+              { type: "nightdrive_end", status: "done", at: 2 }];
+            for (const l of lines) E.read(s, JSON.stringify(l));
+            console.log(JSON.stringify([s.entries.map(e => e.kind), s.entries[1].text, s.entries[1].state, s.entries[2].text,
+                                        U.look(s.entries, s.dictated, s.unsure), C.domain("https://www.freesound.org/x")]));
+            """
+            with open(os.path.join(d, "run.mjs"), "w") as f:
+                f.write(prog)
+            p = subprocess.run([NODE, os.path.join(d, "run.mjs"), d], capture_output=True, text=True, timeout=30)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(json.loads(p.stdout), [["you", "step", "text", "results"], "Looking up a contact: Ville",
+                                                    "done", "Which Ville?", "unsure", "freesound.org"])
+
 
 class Served(unittest.TestCase):
     @classmethod

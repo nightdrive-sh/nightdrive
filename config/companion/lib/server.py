@@ -14,6 +14,8 @@ from urllib.parse import parse_qs, unquote
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import access
+import ask
+import ask_demo
 import control
 import devices
 import inbox
@@ -103,6 +105,7 @@ class State:
         self.calendarcopy = None if demo else calendarcopy.Copy(self.calendarview)
         self.push = None if demo else push.Store()     # the phone's push subscriptions (push.py, #4361)
         self.vnc = vncshare.Demo() if demo else vncshare.Share()    # the screen for the app's Desktop view (#4362)
+        self.ask = ask_demo.Demo() if demo else ask.Ask()     # Ask Claude, the desktop's conversation (ask.py, #4397)
         self.actions = control.DEMO_CONFIG if demo else control.CONFIG
         self.json = "{}"
         self.version = 0
@@ -153,6 +156,8 @@ class State:
                 "region": self.region.state(),
                 # the lid is closed: the dictation key wants the app's microphone (mic.py), and the app keeps awake
                 "mic": {"wanted": not self.demo and mic.lid_closed()},
+                # Ask Claude's latest conversation: its tile, and the view reads its events again as `size` grows
+                "ask": self.ask.state(),
                 "actions": control.public_actions(self.actions), "web": WEBFILES.version()}
         deck = self.deck.view.state()    # none without the Deck plugin
         if deck is not None:
@@ -283,6 +288,12 @@ class Handler(BaseHTTPRequestHandler):
         if parts[:2] == ["api", "calendar"]:
             # today's and tomorrow's events (calendarview.py); {installed: false} without the Calendar plugin
             return self._send(*calendarview.get(self.state.calendarview, parts[2:]))
+        if parts[:2] == ["api", "ask"]:
+            # Ask Claude's conversation, its result cards and a card's file (ask.py)
+            code, body = self.state.ask.get(parts[2:], parse_qs(self.path.partition("?")[2]))
+            if code == 200 and isinstance(body, tuple):
+                return media.send(self, *body)
+            return self._send(code, body)
         if parts[:2] == ["api", "deck"]:
             # what Deck plays, the Deck view's library, search, queue and speakers, covers (deckapi.py)
             code, body, ctype = self.state.deck.get(parts[2:], parse_qs(self.path.partition("?")[2]))
@@ -439,9 +450,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(*noteview.post(self.state.noteview, parts[1], body))
         if parts == ["push", "subscribe"]:
             return self._send(*push.api(self.state.push, self.command, body))
-        if parts[:1] in (["deck"], ["vnc"]):
-            # Deck's controls, the Deck view's play, queue, seek, speaker and volume (deckapi.py); vncshare.py's screen
-            code, answer = (self.state.deck if parts[0] == "deck" else self.state.vnc).post(parts[1:], body)
+        if parts[:1] in (["deck"], ["vnc"], ["ask"]):
+            # Deck's controls, the Deck view's play, queue, seek, speaker and volume (deckapi.py); vncshare.py's screen;
+            # a request to Ask Claude, its Stop (ask.py)
+            code, answer = getattr(self.state, parts[0]).post(parts[1:], body)
             self.state.wake.set()
             return self._send(code, answer)
         if len(parts) == 3 and parts[0] == "inbox" and parts[2] == "press":

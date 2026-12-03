@@ -67,6 +67,7 @@ when it hears nothing for 40 s (iOS can leave a dropped connection silent).
   "region": {"name": "Finland", "time": "H:mm"},  // Settings › Region (regions.json's time pattern: H HH h hh mm AP):
                                   // every time the page writes is in it, not the browser's locale (web/region.js)
   "deck": { "running": true, "playing": true, "title": "Blue Eyes", … },  // what Deck plays, below (§ Deck)
+  "ask": { "id": "0f8f…", "size": 18342, "running": false, "prompt": "Play some jazz", "status": "done", … },  // § Ask Claude
   "web": "3fa2c91d"              // a stamp of web/'s files: when it changes, the page offers to reload
 }
 ```
@@ -371,6 +372,35 @@ runs). `404` for all of them without the Deck plugin. The demo has a made-up lib
   image from Spotify's CDN only and the last 200 kept; `covers.json` isn't written here.
 - The speaker and the volume are the computer's sound output, the same as the Sound menu's: Deck plays through it.
 
+## Ask Claude
+
+The desktop's Ask Claude (`hypr/scripts/ask-claude`, docs/claude.md), in the home's Ask Claude tile and its view
+(`web/ask.js`, `lib/ask.py`, #4397): the same conversation as its toast, the latest one (`ask/current`), so a request
+here goes on with what was asked at the desk and the other way round. Claude runs with Nightdrive's tools only, Access
+and its cards deciding as on the desktop.
+
+The state's `ask`: `id` (the conversation), `size` (bytes of its `events.jsonl` read so far, whole lines), `at` (ms,
+its last change), `running`, `prompt` (the last request's start, 80 characters), `status` and `ended` (how and when the
+last turn ended: `done`, `error`, `timeout`, `cancelled`); `{}` before the first. As `size` grows, the page asks for the
+new events:
+
+| Request | Answers |
+| --- | --- |
+| `GET /api/ask?id=ID&from=N` | `{ id, lines, next, more }`: the events from byte N, slimmed; ask again from `next` while `more` |
+| `GET /api/ask/results?id=ID` | `{ cards }`: what Claude found (`results.json`, `config/mcp/results.py`) |
+| `GET /api/ask/files/NAME?id=ID` | a card's file (a sound, a picture: ranges, `?as=m4a` as Inbox's), only one a card names |
+| `POST /api/ask` | `{ text, dictated?, fresh? }` → `{ id }`: a request (`ask-claude --start`) |
+| `POST /api/ask/cancel` | stops the running turn |
+
+The lines are the desktop's own events (Claude Code's stream-json and Nightdrive's `nightdrive_turn`/`nightdrive_end`),
+which the page reads with the toast's code, `AskClaudeEvents.js` (served under `shared/`, `lib/sharedjs.py`). They are
+slimmed on the way: a tool's result says only whether it failed, never what it read (a mail, a note), a step's
+arguments keep only short strings, and the answer's pieces as it was written come joined. A request goes on with the
+conversation, or starts one (`--name`, its first line) with `fresh` (the view's New) or after 15 minutes without a turn,
+as the toast's does. `dictated`: held and talked, so Claude gets the dictation's prompt and marks an answer it isn't sure
+of (`[?]`, `AskClaudeUnsure.js`): the view shows that answer, or an error, large with the field open (#3122). `409`
+while a turn runs (one at a time, the desktop's too), `503` without Claude Code or the tools.
+
 ## Actions
 
 Six slots. `GET /api/presets` → `[{ "id": "lock", "label": "Lock", "icon": "lock" }, …]`.
@@ -448,7 +478,8 @@ the page: while it listens the app shows a banner of its own over the page, *Lis
 as its microphone (the state's `mic.wanted`); while it does and the device is charging, the app keeps the screen on.
 
 A tapped push notification (Push, below) shows the computer it came from and fires `nightdrive:open-session` with
-`{ id }` (a session's id, as the state's `sessions` have it; web/sessions.js opens its view) when it has `open`, else
+`{ id }` (a session's id, as the state's `sessions` have it; web/sessions.js opens its view; `ask`, an Ask Claude
+answer's, opens Ask Claude's, web/ask.js) when it has `open`, else
 `nightdrive:open-task` with `{ number }` (web/tasks.js). Both are cancelable: the listener calls `preventDefault()`.
 
 ## Push

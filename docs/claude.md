@@ -19,7 +19,8 @@ click on it opens the toast again, as ⌘⌥Space does (⌘⌥Space anywhere ope
 request runs on its own, so it carries on through a restart of the desktop, which picks it up again.
 ⌘H in the toast lists the conversations of the last 7 days in it, newest first: ↑↓ or J K move, Enter (or L) brings one back with
 its cards, and what you write there goes on with it; Esc (or H) goes back. **Ask Claude History** in the Launcher (search for it) is the
-same list, where typing searches the requests.
+same list, where typing searches the requests. [Companion](companion.md)'s Ask Claude card shows the same conversation
+on a phone or an iPad, and a request there goes on with it.
 Claude Code works with Nightdrive's tools and nothing else (no shell, files, hooks or plugins of its own; the web only
 when Access › Web allows it, as Normal does), so the card and Access below decide as always. On the web it searches,
 reads pages and downloads files: audio, pictures, PDF and zip of at most 25 MB (200 MB a conversation), from public

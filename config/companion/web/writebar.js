@@ -11,14 +11,15 @@ import { send } from "./compose.js";
 const MAX_LINES = 8;       // then it scrolls inside: the conversation keeps most of a phone's screen
 
 // The bar inside the view's element el, for session id. atEnd() and toEnd() keep the conversation's end in sight
-// as the field opens, grows and shrinks. Returns { open, shown(visible) }.
-export function writeBar(el, id, { atEnd, toEnd }) {
+// as the field opens, grows and shrinks; to: where the words go instead of the session (Ask Claude's view, ask.js),
+// true once they got there. Returns { open, put(words), shown(visible) }.
+export function writeBar(el, id, { atEnd, toEnd, to = words => send(id, words), label = "Write to the session" }) {
   const bar = document.createElement("div");
   bar.className = "wbar";
   bar.hidden = true;
   // One row in place of the view's buttons, as a chat's: × back to them, the words, Send at the words' last line
   bar.innerHTML = `<button class="close" aria-label="Close the field">${icon("x", 18)}</button>
-    <textarea rows="1" placeholder="Write it" enterkeyhint="enter" aria-label="Write to the session"></textarea>
+    <textarea rows="1" placeholder="Write it" enterkeyhint="enter" aria-label="${label}"></textarea>
     <button class="go" aria-label="Send">${icon("send", 18)}</button>`;
   el.querySelector(".dfoot").before(bar);
   const area = bar.querySelector("textarea");
@@ -59,7 +60,7 @@ export function writeBar(el, id, { atEnd, toEnd }) {
     fit();
     area.focus();          // the keyboard stays up for the next words
     // Not there: back in the field, unless something new was written meanwhile (Send again is at the end too)
-    if (!await send(id, words) && !area.value.trim()) { area.value = words; fit(); }
+    if (!await to(words) && !area.value.trim()) { area.value = words; fit(); }
   };
 
   area.addEventListener("input", fit);
@@ -78,6 +79,8 @@ export function writeBar(el, id, { atEnd, toEnd }) {
 
   return {
     open,
+    // words to check before they go (Ask Claude's, dictated while Claude is still on the last request)
+    put(words) { area.value = words; open(); },
     // Hidden while a question or a permission is what the session waits on (its answers are the footer's); the
     // words written stay in it
     shown(visible) {

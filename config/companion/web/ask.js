@@ -1,0 +1,188 @@
+// Ask Claude's view (#3184, #4397): the desktop's Ask Claude conversation over the whole screen, as its toast shows it
+// (docs/claude.md): your requests, each step Claude takes, its answer as it is written, and the cards of what it found.
+// The same conversation as the desktop's, so one started here goes on there and the other way round (askdata.js).
+// Hold Ask (Answer once there is a conversation) to talk, let go and it is sent as a dictated request; a tap, or
+// Write, opens the field. Stop ends a turn at work; New empties the view, and the next request starts a conversation.
+// A dictated request's answer that Claude marked unsure (its question back), or an error, is shown large with the
+// field open (#3122): you didn't see what was heard before it went.
+// It opens over the page as a session's view does (detail.js, whose looks it shares: app.css .detail), a step in the
+// browser's history, closed by ←, Esc, Back or the swipe from the left edge.
+import { esc, store, subscribe, toast } from "./api.js";
+import { icon } from "./icons.js";
+import { glyph } from "./glyph.js";
+import { markdown } from "./markdown.js";
+import { holdToTalk, Recognition } from "./speech.js";
+import { edgeSwipe } from "./swipe.js";
+import { writeBar } from "./writebar.js";
+import { onViewport } from "./keyboard.js";
+import { backButton } from "./appframe.js";
+import { linkMark } from "./viewhead.js";
+import { askClaude, conv, fileUrl, fresh, onAsk, stop } from "./askdata.js";
+import { players } from "./media.js";
+import { when } from "./off.js";
+
+const Cards = await import("./shared/AskClaudeCards.js").catch(() => null);
+const AT_END_PX = 40;      // this close to the bottom still counts as following along
+let view = null;           // { el, bar, holding, logSig, headSig, footSig, following }
+
+export function openAsk() {
+  if (!history.state?.ask) history.pushState({ ask: true }, "");
+  if (view) return;
+  const el = document.createElement("div");
+  el.className = "detail askview";
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-label", "Ask Claude");
+  el.innerHTML = '<header class="dhead af-head"></header><div class="log"></div><footer class="dfoot"></footer>';
+  document.body.append(el);
+  view = { el, holding: false, logSig: "", headSig: "", footSig: "", following: true };
+  const box = el.querySelector(".log");
+  box.addEventListener("scroll", () => { if (view) view.following = atEnd(box); }, { passive: true });
+  view.bar = writeBar(el, "", { atEnd: () => atEnd(box), toEnd: () => { box.scrollTop = box.scrollHeight; },
+                                to: words => askClaude(words), label: "Write to Claude" });
+  el.addEventListener("click", e => {
+    if (e.target.closest(".dhead [data-back]")) return close();
+    const b = e.target.closest("button[data-ask]");
+    if (!b) return;
+    if (b.dataset.ask === "new") return fresh();
+    if (b.dataset.ask === "stop") return stop();
+    if (b.dataset.ask === "write") return view.bar.open();
+    if (b.dataset.ask === "talk" && !Recognition) return view.bar.open();
+  });
+  edgeSwipe(el, close);
+  draw(true);
+}
+
+function close() {
+  if (history.state?.ask) history.back(); else shut();
+}
+addEventListener("popstate", () => { if (!history.state?.ask) shut(); });
+if (history.state?.ask) history.replaceState(null, "");
+
+function shut() {
+  view?.el.remove();
+  view = null;
+}
+document.addEventListener("keydown", e => {
+  if (view && e.key === "Escape" && !document.querySelector(".scrim")) close();
+});
+
+const atEnd = box => box.scrollHeight - box.scrollTop - box.clientHeight < AT_END_PX;
+
+// One entry of the conversation (askdata.js) as HTML
+function entry(e, i, list) {
+  if (e.kind === "you") {
+    return `<div class="msg you">${e.heard ? '<span class="heard-tag">Heard</span>' : ""}${esc(e.text)}</div>`;
+  }
+  if (e.kind === "step") {
+    const mark = e.state === "error" ? icon("x", 14) : e.state === "run" ? `<span class="spin">${icon("loader", 14)}</span>` : "";
+    return `<div class="ask-step ${e.state}">${glyph(e.glyph) || icon("zap", 14)}<span>${esc(e.text)}</span>${mark}</div>`;
+  }
+  if (e.kind === "text") return `<div class="msg claude md">${markdown(e.text)}</div>`;
+  if (e.kind === "error") return `<div class="ask-error">${icon("x", 15)}<span>${esc(e.text)}</span></div>`;
+  if (e.kind === "results" && Cards) return cardsHtml(Cards.during(conv.cards, e.from, e.to));
+  return "";
+}
+
+// What Claude found (results_add, config/mcp/results.py): a sound plays, a picture shows, a page opens in the browser.
+// Each says where it came from and its licence; Save is the desktop's (the file stays on the computer).
+function cardsHtml(list) {
+  if (!list.length) return "";
+  return `<div class="ask-cards">${list.map(c => {
+    const src = c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(Cards.domain(c.url) || "Open")}</a>` : "";
+    const lic = `<span class="lic ${Cards.licenceTone(c.licence)}">${esc(c.licence || "Licence unknown")}</span>`;
+    let body = "";
+    if (c.type === "image" && c.file) body = `<a href="${esc(fileUrl(c.file))}" target="_blank" rel="noopener"><img src="${esc(fileUrl(c.file))}" alt="${esc(c.title)}"></a>`;
+    if (c.type === "sound" && c.file) body = players([{ type: c.mime || "audio/mpeg", url: fileUrl(c.file), name: c.file }]);
+    if (c.type === "file" && c.file) body = `<a class="file" href="${esc(fileUrl(c.file))}" target="_blank" rel="noopener">${icon("paperclip", 14)}${esc(c.file)}<span>${esc(Cards.size(c.size))}</span></a>`;
+    return `<div class="ask-card"><div class="t">${esc(c.title)}</div>${body}<div class="src">${src}${lic}</div></div>`;
+  }).join("")}</div>`;
+}
+
+function draw(first = false) {
+  if (!view) return;
+  const box = view.el.querySelector(".log");
+  const end = first || atEnd(box);
+  const look = conv.look();
+  const parts = conv.entries.map(entry);
+  // the answer that asks, or the error, outlined: the last of the latest turn's
+  const last = conv.entries.findLastIndex(e => e.kind === "text" || e.kind === "error");
+  if (look && last >= 0) parts[last] = parts[last].replace(/^<div class="(msg claude md|ask-error)/, '<div class="$1 looked');
+  if (conv.live) parts.push(`<div class="msg claude md">${markdown(conv.live)}</div>`);
+  else if (conv.busy) parts.push(`<div class="ask-step thinking">${icon("message-circle-more", 16)}<span>Claude is working…</span></div>`);
+  // Claude wasn't sure what you meant, or the request failed: said large over its answer, the field open (#3122)
+  if (look) parts.push(`<div class="ask-look">${look === "unsure" ? "Claude asks: answer it below" : "It didn't go through: say it again below"}</div>`);
+  const html = parts.join("") || `<div class="ask-empty">${icon("message-circle-more", 32, 1.5)}
+    <p>Ask Claude to do something on ${esc(store.state?.host || "the computer")}: play an album, add a task, remind you…</p></div>`;
+  const sig = html;
+  if (sig !== view.logSig) {
+    view.logSig = sig;
+    box.innerHTML = html;
+    if (end) box.scrollTop = box.scrollHeight;
+  }
+  if (look && look !== view.looked) { view.looked = look; view.bar.open(); }
+  if (!look) view.looked = "";
+  frame();
+}
+
+function frame() {
+  if (!view) return;
+  const a = store.state?.ask;
+  const state = conv.busy ? "Working…" : conv.entries.length && a?.at ? `Answered ${when(a.ended || a.at)}` : "";
+  const head = `${backButton()}<div class="af-names"><h2 class="af-name">Ask Claude</h2>
+    <div class="af-count">${esc(state)}</div></div>
+    <button class="pill quiet" data-ask="new" aria-label="New chat">${icon("plus", 16)}<span>New</span></button>${linkMark()}`;
+  if (head !== view.headSig) { view.headSig = head; view.el.querySelector(".dhead").innerHTML = head; }
+  const word = conv.entries.length ? "Answer" : "Ask";
+  const foot = conv.busy
+    ? `<span class="spacer"></span><button class="pill quiet" data-ask="stop">${icon("square", 14, 2.2)}Stop</button>`
+    : `<span class="spacer"></span>
+       <button class="pill" data-ask="write" aria-label="Write">${icon("keyboard", 16)}<span>Write</span></button>
+       <button class="pill main" data-ask="talk">${icon("mic", 16)}${word}</button>`;
+  if (view.holding || foot === view.footSig) return;
+  view.footSig = foot;
+  view.el.querySelector(".dfoot").innerHTML = foot;
+  talk();
+}
+
+// Ask held: the words show above the buttons as they come, and go to Claude when you let go, as dictated
+function talk() {
+  const b = view.el.querySelector('.dfoot button[data-ask="talk"]');
+  if (!b || !Recognition) return;
+  const heard = () => {
+    let el = view?.el.querySelector(".dfoot .heard");
+    if (view && !el) { el = document.createElement("div"); el.className = "heard"; view.el.querySelector(".dfoot").prepend(el); }
+    return el;
+  };
+  const end = () => {
+    if (!view) return;
+    view.holding = false;
+    view.el.querySelector(".dfoot .heard")?.remove();
+    frame();
+  };
+  holdToTalk(b, {
+    started: () => { view.holding = true; heard().textContent = "Listening…"; },
+    heard: w => { const el = heard(); if (el) el.textContent = `“${w}”`; },
+    tapped: () => { end(); view?.bar.open(); },
+    done: w => {
+      end();
+      if (!w) return;
+      // Claude still on the last request: the words wait in the field, as on the desktop
+      if (conv.busy) { view?.bar.put(w); return toast("Claude is still on the last request"); }
+      askClaude(w, true);
+    },
+  });
+}
+
+// The app's tapped notification of an Ask Claude answer (protocol.md › Push: its open is "ask")
+addEventListener("nightdrive:open-session", e => {
+  if (e.detail?.id !== "ask") return;
+  e.preventDefault();
+  openAsk();
+});
+
+onAsk(() => draw());
+subscribe(() => frame());
+onViewport(() => {
+  const box = view?.el.querySelector(".log");
+  if (box && view.following) box.scrollTop = box.scrollHeight;
+});
