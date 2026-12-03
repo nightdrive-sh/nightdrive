@@ -407,10 +407,15 @@ function days(today, day) { return Math.round((new Date(day + "T12:00") - new Da
 // The list's own order (order.py's key: a number or a string), as Python sorts it
 function cmp(a, b) { return a === b ? 0 : a === undefined || a === null ? 1 : b === undefined || b === null ? -1 : a < b ? -1 : 1 }
 
-// The line under a title: why it waits, Claude's last line when there is a session, else the note's first line of words
+// The line under a title: why it waits, Claude's last line when there is a session, else the note's first line of words.
+// A run's closing "✅ Valmis: #N" (the user's CLAUDE.md asks for it last) says only what the row's state does: the
+// line before it in that reply goes there instead (list --json's last_before), else the note's (#4295)
+function closing(line) { return /^(✅\s*)?Valmis:?\s*#\d+\.?$/u.test((line || "").trim()) }
 function subline(task, st) {
     if (task.waiting && !task.done) return task.waiting
-    if (st.last) return st.last
+    if (st.last && !closing(st.last)) return st.last
+    // The line before is the same reply's only while st.last is task.last (a terminal's live line may be newer)
+    if (st.last && st.last === task.last && task.last_before) return task.last_before
     const first = (task.note || "").split("\n").map(l => l.replace(/^[#>*\-\s]+|\[[ x]\]\s*/g, "").trim()).find(l => l)
     return first || ""
 }

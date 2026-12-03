@@ -72,24 +72,28 @@ def _run(st):
 
 
 def _last(sid):
+    """(last, before): work.last_lines', ("", "") when the transcript can't be read"""
     import work     # here: it reads Claude's transcripts, which only this needs
     try:
-        return work.last_line(_Task(sid))
+        return work.last_lines(_Task(sid))
     except (OSError, ValueError):
-        return ""
+        return "", ""
 
 
 def live(tasks):
-    """The live part for these tasks (taskview's rows): {sessions, runs, seen, last, lands}"""
+    """The live part for these tasks (taskview's rows): {sessions, runs, seen, last, last_before, lands}"""
     sids = {t["session"] for t in tasks if t.get("session")}
     every = runs.every()
     marks = seen.every()
+    said = {t["uid"]: _last(t["session"]) for t in tasks if t.get("session") and not t["done"]}
     return {
         "sessions": [s for s in _sessions() if s["id"] in sids],
         "runs": {sid: _run(st) for sid, st in every.items() if sid in sids},
         "seen": {t["uid"]: marks[t["uid"]] for t in tasks if t["uid"] in marks},
-        # Claude's last line under an open task's title (Status.subline), as `list --json` has it
-        "last": {t["uid"]: line for t in tasks if t.get("session") and not t["done"] and (line := _last(t["session"]))},
+        # Claude's last line under an open task's title (Status.subline), as `list --json` has it, and the line
+        # before it, which the row shows in place of a closing "✅ Valmis: #N" (#4295)
+        "last": {uid: lines[0] for uid, lines in said.items() if lines[0]},
+        "last_before": {uid: lines[1] for uid, lines in said.items() if lines[1]},
         "lands": _lands(tasks),
     }
 
@@ -119,7 +123,7 @@ class Demo:
         now = int(time.time() * 1000)
         by = {t["number"]: t for t in self.files.read()["tasks"] if t.get("number")}
         sid = lambda n: (by.get(n) or {}).get("session") or ""
-        got = {"sessions": [], "runs": {}, "seen": {}, "last": {}, "lands": {}}
+        got = {"sessions": [], "runs": {}, "seen": {}, "last": {}, "last_before": {}, "lands": {}}
         for n, run, last in ((4102, {"running": True, "started": now - 340_000}, "Reading Mail's sync code"),
                              (4105, {"running": True, "ask": {"tool": "Bash", "at": now - 60_000}}, ""),
                              (4101, {"running": False, "status": "done", "at": now - 900_000},

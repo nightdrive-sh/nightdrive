@@ -104,13 +104,14 @@ def row(lst, task, now, marks=None):
         marks = seen.every()
     due = task.time("DUE")
     done = is_done(task)
+    last, before = work.last_lines(task) if task.get(work.SESSION) else ("", "")
     return {"id": task.get("UID"), "title": task.get("SUMMARY") or "(no title)", "note": task.get("DESCRIPTION"),
             "list": lst["name"], "list_id": lst["id"], "due": ics.as_text(due), "due_label": when.label(due, now),
             "overdue": overdue(due, now) and not done,
             "priority": priority(task), "kind": kind.of(task), "done": done, "completed": ics.as_text(task.time("COMPLETED")),
             "created": ics.as_text(task.time("CREATED")), "order": order.key(task),
             "number": numbering.number(task), "parent": work.parent(task), "session": task.get(work.SESSION),
-            "last": work.last_line(task) if task.get(work.SESSION) else "", "waiting": track.waiting(task),
+            "last": last, "last_before": before, "waiting": track.waiting(task),
             "waiting_at": track.waiting_at(task) if not done else "",
             "ready": bool(track.ready(task)) and not done, "ready_at": track.ready(task) if not done else "",
             "plan_ready": bool(plan.ready(task)) and not done, "plan_at": plan.ready(task) if not done else "",

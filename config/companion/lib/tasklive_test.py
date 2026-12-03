@@ -34,7 +34,7 @@ class Live(unittest.TestCase):
              mock.patch.object(tasklive.store, "lists", return_value=[]), \
              mock.patch.object(tasklive.landing, "tryable", return_value=True), \
              mock.patch.object(tasklive, "_sessions", return_value=[{"id": "s-b", "status": "busy"}, {"id": "s-x"}]), \
-             mock.patch.object(tasklive, "_last", side_effect=lambda sid: "said " + sid):
+             mock.patch.object(tasklive, "_last", side_effect=lambda sid: ("said " + sid, "before " + sid)):
             got = tasklive.live(TASKS)
         self.assertEqual(set(got["runs"]), {"s-a"})                  # the view's tasks' sessions only
         self.assertEqual(got["runs"]["s-a"]["ask"], {"tool": "Bash", "at": 9})
@@ -42,6 +42,7 @@ class Live(unittest.TestCase):
         self.assertEqual([s["id"] for s in got["sessions"]], ["s-b"])
         self.assertEqual(got["seen"], {"a": {"last": "x", "at": 1}})
         self.assertEqual(got["last"], {"a": "said s-a"})             # open tasks with a session
+        self.assertEqual(got["last_before"], {"a": "before s-a"})    # #4295: the line before it, for a closing ✅
         self.assertEqual(got["lands"], {"7": {"to_land": 2, "land_word": "Vie deviin", "land_at": 100_000, "to_try": True}})
 
 
@@ -56,7 +57,7 @@ class Served(unittest.TestCase):
                 got = json.load(r)
         finally:
             httpd.shutdown()
-        self.assertEqual(set(got), {"sessions", "runs", "seen", "last", "lands"})
+        self.assertEqual(set(got), {"sessions", "runs", "seen", "last", "last_before", "lands"})
         self.assertIn("4104", got["lands"])
         self.assertTrue(any(r.get("ask") for r in got["runs"].values()))
 

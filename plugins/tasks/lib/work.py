@@ -150,28 +150,37 @@ def last_line(task):
     """The last line of the session's last reply, as the sessions bar shows it; "" without a session. Kept on disk by
     the transcript's size and time (LAST_LINES): `list` reads every session's, and reading each transcript again was
     half its time (~0.3 s of 0.6), which the window waits for when it opens (#3956)."""
+    return last_lines(task)[0]
+
+
+def last_lines(task):
+    """(last, before): the last line of the session's last reply and the one before it in that reply ("" for none).
+    The row's line under the title takes before when last is only the run's closing "✅ Valmis: #N" (Status.js
+    subline, #4295), which the row's state already says."""
     path = transcript(task.get(SESSION))
     if not path:
-        return ""
+        return "", ""
     try:
         st = os.stat(path)
     except OSError:
-        return ""
+        return "", ""
     cache = _last_lines()
     hit = cache.get(path)
-    if hit and hit[:2] == [st.st_mtime_ns, st.st_size]:
-        return hit[2]
-    found = ""
+    # An entry of four, as one kept before #4295 had no line before: it's read again once
+    if hit and len(hit) == 4 and hit[:2] == [st.st_mtime_ns, st.st_size]:
+        return hit[2], hit[3]
+    found, before = "", ""
     for line in reversed(reader().recent(path, "", 0)):
         if line["role"] == "assistant" and line["kind"] == "text":
             lines = [l.strip() for l in line["text"].splitlines() if l.strip()]
             found = lines[-1] if lines else ""
+            before = lines[-2] if len(lines) > 1 else ""
             break
-    cache[path] = [st.st_mtime_ns, st.st_size, found]
+    cache[path] = [st.st_mtime_ns, st.st_size, found, before]
     if not _last_dirty:
         _last_dirty.append(True)
         atexit.register(_save_last_lines)     # once, whichever command read them: row() is used by many
-    return found
+    return found, before
 
 
 LAST_LINES = store.STATE / "last-lines.json"    # {transcript: [mtime_ns, size, its last line]}
