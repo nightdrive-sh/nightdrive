@@ -84,8 +84,13 @@ Item {
         marked: line.marked
         checked: line.checked
         active: line.active
+        alsoHovered: rowHover.hovered && ground.contains(ground.mapFromItem(line, rowHover.point.position))
         // No fade on its colour, as AppRow has none: the frame came at once and the fill after it (Jari, #3881)
     }
+
+    // The row's buttons and chips are drawn over the ground, not in it, and their HoverHandlers took its hover: on Done
+    // the row went dark (#4401). This one, their ancestor, stays hovered over them; the ground lights only where it is
+    HoverHandler { id: rowHover }
 
     StatusMark {
         id: mark

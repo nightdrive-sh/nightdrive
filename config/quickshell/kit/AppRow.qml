@@ -12,7 +12,11 @@ Rectangle {
     property bool marked: false
     property bool checked: false
     property bool active: false         // the keys are in this list (Tab moves them between it and the sidebar): a frame
-    readonly property bool hovered: hover.hovered && !c.pointerAway
+    // The pointer is on the row through something drawn over it: a button or chip beside this ground, not inside it,
+    // whose own HoverHandler takes the hover from this one (Tasks' row and its Done, #4401). The row sets it from a
+    // HoverHandler of its own, which as their ancestor stays hovered over them
+    property bool alsoHovered: false
+    readonly property bool hovered: (hover.hovered || alsoHovered) && !c.pointerAway
     width: ListView.view ? ListView.view.width : implicitWidth
     radius: c.radius        // Tasks' corners (#3885), as a card's
     color: checked ? (selected ? c.checkedPicked : c.checked) : selected ? c.sel : marked || hovered ? c.hover : "transparent"
