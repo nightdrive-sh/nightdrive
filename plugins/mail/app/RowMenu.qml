@@ -3,7 +3,8 @@ import qs
 import qs.kit
 import "refs.js" as Refs
 
-// A right click on a thread in the list (#4296): Copy Message ID first, then the list's own actions with their keys.
+// A right click on a thread in the list (#4296): Copy Message ID first, then the list's own actions with their keys
+// (Reply, Forward, Archive, Trash, read, Move to Folder).
 // Copy Message ID copies the same line a drag out of the window gives (refs.js, OutDrag.qml, #3611): subject, sender,
 // date and thread id, which Claude reads the mail by with mail_thread, so pasted into Ask Claude or a task it can be
 // asked about ("remind me of this on Friday"). The rows act on what the keys would: the selected threads when the
@@ -38,13 +39,20 @@ Item {
     function items(ts) {
         const unread = ts.every(t => t.tags.indexOf("unread") >= 0)
         const many = ts.length > 1
+        // Reply and Forward answer the open thread's messages, as r and f do: not offered for a selection
+        const write = many ? [] : [
+            { text: "Reply", glyph: "reply-all", detail: "r", run: () => win.compose("all") },
+            { text: "Reply to Sender", glyph: "reply", detail: "⇧R", run: () => win.compose("reply") },
+            { text: "Forward", glyph: "forward", detail: "f", run: () => win.compose("forward") }
+        ]
         return [
             { text: many ? "Copy Message IDs" : "Copy Message ID", glyph: "copy", run: () => copy(win.targets()) },
+        ].concat(write, [
             { text: "Archive", glyph: "archive", detail: "a", run: () => ops.archive() },
             { text: "Move to Trash", glyph: "trash-2", detail: "d", run: () => ops.trash() },
             { text: unread ? "Mark Read" : "Mark Unread", glyph: unread ? "mail-open" : "mail", detail: "u", run: () => ops.toggleRead() },
             { text: "Move to Folder", glyph: "folder-input", detail: "m", run: () => win.menus.moveMenu() }
-        ]
+        ])
     }
     // A thread opened by the click is marked read a moment later: Mark Read becomes Mark Unread then, as u would do
     Connections {
