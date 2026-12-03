@@ -22,7 +22,7 @@ function row(t, st) {
   const sub = Status.subline(t, st);
   return `<button class="nt-row" data-number="${t.number || ""}" aria-label="${esc(chip.word + ": " + t.title)}">
     <span class="nt-chip ${chip.tint}">${chip.word}</span>
-    <span class="nt-text"><span class="nt-title">${esc(t.title)}</span>${t.number ? `<span class="nt-num">#${t.number}</span>` : ""}
+    <span class="nt-text"><span class="nt-title">${esc(t.title)}</span> ${t.number ? `<span class="nt-num">#${t.number}</span>` : ""}
       ${sub ? `<span class="nt-sub">${esc(sub)}</span>` : ""}</span></button>`;
 }
 

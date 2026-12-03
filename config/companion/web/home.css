@@ -48,9 +48,15 @@ section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
 .nt-chip.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
 .nt-text { flex: 1; min-width: 0; display: block; line-height: 1.35; }
 .nt-title { color: var(--title); font-size: var(--fs-body); }
-.nt-num { font-family: var(--mono); font-size: var(--fs-caption); color: var(--muted); margin-left: 7px; }
+.nt-num { font-family: var(--mono); font-size: var(--fs-caption); color: var(--muted); margin-left: 3px; white-space: nowrap; }
 .nt-sub { display: block; font-size: var(--fs-small); color: var(--muted); white-space: nowrap; overflow: hidden;
           text-overflow: ellipsis; margin-top: 1px; }
+/* A narrow tile (an iPad upright, the side panel open): the chip goes over the title, which gets the whole width */
+@container (max-width: 300px) {
+  .nt-row { flex-direction: column; align-items: stretch; gap: 4px; }
+  .nt-chip { align-self: flex-start; }
+  .nt-chip { width: auto; padding: 0 8px; }
+}
 .nt-empty { height: 100%; display: flex; align-items: center; justify-content: center; color: var(--muted);
             font-size: var(--fs-body); }
 
