@@ -64,6 +64,7 @@ when it hears nothing for 40 s (iOS can leave a dropped connection silent).
   "presence": { "away": false, "why": "", "set": false },  // below
   "actions": [null, { "label": "Lock", "icon": "lock", "preset": "lock" }, null, null, null, null],
   "plugins": ["calendar", "deck"],  // which of the home's tiles' apps the computer has: a tile without its app isn't drawn
+  "deck": { "running": true, "playing": true, "title": "Blue Eyes", … },  // what Deck plays, below (§ Deck)
   "web": "3fa2c91d"              // a stamp of web/'s files: when it changes, the page offers to reload
 }
 ```
@@ -306,6 +307,31 @@ when it was written, shown dimmed with that time; without one, the page's own la
   call, or `null`. Notes, ids and reminders stay on the computer.
 - The answer is kept until an event is added, changed or removed (`calendar.event.*` on the signal bus, a sync's too),
   a sync ends, or the day turns; at most 15 minutes (one without the bus), so asking each time the home shows is cheap.
+
+## Deck
+
+The home's Now playing tile (`web/tiledeck.js`, #4288) shows what Deck plays on the computer, with its buttons
+(`lib/deckview.py`, #4287; the demo plays a made-up album). It comes in the state, as `deck`, which is there only with
+the Deck plugin on.
+
+- `deck`: `{ running, playing, title, artist, album, position_ms, duration_ms, liked, at, cover }`, from
+  `deck status --json`; `{ running: false, playing: false }` when Deck isn't running (or didn't answer), and empty
+  `title`s with nothing loaded. `position_ms` is the position at `at` (ms since the epoch, the computer's clock): while
+  `playing`, the page moves it on itself, as Deck writes its state only when more than the position changes. No URIs,
+  queue or radio leave the computer.
+- It is asked again when Deck says something changed (`deck.track`, `deck.state`, `deck.liked` on the signal bus), a
+  second after a control, and at least every minute (5 s without the bus), so a skip on the desktop reaches the page
+  at once.
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/deck` | the state's `deck` now; `404` without the Deck plugin |
+| `POST /api/deck/control` `{ action }` | `toggle`, `next`, `previous` or `like` (Deck's like toggles), run as `deck ctl ACTION`: `{ ok, deck }`; anything else `400`, a failing Deck `500` |
+| `GET /api/deck/cover?v=COVER` | the album's cover, `COVER` the state's `cover` (an id, `null` without one); `404` for any other id, `502` when it couldn't be fetched |
+
+- The page's CSP takes images from its own origin only, so the server fetches the cover (from Spotify's CDN alone,
+  the address Deck's state file or its window's `covers.json` has) and hands it over; the last 16 are kept, and the
+  browser keeps each for a day, as its id changes with the cover.
 
 ## Actions
 
