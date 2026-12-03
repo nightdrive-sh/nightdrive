@@ -120,6 +120,12 @@ def reopen_up(task, every):
     return out
 
 
+def reopened_words(above):
+    """Undone's answer: "Not done, nor #4364, #3185 it is inside" """
+    names = ", ".join(f"#{numbering.number(t)}" if numbering.number(t) else t.get("SUMMARY") for _, _, t in above)
+    return f"Not done, nor {names} it is inside" if above else "Not done"
+
+
 def close(task):
     """Ticked off: done, waiting for nothing, out of Review"""
     task.set("STATUS", "COMPLETED")

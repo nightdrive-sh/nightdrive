@@ -465,10 +465,8 @@ def cmd_undone(a):
         store.save(p, t)
     if signal_emit.by() != "claude":
         pm_news.add(lst, pm_news.undone(numbering.number(task)))
-    up = [numbering.number(t) for _, _, t in above]
-    said = ("Not done, nor " + ", ".join(f"#{x}" if x else t.get("SUMMARY") for x, (_, _, t) in zip(up, above))
-            + " it is inside" if above else "Not done")
-    return changed(lst, task, sid, a, said, reopened=up)
+    return changed(lst, task, sid, a, inner_done.reopened_words(above),
+                   reopened=[numbering.number(t) for _, _, t in above])
 
 
 def cmd_snooze(a):
