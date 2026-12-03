@@ -223,8 +223,10 @@ class RemoteTest(unittest.TestCase):
         self.assertFalse(self.d.status()["joined"])
 
     def test_serve_doesnt_answer(self):
-        self.d.env["NIGHTDRIVE_HUB_SETUP_URL"] = "http://127.0.0.1:9"
-        self.assertIn("doesn't answer at http://127.0.0.1:9 yet", self.setup(code=1))
+        self.d.env.update(NIGHTDRIVE_HUB_SETUP_URL="http://127.0.0.1:9", NIGHTDRIVE_HUB_SETUP_WAIT="1")
+        out = self.setup(code=1)
+        self.assertIn("Waiting for http://127.0.0.1:9 to answer", out)
+        self.assertIn("doesn't answer at http://127.0.0.1:9 yet", out)
         self.assertFalse(self.d.status()["joined"])
 
 

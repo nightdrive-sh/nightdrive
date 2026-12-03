@@ -19,10 +19,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import setup  # noqa: E402
 
+# A Hub just put on the tailnet may take most of a minute to answer: the machine's MagicDNS name reaching this
+# computer, and tailscale serve's first certificate (a real run waited past setup's 15 s, #4332)
+SERVE_WAIT = float(os.environ.get("NIGHTDRIVE_HUB_SETUP_WAIT", 90))
 DEST = ".local/share/nightdrive/hub-src"     # the code there, relative to its home (ssh starts in it)
 
 # Sent to `sh -s` there: key=value lines, then tailscale status --json after a line "---". Reads only.
@@ -153,6 +157,22 @@ def copy(ssh, src):
     return True
 
 
+def wait(url):
+    """True once the Hub answers at url, asked again for up to SERVE_WAIT seconds."""
+    end = time.monotonic() + SERVE_WAIT
+    told = False
+    while True:
+        if setup.answers(url):
+            return True
+        if time.monotonic() >= end:
+            return False
+        if not told:
+            print("Waiting for %s to answer (its name and HTTPS certificate on the tailnet)…" % url)
+            sys.stdout.flush()
+            told = True
+        time.sleep(3)
+
+
 def sh(script):
     """A script for the other machine's sh, whatever its login shell is (fish takes no sh syntax)."""
     return "sh -c " + shlex.quote(script)
@@ -224,13 +244,13 @@ def setup_there(target, port=None, owner=None):
                   "again." % (ssh.target, target))
             return code
         serve = 0 if setup.answers(url) else 1
-        print("\nWhat needs root on %s (sudo asks there):" % ssh.target)
+        print("\nWhat needs root on %s, the sudo lines above (sudo asks there):" % ssh.target)
         code, _, _ = ssh.run(sh("SERVE=%d PORT=%d\n%s" % (serve, port, ROOT_STEPS)), tty=True)
         if code:
             print("\nA sudo step on %s didn't go (above). Run it there yourself, then nightdrive hub setup %s again."
                   % (ssh.target, target))
             return code
-        if not setup.answers(url):
+        if not wait(url):
             print("\nThe Hub doesn't answer at %s yet. Its log there: ssh %s journalctl --user -u nightdrive-hub "
                   "-n 20" % (url, ssh.target))
             return 1
