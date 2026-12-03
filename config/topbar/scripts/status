@@ -129,6 +129,14 @@ case $kind in
       emit printer "$( (( n > 1 )) && echo "$n")" "$( (( stuck > 0 )) && echo critical)"
     elif (( ${idle:-0} > 0 )); then emit printer-x "" critical
     else emit "" ""; fi ;;
+  screenshare)
+    # Only while Companion's Desktop view has this screen (config/companion/lib/vncshare.py, #4362), orange as the
+    # camera's: brighter while the app is connected. The server refreshes the bar as it starts and stops; a click
+    # (modules.jsonc) ends wayvnc, and with it the sharing
+    f=${XDG_RUNTIME_DIR:-/nonexistent}/nightdrive/companion-vnc/state.json
+    [[ -f $f ]] || { emit "" ""; exit; }
+    if [[ $(jq -r '.watched' "$f" 2>/dev/null) == true ]]; then emit screen-share "" warning
+    else emit screen-share "" off; fi ;;
   microphone|camera)
     # Only while an app is recording (scripts/privacy), in orange like macOS's dot; the microphone's fills up with the
     # input level (BarModule.qml). Both poll every 2 s (modules.jsonc): one scan serves the two (cached, #3999), kept

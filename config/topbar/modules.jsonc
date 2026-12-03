@@ -28,6 +28,7 @@
 [
   { "name": "camera",        "interval": 2,  "first": true },
   { "name": "microphone",    "interval": 2,  "first": true },
+  { "name": "screenshare",   "interval": 5,  "first": true, "menu": "", "click": "wayvncctl -S \"$XDG_RUNTIME_DIR/nightdrive/companion-vnc/control\" wayvnc-exit", "label": "Screen shared with Companion", "glyph": "screen-share" },
   { "name": "hub",           "interval": 30, "first": true, "menu": "", "click": "qs ipc call launcher openLevel hub", "label": "Hub", "glyph": "server" },
   { "name": "printers",      "interval": 3,  "first": true, "label": "Printing", "glyph": "printer" },
   { "name": "claude",        "interval": 15, "right": "~/.config/topbar/scripts/claude-bar next", "middle": "xdg-open https://claude.ai/settings/usage" },

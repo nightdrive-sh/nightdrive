@@ -28,6 +28,7 @@ import sessions
 import sleepwatch
 import snapshot
 import taskruns
+import vncshare
 try:
     import taskview
     import taskview_demo
@@ -101,6 +102,7 @@ class State:
         # and today's events, for the app's Today tile with the computer off (calendarcopy.py, #4285)
         self.calendarcopy = None if demo else calendarcopy.Copy(self.calendarview)
         self.push = None if demo else push.Store()     # the phone's push subscriptions (push.py, #4361)
+        self.vnc = vncshare.Demo() if demo else vncshare.Share()    # the screen for the app's Desktop view (#4362)
         self.actions = control.DEMO_CONFIG if demo else control.CONFIG
         self.json = "{}"
         self.version = 0
@@ -438,6 +440,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(*noteview.post(self.state.noteview, parts[1], body))
         if parts == ["push", "subscribe"]:
             return self._send(*push.api(self.state.push, self.command, body))
+        if parts[:1] == ["vnc"]:
+            return self._send(*vncshare.post(self.state.vnc, parts[1:], body))
         if parts[:1] == ["deck"]:
             # Deck's controls, and the Deck view's play, queue, seek, speaker and volume (deckapi.py)
             code, answer = self.state.deck.post(parts[1:], body)

@@ -384,6 +384,31 @@ They're kept in `~/.config/nightdrive/companion.json`. A command runs with `bash
 
 Answers: `200 {"ok": true}`, or `4xx {"error": "…"}` with the reason in plain words.
 
+## Desktop
+
+The app's Desktop view shows the computer's own screen over VNC (`lib/vncshare.py`, #3185, #4362; the app's side
+#4363). Only the app asks: the page has no VNC client.
+
+| Request | Body | Answer |
+| --- | --- | --- |
+| `POST /api/vnc/start` | `{ "output": "DP-2" }` or `{}` | `{ host, port, username, password, output, outputs: [{ name, label, width, height }] }` |
+| `POST /api/vnc/stop` | | `{ "ok": true }` |
+
+- A start runs wayvnc on that output (without one, the screen that has the focus: the first in `outputs`, which lists
+  the desk's screens, not VNC Display's) with a password made for this start alone, and answers once it takes
+  connections. Another start, with another output or the same, ends the one before and its connection: a new password.
+- `host` is the computer's Tailscale IPv4 address, `port` from 5970 up. Nothing listens on another address: wayvnc is
+  on a Unix socket, and the server relays a connection to it only from Tailscale's addresses (100.64.0.0/10,
+  fd7a:115c:a1e0::/48), at most two at once.
+- Auth: Apple's Diffie-Hellman (security type 30) with `username` and `password`, as RoyalVNCKit has no RSA-AES or
+  VeNCrypt; the picture itself isn't encrypted by VNC, but by Tailscale's WireGuard. The pointer is drawn into the
+  picture (`-r`); the keyboard is the computer's layout (Settings › Keyboard), so keysyms such as ä land.
+- It stops by itself when no client has connected within 60 s of the start, 10 s after the last one left, or when
+  wayvnc ends. While it runs, the top bar shows `screen-share` (`topbar/scripts/status screenshare`): dimmed until a
+  client is in, orange while it is; a click on it ends the sharing.
+- 503 with why when it can't: no wayvnc on the computer, no Tailscale address, wayvnc didn't start; 400 for an output
+  that isn't there. The demo answers 503.
+
 ## The app
 
 Nightdrive's iOS app (iPhone and iPad; its own repo, `nightdrive-companion`) shows this page in a web view and adds,
