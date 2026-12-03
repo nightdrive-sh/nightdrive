@@ -104,6 +104,22 @@ def hold(uid, every):
     return x
 
 
+def reopen_up(task, every):
+    """Undone of a task inside done ones (#4403): those it is inside reopen up the chain, as a done task with an open
+    one inside showed done on its page (#3185 > #4364 > #4396, 3/3 while its Done named #4396). One in Review leaves
+    it, as hold's. Returns their (list, path, task), changed but not saved, so the change's snapshot keeps them"""
+    out = []
+    for x in ancestors(task, every):
+        if store.is_done(x[2]):
+            store.reopen(x[2])
+        elif not track.ready(x[2]):
+            continue
+        track.set_ready(x[2], False)
+        plan.set_ready(x[2], False)
+        out.append(x)
+    return out
+
+
 def close(task):
     """Ticked off: done, waiting for nothing, out of Review"""
     task.set("STATUS", "COMPLETED")

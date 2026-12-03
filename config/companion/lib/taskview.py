@@ -96,15 +96,33 @@ def look(folder):
             "pinned": int(pinned) if pinned.isdigit() else 0, "archived": (folder / "archived").is_file()}
 
 
+def unsettled(tasks):
+    """The done tasks with an open one inside at any depth (#4403), as the desktop's Status.unsettled: their parent's
+    count has them open, as Done's question names the open one"""
+    by = {t["uid"]: t for t in tasks}
+    out = set()
+    for t in tasks:
+        if not t["done"]:
+            up = by.get(t["parent"])
+            for _ in range(20):     # inner_done.DEPTH: a loop mustn't hang it
+                if up is None:
+                    break
+                if up["done"]:
+                    out.add(up["uid"])
+                up = by.get(up["parent"])
+    return out
+
+
 def shown(tasks, now):
     """The tasks the view gets: the open ones and those done since DONE_DAYS ago, each with its inner tasks' count
     (open and done, of all of them: a project's row reads 2/5)"""
     since = ics.as_text(now - timedelta(days=DONE_DAYS))
+    loose = unsettled(tasks)
     inner = {}
     for t in tasks:
         if t["parent"]:
             c = inner.setdefault(t["parent"], {"open": 0, "done": 0})
-            c["done" if t["done"] else "open"] += 1
+            c["done" if t["done"] and t["uid"] not in loose else "open"] += 1
     out = []
     for t in tasks:
         if t["done"] and not (t["completed"] and t["completed"] >= since):

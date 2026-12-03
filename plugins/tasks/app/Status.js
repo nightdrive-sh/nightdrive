@@ -224,22 +224,48 @@ function kindLabel(task, st) {
     return task.waiting_by ? "Asks in #" + task.waiting_by : "Waits for you"
 }
 
+// The done tasks with an open one inside them at any depth, {id: true} (#4403): #4364 was done with #4396 open inside,
+// and #3185's page said 3/3 while its Done named #4396. Such a one counts as open in its parent's count, and its row
+// on the page isn't struck through. Undone reopens the chain now (lib/inner_done.reopen_up), but files from before,
+// a move into a done task or another computer's change can still leave one. Kept for the last tasks array given, as
+// children() asks once per row
+let unsettledFor = null, unsettledIds = {}
+function unsettled(tasks) {
+    if (tasks === unsettledFor) return unsettledIds
+    const byId = {}, out = {}
+    for (const t of tasks) byId[t.id] = t
+    for (const t of tasks) if (!t.done) {
+        // Up from each open one: its done ancestors; 20 levels at most, as lib/inner_done.py's DEPTH, a loop mustn't hang
+        let up = byId[t.parent]
+        for (let i = 0; up && i < 20; i++, up = byId[up.parent]) if (up.done) out[up.id] = true
+    }
+    unsettledFor = tasks
+    unsettledIds = out
+    return out
+}
+// Done, and nothing open inside it at any depth: what the counts and the page count as done
+function settled(t, tasks) { return !!t.done && !unsettled(tasks)[t.id] }
+
 // The tasks directly inside each task, {done, total} by its id, in one pass over them all (state() reads it per task)
 function innerCounts(tasks) {
     const out = {}
     for (const t of tasks) if (t.parent) {
         const n = out[t.parent] || (out[t.parent] = { done: 0, total: 0 })
         n.total++
-        if (t.done) n.done++
+        if (settled(t, tasks)) n.done++
     }
     return out
 }
 
+// The tasks directly inside task: the open ones first, in their order, then the done. A done one with an open task
+// inside (unsettled) comes first among the done, its row a copy with unsettled: true and its own count, inner (#4403)
 function children(task, tasks) {
-    // The open ones first, in their order, then the done
+    const loose = unsettled(tasks)
     const inner = tasks.filter(t => t.parent && t.parent === task.id)
-                       .sort((a, b) => (a.done - b.done) || cmp(a.order, b.order) || (a.number || 0) - (b.number || 0))
-    return { total: inner.length, done: inner.filter(t => t.done).length, tasks: inner }
+                       .map(t => loose[t.id] ? Object.assign({}, t, { unsettled: true, inner: children(t, tasks) }) : t)
+                       .sort((a, b) => (a.done - b.done) || (!!b.unsettled - !!a.unsettled)
+                                       || cmp(a.order, b.order) || (a.number || 0) - (b.number || 0))
+    return { total: inner.length, done: inner.filter(t => t.done && !t.unsettled).length, tasks: inner }
 }
 
 // "2 files uncommitted in ~/Projects/x" (#4303): Uncommitted's line, and Done's question

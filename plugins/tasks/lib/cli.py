@@ -455,14 +455,20 @@ def cmd_undone(a):
     lst, path, task = store.find(a.id)
     if not is_done(task) and not track.ready(task) and not plan.ready(task):
         raise ValueError(f"{task.get('SUMMARY')!r} isn't done.")
-    sid = store.snapshot([path])
+    above = inner_done.reopen_up(task, store.load())    # the done ones it is inside reopen too (#4403)
+    sid = store.snapshot([path] + [p for _, p, _ in above])
     store.reopen(task)
     track.set_ready(task, False)
     plan.set_ready(task, False)
     store.save(path, task)
+    for _, p, t in above:
+        store.save(p, t)
     if signal_emit.by() != "claude":
         pm_news.add(lst, pm_news.undone(numbering.number(task)))
-    return changed(lst, task, sid, a, "Not done")
+    up = [numbering.number(t) for _, _, t in above]
+    said = ("Not done, nor " + ", ".join(f"#{x}" if x else t.get("SUMMARY") for x, (_, _, t) in zip(up, above))
+            + " it is inside" if above else "Not done")
+    return changed(lst, task, sid, a, said, reopened=up)
 
 
 def cmd_snooze(a):

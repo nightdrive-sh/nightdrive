@@ -50,7 +50,7 @@ QtObject {
                                                    + (r && r.next ? " · it repeats: #" + r.next + " is next" : "")))   // #4181
             if (after) after()
         }
-        const then = () => inside.length ? askInside(num(t) + " has " + inside.length + " open task" + (inside.length === 1 ? "" : "s") + " inside", inside, go)
+        const then = () => inside.length ? askInside(num(t) + " has " + inside.length + " open task" + (inside.length === 1 ? "" : "s") + " inside", inside, go, t)
                                          : go()
         const steps = () => todo.length && confirm ? askSteps(num(t) + " waits", todo, then) : then()
         if (held.length && confirm) askWaits(num(t) + " still waits", held, steps)
@@ -96,10 +96,15 @@ QtObject {
         cli.run(["accept", "--json", t.id], (d, err) => done(d, err, () => "Plan accepted: " + num(t)))
     }
     function tasksInside(n) { return n === 1 ? "its 1 task inside" : "its " + n + " tasks inside" }
-    // The question, with the first of them by name; without one (a window that has none) it goes ahead
-    function askInside(question, inside, go) {
+    // The question, with the first of them by name; without one (a window that has none) it goes ahead. One deeper
+    // than top's own (#4403) says which of top's it is in, the row its page shows with that count (InnerList)
+    function askInside(question, inside, go, top) {
         if (!confirm) { go(); return }
-        const names = inside.slice(0, 3).map(t => num(t) + " " + t.title).join(", ")
+        const where = t => {
+            const up = top && t.parent !== top.id ? app.tasks.find(x => x.id === t.parent) : null
+            return up ? " (in " + num(up) + ")" : ""
+        }
+        const names = inside.slice(0, 3).map(t => num(t) + " " + t.title + where(t)).join(", ")
         const more = inside.length > 3 ? " and " + (inside.length - 3) + " more" : ""
         confirm.ask(question, "Done marks " + (inside.length === 1 ? "it" : "them") + " done too: " + names + more
                     + ". Undo puts them all back.", go)

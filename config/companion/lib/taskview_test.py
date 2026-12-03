@@ -67,6 +67,17 @@ class Read(unittest.TestCase):
         self.assertNotIn("c", by)                                    # done a month ago: not
         self.assertEqual(len(by), 3)                                 # the broken file is skipped
 
+    def test_done_with_an_open_one_inside_counts_open(self):
+        """#4403: a done task with an open one deeper inside counts as open in its parent's count, as the page shows"""
+        write(self.root / "home/m.ics", "SUMMARY:Mid", "RELATED-TO;RELTYPE=PARENT:d", "STATUS:COMPLETED",
+              "COMPLETED:20261202T080000Z", uid="m")
+        write(self.root / "home/n.ics", "SUMMARY:Side", "RELATED-TO;RELTYPE=PARENT:d", "STATUS:COMPLETED",
+              "COMPLETED:20261202T080000Z", uid="n")
+        write(self.root / "home/l.ics", "SUMMARY:Leaf", "RELATED-TO;RELTYPE=PARENT:m", "STATUS:NEEDS-ACTION", uid="l")
+        by = {t["uid"]: t for t in self.files.read(now=self.now)["tasks"]}
+        self.assertEqual(by["d"]["inner"], {"open": 1, "done": 1})
+        self.assertEqual(by["m"]["inner"], {"open": 1, "done": 0})
+
     def test_needs_you_from_the_file(self):
         """What Needs you reads in a task's own file (#4198), so the app's copy has it too: a done one waits for nothing"""
         write(self.root / "home/e.ics", "SUMMARY:Asks", "X-NIGHTDRIVE-SESSION:s-1", "X-NIGHTDRIVE-WAITING:Which one?",

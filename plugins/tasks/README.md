@@ -19,7 +19,8 @@ its state how many inside are done (`0/8`); the last one's Done puts it in Revie
 `⌃D`, a notification's; a plan's once accepted) asks first, as it marks the open ones inside done too (`tasks done --with-inner ID`; one Undo puts
 them all back). A task inside the one a run works on, which that run finishes itself, is done at once: you check the
 run's own task, not each piece. One with a run of its own goes to Review as any other. A new task inside one in Review
-takes it out again.
+takes it out again. Opening a done task inside done ones again opens them too, up the chain (Undo puts them back); on a page, a done
+task with one still open inside it isn't struck through and shows its own count (`1/2`).
 
 **Your own steps.** What only you can do before a task is done (a command to run, a restart, a build to send) a session
 puts on the task (`tasks edit ID --step TEXT --cmd CMD`, Claude's `tasks_edit`), not only in its report: its row says

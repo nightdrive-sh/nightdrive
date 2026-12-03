@@ -98,7 +98,8 @@ Column {
         }
         Text {
             visible: box.rows.length > 0
-            text: box.rows.filter(t => t.done).length + "/" + box.rows.length
+            // A done one with an open task inside (Status.children's unsettled, #4403) counts as open
+            text: box.rows.filter(t => t.done && !t.unsettled).length + "/" + box.rows.length
             font.family: box.c.font; font.pixelSize: Theme.size.body
             color: box.c.dim
         }
@@ -120,6 +121,9 @@ Column {
                     required property var modelData
                     required property int index
                     readonly property var st: box.states[modelData.id] || { kind: "", last: "" }
+                    // Done with nothing open inside: struck through. One with an open task inside reads as open,
+                    // with its count, as Done's question names that task (#4403)
+                    readonly property bool closed: modelData.done && !modelData.unsettled
                     c: box.c
                     width: list.width
                     height: box.rowHeight
@@ -132,7 +136,7 @@ Column {
                         c: box.c
                         x: 10; anchors.verticalCenter: parent.verticalCenter
                         kind: rowItem.st.kind
-                        done: rowItem.modelData.done
+                        done: rowItem.closed
                     }
                     NumberChip {
                         id: chip
@@ -144,13 +148,23 @@ Column {
                     }
                     Text {
                         anchors.left: chip.visible ? chip.right : mark.right; anchors.leftMargin: 10
-                        anchors.right: waits.visible ? waits.left : parent.right; anchors.rightMargin: 12
+                        anchors.right: count.visible ? count.left : waits.visible ? waits.left : parent.right; anchors.rightMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
                         text: rowItem.modelData.title
                         elide: Text.ElideRight
                         font.family: box.c.font; font.pixelSize: Theme.size.text
-                        font.strikeout: rowItem.modelData.done
-                        color: rowItem.modelData.done ? box.c.dim : box.c.text
+                        font.strikeout: rowItem.closed
+                        color: rowItem.closed ? box.c.dim : box.c.text
+                    }
+                    // Its own tasks inside, while one is open in a done one: 1/2
+                    Text {
+                        id: count
+                        visible: !!rowItem.modelData.unsettled
+                        anchors.right: waits.visible ? waits.left : parent.right; anchors.rightMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: visible ? rowItem.modelData.inner.done + "/" + rowItem.modelData.inner.total : ""
+                        font.family: box.c.font; font.pixelSize: Theme.size.body
+                        color: box.c.dim
                     }
                     // Ready but waiting for other tasks done first (#4369), at the row's end
                     WaitsFor {
