@@ -115,6 +115,7 @@ Calculator 1.0 Calculator.qml
 InstallLevels 1.0 InstallLevels.qml
 ToolsLevels 1.0 ToolsLevels.qml
 RemindLevels 1.0 RemindLevels.qml
+RemindRow 1.0 RemindRow.qml
 RemindToast 1.0 RemindToast.qml
 HoldCard 1.0 HoldCard.qml
 AlarmCard 1.0 AlarmCard.qml
