@@ -92,7 +92,7 @@ nightdrive rules add mail.sent --if 'to contains matti' --unless 'mail.new threa
 | `--for TIME` | Fires once its conditions have held that long (`90s`, `10m`, `2h`) |
 | `--unless 'TOPIC [FIELD OP VALUE]' --within TIME` | Fires only when that signal doesn't come within TIME (`3d`) after its own (below). `{field}` in VALUE is its own signal's |
 | `--notify TITLE [--body TEXT]` | A notification. `{field}` in any text is the signal's value |
-| `--remind TEXT` | The Remind banner |
+| `--remind TEXT` | The Remind banner, open until its Done (`remind open`); each firing replaces the rule's last one still open |
 | `--claude TEXT [--to SESSION]` | A message to a Claude session, or a new one, as `nightdrive schedule` sends one |
 | `--run 'COMMAND ARGS'` | A command, without a shell; the signal is in `$NIGHTDRIVE_SIGNAL` as JSON |
 | `--tool NAME [--args JSON]` | One of Nightdrive's tools for Claude by its name (`deck_control`, `home_assistant_brightness`, `sound_volume`…), run as its own command, without Claude. Its arguments are checked when the rule is added |

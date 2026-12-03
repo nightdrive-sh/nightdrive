@@ -3,7 +3,7 @@
     {
       "name": "remind_add",
       "title": "Set a reminder",
-      "description": "A quick reminder: the message as a banner at the top of this desktop's screen, with a sound, in so many minutes (up to a week), at a time of day, or on an event, as the launcher's Tools › Remind sets one: when the computer next wakes (wake), at the next login, or on arriving at or leaving a place (arrive work, leave home). A place is a name the user gave Wi-Fi networks: for \"when I get to work\" or \"when I leave home\", look it up among the user's places and use its name; one that isn't there, ask once which network it is (offer the one this computer is on now) and add it as a place first, then the reminder. An arrival or a leaving not seen in a week comes anyway. With from, an event counts only after then: \"when I get to work in the morning\" said in the evening is arrive work, from 05:00. It stays until dismissed, also under Do Not Disturb. It waits over a logout or a restart; one that came due meanwhile is told at the next login. For a thing to do with a date, a task is better, and for a time with others a calendar event.",
+      "description": "A quick reminder: the message as a banner at the top of this desktop's screen, with a sound, in so many minutes (up to a week), at a time of day, or on an event, as the launcher's Tools › Remind sets one: when the computer next wakes (wake), at the next login, or on arriving at or leaving a place (arrive work, leave home). A place is a name the user gave Wi-Fi networks: for \"when I get to work\" or \"when I leave home\", look it up among the user's places and use its name; one that isn't there, ask once which network it is (offer the one this computer is on now) and add it as a place first, then the reminder. An arrival or a leaving not seen in a week comes anyway. With from, an event counts only after then: \"when I get to work in the morning\" said in the evening is arrive work, from 05:00. It stays until Done (the banner's Done, or remind_done), also under Do Not Disturb; Later or a swipe leaves it open, on remind_list. It waits over a logout or a restart; one that came due meanwhile is told at the next login. For a thing to do with a date, a task is better, and for a time with others a calendar event.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -30,6 +30,25 @@
       "command": ["nightdrive", "remind", "list", "--json"],
       "mask": ["reminders.message"],
       "class": "read",
+      "area": "notifications"
+    },
+    {
+      "name": "remind_done",
+      "title": "Mark a reminder done",
+      "description": "An open reminder (one that came and isn't done: state open in remind_list) done, as the banner's Done: gone from the list and the screen, and it won't come back. By its id from remind_list. Undo opens it again.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "maxLength": 64, "pattern": "^[A-Za-z0-9_-]+$", "title": "Reminder", "description": "Its id from remind_list (state open)"}
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "remind", "done", "{id}", "--json"],
+      "before": ["nightdrive", "remind", "show", "{id}", "--json"],
+      "undo": ["nightdrive", "remind", "reopen", "{id}", "--json"],
+      "notice": "Reminder done: {message}",
+      "class": "change",
       "area": "notifications"
     },
     {

@@ -28,7 +28,7 @@ launcher's Tools › Remind (quickshell/RemindLevels.qml) and Claude's tools (co
                                        hour, closed again at the next login, then stays on the list (back)
   remind tell ID MESSAGE [NOTE]        records it open, then rings its banner (or a pinned notification): the one path
                                        of every reminder, a rule's too
-  remind show ID --json                one of them, as list gives it
+  remind show ID --json                one of them, as list gives it (a waiting one, else an open one)
   remind cancel ID|all [--json]        takes one (or every one) away before it's due
   remind uncancel ID [--json]          a cancelled one back as it was (the undo of Claude's remind_cancel), unless its
                                        time or its week of waiting has passed
@@ -201,11 +201,16 @@ def cmd_list(a):
 
 
 def cmd_show(a):
+    """A waiting one, else an open one (remind_done's before: its notice names the message)."""
     with state() as rows:
-        r = next((r for r in rows if r["id"] == a.id), None)
+        r = next((r for r in rows if r["id"] == a.id and not r.get("again")), None)
+    if r:
+        print(json.dumps(public(r), ensure_ascii=False) if a.json else f"{said(r, time.time())}  {r['message']}")
+        return
+    r = next((r for r in remind_open.listed() if r["id"] == a.id), None)
     if not r:
-        die(f"No reminder {a.id}: it came already, or was cancelled (remind list)")
-    print(json.dumps(public(r), ensure_ascii=False) if a.json else f"{said(r, time.time())}  {r['message']}")
+        die(f"No reminder {a.id}: done, or cancelled (remind list)")
+    print(json.dumps(remind_open.public(r), ensure_ascii=False) if a.json else remind_open.said(r))
 
 
 def cmd_cancel(a):

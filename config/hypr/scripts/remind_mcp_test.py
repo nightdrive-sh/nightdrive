@@ -2,7 +2,8 @@
 """Claude's remind tools (#3280): `python3 config/hypr/scripts/remind_mcp_test.py`. remind_add's argv, as the MCP
 server builds it from the tool's template, is one `remind` reads as meant (an event, a place, --from, a message that
 looks like an option), and remind_cancel's undo gives back the same row, an event's too, which has no @UNIX to be added
-again from. The tool's own templates run through remind's real argv parsing (main). places.json is in a throwaway home;
+again from; remind_done (#4272) takes an open one away, its notice names the message from `before`, and its undo
+opens it again as it was. The tool's own templates run through remind's real argv parsing (main). places.json is in a throwaway home;
 systemd and the banner are stubbed: nothing here starts a timer or shows anything."""
 
 import importlib.machinery
@@ -23,6 +24,7 @@ sys.path.insert(0, MCP)
 sys.dont_write_bytecode = True
 import registry  # noqa: E402
 import run  # noqa: E402
+import undo  # noqa: E402
 
 loader = importlib.machinery.SourceFileLoader("remind", os.path.join(HERE, "remind"))
 remind = importlib.util.module_from_spec(importlib.util.spec_from_loader("remind", loader))
@@ -51,6 +53,8 @@ class Tools(unittest.TestCase):
                            ("disarm", lambda rid: None),
                            ("tell", lambda *a, **k: None)]:
             patches.append(mock.patch.object(remind, name, stub))
+        patches += [mock.patch.object(remind.remind_open, "OPEN", os.path.join(self.dir.name, "reminders-open.json")),
+                    mock.patch.object(remind.remind_open, "DONE", os.path.join(self.dir.name, "reminders-done.json"))]
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
@@ -66,7 +70,7 @@ class Tools(unittest.TestCase):
         return json.loads(out.getvalue())
 
     def test_all_three_load(self):
-        self.assertEqual(sorted(self.spec), ["remind_add", "remind_cancel", "remind_list"])
+        self.assertEqual(sorted(self.spec), ["remind_add", "remind_cancel", "remind_done", "remind_list"])
 
     def test_the_morning_arrival_read_as_meant(self):
         """Jari's sentence: "remind me when I get to work in the morning…", said in the evening."""
@@ -102,6 +106,35 @@ class Tools(unittest.TestCase):
                          {k: r[k] for k in ("id", "when", "place", "from", "message")})
         listed = self.remind(self.spec["remind_list"]["command"], {})
         self.assertEqual([x["id"] for x in listed["reminders"]], [r["id"]])
+
+    def test_done_and_its_undo(self):
+        """An open one (came, its banner gone without Done) on remind_list; remind_done takes it away and Undo brings
+        it back open, with when it came."""
+        remind.remind_open.record("abc123", "Bins out", "", now=1_700_000_000)
+        listed = self.remind(self.spec["remind_list"]["command"], {})["reminders"]
+        self.assertEqual([(x["id"], x["state"], x["when"]) for x in listed], [("abc123", "open", "open")])
+        self.assertTrue(listed[0]["came"])
+        done = self.spec["remind_done"]
+        before = self.remind(done["before"], {"id": "abc123"})
+        answer = self.remind(done["command"], {"id": "abc123"})
+        values = run.undo_values({"id": "abc123"}, {"structuredContent": answer}, before)
+        self.assertEqual(undo.notice_text(tools()["remind_done"], values), "Reminder done: Bins out")
+        self.assertEqual(answer["done"]["id"], "abc123")
+        self.assertEqual(self.remind(self.spec["remind_list"]["command"], {})["reminders"], [])
+        argv = run.undo_argv(tools()["remind_done"], {"id": "abc123"}, {"structuredContent": answer}, before)
+        self.assertEqual(argv, ["nightdrive", "remind", "reopen", "abc123", "--json"])
+        back = self.remind(argv, {})
+        self.assertEqual((back["id"], back["state"], back["message"], back["came_unix"]),
+                         ("abc123", "open", "Bins out", 1_700_000_000))
+        self.assertEqual([x["id"] for x in self.remind(self.spec["remind_list"]["command"], {})["reminders"]],
+                         ["abc123"])
+
+    def test_show_prefers_the_waiting_one(self):
+        """A waiting one is shown as waiting; one gone everywhere is an error, not an empty notice."""
+        r = self.remind(self.spec["remind_add"]["command"], {"when": "15", "message": "Tea"})
+        self.assertEqual(self.remind(self.spec["remind_done"]["before"], {"id": r["id"]})["state"], r["state"])
+        with self.assertRaises(SystemExit):
+            self.remind(self.spec["remind_done"]["before"], {"id": "nosuch"})
 
 
 if __name__ == "__main__":
