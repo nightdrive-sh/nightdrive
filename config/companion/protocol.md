@@ -391,12 +391,21 @@ The app's Desktop view shows the computer's own screen over VNC (`lib/vncshare.p
 
 | Request | Body | Answer |
 | --- | --- | --- |
-| `POST /api/vnc/start` | `{ "output": "DP-2" }` or `{}` | `{ host, port, username, password, output, outputs: [{ name, label, width, height }] }` |
+| `POST /api/vnc/start` | `{ "output": "DP-2" }` or `{}` | `{ host, port, username, password, output, outputs: [{ name, label, width, height }], mode: "mirror" }` |
+| `POST /api/vnc/start` | `{ "mode": "extend", "width": 2360, "height": 1640, "scale": 2 }` | the same, `output` being `HEADLESS-COMPANION`, `mode: "extend"` |
 | `POST /api/vnc/stop` | | `{ "ok": true }` |
 
 - A start runs wayvnc on that output (without one, the screen that has the focus: the first in `outputs`, which lists
   the desk's screens, not VNC Display's) with a password made for this start alone, and answers once it takes
   connections. Another start, with another output or the same, ends the one before and its connection: a new password.
+- Extend (#4364, #4395) makes a screen of its own first: a headless output of `width` x `height` pixels at `scale`
+  (1, 2 or 3, UIScreen's; another is rounded to the nearest, and each side cut to a multiple of it; sides 200–8192),
+  through VNC Display's `lib/headless.py` (a line in `virtual-displays`, which `hypr/virtual-display.lua` reads). It is
+  beside the desk's screens, or far off when narrower than 600 points (a phone), on workspace 9 or the next free one
+  down, and isn't listed in `outputs`. Every stop below removes it, its windows going to workspace 1; so does a
+  server that starts and finds one left. Removed by other means (Displays), the sharing stops. The size is the one at
+  the start: a turned device doesn't change it. An older Nightdrive mirrors and answers no `mode`; 400 for a bad size
+  or an unknown `mode`.
 - `host` is the computer's Tailscale IPv4 address, `port` from 5970 up. Nothing listens on another address: wayvnc is
   on a Unix socket, and the server relays a connection to it only from Tailscale's addresses (100.64.0.0/10,
   fd7a:115c:a1e0::/48), at most two at once.

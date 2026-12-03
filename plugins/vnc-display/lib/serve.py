@@ -29,16 +29,14 @@ import sys
 import time
 
 from gate import TAILSCALE, Rate, subnet
+from headless import MAIN_WORKSPACE, current, make_output, remove_output   # the output itself, shared with Companion
 from listener import Listener
 
 CONF_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "nightdrive", "vnc-display")
 RUN_DIR = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "nightdrive-vnc-display")
-STATE = os.path.expanduser("~/.local/state/nightdrive/virtual-displays")   # bin/vnc-display, virtual-display.lua
 KEY = os.path.join(CONF_DIR, "rsa_key.pem")   # install.sh makes it: the computer's identity, the same for every device
 TICK = 15    # seconds between the checks of the addresses
 GRACE = 5    # seconds the display waits for the device once its last connection is gone: a reconnect doesn't flicker it
-SETTLE = 0.3   # seconds after the display has its workspace before wayvnc starts on it (make_output)
-MAIN_WORKSPACE = 1   # where the display's windows go when it goes: the main screen's, as virtual-display.lua keeps it
 FPS = 60
 
 
@@ -61,13 +59,6 @@ def out(*cmd):
         return subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         return ""
-
-
-def outputs():
-    try:
-        return {m["name"] for m in json.loads(out("hyprctl", "-j", "monitors", "all"))}
-    except ValueError:
-        return set()
 
 
 def tailscale_address(family):
@@ -109,68 +100,6 @@ def removed(line, output):
     """monitorremoved>>NAME, or monitorremovedv2>>ID,NAME,DESCRIPTION"""
     ev, _, data = line.partition(">>")
     return (ev == "monitorremoved" and data == output) or (ev == "monitorremovedv2" and data.split(",")[1:2] == [output])
-
-
-def wanted(output):
-    """What the state file gives the output once Hyprland has set it up: (width, height, scale, workspace), or None."""
-    try:
-        with open(STATE) as f:
-            for line in f:
-                w = line.split()
-                if len(w) >= 5 and w[0] == output:
-                    width, height = w[1].split("@")[0].split("x")
-                    return int(width), int(height), float(w[2]), int(w[4])
-    except (OSError, ValueError):
-        pass
-    return None
-
-
-def current(output):
-    """The same as Hyprland has it now, or None while the output isn't there."""
-    try:
-        for m in json.loads(out("hyprctl", "-j", "monitors", "all")):
-            if m["name"] == output:
-                return m["width"], m["height"], float(m["scale"]), m["activeWorkspace"]["id"]
-    except (ValueError, KeyError, TypeError):
-        pass
-    return None
-
-
-def make_output(output):
-    """The output, once Hyprland has settled it: a new output reloads the config and moves the workspaces
-    (display.lua's monitor.added), and wayvnc capturing then, as the client moves its pointer, dies ("Fatal error while
-    capturing", #1801). A headless output also comes at a size of its own, the device's only after the reload. So
-    wayvnc waits for the output to have its size, scale and workspace, and SETTLE more; the device waits on the socket
-    meanwhile."""
-    start = time.monotonic()
-    if output not in outputs():
-        out("hyprctl", "output", "create", "headless", output)
-    want = wanted(output)
-    for _ in range(40):
-        now = current(output)
-        if now is not None and (want is None or now == want):
-            log(f"{output} set up in {time.monotonic() - start:.1f} s")
-            time.sleep(SETTLE)
-            return True
-        time.sleep(0.25)
-    log(f"{output} not as the state file has it after 10 s: {current(output)}, not {want}")
-    return output in outputs()   # better a display than none
-
-
-def remove_output(output):
-    """Its windows to the main screen's workspace first, quietly (the desk's focus stays): once the output is gone,
-    Hyprland would move its workspace to the desk's screen as a workspace of its own, with an icon in the bar."""
-    try:
-        here = {w["id"] for w in json.loads(out("hyprctl", "-j", "workspaces")) if w.get("monitor") == output}
-        windows = [c["address"] for c in json.loads(out("hyprctl", "-j", "clients"))
-                   if c.get("workspace", {}).get("id") in here]
-    except ValueError:
-        windows = []
-    for a in windows:
-        out("hyprctl", "dispatch",
-            f'hl.dsp.window.move({{ workspace = {MAIN_WORKSPACE}, follow = false, window = "address:{a}" }})')
-    if output in outputs():
-        out("hyprctl", "output", "remove", output)
 
 
 def main(name):

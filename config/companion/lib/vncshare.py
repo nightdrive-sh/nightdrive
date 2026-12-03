@@ -11,6 +11,11 @@ Auth is Apple's Diffie-Hellman (relax_encryption): the app's RoyalVNCKit has no 
 WireGuard encrypts the link anyway. It stops by itself when no client came within CONNECT_WAIT of the start, once the
 last one has been gone GRACE seconds, or when wayvnc exits; a new start (another output) replaces it.
 
+Extend (#4364, #4395) shares a screen of its own instead: a virtual monitor of the device's size (EXTEND_OUTPUT), made
+and removed by VNC Display's own code (plugins/vnc-display/lib/headless.py: its line in the state file
+config/hypr/virtual-display.lua reads, then the headless output), beside the desk like an iPad of VNC Display's, or
+far off for a phone. Every stop removes it, after wayvnc: wayvnc would move to a desk screen as its output went.
+
 While it runs, STATE says so for the top bar's mark (topbar/scripts/status › screenshare), and the bar is told at
 once (refresh). The bar's mark stops it with `wayvncctl -S CONTROL wayvnc-exit`, which ends wayvnc and so this.
 """
@@ -21,8 +26,17 @@ import secrets
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
+
+# VNC Display's virtual screens, with no need for the plugin to be on: only its library, in the same checkout. Appended,
+# so none of its names hide ours
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "..", "plugins", "vnc-display", "lib"))
+try:
+    import headless  # noqa: E402
+except ImportError:     # Companion copied without the rest of Nightdrive (the iOS app's simulator tests): mirror only
+    headless = None
 
 TAILSCALE = (ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("fd7a:115c:a1e0::/48"))
 PORTS = range(5970, 5980)   # VNC Display's devices take 5900 up, the sandboxes 5901 up
@@ -35,6 +49,10 @@ READY = 0.5         # seconds more before the answer: a client there as wayvnc s
 MAX_CLIENTS = 2     # connections at once: the app's, and one more while it reconnects
 TICK = 1.0          # seconds between the watcher's looks
 VIRTUAL = "HEADLESS-"   # VNC Display's and the sandbox's own outputs (virtual-display.lua): not the desk's screens
+EXTEND_OUTPUT = "HEADLESS-COMPANION"   # Extend's screen; VNC Display's are HEADLESS-<device>, so a device can't be named so
+EXTEND_SIZES = range(200, 8193)   # pixels a side
+EXTEND_SCALES = (1, 2, 3)   # UIScreen's scales; another is rounded to one
+PHONE = 600   # points: a device narrower than this is a phone, its screen put far off the desk (virtual-display.lua: away)
 
 
 def run_dir():
@@ -130,6 +148,8 @@ class Share:
         if os.path.isdir(d):
             shutil.rmtree(d, ignore_errors=True)
             self.refresh()
+        if headless and (headless.has_line(EXTEND_OUTPUT) or EXTEND_OUTPUT in headless.outputs()):
+            self._unmake()     # Extend's screen, left by a server that died with it
 
     def write_state(self, run):
         data = {"output": run["output"], "watched": run["open"] > 0, "since": run["started"],
@@ -141,13 +161,18 @@ class Share:
 
     # -- start and stop
 
-    def start(self, output=None):
+    def start(self, output=None, extend=None):
+        """extend: (width, height, scale) for a screen of its own in that size (extend_size checks it), else output's"""
         if not shutil.which("wayvnc"):
             raise Unavailable("wayvnc isn't installed (sudo dnf install wayvnc)")
+        if extend and headless is None:
+            raise Unavailable("This Nightdrive has no virtual screens (plugins/vnc-display)")
         outs = outputs()
-        if not outs:
+        if not outs and not extend:
             raise Unavailable("No screen to share")
-        if output is None:
+        if extend:
+            output = EXTEND_OUTPUT
+        elif output is None:
             output = outs[0]["name"]
         elif output not in [o["name"] for o in outs]:
             raise ValueError(f"No such screen: {output}")
@@ -156,13 +181,39 @@ class Share:
             raise Unavailable("Tailscale has no address on this computer")
         with self.lock:
             self._stop("a new start")
-            run = self._start(output, address)
+            if extend:
+                self._make(*extend)
+            try:
+                run = self._start(output, address)
+            except BaseException:
+                if extend:
+                    self._unmake()
+                raise
+            run["virtual"] = bool(extend)
             self.run = run
         threading.Thread(target=self._watch, args=(run,), daemon=True).start()
         self.refresh()
         log(f"sharing {output} on {address}:{run['port']}")
         return {"host": address, "port": run["port"], "username": USERNAME, "password": run["password"],
-                "output": output, "outputs": outs}
+                "output": output, "outputs": outs, "mode": "extend" if extend else "mirror"}
+
+    def _make(self, width, height, scale):
+        """Extend's screen, once Hyprland has it at its size: its line first, which the reload a new output brings reads"""
+        place = "away" if min(width, height) / scale < PHONE else "beside"
+        # Its workspace named, as vnc-display add does, so make_output waits for it too: wayvnc capturing while
+        # Hyprland still moves workspaces dies. None free (four VNC Display devices): virtual-display.lua gives none
+        ws = headless.free_workspace(EXTEND_OUTPUT)
+        line = f"{EXTEND_OUTPUT} {width}x{height}@60 {scale} {place}" + (f" {ws}" if ws else "")
+        headless.set_line(EXTEND_OUTPUT, line)
+        if not headless.make_output(EXTEND_OUTPUT, log=log):
+            self._unmake()
+            raise Unavailable("The virtual screen couldn't be made")
+        log(f"made {EXTEND_OUTPUT} at {width}x{height}, scale {scale}, {place}")
+
+    def _unmake(self):
+        """Its windows to the main screen, the output gone, then its line (a line alone only waits for a screen)"""
+        headless.remove_output(EXTEND_OUTPUT)
+        headless.set_line(EXTEND_OUTPUT, None)
 
     def _start(self, output, address):
         d = run_dir()
@@ -234,6 +285,8 @@ class Share:
                 run["proc"].wait(3)
             except subprocess.TimeoutExpired:
                 run["proc"].kill()
+        if run.get("virtual"):
+            self._unmake()     # after wayvnc: it would move to a desk screen as its output went
         for name in ("state.json", "wayvnc.conf", "vnc.sock", "control"):
             try:
                 os.remove(self.path(name))
@@ -327,6 +380,8 @@ class Share:
             why = None
             if run["proc"].poll() is not None:
                 why = f"wayvnc exited ({run['proc'].returncode})"
+            elif run.get("virtual") and EXTEND_OUTPUT not in headless.outputs():
+                why = "its screen was removed"    # wayvnc then shows a desk screen: stop it at once
             elif run["open"] == 0 and time.monotonic() - run["last"] > (GRACE if run["seen"] else CONNECT_WAIT):
                 why = "the app left" if run["seen"] else "the app didn't connect"
             if why:
@@ -340,7 +395,7 @@ class Share:
 class Demo:
     """The demo shares nothing"""
 
-    def start(self, output=None):
+    def start(self, output=None, extend=None):
         raise Unavailable("The demo doesn't share a screen")
 
     def stop(self, why="stopped"):
@@ -353,11 +408,31 @@ class Demo:
         return post(self, parts, body)
 
 
+def extend_size(body):
+    """(width, height, scale) from Extend's start: whole pixels, scale one of EXTEND_SCALES (another rounded to the
+    nearest), and each side cut to a multiple of it, so Hyprland takes the scale as it is (logical pixels whole)"""
+    width, height, scale = body.get("width"), body.get("height"), body.get("scale", 2)
+    for v in (width, height, scale):
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            raise ValueError("extend needs width, height and scale as numbers")
+    scale = min(EXTEND_SCALES, key=lambda s: abs(s - scale))
+    width, height = int(width) // scale * scale, int(height) // scale * scale
+    if width not in EXTEND_SIZES or height not in EXTEND_SIZES:
+        raise ValueError(f"width and height are {EXTEND_SIZES.start} to {EXTEND_SIZES.stop - 1} pixels")
+    return width, height, scale
+
+
 def post(share, parts, body):
-    """POST /api/vnc/start {output?} and /api/vnc/stop: (status, body) for server.py"""
+    """POST /api/vnc/start {output?} or {mode: "extend", width, height, scale}, and /api/vnc/stop: (status, body) for
+    server.py"""
     body = body if isinstance(body, dict) else {}
     try:
         if parts == ["start"]:
+            mode = body.get("mode", "mirror")
+            if mode == "extend":
+                return 200, share.start(extend=extend_size(body))
+            if mode != "mirror":
+                raise ValueError("mode is mirror or extend")
             output = body.get("output")
             if output is not None and not isinstance(output, str):
                 raise ValueError("output is a screen's name")
