@@ -15,7 +15,7 @@ Item {
     signal keepMine()
     signal keepTheirs()
     signal close()
-    height: 62
+    height: 76  // roomier than 62: the title/path block and buttons get air above and below (#4326)
 
     readonly property string home: Quickshell.env("HOME") || ""
     function tilde(p) { return home && p.startsWith(home) ? "~" + p.slice(home.length) : p }
