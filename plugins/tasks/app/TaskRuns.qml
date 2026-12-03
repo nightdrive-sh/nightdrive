@@ -79,6 +79,12 @@ Item {
                               + t.list + " has a folder on this computer to work in, e.g. ~/dotfiles. Each computer has its own; it isn't synced.")
             }
             else if (/no folder/.test(err)) app.askFolder(t.list_id, t.list, () => start(kind, t, false, key))
+            // Started meanwhile elsewhere (tasks_run, a notification's Do task; #4336): its run, not a second one
+            else if (/is already running/.test(err)) {
+                app.pollRuns()
+                if (!app.openTask || app.openTask.id !== t.id) app.open(t)
+                toast.show("#" + t.number + " is already running: its turn goes on.")
+            }
             else toast.show(err, { danger: true })
         })
     }

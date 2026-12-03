@@ -32,6 +32,7 @@ import connectors
 import handoff
 import mcp_servers
 import numbering
+import one_run
 import runs
 import signal_emit
 import store
@@ -186,11 +187,17 @@ def ask_one(ref, key="", text="", who=None):
     """The question as a turn of the task's session (a new one in its project's folder when it has none).
     who: the session that asks (handoff.caller), whose line goes before the question; None: the user."""
     _, _, task = store.find(ref)
+    with one_run.starting(task):     # not beside a Do task starting at the same moment (#4336)
+        return _ask_one(ref, key, text, who)
+
+
+def _ask_one(ref, key, text, who):
+    _, _, task = store.find(ref)
     if store.is_done(task):
         raise ValueError(f"#{numbering.number(task)} is done.")
     sid = task.get(work.SESSION)
-    if sid and runs.running(sid):
-        raise ValueError(f"#{numbering.number(task)} is working: ask once its turn ends.")
+    if one_run.alive(sid):
+        raise one_run.AlreadyRunning(f"#{numbering.number(task)} is working: ask once its turn ends.")
     if sid and handoff.in_terminal(sid):
         raise ValueError(f"#{numbering.number(task)}'s session is open in a terminal: ask there.")
     task, n, sid, where, lst = work.session_of(ref, kind="ask")

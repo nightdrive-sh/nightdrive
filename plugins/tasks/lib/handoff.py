@@ -24,6 +24,7 @@ from pathlib import Path
 
 import began
 import numbering
+import one_run
 import outside
 import runs
 import store
@@ -117,9 +118,17 @@ def run(ref, message=None, plan=False, model="", effort="", given="", terminal=F
     n = numbering.number(task)
     who = caller()
     not_own(who, n)
+    # The check and the start under the task's lock (#4336): a Do task pressed at the same moment waits, then finds
+    # this run alive
+    with one_run.starting(task):
+        _, _, task = store.find(ref)
+        return _run(ref, task, n, message, plan, model, effort, given, terminal, acct, who)
+
+
+def _run(ref, task, n, message, plan, model, effort, given, terminal, acct, who):
     sid = task.get(work.SESSION)
-    if sid and runs.running(sid):
-        raise ValueError(f"#{n} has a turn running: tasks_message writes to it.")
+    if one_run.alive(sid):
+        one_run.refuse(n, sid, "tasks_run")
     if sid and in_terminal(sid):
         raise ValueError(f"#{n}'s session is open in a terminal: tasks_message writes to it.")
     kept = runs.settings(sid) if sid else {}

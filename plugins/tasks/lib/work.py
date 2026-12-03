@@ -33,6 +33,7 @@ import connectors
 import landing
 import mcp_servers
 import numbering
+import one_run
 import pending
 import rehash
 import remote
@@ -273,8 +274,21 @@ def start(ref, kind="do", text=None, model="", effort="", given="", opener="", a
     (runs.remember): a reply from the window keeps them. acct: the Claude account's name for a new session
     (account.py: one begun stays on its own). extra: an Ask menu row's prompt (#3980, {n} its number): after the task's
     first prompt, in place of "go on", after Create plan's again.
-    Returns what was done."""
+    Returns what was done. One run at a time (one_run.py, #4336): another start of the task waits for this one, and
+    while its turn is alive a start without text is refused, one with text given to that turn (already: true)."""
+    with one_run.starting(store.find(ref)[2]):
+        return _start(ref, kind, text, model, effort, given, opener, acct, extra)
+
+
+def _start(ref, kind, text, model, effort, given, opener, acct, extra):
     task, n, sid, where, lst = session_of(ref, given, kind)
+    if one_run.alive(sid):
+        if text is None:
+            one_run.refuse(n, sid, "Create plan" if kind == "plan" else "Do task")
+        kept = runs.settings(sid)
+        return {"number": n, "session": sid, "resumed": True, "dir": kept.get("dir", where), "kind": kind,
+                "model": kept.get("model", ""), "effort": kept.get("effort", ""), "account": "",
+                "already": True, "delivered": runs.say(sid, text)}
     track.unready(ref)     # a new turn is more work: no longer ready for the user's Done (#4054)
     extra = extra.replace("{n}", str(n))
     conf = account.choose(lst, sid, acct, transcript(sid))
@@ -306,8 +320,13 @@ def terminal(ref, kind="do", text=None, model="", effort="", given="", backgroun
     """The task's session in a terminal of its own (hypr/scripts/terminal-or-claude), resumed there: what the window
     doesn't do, or tasks_run's terminal. Not while a turn runs inside Tasks: two of them would write one
     conversation. background: without the keyboard, as `nightdrive ask --background` (another session opened it)."""
+    with one_run.starting(store.find(ref)[2]):
+        return _terminal(ref, kind, text, model, effort, given, background, acct)
+
+
+def _terminal(ref, kind, text, model, effort, given, background, acct):
     task, n, sid, where, lst = session_of(ref, given)
-    if runs.running(sid):
+    if one_run.alive(sid):
         raise ValueError(f"#{n} has a turn running here: Stop it first, or wait for it to end.")
     if remote.parse(where):
         raise ValueError(remote.terminal_hint(where, sid))
