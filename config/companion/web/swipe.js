@@ -16,8 +16,9 @@ export const swipeOn = navigator.standalone !== false;
 
 // el slides; back() runs once it has gone (the caller closes the view). from: the element whose left edge the press
 // starts at and that hears it (an app's view in the page's column starts at the body's edge, home.js); when(e): whether
-// this press is the swipe's at all (not one in a view open over it)
-export function edgeSwipe(el, back, { from = el, when = () => true } = {}) {
+// this press is the swipe's at all (not one in a view open over it); start(): the swipe has begun, el is .swiping (the
+// home puts its scroll back under it, home.js)
+export function edgeSwipe(el, back, { from = el, when = () => true, start = () => {} } = {}) {
   if (!swipeOn) return;
   let t = null;    // { x, y, at, on, pts: [[x, at]] } while a press is followed
   const move = x => { el.style.transform = x ? `translateX(${x}px)` : ""; };
@@ -43,6 +44,7 @@ export function edgeSwipe(el, back, { from = el, when = () => true } = {}) {
       if (dx <= Math.abs(dy) || e.timeStamp - t.at > HOLD_MS || selected) { t = null; return; }
       t.on = true;
       el.classList.add("swiping");
+      start();
     }
     e.preventDefault();       // not the log's scroll under it, nor a selection
     t.pts.push([p.clientX, e.timeStamp]);

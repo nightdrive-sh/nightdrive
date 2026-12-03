@@ -58,12 +58,21 @@ const listeners = [];
 export const app = () => current;
 export function onApp(fn) { listeners.push(fn); }
 
+// The home's scroll, kept while an app's view hides it (#4376): WebKit forgets a scroller's offset under display: none
+// (Chromium keeps it), so ← came back to the top, and the app's edge swipe (WKWebView's own back gesture) showed its
+// picture of the scrolled home, then the live one at the top. Put back as the home shows: on ←, popstate and the
+// swipe's start (swipe.js start, where the home shows under the view sliding off).
+let kept = 0;
+const restore = () => { if (kept && box.scrollTop !== kept) box.scrollTop = kept; };
+
 function show(id) {
   if (id !== "home" && !VIEWS.some(a => a.id === id)) id = "home";
   if (id === current) return;
+  if (current === "home") kept = box.scrollTop;
   current = id;
   document.body.classList.toggle("at-home", id === "home");
   for (const a of VIEWS) document.body.classList.toggle(`app-${a.id}`, a.id === id);
+  if (id === "home") { restore(); requestAnimationFrame(restore); }
   for (const fn of listeners) fn(id);
 }
 
@@ -104,7 +113,7 @@ if (history.state?.app) history.replaceState(null, "");
 // not one in a view or a box open over it, which has its own
 // Sessions' view is the sessions' snapshot instead while the app shows one (snapshot.js, #4073: imported before this)
 const swipe = (el, id, also = () => true) => edgeSwipe(el, () => { goHome(); el.style.transform = ""; },
-  { from: document.body, when: e => current === id && also() && !e.target.closest(".detail, .scrim") });
+  { from: document.body, when: e => current === id && also() && !e.target.closest(".detail, .scrim"), start: restore });
 const snapped = () => document.body.classList.contains("has-snap");
 for (const a of VIEWS) swipe(left.querySelector(`section.${a.id}`), a.id, a.id === "sessions" ? () => !snapped() : undefined);
 const snap = left.querySelector(".snap");
