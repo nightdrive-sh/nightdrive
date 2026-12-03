@@ -102,6 +102,14 @@ Item {
             root.app.inners.toggle(t)
             return root.app.inners.open[t.id] ? "open" : "closed"
         }
+        // Text as if dragged in and let go (#4274): over the sidebar's project named, or "" elsewhere. For tests and
+        // screenshots, as a test window can't be dragged to
+        function dropText(text: string, project: string): void {
+            root.app.whenRead(() => {
+                const i = project ? root.app.sources.findIndex(s => s.kind === "list" && s.name.toLowerCase() === project.toLowerCase()) : -1
+                root.app.dropper.make(text, i)
+            })
+        }
         // f's filter (#3898): only bug, feature or idea tasks; "" shows every type again
         function filter(kind: string): void { root.app.setKindFilter(kind) }
         // A project's "Folder on another computer…" question, as its menu's row (#4232): for tests and screenshots,

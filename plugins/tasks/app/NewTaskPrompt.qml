@@ -9,7 +9,8 @@ import qs.kit
 // (⌘V) in the title's field (#3937) shows under it, kept in Tasks' own folder until the task is added, then attached
 // to it (TaskEdits.add); Esc takes it away again. Made from an Inbox message (#3955, InboxDraft), the field starts with
 // its title and the row with its pictures, its text goes in the note, and Archive it (on unless turned off) archives the
-// message once the task is added.
+// message once the task is added. Text dropped in (TextDrop, #4274) is a draft too, without a message (no id): its first
+// line the title, the others the note; dropped while the prompt is open, it goes into the field (insert).
 Item {
     id: root
     required property QtObject c
@@ -20,7 +21,7 @@ Item {
     property var alt: null
     property var opener: null
     property var toast: null
-    property var draft: null            // InboxDraft's: the message the task is made from
+    property var draft: null            // InboxDraft's: the message the task is made from; or TextDrop's (no id)
     property bool archive: true         // and that message archived
     property bool answered: false
     readonly property bool shown: prompt.visible
@@ -35,10 +36,23 @@ Item {
         root.answered = false
         root.draft = draft || null
         root.archive = true
-        prompt.ask(title, draft ? draft.title : "", text => { if (text) root.then(text, root.due, root.take()) }, -1, "",
+        // Dropped text keeps its words, the cursor before them for the user's own; an Inbox title is picked whole
+        prompt.ask(title, draft ? draft.title : "", text => { if (text) root.then(text, root.due, root.take()) },
+                   draft && !draft.id ? 0 : -1, "",
                    text => { if (text) root.alt(text, root.due, root.take()) },
                    text => { if (text) root.opener(text, root.due, root.take()) })
         if (draft && draft.pictures.length) pastes.drop(draft.pictures)
+    }
+    // Text dropped on the window while the prompt is open: put in the field where the cursor is, on one line
+    function insert(text) {
+        const f = prompt.input
+        const t = String(text || "").replace(/\s+/g, " ").trim()
+        if (!t) return
+        const at = f.cursorPosition
+        const before = f.text.slice(0, at), after = f.text.slice(at)
+        const add = (before && !/\s$/.test(before) ? " " : "") + t + (after && !/^\s/.test(after) ? " " : "")
+        f.insert(at, add)
+        f.forceActiveFocus()
     }
     // The pictures' paths go with the new task, the row empties without removing them
     function take() {
@@ -89,7 +103,7 @@ Item {
                 onClicked: root.pickDue()
             }
             AppButton {
-                visible: !!root.draft
+                visible: !!root.draft && !!root.draft.id
                 c: root.c
                 glyph: root.archive ? "square-check" : "square"
                 label: "Archive the message"
@@ -100,12 +114,14 @@ Item {
             }
         }
         Text {
-            visible: !!root.draft
+            visible: text !== ""
             width: parent.width
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
-            text: root.draft ? (root.draft.note ? "Its note: the message's text" : "The message has no text for a note")
-                               + (root.draft.pictures.length ? ", its pictures attached" : "") : ""
+            text: !root.draft ? ""
+                  : !root.draft.id ? (root.draft.note ? "Its note: the other lines dropped" : "")
+                  : (root.draft.note ? "Its note: the message's text" : "The message has no text for a note")
+                    + (root.draft.pictures.length ? ", its pictures attached" : "")
             font.family: root.c.font; font.pixelSize: Theme.size.small
             color: root.c.dim
         }

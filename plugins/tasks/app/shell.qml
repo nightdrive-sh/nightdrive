@@ -46,6 +46,7 @@ ShellRoot {
         readonly property var listOps: listEdits
         readonly property var work: taskRuns
         readonly property var jumper: jumpMenu
+        readonly property var dropper: textDrop        // TasksIpc's dropText
         // A new task from an Inbox message (#3955): the message read, and its #N given back
         InboxDraft { id: inboxDraft; toast: toast }
         readonly property var inbox: inboxDraft
@@ -418,6 +419,13 @@ ShellRoot {
             }
             // A task dragged out of the window, as a line Claude reads it by (TaskDrag.qml, #3881)
             TaskDrag { id: taskDrag; c: win.look; sidebar: side; edits: taskEdits }
+            // Text dragged in, a mail from Mail's list or words from anywhere: New task with it (TextDrop.qml, #4274).
+            // Under the page, whose own drop places (files, its Claude field) come first; its frame over all
+            TextDrop {
+                id: textDrop
+                c: win.look; app: win; sidebar: side; jump: jumpMenu; askNew: askNew; ownDrag: taskDrag
+                frameParent: keyRoot
+            }
             Reorder { id: reorder; view: taskList.listView; app: win; cli: cli; toast: toast; undos: undoSteps; c: win.look }
             TaskPage {
                 id: taskPage

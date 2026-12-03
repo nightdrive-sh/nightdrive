@@ -427,7 +427,7 @@ Rectangle {
         radius: 12
         color: thread.c.solid
         border.width: fileDrop.containsDrag ? 2 : 1
-        border.color: fileDrop.containsDrag ? thread.c.primary
+        border.color: fileDrop.containsDrag || textDrop.containsDrag ? thread.c.primary
                     : field.activeFocus ? Qt.rgba(thread.c.primary.r, thread.c.primary.g, thread.c.primary.b, 0.6) : thread.c.divider
         // The whole box is the field's: a click anywhere in it puts the keys there, at the end of what is written
         // (the text itself is one line high, a small target)
@@ -450,6 +450,21 @@ Rectangle {
                 const paths = d.urls.map(u => decodeURIComponent(u.toString().replace(/^file:\/\//, "")))
                                     .filter(p => p.startsWith("/"))
                 if (pastes.drop(paths)) { d.acceptProposedAction(); field.forceActiveFocus() }
+            }
+        }
+        // Text dropped on the field goes in where the cursor is, as a terminal pastes it: a mail dragged from Mail's
+        // list is the line Claude reads it by (Mail's refs.js, #3611), so it can be asked about here too (#4274)
+        DropArea {
+            id: textDrop
+            anchors.fill: parent
+            onEntered: d => { if (!d.hasText || d.hasUrls || field.readOnly) d.accepted = false }
+            onDropped: d => {
+                if (!d.hasText || d.hasUrls || !d.text) return
+                d.acceptProposedAction()
+                const at = field.cursorPosition
+                const gap = at > 0 && !/\s/.test(field.text.charAt(at - 1)) ? " " : ""
+                field.insert(at, gap + d.text)
+                field.forceActiveFocus()
             }
         }
         ClaudePaste {

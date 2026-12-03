@@ -193,6 +193,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | Drag on a task's page | The tasks inside it have an order of their own, whatever their dues: drag one up or down (⌘Z takes it back). One made or moved inside goes last |
 | Drag to a project | A task dropped on another project in the sidebar moves there (⌘Z takes it back) |
 | Drag out | A task dragged out of the window, into a terminal with Claude Code, goes as a line: `Task #42: "…" (Nightdrive; read it with tasks_get)` |
+| Drop in | A mail dragged from Mail's list (or any text) opens New task with its line as the title, `Mail: "…" – Name, 3.12.2026 (thread:…, read it with mail_thread)`, so Claude reads the mail when it does the task; more lines go in the note. Let go over a project in the sidebar, the task goes there; on a task's Claude field, the line goes into the field |
 | ⌘Z | Undo the last changes, one by one |
 | ⌘K | Go to a project: type a few letters of its name, ⏎. Or a task: type its number (4143 or #4143), ⏎ |
 | ⌥← ⌥→, the mouse's back and forward buttons | Back and forward through the views and tasks you opened, as in a browser (not while a message or the note has unsent text) |

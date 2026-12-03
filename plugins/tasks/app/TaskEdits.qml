@@ -165,13 +165,14 @@ QtObject {
     // ⏎ adds it; ⇧⏎ adds it and starts Do task at once, as ⇧⏎ in the list does (#3922), the list staying on show; ⌃⇧⏎
     // adds it and opens its page, to write its note (#4100). It
     // starts due today, or on the view's own day (NewTask.due, #3911); the prompt changes it or takes it away
-    // draft: an Inbox message's (InboxDraft, #3955), its text the note; once added, the message gets the number
+    // draft: an Inbox message's (InboxDraft, #3955), its text the note; once added, the message gets the number.
+    // Text dropped in (TextDrop, #4274) is a draft without an id: its first line the title, the rest the note
     function add(parentId, listId, listName, draft) {
         const where = parentId ? "A task inside " + num(app.openTask) : listName ? "New task in " + listName : "New task"
         const run = (title, due, pics, then) =>
             cli.run(NewTask.args(parentId), (d, err) => {
                 if (!done(d, err, r => "Added #" + r.number)) return
-                if (draft) app.inbox.made(draft.id, d.number, askNew.archive)
+                if (draft && draft.id) app.inbox.made(draft.id, d.number, askNew.archive)
                 if (pics.length) attachPasted(d, pics, then)
                 else if (then) then(d)
             }, NewTask.input(title, parentId ? "" : listId, due, draft ? draft.note : ""))

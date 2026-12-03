@@ -20,17 +20,22 @@ Item {
 
     // A new task in the project named (`tasks new LIST`), else the open task's (on its page, whatever the view:
     // Jari, #3897), else the one on show, else the list a task goes in when none is named (cli.py: Tasks).
-    // On a page it goes beside the task, not inside it: "Add a task inside" under its note does that
-    function newTask(name) {
+    // On a page it goes beside the task, not inside it: "Add a task inside" under its note does that.
+    // d: a draft to start from (text dropped in, TextDrop, #4274)
+    function newTask(name, d) {
         const n = (name || "").toLowerCase()
         const l = n ? app.lists.find(x => x.id.toLowerCase() === n || x.name.toLowerCase() === n) : null
+        const h = here()
+        if (n && !l) toast.show("No project called " + name + ": the new task goes in " + (h ? h.name : "Tasks"))
+        if (l) edits.add("", l.id, l.name, d)
+        else if (h) edits.add("", h.id, h.name, d)
+        else if (n) edits.add("", "", "", d)    // a name that isn't a project: in Tasks, as the toast says
+        else pickProject(d)
+    }
+    // The project a new task goes in without asking: the open task's, else the one on show; null: asked for
+    function here() {
         const t = app.openTask
-        const here = t ? { id: t.list_id, name: t.list } : app.view.kind === "list" ? app.view : null
-        if (n && !l) toast.show("No project called " + name + ": the new task goes in " + (here ? here.name : "Tasks"))
-        if (l) edits.add("", l.id, l.name)
-        else if (here) edits.add("", here.id, here.name)
-        else if (n) edits.add("", "", "")       // a name that isn't a project: in Tasks, as the toast says
-        else pickProject()
+        return t ? { id: t.list_id, name: t.list } : app.view.kind === "list" ? app.view : null
     }
     // The projects not archived (#3945), or with archived those alone
     function projects(section, archived) {
