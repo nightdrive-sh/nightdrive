@@ -242,6 +242,9 @@ class Share:
         log(f"{run['output']} no longer shared: {why}")
         return True
 
+    def post(self, parts, body):
+        return post(self, parts, body)
+
     def state(self):
         """{output, watched} while it runs, else None"""
         run = self.run
@@ -345,6 +348,9 @@ class Demo:
 
     def state(self):
         return None
+
+    def post(self, parts, body):
+        return post(self, parts, body)
 
 
 def post(share, parts, body):

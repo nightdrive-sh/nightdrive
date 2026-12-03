@@ -425,8 +425,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, {"error": "The body isn't JSON"})
         parts = self.path.split("?")[0].strip("/").split("/")[1:]   # after "api"
         if len(parts) == 3 and parts[0] == "tasks" and parts[2] in ("say", "accept", "land", "later"):
-            # a task page's message to its session and its buttons that are the computer's (#4199): what the
-            # `tasks` command answered
+            # a task page's message to its session and its buttons that are the computer's (#4199): `tasks`'s answer
             try:
                 if parts[2] != "say":
                     return self._send(200, self.state.tasks.task_act(parts[1], parts[2]))
@@ -440,11 +439,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(*noteview.post(self.state.noteview, parts[1], body))
         if parts == ["push", "subscribe"]:
             return self._send(*push.api(self.state.push, self.command, body))
-        if parts[:1] == ["vnc"]:
-            return self._send(*vncshare.post(self.state.vnc, parts[1:], body))
-        if parts[:1] == ["deck"]:
-            # Deck's controls, and the Deck view's play, queue, seek, speaker and volume (deckapi.py)
-            code, answer = self.state.deck.post(parts[1:], body)
+        if parts[:1] in (["deck"], ["vnc"]):
+            # Deck's controls, the Deck view's play, queue, seek, speaker and volume (deckapi.py); vncshare.py's screen
+            code, answer = (self.state.deck if parts[0] == "deck" else self.state.vnc).post(parts[1:], body)
             self.state.wake.set()
             return self._send(code, answer)
         if len(parts) == 3 and parts[0] == "inbox" and parts[2] == "press":
