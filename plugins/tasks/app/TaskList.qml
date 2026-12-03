@@ -31,6 +31,9 @@ Item {
     readonly property Item filterItem: filterButton    // where f's menu hangs from (KindMenu)
     property string kindFilter: ""                     // one type's tasks only (#3898): its button says which
     readonly property bool searching: view.kind === "search"
+    // Until the first read has come (#4379): the view then is only a placeholder (Today) and its tasks not yet read,
+    // so neither its name nor its empty words show, which looked like every task gone after a boot (a cold first read)
+    property bool loading: false
 
     // Every read of the files gives a new array, and a ListView given a new model starts from the top again: in the same
     // view the scroll is kept through it (as the old window's ScrollHold, #3249); another view starts at its top
@@ -77,7 +80,7 @@ Item {
         width: parent.width
         c: page.c
         lift: 4             // beside the sidebar's 19 px logo (Jari, #3977)
-        titleShown: !page.searching
+        titleShown: !page.searching && !page.loading
         title: page.view.name || ""
         glyph: page.look.icon || ""
         glyphColor: page.look.color || page.c.dim
@@ -86,6 +89,7 @@ Item {
         onSubtitleClicked: page.setFolder()
         // A long folder is cut in its middle, so the count and the folder's own name stay in sight (Jari, #3881)
         subtitle: {
+            if (page.loading) return ""
             // The rows of their own: inner tasks open under their task aren't counted (#4120)
             const n = page.tasks.filter(t => !t.depth).length
             const m = page.marks ? page.marks.count : 0
@@ -244,7 +248,7 @@ Item {
         readonly property bool filtered: page.kindFilter !== "" && (!page.searching || page.query.trim() !== "")
         readonly property bool plain: !filtered && !page.searching && ["needs", "running", "today", "upcoming", "done"].indexOf(page.view.kind) < 0
         anchors.centerIn: list
-        visible: page.tasks.length === 0
+        visible: page.tasks.length === 0 && !page.loading
         spacing: 14
 
         AppEmpty {
@@ -270,5 +274,24 @@ Item {
             pixelSize: Theme.size.text
             onClicked: parent.filtered ? page.pickFilter() : page.newTask()
         }
+    }
+
+    // The first read under way: a turn and a word, after a moment, so a warm read (well under a second) shows nothing
+    Row {
+        anchors.centerIn: list
+        visible: page.loading && loadingShown.done
+        spacing: 8
+        Spinner { c: page.c; running: parent.visible; glyphSize: 15; anchors.verticalCenter: parent.verticalCenter }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Reading the tasks…"
+            color: page.c.dim; font.family: page.c.font; font.pixelSize: Theme.size.text
+        }
+    }
+    Timer {
+        id: loadingShown
+        property bool done: false
+        interval: 400; running: page.loading && !done
+        onTriggered: done = true
     }
 }

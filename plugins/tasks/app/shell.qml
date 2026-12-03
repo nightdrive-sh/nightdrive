@@ -89,6 +89,7 @@ ShellRoot {
         readonly property var looks: { const m = {}; for (const l of lists) m[l.id] = { icon: l.icon, color: l.color }; return m }
         property int source: 2                  // Today (Status.sources) until the first read picks
         property bool opened: false             // the first read has picked where the window opens
+        property bool loadFailed: false         // the first read failed: its toast says why, the list stops loading
         // The search shows in place of the view picked, which comes back when it ends (SearchBar)
         property bool searching: false
         property string query: ""
@@ -346,7 +347,7 @@ ShellRoot {
                 onHide: win.sideOpen = false
                 anchors.top: parent.top; anchors.bottom: parent.bottom
                 sources: win.sources
-                current: win.searching ? -1 : win.source
+                current: win.searching || !win.opened ? -1 : win.source     // Today is only a placeholder before the first read (#4379)
                 active: win.pane === "side"
                 // Narrow, a view picked brings the list back (More only folds or unfolds its projects)
                 onPicked: i => {
@@ -370,6 +371,7 @@ ShellRoot {
                 onShowSidebar: win.showSidebar()
                 c: win.look
                 view: win.view
+                loading: !win.opened && !win.loadFailed     // #4379: no empty state before the first read
                 pmOn: win.pmShown
                 onTogglePm: win.togglePm()
                 tasks: win.shown

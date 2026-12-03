@@ -44,7 +44,8 @@ Item {
     function load() {
         if (reorder.busy) return            // its last move reads again
         cli.run(["list", "--json", "--view", "all"], (d, err, text) => {
-            if (!d) { toast.show(err, { danger: true }); return }
+            if (!d) { toast.show(err, { danger: true }); app.loadFailed = true; return }
+            app.loadFailed = false
             if (reorder.busy || held) return
             // The same as the last read (a run's end, a file written back as it was): nothing to redo. A read
             // set anew works out every task's state and the rows again, 10–60 ms the window can't draw in: a
