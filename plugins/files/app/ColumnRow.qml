@@ -53,6 +53,12 @@ AppRow {
             row.app.toList()
         }
     }
+    // A right click, in the window's own column (the rows the keys act on): as the list's (FileMenu, #4324)
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        enabled: row.own
+        onTapped: (pt) => row.app.fileMenu.at(row, row.index, pt.position)
+    }
     // Out of another column it is the one file: the marks are the window's own column's. A file in an archive isn't on
     // disk to drag (c and p take it out), and nothing drops into one
     readonly property bool inArchive: file.member !== undefined

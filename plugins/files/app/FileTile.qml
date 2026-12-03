@@ -50,6 +50,11 @@ Rectangle {
             tile.app.toList()
         }
     }
+    // A right click: the menu of what the keys do to it, or to the marked ones when it is one of them (FileMenu, #4324)
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: (pt) => tile.app.fileMenu.at(tile, tile.index, pt.position)
+    }
     DragHandler {
         target: null
         enabled: !tile.app.trashShown

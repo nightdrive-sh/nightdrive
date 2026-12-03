@@ -363,6 +363,7 @@ FloatingWindow {
     FileActions { id: acts; app: win; prompt: prompt; confirm: confirm }
     FileKeys { id: keys; app: win }
     FileDrag { id: dragger; c: win.look }
+    FileMenu { id: fileMenu; app: win }      // a right click (#4324)
     readonly property alias ops: ops
     readonly property alias clip: clip
     readonly property alias places: places
@@ -377,6 +378,7 @@ FloatingWindow {
     readonly property alias info: infoPanel
     readonly property alias openWith: openWith
     readonly property alias mailFiles: mailFiles
+    readonly property alias fileMenu: fileMenu
     function changed(d) { acts.changed(d) }
 
     // Tab moves the keys between the sidebar and the list
@@ -496,7 +498,7 @@ FloatingWindow {
             { title: "Moving", keys: [Shared.line("move"), Shared.like("open", "→ ⏎  l  o", "Open: into a folder, a file in its app"), Shared.like("open", "→  l {on an archive}", "Look into it, read-only (⏎ extracts it)"), Shared.like("open", "⏎ {on a program}", "Asks: Run, Run in Terminal (⌘⏎)"), ["⇧O", "Open with: pick the app (⌘⏎: always)"], Shared.like("back", "← ⌫  h", "Up a folder (h ← at a sidebar place's top: the sidebar)"), Shared.line("ends"), ["⌥← ⌥→", "Back, forward"], ["~  gh  gd", "Home, home, Downloads"], ["⌘L", "Go to a folder by its path"]] },
             { title: "Looking", keys: [["Space", "The big preview (↑ ↓ through the files, Space closes)"], ["p  ←  →", "In it, a sound: play or pause, 5 s back or on"], ["i", "The preview at the right"], ["⇧I  ⌘I", "Info: whose it is, who may read or run it"], Shared.line("search", "Filter by name (Esc: all again)"), ["f  Tab", "Search all of home by name (Tab: in the text)"], ["⇧F", "Search the text in home's files (Tab: this folder)"], [".", "Hidden files"], ["⇧S  ,", "Sort by name, time, size, type; turn round"], ["t", "Thumbnails in a grid, columns, the list again"], ["+  −", "Larger, smaller thumbnails"], ["⌘B", "The sidebar"], ["⌘,", "Settings: Normal or Compact rows"]] },
             { title: "Marking", keys: [Shared.like("select", "s", "Mark, and on to the next"), Shared.like("select", "⇧↑ ⇧↓", "Mark on the way"), Shared.like("select", "⌘A", "Mark all"), ["Ctrl-click", "Mark one (⌘-click moves the window)"], ["⇧-click  ⌘⇧-click", "Mark up to it, add up to it"], Shared.line("close", "No marks")] },
-            { title: "Changing", keys: [Shared.line("copy", "Copy (pastes as the paths in a terminal)"), Shared.line("cut"), Shared.line("paste", "Paste here"), Shared.like("delete", "d  Del", "To the trash, after asking (⏎ yes, Esc no)"), Shared.like("delete", "⌘⌫", "To the trash at once (⌘Z brings it back)"), Shared.line("rename"), Shared.like("new", "n  a", "New file (end with / for a folder)"), Shared.line("newFolder"), ["z", "Compress: zip, tar.gz, tar.xz, tar"], ["m", "Mail: attached to a new message"], ["⌘P", "Print: the printer, copies, pages, two-sided"], Shared.like("open", "⏎  e", "Extract an archive here (⌘O: open it in its app)"), Shared.like(["copy", "paste"], "c {then} p", "In an archive: take files out, into a folder"), Shared.line("undo")] },
+            { title: "Changing", keys: [Shared.line("copy", "Copy (pastes as the paths in a terminal)"), Shared.line("cut"), Shared.line("paste", "Paste here"), Shared.like("delete", "d  Del", "To the trash, after asking (⏎ yes, Esc no)"), Shared.like("delete", "⌘⌫", "To the trash at once (⌘Z brings it back)"), Shared.line("rename"), Shared.like("new", "n  a", "New file (end with / for a folder)"), Shared.line("newFolder"), ["z", "Compress: zip, tar.gz, tar.xz, tar"], ["m", "Mail: attached to a new message"], ["⌘P", "Print: the printer, copies, pages, two-sided"], Shared.like("open", "⏎  e", "Extract an archive here (⌘O: open it in its app)"), Shared.like(["copy", "paste"], "c {then} p", "In an archive: take files out, into a folder"), Shared.line("undo"), ["Right-click  Menu  ⇧F10", "What can be done to it, or here"]] },
             { title: "Places", keys: [["Tab", "Sidebar, list"], Shared.like(["move", "open", "back", "close"], "j k  l ⏎  h Esc {sidebar}", "Move, go there, back to the list"), Shared.line("views", "The sidebar's places, by their place"), ["⌘N", "A new window, in this folder"], ["⇧T", "A terminal in this folder"], ["b", "Bookmark the picked folder, or not"], ["{Drag}", "Onto a folder or the sidebar: moved; from another app: copied"], ["{Drag in the sidebar}", "A folder to another place, or to the other group"]] },
             { title: "Trash", keys: [["u", "Put back"], Shared.like("delete", "d", "Delete for good"), ["⌘⇧⌫", "Empty the trash"]] }
         ]

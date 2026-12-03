@@ -84,6 +84,8 @@ Item {
         }
         // A click below the rows: the keys back to the list, or into this column's folder
         TapHandler { onTapped: root.own ? root.app.toList() : (root.app.go(root.path, ""), root.app.toList()) }
+        // A right click below the window's own column's rows: the folder's menu (FileMenu, #4324)
+        TapHandler { acceptedButtons: Qt.RightButton; enabled: root.own; onTapped: (pt) => root.app.fileMenu.atSpace(list, pt.scenePosition) }
 
         // Only a filter that found nothing, or an archive still read or unreadable, is worth words here: an empty
         // folder is an empty column

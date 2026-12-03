@@ -45,6 +45,8 @@ QtObject {
             return true
         }
 
+        // The right click's menu from the keys (FileMenu), as in Mail: the picked or marked files', else the folder's
+        if (k === Qt.Key_Menu || (shift && k === Qt.Key_F10)) { a.fileMenu.atCurrent(); return true }
         // ⌘C and ⌘V come as Ctrl+Insert and Shift+Insert (bindings.lua: copy and paste in every app, terminals too)
         if (k === Qt.Key_Insert && shift && !ctrl) { a.acts.paste(); return true }
         // With ⌘ (Ctrl)
