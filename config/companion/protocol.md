@@ -171,7 +171,7 @@ its own). The JSON is the same both ways.
   `color`, `pinned` and `archived` files: Tasks' look.py, pin.py, archive.py; `""`, 0 and false when it has none).
 - `tasks`: the open ones and those done in the last 2 days, each `{ uid, list, title, note, due, done, completed,
   kind, number, parent, priority, order, created, inner, session, waiting, waiting_at, waiting_by, ready_at, plan_at,
-  accepted, steps }`: `due` and `completed` local, `YYYY-MM-DD` or
+  accepted, steps, waits_for }`: `due` and `completed` local, `YYYY-MM-DD` or
   `YYYY-MM-DDTHH:MM` (null for none); `kind` bug, feature, idea or ""; `number` null until a computer numbers it (a
   task added in the app, #4072); `parent` the UID of the task it is in; `priority` high, low or ""; `order` its place
   (X-APPLE-SORT-ORDER, else the seconds from 2001 to its creation); `inner` `{ open, done }`, the count of the tasks
@@ -179,7 +179,9 @@ its own). The JSON is the same both ways.
   session's id (`X-NIGHTDRIVE-SESSION`), `waiting` why it waits for you and `waiting_at` since when, `waiting_by` the
   number of the task whose session asks it (0), `ready_at` when Claude said it is done, `plan_at` when its plan is
   ready, `accepted` its plan accepted (stamps as `20261202T093000Z`, `""` for none; a done task's are `""`), `steps`
-  the steps of the user's own (`[{ text, cmd, done }]`, #4205), which its Done asks about first.
+  the steps of the user's own (`[{ text, cmd, done }]`, #4205), which its Done asks about first, `waits_for` the numbers
+  of the tasks it waits for before Ready (#4369, `X-NIGHTDRIVE-WAITS-FOR`; the page keeps those open in its view:
+  "Waiting for #N", out of Needs you).
 - `GET /api/tasks/live`, for Needs you and the rows' states while the computer answers (`lib/tasklive.py`), for the
   tasks the view has: `sessions` claude-sessions' rows of their sessions (`{ id, status, waitingFor, since, last }`),
   `runs` Tasks' runs by session id (`{ running, queued, status, message, at, started, ask: { tool, at } | null,

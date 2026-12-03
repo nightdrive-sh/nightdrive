@@ -14,7 +14,7 @@ import { Kinds, Status } from "./taskstatus.js";
 const MARKS = { ready: ["circle-check", "primary"], land: ["git-merge", "primary"], plan: ["list-checks", "primary"],
                 working: ["loader-circle", "primary"], failed: ["circle-alert", "danger"],
                 permission: ["shield-alert", "caution"], asking: ["message-circle-question", "danger"],
-                uncommitted: ["git-commit-horizontal", "caution"] };
+                uncommitted: ["git-commit-horizontal", "caution"], waits: ["hourglass", "dim"] };
 
 // No session, or one with nothing for the user to act on from it: the ring (StatusMark's bare)
 const BARE = ["", "effort", "closed", "stopped"];
@@ -60,7 +60,7 @@ function mark(t, st, still) {
   else if (st.kind === "replied" || st.kind === "done") inner = `<span class="dot"></span>`;
   else inner = `<span class="ring${closed ? " closed" : ""}"></span>`;
   // .tk-tick is the tap: tasks.js and taskpage.js tick the task with it, as with the row's Done (.tk-done)
-  const word = t.shownDone ? "Not done" : st.kind === "ready" || st.kind === "land" ? "Done" : bare && !left ? "Mark done" : "";
+  const word = t.shownDone ? "Not done" : st.kind === "ready" || st.kind === "land" || st.kind === "waits" ? "Done" : bare && !left ? "Mark done" : "";
   if (word && !still) return `<button class="tk-mark tk-tick" aria-label="${word}" title="${word}">${inner}</button>`;
   const why = left ? (left === 1 ? "1 task inside left" : `${left} tasks inside left`) : BUSY[st.kind] || "";
   return `<span class="tk-mark" aria-hidden="true"${why ? ` title="${esc(why)}"` : ""}>${inner}</span>`;

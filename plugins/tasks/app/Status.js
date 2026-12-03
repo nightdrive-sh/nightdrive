@@ -15,13 +15,16 @@
 // wrote there wait for a commit (cli.py's uncommitted, {count, folder, files}): it waits for the user, not Ready
 // plan (#4121, lib/plan.py): Claude's done on a task with open tasks inside, a plan for the user's Accept plan; effort:
 // a plan accepted, waiting for its tasks inside, its state their progress (0/8) instead of Finished. counts:
-// innerCounts(), st.inner its own {done, total}; a ready one whose tasks inside are all done says All 8 done
+// innerCounts(), st.inner its own {done, total}; a ready one whose tasks inside are all done says All 8 done.
+// waits (#4369, lib/waits_for.py): ready, but its check needs other tasks done first (task.waits_for, the open ones):
+// "Waiting for #N" where Review was, out of Needs you; Ready again once they are done (the row's list empties)
 function state(task, sessions, runs, counts) {
     const st = sessionState(task, sessions, runs)
     const idle = !task.done && !st.running && ["working", "asking", "permission"].indexOf(st.kind) < 0
     if (counts && counts[task.id]) st.inner = counts[task.id]
     if (idle && task.to_land) { st.kind = "land"; st.landWord = task.land_word || "Land" }
     else if (idle && task.uncommitted && (task.ready || st.kind === "done")) { st.kind = "uncommitted"; st.uncommitted = task.uncommitted }
+    else if (idle && task.ready && waitsFor(task).length) { st.kind = "waits"; st.waitsFor = waitsFor(task) }
     else if (idle && task.ready) st.kind = "ready"
     else if (idle && task.plan_ready) st.kind = "plan"
     // Only what said its piece (Finished, a closed session, none): a reply or a broken turn still shows as such
@@ -36,6 +39,9 @@ function pending(st, p) {
     return { kind: "working", address: st.address || "", last: st.last || "", running: true, queued: 0, ask: null,
              since: p.at, inner: st.inner, pending: true }
 }
+
+// The open tasks it waits for (#4369): cli.py's waits_for, [] for none or a row of an older cli.py
+function waitsFor(task) { return task && !task.done && Array.isArray(task.waits_for) ? task.waits_for : [] }
 
 // The Land buttons of a task whose branch waits (#4212): one per repo whose branch waits ({repo, land_word, to_land}),
 // cli.py's lands; a row without them (an older cli.py, Companion's) gets one from to_land and land_word
@@ -89,13 +95,14 @@ function outside(task, sessions) {
 
 const LABELS = { working: "Working", asking: "Asks you", permission: "Wants permission", replied: "Your turn",
                  done: "Finished", ready: "Review", land: "Land?", uncommitted: "Uncommitted", failed: "Didn't finish", stopped: "Stopped", closed: "Session closed",
-                 plan: "Plan ready", effort: "", "": "" }
+                 plan: "Plan ready", effort: "", waits: "Waiting for", "": "" }
 function label(kind) { return LABELS[kind] || "" }
 // The state's word: land's is its button's, "Vie deviin?" (#4066); an effort's its progress, and Ready once its tasks
 // inside are all done says so (#4121)
 function stateLabel(st, kind) {
     const n = st.inner
     if (kind === "effort" && n) return n.done + "/" + n.total
+    if (kind === "waits" && st.waitsFor) return "Waiting for " + st.waitsFor.map(x => "#" + x).join(", ")
     if (kind === "ready" && n && n.done === n.total) return n.total === 1 ? "Its task done" : "All " + n.total + " done"
     return kind === "land" && st.landWord ? st.landWord + "?" : label(kind)
 }

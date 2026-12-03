@@ -33,6 +33,7 @@ import plan  # noqa: E402
 import steps  # noqa: E402
 import store  # noqa: E402
 import track  # noqa: E402
+import waits_for  # noqa: E402
 
 SESSION = "X-NIGHTDRIVE-SESSION"    # work.SESSION: work.py itself reads Claude's files, which this doesn't need
 # A list's look and place, files in its folder beside displayname that the Hub syncs with it (look.py, pin.py, archive.py)
@@ -71,12 +72,14 @@ def task_json(list_id, task):
 def needs(task):
     """What Needs you reads in the task's own file (Status.js, as cli.py's row has it), so the app's copy has it too:
     its session's id, why it waits and since when, when Claude said it is ready or its plan is, the plan accepted, and
-    the steps of the user's own its Done asks about (#4205). A done task waits for nothing"""
+    the steps of the user's own its Done asks about (#4205), the tasks it waits for before Ready (#4369: all it names,
+    the page keeps the open ones). A done task waits for nothing"""
     done = store.is_done(task)
     return {"session": task.get(SESSION).strip(), "waiting": "" if done else track.waiting(task),
             "waiting_at": "" if done else track.waiting_at(task), "waiting_by": track.waiting_by(task),
             "ready_at": "" if done else track.ready(task), "plan_at": "" if done else plan.ready(task),
-            "accepted": bool(plan.accepted(task)), "steps": steps.of(task)}
+            "accepted": bool(plan.accepted(task)), "steps": steps.of(task),
+            "waits_for": [] if done else waits_for.of(task)}
 
 
 def look(folder):

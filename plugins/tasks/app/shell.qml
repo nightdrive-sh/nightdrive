@@ -384,6 +384,7 @@ ShellRoot {
                 onOpened: t => { win.open(t); taskWindows.arm(t) }     // a second click there: its own window
                 onPicked: i => { win.keysBack(); win.moveTo(i) }
                 onCopyNumber: t => taskEdits.copyNumber(t)
+                onOpenNumber: n => win.openNumber(n)
                 onMarkDone: t => taskEdits.finish(t)
                 onTryIt: (t, anchor) => taskRuns.tryIt(t, anchor)    // Try and Land while it waits to land (#4066)
                 onLand: (t, repo) => taskRuns.land(t, repo)
@@ -466,6 +467,7 @@ ShellRoot {
                 onToggleBox: k => taskEdits.toggleBox(win.openTask, k)
                 onTickStep: (k, on) => taskEdits.tickStep(win.openTask, k, on)
                 onOpenNumber: n => win.openNumber(n)
+                onStopWaiting: taskEdits.stopWaiting(win.openTask)
                 onOpenTask: t => win.open(t)
                 onCopyInner: t => taskEdits.copyNumber(t)
                 onAddInside: taskEdits.add(win.openTask.id, "", "")

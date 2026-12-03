@@ -74,7 +74,8 @@ The rules:
 3. Order. Tasks that touch the same files run one after another; the rest can run side by side.
 4. Reports. A task's session, once done, reports to you with its commits. Check the report against what done looks
    like, then start the next. Only the user marks a task done: tasks_done leaves it Ready in their Needs you, for
-   them to check. A task's branch waits in their Needs you with Try and Land buttons: don't ask about landing.
+   them to check; one whose check needs another task done first gets waits_for (tasks_done, or tasks_edit for one
+   already Ready): "Waiting for #N", out of Needs you until #N is done. A task's branch waits in their Needs you with Try and Land buttons: don't ask about landing.
 5. Decisions made here go into the task's note (`tasks edit N --note-append TEXT`), so the next session finds them.
 
 Keep replies short: what runs, what is done, what waits for the user."""

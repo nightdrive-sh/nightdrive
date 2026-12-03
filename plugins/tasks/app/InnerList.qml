@@ -15,6 +15,7 @@ Column {
     property var states: ({})
     signal openTask(var task)
     signal copyNumber(var task)             // a row's number chip: copied, the row stays shut (#4335)
+    signal openNumber(int n)                // a row's Waiting for #N (#4369)
     signal addInside()
     signal move(var task, var where)        // ["--before", id] or ["--after", id]
     property string owner: ""                // the page's task: each keeps its own pick, so back from one inside finds it
@@ -143,13 +144,22 @@ Column {
                     }
                     Text {
                         anchors.left: chip.visible ? chip.right : mark.right; anchors.leftMargin: 10
-                        anchors.right: parent.right; anchors.rightMargin: 12
+                        anchors.right: waits.visible ? waits.left : parent.right; anchors.rightMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
                         text: rowItem.modelData.title
                         elide: Text.ElideRight
                         font.family: box.c.font; font.pixelSize: Theme.size.text
                         font.strikeout: rowItem.modelData.done
                         color: rowItem.modelData.done ? box.c.dim : box.c.text
+                    }
+                    // Ready but waiting for other tasks done first (#4369), at the row's end
+                    WaitsFor {
+                        id: waits
+                        c: box.c
+                        anchors.right: parent.right; anchors.rightMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        numbers: rowItem.st.kind === "waits" ? rowItem.st.waitsFor : []
+                        onOpen: n => box.openNumber(n)
                     }
                     TapHandler { onTapped: box.openTask(rowItem.modelData) }
                     // With the mouse or touchpad, as the list's rows (TaskLine): a touch screen's drag scrolls the page.

@@ -74,6 +74,7 @@ import steps
 import store
 import track
 import uncommitted
+import waits_for
 import when
 import work
 import work_cli
@@ -120,7 +121,9 @@ def row(lst, task, now, marks=None):
             # A run in the project's own folder whose files wait for a commit (#4303): Uncommitted, not Ready
             "uncommitted": None if done else uncommitted.of(task, last),
             "waiting_by": track.waiting_by(task), "outside": outside.of(task), "seen": marks.get(task.get("UID")),
-            "repeat": repeat.of(task), "repeat_label": repeat.label(repeat.of(task)), "steps": steps.of(task)}
+            "repeat": repeat.of(task), "repeat_label": repeat.label(repeat.of(task)), "steps": steps.of(task),
+            # The tasks it waits for (#4369): all it names here, the open ones once mark() has seen them all
+            "waits_for": [] if done else waits_for.of(task)}
 
 
 def by_due(r):
@@ -163,6 +166,7 @@ def cmd_list(a):
     loaded = store.load(lst)
     rows = [row(l, t, now, marks) for l, _, t in loaded]
     landing.mark_waiting(rows, {l["id"]: l for l, _, _ in loaded})     # Needs you's Land (#4066)
+    waits_for.mark(rows, None if lst else loaded)
     words = (a.query or "").lower().split()
     rows = [r for r in rows if all(w in (r["title"] + "\n" + r["note"]).lower() for w in words)]
     if a.kind is not None:
@@ -197,6 +201,7 @@ def changed(lst, task, sid, a, verb, topic=None, **extra):
     fields of this change's own (done's outcome)"""
     store.settle(sid)
     r = dict(row(lst, task, datetime.now().replace(second=0, microsecond=0)), undo=sid, **extra)
+    waits_for.mark([r])
     if topic:
         signal_emit.change(topic, r)
     return r if a.json else f"{verb}: {text_row(r)}" + (f"  {carry.words(r['carried'])}" if r.get("carried") else "")
@@ -292,9 +297,9 @@ def cmd_edit(a):
         a.note = sys.stdin.read() if a.note_file == "-" else open(a.note_file, encoding="utf-8").read()
     if a.title is None and a.note is None and a.list is None and a.priority is None and not a.due_set \
             and a.parent is None and a.waiting is None and a.note_append is None and a.kind is None and a.repeat is None \
-            and a.step is None:
+            and a.step is None and a.waits_for is None:
         raise ValueError("Nothing to change: give --title, --due (or --no-due), --note, --note-append, --list, "
-                         "--priority, --kind, --repeat, --parent, --waiting or --step.")
+                         "--priority, --kind, --repeat, --parent, --waiting, --waits-for or --step.")
     if a.cmd is not None and a.step is None:
         raise ValueError("--cmd is a step's command: give the step with --step.")
     if a.note is not None and a.note_append is not None:
@@ -321,6 +326,8 @@ def cmd_edit(a):
         track.append_note(task, a.note_append)
     if a.waiting is not None:
         track.set_waiting(task, a.waiting)
+    if a.waits_for is not None:     # the tasks it waits for (#4369); empty: none
+        waits_for.put(task, waits_for.parse(a.waits_for))
     if a.step is not None:      # one the user does themselves (#4205): their Done asks about it
         steps.add(task, a.step, a.cmd)
     # A session outside Tasks saying why the task waits or writing its note works on it (outside.py, #3994); a line
@@ -382,13 +389,19 @@ def cmd_done(a):
         return changed(lst, task, sid, a, ("Plan ready, for the user to accept: then it" if fresh else "Not ready yet: it")
                        + f" {waits}, and goes to Review for the user's Done once the last of them is done",
                        outcome=outcome, open_inside=len(left), review=0)
+    after = waits_for.parse(a.waits_for)
+    if after and not claude:
+        raise ValueError("--waits-for is Claude's done (or tasks edit's): the user's Done marks it done.")
     if claude and not inner_done.by_its_run(task, every):
         sid = store.snapshot([path])
         track.set_ready(task, True)
+        waits_for.put(task, after, every)       # Ready once those are done (#4369)
         outside.note(task, n, own=task.get(work.SESSION))
         store.save(path, task)
-        return changed(lst, task, sid, a, "In Review, for the user to check and mark done", "task.ready",
-                       outcome="in Review", open_inside=0, review=0)
+        held = waits_for.open_of(task, waits_for.open_numbers(every))
+        said = waits_for.words(held) + ", then in Review" if held else "in Review"
+        return changed(lst, task, sid, a, said[0].upper() + said[1:] + ", for the user to check and mark done",
+                       "task.ready", outcome=said[0].lower() + said[1:], open_inside=0, review=0)
     # Steps of the user's own not ticked (#4205): their Done asks first, as the window's does, and yes ticks them
     todo = steps.open_steps(task)
     if todo and not a.steps_done and not steps.ask(n, todo):
@@ -406,18 +419,19 @@ def cmd_done(a):
     above = inner_done.up(task, every)
     up = inner_done.review(task, every, {x[2].get("UID") for x in closed})
     nexts = repeat.follow(closed)    # a repeating task's next time (#4181), in the snapshot so Undo takes it away
-    sid = store.snapshot([x[1] for x in closed] + ([up[1]] if up else []) + [p for _, p, _ in nexts])
+    freed = waits_for.release([numbering.number(x[2]) for x in closed], every)    # Ready again (#4369)
+    sid = store.snapshot([x[1] for x in closed] + ([up[1]] if up else []) + [p for _, p, _ in nexts + freed])
     outside.note(task, n, own=task.get(work.SESSION))
     if todo:
         steps.tick(task)
     for _, p, t in closed:
         inner_done.close(t)
         store.save(p, t)
-    if up:
-        store.save(up[1], up[2])
+    for x in ([up] if up else []) + freed:
+        store.save(x[1], x[2])
     repeat.save(nexts, lambda l, t: signal_emit.change("task.added", row(l, t, datetime.now())))
     # The rest of the change's signals (changed() sends the task's own): a rule may follow any of them
-    for l, _, t in left + ([up] if up else []):
+    for l, _, t in left + ([up] if up else []) + freed:
         signal_emit.change("task.done" if is_done(t) else "task.ready", row(l, t, datetime.now()))
     for _, _, t in closed:
         if numbering.number(t):      # its worktree goes once its branch has landed (#3905)
@@ -542,6 +556,7 @@ def parser():
     c.add_argument("--kind", help="its type: bug, feature or idea; none (or empty) takes it away")
     c.add_argument("--repeat", help=repeat.HELP + "; empty: it no longer repeats")
     c.add_argument("--step", help="a step the user does themselves (#4205), added to its list")
+    c.add_argument("--waits-for", nargs="*", help="the tasks (numbers) it waits for before Ready (#4369); none: clears it")
     c.add_argument("--cmd", help="the step's command to run, shown as a block to copy")
     c.add_argument("--stdin", action="store_true")
     c.add_argument("id", nargs="?", default="")
@@ -550,6 +565,7 @@ def parser():
     c.add_argument("--steps-done", action="store_true", help="its steps of the user's own ticked too (#4205)")
     c.add_argument("--anyway", action="store_true",
                    help="done though its run's files are uncommitted or it waits (#4303): the user said yes")
+    c.add_argument("--waits-for", nargs="*", default=[], help="Claude's done: Ready only once these tasks are done (#4369)")
     c.add_argument("id")
     command("undone", cmd_undone).add_argument("id")
     c = command("snooze", cmd_snooze)

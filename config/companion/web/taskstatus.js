@@ -36,7 +36,7 @@ export const today = () => isoDay(new Date());
 
 // The view's tasks as cli.py's rows (Status.js reads those). A task ticked here this look stays in its view, struck
 // through, to be untouched: Status sees it open, the row draws it done (shownDone)
-function row(t) {
+function row(t, open) {
   const land = live.lands[String(t.number)] || null;
   const name = data.lists.find(l => l.id === t.list)?.name || t.list;
   return {
@@ -44,6 +44,8 @@ function row(t) {
     done: t.done && !ticked.has(t.uid), shownDone: t.done,
     due_label: dueLabel(t.due), overdue: overdue(t),
     ready: !!t.ready_at && !t.done, plan_ready: !!t.plan_at && !t.done,
+    // The tasks it waits for that are still open (#4369), as cli.py's: one not in the view is done long since
+    waits_for: (t.waits_for || []).filter(n => open.has(n)),
     last: live.last[t.uid] || "", last_before: live.last_before[t.uid] || "", seen: live.seen[t.uid] || null,
     uncommitted: t.done ? null : live.uncommitted[t.uid] || null,     // its run's files waiting for a commit (#4303)
     to_land: land?.to_land || 0, land_word: land?.land_word || "", land_at: land?.land_at || 0, to_try: land?.to_try,
@@ -61,7 +63,8 @@ function lists(rows) {
 // Everything the view draws from, worked out once per render: rows, their states, the lists, the inner tasks' counts
 export function model() {
   if (!Status) return null;
-  const rows = data.tasks.map(row);
+  const open = new Set(data.tasks.filter(t => !t.done && t.number).map(t => t.number));
+  const rows = data.tasks.map(t => row(t, open));
   // The count of a task's tasks inside, done ones of any age too (the answer's inner): Status.state reads {done, total}
   const counts = {};
   for (const t of data.tasks) if (t.inner && t.inner.open + t.inner.done) counts[t.uid] = { done: t.inner.done, total: t.inner.open + t.inner.done };

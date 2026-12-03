@@ -275,6 +275,12 @@ QtObject {
         cli.run(["edit", "--json", "--kind=" + (kind || "none"), t.id],
                 (d, err) => done(d, err, () => num(t) + (kind ? " is " + (kind === "idea" ? "an " : "a ") + kind : " has no type")))
     }
+    // The task page's Don't wait (#4369): it waits for no other task, so a ready one is in Review now. --waits-for after
+    // the id, as it takes the words after it
+    function stopWaiting(t) {
+        if (!t) return
+        cli.run(["edit", "--json", t.id, "--waits-for"], (d, err) => done(d, err, () => num(t) + " waits for no other task"))
+    }
     function setKindAll(ts, kind) {
         each(ts, ["edit", "--kind=" + (kind || "none")], n => n + (kind ? ": " + kind : ": no type"))
     }

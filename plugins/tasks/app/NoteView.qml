@@ -175,6 +175,7 @@ Flickable {
             states: view.states
             onOpenTask: t => view.openTask(t)
             onCopyNumber: t => view.copyNumber(t)
+            onOpenNumber: n => view.openNumber(n)
             onAddInside: view.addInside()
             onMove: (t, where) => view.moveInside(t, where)
         }

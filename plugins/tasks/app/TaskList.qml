@@ -49,6 +49,7 @@ Item {
     signal opened(var task)
     signal picked(int index)          // a Ctrl-click picks the row it marks
     signal copyNumber(var task)       // a row's number chip: copied, the row stays shut (#3916)
+    signal openNumber(int n)          // a row's Waiting for #N (#4369): that task's page
     signal markDone(var task)         // a ready row's Done (#4054)
     signal tryIt(var task, Item anchor)   // a row's Try and Land, while its branch waits to land (#4066)
     signal land(var task, string repo)
@@ -223,6 +224,7 @@ Item {
             row: index
             onOpened: page.opened(modelData)
             onCopyNumber: page.copyNumber(modelData)
+            onOpenNumber: n => page.openNumber(n)
             onMarkDone: page.markDone(modelData)
             onTryIt: anchor => page.tryIt(modelData, anchor)
             onLand: repo => page.land(modelData, repo)

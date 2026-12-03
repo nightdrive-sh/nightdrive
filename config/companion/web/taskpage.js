@@ -21,8 +21,8 @@ const WIDE_PX = 860;     // from this the note and the conversation are columns 
 const MARKS = { ready: "circle-check", land: "git-merge", plan: "list-checks", working: "loader-circle",
                 failed: "circle-alert", permission: "shield-alert", asking: "message-circle-question",
                 replied: "message-circle", done: "circle-check", closed: "circle-dashed", stopped: "circle-stop",
-                uncommitted: "git-commit-horizontal" };
-const TINT = { asking: "danger", permission: "caution", closed: "dim", failed: "danger", uncommitted: "caution" };
+                uncommitted: "git-commit-horizontal", waits: "hourglass" };
+const TINT = { asking: "danger", permission: "caution", closed: "dim", failed: "danger", uncommitted: "caution", waits: "dim" };
 const ROLES = { danger: "danger", primary: "primary", warning: "caution", faint: "dim" };
 
 // box: the page's element; on: { back(), tick(task), open(task) } from tasks.js

@@ -25,10 +25,13 @@ with its number while it waits to land); add to it later with inbox_update rathe
 WAITS = """When a commit, a release or deploy, a test or a choice waits for me, ask it with
 AskUserQuestion and set the task's waiting (`tasks_edit` waiting: why, in a line; clear it once it no longer waits). End
 your reply with a line starting with ✅ only when nothing waits any more: after the commit and the release the project
-asks for."""
+asks for. When your work is finished but can only be checked once another task is done, say so in tasks_done's
+waits_for (its numbers): it waits out of my Needs you and comes back Ready by itself."""
 WAITS_WORKTREE = """When something other than landing waits for me (a release or deploy, a test, a
 choice), set the task's waiting (`tasks_edit` waiting: why, in a line; clear it once it no longer waits). End your reply
-with a line starting with ✅ only when nothing waits any more."""
+with a line starting with ✅ only when nothing waits any more. When your work is finished but can only be checked once
+another task is done (a fix it needs, a release), say so in tasks_done's waits_for (its numbers): it waits out of my
+Needs you and comes back Ready by itself."""
 
 PLAN = """Plan task #{n} with me: {title}
 

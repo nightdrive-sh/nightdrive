@@ -32,6 +32,7 @@ Item {
     property string dueText: task.due_label || ""   // the due as the view shows it (Status.dueText, #3923)
     signal opened()
     signal copyNumber()               // its number chip was clicked (NumberChip)
+    signal openNumber(int n)          // a Waiting for #N's chip (#4369)
     signal picked()
     signal toggleMark()               // Ctrl-click
     signal markTo(bool add)           // ⇧-click, ⌘⇧-click: the rows from the anchor to it
@@ -267,7 +268,8 @@ Item {
             id: what
             visible: text !== ""
             // An effort's state is its count (#4121): the count's chip, where it shows, says it already
-            text: [line.st.kind === "effort" && innerChip.visible ? "" : Status.kindLabel(line.task, line.st),
+            // Waiting for's numbers are chips of their own (waitsFor), after the words
+            text: [line.st.kind === "effort" && innerChip.visible || line.st.kind === "waits" ? "" : Status.kindLabel(line.task, line.st),
                    line.st.kind === "working" ? Status.duration(line.st.since, line.now) : "",
                    line.inner.total && !innerChip.visible && !Status.saysCount(line.st) ? line.inner.done + "/" + line.inner.total : ""].filter(x => x).join("  ·  ")
             font.family: line.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
@@ -298,9 +300,18 @@ Item {
             open: line.expanded
             onToggled: line.toggleInner()
         }
+        // Waiting for #N (#4369) after the row's own number and type, so its chips don't read as one list with them
+        WaitsFor {
+            id: waitsFor
+            c: line.c
+            y: Math.round((rest.height - height) / 2)
+            numbers: line.st.kind === "waits" ? line.st.waitsFor : []
+            onOpen: n => line.openNumber(n)
+        }
         Text {
             id: rest
             width: Math.max(0, Math.min(line.sublineEnd - x, parent.width - (what.visible ? what.width + parent.spacing : 0)
+                                            - (waitsFor.visible ? waitsFor.width + parent.spacing : 0)
                                             - (innerChip.visible ? innerChip.width + parent.spacing : 0)
                                             - (chip.visible ? chip.width + parent.spacing : 0)
                                             - (kindChip.visible ? kindChip.width + parent.spacing : 0)
@@ -315,7 +326,7 @@ Item {
         }
     }
 
-    readonly property bool afterTag: what.visible || chip.visible || kindChip.visible || innerChip.visible || rest.text !== ""
+    readonly property bool afterTag: what.visible || waitsFor.visible || chip.visible || kindChip.visible || innerChip.visible || rest.text !== ""
 
     // A tap on the row's buttons is theirs alone (#4065): their TapHandler only watches the press, as the row's does,
     // so the row saw the same click and opened the task's page over the list Done had just changed

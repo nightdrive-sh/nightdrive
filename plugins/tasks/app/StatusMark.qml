@@ -7,7 +7,8 @@ import qs.kit
 // alert; no session, a closed or stopped one or an effort waiting for its tasks inside, the faint ring (dim for a closed
 // or stopped session). A done task: a check; one Claude said is done, waiting for your review and Done (ready, #4054):
 // a full ball in the theme colour, the ring filled in, not a check, which read as done already (#4067); one whose
-// branch waits to land (land, #4066): a merge in it.
+// branch waits to land (land, #4066): a merge in it; one ready but waiting for other tasks done first (waits, #4369):
+// an hourglass, dimmer, as it isn't yours to check yet (a click still marks it done).
 // The type's glyph that stood in for the ring (#4222) is gone: the row's chip says the type, and the ring is a checkbox
 // again, so Tasks works as a plain tasks app without Claude (#4275). Where clickable is set (the list's rows) a click on
 // the ring, a done task's check, Ready's ball or Land's merge is the list's Ctrl D (toggled); a turn running, asking,
@@ -31,7 +32,7 @@ Item {
     // A click does Done (or opens a done one again) on the ring, Ready's ball and Land's merge, as the row's Done (an
     // unlanded branch still waits in Needs you); not where Claude is on it, a plan waits or a run failed (Companion's
     // marks the same, #4277)
-    readonly property bool acts: clickable && (done || (bare && openInner === 0) || kind === "ready" || kind === "land")
+    readonly property bool acts: clickable && (done || (bare && openInner === 0) || kind === "ready" || kind === "land" || kind === "waits")
     readonly property string tip: !clickable ? ""
         : done ? "Open it again"
         : openInner > 0 ? (openInner === 1 ? "1 task inside left" : openInner + " tasks inside left")
@@ -46,8 +47,9 @@ Item {
     implicitWidth: 22
     implicitHeight: 22
 
-    readonly property bool glyph: done || ["working", "asking", "permission", "failed", "land", "plan", "uncommitted"].indexOf(kind) >= 0
+    readonly property bool glyph: done || ["working", "asking", "permission", "failed", "land", "plan", "uncommitted", "waits"].indexOf(kind) >= 0
     readonly property color tint: kind === "asking" || kind === "failed" ? c.danger : kind === "permission" || kind === "uncommitted" ? c.warning
+                                : kind === "waits" ? c.dim
                                 : kind === "working" || kind === "replied" || kind === "done" || kind === "ready" || kind === "land" || kind === "plan" ? c.primary : c.faint
     readonly property bool hot: acts && hover.hovered
 
@@ -78,7 +80,7 @@ Item {
         id: icon
         anchors.centerIn: parent
         visible: m.glyph
-        text: Icons.g(m.done ? "check" : m.kind === "land" ? "git-merge" : m.kind === "uncommitted" ? "git-commit-horizontal" : m.kind === "plan" ? "list-checks" : m.kind === "working" ? "loader-circle" : m.kind === "failed" ? "circle-alert"
+        text: Icons.g(m.done ? "check" : m.kind === "land" ? "git-merge" : m.kind === "waits" ? "hourglass" : m.kind === "uncommitted" ? "git-commit-horizontal" : m.kind === "plan" ? "list-checks" : m.kind === "working" ? "loader-circle" : m.kind === "failed" ? "circle-alert"
                       : m.kind === "permission" ? "shield-alert" : "message-circle-question")
         font.family: Icons.familyLight
         font.pixelSize: 17

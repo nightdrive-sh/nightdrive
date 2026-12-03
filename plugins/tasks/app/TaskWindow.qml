@@ -251,6 +251,7 @@ FloatingWindow {
             onToggleBox: k => taskEdits.toggleBox(tw.openTask, k)
             onTickStep: (k, on) => taskEdits.tickStep(tw.openTask, k, on)
             onOpenNumber: n => tw.openNumber(n)
+            onStopWaiting: taskEdits.stopWaiting(tw.openTask)
             onOpenTask: t => tw.open(t)
             onCopyInner: t => taskEdits.copyNumber(t)
             onAddInside: taskEdits.add(tw.openTask.id, "", "")

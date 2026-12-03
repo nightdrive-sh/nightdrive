@@ -42,6 +42,7 @@ Item {
     signal toggleBox(int k)
     signal tickStep(int k, bool on)    // a step of the user's own ticked or opened again (UserSteps, #4205)
     signal openNumber(int n)
+    signal stopWaiting()           // Waiting for #N's Don't wait: Ready now, or as its session says (#4369)
     signal openTask(var task)
     signal copyInner(var task)     // a task inside's number chip (InnerList, #4335)
     signal addInside()
@@ -111,7 +112,8 @@ Item {
     // conversation take turns (a switch) instead of squeezing each other
     readonly property bool narrow: width < 620
     // The heading says what the session is doing, except Working: that is the thread's last line (#4005)
-    readonly property bool headStatus: st.kind !== "" && st.kind !== "working"
+    // Waiting for #N has a line of its own under the heading, with its chips (#4369)
+    readonly property bool headStatus: st.kind !== "" && st.kind !== "working" && st.kind !== "waits"
     readonly property bool wide: width >= 980
     // Wide: the task's number, title, state and note in the left column, Claude's conversation in the right one
     // The page's sides as the list's (TaskList: its heading at pad + 16, New task as far from the right), so opening a
@@ -418,6 +420,28 @@ Item {
                 wrapMode: Text.Wrap
                 font.family: page.c.font; font.pixelSize: Theme.size.body
                 color: page.c.dim
+            }
+        }
+        // The tasks it waits for before its check (#4369, lib/waits_for.py), each a chip to open; Don't wait drops them,
+        // so a ready one is in Review at once. Its row says it too, where Review was
+        Row {
+            readonly property var numbers: page.task.done ? [] : Status.waitsFor(page.task)
+            visible: numbers.length > 0
+            spacing: 12
+            WaitsFor {
+                anchors.verticalCenter: parent.verticalCenter
+                c: page.c
+                numbers: parent.numbers
+                onOpen: n => page.openNumber(n)
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Don't wait"
+                font.family: page.c.font; font.pixelSize: Theme.size.body
+                font.underline: dontWait.hovered
+                color: dontWait.hovered ? page.c.text : page.c.dim
+                HoverHandler { id: dontWait; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: page.stopWaiting() }
             }
         }
         // What the user does themselves before its Done (lib/steps.py, #4205): commands to copy, boxes to tick
