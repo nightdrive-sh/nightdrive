@@ -148,7 +148,7 @@ task's session, a line before it saying who wrote. Access asks the first time pe
 such a message is a card of its own, *Message from session* and its task's #N, which a click opens, not your bubble.
 
 Each project can have a **Project Manager**: a Claude session beside the project's tasks (on the right; in a narrow
-window, its button by the project's name or `⇧M`). **Start** in its empty pane (`⇧S`) starts it with a short review of where
+window, the side panel button at the head's right end or `⇧M`, which shows whether it is open). **Start** in its empty pane (`⇧S`) starts it with a short review of where
 the project stands (what runs, what waits for you, what is due, where the last session left off) and what it would do
 next; it starts nothing until you answer. Or write to it there: the first line starts it, in the project's folder. It
 plans the work with you, one question at a time, splits it into tasks, starts their sessions and follows
@@ -191,7 +191,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `⇧W` | Due and priority in one panel: typed as `fri 930`, `+3d` or a date the way Settings › Region writes it, or picked from a month |
 | `!` | High priority |
 | `b` | The task's type: Bug, Feature or Idea (or none), shown as a chip on its row; the type on a task's page opens the same. With tasks marked, all of them |
-| `f` | Show only bugs, features or ideas, in every view and the search, until you pick Every type (the button by New task) |
+| `f` | Show only bugs, features or ideas, in every view and the search, until you pick Every type (the button at the right end of a project's first heading; by New task in Today and Needs you) |
 | `z` | Later: an hour on, or a day for a task without a time |
 | `m` on a task's page | Write to the task's session; in a project's list, to its Project Manager (to its question's buttons first, while it asks) |
 | ↑ in the empty message field | Edit your last message still queued for the next turn (↑ again: the one before); ⏎ saves it in its place, Esc cancels |

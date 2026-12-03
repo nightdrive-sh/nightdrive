@@ -167,7 +167,7 @@ ShellRoot {
         function showSidebar() { if (narrow) sideOpen = true; else sidebarChoice = true }
 
         // A project's manager beside its tasks (PmPane, #3886): wide, a column at the right; narrow, in the list's place
-        // when asked for. ⇧M, its button by the project's name and its ✕ show or hide it (pmChoice; null: as wide)
+        // when asked for. ⇧M, its side panel toggle at the head's right end (#4400) and its ✕ show or hide it (pmChoice; null: as wide)
         // Measured with the sidebar's full width, as its narrowing (sideTight) follows from pmShown
         readonly property int sideFull: sidebarShown ? (width < 900 ? 209 : 249) : 0
         readonly property bool pmWide: width - sideFull >= 980
@@ -368,7 +368,9 @@ ShellRoot {
             TaskList {
                 id: taskList
                 anchors.left: side.right
-                anchors.right: win.pmShown && win.pmWide ? pmPane.left : parent.right
+                // The whole width (#4400): its header's buttons over the manager's column, its list ending before it
+                anchors.right: parent.right
+                pmReserve: win.pmShown && win.pmWide ? parent.width - pmPane.x : 0
                 anchors.top: parent.top; anchors.bottom: parent.bottom
                 visible: !win.openTask && !(win.pmShown && !win.pmWide) && !win.sideOnly
                 sidebarHidden: !win.sidebarShown
@@ -415,7 +417,9 @@ ShellRoot {
                 id: pmPane
                 visible: win.pmShown && !win.sideOnly
                 anchors.right: parent.right; anchors.rightMargin: win.look.pad + 16
-                anchors.top: parent.top; anchors.topMargin: win.look.top
+                // Wide, its top level with the list's first heading, under the project's head and its buttons (#4400);
+                // in the list's place, at the window's top
+                anchors.top: parent.top; anchors.topMargin: win.pmWide ? taskList.listTop : win.look.top
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 24
                 // Wide: beside the list, a little under half (half up to 520 px in a tight window); narrow: the list's place
                 width: win.pmWide ? Math.round(Math.max((parent.width - side.width) * 0.42,

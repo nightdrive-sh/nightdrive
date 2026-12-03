@@ -5,7 +5,8 @@ import "Status.js" as Status
 import "Kinds.js" as Kinds
 
 // A view of the sidebar: its name big, a line under it (how many, and a project's folder), New task at the right (and
-// a project's menu: Rename, Delete, its folder), then the tasks as thick rows (TaskLine). ↑ ↓ or j k move, ⏎ opens
+// a project's menu: Rename, Delete, its folder; the Project Manager's toggle at the end, over its column), then the
+// tasks as thick rows (TaskLine), the type filter at the first heading's right end. ↑ ↓ or j k move, ⏎ opens
 // (shell.qml's keys). The search shows its field (SearchBar) in the heading's place.
 Item {
     id: page
@@ -28,7 +29,13 @@ Item {
     Timer { interval: 10000; repeat: true; running: page.visible; onTriggered: page.now = Date.now() }
     readonly property alias listView: list
     readonly property alias searchBar: search
-    readonly property Item filterItem: filterButton    // where f's menu hangs from (KindMenu)
+    // f's button (#3898) sits at the right end of the list's first heading (#4400), where the list has headings (a
+    // project, Upcoming, a search); a view without them (Today, Needs you) or with no rows keeps it in the header.
+    // f's menu (KindMenu) hangs from it, or from its place at the list's top when that heading is scrolled away
+    readonly property string firstSection: tasks.length ? tasks[0].section || "" : ""
+    readonly property bool filterInHeading: list.section.property !== "" && firstSection !== ""
+    property Item headingFilter: null                  // the first heading's button while it is made (ListView's delegate)
+    readonly property Item filterItem: !filterInHeading ? filterButton : headingFilter || filterSpot
     property string kindFilter: ""                     // one type's tasks only (#3898): its button says which
     readonly property bool searching: view.kind === "search"
     // Until the first read has come (#4379): the view then is only a placeholder (Today) and its tasks not yet read,
@@ -68,6 +75,11 @@ Item {
     signal showSidebar()
     signal togglePm()                 // the project manager beside the list (PmPane, #3886)
     property bool pmOn: false
+    // The manager's column at the right (#4400): the header spans the window, its buttons over the column, while the
+    // list, its search and empty words end before it. The column's top is level with the top of the first heading's
+    // letters (listTop: the heading's 34 px, its text at the bottom, 6 under it)
+    property real pmReserve: 0
+    readonly property real listTop: list.y + 13
     property var builds: []           // Builds.forList: this project's Build buttons (#4393)
     signal startBuild(var build)
     signal searchEdited(string text)
@@ -124,19 +136,6 @@ Item {
                 onClicked: page.startBuild(modelData)
             }
         }
-        // The project's manager (PmPane, #3886): shown, its glyph in the theme's colour
-        AppIconButton {
-            id: pmButton
-            c: page.c
-            anchors.verticalCenter: parent.verticalCenter
-            visible: page.view.kind === "list" && !page.searching
-            glyph: "bot"; glyphSize: 17
-            glyphColor: page.pmOn ? page.c.primary : page.c.dim
-            hitSize: 44
-            tip: page.pmOn ? "Hide the Project Manager" : "Project Manager"
-            keys: "⇧M"
-            onClicked: page.togglePm()
-        }
         AppIconButton {
             id: more
             c: page.c
@@ -153,6 +152,7 @@ Item {
             large: true
             c: page.c
             anchors.verticalCenter: parent.verticalCenter
+            visible: !page.filterInHeading
             quiet: page.kindFilter === ""
             on: page.kindFilter !== ""
             glyph: (Kinds.of(page.kindFilter) || {}).icon || "list-filter"
@@ -172,13 +172,28 @@ Item {
             visible: page.view.kind !== "done" && !page.searching
             onClicked: page.newTask()
         }
+        // The project's manager (PmPane, #3886) as a side panel's toggle at the right edge, over its column (#4400), as
+        // Files' preview has: shown, the close glyph in the theme's colour; hidden, the open glyph, dim
+        AppIconButton {
+            id: pmButton
+            c: page.c
+            anchors.verticalCenter: parent.verticalCenter
+            visible: page.view.kind === "list" && !page.searching
+            glyph: page.pmOn ? "panel-right-close" : "panel-right-open"; glyphSize: 17
+            glyphColor: page.pmOn ? page.c.primary : page.c.dim
+            hitSize: 44
+            tip: page.pmOn ? "Hide the Project Manager" : "Project Manager"
+            keys: "⇧M"
+            tipAlign: "right"
+            onClicked: page.togglePm()
+        }
     }
     SearchBar {
         id: search
         visible: page.searching
         c: page.c
         x: page.c.pad + 4
-        width: Math.min(720, parent.width - 2 * page.c.pad - 8)
+        width: Math.min(720, parent.width - page.pmReserve - 2 * page.c.pad - 8)
         y: header.y + header.nameItem.y + (header.nameItem.height - height) / 2 + 8   // level with the name it stands for
         query: page.query
         count: page.tasks.length
@@ -193,7 +208,7 @@ Item {
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         // Out to the left by the row's inset: the status ring lines up with the heading's letters, and the row's
         // highlight hangs out past them
-        anchors.leftMargin: page.c.pad - 22; anchors.rightMargin: page.c.pad - 16
+        anchors.leftMargin: page.c.pad - 22; anchors.rightMargin: page.c.pad - 16 + page.pmReserve
         clip: true
         currentIndex: page.current
         boundsBehavior: Flickable.StopAtBounds
@@ -204,17 +219,46 @@ Item {
         // The search's, by project and Done
         section.property: page.view.kind === "upcoming" || page.view.kind === "list" || page.searching ? "section" : ""
         // 14 px: a step above the rows' 13 px details, so the days stand out without competing with titles (#3995)
-        section.delegate: Text {
+        section.delegate: Item {
+            id: heading
             required property string section
             width: list.width
             height: section ? (y > 10 ? 52 : 34) : 0
-            leftPadding: 38
-            verticalAlignment: Text.AlignBottom
-            bottomPadding: 6
-            text: section
-            font.family: page.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold; font.letterSpacing: 0.3
-            color: section === "Overdue" ? page.c.danger : page.c.faint
-            elide: Text.ElideRight
+            Text {
+                anchors.fill: parent
+                anchors.rightMargin: headFilter.visible ? headFilter.width + 24 : 0
+                leftPadding: 38
+                verticalAlignment: Text.AlignBottom
+                bottomPadding: 6
+                text: heading.section
+                font.family: page.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold; font.letterSpacing: 0.3
+                color: heading.section === "Overdue" ? page.c.danger : page.c.faint
+                elide: Text.ElideRight
+            }
+            // f (#3898) at the first heading's right end (#4400): a quiet glyph while every type shows; the type's name
+            // in its tint while only its tasks do. Its right edge under the header's buttons' (the list reaches 32 px
+            // further, for the rows' highlight)
+            AppButton {
+                id: headFilter
+                c: page.c
+                visible: page.filterInHeading && heading.section === page.firstSection
+                anchors.right: parent.right; anchors.rightMargin: 32
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 1
+                quiet: page.kindFilter === ""
+                on: page.kindFilter !== ""
+                glyph: (Kinds.of(page.kindFilter) || {}).icon || "list-filter"
+                label: page.kindFilter ? "Only " + Kinds.of(page.kindFilter).plural.toLowerCase() : ""
+                tip: page.kindFilter ? "" : "Only bugs, features or ideas"
+                keys: page.kindFilter ? "" : "F"
+                onClicked: page.pickFilter()
+                function claim() {
+                    if (visible) page.headingFilter = headFilter
+                    else if (page.headingFilter === headFilter) page.headingFilter = null
+                }
+                onVisibleChanged: claim()
+                Component.onCompleted: claim()
+                Component.onDestruction: if (page.headingFilter === headFilter) page.headingFilter = null
+            }
         }
         // The picked row stays in sight as the keys move it
         onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
@@ -254,6 +298,13 @@ Item {
             onToggleMark: { page.picked(index); page.marks.toggleAt(index) }
             onMarkTo: add => page.marks.markTo(index, add)
         }
+    }
+
+    // f's place while the first heading is scrolled out of the list (filterItem): its menu opens at the list's top right
+    Item {
+        id: filterSpot
+        x: list.x + list.width - 32 - width; y: list.y + 5
+        width: 28; height: 28
     }
 
     // Empty: what the view says, and where a key fills it, that key as a cap and a word to click (#4038): a list's
