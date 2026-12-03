@@ -42,18 +42,18 @@ Item {
         const many = ts.length > 1
         // Reply and Forward answer the open thread's messages, as r and f do: not offered for a selection
         const write = many ? [] : [
-            { text: "Reply", glyph: "reply-all", detail: "r", run: () => win.compose("all") },
-            { text: "Reply to Sender", glyph: "reply", detail: "⇧R", run: () => win.compose("reply") },
-            { text: "Forward", glyph: "forward", detail: "f", run: () => win.compose("forward") }
+            { text: "Reply", glyph: "reply-all", keys: "r", run: () => win.compose("all") },
+            { text: "Reply to Sender", glyph: "reply", keys: "⇧R", run: () => win.compose("reply") },
+            { text: "Forward", glyph: "forward", keys: "f", run: () => win.compose("forward") }
         ]
         return [
-            { text: many ? "Copy Message IDs" : "Copy Message ID", glyph: "copy", detail: "⌘C", run: () => copy(win.targets()) },
+            { text: many ? "Copy Message IDs" : "Copy Message ID", glyph: "copy", keys: "⌘C", run: () => copy(win.targets()) },
         ].concat(write, [
-            { text: "Archive", glyph: "archive", detail: "a", run: () => ops.archive() },
-            { text: "Move to Trash", glyph: "trash-2", detail: "d", run: () => ops.trash() },
-            { text: ops.hereDir() === "Spam" ? "Not Spam" : "Spam", glyph: "ban", detail: "!", run: () => ops.spam() },
-            { text: unread ? "Mark Read" : "Mark Unread", glyph: unread ? "mail-open" : "mail", detail: "u", run: () => ops.toggleRead() },
-            { text: "Move to Folder", glyph: "folder-input", detail: "m", run: () => win.menus.moveMenu() }
+            { text: "Archive", glyph: "archive", keys: "a", run: () => ops.archive() },
+            { text: "Move to Trash", glyph: "trash-2", keys: "d", run: () => ops.trash() },
+            { text: ops.hereDir() === "Spam" ? "Not Spam" : "Spam", glyph: "ban", keys: "!", run: () => ops.spam() },
+            { text: unread ? "Mark Read" : "Mark Unread", glyph: unread ? "mail-open" : "mail", keys: "u", run: () => ops.toggleRead() },
+            { text: "Move to Folder", glyph: "folder-input", keys: "m", run: () => win.menus.moveMenu() }
         ])
     }
     // A thread opened by the click is marked read a moment later: Mark Read becomes Mark Unread then, as u would do

@@ -8,7 +8,8 @@ import qs
 // no room below), inside the window's edges; typing narrows the rows, ↑ ↓ move, ⏎ or a click picks, Esc or a click
 // outside closes. picked(item, modifiers) gives the app the row and the keys held with it (⌘⏎: Ctrl or Meta), closed()
 // comes out either way and the keys go back where they were.
-// items: [{ text, detail, icon, glyph, tint, section, checked, note }]: detail is quiet text at the row's right ("default"), icon a theme
+// items: [{ text, detail, keys, icon, glyph, tint, section, checked, note }]: detail is quiet text at the row's right ("default"),
+// keys the row's shortcut there instead, as caps (KeyCap: "⌘C", "⇧R"; Mail's thread menu, #4296), icon a theme
 // icon's name or a file's path (a row without one, or whose icon can't be found, shows glyph, an Icons name, else
 // a window's, in tint's colour if given: a project's, as in the sidebar), section a heading shown
 // above the first row of it that is left after the search. A setting's row (Tasks' project menu, #3946) names the
@@ -121,9 +122,9 @@ Item {
         Rectangle {
             id: card
             width: Math.min(root.menuWidth, (root.over ? root.over.width : root.menuWidth) - 2 * root.edge)
-            // Without the search line, the spacing after its empty place comes off the top
-            readonly property int lead: root.search ? 0 : column.spacing
-            height: column.height + 2 * root.inset - lead
+            // Without the search line its place is at opacity 0, which Column passes over with no spacing after it, so
+            // the rows start at the inset as they end (taking a spacing off as well left 4 px at the top, #4296)
+            height: column.height + 2 * root.inset
             onHeightChanged: if (root.shown) root.place()
             radius: 10
             color: root.c.solid
@@ -131,7 +132,7 @@ Item {
 
             Column {
                 id: column
-                x: root.inset; y: root.inset - card.lead
+                x: root.inset; y: root.inset
                 width: parent.width - 2 * root.inset
                 spacing: 4
                 Text {
@@ -233,9 +234,18 @@ Item {
                                 text: Icons.g(entry.modelData.glyph || "app-window"); font.family: Icons.family; font.pixelSize: 16
                                 color: entry.modelData.tint || root.c.dim
                             }
+                            readonly property bool keyed: !!entry.modelData.keys
+                            // What stands at the row's right: the text's room ends before it
+                            readonly property Item side: switched ? toggle : keyed ? caps : detail
+                            KeyCap {
+                                id: caps
+                                visible: row.keyed && !row.switched
+                                anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                                c: root.c; keys: entry.modelData.keys || ""; capSize: 18
+                            }
                             Text {
                                 id: detail
-                                visible: !row.switched
+                                visible: !row.switched && !row.keyed
                                 anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
                                 text: entry.modelData.detail || ""
                                 color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
@@ -258,7 +268,7 @@ Item {
                             }
                             Column {
                                 x: 36; anchors.verticalCenter: parent.verticalCenter
-                                width: (row.switched ? toggle.x : detail.x) - x - 8
+                                width: row.side.x - x - 8
                                 spacing: 1
                                 Text {
                                     width: parent.width
