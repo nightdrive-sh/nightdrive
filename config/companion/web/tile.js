@@ -16,8 +16,9 @@ export function put(el, sel, html) {
   if (part && part.dataset.html !== html) { part.dataset.html = html; part.innerHTML = html; }
 }
 
-// A tall tile's head: a dot and its title in capitals, a chip at the right; its body and the line at its foot below
-export const tallHtml = title => `<div class="tile-head"><i class="tile-dot"></i><span class="tile-title">${esc(title)}</span>
+// A tall tile's head: its title in capitals (no dot before it, #4394), a chip at the right; its body and the line at
+// its foot below
+export const tallHtml = title => `<div class="tile-head"><span class="tile-title">${esc(title)}</span>
   <span class="spacer"></span><span class="tile-chip"></span></div><div class="tile-body"></div><div class="tile-foot"></div>`;
 
 // A tall tile's body with nothing to show while the computer is off (#4391): the app's icon, quiet in the middle,

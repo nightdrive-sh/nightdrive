@@ -23,7 +23,6 @@ section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
 .tile.tall { display: flex; flex-direction: column; padding: 14px 16px 16px; overflow: hidden; }
 .tile-head { display: flex; align-items: center; gap: 9px; min-height: 26px; padding: 0 2px 10px;
              border-bottom: 1px solid var(--line); }
-.tile-dot { width: 9px; height: 9px; border-radius: 5px; background: var(--primary); flex: none; }
 .tile-title { font-size: var(--fs-caption); letter-spacing: .14em; text-transform: uppercase; font-weight: 600;
               color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile-chip:empty { display: none; }
