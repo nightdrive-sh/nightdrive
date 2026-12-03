@@ -40,12 +40,14 @@ Column {
                     HoverHandler { id: boxHover; enabled: !root.done; cursorShape: Qt.PointingHandCursor }
                     TapHandler { enabled: !root.done; onTapped: root.tick(step.index, !step.modelData.done) }
                 }
-                Text {
+                // Selectable and copied with ⌘C, as the note and the thread (AppText, #4267); an address in it opens
+                AppText {
                     width: parent.width - box.width - parent.spacing
-                    text: step.modelData.text
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    font.family: root.c.font; font.pixelSize: Theme.size.body
+                    c: root.c
+                    content: step.modelData.text
+                    links: true
+                    onLinkActivated: link => Qt.openUrlExternally(link)
+                    font.pixelSize: Theme.size.body
                     font.strikeout: !!step.modelData.done
                     color: step.modelData.done ? root.c.dim : root.c.text
                 }

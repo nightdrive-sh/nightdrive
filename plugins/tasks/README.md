@@ -181,7 +181,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | Dictation | With no field in use: into the task's message field (when it has a session), in a project's list the Project Manager's, to send with ⏎ |
 | `⇧S` | Start the project's Project Manager, while it has no session (as **Start** in its pane) |
 | `c` | Copy the number (a click on it does too); `⇧C` copies the note |
-| `⌘C` | Copy the text selected with the mouse in the conversation, the note or Claude's question; with none, the number |
+| `⌘C` | Copy the text selected with the mouse in the conversation, the note, Claude's question or Yours to do; with none, the number |
 | `r` or F2 | Rename (a project, in the sidebar) |
 | `d` | To the trash (a project, in the sidebar: with its tasks), with Undo |
 | `⇧T` | The task's session in a terminal |
