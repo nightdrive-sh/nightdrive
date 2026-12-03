@@ -68,6 +68,7 @@ import order
 import outside
 import paste
 import pm
+import pm_news
 import repeat
 import seen
 import signal_emit
@@ -420,6 +421,7 @@ def cmd_done(a):
     above = inner_done.up(task, every)
     up = inner_done.review(task, every, {x[2].get("UID") for x in closed})
     nexts = repeat.follow(closed)    # a repeating task's next time (#4181), in the snapshot so Undo takes it away
+    waited = {numbering.number(x[2]): waits_for.of(x[2]) for x in every}       # release clears it: for the PM's line
     freed = waits_for.release([numbering.number(x[2]) for x in closed], every)    # Ready again (#4369)
     sid = store.snapshot([x[1] for x in closed] + ([up[1]] if up else []) + [p for _, p, _ in nexts + freed])
     outside.note(task, n, own=task.get(work.SESSION))
@@ -437,12 +439,13 @@ def cmd_done(a):
     for _, _, t in closed:
         if numbering.number(t):      # its worktree goes once its branch has landed (#3905)
             work.tidy(only=numbering.number(t))
+    if not claude:
+        pm_news.user_done(closed, freed, waited)
     outcome = ("done, with its " + inner_done.count(len(left)) if left
                else f"done, as a piece of #{numbering.number(above[2])}'s run" if claude else "done")
     outcome += repeat.said(nexts)
     return changed(lst, task, sid, a, outcome[0].upper() + outcome[1:], "task.done", outcome=outcome,
                    open_inside=0, closed_inside=len(left), review=numbering.number(up[2]) if up else 0, **repeat.reply(nexts))
-
 
 
 def cmd_undone(a):
@@ -455,6 +458,8 @@ def cmd_undone(a):
     track.set_ready(task, False)
     plan.set_ready(task, False)
     store.save(path, task)
+    if signal_emit.by() != "claude":
+        pm_news.add(lst, pm_news.undone(numbering.number(task)))
     return changed(lst, task, sid, a, "Not done")
 
 

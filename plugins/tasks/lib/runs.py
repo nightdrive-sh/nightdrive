@@ -215,7 +215,10 @@ def _is_file(path, f):
 def replace_queued(sid, old, new):
     """Your message still waiting in the queue, changed in its place (#4052: ↑ in an empty field edits it): the last
     one that is old (or begins with it: the thread shows a long one cut, transcript.LONG) becomes new, or goes when
-    new is empty. False when it isn't there any more: the turn took it, or it was never queued"""
+    new is empty. False when it isn't there any more: the turn took it, or it was never queued. A PM's line of what
+    the user did (pm_news, #4370) before it isn't what the thread shows: matched without it, and kept before the new
+    one, or given back to be told on the next turn when the message goes"""
+    import pm_news
     old = (old or "").strip()
     path = files(sid)["queue"]
     try:
@@ -227,22 +230,26 @@ def replace_queued(sid, old, new):
         if not old or not _is_file(path, f):
             return False
         lines = f.read().splitlines()
-        texts = []
+        texts, heads = [], []
         for line in lines:
             try:
                 t = json.loads(line)
             except ValueError:
                 t = None
+            head, t = pm_news.split(t) if isinstance(t, str) else ("", None)
             texts.append(t.strip() if isinstance(t, str) else None)
+            heads.append(head)
         at = next((i for i in reversed(range(len(texts))) if texts[i] == old), None)
         if at is None:
             at = next((i for i in reversed(range(len(texts))) if len(old) >= CUT and (texts[i] or "").startswith(old)), None)
         if at is None:
             return False
         if (new or "").strip():
-            lines[at] = json.dumps(new.strip(), ensure_ascii=False)
+            lines[at] = json.dumps(f"{heads[at]}\n\n{new.strip()}" if heads[at] else new.strip(), ensure_ascii=False)
         else:
             del lines[at]
+            if heads[at]:
+                pm_news.give_back_of(sid, heads[at])
         f.seek(0)
         f.truncate()
         f.write("".join(line + "\n" for line in lines if line.strip()))

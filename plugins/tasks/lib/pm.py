@@ -18,6 +18,8 @@ shown beside the project's tasks in the window, which steers the work and starts
 - **Reports** come with `tasks pm message LIST TEXT` (Claude's tasks_pm_message): a task's session, once done, writes
   to its project's PM, with the line that says who wrote (handoff.sender). Do task's prompt asks for it when the
   project has a PM (report_line).
+- **What the user did** to the project's tasks meanwhile (Done, Undone, Land: pm_news.py, #4370) starts no turn: it
+  comes as one line before whatever starts the next (start, say, message), hidden in the thread.
 
     cli.py pm [--json] show LIST              its session, last line and conversation ({} of a project without one)
     cli.py pm [--json] [--account NAME] start LIST [TEXT]   a turn with TEXT (else OPENING the first time, "go on"
@@ -45,6 +47,7 @@ import handoff
 import mcp_servers
 import pending
 import pm_brief
+import pm_news
 import runs
 import store
 import work
@@ -77,6 +80,8 @@ The rules:
    them to check; one whose check needs another task done first gets waits_for (tasks_done, or tasks_edit for one
    already Ready): "Waiting for #N", out of Needs you until #N is done. A task's branch waits in their Needs you with Try and Land buttons: don't ask about landing.
 5. Decisions made here go into the task's note (`tasks edit N --note-append TEXT`), so the next session finds them.
+6. A message may begin with "[Since your last turn: …]": what the user did meanwhile (a task done, open again,
+   landed, back in Needs you). Take it as the state now; it needs no answer of its own.
 
 Keep replies short: what runs, what is done, what waits for the user."""
 
@@ -111,6 +116,7 @@ def set_session(lst, sid):
     else:
         kept.pop(lst["id"], None)
     store.write(PMS, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+    pm_news.drop(lst)       # kept for the session it had: another's brief tells where the project stands (#4370)
 
 
 def earlier_of(lst):
@@ -216,12 +222,19 @@ def start(ref, text=None, opener="", acct=""):
     kept = runs.remember(sid, dir=where, opener=opener, config=conf, brief=brief)
     resumed = bool(work.transcript(sid))
     said = text or (GO_ON if resumed else OPENING)
+    # What the user did since its last turn (pm_news, #4370), first; a new session's brief has it already
+    news = pm_news.take(lst) if resumed else ""
+    said = f"{news}\n\n{said}" if news else said
     # Where the project stood when it began (pm_brief), after its rules: the same on every turn, kept with the session
     system = prompt(lst) + ("\n\n" + kept["brief"] if kept.get("brief") else "")
-    runs.launch(sid, 0, name(lst), where, "do", said, kept.get("model", ""), kept.get("effort", ""),
-                kept.get("opener", ""), project=lst["id"], system=system, config=account.env_value(conf) or "",
-                env=dict(connectors.env(lst), **{COMPACT_VAR: COMPACT_WINDOW}),
-                mcp=mcp_servers.servers(lst, conf, work.folder(lst)))
+    try:
+        runs.launch(sid, 0, name(lst), where, "do", said, kept.get("model", ""), kept.get("effort", ""),
+                    kept.get("opener", ""), project=lst["id"], system=system, config=account.env_value(conf) or "",
+                    env=dict(connectors.env(lst), **{COMPACT_VAR: COMPACT_WINDOW}),
+                    mcp=mcp_servers.servers(lst, conf, work.folder(lst)))
+    except BaseException:
+        pm_news.give_back(lst, news)        # its turn didn't come: the next one tells it
+        raise
     return {"list": lst["name"], "name": name(lst), "session": sid, "resumed": resumed, "dir": where,
             "account": account.name_of(conf)}
 
@@ -237,7 +250,7 @@ def say(ref, text, address="", acct="", replace=""):
     if not text.strip():
         raise ValueError("The Project Manager has taken it already: it can't be taken back.")
     if sid and runs.running(sid):
-        queued = runs.say(sid, text) == "queued"
+        queued = runs.say(sid, pm_news.before(lst, text)) == "queued"
         return dict(out, session=sid, typed=False, queued=queued, sent=not queued)
     if sid and address:
         if str(work.COMPANION) not in sys.path:
@@ -280,7 +293,7 @@ def message(ref, text):
     said = handoff.sender(who) + "\n\n" + text
     out = {"list": lst["name"], "name": name(lst), "session": sid}
     if runs.running(sid):
-        return dict(out, delivered=runs.say(sid, said))
+        return dict(out, delivered=runs.say(sid, pm_news.before(lst, said)))
     row = handoff.in_terminal(sid)
     if row:
         handoff.type_in(row, said)

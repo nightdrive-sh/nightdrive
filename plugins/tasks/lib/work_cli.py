@@ -60,9 +60,11 @@ import landing
 import mcp_servers
 import numbering
 import pending
+import pm_news
 import remote
 import runs
 import runs_bar
+import signal_emit
 import store
 import track
 import waits_for
@@ -246,6 +248,9 @@ def cmd_land(a):
         out = work.land_state(a.id, a.repo or "")
         return out if a.json else f"#{out['number']}: {out['state']}" + "".join("\n  " + c for c in out["commits"])
     out = land_ready(a.id, a.repo or "") if a.ready else work.land(a.id, a.repo or "")
+    # The user's Land (the button's --ready, or a shell's), for the project's PM (#4370): a run's own reports itself
+    if out["landed"] and (a.ready or signal_emit.by() != "claude"):
+        pm_news.add(store.find(a.id)[0], pm_news.landed(out["number"], out.get("base", "")))
     if a.json:
         return out
     if not out["landed"]:

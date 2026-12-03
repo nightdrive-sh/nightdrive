@@ -142,7 +142,10 @@ the project stands (what runs, what waits for you, what is due, where the last s
 next; it starts nothing until you answer. Or write to it there: the first line starts it, in the project's folder. It
 plans the work with you, one question at a time, splits it into tasks, starts their sessions and follows
 them; a task's session reports back to it once done (`tasks_pm_message`), and with Inbox installed leaves you a message
-there too (what was done, screenshots, commits, buttons). It is this computer's, as the folder is. Its
+there too (what was done, screenshots, commits, buttons). What you do to the project's tasks meanwhile (Done, Undone,
+Land, and a task back in Needs you as the one it waited for is done) starts no turn of its own: it waits, and the PM's
+next turn, whatever starts it, begins with it as one line ("Since your last turn: #4352 done; #4368 landed in dev"),
+which the conversation doesn't show. It is this computer's, as the folder is. Its
 rules come with it; the project's own (a `CLAUDE.md` in the folder) are read too. It starts on the project's Claude account, or one
 picked by its heading before the first line (`tasks pm --account NAME say|start`), and stays on it. To move it to
 another account (when one's limit is reached), **⋯ › New session** ends its session and empties the pane: pick the account

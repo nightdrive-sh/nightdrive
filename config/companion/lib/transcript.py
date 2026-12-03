@@ -36,6 +36,9 @@ FROM = (
     ("session", re.compile(r"\[From the Claude session \"(?P<name>[^\"]*)\": answer it with SendMessage to .*?\.\]")),
     ("session", re.compile(r"\[From another Claude session\.\]")),
 )
+# What the user did since a PM's last turn (Tasks' pm_news, #4370): a line of its own before what was written, for
+# Claude only, so the thread leaves it out
+NEWS = re.compile(r"(?:^|\n\n)\[Since your last turn: [^\n]*\](?=\n\n|\s*$)")
 # A command's own `cd somewhere &&` (or ;) before what it runs: the session's folder is on its tile already
 CD = re.compile(r"^\s*cd\s+(\"[^\"]*\"|'[^']*'|\S+)\s*(&&|;)\s*")
 
@@ -126,7 +129,8 @@ def said_line(text):
 def said_lines(text):
     """A text of the user's turn as its lines (said_line): Tasks joins what waited into one prompt, a blank line
     between (turn.take_queue), so your words and other sessions' messages may share it, each message from its own
-    line before it on (#3993)"""
+    line before it on (#3993). A PM's line of what the user did (NEWS) isn't shown"""
+    text = NEWS.sub("", text).strip()
     cuts = [0] + [m.start() + 2 for m in re.finditer(r"\n\n(?=\[From )", text) if _head(text, m.start() + 2)]
     parts = [text[a:b].strip() for a, b in zip(cuts, cuts[1:] + [len(text)])]
     return [said_line(p) for p in parts if p]

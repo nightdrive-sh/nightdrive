@@ -114,6 +114,15 @@ class RecentTest(unittest.TestCase):
         ])
 
 
+    def test_not_a_pms_line_of_what_the_user_did(self):
+        # Tasks' pm_news line (#4370) goes to Claude only, before what was written or a report; a lone one shows nothing
+        news = "[Since your last turn: #2 done; #1 landed in dev.]"
+        self.assertEqual([l["text"] for l in transcript.said_lines(news + "\n\nNext")], ["Next"])
+        lines = transcript.said_lines(news + "\n\n[From another Claude session.]\n\nHello")
+        self.assertEqual([(l["text"], l.get("from")) for l in lines], [("Hello", {"kind": "session"})])
+        self.assertEqual(transcript.said_lines(news), [])
+        self.assertEqual([l["text"] for l in transcript.said_lines(news + " glued")], [news + " glued"])
+
 def call(cid, name, **inp):
     return claude({"type": "tool_use", "id": cid, "name": name, "input": inp})
 
