@@ -100,7 +100,12 @@ case $kind in
   calendar)
     emit "" "$(~/.config/topbar/scripts/clock)" ;;
   notifications)
-    emit menu "" ;;
+    # How many reminders came and aren't yet Done (#4271, hypr/scripts/remind_open.py), read from their state file
+    # rather than through `remind open`: this runs every minute. Quickshell's RemindOpen.qml runs it again on a change
+    f=$HOME/.local/state/nightdrive/reminders-open.json
+    n=0
+    [[ -f $f ]] && n=$(jq -r '.reminders | length' "$f" 2>/dev/null)
+    emit menu "$( (( ${n:-0} > 0 )) && echo "$n")" ;;
   printers)
     # Only while a job waits or prints, or a printer here has stopped with an error (a jam, a door open), from the
     # state file nightdrive-printers.service writes (config/printers/service.py). Red while a job's printer is in

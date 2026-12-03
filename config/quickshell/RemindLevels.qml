@@ -23,9 +23,10 @@ Item {
     readonly property var inputs: ["remindmsg"]     // a text field: ⌘⇧V pastes into it (ClipPicker)
     readonly property var titles: ({ remind: "Tools › Remind", remindmsg: "Remind › " + pickLabel() })
     readonly property var parents: ({ remind: "tools", remindmsg: "remind" })
-    // Tools' row (LauncherMenus.qml), with how many wait
+    // Tools' row (LauncherMenus.qml), with how many are open (came, not yet Done: RemindOpen.qml) and how many wait
     readonly property var toolRow: ({ kind: "nav", name: "Remind", glyph: "alarm-clock", target: "remind",
-                                      summary: pending.length ? pending.length + " waiting" : undefined,
+                                      summary: [RemindOpen.count ? RemindOpen.count + " open" : "",
+                                                pending.length ? pending.length + " waiting" : ""].filter(x => x).join(" · ") || undefined,
                                       extra: "reminder timer alarm notify notification later minutes muistutus" })
 
     function clock(ms) { return Qt.formatTime(new Date(ms), "HH:mm") }
@@ -66,6 +67,7 @@ Item {
         const cur = launcher.results[launcher.selIndex] || {}
         if (level === "remindmsg") return "Enter: remind " + pickPhrase() + "  ·  Esc: other time"
         if (cur.kind === "reminder") return "Enter twice or Cmd+Backspace twice: cancel"
+        if (cur.kind === "remindopen") return "Enter twice: done  ·  Later is in the Notifications menu"
         if (level === "remind") return "Enter: then the message  ·  or type the minutes, a time or an event: 25, 22:45, arrive work"
         return ""
     }
@@ -97,11 +99,19 @@ Item {
                  evRow("wake", "On wake", "sunrise"), evRow("login", "At login", "log-in")],
                 places.eventRows(evRow))
         }
+        if (q === "" && RemindOpen.count) rows = rows.concat(openRows())
         if (!pending.length) return q !== "" ? rows : rows.concat([{ kind: "note", name: "A banner then, with a sound, until you dismiss it. It waits over a logout or a restart." }])
         return rows.concat([{ kind: "header", name: "Waiting" }], pending.map(p => ({
             kind: "reminder", id: p.id, name: p.message, glyph: "alarm-clock", armKey: "remind:" + p.id,
             // wake, login, arrive work (#3279): "on arriving at work", and when it came under the lock, that it waits
             summary: p.at_unix === null ? (p.state === "unlock" ? "waits for the unlock" : places.eventPhrase(p.when, p.place)) : "at " + clock(p.at_unix * 1000) + " · in " + span(Math.max(1, p.minutes_left)) })))
+    }
+
+    // The open ones (#4271): came and not yet Done, oldest first; Enter twice is Done
+    function openRows() {
+        return [{ kind: "header", name: "Open" }].concat(RemindOpen.rows.map(o => ({
+            kind: "remindopen", id: o.id, name: o.message, glyph: "alarm-clock", armKey: "remindopen:" + o.id,
+            summary: RemindOpen.whenText(o) })))
     }
 
     function activate(it) {
@@ -120,6 +130,10 @@ Item {
             return true
         }
         if (it.kind === "reminder") { cancel(it); return true }
+        if (it.kind === "remindopen") {
+            if (arm(it.armKey)) { launcher.keepSelection(); RemindOpen.done(it.id) }
+            return true
+        }
         return false
     }
     // ⌘⌫ (IPC deleteSelected) or Delete on a waiting one with nothing typed: the same as Enter on it
@@ -148,7 +162,7 @@ Item {
     Sh {
         id: listProc
         command: [r.cmdPath, "list", "--json"]
-        // The open ones (came, not yet done: state "open") aren't waiting: their place here is #4271's
+        // The open ones (came, not yet done: state "open") aren't waiting: RemindOpen.qml has them, under Open
         onResult: text => { try { r.pending = (JSON.parse(text).reminders || []).filter(p => p.state !== "open") } catch (e) { r.pending = [] } }
     }
     // The timer didn't start (no systemd user session): said in a notification, as the launcher is closed by then

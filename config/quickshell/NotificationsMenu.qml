@@ -4,7 +4,8 @@ import "NotifGroups.js" as Groups
 
 // Hamburger menu: notifications (Notifs.qml's history + do-not-disturb toggle), ⌘Esc / F3.
 // A bare menu (shell.qml draws no card around it): a bar with the title and the controls, then the notifications as
-// cards, the same as the popups and in the same place, so one is easy to find again (#1982): under Needs you the pinned
+// cards, the same as the popups and in the same place, so one is easy to find again (#1982): first the open reminders
+// (RemindMenuSection.qml, with Done and Later), then under Needs you the pinned
 // ones still waiting for an answer (critical, Claude's permission requests), then under Earlier a stack per app, newest
 // on top (NotificationStack.qml: "+N more" opens it).
 // Click = open the app, ×, right click or a two-finger swipe right = remove it (a closed stack: all of it), Clear =
@@ -111,6 +112,9 @@ Column {
         }
     }
 
+    // Reminders that came and aren't yet Done, above the notifications (#4271)
+    RemindMenuSection { bgOpacity: m.bgOpacity }
+
     Flickable {
         id: flick
         visible: Notifs.history.length > 0
@@ -140,10 +144,11 @@ Column {
                     width: cards.width
                     spacing: 10
 
-                    // Needs you above the first pinned one, Earlier above the first stack after them
+                    // Needs you above the first pinned one, Earlier above the first stack after them (or after
+                    // the Reminders)
                     Rectangle {
                         readonly property string text: unitItem.unit.pinned ? "NEEDS YOU" : "EARLIER"
-                        visible: m.anyPinned && (unitItem.index === 0
+                        visible: (m.anyPinned || RemindOpen.count > 0) && (unitItem.index === 0
                                  || (!unitItem.unit.pinned && m.units[unitItem.index - 1] && m.units[unitItem.index - 1].pinned))
                         width: sectionText.implicitWidth + 16; height: 18; radius: 9
                         color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, m.bgOpacity)

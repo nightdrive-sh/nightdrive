@@ -115,7 +115,8 @@ ShellRoot {
             }
         }
         if (loader.item) walk(loader.item)
-        out.sort((a, b) => navY(a) - navY(b))
+        // Top to bottom, and left to right on one line (Reminders' Done and Later, RemindMenuSection.qml)
+        out.sort((a, b) => navY(a) - navY(b) || a.mapToItem(null, 0, 0).x - b.mapToItem(null, 0, 0).x)
         return out
     }
     // The scrolling list (Flickable, ListView) a row is in, or null. Stops at the card's own scroller (menuFlick):

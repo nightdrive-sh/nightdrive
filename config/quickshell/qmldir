@@ -58,6 +58,7 @@ OutputList 1.0 OutputList.qml
 singleton LastState 1.0 LastState.qml
 singleton TopBar 1.0 TopBar.qml
 singleton Notifs 1.0 Notifs.qml
+singleton RemindOpen 1.0 RemindOpen.qml
 singleton Claude 1.0 Claude.qml
 singleton PrimaryWatch 1.0 PrimaryWatch.qml
 singleton MainScreen 1.0 MainScreen.qml
@@ -115,6 +116,7 @@ Calculator 1.0 Calculator.qml
 InstallLevels 1.0 InstallLevels.qml
 ToolsLevels 1.0 ToolsLevels.qml
 RemindLevels 1.0 RemindLevels.qml
+RemindMenuSection 1.0 RemindMenuSection.qml
 RemindToast 1.0 RemindToast.qml
 HoldCard 1.0 HoldCard.qml
 AlarmCard 1.0 AlarmCard.qml
