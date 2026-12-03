@@ -51,7 +51,7 @@ class Mirror:
         self.r = remote.files(sid)
         self.host = remote.parse(remote.folder_of(sid))[0]
         kept = self.read_json(self.r["mirror"]) or {}
-        self.at = {k: int(kept.get(k) or 0) for k in ("events", "transcript", "taken", "calls")}
+        self.at = {k: int(kept.get(k) or 0) for k in ("events", "transcript", "taken", "calls", "returned")}
         self.seen = int(kept.get("seen") or 0)
         self.launched = time.time()
         self.there = None           # the host's last state
@@ -175,6 +175,18 @@ class Mirror:
             store.write(self.f["hold"], json.dumps({"pid": os.getpid(), "tasks": st["hold"]}, ensure_ascii=False) + "\n")
         else:
             self.f["hold"].unlink(missing_ok=True)
+        # The running turn takes what is written at once (#4308): runs.say tells "sent", the thread shows what it
+        # hasn't read in yet
+        if st.get("running") and st.get("live"):
+            if not self.f["live"].exists() or self.f["live"].read_text() != pid:
+                self.f["live"].write_text(pid)
+        else:
+            self.f["live"].unlink(missing_ok=True)
+        given = [t for t in st.get("sent") or [] if isinstance(t, str)]
+        if given:
+            store.write(self.f["sent"], "".join(json.dumps(t, ensure_ascii=False) + "\n" for t in given))
+        else:
+            self.f["sent"].unlink(missing_ok=True)
         if st.get("ask"):
             if self.read_json(self.f["ask"]) != st["ask"]:
                 store.write(self.f["ask"], json.dumps(st["ask"], ensure_ascii=False))
@@ -206,6 +218,12 @@ class Mirror:
         elif op == "taken":
             self.drop_taken(msg.get("texts") or [])
             self.at["taken"] = int(msg.get("count") or 0)
+            self.save()
+        elif op == "returned":
+            # Given to a turn there that was stopped before Claude read it in: waiting here again, first
+            import sent
+            sent.requeue(self.f["queue"], [t for t in msg.get("texts") or [] if isinstance(t, str)])
+            self.at["returned"] = int(msg.get("count") or 0)
             self.save()
         elif op == "state":
             self.apply(msg)
@@ -297,7 +315,7 @@ class Mirror:
 
     def finish(self):
         """Ends as the run did: nothing left here that says it runs"""
-        for k in ("pid", "hold", "ask"):
+        for k in ("pid", "hold", "ask", "live", "sent"):
             self.f[k].unlink(missing_ok=True)
 
 

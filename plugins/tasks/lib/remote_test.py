@@ -134,21 +134,40 @@ class Remote(unittest.TestCase):
         self.assertIn("Do task #1", first["argv"][-1])
         self.assertNotIn("worktree", first["argv"][-1])
         self.assertTrue(self.until(lambda: self.runs().get(sid, {}).get("running")))
-        # Written while it runs: queued here, taken there, gone from here
-        self.assertTrue(self.tasks("say", "--json", "1", "and more")["queued"])
-        rows = self.calls(log, 2)
-        self.assertEqual(rows[1]["argv"][-1], "and more")
-        self.until(lambda: not self.runs()[sid]["running"] and self.runs()[sid]["status"] == "done")
         runs_here = self.home / "state/nightdrive/tasks/runs"
+        # Written while it runs: given to Claude there at once and read in the same turn, as here (#4308)
+        self.until((runs_here / f"{sid}.live").exists)
+        self.assertTrue(self.tasks("say", "--json", "1", "and more")["sent"])
+        self.until(self.home.joinpath("absorbed.jsonl").exists)
+        self.until(lambda: not self.runs()[sid]["running"] and self.runs()[sid]["status"] == "done")
+        self.assertEqual(len(self.calls(log, 1)), 1)
         self.assertEqual((runs_here / f"{sid}.queue").read_text() if (runs_here / f"{sid}.queue").exists() else "", "")
         # The host's events and transcript, the same here; the thread from it
         there = self.home / "state/nightdrive/remote-runs"
         self.until(lambda: (runs_here / f"{sid}.jsonl").read_bytes() == (there / f"{sid}.jsonl").read_bytes())
         thread = self.tasks("thread", "--json", "1")["thread"]
-        self.assertEqual([l["text"] for l in thread if l["role"] == "assistant"], ["ok", "ok"])
+        self.assertEqual([l["text"] for l in thread if l["role"] == "assistant"], ["ok", "Heard: and more"])
         self.assertIsNone(self.tasks("show", "--json", "1").get("worktree"))
         # The mirror ends with the run: nothing says it runs
         self.until(lambda: not (runs_here / f"{sid}.pid").exists())
+
+    def test_a_stop_there_gives_back_what_wasnt_read(self):
+        # Given to Claude there, never read in before the Stop: waiting in Tasks' queue again (turn.give_back)
+        self.tasks("add", "--list", "Nightdrive", "--", "Remote work")
+        log = self.fake_claude()
+        self.tasks("folder", "Nightdrive", f"host:{self.there}")
+        self.env["FAKE_SLEEP"], self.env["FAKE_STEP"] = "30", "30"
+        sid = self.tasks("start", "--json", "1")["session"]
+        self.calls(log, 1)
+        runs_here = self.home / "state/nightdrive/tasks/runs"
+        self.until((runs_here / f"{sid}.live").exists)
+        self.assertTrue(self.tasks("say", "--json", "1", "Stop now")["sent"])
+        self.until((runs_here / f"{sid}.sent").exists)          # taken there, shown sent here
+        self.assertEqual(self.tasks("thread", "--json", "1")["thread"][-1]["pending"], "sent")
+        self.tasks("stop", "1")
+        self.until(lambda: not self.runs()[sid]["running"])
+        self.until(lambda: self.runs()[sid]["queued"] == 1)
+        self.assertEqual(self.tasks("thread", "--json", "1")["thread"][-1]["pending"], "queued")
 
 
 if __name__ == "__main__":

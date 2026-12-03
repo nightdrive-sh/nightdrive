@@ -36,6 +36,8 @@ from contextlib import contextmanager
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import sent  # noqa: E402  (beside it in the bundle, as turn.py)
 TURN = HERE / "turn.py"
 RUNS = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "nightdrive/remote-runs"
 # Where Claude Code's installer and npm put it; a non-interactive ssh's PATH has none of them
@@ -199,10 +201,11 @@ def locked(sid):
         yield
 
 
-def taken(sid):
-    """What turn.py and permit.py took from the queue so far, in order"""
+def taken(sid, suffix=".taken"):
+    """What turn.py and permit.py took from the queue so far, in order; suffix ".returned": what turn.py gave back,
+    never read in by a Claude that was stopped (turn.give_back, #4308)"""
     try:
-        lines = path(sid, ".taken").read_text(encoding="utf-8").splitlines()
+        lines = path(sid, suffix).read_text(encoding="utf-8").splitlines()
     except OSError:
         return []
     out = []
@@ -316,8 +319,11 @@ def state(sid):
         calls = path(sid, ".calls.jsonl").stat().st_size
     except OSError:
         calls = 0
+    # What the running turn takes at once (#4308, turn.feed's SID.live) and what it was given and hasn't read in
+    live = bool(pid) and path(sid, ".live").exists()
     return {"running": bool(pid), "started": started, "hold": (hold or {}).get("tasks") if hold else None,
-            "ask": read_json(path(sid, ".ask.json")) if pid else None, "mode": spec.get("mode", ""), "calls": calls}
+            "ask": read_json(path(sid, ".ask.json")) if pid else None, "mode": spec.get("mode", ""), "calls": calls,
+            "live": live, "sent": sent.texts(path(sid, ".sent")) if pid else []}
 
 
 def tail_calls(sid, at):
@@ -373,6 +379,7 @@ def serve(a):
     sid = a["sid"]
     at = {"events": int(a.get("events") or 0), "transcript": int(a.get("transcript") or 0)}
     seen = int(a.get("taken") or 0)
+    back = int(a.get("returned") or 0)
     calls_at = int(a.get("calls") or 0)
     drop_old_results(sid)
     inbox = queue.Queue()
@@ -401,6 +408,12 @@ def serve(a):
         if len(took) > seen:
             say({"op": "taken", "texts": took[seen:], "count": len(took)})
             seen = len(took)
+        given = taken(sid, ".returned")
+        if back > len(given):
+            back = 0
+        if len(given) > back:
+            say({"op": "returned", "texts": given[back:], "count": len(given)})
+            back = len(given)
         now = state(sid)
         if now != last or time.time() - beat > BEAT:
             say(dict(now, op="state"))

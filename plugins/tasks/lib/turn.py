@@ -33,8 +33,7 @@ PERMIT = Path(__file__).resolve().parent / "permit.py"
 REMOTE_TOOLS = Path(__file__).resolve().parent / "remote_tools.py"
 BEGAN = Path(__file__).resolve().parent / "began.py"
 TAKEN_ENV = "NIGHTDRIVE_TAKEN"   # a run on another computer: take_queue writes down what it took (remote_agent.py)
-# Messages wait in the queue for the turn's end, as before #4308 (tests of the queue itself; a run on another
-# computer does so anyway, its mirror's copy of the queue isn't for a running turn)
+# Messages wait in the queue for the turn's end, as before #4308 (tests of the queue itself)
 QUEUE_ONLY = "NIGHTDRIVE_TASKS_QUEUE_ONLY"     # in the spec's env (runs.PASS): turn.py runs with the unit's
 ERR_CHARS = 300          # of Claude's stderr in a failed turn's message
 # An Ask turn (ask.py, #3918): Claude Code's default mode, in which what isn't allowed here is asked on the task's
@@ -306,7 +305,9 @@ def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, stopped, sen
     idle_since = 0         # when the last background task ended, nothing running: Claude's own turn should follow
     closing = False
     owed = []              # given mid-turn, not read in by its result: Claude's next turn in this process is theirs
-    mid = not (spec.get("env") or {}).get(QUEUE_ONLY) and not os.environ.get(TAKEN_ENV)
+    # On another computer too (#4308: #4304's run there couldn't be told to stop): take_queue writes down what it took,
+    # and the mirror shows SID.sent and SID.live in Tasks (remote_agent.state)
+    mid = not (spec.get("env") or {}).get(QUEUE_ONLY)
     owed_since = 0.0
     looked = 0.0
 
@@ -335,7 +336,7 @@ def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, stopped, sen
                 end(*(("cancelled", "Stopped") if stopped() else ("error", claude.error())))
             # What it was given and never read in waits again, first; then what waits (written during the turn, or
             # as it ended) is the new process's first turn
-            requeue(queue_path, sent.left())
+            give_back(queue_path, sent.left())
             return "" if stopped() else take_queue(queue_path)
         if line:
             try:
@@ -390,7 +391,7 @@ def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, stopped, sen
         # Nothing from Claude for a while: between turns, a message may have come
         if owed and not busy and time.monotonic() - owed_since > SAID_GRACE:
             # Its turn never came: they wait for the next process instead of being lost with this one
-            requeue(queue_path, owed)
+            give_back(queue_path, owed)
             owed = []
             closing = True
             claude.close()
@@ -406,6 +407,19 @@ def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, stopped, sen
         elif not background and idle_since and time.monotonic() - idle_since > SAID_GRACE:
             closing = True                                       # its commands ended without a turn of its own
             claude.close()
+
+
+def give_back(queue_path, texts):
+    """What Claude never read in, waiting again first. On another computer the queue is the mirror's copy of Tasks',
+    which it would write over: SID.returned instead, which the mirror puts back at the head of Tasks' queue"""
+    if not texts:
+        return
+    if not os.environ.get(TAKEN_ENV):
+        return requeue(queue_path, texts)
+    with open(queue_path.parent / (queue_path.name + ".lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with open(queue_path.with_suffix(".returned"), "a", encoding="utf-8") as log:
+            log.write("".join(json.dumps(t, ensure_ascii=False) + "\n" for t in texts))
 
 
 def turn_began(spec):

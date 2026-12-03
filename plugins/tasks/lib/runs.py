@@ -177,7 +177,7 @@ def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener=
 
 def say(sid, text):
     """Written while a turn runs: "sent" when the turn takes it at once (turn.py gives it to Claude, who reads it in at
-    its next step, #4308), "queued" when it waits for the next turn (a run on another computer, a turn ending, a Stop)"""
+    its next step, #4308), "queued" when it waits for the next turn (a turn ending, a Stop)"""
     RUNS.mkdir(parents=True, exist_ok=True)
     path = files(sid)["queue"]
     _queue(path, text)
