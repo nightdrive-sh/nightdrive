@@ -84,6 +84,16 @@ class OpenWith(unittest.TestCase):
         self.assertNotIn("nightdrive-files.desktop", ids)
         self.assertEqual(d["apps"][0]["icon"], "x-writer")
 
+    def test_an_empty_file_lists_by_its_name(self):
+        # #4325: an empty .txt is text/plain by its name, not application/x-zerosize, which no app claims
+        f = self.t / "new.txt"
+        f.write_bytes(b"")
+        d = json.loads(self.run_apps("list", str(f)))
+        self.assertEqual((d["type"], d["default"]), ("text/plain", "writer.desktop"))
+        f = self.t / "noext"
+        f.write_bytes(b"")
+        self.assertEqual(json.loads(self.run_apps("list", str(f)))["type"], "application/x-zerosize")
+
     def test_folder_has_no_text_editors(self):
         d = json.loads(self.run_apps("list", str(self.t)))
         self.assertEqual(d["type"], "inode/directory")

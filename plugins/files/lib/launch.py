@@ -76,7 +76,30 @@ def _fitting(path):
     #3715) and the app to install when none does."""
     sys.path.insert(0, SCRIPTS)
     import fitting_app
-    return fitting_app.check(path)
+    named = _named_type(path)
+    if not named:
+        return fitting_app.check(path)
+    from gi.repository import Gio
+    app = fitting_app.fitting(named)
+    return {"type": named, "description": Gio.content_type_get_description(named),
+            "app": {"id": app.get_id(), "name": app.get_display_name()} if app else None,
+            "install": None if app else fitting_app.install_hint(named)}
+
+
+def _named_type(path):
+    """An empty file's type from its name, or None. GIO gives every empty file application/x-zerosize ("Empty
+    document"), which no app claims, so a .txt just made with n opened in nothing (#4325). Nautilus guesses by the name
+    then; so do we. An ending GIO doesn't know (octet-stream) stays zerosize: no app opens it."""
+    try:
+        if not os.path.isfile(path) or os.path.getsize(path):
+            return None
+    except OSError:
+        return None
+    import gi
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio
+    guessed, _ = Gio.content_type_guess(os.path.basename(path), None)   # uncertain for .png etc: the name is all there is
+    return guessed if guessed and guessed != "application/octet-stream" else None
 
 
 def open_file(path):

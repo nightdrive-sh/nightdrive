@@ -174,6 +174,28 @@ class OpenAndRun(unittest.TestCase):
         self.assertEqual((code, out), (0, ""))
         self.assertEqual(self.wait_for("opened").split(), ["pad.desktop", str(f)])
 
+    def test_an_empty_file_opens_by_its_name(self):
+        # #4325: GIO calls every empty file application/x-zerosize, which no app claims; a new .txt opened in nothing
+        self.app("pad", "text/plain;")
+        self.app("viewer", "image/png;")
+        (self.t / "config/mimeapps.list").write_text(
+            "[Default Applications]\ntext/plain=pad.desktop\nimage/png=viewer.desktop\n")
+        for name, app in (("new.txt", "pad.desktop"), ("blank.png", "viewer.desktop")):
+            f = self.t / name
+            f.write_bytes(b"")
+            (self.t / "opened").unlink(missing_ok=True)
+            code, out, _ = self.launch("open", str(f))
+            self.assertEqual((code, out), (0, ""), name)
+            self.assertEqual(self.wait_for("opened").split(), [app, str(f)], name)
+        f = self.t / "noext"
+        f.write_bytes(b"")
+        (self.t / "opened").unlink()
+        code, out, _ = self.launch("open", str(f))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["noapp"]["type"], "Empty document")
+        time.sleep(0.2)
+        self.assertFalse((self.t / "opened").exists())
+
     def test_a_document_never_opens_as_its_archive(self):
         # #3715: an .xlsx is a zip, and the file manager that opens zips (Nautilus) took it when no spreadsheet app was there
         self.app("org.gnome.Nautilus", "inode/directory;application/zip;")

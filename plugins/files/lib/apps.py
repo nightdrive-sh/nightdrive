@@ -31,6 +31,11 @@ def content_type(path):
     try:
         info = Gio.File.new_for_path(path).query_info("standard::content-type", Gio.FileQueryInfoFlags.NONE, None)
         t = info.get_content_type()
+        if t == "application/x-zerosize":
+            # An empty file: its type from its name, as launch.py opens it (#4325), so a new .txt lists the editors
+            guessed, _ = Gio.content_type_guess(os.path.basename(path), None)
+            if guessed and guessed != "application/octet-stream":
+                return guessed
         if t:
             return t
     except Exception:
