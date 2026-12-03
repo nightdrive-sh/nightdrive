@@ -43,7 +43,14 @@ export function frame(root, { narrowPx = 720, list = root.querySelector(".af-lis
   const open = drawer(root, side, list);
   new ResizeObserver(() => {
     const narrow = root.clientWidth > 0 && root.clientWidth < narrowPx;
-    if (narrow !== root.classList.contains("narrow")) { root.classList.toggle("narrow", narrow); open(false); }
+    if (narrow === root.classList.contains("narrow")) return;
+    // Without a transition: the first measure after the view mounts (a phone) turns the sidebar into the closed
+    // drawer, which would otherwise slide out to the left as the view opens (#4375); a turned screen the same
+    root.classList.add("still");
+    root.classList.toggle("narrow", narrow);
+    open(false);
+    void side.offsetWidth;   // the closed place is taken before the transition comes back
+    root.classList.remove("still");
   }).observe(root);
   root.addEventListener("click", e => {
     if (e.target.closest(".af-menu")) open(!root.classList.contains("drawer"));

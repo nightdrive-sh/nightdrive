@@ -22,12 +22,13 @@
 .af-gap { height: 18px; flex: none; }
 .af-scrim { display: none; }
 
-/* The drawer: off the screen until opened, following the finger while dragged (.dragging: no transition) */
+/* The drawer: off the screen until opened, following the finger while dragged (.dragging: no transition), put in
+   place without one when the frame turns narrow (.still: the view opening on a phone, #4375) */
 .af-app.narrow .af-side { position: absolute; z-index: 20; left: -16px; top: -8px; bottom: -8px; width: min(300px, 84vw);
                           border-radius: 0 16px 16px 0; padding-left: 26px; transform: translateX(-105%);
                           transition: transform .24s cubic-bezier(.2, .7, .3, 1); box-shadow: 8px 0 30px rgb(0 0 0 / .45); }
 .af-app.narrow.drawer .af-side { transform: translateX(0); }
-.af-app.narrow.dragging .af-side { transition: none; }
+.af-app.narrow.dragging .af-side, .af-app.still :is(.af-side, .af-scrim) { transition: none; }
 .af-app.narrow .af-scrim { display: block; position: absolute; z-index: 19; inset: -8px -16px; background: rgb(0 0 0 / .5);
                            opacity: 0; pointer-events: none; transition: opacity .24s; }
 .af-app.narrow.drawer .af-scrim { opacity: 1; pointer-events: auto; }
