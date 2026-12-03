@@ -30,12 +30,20 @@ import socket
 import sys
 import time
 
+import client as hubclient
 import settings
 
 
 def host():
     """This computer's short name, for a copy's name: which device's version it is."""
     return socket.gethostname().split(".")[0] or "this computer"
+
+
+def safe_path(path):
+    """Whether a path from the Hub may name a file under a collection's folder: "/"-separated names, none empty, hidden
+    (".", "..", ".bashrc") or with a NUL. The protocol refuses such names, so only a hostile or broken Hub sends one
+    (#4347); a hidden one would be skipped by the scan anyway (manifest.scan)."""
+    return isinstance(path, str) and all(s and not s.startswith(".") and "\0" not in s for s in path.split("/"))
 
 
 def free_path(path):
@@ -86,7 +94,14 @@ class Rule:
         self.put_away(path)
 
     def full(self, path):
-        return os.path.join(self.root(), *path.split("/"))
+        """The file's place here. Every path the sync touches comes through this, so a name from the Hub that would leave
+        the folder (safe_path, or a link inside it pointing out) stops the sync instead of writing there (#4347)."""
+        root = self.root()
+        full = os.path.join(root, *path.split("/")) if safe_path(path) else None
+        real = os.path.realpath(root)
+        if full is None or os.path.commonpath([real, os.path.realpath(full)]) != real:
+            raise hubclient.protocol_error("%.80r isn't a path inside %s" % (path, self.name))
+        return full
 
     def keep_both(self, path, data):
         """Keeps `data` (this computer's side) in the state folder. Returns None: no new file in the collection to

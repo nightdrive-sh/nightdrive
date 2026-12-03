@@ -29,6 +29,7 @@ but not yet in the manifest matches by hash next time.
 """
 import os
 
+import apps
 import bases as hubbases
 import client as hubclient
 import fresh
@@ -154,9 +155,12 @@ class Sync(sync_big.BigFiles):
             self.man.save()     # page by page: a long first sync that breaks off goes on from here
 
     def pull_one(self, c):
-        path, m = c["path"], self.man.get(c["path"])
-        if not self.rule.accept(path):
+        path = c["path"]
+        if not apps.safe_path(path) or not self.rule.accept(path):
+            # A name that would leave the folder ("../x") or a hidden one: the protocol has none, so a hostile or broken
+            # Hub's, never written here (#4347). Rule.full refuses it too.
             return
+        m = self.man.get(path)
         if m and m["v"] >= c["version"]:
             return      # this computer's own write coming back: nothing new from elsewhere
         here = self.local_hash(path)

@@ -43,6 +43,8 @@ class TasksRule(apps.Rule):
         # in its folder beside it (list/task.files/name, #3894). Anything else deeper or at the top is no list's, so
         # not Tasks' to send.
         parts = path.split("/")
+        if not apps.safe_path(path):
+            return False        # "../x", ".hidden": no list's (#4347)
         return len(parts) == 2 or (len(parts) == 3 and parts[1].endswith(".files"))
 
     def keeps_base(self, path):

@@ -82,7 +82,7 @@ def download(hub, collection, path, expect):
     or deleted: nothing there any more (no file)."""
     folder = partial_dir(collection)
     folder.mkdir(parents=True, exist_ok=True)
-    part = folder / expect
+    part = _partial(folder, expect)
     for _ in range(2):
         have = part.stat().st_size if part.exists() else 0
         status, hdrs, resp = hub.open_read(collection, path, have)
@@ -99,13 +99,23 @@ def download(hub, collection, path, expect):
             data = resp.read()
             raise hub._error(status, data)
         if st.hash != expect:
-            part = folder / st.hash     # changed since the list: the Hub's content now, under its own name
+            part = _partial(folder, st.hash)    # changed since the list: the Hub's content now, under its own name
         _receive(hub, resp, part, append=status == 206)
         if mf.file_hash(part) != st.hash:
             part.unlink(missing_ok=True)
             raise hubclient.Offline("%s came in damaged: it is fetched again next time" % path)
         return st, part
     raise hubclient.HubError(416, "range", "The Hub refused the rest of %s twice" % path)
+
+
+def _partial(folder, hash_):
+    """The partial file of content hash_: named by the hash, which must be one (a Hub's "../../.bashrc" would have
+    a 206 append to that file), and checked to be in the partial folder (#4347)."""
+    part = folder / hubclient.checked_hash(hash_)
+    real = os.path.realpath(folder)
+    if os.path.dirname(os.path.realpath(part)) != real:
+        raise hubclient.protocol_error("A partial file outside its folder: %s" % part)
+    return part
 
 
 def _receive(hub, resp, part, append):

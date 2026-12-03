@@ -30,6 +30,7 @@ class Memory:
         self.reads = []         # (path, offset) of every read of a file
         self.cut_pieces = None  # a number: after that many more pieces, every next one's connection breaks unanswered
         self.cut_read = None    # bytes: a read of a file sends this many of its body and breaks off
+        self.read_hash = {}     # path: the Hub-Hash a read of it sends instead of its own (a hostile Hub, #4347)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -105,7 +106,7 @@ class Handler(BaseHTTPRequestHandler):
             if start >= len(f["body"]) and start:
                 return self.send(416, {"error": "range", "message": "Past the end"})
             body = f["body"][start:]
-            hdrs = {"Hub-Version": str(f["version"]), "Hub-Hash": f["hash"]}
+            hdrs = {"Hub-Version": str(f["version"]), "Hub-Hash": self.mem.read_hash.get(path, f["hash"])}
             if rng:
                 hdrs["Content-Range"] = "bytes %d-%d/%d" % (start, len(f["body"]) - 1, len(f["body"]))
             if self.mem.cut_read is not None and len(body) > self.mem.cut_read:

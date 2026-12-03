@@ -8,9 +8,11 @@ differently:
 - ServerChanged: another Hub answers at the URL than the one this computer joined (protocol.md › Info).
 - HubError: the Hub answered with an error; `code` is the protocol's (`bad_name`, `path_clash`…).
 """
+import hashlib
 import http.client
 import io
 import json
+import re
 import ssl
 from urllib.parse import quote, urlsplit
 
@@ -18,6 +20,9 @@ TIMEOUT = 30        # seconds a send or a read may wait: a big file goes in piec
 PROTOCOL = 1
 # A proxy's answers when the server behind it is down: tailscale serve answers 502 while the Hub is stopped
 GATEWAY_DOWN = (502, 503, 504)
+# A file's hash as the protocol has it (protocol.md › Terms). The client names partial files by it and compares it, so
+# anything else from the Hub ("../../.bashrc") is refused before it reaches a path (#4347)
+HASH = re.compile(r"[0-9a-f]{64}")
 
 
 class Offline(Exception):
@@ -34,6 +39,27 @@ class HubError(Exception):
         self.status, self.code = status, code
 
 
+def protocol_error(message):
+    """An answer the protocol doesn't allow (a hostile or broken Hub): the sync stops, nothing is written."""
+    return HubError(200, "protocol", message)
+
+
+def checked_hash(h):
+    if not isinstance(h, str) or not HASH.fullmatch(h):
+        raise protocol_error("The Hub sent %.80r as a hash" % (h,))
+    return h
+
+
+def checked_changes(changes):
+    """A changes page's rows, each with a path and, unless deleted, a hash of the protocol's form."""
+    for c in changes:
+        if not isinstance(c, dict) or not isinstance(c.get("path"), str) or not isinstance(c.get("version"), int):
+            raise protocol_error("The Hub sent a change without a path or version")
+        if not c.get("deleted"):
+            checked_hash(c.get("hash"))
+    return changes
+
+
 class State:
     """A file's state on the Hub as a read or a 409 gives it: version 0 = no such file."""
 
@@ -42,8 +68,17 @@ class State:
 
     @classmethod
     def from_answer(cls, headers, body):
-        return cls(int(headers.get("Hub-Version") or 0), headers.get("Hub-Hash"),
+        h = headers.get("Hub-Hash")
+        return cls(int(headers.get("Hub-Version") or 0), None if h is None else checked_hash(h),
                    headers.get("Hub-Deleted") == "1", body)
+
+    def verified(self):
+        """Itself, once its content is what its hash says: a file's content with its state (a read, a write's 409),
+        which the sync writes into the app's folder."""
+        if not (self.deleted or self.version == 0) and \
+                (self.hash is None or hashlib.sha256(self.body).hexdigest() != self.hash):
+            raise protocol_error("The Hub's content doesn't match its hash")
+        return self
 
 
 class UploadGone(Exception):
@@ -162,7 +197,7 @@ class Client:
         """Every change after `since`, page by page: yields (changes, cursor) per page."""
         while True:
             d = self._json("GET", "/v1/c/%s/changes?since=%d" % (quote(collection, safe=""), since))
-            yield d["changes"], d["cursor"]
+            yield checked_changes(d["changes"]), d["cursor"]
             since = d["cursor"]
             if not d.get("more"):
                 return
@@ -170,13 +205,15 @@ class Client:
     def wait_changes(self, collection, since, wait):
         """One page of changes after `since`, the Hub holding the request up to `wait` seconds until there are some
         (protocol.md › Changes, wait): {"changes", "cursor", "more"}. A Hub from before wait answers at once."""
-        return self._json("GET", "/v1/c/%s/changes?since=%d&wait=%d" % (quote(collection, safe=""), since, wait))
+        d = self._json("GET", "/v1/c/%s/changes?since=%d&wait=%d" % (quote(collection, safe=""), since, wait))
+        checked_changes(d.get("changes") or [])
+        return d
 
     def get(self, collection, path):
         """State of a file with its content; version 0 when the Hub never had it."""
         status, hdrs, data = self.request("GET", file_url(collection, path))
         if status in (200, 410):
-            return State.from_answer(hdrs, data)
+            return State.from_answer(hdrs, data).verified()
         if status == 404:
             return State(0)
         raise self._error(status, data)
@@ -186,7 +223,7 @@ class Client:
         status, hdrs, data = self.request("PUT", "%s?base=%d" % (file_url(collection, path), base), body,
                                           {"Hub-Hash": hash_, "Content-Type": "application/octet-stream"})
         if status == 409:
-            raise Conflict(State.from_answer(hdrs, data))
+            raise Conflict(State.from_answer(hdrs, data).verified())
         if status != 200:
             raise self._error(status, data)
         return json.loads(data)
@@ -195,7 +232,7 @@ class Client:
         """{"version", "changed"}; Conflict on 409; None when the Hub has no such file (404)."""
         status, hdrs, data = self.request("DELETE", "%s?base=%d" % (file_url(collection, path), base))
         if status == 409:
-            raise Conflict(State.from_answer(hdrs, data))
+            raise Conflict(State.from_answer(hdrs, data).verified())
         if status == 404:
             return None
         if status != 200:
