@@ -53,6 +53,7 @@ import ask
 import attach
 import carry
 import chat
+import done_held
 import ics
 import inner_done
 import inside
@@ -412,8 +413,8 @@ def cmd_done(a):
                          f"`tasks done --with-inner {n}` marks them done too.")
     # Something still waits for the user (#4303): its run's files uncommitted in the project's own folder, or the
     # task's waiting set. Done asks first, as the window's does (it gives --anyway once the user said yes)
-    held = [] if a.anyway else waits_still(task)
-    if held and not ask_anyway(n, held):
+    held = [] if a.anyway else done_held.waits_still(task)
+    if held and not done_held.ask_anyway(n, held):
         raise ValueError(f"#{n} still waits: {'; '.join(held)}. `tasks done --anyway {n}` marks it done all the same.")
     closed = [(lst, path, task)] + left
     above = inner_done.up(task, every)
@@ -442,24 +443,6 @@ def cmd_done(a):
     return changed(lst, task, sid, a, outcome[0].upper() + outcome[1:], "task.done", outcome=outcome,
                    open_inside=0, closed_inside=len(left), review=numbering.number(up[2]) if up else 0, **repeat.reply(nexts))
 
-
-
-def waits_still(task):
-    """What Done would leave behind (#4303): "2 files uncommitted in ~/x", why it waits (its waiting); [] for nothing"""
-    u = uncommitted.of(task, work.last_line(task) if task.get(work.SESSION) else "", always=True)
-    why = track.waiting(task)
-    return ([uncommitted.words(u)] if u else []) + ([why] if why else [])
-
-
-def ask_anyway(n, held):
-    """The user's Done in a terminal: whether it goes ahead (y) all the same"""
-    if not (sys.stdin.isatty() and sys.stderr.isatty()):
-        return False
-    sys.stderr.write(f"#{n} still waits: " + "; ".join(held) + ". Done anyway? [y/N] ")
-    try:
-        return input().strip().lower() in ("y", "yes")
-    except EOFError:
-        return False
 
 
 def cmd_undone(a):

@@ -53,6 +53,7 @@ import account
 import ask
 import connectors
 import attach
+import done_held
 import handoff
 import inner_done
 import landing
@@ -64,6 +65,7 @@ import runs
 import runs_bar
 import store
 import track
+import waits_for
 import work
 import worktree
 
@@ -79,11 +81,12 @@ def cmd_show(a):
     out["attachments"] = attach.listing(path)
     out["tasks"] = [cli.row(l, t, now()) for l, _, t in store.load() if work.parent(t) == task.get("UID")]
     out["tasks"].sort(key=lambda r: (r["done"], r["order"], r["number"] or 0))
+    waits_for.mark([out] + out["tasks"])     # only the open ones it waits for (#4369)
     out["folder"] = work.folder(lst)
     out["worktree"] = work.worktree_state(lst, task)
     # What the user's Done would ask about (#4303): its run's files uncommitted, why it waits. Companion's Done
     # buttons on a run's view and an Inbox message read it here, ask, and give done --anyway
-    out["waits"] = [] if out["done"] else cli.waits_still(task)
+    out["waits"] = [] if out["done"] else done_held.waits_still(task)
     if a.json:
         return out
     head = f"#{out['number']} {out['title']}" if out["number"] else out["title"]
