@@ -196,13 +196,13 @@ class RemoteTest(unittest.TestCase):
         lines = [ln for ln in out.splitlines() if ln.startswith("  - ")]
         self.assertEqual(len(lines), 3, out)
         self.assertIn("There: No systemd user services", lines[0])
-        self.assertIn("There: Tailscale isn't installed there", lines[1])
+        self.assertIn("There: Tailscale isn't installed: tailscale.com", lines[1])
         self.assertIn("On this computer: Your tailnet has no HTTPS certificates", lines[2])
         self.assert_untouched()
 
     def test_logged_out_there(self):
         self.status_there(status("NeedsLogin", dns="", certs=False))
-        self.assertIn("Tailscale isn't logged in there: sudo tailscale up", self.setup(code=1))
+        self.assertIn("There: Tailscale isn't logged in: sudo tailscale up", self.setup(code=1))
         self.assert_untouched()
 
     def test_not_linux(self):

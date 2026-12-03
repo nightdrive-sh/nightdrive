@@ -112,17 +112,17 @@ def fixes_there(facts):
     if facts.get("uid") == "0":
         out.append("You logged in as root: log in as the user whose Hub it is (USER@HOST), who may use sudo")
     if facts.get("systemd") != "yes":
-        out.append("No systemd user services there (systemctl --user): the Hub runs as one")
+        out.append("No systemd user services (systemctl --user): the Hub runs as one")
     if not facts.get("python"):
-        out.append("No Python 3.9 or newer with sqlite3 there: sudo dnf install python3 (apt install python3)")
+        out.append("No Python 3.9 or newer with sqlite3: sudo dnf install python3 (apt install python3)")
     if facts.get("tar") != "yes":
-        out.append("No tar there, which copies the Hub's code: sudo dnf install tar (apt install tar)")
+        out.append("No tar, which copies the Hub's code: sudo dnf install tar (apt install tar)")
     if facts.get("tailscale") != "yes":
-        out.append("Tailscale isn't installed there: tailscale.com/download, then sudo systemctl enable --now "
+        out.append("Tailscale isn't installed: tailscale.com/download, then sudo systemctl enable --now "
                    "tailscaled and sudo tailscale up")
         return out, None
     ts, me = setup.read_status(facts["status"])
-    out += [ln.replace(" here:", " there:") for ln in ts]
+    out += [ln.replace(" here:", ":") for ln in ts]          # the line already says "There:"
     return out, me
 
 
@@ -183,6 +183,8 @@ def setup_there(target, port=None, owner=None):
                 print("  - There: " + line)
             for line in here_fixes:
                 print("  - On this computer: " + line)
+            if fixes:
+                print("The There steps run on that machine: ssh -t %s, then the command." % ssh.target)
             print("Then run nightdrive hub setup %s again." % target)
             return 1
         url = os.environ.get("NIGHTDRIVE_HUB_SETUP_URL") or "https://%s:%d" % (me["name"], port)
