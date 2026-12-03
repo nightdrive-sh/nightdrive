@@ -10,8 +10,15 @@
 -- inactive), and the focus given back. Only while the user isn't typing (last-key.lua) and no layer has the keyboard
 -- (the launcher, a menu): their key in that moment would go to the test window, so one is noted, and testwin says so.
 --
--- NightdriveTestKeys(address, keys, file) answers at once: "started", or why not now ("typing", "layer", "busy"), and
--- testwin asks again, or why never ("not a test window", "no key KEY"). The outcome goes to file: "ok", "typed" when a
+-- A window of Nightdrive's own apps needs none of that (#4266): kit/AppTestKeys.qml keeps its focus chain active while
+-- no window of its program is, so send_shortcut alone reaches it, and the window the user is in never goes inactive
+-- (each focus given and taken back turned Tasks' border grey and its field's cursor off for a frame, as often as runs
+-- typed into their test windows). testwin asks for that with quiet (its NAME.quiet file): the keys go at once, in this
+-- call, without waiting for the user to stop typing, as a key of theirs can't come between. Not while a layer has the
+-- keyboard: an exclusive one keeps it from every window, so the keys would go to the layer.
+--
+-- NightdriveTestKeys(address, keys, file, quiet) answers at once: "started", or why not now ("typing", "layer", "busy"),
+-- and testwin asks again, or why never ("not a test window", "no key KEY"). The outcome goes to file: "ok", "typed" when a
 -- key of the user's came in the moment, or "gone" when the window closed before its keys.
 --
 -- No dispatch may fail in the timer (#4260): Hyprland shows a Lua error from anywhere but a hyprctl eval or repl as
@@ -55,7 +62,7 @@ local function unknown(k)
 end
 
 -- keys: { { mods = "CTRL SHIFT", key = "s" }, … }
-function NightdriveTestKeys(address, keys, file)
+function NightdriveTestKeys(address, keys, file, quiet)
     if busy then return "busy" end
     local w = hl.get_window("address:" .. address)
     if not (w and w.workspace and TestDisplay.is(w.workspace.name)) then return "not a test window" end
@@ -64,6 +71,11 @@ function NightdriveTestKeys(address, keys, file)
         if bad then return "no key " .. bad end
     end
     if held() then return "layer" end
+    if quiet then
+        for _, k in ipairs(keys) do hl.dispatch(shortcut(k, "address:" .. address)) end
+        write(file, "ok")
+        return "started"
+    end
     if NightdriveTyping and NightdriveTyping() then return "typing" end
     local prev = hl.get_active_window()
     local mon = hl.get_active_monitor()

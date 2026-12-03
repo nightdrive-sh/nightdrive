@@ -39,9 +39,10 @@ off the desk, at that size and without the keyboard, takes its picture with `--s
 once and kept, the sessions' windows side by side on it (one waits while it's full), so the desk's screens don't
 change with each test. `--keep` leaves it open (`testwin shot NAME FILE`, `close NAME`, `list`). Only a program it starts goes there: a new
 window of one that already runs (a browser, Ghostty) opens where that one is. `testwin keys NAME KEY…` types into a
-kept one (`j`, `Return`, `ctrl+s`, `shift+Tab`: xkb key names): a Qt app reads keys only in its active window, so the
-test window has the keyboard for that moment, once you aren't typing, and gives it back (exit 3 if a key of yours came
-meanwhile). A key is named as it is unshifted on the layout: a name xkb doesn't know (`?`) or one the layout
+kept one (`j`, `Return`, `ctrl+s`, `shift+Tab`: xkb key names). A window of Nightdrive's apps gets them with no focus
+moved (the kit's `AppTestKeys`), so the window you are in never blinks inactive. A Qt app reads keys only in its active
+window, so any other program's test window has the keyboard for that moment, once you aren't typing, and gives it back
+(exit 3 if a key of yours came meanwhile). A key is named as it is unshifted on the layout: a name xkb doesn't know (`?`) or one the layout
 has only shifted (`question` on a Finnish one: send `shift+plus`) exits 2 before any key is sent, and a window
 closed before its keys exits 1. A layer (layer-shell surface) of the program never keeps your keyboard, which Hyprland
 gives a layer on any screen: an on-demand one gives it straight back, an exclusive one is closed with its program and

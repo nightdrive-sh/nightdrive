@@ -15,6 +15,7 @@ ShellRoot {
     id: shell
     FloatingWindow {
         id: win
+        AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
         title: "Deck"
         implicitWidth: 1080
         implicitHeight: 700

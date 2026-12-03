@@ -23,10 +23,12 @@ picture is taken; with it, its name (TESTWIN-<pid>) is printed for shot, keys an
 the test screen while others fill it (SLOT_TIMEOUT). The shell for a change to the desktop
 itself (the bar, the launcher) is still the sandbox (docs/sandbox.md).
 
-keys gives the test window the keyboard for a moment (hypr/test-keys.lua): a Qt app reads keys only in an active
-window, which on Wayland is the focused one, so Hyprland's send_shortcut alone never reached one (#4160). It waits until
-the user isn't typing and no launcher or menu has the keyboard, gives it back after, and exits 3 when a key of the
-user's came in that moment (it may have gone to the test window). A key is named as it is unshifted on the layout
+keys sends a window of Nightdrive's own apps its keys with no focus moved: kit/AppTestKeys.qml keeps its items' focus
+active (it says so in NAME.quiet), so the window the user is in never blinks inactive (#4266). Any other program gets
+the keyboard for a moment (hypr/test-keys.lua): a Qt app reads keys only in an active window, which on Wayland is the
+focused one, so Hyprland's send_shortcut alone never reached one (#4160). That waits until the user isn't typing,
+gives the keyboard back after, and exits 3 when a key of the user's came in that moment (it may have gone to the test
+window). Neither sends while a launcher or menu has the keyboard. A key is named as it is unshifted on the layout
 (testwin_keys.py): "?", a typo, or a name the layout has only shifted (question on a Finnish one: shift+plus) exits 2
 before any key is sent, and a window closed before its keys exits 1, never a Lua error on the user's screen (#4260).
 
@@ -55,6 +57,7 @@ from testwin_shot import LOCKED, blank, locked  # noqa: E402
 from testwin_keys import KeyRefused, refused  # noqa: E402
 from testwin_keys import chord as key_chord  # noqa: E402
 
+KIT = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "quickshell", "kit")   # the apps' kit
 DEFAULT_WIDTH, DEFAULT_HEIGHT = 1400, 900
 WINDOW_TIMEOUT = 20      # s for the window to come
 OUTPUT_TIMEOUT = 5       # s for the output to come at its size, and the window into its slot
@@ -72,10 +75,11 @@ KEYS_RETRY = 0.25        # s between asks while the keyboard is in use
 
 # The check's window (#4158): nothing in it is drawn again, so only Qt's timers move it on. A repeating timer, one
 # started once the window is there, and an animation, each logged as it comes; and a text field with the focus, which
-# logs the keys it gets (#4160)
+# logs the keys it gets (#4160), sent as to an app's window (AppTestKeys: no focus moved, #4266)
 PROBE = """
 import QtQuick
 import Quickshell
+import "kit"
 FloatingWindow {
     id: win
     implicitWidth: 300; implicitHeight: 200
@@ -83,6 +87,7 @@ FloatingWindow {
     property real x0: 0
     Rectangle { anchors.fill: parent; color: "#223" }
     TextEdit { anchors.fill: parent; focus: true; Keys.onPressed: e => console.warn("KEY " + e.text) }
+    AppTestKeys {}
     Timer { interval: %(tick)d; repeat: true; running: true
             onTriggered: { win.ticks++; console.warn("TICK"); if (win.ticks === 3) once.start() } }
     Timer { id: once; interval: 500; onTriggered: console.warn("ONCE") }
@@ -274,7 +279,7 @@ def close(name):
                 break
     for c in clients_on(name):
         hyprctl("dispatch", f'hl.dsp.window.close({{ window = "address:{c["address"]}" }})')
-    for path in (slot_path(name), *(state_path(name) + ext for ext in (".log", ".keys", ".layer"))):
+    for path in (slot_path(name), *(state_path(name) + ext for ext in (".log", ".keys", ".layer", ".quiet"))):
         try:
             os.unlink(path)
         except FileNotFoundError:
@@ -348,13 +353,25 @@ def chord(text):
 
 
 def lua(value):
-    """A Python str, list or dict as a Lua literal: JSON's string escapes are Lua's, but not its \\u (so the text
+    """A Python bool, str, list or dict as a Lua literal: JSON's string escapes are Lua's, but not its \\u (so the text
     stays as it is) nor its lists and objects."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
     if isinstance(value, str):
         return json.dumps(value, ensure_ascii=False)
     if isinstance(value, list):
         return "{ " + ", ".join(lua(v) for v in value) + " }"
     return "{ " + ", ".join(f"{k} = {lua(v)}" for k, v in value.items()) + " }"
+
+
+def quiet_keys(name, win):
+    """Whether the window's program keeps its keys' focus without being active (kit/AppTestKeys.qml wrote its pid to
+    NAME.quiet): then its keys need no focus moved."""
+    try:
+        with open(state_path(name) + ".quiet") as f:
+            return int(f.read().strip() or 0) == win.get("pid")
+    except (OSError, ValueError):
+        return False
 
 
 def send_keys(name, keys):
@@ -367,6 +384,7 @@ def send_keys(name, keys):
         die(f"no window on {name}")
     os.makedirs(DIR, mode=0o700, exist_ok=True)
     done = state_path(name) + ".keys"
+    quiet = quiet_keys(name, wins[0])
     end = time.monotonic() + KEYS_TIMEOUT
     while True:
         try:
@@ -374,7 +392,7 @@ def send_keys(name, keys):
         except FileNotFoundError:
             pass
         # repl, not eval: eval answers only "ok"
-        said = hyprctl("repl", f"return NightdriveTestKeys({lua(wins[0]['address'])}, {lua(keys)}, {lua(done)})").strip()
+        said = hyprctl("repl", f"return NightdriveTestKeys({lua(wins[0]['address'])}, {lua(keys)}, {lua(done)}, {lua(quiet)})").strip()
         if said == "started":
             break
         if said.startswith("no key "):
@@ -493,6 +511,7 @@ def check(as_json):
     with tempfile.TemporaryDirectory() as tmp:
         with open(os.path.join(tmp, "shell.qml"), "w") as f:
             f.write(PROBE % {"tick": CHECK_TICK})
+        os.symlink(KIT, os.path.join(tmp, "kit"))
         try:
             start(name, ["env", "NO_COLOR=1", "qs", "-p", tmp], 300, 200, 1.0, WINDOW_TIMEOUT)
             time.sleep(CHECK_TIME)

@@ -14,6 +14,7 @@ ShellRoot {
     id: shell
     FloatingWindow {
         id: win
+        AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
         title: "Welcome to Nightdrive"
         // Wide rather than tall (the VM test), so it never grows past a small screen. hypr/welcome.lua's float-welcome gives
         // it the same size.

@@ -14,6 +14,7 @@ import "Words.js" as Words
 ShellRoot {
     FloatingWindow {
         id: win
+        AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
         title: "Claude's access"
         implicitWidth: 860
         implicitHeight: 700

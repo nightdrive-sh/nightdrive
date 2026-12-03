@@ -12,6 +12,7 @@ import qs.kit
 ShellRoot {
     FloatingWindow {
         id: win
+        AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
         title: "Games"
         implicitWidth: 1240     // as hyprland.lua's rule, which floats it in the middle
         implicitHeight: 800

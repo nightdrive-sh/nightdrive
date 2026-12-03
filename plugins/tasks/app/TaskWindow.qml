@@ -13,6 +13,7 @@ import "kit/SharedKeys.js" as Shared
 // (or Esc) returns to the one before. shell.qml's openWindow makes one, or brings forward the one already open.
 FloatingWindow {
     id: tw
+    AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
     required property var main
     property string openId: ""
     property var trail: []                  // the tasks opened here before this one, for Back

@@ -7,6 +7,7 @@ import "kit/SharedKeys.js" as Shared
 // shell.qml, which opens one for a double click or Enter in the list (win.openWindow).
 FloatingWindow {
     id: mw
+    AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
     required property var win
     required property var ops           // Actions.qml
     property var msgs: []

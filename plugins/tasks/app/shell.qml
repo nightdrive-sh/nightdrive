@@ -16,6 +16,7 @@ ShellRoot {
     ViewKeep { id: viewKeep; app: win; history: history; page: taskPage; pm: pmPane; windows: taskWindows }
     FloatingWindow {
         id: win
+        AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
         title: "Tasks"
         implicitWidth: 1240
         implicitHeight: 820

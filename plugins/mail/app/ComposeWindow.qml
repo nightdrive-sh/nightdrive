@@ -8,6 +8,7 @@ import qs.kit
 // Apart from shell.qml: the writing itself is Compose.qml, and what is done with it Writing.qml.
 FloatingWindow {
     id: composeWin
+    AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
     // The text before the cursor for dictation (kit/AppDictation.qml, #3813): the main window's asks this one in front
     readonly property var dictation: dictationSpot
     AppDictation { id: dictationSpot }

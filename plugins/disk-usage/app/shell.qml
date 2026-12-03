@@ -13,6 +13,7 @@ import "kit/SharedKeys.js" as Shared
 ShellRoot {
     FloatingWindow {
         id: win
+        AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
         title: "Disk Usage"
         implicitWidth: 1060
         implicitHeight: 720

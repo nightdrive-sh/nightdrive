@@ -15,6 +15,7 @@ import "kit/SharedKeys.js" as Shared
 // (FileDrag, the rows' DropAreas).
 FloatingWindow {
     id: win
+    AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
     required property var manager        // shell.qml: the windows, the cut they share, the one IPC goes to
     required property int key            // this window's in manager.windows
     property string startPath: ""         // where it opens, and the file picked there

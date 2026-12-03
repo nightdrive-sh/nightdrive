@@ -13,6 +13,7 @@ import qs.kit
 ShellRoot {
     FloatingWindow {
         id: win
+        AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
         title: "Inbox"
         implicitWidth: 1100
         implicitHeight: 700
