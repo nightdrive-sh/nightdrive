@@ -102,12 +102,13 @@ Item {
             root.app.inners.toggle(t)
             return root.app.inners.open[t.id] ? "open" : "closed"
         }
-        // Text as if dragged in and let go (#4274): over the sidebar's project named, or "" elsewhere. For tests and
-        // screenshots, as a test window can't be dragged to
+        // Text as if dragged in and let go (#4274): over the sidebar's project named, or "" elsewhere; "pm" over the
+        // project manager's pane, when it shows (#4290). For tests and screenshots, as a test window can't be dragged to
         function dropText(text: string, project: string): void {
             root.app.whenRead(() => {
-                const i = project ? root.app.sources.findIndex(s => s.kind === "list" && s.name.toLowerCase() === project.toLowerCase()) : -1
-                root.app.dropper.make(text, i)
+                const pm = project === "pm"
+                const i = project && !pm ? root.app.sources.findIndex(s => s.kind === "list" && s.name.toLowerCase() === project.toLowerCase()) : -1
+                root.app.dropper.make(text, i, pm)
             })
         }
         // f's filter (#3898): only bug, feature or idea tasks; "" shows every type again

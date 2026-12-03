@@ -35,6 +35,8 @@ Item {
     signal changed()                      // a turn started or stopped: the window reads its runs again
 
     function focusField() { thread.focusField() }
+    // Text dragged onto the pane (TextDrop, #4290): a mail from Mail's list goes into its message, to be asked about
+    function insertText(text) { thread.insertText(text) }
     // m: its question card when one waits (#3947), else the field (↓ from the card goes there too)
     function focusForward() { thread.focusForward() }
     function letGo(scenePoint) { thread.letGo(scenePoint) }

@@ -423,7 +423,7 @@ ShellRoot {
             // Under the page, whose own drop places (files, its Claude field) come first; its frame over all
             TextDrop {
                 id: textDrop
-                c: win.look; app: win; sidebar: side; jump: jumpMenu; askNew: askNew; ownDrag: taskDrag
+                c: win.look; app: win; sidebar: side; jump: jumpMenu; askNew: askNew; ownDrag: taskDrag; pm: pmPane
                 frameParent: keyRoot
             }
             Reorder { id: reorder; view: taskList.listView; app: win; cli: cli; toast: toast; undos: undoSteps; c: win.look }

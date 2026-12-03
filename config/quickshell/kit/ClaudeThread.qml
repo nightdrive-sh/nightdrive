@@ -56,6 +56,14 @@ Rectangle {
     readonly property bool typing: field.focus
     property alias cursor: field.cursorPosition
     function focusField() { field.forceActiveFocus() }
+    // Text dropped on the thread goes in where the cursor is, a space before it after a word, and the keys go there
+    // (its own drop place below; Tasks' PM pane takes a drop anywhere on it, #4290)
+    function insertText(text) {
+        const at = field.cursorPosition
+        const gap = at > 0 && !/\s/.test(field.text.charAt(at - 1)) ? " " : ""
+        field.insert(at, gap + text)
+        field.forceActiveFocus()
+    }
     // A press anywhere in the window outside the field's box (outside the card, while its buttons have the keys) takes
     // the keys from it, so the window's keys work again and what is written stays (#3947: x went into the PM's field)
     function letGo(scenePoint) {
@@ -461,10 +469,7 @@ Rectangle {
             onDropped: d => {
                 if (!d.hasText || d.hasUrls || !d.text) return
                 d.acceptProposedAction()
-                const at = field.cursorPosition
-                const gap = at > 0 && !/\s/.test(field.text.charAt(at - 1)) ? " " : ""
-                field.insert(at, gap + d.text)
-                field.forceActiveFocus()
+                thread.insertText(d.text)
             }
         }
         ClaudePaste {
