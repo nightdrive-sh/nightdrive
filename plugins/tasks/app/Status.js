@@ -408,12 +408,20 @@ function days(today, day) { return Math.round((new Date(day + "T12:00") - new Da
 function cmp(a, b) { return a === b ? 0 : a === undefined || a === null ? 1 : b === undefined || b === null ? -1 : a < b ? -1 : 1 }
 
 // The line under a title: why it waits, Claude's last line when there is a session, else the note's first line of words.
-// A run's closing "✅ Valmis: #N" (the user's CLAUDE.md asks for it last) says only what the row's state does: the
-// line before it in that reply goes there instead (list --json's last_before), else the note's (#4295)
-function closing(line) { return /^(✅\s*)?Valmis:?\s*#\d+\.?$/u.test((line || "").trim()) }
+// A run's closing line (the user's CLAUDE.md asks for "✅ Valmis: #N" last; a run may write "✅ #N valmis: what's left")
+// says, in its mark, word and number, only what the row's state does (#4295): those go, and what is left of it shows,
+// else the line before it in that reply (list --json's last_before), else the note's. Only a line that begins with ✅
+// or Valmis is touched: "#12 is blocked" stays whole
+function said(line) {
+    const text = (line || "").trim()
+    if (!/^(✅|valmis\b)/iu.test(text)) return text
+    const rest = text.replace(/^✅?(?:[\s:.,;\u2013\u2014-]*(?:valmis\b|#\d+))*[\s:.,;\u2013\u2014-]*/iu, "")
+    return rest.charAt(0).toUpperCase() + rest.slice(1)
+}
 function subline(task, st) {
     if (task.waiting && !task.done) return task.waiting
-    if (st.last && !closing(st.last)) return st.last
+    const last = said(st.last)
+    if (last) return last
     // The line before is the same reply's only while st.last is task.last (a terminal's live line may be newer)
     if (st.last && st.last === task.last && task.last_before) return task.last_before
     const first = (task.note || "").split("\n").map(l => l.replace(/^[#>*\-\s]+|\[[ x]\]\s*/g, "").trim()).find(l => l)

@@ -25,15 +25,22 @@ def subline(last, before="", live=None, note=NOTE, waiting=""):
 @unittest.skipUnless(NODE, "needs node to run app/Status.js")
 class Subline(unittest.TestCase):
     def test_closing_line_gives_the_one_before(self):
-        for last in ("✅ Valmis: #4295", "✅ Valmis: #12.", "Valmis: #7", "✅Valmis #3", "  ✅ Valmis: #1  "):
+        for last in ("✅ Valmis: #4295", "✅ Valmis: #12.", "Valmis: #7", "✅Valmis #3", "  ✅ Valmis: #1  ", "✅ #9 valmis", "✅"):
             self.assertEqual(subline(last, "Committed 1a2b3c on task/4295."), "Committed 1a2b3c on task/4295.", last)
 
     def test_closing_line_without_one_before_gives_the_note(self):
         self.assertEqual(subline("✅ Valmis: #4295"), "Heading")
         self.assertEqual(subline("✅ Valmis: #4295", note=""), "")
 
+    def test_what_is_left_of_a_closing_line_shows(self):
+        # A run's own form (#4295, Jari's picture): the mark, word and number go, what it says stays
+        self.assertEqual(subline("✅ #4291 valmis: vastausluonnos odottaa", "before"), "Vastausluonnos odottaa")
+        self.assertEqual(subline("✅ Valmis: #12 – viety deviin", "before"), "Viety deviin")
+        self.assertEqual(subline("✅ #7 valmis.", "before"), "before")
+        self.assertEqual(subline("✅ Talked it over", "before"), "Talked it over")
+
     def test_other_lines_stay(self):
-        for last in ("✅ Talked", "Valmis: #4295 ja #4296", "✅ Valmis", "Reading Mail's sync code"):
+        for last in ("#12 is blocked on the Hub", "Valmistelin muutoksen", "Reading Mail's sync code"):
             self.assertEqual(subline(last, "before"), last)
 
     def test_a_newer_live_line_doesnt_take_an_old_before(self):
