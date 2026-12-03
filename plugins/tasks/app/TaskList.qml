@@ -5,7 +5,7 @@ import "Status.js" as Status
 import "Kinds.js" as Kinds
 
 // A view of the sidebar: its name big, a line under it (how many, and a project's folder), New task at the right (and
-// a project's menu: Rename, Delete, its folder; the Project Manager's toggle at the end, over its column), then the
+// a project's menu: Rename, Delete, its folder, a repo's build; the Project Manager's toggle at the end), then the
 // tasks as thick rows (TaskLine), the type filter at the first heading's right end. ↑ ↓ or j k move, ⏎ opens
 // (shell.qml's keys). The search shows its field (SearchBar) in the heading's place.
 Item {
@@ -80,8 +80,11 @@ Item {
     // letters (listTop: the heading's 34 px, its text at the bottom, 6 under it)
     property real pmReserve: 0
     readonly property real listTop: list.y + 13
-    property var builds: []           // Builds.forList: this project's Build buttons (#4393)
-    signal startBuild(var build)
+    // Narrow, the manager in the list's place (#4402): the header alone stays above it, so its toggle is always there
+    property bool headOnly: false
+    property var builds: []           // Builds.forList: this project's builds (#4393), whose rows are in its ⋯ menu
+    // Something new to build, a build that runs or one that failed: a dot on ⋯ (#4402), the menu's row says which
+    readonly property bool buildNews: builds.some(b => !!b.running || !!b.failed || (b.new || []).length > 0)
     signal searchEdited(string text)
     signal searchToList()
     signal searchClosed()
@@ -124,18 +127,6 @@ Item {
             keys: "⌘B"
             onClicked: page.showSidebar()
         }
-        // A repo's build (TestFlight) that this project's tasks land in (#4393): only where builds.json sets one
-        Repeater {
-            model: page.searching ? [] : page.builds
-            BuildButton {
-                required property var modelData
-                c: page.c
-                anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                build: modelData
-                level: page.width >= 800 ? 2 : page.width >= 540 ? 1 : 0
-                onClicked: page.startBuild(modelData)
-            }
-        }
         AppIconButton {
             id: more
             c: page.c
@@ -145,6 +136,14 @@ Item {
             hitSize: 44         // the touch guidelines' target (Jari, #3881); New task, declared after it, keeps its own edge
             // No tip (Jari, #3881): the menu it opens says what is in it
             onClicked: page.projectMenu(more)
+            // A repo's build (TestFlight, #4393) is a row in the menu (Jari, #4402: as a button it took over the head);
+            // this dot says there is something to see there: the theme's colour, a failure's in red
+            Rectangle {
+                visible: page.buildNews && !page.searching
+                x: parent.width / 2 + 5; y: parent.height / 2 - 9
+                width: 7; height: 7; radius: 3.5
+                color: page.builds.some(b => !!b.failed) ? page.c.danger : page.c.primary
+            }
         }
         // f (#3898): a quiet glyph while every type shows; the type's name in its tint while only its tasks do
         AppButton {
@@ -172,16 +171,19 @@ Item {
             visible: page.view.kind !== "done" && !page.searching
             onClicked: page.newTask()
         }
-        // The project's manager (PmPane, #3886) as a side panel's toggle at the right edge, over its column (#4400), as
-        // Files' preview has: shown, the close glyph in the theme's colour; hidden, the open glyph, dim
-        AppIconButton {
+        // The project's manager (PmPane, #3886): its own glyph as a toggle at the right end (#4400), lit while it shows,
+        // quiet while hidden (Jari, #4402: the side panel glyph didn't read as the manager). The only way to it with
+        // the mouse: the pane has no ✕ of its own
+        AppButton {
             id: pmButton
+            large: true
             c: page.c
             anchors.verticalCenter: parent.verticalCenter
             visible: page.view.kind === "list" && !page.searching
-            glyph: page.pmOn ? "panel-right-close" : "panel-right-open"; glyphSize: 17
-            glyphColor: page.pmOn ? page.c.primary : page.c.dim
-            hitSize: 44
+            on: page.pmOn
+            quiet: !page.pmOn
+            glyph: "bot"
+            label: ""
             tip: page.pmOn ? "Hide the Project Manager" : "Project Manager"
             keys: "⇧M"
             tipAlign: "right"
@@ -204,6 +206,7 @@ Item {
 
     ListView {
         id: list
+        visible: !page.headOnly
         anchors.top: header.bottom; anchors.topMargin: page.c.compact ? 14 : 22
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         // Out to the left by the row's inset: the status ring lines up with the heading's letters, and the row's
@@ -313,7 +316,7 @@ Item {
         readonly property bool filtered: page.kindFilter !== "" && (!page.searching || page.query.trim() !== "")
         readonly property bool plain: !filtered && !page.searching && ["needs", "running", "today", "upcoming", "done"].indexOf(page.view.kind) < 0
         anchors.centerIn: list
-        visible: page.tasks.length === 0 && !page.loading
+        visible: page.tasks.length === 0 && !page.loading && !page.headOnly
         spacing: 14
 
         AppEmpty {
@@ -344,7 +347,7 @@ Item {
     // The first read under way: a turn and a word, after a moment, so a warm read (well under a second) shows nothing
     Row {
         anchors.centerIn: list
-        visible: page.loading && loadingShown.done
+        visible: page.loading && loadingShown.done && !page.headOnly
         spacing: 8
         Spinner { c: page.c; running: parent.visible; glyphSize: 15; anchors.verticalCenter: parent.verticalCenter }
         Text {

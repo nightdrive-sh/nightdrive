@@ -4,7 +4,7 @@ import qs.kit
 import "Status.js" as Status
 
 // A project's own project manager beside its tasks (#3886, lib/pm.py): its Claude session's conversation (Thread),
-// what it is doing, Stop while it works, and ✕ to put it away (⇧M brings it back). What is written goes to it as on
+// what it is doing, Stop while it works (the head's toggle and ⇧M show or hide it). What is written goes to it as on
 // a task's page: the first line starts it, with the PM's prompt before it, in the project's folder (none asks for
 // one, as Do task does); or Start in the empty pane, a session that first reviews where the project stands (#3961). Its data is its own (`tasks pm show`), read here, so shell.qml only places it.
 // With several Claude accounts its own shows on the heading's line (#3939): before it has a session, the one it will
@@ -31,7 +31,6 @@ Item {
     property alias draft: thread.draft    // ViewKeep (#4011)
     readonly property bool typing: thread.typing    // and the keys in its field, with the cursor (#4176)
     property alias cursor: thread.cursor
-    signal hide()
     signal changed()                      // a turn started or stopped: the window reads its runs again
 
     function focusField() { thread.focusField() }
@@ -271,7 +270,7 @@ Item {
         onLeave: pane.app.keysBack()
         onAnswered: (allow, chosen) => pane.permit(allow, chosen)
     }
-    // Its state, Stop while a turn runs here, and ✕, on the heading's line
+    // Its state, Stop while a turn runs here and ⋯, on the heading's line; no ✕: the head's toggle and ⇧M hide it (#4402)
     Row {
         anchors.right: parent.right; anchors.rightMargin: 10
         y: 9
@@ -323,14 +322,6 @@ Item {
             visible: !!pane.info.session || !!pane.info.earlier
             glyph: "ellipsis"; glyphSize: 16
             onClicked: pane.openMenu(more)
-        }
-        AppIconButton {
-            c: pane.c
-            glyph: "x"; glyphSize: 15
-            tip: "Hide"
-            keys: "⇧M"
-            tipAlign: "right"
-            onClicked: pane.hide()
         }
     }
 }

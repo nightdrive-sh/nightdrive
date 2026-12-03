@@ -343,7 +343,7 @@
     {
       "name": "tasks_build",
       "title": "What the next build takes in",
-      "description": "A repo's build set on this computer (a TestFlight build, the Build button in Tasks): the tasks landed in the repo since its last good build (new: {number, title, landed}), which the next build takes in, the last build (last: {at, commit, number, tasks}), a failure after it (failed: {at, code, tail}), whether one runs now (running) and its command. Without repo, every build (builds: [...]; none when the user has set none). A run in a repo with a build adds no step to send a build: the button sends them all.",
+      "description": "A repo's build set on this computer (a TestFlight build, its row in a project's ⋯ menu in Tasks): the tasks landed in the repo since its last good build (new: {number, title, landed}), which the next build takes in, the last build (last: {at, commit, number, tasks}), a failure after it (failed: {at, code, tail}), whether one runs now (running) and its command. Without repo, every build (builds: [...]; none when the user has set none). A run in a repo with a build adds no step to send a build: the button sends them all.",
       "inputSchema": {
         "type": "object",
         "properties": {

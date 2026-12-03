@@ -112,16 +112,17 @@ at your screen's scale, with the menu or launcher level the change is in open, a
 (`tasks try ID [app:NAME|terminal|sandbox]`, `--list`; `sandbox:menu:NAME`, `sandbox:level:NAME`, `sandbox:launcher`,
 `sandbox:desktop` pick what opens). A branch that changes only documentation (`*.md`, `docs/`) has no Try, only Land.
 
-**A build button** (TestFlight, say) collects what landed in a repo into one build, for a repo built often by hand: set
+**A build** (TestFlight, say) collects what landed in a repo into one build, for a repo built often by hand: set
 one with `tasks build REPO_PATH --set --name TestFlight --cmd 'tools/mac.sh ./build.sh'` (run with bash in the checkout;
-`--log FILE` for its output, else `~/.local/state/nightdrive/tasks/builds/REPO.log`), this computer's alone. The head of
-each project whose tasks land there then has *TestFlight · 2 new: #4380, #4382*, the tasks landed since the last good
-build (quiet when none; it still builds). A press runs it in the background, the button turning; a notification says how
-it went. Done, each task it took in gets a line in its note (*TestFlight build 142, 8ba4dd5c1*: the number the command
-printed as `build number: 142`, and the commit) and its steps for that build ticked, and the count starts again; failed,
-the tasks stay new and the button and notification show the log's tail. Runs aren't told to add a step to send such a
-build. `tasks build [REPO]` says what is new (`--json`, Claude's `tasks_build`), `--start` builds, `--mark-built` counts
-from now, `--remove` takes it away. No build set, no button.
+`--log FILE` for its output, else `~/.local/state/nightdrive/tasks/builds/REPO.log`), this computer's alone. The ⋯ menu
+of each project whose tasks land there then starts with *Build TestFlight · 2 new: #4380, #4382*, the tasks landed since
+the last good build, and ⋯ has a dot while there are any (red after a failure). Picking it runs the build in the
+background; a notification says how it went. Done, each task it took in gets a line in its note (*TestFlight build 142,
+8ba4dd5c1*: the number the command printed as `build number: 142`, and the commit) and its steps for that build ticked,
+and the count starts again; failed, the tasks stay new, and the notification shows the log's tail and the menu a row
+that opens the log. Runs aren't told to add a step to send such a build. `tasks build [REPO]` says what is new
+(`--json`, Claude's `tasks_build`), `--start` builds, `--mark-built` counts from now, `--remove` takes it away. No build
+set, no row.
 
 A project's folder can be on another computer: ⋯ menu › **Folder on another computer…**, or `tasks folder LIST
 HOST:PATH` (HOST as ssh knows it: a `Host` in `~/.ssh/config`, or `user@host`). Its runs then work there, in a systemd
@@ -149,7 +150,7 @@ task's session, a line before it saying who wrote. Access asks the first time pe
 such a message is a card of its own, *Message from session* and its task's #N, which a click opens, not your bubble.
 
 Each project can have a **Project Manager**: a Claude session beside the project's tasks (on the right; in a narrow
-window, the side panel button at the head's right end or `⇧M`, which shows whether it is open). **Start** in its empty pane (`⇧S`) starts it with a short review of where
+window, under the project's head). Its button at the head's right end (the robot, lit while it shows) or `⇧M` shows or hides it. **Start** in its empty pane (`⇧S`) starts it with a short review of where
 the project stands (what runs, what waits for you, what is due, where the last session left off) and what it would do
 next; it starts nothing until you answer. Or write to it there: the first line starts it, in the project's folder. It
 plans the work with you, one question at a time, splits it into tasks, starts their sessions and follows

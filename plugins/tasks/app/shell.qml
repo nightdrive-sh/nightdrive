@@ -49,7 +49,7 @@ ShellRoot {
         readonly property var dropper: textDrop        // TasksIpc's dropText
         // A new task from an Inbox message (#3955): the message read, and its #N given back
         InboxDraft { id: inboxDraft; toast: toast }
-        // The repos' Build buttons (#4393): read again with the tasks, so a landing counts at once
+        // The repos' builds (#4393, their rows in ⋯): read again with the tasks, so a landing counts at once
         Builds { id: builds; cli: buildCli; toast: toast }
         Cli { id: buildCli }
         onTasksChanged: builds.load()
@@ -167,7 +167,8 @@ ShellRoot {
         function showSidebar() { if (narrow) sideOpen = true; else sidebarChoice = true }
 
         // A project's manager beside its tasks (PmPane, #3886): wide, a column at the right; narrow, in the list's place
-        // when asked for. ⇧M, its side panel toggle at the head's right end (#4400) and its ✕ show or hide it (pmChoice; null: as wide)
+        // when asked for, under the project's head (#4402). ⇧M and its toggle at the head's right end (#4400) show or hide
+        // it (pmChoice; null: as wide); the pane has no ✕ of its own (Jari, #4402)
         // Measured with the sidebar's full width, as its narrowing (sideTight) follows from pmShown
         readonly property int sideFull: sidebarShown ? (width < 900 ? 209 : 249) : 0
         readonly property bool pmWide: width - sideFull >= 980
@@ -372,7 +373,8 @@ ShellRoot {
                 anchors.right: parent.right
                 pmReserve: win.pmShown && win.pmWide ? parent.width - pmPane.x : 0
                 anchors.top: parent.top; anchors.bottom: parent.bottom
-                visible: !win.openTask && !(win.pmShown && !win.pmWide) && !win.sideOnly
+                visible: !win.openTask && !win.sideOnly
+                headOnly: win.pmShown && !win.pmWide
                 sidebarHidden: !win.sidebarShown
                 onShowSidebar: win.showSidebar()
                 c: win.look
@@ -380,7 +382,6 @@ ShellRoot {
                 loading: !win.opened && !win.loadFailed     // #4379: no empty state before the first read
                 pmOn: win.pmShown
                 builds: win.view.kind === "list" ? builds.forList(win.view.id) : []
-                onStartBuild: b => builds.start(b)
                 onTogglePm: win.togglePm()
                 tasks: win.shown
                 every: win.tasks
@@ -417,9 +418,10 @@ ShellRoot {
                 id: pmPane
                 visible: win.pmShown && !win.sideOnly
                 anchors.right: parent.right; anchors.rightMargin: win.look.pad + 16
-                // Wide, its top level with the list's first heading, under the project's head and its buttons (#4400);
-                // in the list's place, at the window's top
-                anchors.top: parent.top; anchors.topMargin: win.pmWide ? taskList.listTop : win.look.top
+                // Under the project's head and its buttons (#4400), its title level with the list's first heading (Jari,
+                // #4402: the title stands 19 px lower in the pane than the heading's letters in the list); narrow, in the
+                // list's place under the head, which keeps its toggle
+                anchors.top: parent.top; anchors.topMargin: taskList.listTop - 19
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 24
                 // Wide: beside the list, a little under half (half up to 520 px in a tight window); narrow: the list's place
                 width: win.pmWide ? Math.round(Math.max((parent.width - side.width) * 0.42,
@@ -428,7 +430,6 @@ ShellRoot {
                 c: win.look
                 app: win; cli: cli; toast: toast
                 view: win.view
-                onHide: { win.pmChoice = false; win.keysBack() }
                 onChanged: { win.load(); win.pollRuns() }
             }
             // A task dragged out of the window, as a line Claude reads it by (TaskDrag.qml, #3881)
@@ -535,6 +536,7 @@ ShellRoot {
             ProjectMenu {
                 id: projectMenu
                 c: win.look; app: win; cli: cli; toast: toast; ask: ask; listEdits: listEdits; projectLook: projectLook
+                builds: builds
             }
             KeySheet { id: sheet; c: win.look; groups: taskKeys.groups }
             // The keys come back to the window once a question closes

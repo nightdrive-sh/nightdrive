@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Io
 
 // A project's folder on this computer and its menu (the ⋯ by its name, or a right click on it in the sidebar): rename,
-// icon and colour, Pin / Unpin (#3908), the folder Claude works in, worktrees (#3905), landing (#3921), its Claude account (#3895), its MCP servers (#3966), delete. Split from shell.qml (#3932).
+// icon and colour, Pin / Unpin (#3908), a repo's build first (#4402), the folder Claude works in, worktrees (#3905), landing (#3921), its Claude account (#3895), its MCP servers (#3966), delete. Split from shell.qml (#3932).
 Item {
     id: root
     required property QtObject c
@@ -14,6 +14,7 @@ Item {
     required property var ask           // shell.qml's AppPrompt: the folder asked for
     required property var listEdits
     required property var projectLook
+    required property var builds        // Builds: the repos' builds this project's tasks land in (#4393)
     // The project on show's: its folder, whether its tasks run in worktrees of their own (#3905), and whether its
     // runs land without asking, once the tests pass (#3921)
     property string folder: ""
@@ -90,13 +91,15 @@ Item {
         // switch, with a line on what that means, not the action a click would take (#3946); each row its own icon.
         cli.run(["folder", "--json", list.id], d => {
             const on = !!(d && d.worktree)
-            const items = [{ text: "Rename…", act: "rename", glyph: "pencil" },
+            // A build's row first (#4402): it was a button in the head, which it took over (Jari); the dot on ⋯ says
+            // when there is something new in it
+            const items = root.builds.rows(list.id, root.c).concat([{ text: "Rename…", act: "rename", glyph: "pencil" },
                            { text: "Icon and colour…", act: "look", glyph: "palette" },
                            list.archived ? { text: "Unarchive", act: "unarchive", glyph: "archive-restore" }
                            : list.pinned > 0 ? { text: "Unpin", act: "unpin", glyph: "pin-off" } : { text: "Pin", act: "pin", glyph: "pin" },
                            { text: "Set folder for Claude…", act: "folder", glyph: "folder" },
                            { text: "Folder on another computer…", act: "remote", glyph: "server",
-                             detail: d && d.host ? d.host : "" }]
+                             detail: d && d.host ? d.host : "" }])
             if (d && d.folder && !d.host)
                 items.push({ text: "A worktree for each task", act: on ? "worktree-off" : "worktree-on", glyph: "git-branch",
                              checked: on, note: on ? "Each run on a branch of its own, until it lands"
@@ -201,7 +204,9 @@ Item {
         title: root.menuList ? root.menuList.name : ""
         onPicked: item => {
             const l = root.menuList
-            if (item.act === "rename") root.listEdits.rename(l)
+            if (item.act === "build") root.builds.start(item.build)
+            else if (item.act === "build-log") Qt.openUrlExternally("file://" + item.build.log)
+            else if (item.act === "rename") root.listEdits.rename(l)
             else if (item.act === "look") root.projectLook.open(l)
             else if (item.act === "pin" || item.act === "unpin") root.app.pinner.pin(l, item.act === "pin")
             else if (item.act === "archive" || item.act === "unarchive") root.app.pinner.archive(l, item.act === "archive")
