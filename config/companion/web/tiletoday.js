@@ -79,6 +79,11 @@ function source() {
   return mine;
 }
 
+// A line's parts ("45 min", a place …) with "·" between them that never ends a line: each part stays whole, its
+// separator before it, and one that wraps to a line's start has its separator clipped (today.css .td-parts)
+const parts = list => `<span class="td-parts">${list.map((p, i) =>
+  `<span class="td-part">${i ? '<i class="sep" aria-hidden="true">·</i>' : ""}<span>${p}</span></span>`).join("")}</span>`;
+
 const colour = c => /^#[0-9a-f]{3,8}$/i.test(c || "") ? c : "var(--primary)";
 
 function row(e, i, joinable) {
@@ -90,7 +95,7 @@ function row(e, i, joinable) {
   return `<div class="td-row${e.past ? " past" : ""}${now ? " on" : ""}" data-i="${i}" role="button" tabindex="0">
     <span class="td-time">${esc(T.rowTime(e))}</span><i class="td-bar" style="background:${colour(e.color)}"></i>
     <div class="td-main"><div class="td-title">${esc(e.title || "(No title)")}</div>
-      ${line.length ? `<div class="td-line">${line.join('<span class="sep">·</span>')}</div>` : ""}</div>
+      ${line.length ? `<div class="td-line">${parts(line)}</div>` : ""}</div>
     ${url ? `<a class="td-join" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${icon("video", 14)}Join</a>` : ""}
   </div>`;
 }
@@ -142,7 +147,7 @@ function open(e) {
   const s = sheet(`<div class="row"><i class="td-bar" style="background:${colour(e.color)}"></i>
       <span class="td-s-title">${esc(e.title || "(No title)")}</span>
       <button class="close" aria-label="Close">${icon("x", 18)}</button></div>
-    ${fact("clock", esc(T.when(e)) + (e.on && !e.all_day ? " · <b>Now</b>" : ""))}
+    ${fact("clock", parts([...T.when(e).split(" · ").map(esc), ...(e.on && !e.all_day ? ["<b>Now</b>"] : [])]))}
     ${fact("map-pin", esc(e.location || ""))}
     ${fact("calendar", esc(e.calendar_name || ""))}
     ${url ? `<div class="row"><a class="pill main td-s-join" href="${esc(url)}" target="_blank" rel="noopener noreferrer">

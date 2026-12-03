@@ -11,7 +11,7 @@ EVENTS = [
     (0, -3, 30, "Stand-up", "", WORK, {"url": "https://meet.example.com/standup", "service": "Google Meet"}),
     (0, 0, 60, "Design review: Companion's Today", "Room 4", WORK, None),
     (0, 2, 45, "Dentist", "Main Street 12", HOME, None),
-    (0, 5, 90, "Choir practice", "Town hall", HOME, None),
+    (0, 5, 90, "Choir practice", "Town hall, Market Square 4, upstairs", HOME, None),
     (1, None, 0, "Release day", "", WORK, None),
     (1, 1, 30, "1:1 with Sam", "", WORK, {"url": "https://zoom.example.com/j/123", "service": "Zoom"}),
 ]

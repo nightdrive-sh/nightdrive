@@ -2,25 +2,31 @@
    past ones dimmed, the one on now marked; Tomorrow's under a title of their own. No line under the head, as Tasks' */
 .tile[data-tile="today"] .tile-head { border-bottom: none; padding-bottom: 4px; }
 .td-rows { display: flex; flex-direction: column; }
-.td-row { display: grid; grid-template-columns: 3.6em 4px minmax(0, 1fr) auto; align-items: center; gap: 0 12px;
+/* The time on the title's line, not centred on the row: a row whose place wraps is taller (#4340) */
+.td-row { display: grid; grid-template-columns: 3.6em 4px minmax(0, 1fr) auto; align-items: start; gap: 0 12px;
           padding: 9px 8px 9px 2px; margin: 0 -8px 0 -2px; border-radius: 10px; cursor: pointer; }
 .td-row[hidden] { display: none; }
 .td-12h .td-row { grid-template-columns: 4.6em 4px minmax(0, 1fr) auto; }   /* Settings › Region's "10:00 AM" (#4340) */
 .td-row:active { background: var(--hover); }
 .td-row:focus-visible { outline: 2px solid var(--primary); }
-.td-time { font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.td-time { font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap;
+           line-height: calc(var(--fs-body) * 1.35); }   /* the title's line box, so both sit on one line */
 .td-bar { align-self: stretch; width: 4px; border-radius: 2px; min-height: 30px; }
 .td-main { min-width: 0; }
 .td-title { font-size: var(--fs-body); color: var(--title); line-height: 1.35; white-space: nowrap; overflow: hidden;
             text-overflow: ellipsis; }
-.td-line { font-size: var(--fs-small); color: var(--muted); line-height: 1.35; display: flex; flex-wrap: wrap; gap: 0 6px;
-           white-space: nowrap; overflow: hidden; }
-.td-line .sep { color: var(--dim); }
+.td-line { font-size: var(--fs-small); color: var(--muted); line-height: 1.35; }
+/* Parts with a "·" between: each whole (a long one cut with …), the separator hanging left of its part, so the one that
+   wraps to a line's start has it clipped by the overflow, and no line ends in a "·" */
+.td-parts { display: flex; flex-wrap: wrap; column-gap: 14px; overflow: hidden; min-width: 0; }
+.td-part { position: relative; min-width: 0; max-width: 100%; display: flex; }
+.td-part > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.td-part .sep { position: absolute; left: -14px; width: 14px; text-align: center; font-style: normal; color: var(--dim); }
 .td-line b { font-weight: 600; color: var(--accent); }
 .td-row.past { opacity: .45; }
 .td-row.on { background: var(--hover); }
 .td-row.on .td-time { color: var(--accent); }
-.td-join { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border-radius: 16px;
+.td-join { align-self: center; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border-radius: 16px;
            background: var(--sel); color: var(--accent); font-size: var(--fs-small); font-weight: 600; text-decoration: none; }
 .td-join:active { filter: brightness(1.4); }
 .td-sec { font-size: var(--fs-caption); letter-spacing: .14em; text-transform: uppercase; font-weight: 600; color: var(--dim);
@@ -41,6 +47,7 @@
 .td-s-title { font-size: var(--fs-heading); font-weight: 600; color: var(--title); flex: 1; min-width: 0; }
 .td-fact { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: var(--fs-text); }
 .td-fact svg { color: var(--muted); flex: none; }
+.td-fact > span { min-width: 0; }
 .td-fact b { color: var(--accent); font-weight: 600; }
 .td-s-join { text-decoration: none; }
 
