@@ -15,6 +15,12 @@ import Quickshell.Io
 // focus chain is made active as it opens, and again whenever it has none (a window that was active once and isn't any
 // more): Hyprland's send_shortcut then reaches the field or list that would have the keys, with no focus moved at all.
 // The file NAME.quiet in testwin's folder tells testwin so, and its keys go that way (test-keys.lua's quiet).
+//
+// A Shortcut {} isn't reached that way (#4311): its default context, Qt.WindowShortcut, fires only in
+// QGuiApplication's focus window, and there is none. So under testwin the window's Shortcuts get Qt.ApplicationShortcut
+// (as it opens, and again as its focus moves and every few seconds, for those a Loader brings later). The limit: two
+// windows of one program with the same key enabled (Mail's and its message window's ⌘⇧C) are ambiguous to Qt, and
+// neither fires; close the other window to test it.
 Item {
     id: keys
     // The test window's name (TESTWIN-<pid>), empty outside testwin
@@ -26,10 +32,26 @@ Item {
         Window.contentItem.forceActiveFocus()
     }
 
-    Window.onActiveFocusItemChanged: if (testwin) Qt.callLater(hold)
+    // Each Shortcut under o (an Item's children and resources, where a window's own Shortcut {} goes) to the program's
+    // context. Duck-typed, as QML has no instanceof for Shortcut: it alone has sequences, context and activated.
+    function widen(o, depth) {
+        if (!o || depth > 200) return
+        if (o.sequences !== undefined && o.context !== undefined && typeof o.activated === "function") {
+            if (o.context !== Qt.ApplicationShortcut) o.context = Qt.ApplicationShortcut
+            return
+        }
+        const kids = o.children, res = o.resources
+        if (kids) for (let i = 0; i < kids.length; i++) widen(kids[i], depth + 1)
+        if (res) for (let i = 0; i < res.length; i++) widen(res[i], depth + 1)
+    }
+    function shortcuts() { if (testwin && Window.contentItem) widen(Window.contentItem, 0) }
+
+    Window.onActiveFocusItemChanged: if (testwin) { Qt.callLater(hold); Qt.callLater(shortcuts) }
     Window.onActiveChanged: if (testwin) Qt.callLater(hold)
+    Timer { interval: 2000; repeat: true; running: keys.testwin !== ""; onTriggered: keys.shortcuts() }
     Component.onCompleted: if (testwin) {
         Qt.callLater(hold)
+        Qt.callLater(shortcuts)
         marker.setText(String(Quickshell.processId) + "\n")
     }
 
