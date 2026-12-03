@@ -3,11 +3,13 @@
 // playhead, and ⏮ ⏯ ⏭, with ♡ where the tile is wide enough (deck.css).
 // Deck writes its state only when more than the position changes, so the page moves the playhead on itself from the
 // state's `at`. Nothing playing (Deck stopped, nothing loaded): the last track the page saw, with ▶ alone.
+// A tap beside the buttons opens the Deck view (deck.js, #3186), over the whole screen as Notes.
 // It plays on the computer, so it dims with the computer off (off.js, off.css), the last track still shown: kept in
 // localStorage, as a page opened from the app's copy has no state to take it from.
 import { esc, post, store } from "./api.js";
 import { put } from "./tile.js";
 import { icon } from "./icons.js";
+import { openDeck } from "./deck.js";
 
 const KEEP = "nightdrive.deck";     // localStorage: the last track seen { title, artist, album, cover, duration_ms }
 const TICK_MS = 1000;               // the playhead moves this often while playing
@@ -123,7 +125,7 @@ function render(el) {
 }
 
 export const deckTile = {
-  id: "deck", name: "Now playing", size: "low", plugin: "deck", computer: true,
+  id: "deck", name: "Now playing", size: "low", plugin: "deck", computer: true, app: "deck", open: openDeck,
   html: () => `<span class="tile-ic"></span>
     <div class="tile-text"><div class="tile-name"></div><div class="tile-state"></div></div>
     <div class="dk-bar" hidden><span class="dk-now"></span><span class="dk-track"><i class="dk-fill"></i></span><span class="dk-len"></span></div>

@@ -320,7 +320,7 @@ the Deck plugin on.
   `deck status --json`; `{ running: false, playing: false }` when Deck isn't running (or didn't answer), and empty
   `title`s with nothing loaded. `position_ms` is the position at `at` (ms since the epoch, the computer's clock): while
   `playing`, the page moves it on itself, as Deck writes its state only when more than the position changes. No URIs,
-  queue or radio leave the computer.
+  queue or radio are in the state: the Deck view asks for them (`/api/deck/playing`, below) while it is open.
 - It is asked again when Deck says something changed (`deck.track`, `deck.state`, `deck.liked` on the signal bus), a
   second after a control, and at least every minute (5 s without the bus), so a skip on the desktop reaches the page
   at once.
@@ -334,6 +334,40 @@ the Deck plugin on.
 - The page's CSP takes images from its own origin only, so the server fetches the cover (from Spotify's CDN alone,
   the address Deck's state file or its window's `covers.json` has) and hands it over; the last 16 are kept, and the
   browser keeps each for a day, as its id changes with the cover.
+
+### The Deck view
+
+A tap on the Now playing tile opens Deck over the whole screen (`web/deck.js`, `deckrows.js`, `deckplayer.js`,
+`deckdata.js`; #3186), as the desktop's window: Now playing, Shelf (its artists or albums), Curated, Radio, Search, Queue
+and History, an artist's and an album's pages, and the player under them. The computer's side is `lib/decklib.py` over
+Deck's own files (the shelf, Curated, history, what was listened to, the genre favourites, as the window reads them)
+and commands, with plays through `plugins/deck/lib/playback.py` as Claude's tools (it starts Deck's player when none
+runs). `404` for all of them without the Deck plugin. The demo has a made-up library whose albums play in its tile.
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/deck/library` | `{ shelf, curated: { round, albums }, history, heard: { URI: "Listened" \| "2 of 9" }, genres: [{ id, name, fav, own }] }`; an album `{ uri, name, artist, artist_id, year }`, Curated's with `reason`, the history's with `at` (epoch s) |
+| `GET /api/deck/playing` | `deck status --json` whole: the state's fields with `track_uri`, `album_uri`, `queued`, `queue` (each `{ uri, title, artist, duration_ms, album_uri }`), `radio` (`{ genre, name }` or null), `error` |
+| `GET /api/deck/search?q=WORDS` | `deck search --json`: `{ artists: [{ id, name }], albums, songs: [{ uri, name, artist, duration_ms, album }] }`; under 2 letters `400` |
+| `GET /api/deck/album?uri=spotify:album:…` | `deck album-tracks --json`: `{ album, tracks: [{ uri, name, artist, duration_ms }] }` |
+| `GET /api/deck/artist?id=ID` | `deck artist-albums --json`: the artist's albums |
+| `GET /api/deck/speakers` | `nightdrive sound`: `{ volume, muted, output, outputs: [{ name, description, current }] }` |
+| `GET /api/deck/art?uri=spotify:album:…` | an album's cover or (`spotify:artist:…`) an artist's picture; `404` without one, `502` when it couldn't be fetched |
+| `POST /api/deck/play` | `{ album }`, `{ track, album }` (the song, then its album on), `{ genre }` (its radio) or `{ pick: any\|shelf\|curated }` (Pick for me): `{ ok, playing }` |
+| `POST /api/deck/queue` | `{ album }` or `{ track, album }`: at the end of the queue |
+| `POST /api/deck/unqueue` `{ index }`, `/clear` | `deck ctl unqueue N`, `deck ctl queue-clear` |
+| `POST /api/deck/seek` `{ ms }` | `deck ctl seek MS` |
+| `POST /api/deck/speaker` `{ name }` | the computer's sound output (`nightdrive sound output NAME`, one `speakers` lists): the speakers after |
+| `POST /api/deck/volume` `{ volume }` | the output's volume, 0–100: the speakers after |
+
+- Every value is checked before it reaches a command line (a URI or id's form, a genre's, a listed output's name; a
+  search's leading `-` dropped): anything else `400`, a request that isn't one `404`, a failing Deck `500` with its words.
+- Search, an artist and an album are requests to Spotify, which blocks Deck for hours after too many: the server keeps
+  the last 64 answers (a search for 10 minutes), the page keeps its own, and it searches only when asked (the field's
+  Enter or button), never per key.
+- Covers: Deck's `covers.json` (the window fills it), else Spotify's oEmbed for the URI (no sign-in, remembered), the
+  image from Spotify's CDN only and the last 200 kept; `covers.json` isn't written here.
+- The speaker and the volume are the computer's sound output, the same as the Sound menu's: Deck plays through it.
 
 ## Actions
 

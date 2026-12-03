@@ -35,6 +35,10 @@ except ImportError:     # a copy of Companion without the repo's Tasks beside it
 import calendarview
 import calendarcopy
 import calendarview_demo
+import deckapi
+import deckart
+import decklib
+import decklib_demo
 import deckview
 import deckview_demo
 import noteview
@@ -92,6 +96,9 @@ class State:
         # Settings › Region's clock, so the page writes 13:00 or 1:00 PM as the desktop does (#4340)
         self.region = regional.Region()
         self.deckview = deckview_demo.Demo() if demo else deckview.Computer(PLUGINS, wake=self.wake.set)
+        # and the Deck view's library, search, queue and speaker (#3186): Deck's files and commands, `nightdrive sound`
+        self.decklib = decklib_demo.Demo(self.deckview) if demo else decklib.Library(changed=self.deckview.changed)
+        self.deckart = decklib_demo.Art() if demo else deckart.Art()
         self.cond = threading.Condition()
         self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
         self.devices = None if demo else devices.Devices()  # which devices have it open, on the signal bus (devices.py)
@@ -124,6 +131,9 @@ class State:
         except (OSError, subprocess.SubprocessError, ValueError):
             pass
         return self.usage
+
+    def deck_on(self):
+        return self.demo or self.deckview.installed()
 
     def _plugins(self):
         if self.demo:
@@ -275,6 +285,13 @@ class Handler(BaseHTTPRequestHandler):
         if parts[:2] == ["api", "calendar"]:
             # today's and tomorrow's events (calendarview.py); {installed: false} without the Calendar plugin
             return self._send(*calendarview.get(self.state.calendarview, parts[2:]))
+        if parts[:2] == ["api", "deck"] and len(parts) == 3 and parts[2] in deckapi.GETS:
+            # the Deck view's (deckapi.py): the library, Spotify's albums and search, the queue, the speakers, covers
+            if not self.state.deck_on():
+                return self._send(404, {"error": "Deck isn't on this computer"})
+            code, body, ctype = deckapi.get(self.state.decklib, self.state.deckart, parts[2:],
+                                            parse_qs(self.path.partition("?")[2]))
+            return self._cover(body, ctype) if ctype else self._send(code, body)
         if parts[:2] == ["api", "deck"]:
             # what Deck plays, and its cover (deckview.py): the page's CSP takes images from here alone
             code, body, ctype = deckview.get(self.state.deckview, parts[2:], parse_qs(self.path.partition("?")[2]))
@@ -430,6 +447,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(500, {"error": f"It didn't work: {e}"})
         if len(parts) == 2 and parts[0] == "notes":
             return self._send(*noteview.post(self.state.noteview, parts[1], body))
+        if parts[:1] == ["deck"] and len(parts) == 2 and parts[1] in deckapi.POSTS:
+            # the Deck view's play, queue, seek, speaker and volume (deckapi.py)
+            if not self.state.deck_on():
+                return self._send(404, {"error": "Deck isn't on this computer"})
+            code, answer = deckapi.post(self.state.decklib, parts[1:], body)
+            self.state.wake.set()
+            return self._send(code, answer)
         if parts[:1] == ["deck"]:
             # Deck's play/pause, next, previous and like (deckview.py): the state comes back with it
             code, answer = deckview.post(self.state.deckview, parts[1:], body)
