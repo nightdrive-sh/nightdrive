@@ -4,7 +4,7 @@ body.machine-off :is(.sessions, .dictate, .actions) > * { opacity: .3; pointer-e
 body.machine-off .sessions .empty { visibility: hidden; }   /* "No sessions" isn't known with the computer off */
 /* The home's card of an app that needs the computer (home.js): dimmed, its state (the last one heard) gone, and a tap
    only says the computer is off in a toast: its buttons (Deck's) don't take it, the card does (home.js) */
-body.machine-off .tile.needs-computer > *, body.machine-off .tile.needs-computer .tile-text > * { opacity: .4; }
+body.machine-off .tile.needs-computer > *, body.machine-off .tile.needs-computer .tile-text > * { opacity: .25; }
 body.machine-off .tile.needs-computer :is(button, a) { pointer-events: none; }
 body.machine-off .tile.needs-computer .tile-state { display: none; }
 /* The bar's buttons that ask the computer (usage, Away) */
