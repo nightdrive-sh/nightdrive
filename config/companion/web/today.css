@@ -29,6 +29,14 @@
 .td-join { align-self: center; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border-radius: 16px;
            background: var(--sel); color: var(--accent); font-size: var(--fs-small); font-weight: 600; text-decoration: none; }
 .td-join:active { filter: brightness(1.4); }
+/* A narrow tile (a portrait iPad's column, ~200 px): Join beside the title left it no room at all, so it goes under
+   the title and its line, and the title has the row's width (#4341). By the tile's own width, as Tasks' (home.css). */
+@container (max-width: 300px) {
+  .td-row { grid-template-columns: 3.6em 4px minmax(0, 1fr); }
+  .td-12h .td-row { grid-template-columns: 4.6em 4px minmax(0, 1fr); }
+  .td-bar { grid-row: span 2; }
+  .td-join { grid-column: 3; justify-self: start; margin-top: 6px; }
+}
 .td-sec { font-size: var(--fs-caption); letter-spacing: .14em; text-transform: uppercase; font-weight: 600; color: var(--dim);
           padding: 12px 0 4px; }
 .td-sec[hidden] { display: none; }
