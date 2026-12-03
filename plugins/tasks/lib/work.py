@@ -56,12 +56,17 @@ ASKED_CHARS = 2000      # of its last answer, in the work's first prompt
 NAME_CHARS = 48     # of the title in the session's name: the sessions bar shortens it anyway
 NOTE_CHARS = 6000   # of the note in the first prompt: a longer one is read with `tasks show`
 
+# The ✅ is Tasks' Ready (Status.js): a run that wrote it with a commit or a release still waiting showed Ready (#4303,
+# Ilmoituspalvelu's #4302 "✅ … odottaa committia ja julkaisua"), so what waits is asked and set as waiting first
 DO = """Do task #{n}: {title}
 
 {note}
 This is task #{n} of Nightdrive Tasks (`tasks show {n}` gives it again, with the tasks inside it), kept there and
 nowhere else: don't look for its number in another tracker or log it there. Commit the way this project does, with
-(#{n}) at the end of the message. When it is done, end your reply with a line starting with ✅; I mark the task done.
+(#{n}) at the end of the message. When a commit, a release or deploy, a test or a choice waits for me, ask it with
+AskUserQuestion and set the task's waiting (`tasks_edit` waiting: why, in a line; clear it once it no longer waits). End
+your reply with a line starting with ✅ only when nothing waits any more: after the commit and the release the project
+asks for. I mark the task done.
 With Nightdrive Inbox (inbox_post), a finished run also leaves one message there, to look at when I have time: what was
 done, screenshots before and after where something can be seen, the commits, and buttons (the task, and try and land
 with its number while it waits to land); add to it later with inbox_update rather than posting again."""

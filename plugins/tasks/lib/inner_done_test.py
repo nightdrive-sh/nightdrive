@@ -89,7 +89,8 @@ class Inner(unittest.TestCase):
         self.assertIn("--with-inner", p.stderr)
         self.assertIn("2 open tasks inside", p.stderr)
         self.assertFalse(self.show(top)["done"], "nothing done without the answer")
-        r = self.ok("done", "--with-inner", str(top["number"]))
+        # It waits for its plan too (effort()'s waiting), which Done asks about as well (#4303): --anyway
+        r = self.ok("done", "--with-inner", "--anyway", str(top["number"]))
         self.assertEqual((r["done"], r["closed_inside"], r["outcome"]), (True, 2, "done, with its 2 open tasks inside"))
         self.assertTrue(all(self.show(k)["done"] for k in kids))
         # One undo puts them all back

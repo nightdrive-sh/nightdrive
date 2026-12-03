@@ -10,7 +10,7 @@
 import { ask, esc, toast } from "./api.js";
 import { glyph } from "./glyph.js";
 import { data, edit, inside, load, onTasks, ticked } from "./taskdata.js";
-import { loadLive, model, shown, sources, Status } from "./taskstatus.js";
+import { live, loadLive, model, shown, sources, Status } from "./taskstatus.js";
 import { taskRow, projectTag } from "./taskrow.js";
 import { drawer, sideHtml } from "./taskside.js";
 import { openAdd } from "./tasksheet.js";
@@ -138,9 +138,12 @@ function render() {
 }
 
 // The user's Done, as the desktop's (TaskEdits.toggleDone): steps of their own not ticked ask first (#4205), and yes
-// ticks them in the same change; then open tasks inside, which go with it
+// ticks them in the same change; then open tasks inside, which go with it. First of all, what still waits (#4303): its
+// run's files uncommitted on the computer (live), or the task's waiting; yes sends anyway
 async function tick(t) {
   const done = !t.done;
+  const held = done && Status ? Status.waitsStill({ ...t, uncommitted: live.uncommitted[t.uid] || null }) : [];
+  if (held.length && !await ask(`${t.number ? "#" + t.number : "It"} still waits: ${held.join("; ")}. Done anyway?`, "Claude said it is done, but this isn't yet: Done leaves it as it is.", "Done anyway")) return;
   const todo = done ? (t.steps || []).filter(x => !x.done) : [];
   if (todo.length) {
     const names = todo.slice(0, 3).map(x => x.text).join("; ") + (todo.length > 3 ? ` and ${todo.length - 3} more` : "");
@@ -151,7 +154,7 @@ async function tick(t) {
   if (done && left.length && !await ask("Tasks inside", `"${t.title}" has ${left.length} open task${left.length === 1 ? "" : "s"} inside. Mark ${left.length === 1 ? "it" : "them"} done too?`, "All done")) return;
   if (done) ticked.add(t.uid);
   try {
-    await edit(t.uid, todo.length ? { done, steps_done: true } : { done });
+    await edit(t.uid, { done, ...(todo.length ? { steps_done: true } : {}), ...(held.length ? { anyway: true } : {}) });
   } catch (e) {
     toast(e.message, true);
   }

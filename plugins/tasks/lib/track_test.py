@@ -46,7 +46,8 @@ class Track(unittest.TestCase):
         self.assertEqual(self.ok("edit", "--waiting", "", str(t["number"]))["waiting"], "")
         self.ok("edit", "--waiting", "a test on the Mac", str(t["number"]))
         self.assertEqual(self.ok("list")["tasks"][0]["waiting"], "a test on the Mac")
-        self.assertEqual(self.ok("done", str(t["number"]))["waiting"], "", "a task done waits for nothing")
+        # The user's Done on a task that waits asks first (#4303): --anyway is their yes
+        self.assertEqual(self.ok("done", "--anyway", str(t["number"]))["waiting"], "", "a task done waits for nothing")
         self.assertIn("255", self.refused("edit", "--waiting", "x" * 256, str(t["number"])))
 
     def test_waiting_at(self):
@@ -82,7 +83,7 @@ class Track(unittest.TestCase):
         self.assertEqual(self.ok("edit", "--waiting", "your yes", str(own["number"]))["waiting_by"], 0, "its own")
         self.assertEqual(self.ok("edit", "--waiting", "", str(other["number"]))["waiting_by"], 0, "cleared with it")
         self.ok("edit", "--waiting", "the commit waits", str(other["number"]))
-        self.assertEqual(self.ok("done", str(other["number"]))["waiting_by"], 0, "done waits for nothing")
+        self.assertEqual(self.ok("done", "--anyway", str(other["number"]))["waiting_by"], 0, "done waits for nothing")
         added = self.ok("add", "--waiting", "a test", "Inner")
         self.assertEqual(added["waiting_by"], own["number"])
         del self.env["NIGHTDRIVE_TASK"]

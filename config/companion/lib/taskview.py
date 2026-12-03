@@ -248,5 +248,7 @@ class Computer(Files):
                 # The phone's Done is the user's, with the tasks inside it (the page asked first); steps_done: the
                 # steps of the user's own it asked about ticked in the same change (#4205)
                 ticks = ["--steps-done"] if body.get("steps_done") is True else []
+                # anyway: its run's files uncommitted or its waiting, which the page asked about too (#4303)
+                ticks += ["--anyway"] if body.get("anyway") is True else []
                 call(["done", "--json", "--with-inner", *ticks, "--", uid] if body["done"] else ["undone", "--json", "--", uid])
         return {"task": self.one(uid)}

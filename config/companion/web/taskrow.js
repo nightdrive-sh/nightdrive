@@ -13,7 +13,8 @@ import { Kinds, Status } from "./taskstatus.js";
 // StatusMark.qml: what its session does, by its glyph and tint
 const MARKS = { ready: ["circle-check", "primary"], land: ["git-merge", "primary"], plan: ["list-checks", "primary"],
                 working: ["loader-circle", "primary"], failed: ["circle-alert", "danger"],
-                permission: ["shield-alert", "caution"], asking: ["message-circle-question", "danger"] };
+                permission: ["shield-alert", "caution"], asking: ["message-circle-question", "danger"],
+                uncommitted: ["git-commit-horizontal", "caution"] };
 
 // No session, or one with nothing for the user to act on from it: the ring (StatusMark's bare)
 const BARE = ["", "effort", "closed", "stopped"];
@@ -92,7 +93,7 @@ function what(t, st, chip, now) {
   const words = [label, st.kind === "working" ? Status.duration(st.since, now) : "",
                  t.inner?.total && !chip && !Status.saysCount(st) ? `${st.inner.done}/${st.inner.total}` : ""].filter(x => x);
   if (!words.length) return "";
-  const tint = st.kind === "asking" ? "danger" : st.kind === "permission" ? "caution"
+  const tint = st.kind === "asking" ? "danger" : st.kind === "permission" || st.kind === "uncommitted" ? "caution"
              : st.kind !== "effort" && label ? "primary" : "dim";
   return `<span class="tk-what ${tint}">${esc(words.join("  ·  "))}</span>`;
 }

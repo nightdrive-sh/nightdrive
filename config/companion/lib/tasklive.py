@@ -80,6 +80,28 @@ def _last(sid):
         return "", ""
 
 
+def _uncommitted(tasks, said):
+    """{uid: {count, folder, files}} of the open tasks whose run left its files uncommitted in the project's own
+    folder (#4303, Tasks' uncommitted.py): Status.js shows them Uncommitted, not Ready"""
+    import uncommitted   # here: as work, it reads transcripts and runs git, which only this needs
+    out = {}
+    for t in tasks:
+        uid = t["uid"]
+        if t["done"] or not t.get("session"):
+            continue
+        last = said.get(uid, ("", ""))[0]
+        if not (t.get("ready_at") or last.startswith("✅")):
+            continue        # the cheap test first: of() reads the task's file only for these
+        try:
+            _, _, task = store.find(uid)
+            got = uncommitted.of(task, last)
+        except (OSError, ValueError):
+            continue
+        if got:
+            out[uid] = got
+    return out
+
+
 def live(tasks):
     """The live part for these tasks (taskview's rows): {sessions, runs, seen, last, last_before, lands}"""
     sids = {t["session"] for t in tasks if t.get("session")}
@@ -95,6 +117,7 @@ def live(tasks):
         "last": {uid: lines[0] for uid, lines in said.items() if lines[0]},
         "last_before": {uid: lines[1] for uid, lines in said.items() if lines[1]},
         "lands": _lands(tasks),
+        "uncommitted": _uncommitted(tasks, said),
     }
 
 
