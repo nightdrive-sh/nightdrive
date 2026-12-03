@@ -100,7 +100,7 @@ Item {
                 places.eventRows(evRow))
         }
         if (q === "" && RemindOpen.count) rows = rows.concat(openRows())
-        if (!pending.length) return q !== "" ? rows : rows.concat([{ kind: "note", name: "A banner then, with a sound, until you dismiss it. It waits over a logout or a restart." }])
+        if (!pending.length) return q !== "" ? rows : rows.concat([{ kind: "note", name: "A banner then, with a sound, until Done (or Later). It waits over a logout or a restart." }])
         return rows.concat([{ kind: "header", name: "Waiting" }], pending.map(p => ({
             kind: "reminder", id: p.id, name: p.message, glyph: "alarm-clock", armKey: "remind:" + p.id,
             // wake, login, arrive work (#3279): "on arriving at work", and when it came under the lock, that it waits

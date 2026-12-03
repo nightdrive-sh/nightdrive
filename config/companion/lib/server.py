@@ -482,7 +482,7 @@ class Handler(BaseHTTPRequestHandler):
             case ["inbox", mid, ("archive" | "unarchive") as what]:
                 self.state.inbox.archive(mid, undo=what == "unarchive")
             case ["tasks", n, ("done" | "undone") as what]:
-                self.state.tasks.mark(n, what == "done")
+                self.state.tasks.mark(n, what == "done", (body or {}).get("anyway") is True)
             case ["presence"]:
                 self.state.presence.set(body.get("away"))
             case ["actions", n, "run"]:

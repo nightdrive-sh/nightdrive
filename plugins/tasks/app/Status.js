@@ -11,6 +11,8 @@
 // said it is done, tasks_done: it waits for your Done, #4054; a session that works or asks again shows that instead),
 // land (its worktree's branch has commits waiting to land, cli.py's to_land, #4066: the run ended without asking,
 // and the row and page have Try and Land; landed, it is ready). landWord: the Land button's word, "Vie deviin"
+// uncommitted (#4303): Claude said it is done (ready, or its ✅) in the project's own folder, no worktree, and files it
+// wrote there wait for a commit (cli.py's uncommitted, {count, folder, files}): it waits for the user, not Ready
 // plan (#4121, lib/plan.py): Claude's done on a task with open tasks inside, a plan for the user's Accept plan; effort:
 // a plan accepted, waiting for its tasks inside, its state their progress (0/8) instead of Finished. counts:
 // innerCounts(), st.inner its own {done, total}; a ready one whose tasks inside are all done says All 8 done
@@ -19,6 +21,7 @@ function state(task, sessions, runs, counts) {
     const idle = !task.done && !st.running && ["working", "asking", "permission"].indexOf(st.kind) < 0
     if (counts && counts[task.id]) st.inner = counts[task.id]
     if (idle && task.to_land) { st.kind = "land"; st.landWord = task.land_word || "Land" }
+    else if (idle && task.uncommitted && (task.ready || st.kind === "done")) { st.kind = "uncommitted"; st.uncommitted = task.uncommitted }
     else if (idle && task.ready) st.kind = "ready"
     else if (idle && task.plan_ready) st.kind = "plan"
     // Only what said its piece (Finished, a closed session, none): a reply or a broken turn still shows as such
@@ -77,7 +80,7 @@ function outside(task, sessions) {
 }
 
 const LABELS = { working: "Working", asking: "Asks you", permission: "Wants permission", replied: "Your turn",
-                 done: "Finished", ready: "Review", land: "Land?", failed: "Didn't finish", stopped: "Stopped", closed: "Session closed",
+                 done: "Finished", ready: "Review", land: "Land?", uncommitted: "Uncommitted", failed: "Didn't finish", stopped: "Stopped", closed: "Session closed",
                  plan: "Plan ready", effort: "", "": "" }
 function label(kind) { return LABELS[kind] || "" }
 // The state's word: land's is its button's, "Vie deviin?" (#4066); an effort's its progress, and Ready once its tasks
@@ -109,7 +112,7 @@ function labelWith(st, kind) {
 function needsYou(task, st, now) {
     if (st.kind === "asking" || st.kind === "permission") return true
     if (task.done) return false
-    if (task.waiting || st.kind === "ready" || st.kind === "land" || st.kind === "plan") return true
+    if (task.waiting || st.kind === "ready" || st.kind === "land" || st.kind === "plan" || st.kind === "uncommitted") return true
     if (later(task, now)) return false
     if (st.kind === "replied" || st.kind === "done") return !seen(task, st)
     return st.kind === "failed"
@@ -129,6 +132,8 @@ function entered(task, st, now) {
         // A branch waiting to land is Ready too (Claude's done): it has been on the list since the earlier
         if (st.kind === "ready" || st.kind === "land") at.push(stampMs(task.ready_at))
         if (st.kind === "land") at.push(task.land_at)
+        // Uncommitted: since Claude said it was ready, or as its ✅ turn ended
+        if (st.kind === "uncommitted") at.push(stampMs(task.ready_at) || st.ended)
         if (st.kind === "plan") at.push(stampMs(task.plan_at))
         if (st.kind === "failed" || ((st.kind === "replied" || st.kind === "done") && !seen(task, st)))
             if (!later(task, now)) at.push(st.ended)
@@ -222,12 +227,25 @@ function children(task, tasks) {
     return { total: inner.length, done: inner.filter(t => t.done).length, tasks: inner }
 }
 
-// Its open tasks inside, at any depth (#4084): the user's Done asks first, as it marks them done too (lib/inner_done.py)
+// "2 files uncommitted in ~/Projects/x" (#4303): Uncommitted's line, and Done's question
+function uncommittedWords(u) {
+    if (!u) return ""
+    return (u.count === 1 ? "1 file" : u.count + " files") + " uncommitted in " + u.folder
+}
+
+// What the user's Done would leave behind (#4303): its run's files uncommitted, or why it waits; [] for nothing.
+// The window and Companion ask first, then give `done --anyway`
+function waitsStill(task) {
+    if (!task || task.done) return []
+    return (task.uncommitted ? [uncommittedWords(task.uncommitted)] : []).concat(task.waiting ? [task.waiting] : [])
+}
+
 // The steps the user does themselves not ticked yet (lib/steps.py, #4205): the row's mark, Done's question
 function openSteps(task) {
     return (task && !task.done && task.steps || []).filter(s => !s.done)
 }
 
+// Its open tasks inside, at any depth (#4084): the user's Done asks first, as it marks them done too (lib/inner_done.py)
 function openInside(task, tasks) {
     const out = [], seen = {}
     let level = [task.id]
@@ -420,6 +438,7 @@ function said(line) {
 }
 function subline(task, st) {
     if (task.waiting && !task.done) return task.waiting
+    if (st.kind === "uncommitted") return uncommittedWords(st.uncommitted)
     const last = said(st.last)
     if (last) return last
     // The line before is the same reply's only while st.last is task.last (a terminal's live line may be newer)

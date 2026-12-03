@@ -139,8 +139,8 @@ shows it at once and its own undo has it too.
 
 | Request | Body | Does |
 | --- | --- | --- |
-| `GET /api/tasks/N` | | `{ "number": 3975, "title": "…", "done": false }`, 404 when there is no task N |
-| `POST /api/tasks/N/done` | | `tasks done N` (nothing when it is done already) |
+| `GET /api/tasks/N` | | `{ "number": 3975, "title": "…", "done": false, "waits": [] }`, 404 when there is no task N. `waits`: what its Done asks about first (its run's files uncommitted, why it waits, #4303) |
+| `POST /api/tasks/N/done` | `{ anyway }` | `tasks done N` (nothing when it is done already); with `waits`, it fails unless `anyway` is true (the user said yes) |
 | `POST /api/tasks/N/undone` | | `tasks undone N`: back among the open ones |
 
 ### The Tasks view
@@ -158,8 +158,8 @@ its own). The JSON is the same both ways.
 | --- | --- | --- |
 | `GET /api/tasks[?since=V]` | | `{ version, today, lists, tasks, source, sync }`; `{ version, same: true }` while V is still the version |
 | `POST /api/tasks/add` | `{ title, list, due?, kind?, parent? }` | `{ task }`; in a task (`parent`) it goes in that one's list |
-| `POST /api/tasks/edit` | `{ uid, title?, due?, note?, done?, steps_done? }` | `{ task }`; only the keys given change, `due` `""`/null takes it away; `steps_done` ticks the steps the page asked about with the Done |
-| `GET /api/tasks/live` | | `{ sessions, runs, seen, last, lands }`: the computer's alone (the app never answers it) |
+| `POST /api/tasks/edit` | `{ uid, title?, due?, note?, done?, steps_done?, anyway? }` | `{ task }`; only the keys given change, `due` `""`/null takes it away; `steps_done` ticks the steps the page asked about with the Done; `anyway`: Done though its run's files are uncommitted or it waits, which the page asked about (#4303) |
+| `GET /api/tasks/live` | | `{ sessions, runs, seen, last, last_before, lands, uncommitted }` (`uncommitted`: by uid, a run's files waiting for a commit, #4303): the computer's alone (the app never answers it) |
 | `GET /api/tasks/N/thread` | | `{ number, session, thread }`, `tasks thread N` (the lines as a session's log has them); the computer's alone |
 | `POST /api/tasks/N/accept`, `land`, `later` | | the page's buttons (#4199): `tasks accept N`, `tasks land --ready N` (Land's own: Ready after), `tasks snooze N`; what it answered. The computer's alone |
 | `POST /api/tasks/N/say` | `{ text }` | `{ queued, reopened }`, `tasks say N`: the next turn (kept while one runs), a session started with none; the computer's alone |

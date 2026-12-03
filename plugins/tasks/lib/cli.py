@@ -73,6 +73,7 @@ import signal_emit
 import steps
 import store
 import track
+import uncommitted
 import when
 import work
 import work_cli
@@ -116,6 +117,8 @@ def row(lst, task, now, marks=None):
             "ready": bool(track.ready(task)) and not done, "ready_at": track.ready(task) if not done else "",
             "plan_ready": bool(plan.ready(task)) and not done, "plan_at": plan.ready(task) if not done else "",
             "accepted": bool(plan.accepted(task)),
+            # A run in the project's own folder whose files wait for a commit (#4303): Uncommitted, not Ready
+            "uncommitted": None if done else uncommitted.of(task, last),
             "waiting_by": track.waiting_by(task), "outside": outside.of(task), "seen": marks.get(task.get("UID")),
             "repeat": repeat.of(task), "repeat_label": repeat.label(repeat.of(task)), "steps": steps.of(task)}
 
@@ -394,6 +397,11 @@ def cmd_done(a):
     if left and not a.with_inner and not inner_done.ask(n, left):
         raise ValueError(f"#{n} has {inner_done.count(len(left))}, which a done task would leave open: "
                          f"`tasks done --with-inner {n}` marks them done too.")
+    # Something still waits for the user (#4303): its run's files uncommitted in the project's own folder, or the
+    # task's waiting set. Done asks first, as the window's does (it gives --anyway once the user said yes)
+    held = [] if a.anyway else waits_still(task)
+    if held and not ask_anyway(n, held):
+        raise ValueError(f"#{n} still waits: {'; '.join(held)}. `tasks done --anyway {n}` marks it done all the same.")
     closed = [(lst, path, task)] + left
     above = inner_done.up(task, every)
     up = inner_done.review(task, every, {x[2].get("UID") for x in closed})
@@ -420,6 +428,24 @@ def cmd_done(a):
     return changed(lst, task, sid, a, outcome[0].upper() + outcome[1:], "task.done", outcome=outcome,
                    open_inside=0, closed_inside=len(left), review=numbering.number(up[2]) if up else 0, **repeat.reply(nexts))
 
+
+
+def waits_still(task):
+    """What Done would leave behind (#4303): "2 files uncommitted in ~/x", why it waits (its waiting); [] for nothing"""
+    u = uncommitted.of(task, work.last_line(task) if task.get(work.SESSION) else "", always=True)
+    why = track.waiting(task)
+    return ([uncommitted.words(u)] if u else []) + ([why] if why else [])
+
+
+def ask_anyway(n, held):
+    """The user's Done in a terminal: whether it goes ahead (y) all the same"""
+    if not (sys.stdin.isatty() and sys.stderr.isatty()):
+        return False
+    sys.stderr.write(f"#{n} still waits: " + "; ".join(held) + ". Done anyway? [y/N] ")
+    try:
+        return input().strip().lower() in ("y", "yes")
+    except EOFError:
+        return False
 
 
 def cmd_undone(a):
@@ -522,6 +548,8 @@ def parser():
     c = command("done", cmd_done)
     c.add_argument("--with-inner", action="store_true", help="the open tasks inside it done too (the user's Done)")
     c.add_argument("--steps-done", action="store_true", help="its steps of the user's own ticked too (#4205)")
+    c.add_argument("--anyway", action="store_true",
+                   help="done though its run's files are uncommitted or it waits (#4303): the user said yes")
     c.add_argument("id")
     command("undone", cmd_undone).add_argument("id")
     c = command("snooze", cmd_snooze)

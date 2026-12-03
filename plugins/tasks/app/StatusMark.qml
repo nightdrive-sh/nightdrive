@@ -41,12 +41,13 @@ Item {
         : kind === "asking" ? "Claude asks you something"
         : kind === "permission" ? "Claude waits for your permission"
         : kind === "plan" ? "Its plan waits for you"
+        : kind === "uncommitted" ? "Claude said it's done: its changes wait for a commit"
         : kind === "failed" ? "Its run failed" : ""
     implicitWidth: 22
     implicitHeight: 22
 
-    readonly property bool glyph: done || ["working", "asking", "permission", "failed", "land", "plan"].indexOf(kind) >= 0
-    readonly property color tint: kind === "asking" || kind === "failed" ? c.danger : kind === "permission" ? c.warning
+    readonly property bool glyph: done || ["working", "asking", "permission", "failed", "land", "plan", "uncommitted"].indexOf(kind) >= 0
+    readonly property color tint: kind === "asking" || kind === "failed" ? c.danger : kind === "permission" || kind === "uncommitted" ? c.warning
                                 : kind === "working" || kind === "replied" || kind === "done" || kind === "ready" || kind === "land" || kind === "plan" ? c.primary : c.faint
     readonly property bool hot: acts && hover.hovered
 
@@ -77,7 +78,7 @@ Item {
         id: icon
         anchors.centerIn: parent
         visible: m.glyph
-        text: Icons.g(m.done ? "check" : m.kind === "land" ? "git-merge" : m.kind === "plan" ? "list-checks" : m.kind === "working" ? "loader-circle" : m.kind === "failed" ? "circle-alert"
+        text: Icons.g(m.done ? "check" : m.kind === "land" ? "git-merge" : m.kind === "uncommitted" ? "git-commit-horizontal" : m.kind === "plan" ? "list-checks" : m.kind === "working" ? "loader-circle" : m.kind === "failed" ? "circle-alert"
                       : m.kind === "permission" ? "shield-alert" : "message-circle-question")
         font.family: Icons.familyLight
         font.pixelSize: 17
