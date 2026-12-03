@@ -9,6 +9,7 @@ timer that failure became a "Runtime error in lua" on the user's screen: test-ke
 timer, where a failure is only an answer (KeyRefused below says what to do)."""
 
 import ctypes
+import json
 import ctypes.util
 
 MODS = {"ctrl": "CTRL", "control": "CTRL", "shift": "SHIFT", "alt": "ALT", "opt": "ALT", "option": "ALT",
@@ -95,3 +96,25 @@ def refused(key):
     """test-keys.lua's "no key KEY": Hyprland knows the name but no key gives it unshifted on the layout."""
     return (f"no key gives {key} by itself on the keyboard layout: send the key it's typed with and its modifier, "
             "as you type it (shift+plus for question on a Finnish layout)")
+
+
+def lua(value):
+    """A Python bool, str, list or dict as a Lua literal: JSON's string escapes are Lua's, but not its \\u (so the text
+    stays as it is) nor its lists and objects."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, list):
+        return "{ " + ", ".join(lua(v) for v in value) + " }"
+    return "{ " + ", ".join(f"{k} = {lua(v)}" for k, v in value.items()) + " }"
+
+
+def quiet_keys(path, pid):
+    """Whether the test window's program (pid) keeps its keys' focus without being active: kit/AppTestKeys.qml wrote
+    its pid to path (NAME.quiet, #4266). Then its keys need no focus moved."""
+    try:
+        with open(path) as f:
+            return bool(pid) and pid > 0 and int(f.read().strip()) == pid
+    except (OSError, ValueError):
+        return False

@@ -6,6 +6,7 @@ the names, keycodes and modifiers testwin's users send pass. test_keys_sandbox_t
 
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -62,6 +63,30 @@ class Refused(unittest.TestCase):
     def test_says_what_to_send(self):
         self.assertIn("shift+plus", tk.refused("question"))
         self.assertIn("question", tk.refused("question"))
+
+
+
+class Lua(unittest.TestCase):
+    def test_literals(self):
+        self.assertEqual(tk.lua(True), "true")
+        self.assertEqual(tk.lua(False), "false")
+        self.assertEqual(tk.lua("ä\"b"), '"ä\\"b"')
+        self.assertEqual(tk.lua([{"mods": "", "key": "a"}]), '{ { mods = "", key = "a" } }')
+
+
+class Quiet(unittest.TestCase):
+    """NAME.quiet: AppTestKeys' pid, so keys go with no focus moved only to the program that wrote it (#4266)"""
+    def test_pid(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "TESTWIN-1.quiet")
+            self.assertFalse(tk.quiet_keys(path, 42))          # none: the focus path
+            with open(path, "w") as f:
+                f.write("42\n")
+            self.assertTrue(tk.quiet_keys(path, 42))
+            self.assertFalse(tk.quiet_keys(path, 43))         # another program's window
+            with open(path, "w") as f:
+                f.write("")
+            self.assertFalse(tk.quiet_keys(path, 0))
 
 
 if __name__ == "__main__":

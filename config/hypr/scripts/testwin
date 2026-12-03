@@ -54,7 +54,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from testwin_slots import (DIR, PREFIX, WINDOW, Lock, free_spot, read_slot, screen_name, screen_size,  # noqa: E402
                            slot_path, slots, write_slot)
 from testwin_shot import LOCKED, blank, locked  # noqa: E402
-from testwin_keys import KeyRefused, refused  # noqa: E402
+from testwin_keys import KeyRefused, lua, quiet_keys, refused  # noqa: E402
 from testwin_keys import chord as key_chord  # noqa: E402
 
 KIT = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "quickshell", "kit")   # the apps' kit
@@ -352,28 +352,6 @@ def chord(text):
         die(str(e), 2)
 
 
-def lua(value):
-    """A Python bool, str, list or dict as a Lua literal: JSON's string escapes are Lua's, but not its \\u (so the text
-    stays as it is) nor its lists and objects."""
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, str):
-        return json.dumps(value, ensure_ascii=False)
-    if isinstance(value, list):
-        return "{ " + ", ".join(lua(v) for v in value) + " }"
-    return "{ " + ", ".join(f"{k} = {lua(v)}" for k, v in value.items()) + " }"
-
-
-def quiet_keys(name, win):
-    """Whether the window's program keeps its keys' focus without being active (kit/AppTestKeys.qml wrote its pid to
-    NAME.quiet): then its keys need no focus moved."""
-    try:
-        with open(state_path(name) + ".quiet") as f:
-            return int(f.read().strip() or 0) == win.get("pid")
-    except (OSError, ValueError):
-        return False
-
-
 def send_keys(name, keys):
     """keys (chord()s) to the window on test screen name, by test-keys.lua: "ok", or "typed" when a key of the user's
     came in the moment the window had the keyboard. Exit 2 for a key Hyprland can't find on the layout (asked before
@@ -384,7 +362,7 @@ def send_keys(name, keys):
         die(f"no window on {name}")
     os.makedirs(DIR, mode=0o700, exist_ok=True)
     done = state_path(name) + ".keys"
-    quiet = quiet_keys(name, wins[0])
+    quiet = quiet_keys(state_path(name) + ".quiet", wins[0].get("pid"))
     end = time.monotonic() + KEYS_TIMEOUT
     while True:
         try:
