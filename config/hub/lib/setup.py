@@ -170,7 +170,12 @@ def ask():
     if choice == "1":
         return "here"
     if choice == "2":
-        return input("The Hub's address (https://…): ").strip() or None
+        # Empty: looked for in the tailnet, as `hub join` without an address does (find.py)
+        url = input("The Hub's address (https://…; Enter to look for it in your tailnet): ").strip()
+        if url:
+            return url
+        import find
+        return find.pick()
     if choice == "3":
         print("On that computer: nightdrive hub setup here (or, without Nightdrive, nightdrive-hub's "
               "install-server.sh: %s). It ends with the address; then here: nightdrive hub setup ADDRESS" % REPO)

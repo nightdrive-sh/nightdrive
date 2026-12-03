@@ -37,9 +37,10 @@ class Device:
                     "XDG_STATE_HOME": os.path.join(self.home, ".local/state"),
                     "NIGHTDRIVE_HUB_NO_TIMER": "1"}
 
-    def run(self, *args, ok=True):
+    def run(self, *args, ok=True, input=""):
+        """input: what is typed at its questions (none: an empty stdin, so a question ends rather than waits)."""
         r = subprocess.run([sys.executable, "-I", CLI] + list(args), env=self.env, capture_output=True, text=True,
-                           timeout=60)
+                           timeout=60, input=input)
         if ok and r.returncode:
             raise AssertionError("%s: hub %s failed (%d): %s%s" % (self.name, " ".join(args), r.returncode,
                                                                    r.stdout, r.stderr))

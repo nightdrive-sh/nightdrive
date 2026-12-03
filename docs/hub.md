@@ -22,8 +22,12 @@ it is done. Plain `nightdrive hub setup` asks where the Hub goes. On a machine w
 `install-server.sh` from a checkout. Then on each other computer:
 
 ```sh
-nightdrive hub join https://<machine>.<tailnet>.ts.net:8470
+nightdrive hub join
 ```
+
+Without an address it looks for the Hub in your tailnet (every machine on port 8470) and asks to join the one it finds,
+or which one when there are more; `nightdrive hub find [--json]` only lists them. A Hub on another port is joined by
+its address: `nightdrive hub join https://<machine>.<tailnet>.ts.net:PORT`.
 
 That syncs once and then on every change: a task added or done on one computer (or on the Hub, from the phone) is on
 the others within seconds. A quiet Hub costs one request a minute, and a sync every few minutes catches what that

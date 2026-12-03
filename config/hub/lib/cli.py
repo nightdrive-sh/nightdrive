@@ -2,7 +2,9 @@
 """`nightdrive hub`: this computer's side of Nightdrive Hub (#3391), which carries apps' files between devices.
 
     nightdrive hub setup [here|URL]         put a Hub on this computer and join it, or join one (setup.py)
-    nightdrive hub join URL [--no-timer]    remember the Hub, sync once, and on every change from then on
+    nightdrive hub join [URL] [--no-timer]  remember the Hub, sync once, and on every change from then on; without
+                                            URL, the Hub found in the tailnet (find.py)
+    nightdrive hub find [--json]            the Hubs in the tailnet
     nightdrive hub sync [--quiet] [--json] [--allow-deletes]
     nightdrive hub status [--json]
     nightdrive hub timer on|off             the sync on every change and every few minutes (systemd: the timer and
@@ -121,7 +123,13 @@ def summary(rep):
 
 
 def cmd_join(a):
-    url = a.url.rstrip("/")
+    url = a.url
+    if not url:
+        import find
+        url = find.pick()
+        if not url:
+            return 1
+    url = url.rstrip("/")
     hub = hubclient.Client(url)
     try:
         info = hub.info()
@@ -179,7 +187,7 @@ def cmd_status(a):
         print(json.dumps(out, indent=1))
         return 0
     if not cfg:
-        print("Not joined to a Hub (nightdrive hub join URL).")
+        print("Not joined to a Hub (nightdrive hub join).")
         return 0
     print("Hub: %s" % cfg["url"])
     print("Last sync: %s%s" % (out["last_ok"] or "never",
@@ -216,6 +224,11 @@ def cmd_live(a):
     return live.main()
 
 
+def cmd_find(a):
+    import find
+    return find.cmd_find(a)
+
+
 def cmd_setup(a):
     import setup
     return setup.main(a)
@@ -224,7 +237,7 @@ def cmd_setup(a):
 def cmd_leave(a):
     print("Sync on every change: " + timer(False))
     settings.forget_config()
-    print("Left the Hub. Every file stays on this computer; nightdrive hub join URL joins again.")
+    print("Left the Hub. Every file stays on this computer; nightdrive hub join joins again.")
     return 0
 
 
@@ -237,9 +250,13 @@ def main(argv=None):
     su.add_argument("--owner", help="whose Hub it is, on a tagged machine (here)")
     su.set_defaults(fn=cmd_setup)
     j = sub.add_parser("join", help="join a Hub, sync once and on every change from then on")
-    j.add_argument("url", help="the Hub's address, e.g. https://hub.tailnet.ts.net")
+    j.add_argument("url", nargs="?", help="the Hub's address, e.g. https://hub.tailnet.ts.net; without it, the Hub "
+                   "found in your tailnet")
     j.add_argument("--no-timer", action="store_true", help="sync only when asked")
     j.set_defaults(fn=cmd_join)
+    f = sub.add_parser("find", help="the Hubs in your tailnet")
+    f.add_argument("--json", action="store_true")
+    f.set_defaults(fn=cmd_find)
     s = sub.add_parser("sync", help="sync now")
     s.add_argument("--quiet", action="store_true", help="say nothing unless it fails (the timer's)")
     s.add_argument("--json", action="store_true")
