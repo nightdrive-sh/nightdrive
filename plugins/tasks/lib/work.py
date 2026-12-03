@@ -38,6 +38,7 @@ import pending
 import rehash
 import remote
 import runs
+import session_index
 import store
 import track
 import worktree
@@ -90,11 +91,7 @@ def transcript(sid):
         return ""
     if remote.transcript(sid).is_file():    # a run on another computer: its transcript as mirror.py copies it
         return str(remote.transcript(sid))
-    for conf in config_dirs():
-        found = glob.glob(os.path.join(conf, "projects", "*", f"{sid}.jsonl"))
-        if found:
-            return found[0]
-    return ""
+    return session_index.find(sid, config_dirs())     # one scandir per process, not a glob per task (#4381)
 
 
 def reader():
