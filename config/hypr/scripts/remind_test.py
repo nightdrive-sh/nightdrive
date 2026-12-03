@@ -55,7 +55,7 @@ class Timers(unittest.TestCase):
         remind.arm = lambda r: (self.armed.append(r["id"]), (True, ""))[1]
         remind.disarm = self.disarmed.append
         remind.armed = lambda rid: rid in self.active
-        remind.tell = lambda rid, message, note, tries=1: self.told.append((message, note))
+        remind.tell = lambda rid, message, note, tries=1, again=False: self.told.append((message, note))
         remind.remind_open.OPEN = os.path.join(self.dir.name, "reminders-open.json")   # never the user's own
         remind.remind_open.DONE = os.path.join(self.dir.name, "reminders-done.json")
 
@@ -296,6 +296,106 @@ class Open(unittest.TestCase):
         self.cli("tell", "rule-bins", "Bins out", "a week later")
         opened = self.cli("open", "--json")["reminders"]
         self.assertEqual([(x["id"], x["note"], x["closed"]) for x in opened], [("rule-bins", "a week later", None)])
+
+    def restore(self):
+        self.run_cmd(remind.cmd_restore)
+
+    def open_row(self):
+        return self.cli("open", "--json")["reminders"][0]
+
+    def test_closed_comes_back_in_an_hour_then_at_login_then_never(self):
+        """#4270: closed undone, it rings once in an hour (a time row with its id), closed again once at the next
+        login, and after that only the list has it."""
+        rid = self.fired()
+        came = self.open_row()["came_unix"]
+        self.armed.clear()
+        r = self.cli("closed", rid, "--json")
+        self.assertIsNotNone(r["closed"])
+        self.assertEqual([(x["id"], x["message"], x["again"]) for x in self.rows()], [(rid, "Receipts to Fennoa", True)])
+        self.assertAlmostEqual(self.rows()[0]["at"], time.time() + 3600, delta=5)
+        self.assertEqual(self.armed, [rid])
+        self.assertEqual(r["back"], remind.timers.iso(self.rows()[0]["at"]))
+        self.assertEqual([x["state"] for x in self.cli("list", "--json")["reminders"]], ["open"])   # not twice
+        self.assertTrue(any("back at" in line for line in self.cli("list")))
+        self.cli("closed", rid)                                       # closed twice: still the one hour
+        self.assertEqual(len(self.rows()), 1)
+        self.run_cmd(remind.cmd_fire, id=rid)                         # the hour came
+        self.assertEqual(self.rang, [(rid, "Receipts to Fennoa", "")] * 2)
+        r = self.open_row()
+        self.assertEqual((r["closed"], r["back"], r["came_unix"]), (None, None, came))   # the same open one
+        self.assertEqual(self.rows(), [])
+        self.armed.clear()
+        self.assertEqual(self.cli("closed", rid, "--json")["back"], "login")
+        self.assertEqual((self.armed, self.rows()), ([], []))         # no timer: the login brings it
+        self.restore()
+        self.assertEqual(len(self.rang), 3)
+        self.assertEqual(self.open_row()["back"], None)
+        self.restore()                                                # a second login: no more banners
+        self.assertEqual(self.cli("closed", rid, "--json")["back"], None)
+        self.restore()
+        self.assertEqual((len(self.rang), self.armed, self.rows()), (3, [], []))
+        self.assertEqual([x["id"] for x in self.cli("open", "--json")["reminders"]], [rid])   # only the list
+
+    def test_logout_before_the_hour(self):
+        """The session ends with the hour's timer: the next login arms it again, or tells it once its hour passed."""
+        rid = self.fired()
+        self.cli("closed", rid)
+        self.armed.clear()
+        self.restore()                                                # back within the hour: armed again
+        self.assertEqual((self.armed, len(self.rang)), ([rid], 1))
+        with remind.state() as rows:                                  # away past it
+            rows[0]["at"] = int(time.time()) - 60
+        self.restore()
+        self.assertEqual(self.rang[1:], [(rid, "Receipts to Fennoa", "")])   # its own note, not "Missed …"
+        self.assertEqual((self.rows(), self.open_row()["back"]), ([], None))
+        self.assertEqual(self.cli("closed", rid, "--json")["back"], "login")   # the login still to come
+        self.restore()
+        self.assertEqual(len(self.rang), 3)
+
+    def test_logout_while_waiting_for_login(self):
+        rid = self.fired()
+        self.cli("closed", rid)
+        self.run_cmd(remind.cmd_fire, id=rid)
+        self.cli("closed", rid)
+        self.cli("closed", rid)                                       # closed twice: one login
+        self.restore()
+        self.restore()
+        self.assertEqual(len(self.rang), 3)
+
+    def test_done_takes_its_comeback_away(self):
+        rid = self.fired()
+        self.cli("closed", rid)
+        self.cli("done", rid)
+        self.assertEqual((self.rows(), self.disarmed), ([], [rid]))
+        r = self.cli("reopen", rid, "--json")                         # undone: the login is left
+        self.assertEqual(r["back"], "login")
+        self.restore()
+        self.assertEqual(len(self.rang), 2)
+
+    def test_comeback_under_the_lock_waits_for_the_unlock(self):
+        rid = self.fired()
+        self.cli("closed", rid)
+        remind.screen_locked = lambda: True
+        seen = []
+        remind.wait_for_unlock = lambda: (seen.append(len(self.rang)), True)[1]
+        self.run_cmd(remind.cmd_fire, id=rid)
+        self.assertEqual((seen, len(self.rang)), ([1], 2))
+
+    def test_comeback_without_a_timer_waits_for_login(self):
+        rid = self.fired()
+        remind.arm = lambda r: (False, "no systemd")
+        self.assertEqual(self.cli("closed", rid, "--json")["back"], "login")
+        self.restore()
+        self.assertEqual(len(self.rang), 2)
+        self.assertEqual(self.cli("closed", rid, "--json")["back"], None)   # that was its last
+
+    def test_rules_next_firing_drops_the_stale_comeback(self):
+        self.cli("tell", "rule-bins", "Bins out")
+        self.cli("closed", "rule-bins")
+        self.cli("tell", "rule-bins", "Bins out", "Week 50")          # a week later, before the hour (edge)
+        self.run_cmd(remind.cmd_fire, id="rule-bins")                 # the old hour: nothing more
+        self.assertEqual(len(self.rang), 2)
+        self.assertEqual(self.open_row()["back"], None)
 
     def test_cancel_all_leaves_open_ones(self):
         rid = self.fired()

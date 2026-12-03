@@ -16,14 +16,16 @@ launcher's Tools › Remind (quickshell/RemindLevels.qml) and Claude's tools (co
                                        and from ISO 8601, clock HH:MM; at, clock and minutes_left null for an event or an
                                        open one, state waiting, unlock (came under the lock) or open (as `open` gives it)
   remind open [--json]                 the open ones, oldest first: a reminder that came stays open until done (#4268).
-                                       --json: {reminders: [{…list's, note, came, came_unix, closed}]}, came and closed
-                                       ISO 8601, closed null until its banner was closed without Done
+                                       --json: {reminders: [{…list's, note, came, came_unix, closed, back}]}, came and
+                                       closed ISO 8601, closed null until its banner was closed without Done, back
+                                       when it comes back (ISO 8601, "login" or null)
   remind done ID [--json]              an open one done: gone for good (reopen undoes it)
   remind reopen ID [--json]            a done one open again
   remind later ID 15|60|tomorrow [--json]
                                        an open one waits again, with its id and message: in 15 or 60 min, or tomorrow
                                        at 9:00. --json: the waiting one, as list gives it
-  remind closed ID [--json]            its banner was closed without Done: it stays open
+  remind closed ID [--json]            its banner was closed without Done: it stays open, and comes back once in an
+                                       hour, closed again at the next login, then stays on the list (back)
   remind tell ID MESSAGE [NOTE]        records it open, then rings its banner (or a pinned notification): the one path
                                        of every reminder, a rule's too
   remind show ID --json                one of them, as list gives it
@@ -131,9 +133,10 @@ def order(r):
     return (1, events.EVENTS.index(r["on"]), r.get("place", "").casefold()) if "on" in r else (0, r["at"], "")
 
 
-def tell(rid, message, note, tries=1):
-    """Recorded open, then its banner (remind_open.tell): here by name, the tests patch remind.tell."""
-    remind_open.tell(rid, message, note, tries)
+def tell(rid, message, note, tries=1, again=False):
+    """Recorded open, then its banner (remind_open.tell): here by name, the tests patch remind.tell. again: a closed
+    one's comeback (#4270), its time row marked so."""
+    remind_open.tell(rid, message, note, tries, again=again)
 
 
 def public(r, now=None):
@@ -188,8 +191,9 @@ def cmd_list(a):
     out, text = [remind_open.public(r) for r in open_], [remind_open.said(r) for r in open_]
     with state() as rows:
         rows.sort(key=order)
-        out += [public(r, now) for r in rows]
-        text += [f"{said(r, now)}  {r['message']}  ({r['id']})" for r in rows]
+        waiting = [r for r in rows if not r.get("again")]   # a comeback is its open row's (back)
+        out += [public(r, now) for r in waiting]
+        text += [f"{said(r, now)}  {r['message']}  ({r['id']})" for r in waiting]
     if a.json:
         print(json.dumps({"reminders": out}, ensure_ascii=False))
     else:
@@ -252,7 +256,7 @@ def cmd_uncancel(a):
 def cmd_fire(a):
     r = take_row(a.id)
     if r:   # one cancelled meanwhile has no row: nothing to say
-        tell(r["id"], r["message"], "")   # the message alone: it's due now, its time needs no saying
+        tell(r["id"], r["message"], "", again=bool(r.get("again")))   # the message alone: it's due now, its time needs no saying
 
 
 class Host:

@@ -4,6 +4,7 @@ command stays small, as schedule_events.py is from `schedule`; it runs these as 
 - restore: at login, timers armed again, missed times told, login's reminders told, an arrival's or a leaving's week
   timer armed again (or, past it, told as not seen). Also the safety net when the bus was down: whatever is still in
   the rules past its time, or marked to wait for an unlock the last session never had, is told now.
+  The open ones closed twice come back once more now (remind_open.login, #4270).
 - expire: an arrival or a leaving not seen in a week (its timer, events.deadline): the reminder comes anyway, with the
   note "Didn't arrive at work" (Jari 19.11.: it mustn't go quietly). Told, it is gone, as any reminder that came.
 
@@ -45,7 +46,7 @@ def note(r, now):
 def tell_all(s, rows, tries=1):
     now = time.time()
     for r in rows:   # after the rows are saved: a banner that hangs doesn't keep the lock
-        s.tell(r["id"], r["message"], note(r, now), tries=tries)
+        s.tell(r["id"], r["message"], note(r, now), tries=tries, again=bool(r.get("again")))
 
 
 def restore(s):
@@ -68,6 +69,7 @@ def restore(s):
             if s.timed(r) and r.get("state") is None and not s.armed(r["id"]):
                 s.arm(r)
     tell_all(s, told, tries=10)
+    s.remind_open.login(s)   # a closed one's comeback at login (#4270): rung once, then only the list
 
 
 def expire(s, rid):

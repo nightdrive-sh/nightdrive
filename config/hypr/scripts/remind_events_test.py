@@ -53,7 +53,7 @@ class Stubbed(unittest.TestCase):
                            ("armed", lambda rid: rid in self.active),
                            ("screen_locked", lambda: self.locked),
                            ("wait_for_unlock", lambda: self.wait()),
-                           ("tell", lambda rid, message, note, tries=1: self.told.append((message, note)))]:
+                           ("tell", lambda rid, message, note, tries=1, again=False: self.told.append((message, note)))]:
             patches.append(mock.patch.object(remind, name, stub))
         for p in patches:
             p.start()
@@ -317,6 +317,16 @@ class Open(Stubbed):
         self.assertEqual(self.opened(), [("rule-bins", "Bins out", "Week 50")])
         self.assertIsNone(self.call("open", json=True)["reminders"][0]["closed"])
         self.assertEqual([r[2] for r in self.rang], ["Bins: Thursday", "Week 50"])
+
+    def test_comeback_comes_over_the_bus(self):
+        """#4270: closed, its hour's time row is a rule the timer's timer.fired brings, as the same open one."""
+        rid = self.add("wake", "Stretch")["id"]
+        self.signal("wake")
+        self.call("closed", json=True, id=rid)
+        self.assertEqual(self.signal("timer.fired", rule="remind-" + rid), ["remind-" + rid])
+        self.assertEqual(self.rang, [(rid, "Stretch", "On waking")] * 2)   # its own note again
+        self.assertEqual(self.opened(), [(rid, "Stretch", "On waking")])
+        self.assertEqual(self.rows(), [])
 
     def test_without_quickshell_the_runners_notification(self):
         sent = []

@@ -196,8 +196,9 @@ def remind(a, rule):
     own, so its Later waits with it again; a rule's is rule-ID, so its next firing replaces its open row."""
     sys.path.insert(0, SCRIPTS)
     import remind_open
-    rid = rule["row"]["id"] if rule.get("app") == "remind" else "rule-" + rule["id"]
-    remind_open.tell(rid, a["text"], a.get("note", rule.get("label", "")),
+    row = rule["row"] if rule.get("app") == "remind" else {}
+    rid = row["id"] if row else "rule-" + rule["id"]
+    remind_open.tell(rid, a["text"], a.get("note", rule.get("label", "")), again=bool(row.get("again")),
                      fallback=lambda text, note: subprocess.run(notify_argv(text, note, "lucide:alarm-clock",
                                                                             pinned=True), capture_output=True))
 

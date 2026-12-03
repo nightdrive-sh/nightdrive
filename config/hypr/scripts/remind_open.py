@@ -6,7 +6,10 @@ Quickshell, a pinned notification. The same id told again replaces its row, so a
 
   reminders-open.json  {reminders: [{id, message, note, came, closed, returns}]} under timers' lock
                        closed: when its banner was closed without Done (null until then); returns: what is left of
-                       its comebacks (1h, login: #4270 rings them)
+                       its comebacks; back: the one on its way (a unix time, "login", or null)
+  Its comebacks (#4270): closed and not done, it comes back once in an hour (a time row in the rules with its id and
+  again: true, so the bus brings it, after the unlock as any), closed again at the next login (restore rings it), and
+  after that only the list has it. A comeback rings the same open row: its came, note and what is left stay.
   reminders-done.json  the last KEEP_DONE done, whole, for `remind reopen` (the undo of Done)
 
 `remind` runs the commands here (tell, done, reopen, later, closed, open), as it runs remind_events.py's: each cmd_
@@ -40,11 +43,19 @@ def done_rows():
                               valid=lambda r: isinstance(r.get("message"), str))
 
 
-def record(rid, message, note, now=None):
-    """rid open from now, in place of the same id's row (a rule's earlier firing, an earlier Later)."""
-    r = {"id": rid, "message": message, "note": note or "", "came": round(time.time() if now is None else now),
-         "closed": None, "returns": list(RETURNS)}
+def record(rid, message, note, now=None, again=False):
+    """rid open from now, in place of the same id's row (a rule's earlier firing, an earlier Later). again: its comeback
+    (#4270), the same row rung again with what is left of its returns → None when it no longer waits for that hour
+    (done, or the same rule's next firing in its place, whose returns start afresh): nothing to ring."""
     with rows() as open_:
+        old = next((x for x in open_ if x["id"] == rid), None)
+        if again:
+            if old is None or old.get("back") in (None, "login"):
+                return None
+            old.update(closed=None, back=None)
+            return old
+        r = {"id": rid, "message": message, "note": note or "", "came": round(time.time() if now is None else now),
+             "closed": None, "returns": list(RETURNS), "back": None}
         open_[:] = [x for x in open_ if x["id"] != rid] + [r]
     return r
 
@@ -72,12 +83,17 @@ def notify(summary, body=""):
                     "-h", "string:x-dunst-stack-tag:remind", "--", summary, body], capture_output=True)
 
 
-def tell(rid, message, note, tries=1, fallback=None):
+def tell(rid, message, note, tries=1, fallback=None, again=False):
     """Recorded open, then rung: the one path of every reminder's banner. fallback(message, note) in place of notify
-    (the rule runner's, which the tests' buses silence)."""
-    record(rid, message, note)
-    if not banner(rid, message, note, tries):
-        (fallback or notify)(message, note)
+    (the rule runner's, which the tests' buses silence). again: a comeback, rung with the open row's own note."""
+    r = record(rid, message, note, again=again)
+    if r is not None:
+        ring(r, tries, fallback)
+
+
+def ring(r, tries=1, fallback=None):
+    if not banner(r["id"], r["message"], r["note"], tries):
+        (fallback or notify)(r["message"], r["note"])
 
 
 def take(rid):
@@ -105,11 +121,19 @@ def public(r):
     return {"id": r["id"], "when": "open", "label": "open", "at": None, "at_unix": None, "clock": None,
             "minutes_left": None, "place": None, "from": None, "state": "open", "message": r["message"],
             "note": r.get("note", ""), "came": timers.iso(r["came"]), "came_unix": int(r["came"]),
-            "closed": timers.iso(r["closed"]) if r.get("closed") else None}
+            "closed": timers.iso(r["closed"]) if r.get("closed") else None, "back": back(r)}
+
+
+def back(r):
+    """When it comes back: ISO 8601, "login", or None (not closed, or its comebacks used up)."""
+    b = r.get("back")
+    return b if b in (None, "login") else timers.iso(b)
 
 
 def said(r):
-    return f"open since {timers.clock(r['came'])}  {r['message']}  ({r['id']})"
+    b = r.get("back")
+    when = "" if b is None else "  back at login" if b == "login" else f"  back at {timers.clock(b)}"
+    return f"open since {timers.clock(r['came'])}{when}  {r['message']}  ({r['id']})"
 
 
 def listed():
@@ -137,10 +161,20 @@ def cmd_tell(s, a):
     s.tell(checked(a.id), a.message.strip() or s.DEFAULT_MESSAGE, a.note or "")
 
 
+def unreturn(s, rid):
+    """Its comeback's time row (again: true) out of the rules, its timer stopped: done or waiting by Later instead."""
+    with s.state() as waiting:
+        old = [x for x in waiting if x["id"] == rid and x.get("again")]
+        for x in old:
+            s.disarm(x["id"])
+            waiting.remove(x)
+
+
 def cmd_done(s, a):
     r = take(a.id)
     if r is None:
         die(f"No open reminder {a.id}: done already, or never came (remind open)")
+    unreturn(s, r["id"])
     with done_rows() as kept:
         kept[:] = [k for k in kept if k["id"] != r["id"]] + [{**r, "done": round(time.time())}]
         del kept[:-KEEP_DONE]
@@ -155,19 +189,64 @@ def cmd_reopen(s, a):
             die(f"No done reminder {a.id}: open again already, or done long ago")
         kept.remove(r)
     r = {k: v for k, v in r.items() if k != "done"}
+    if r.get("back") not in (None, "login"):   # its hour's timer went with Done: the login is still to come
+        r["back"] = "login" if "login" in r.get("returns", []) else None
+        r["returns"] = [x for x in r.get("returns", []) if x != "login"]
     with rows() as open_:
         open_[:] = [x for x in open_ if x["id"] != r["id"]] + [r]
     out(a, public(r), f"Open again: {r['message']}")
 
 
 def cmd_closed(s, a):
-    """Its banner closed without Done (a swipe, ✕, Esc): still open, marked closed. Its returns are #4270's."""
+    """Its banner closed without Done (a swipe, ✕, Esc): still open, marked closed, and its next comeback on its way
+    (#4270): in an hour as a time row, then at login, then none. A banner closed twice doesn't spend two."""
+    now = round(time.time())
     with rows() as open_:
         r = next((x for x in open_ if x["id"] == a.id), None)
-        if r is None:
+    if r is None:
+        die(f"No open reminder {a.id} (remind open)")
+    returns, b = list(r.get("returns", [])), r.get("back")
+    if b is None and returns:
+        nxt = returns.pop(0)
+        b = "login"
+        if nxt == "1h":
+            b = now + 3600
+            if not arm_return(s, r, b):   # no timer: it waits for the login instead, its last
+                b = "login"
+                returns = [x for x in returns if x != "login"]
+    with rows() as open_:
+        r = next((x for x in open_ if x["id"] == a.id), None)
+        if r is None:   # done meanwhile
+            unreturn(s, a.id)
             die(f"No open reminder {a.id} (remind open)")
-        r["closed"] = round(time.time())
-    out(a, public(r), f"Closed, still open: {r['message']}")
+        r.update(closed=now, returns=returns, back=b)
+    when = "" if b is None else ", back at the next login" if b == "login" else f", back at {timers.clock(b)}"
+    out(a, public(r), f"Closed, still open{when}: {r['message']}")
+
+
+def arm_return(s, r, at):
+    """Its comeback as a time row in the rules, the same id and message, again: true: the bus brings it after the
+    unlock as any reminder (a Later's row in its place is replaced, as Later replaces one)."""
+    row = {"id": r["id"], "at": at, "message": r["message"], "again": True}
+    with s.state() as waiting:
+        old = next((x for x in waiting if x["id"] == row["id"]), None)
+        if old is not None:
+            s.disarm(old["id"])
+            waiting.remove(old)
+        ok, _ = s.arm(row)
+        if ok:
+            waiting.append(row)
+    return ok
+
+
+def login(s):
+    """At login (restore): the ones whose comeback is the login rung once, after which only the list has them."""
+    with rows() as open_:
+        due = [x for x in open_ if x.get("back") == "login"]
+        for x in due:
+            x.update(back=None, closed=None)
+    for x in due:   # after the lock: a banner that hangs doesn't keep it
+        ring(x, tries=10)
 
 
 def cmd_later(s, a):
