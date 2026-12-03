@@ -60,8 +60,8 @@ Item {
         current = 0
         anchorItem = anchor
         focusBefore = Window.activeFocusItem
+        place()
         shown = true
-        Qt.callLater(place)
         field.forceActiveFocus()
     }
     function close() {
@@ -83,15 +83,29 @@ Item {
         close()
         picked(it, modifiers)
     }
-    // Under the anchor at its left, above it where there's no room below; never past the window's edges
+    // Under the anchor at its left, above it where there's no room below; never past the window's edges. The anchor's
+    // place is taken here, before the menu shows, and the card's x and y are bindings on it: placed later
+    // (Qt.callLater) the first frame showed the card where it was the last time, then it jumped, when something
+    // animated meanwhile (a thread opened by Mail's right click, #4301). The bindings follow the card's height as its
+    // rows lay out, in the same frame.
+    property point anchorAt: Qt.point(-1, -1)          // the anchor's top left in the window's content item; -1: none
+    property real anchorHeight: 0
     function place() {
         if (!over) return
-        const a = anchorItem ? anchorItem.mapToItem(over, 0, 0) : Qt.point((over.width - card.width) / 2, over.height / 3)
-        const ah = anchorItem ? anchorItem.height : 0
-        card.x = Math.max(edge, Math.min(a.x + 24, over.width - card.width - edge))
-        const below = a.y + ah + 2
-        card.y = below + card.height <= over.height - edge ? below
-               : Math.max(edge, Math.min(a.y - card.height - 2, over.height - card.height - edge))
+        anchorAt = anchorItem ? anchorItem.mapToItem(over, 0, 0) : Qt.point(-1, -1)
+        anchorHeight = anchorItem ? anchorItem.height : 0
+    }
+    readonly property real cardX: {
+        if (!over) return 0
+        const x = anchorItem ? anchorAt.x + 24 : (over.width - card.width) / 2
+        return Math.max(edge, Math.min(x, over.width - card.width - edge))
+    }
+    readonly property real cardY: {
+        if (!over) return 0
+        if (!anchorItem) return Math.max(edge, Math.min(over.height / 3, over.height - card.height - edge))
+        const below = anchorAt.y + anchorHeight + 2
+        return below + card.height <= over.height - edge ? below
+             : Math.max(edge, Math.min(anchorAt.y - card.height - 2, over.height - card.height - edge))
     }
     function move(d) {
         if (!shownItems.length) return
@@ -121,11 +135,11 @@ Item {
         }
         Rectangle {
             id: card
+            x: root.cardX; y: root.cardY
             width: Math.min(root.menuWidth, (root.over ? root.over.width : root.menuWidth) - 2 * root.edge)
             // Without the search line its place is at opacity 0, which Column passes over with no spacing after it, so
             // the rows start at the inset as they end (taking a spacing off as well left 4 px at the top, #4296)
             height: column.height + 2 * root.inset
-            onHeightChanged: if (root.shown) root.place()
             radius: 10
             color: root.c.solid
             MouseArea { anchors.fill: parent }            // a click between the rows stays in the menu

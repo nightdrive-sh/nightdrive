@@ -39,6 +39,9 @@ Item {
         cursor = day || Regional.iso(new Date())
         time.text = due.length > 10 ? Regional.time(due.slice(11, 16)) : ""
         anchorItem = anchor
+        // Placed before it shows, or the first frame has it where it was the last time when something animates (as
+        // AppMenu's, #4301); again once laid out, should the card's height have changed with the task
+        place()
         shown = true
         Qt.callLater(place)
         keys.forceActiveFocus()
