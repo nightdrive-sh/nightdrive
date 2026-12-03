@@ -1,30 +1,36 @@
 import QtQuick
 import qs
 
-// Text dragged into Tasks makes a task of it (#4274): a thread or message from Mail's list comes as its line (Mail's
-// refs.js, #3611), which Claude reads the mail by, so the task's run finds it:
-//     Mail: "Lunch on Friday" – Maija Meikäläinen, 25.11.2026 (thread:0000000000001a2b, read it with mail_thread)
-// and words from any other app the same way. It opens New task with the text's first line as the title, to change or
-// add to before ⏎, and the other lines (more threads, the rest of a paragraph) as its note. Let go over a project in
-// the sidebar it goes there (its row lit, as for a task moved there: TaskDrag); elsewhere in the project that n would
-// use (the open task's, the one on show, else asked: JumpMenu.newTask). With New task already open the text goes into
-// its field; over the project manager's pane (PmPane, #4290) it goes into the manager's message instead, at its
-// cursor, to ask it about or hand it the mail as work. Files (text/uri-list) are the page's to attach (TaskPage), and a task's Claude field takes text itself.
-// The drop place lies under the page, so that page's own drop places come first; its frame lies over everything, put
-// in the window's key root by the shell (frameParent).
+// What is dragged into Tasks from elsewhere, by where it is let go (#4274, #4290):
+// - on a project in the sidebar (its row lit, as for a task moved there: TaskDrag): New task in that project;
+// - on the task list (framed): New task in the project on show, or the one n would use (JumpMenu.newTask);
+// - on the project manager's pane (framed): into its message at the cursor, to ask it about or hand over as work;
+// - with New task open (its card framed): into its field.
+// Elsewhere it isn't taken. What comes:
+// - text: a thread or message from Mail's list comes as its line (Mail's refs.js, #3611), which Claude reads the mail
+//       Mail: "Lunch on Friday" – Maija Meikäläinen, 25.11.2026 (thread:0000000000001a2b, read it with mail_thread)
+//   by, so the task's run finds it; a task from another Tasks window as its line; words from any app. The first line
+//   is New task's title (to change or add to before ⏎), the others its note;
+// - a link from a browser (http(s) in text/uri-list, often with no text): its address, as text;
+// - files (file:// URLs): New task with them under its field, attached once it is added (an empty title for the
+//   user's words); the PM's message takes them as a paste.
+// The drop place lies under the task page, whose own places (files, its Claude field) come first, and over the list
+// and the PM pane; its frame lies over everything, put in the window's key root by the shell (frameParent).
 Item {
     id: root
     required property QtObject c
-    required property var app            // shell.qml: overlaid, openTask, view
+    required property var app            // shell.qml: overlaid
     required property var sidebar        // Sidebar: dropAt, dropIndex, sources
-    required property var jump           // JumpMenu: newTask, here
-    required property var askNew         // NewTaskPrompt: shown, insert
-    required property var ownDrag        // TaskDrag: a task of this window dragged out and back isn't new text
-    required property var pm             // PmPane: visible, insertText
+    required property var jump           // JumpMenu: newTask, here, edits
+    required property var askNew         // NewTaskPrompt: shown, card, insert, dropFiles
+    required property var ownDrag        // TaskDrag: a task of this window dragged out and back isn't new
+    required property var pm             // PmPane: visible, insertText, takeFiles
+    required property Item list          // TaskList: visible, the place for a task in the project on show
     property Item frameParent: null
     anchors.fill: parent
 
-    property string target: ""           // the frame's words: where the task would go
+    property string region: ""           // where a drop would go now: new, pm, project, list; "": nowhere
+    property string target: ""           // the frame's words
 
     // The lines of the text, trimmed, the empty ones left out
     function lines(text) {
@@ -38,41 +44,71 @@ Item {
         const refs = rest.length && rest.every(l => /^(Mail|Task #\d+): /.test(l))
         return { title: all[0] || "", note: refs ? rest.map(l => "- " + l).join("\n") : rest.join("\n") }
     }
-
+    // {text, paths}: files when any came (a file manager sends their paths as text too), else the text, else links
+    function payload(d) {
+        const urls = d.hasUrls ? d.urls.map(u => u.toString()) : []
+        const paths = urls.filter(u => u.startsWith("file:///")).map(u => decodeURIComponent(u.slice(7)))
+        if (paths.length) return { text: "", paths: paths }
+        const text = d.hasText ? d.text : ""
+        if (lines(text).length) return { text: text, paths: [] }
+        return { text: urls.filter(u => /^https?:/.test(u)).join("\n"), paths: [] }
+    }
     function takes(d) {
-        return d.hasText && !d.hasUrls && !ownDrag.active && (!app.overlaid || askNew.shown) && lines(d.text).length > 0
-    }
-    // The project under the pointer in the sidebar, if any
-    function overProject(d) {
-        const p = drop.mapToItem(null, d.x, d.y)
-        return sidebar.dropAt(p, i => sidebar.sources[i].kind === "list")
-    }
-    // Over the project manager's pane, while it shows
-    function overPm(d) {
-        if (!pm.visible) return false
-        const p = drop.mapToItem(pm, d.x, d.y)
-        return p.x >= 0 && p.y >= 0 && p.x < pm.width && p.y < pm.height
-    }
-    function place(d) {
-        if (askNew.shown) { sidebar.dropIndex = -1; target = "Drop into New task"; return }
-        if (overPm(d)) { sidebar.dropIndex = -1; target = "Drop into the Project Manager's message"; return }
-        const i = overProject(d)
-        sidebar.dropIndex = i
-        const here = i >= 0 ? sidebar.sources[i] : jump.here()
-        target = here ? "Drop for a new task in " + here.name : "Drop for a new task"
+        if (ownDrag.active || app.overlaid && !askNew.shown) return false
+        const p = payload(d)
+        return p.paths.length > 0 || lines(p.text).length > 0
     }
 
-    // The text as it would arrive, for a test without a drag (TasksIpc dropText): index, a sidebar row, or -1; toPm,
-    // let go over the project manager's pane
-    function make(text, index, toPm) {
+    function inside(item, d) {
+        if (!item || !item.visible) return false
+        const p = drop.mapToItem(item, d.x, d.y)
+        return p.x >= 0 && p.y >= 0 && p.x < item.width && p.y < item.height
+    }
+    // The region under the pointer, and the sidebar's row lit for a project
+    function place(d) {
+        let i = -1
+        if (askNew.shown) region = "new"
+        else if (inside(pm, d)) region = "pm"
+        else if ((i = sidebar.dropAt(drop.mapToItem(null, d.x, d.y), k => sidebar.sources[k].kind === "list")) >= 0)
+            region = "project"
+        else if (inside(list, d)) region = "list"
+        else region = ""
+        sidebar.dropIndex = i
+        const here = region === "project" ? sidebar.sources[i] : jump.here()
+        target = region === "new" ? "Drop into New task"
+               : region === "pm" ? "Drop into the Project Manager's message"
+               : here ? "Drop for a new task in " + here.name : "Drop for a new task"
+        // Elsewhere the drag says it can't be let go here
+        d.accepted = region !== ""
+    }
+    function clear() { region = ""; sidebar.dropIndex = -1; posed = false }
+    // A drag held at x, y of the window, without one (TasksIpc dragOver): the frame and the lit row as for a real
+    // one, for tests and screenshots; x < 0 ends it
+    property bool posed: false
+    function pose(x, y) {
+        if (x < 0) { clear(); return }
+        const p = drop.mapFromItem(null, x, y)
+        place({ x: p.x, y: p.y, accepted: true })
+        posed = true
+    }
+
+    // What came, let go in a region (and a sidebar row's index for project); also for a test without a drag
+    // (TasksIpc dropText, dropFiles)
+    function make(text, paths, where, index) {
+        paths = paths || []
         const t = split(text)
-        if (!t.title) return
-        if (askNew.shown) { askNew.insert(text); return }
-        if (toPm && pm.visible) { pm.insertText(text.trim()); return }
-        const draft = { id: "", title: t.title, note: t.note, pictures: [] }
-        const s = index >= 0 ? sidebar.sources[index] : null
+        if (!t.title && !paths.length) return
+        if (askNew.shown) { if (paths.length) askNew.dropFiles(paths); else askNew.insert(text); return }
+        if (where === "pm") {
+            if (!pm.visible) return
+            if (paths.length) pm.takeFiles(paths)
+            else pm.insertText(String(text).trim())
+            return
+        }
+        const draft = { id: "", title: t.title, note: t.note, pictures: paths }
+        const s = where === "project" && index >= 0 ? sidebar.sources[index] : null
         if (s && s.kind === "list") jump.edits.add("", s.id, s.name, draft)
-        else jump.newTask("", draft)
+        else if (where === "list") jump.newTask("", draft)
     }
 
     DropArea {
@@ -83,37 +119,54 @@ Item {
             root.place(d)
         }
         onPositionChanged: d => root.place(d)
-        onExited: root.sidebar.dropIndex = -1
+        onExited: root.clear()
         onDropped: d => {
-            const i = root.sidebar.dropIndex
-            root.sidebar.dropIndex = -1
-            if (!root.takes(d)) return
+            const where = root.region, i = root.sidebar.dropIndex
+            root.clear()
+            if (!where || !root.takes(d)) return
             d.acceptProposedAction()
-            root.make(d.text, i, root.overPm(d))
+            const p = root.payload(d)
+            root.make(p.text, p.paths, where, i)
         }
     }
 
+    // The frame around the place it would go (a project's row in the sidebar lights itself instead), its words in a
+    // pill at its foot, so the rest of the window stays as it was
     Rectangle {
+        id: frame
+        readonly property Item on: root.region === "new" ? root.askNew.card
+                                 : root.region === "pm" ? root.pm
+                                 : root.region === "list" ? root.list : null
+        // The list has no box of its own: the frame keeps clear of its edges; the PM's and New task's are their own
+        readonly property int inset: root.region === "list" ? 8 : 0
+        readonly property rect at: on && parent ? on.mapToItem(parent, 0, 0, on.width, on.height) : Qt.rect(0, 0, 0, 0)
         parent: root.frameParent || root
         z: 99
-        visible: drop.containsDrag
-        // Beside the sidebar, whose project rows light up themselves; the sidebar alone (narrow): over it
-        x: root.sidebar.visible && !root.sidebar.alone ? root.sidebar.width + 8 : 8
-        y: 8
-        width: (parent ? parent.width : 0) - x - 8
-        height: (parent ? parent.height : 0) - 16
-        radius: 12
-        color: Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.08)
+        visible: (drop.containsDrag || root.posed) && on !== null
+        x: at.x + inset; y: at.y + inset
+        width: at.width - 2 * inset; height: at.height - 2 * inset
+        radius: root.region === "new" ? 16 : root.region === "pm" ? 14 : 12
+        color: root.region === "list" ? Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.06) : "transparent"
         border.color: root.c.primary; border.width: 2
-        Text {
-            anchors.centerIn: parent
-            width: parent.width - 48
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-            textFormat: Text.PlainText
-            text: root.target
-            font.family: root.c.font; font.pixelSize: Theme.size.large; font.weight: Theme.weight.medium
+        Rectangle {
+            visible: root.region !== "new"
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom; anchors.bottomMargin: root.region === "pm" ? 84 : 24
+            width: Math.min(words.implicitWidth + 32, parent.width - 24)
+            height: words.implicitHeight + 16
+            radius: height / 2
             color: root.c.primary
+            Text {
+                id: words
+                anchors.centerIn: parent
+                width: parent.width - 32
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                text: root.target
+                font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
+                color: root.c.solid
+            }
         }
     }
 }

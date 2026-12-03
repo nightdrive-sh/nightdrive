@@ -25,6 +25,7 @@ Item {
     property bool archive: true         // and that message archived
     property bool answered: false
     readonly property bool shown: prompt.visible
+    readonly property Item card: prompt.box     // framed while a drop would go into it (TextDrop)
     signal closed()
     anchors.fill: parent
 
@@ -54,6 +55,8 @@ Item {
         f.insert(at, add)
         f.forceActiveFocus()
     }
+    // Files dropped on the window while the prompt is open (TextDrop, #4290): under the field, as a paste
+    function dropFiles(paths) { pastes.drop(paths); prompt.input.forceActiveFocus() }
     // The pictures' paths go with the new task, the row empties without removing them
     function take() {
         answered = true
@@ -119,7 +122,8 @@ Item {
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
             text: !root.draft ? ""
-                  : !root.draft.id ? (root.draft.note ? "Its note: the other lines dropped" : "")
+                  : !root.draft.id ? (root.draft.note ? "Its note: the other lines dropped"
+                                    : root.draft.pictures.length ? "The files dropped go with it" : "")
                   : (root.draft.note ? "Its note: the message's text" : "The message has no text for a note")
                     + (root.draft.pictures.length ? ", its pictures attached" : "")
             font.family: root.c.font; font.pixelSize: Theme.size.small

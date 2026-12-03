@@ -64,6 +64,12 @@ Rectangle {
         field.insert(at, gap + text)
         field.forceActiveFocus()
     }
+    // Files dropped go with the message, kept as a paste is (ClaudePaste); false without a place to keep them
+    function takeFiles(paths) {
+        if (!pasteCli || !pasteWhere.length || !pastes.drop(paths)) return false
+        field.forceActiveFocus()
+        return true
+    }
     // A press anywhere in the window outside the field's box (outside the card, while its buttons have the keys) takes
     // the keys from it, so the window's keys work again and what is written stays (#3947: x went into the PM's field)
     function letGo(scenePoint) {
@@ -458,7 +464,7 @@ Rectangle {
             onDropped: d => {
                 const paths = d.urls.map(u => decodeURIComponent(u.toString().replace(/^file:\/\//, "")))
                                     .filter(p => p.startsWith("/"))
-                if (pastes.drop(paths)) { d.acceptProposedAction(); field.forceActiveFocus() }
+                if (thread.takeFiles(paths)) d.acceptProposedAction()
             }
         }
         // Text dropped on the field goes in where the cursor is, as a terminal pastes it: a mail dragged from Mail's

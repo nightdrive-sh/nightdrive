@@ -8,6 +8,15 @@ Item {
     id: root
     required property var app           // shell.qml
 
+    // dropText's and dropFiles': let go over the project named, "pm" the PM's pane, "" the task list (TextDrop.make)
+    function dropIn(text, paths, project) {
+        app.whenRead(() => {
+            const where = project === "pm" ? "pm" : project ? "project" : "list"
+            const i = where === "project" ? app.sources.findIndex(s => s.kind === "list" && s.name.toLowerCase() === project.toLowerCase()) : -1
+            app.dropper.make(text, paths, where, i)
+        })
+    }
+
     // What's on show, for the sessions bar (#3903): an open task's number, or with none a project (its name), whose
     // project manager is there. The bar (Claude.qml tasksPage) shows that run's chip as active while this window has
     // the focus; it checks the focus itself, so a menu of ours taking the keyboard doesn't make the chip blink.
@@ -102,14 +111,15 @@ Item {
             root.app.inners.toggle(t)
             return root.app.inners.open[t.id] ? "open" : "closed"
         }
-        // Text as if dragged in and let go (#4274): over the sidebar's project named, or "" elsewhere; "pm" over the
-        // project manager's pane, when it shows (#4290). For tests and screenshots, as a test window can't be dragged to
-        function dropText(text: string, project: string): void {
-            root.app.whenRead(() => {
-                const pm = project === "pm"
-                const i = project && !pm ? root.app.sources.findIndex(s => s.kind === "list" && s.name.toLowerCase() === project.toLowerCase()) : -1
-                root.app.dropper.make(text, i, pm)
-            })
+        // Text as if dragged in and let go (#4274): over the sidebar's project named, "" on the task list, "pm" on the
+        // project manager's pane (#4290). For tests and screenshots, as a test window can't be dragged to
+        function dropText(text: string, project: string): void { root.dropIn(text, [], project) }
+        // The frame as if a drag were held at x, y of the window (TextDrop.pose); -1 -1 ends it. Answers the region:
+        // new, pm, project, list, or "" (nowhere)
+        function dragOver(x: int, y: int): string { root.app.dropper.pose(x, y); return root.app.dropper.region }
+        // Files the same way: their paths, a line each
+        function dropFiles(paths: string, project: string): void {
+            root.dropIn("", paths.split("\n").filter(p => p.startsWith("/")), project)
         }
         // f's filter (#3898): only bug, feature or idea tasks; "" shows every type again
         function filter(kind: string): void { root.app.setKindFilter(kind) }

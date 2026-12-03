@@ -25,6 +25,7 @@ Rectangle {
     property Item behind: null
     property bool bare: false
     readonly property real fullHeight: card.fullHeight
+    readonly property Item box: card    // the card itself: Tasks frames it while a drop would go into it (TextDrop)
     signal outsideTapped()
     anchors.fill: parent
     color: bare ? "transparent" : c.scrim

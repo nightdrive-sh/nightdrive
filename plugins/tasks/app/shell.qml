@@ -419,11 +419,13 @@ ShellRoot {
             }
             // A task dragged out of the window, as a line Claude reads it by (TaskDrag.qml, #3881)
             TaskDrag { id: taskDrag; c: win.look; sidebar: side; edits: taskEdits }
-            // Text dragged in, a mail from Mail's list or words from anywhere: New task with it (TextDrop.qml, #4274).
-            // Under the page, whose own drop places (files, its Claude field) come first; its frame over all
+            // Text, links or files dragged in, a mail from Mail's list: New task with it on the list or a project in
+            // the sidebar, the PM's message on its pane (TextDrop.qml, #4274, #4290). Under the page, whose own drop
+            // places (files, its Claude field) come first; its frame over all
             TextDrop {
                 id: textDrop
                 c: win.look; app: win; sidebar: side; jump: jumpMenu; askNew: askNew; ownDrag: taskDrag; pm: pmPane
+                list: taskList
                 frameParent: keyRoot
             }
             Reorder { id: reorder; view: taskList.listView; app: win; cli: cli; toast: toast; undos: undoSteps; c: win.look }
