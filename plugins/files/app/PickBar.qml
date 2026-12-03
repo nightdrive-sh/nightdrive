@@ -117,11 +117,12 @@ Rectangle {
                 tip: "File type: " + full; keys: "⌘T"
                 onClicked: bar.chooseFilter()
             }
-            AppButton { c: bar.c; label: "Cancel"; tip: "Cancel"; keys: "Esc"; onClicked: bar.cancel() }
+            // Cancel and the app's button have no tip: it covered them and only repeated the label (Esc, ⏎ are the dialog's
+            // own keys, in the README). The File type button keeps its tip, which says what its cut label may not (#4319)
+            AppButton { c: bar.c; label: "Cancel"; onClicked: bar.cancel() }
             AppButton {
                 c: bar.c; strong: true
                 label: bar.req && bar.req.accept ? bar.req.accept.replace("_", "") : bar.saving ? "Save" : "Open"
-                tip: label; keys: "⏎"
                 onClicked: bar.accept()
             }
         }

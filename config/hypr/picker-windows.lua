@@ -25,14 +25,10 @@ if on then
     hl.env("GTK_USE_PORTAL", "1")
 end
 
--- The picker keeps the keyboard while it is open, as a dialog does: a click elsewhere doesn't take it, as the app behind
--- waits for the answer. A drag that selects the name past its edge keeps it everywhere now (drag-focus.lua, #3540); this
--- rule was its first fix (#3534) and stays for the click. Layers (the launcher, the bar's menus) still get the keyboard.
-hl.window_rule({
-    name  = "picker-stays-focused",
-    match = { class = "^" .. CLASS .. "$" },
-    stay_focused = true,
-})
+-- No stay_focused (#3534 had it): as a Mac's save sheet the picker waits on the app that asked only, so a click on
+-- another window or screen takes the keyboard there, and a click back on the picker carries on where it was. Floating,
+-- it stays over its app. Its first reason, a drag that selects the name past its edge, is drag-focus.lua's (#3540)
+-- for every window (#4319).
 
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 
