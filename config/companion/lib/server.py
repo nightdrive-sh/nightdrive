@@ -31,6 +31,8 @@ try:
     import tasklive
 except ImportError:     # a copy of Companion without the repo's Tasks beside it (the app's simulator tests)
     taskview = taskview_demo = tasklive = None
+import calendarview
+import calendarview_demo
 import noteview
 import noteview_demo
 import sharedjs
@@ -79,6 +81,8 @@ class State:
         self.tasklive = None if taskview is None else (tasklive.Demo if demo else tasklive.Live)(self.taskview)
         # The Notes view's (web/notes.js, #4074), from ~/Notes or the demo's own, through the `notes` command
         self.noteview = noteview_demo.Demo() if demo else noteview.Computer()
+        # Today's events for the home's Today tile (#4284), through the `calendar` command or the demo's own
+        self.calendarview = calendarview_demo.Demo() if demo else calendarview.Computer(PLUGINS)
         self.cond = threading.Condition()
         self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
         self.devices = None if demo else devices.Devices()  # which devices have it open, on the signal bus (devices.py)
@@ -246,6 +250,9 @@ class Handler(BaseHTTPRequestHandler):
             # the Notes view's (noteview.py): the list, a search, a note, a picture in one
             code, body, ctype = noteview.get(self.state.noteview, parts[2:], parse_qs(self.path.partition("?")[2]))
             return self._send(code, body, ctype or "application/json")
+        if parts[:2] == ["api", "calendar"]:
+            # today's and tomorrow's events (calendarview.py); {installed: false} without the Calendar plugin
+            return self._send(*calendarview.get(self.state.calendarview, parts[2:]))
         if parts == ["api", "tasks"] and self.state.taskview:
             # the Tasks view's (taskview.py); ?since=VERSION answers {same: true} when nothing changed
             since = (parse_qs(self.path.partition("?")[2]).get("since") or [None])[0]

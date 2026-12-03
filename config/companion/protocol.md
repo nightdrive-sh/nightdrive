@@ -287,6 +287,24 @@ changes with its sync), with `?since=`.
   Tasks view (`nightdrive:open-task`), so they are never pressed. The app passes `press` on to the computer, 503 while
   it is off. Push isn't here yet.
 
+## Calendar
+
+The home's Today tile (`web/tiletoday.js`, #4282) asks the computer's Calendar for today's events (`lib/calendarview.py`,
+#4284; the demo's are made up around now). Only the computer answers it: the app has no copy of the calendars.
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/calendar/today` | `{ installed: true, from, to, events }`; `{ installed: false }` without the Calendar plugin on; `500 { error }` when Calendar didn't answer |
+
+- `from` is today, `to` the day after tomorrow (YYYY-MM-DD): the events of today and tomorrow, as
+  `calendar events FROM TO --json` gives them, in its order (by day, the all-day ones first, then by start).
+- Each event `{ title, start, end, all_day, location, calendar_name, color, meeting }`: `start` and `end` local
+  `YYYY-MM-DDTHH:MM`, or the day for an all-day one, whose `end` is its last day; an event of several days comes once,
+  with its own start; `color` the calendar's (`#RRGGBB`); `meeting` `{ url, service }`, the link that joins its video
+  call, or `null`. Notes, ids and reminders stay on the computer.
+- The answer is kept until an event is added, changed or removed (`calendar.event.*` on the signal bus, a sync's too),
+  a sync ends, or the day turns; at most 15 minutes (one without the bus), so asking each time the home shows is cheap.
+
 ## Actions
 
 Six slots. `GET /api/presets` → `[{ "id": "lock", "label": "Lock", "icon": "lock" }, …]`.
