@@ -411,6 +411,44 @@ the page: while it listens the app shows a banner of its own over the page, *Lis
 `microphone(wanted)` posts `{ id: 0, op: "microphone", wanted }`: the page says whether the computer wants this device
 as its microphone (the state's `mic.wanted`); while it does and the device is charging, the app keeps the screen on.
 
+A tapped push notification (Push, below) shows the computer it came from and fires `nightdrive:open-session` with
+`{ id }` (a session's id, as the state's `sessions` have it; web/sessions.js opens its view) when it has `open`, else
+`nightdrive:open-task` with `{ number }` (web/tasks.js). Both are cancelable: the listener calls `preventDefault()`.
+
+## Push
+
+The app's notifications from this computer while nobody is at it (#2894, #4361; config/companion/lib/push.py). The app
+registers with its relay (`https://notify.nightdrive.sh/`, Ferry's relay code with Companion's topic), which binds each
+address to this computer's VAPID key, and subscribes here:
+
+- `GET /api/push` → `{"vapid": "<P-256 public key, uncompressed point, base64url>"}`, made once on the first ask and
+  kept private (`~/.local/state/nightdrive/companion-vapid.pem`, 0600). 404 without push (no python3-cryptography, the
+  demo). A new key: the app registers again and subscribes with the new address.
+- `POST /api/push/subscribe` (`X-Companion: 1`) `{endpoint, p256dh, auth, device, name}`: `device` the install's id
+  (a UUID), `name` "iPhone" / "iPad". One per device: the same device again replaces it. The endpoint must be the
+  relay's (https, its host alone), the keys a P-256 point (65 bytes) and 16 bytes, base64url. → `{"ok": true}`, or 400
+  with why. Kept in `~/.local/state/nightdrive/companion-push.json`, 0600. The app posts it each time it comes to the
+  front.
+- `DELETE /api/push/subscribe` (`X-Companion: 1`) `{device}` drops it; 200 also when there was none.
+
+A push is Web Push, aes128gcm (RFC 8291) with VAPID (RFC 8292, `sub` the project's address), TTL 4 hours, Urgency
+high. Its plaintext is JSON `{title, body, app, task?, open?}`: `app` is `tasks`, `claude` or `remind`, `task` a task's
+number, `open` a session's id. A relay's 404 or 410 drops the subscription. What goes (lib/pushwatch.py, from the
+signal bus):
+
+| Signal | title / body | app, task, open |
+|---|---|---|
+| `task.asking` (a Tasks run's question, or Allow / Deny) | the run's name / the question, or "Asks to use TOOL" | tasks, its number, `run-<sid>` |
+| `task.ready` (Claude's tasks_done) | "#N is ready" / the title | tasks, N |
+| `session.waiting` (a window's session asks) | its name / "Asks you a question", or "Asks to use TOOL" | claude, its window |
+| `session.done` (✅) | its name / its last line | claude, its window |
+| `askclaude.answered` (done) | "Ask Claude" / its name | claude |
+| `remind.came` | "Reminder" / its text | remind |
+
+Nothing else (Mail, Calendar, the browser's: the phone has its own apps for those), and only while nobody is at the
+computer: its screen locked, or no input for a minute (logind's idle hint, as Ferry's idle). Nothing in Do not disturb
+(the bus's `dnd`). A permission's notification names the tool, never its command: the lock screen shows it.
+
 ## The app's copy
 
 The app keeps a copy of this page and opens it from there, so it opens with the computer off too (#4071).

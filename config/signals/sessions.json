@@ -10,7 +10,8 @@
         "id": "the session's id",
         "name": "its name (/rename), often with a Dashboard task: #3757 …",
         "task": "the Dashboard task number in its name, 0 for none",
-        "dir": "the folder it runs in"
+        "dir": "the folder it runs in",
+        "window": "its terminal window's address (Companion opens the session by it)"
       },
       "examples": [
         "when a session starts in ~/Projects/deck"
@@ -28,6 +29,7 @@
         "name": "its name",
         "task": "the Dashboard task number in its name, 0 for none",
         "dir": "the folder it runs in",
+        "window": "its terminal window's address (Companion opens the session by it)",
         "reason": "question or permission",
         "what": "what it waits for, as Claude Code says it (the tool, or input needed)"
       },
@@ -48,6 +50,7 @@
         "name": "its name",
         "task": "the Dashboard task number in its name, 0 for none",
         "dir": "the folder it runs in",
+        "window": "its terminal window's address (Companion opens the session by it)",
         "last": "its last line (✅ Valmis: #3757)"
       },
       "examples": [
@@ -66,7 +69,8 @@
         "id": "the session's id",
         "name": "its name",
         "task": "the Dashboard task number in its name, 0 for none",
-        "dir": "the folder it ran in"
+        "dir": "the folder it ran in",
+        "window": "its terminal window's address (Companion opens the session by it)"
       },
       "examples": [
         "when the session in ~/dotfiles closes"
@@ -85,6 +89,7 @@
         "name": "its name",
         "task": "the Dashboard task number in its name, 0 for none",
         "dir": "the folder it runs in",
+        "window": "its terminal window's address (Companion opens the session by it)",
         "status": "working, waiting, asking, done or ended"
       },
       "examples": [

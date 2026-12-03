@@ -21,6 +21,8 @@ import media
 import mic
 import mic_socket
 import presence
+import push
+import pushwatch
 import regional
 import sessions
 import sleepwatch
@@ -98,6 +100,7 @@ class State:
         self.snapshot = None if demo else snapshot.Writer()  # the sessions on the Hub, for the app (snapshot.py)
         # and today's events, for the app's Today tile with the computer off (calendarcopy.py, #4285)
         self.calendarcopy = None if demo else calendarcopy.Copy(self.calendarview)
+        self.push = None if demo else push.Store()     # the phone's push subscriptions (push.py, #4361)
         self.actions = control.DEMO_CONFIG if demo else control.CONFIG
         self.json = "{}"
         self.version = 0
@@ -252,6 +255,9 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path == "/api/state":
             return self._send(200, self.state.json.encode())
+        if path == "/api/push":
+            # the VAPID key the app registers with its relay; 404 without push (push.py, #4361)
+            return self._send(*push.api(self.state.push, "GET", None))
         if path == "/api/presets":
             return self._send(200, control.presets())
         if path == "/api/events":
@@ -430,6 +436,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(500, {"error": f"It didn't work: {e}"})
         if len(parts) == 2 and parts[0] == "notes":
             return self._send(*noteview.post(self.state.noteview, parts[1], body))
+        if parts == ["push", "subscribe"]:
+            return self._send(*push.api(self.state.push, self.command, body))
         if parts[:1] == ["deck"]:
             # Deck's controls, and the Deck view's play, queue, seek, speaker and volume (deckapi.py)
             code, answer = self.state.deck.post(parts[1:], body)
@@ -447,6 +455,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(500, {"error": f"It didn't work: {e}"})
         self.state.wake.set()
         self._send(200, {"ok": True})
+
+    def do_DELETE(self):
+        # DELETE /api/push/subscribe {device}, the only one: POST's checks and body, and push.api tells them apart
+        if self.path.split("?")[0] != "/api/push/subscribe":
+            return self._send(404, {"error": "No such request"})
+        self.do_POST()
 
     def _press(self, mid, body):
         """A message's button, as the window's (inbox.py › press): what it did, or 400 with why not (left elsewhere)"""
@@ -573,6 +587,8 @@ def serve(port, demo):
     else:
         Handler.owner = access.Owner()
         access.make_socket_dir()
+        if push.webpush.available():   # Nightdrive's own notifications to the subscribed phones (pushwatch.py)
+            threading.Thread(target=pushwatch.Watch(push.Pusher(state.push)).run, daemon=True).start()
         mic_socket.serve(state.mic)     # the dictation key's way to the app's microphone
         old = os.umask(0o177)       # the socket rw for its user alone; root (tailscaled) gets in regardless
         try:

@@ -25,8 +25,9 @@ function status(s) {
     return s.asking ? "asking" : s.done ? "done" : s.state === "working" ? "working" : "waiting"
 }
 
+// window: its terminal's address, the id Companion's page opens a session by (push, #4361); "" for a Tasks run
 function data(s) {
-    return { id: s.id || "", name: s.name || "", task: task(s.name), dir: s.dir || "" }
+    return { id: s.id || "", name: s.name || "", task: task(s.name), dir: s.dir || "", window: s.address || "" }
 }
 
 // prev: address → { s, asking, done, missing } as step() last left it, or null on the first look (nothing is news

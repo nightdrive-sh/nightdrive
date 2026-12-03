@@ -1,0 +1,118 @@
+"""What goes to the phone (#4361): the signals of Nightdrive's own notifications, watched on the signal bus
+(docs/signals.md), each made the push's plaintext (protocol.md › Push) and handed to push.Pusher, which sends it only
+while nobody is at the computer and Do not disturb is off.
+
+  task.asking          a Tasks run asks: a question, or Allow / Deny (plugins/tasks/lib/permit.py)  → tasks, its task
+  task.ready           Claude says a task is done (tasks_done)                                   → tasks, its task
+  session.waiting      a Claude session in a window asks (the sessions bar)                     → claude, its session
+  session.done         a Claude session finished with ✅                                         → claude, its session
+  askclaude.answered   an Ask Claude turn ended with its answer                                 → claude
+  remind.came          a reminder came (remind_open.py; under the lock as it starts to wait)    → remind
+
+Nothing else: no other topic is watched, and `payload` answers None for anything else. A permission's notification
+names the tool only, never its command: the phone's lock screen shows it. Do not disturb is the bus's `dnd` state,
+read as the watch connects and kept as it changes.
+"""
+import json
+import os
+import socket
+import sys
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.append(os.path.realpath(os.path.join(HERE, "../../signals")))   # last: none of its names hide ours
+import wire  # noqa: E402  the bus's socket paths: through XDG_RUNTIME_DIR only (#3816)
+
+TOPICS = ["task.asking", "task.ready", "session.waiting", "session.done", "askclaude.answered", "remind.came", "dnd"]
+RETRY = 5          # seconds before the watch tries the bus again
+
+
+def _name(d, fallback):
+    return str(d.get("name") or "").strip() or fallback
+
+
+def payload(msg):
+    """A signal ({t, data}) as the push's plaintext {title, body, app, task?, open?}, or None when it isn't one"""
+    t, d = msg.get("t"), msg.get("data")
+    if not isinstance(d, dict):
+        return None
+    n = d.get("number") if isinstance(d.get("number"), int) else 0
+    if t == "task.asking":
+        sid = str(d.get("sid") or "")
+        body = (str(d.get("what") or "A question") if d.get("reason") == "question"
+                else f"Asks to use {d.get('tool') or 'a tool'}: Allow or Deny")
+        return {"title": _name(d, f"#{n}" if n else "Tasks"), "body": body, "app": "tasks", "task": n,
+                "open": f"run-{sid}" if sid else ""}
+    if t == "task.ready":
+        return {"title": f"#{n} is ready" if n else "A task is ready", "body": str(d.get("title") or ""),
+                "app": "tasks", "task": n}
+    if t in ("session.waiting", "session.done"):
+        window = str(d.get("window") or "")
+        if not window:      # a Tasks run (no window): task.asking and task.ready tell of it
+            return None
+        if t == "session.done":
+            body = str(d.get("last") or "Done")
+        elif d.get("reason") == "question":
+            body = "Asks you a question"
+        else:
+            body = f"Asks to use {d.get('what') or 'a tool'}: Allow or Deny"
+        return {"title": _name(d, "Claude"), "body": body, "app": "claude", "open": window}
+    if t == "askclaude.answered":
+        if d.get("status") != "done":
+            return None
+        return {"title": "Ask Claude", "body": _name(d, "The answer is ready"), "app": "claude"}
+    if t == "remind.came":
+        return {"title": "Reminder", "body": str(d.get("text") or ""), "app": "remind"}
+    return None
+
+
+class Watch:
+    """The bus's signals into pusher.push, for as long as the server runs; the bus may come and go"""
+
+    def __init__(self, pusher, connect=None):
+        self.pusher = pusher
+        self.dnd = False
+        self.seen = 0           # signals handled: the tests wait on it
+        self.connect = connect or self._connect
+        pusher.dnd = lambda: self.dnd
+
+    def _connect(self):
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            s.connect(wire.stream_path())
+        except OSError:
+            s.close()
+            raise
+        return s
+
+    def handle(self, msg):
+        """One signal: Do not disturb's state kept, anything else pushed when it is one"""
+        self.seen += 1
+        if msg.get("t") == "dnd":
+            self.dnd = bool((msg.get("data") or {}).get("on"))
+            return 0
+        p = payload(msg)
+        return self.pusher.push(p) if p else 0
+
+    def once(self):
+        """One connection: the dnd state now, then each signal until the bus goes"""
+        with self.connect() as s, s.makefile("rwb") as f:
+            f.write(json.dumps({"op": "state", "patterns": ["dnd"]}).encode() + b"\n")
+            f.flush()
+            now = json.loads(f.readline() or b"{}")
+            self.dnd = any(bool((m.get("data") or {}).get("on")) for m in now.get("signals") or [])
+            f.write(json.dumps({"op": "watch", "patterns": TOPICS}).encode() + b"\n")
+            f.flush()
+            for line in f:
+                try:
+                    self.handle(json.loads(line))
+                except (ValueError, AttributeError, KeyError, TypeError) as e:
+                    print("companion: push:", e, flush=True)
+
+    def run(self):
+        while True:
+            try:
+                self.once()
+            except (OSError, ValueError):     # no bus yet, or it restarted
+                pass
+            time.sleep(RETRY)

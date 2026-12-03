@@ -36,6 +36,7 @@ sys.path.insert(0, str(HERE.parents[2] / "config/mcp"))
 import claude_files  # noqa: E402
 import plan_mode  # noqa: E402
 import server  # noqa: E402  (after the path above)
+import signal_emit  # noqa: E402
 from confirm import CANCELLED  # noqa: E402  (server's: set when Claude Code cancels the call or goes away)
 from turn import take_queue  # noqa: E402
 
@@ -70,6 +71,7 @@ class Permit:
         self.answer_path = RUNS / f"{sid}.answer.json"
         self.queue_path = RUNS / f"{sid}.queue"
         self.spec_path = RUNS / f"{sid}.json"
+        self.sid = sid
 
     def list(self):
         return [{"name": TOOL, "description": "Asks the user on the task's page whether a tool may run.",
@@ -93,6 +95,8 @@ class Permit:
         now = int(time.time() * 1000)
         write(self.ask_path, {"id": qid, "tool": tool, "input": given, "at": now, "until": now + WAIT * 1000,
                               "pid": os.getpid()})
+        # on the bus too, as task.asking: Companion takes it to the phone while nobody is at the computer (#4361)
+        signal_emit.asking(n, self.spec().get("name", ""), self.sid, tool, given)
         try:
             answer, answers, said = self.wait(qid)
         finally:
@@ -109,12 +113,17 @@ class Permit:
         return verdict({"behavior": "deny", "message": "The user said no on the task's page." if answer == "deny"
                         else "Nobody answered on the task's page in time."})   # a cancelled call's isn't read
 
+    def spec(self):
+        """The run's spec (runs.py): its number and name"""
+        try:
+            spec = json.loads(self.spec_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return spec if isinstance(spec, dict) else {}
+
     def number(self):
         """The session's own task (0 for a project manager's)"""
-        try:
-            return json.loads(self.spec_path.read_text(encoding="utf-8")).get("number") or 0
-        except (OSError, ValueError):
-            return 0
+        return self.spec().get("number") or 0
 
     def wait(self, qid):
         """The answer to question qid; None when no one answered in time, or Claude Code stopped waiting for it

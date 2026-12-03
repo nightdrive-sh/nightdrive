@@ -88,7 +88,21 @@ def tell(rid, message, note, tries=1, fallback=None, again=False):
     (the rule runner's, which the tests' buses silence). again: a comeback, rung with the open row's own note."""
     r = record(rid, message, note, again=again)
     if r is not None:
+        came(r["id"], r["message"], r["note"])
         ring(r, tries, fallback)
+
+
+def came(rid, message, note=""):
+    """remind.came on the signal bus (#4361): Companion takes it to the phone while nobody is at the computer. Also
+    as one starts to wait for the unlock (rules_rows.take), as nothing rings behind the lock. Through the `signals`
+    command (NIGHTDRIVE_SIGNALS: the tests' own), which never waits; with no bus, nothing."""
+    cmd = os.environ.get("NIGHTDRIVE_SIGNALS") or os.path.join(os.path.dirname(os.path.realpath(__file__)), "signals")
+    data = json.dumps({"id": rid, "text": message[:300], "note": (note or "")[:300]}, ensure_ascii=False)
+    try:
+        subprocess.run([cmd, "emit", "remind.came", "--json", data, "--src", "remind", "-q"], stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 def ring(r, tries=1, fallback=None):

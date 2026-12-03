@@ -87,13 +87,15 @@ class SessionsSignals(unittest.TestCase):
     def test_first_look_and_started(self):
         self.assertEqual(self.topics(0), [])
         self.assertEqual(self.topics(1), [("session.started", "sid-b")])
-        self.assertEqual(self.out[1][0][1], {"id": "sid-b", "name": "plain", "task": 0, "dir": "/home/u/dotfiles"})
+        self.assertEqual(self.out[1][0][1], {"id": "sid-b", "name": "plain", "task": 0, "dir": "/home/u/dotfiles",
+                                             "window": "b"})
         self.assertEqual(self.topics(2), [])
 
     def test_waiting(self):
         self.assertEqual(self.topics(3), [("session.waiting", "sid-a")])
         self.assertEqual(self.out[3][0][1], {"id": "sid-a", "name": "#3757 Signals 4b", "task": 3757,
-                                             "dir": "/home/u/dotfiles", "reason": "permission", "what": "Bash"})
+                                             "dir": "/home/u/dotfiles", "window": "a", "reason": "permission",
+                                             "what": "Bash"})
         self.assertEqual(self.topics(4), [("session.waiting", "sid-b")])   # a still asks: once
         self.assertEqual(self.out[4][0][1]["reason"], "question")
 

@@ -89,6 +89,21 @@ class Signals(unittest.TestCase):
         self.assertEqual((s["t"], s["data"]["id"], s["data"]["title"]), ("task.due", t["id"], "Old one"))
         self.assertNotIn("by", s["data"])
 
+    def test_a_run_asking(self):
+        # permit.py's card, for Companion's push (#4361): a permission names the tool only, never its input
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import signal_emit; "
+                "signal_emit.asking(7, '#7 Bins', 'sid1', 'Bash', {'command': 'curl -u me:hunter2 x'}); "
+                "signal_emit.asking(0, '', 'sid2', 'AskUserQuestion', {'questions': [{'question': 'Which?'}]})")
+        subprocess.run([sys.executable, "-I", "-c", code, str(HERE)], env=self.env, check=True)
+        s = self.signal()
+        self.assertEqual((s["t"], s["key"]), ("task.asking", "sid1"))
+        self.assertEqual(s["data"], {"number": 7, "name": "#7 Bins", "sid": "sid1", "reason": "permission",
+                                     "tool": "Bash", "what": ""})
+        self.assertNotIn("hunter2", json.dumps(s))
+        s = self.signal()
+        self.assertEqual(s["data"], {"number": 0, "name": "", "sid": "sid2", "reason": "question",
+                                     "tool": "AskUserQuestion", "what": "Which?"})
+
     def test_a_test_window_sends_nothing(self):
         # Tasks' test window on a tasks dir of its own has the desktop's XDG_RUNTIME_DIR, but its tasks aren't real
         self.tasks("add", "Imported", env={"NIGHTDRIVE_TASKS_NO_SIGNALS": "1"})

@@ -188,6 +188,11 @@ def take(app, rid, waits=True, p=None, locked_now=None, wait=None, disarm=None, 
         if locked_now():
             if not mark(app, rid, p, state="unlock", **mark_fields):
                 return None
+            if app == "remind":     # its time came: the phone hears of it now, the banner after the unlock (#4361)
+                r = find(app, rid, p)
+                if r is not None and not r["row"].get("again"):
+                    import remind_open
+                    remind_open.came(rid, str(r["row"].get("message") or ""))
             if not wait():
                 return None
     r = claim(app, rid, p)

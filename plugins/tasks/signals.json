@@ -84,6 +84,23 @@
       "source": "Tasks' changes, cli.py (#4054)"
     },
     {
+      "name": "task.asking",
+      "kind": "event",
+      "area": "tasks",
+      "key": "sid",
+      "summary": "A task's run (Do task, tasks_run, a project manager) waits for you: a question with choices, or Allow / Deny for a tool. Once per question, as its card shows on the task's page.",
+      "data": {
+        "number": "its task's number (#N), 0 for a project manager's run",
+        "name": "the run's name",
+        "sid": "the run's session id",
+        "reason": "question or permission",
+        "tool": "the tool it asks to use (AskUserQuestion for a question)",
+        "what": "a question's first question; \"\" for a permission (its command isn't sent)"
+      },
+      "examples": ["when a task's run asks me something, raise an alarm"],
+      "source": "a run's Allow and Deny, permit.py (#4361)"
+    },
+    {
       "name": "task.snoozed",
       "kind": "event",
       "area": "tasks",

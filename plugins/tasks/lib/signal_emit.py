@@ -1,5 +1,6 @@
 """Tasks on the signal bus (docs/signals.md, signals.json, Dashboard #3770): task.added, task.done, task.snoozed and
-task.trashed from cli.py's changes (the window and Claude's tools both run it), task.due from the minute timer.
+task.trashed from cli.py's changes (the window and Claude's tools both run it), task.due from the minute timer,
+task.asking from a run's permit.py.
 
 Sending never waits: one datagram to the bus's emit socket, and with no bus nothing is sent and nothing fails, so a
 change never depends on the bus. Kept to the standard library: Tasks works without the rest of Nightdrive.
@@ -80,6 +81,20 @@ def due(r, batch=1):
     note = (r.get("note") or "").split("\n")[0][:FIELD_MAX]
     text = "\n".join(x for x in [r.get("due_label") or "", note] if x)
     return send("task.due", {**data_of(r), "text": text, "batch": batch}, key=r["id"])
+
+
+def asking(number, name, sid, tool, given):
+    """A run's turn waits for the user (permit.py, #4361): a question with choices (AskUserQuestion: its first question
+    as what) or Allow / Deny for a tool (only its name: a command may hold what the phone's lock screen shouldn't
+    show). Companion's push takes it to the phone while nobody is at the computer; sid is the run's session."""
+    question = ""
+    if tool == "AskUserQuestion":
+        qs = given.get("questions") if isinstance(given, dict) else None
+        first = qs[0] if isinstance(qs, list) and qs and isinstance(qs[0], dict) else {}
+        question = str(first.get("question") or "")[:FIELD_MAX]
+    return send("task.asking", {"number": number or 0, "name": (name or "")[:FIELD_MAX], "sid": sid,
+                                "reason": "question" if tool == "AskUserQuestion" else "permission",
+                                "tool": tool[:FIELD_MAX], "what": question}, key=sid)
 
 
 def muted(topic):

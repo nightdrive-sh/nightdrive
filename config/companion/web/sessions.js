@@ -172,4 +172,10 @@ grid.addEventListener("click", e => {
   act(id, what, b);
 });
 
+// The app's tapped notification of a session (protocol.md › Push): its view, as a tile's Show opens it
+addEventListener("nightdrive:open-session", e => {
+  e.preventDefault();
+  openDetail(e.detail.id);
+});
+
 subscribe(render);
