@@ -148,7 +148,8 @@ Item {
     Sh {
         id: listProc
         command: [r.cmdPath, "list", "--json"]
-        onResult: text => { try { r.pending = JSON.parse(text).reminders || [] } catch (e) { r.pending = [] } }
+        // The open ones (came, not yet done: state "open") aren't waiting: their place here is #4271's
+        onResult: text => { try { r.pending = (JSON.parse(text).reminders || []).filter(p => p.state !== "open") } catch (e) { r.pending = [] } }
     }
     // The timer didn't start (no systemd user session): said in a notification, as the launcher is closed by then
     Sh {

@@ -26,6 +26,7 @@ import actions  # noqa: E402  config/signals, on the path remind put it on
 import rules_match  # noqa: E402
 import rules_store  # noqa: E402
 
+REAL_REMIND = actions.remind   # Stubbed patches it; Open runs the real one, which keeps the reminder open (#4268)
 DAY = 86400
 
 
@@ -277,6 +278,54 @@ class Login(Stubbed):
                 for t in threads:
                     t.join()
         self.assertEqual(sorted(self.messages()), ["Arrive", "Login"])
+
+
+class Open(Stubbed):
+    """The bus's reminders go through remind_open.tell too (#4268): a Remind row's under its own id, so Later brings it
+    back as itself, and a rule's (rules --remind, a hold's text) as rule-ID, which its next firing replaces."""
+    def setUp(self):
+        super().setUp()
+        self.rang = []
+        for obj, name, stub in [(actions, "remind", REAL_REMIND),
+                                (remind.remind_open, "banner",
+                                 lambda rid, m, n, tries=1: (self.rang.append((rid, m, n)), True)[1])]:
+            p = mock.patch.object(obj, name, stub)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def opened(self):
+        return [(r["id"], r["message"], r["note"]) for r in self.call("open", json=True)["reminders"]]
+
+    def test_row_told_on_the_bus_stays_open_and_later_brings_it_back(self):
+        rid = self.add("wake", "Stretch")["id"]
+        self.assertEqual(self.signal("wake"), ["remind-" + rid])
+        self.assertEqual(self.rang, [(rid, "Stretch", "On waking")])
+        self.assertEqual(self.opened(), [(rid, "Stretch", "On waking")])
+        self.assertEqual(self.rows(), [])
+        out = self.call("later", json=True, id=rid, choice="60")
+        self.assertEqual((out["id"], out["when"], out["message"]), (rid, "time", "Stretch"))
+        self.assertEqual(self.opened(), [])
+        self.assertEqual(self.armed[-1], rid)
+        with open(rules_store.path()) as f:   # the bus's rule again, for its timer
+            self.assertIn("remind-" + rid, [r["id"] for r in json.load(f)["rules"]])
+
+    def test_rule_firing_again_replaces_its_open_row(self):
+        rule = {"id": "bins", "on": "clock", "label": "Bins: Thursday", "do": []}
+        actions.remind({"type": "remind", "text": "Bins out"}, rule)
+        self.call("closed", json=True, id="rule-bins")
+        actions.remind({"type": "remind", "text": "Bins out", "note": "Week 50"}, rule)
+        self.assertEqual(self.opened(), [("rule-bins", "Bins out", "Week 50")])
+        self.assertIsNone(self.call("open", json=True)["reminders"][0]["closed"])
+        self.assertEqual([r[2] for r in self.rang], ["Bins: Thursday", "Week 50"])
+
+    def test_without_quickshell_the_runners_notification(self):
+        sent = []
+        with mock.patch.object(remind.remind_open, "banner", lambda *a, **k: False), \
+                mock.patch.object(actions.subprocess, "run", lambda argv, **k: sent.append(argv)):
+            actions.remind({"type": "remind", "text": "Charger"}, {"id": "h1", "on": "sleep.request"})
+        self.assertEqual(len(sent), 1)
+        self.assertIn("Charger", sent[0])
+        self.assertEqual(self.opened(), [("rule-h1", "Charger", "")])
 
 
 if __name__ == "__main__":

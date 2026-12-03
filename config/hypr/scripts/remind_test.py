@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 loader = importlib.machinery.SourceFileLoader("remind", os.path.join(HERE, "remind"))
 remind = importlib.util.module_from_spec(importlib.util.spec_from_loader("remind", loader))
 loader.exec_module(remind)
+REAL_TELL = remind.tell   # Timers stubs it on the module; Open puts it back, to test the path that keeps one open
 
 
 class Minutes(unittest.TestCase):
@@ -55,6 +56,8 @@ class Timers(unittest.TestCase):
         remind.disarm = self.disarmed.append
         remind.armed = lambda rid: rid in self.active
         remind.tell = lambda rid, message, note, tries=1: self.told.append((message, note))
+        remind.remind_open.OPEN = os.path.join(self.dir.name, "reminders-open.json")   # never the user's own
+        remind.remind_open.DONE = os.path.join(self.dir.name, "reminders-done.json")
 
     def tearDown(self):
         self.dir.cleanup()
@@ -172,6 +175,132 @@ class Timers(unittest.TestCase):
             f.write("{not json")
         self.run_cmd(remind.cmd_add, when="3", message=["Fresh"])
         self.assertEqual([r["message"] for r in self.rows()], ["Fresh"])
+
+
+class Open(unittest.TestCase):
+    """A reminder that came stays open until Done (#4268): remind tell keeps it, done takes it away, later makes it
+    wait again with its id, closed leaves it open. The banner is stubbed: rang records what it would have shown."""
+    run_cmd, rows, tearDown = Timers.run_cmd, Timers.rows, Timers.tearDown   # Timers' set-up, not its tests
+
+    def setUp(self):
+        Timers.setUp(self)
+        remind.tell = REAL_TELL
+        self.rang, self.notified, self.banner_up = [], [], True
+        ro = remind.remind_open
+        self.patch(ro, "banner", lambda rid, m, n, tries=1: (self.rang.append((rid, m, n)), self.banner_up)[1])
+        self.patch(ro, "notify", lambda m, n="": self.notified.append((m, n)))
+
+    def patch(self, obj, name, value):
+        old = getattr(obj, name)
+        setattr(obj, name, value)
+        self.addCleanup(setattr, obj, name, old)
+
+    def cli(self, *argv):
+        self.patch(sys, "argv", ["remind", *argv])
+        import builtins
+        printed, real = [], builtins.print
+        builtins.print = lambda *a, **k: printed.append(a[0]) if not k.get("file") else None
+        try:
+            remind.main()
+        except SystemExit as e:
+            return ("exit", e.code)
+        finally:
+            builtins.print = real
+        return json.loads(printed[-1]) if printed and printed[-1][:1] in "{[" else printed
+
+    def fired(self, message="Receipts to Fennoa"):
+        self.run_cmd(remind.cmd_add, when="1", message=[message])
+        rid = self.rows()[0]["id"]
+        self.run_cmd(remind.cmd_fire, id=rid)
+        return rid
+
+    def test_fired_stays_open_until_done(self):
+        rid = self.fired()
+        self.assertEqual(self.rang, [(rid, "Receipts to Fennoa", "")])
+        self.assertEqual(self.rows(), [])                                  # no longer waiting…
+        opened = self.cli("open", "--json")["reminders"]
+        self.assertEqual([(r["id"], r["state"], r["message"], r["closed"]) for r in opened],
+                         [(rid, "open", "Receipts to Fennoa", None)])     # …but open
+        self.assertAlmostEqual(opened[0]["came_unix"], time.time(), delta=5)
+        self.assertEqual(self.cli("open", "--json"), {"reminders": opened})   # reading it changes nothing
+        done = self.cli("done", rid, "--json")
+        self.assertEqual(done["done"]["id"], rid)
+        self.assertEqual(self.cli("open", "--json"), {"reminders": []})
+        self.assertEqual(self.cli("done", rid, "--json"), ("exit", 1))   # done once
+
+    def test_list_shows_open_ones_first(self):
+        rid = self.fired("Came")
+        self.run_cmd(remind.cmd_add, when="30", message=["Waits"])
+        listed = self.cli("list", "--json")["reminders"]
+        self.assertEqual([(r["message"], r["state"], r["when"]) for r in listed],
+                         [("Came", "open", "open"), ("Waits", "waiting", "time")])
+        self.assertEqual(listed[0]["id"], rid)
+        self.assertIsNone(listed[0]["at_unix"])
+        self.assertTrue(any("open since" in line and "Came" in line for line in self.cli("list")))
+
+    def test_closed_is_not_done(self):
+        rid = self.fired()
+        r = self.cli("closed", rid, "--json")
+        self.assertIsNotNone(r["closed"])
+        self.assertEqual([x["id"] for x in self.cli("open", "--json")["reminders"]], [rid])
+        self.assertEqual(self.cli("closed", "nope", "--json"), ("exit", 1))
+
+    def test_later_waits_again_with_its_id(self):
+        rid = self.fired()
+        self.armed.clear()
+        r = self.cli("later", rid, "15", "--json")
+        self.assertEqual((r["id"], r["state"], r["message"]), (rid, "waiting", "Receipts to Fennoa"))
+        self.assertAlmostEqual(r["at_unix"], time.time() + 900, delta=5)
+        self.assertEqual(self.armed, [rid])
+        self.assertEqual(self.cli("open", "--json"), {"reminders": []})
+        self.assertEqual([(x["id"], x["message"]) for x in self.rows()], [(rid, "Receipts to Fennoa")])
+        self.run_cmd(remind.cmd_fire, id=rid)                         # its time comes: open again, the same id
+        self.assertEqual([x["id"] for x in self.cli("open", "--json")["reminders"]], [rid])
+        self.assertEqual(self.cli("later", rid, "soon"), ("exit", 2))   # 15, 60 or tomorrow only
+
+    def test_later_tomorrow_is_nine(self):
+        import datetime
+        now = datetime.datetime(2026, 12, 3, 22, 30).timestamp()
+        self.assertEqual(datetime.datetime.fromtimestamp(remind.remind_open.later_at("tomorrow", now)),
+                         datetime.datetime(2026, 12, 4, 9, 0))
+        self.assertEqual(remind.remind_open.later_at("60", now), now + 3600)
+        self.assertIsNone(remind.remind_open.later_at("2", now))
+
+    def test_later_without_a_timer_stays_open(self):
+        rid = self.fired()
+        remind.arm = lambda r: (False, "no systemd")
+        self.assertEqual(self.cli("later", rid, "60", "--json"), ("exit", 1))
+        self.assertEqual([x["id"] for x in self.cli("open", "--json")["reminders"]], [rid])
+        self.assertEqual(self.rows(), [])
+
+    def test_reopen_undoes_done(self):
+        rid = self.fired()
+        self.cli("closed", rid)
+        self.cli("done", rid)
+        r = self.cli("reopen", rid, "--json")
+        self.assertEqual((r["id"], r["state"]), (rid, "open"))
+        self.assertIsNotNone(r["closed"])                              # as it was
+        self.assertEqual(self.cli("reopen", rid, "--json"), ("exit", 1))
+
+    def test_tell_without_quickshell_still_kept(self):
+        """No banner (Quickshell down): a pinned notification, and it is open all the same."""
+        self.banner_up = False
+        self.assertEqual(self.cli("tell", "abc", "Bins out", "Thursday"), [])
+        self.assertEqual(self.notified, [("Bins out", "Thursday")])
+        self.assertEqual([(x["id"], x["note"]) for x in self.cli("open", "--json")["reminders"]], [("abc", "Thursday")])
+        self.assertEqual(self.cli("tell", "../x", "Bad id"), ("exit", 2))
+
+    def test_told_again_replaces_its_row(self):
+        self.cli("tell", "rule-bins", "Bins out")
+        self.cli("closed", "rule-bins")
+        self.cli("tell", "rule-bins", "Bins out", "a week later")
+        opened = self.cli("open", "--json")["reminders"]
+        self.assertEqual([(x["id"], x["note"], x["closed"]) for x in opened], [("rule-bins", "a week later", None)])
+
+    def test_cancel_all_leaves_open_ones(self):
+        rid = self.fired()
+        self.run_cmd(remind.cmd_cancel, id="all")
+        self.assertEqual([x["id"] for x in self.cli("open", "--json")["reminders"]], [rid])
 
 
 if __name__ == "__main__":

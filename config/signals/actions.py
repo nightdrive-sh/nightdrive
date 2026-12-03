@@ -192,15 +192,14 @@ def wait_for_unlock():
 
 
 def remind(a, rule):
-    rid = "rule-" + rule["id"]
-    try:
-        p = subprocess.run(["qs", "ipc", "call", "remind", "ring", rid, a["text"], a.get("note", rule.get("label", ""))],
-                           capture_output=True, text=True, timeout=10)
-        if p.stdout.strip() == "ok":
-            return
-    except (OSError, subprocess.TimeoutExpired):
-        pass
-    subprocess.run(notify_argv(a["text"], a.get("note", ""), "lucide:alarm-clock", pinned=True), capture_output=True)
+    """Through remind's one path (remind_open.tell): kept open until Done, then its banner. A Remind row's id is its
+    own, so its Later waits with it again; a rule's is rule-ID, so its next firing replaces its open row."""
+    sys.path.insert(0, SCRIPTS)
+    import remind_open
+    rid = rule["row"]["id"] if rule.get("app") == "remind" else "rule-" + rule["id"]
+    remind_open.tell(rid, a["text"], a.get("note", rule.get("label", "")),
+                     fallback=lambda text, note: subprocess.run(notify_argv(text, note, "lucide:alarm-clock",
+                                                                            pinned=True), capture_output=True))
 
 
 def claude(a):

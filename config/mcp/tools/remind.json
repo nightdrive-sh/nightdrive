@@ -25,7 +25,7 @@
     {
       "name": "remind_list",
       "title": "Reminders waiting",
-      "description": "The quick reminders still to come (remind_add's and the launcher's Tools › Remind), times soonest first, then events: {reminders: [{id, when (time, wake, login, arrive or leave), label (22:45, wake, arrive work), at (ISO 8601), at_unix, clock (HH:MM), minutes_left (these four null for an event), place (or null), from (ISO 8601, or null), state (waiting; unlock: its event came under the lock), message}]}.",
+      "description": "The quick reminders (remind_add's and the launcher's Tools › Remind): first the open ones, which came and aren't done yet, then those still to come, times soonest first, then events: {reminders: [{id, when (time, wake, login, arrive, leave or open), label (22:45, wake, arrive work, open), at (ISO 8601), at_unix, clock (HH:MM), minutes_left (these four null for an event or an open one), place (or null), from (ISO 8601, or null), state (waiting; unlock: its event came under the lock; open: came, not yet done, with note, came (ISO 8601) and closed), message}]}.",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
       "command": ["nightdrive", "remind", "list", "--json"],
       "mask": ["reminders.message"],
