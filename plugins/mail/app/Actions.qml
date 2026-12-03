@@ -141,16 +141,32 @@ QtObject {
     // Out of the window, the drag goes on as the desktop's (OutDrag.qml): the threads as a line each, into a
     // terminal or another app. It starts only there, so the drag to a folder stays Mail's own, with its ghost; the
     // pointer held down still reaches the window outside its edges, and Wayland lets the drag start then.
+    // Brought back in, it is still the desktop's drag, which the row's handler no longer sees: a DropArea over the
+    // window (DragBack.qml) asks dragBack and dropBack instead, so a folder still takes it (#4280). outThreads are the
+    // threads while that drag runs: set before it starts, as Qt may run it to the drop inside threads().
+    property var outThreads: null
     function dragOver(pos) {
         dragPos = pos
         if (dragged && (pos.x < 0 || pos.y < 0 || pos.x >= win.width || pos.y >= win.height)) {
             const t = dragged
             dragged = null; dropFolder = -1
+            outThreads = t
             outDrag.threads(dragFrom, t)
             return
         }
         dropFolder = sidebar.dropAt(pos, takesDrop)
     }
+    function dragBack(pos) {
+        dropFolder = outThreads ? sidebar.dropAt(pos, takesDrop) : -1
+        return dropFolder !== -1
+    }
+    function dropBack() {
+        const t = outThreads, i = dropFolder
+        outThreads = null; dropFolder = -1
+        return dropInto(i, t)
+    }
+    // The desktop's drag ended anywhere else (another app, or nowhere)
+    function outEnded() { if (outThreads) { outThreads = null; dropFolder = -1 } }
     function startDrag(t, row) {
         dragged = win.isPicked(t) ? win.targets() : [t]
         dragFrom = row
@@ -161,10 +177,15 @@ QtObject {
         dragFrom = null
         const t = dragged, i = dropFolder
         dragged = null; dropFolder = -1
-        if (!t || i === -1) return
+        dropInto(i, t)
+    }
+    // Threads t dropped on folder i (-1: on none, which is no drop)
+    function dropInto(i, t) {
+        if (!t || i === -1) return false
         // On New folder: its name asked for, then the threads sorted into it, as m's New folder… does
-        if (i === -2) { win.menus.newFolder(j => sortInto(j, t)); return }
-        moveInto(i, t)
+        if (i === -2) win.menus.newFolder(j => sortInto(j, t))
+        else moveInto(i, t)
+        return true
     }
     // Threads into folder i, as a drop or p (Cut.qml) puts them there: into your own folder sorting their senders, to
     // the inbox from one of yours ending that, anywhere else a plain move; ⌘Z takes each back

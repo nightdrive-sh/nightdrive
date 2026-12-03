@@ -557,7 +557,8 @@ ShellRoot {
 
         DragGhost { ops: ops; c: win.look }
         // Threads dragged out of the window, as a line Claude reads them by (OutDrag.qml, #3611)
-        OutDrag { id: outDrag; c: win.look }
+        OutDrag { id: outDrag; c: win.look; onActiveChanged: if (!active) ops.outEnded() }
+        DragBack { ops: ops }       // the same threads brought back in before the drop: a folder still takes them
 
         // Settings (SettingsPanel.qml), confirming a delete for good (ConfirmPanel.qml) and the first start (SetupPanel.qml)
         property bool showSettings: false
