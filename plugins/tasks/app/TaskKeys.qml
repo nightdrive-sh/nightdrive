@@ -101,7 +101,7 @@ QtObject {
             if (alt && (k === Qt.Key_Up || k === Qt.Key_Down)) a.pinner.step(k === Qt.Key_Up ? -1 : 1)     // a pinned project (#3908)
             else if (k === Qt.Key_Down || t === "j") a.sideMove(1)
             else if (k === Qt.Key_Up || t === "k") a.sideMove(-1)
-            else if (enter || k === Qt.Key_Right || k === Qt.Key_Escape || t === "l" || t === "h") a.pane = "list"
+            else if (enter || k === Qt.Key_Right || k === Qt.Key_Escape || t === "l" || t === "h") a.toList()
             else if (t === "r" || k === Qt.Key_F2) a.listOps.rename(a.view)
             else if (t === "d" || k === Qt.Key_Delete) a.listOps.remove(a.view)
             // n is a new task here too, in the project picked, as the key sheet says: h ← Tab land here so often that

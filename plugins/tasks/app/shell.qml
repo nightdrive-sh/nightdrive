@@ -264,6 +264,7 @@ ShellRoot {
         function moveTo(i) { listKeys.moveTo(i) }
         function page() { return 6 }
         function switchPane() { listKeys.switchPane() }
+        function toList() { listKeys.toList() }
         function sideMove(n) { listKeys.sideMove(n) }
         function focusMessage() { taskPage.focusMessage() }
         function editQueued() { return openTask ? taskPage.editQueued() : "" }
