@@ -45,6 +45,17 @@ Item {
     property bool expanded: false
     signal toggleInner()
     readonly property real indent: depth * 34
+    // A narrow row keeps its title's room (#4386): Try is its glyph alone, its word in the tip
+    readonly property bool tight: width < 700
+    // The state's words under the title. A narrow row waiting to land has its word on its button already, so the line
+    // says only the repo it lands in, where the word names one (#4386), and leaves the rest to the chips
+    readonly property string stateWords: {
+        const k = Status.kindLabel(task, st)
+        const ls = st.kind === "land" && tight ? Status.lands(task) : []
+        if (ls.length !== 1) return k
+        const r = ls[0].repo || ""
+        return r && (ls[0].land_word || "").endsWith(" · " + r) ? r : ""
+    }
     // Its task, where that isn't in the view (Status.nest): "In #4061 Companion …"
     readonly property string insideText: {
         const p = task.inside
@@ -155,14 +166,17 @@ Item {
             c: line.c
             quiet: true
             glyph: "flask-conical"
-            label: "Try"
-            tip: "Try the change beside the live one"
+            label: line.tight ? "" : "Try"
+            tip: (line.tight ? "Try: " : "") + "Try the change beside the live one"
             keys: "t"
             onClicked: line.tryIt(tryButton)
         }
         // One Land per repo whose branch waits (#4212: a run with worktrees in two repos), its word naming the repo;
-        // a landed one is gone from lands. Ctrl L is the first's
+        // a landed one is gone from lands. Ctrl L is the first's. A lone one leaves its repo to the line under the title,
+        // which says it already ("Vie main-haaraan · nightdrive-companion?"): the whole word took the title's room and
+        // the row's end (#4386); the tip still names it
         Repeater {
+            id: landButtons
             model: line.st.kind === "land" ? Status.lands(line.task) : []
             AppButton {
                 required property var modelData
@@ -171,7 +185,10 @@ Item {
                 tinted: true
                 busy: line.landing
                 glyph: line.landing ? "loader-circle" : "git-merge"
-                label: modelData.land_word || "Land"
+                label: {
+                    const w = modelData.land_word || "Land", tail = " · " + (modelData.repo || "")
+                    return landButtons.count === 1 && modelData.repo && w.endsWith(tail) ? w.slice(0, -tail.length) : w
+                }
                 tip: "Land its branch" + (modelData.repo ? " of " + modelData.repo : "") + ": the task is in Review then"
                 keys: index === 0 ? "Ctrl L" : ""
                 onClicked: line.land(modelData.repo || "")
@@ -205,11 +222,21 @@ Item {
     readonly property real sublineEnd: Math.max(title.width, 75 * small.averageCharacterWidth)
 
     Row {
+        id: second
         anchors.left: top.left
         anchors.right: actions.visible ? actions.left : parent.right
         anchors.rightMargin: actions.visible ? 16 : 40
         anchors.top: top.bottom; anchors.topMargin: 9
         spacing: 10
+        // What stays on the line whole: the due, project, inside and the chips; the state's words (what) and the note's
+        // (rest) elide in what is left, so nothing runs under the row's buttons (#4386: a long "Vie main-haaraan · repo?")
+        readonly property real fixed: (waitsFor.visible ? waitsFor.width + spacing : 0)
+                                      + (innerChip.visible ? innerChip.width + spacing : 0)
+                                      + (chip.visible ? chip.width + spacing : 0)
+                                      + (kindChip.visible ? kindChip.width + spacing : 0)
+                                      + (inside.visible ? inside.width + 2 * spacing + 6 : 0)
+                                      + (project.visible ? project.width + 2 * spacing + 6 : 0)
+                                      + (due.visible ? due.width + 2 * spacing + 6 : 0)
         // When it's due first, under the title (Jari, #3875): read with the title, not at the far end of a wide row. A
         // repeating task's mark after it (#4181); where the view's heading says the day, after the title (topRepeat)
         Row {
@@ -266,10 +293,15 @@ Item {
         }
         Text {
             id: what
-            visible: text !== ""
+            // Not a lone "…": too short for a few letters it gives its room to the chips, and the Land button's tip
+            // names the repo (#4386)
+            visible: text !== "" && second.width - second.fixed - second.spacing >= Math.min(implicitWidth, 60)
+            width: Math.max(0, Math.min(implicitWidth, second.width - second.fixed - second.spacing))
+            elide: Text.ElideRight
+            maximumLineCount: 1
             // An effort's state is its count (#4121): the count's chip, where it shows, says it already
             // Waiting for's numbers are chips of their own (waitsFor), after the words
-            text: [line.st.kind === "effort" && innerChip.visible || line.st.kind === "waits" ? "" : Status.kindLabel(line.task, line.st),
+            text: [line.st.kind === "effort" && innerChip.visible || line.st.kind === "waits" ? "" : line.stateWords,
                    line.st.kind === "working" ? Status.duration(line.st.since, line.now) : "",
                    line.inner.total && !innerChip.visible && !Status.saysCount(line.st) ? line.inner.done + "/" + line.inner.total : ""].filter(x => x).join("  ·  ")
             font.family: line.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
@@ -311,13 +343,7 @@ Item {
         Text {
             id: rest
             width: Math.max(0, Math.min(line.sublineEnd - x, parent.width - (what.visible ? what.width + parent.spacing : 0)
-                                            - (waitsFor.visible ? waitsFor.width + parent.spacing : 0)
-                                            - (innerChip.visible ? innerChip.width + parent.spacing : 0)
-                                            - (chip.visible ? chip.width + parent.spacing : 0)
-                                            - (kindChip.visible ? kindChip.width + parent.spacing : 0)
-                                            - (inside.visible ? inside.width + 2 * parent.spacing + 6 : 0)
-                                            - (project.visible ? project.width + 2 * parent.spacing + 6 : 0)
-                                            - (due.visible ? due.width + 2 * parent.spacing + 6 : 0)))
+                                            - second.fixed))
             text: Status.subline(line.task, line.st)
             elide: Text.ElideRight
             maximumLineCount: 1
