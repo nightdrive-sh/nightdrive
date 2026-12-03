@@ -4,8 +4,9 @@ import qs.kit
 
 // The launcher's Settings › Hub: Nightdrive Hub, which carries Tasks between the person's computers (#3391, #3397;
 // docs/hub.md, config/hub). What a person wants to know here: which Hub, whether the sync works (when it last went
-// through, what the last try met), what each app's last sync did, and a way to sync now. Joining and leaving stay on
-// the command line (`nightdrive hub join URL`): a Hub's address comes from setting one up, in a terminal anyway.
+// through, what the last try met), what each app's last sync did, and a way to sync now. While not joined, Set up and
+// Join open `nightdrive hub setup` / `join` in a terminal (#4333): both ask questions and may need sudo, which a
+// launcher row can't, so the terminal is the UI. Leaving stays on the command line.
 // Launcher.qml asks it like its other Levels files; its state (`nightdrive hub status --json`) is read when the
 // launcher opens (the Settings row's summary) and every few seconds while the page is open. Modelled on CompanionLevels.
 Item {
@@ -50,6 +51,7 @@ Item {
         const cur = launcher.results[launcher.selIndex] || {}
         if (cur.kind === "hubsync") return syncing ? "" : "Enter: sync now"
         if (cur.kind === "stat" && cur.copy !== undefined) return "Enter: copy"
+        if (cur.kind === "hubterm") return "Enter: open in a terminal"
         return ""
     }
     function opened() { statusProc.running = true }
@@ -62,6 +64,11 @@ Item {
     }
 
     function activate(it) {
+        if (it.kind === "hubterm") {
+            launcher.open = false
+            Quickshell.execDetached(launcher.term('"$1" hub ' + it.sub_cmd, s.bin))
+            return true
+        }
         if (it.kind !== "hubsync") return false
         if (!syncing) {
             sel()
@@ -75,9 +82,11 @@ Item {
     function rows() {
         if (!joined) return [
             { kind: "note", name: "Not joined to a Hub. Tasks stays on this computer only." },
-            { kind: "stat", name: "In a terminal", glyph: "terminal", copy: "nightdrive hub join URL",
-              summary: copied === "nightdrive hub join URL" ? "copied" : "nightdrive hub join URL" },
-            { kind: "note", name: "The Hub carries your apps' data between your computers (docs: Hub)" }
+            // setup asks where the Hub goes (here, another machine over ssh, one running already); join finds it in
+            // the tailnet. Each ends joined, and the page's status timer then shows the joined rows.
+            { kind: "hubterm", name: "Set up a Hub…", glyph: "server-cog", sub_cmd: "setup", summary: "nightdrive hub setup" },
+            { kind: "hubterm", name: "Join a Hub…", glyph: "log-in", sub_cmd: "join", summary: "nightdrive hub join" },
+            { kind: "note", name: "Set it up once, then join from your other computers (docs: Hub)" }
         ]
         // What the last try met, and what each app's sync did, go in a row's second line (`sub`), which wraps on a
         // narrow card where a name or a hint would be cut

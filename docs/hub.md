@@ -6,31 +6,40 @@ keeps a full copy and works on it, online or not: the Hub only carries the chang
 version. A task's attachments (files dropped on it, Claude's screenshots) sync with it, and a note's pictures with it. With [Companion](companion.md) on, a computer also leaves its Claude Code sessions there as they were
 when it last looked (`companion/<computer>/sessions.json`), for the iOS app to show while the computer is off.
 
+## Setting up a Hub
+
+The Hub is a server on one of your machines, reached over Tailscale. Set it up once, from any Nightdrive computer:
+
+```sh
+nightdrive hub setup             # or Settings › Hub › Set up a Hub…
+```
+
+It asks where the Hub goes: this computer, another Linux machine (a home server, a VM) over ssh, or one that runs a Hub
+already. Each way checks first and names every fix in a line before anything changes, and ends with this computer
+joined. Running it again changes nothing once it is done. The choices as commands:
+
+```sh
+nightdrive hub setup here        # this computer; --port N (default 8470), --owner LOGIN on a tagged machine
+nightdrive hub setup you@server  # another machine over ssh (ssh:NAME for a Host in ~/.ssh/config); --port, --owner
+nightdrive hub setup URL         # join a Hub that runs already
+```
+
+**Here** checks Tailscale (installed, logged in, MagicDNS and HTTPS certificates on), fetches [the Hub's
+code](https://github.com/nightdrive-sh/nightdrive-hub) (`HUB_FROM=DIR` for a checkout of your own) and runs its
+`install-server.sh`. Two steps need sudo once, and it prints them for your terminal: `tailscale serve` and `loginctl
+enable-linger`; run them and `setup here` again.
+
+**Over ssh**, that machine needs Linux with systemd, Python 3.9 or newer with sqlite3, tar, Tailscale logged in to your
+tailnet, and a user of yours who may use sudo (not root). Nothing changes there until you answer yes to what setup
+lists; then it copies the Hub's code there, runs `install-server.sh` and the two sudo steps there (sudo asks for that
+machine's password). On a tagged machine the Hub's owner is your Tailscale login here.
+
+**By hand** (a machine without ssh, or to see each step): on the machine that will be the Hub, clone the Hub's code and
+run its `install-server.sh` (`--help` for its options), then `nightdrive hub join` here.
+
 ## Joining a Hub
 
-The Hub is a server on one of your machines, reached over Tailscale. On the Nightdrive computer that will be the Hub:
-
-```sh
-nightdrive hub setup here        # --port N (default 8470), --owner LOGIN on a tagged machine
-```
-
-It checks Tailscale first (installed, logged in, MagicDNS and HTTPS certificates on) and names each fix in a line, then
-fetches [the Hub's code](https://github.com/nightdrive-sh/nightdrive-hub) (`HUB_FROM=DIR` for a checkout of your own),
-runs its `install-server.sh` and joins this computer. Two steps need sudo once, and it prints them for your terminal:
-`tailscale serve` and `loginctl enable-linger`; run them and `setup here` again. Running it again changes nothing once
-it is done. Plain `nightdrive hub setup` asks where the Hub goes.
-
-A Hub on another Linux machine (a home server, a VM), from this computer over ssh:
-
-```sh
-nightdrive hub setup you@server  # or ssh:NAME for a Host in ~/.ssh/config; --port, --owner as above
-```
-
-That machine needs Linux with systemd, Python 3.9 or newer with sqlite3, tar, Tailscale logged in to your tailnet, and
-a user of yours who may use sudo (not root). Setup looks first and names what is missing; nothing changes there until
-you answer yes to what it lists. Then it copies the Hub's code there, runs `install-server.sh`, runs the two sudo steps
-there (sudo asks for that machine's password) and joins this computer. On a tagged machine the Hub's owner is your
-Tailscale login here. Without ssh, run `install-server.sh` from a checkout on that machine. Then on each other computer:
+On each other computer (or Settings › Hub › Join a Hub…):
 
 ```sh
 nightdrive hub join
