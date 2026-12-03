@@ -4,7 +4,8 @@ import qs.kit
 import "refs.js" as Refs
 
 // A right click on a thread in the list (#4296): Copy Message ID first, then the list's own actions with their keys
-// (Reply, Forward, Archive, Trash, read, Move to Folder).
+// (Reply, Forward, Archive, Trash, Spam, read, Move to Folder). ⌘C in the list with no text selected copies as its first
+// row does (ListKeys.qml).
 // Copy Message ID copies the same line a drag out of the window gives (refs.js, OutDrag.qml, #3611): subject, sender,
 // date and thread id, which Claude reads the mail by with mail_thread, so pasted into Ask Claude or a task it can be
 // asked about ("remind me of this on Friday"). The rows act on what the keys would: the selected threads when the
@@ -46,10 +47,11 @@ Item {
             { text: "Forward", glyph: "forward", detail: "f", run: () => win.compose("forward") }
         ]
         return [
-            { text: many ? "Copy Message IDs" : "Copy Message ID", glyph: "copy", run: () => copy(win.targets()) },
+            { text: many ? "Copy Message IDs" : "Copy Message ID", glyph: "copy", detail: "⌘C", run: () => copy(win.targets()) },
         ].concat(write, [
             { text: "Archive", glyph: "archive", detail: "a", run: () => ops.archive() },
             { text: "Move to Trash", glyph: "trash-2", detail: "d", run: () => ops.trash() },
+            { text: ops.hereDir() === "Spam" ? "Not Spam" : "Spam", glyph: "ban", detail: "!", run: () => ops.spam() },
             { text: unread ? "Mark Read" : "Mark Unread", glyph: unread ? "mail-open" : "mail", detail: "u", run: () => ops.toggleRead() },
             { text: "Move to Folder", glyph: "folder-input", detail: "m", run: () => win.menus.moveMenu() }
         ])

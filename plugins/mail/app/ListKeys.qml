@@ -91,8 +91,9 @@ QtObject {
         // t: the message as HTML or text (⇧H in the browser); h is left for the sidebar, as in the other apps (#4097)
         else if (k === Qt.Key_H && shift) win.openBrowser()
         else if (k === Qt.Key_T && !ctrl) win.htmlMode = (win.htmlMode + 1) % 3
-        // ⌘C copies the text selected in the message (Thread.copy), and never starts a new message
-        else if (reader.isCopy(e)) reader.copy()
+        // ⌘C copies the text selected in the message (Thread.copy), and never starts a new message; with none selected,
+        // the threads' lines, as the right-click menu's Copy Message ID (RowMenu.qml, #4296)
+        else if (reader.isCopy(e)) { if (reader.selecting && reader.selecting.selectedText) reader.copy(); else if (win.targets().length) win.threadMenu.copy(win.targets()) }
         // n and ⌘N: c copies in every app (#4097), so it no longer starts a message
         else if (k === Qt.Key_N && !ctrl) win.compose("new")
         else if (k === Qt.Key_F) win.compose("forward")
