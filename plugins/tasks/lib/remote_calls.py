@@ -9,6 +9,7 @@
 
 What the host names are its own: its files come in the call (remote_tools.carry_files) and are written to a folder
 of their own here, and a button that opens a path or runs a command (its folder is the host's) isn't taken.
+mail_draft's attachments travel as Inbox's do: it puts them in the draft at once, from the folder under /tmp it allows.
 tasks_run (#4294) starts a run as a Do task would, in its project's folder (on its host, for one there): a `dir` it
 gives is a folder on its own host, made HOST:PATH here, and a terminal (this desktop's) can't be asked for.
 """
@@ -28,10 +29,11 @@ import runs
 HERE = Path(__file__).resolve().parent
 SERVER = HERE.parents[2] / "config/mcp/server.py"
 # The tools a remote session gets: its own task's (done, waiting, a note, a step), others' to read, to write to and
-# to start (a project manager there hands work on, #4294), Inbox, and the project manager. Nothing that acts on this
-# desktop: tasks_run's terminal and a dir here aren't taken (run_args)
+# to start (a project manager there hands work on, #4294), Inbox, the project manager, and what it leaves the user
+# when it finishes: a draft in Mail, a reminder (#4294). Nothing else that acts on this desktop: tasks_run's terminal
+# and a dir here aren't taken (run_args)
 TOOLS = ("tasks_get", "tasks_list", "tasks_add", "tasks_edit", "tasks_done", "tasks_run", "tasks_message",
-         "tasks_pm_message", "inbox_post", "inbox_update")
+         "tasks_pm_message", "inbox_post", "inbox_update", "mail_draft", "remind_add")
 FILE_ARGS = ("attachments",)
 HOST_ACTIONS = ("open", "run")      # buttons whose path or folder would be the host's
 LIST_TIMEOUT = 30       # s
@@ -118,6 +120,10 @@ def tools(host="", env=None):
     for t in listed:
         if not isinstance(t, dict) or t.get("name") not in TOOLS:
             continue
+        if t["name"] == "mail_draft":
+            t = dict(t, description=t.get("description", "") + (
+                f" This session runs on {host or 'another computer'}: attachments are its files there, sent along "
+                "(20 MB a call)."))
         if t["name"] in ("inbox_post", "inbox_update"):
             t = dict(t, description=t.get("description", "") + (
                 f" This session runs on {host or 'another computer'}: attachments are its files there, sent along; "
@@ -188,8 +194,9 @@ def apply(sid, call, host=""):
         if isinstance(a, dict) and a.get("kind") in HOST_ACTIONS:
             return error(f"The {a['kind']} button names {host or 'the host'}'s paths, which Tasks' computer can't "
                          "reach: leave it out (a url, task or session button works).")
-    # Inbox takes files from home or /tmp, not a hidden folder: a folder of their own under /tmp, removed after
-    into = Path(tempfile.mkdtemp(prefix="nightdrive-remote-"))
+    # Inbox and Mail take files from home or /tmp, not a hidden folder: a folder of their own under /tmp (not $TMPDIR,
+    # which they may not take), removed after; both have copied them by then
+    into = Path(tempfile.mkdtemp(prefix="nightdrive-remote-", dir="/tmp"))
     try:
         try:
             args = unpack(call, into)

@@ -76,6 +76,29 @@ class Here(unittest.TestCase):
         self.assertIn("didn't come", got["content"][0]["text"])
         self.assertIn("isn't one of", remote_calls.apply("s", {"name": "files_trash"})["content"][0]["text"])
 
+    def test_a_drafts_files_come_along(self):
+        """mail_draft's attachments (#4294): the host's files, written under /tmp for Mail, which allows it, as the
+        server is called, and gone after"""
+        import remote_calls
+        seen = {}
+
+        def rpc(messages, env, cwd, timeout):
+            args = messages[0]["params"]["arguments"]
+            seen.update(args=args, data=Path(args["attachments"][0]).read_bytes())
+            return {1: {"result": {"content": [{"type": "text", "text": "{}"}]}}}
+        real, remote_calls.rpc = remote_calls.rpc, rpc
+        try:
+            got = remote_calls.apply("s", {"name": "mail_draft", "arguments": {"body": "Hi", "attachments": ["r.pdf"]},
+                                           "files": [{"name": "r.pdf", "data": "UERG"}]}, "h")
+        finally:
+            remote_calls.rpc = real
+        self.assertFalse(got.get("isError"), got)
+        path = Path(seen["args"]["attachments"][0])
+        self.assertEqual((path.name, seen["data"], path.parts[1]), ("r.pdf", b"PDF", "tmp"))
+        self.assertFalse(path.exists())
+        for name in ("mail_draft", "remind_add", "tasks_run"):
+            self.assertIn(name, remote_calls.TOOLS)
+
     def test_a_run_from_there_stays_off_this_desktop(self):
         import remote_calls
         for args, says in (({"terminal": True}, "terminal opens a window"), ({"dir": "other:/srv"}, "not on other"),
@@ -150,7 +173,9 @@ class Remote(remote_test.Remote):
         sid = self.tasks("start", "--json", "1")["session"]
         self.calls(log, 1)
         there = self.home / "state/nightdrive/remote-runs"
-        self.assertIn("tasks_run", [t["name"] for t in json.loads((there / f"{sid}.tools.json").read_text())])
+        names = [t["name"] for t in json.loads((there / f"{sid}.tools.json").read_text())]
+        self.assertIn("tasks_run", names)
+        self.assertIn("remind_add", names)      # the core's; mail_draft comes with Mail, not installed here
         sub = self.there / "sub"
         sub.mkdir()
         got = mcp(there, sid, {"name": "tasks_run", "arguments": {"number": "2", "terminal": True}},
