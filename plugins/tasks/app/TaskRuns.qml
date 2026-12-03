@@ -44,6 +44,7 @@ Item {
         const t = task || app.openTask
         if (!t) return
         const st = app.states[t.id] || {}
+        if (st.pending) { toast.show("#" + t.number + " is starting"); return }     // its start's answer comes first (#4356)
         if (kind === "do" && st.running) {
             cli.run(["stop", "--json", t.id], (d, err) => d ? app.pollRuns() : toast.show(err, { danger: true }))
             return
@@ -67,11 +68,14 @@ Item {
         starting = true
         startKind = kind
         startId = t.id
+        hold(t.id, kind)
         const acct = picksAccount && app.openTask.id === t.id && account ? ["--account", account] : []
         const row = key ? ["--question", key] : kind === "plan" ? ["--plan"] : []
         cli.run(["start", "--json"].concat(row, acct, [t.id]), (d, err) => {
             starting = false
             startKind = ""
+            if (d) settle(t.id, d.session)
+            else drop(t.id)
             if (d) { toast.show((kind === "plan" ? "Planning #" : d.resumed ? "Going on with #" : "Working on #") + d.number); app.started(); return }
             if (/no folder/.test(err) && added) {
                 app.open(t)
@@ -87,6 +91,32 @@ Item {
             }
             else toast.show(err, { danger: true })
         })
+    }
+    // The row shows the turn at once (#4356): a start takes a moment (cli.py start, its worktree), and the row stayed
+    // as it was until the runs' next read. pending, by task id ({kind, at, session}), makes its state working
+    // (Status.pending) until the runs say so themselves, the start fails (dropped: the row as it was, the toast why),
+    // or, a turn that ended before a read saw it, a while has passed.
+    property var pending: ({})
+    function hold(id, kind) { const p = Object.assign({}, pending); p[id] = { kind: kind, at: Date.now(), session: "", settled: 0 }; pending = p }
+    function drop(id) { if (!pending[id]) return; const p = Object.assign({}, pending); delete p[id]; pending = p }
+    function settle(id, session) {
+        if (!pending[id]) return
+        const p = Object.assign({}, pending); p[id] = Object.assign({}, p[id], { session: session || "", settled: Date.now() }); pending = p
+        app.pollRuns()
+        settleTimer.restart()
+    }
+    // A read of the runs: a held task whose session's turn shows there (running, or ended after the start) has its own state
+    function runsRead(runs) {
+        for (const id in pending) {
+            const h = pending[id], r = h.session && runs[h.session]
+            if (r && (r.running || (r.at || 0) >= h.at - 1000)) drop(id)
+        }
+    }
+    Timer {
+        id: settleTimer; interval: 1000; repeat: true
+        running: Object.keys(root.pending).length > 0
+        // Only those already started time out; one still starting waits for its answer
+        onTriggered: { for (const id in root.pending) { const h = root.pending[id]; if (h.settled && Date.now() - h.settled > 15000) root.drop(id) } }
     }
     property string armed: ""           // "id:kind" pressed once while a terminal's session works on it
     Timer { id: disarm; interval: 6000; onTriggered: root.armed = "" }

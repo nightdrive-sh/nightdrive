@@ -29,6 +29,14 @@ function state(task, sessions, runs, counts) {
     return st
 }
 
+// A task whose start was just pressed (TaskRuns.pending, #4356): working at once, until the runs' read says so itself
+// or the start fails. Its own state when that already runs (a reply's turn, a question's card).
+function pending(st, p) {
+    if (!p || st.running) return st
+    return { kind: "working", address: st.address || "", last: st.last || "", running: true, queued: 0, ask: null,
+             since: p.at, inner: st.inner, pending: true }
+}
+
 // The Land buttons of a task whose branch waits (#4212): one per repo whose branch waits ({repo, land_word, to_land}),
 // cli.py's lands; a row without them (an older cli.py, Companion's) gets one from to_land and land_word
 function lands(task) {

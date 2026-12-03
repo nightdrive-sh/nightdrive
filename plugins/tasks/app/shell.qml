@@ -80,7 +80,8 @@ ShellRoot {
         property var runs: ({})                 // the turns run inside Tasks (cli.py runs: runs.py), by session
         readonly property var states: {
             const out = {}, counts = Status.innerCounts(tasks)
-            for (const t of tasks) out[t.id] = Status.state(t, sessions, runs, counts)
+            const held = taskRuns.pending       // a start just pressed shows at once (#4356)
+            for (const t of tasks) out[t.id] = Status.pending(Status.state(t, sessions, runs, counts), held[t.id])
             return out
         }
         readonly property var sources: Status.sources(tasks, lists, states, today, now, projectPins.fold)

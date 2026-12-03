@@ -131,6 +131,7 @@ Item {
                 const was = reads.app.runs
                 const ended = Object.keys(r).some(k => (was[k] || {}).at !== r[k].at || (was[k] || {}).running !== r[k].running)
                 reads.app.runs = r
+                reads.runs.runsRead(r)
                 if (ended) { reads.load(); reads.readThread(); reads.runs.readTrial() }
             }
         }
