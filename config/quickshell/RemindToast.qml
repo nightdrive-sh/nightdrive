@@ -8,6 +8,7 @@ import Quickshell.Io
 // A reminder that came stays open until Done (#4268, hypr/scripts/remind_open.py), so each row says what became of it:
 //   Done                      remind done ID          gone for good (Claude's remind_done can reopen it)
 //   Later › 15 min, 1 h, Tomorrow 9:00    remind later ID 15|60|tomorrow   waits again as itself
+//   Later › Make a task       tasks add --due today, then remind done ID   (Tasks on only, #4273)
 //   a two-finger swipe        remind closed ID        not done: still open, marked closed (SwipeOff.qml; the whole
 //                                                     card when it has one row, else the row swiped)
 // hypr/scripts/remind_open.tell shows it:  qs ipc call remind ring ID MESSAGE NOTE  (without Quickshell, or with an
@@ -18,7 +19,7 @@ Toast {
     property var rows: []                 // [{ id, message, note }], oldest first
     readonly property int rowHeight: 58
     readonly property string cmd: Quickshell.env("HOME") + "/.config/hypr/scripts/remind"
-    cardWidth: 500                        // Later's menu of three beside the message
+    cardWidth: RemindOpen.tasksOn ? 600 : 500   // Later's menu of three (and Make a task) beside the message
     cardHeight: rows.length * rowHeight + 8
     clickable: true                       // the clicks are the rows' buttons; the rest of the card does nothing
     shown: rows.length > 0
@@ -95,6 +96,8 @@ Toast {
                 onDone: card.act(modelData.id, ["done", modelData.id])
                 onLater: choice => card.act(modelData.id, ["later", modelData.id, choice])
                 onClosed: card.act(modelData.id, ["closed", modelData.id])
+                // RemindOpen runs it (tasks add, then remind done) and takes the banner's row away with its dismiss
+                onMakeTask: RemindOpen.makeTask(modelData.id, modelData.message)
             }
         }
     }

@@ -31,16 +31,27 @@ Singleton {
     readonly property var laterChoices: [{ arg: "15", label: "15 min" }, { arg: "60", label: "1 h" },
                                          { arg: "tomorrow", label: "Tomorrow 9:00" }]
 
+    // Make a task (#4273): only with the Tasks plugin on; it adds a task due today with the reminder's text and, once
+    // added, marks the reminder Done. The message goes in the environment, not the script: it is the user's own text
+    readonly property bool tasksOn: Plugins.has("tasks")
+    function makeTask(id, message) {
+        if (!tasksOn || !/^[A-Za-z0-9_-]{1,64}$/.test(id) || !String(message).trim()) return
+        act(id, null, 'tasks=$(command -v tasks || echo "$HOME/.local/bin/tasks")\n'
+            + '"$tasks" add --due today -- "$REMIND_TASK" >/dev/null && "$HOME/.config/hypr/scripts/remind" done ' + id,
+            { REMIND_TASK: String(message) })
+    }
+
     function done(id) { act(id, ["done", id]) }
     function later(id, choice) { act(id, ["later", id, choice]) }
-    function act(id, args) {
+    function act(id, args, script, env) {
         if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return
         rows = rows.filter(r => r.id !== id)
         // Its banner goes too, if it is up (RemindToast.qml): the reminder is answered here
         Quickshell.execDetached(["qs", "ipc", "call", "remind", "dismiss", id])
         // Its error comes in a notification: a Later whose timer didn't start stays open. Ids and choices are
         // letters, digits, - and _ (remind_open.ID), so they need no quoting
-        const p = actProc.createObject(o, { script: '"$HOME/.config/hypr/scripts/remind" ' + args.join(" ") })
+        const p = actProc.createObject(o, { script: script || '"$HOME/.config/hypr/scripts/remind" ' + args.join(" "),
+                                            environment: env || ({}) })
         p.running = true
     }
     Component {

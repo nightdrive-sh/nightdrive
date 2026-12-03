@@ -3,7 +3,7 @@ import Quickshell
 
 // The Notifications menu's Reminders, first above the notifications (#4271, #3618): each reminder that came and isn't
 // yet Done (RemindOpen.qml), its message, when it came (and when it comes back after a close), and Later and Done
-// in the banner's order (RemindRow.qml).
+// in the banner's order (RemindRow.qml), and Make a task with the Tasks plugin on (#4273).
 // Later opens its three choices on the row (15 min, 1 h, tomorrow 9:00), as the banner's. A card in the menu's look
 // (NotificationsMenu.qml: bare, its own background); keyboard navigation (⌘⇧Space) reaches every button.
 Column {
@@ -122,6 +122,11 @@ Column {
                                 onClicked: s.laterOpen = row.choosing ? "" : row.modelData.id
                             }
                             Pill { label: "DONE"; onClicked: { s.laterOpen = ""; RemindOpen.done(row.modelData.id) } }
+                            Pill {   // Tasks on only (#4273): a task due today, and the reminder Done
+                                visible: RemindOpen.tasksOn
+                                label: "MAKE A TASK"
+                                onClicked: { s.laterOpen = ""; RemindOpen.makeTask(row.modelData.id, row.modelData.message) }
+                            }
                         }
                         Row {
                             visible: row.choosing

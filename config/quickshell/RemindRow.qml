@@ -1,7 +1,7 @@
 import QtQuick
 
 // One reminder in RemindToast's card (#4269): its icon, message and note, and Done and Later. Later opens a small menu
-// of three in the row's own place (15 min, 1 h, Tomorrow 9:00, and ‹ back): the toast surface takes clicks only on the
+// of three in the row's own place (15 min, 1 h, Tomorrow 9:00, and ‹ back; and Make a task with Tasks on, #4273): the toast surface takes clicks only on the
 // card (ToastStack's mask), so a popup beside it couldn't be clicked. The row only says what was picked; RemindToast
 // runs `remind` and takes it away.
 Item {
@@ -12,6 +12,7 @@ Item {
     signal done()
     signal later(string choice)           // "15", "60" or "tomorrow": remind later's choices (remind_open.LATER)
     signal closed()                       // swiped off: not done, still open
+    signal makeTask()                     // Later's menu, with Tasks on (#4273): a task due today, the reminder Done
 
     height: 58
     // Inside the card (Toast clips it)
@@ -56,6 +57,7 @@ Item {
         Pill { visible: row.choosing; text: "15 min"; onClicked: row.later("15") }
         Pill { visible: row.choosing; text: "1 h"; onClicked: row.later("60") }
         Pill { visible: row.choosing; text: "Tomorrow 9:00"; onClicked: row.later("tomorrow") }
+        Pill { visible: row.choosing && RemindOpen.tasksOn; text: "Make a task"; onClicked: row.makeTask() }
     }
 
     // A round button as Dismiss was; strong: the theme's colour round it (Done, the one meant)
