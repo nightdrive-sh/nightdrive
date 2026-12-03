@@ -57,8 +57,7 @@ function render(snap) {
   document.body.classList.toggle("has-snap", has);
   box.hidden = !has;
   if (!has) { shown = ""; return; }
-  const note = `<div class="snap-note">${icon("clock", 16)}<span>${esc(snap.host || host)} isn't on · as it was at
-    ${esc(when(snap.at))}</span></div>`;
+  const note = `<div class="snap-note">${icon("clock", 16)}<span>As it was at ${esc(when(snap.at))}</span></div>`;
   const tiles = snap.sessions.length ? snap.sessions.map(tile).join("")
     : '<div class="empty">No Claude Code sessions were open.</div>';
   const html = note + tiles;

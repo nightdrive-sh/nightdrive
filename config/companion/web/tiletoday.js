@@ -9,9 +9,10 @@
 // title, the chip and what has passed follow the time.
 // With the computer off: the computer's copy through the Hub, which Nightdrive's iOS app answers from (GET
 // /app/calendar/<host>, #4285; its `at` the time it was written), or the page's own last answer if newer; dimmed,
-// with "as it was at" at its foot. Join still works: it is only a link. Without either, the foot says it isn't on.
+// with "As it was at 14:32" at its foot. Join still works: it is only a link. Without either, a quiet icon (#4391): no
+// words about the computer, whose pill's red dot says it.
 import { esc, get, sheet, store, subscribe } from "./api.js";
-import { tallHtml, put } from "./tile.js";
+import { tallHtml, put, placeholder } from "./tile.js";
 import { icon } from "./icons.js";
 import { inApp, onOff, when as seenAt } from "./off.js";
 import * as T from "./todaydata.js";
@@ -104,10 +105,9 @@ let chip = "", foot = "";
 function body() {
   const src = source();
   chip = "";
-  foot = off ? (src ? `<span class="td-off">${icon("clock", 14)}${esc(host || "The computer")} isn't on · as it was at ${esc(seenAt(src.at))}</span>`
-                    : `<span>${esc(host || "The computer")} isn't on</span>`) : "";
+  foot = off && src ? `<span class="td-off">${icon("clock", 14)}As it was at ${esc(seenAt(src.at))}</span>` : "";
   shown = [];
-  if (!src) return error && !off ? `<div class="td-empty">${esc(error)}</div>` : "";
+  if (!src) return off ? placeholder("calendar") : error ? `<div class="td-empty">${esc(error)}</div>` : "";
   if (!src.installed) return `<div class="td-empty">Calendar isn't on on the computer</div>`;
   const now = new Date(), d = T.day(src, now);
   if (d.next) chip = T.until(d.next.startAt, now);

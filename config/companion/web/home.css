@@ -51,6 +51,9 @@ section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
 }
 .nt-empty { height: 100%; display: flex; align-items: center; justify-content: center; color: var(--muted);
             font-size: var(--fs-body); }
+/* Tasks' or Today's body with nothing to show while the computer is off (tile.js placeholder) */
+.tile-none { height: 100%; min-height: 96px; display: flex; align-items: center; justify-content: center; color: var(--dim);
+             opacity: .6; }
 
 /* Low: the icon (or a cover) in its box, the name and one state beside it. The box is out of the grid's rows (it stands
    in its column's width), so a short name and state sit together in the middle however high the card is */

@@ -34,7 +34,7 @@ const landed = a => (a.kind === "land" || a.kind === "try") && a.state?.state ==
 function blocked(msg, a) {
   if (!LOCAL.includes(a.kind)) return "";
   if (elsewhere(msg)) return `Works on ${elsewhere(msg)}, where it was left`;
-  if (machineOff()) return `${computer()} isn't on`;
+  if (machineOff()) return `${computer()} is off`;
   return "";
 }
 

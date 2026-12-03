@@ -100,12 +100,8 @@
 .dk-sheet .dk-art::before { content: none; }
 .dk-sheet .dk-row.on .dk-art .g, .dk-sheet .dk-row.on .dk-go { color: var(--primary); }
 
-/* The computer off (off.js): the view dimmed, its note over it */
+/* The computer off (off.js): the view dimmed, no words over it (#4391) */
 .deck.off :is(.af-app, .dv-player) { opacity: .3; pointer-events: none; }
-.dk-offnote { display: none; }
-.deck.off .dk-offnote { display: block; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1;
-                        padding: 12px 18px; border-radius: 12px; background: var(--card); border: 1px solid var(--border);
-                        color: var(--muted); text-align: center; max-width: calc(100% - 48px); }
 
 /* A phone: an album's cover over its name, the player a little smaller */
 @media (max-width: 699px) {

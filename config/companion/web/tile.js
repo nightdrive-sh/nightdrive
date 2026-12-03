@@ -20,6 +20,10 @@ export function put(el, sel, html) {
 export const tallHtml = title => `<div class="tile-head"><i class="tile-dot"></i><span class="tile-title">${esc(title)}</span>
   <span class="spacer"></span><span class="tile-chip"></span></div><div class="tile-body"></div><div class="tile-foot"></div>`;
 
+// A tall tile's body with nothing to show while the computer is off (#4391): the app's icon, quiet in the middle,
+// in place of an empty box or a sentence (home.css .tile-none)
+export const placeholder = ic => `<div class="tile-none" aria-hidden="true">${icon(ic, 32, 1.5)}</div>`;
+
 // A low card: the app's icon in its box, its name and one short state beside it
 export const lowHtml = (ic, name) => `<span class="tile-ic">${icon(ic, 24, 1.8)}</span>
   <div class="tile-text"><div class="tile-name">${esc(name)}</div><div class="tile-state"></div></div>`;

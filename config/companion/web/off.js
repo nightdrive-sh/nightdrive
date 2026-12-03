@@ -1,6 +1,7 @@
 // The computer off or out of reach (#4071). Nightdrive's iOS app keeps a copy of this page and opens it from there
 // (nightdrive://, protocol.md › The app's copy), so the page comes up with no computer at all: Sessions (its home card
-// too), Dictate and Actions are the computer's, so they dim and say so, with when it was last heard from. The app's last look at the
+// too), Dictate and Actions are the computer's, so they dim (off.css), with no words over them (#4391): the computer
+// pill's red dot says it, and a tap on a dimmed home tile says it in a toast (home.js). The app's last look at the
 // computer comes from GET /app/info, the app's own answer (in a browser there is none: the page came from the
 // computer, so it was heard from this load).
 // The theme, the computer's name, the actions, the plugins and the region of the last state are kept here, so a page opened with the
@@ -55,11 +56,8 @@ export function when(ms) {
   return `${d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })} ${time}`;
 }
 
-function note() {
-  const host = store.state?.host || info?.host || "The computer";
-  const seen = Math.max(store.heardAt || 0, info?.seen || 0);
-  return `${host} isn't on` + (seen ? `\nLast seen ${when(seen)}` : "");
-}
+// The computer's name, for a toast: "nightdrive is off"
+export const hostName = () => store.state?.host || info?.host || "The computer";
 
 let wasOff = false;
 function show(on) {
@@ -67,10 +65,6 @@ function show(on) {
   if (on !== wasOff) {
     wasOff = on;
     for (const fn of listeners) fn(on, store.state?.host || info?.host || "");
-  }
-  const text = on ? note() : "";
-  for (const el of document.querySelectorAll(".sessions, .dictate, .actions, .tile.needs-computer")) {
-    if (on) el.dataset.off = text; else delete el.dataset.off;
   }
 }
 
@@ -97,5 +91,3 @@ function update(state) {
 }
 
 subscribe(update);
-// The "last seen" line ages: today's time becomes yesterday's
-setInterval(() => { if (document.body.classList.contains("machine-off")) show(true); }, 60000);

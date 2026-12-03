@@ -8,10 +8,13 @@
 // list and a message side by side want the width the dictation's panel takes. Notes' (#4074) does the same (notes.js).
 // An app's view is a step in the browser's history, so Back (Safari's edge gesture in a tab) goes home too; a session's
 // view (detail.js) and the Inbox (inbox.js) are steps on top of it.
-// A tile whose app needs the computer (Sessions, Now playing) dims with the computer off, as its view does (off.js,
-// #4071); Tasks, Inbox (#4075) and Notes work from the app's own copy then, so theirs don't. A tile for a plugin the
+// A tile whose app needs the computer (Sessions, Now playing, Desktop) dims with the computer off, as its view does
+// (off.js, #4071), with no words on it (#4391): a tap says "nightdrive is off" in a toast instead of opening an empty
+// view (Sessions opens the sessions as they were when the app has them, snapshot.js). Tasks, Inbox (#4075) and Notes
+// work from the app's own copy then, so theirs don't. A tile for a plugin the
 // computer hasn't (Calendar, Deck: the state's `plugins`) isn't drawn, and the others close up.
-import { esc, store, subscribe } from "./api.js";
+import { esc, store, subscribe, toast } from "./api.js";
+import { hostName, onOff } from "./off.js";
 import { tasksTile } from "./tiletasks.js";
 import { todayTile } from "./tiletoday.js";
 import { deckTile } from "./tiledeck.js";
@@ -90,14 +93,24 @@ export function goHome() {
   if (history.state?.app) history.back();
 }
 
+// A dimmed tile (the computer off): only the toast, its own buttons (Deck's) left alone
+const dimmed = c => c.classList.contains("needs-computer") && document.body.classList.contains("machine-off") &&
+  !(c.dataset.tile === "sessions" && document.body.classList.contains("has-snap"));
+
 // A tile with a tap of its own (tap: Tasks' rows, #4283) takes it first; true: it opened what it meant to
 function tapped(e) {
   const c = e.target.closest("[data-app]");
   if (!c) return;
+  if (dimmed(c)) return toast(`${hostName()} is off`);
   const own = TILES.find(t => t.id === c.dataset.tile)?.tap;
   if (!own || !own(e)) openApp(c.dataset.app);
 }
 box.addEventListener("click", tapped);
+// before a tile's own listeners (Deck's buttons): a dimmed tile's tap is only the toast
+box.addEventListener("click", e => {
+  const c = e.target.closest(".tile.needs-computer[data-app]");
+  if (c && dimmed(c)) { e.stopPropagation(); tapped(e); }
+}, true);
 box.addEventListener("keydown", e => {
   if (e.target.closest("[data-app]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); tapped(e); }
 });
@@ -121,5 +134,6 @@ if (snap) swipe(snap, "sessions", snapped);
 
 document.body.classList.add("at-home");
 subscribe(render);
+onOff(render);          // the computer gone or back: Tasks' and Today's quiet icon, after off.js has set body.machine-off
 for (const on of new Set(TILES.flatMap(t => t.on || []))) on(render);
 render();

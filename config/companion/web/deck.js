@@ -3,7 +3,8 @@
 // History), the page picked beside them, an artist or an album opened over it, and the player's bar under them
 // (deckplayer.js). The sidebar, the head (← one step back or out, the page's name) and the drawer on a phone are the
 // apps' frame, as Tasks' (appframe.js, #4367). The home's Now playing tile opens it.
-// It all plays on the computer, through its speaker: with the computer off the view is dimmed with a note, as the tile.
+// It all plays on the computer, through its speaker: with the computer off the view is dimmed, as the tile, with no
+// words over it (#4391): the tile's tap says it then, and the pill's red dot.
 // The view and each page opened in it are steps in the browser's history, so Back and the edge swipe go back one.
 import { esc, store, subscribe, toast } from "./api.js";
 import { data, follow, loadLibrary, loadPlaying, loadSpeakers, onDeck, send, spotify } from "./deckdata.js";
@@ -42,7 +43,7 @@ export function openDeck() {
   el.innerHTML = frameHtml({
     title: "Deck", label: "Sections", actions: `<div class="dk-acts"></div>`,
     body: `<div class="dk-findbox"></div><div class="af-list dk-rows"></div>`,
-  }) + `<footer class="dv-player"></footer><div class="dk-offnote"></div>`;
+  }) + `<footer class="dv-player"></footer>`;
   document.body.append(el);
   view = { el, stack: [{ kind: "now" }], sheet: false, query: "",
            drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX, list: el.querySelector(".dk-rows") }) };
@@ -175,7 +176,6 @@ function render(scrollTop = false) {
 function offline(on) {
   if (!view) return;
   view.el.classList.toggle("off", on);
-  view.el.querySelector(".dk-offnote").textContent = on ? `${store.state?.host || "The computer"} isn't on: Deck plays there` : "";
 }
 
 // MARK: Taps

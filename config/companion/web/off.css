@@ -1,24 +1,11 @@
-/* The computer off or out of reach (off.js): its parts dim and can't be pressed, with a note over each (data-off: whose
-   computer, and when it was last seen) */
-body.machine-off :is(.sessions, .dictate, .actions) { position: relative; }
+/* The computer off or out of reach (off.js): its parts dim and can't be pressed, with no words over them (#4391): the
+   computer pill's red dot says it */
 body.machine-off :is(.sessions, .dictate, .actions) > * { opacity: .3; pointer-events: none; transition: opacity .3s; }
 body.machine-off .sessions .empty { visibility: hidden; }   /* "No sessions" isn't known with the computer off */
-body.machine-off :is(.sessions, .dictate, .actions)::after {
-  content: attr(data-off); position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1;
-  max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 12px; background: var(--card);
-  border: 1px solid var(--border); color: var(--muted); font-size: var(--fs-body); line-height: 1.5; text-align: center;
-  white-space: pre-line; pointer-events: none;
-}
-/* The home's card of an app that needs the computer (home.js): dimmed and not pressed (its view would only say the
-   same), the note in place of its state, which is the last one heard */
-body.machine-off .tile.needs-computer { pointer-events: none; }
+/* The home's card of an app that needs the computer (home.js): dimmed, its state (the last one heard) gone, and a tap
+   only says the computer is off in a toast: its buttons (Deck's) don't take it, the card does (home.js) */
 body.machine-off .tile.needs-computer > *, body.machine-off .tile.needs-computer .tile-text > * { opacity: .4; }
+body.machine-off .tile.needs-computer :is(button, a) { pointer-events: none; }
 body.machine-off .tile.needs-computer .tile-state { display: none; }
-/* ... unless the app has the sessions as they were (snapshot.js): its card opens them */
-body.machine-off.has-snap .tile[data-app="sessions"] { pointer-events: auto; }
-body.machine-off .tile.needs-computer::after { content: attr(data-off); white-space: pre-line; font-size: var(--fs-body);
-                                                    color: var(--muted); line-height: 1.45; }
-/* a low card's note goes under its name, where its state was (home.css's grid) */
-body.machine-off .tile.low.needs-computer::after { grid-column: 2; grid-row: 2; line-height: 1.3; font-size: var(--fs-small); }
 /* The bar's buttons that ask the computer (usage, Away) */
 body.machine-off .top :is(.usage-btn, .presence) { opacity: .35; pointer-events: none; }

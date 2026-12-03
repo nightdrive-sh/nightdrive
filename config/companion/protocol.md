@@ -508,7 +508,9 @@ The page's address in the app is `nightdrive://<host>-<port>/` (an origin per co
   `seen` being when the computer last answered (epoch ms) or `null`.
 
 With the computer gone (the stream failing from the start, or for 10 s), the page dims Sessions (its card too),
-Dictate, Actions and the bar's usage and Away, with *<computer> isn't on* and *Last seen 14:32* over each (`web/off.js`). It keeps the
+Dictate, Actions and the bar's usage and Away, with no words over them: the computer pill's red dot says it (`web/off.js`,
+#4391). A tap on a dimmed home tile (Sessions, Now playing, Desktop) only says *<computer> is off* in a toast, and
+Tasks' and Today's tiles with nothing to show have their icon alone. It keeps the
 last state's theme, name and actions in `localStorage`, so a page opened with the computer off has its colours and slots.
 
 ## The snapshot
@@ -534,7 +536,7 @@ logout) isn't written, so the windows' sessions don't read as ended.
 
 The app syncs the collection read only and answers `GET /app/snapshot/<host>` from its copy (404 when it has none).
 With the computer off, the page (`web/snapshot.js`) shows those tiles in place of Sessions, dimmed and without
-buttons, under *<computer> isn't on · as it was at 14:32*; a Tasks run's tile fires `nightdrive:open-task`
+buttons, under *As it was at 14:32*; a Tasks run's tile fires `nightdrive:open-task`
 (`{number}`, cancelable), which the Tasks view (`web/tasks.js`) takes: it opens with the task over it, read from the
 app's copy first when the copy doesn't have it yet. Back on, the live tiles return.
 
@@ -555,8 +557,8 @@ when the day turns, every hour when nothing changes (so `at` stays fresh), and b
 snapshot. Nothing is written without a Hub or the Calendar plugin.
 
 The app answers `GET /app/calendar/<host>` from its copy of the collection (404 when it has none). With the computer
-off, the tile (`web/tiletoday.js`) shows it, or the page's own last answer if newer, dimmed with *<computer> isn't on ·
-as it was at 14:32*.
+off, the tile (`web/tiletoday.js`) shows it, or the page's own last answer if newer, dimmed with *As it was at 14:32* at its
+foot; with neither, the calendar's icon.
 
 ## The microphone
 

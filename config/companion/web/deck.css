@@ -25,5 +25,7 @@
 @container (max-width: 420px) { .dk-like { display: none; } }
 @container (max-width: 300px) { .dk-btn:not(.dk-main) { display: none; } }
 
-/* The computer off (off.css dims the card and puts its note where the state was): no playhead, the last track */
+/* The computer off (off.css dims the card, its state gone): no playhead, the last track's title alone, centred beside
+   the buttons */
 body.machine-off .tile.deck .dk-bar { display: none; }
+body.machine-off .tile.deck .tile-name { grid-row: 1 / 4; align-self: center; }
