@@ -1,5 +1,5 @@
-// The page: the bar at the top (← home in an app's view, the computer in the middle, a new version to reload, at it or
-// away, the usage's icon and the side panel's button, #4201) and the theme's colours. What needs you and what works is the Sessions card's
+// The page: the bar at the top (← home in an app's view, the computer in the middle, at it or away, the usage's icon
+// and the side panel's button, #4201), a new version's pill over it and the theme's colours. What needs you and what works is the Sessions card's
 // (home.js, #4189); Inbox and its unread count are a card of the home's too (#4200).
 // The home, the tiles, dictation and actions are their own files; each listens to the state.
 import { connect, esc, store, subscribe } from "./api.js";
@@ -26,7 +26,6 @@ let loadedWeb = (await appInfo())?.web || null;
 let computerWeb = null;               // the computer's, from the last state
 top.addEventListener("click", e => {
   if (e.target.closest(".home-btn")) goHome();
-  if (e.target.closest(".update")) reloadPage(computerWeb);
   if (e.target.closest(".usage-btn")) openUsage();
   if (e.target.closest(".side-btn")) toggleSide();
   // In Nightdrive's iOS app (bridge 3), the computer's name opens the app's computers and Hub (protocol.md › The app)
@@ -34,6 +33,14 @@ top.addEventListener("click", e => {
   const p = e.target.closest(".presence");
   if (p) togglePresence(p);
 });
+// A new version's pill: at the top centre over every view, not in the bar, which a phone's views hide and whose
+// buttons moved it about (#4377). body.stale makes room for it above the bar and a view's head (app.css).
+const update = document.createElement("button");
+update.className = "update";
+update.innerHTML = '<span>New version<span class="long"> available</span></span><b>Reload</b>';
+update.hidden = true;
+update.addEventListener("click", () => reloadPage(computerWeb));
+document.body.append(update);
 const ROLES = ["primary", "accent", "sel", "hover", "card", "border", "text", "muted", "dim", "soft"];
 
 function theme(t) {
@@ -68,10 +75,11 @@ function render(state) {
       ${state?.demo ? '<span class="demo">Demo</span>' : ""}</div>
     <div class="top-c"><div class="brand${window.nightdrive?.settings ? " tappable" : ""}"><img src="/logo.svg" height="18" alt="Nightdrive"><span>${esc(state?.host || "Nightdrive")}</span><i class="link ${store.online ? "" : "off"}"
       title="${store.online ? "Connected" : "No connection"}"></i></div></div>
-    <div class="top-r">${stale ? '<button class="update">New version available<b>Reload</b></button>' : ""}
-      ${presenceButton(state)}
+    <div class="top-r">${presenceButton(state)}
       <button class="usage-btn" aria-label="Usage">${icon("gauge", 22)}</button>
       <button class="side-btn${sideShown() ? " on" : ""}" aria-label="Dictate and Actions" aria-pressed="${sideShown()}">${icon("panel-right", 22)}</button></div>`;
+  update.hidden = !stale;
+  document.body.classList.toggle("stale", !!stale);
   theme(state?.theme);
   offline(!store.online);
   document.title = need ? `(${need}) Nightdrive` : "Nightdrive";
