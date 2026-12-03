@@ -21,7 +21,7 @@ A writing app for stories, with Claude as your helper on the right. Each story i
 | `s` or ⌘O | Another story, or a new one |
 | ⌘\ | Hide or show the tree |
 | `c` in the tree, ⌘J | To Claude's field (its question, when it asks one); ⌘J in it hides Claude |
-| `Esc` in Claude's field | Back to the tree; ↑ in the empty field changes your message still queued |
+| `Esc` in Claude's field (`←` in an empty one) | Back to the tree; ↑ in the empty field changes your message still queued |
 | ⌥⏎, ⌥⌫ or ⌘⌫ in a draft's line | Accept the line as your text, reject it; with ⇧ the whole draft |
 
 - A new story gets its folder with `Overview.md` (what the story is, which Claude reads beside the text) and `Characters/`. Every story is a folder in `~/Documents/Stories`, and Story opens the one you had last.

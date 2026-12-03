@@ -526,7 +526,12 @@ Rectangle {
                 // ⌘C with nothing selected here copies what is selected in the thread (AppSelection, #3936)
                 if (field.selectedText === "" && AppSelection.isCopy(e) && AppSelection.copy()) { e.accepted = true; return }
                 if (e.key === Qt.Key_Escape && thread.editing) { thread.stopEditing(); field.text = ""; e.accepted = true; return }
-                if (e.key === Qt.Key_Escape) { field.focus = false; thread.leave(); e.accepted = true; return }
+                // ← in an empty field leaves it as Esc does (#4355): there is no cursor to move, and h or ← is how
+                // the keys go back everywhere else. With text, or while editing a queued line, ← only moves the cursor
+                const bare = !(e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+                if (e.key === Qt.Key_Escape || (e.key === Qt.Key_Left && bare && field.length === 0 && !thread.editing)) {
+                    field.focus = false; thread.leave(); e.accepted = true; return
+                }
                 if (e.key === Qt.Key_Up && !(e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
                         && thread.editQueued()) { e.accepted = true; return }
                 // ⌘V: the clipboard's picture under the field, or its text as before

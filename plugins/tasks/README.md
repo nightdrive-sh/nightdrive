@@ -66,7 +66,7 @@ card: *Ready to review · #N* (the task's status after Claude's done; Done stays
 you send shows at once, faint until the session has taken it (*Sent* until Claude reads it in; *Queued* when it can only wait for the next
 turn: a turn just ending or stopped; a run on another computer takes it at once too); one that
 didn't go stays red with Retry. ↑ in the empty field brings your last queued message back into it (↑ again, the one
-before): ⏎ puts the changed words in its place in the queue, emptied it goes, Esc leaves it as it was. Writing to a done task opens it again and gives the session your message as its next
+before): ⏎ puts the changed words in its place in the queue, emptied it goes, Esc leaves it as it was. Esc, or ← in the empty field, takes the keys back to the page. Writing to a done task opens it again and gives the session your message as its next
 turn; what waited when a turn was stopped goes with your next message, or with Continue. A command Claude leaves running in the background (a local server) doesn't hold the
 turn: the session takes your next line at once, its state says *1 command in the background*, and Stop (the project
 manager's ■, `tasks stop`) ends it. The sessions bar lists the runs (an idle one whose task is due after today stays out until that day or until you write to it); a click opens the task, and while Tasks is in front its open task's run (or project's manager) shows as the active one. Its **+** lists today's tasks: a click starts one as Do task does.

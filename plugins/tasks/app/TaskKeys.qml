@@ -217,7 +217,7 @@ QtObject {
         { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works (not while Claude asks)"], ["⇧⏎", "Do task (or Continue) from the list, which stays"],
                                   ["⇧P", "Create plan: Claude asks first"],
                                   ["a", "Ask: Create plan, or a question (Still relevant?, Next step? …); Edit… at its foot"],
-                                  ["m  i", "Write to the session (Esc: back to the keys)"],
+                                  ["m  i", "Write to the session (Esc, or ← in an empty field: back to the keys)"],
                                   Shared.like("open", "→  l {on a page}", "To Claude's question (← → a button, Space presses, ⏎ picks an option, ↓ the field, Esc back), else the field"), ["⇧T", "The session in a terminal of its own"],
                                   ["m  i {in a project}", "Write to its Project Manager (its question first, when it asks)"], ["⇧S {in a project}", "Start its Project Manager: it reviews where the project stands"],
                                   ["⇧M", "Show or hide the Project Manager"],
