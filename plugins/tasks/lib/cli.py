@@ -29,6 +29,7 @@
     cli.py chat ACTION KEY [TEXT]   another app's own Claude conversation: Story's (chat.py)
     cli.py ask (--question KEY | --text T) ID...   Ask's question, a read-only turn (ask.py)
     cli.py attach | attachments | detach    a task's files, kept beside it (attach.py)
+    cli.py build [REPO] [--start]   a repo's Build button: the tasks landed since its last build (build.py)
     cli.py paste | unpaste          a picture pasted or dropped into a message field (paste.py)
 
 A task is named by its UID (or the start of one) or by its number (#42 or 42, numbering.py). add and edit take
@@ -51,6 +52,7 @@ from datetime import datetime
 import archive
 import ask
 import attach
+import build
 import carry
 import chat
 import done_held
@@ -577,6 +579,7 @@ def parser():
     attach.add_commands(command)
     paste.add_commands(command)
     steps.add_commands(command)
+    build.add_commands(command)
     return p
 
 

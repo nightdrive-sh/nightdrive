@@ -68,6 +68,8 @@ Item {
     signal showSidebar()
     signal togglePm()                 // the project manager beside the list (PmPane, #3886)
     property bool pmOn: false
+    property var builds: []           // Builds.forList: this project's Build buttons (#4393)
+    signal startBuild(var build)
     signal searchEdited(string text)
     signal searchToList()
     signal searchClosed()
@@ -109,6 +111,18 @@ Item {
             tip: "Views and projects"
             keys: "⌘B"
             onClicked: page.showSidebar()
+        }
+        // A repo's build (TestFlight) that this project's tasks land in (#4393): only where builds.json sets one
+        Repeater {
+            model: page.searching ? [] : page.builds
+            BuildButton {
+                required property var modelData
+                c: page.c
+                anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                build: modelData
+                level: page.width >= 800 ? 2 : page.width >= 540 ? 1 : 0
+                onClicked: page.startBuild(modelData)
+            }
         }
         // The project's manager (PmPane, #3886): shown, its glyph in the theme's colour
         AppIconButton {

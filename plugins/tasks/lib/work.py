@@ -29,6 +29,7 @@ import uuid
 from pathlib import Path
 
 import account
+import build
 import connectors
 import landing
 import mcp_servers
@@ -261,7 +262,8 @@ def first(n, task, text, kind, where, lst=None, extra=""):
     base = worktree.base(top)
     # The button's word is the project's (#3991): its own, else made from its branch, not Nightdrive's "Vie deviin"
     land = LAND[landing.mode(lst) if lst else landing.ASK].format(base=base, n=n, word=landing.word(lst, base))
-    return said + WORKTREE.format(wt=where, branch=worktree.BRANCH.format(n=n), base=base, top=top, land=land, n=n)
+    said += WORKTREE.format(wt=where, branch=worktree.BRANCH.format(n=n), base=base, top=top, land=land, n=n)
+    return said + build.prompt_line()     # no "send a TestFlight build" steps where a button collects them (#4393)
 
 
 def start(ref, kind="do", text=None, model="", effort="", given="", opener="", acct="", extra=""):

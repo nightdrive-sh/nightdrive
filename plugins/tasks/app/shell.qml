@@ -49,6 +49,10 @@ ShellRoot {
         readonly property var dropper: textDrop        // TasksIpc's dropText
         // A new task from an Inbox message (#3955): the message read, and its #N given back
         InboxDraft { id: inboxDraft; toast: toast }
+        // The repos' Build buttons (#4393): read again with the tasks, so a landing counts at once
+        Builds { id: builds; cli: buildCli; toast: toast }
+        Cli { id: buildCli }
+        onTasksChanged: builds.load()
         readonly property var inbox: inboxDraft
         readonly property var pinner: projectPins
         readonly property var projects: projectMenu
@@ -209,7 +213,7 @@ ShellRoot {
             app: win; cli: cli; threadCli: threadCli; toast: toast; viewKeep: viewKeep; threads: threads; talk: talk
             reorder: reorder; runs: taskRuns
         }
-        function load() { reads.load() }
+        function load() { reads.load(); builds.load() }
         function patchTasks(f) { reads.patch(f) }            // shown before its command returns (#4219)
         function settled(ok) { reads.settle(ok) }
         function readThread() { reads.readThread() }
@@ -373,6 +377,8 @@ ShellRoot {
                 view: win.view
                 loading: !win.opened && !win.loadFailed     // #4379: no empty state before the first read
                 pmOn: win.pmShown
+                builds: win.view.kind === "list" ? builds.forList(win.view.id) : []
+                onStartBuild: b => builds.start(b)
                 onTogglePm: win.togglePm()
                 tasks: win.shown
                 every: win.tasks

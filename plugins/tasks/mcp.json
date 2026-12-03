@@ -341,6 +341,21 @@
       "area": "tasks"
     },
     {
+      "name": "tasks_build",
+      "title": "What the next build takes in",
+      "description": "A repo's build set on this computer (a TestFlight build, the Build button in Tasks): the tasks landed in the repo since its last good build (new: {number, title, landed}), which the next build takes in, the last build (last: {at, commit, number, tasks}), a failure after it (failed: {at, code, tail}), whether one runs now (running) and its command. Without repo, every build (builds: [...]; none when the user has set none). A run in a repo with a build adds no step to send a build: the button sends them all.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "repo": {"type": "string", "title": "Repo", "description": "The repo's name (nightdrive-companion) or its checkout's path; empty: every build"}
+        },
+        "additionalProperties": false
+      },
+      "command": ["tasks", "build", "--json", ["--", "{repo}"]],
+      "class": "read",
+      "area": "tasks"
+    },
+    {
       "name": "tasks_project_mcp_set",
       "title": "Choose a project's MCP servers",
       "description": "Turns MCP servers on or off for a project's sessions in Nightdrive Tasks (tasks_project_mcp lists them): a project that needs few saves the tokens their tools cost on every turn. From then on its sessions run with only the servers that are on (Claude Code's --strict-mcp-config), from their next turn. Without nightdrive its sessions lose the tasks_* tools and use the tasks command instead (their prompt says so). reset: back to Claude Code's own choice. Returns the same as tasks_project_mcp.",

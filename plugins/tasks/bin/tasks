@@ -102,6 +102,8 @@ Usage: tasks [command]
   mcp LIST       the MCP servers a project's sessions get (--on NAME…, --off NAME…; --reset: Claude Code's own)
   land ID        the task's branch into its project's checkout (Claude's tasks_land; --card: what its card shows)
   try ID [TARGET]   its worktree's change tried: an app's window from it, or a terminal there (--list: what there is)
+  build [REPO]   a repo's build (TestFlight): the tasks landed since the last one (--json; --start runs it;
+                 --set --name NAME --cmd CMD [--log FILE] in the repo gives it one, --remove, --mark-built)
   worktrees      the tasks' worktrees (--tidy: removes those of done tasks whose branch has landed)
   list-new NAME          a new list
   list-rename LIST NAME  give a list another name (LIST: its name or id)
@@ -138,7 +140,7 @@ case ${1:-open} in
               change start "${2#\#}" >/dev/null 2>&1 || { open_ipc open "${2#\#}"; } ;;
   search)     open_ready; shift; ipc search "$*" ;;
   lists|list|when|show|thread|runs|asks|try|attachments) cli "$@" ;;
-  add|edit|done|step|undone|accept|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|list-pin|start|say|run|message|ask|stop|permit|terminal|folder|mcp|pm|land|worktrees|attach|detach) change "$@" ;;
+  add|edit|done|step|undone|accept|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|list-pin|start|say|run|message|ask|stop|permit|terminal|folder|mcp|pm|land|worktrees|attach|detach|build) change "$@" ;;
   due)        python3 "$APP_DIR/lib/due.py" check ;;
   enable)     enable ;;
   disable)    disable ;;
