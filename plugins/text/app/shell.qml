@@ -25,13 +25,15 @@ ShellRoot {
             const left = win.unsaved()
             if (!left.length) { Qt.quit(); return }
             keeper.run(["python3", lib + "/kept.py", "keep"],
-                       JSON.stringify(left.map(d => ({ path: d.path, text: d.area.text, base: Qt.md5(d.base) }))),
+                       JSON.stringify(left.map(d => d.untitled
+                           ? { untitled: d.name, dir: d.dir, text: d.area.text, base: Qt.md5(d.base) }
+                           : { path: d.path, text: d.area.text, base: Qt.md5(d.base) })),
                        () => Qt.quit())
         }
         Component.onCompleted: keeper.run(["python3", lib + "/kept.py", "take"], null, (code, out) => {
             let kept = []
             try { kept = JSON.parse(out) } catch (e) {}
-            kept.forEach(k => win.open(k.path, k))
+            kept.forEach(k => k.untitled ? win.newDoc(k) : win.open(k.path, k))
         })
 
         AppLook { id: c }
@@ -77,27 +79,52 @@ ShellRoot {
                 d.restore(kept.text, kept.base)
                 toast.show("Not saved when the window closed: " + info.name + " is as you left it")
             }
+            put(d)
+        }
+        function put(d) {
+            d.choosePath = win.choosePath
             d.message.connect((t, danger) => toast.show(t, { danger: danger }))
             docs = docs.concat([d])
             show(docs.length - 1)
         }
 
-        // ⌘O and ⌘N ask the desktop's Open and Save window (lib/pick.py: Files' picker when it is on), from the open
-        // file's folder
+        // ⌘O asks the desktop's Open window (lib/pick.py: Files' picker when it is on), from the open file's folder
         function pickOpen() {
             picker.run(["python3", lib + "/pick.py", "open", doc ? doc.dir : home], null, (code, out) => {
                 if (code === 0) out.split("\n").filter(p => p).forEach(p => win.open(p))
             })
         }
-        function pickNew() {
-            picker.run(["python3", lib + "/pick.py", "save", "Untitled.txt", doc ? doc.dir : home], null, (code, out) => {
-                const path = out.split("\n")[0]
-                if (code !== 0 || !path) return
-                // The picker asked before choosing a file that is there: it opens as it is
-                opener.run(["python3", script, "new", path], null, (c2, o2, e2) => {
-                    if (c2 === 0) add(JSON.parse(o2)); else if (c2 === 3) win.open(path); else failed(e2)
-                })
-            })
+
+        // ⌘N: an untitled doc at once, as a Mac's editor (#4310); where it goes is asked on its first save, from the
+        // folder of the file open before. kept: an untitled one the closed window kept ({untitled, dir, text}).
+        function newDoc(kept) {
+            const d = docComp.createObject(stack, { c: c, script: script })
+            d.startUntitled(kept ? kept.untitled : untitledName(), kept ? kept.dir || home : doc ? doc.dir : home)
+            if (kept) {
+                d.restore(kept.text, kept.base)
+                toast.show("Not saved when the window closed: " + d.name + " is as you left it")
+            }
+            put(d)
+        }
+        // "Untitled", then "Untitled 2" … : the first name no open untitled doc has
+        function untitledName() {
+            const taken = docs.filter(d => d.untitled).map(d => d.name)
+            let n = 1
+            while (taken.includes(n === 1 ? "Untitled" : "Untitled " + n)) n++
+            return n === 1 ? "Untitled" : "Untitled " + n
+        }
+        // An untitled doc's Save picker (Doc.saveAs): one at a time, so quitting with several asks for each in turn,
+        // the doc shown while its picker is up. then(path), "" when cancelled.
+        property var picks: []
+        function choosePath(d, then) { picks.push({ doc: d, then: then }); nextPick() }
+        function nextPick() {
+            if (saver.busy || !picks.length) return
+            const job = picks.shift()
+            const i = docs.indexOf(job.doc)
+            if (i < 0) { job.then(""); nextPick(); return }
+            show(i)
+            saver.run(["python3", lib + "/pick.py", "save", job.doc.name + ".txt", job.doc.dir || home], null,
+                      (code, out) => job.then(code === 0 ? out.split("\n")[0] : ""))
         }
 
         // Close a file: asked first when it isn't saved (Save, Don't save, Cancel)
@@ -148,6 +175,7 @@ ShellRoot {
 
         Run { id: opener; onBusyChanged: win.next() }
         Run { id: picker }
+        Run { id: saver; onBusyChanged: win.nextPick() }
         Run { id: keeper }
         Component { id: docComp; Doc {} }
 
@@ -159,7 +187,7 @@ ShellRoot {
 
         Shortcut { sequences: ["Ctrl+S", "Meta+S"]; enabled: !!win.doc && !confirm.visible; onActivated: win.doc.conflicted ? win.doc.keepMine() : win.doc.save() }
         Shortcut { sequences: ["Ctrl+O", "Meta+O"]; enabled: !confirm.visible; onActivated: win.pickOpen() }
-        Shortcut { sequences: ["Ctrl+N", "Meta+N"]; enabled: !confirm.visible; onActivated: win.pickNew() }
+        Shortcut { sequences: ["Ctrl+N", "Meta+N"]; enabled: !confirm.visible; onActivated: win.newDoc() }
         Shortcut { sequences: ["Ctrl+Shift+W", "Meta+Shift+W"]; enabled: !confirm.visible; onActivated: win.close(win.doc) }
         Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: !!win.doc && !confirm.visible; onActivated: finder.show() }
         Shortcut { sequences: ["Ctrl+G", "Meta+G"]; enabled: !!win.doc && !confirm.visible; onActivated: win.find(false) }
@@ -210,7 +238,7 @@ ShellRoot {
                     c: win.look
                     doc: win.doc
                     onOpen: win.pickOpen()
-                    onNewFile: win.pickNew()
+                    onNewFile: win.newDoc()
                     onSave: win.doc.save()
                     onKeepMine: win.doc.keepMine()
                     onKeepTheirs: win.doc.keepTheirs()
@@ -249,7 +277,7 @@ ShellRoot {
                             anchors.horizontalCenter: parent.horizontalCenter
                             spacing: 8
                             AppButton { c: win.look; large: true; glyph: "folder-open"; label: "Open"; onClicked: win.pickOpen() }
-                            AppButton { c: win.look; large: true; glyph: "file-plus"; label: "New"; onClicked: win.pickNew() }
+                            AppButton { c: win.look; large: true; glyph: "file-plus"; label: "New"; onClicked: win.newDoc() }
                         }
                     }
                 }

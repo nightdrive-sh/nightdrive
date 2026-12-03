@@ -10,6 +10,10 @@ import qs.kit
 // base is the text the file had when last read or written. The file is watched: changed elsewhere while nothing here is
 // unsaved, the field takes the new text; with unsaved changes it is a conflict for the user to settle (DocBar: keep
 // mine, or take theirs). A save is only written over base (--expect), never over a change made meanwhile unasked.
+//
+// An untitled doc (⌘N, #4310) has no file behind it yet: path is "", dir the folder its first save starts the picker
+// in. Its first ⌘S asks where it goes (choosePath, the window's picker), then it is an ordinary file; cancelled, it
+// stays untitled. Empty it isn't dirty, so it closes without asking.
 Item {
     id: root
     required property QtObject c
@@ -23,12 +27,14 @@ Item {
     property bool dirty: false
     property bool conflicted: false
     property bool gone: false                   // the file was removed or renamed elsewhere: ⌘S writes it again
+    property bool untitled: false               // no file behind it yet (⌘N)
+    property var choosePath: null               // function(doc, then(path)): the window's Save picker; "" cancelled
     readonly property bool busy: io.busy
     readonly property alias area: area
     signal message(string text, bool danger)
     signal saved()
 
-    readonly property string status: gone ? "Removed elsewhere" : conflicted ? "Changed elsewhere"
+    readonly property string status: untitled ? "Not saved yet" : gone ? "Removed elsewhere" : conflicted ? "Changed elsewhere"
         : !writable ? "Read only" : io.busy ? "Saving…" : dirty ? "Edited" : ""
 
     // info: textfile.py read's answer
@@ -37,6 +43,14 @@ Item {
         base = info.text
         area.text = info.text
         area.cursorPosition = 0
+        dirty = false
+    }
+
+    // An empty untitled doc (⌘N): name "Untitled", "Untitled 2" …; folder where its first save starts
+    function startUntitled(newName, folder) {
+        untitled = true; path = ""; name = newName; dir = folder; crlf = false; writable = true
+        base = ""
+        area.text = ""
         dirty = false
     }
 
@@ -50,6 +64,7 @@ Item {
 
     // then(ok): after the save, ok when it was written (quitting and closing wait for it)
     function save(then, force) {
+        if (untitled) { saveAs(then); return }
         if (!dirty && !gone) { if (then) then(true); return }
         if (conflicted && !force) {
             message(name + " was changed elsewhere: Keep mine writes over it", true)
@@ -68,6 +83,27 @@ Item {
             } else if (code === 3) conflicted = true
             else message(err || name + " wasn't saved", true)
             if (then) then(code === 0)
+        })
+    }
+    // The first save of an untitled doc: where it goes is asked (the picker asks before replacing a file that is
+    // there, so it is written without --expect); written, the doc is that file
+    function saveAs(then) {
+        if (!choosePath) { if (then) then(false); return }
+        choosePath(root, picked => {
+            if (!picked) { if (then) then(false); return }
+            const text = area.text
+            io.run(["python3", script, "write", picked, "--md5", Qt.md5(text)], text, (code, out, err) => {
+                let info = null
+                if (code === 0) try { info = JSON.parse(out) } catch (e) {}
+                if (info) {
+                    path = info.path; name = info.name; dir = info.dir; writable = info.writable
+                    untitled = false
+                    base = text
+                    dirty = area.text !== base
+                    saved()
+                } else message(err || name + " wasn't saved", true)
+                if (then) then(!!info)
+            })
         })
     }
     function keepMine(then) { save(then, true) }

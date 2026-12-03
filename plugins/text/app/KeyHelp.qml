@@ -7,7 +7,7 @@ QtObject {
     readonly property var groups: [
         { title: "Files", keys: [
             ["⌘O", "Open files"],
-            Shared.like("new", "⌘N", "New file: where it goes first"),
+            Shared.like("new", "⌘N", "New untitled file: where it goes is asked on ⌘S"),
             ["⌘S", "Save; changed elsewhere: keep mine"],
             ["⌘W", "Close the file (asks if it isn't saved)"],
             ["Ctrl Tab  ⇧Ctrl Tab", "The next, the previous open file"],

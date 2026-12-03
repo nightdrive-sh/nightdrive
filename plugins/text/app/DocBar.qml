@@ -22,7 +22,7 @@ Item {
 
     readonly property var actions: !doc ? [
             { id: "open", glyph: "folder-open", label: "Open", tip: "Open a file", keys: "⌘O" },
-            { id: "new", glyph: "file-plus", label: "New", tip: "A new file: where it goes first", keys: "⌘N" }]
+            { id: "new", glyph: "file-plus", label: "New", tip: "A new untitled file: where it goes is asked on Save", keys: "⌘N" }]
         : doc.conflicted ? [
             { id: "mine", glyph: "save", label: "Keep mine", strong: true, tip: "Write yours over the one saved elsewhere", keys: "⌘S" },
             { id: "theirs", glyph: "rotate-ccw", label: "Take theirs", tip: "The file as it is now; yours is lost" }]
@@ -48,7 +48,7 @@ Item {
             elide: Text.ElideMiddle
             textFormat: Text.PlainText
             visible: !!root.doc
-            text: !root.doc ? "" : root.tilde(root.doc.dir) + (root.doc.status ? "  ·  " + root.doc.status : "")
+            text: !root.doc ? "" : root.doc.untitled ? root.doc.status : root.tilde(root.doc.dir) + (root.doc.status ? "  ·  " + root.doc.status : "")
             font.family: root.c.font; font.pixelSize: Theme.size.small
             color: root.doc && (root.doc.conflicted || root.doc.gone) ? root.c.danger : root.c.faint
         }

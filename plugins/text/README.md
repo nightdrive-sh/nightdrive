@@ -10,7 +10,7 @@ until you choose a code editor there). Several files open side by side, listed o
 | --- | --- |
 | Ctrl `?` | Text's keys (`?` alone is a character to type) |
 | ⌘O | Open files (the desktop's Open window: Files' when `files picker on`) |
-| ⌘N | New file: you pick where it goes first, then write |
+| ⌘N | New untitled file, at once: where it goes is asked on its first ⌘S |
 | ⌘S | Save; changed elsewhere meanwhile: keep yours |
 | ⌘⇧W | Close the file (asks if it isn't saved) |
 | Ctrl Tab, ⇧Ctrl Tab | The next, the previous open file |
@@ -20,7 +20,7 @@ until you choose a code editor there). Several files open side by side, listed o
 
 - It saves only on ⌘S, never by itself: a config file half written would be read at once by what watches it (Hyprland and the top bar reload on save).
 - A file changed elsewhere (another editor, Claude, git) shows its new text at once. If you have unsaved changes in it, the bar says so: Keep mine writes yours over it, Take theirs drops yours.
-- ⌘W closes the window without asking: what wasn't saved is kept, and the files open again with it, still unsaved, the next time Text opens.
+- ⌘W closes the window without asking: what wasn't saved is kept, and the files open again with it, still unsaved, the next time Text opens. An untitled file comes back untitled; an empty one closes without asking.
 - Saving keeps what the file is: a link stays a link (the file it points at is written), a script stays executable, and a file with Windows line ends keeps them.
 - It edits UTF-8 text up to 8 MB; anything else (binary, another encoding) is refused with the reason, not opened half-read.
 - Each save sends `text.saved` on the signal bus (`path`, `name`, `lines`; [docs/signals.md](../../docs/signals.md)), never the text.

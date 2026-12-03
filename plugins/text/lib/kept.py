@@ -5,7 +5,8 @@
 written, each unsaved file's text is kept here, and the window opens those files again with it, still unsaved.
 
   kept.py keep                   stdin's JSON list [{path, text, base}] kept: each file's unsaved text, and base the
-                                 md5 of the file's text it started from
+                                 md5 of the file's text it started from; an untitled one (⌘N, no file yet) has
+                                 {untitled: its name, dir, text, base} instead of path
   kept.py take                   every one kept, as a JSON list [{path, text, base}], and forgotten here
 """
 import hashlib
@@ -17,11 +18,13 @@ STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.
                      "unsaved")
 
 
-def keep(path, text, base):
+def keep(entry):
     os.makedirs(STATE, exist_ok=True)
-    name = os.path.join(STATE, hashlib.md5(path.encode()).hexdigest() + ".json")
+    # Keyed by the file, or an untitled doc's name, so keeping the same one again replaces it
+    key = entry.get("path") or "untitled:" + entry.get("untitled", "")
+    name = os.path.join(STATE, hashlib.md5(key.encode()).hexdigest() + ".json")
     with open(name + ".tmp", "w", encoding="utf-8") as f:
-        json.dump({"path": path, "text": text, "base": base}, f)
+        json.dump(entry, f)
     os.replace(name + ".tmp", name)
 
 
@@ -47,7 +50,8 @@ def take():
 def main(args):
     if args == ["keep"]:
         for k in json.loads(sys.stdin.buffer.read().decode("utf-8")):
-            keep(k["path"], k["text"], k["base"])
+            if k.get("path") or k.get("untitled"):
+                keep(k)
     elif args == ["take"]:
         print(json.dumps(take()))
     else:
