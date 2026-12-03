@@ -115,6 +115,8 @@ A project's folder can be on another computer: ⋯ menu › **Folder on another 
 HOST:PATH` (HOST as ssh knows it: a `Host` in `~/.ssh/config`, or `user@host`). Its runs then work there, in a systemd
 user unit of their own, and go on when the connection drops or this computer sleeps; Tasks mirrors them over one ssh
 connection, catching up once it is back, so the thread, Allow and Deny, Stop and your messages work as for a folder here.
+Pictures and files you paste or drop into a message go along: copied to the host first (`~/.cache/nightdrive/pasted/`,
+100 MB at most each, kept a month), the message naming the copy; one that can't go says so in the message.
 The host needs Claude Code (signed in; found in `~/.local/bin` or on its PATH), `python3` (3.9 is enough), and an ssh key
 that logs in without a question; Tasks brings what runs there itself. Lingering keeps a run going after your last login
 there ends (`sudo loginctl enable-linger USER` on the host; `tasks folder` warns when it's off). Tasks makes no worktree

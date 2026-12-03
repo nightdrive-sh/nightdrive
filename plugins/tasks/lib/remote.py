@@ -106,7 +106,8 @@ def join(host, path):
 def files(sid):
     return {k: runs.RUNS / f"{sid}{s}" for k, s in (("remote", ".remote"), ("mirror", ".mirror.json"),
                                                   ("lock", ".mirror.lock"), ("transcript", ".transcript.jsonl"),
-                                                  ("revive", ".revive"), ("calls", ".calls.json"))}
+                                                  ("revive", ".revive"), ("calls", ".calls.json"),
+                                                  ("carried", ".carried.json"))}
 
 
 def transcript(sid):
@@ -251,8 +252,12 @@ def queued_texts(sid):
 def launch(sid, spec):
     """runs.launch's turn on the session's host: the spec there and a turn started (or, when Claude is kept there for
     its background commands, the prompt queued for it), and the mirror running here"""
+    import remote_files     # it imports this file
     host, _ = parse(spec["dir"])
-    got = call(host, ["launch", {"spec": remote_spec(spec), "queue": queued_texts(sid),
+    there = remote_spec(spec)
+    # The files the prompt and the queue name go first, and the message names them there (#4309)
+    there["prompt"] = remote_files.carry(host, sid, there.get("prompt"))
+    got = call(host, ["launch", {"spec": there, "queue": [remote_files.carry(host, sid, t) for t in queued_texts(sid)],
                                  "tools": remote_calls.tools(host)}])
     runs.RUNS.mkdir(parents=True, exist_ok=True)
     files(sid)["remote"].write_text(spec["dir"] + "\n", encoding="utf-8")

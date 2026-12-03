@@ -6,6 +6,8 @@ unpacked beside turn.py and permit.py. remote_agent.main(args), args [op, …]:
                    transient systemd user unit (setsid without a user manager); or, when Claude is kept for its
                    background commands (SID.hold), only the spec: Tasks queues the prompt for it
 - stop SID         ends the turn, as Tasks' Stop does here
+- put {sid}        files pasted into a message (remote_files.py, #4309), on stdin: a line {name} per file, then its
+                   bytes as lines {data: base64}; written in ~/.cache/nightdrive/pasted/SID/, their paths answered
 - serve {sid, events, transcript, taken, calls}  the mirror's connection (mirror.py): until stdin ends, sends
                    what is new in SID.jsonl and Claude Code's transcript from the places given, what turn.py and
                    permit.py took from the queue (SID.taken), the calls to Nightdrive's tools (SID.calls.jsonl,
@@ -48,6 +50,7 @@ POLL = 0.3          # s
 BEAT = 10           # s: the state is sent at least this often, so the mirror knows the link is alive
 CHUNK = 1 << 20     # bytes of a file in one message
 FIND_EVERY = 2      # s: how often a transcript not there yet is looked for
+PASTED_DAYS = 30    # a session's pasted files are kept on the host this long after the last came
 STARTED_WAIT = 3    # s: launch waits for turn.py's pid file
 
 
@@ -375,6 +378,39 @@ def drop_old_results(sid, days=1):
             pass
 
 
+def pasted(sid):
+    base = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+    return Path(base, "nightdrive", "pasted", os.path.basename(sid))
+
+
+def put(a):
+    """The files given on stdin, written whole (a .part renamed) under pasted(sid): {paths}"""
+    import base64
+    d = pasted(a["sid"])
+    d.mkdir(parents=True, exist_ok=True)
+    for old in d.parent.iterdir():      # a session's copies go a month after its last
+        if old != d and time.time() - old.stat().st_mtime > PASTED_DAYS * 86400:
+            shutil.rmtree(old, ignore_errors=True)
+    paths, out, part = [], None, None
+
+    def close():
+        if out:
+            out.close()
+            os.replace(part, part.with_suffix(""))
+    for line in sys.stdin:
+        msg = json.loads(line)
+        if "name" in msg:
+            close()
+            name = os.path.basename(str(msg["name"])) or "file"
+            part = d / (name + ".part")
+            out = open(part, "wb")
+            paths.append(str(d / name))
+        elif out and "data" in msg:
+            out.write(base64.b64decode(msg["data"]))
+    close()
+    return {"paths": paths}
+
+
 def serve(a):
     sid = a["sid"]
     at = {"events": int(a.get("events") or 0), "transcript": int(a.get("transcript") or 0)}
@@ -445,7 +481,7 @@ def main(args):
             serve(args[1])
             return
         out = {"check": lambda: check(args[1]), "launch": lambda: launch(args[1]),
-               "stop": lambda: stop(args[1])}[op]()
+               "stop": lambda: stop(args[1]), "put": lambda: put(args[1])}[op]()
     except (OSError, subprocess.SubprocessError, KeyError, ValueError) as e:
         out = {"error": f"{op} on the host: {e}"}
     say(out)

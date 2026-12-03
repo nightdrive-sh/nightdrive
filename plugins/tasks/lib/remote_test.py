@@ -170,5 +170,67 @@ class Remote(unittest.TestCase):
         self.assertEqual(self.tasks("thread", "--json", "1")["thread"][-1]["pending"], "queued")
 
 
+    def test_pasted_files_go_along(self):
+        """A picture or file a message names by its path here is copied to the host first, and the message names the
+        copy there (#4309): the first prompt's and one written while the turn runs; the thread shows them from here"""
+        here = self.home / "here"
+        here.mkdir()
+        (here / "pasted 1.png").write_bytes(b"\x89PNG first")
+        (here / "notes.pdf").write_bytes(b"%PDF second")
+        self.tasks("add", "--list", "Nightdrive", "--note", f"Look:\n\n[Image: {here}/pasted 1.png]", "--",
+                   "Remote work")
+        log = self.fake_claude()
+        self.tasks("folder", "Nightdrive", f"host:{self.there}")
+        self.env["FAKE_SLEEP"] = "2"
+        sid = self.tasks("start", "--json", "1")["session"]
+        pasted = self.home / ".cache/nightdrive/pasted" / sid
+        prompt = self.calls(log, 1)[0]["argv"][-1]
+        copied = [f for f in pasted.iterdir() if f.name.endswith("pasted_1.png")]
+        self.assertEqual(len(copied), 1, list(pasted.iterdir()))
+        self.assertEqual(copied[0].read_bytes(), b"\x89PNG first")
+        self.assertIn(f"[Image: {copied[0]}]", prompt)
+        self.assertNotIn(str(here), prompt)
+        runs_here = self.home / "state/nightdrive/tasks/runs"
+        self.until((runs_here / f"{sid}.live").exists)
+        self.tasks("say", "1", f"And this\n\n[File: {here}/notes.pdf]")
+        self.until(self.home.joinpath("absorbed.jsonl").exists)
+        got = json.loads(self.home.joinpath("absorbed.jsonl").read_text().splitlines()[0])
+        pdf = next(f for f in pasted.iterdir() if f.name.endswith("notes.pdf"))
+        self.assertEqual(pdf.read_bytes(), b"%PDF second")
+        self.assertEqual(got, f"And this\n\n[File: {pdf}]")
+        self.until(lambda: not self.runs()[sid]["running"] and self.runs()[sid]["status"] == "done")
+        # Taken there, so gone from the queue here; the thread names the files here
+        self.assertFalse((runs_here / f"{sid}.queue").exists() and (runs_here / f"{sid}.queue").read_text().strip())
+        self.until(lambda: "notes.pdf" in json.dumps(self.tasks("thread", "--json", "1")["thread"]))
+        said = json.dumps(self.tasks("thread", "--json", "1")["thread"])
+        self.assertIn(f"{here}/notes.pdf", said)
+        self.assertNotIn(str(pasted), said)
+
+
+class Carry(unittest.TestCase):
+    """remote_files.carry alone: a copy that fails says so in the message; a file not here is left as it is"""
+
+    def test_failed_copy_and_paths_not_here(self):
+        import remote_files
+        import runs
+        with tempfile.TemporaryDirectory() as d:
+            runs.RUNS = Path(d)
+            f = Path(d, "a.png")
+            f.write_bytes(b"x")
+
+            def refuse(host, sid, paths):
+                raise ValueError("Couldn't reach h over ssh: timeout")
+            put, remote_files.put = remote_files.put, refuse
+            try:
+                out = remote_files.carry("h", "s", f"Hi\n\n[Image: {f}]\n\n[File: /not/here.pdf]")
+            finally:
+                remote_files.put = put
+            self.assertEqual(out, "Hi\n\n[Image not copied: a.png – Couldn't reach h over ssh: timeout]"
+                                  "\n\n[File: /not/here.pdf]")
+            # Known again when the host gives it back
+            self.assertEqual(remote_files.back("s", out), f"Hi\n\n[Image: {f}]\n\n[File: /not/here.pdf]")
+            self.assertEqual(remote_files.carry("h", "s", "no files"), "no files")
+
+
 if __name__ == "__main__":
     unittest.main()

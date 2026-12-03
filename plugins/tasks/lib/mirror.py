@@ -6,7 +6,8 @@ session's files in Tasks' runs folder as they are on the host:
        where it is (SID.mirror.json keeps the places), the question Claude waits on (SID.ask.json), what the turn
        took from the queue (dropped from the queue here), and the state: SID.pid holds this mirror's pid while a
        turn runs there (its time the turn's start), SID.hold while Claude is kept for background commands
-- out: SID.queue as it is here (the window's messages, an edit of a queued one) and SID.answer.json (Allow/Deny)
+- out: SID.queue as it is here (the window's messages, an edit of a queued one) and SID.answer.json (Allow/Deny),
+       the files they name copied there first (remote_files.py, #4309)
 - both: the session's calls to Nightdrive's tools (#4204, remote_tools.py there) come in and are made here, one at a
        time in a thread of their own (one may wait for the user's card), as the session (remote_calls.apply); each
        answer goes back. SID.calls.json keeps the answers of the last calls, so a call made before the link dropped
@@ -28,6 +29,7 @@ import time
 
 import remote
 import remote_calls
+import remote_files
 import runs
 import store
 
@@ -182,7 +184,7 @@ class Mirror:
                 self.f["live"].write_text(pid)
         else:
             self.f["live"].unlink(missing_ok=True)
-        given = [t for t in st.get("sent") or [] if isinstance(t, str)]
+        given = [remote_files.back(self.sid, t) for t in st.get("sent") or [] if isinstance(t, str)]
         if given:
             store.write(self.f["sent"], "".join(json.dumps(t, ensure_ascii=False) + "\n" for t in given))
         else:
@@ -207,7 +209,7 @@ class Mirror:
             if msg["at"] != self.at[msg["file"]]:
                 return
             with open(out, "a", encoding="utf-8") as f:
-                f.write(msg["data"])
+                f.write(remote_files.back(self.sid, msg["data"], in_json=True))
             self.at[msg["file"]] = msg["to"]
             self.save()
         elif op == "reset":
@@ -216,13 +218,14 @@ class Mirror:
             self.at[msg["file"]] = 0
             self.save()
         elif op == "taken":
-            self.drop_taken(msg.get("texts") or [])
+            self.drop_taken([remote_files.back(self.sid, t) for t in msg.get("texts") or []])
             self.at["taken"] = int(msg.get("count") or 0)
             self.save()
         elif op == "returned":
             # Given to a turn there that was stopped before Claude read it in: waiting here again, first
             import sent
-            sent.requeue(self.f["queue"], [t for t in msg.get("texts") or [] if isinstance(t, str)])
+            sent.requeue(self.f["queue"], [remote_files.back(self.sid, t) for t in msg.get("texts") or []
+                                           if isinstance(t, str)])
             self.at["returned"] = int(msg.get("count") or 0)
             self.save()
         elif op == "state":
@@ -238,11 +241,13 @@ class Mirror:
         """The queue when it changed (or the taken count it goes with), and an answer not yet sent"""
         now = (self.queue_texts(), self.at["taken"])
         if now != self.sent:
-            send(p, {"op": "queue", "texts": now[0], "seen": now[1]})
+            # The files they name go to the host first, and they name the copies there (#4309)
+            send(p, {"op": "queue", "texts": [remote_files.carry(self.host, self.sid, t) for t in now[0]],
+                     "seen": now[1]})
             self.sent = now
         a = self.read_json(self.f["answer"])
         if a and a.get("id") != self.answer_sent:
-            send(p, {"op": "answer", "answer": a})
+            send(p, {"op": "answer", "answer": remote_files.carry_answer(self.host, self.sid, a)})
             self.answer_sent = a.get("id")
         while not self.outbox.empty():
             cid, result = self.outbox.get()
