@@ -409,7 +409,8 @@ Rectangle {
             c: thread.c
             strong: true
             large: true                    // a page's size: its label and glyph read better at the pane's middle (Jari, #4039)
-            glyph: "play"
+            // While it starts, the loading indicator in the play glyph's place: a turning play read as broken (#4293)
+            glyph: thread.starting ? "loader-circle" : "play"
             cap: thread.startKey
             label: thread.startLabel
             busy: thread.starting
