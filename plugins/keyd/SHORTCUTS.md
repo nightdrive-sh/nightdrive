@@ -6,6 +6,7 @@
   ⌘ B / ⌘ I / ⌘ U    Bold / italic / underline (not in the terminal)
   ⌘ K / ⌘ G / ⌘ E / ⌘ Y  The app's Ctrl+K (link), Ctrl+G (find next; ⇧: previous), Ctrl+E, Ctrl+Y (not in the terminal)
   ⌘ L                Address bar (in browsers; Files: type a path; elsewhere the app's Ctrl+L)
+  ⌘ + / ⌘ −          Zoom in / out: the app's Ctrl++ / Ctrl+− (not in the terminal, which zooms itself)
   ⌘ ,                The app's settings (Ctrl+,; not in the terminal)
   Enter              Rename file (in Files; F2 too)
   ⌘ O                Open file (in Files)

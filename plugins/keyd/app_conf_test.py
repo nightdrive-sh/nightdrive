@@ -4,10 +4,16 @@ before Hyprland, so a letter there that the desktop binds would be lost to it. R
 reads app.conf (every matching section applies, a later one wins), checks that
 - no letter app.conf makes Ctrl is a ⌘ + letter bound in Hyprland (the core's and the plugins' bindings.lua),
 - every ⌘⇧ + one of those letters Hyprland binds is kept by a [meta+shift] line in default.conf,
-- terminals (the core's TERMINAL_CLASSES) and Nightdrive's own apps keep ⌘ for every one of them."""
+- terminals (the core's TERMINAL_CLASSES) and Nightdrive's own apps keep ⌘ for every one of them.
+Zoom (#4149): ⌘ + minus, equal, slash (the keycodes of + and − on Finnish and US layouts) are Ctrl, terminals keep ⌘,
+⌘0 stays the desktop's, and default.conf's [meta+alt] keeps ⌘⌥ + each of them for window-width.lua. keyd check reads
+default.conf and every app.conf line in a throwaway config, never the live one."""
 import glob
 import os
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 from fnmatch import fnmatch
 
@@ -15,6 +21,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 BINDINGS = [os.path.join(REPO, "config/hypr/bindings.lua")] + glob.glob(os.path.join(REPO, "config/hypr/*.lua")) \
     + glob.glob(os.path.join(REPO, "plugins/*/bindings.lua"))
+
+
+ZOOM_KEYS = ("minus", "equal", "slash")
+
+
+def section(conf, name):
+    """The lines of [name] in a keyd config."""
+    m = re.search(r"^\[" + re.escape(name) + r"\]\n(.*?)(?=^\[|\Z)", conf, re.M | re.S)
+    return m.group(1) if m else ""
 
 
 def parse_app_conf(path):
@@ -92,6 +107,42 @@ class AppConfTest(unittest.TestCase):
             got = bindings_for(self.config, cls)
             for k in self.letters:
                 self.assertEqual(got.get("meta." + k), "M-" + k, f"{cls}: ⌘{k.upper()}")
+
+    def test_zoom_keys(self):
+        for k in ZOOM_KEYS:
+            self.assertEqual(self.default.get("meta." + k), "C-" + k)
+        self.assertNotIn("meta.0", self.default)   # ⌘0: workspace 10
+        for cls in terminal_classes() + ["sh.nightdrive.floating-tui", "footclient", "org.quickshell"]:
+            got = bindings_for(self.config, cls)
+            for k in ZOOM_KEYS:
+                self.assertEqual(got.get("meta." + k), "M-" + k, f"{cls}: ⌘ {k}")
+
+    def test_window_width_kept(self):
+        # window-width.lua binds SUPER + ALT + minus / plus / equal: [meta+alt] sends each zoom keycode as ⌘⌥ itself
+        self.assertIn('"SUPER + ALT + "', open(os.path.join(REPO, "config/hypr/window-width.lua")).read())
+        composite = section(open(os.path.join(HERE, "default.conf")).read(), "meta+alt")
+        for k in ZOOM_KEYS:
+            self.assertIn(f"{k} = M-A-{k}", composite)
+
+    @unittest.skipUnless(shutil.which("keyd"), "keyd not installed")
+    def test_keyd_check(self):
+        # app.conf's lines as keyd bind would apply them, under their layer, after default.conf
+        lines = [line for _, _, ls in self.config for line in ls]
+        extra = {}
+        for line in lines:
+            key, _, action = (x.strip() for x in line.partition("="))
+            layer, _, k = key.rpartition(".")
+            extra.setdefault(layer or "main", set()).add(f"{k} = {action}")
+        # A composite must follow its layers: the layers go first, default.conf's own after
+        body = "".join(f"[{layer}]\n" + "\n".join(sorted(b)) + "\n" for layer, b in extra.items() if layer != "main")
+        conf = open(os.path.join(HERE, "default.conf")).read().replace("[main]", body + "[main]", 1)
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "check.conf")
+            with open(path, "w") as f:
+                f.write(conf)
+            r = subprocess.run(["keyd", "check", path], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("WARNING", r.stdout + r.stderr)
 
     def test_files_open_keeps_meta(self):
         # The Nautilus extension (nautilus-python/mac-keys.py) opens the selection on Super+O
