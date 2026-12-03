@@ -2,7 +2,8 @@ import QtQuick
 import Quickshell
 
 // The Notifications menu's Reminders, first above the notifications (#4271, #3618): each reminder that came and isn't
-// yet Done (RemindOpen.qml), its message, when it came (and when it comes back after a close), and Done and Later.
+// yet Done (RemindOpen.qml), its message, when it came (and when it comes back after a close), and Later and Done
+// in the banner's order (RemindRow.qml).
 // Later opens its three choices on the row (15 min, 1 h, tomorrow 9:00), as the banner's. A card in the menu's look
 // (NotificationsMenu.qml: bare, its own background); keyboard navigation (⌘⇧Space) reaches every button.
 Column {
@@ -115,12 +116,12 @@ Column {
                         Item { width: 1; height: 2 }
                         Row {
                             spacing: 6
-                            Pill { label: "DONE"; onClicked: { s.laterOpen = ""; RemindOpen.done(row.modelData.id) } }
                             Pill {
                                 label: "LATER"
                                 on: row.choosing
                                 onClicked: s.laterOpen = row.choosing ? "" : row.modelData.id
                             }
+                            Pill { label: "DONE"; onClicked: { s.laterOpen = ""; RemindOpen.done(row.modelData.id) } }
                         }
                         Row {
                             visible: row.choosing

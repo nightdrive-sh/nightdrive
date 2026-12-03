@@ -236,7 +236,9 @@ a to-do list or a chat you want one keystroke away without giving them a workspa
   login or On arriving / On leaving a place, type the message, Enter. It comes as a banner at the top of the screen with
   a sound, apart from the notifications, and stays until Done; Later waits again 15 min, 1 h or until tomorrow 9:00. A
   two-finger swipe closes the banner without Done: the reminder stays open (`remind open`), and a banner not closed
-  shows again after a Quickshell restart. The waiting ones are listed there too: Enter twice cancels one. They wait over a logout or a restart; one that came due meanwhile shows at the next login.
+  shows again after a Quickshell restart. Until Done the top bar's notifications icon counts the open ones, and
+  they are first in the Notifications menu (Later, Done) and under Open in Tools › Remind (Enter twice: Done). The
+  waiting ones are listed there too: Enter twice cancels one. They wait over a logout or a restart; one that came due meanwhile shows at the next login.
 - **Schedule**: Launcher › Tools › Schedule, pick when (minutes, a time, On wake, At login, On arriving / On leaving a
   place; or type it: 25, 14:45, arrive work), type a command or a message to Claude, Enter. The row says how it is read,
   **Run** or **Ask Claude**; the row under it is the other reading. The waiting ones are listed there: Enter twice
