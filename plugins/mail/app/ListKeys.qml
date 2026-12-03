@@ -107,6 +107,7 @@ QtObject {
         else if (k === Qt.Key_U && shift) ops.markAllRead(win.folder, true)
         else if (k === Qt.Key_U) ops.toggleRead()
         else if (k === Qt.Key_M && !ctrl) win.menus.moveMenu()      // your own folders (SortMenus.qml)
+        else if (k === Qt.Key_Menu || shift && k === Qt.Key_F10) win.threadMenu.atCurrent()   // the right click's menu (RowMenu.qml)
         // x cuts the thread (or the picked ones), p moves them into the folder on show, as m and a drag do (#4126)
         else if (k === Qt.Key_X && plain) cut.take()
         else if ((k === Qt.Key_V || k === Qt.Key_P) && plain) cut.paste()     // v as ⌘V, p beside it (#4244)

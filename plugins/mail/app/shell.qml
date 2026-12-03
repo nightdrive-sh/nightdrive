@@ -386,6 +386,7 @@ ShellRoot {
         // Your own folders' menu (m) and a new folder's name (SortMenus.qml)
         SortMenus { id: sortMenus; win: win; ops: ops; menu: sortMenu; prompt: folderPrompt }
         readonly property QtObject menus: sortMenus
+        readonly property Item threadMenu: rowMenu
         // x and p: cut threads, moved into another folder (Cut.qml, #4126)
         readonly property QtObject cuts: Cut { win: win; ops: ops }
         readonly property QtObject operations: ops      // for the parts that don't get ops (RulesSettings.qml)
@@ -567,6 +568,7 @@ ShellRoot {
         ConfirmPanel { id: confirmPanel; behind: content; win: win }
         SetupPanel { id: setupPanel; behind: content; win: win }
         AppToast { id: toast; c: win.look }
+        RowMenu { id: rowMenu; win: win; ops: ops }   // a right click on a thread (#4296)
         AppMenu { id: sortMenu; c: win.look; placeholder: "Folder"; menuWidth: 380; onPicked: item => item.run() }
         AppPrompt { id: folderPrompt; behind: content; c: win.look; onClosed: win.list.forceActiveFocus() }
 
@@ -575,7 +577,7 @@ ShellRoot {
         readonly property var keyHelp: [
             { title: "Read", keys: [Shared.line("move"), Shared.line("ends"), Shared.line("open", "Open in a window"), Shared.like(["close", "back"], "Esc  ←  h", "Back to the list (narrow window)"), ["PgUp PgDn", "In the list alone: a page in it"], Shared.like("move", "↑ ↓", "In the thread alone: scroll it"), ["Space ⇧Space  PgDn PgUp", "Page down, up"], ["t", "HTML or text"], ["⇧H", "HTML in the browser"],
                                     Shared.line("search", "Search all folders but Spam, Trash"), ["⌥F  Tab", "Search only this folder, or all"], Shared.line("close", "Clear the search")] },
-            { title: "Act", keys: [["a", "Archive"], Shared.like("delete", "d  ⌫  ⌘⌫", "Move to Trash (in Trash: delete)"), ["!", "Spam (in Spam: not spam)"], ["m", "Move to your folder, or a new one: its sender's mail goes there too"], Shared.like("cut", "x", "Cut (Esc: let go)"), Shared.like("paste", "v  p", "Move what was cut into this folder"), Shared.line("undo"), ["u", "Unread (again: read)"], ["⇧U", "Mark all read"], ["⌘R", "Fetch new mail"],
+            { title: "Act", keys: [["a", "Archive"], Shared.like("delete", "d  ⌫  ⌘⌫", "Move to Trash (in Trash: delete)"), ["!", "Spam (in Spam: not spam)"], ["m", "Move to your folder, or a new one: its sender's mail goes there too"], Shared.like("cut", "x", "Cut (Esc: let go)"), Shared.like("paste", "v  p", "Move what was cut into this folder"), Shared.line("undo"), ["u", "Unread (again: read)"], ["⇧U", "Mark all read"], ["Right-click  Menu  ⇧F10", "Copy Message ID (for Claude), and these"], ["⌘R", "Fetch new mail"],
                                    Shared.like("select", "s", "Select, and on to the next"), Shared.like("select", "⇧↑ ⇧↓  ⇧-click", "Select several"), ["Ctrl-click", "Select or leave out"], Shared.like("select", "⌘A", "Select all")] },
             { title: "Write", keys: [Shared.line("new", "New message"), ["r", "Reply to all"], ["⇧R", "Reply to the sender only"], ["f", "Forward"],
                                      Shared.like("open", "⏎", "Continue a draft (in Drafts)"), ["⌘⇧C", "Reply with Claude"], ["⌘⇧C", "…from the selected text"],
