@@ -20,6 +20,10 @@ How it talks to the card:
    show the user something else than what runs, so a different sum refuses. The file is removed at once.
 2. The answer stays in the card: `answer ID` is polled until it says allow, deny or timeout. There is no IPC call
    that allows, and no file to write: only a key or a click on the card does.
+3. While you are away from the computer, Companion takes the card too (phone.py, #4398): it is on the phone, with
+   AWAY_TIMEOUT to answer, and on the screen as well unless that is locked; the first answer counts and the other card
+   closes. The phone's Allow comes only through tailscaled from your own login: neither its socket nor anything on
+   the computer has a request that allows.
 
 `python3 confirm.py --demo mail|device|package|long… [--timeout S]` shows a sample card and prints the answer.
 """
@@ -40,10 +44,12 @@ sys.path.append(str(Path(__file__).resolve().parent.parent / "signals"))   # wir
 
 import areas  # noqa: E402  (after the path above)
 import invisible  # noqa: E402
+import phone  # noqa: E402
 import run  # noqa: E402
 from run import ToolError  # noqa: E402
 
 TIMEOUT = 60         # seconds the card waits for an answer; then it is a refusal
+AWAY_TIMEOUT = 300   # seconds while you are away and the card is on the phone too (phone.py): time to take it out
 QUEUE_WAIT = 60      # seconds to wait while another card (another Claude session's) is on screen
 POLL = 0.4           # seconds between asking the card for its answer
 IPC_TIMEOUT = 5      # seconds for one `qs ipc call`
@@ -194,8 +200,9 @@ def qs(*args):
     return out.stdout.strip() if out.returncode == 0 else None
 
 
-def show(request):
-    """Shows the card: its id, or ToolError when it can't be shown as written."""
+def show(request, queue=True):
+    """Shows the card: its id, or ToolError when it can't be shown as written. queue: wait while another card is up
+    (not when the phone has this one: it waits there meanwhile)."""
     # mkdtemp makes the folder 700 and the file is 600: what the card shows (a mail's text) is the user's alone
     folder = Path(tempfile.mkdtemp(prefix="nightdrive-confirm-", dir=os.environ.get("XDG_RUNTIME_DIR") or None))
     try:
@@ -219,6 +226,8 @@ def show(request):
                                 "Tell the user; it can't be run without their answer on screen.")
             if said != "busy":
                 break
+            if not queue:
+                raise ToolError(f"{request['tool']} wasn't shown: another confirmation is on screen.")
             if CANCELLED.is_set():
                 raise ToolError(f"{request['tool']} wasn't run: the call was cancelled.")
             if time.monotonic() > waited:
@@ -235,31 +244,52 @@ def show(request):
         shutil.rmtree(folder, ignore_errors=True)   # what the card shows, mail text say, doesn't stay on disk
 
 
-def wait(cid, tool, timeout):
-    """The card's answer: True to allow, "rest" for Allow all, False to deny; ToolError for no answer."""
+SAID = {"allow": True, "rest": "rest", "deny": False}
+
+
+def wait(cid, tool, timeout, desk=True, remote=False):
+    """The card's answer: True to allow, "rest" for Allow all, False to deny; ToolError for no answer. desk: it is on
+    the screen; remote: on the phone too (phone.py). The first answer counts, and the other card goes."""
     deadline = time.monotonic() + timeout + 3   # the card's own countdown ends first; this is in case it hangs
+
+    def close():
+        if desk:
+            qs("close", cid)
+        if remote:
+            phone.withdraw(cid)
     try:
         while time.monotonic() < deadline:
             if CANCELLED.is_set():   # before the answer: an Allow that came with the cancel allows nothing
                 raise ToolError(f"{tool} wasn't run: the call was cancelled, and its card closed.")
-            said = qs("answer", cid)
-            if said == "allow":
-                return True
-            if said == "rest":
-                return "rest"
-            if said == "deny":
-                return False
-            if said == "timeout":
-                break
-            if said != "pending":
-                # None or gone: Quickshell stopped or reloaded, and the card with it
-                raise ToolError(f"{tool} wasn't run: the confirmation card closed without an answer (Quickshell "
-                                "restarted?). Ask the user whether to try again.")
+            for where in ("desk", "phone"):
+                if not (desk if where == "desk" else remote):
+                    continue
+                said = qs("answer", cid) if where == "desk" else phone.answer(cid)
+                if said in SAID:
+                    if where == "desk":
+                        desk = False     # answered and gone there; the phone's goes in close()
+                    else:
+                        remote = False
+                    close()
+                    return SAID[said]
+                if said == "timeout":
+                    raise TimeoutError
+                if said != "pending":
+                    # None or gone: Quickshell (or Companion) stopped or reloaded, and the card with it
+                    if where == "desk":
+                        desk = False
+                    else:
+                        remote = False
+                    if not (desk or remote):
+                        raise ToolError(f"{tool} wasn't run: the confirmation card closed without an answer "
+                                        "(Quickshell restarted?). Ask the user whether to try again.")
             time.sleep(POLL)
+    except TimeoutError:
+        pass
     except BaseException:
-        qs("close", cid)   # the client gave up (Ctrl+C, CANCELLED): the card mustn't stay to allow nothing
+        close()   # the client gave up (Ctrl+C, CANCELLED): the card mustn't stay to allow nothing
         raise
-    qs("close", cid)
+    close()
     raise ToolError(f"{tool} wasn't run: the user didn't answer the confirmation card in {timeout} s. Ask them in "
                     "the chat whether to try again.")
 
@@ -274,11 +304,23 @@ def ask(tool, arguments, timeout=TIMEOUT):
     if CANCELLED.is_set():   # cancelled while its card command ran, or the client is gone: no card to flash
         raise ToolError(f"{tool.name} wasn't run: the call was cancelled.")
     request["id"] = secrets.token_hex(8)
-    cid = show(request)
+    # Away from the computer, the phone gets it too, with the time it takes to get it out (phone.py)
+    remote = phone.offer(dict(request, timeout=AWAY_TIMEOUT))
+    if remote:
+        request["timeout"] = timeout = AWAY_TIMEOUT
+    desk = False
+    if not remote or remote["desk"]:
+        try:
+            show(request, queue=not remote)
+            desk = True
+        except ToolError:
+            if not remote:
+                raise
+    cid = request["id"]
     bus("claude.card.waiting", {"id": cid, "tool": tool.name, "area": tool.area})
     answer = "gone"
     try:
-        said = wait(cid, tool.name, timeout)
+        said = wait(cid, tool.name, timeout, desk=desk, remote=bool(remote))
         answer = {True: "allow", "rest": "all", False: "deny"}[said]
         return True if said == "rest" and not request.get("rest") else said
     except ToolError as e:

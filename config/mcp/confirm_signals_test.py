@@ -43,9 +43,9 @@ class CardSignals(unittest.TestCase):
     def ask(self, said):
         """confirm.ask with the card's show and answer stood in for: what it returned or raised, and its signals."""
         real = confirm.show, confirm.wait
-        confirm.show = lambda request: request["id"]
+        confirm.show = lambda request, queue=True: request["id"]
 
-        def wait(cid, name, timeout):
+        def wait(cid, name, timeout, **kw):
             if isinstance(said, Exception):
                 raise said
             return said

@@ -9,6 +9,7 @@ import "./dictate.js";
 import "./actions.js";
 import "./mic.js";
 import "./tasks.js";
+import "./card.js";
 import { goHome, needCount } from "./home.js";
 import { icon } from "./icons.js";
 import { openUsage } from "./usage.js";

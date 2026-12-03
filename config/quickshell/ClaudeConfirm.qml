@@ -17,7 +17,8 @@ import Quickshell.Wayland
 //                                           "busy" while another card is up (confirm.py tries again)
 //   qs ipc call claudeConfirm answer <id>   allow | rest | deny | timeout (once, then forgotten), pending, or gone
 //   qs ipc call claudeConfirm close <id>    refuses it (confirm.py gave up)
-// There is deliberately no IPC call that allows: only a key or a click on the card does.
+// There is deliberately no IPC call that allows: only a key or a click on the card does. While you are away, the card
+// may be on Companion's phone too (config/mcp/phone.py, #4398): an answer there makes confirm.py close this one.
 // The card doesn't take the keyboard from someone typing: it shows at once but asks for no keyboard at all until the
 // typing pauses (Typing.qml, the rule Claude's window tools keep) or it is clicked, and only then takes it; Enter counts
 // only a moment after that, so a key already on its way doesn't answer it. Not OnDemand meanwhile: Hyprland gives an

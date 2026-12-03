@@ -4,8 +4,10 @@ Only for a tool that names its list in `unasked_by`, when that list isn't empty,
 command that says so for another list of its area (files_trash under Normal's folders) still gets the card.
 And what the card spells out as ⟨U+…⟩: every invisible or format character it would send (#1922), and a tool's
 card_note under the card's note (#1913). And how qs's answer to the card is read (#1877), and what a card the pace
-asked says and offers (#3224)."""
+asked says and offers (#3224). And the card on the phone while you are away (phone.py, #4398)."""
 
+import hashlib
+import json
 import sys
 import tempfile
 import unittest
@@ -137,7 +139,7 @@ class Paced(unittest.TestCase):
 
     def ask(self, tool, said):
         real = confirm.show, confirm.wait, confirm.bus
-        confirm.show, confirm.wait = (lambda request: request["id"]), (lambda cid, name, timeout: said)
+        confirm.show, confirm.wait = (lambda request, queue=True: request["id"]), (lambda cid, name, timeout, **kw: said)
         confirm.bus = lambda topic, data: None   # not to the desktop's bus (confirm_signals_test.py has its own)
         try:
             return confirm.ask(tool, {})
@@ -160,6 +162,84 @@ class Paced(unittest.TestCase):
         self.assertEqual(self.ask(self.tool({"count": 20, "pace": 20, "burst": 100}), "rest"), "rest")
         self.assertIs(self.ask(self.tool(None), "rest"), True)   # this call's Allow alone
         self.assertIs(self.ask(self.tool(None), False), False)
+
+
+class Phone(unittest.TestCase):
+    """Away from the computer the card is on the phone too (phone.py, #4398): the first answer counts, the other card
+    goes; locked, the screen gets none; with no Companion it is the screen's alone, as before."""
+
+    def setUp(self):
+        self.calls, self.shown = [], []
+        self.desk, self.phone, self.taken = ["pending"], ["pending"], {"desk": True}
+        stubs = {"qs": self.qs, "bus": lambda topic, data: None, "POLL": 0}
+        self.real = {k: getattr(confirm, k) for k in stubs}
+        self.real_phone = confirm.phone.offer, confirm.phone.answer, confirm.phone.withdraw
+        for k, v in stubs.items():
+            setattr(confirm, k, v)
+        confirm.phone.offer = lambda request: dict(self.taken, id=request["id"]) if self.taken else None
+        confirm.phone.answer = lambda cid: self.phone.pop(0) if len(self.phone) > 1 else self.phone[0]
+        confirm.phone.withdraw = lambda cid: self.calls.append("withdraw")
+
+    def tearDown(self):
+        for k, v in self.real.items():
+            setattr(confirm, k, v)
+        confirm.phone.offer, confirm.phone.answer, confirm.phone.withdraw = self.real_phone
+
+    def qs(self, *args):
+        self.calls.append(args[0])
+        if args[0] == "open":
+            data = Path(args[1]).read_text()
+            self.shown.append(json.loads(data))
+            return "shown " + hashlib.md5(data.encode()).hexdigest()
+        if args[0] == "answer":
+            return self.desk.pop(0) if len(self.desk) > 1 else self.desk[0]
+        return ""
+
+    def ask(self):
+        return confirm.ask(Tool(cls="act", right="modify", title="Send an email", card=None), {})
+
+    def test_the_phone_allows_and_the_screens_card_closes(self):
+        self.phone = ["pending", "allow"]
+        self.assertIs(self.ask(), True)
+        self.assertEqual(self.shown[0]["timeout"], confirm.AWAY_TIMEOUT)
+        self.assertIn("close", self.calls)
+        self.assertNotIn("withdraw", self.calls)
+
+    def test_locked_the_screen_shows_none(self):
+        self.taken = {"desk": False}
+        self.phone = ["deny"]
+        self.assertIs(self.ask(), False)
+        self.assertEqual(self.shown, [])
+
+    def test_the_screen_answers_first(self):
+        self.desk = ["pending", "allow"]
+        self.assertIs(self.ask(), True)
+        self.assertEqual(self.calls.count("withdraw"), 1)
+
+    def test_no_companion_as_before(self):
+        self.taken = None
+        self.desk = ["deny"]
+        self.assertIs(self.ask(), False)
+        self.assertEqual(self.shown[0]["timeout"], confirm.TIMEOUT)
+
+    def test_companion_gone_the_screen_still_asks(self):
+        self.phone = ["gone"]
+        self.desk = ["pending", "pending", "allow"]
+        self.assertIs(self.ask(), True)
+
+    def test_both_time_out(self):
+        self.phone = ["timeout"]
+        with self.assertRaises(confirm.ToolError) as caught:
+            self.ask()
+        self.assertIn(f"in {confirm.AWAY_TIMEOUT} s", str(caught.exception))
+
+    def test_a_card_on_screen_doesnt_hold_the_phones(self):
+        # another card up: the phone's goes on alone, not after QUEUE_WAIT
+        real = self.qs
+        self.qs = lambda *a: "busy" if a[0] == "open" else real(*a)
+        confirm.qs = self.qs
+        self.phone = ["allow"]
+        self.assertIs(self.ask(), True)
 
 
 if __name__ == "__main__":

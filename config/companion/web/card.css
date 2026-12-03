@@ -1,0 +1,13 @@
+/* The confirmation card on the phone (card.js, #4398): permission.css's box and rows, its text in a scroll of its own
+   between the head and the buttons, so Deny and Allow stay in sight however long a mail is */
+.cardscrim { z-index: 20; }
+.sheet.ccard { display: flex; flex-direction: column; overflow: hidden; }
+.ccard .sec { display: inline-flex; align-items: center; gap: 6px; }
+.ccard .cleft { font-size: var(--fs-small); color: var(--dim); font-variant-numeric: tabular-nums; }
+.ccard .chead { font-size: var(--fs-lead); color: var(--caution); }
+.ccard .cnote { font-size: var(--fs-small); color: var(--muted); }
+.ccard .cbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.ccard .pval.mono { color: var(--text); }
+.ccard .chint { font-size: var(--fs-small); color: var(--caution); text-align: right; }
+.ccard .chint:empty { display: none; }
+.ccard .pill:disabled { opacity: .45; }

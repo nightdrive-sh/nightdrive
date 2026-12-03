@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import access
 import calendarview
+import cards
 import control
 import inbox
 import media
@@ -123,6 +124,9 @@ class Handler(BaseHTTPRequestHandler):
             if code == 200 and isinstance(body, tuple):
                 return media.send(self, *body)
             return self._send(code, body)
+        if parts[:2] == ["api", "cards"]:
+            # a confirmation card whole, for the phone to show before its Allow (cards.py)
+            return self._send(*self.state.cards.get(parts[2:]))
         if parts[:2] == ["api", "deck"]:
             # what Deck plays, the Deck view's library, search, queue and speakers, covers (deckapi.py)
             code, body, ctype = self.state.deck.get(parts[2:], parse_qs(self.path.partition("?")[2]))
@@ -279,9 +283,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(*noteview.post(self.state.noteview, parts[1], body))
         if parts == ["push", "subscribe"]:
             return self._send(*push.api(self.state.push, self.command, body))
-        if parts[:1] in (["deck"], ["vnc"], ["ask"]):
+        if parts[:1] in (["deck"], ["vnc"], ["ask"], ["cards"]):
             # Deck's controls, the Deck view's play, queue, seek, speaker and volume (deckapi.py); vncshare.py's screen;
-            # a request to Ask Claude, its Stop (ask.py)
+            # a request to Ask Claude, its Stop (ask.py); a confirmation card's Allow or Deny (cards.py)
             code, answer = getattr(self.state, parts[0]).post(parts[1:], body)
             self.state.wake.set()
             return self._send(code, answer)
@@ -430,8 +434,11 @@ def serve(port, demo):
         Handler.owner = access.Owner()
         access.make_socket_dir()
         if push.webpush.available():   # Nightdrive's own notifications to the subscribed phones (pushwatch.py)
-            threading.Thread(target=pushwatch.Watch(push.Pusher(state.push)).run, daemon=True).start()
+            watch = pushwatch.Watch(push.Pusher(state.push))
+            state.cards.notify = watch.pusher.push      # a card waiting for the phone, with the bus's Do not disturb
+            threading.Thread(target=watch.run, daemon=True).start()
         mic_socket.serve(state.mic)     # the dictation key's way to the app's microphone
+        cards.serve(state.cards)        # confirm.py's way to the phone's Allow or Deny (no request there allows)
         old = os.umask(0o177)       # the socket rw for its user alone; root (tailscaled) gets in regardless
         try:
             httpd = TailscaleServer(access.SOCKET, Handler)

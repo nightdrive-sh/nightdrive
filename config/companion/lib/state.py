@@ -13,6 +13,7 @@ import time
 import ask
 import ask_demo
 import calendarcopy
+import cards
 import calendarview
 import calendarview_demo
 import control
@@ -80,6 +81,11 @@ class State:
         self.push = None if demo else push.Store()     # the phone's push subscriptions (push.py, #4361)
         self.vnc = vncshare.Demo() if demo else vncshare.Share()    # the screen for the app's Desktop view (#4362)
         self.ask = ask_demo.Demo() if demo else ask.Ask()     # Ask Claude, the desktop's conversation (ask.py, #4397)
+        # Nightdrive's confirmation cards on the phone while you are away (cards.py, #4398); server.py gives it the
+        # push and its socket. The demo's Ask Claude offers one for a request about a mail
+        self.cards = cards.Demo(self.wake.set) if demo else cards.Cards(self.presence.look, self._reachable, self.wake.set)
+        if demo:
+            self.ask.card = self.cards.offer
         self.actions = control.DEMO_CONFIG if demo else control.CONFIG
         self.json = "{}"
         self.version = 0
@@ -132,6 +138,8 @@ class State:
                 "mic": {"wanted": not self.demo and mic.lid_closed()},
                 # Ask Claude's latest conversation: its tile, and the view reads its events again as `size` grows
                 "ask": self.ask.state(),
+                # the confirmation cards waiting for the phone's Allow or Deny, without their text (cards.py)
+                "cards": self.cards.state(),
                 "actions": control.public_actions(self.actions), "web": self.web()}
         deck = self.deck.view.state()    # none without the Deck plugin
         if deck is not None:
@@ -171,6 +179,10 @@ class State:
             # for a page nobody had open.
             self.wake.wait(POLL if self.watchers else snapshot.MIN_GAP if self._snapshots() else None)
             self.wake.clear()
+
+    def _reachable(self):
+        """A phone can see a card now: a page has the stream open, or a device takes the app's notifications"""
+        return self.watchers > 0 or bool(self.push and self.push.read())
 
     def _snapshots(self):
         """A Hub is joined: the sessions go there (snapshot.py)"""

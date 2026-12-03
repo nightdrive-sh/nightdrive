@@ -24,7 +24,22 @@ FIRST = [
 ]
 
 
+# confirm.py's card for a mail (its --demo mail), as the phone gets it
+DEMO_CARD = {
+    "title": "Send an email", "source": "Mail", "tool": "mail_send", "heading": None, "note": None,
+    "glyph": "shield-alert", "timeout": 300,
+    "fields": [
+        {"label": "To", "text": "Maija Meikäläinen <maija@example.com>\nteam@example.com", "long": True, "mono": False},
+        {"label": "Subject", "text": "Re: Friday", "long": False, "mono": False},
+        {"label": "Body", "text": "Hi Maija,\n\nFriday works for me: 14:00 at the office.\n\n" + "A long line. " * 40
+         + "\n\nBest,\nAlex", "long": True, "mono": False},
+    ],
+}
+
+
 class Demo(ask.Ask):
+    card = None         # state.py: cards.Demo's offer, for a request about a mail
+
     def __init__(self):
         super().__init__(script=None, state_dir=tempfile.mkdtemp(prefix="companion-ask-"))
         self.cid = str(uuid.uuid4())
@@ -55,6 +70,9 @@ class Demo(ask.Ask):
             self.cid = str(uuid.uuid4())
         self._write([{"type": "nightdrive_turn", "prompt": text, "at": 0, **({"dictated": True} if "--dictated" in args else {})},
                      FIRST[1], FIRST[2]], fresh="--name" in args)
+        if "mail" in text.lower() and self.card:
+            # the card confirm.py would show before sending: on the page as the phone gets it (cards.py)
+            self.card(dict(DEMO_CARD, id=os.urandom(8).hex()))
         threading.Timer(ANSWER_AFTER, self._answer, [self.cid, text]).start()
         return 0, json.dumps({"id": self.cid})
 

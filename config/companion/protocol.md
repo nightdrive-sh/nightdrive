@@ -401,6 +401,33 @@ as the toast's does. `dictated`: held and talked, so Claude gets the dictation's
 of (`[?]`, `AskClaudeUnsure.js`): the view shows that answer, or an error, large with the field open (#3122). `409`
 while a turn runs (one at a time, the desktop's too), `503` without Claude Code or the tools.
 
+## Cards
+
+Nightdrive's confirmation cards (`config/mcp/confirm.py`, docs/claude.md › The card) on the phone while you are away
+(`lib/cards.py`, `web/card.js`, #4398). `confirm.py` offers each card on `$XDG_RUNTIME_DIR/nightdrive/companion-card.sock`
+(this user's processes only; client `config/mcp/phone.py`), one JSON line asked and one answered:
+
+| Asked | Answered |
+| --- | --- |
+| `{"op": "offer", "card": {…}}` | `{"id", "desk"}` when taken (`desk`: the screen shows it too, false while locked), else `{"skip": true}` |
+| `{"op": "answer", "id"}` | `{"answer": "pending" \| "allow" \| "rest" \| "deny" \| "timeout" \| "gone"}`, an answer once |
+| `{"op": "withdraw", "id"}` | `{}`: answered on the screen, or no longer waited for |
+
+Nothing there allows. It is taken while `presence` is away and a phone can see it (a page has the stream open, or a
+device is subscribed to push), with `timeout` 300 s, which the screen's card then has too; the first answer counts and
+the other card closes. A card over 1 MB of JSON stays the screen's.
+
+The state's `cards`: `[{ "id", "title", "source", "until" }]` (ms), those waiting, without their text. The page asks for
+the one it shows and answers it:
+
+| Request | Answers |
+| --- | --- |
+| `GET /api/cards/ID` | the card as the screen gets it: `title`, `source`, `heading`, `note`, `fields` (`label`, `text`, `mono`), `rest`, `until` |
+| `POST /api/cards/ID/allow` (`deny`, `rest`) | `200`, or `409` when it no longer asks (answered, withdrawn, out of time); `rest` only where the card has it |
+
+Its push (Push, below) is `{"title": "Claude asks", "body": "<tool's title>: Allow or Deny", "app": "claude",
+"open": "card"}`: the tool, never what it would send. The card shows over the page by itself as the state has it.
+
 ## Actions
 
 Six slots. `GET /api/presets` → `[{ "id": "lock", "label": "Lock", "icon": "lock" }, …]`.
@@ -479,7 +506,8 @@ as its microphone (the state's `mic.wanted`); while it does and the device is ch
 
 A tapped push notification (Push, below) shows the computer it came from and fires `nightdrive:open-session` with
 `{ id }` (a session's id, as the state's `sessions` have it; web/sessions.js opens its view; `ask`, an Ask Claude
-answer's, opens Ask Claude's, web/ask.js) when it has `open`, else
+answer's, opens Ask Claude's, web/ask.js; `card`, a confirmation card's, shows by itself, web/card.js) when it has
+`open`, else
 `nightdrive:open-task` with `{ number }` (web/tasks.js). Both are cancelable: the listener calls `preventDefault()`.
 
 ## Push
@@ -500,7 +528,7 @@ address to this computer's VAPID key, and subscribes here:
 
 A push is Web Push, aes128gcm (RFC 8291) with VAPID (RFC 8292, `sub` the project's address), TTL 4 hours, Urgency
 high. Its plaintext is JSON `{title, body, app, task?, open?}`: `app` is `tasks`, `claude` or `remind`, `task` a task's
-number, `open` a session's id. A relay's 404 or 410 drops the subscription. What goes (lib/pushwatch.py, from the
+number, `open` a session's id (or `ask`, `card`). A relay's 404 or 410 drops the subscription. What goes (lib/pushwatch.py, from the
 signal bus):
 
 | Signal | title / body | app, task, open |
@@ -509,7 +537,8 @@ signal bus):
 | `task.ready` (Claude's tasks_done) | "#N is ready" / the title | tasks, N |
 | `session.waiting` (a window's session asks) | its name / "Asks you a question", or "Asks to use TOOL" | claude, its window |
 | `session.done` (✅) | its name / its last line | claude, its window |
-| `askclaude.answered` (done) | "Ask Claude" / its name | claude |
+| `askclaude.answered` (done) | "Ask Claude" / its name | claude, `ask` |
+| a confirmation card taken (§ Cards; not a signal: lib/cards.py) | "Claude asks" / "TOOL: Allow or Deny" | claude, `card` |
 | `remind.came` | "Reminder" / its text | remind |
 
 Nothing else (Mail, Calendar, the browser's: the phone has its own apps for those), and only while nobody is at the
