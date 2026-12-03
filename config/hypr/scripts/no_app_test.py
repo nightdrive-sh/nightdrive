@@ -67,6 +67,7 @@ class NoApp(unittest.TestCase):
         self.assertIn(XLSX, r["added"])
         self.assertIn("application/epub+zip", r["added"])
         self.assertNotIn("application/zip", r["added"])       # a real zip stays the file manager's
+        self.assertIn("application/x-zerosize", r["added"])   # an empty file: no-app opens it by its name (#4327)
         text = self.mimeapps()
         self.assertIn(f"{XLSX}={ID}\n", text)
         self.assertIn(f"{XLSX}={ID};\n", text)                 # [Added Associations]: GIO's default needs it
@@ -107,6 +108,29 @@ class NoApp(unittest.TestCase):
         self.assertIn("No app opens book.epub", said)
         self.assertIn("Foliate", said)
         self.assertFalse((self.t / "gtk-launch").exists())
+
+    def check(self, path):
+        r = subprocess.run([sys.executable, "-I", str(HERE / "fitting_app.py"), "check", str(path)], env=self.env,
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_an_empty_file_takes_its_names_type(self):
+        # #4327: GIO calls every empty file application/x-zerosize, which no app claims; xdg-open said "No app opens"
+        self.app("texted", "text/plain;")
+        for name, ctype in (("uusi.txt", "text/plain"), ("kuva.png", "image/png"), ("muistio", "application/x-zerosize")):
+            (self.t / name).write_bytes(b"")
+            self.assertEqual(self.check(self.t / name)["type"], ctype, name)
+        self.assertEqual(self.check(self.t / "uusi.txt")["app"]["id"], "texted.desktop")
+        self.assertIsNone(self.check(self.t / "muistio")["app"])
+
+    def test_an_empty_txt_opens_in_its_app(self):
+        self.app("texted", "text/plain;")
+        f = self.t / "uusi.txt"
+        f.write_bytes(b"")
+        self.run_no_app(str(f))
+        self.assertEqual(self.wait_for("gtk-launch").split(), ["texted.desktop", str(f)])
+        self.assertFalse((self.t / "notify-send").exists())
 
 
 if __name__ == "__main__":

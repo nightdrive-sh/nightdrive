@@ -23,25 +23,18 @@ try:                                         # GLib 2.86 moved it; Gio's name st
 except (ImportError, ValueError):
     DesktopAppInfo = Gio.DesktopAppInfo
 
+# hypr/scripts in this checkout: fitting_app.py, the file's type as Files' open and xdg-open's no-app see it
+SCRIPTS = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/hypr/scripts"))
+sys.path.insert(0, SCRIPTS)
+import fitting_app  # noqa: E402
+
 SELF = "nightdrive-files.desktop"           # Files' own entry (share/files.desktop): not an app to open a file in
 
 
 def content_type(path):
-    """The file's type as GIO sees it: by its content, its name for one that can't be read; a folder is inode/directory."""
-    try:
-        info = Gio.File.new_for_path(path).query_info("standard::content-type", Gio.FileQueryInfoFlags.NONE, None)
-        t = info.get_content_type()
-        if t == "application/x-zerosize":
-            # An empty file: its type from its name, as launch.py opens it (#4325), so a new .txt lists the editors
-            guessed, _ = Gio.content_type_guess(os.path.basename(path), None)
-            if guessed and guessed != "application/octet-stream":
-                return guessed
-        if t:
-            return t
-    except Exception:
-        pass
-    guessed, _ = Gio.content_type_guess(path, None)
-    return guessed or "application/octet-stream"
+    """The file's type as fitting_app.py sees it (Files' open and no-app share it): by its content, an empty file's by
+    its name (#4325), so a new .txt lists the editors; a folder is inode/directory."""
+    return fitting_app.content_type(path)
 
 
 def row(app, kind, default_id):

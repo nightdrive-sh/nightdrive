@@ -40,12 +40,24 @@ INSTALL = (
 )
 
 
+ZEROSIZE = "application/x-zerosize"
+
+
 def content_type(path):
-    """The file's type as GIO sees it: by its content, its name for one that can't be read."""
+    """The file's type as GIO sees it: by its content, its name for one that can't be read or is empty. GIO gives every
+    empty file application/x-zerosize ("Empty document"), which no app claims, so a new .txt opened in nothing, from
+    Files (#4325) and from xdg-open (#4327); Nautilus guesses by the name then, and so do we. An ending GIO doesn't know
+    (octet-stream) stays zerosize: no app opens it."""
     try:
         info = Gio.File.new_for_path(path).query_info("standard::content-type", Gio.FileQueryInfoFlags.NONE, None)
-        if info.get_content_type():
-            return info.get_content_type()
+        t = info.get_content_type()
+        if t == ZEROSIZE:
+            # Uncertain for a .png and such: the name is all there is
+            guessed, _ = Gio.content_type_guess(os.path.basename(path), None)
+            if guessed and guessed != "application/octet-stream":
+                return guessed
+        if t:
+            return t
     except GLib.Error:
         pass
     guessed, _ = Gio.content_type_guess(path, None)
@@ -104,8 +116,10 @@ def install_hint(ctype):
 
 def guarded_types():
     """The types no-app may stand in for: those under an archive (an .xlsx, an .epub) and those with an app to install
-    (an .odt under octet-stream). Containers themselves, and the rest under octet-stream, are left to GIO."""
-    out = []
+    (an .odt under octet-stream). Containers themselves, and the rest under octet-stream, are left to GIO. An empty
+    file (x-zerosize) has no app at all, so `gio open` and GTK apps failed on a new .txt: no-app takes it and opens it
+    by its name's type (#4327)."""
+    out = [ZEROSIZE]
     for t in Gio.content_types_get_registered():
         if t in CONTAINERS or "/" not in t:
             continue
