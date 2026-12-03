@@ -5,6 +5,7 @@ apps' files between one person's computers (Tasks, and Notes, Inbox and Recorder
 each what changed and keeps every version. Its rules are the Hub's `docs/protocol.md`.
 
 ```sh
+nightdrive hub setup here                        # the Hub on this computer: Tailscale checked, installed, joined
 nightdrive hub join https://hub.tailnet.ts.net   # remember the Hub, sync once, then on every change (below)
 nightdrive hub sync                              # now; --json for the status, --allow-deletes (below)
 nightdrive hub status [--json]                   # the last sync, and what waits to be sent (Settings › Hub shows it)
@@ -72,6 +73,7 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 | File | What |
 | --- | --- |
 | `lib/cli.py` | the command, status, timer |
+| `lib/setup.py` | `hub setup`: Tailscale's checks, the Hub's code fetched and `install-server.sh` run, joining (`setup_test.py`: a fake tailscale and installer) |
 | `lib/sync.py` | one sync of one collection: first from the Hub, then to it |
 | `lib/live.py` | the service that starts a sync on a change here or on the Hub |
 | `lib/manifest.py` | what this computer and the Hub last agreed on (`~/.local/state/nightdrive/hub/<collection>.json`) |

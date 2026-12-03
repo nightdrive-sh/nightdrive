@@ -8,8 +8,18 @@ when it last looked (`companion/<computer>/sessions.json`), for the iOS app to s
 
 ## Joining a Hub
 
-The Hub is a server on one of your machines, reached over Tailscale: [its repository](https://github.com/nightdrive-sh/nightdrive-hub)'s
-`install-server.sh` sets one up. Then on each computer:
+The Hub is a server on one of your machines, reached over Tailscale. On the Nightdrive computer that will be the Hub:
+
+```sh
+nightdrive hub setup here        # --port N (default 8470), --owner LOGIN on a tagged machine
+```
+
+It checks Tailscale first (installed, logged in, MagicDNS and HTTPS certificates on) and names each fix in a line, then
+fetches [the Hub's code](https://github.com/nightdrive-sh/nightdrive-hub) (`HUB_FROM=DIR` for a checkout of your own),
+runs its `install-server.sh` and joins this computer. Two steps need sudo once, and it prints them for your terminal:
+`tailscale serve` and `loginctl enable-linger`; run them and `setup here` again. Running it again changes nothing once
+it is done. Plain `nightdrive hub setup` asks where the Hub goes. On a machine without Nightdrive, run
+`install-server.sh` from a checkout. Then on each other computer:
 
 ```sh
 nightdrive hub join https://<machine>.<tailnet>.ts.net:8470

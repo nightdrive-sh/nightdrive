@@ -1,0 +1,200 @@
+"""`nightdrive hub setup`: a Hub for this person, set up from Nightdrive (#4330).
+
+    nightdrive hub setup                  asks where the Hub goes
+    nightdrive hub setup here [--port N] [--owner LOGIN]
+    nightdrive hub setup URL              join a Hub that runs already (as `hub join URL`)
+
+"here" checks Tailscale first (installed, tailscaled running, logged in, MagicDNS and HTTPS certificates), naming
+every fix in a line and stopping; then fetches the Hub's code (GitHub, or the checkout in HUB_FROM), runs its
+install-server.sh, which does only what isn't done yet, and joins this computer to the Hub it serves. A Hub that
+answers here already and a computer joined to it are left as they are, so running it again does nothing new.
+
+Tailscale's own steps need sudo (tailscale up, tailscale serve of a Unix socket): they are printed for the person to
+run in their terminal, never run from here.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import urlsplit
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import client as hubclient  # noqa: E402
+import settings  # noqa: E402
+
+REPO = "https://github.com/nightdrive-sh/nightdrive-hub"
+PORT = 8470                 # install-server.sh's own default: 443 is often a web server's already
+ADMIN_DNS = "https://login.tailscale.com/admin/dns"
+CHECK_TIMEOUT = 15          # seconds for the Hub's first answer through tailscale serve (it gets a certificate)
+
+
+def src_dir():
+    """Where the fetched code is kept between runs, so a second setup only pulls."""
+    data = os.environ.get("XDG_DATA_HOME") or os.path.join(Path.home(), ".local/share")
+    return Path(data) / "nightdrive" / "hub-src"
+
+
+def tailscale():
+    """(fixes, me): the lines that say what to do before a Hub can go on this computer (empty when nothing), and
+    {"name": this machine's MagicDNS name, "tagged": bool} once Tailscale is up."""
+    if not shutil.which("tailscale"):
+        return (["Tailscale isn't installed: sudo dnf install tailscale (or tailscale.com/download), "
+                 "then sudo systemctl enable --now tailscaled"], None)
+    r = subprocess.run(["tailscale", "status", "--json"], capture_output=True, text=True, timeout=15)
+    try:
+        st = json.loads(r.stdout)
+    except ValueError:
+        st = None
+    if not isinstance(st, dict):
+        # The CLI is there but tailscaled doesn't answer: "failed to connect to local tailscaled"
+        return (["Tailscale's service isn't running: sudo systemctl enable --now tailscaled, "
+                 "then sudo tailscale up"], None)
+    fixes = []
+    if st.get("BackendState") != "Running":
+        # NeedsLogin, NeedsMachineAuth, Stopped (tailscale down): up logs in or connects again
+        fixes.append("Tailscale isn't logged in here: sudo tailscale up, and log in at the address it shows")
+        return fixes, None
+    me = st.get("Self") or {}
+    name = (me.get("DNSName") or "").rstrip(".")
+    if not name:
+        fixes.append("Your tailnet has no MagicDNS names: turn MagicDNS on at %s" % ADMIN_DNS)
+    if not st.get("CertDomains"):
+        fixes.append("Your tailnet has no HTTPS certificates: turn on HTTPS Certificates at %s" % ADMIN_DNS)
+    return fixes, {"name": name, "tagged": bool(me.get("Tags"))}
+
+
+def answers(url):
+    """The Hub's id when a Hub answers at url, else None."""
+    hub = hubclient.Client(url, timeout=CHECK_TIMEOUT)
+    try:
+        return hub.info()["server"]
+    except (hubclient.Offline, hubclient.HubError, OSError, KeyError):
+        return None
+    finally:
+        hub.close()
+
+
+def fetch():
+    """The checkout whose install-server.sh runs: HUB_FROM's, or GitHub's cloned (pulled when it is there).
+    Raises RuntimeError with what went wrong."""
+    own = os.environ.get("HUB_FROM")
+    if own:
+        src = Path(own).expanduser().resolve()
+        if not (src / "install-server.sh").is_file():
+            raise RuntimeError("HUB_FROM=%s has no install-server.sh: it should be a checkout of nightdrive-hub" % own)
+        print("The Hub's code: %s (HUB_FROM)" % src)
+        return src
+    src = src_dir()
+    if (src / ".git").is_dir():
+        cmd, what = ["git", "-C", str(src), "pull", "--ff-only", "-q"], "updated"
+    else:
+        src.parent.mkdir(parents=True, exist_ok=True)
+        cmd, what = ["git", "clone", "-q", "--depth", "1", REPO, str(src)], "fetched"
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=300,
+                       env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))      # a missing repo fails, not asks a login
+    if r.returncode:
+        raise RuntimeError("Couldn't get the Hub's code from %s: %s\nWith a checkout of your own: "
+                           "HUB_FROM=DIR nightdrive hub setup here" % (REPO, (r.stderr or r.stdout).strip()))
+    print("The Hub's code: %s from %s" % (what, REPO))
+    return src
+
+
+def install(src, port, owner):
+    """Runs install-server.sh, its steps shown as they come. Its exit code."""
+    cmd = ["bash", str(src / "install-server.sh"), "--port", str(port)] + (["--owner", owner] if owner else [])
+    print("Running %s\n" % " ".join(cmd))
+    sys.stdout.flush()
+    return subprocess.run(cmd, cwd=str(src)).returncode
+
+
+def join(url):
+    import argparse
+    import cli
+    return cli.cmd_join(argparse.Namespace(url=url, no_timer=False))
+
+
+def here(port=None, owner=None):
+    fixes, me = tailscale()
+    if fixes:
+        print("Before the Hub can go on this computer:")
+        for line in fixes:
+            print("  - " + line)
+        print("Then run nightdrive hub setup here again.")
+        return 1
+    cfg = settings.load_config()
+    if port is None:
+        # Joined to this machine's Hub on another port: that is the Hub, not a second one
+        joined = urlsplit(cfg["url"]) if cfg else None
+        port = joined.port if joined and joined.hostname == me["name"] and joined.port else PORT
+    # NIGHTDRIVE_HUB_SETUP_URL: the tests' Hub, which serves plain HTTP on 127.0.0.1 (no tailscale serve there)
+    url = os.environ.get("NIGHTDRIVE_HUB_SETUP_URL") or "https://%s:%d" % (me["name"], port)
+    if answers(url):
+        if cfg and cfg["url"].rstrip("/") == url:
+            print("Already set up: the Hub runs here at %s, and this computer is joined to it." % url)
+            print("Nothing to do. (nightdrive hub status shows its last sync.)")
+            return 0
+        print("The Hub runs here already, at %s." % url)
+        return join(url)
+    if me["tagged"] and not owner:
+        print("This computer is tagged in Tailscale, so it has no user to let in: say whose Hub it is with "
+              "nightdrive hub setup here --owner you@example.com")
+        return 1
+    try:
+        src = fetch()
+    except RuntimeError as e:
+        print(e, file=sys.stderr)
+        return 1
+    code = install(src, port, owner)
+    if code:
+        print("\nThe Hub's install stopped (above). Fix what it says, then run nightdrive hub setup here again.")
+        return code
+    if not answers(url):
+        # install-server.sh ends without an error when it printed a sudo step (tailscale serve, which only root may
+        # do for a Unix socket): until that is run, nothing answers on the tailnet
+        print("\nThe Hub doesn't answer at %s yet: run the sudo line above in your terminal, then nightdrive hub "
+              "setup here again." % url)
+        return 1
+    print()
+    return join(url)
+
+
+def ask():
+    """Where the Hub goes, asked in the terminal: "here", a URL, or None (told what to do elsewhere)."""
+    print("Where does your Hub go?\n"
+          "  1  This computer\n"
+          "  2  Another computer that runs one already (you have its address)\n"
+          "  3  Another computer, not set up yet")
+    choice = input("1, 2 or 3: ").strip()
+    if choice == "1":
+        return "here"
+    if choice == "2":
+        return input("The Hub's address (https://…): ").strip() or None
+    if choice == "3":
+        print("On that computer: nightdrive hub setup here (or, without Nightdrive, nightdrive-hub's "
+              "install-server.sh: %s). It ends with the address; then here: nightdrive hub setup ADDRESS" % REPO)
+        return None
+    print("Nothing chosen.")
+    return None
+
+
+def main(a):
+    where = a.where
+    if where is None:
+        if not sys.stdin.isatty():
+            print("Where does the Hub go? nightdrive hub setup here (this computer), or nightdrive hub setup URL "
+                  "(a Hub that runs already)", file=sys.stderr)
+            return 2
+        try:
+            where = ask()
+        except EOFError:
+            where = None
+        if where is None:
+            return 0
+    if where == "here":
+        return here(a.port, a.owner)
+    if a.port or a.owner:
+        print("--port and --owner are for a Hub here (nightdrive hub setup here)", file=sys.stderr)
+        return 2
+    return join(where.rstrip("/"))
