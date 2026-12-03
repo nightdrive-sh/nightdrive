@@ -108,13 +108,13 @@ start() {
   qemu_cmd "$name"
   rm -f "$d/qmp.sock" "$d/qga.sock"
   cd "$d"     # the sockets by a short path (qmp, qga)
-  setsid -f "${QEMU_CMD[@]}" > "$d/qemu.log" 2>&1
+  detach "${QEMU_CMD[@]}" > "$d/qemu.log" 2>&1
   for _ in $(seq 50); do
     if running "$name"; then
       signal garage.vm.started name="$name"
       boot_watch "$name"
-      setsid -f python3 -I "$VMWATCH" "$d" >/dev/null 2>&1 < /dev/null
-      [[ -n ${GARAGE_HEADLESS:-} ]] || setsid -f flock -n "${XDG_RUNTIME_DIR:-/run/user/$UID}/nightdrive-garage-resizing.lock" \
+      detach python3 -I "$VMWATCH" "$d" >/dev/null 2>&1 < /dev/null
+      [[ -n ${GARAGE_HEADLESS:-} ]] || detach flock -n "${XDG_RUNTIME_DIR:-/run/user/$UID}/nightdrive-garage-resizing.lock" \
         qs -p "$OVERLAY" >/dev/null 2>&1 || true
       return 0
     fi

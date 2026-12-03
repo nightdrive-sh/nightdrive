@@ -5,7 +5,7 @@ a crash. lib/qemu.sh's start runs it in the background, once per start:
     vmwatch.py VMDIR
 
 It waits on the process itself (a pidfd, which becomes readable when the process ends): no polling, and qemu needn't
-be its child (start runs it with setsid -f). qemu's pid is in VMDIR/pid (-pidfile). If qemu has gone already, or the
+be its child (start runs it with setsid -f, in a scope of its own: garage-ctl's detach). qemu's pid is in VMDIR/pid (-pidfile). If qemu has gone already, or the
 pidfd can't be had (an old kernel), the signal goes at once rather than never, as the VM isn't running then either.
 """
 import os

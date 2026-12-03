@@ -49,7 +49,7 @@ boot_watch() {
   local d SSH_PORT MEM CPUS ISO SSH_USER; d=$(dir "$1")
   read_conf "$1"
   state_set "$1" booting
-  setsid -f python3 -I "$BOOTWAIT" "$d" "${SSH_PORT:-0}" "$BOOT_WAIT" >/dev/null 2>&1 < /dev/null
+  detach python3 -I "$BOOTWAIT" "$d" "${SSH_PORT:-0}" "$BOOT_WAIT" >/dev/null 2>&1 < /dev/null
 }
 
 # garage-ctl states: NAME STATE a line, for the top bar's icon (./status), which runs every few seconds: no qemu-img

@@ -34,7 +34,7 @@ fetch() {
   local e f; e=$(image "$1"); f=$(image_file "$e")
   [[ -f $f ]] || fetching "$f" && return 0
   mkdir -p "$IMG_DIR"; rm -f "$f.error"
-  setsid -f "$0" fetch-run "$1" </dev/null >/dev/null 2>&1
+  detach "$0" fetch-run "$1" </dev/null >/dev/null 2>&1
 }
 fetch_run() {
   local e f url sum; e=$(image "$1"); f=$(image_file "$e"); url=$(jq -r .url <<<"$e")

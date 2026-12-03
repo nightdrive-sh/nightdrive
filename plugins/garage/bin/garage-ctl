@@ -63,6 +63,15 @@ signal() {
   [[ -x $cmd ]] && "$cmd" emit "$@" --src garage -q >/dev/null 2>&1 < /dev/null
   return 0
 }
+# Run CMD in the background, in a systemd scope of its own when the user's manager is there: setsid -f alone leaves it
+# in the caller's cgroup, so a caller that is a unit (a Tasks run's nightdrive-task-N.service, #4339) took the VM down
+# with it when it ended. Without the manager (a test's throwaway home), plain setsid -f
+detach() {
+  if [[ -n ${XDG_RUNTIME_DIR:-} && -S $XDG_RUNTIME_DIR/bus ]] && command -v systemd-run >/dev/null; then
+    systemd-run --user --scope --quiet --collect -- setsid -f "$@" && return 0
+  fi
+  setsid -f "$@"
+}
 # A VM's name is its folder's: not . or .. (nor a hidden one), not an option (-x), and not images/, the images' folder
 good_name() { [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && $1 != images ]]; }
 dir() { good_name "$1" || die "Bad name: $1 (letters, digits, - . _, starting with a letter or digit)"; echo "$ROOT/$1"; }
