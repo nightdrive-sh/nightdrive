@@ -3,12 +3,12 @@
 // too), Dictate and Actions are the computer's, so they dim and say so, with when it was last heard from. The app's last look at the
 // computer comes from GET /app/info, the app's own answer (in a browser there is none: the page came from the
 // computer, so it was heard from this load).
-// The theme, the computer's name and the actions of the last state are kept here, so a page opened with the computer
-// off has its colours and its slots, dimmed.
+// The theme, the computer's name, the actions and the plugins of the last state are kept here, so a page opened with the
+// computer off has its colours, its slots, dimmed, and its tiles (Today's, home.js).
 import { get, store, subscribe } from "./api.js";
 
 export const inApp = location.protocol === "nightdrive:";
-const KEEP = "nightdrive.last";      // localStorage: { theme, host, actions } of the last state
+const KEEP = "nightdrive.last";      // localStorage: { theme, host, actions, plugins } of the last state
 const OFF_MS = 10000;                // a connection lost this long is the computer gone, not a blip (app.js dims sooner)
 let info = null;                     // the app's: { web, host, seen } (seen: epoch ms of its last answer, or null)
 let since = null;                    // when the page last lost the computer
@@ -36,7 +36,7 @@ export function keptState() {
 let keptSig = "";
 function keep(state) {
   if (!state || state.cached) return;
-  const k = JSON.stringify({ theme: state.theme, host: state.host, actions: state.actions });
+  const k = JSON.stringify({ theme: state.theme, host: state.host, actions: state.actions, plugins: state.plugins });
   if (k === keptSig) return;
   keptSig = k;
   try { localStorage.setItem(KEEP, k); } catch { /* private mode, full: the page shows without */ }

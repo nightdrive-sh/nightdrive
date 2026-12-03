@@ -1,0 +1,49 @@
+/* The home's Today tile (tiletoday.js, #4286): rows of a time, the calendar's colour, the title and its length · place,
+   past ones dimmed, the one on now marked; Tomorrow's under a title of their own. No line under the head, as Tasks' */
+.tile[data-tile="today"] .tile-head { border-bottom: none; padding-bottom: 4px; }
+.td-rows { display: flex; flex-direction: column; }
+.td-row { display: grid; grid-template-columns: 3.6em 4px minmax(0, 1fr) auto; align-items: center; gap: 0 12px;
+          padding: 9px 8px 9px 2px; margin: 0 -8px 0 -2px; border-radius: 10px; cursor: pointer; }
+.td-row[hidden] { display: none; }
+.td-row:active { background: var(--hover); }
+.td-row:focus-visible { outline: 2px solid var(--primary); }
+.td-time { font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.td-bar { align-self: stretch; width: 4px; border-radius: 2px; min-height: 30px; }
+.td-main { min-width: 0; }
+.td-title { font-size: var(--fs-body); color: var(--title); line-height: 1.35; white-space: nowrap; overflow: hidden;
+            text-overflow: ellipsis; }
+.td-line { font-size: var(--fs-small); color: var(--muted); line-height: 1.35; display: flex; flex-wrap: wrap; gap: 0 6px;
+           white-space: nowrap; overflow: hidden; }
+.td-line .sep { color: var(--dim); }
+.td-line b { font-weight: 600; color: var(--accent); }
+.td-row.past { opacity: .45; }
+.td-row.on { background: var(--hover); }
+.td-row.on .td-time { color: var(--accent); }
+.td-join { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border-radius: 16px;
+           background: var(--sel); color: var(--accent); font-size: var(--fs-small); font-weight: 600; text-decoration: none; }
+.td-join:active { filter: brightness(1.4); }
+.td-sec { font-size: var(--fs-caption); letter-spacing: .14em; text-transform: uppercase; font-weight: 600; color: var(--dim);
+          padding: 12px 0 4px; }
+.td-sec[hidden] { display: none; }
+.td-none { font-size: var(--fs-body); color: var(--muted); padding: 12px 0; }
+.td-empty { height: 100%; display: flex; align-items: center; justify-content: center; text-align: center;
+            color: var(--muted); font-size: var(--fs-body); }
+/* The computer off: the copy dimmed, its time at the foot; Join still opens */
+.tile.td-copy .tile-body, .tile.td-copy .tile-chip { opacity: .55; }
+.tile.td-copy .td-row.on { background: none; }
+.td-off { display: inline-flex; align-items: center; gap: 6px; }
+
+/* A row's sheet: its title with the calendar's colour, its time, place and calendar, Join */
+.td-sheet { gap: 12px; }
+.td-sheet > .row:first-child { flex-wrap: nowrap; }
+.td-sheet .td-bar { min-height: 28px; flex: none; }
+.td-s-title { font-size: var(--fs-heading); font-weight: 600; color: var(--title); flex: 1; min-width: 0; }
+.td-fact { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: var(--fs-text); }
+.td-fact svg { color: var(--muted); flex: none; }
+.td-fact b { color: var(--accent); font-weight: 600; }
+.td-s-join { text-decoration: none; }
+
+@media (max-width: 600px) {
+  .td-none { padding: 8px 0 4px; }
+  .td-empty { padding: 32px 0; }
+}

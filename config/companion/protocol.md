@@ -289,8 +289,10 @@ changes with its sync), with `?since=`.
 
 ## Calendar
 
-The home's Today tile (`web/tiletoday.js`, #4282) asks the computer's Calendar for today's events (`lib/calendarview.py`,
-#4284; the demo's are made up around now). Only the computer answers it: the app has no copy of the calendars.
+The home's Today tile (`web/tiletoday.js`, #4286) asks the computer's Calendar for today's events (`lib/calendarview.py`,
+#4284; the demo's are made up around now). Only the computer answers it. With the computer off, the tile asks the iOS
+app for the computer's copy through the Hub, `GET /app/calendar/<host>` (#4285): the same answer with `at`, epoch ms
+when it was written, shown dimmed with that time; without one, the page's own last answer.
 
 | Request | Answer |
 | --- | --- |
