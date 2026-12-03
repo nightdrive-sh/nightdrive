@@ -124,7 +124,7 @@ function NightdriveArrangeVirtual()
     for _, d in ipairs(displays) do
         local m = present[d.name] and d.workspace and hl.get_monitor(d.name)
         if m and not (m.active_workspace and m.active_workspace.id == d.workspace) then
-            m:set_workspace({ workspace = d.workspace })
+            m:set_workspace(tostring(d.workspace))   -- a selector: Hyprland 0.57 refuses a table here
         end
     end
 end

@@ -215,7 +215,7 @@ return function(machine)
         if now and here and now.name ~= here.name then hl.dispatch(hl.dsp.focus({ monitor = here.name })) end
         local m = hl.get_monitor(side)
         if m and not (m.active_workspace and m.active_workspace.id == SIDE_WORKSPACE) then
-            m:set_workspace({ workspace = SIDE_WORKSPACE })
+            m:set_workspace(tostring(SIDE_WORKSPACE))   -- a selector: Hyprland 0.57 refuses a table here
         end
     end
     function NightdriveArrangeWorkspaces()
