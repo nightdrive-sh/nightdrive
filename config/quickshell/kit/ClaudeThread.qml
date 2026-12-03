@@ -348,17 +348,18 @@ Rectangle {
                     when: !!note.item && ("from" in note.item)
                 }
             }
-            // Under a line on its way: Queued (it waits for the session's next turn), or why it didn't go and Retry
+            // Under a line on its way: Sent (the running turn has it and reads it at its next step, #4308), Queued (it
+            // waits for the session's next turn), or why it didn't go and Retry
             Row {
                 id: mark
-                visible: said.pending === "queued" || said.failed
+                visible: said.pending === "queued" || said.pending === "sent" || said.failed
                 anchors.right: parent.right; anchors.rightMargin: 4
                 y: bubble.height + 6
                 spacing: 14
                 Text {
                     width: Math.min(implicitWidth, list.width * 0.85 - (said.failed ? 140 : 0))
                     elide: Text.ElideRight
-                    text: said.failed ? "Not sent" + (said.modelData.error ? ": " + said.modelData.error : "") : thread.editing && said.modelData.text === thread.editing ? "Queued · editing" : "Queued"
+                    text: said.failed ? "Not sent" + (said.modelData.error ? ": " + said.modelData.error : "") : said.pending === "sent" ? "Sent" : thread.editing && said.modelData.text === thread.editing ? "Queued · editing" : "Queued"
                     font.family: thread.c.font; font.pixelSize: Theme.size.caption
                     color: said.failed ? thread.c.danger : thread.c.faint
                 }

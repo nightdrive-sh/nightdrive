@@ -4,7 +4,7 @@ turns, with no terminal window. claude-sessions lists them after the windows' se
 turn waits to be allowed, or asks with choices: plugins/tasks/lib/runs_bar.py).
 
 Everything done to one goes through the `tasks` command, never Tasks' files: a message is `tasks say N` (the next
-turn, kept while one runs), Stop `tasks stop N`, an answer `tasks permit N allow|deny [--answer …]`, its conversation
+turn, or the running one's next step), Stop `tasks stop N`, an answer `tasks permit N allow|deny [--answer …]`, its conversation
 `tasks thread N` (the whole transcript, #3917); a PM's the same through `tasks pm ACTION LIST`. Its tile's tap opens
 the task (or the project) in Tasks on the desktop, as the sessions bar's click does.
 """

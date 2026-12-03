@@ -146,9 +146,12 @@ def _queued(entry):
     writes it not as a user's message but as an attachment, {"type": "attachment", "attachment": {"type":
     "queued_command", "prompt": …, "origin": {"kind": "human"}}}, where it was read in. The prompt is text, or a
     list of parts when it came with an image. Another session's message and a background task's notice come the same
-    way, with another origin: not yours, so not shown."""
+    way, with another origin: not yours, so not shown. A message given on stdin to `claude -p --input-format
+    stream-json` mid-turn (Tasks' runs, #4308) comes with no origin, as a prompt: yours (or another session's, which
+    said_lines marks so)."""
     a = entry.get("attachment") or {}
-    if a.get("type") != "queued_command" or (a.get("origin") or {}).get("kind") != "human":
+    origin = (a.get("origin") or {}).get("kind")
+    if a.get("type") != "queued_command" or (origin != "human" if "origin" in a else a.get("commandMode") != "prompt"):
         return None
     prompt = a.get("prompt")
     if isinstance(prompt, list):

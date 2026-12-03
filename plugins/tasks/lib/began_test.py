@@ -33,6 +33,7 @@ class Began(unittest.TestCase):
         self.project()
         log = self.fake_claude()
         self.env["FAKE_SLEEP"] = "1.5"
+        self.env["NIGHTDRIVE_TASKS_QUEUE_ONLY"] = "1"   # the queue itself (#4308: what a running turn can't take)
         sid = self.tasks("start", "--json", "1")["session"]
         self.calls(log, 1)
         self.assertTrue(self.tasks("say", "--json", "1", "One more thing")["queued"])

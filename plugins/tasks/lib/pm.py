@@ -236,8 +236,8 @@ def say(ref, text, address="", acct="", replace=""):
     if not text.strip():
         raise ValueError("The Project Manager has taken it already: it can't be taken back.")
     if sid and runs.running(sid):
-        runs.say(sid, text)
-        return dict(out, session=sid, typed=False, queued=True)
+        queued = runs.say(sid, text) == "queued"
+        return dict(out, session=sid, typed=False, queued=queued, sent=not queued)
     if sid and address:
         if str(work.COMPANION) not in sys.path:
             sys.path.insert(0, str(work.COMPANION))
@@ -279,8 +279,7 @@ def message(ref, text):
     said = handoff.sender(who) + "\n\n" + text
     out = {"list": lst["name"], "name": name(lst), "session": sid}
     if runs.running(sid):
-        runs.say(sid, said)
-        return dict(out, delivered="queued")
+        return dict(out, delivered=runs.say(sid, said))
     row = handoff.in_terminal(sid)
     if row:
         handoff.type_in(row, said)
@@ -396,9 +395,10 @@ def cmd_pm(a):
         raise ValueError("Nothing to say.")
     if a.action == "say":
         out = say(a.list, text, a.address or "", a.account or "", a.replace or "")
-        return out if a.json else ("Changed in the queue." if out["replaced"] else "Typed in." if out["typed"] else "Kept for the next turn." if out["queued"] else "A turn with it.")
+        return out if a.json else ("Changed in the queue." if out["replaced"] else "Typed in." if out["typed"] else "Kept for the next turn." if out["queued"] else "Sent to the running turn." if out.get("sent") else "A turn with it.")
     out = message(a.list, text)
-    return out if a.json else {"queued": "Kept for its next turn.", "typed": "Typed into its terminal.",
+    return out if a.json else {"queued": "Kept for its next turn.", "sent": "Sent to its running turn.",
+                               "typed": "Typed into its terminal.",
                                "turn": "A turn with it."}[out["delivered"]]
 
 

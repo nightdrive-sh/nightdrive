@@ -436,7 +436,7 @@
     {
       "name": "tasks_message",
       "title": "Write to a task's session",
-      "description": "Writes to the Claude session of a task of Nightdrive Tasks (tasks_run started it, or Do task): a line before your text says who wrote it and how to answer, so it isn't taken for the user's. While a turn of it runs, the text waits for the next; when a terminal shows it, it is typed in there (not while it waits for the user's answer: try later); when it has ended, it goes on with your text, inside Tasks. A report to a project's session, a question to another task's. The user allows it once per project. Returns number, session and delivered: queued, typed or turn.",
+      "description": "Writes to the Claude session of a task of Nightdrive Tasks (tasks_run started it, or Do task): a line before your text says who wrote it and how to answer, so it isn't taken for the user's. While a turn of it runs, the text goes to it at once and Claude reads it at its next step (sent), or waits for its next turn when it can't (queued); when a terminal shows it, it is typed in there (not while it waits for the user's answer: try later); when it has ended, it goes on with your text, inside Tasks. A report to a project's session, a question to another task's. The user allows it once per project. Returns number, session and delivered: sent, queued, typed or turn.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -479,7 +479,7 @@
     {
       "name": "tasks_pm_message",
       "title": "Write to a project's manager",
-      "description": "Writes to the project manager of a project (list) of Nightdrive Tasks: the Claude session beside the project's tasks in the Tasks window, which steers its work. A task's report once done (what was done, the commits, what is left), or a question. A line before your text says who wrote it. While a turn of it runs, the text waits for the next; else it goes on with your text, inside Tasks. Only a project that has one (the user starts it in Tasks). The user allows it once per project. Returns list, name and delivered: queued, typed or turn.",
+      "description": "Writes to the project manager of a project (list) of Nightdrive Tasks: the Claude session beside the project's tasks in the Tasks window, which steers its work. A task's report once done (what was done, the commits, what is left), or a question. A line before your text says who wrote it. While a turn of it runs, the text goes to it at once and it reads it at its next step (sent), or waits for its next turn when it can't (queued); else it goes on with your text, inside Tasks. Only a project that has one (the user starts it in Tasks). The user allows it once per project. Returns list, name and delivered: sent, queued, typed or turn.",
       "inputSchema": {
         "type": "object",
         "properties": {

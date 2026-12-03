@@ -72,6 +72,7 @@ class Chat(unittest.TestCase):
         folder = self.story()
         self.fakes()
         self.env["FAKE_SLEEP"] = "3"
+        self.env["NIGHTDRIVE_TASKS_QUEUE_ONLY"] = "1"   # the queue itself (#4308: what a running turn can't take)
         sid = self.say("Draft the first talk", folder=folder)["session"]
         self.until(lambda: self.tasks("chat", "--json", "show", KEY)["running"])
         out = self.say("Shorter, please", folder=folder)

@@ -1,6 +1,6 @@
 // A task's conversation on its page in the Tasks view (#4199), as the desktop page's Thread: its session's lines
 // (GET /api/tasks/N/thread, `tasks thread`), the steps kept quiet as in a session's view (steps.js), and a field to
-// message Claude under them (POST /api/tasks/N/say, `tasks say`: the next turn, kept while one runs; with no session
+// message Claude under them (POST /api/tasks/N/say, `tasks say`: the next turn, or the running one's next step, #4308; with no session
 // yet it starts one). The conversation is the computer's alone: the app's copy through the Hub hasn't it. So the last
 // one read of each task is kept on this device (KEEP), and with the computer off the page shows that, read only, with
 // when it was read; a task never opened here while the computer was on says it is on the computer.

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """A task's turns, inside the transient unit runs.py starts (or under setsid): `turn.py SID`. Runs Claude Code for
 the spec's prompt (on its stdin, stream-json), appends its stream-json events to SID.jsonl between Nightdrive's own
-start and end lines, then takes what was written meanwhile (SID.queue) as the next turn, until nothing waits. A turn
+start and end lines, and gives Claude at once what is written while it works (SID.queue, taken within POLL), which it reads in at its
+next step, as a terminal does (#4308); what it couldn't take (written as a turn ended) is the next turn, until nothing
+waits. A turn
 ends at Claude's result, not when the process does: a command it left in the background keeps the process, which
 turn.py then holds (SID.hold) and gives the next message to at once (#4009). A stop (systemctl stop, or SIGTERM)
 ends Claude, and with it what it runs in the background, and says so in the events.
@@ -24,12 +26,16 @@ import time
 from pathlib import Path
 
 import plan_mode
+from sent import Sent, requeue
 
 RUNS = Path(os.environ.get("NIGHTDRIVE_RUNS") or "")
 PERMIT = Path(__file__).resolve().parent / "permit.py"
 REMOTE_TOOLS = Path(__file__).resolve().parent / "remote_tools.py"
 BEGAN = Path(__file__).resolve().parent / "began.py"
 TAKEN_ENV = "NIGHTDRIVE_TAKEN"   # a run on another computer: take_queue writes down what it took (remote_agent.py)
+# Messages wait in the queue for the turn's end, as before #4308 (tests of the queue itself; a run on another
+# computer does so anyway, its mirror's copy of the queue isn't for a running turn)
+QUEUE_ONLY = "NIGHTDRIVE_TASKS_QUEUE_ONLY"     # in the spec's env (runs.PASS): turn.py runs with the unit's
 ERR_CHARS = 300          # of Claude's stderr in a failed turn's message
 # An Ask turn (ask.py, #3918): Claude Code's default mode, in which what isn't allowed here is asked on the task's
 # page. It reads freely; a file it would write is refused, and a change to the tasks (done, split, a note) is a
@@ -102,7 +108,10 @@ def wants_extras(prompt):
 
 def argv(spec, resume, extras=False):
     """Claude Code's command line; the turns' prompts come on its stdin (Claude.send)"""
-    a = [spec["claude"], "-p", "--output-format", "stream-json", "--verbose", "--input-format", "stream-json"]
+    # --replay-user-messages: Claude Code says when it has read a message in (isReplay), so turn.py knows which of
+    # those given mid-turn it took (Sent) and which are left for a turn of their own
+    a = [spec["claude"], "-p", "--output-format", "stream-json", "--verbose", "--input-format", "stream-json",
+         "--replay-user-messages"]
     a += ["--resume", spec["sid"]] if resume else ["--session-id", spec["sid"], "-n", spec["name"]]
     # Given on every turn: a resumed conversation takes Claude Code's defaults otherwise (#3868)
     for flag in ("model", "effort"):
@@ -216,8 +225,8 @@ def result_end(e):
 
 
 def main(sid):
-    spec_path, ev, pid_path, queue_path, extras_path, hold_path = (
-        RUNS / f"{sid}{s}" for s in (".json", ".jsonl", ".pid", ".queue", ".extras", ".hold"))
+    spec_path, ev, pid_path, queue_path, extras_path, hold_path, sent_path, live_path = (
+        RUNS / f"{sid}{s}" for s in (".json", ".jsonl", ".pid", ".queue", ".extras", ".hold", ".sent", ".live"))
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     claude = None
     stopped = False
@@ -269,7 +278,8 @@ def main(sid):
                 claude.p.terminate()
             claude.send(prompt)
             resume = True
-            prompt = feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, lambda: stopped)
+            prompt = feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, lambda: stopped,
+                          Sent(sent_path), live_path)
             if stopped:
                 break
             if not prompt:
@@ -280,27 +290,52 @@ def main(sid):
     finally:
         pid_path.unlink(missing_ok=True)
         hold_path.unlink(missing_ok=True)
+        live_path.unlink(missing_ok=True)
 
 
-def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, stopped):
+def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, stopped, sent, live_path):
     """Claude's events into SID.jsonl until the process ends; returns what waits for a new process ("" for none).
-    A turn ends at its result. A message then waiting goes to the same process when it still has commands in the
-    background, else to a new one (its mode, extras and model as the next turn wants them). With background
-    commands and nothing waiting the process is held: a message written meanwhile is its next turn at once, and a
-    command that ends makes Claude start a turn of its own, to say so"""
+    While a turn runs, what is written goes to Claude at once (#4308): it reads it in at its next step, in the same
+    turn (sent). SID.live says it does, so runs.say can tell the writer "sent" and not "queued". A turn ends at its
+    result. A message then waiting goes to the same process when it still has commands in the background, else to a
+    new one (its mode, extras and model as the next turn wants them). With background commands and nothing waiting
+    the process is held: a message written meanwhile is its next turn at once, and a command that ends makes Claude
+    start a turn of its own, to say so"""
     busy = True
     background = []        # Claude's background tasks (background_tasks_changed): [{task_id, description, …}]
     idle_since = 0         # when the last background task ended, nothing running: Claude's own turn should follow
     closing = False
+    owed = []              # given mid-turn, not read in by its result: Claude's next turn in this process is theirs
+    mid = not (spec.get("env") or {}).get(QUEUE_ONLY) and not os.environ.get(TAKEN_ENV)
+    owed_since = 0.0
+    looked = 0.0
+
+    def live(on):
+        if on and not live_path.exists():
+            live_path.write_text(f"{os.getpid()}\n")
+        elif not on:
+            live_path.unlink(missing_ok=True)
+
     while True:
+        accepting = mid and busy and not closing and not stopped()
+        live(accepting)
+        if accepting and time.monotonic() - looked >= POLL:
+            looked = time.monotonic()
+            nxt = take_queue(queue_path)
+            if nxt:
+                sent.add(nxt)
+                claude.send(nxt)
         try:
             line = claude.lines.get(timeout=POLL)
         except queue.Empty:
             line = ""
         if line is None:                                         # Claude has ended
+            live(False)
             if busy:
                 end(*(("cancelled", "Stopped") if stopped() else ("error", claude.error())))
-            # What waits (written during the turn, or as it ended) is the new process's first turn
+            # What it was given and never read in waits again, first; then what waits (written during the turn, or
+            # as it ended) is the new process's first turn
+            requeue(queue_path, sent.left())
             return "" if stopped() else take_queue(queue_path)
         if line:
             try:
@@ -309,10 +344,15 @@ def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, stopped):
                 e = {}
             e = e if isinstance(e, dict) else {}
             if not busy and (e.get("type") != "system" or e.get("subtype") == "init"):
-                busy = True                                      # Claude's own turn: a background command ended
-                begin("", by="background")
+                busy = True
+                if owed:                                         # its turn for what came after its last step
+                    begin("\n\n".join(owed))
+                    owed = []
+                else:                                            # Claude's own turn: a background command ended
+                    begin("", by="background")
             with open(ev, "a", encoding="utf-8") as out:
                 out.write(line if line.endswith("\n") else line + "\n")
+            sent.seen(e)
             if e.get("type") == "system" and e.get("subtype") == "background_tasks_changed":
                 background = [t for t in e.get("tasks") or [] if isinstance(t, dict)]
                 idle_since = 0 if background else time.monotonic()
@@ -321,7 +361,14 @@ def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, stopped):
             if e.get("type") != "result" or not busy or stopped():
                 continue
             busy = False
+            live(False)
             end(*result_end(e))
+            # Given after its last step: Claude Code takes it as a turn of its own right away, in this process. It is
+            # that turn's prompt now (begin above), as a queued one would be, not a line that waits as sent
+            owed = sent.left()
+            if owed:
+                owed_since = time.monotonic()
+                continue
             if closing:
                 continue
             if not background:
@@ -341,7 +388,14 @@ def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, stopped):
                 hold(background)
             continue
         # Nothing from Claude for a while: between turns, a message may have come
-        if busy or closing or stopped():
+        if owed and not busy and time.monotonic() - owed_since > SAID_GRACE:
+            # Its turn never came: they wait for the next process instead of being lost with this one
+            requeue(queue_path, owed)
+            owed = []
+            closing = True
+            claude.close()
+            continue
+        if busy or closing or stopped() or owed:
             continue
         nxt = take_queue(queue_path)
         if nxt:

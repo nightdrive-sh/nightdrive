@@ -68,6 +68,21 @@ class RecentTest(unittest.TestCase):
             {"type": "attachment", "attachment": {"type": "date", "date": "2026-11-19"}},
         ), [])
 
+    def test_a_message_given_mid_turn_on_stdin(self):
+        # claude -p --input-format stream-json (Tasks' runs, #4308) writes it with no origin, where it was read in
+        # (as Claude Code 2.1 did in the spike); a task notice given the same way still isn't yours
+        def given(prompt, mode="prompt"):
+            return {"type": "attachment", "attachment": {"type": "queued_command", "prompt": prompt,
+                                                         "commandMode": mode, "rowSource": "local"}}
+        self.assertEqual(self.recent(
+            user("Sleep three times"),
+            claude({"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "sleep 5"}}),
+            given("What is 17*3?"),
+            claude({"type": "text", "text": "51."}),
+            given("<task-notification>done</task-notification>", mode="task-notification"),
+        ), [("user", "text", "Sleep three times"), ("assistant", "tool", "Bash: sleep 5"),
+            ("user", "text", "What is 17*3?"), ("assistant", "text", "51.")])
+
     def test_not_a_compactions_summary(self):
         # Claude Code's auto-compact (a project manager's window, Tasks' pm.py) writes its summary as a user's message
         summary = dict(user("This session is being continued from a previous conversation…"), isCompactSummary=True)

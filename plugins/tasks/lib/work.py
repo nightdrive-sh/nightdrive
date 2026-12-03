@@ -409,7 +409,7 @@ def terminal(ref, kind="do", text=None, model="", effort="", given="", backgroun
 
 def say(ref, text, address="", replace=""):
     """What the user wrote in the task's view, to its session: typed into its terminal when one shows it (address,
-    from the sessions bar's data), kept for the next turn while one runs inside Tasks, else a turn with it. A done
+    from the sessions bar's data), given to a turn running inside Tasks (sent, #4308; else queued), else a turn with it. A done
     task is opened again first (#4015): a message to it is more work, and its turn is that message, not "go on".
     replace: your queued message this one takes the place of (↑ in the field, #4052); when the turn has taken it
     already, this goes as a new message (replaced false)."""
@@ -429,8 +429,8 @@ def say(ref, text, address="", replace=""):
         store.save(path, task)
     sid = task.get(SESSION)
     if sid and runs.running(sid):
-        runs.say(sid, text)
-        return {"number": numbering.number(task), "typed": False, "queued": True, "replaced": False, "reopened": reopened}
+        q = runs.say(sid, text) == "queued"
+        return {"number": numbering.number(task), "typed": False, "queued": q, "sent": not q, "replaced": False, "reopened": reopened}
     if address:
         if str(COMPANION) not in sys.path:
             sys.path.insert(0, str(COMPANION))

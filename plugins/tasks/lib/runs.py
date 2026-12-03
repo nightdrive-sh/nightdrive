@@ -11,7 +11,10 @@ Per session, in Tasks' state folder (runs/):
 - SID.pid      turn.py's pid while a turn runs
 - SID.hold     {pid, tasks} while no turn runs but Claude is kept for the commands it left in the background (#4009):
                the next message goes to it (launch), and the page shows what still runs
-- SID.queue    what was written while a turn ran, one JSON string a line: the next turn's prompt
+- SID.queue    what was written, one JSON string a line, until turn.py takes it: at once while a turn runs here
+               (#4308, Claude reads it in at its next step), else as the next turn's prompt
+- SID.live     while a turn runs here and takes what is written at once (turn.feed): say() tells "sent", not "queued"
+- SID.sent     what was given to the running turn and Claude hasn't read in yet (sent.py): shown as sent
 - SID.ask.json what Claude wants to run and its auto mode would ask about (permit.py), until the window answers
                in SID.answer.json (answer())
 - SID.remote, SID.mirror.json, SID.transcript.jsonl  a run on another computer (remote.py, #4203): its folder
@@ -43,13 +46,14 @@ CLAUDE = Path(os.environ.get("NIGHTDRIVE_CLAUDE") or Path.home() / ".local/bin/c
 CUT = 6000                # transcript.LONG: the characters of a message the thread shows
 # What a turn needs of the caller's environment: a systemd unit starts with the user manager's, not the window's
 PASS = ("NIGHTDRIVE_TASKS_DIR", "NIGHTDRIVE_TASKS_CONFIG", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "NIGHTDRIVE_TASKS_NO_SIGNALS", "NIGHTDRIVE_CLAUDE",
-        "PATH", "CLAUDE_CONFIG_DIR", "NIGHTDRIVE_TASKS_PERMISSION_MODE")
+        "PATH", "CLAUDE_CONFIG_DIR", "NIGHTDRIVE_TASKS_PERMISSION_MODE", "NIGHTDRIVE_TASKS_QUEUE_ONLY")
 
 
 def files(sid):
     return {k: RUNS / f"{sid}{s}" for k, s in (("spec", ".json"), ("events", ".jsonl"), ("pid", ".pid"),
                                              ("queue", ".queue"), ("ask", ".ask.json"), ("answer", ".answer.json"),
-                                             ("settings", ".settings.json"), ("extras", ".extras"), ("hold", ".hold"))}
+                                             ("settings", ".settings.json"), ("extras", ".extras"), ("hold", ".hold"),
+                                             ("sent", ".sent"), ("live", ".live"))}
 
 
 def unit(sid):
@@ -172,9 +176,23 @@ def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener=
 
 
 def say(sid, text):
-    """Written while a turn runs: kept for the next turn (turn.py takes it when this one ends)"""
+    """Written while a turn runs: "sent" when the turn takes it at once (turn.py gives it to Claude, who reads it in at
+    its next step, #4308), "queued" when it waits for the next turn (a run on another computer, a turn ending, a Stop)"""
     RUNS.mkdir(parents=True, exist_ok=True)
     path = files(sid)["queue"]
+    _queue(path, text)
+    return "sent" if taking(sid) else "queued"
+
+
+def taking(sid):
+    """Whether a turn running here takes what is written at once: its SID.live, written by the turn.py that runs"""
+    try:
+        return running(sid) and int(files(sid)["live"].read_text().strip()) == pid_of(sid)
+    except (OSError, ValueError):
+        return False
+
+
+def _queue(path, text):
     while True:
         with open(path, "a", encoding="utf-8") as q:
             # Locked as replace_queued and turn.take_queue lock it; a file taken meanwhile (renamed away) is the
@@ -377,6 +395,8 @@ def state(sid):
         queued = sum(1 for l in files(sid)["queue"].read_text(encoding="utf-8").splitlines() if l.strip())
     except OSError:
         queued = 0
+    if queued and taking(sid):
+        queued = 0          # the running turn takes it within a moment (#4308): sent, not waiting
     return {"running": running(sid), "queued": queued, "status": last.get("status", ""),
             "message": last.get("message", ""), "at": last.get("at", 0), "ask": asking(sid),
             "started": started(sid), "background": background(sid)}

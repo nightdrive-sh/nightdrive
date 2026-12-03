@@ -105,10 +105,15 @@ class Handoff(unittest.TestCase):
         sessions = self.home / ".claude/sessions"
         sessions.mkdir(parents=True)
         (sessions / f"{os.getpid()}.json").write_text(json.dumps({"pid": os.getpid(), "name": "Test PM"}))
-        self.assertEqual(self.tasks("message", "--json", "1", "Also this")["delivered"], "queued")
-        a = self.calls(log, 2)[1]["argv"]
-        self.assertEqual(a[-1], '[From the Claude session "Test PM": answer it with SendMessage to "Test PM".]\n\nAlso this')
-        self.ended(sid, 2)
+        # Given to the running turn at once, read in at its next step (#4308): no turn of its own
+        self.until(lambda: (r := self.tasks("runs", "--json")[sid]) and r["running"])
+        self.assertEqual(self.tasks("message", "--json", "1", "Also this")["delivered"], "sent")
+        absorbed = log.with_name("absorbed.jsonl")
+        self.until(absorbed.exists)
+        self.assertEqual(json.loads(absorbed.read_text()),
+                         '[From the Claude session "Test PM": answer it with SendMessage to "Test PM".]\n\nAlso this')
+        self.ended(sid, 1)
+        self.assertEqual(len(self.calls(log, 1)), 1)
 
     def test_terminal(self):
         self.project()

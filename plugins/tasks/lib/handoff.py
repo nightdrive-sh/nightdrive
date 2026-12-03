@@ -6,7 +6,8 @@
   Opus at medium unless given, as `nightdrive ask` (a session another one opens shouldn't take the user's default
   model); a session keeps its model, effort and folder after that (runs.remember). `terminal` opens the same session
   in a terminal instead, in the background: the task still knows its session.
-- **tasks_message** writes to a task's session: kept for the next turn while one runs, typed into its terminal when
+- **tasks_message** writes to a task's session: given to the turn that runs (Claude reads it at its next step,
+  #4308), typed into its terminal when
   one shows it (as `nightdrive schedule --to` types: a countdown first, never while it waits for an answer), else a
   turn of its own with it. A line before it says who wrote, so it isn't taken for the user's, and how to answer:
   the caller's task (NIGHTDRIVE_TASK, which a run and a `--task` session have), else its Claude Code session's name,
@@ -144,8 +145,7 @@ def message(ref, text):
     said = sender(who) + "\n\n" + text
     out = {"number": n, "session": sid, "title": task.get("SUMMARY")}
     if runs.running(sid):
-        runs.say(sid, said)
-        return dict(out, delivered="queued")
+        return dict(out, delivered=runs.say(sid, said))
     row = in_terminal(sid)
     if row:
         type_in(row, said)

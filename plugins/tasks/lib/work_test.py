@@ -106,16 +106,42 @@ lines = queue.Queue()
 threading.Thread(target=lambda: [lines.put(l) for l in sys.stdin] + [lines.put(None)], daemon=True).start()
 def say(o):
     print(json.dumps(o), flush=True)
+later = []          # what came on stdin during a turn and isn't a message for it: the main loop's, in order
 def turn(prompt):
     if prompt is not None:
         open({str(log)!r}, "a").write(json.dumps({{"argv": a + ["--", prompt], "cwd": os.getcwd(), "task": os.environ.get("NIGHTDRIVE_TASK"), "pm": os.environ.get("NIGHTDRIVE_PM"), "connectors": os.environ.get("ENABLE_CLAUDEAI_MCP_SERVERS", "unset"), "compact": os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW", "unset")}}) + "\\n")
+        if "--replay-user-messages" in a:
+            say({{"type": "user", "isReplay": True, "message": {{"role": "user", "content": prompt}}}})
     t.open("a").write(json.dumps({{"type": "assistant", "message": {{"content": [{{"type": "text", "text": "ok"}}]}}}}) + "\\n")
-    time.sleep(float(os.environ.get("FAKE_SLEEP", "0")))
+    # As Claude Code (#4308): a message given while the turn works is read in at its next step (FAKE_STEP s apart,
+    # FAKE_SLEEP in all), replayed, written where it was read (a queued_command) and answered in the same turn
+    end = time.monotonic() + float(os.environ.get("FAKE_SLEEP", "0"))
+    step = float(os.environ.get("FAKE_STEP", "0")) or None
+    got = []
+    while time.monotonic() < end:
+        nxt = min(end, time.monotonic() + step) if step else end
+        while time.monotonic() < nxt:
+            try:
+                l = lines.get(timeout=max(0.01, nxt - time.monotonic()))
+            except queue.Empty:
+                continue
+            m = json.loads(l) if l else None
+            if m and m.get("type") == "user" and not later and not os.environ.get("FAKE_NO_ABSORB"):
+                got.append(m["message"]["content"])
+            else:
+                later.append(l)
+        for g in got:
+            say({{"type": "user", "isReplay": True, "message": {{"role": "user", "content": g}}}})
+            t.open("a").write(json.dumps({{"type": "attachment", "attachment": {{"type": "queued_command", "prompt": g, "commandMode": "prompt"}}}}) + "\\n")
+            t.open("a").write(json.dumps({{"type": "assistant", "message": {{"content": [{{"type": "text", "text": "Heard: " + g}}]}}}}) + "\\n")
+            say({{"type": "assistant", "message": {{"content": [{{"type": "text", "text": "Heard: " + g}}]}}}})
+            open({str(log.with_name("absorbed.jsonl"))!r}, "a").write(json.dumps(g) + "\\n")
+        got = []
     say({{"type": "result", "result": "ok"}})
 ends, eof = None, False
 while not eof or ends:
     try:
-        line = lines.get(timeout=max(0.01, ends - time.monotonic()) if ends else None)
+        line = later.pop(0) if later else lines.get(timeout=max(0.01, ends - time.monotonic()) if ends else None)
     except queue.Empty:
         line = ""
     if line is None:
@@ -189,6 +215,7 @@ time.sleep(float(os.environ.get("FAKE_LINGER", "0")))   # as Claude Code, a mome
         self.project()
         log = self.fake_claude()
         self.env["FAKE_SLEEP"] = "1.5"
+        self.env["NIGHTDRIVE_TASKS_QUEUE_ONLY"] = "1"   # the queue itself (#4308: what a running turn can't take)
         sid = self.tasks("start", "--json", "1")["session"]
         self.calls(log, 1)
         self.assertTrue(self.tasks("say", "--json", "1", "One more thing")["queued"])
@@ -215,6 +242,7 @@ time.sleep(float(os.environ.get("FAKE_LINGER", "0")))   # as Claude Code, a mome
         self.project()
         log = self.fake_claude()
         self.env["FAKE_SLEEP"], self.env["FAKE_LINGER"] = "1", "1.5"
+        self.env["NIGHTDRIVE_TASKS_QUEUE_ONLY"] = "1"   # the queue itself (#4308: what a running turn can't take)
         sid = self.tasks("start", "--json", "1")["session"]
         self.calls(log, 1)
         self.assertTrue(self.tasks("say", "--json", "1", "One more thing")["queued"])

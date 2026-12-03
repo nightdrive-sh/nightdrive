@@ -83,6 +83,7 @@ class Approved(unittest.TestCase):
         self.project()
         log = self.fakes()
         self.env["FAKE_SLEEP"] = "3"                     # a turn running, as a question only lives in one
+        self.env["NIGHTDRIVE_TASKS_QUEUE_ONLY"] = "1"   # the queue itself (#4308: what a running turn can't take)
         sid = self.tasks("start", "--json", "--plan", "1")["session"]
         self.assertEqual(mode(self.calls(log, 1)[0]["argv"]), "plan")
         runs = Path(self.env["XDG_STATE_HOME"]) / "nightdrive/tasks/runs"

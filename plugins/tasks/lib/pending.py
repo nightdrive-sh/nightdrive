@@ -4,7 +4,9 @@ faint, until the session has taken it. Read from runs.py's files, so a message f
 window, `tasks say`, tasks_message, tasks_pm_message):
 - queued   waits in SID.queue for the next turn (a turn was running): shown with "Queued" until that turn begins
 - sent     the running turn's prompt before Claude Code has it in its conversation (taken(): its transcript
-           shows it, or Claude has answered since its init line), so it never vanishes in between (#4132)
+           shows it, or Claude has answered since its init line), so it never vanishes in between (#4132); and what
+           was given to the running turn that Claude hasn't read in yet (SID.sent, #4308): it reads it at its next
+           step, and the transcript then has it where it was read, among the turn's lines, not at the end
 - failed   the last turn's prompt when that turn ended (error, or a Stop) before it began: it never got there, and
            the window offers Retry. Not once the conversation has gone on since (in a terminal): that is older news
 Each is {role: user, kind: text, text, pending, at}, after the conversation's own lines. What the window sends
@@ -14,6 +16,7 @@ import json
 import os
 
 import runs
+import sent
 
 TURN = b'{"type": "nightdrive_turn"'     # turn.py's line (json.dumps' separators), searched for from the end
 
@@ -67,7 +70,8 @@ def taken(events):
     until the transcript has it (turn_lines' check) or Claude has said something since (an answer, a tool's result,
     the end), by which time the transcript has long had it"""
     init = next((i for i, e in enumerate(events) if e.get("type") == "system" and e.get("subtype") == "init"), -1)
-    return init >= 0 and any(e.get("type") != "system" for e in events[init + 1:])
+    # A replay of a message (--replay-user-messages, turn.argv) is Claude Code reading it in, not saying anything
+    return init >= 0 and any(e.get("type") != "system" and not e.get("isReplay") for e in events[init + 1:])
 
 
 def turn_lines(sid, said, path=""):
@@ -104,6 +108,22 @@ def turn_lines(sid, said, path=""):
     return out
 
 
+def sent_lines(sid, said):
+    """What the running turn was given and Claude hasn't read in (SID.sent) as pending sent lines. The transcript may
+    be a moment ahead of turn.py's file: one it already shows last isn't shown twice"""
+    texts = sent.texts(runs.files(sid)["sent"])
+    if not texts:
+        return []
+    import work
+    at = changed_at(runs.files(sid)["sent"])
+    out = [dict(p, pending="sent", at=at) for t in texts for p in work.reader().said_lines(t)]
+    mine = [l.get("text") for l in said if l.get("role") == "user" and l.get("kind") == "text"]
+    while out and mine and mine[-1] == out[0]["text"]:
+        out.pop(0)
+        mine.pop()
+    return out
+
+
 def lines(sid, said, path=""):
     """said (the conversation, oldest first) with what is on its way to the session after it; path: its transcript"""
     if not sid:
@@ -111,7 +131,10 @@ def lines(sid, said, path=""):
     out = list(said)
     out += turn_lines(sid, said, path)
     import work
-    out += [dict(p, pending="queued") for t in queued(sid) for p in work.reader().said_lines(t)]
+    out += sent_lines(sid, said)
+    # A turn that takes what is written at once has it from the queue within turn.POLL: sent already, not queued
+    state = "sent" if runs.taking(sid) else "queued"
+    out += [dict(p, pending=state) for t in queued(sid) for p in work.reader().said_lines(t)]
     return out
 
 

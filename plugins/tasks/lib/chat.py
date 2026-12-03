@@ -126,8 +126,8 @@ def say(key, text, folder="", name="", system="", address="", replace=""):
     if not text.strip():
         raise ValueError("Claude has taken it already: it can't be taken back.")
     if sid and runs.running(sid):
-        runs.say(sid, text)
-        return dict(out, session=sid, typed=False, queued=True)
+        queued = runs.say(sid, text) == "queued"
+        return dict(out, session=sid, typed=False, queued=queued, sent=not queued)
     if sid and address:
         import sys
         if str(work.COMPANION) not in sys.path:
@@ -190,7 +190,8 @@ def cmd_chat(a):
         raise ValueError("Nothing to say.")
     out = say(a.key, text, a.dir or "", a.name or "", a.system or "", a.address or "", a.replace or "")
     return out if a.json else ("Changed in the queue." if out["replaced"] else "Typed in." if out["typed"]
-                               else "Kept for the next turn." if out["queued"] else "A turn with it.")
+                               else "Kept for the next turn." if out["queued"] else "Sent to the running turn." if out.get("sent")
+                               else "A turn with it.")
 
 
 def add_commands(command):

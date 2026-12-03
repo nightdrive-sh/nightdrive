@@ -7,7 +7,7 @@ conversation, a project's folder, its worktree and what it lands.
                                              session inside Tasks (runs.py), a new one on the Claude account given
                                              (account.py); --question: an Ask menu row in mode plan or do (#3980),
                                              its mode and prompt
-    cli.py say [--json] [--address A] ID TEXT    to its session: the next turn (kept while one runs), or typed into
+    cli.py say [--json] [--address A] ID TEXT    to its session: the running turn's next step, a turn, or typed into
                                              the terminal that shows it (A)
     cli.py stop [--json] ID                  ends the turn running
     cli.py permit [--json] [--answer TEXT]... [--say TEXT] ID allow|deny     answers what the turn waits to be
@@ -110,7 +110,8 @@ def cmd_say(a):
         raise ValueError("Nothing to say.")
     out = work.say(a.id, text, a.address or "", a.replace or "")
     return out if a.json else ("Changed in the queue." if out["replaced"] else "Typed in." if out["typed"]
-                               else "Kept for the next turn." if out["queued"] else "A turn with it.")
+                               else "Kept for the next turn." if out["queued"] else "Sent to the running turn."
+                               if out.get("sent") else "A turn with it.")
 
 
 def cmd_stop(a):
@@ -142,7 +143,8 @@ def cmd_message(a):
     if not text:
         raise ValueError("Nothing to say.")
     out = handoff.message(a.id, text)
-    return out if a.json else {"queued": "Kept for its next turn.", "typed": "Typed into its terminal.",
+    return out if a.json else {"queued": "Kept for its next turn.", "sent": "Sent to its running turn.",
+                               "typed": "Typed into its terminal.",
                                "turn": "A turn with it."}[out["delivered"]]
 
 

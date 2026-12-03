@@ -59,11 +59,12 @@ that turn. What its auto mode would still ask waits on
 the page with Allow and Deny (a question with choices, with its options), and the task shows in Needs you until you
 answer; the card goes once Claude stops waiting (after an hour, or the turn stopped). Claude's own memory and plan files
 (`~/.claude*/projects/*/memory/`, `~/.claude*/plans/`) are written without asking. While a turn runs, *Working* turns as the conversation's last line, a project manager's too (a terminal's
-session: under its card). The field under the conversation writes to the session: written while a turn runs, it waits for the next, or
-comes with Claude's next question; while a question waits, it answers it (several questions: Claude reads it as your
+session: under its card). The field under the conversation writes to the session: written while a turn runs, it goes to Claude at once, as in
+a terminal, which reads it at its next step and answers in the same turn (it shows where it was read); while a question waits, it answers it (several questions: Claude reads it as your
 answer to them all). A reply whose last line is exactly `✅ Valmis: #N` (how a finished turn ends) shows that line as a
 card: *Ready to review · #N* (the task's status after Claude's done; Done stays yours; *Plan ready · #N* for a plan), in another thread (the PM's) with the task's title, which a click opens. A task's number (`#42`) in the conversation or the note is a link: a click opens the task, a right click copies `#42`, and the pointer resting on it shows the task's title. A right click on a link in the conversation or the note: Open Link or Copy URL (an email link: New Message or Copy Email Address). What
-you send shows at once, faint until the session has taken it (*Queued* while it waits for the next turn); one that
+you send shows at once, faint until the session has taken it (*Sent* until Claude reads it in; *Queued* when it can only wait for the next
+turn: a run on another computer, a turn just ending, a Stop); one that
 didn't go stays red with Retry. ↑ in the empty field brings your last queued message back into it (↑ again, the one
 before): ⏎ puts the changed words in its place in the queue, emptied it goes, Esc leaves it as it was. Writing to a done task opens it again and gives the session your message as its next
 turn; what waited when a turn was stopped goes with your next message, or with Continue. A command Claude leaves running in the background (a local server) doesn't hold the

@@ -446,7 +446,7 @@ class Handler(BaseHTTPRequestHandler):
                 if demo:
                     ses.typed(sid, body.get("text", ""))
                 elif ses.run(sid):
-                    # a Tasks run has no window to type in: the words are its next turn (kept while one runs)
+                    # a Tasks run has no window to type in: the words are its next turn, or the running one's next step (#4308)
                     taskruns.say(ses.run(sid), control.clean(str(body.get("text", ""))))
                 else:
                     control.type_text(sid, body.get("text", ""), bool(body.get("submit")))
