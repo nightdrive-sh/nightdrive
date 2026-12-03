@@ -106,3 +106,24 @@
   .detail.reading .af-head, .detail.reading .af-split > section, .detail:not(.reading) .af-pane { display: none; }
   .detail.reading .af-pane { background: none; border: none; border-radius: 0; }
 }
+
+/* A phone (#4378): no sidebar button; the view's name is the button, a small chevron after it, and the sidebar's rows
+   open as a menu over the screen under the head (appframe.js sets its top there), on the page's ground, turning the
+   chevron up. The iPad keeps the drawer and its button */
+.af-nm { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.af-nm .af-name { min-width: 0; }
+.af-chev { display: none; font-size: 16px; color: var(--dim); flex: none; margin-top: 3px; transition: transform .2s; }
+@media (max-width: 600px) {
+  .af-app.narrow .af-menu, .af-app.narrow .af-scrim, .af-app.narrow .af-title { display: none; }
+  .af-app.narrow .af-names { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .af-app.narrow .af-names:active .af-nm { opacity: .7; }
+  .af-app.narrow .af-chev { display: inline-block; }
+  .af-app.narrow.drawer .af-chev { transform: rotate(180deg); }
+  .af-app.narrow .af-side, .detail .af-app.narrow .af-side {
+    left: -16px; right: -16px; width: auto; bottom: -8px; border-radius: 0; padding: 6px 16px 24px; transform: none;
+    box-shadow: none; background: var(--bg); border-top: 1px solid var(--line); opacity: 0; visibility: hidden;
+    transition: opacity .16s, visibility 0s .16s; }
+  .detail .af-app.narrow .af-side { bottom: -16px; }
+  .af-app.narrow.drawer .af-side { opacity: 1; visibility: visible; transition: opacity .16s; }
+  .af-app.narrow .af-row { height: 52px; font-size: var(--fs-lead); }
+}

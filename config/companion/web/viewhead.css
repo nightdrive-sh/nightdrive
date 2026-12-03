@@ -13,7 +13,7 @@ body.offline .vh-link { background: var(--danger); }
   body.app-sessions .vhead { display: flex; align-items: center; gap: 12px; flex: none; }
   body.app-sessions .left:has(> .swiping) > .vhead { display: none; }
   .vhead h2 { margin: 0; flex: 1; min-width: 0; font-size: 24px; line-height: 1.2; font-weight: 600; color: var(--title); }
-  /* Tasks' head: ← beside the drawer's button, the name and the rest closer together */
+  /* Tasks' head: ←, the name (the menu's button, appframe.css) and the rest closer together */
   .af-head { gap: 10px; padding-left: 0; }
   /* A task's page: the dot at the bar's end, after its buttons */
   .tp-bar .vh-link { margin-left: 4px; }
