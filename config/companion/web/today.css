@@ -5,6 +5,7 @@
 .td-row { display: grid; grid-template-columns: 3.6em 4px minmax(0, 1fr) auto; align-items: center; gap: 0 12px;
           padding: 9px 8px 9px 2px; margin: 0 -8px 0 -2px; border-radius: 10px; cursor: pointer; }
 .td-row[hidden] { display: none; }
+.td-12h .td-row { grid-template-columns: 4.6em 4px minmax(0, 1fr) auto; }   /* Settings › Region's "10:00 AM" (#4340) */
 .td-row:active { background: var(--hover); }
 .td-row:focus-visible { outline: 2px solid var(--primary); }
 .td-time { font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }

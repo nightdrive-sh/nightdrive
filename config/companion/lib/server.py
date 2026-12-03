@@ -21,6 +21,7 @@ import media
 import mic
 import mic_socket
 import presence
+import regional
 import sessions
 import sleepwatch
 import snapshot
@@ -88,6 +89,8 @@ class State:
         self.calendarview = calendarview_demo.Demo() if demo else calendarview.Computer(PLUGINS)
         self.wake = threading.Event()
         # What Deck plays, for the Now playing tile (#4287): `deck status`, asked again when Deck says it changed
+        # Settings › Region's clock, so the page writes 13:00 or 1:00 PM as the desktop does (#4340)
+        self.region = regional.Region()
         self.deckview = deckview_demo.Demo() if demo else deckview.Computer(PLUGINS, wake=self.wake.set)
         self.cond = threading.Condition()
         self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
@@ -141,6 +144,8 @@ class State:
                 "inbox": self.inbox.state(),
                 # which of the home's tiles' apps the computer has (calendar, deck)
                 "plugins": self._plugins(),
+                # Settings › Region: {name, time}, the clock's pattern the page writes times with (web/region.js)
+                "region": self.region.state(),
                 # the lid is closed: the dictation key wants the app's microphone (mic.py), and the app keeps awake
                 "mic": {"wanted": not self.demo and mic.lid_closed()},
                 "actions": control.public_actions(self.actions), "web": WEBFILES.version()}

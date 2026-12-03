@@ -3,6 +3,7 @@
 // week, each with its bar and when it resets.
 import { esc, sheet, store } from "./api.js";
 import { icon } from "./icons.js";
+import { clock } from "./region.js";
 
 const LABELS = { session: "5-hour", weekly: "Week" };
 const DAY_MS = 864e5;
@@ -11,7 +12,7 @@ const DAY_MS = 864e5;
 function when(iso) {
   const t = iso ? new Date(iso) : null;
   if (!t || isNaN(t)) return "";
-  const time = t.toTimeString().slice(0, 5);
+  const time = clock(t);
   return t - Date.now() < DAY_MS && t.getDate() === new Date().getDate()
     ? time : `${t.toLocaleDateString("en-GB", { weekday: "short" })} ${time}`;
 }

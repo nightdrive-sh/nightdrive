@@ -16,6 +16,7 @@ import { onSide, sideShown, toggleSide } from "./sidepanel.js";
 import { presenceButton, togglePresence } from "./presence.js";
 import "./viewhead.js";
 import { appInfo, keptState } from "./off.js";
+import { setRegion } from "./region.js";
 import { reloadPage } from "./reload.js";
 
 const top = document.querySelector(".top");
@@ -81,5 +82,6 @@ onSide(() => render(store.state));
 setInterval(() => render(store.state), 20000);
 // Before the stream's first state, the last one's theme and slots (off.js): the app opens with the computer off too
 store.state = keptState();
+setRegion(store.state?.region);
 for (const fn of store.listeners) fn(store.state);
 connect();

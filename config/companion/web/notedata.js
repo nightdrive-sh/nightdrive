@@ -3,6 +3,7 @@
 // synced through the Hub, so they work with the computer off and with no network; in a browser the computer answers
 // them through the `notes` command. Either way the same JSON, so this file doesn't know which.
 
+import { clock } from "./region.js";
 export const data = { notes: [], folders: [], tags: [], version: "", sync: null, source: "", error: "", loaded: false };
 const listeners = [];
 export function onNotes(fn) { listeners.push(fn); }
@@ -69,7 +70,7 @@ export function when(iso) {
   if (isNaN(t)) return "";
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const day = 864e5;
-  if (t >= today) return t.toTimeString().slice(0, 5);
+  if (t >= today) return clock(t);
   if (t >= today - day) return "Yesterday";
   if (t >= today - 6 * day) return t.toLocaleDateString("en-GB", { weekday: "short" });
   const opts = { day: "numeric", month: "short" };

@@ -76,7 +76,7 @@ class TileMatchesNeedsYou(unittest.TestCase):
         # The page's modules as served, beside the desktop's shared ones under shared/
         web = os.path.join(tmp, "web")
         os.makedirs(os.path.join(web, "shared"))
-        for name in ("taskdata.js", "taskstatus.js"):
+        for name in ("taskdata.js", "taskstatus.js", "region.js"):
             shutil.copy(os.path.join(WEB, name), web)
         for name in sharedjs.FILES:
             with open(os.path.join(web, name), "wb") as f:

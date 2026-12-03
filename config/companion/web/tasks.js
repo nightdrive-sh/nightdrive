@@ -9,6 +9,7 @@
 // line at the top says how the sync stands. The computer adds its sessions' states while it answers (tasklive.py).
 import { ask, esc, toast } from "./api.js";
 import { glyph } from "./glyph.js";
+import { clock } from "./region.js";
 import { data, edit, inside, load, onTasks, ticked } from "./taskdata.js";
 import { live, loadLive, model, shown, sources, Status } from "./taskstatus.js";
 import { taskRow, projectTag } from "./taskrow.js";
@@ -81,7 +82,7 @@ function syncLine() {
   if (data.error) return `<span class="bad">${esc(data.error)}</span>`;
   const s = data.sync;
   if (!s) return "";
-  const time = s.last ? new Date(s.last).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+  const time = s.last ? clock(new Date(s.last)) : "";
   const waiting = s.pending ? `${s.pending} waiting` : "";
   if (s.reach === "noHub") return `${glyph("cloud-off")}<span>No Hub set</span>`;
   if (s.reach === "offline") return `${glyph("cloud-off")}<span>Offline${waiting ? " · " + waiting : ""}</span>`;

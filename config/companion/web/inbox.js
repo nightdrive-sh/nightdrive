@@ -15,6 +15,7 @@
 // The list is looked at again every few seconds while the view is open, and when the state's inbox.stamp changes.
 import { esc, store, subscribe, toast } from "./api.js";
 import { icon } from "./icons.js";
+import { clock } from "./region.js";
 import { markdown } from "./markdown.js";
 import { isMedia, keepPlayers, playerFallback, players } from "./media.js";
 import { edgeSwipe } from "./swipe.js";
@@ -43,7 +44,7 @@ function when(iso) {
   const t = new Date(iso);
   if (isNaN(t)) return "";
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  if (t >= today) return t.toTimeString().slice(0, 5);
+  if (t >= today) return clock(t);
   if (t >= today - DAY_MS) return "Yesterday";
   if (t >= today - 6 * DAY_MS) return t.toLocaleDateString("en-GB", { weekday: "short" });
   return t.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -55,8 +56,7 @@ const task = (m, who) => m.task && !String(who || "").includes(`#${m.task}`) ? `
 // The message's own line: the day and time in full
 function stamp(iso) {
   const t = new Date(iso);
-  return isNaN(t) ? "" : t.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short",
-                                                     hour: "2-digit", minute: "2-digit" });
+  return isNaN(t) ? "" : `${t.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} ${clock(t)}`;
 }
 
 export function openInbox() {
@@ -174,7 +174,7 @@ function countLine() {
   const unread = data.unread ? `${data.unread} unread` : "All read";
   const s = data.sync;
   if (!s) return unread;
-  const time = s.last ? new Date(s.last).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+  const time = s.last ? clock(new Date(s.last)) : "";
   const sync = s.reach === "noHub" ? "No Hub set" : s.reach === "offline" ? `Offline${s.pending ? ` · ${s.pending} waiting` : ""}`
     : s.pending ? `${s.pending} to send` : time ? `Synced ${time}` : "";
   return [unread, sync].filter(Boolean).join(" · ");

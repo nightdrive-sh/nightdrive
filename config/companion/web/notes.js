@@ -8,6 +8,7 @@
 // The view and an open note are steps in the browser's history, so Back and the edge swipe go back one.
 import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
+import { clock } from "./region.js";
 import { icon } from "./icons.js";
 import { data, hasTag, load, onNotes, search, under, when } from "./notedata.js";
 import { busy, current, initNotePage, leave, newNote, openNote, render as renderNote, reread } from "./notepage.js";
@@ -121,7 +122,7 @@ function syncLine() {
   const s = data.sync;
   const count = data.loaded ? `${data.notes.length} note${data.notes.length === 1 ? "" : "s"}` : "";
   if (!s) return esc(count);
-  const time = s.last ? new Date(s.last).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+  const time = s.last ? clock(new Date(s.last)) : "";
   const waiting = s.pending ? `${s.pending} waiting` : "";
   const sync = s.reach === "noHub" ? "No Hub set" : s.reach === "offline" ? `Offline${waiting ? " · " + waiting : ""}`
     : s.pending ? `${s.pending} to send` : time ? `Synced ${time}` : "";

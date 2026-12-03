@@ -17,8 +17,9 @@ export function local(s) {
   return new Date(y, m - 1, d, h, mi);
 }
 
-// "09:30" in the device's way, 24 h where it is (the page's other times do the same: off.js when)
-export const clock = d => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+// "13:00" or "1:00 PM": Settings › Region's clock, as the page's other times (region.js)
+import { clock } from "./region.js";
+export { clock };
 
 // "45 min", "1 h", "1 h 30 min"
 export function length(minutes) {

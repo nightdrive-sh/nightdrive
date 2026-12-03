@@ -5,6 +5,7 @@
 // What the view shows is worked out here: Today (due today or before), Upcoming (later, by day), a project's (its open
 // tasks), a task's open tasks inside it under it, and the due as a person reads it.
 
+import { hhmm } from "./region.js";
 export const data = { tasks: [], lists: [], today: "", version: "", sync: null, source: "", error: "", loaded: false };
 const listeners = [];
 export function onTasks(fn) { listeners.push(fn); }
@@ -90,7 +91,7 @@ export function dayLabel(day) {
   if (d.getFullYear() !== dayOf(today()).getFullYear()) opts.year = "numeric";
   return d.toLocaleDateString([], opts);
 }
-export const dueLabel = due => due ? dayLabel(due) + (due.length > 10 ? " " + due.slice(11, 16) : "") : "";
+export const dueLabel = due => due ? dayLabel(due) + (due.length > 10 ? " " + hhmm(due.slice(11, 16)) : "") : "";
 
 // MARK: Views
 

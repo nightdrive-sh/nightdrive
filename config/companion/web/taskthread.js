@@ -7,6 +7,7 @@
 import { esc, toast } from "./api.js";
 import { glyph } from "./glyph.js";
 import { inApp } from "./off.js";
+import { clock } from "./region.js";
 import { logHTML } from "./steps.js";
 import { line } from "./threadline.js";
 
@@ -165,6 +166,6 @@ export function threadView(el) {
 function when(ms) {
   if (!ms) return "";
   const d = new Date(ms), now = new Date();
-  const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const time = clock(d);
   return d.toDateString() === now.toDateString() ? time : `${d.getDate()}.${d.getMonth() + 1}. ${time}`;
 }

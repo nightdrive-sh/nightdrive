@@ -3,12 +3,13 @@
 // too), Dictate and Actions are the computer's, so they dim and say so, with when it was last heard from. The app's last look at the
 // computer comes from GET /app/info, the app's own answer (in a browser there is none: the page came from the
 // computer, so it was heard from this load).
-// The theme, the computer's name, the actions and the plugins of the last state are kept here, so a page opened with the
+// The theme, the computer's name, the actions, the plugins and the region of the last state are kept here, so a page opened with the
 // computer off has its colours, its slots, dimmed, and its tiles (Today's, home.js).
 import { get, store, subscribe } from "./api.js";
+import { clock } from "./region.js";
 
 export const inApp = location.protocol === "nightdrive:";
-const KEEP = "nightdrive.last";      // localStorage: { theme, host, actions, plugins } of the last state
+const KEEP = "nightdrive.last";      // localStorage: { theme, host, actions, plugins, region } of the last state
 const OFF_MS = 10000;                // a connection lost this long is the computer gone, not a blip (app.js dims sooner)
 let info = null;                     // the app's: { web, host, seen } (seen: epoch ms of its last answer, or null)
 let since = null;                    // when the page last lost the computer
@@ -36,7 +37,8 @@ export function keptState() {
 let keptSig = "";
 function keep(state) {
   if (!state || state.cached) return;
-  const k = JSON.stringify({ theme: state.theme, host: state.host, actions: state.actions, plugins: state.plugins });
+  const k = JSON.stringify({ theme: state.theme, host: state.host, actions: state.actions, plugins: state.plugins,
+                              region: state.region });
   if (k === keptSig) return;
   keptSig = k;
   try { localStorage.setItem(KEEP, k); } catch { /* private mode, full: the page shows without */ }
@@ -45,7 +47,7 @@ function keep(state) {
 // "14:32" today, "yesterday 14:32", "Mon 1 Dec 14:32" before
 export function when(ms) {
   const d = new Date(ms), now = new Date();
-  const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const time = clock(d);
   const day = n => new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
   const days = Math.round((day(now) - day(d)) / 86400000);
   if (days === 0) return time;

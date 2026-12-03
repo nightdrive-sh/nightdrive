@@ -2,6 +2,7 @@
 
 // heardAt: when the computer last said anything (epoch ms), 0 before it has this load (off.js says when it was last seen)
 // failed: the stream has failed at least once this load (until then, not being online is only not yet)
+import { setRegion } from "./region.js";
 export const store = { state: null, online: false, heardAt: 0, failed: false, listeners: [] };
 
 // Nightdrive's iOS app (bridge 2 and later) can be the computer's microphone (mic.js): its event stream names this page,
@@ -39,6 +40,7 @@ export function connect() {
   es = new EventSource(micDevice ? `/api/events?mic=${micDevice}` : "/api/events");
   es.addEventListener("state", e => {
     try { store.state = JSON.parse(e.data); } catch { return; }
+    setRegion(store.state?.region);
     heardAt = store.heardAt = Date.now();
     store.online = true;
     changed();

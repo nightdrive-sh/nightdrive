@@ -64,6 +64,8 @@ when it hears nothing for 40 s (iOS can leave a dropped connection silent).
   "presence": { "away": false, "why": "", "set": false },  // below
   "actions": [null, { "label": "Lock", "icon": "lock", "preset": "lock" }, null, null, null, null],
   "plugins": ["calendar", "deck"],  // which of the home's tiles' apps the computer has: a tile without its app isn't drawn
+  "region": {"name": "Finland", "time": "H:mm"},  // Settings › Region (regions.json's time pattern: H HH h hh mm AP):
+                                  // every time the page writes is in it, not the browser's locale (web/region.js)
   "deck": { "running": true, "playing": true, "title": "Blue Eyes", … },  // what Deck plays, below (§ Deck)
   "web": "3fa2c91d"              // a stamp of web/'s files: when it changes, the page offers to reload
 }

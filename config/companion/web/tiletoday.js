@@ -15,6 +15,7 @@ import { tallHtml, put } from "./tile.js";
 import { icon } from "./icons.js";
 import { inApp, onOff, when as seenAt } from "./off.js";
 import * as T from "./todaydata.js";
+import { twelveHour } from "./region.js";
 
 const ASK_MS = 5 * 60000;    // asked again this often while the page is open (the server's answer is kept 15 min at most)
 const TICK_MS = 30000;       // drawn again this often: the chip, what has passed, the day
@@ -185,6 +186,7 @@ export const todayTile = {
     put(el, ".tile-chip", chip);
     put(el, ".tile-foot", foot);
     el.classList.toggle("td-copy", off);
+    el.classList.toggle("td-12h", twelveHour());   // a wider time column for "10:00 AM" (today.css)
     wire(el);
     fit(el.querySelector(".tile-body"));
   },
