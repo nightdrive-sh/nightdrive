@@ -1,4 +1,5 @@
 import QtQuick
+import "LineHeight.js" as LineHeight
 
 // A read-only text that can be selected with the mouse and copied (⌘C through AppSelection), in place of a Text:
 //   AppText { c: win.look; content: md; rich: true; lineHeight: 1.3; onLinkActivated: link => … }
@@ -25,7 +26,7 @@ TextEdit {
     property var refs: null               // plain text: a RegExp of an app's own names, made ref: links (ClaudeReply)
     property var linkTip: null            // link => the words of its tip, "" for none
 
-    readonly property string css: lineHeight !== 1 ? "line-height:" + Math.round(lineHeight * 100) + "%;" : ""
+    readonly property string css: LineHeight.css(lineHeight)
     function escaped(s) {
         return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\r\n?/g, "\n")
     }
@@ -41,12 +42,8 @@ TextEdit {
         return s.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'])/i).map((part, i) =>
             i % 2 ? a(escaped(part).replace(/"/g, "&quot;"), escaped(part)) : own(part)).join("")
     }
-    function styled(html) {
-        if (!css) return html
-        // Into each paragraph's and item's own style, or a style of its own
-        return html.replace(/<(p|li|td)(\s+style\s*=\s*")/gi, (m, tag, rest) => "<" + tag + rest + css)
-                   .replace(/<(p|li|td)(?=[\s>])(?![^>]*\bstyle\s*=)/gi, (m, tag) => "<" + tag + " style=\"" + css + "\"")
-    }
+    // Into each paragraph's and item's own style, or a style of its own (LineHeight.js, shared with Mail and Inbox)
+    function styled(html) { return LineHeight.styled(html, lineHeight) }
 
     text: rich ? styled(content) : "<p style=\"white-space:pre-wrap;" + css + "\">" + (links || refs ? linked(content) : escaped(content)).replace(/\n/g, "<br>") + "</p>"
     textFormat: TextEdit.RichText

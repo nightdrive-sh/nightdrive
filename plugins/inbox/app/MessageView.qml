@@ -2,6 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 import "kit/Markdown.js" as Markdown
+import "kit/LineHeight.js" as LineHeight
 
 // The open message, laid out as Notes' note: its bar at the top (MessageBar), then, scrolling together, its header
 // (title, sender, when, the sender's session and task), its buttons, its text as formatted Markdown (the kit's Markdown.js,
@@ -102,7 +103,8 @@ Item {
                 width: Math.min(parent.width, 760)
                 wrapMode: Text.Wrap
                 textFormat: Text.RichText
-                text: root.message && root.message.body ? Markdown.html(root.message.body, root.c) : ""
+                // Lines as roomy as Notes' reading view and Mail's message (LineHeight.READ, #4344)
+                text: root.message && root.message.body ? LineHeight.whole(Markdown.html(root.message.body, root.c), LineHeight.READ) : ""
                 font.family: root.c.font; font.pixelSize: Theme.size.text     // long text to read, as a message in Mail (#4145)
                 color: root.c.body
                 // Only addresses on the web: a box or a #tag (Notes' own links) does nothing here

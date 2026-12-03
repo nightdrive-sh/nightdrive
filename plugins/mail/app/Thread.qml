@@ -3,6 +3,7 @@ import qs
 import qs.kit
 import "order.js" as Order
 import "unsubscribe.js" as Unsub
+import "kit/LineHeight.js" as LineHeight
 
 // The open thread: its subject, then each message, its attachments in its header (Attachments.qml). Mail's reading pane, and a message window's.
 Flickable {
@@ -440,7 +441,8 @@ Flickable {
                     onSelectedTextChanged: root.selected(this)
                     wrapMode: TextEdit.Wrap
                     textFormat: TextEdit.RichText
-                    text: !visible ? "" : app.rich(msgCol.cut && !root.quotesShown[modelData.id] ? msgCol.cut.own : modelData.body)
+                    // Lines as roomy as Notes' reading view (LineHeight.READ), the HTML version's too (#4344)
+                    text: !visible ? "" : LineHeight.whole(app.rich(msgCol.cut && !root.quotesShown[modelData.id] ? msgCol.cut.own : modelData.body), LineHeight.READ)
                     font.family: c.font; font.pixelSize: Theme.size.text
                     color: c.body
                     selectionColor: c.textSel; selectedTextColor: c.textSelText
@@ -479,7 +481,7 @@ Flickable {
                         onSelectedTextChanged: root.selected(this)
                         wrapMode: TextEdit.Wrap
                         textFormat: TextEdit.RichText
-                        text: !parent.visible ? "" : parent.paper ? modelData.html : nm.darken(modelData.html, c.accent)
+                        text: !parent.visible ? "" : LineHeight.whole(parent.paper ? modelData.html : nm.darken(modelData.html, c.accent), LineHeight.READ)
                         font.pixelSize: Theme.size.text
                         color: parent.paper ? root.paperText : c.body
                         selectionColor: parent.paper ? root.paperSelection : c.textSel
