@@ -3,8 +3,8 @@ import qs
 import qs.kit
 import "Status.js" as Status
 
-// A task in a list: a thick row with room around it. Its status mark (StatusMark: a click on its ring ticks it off), the title, the number after it
-// (a click copies it), and under them when it's due, then Claude's last line or the note's first (Status.subline); a
+// A task in a list: a thick row with room around it. Its status mark (StatusMark: a click on its ring ticks it off), the title
+// alone on the top line, and under it when it's due, its number (a click copies it) and type, then Claude's last line or the note's first (Status.subline); a
 // task with tasks in it says how many are done; a high priority has a flag, a type its chip (KindChip, #3898). A click
 // opens its page. One Claude said is done (ready, #4054) has a Done button at its end: you check it and tick it off;
 // one whose branch waits to land (#4066), Try and Land. In the list views (#4120, #4175) its count of inner tasks is a chip
@@ -55,7 +55,7 @@ Item {
     readonly property bool repeats: !!task.repeat && !task.done     // lib/repeat.py's rule (#4181)
     // Two lines when there is something to say under the title, else one: a list of bare titles stays light
     readonly property bool twoLines: Status.subline(task, st) !== "" || st.kind !== "" || showList || inner.total > 0
-                                     || dueText !== "" || insideText !== ""
+                                     || dueText !== "" || insideText !== "" || chip.visible || kindChip.visible
     implicitHeight: twoLines ? 80 : 58
 
     // The kit's row ground (AppRow), as Files and Mail have it: the picked row's colour and, while the keys move, its
@@ -92,13 +92,11 @@ Item {
         anchors.rightMargin: flag.visible || actions.visible ? 16 : 40
         y: 18
         spacing: 10
-        // The title first, the number after it: the title is what a row is read by, and it elides before the
-        // number, so the number stays in sight to copy
+        // The title has the line to itself: it is what a row is read by, and in a narrow window the number and type
+        // after it cut it short (#4292), so they are on the line under it, by the inner tasks' chip
         Text {
             id: title
-            width: Math.min(implicitWidth, top.width - (chip.visible ? chip.width + top.spacing : 0)
-                                                     - (kindChip.visible ? kindChip.width + top.spacing : 0)
-                                                     - (stepsChip.visible ? stepsChip.width + top.spacing : 0)
+            width: Math.min(implicitWidth, top.width - (stepsChip.visible ? stepsChip.width + top.spacing : 0)
                                                      - (topRepeat.visible ? topRepeat.width + top.spacing : 0))
             anchors.verticalCenter: parent.verticalCenter
             text: line.task.title
@@ -108,19 +106,6 @@ Item {
             font.weight: Theme.weight.medium
             font.strikeout: line.task.done && line.strike
             color: line.task.done ? line.c.dim : line.c.title
-        }
-        NumberChip {
-            id: chip
-            c: line.c
-            number: line.task.number || 0
-            onCopy: line.copyNumber()
-            anchors.verticalCenter: parent.verticalCenter
-        }
-        KindChip {
-            id: kindChip
-            c: line.c
-            kind: line.task.kind || ""
-            anchors.verticalCenter: parent.verticalCenter
         }
         // Steps of yours not ticked (#4205): a command to run before its Done
         StepsChip {
@@ -215,7 +200,7 @@ Item {
     // The note's preview ends by the title's end or about 75 letters, whichever is further (Jari, #3923): on a wide
     // screen a line across the whole row is hard to read. A narrow one has less room than that and is as it was
     FontMetrics { id: small; font.family: line.c.font; font.pixelSize: Theme.size.body }
-    readonly property real sublineEnd: Math.max(title.width + chip.width + top.spacing, 75 * small.averageCharacterWidth)
+    readonly property real sublineEnd: Math.max(title.width, 75 * small.averageCharacterWidth)
 
     Row {
         anchors.left: top.left
@@ -288,10 +273,25 @@ Item {
             color: line.st.kind === "asking" ? line.c.danger : line.st.kind === "permission" ? line.c.warning
                  : line.st.kind !== "effort" && Status.kindLabel(line.task, line.st) ? line.c.primary : line.c.dim   // an effort waits for nobody (#4121)
         }
+        // The number (a click copies it) and type, before the inner tasks' chip and the note's line (#4292): the
+        // three chips the same size, levelled with the line's words, as the Row puts them at its top
+        NumberChip {
+            id: chip
+            c: line.c
+            y: Math.round((rest.height - height) / 2)
+            number: line.task.number || 0
+            onCopy: line.copyNumber()
+        }
+        KindChip {
+            id: kindChip
+            c: line.c
+            y: Math.round((rest.height - height) / 2)
+            kind: line.task.kind || ""
+        }
         InnerChip {
             id: innerChip
             c: line.c
-            y: Math.round((rest.height - height) / 2)     // level with the line's words, as the Row puts them at its top
+            y: Math.round((rest.height - height) / 2)
             visible: line.nested > 0 && line.inner.total > 0
             done: line.inner.done; total: line.inner.total
             open: line.expanded
@@ -301,6 +301,8 @@ Item {
             id: rest
             width: Math.max(0, Math.min(line.sublineEnd - x, parent.width - (what.visible ? what.width + parent.spacing : 0)
                                             - (innerChip.visible ? innerChip.width + parent.spacing : 0)
+                                            - (chip.visible ? chip.width + parent.spacing : 0)
+                                            - (kindChip.visible ? kindChip.width + parent.spacing : 0)
                                             - (inside.visible ? inside.width + 2 * parent.spacing + 6 : 0)
                                             - (project.visible ? project.width + 2 * parent.spacing + 6 : 0)
                                             - (due.visible ? due.width + 2 * parent.spacing + 6 : 0)))
@@ -312,7 +314,7 @@ Item {
         }
     }
 
-    readonly property bool afterTag: what.visible || innerChip.visible || rest.text !== ""
+    readonly property bool afterTag: what.visible || chip.visible || kindChip.visible || innerChip.visible || rest.text !== ""
 
     // A tap on the row's buttons is theirs alone (#4065): their TapHandler only watches the press, as the row's does,
     // so the row saw the same click and opened the task's page over the list Done had just changed
