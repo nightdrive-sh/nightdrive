@@ -7,10 +7,10 @@
 // syncs. The message's buttons are inboxbuttons.js's: those that act on the computer dim while it is off. They come
 // first, under the title, as the desktop's MessageView has them (#4196): under a picture they were out of sight.
 // The sidebar, as the window's (NavSidebar.qml, #4256): Inbox, Unread and Archive, the inbox's unread count by the
-// first two; the search over the list (the window's: title, text, sender), in the list picked. With room (an iPad on
-// its side) the sidebar stands beside the list, else it is a drawer over it behind the button by the list's title, as
-// the Notes view's folders. Unread is the inbox's list narrowed here; the archive and the search are the answerer's
-// (inboxdata.js), the search the page's own over titles and senders where it doesn't know them.
+// first two; the search over the list (the window's: title, text, sender), in the list picked. The sidebar, the head
+// (←, the list's name and the unread count) and the drawer are the apps' frame, as Tasks' (appframe.js, #4367).
+// Unread is the inbox's list narrowed here; the archive and the search are the answerer's (inboxdata.js), the search
+// the page's own over titles and senders where it doesn't know them.
 // The view and an open message are steps in the browser's history, so Back and the edge swipe (swipe.js) go back one.
 // The list is looked at again every few seconds while the view is open, and when the state's inbox.stamp changes.
 import { esc, store, subscribe, toast } from "./api.js";
@@ -21,10 +21,12 @@ import { isMedia, keepPlayers, playerFallback, players } from "./media.js";
 import { edgeSwipe } from "./swipe.js";
 import { fetchTask, taskButtonHTML, taskDoneClick } from "./taskdone.js";
 import { glyph } from "./glyph.js";
+import { frame, frameHtml, setHead } from "./appframe.js";
 import { data, load as loadList, mark, onInbox, readMessage, senderLabel, senderShort, shownRows } from "./inboxdata.js";
 import { buttonClick, buttonsHTML } from "./inboxbuttons.js";
 
 const WIDE = "(min-width: 900px) and (orientation: landscape)";
+const NARROW_PX = 1100;  // the frame narrower than this: the sidebar a drawer (the list and the message beside it need the rest)
 const DAY_MS = 864e5;
 const LOOK_MS = 5000;   // the list looked at again this often while the view is open (a ?since= look: small)
 const SEARCH_MS = 250;  // typed words wait this long for the next key before the list is asked for them
@@ -34,7 +36,7 @@ const VIEWS = [
   { key: "unread", glyph: "mail", label: "Unread" },
   { key: "archive", glyph: "archive", label: "Archive" },
 ];
-let view = null;        // { el, msg: the one open, whole, or null, scope: inbox|unread|archive, drawer }
+let view = null;        // { el, msg: the one open, whole, or null, scope: inbox|unread|archive, drawer: open(on) }
 let lastLook = 0, searchTimer = 0;
 
 const wide = () => matchMedia(WIDE).matches;
@@ -65,17 +67,16 @@ export function openInbox() {
   const el = document.createElement("div");
   el.className = "detail inbox";
   el.setAttribute("role", "dialog");
-  // × in the top right corner, as on a sheet; Back (a message on a narrow screen) stays on the left
-  el.innerHTML = `<header class="dhead"><div class="who"><b>Inbox</b><span class="count"></span></div>
-    <span class="spacer"></span><button class="close" aria-label="Close">${icon("x", 18)}</button></header>
-    <div class="ibox"><nav class="iside" aria-label="Inbox, unread and archive"></nav>
-      <section class="ilist"><div class="ilhead">
-          <button class="ifold" aria-label="Inbox, unread and archive">${glyph("folder-tree")}</button><b class="iscope"></b></div>
-        <input class="isearch" type="search" placeholder="Search inbox" aria-label="Search the messages" autocomplete="off">
-        <nav class="irows" aria-label="Messages"></nav></section>
-      <article class="imsg"></article></div>`;
+  // The apps' frame (appframe.js, #4367): the sidebar, the head with ← and the scope's name and count, the list
+  el.innerHTML = frameHtml({
+    title: "Inbox", label: "Inbox, unread and archive",
+    body: `<div class="af-split"><section class="ilist">
+        <div class="af-find"><input class="isearch" type="search" placeholder="Search inbox" aria-label="Search the messages" autocomplete="off"></div>
+        <nav class="af-list irows" aria-label="Messages"></nav></section>
+      <article class="af-pane imsg"></article></div>`,
+  });
   document.body.append(el);
-  view = { el, msg: null, scope: "inbox", drawer: false };
+  view = { el, msg: null, scope: "inbox", drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX }) };
   el.addEventListener("click", click);
   const field = el.querySelector(".isearch");
   field.addEventListener("input", () => {
@@ -95,7 +96,7 @@ export function openInbox() {
 // A row of the sidebar picked: its list, the message open there closed (it may not be in the one picked)
 function pick(key) {
   const v = view;
-  v.drawer = false;
+  v.drawer(false);
   if (key === v.scope) return renderSide();
   v.scope = key;
   if (v.msg) { v.msg = null; if (history.state?.msg) history.back(); }
@@ -112,15 +113,14 @@ function find(words) {
 }
 
 function renderSide() {
-  const { el, scope, drawer } = view;
-  el.classList.toggle("drawer", drawer);
+  const { el, scope } = view;
   const name = VIEWS.find(x => x.key === scope).label;
-  el.querySelector(".iscope").textContent = name;
+  setHead(el, esc(name), esc(countLine()));
   el.querySelector(".isearch").placeholder = `Search ${name.toLowerCase()}`;
   // The inbox's unread count by Inbox and Unread; the archive has none to count (as the window's)
-  el.querySelector(".iside").innerHTML = VIEWS.map(x => {
+  el.querySelector(".af-rows").innerHTML = VIEWS.map(x => {
     const n = x.key !== "archive" && data.unread ? data.unread : "";
-    return `<button class="ts-row${x.key === scope ? " on" : ""}${n ? " needs" : ""}" data-scope="${x.key}">
+    return `<button class="af-row${x.key === scope ? " on" : ""}${n ? " needs" : ""}" data-scope="${x.key}">
       ${glyph(x.glyph)}<span>${x.label}</span><b>${n}</b></button>`;
   }).join("");
 }
@@ -190,18 +190,17 @@ function emptyLine() {
 
 function renderList() {
   const { msg, el } = view;
-  el.querySelector(".count").textContent = countLine();
+  setHead(el, esc(VIEWS.find(x => x.key === view.scope).label), esc(countLine()));
   const rows = shownRows(view.scope, msg?.id);
-  el.querySelector(".irows").innerHTML = !data.loaded ? `<div class="empty">${esc(data.error || "Loading…")}</div>`
+  el.querySelector(".irows").innerHTML = !data.loaded ? `<div class="af-empty">${esc(data.error || "Loading…")}</div>`
     : rows.length ? rows.map(m => `
-      <button class="irow${m.read ? "" : " unread"}${msg?.id === m.id ? " on" : ""}" data-id="${esc(m.id)}">
+      <button class="af-item irow${m.read ? "" : " unread"}${msg?.id === m.id ? " on" : ""}" data-id="${esc(m.id)}">
         <i class="dot"></i>
-        <span class="ititle">${esc(m.title)}</span>
-        <span class="iwhen">${esc(when(m.at))}</span>
-        <span class="ifrom">${esc(senderShort(m))}${task(m, senderShort(m))}</span>
-        ${m.attachments ? `<span class="ifiles">${icon("paperclip", 13)}${esc(m.attachments)}</span>` : ""}
+        <span class="af-t"><b>${esc(m.title)}</b><span>${esc(senderShort(m))}${task(m, senderShort(m))}</span></span>
+        <span class="iwhen"><span>${esc(when(m.at))}</span>
+          ${m.attachments ? `<span class="ifiles">${icon("paperclip", 13)}${esc(m.attachments)}</span>` : ""}</span>
       </button>`).join("")
-    : `<div class="empty">${esc(emptyLine())}</div>`;
+    : `<div class="af-empty">${esc(emptyLine())}</div>`;
 }
 
 function files(list) {
@@ -219,7 +218,7 @@ function renderMsg(top = true) {
   el.classList.toggle("reading", !!msg);
   const pane = el.querySelector(".imsg");
   if (!msg) {
-    pane.innerHTML = shownRows(view.scope).length ? '<div class="empty">Pick a message</div>' : "";
+    pane.innerHTML = shownRows(view.scope).length ? '<div class="af-empty">Pick a message</div>' : "";
     return;
   }
   const scroll = pane.querySelector(".ibody")?.scrollTop || 0;
@@ -294,11 +293,9 @@ async function act(what) {
 function click(e) {
   const side = e.target.closest("[data-scope]");
   if (side) return pick(side.dataset.scope);
-  if (e.target.closest(".ifold")) { view.drawer = !view.drawer; return renderSide(); }
-  // a tap beside the drawer closes it, and does nothing else
-  if (view.drawer && !e.target.closest(".iside")) { view.drawer = false; return renderSide(); }
+  if (e.target.closest(".af-menu, .af-scrim")) return;     // the drawer's (appframe.js)
   if (e.target.closest(".iback")) return back();
-  if (e.target.closest(".dhead .close")) return history.state?.msg ? history.go(-2) : back();
+  if (e.target.closest(".af-head [data-back]")) return history.state?.msg ? history.go(-2) : back();
   const row = e.target.closest(".irow");
   if (row) return open(row.dataset.id);
   if (taskDoneClick(e, () => view?.msg && renderMsg(false))) return;

@@ -8,8 +8,8 @@
 // The view and an open note are steps in the browser's history, so Back and the edge swipe go back one.
 import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
+import { frame, frameHtml, setHead } from "./appframe.js";
 import { clock } from "./region.js";
-import { icon } from "./icons.js";
 import { data, hasTag, load, onNotes, search, under, when } from "./notedata.js";
 import { busy, current, initNotePage, leave, newNote, openNote, render as renderNote, reread } from "./notepage.js";
 import { edgeSwipe } from "./swipe.js";
@@ -17,7 +17,8 @@ import { edgeSwipe } from "./swipe.js";
 const WIDE = "(min-width: 900px) and (orientation: landscape)";
 const LOOK_MS = 3000;           // how often the open view asks again: a change from elsewhere shows within seconds
 const SEARCH_MS = 250;
-let view = null;    // { el, scope: { kind: all|folder|tag, value }, query, found, drawer }
+const NARROW_PX = 1100;         // the frame narrower than this: the folders a drawer (the list and the note need the rest)
+let view = null;    // { el, scope: { kind: all|folder|tag, value }, query, found, drawer: open(on) }
 let lastLook = 0, searchTimer = 0;
 
 const wide = () => matchMedia(WIDE).matches;
@@ -28,18 +29,18 @@ export function openNotes() {
   const el = document.createElement("div");
   el.className = "detail notes";
   el.setAttribute("role", "dialog");
-  el.innerHTML = `<header class="dhead"><div class="who"><b>Notes</b><span class="nsync"></span></div>
-    <span class="spacer"></span>
-    <button class="pill nnew">${glyph("plus")}<span>New</span></button>
-    <button class="close" aria-label="Close">${icon("x", 18)}</button></header>
-    <div class="nbox"><nav class="nside" aria-label="Folders and tags"></nav>
-      <section class="nlist"><div class="nlhead">
-          <button class="nfold" aria-label="Folders and tags">${glyph("folder-tree")}</button><b class="nscope"></b></div>
-        <input class="nsearch" type="search" placeholder="Search" aria-label="Search the notes" autocomplete="off">
-        <div class="nrows"></div></section>
-      <article class="nnote"></article></div>`;
+  // The apps' frame (appframe.js, #4367): the folders and tags in the sidebar, the head with ← and the scope's name
+  el.innerHTML = frameHtml({
+    title: "Notes", label: "Folders and tags",
+    actions: `<button class="pill main af-add nnew" aria-label="New note">${glyph("plus")}<span>New note</span></button>`,
+    body: `<div class="af-split"><section class="nlist">
+        <div class="af-find"><input class="nsearch" type="search" placeholder="Search" aria-label="Search the notes" autocomplete="off"></div>
+        <div class="af-list nrows"></div></section>
+      <article class="af-pane nnote"></article></div>`,
+  });
   document.body.append(el);
-  view = { el, scope: { kind: "all", value: "" }, query: "", found: null, drawer: false };
+  view = { el, scope: { kind: "all", value: "" }, query: "", found: null,
+           drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX }) };
   el.addEventListener("click", click);
   el.querySelector(".nsearch").addEventListener("input", e => {
     clearTimeout(searchTimer);
@@ -91,28 +92,28 @@ function sideHtml() {
   const { kind, value } = view.scope;
   const row = (scope, val, g, label, count, depth = 0) => {
     const on = kind === scope && value === val;
-    return `<button class="nnav${on ? " on" : ""}" data-scope="${scope}" data-value="${esc(val)}" style="--depth:${depth}">
-      ${glyph(scope === "folder" && on ? "folder-open" : g)}<span>${esc(label)}</span><em>${count || ""}</em></button>`;
+    return `<button class="af-row${on ? " on" : ""}" data-scope="${scope}" data-value="${esc(val)}" style="--depth:${depth}">
+      ${glyph(scope === "folder" && on ? "folder-open" : g)}<span>${esc(label)}</span><b>${count || ""}</b></button>`;
   };
   return row("all", "", "notebook-pen", "All notes", data.notes.length) +
-    (data.folders.length ? `<div class="nsec">Folders</div>` +
+    (data.folders.length ? `<div class="af-sec">Folders</div>` +
       data.folders.map(f => row("folder", f.path, "folder", f.name, f.count, f.depth)).join("") : "") +
-    (data.tags.length ? `<div class="nsec">Tags</div>` + data.tags.map(t => row("tag", t.name, "hash", t.name, t.count)).join("") : "");
+    (data.tags.length ? `<div class="af-sec">Tags</div>` + data.tags.map(t => row("tag", t.name, "hash", t.name, t.count)).join("") : "");
 }
 
 function rowsHtml() {
-  if (!data.loaded) return data.error ? `<div class="empty">${esc(data.error)}</div>` : `<div class="empty">Loading…</div>`;
+  if (!data.loaded) return `<div class="af-empty">${esc(data.error || "Loading…")}</div>`;
   const open = current()?.id;
   const list = (view.found || data.notes).filter(scoped());
   if (!list.length) {
-    return `<div class="empty">${view.query ? `No note has ${esc(view.query)}` : view.scope.kind === "all"
-      ? "No notes yet. New writes one." : "Nothing here."}</div>`;
+    return `<div class="af-empty">${view.query ? `No note has ${esc(view.query)}` : view.scope.kind === "all"
+      ? "No notes yet. New note writes one." : "Nothing here."}</div>`;
   }
   const showFolder = view.scope.kind !== "folder";
-  return list.map(n => `<button class="nrow${n.id === open ? " on" : ""}" data-id="${esc(n.id)}">
-      <span class="ntitle">${esc(n.title)}</span><span class="nwhen">${esc(when(n.modified))}</span>
-      <span class="nexc">${esc((n.lines && n.lines[0]) || n.excerpt || " ")}</span>
-      ${showFolder && n.folder ? `<span class="nfolder">${glyph("folder")}${esc(n.folder.split("/").pop())}</span>` : ""}
+  return list.map(n => `<button class="af-item nrow${n.id === open ? " on" : ""}" data-id="${esc(n.id)}">
+      <span class="af-t"><b>${esc(n.title)}</b><span>${esc((n.lines && n.lines[0]) || n.excerpt || " ")}</span>
+      ${showFolder && n.folder ? `<span class="nfolder">${glyph("folder")}${esc(n.folder.split("/").pop())}</span>` : ""}</span>
+      <span class="nwhen">${esc(when(n.modified))}</span>
     </button>`).join("");
 }
 
@@ -129,23 +130,22 @@ function syncLine() {
   return [count, sync].filter(Boolean).map(esc).join(" · ");
 }
 
-let shown = { side: "", rows: "", sync: "" };
+let shown = { side: "", rows: "" };
 function render() {
   if (!view) return;
   const { el } = view;
-  const side = sideHtml(), rows = rowsHtml(), sync = syncLine();
-  if (side !== shown.side) el.querySelector(".nside").innerHTML = side;
+  const side = sideHtml(), rows = rowsHtml();
+  if (side !== shown.side) el.querySelector(".af-rows").innerHTML = side;
   if (rows !== shown.rows) el.querySelector(".nrows").innerHTML = rows;
-  if (sync !== shown.sync) el.querySelector(".nsync").innerHTML = sync;
-  shown = { side, rows, sync };
-  el.querySelector(".nscope").textContent = scopeName();
-  el.querySelector(".nsync").classList.toggle("tappable", !!window.nightdrive?.settings && !!data.sync);
-  el.classList.toggle("drawer", view.drawer);
+  shown = { side, rows };
+  // the count and the sync under the scope's name, a tap on it the app's Hub settings
+  setHead(el, esc(scopeName()), syncLine());
+  el.querySelector(".af-count").classList.toggle("tappable", !!window.nightdrive?.settings && !!data.sync);
 }
 
 function pick(scope) {
   view.scope = scope;
-  view.drawer = false;
+  view.drawer(false);
   if (current() && !wide()) closeNote();
   render();
   view.el.querySelector(".nrows").scrollTop = 0;
@@ -203,15 +203,14 @@ async function startNew() {
 
 function click(e) {
   if (!view) return;
-  if (e.target.closest(".dhead .close")) return leave().then(() => history.state?.note ? history.go(-2) : back());
+  if (e.target.closest(".af-head [data-back]")) return leave().then(() => history.state?.note ? history.go(-2) : back());
+  if (e.target.closest(".af-menu, .af-scrim")) return;     // the drawer's (appframe.js)
   if (e.target.closest(".nnew")) return startNew();
-  if (e.target.closest(".nfold")) { view.drawer = !view.drawer; return render(); }
-  if (e.target.closest(".nsync.tappable")) return window.nightdrive.settings();
-  const nav = e.target.closest(".nnav");
+  if (e.target.closest(".af-count.tappable")) return window.nightdrive.settings();
+  const nav = e.target.closest(".af-row[data-scope]");
   if (nav) return pick({ kind: nav.dataset.scope, value: nav.dataset.value });
   const row = e.target.closest(".nrow");
   if (row) return show(row.dataset.id);
-  if (view.drawer && !e.target.closest(".nside")) { view.drawer = false; render(); }
 }
 
 // MARK: Looking again

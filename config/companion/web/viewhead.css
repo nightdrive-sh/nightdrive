@@ -6,18 +6,15 @@ body.offline .vh-link { background: var(--danger); }
 
 @media (max-width: 600px) {
   body:not(.at-home) .top { display: none; }
-  .vh-home { display: inline-flex; width: 44px; height: 44px; border-radius: 10px; background: var(--card); color: var(--accent);
-             flex: none; align-items: center; justify-content: center; }
-  .vh-home .g { font-size: 22px; }
-  .vh-home:active { filter: brightness(1.4); }
+  .vh-home { display: inline-flex; }     /* the look is appframe.css's .af-back */
   .vh-link { display: block; }
-  /* Sessions' head: ←, its name as Tasks' (tasks.css .tk-name, a size less), the dot. Not while the view is swiped
+  /* Sessions' head: ←, its name as Tasks' (appframe.css .af-name, a size less), the dot. Not while the view is swiped
      off: the cards show under it then (home.css) */
   body.app-sessions .vhead { display: flex; align-items: center; gap: 12px; flex: none; }
   body.app-sessions .left:has(> .swiping) > .vhead { display: none; }
   .vhead h2 { margin: 0; flex: 1; min-width: 0; font-size: 24px; line-height: 1.2; font-weight: 600; color: var(--title); }
   /* Tasks' head: ← beside the drawer's button, the name and the rest closer together */
-  .tk-head { gap: 10px; padding-left: 0; }
+  .af-head { gap: 10px; padding-left: 0; }
   /* A task's page: the dot at the bar's end, after its buttons */
   .tp-bar .vh-link { margin-left: 4px; }
 }

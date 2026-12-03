@@ -10,29 +10,29 @@ export const albums = new Map();      // uri → { uri, name, artist, artist_id,
 
 const sortName = n => (n || "").replace(/^the\s+/i, "");
 const byName = (a, b) => sortName(a).localeCompare(sortName(b), undefined, { sensitivity: "base" });
-const empty = text => `<div class="empty">${esc(text)}</div>`;
+const empty = text => `<div class="af-empty">${esc(text)}</div>`;
 
 function albumRow(a, { right = "", note = "", sub = null } = {}) {
   if (!a?.uri) return "";
   albums.set(a.uri, { ...albums.get(a.uri), ...a });
   const line = sub ?? [a.artist, a.year].filter(Boolean).join(" · ");
-  return `<button class="dk-row" data-album="${esc(a.uri)}">${art(a.uri)}
-    <span class="dk-t"><b>${esc(a.name)}</b><span>${esc(line)}</span>${note ? `<em>${esc(note)}</em>` : ""}</span>
+  return `<button class="af-item dk-row" data-album="${esc(a.uri)}">${art(a.uri)}
+    <span class="af-t"><b>${esc(a.name)}</b><span>${esc(line)}</span>${note ? `<em>${esc(note)}</em>` : ""}</span>
     ${right ? `<span class="dk-r">${esc(right)}</span>` : ""}${glyph("chevron-right", "dk-go")}</button>`;
 }
 
 function artistRow(a, right = "", shelf = false) {
-  return `<button class="dk-row" data-artist="${esc(a.id || "")}" data-name="${esc(a.name)}"${shelf ? " data-shelf=\"1\"" : ""}>
+  return `<button class="af-item dk-row" data-artist="${esc(a.id || "")}" data-name="${esc(a.name)}"${shelf ? " data-shelf=\"1\"" : ""}>
     ${a.id ? art(`spotify:artist:${a.id}`, "dk-art round") : `<span class="dk-art round none"></span>`}
-    <span class="dk-t"><b>${esc(a.name)}</b></span><span class="dk-r">${esc(right)}</span>${glyph("chevron-right", "dk-go")}</button>`;
+    <span class="af-t"><b>${esc(a.name)}</b></span><span class="dk-r">${esc(right)}</span>${glyph("chevron-right", "dk-go")}</button>`;
 }
 
 // A track: a tap plays it (and its album on from it, as Deck plays albums), + puts it in the queue
 function trackRow(t, albumUri, { n = null, sub = "", playing = false } = {}) {
-  return `<div class="dk-row dv-song${playing ? " on" : ""}">
+  return `<div class="af-item dk-row dv-song${playing ? " on" : ""}">
     <button class="dk-tap" data-play-track="${esc(t.uri)}" data-of="${esc(albumUri)}">
       ${n != null ? `<span class="dk-n">${playing ? glyph("audio-lines") : n}</span>` : art(albumUri)}
-      <span class="dk-t"><b>${esc(t.name || t.title)}</b>${sub ? `<span>${esc(sub)}</span>` : ""}</span>
+      <span class="af-t"><b>${esc(t.name || t.title)}</b>${sub ? `<span>${esc(sub)}</span>` : ""}</span>
       <span class="dk-r">${t.duration_ms ? clock(t.duration_ms) : ""}</span></button>
     <button class="dk-icon" data-queue-track="${esc(t.uri)}" data-of="${esc(albumUri)}" aria-label="Add to the queue">${glyph("list-plus")}</button></div>`;
 }
@@ -60,8 +60,8 @@ function radio() {
   const list = data.library?.genres || [];
   if (!list.length) return empty(data.library ? "No genre radios" : "Loading…");
   const on = data.playing?.radio?.genre;
-  return list.map(g => `<button class="dk-row dk-genre${g.id === on ? " on" : ""}" data-radio="${esc(g.id)}">
-    <span class="dk-art none radio">${glyph(g.fav ? "star" : "radio")}</span><span class="dk-t"><b>${esc(g.name.replace(/(^|[\s-])(\S)/g, (m, s, c) => s + c.toUpperCase()))}</b></span>
+  return list.map(g => `<button class="af-item dk-row dk-genre${g.id === on ? " on" : ""}" data-radio="${esc(g.id)}">
+    <span class="dk-art none radio">${glyph(g.fav ? "star" : "radio")}</span><span class="af-t"><b>${esc(g.name.replace(/(^|[\s-])(\S)/g, (m, s, c) => s + c.toUpperCase()))}</b></span>
     <span class="dk-r">${g.id === on ? "Playing" : ""}</span>${glyph("play", "dk-go")}</button>`).join("");
 }
 
@@ -77,11 +77,11 @@ function search(v) {
   const r = v.results;
   if (!r) return empty("Artists, albums and songs on Spotify");
   const parts = [];
-  if (r.artists?.length) parts.push(`<div class="dk-sec">Artists</div>` + r.artists.slice(0, 6).map(a => artistRow(a, "Artist")).join(""));
-  if (r.albums?.length) parts.push(`<div class="dk-sec">Albums</div>` + r.albums.map(a => albumRow(a)).join(""));
+  if (r.artists?.length) parts.push(`<div class="af-day">Artists</div>` + r.artists.slice(0, 6).map(a => artistRow(a, "Artist")).join(""));
+  if (r.albums?.length) parts.push(`<div class="af-day">Albums</div>` + r.albums.map(a => albumRow(a)).join(""));
   if (r.songs?.length) {
     for (const s of r.songs) albums.set(s.album.uri, { ...albums.get(s.album.uri), ...s.album });
-    parts.push(`<div class="dk-sec">Songs</div>` + r.songs.map(s => trackRow(s, s.album.uri, { sub: `${s.artist} · ${s.album.name}` })).join(""));
+    parts.push(`<div class="af-day">Songs</div>` + r.songs.map(s => trackRow(s, s.album.uri, { sub: `${s.artist} · ${s.album.name}` })).join(""));
   }
   return parts.join("") || empty("Nothing found");
 }
@@ -90,15 +90,15 @@ function queue() {
   const p = data.playing;
   const out = [];
   if (p?.title) {
-    out.push(`<div class="dk-sec">Now playing</div><button class="dk-row on" data-album="${esc(p.album_uri || "")}">
-      ${art(p.album_uri)}<span class="dk-t"><b>${esc(p.title)}</b><span>${esc([p.artist, p.radio ? `${p.radio.name} radio` : p.album].filter(Boolean).join(" · "))}</span></span>
+    out.push(`<div class="af-day">Now playing</div><button class="af-item dk-row on" data-album="${esc(p.album_uri || "")}">
+      ${art(p.album_uri)}<span class="af-t"><b>${esc(p.title)}</b><span>${esc([p.artist, p.radio ? `${p.radio.name} radio` : p.album].filter(Boolean).join(" · "))}</span></span>
       ${glyph("audio-lines", "dk-go")}</button>`);
   }
   const q = p?.queue || [];
   if (q.length) {
-    out.push(`<div class="dk-sec dk-sech">Next in the queue<button class="dk-link" data-clear>Clear</button></div>`);
-    q.forEach((t, i) => out.push(`<div class="dk-row dv-qrow">${art(t.album_uri)}
-      <span class="dk-t"><b>${esc(t.title)}</b><span>${esc(t.artist)}</span></span>
+    out.push(`<div class="af-day dk-sech">Next in the queue<button class="dk-link" data-clear>Clear</button></div>`);
+    q.forEach((t, i) => out.push(`<div class="af-item dk-row dv-qrow">${art(t.album_uri)}
+      <span class="af-t"><b>${esc(t.title)}</b><span>${esc(t.artist)}</span></span>
       <span class="dk-r">${t.duration_ms ? clock(t.duration_ms) : ""}</span>
       <button class="dk-icon" data-unqueue="${i}" aria-label="Remove from the queue">${glyph("x")}</button></div>`));
   }

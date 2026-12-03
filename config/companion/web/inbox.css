@@ -1,46 +1,15 @@
 /* Nightdrive Inbox (inbox.js): the view over the whole screen (a .detail, as a session's), opened from the home's card */
-/* Wide with room: the sidebar (Inbox, Unread, Archive; its rows taskside.css's .ts-row, as the window's AppNavRow), the
-   list and the message; wide: the list and the message, the sidebar a drawer over the list behind the button by its
-   title, as the Notes view's folders; narrower (below): one at a time */
-.ibox { flex: 1; min-height: 0; display: grid; gap: 16px; position: relative;
-        grid-template-columns: 220px minmax(280px, 380px) minmax(0, 1fr); }
-.iside, .ilist, .imsg { min-height: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
-.iside { overflow-y: auto; padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; }
-.ilist { display: flex; flex-direction: column; overflow: hidden; }
-.irows { flex: 1; min-height: 0; overflow-y: auto; padding: 0 6px 6px; display: flex; flex-direction: column; gap: 2px; }
-.imsg { display: flex; flex-direction: column; overflow: hidden; }
-.irows .empty, .imsg > .empty { padding: 14px; }
-/* The list's title only where the sidebar isn't beside it, as the window's (MessageList.qml) */
-.ilhead { display: none; align-items: center; gap: 8px; padding: 10px 12px 0; min-height: 40px; }
-.ilhead b { font-weight: 500; color: var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ifold { width: 36px; height: 36px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
-         color: var(--accent); }
-.ifold .g { font-size: 19px; }
-.isearch { margin: 10px 10px 8px; height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 10px; flex: none;
-           border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 16px; outline: none; }
-.isearch:focus { border-color: var(--primary); }
+/* The frame (the sidebar, the head, the drawer; the list and the message beside it) is appframe.css's (#4367) */
 .ifoot .pill .g { font-size: 16px; }
 
-@media (max-width: 1179px), (orientation: portrait) {
-  .ibox { grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); }
-  .iside { display: none; position: absolute; z-index: 2; top: 0; bottom: 0; left: 0; width: min(280px, 85vw);
-           box-shadow: 12px 0 32px rgba(0, 0, 0, .45); }
-  .inbox.drawer .iside { display: flex; }
-  .ilhead { display: flex; }
-  .isearch { margin-top: 4px; }
-}
-
-.irow { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; align-items: baseline;
-        text-align: left; padding: 10px 12px 10px 8px; border-radius: 10px; min-height: 56px; }
-.irow.on { background: var(--sel); }
-.irow:active { background: var(--hover); }
-.irow .dot { width: 8px; height: 8px; border-radius: 4px; align-self: center; grid-row: 1; }
+/* A row: the unread dot, the title over its sender, the day and the attachments at the end */
+.af-item.irow { align-items: flex-start; padding-left: 8px; }
+.irow .dot { width: 8px; height: 8px; border-radius: 4px; flex: none; margin-top: 9px; }
 .irow.unread .dot { background: var(--primary); }
-.ititle { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.irow.unread .ititle { color: var(--title); font-weight: 500; }
-.iwhen { font-size: var(--fs-small); color: var(--dim); }
-.ifrom { grid-column: 2; font-size: var(--fs-small); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ifiles { grid-column: 3; font-size: var(--fs-small); color: var(--dim); display: inline-flex; align-items: center; gap: 3px; justify-self: end; }
+.irow:not(.unread) .af-t > b { color: var(--muted); font-weight: 400; }
+.irow .iwhen { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: var(--fs-small);
+               color: var(--dim); padding-top: 3px; }
+.ifiles { display: inline-flex; align-items: center; gap: 3px; }
 
 .ihead { display: flex; align-items: center; gap: 12px; padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
 .ihead .who { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -76,8 +45,6 @@
 .ifoot .pill span { white-space: nowrap; }
 
 @media (max-width: 899px), (orientation: portrait) {
-  .ibox { grid-template-columns: minmax(0, 1fr); }
-  .inbox.reading .ilist, .inbox:not(.reading) .imsg, .inbox.reading.drawer .iside { display: none; }
   .iback { display: flex; }
   .ihead { padding: 12px 14px 10px; }
   .ibody { padding: 14px 16px; }

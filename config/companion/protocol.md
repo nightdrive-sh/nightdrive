@@ -149,7 +149,7 @@ shows it at once and its own undo has it too.
 ### The Tasks view
 
 The page's Tasks view, opened from its card on the home (`web/tasks.js`, #3401; `web/home.js`, #4189), drawn as the
-desktop window is (#4198): its sidebar (`web/taskside.js`) and rows (`web/taskrow.js`); add, done, and a task's page
+desktop window is (#4198): its sidebar (`web/taskside.js`, in the frame the views share, `web/appframe.js`, #4367) and rows (`web/taskrow.js`); add, done, and a task's page
 (#4199: `web/taskpage.js`, its note and tasks inside `web/tasknote.js`, its conversation `web/taskthread.js`), where its
 title, due and note change. What a view has, its order and a row's words are the window's own `Status.js`, `Kinds.js` and
 `NewTask.js` (`web/taskstatus.js` is the shim to them), served as they are under `shared/` (below). Nightdrive's iOS app answers these three itself, from its own copy of the tasks synced through the Hub

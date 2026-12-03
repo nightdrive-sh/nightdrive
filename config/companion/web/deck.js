@@ -1,7 +1,8 @@
 // Deck on the page (#3186, protocol.md › Deck): the desktop's Deck window for the music the computer plays. Over the
 // whole screen, as Notes: its sections in a sidebar as the window's (Now playing, Shelf, Curated, Radio, Search, Queue,
-// History), the page picked beside them, an artist or an album opened over it with ← back, and the player's bar under
-// them (deckplayer.js). On a phone the sections are a row of chips over the page. The home's Now playing tile opens it.
+// History), the page picked beside them, an artist or an album opened over it, and the player's bar under them
+// (deckplayer.js). The sidebar, the head (← one step back or out, the page's name) and the drawer on a phone are the
+// apps' frame, as Tasks' (appframe.js, #4367). The home's Now playing tile opens it.
 // It all plays on the computer, through its speaker: with the computer off the view is dimmed with a note, as the tile.
 // The view and each page opened in it are steps in the browser's history, so Back and the edge swipe go back one.
 import { esc, store, subscribe, toast } from "./api.js";
@@ -9,7 +10,7 @@ import { data, follow, loadLibrary, loadPlaying, loadSpeakers, onDeck, send, spo
 import { albums, heading, PAGES } from "./deckrows.js";
 import { barHtml, bindInputs, busy, nowPage, playerClick, speakersSheet, tick } from "./deckplayer.js";
 import { glyph } from "./glyph.js";
-import { icon } from "./icons.js";
+import { frame, frameHtml, setHead } from "./appframe.js";
 import { onOff } from "./off.js";
 import { edgeSwipe } from "./swipe.js";
 
@@ -24,8 +25,9 @@ const SECTIONS = [
 ];
 const TICK_MS = 1000;
 const SPEAKERS_MS = 15000;      // the speakers asked again this often while open (one may be picked on the desktop)
-let view = null;                // { el, stack: [page…], sheet, query }: a page is { kind, … }
-let shown = { rows: "", bar: "", side: "", head: "" };
+let view = null;                // { el, stack: [page…], sheet, query, drawer: open(on) }: a page is { kind, … }
+const NARROW_PX = 720;          // as Tasks': under this the sections are a drawer
+let shown = { rows: "", bar: "", side: "", head: {} };
 
 const top = () => view.stack.at(-1);
 
@@ -35,13 +37,15 @@ export function openDeck() {
   const el = document.createElement("div");
   el.className = "detail deck";
   el.setAttribute("role", "dialog");
-  el.innerHTML = `<header class="dhead"><div class="who"><b>Deck</b><span class="dk-sub">Plays on the computer</span></div>
-      <span class="spacer"></span><button class="close" aria-label="Close">${icon("x", 18)}</button></header>
-    <div class="dk-box"><nav class="dk-side" aria-label="Sections"></nav>
-      <section class="dv-page"><div class="dk-phead"></div><div class="dk-rows"></div></section></div>
-    <footer class="dv-player"></footer><div class="dk-offnote"></div>`;
+  // The apps' frame (appframe.js, #4367): the sections in the sidebar (a drawer on a phone), the head with ← (a step
+  // back, or out) and the page's name, the page's rows under it; the player's bar under them all
+  el.innerHTML = frameHtml({
+    title: "Deck", label: "Sections", actions: `<div class="dk-acts"></div>`,
+    body: `<div class="dk-findbox"></div><div class="af-list dk-rows"></div>`,
+  }) + `<footer class="dv-player"></footer><div class="dk-offnote"></div>`;
   document.body.append(el);
-  view = { el, stack: [{ kind: "now" }], sheet: false, query: "" };
+  view = { el, stack: [{ kind: "now" }], sheet: false, query: "",
+           drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX, list: el.querySelector(".dk-rows") }) };
   el.addEventListener("click", click);
   el.addEventListener("submit", e => { e.preventDefault(); find(e.target.querySelector("input").value); });
   // a cover that didn't load (none, the computer gone): the music glyph's box in its place (no inline onerror: CSP)
@@ -50,7 +54,7 @@ export function openDeck() {
   }, true);
   bindInputs(el);
   edgeSwipe(el, back);
-  shown = { rows: "", bar: "", side: "", head: "" };
+  shown = { rows: "", bar: "", side: "", head: {} };
   offline(document.body.classList.contains("machine-off"));
   render();
   loadLibrary();
@@ -81,9 +85,10 @@ function pick(id) {
   // a section's own page: the steps opened in the one before are let go of
   const steps = view.stack.length - 1;
   view.stack = [{ kind: id }];
+  view.drawer(false);
   if (steps > 0) history.go(-steps);
   render(true);
-  if (id === "search") view.el.querySelector(".dk-find input")?.focus();
+  if (id === "search") view.el.querySelector(".af-find input")?.focus();
   if (id === "queue" || id === "now") loadPlaying();
 }
 
@@ -126,18 +131,19 @@ async function find(q) {
 
 function sideHtml() {
   const on = view.stack[0].kind;
-  return SECTIONS.map(s => `<button class="dk-nav${s.id === on ? " on" : ""}" data-section="${s.id}">${glyph(s.glyph)}<span>${s.name}</span>
-    ${s.id === "queue" && data.playing?.queue?.length ? `<em>${data.playing.queue.length}</em>` : ""}</button>`).join("");
+  return SECTIONS.map(s => `<button class="af-row${s.id === on ? " on" : ""}" data-section="${s.id}">${glyph(s.glyph)}<span>${s.name}</span>
+    <b>${s.id === "queue" && data.playing?.queue?.length ? data.playing.queue.length : ""}</b></button>`).join("");
 }
 
+// The head's name and the line under it, the actions at its end (the shelf's Artists | Albums), and Search's field
+// under it
 function pageHead(p) {
-  const [title, sub] = p.kind === "now" ? ["Now playing", ""] : heading(p);
-  const backBtn = view.stack.length > 1 ? `<button class="dk-back" data-back aria-label="Back">${icon("chevron-left", 22)}</button>` : "";
-  const shelfSwitch = p.kind === "shelf" ? `<div class="dk-switch"><button data-shelf-by="artists" class="${p.albums ? "" : "on"}">Artists</button>
+  const [title, sub] = p.kind === "now" ? ["Now playing", "Plays on the computer"] : heading(p);
+  const acts = p.kind === "shelf" ? `<div class="dk-switch"><button data-shelf-by="artists" class="${p.albums ? "" : "on"}">Artists</button>
     <button data-shelf-by="albums" class="${p.albums ? "on" : ""}">Albums</button></div>` : "";
-  const findBox = p.kind === "search" ? `<form class="dk-find"><input type="search" enterkeyhint="search" placeholder="Artists, albums and songs"
+  const find = p.kind === "search" ? `<form class="af-find"><input type="search" enterkeyhint="search" placeholder="Artists, albums and songs"
     aria-label="Search Spotify" autocomplete="off" value="${esc(view.query)}"><button class="pill" type="submit">${glyph("search")}</button></form>` : "";
-  return `<div class="dk-title">${backBtn}<div class="who"><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ""}</div>${shelfSwitch}</div>${findBox}`;
+  return { title, sub, acts, find };
 }
 
 function render(scrollTop = false) {
@@ -145,18 +151,15 @@ function render(scrollTop = false) {
   const { el } = view, p = top();
   const side = sideHtml();
   if (side !== shown.side) {
-    el.querySelector(".dk-side").innerHTML = side;
-    // a phone's row of chips: the picked one in sight
-    el.querySelector(".dk-nav.on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    el.querySelector(".af-rows").innerHTML = side;
   }
   const head = pageHead(p);
-  const ph = el.querySelector(".dk-phead");
+  setHead(el, esc(head.title), esc(head.sub || ""));
+  if (head.acts !== shown.head.acts) el.querySelector(".dk-acts").innerHTML = head.acts;
   // the search field keeps its text and focus: drawn again only when the page changes
+  const fb = el.querySelector(".dk-findbox");
   const key = String(view.stack.length) + p.kind;
-  if (ph.dataset.page !== key || p.kind !== "search" && shown.head !== head) {
-    ph.innerHTML = head;
-    ph.dataset.page = key;
-  }
+  if (fb.dataset.page !== key) { fb.innerHTML = head.find; fb.dataset.page = key; }
   const rows = p.kind === "now" ? nowPage() : PAGES[p.kind](p);
   const box = el.querySelector(".dk-rows");
   if (rows !== shown.rows && !busy()) box.innerHTML = rows;
@@ -180,8 +183,8 @@ function offline(on) {
 function click(e) {
   if (!view) return;
   const t = e.target;
-  if (t.closest(".dhead .close")) return view.stack.length > 1 ? history.go(-view.stack.length) : back();
   if (t.closest("[data-back]")) return back();
+  if (t.closest(".af-menu, .af-scrim")) return;     // the drawer's (appframe.js)
   if (t.closest("[data-sheet-close]") || t.classList.contains("dk-sheetbox")) { view.sheet = false; return render(); }
   if (t.closest("[data-speakers]")) { view.sheet = true; loadSpeakers(); return render(); }
   if (playerClick(e, render)) return;

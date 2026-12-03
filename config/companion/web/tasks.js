@@ -13,11 +13,12 @@ import { clock } from "./region.js";
 import { data, edit, inside, load, onTasks, ticked } from "./taskdata.js";
 import { live, loadLive, model, shown, sources, Status } from "./taskstatus.js";
 import { taskRow, projectTag } from "./taskrow.js";
-import { drawer, sideHtml } from "./taskside.js";
+import { sideHtml } from "./taskside.js";
+import { frame, frameHtml } from "./appframe.js";
 import { openAdd } from "./tasksheet.js";
 import { taskPage } from "./taskpage.js";
 import { app, onApp, openApp } from "./home.js";
-import { homeButton, linkMark } from "./viewhead.js";
+import { homeButton } from "./viewhead.js";
 
 const KEEP_VIEW = "nightdrive.tasks.view";    // needs, running, today, upcoming, done or a list's id
 const KEEP_MORE = "nightdrive.tasks.more";    // More's projects shown
@@ -29,34 +30,22 @@ const VIEWS = ["needs", "running", "today", "upcoming", "done"];
 const NewTask = await import("./shared/NewTask.js").catch(() => null);
 
 const box = document.querySelector("section.tasks");
-box.innerHTML = `<div class="tk-app">
-  <nav class="tk-side" aria-label="Views"><div class="ts-title">Tasks</div><div class="ts-rows"></div></nav>
-  <div class="tk-scrim"></div>
-  <div class="tk-main">
-    <div class="tk-head">
-      ${homeButton(glyph("chevron-left"))}
-      <button class="tk-menu" aria-label="Views and projects">${glyph("panel-left")}</button>
-      <div class="tk-names"><h2 class="tk-name"></h2><div class="tk-count"></div></div>
-      <span class="tk-sync"></span>${linkMark()}
-      <button class="pill main tk-add" aria-label="Add a task">${glyph("plus")}<span>New task</span></button>
-    </div>
-    <div class="tk-list"></div>
-    <div class="tk-page"></div>
-  </div></div>`;
-const root = box.querySelector(".tk-app"), side = box.querySelector(".tk-side"), rowsBox = box.querySelector(".ts-rows");
-const list = box.querySelector(".tk-list"), sync = box.querySelector(".tk-sync");
-const nameBox = box.querySelector(".tk-name"), countBox = box.querySelector(".tk-count");
-const showDrawer = drawer(root, side, list);
+box.innerHTML = frameHtml({
+  title: "Tasks", label: "Views and projects", cls: "tk-app", back: homeButton(glyph("chevron-left")),
+  status: `<span class="tk-sync"></span>`,
+  actions: `<button class="pill main af-add tk-add" aria-label="Add a task">${glyph("plus")}<span>New task</span></button>`,
+  body: `<div class="af-list"></div><div class="tk-page"></div>`,
+});
+const root = box.querySelector(".tk-app"), rowsBox = box.querySelector(".af-rows");
+const list = box.querySelector(".af-list"), sync = box.querySelector(".tk-sync");
+const nameBox = box.querySelector(".af-name"), countBox = box.querySelector(".af-count");
+const showDrawer = frame(root, { narrowPx: NARROW_PX });
 const page = taskPage(box.querySelector(".tk-page"), {
   back: () => render(),
   tick: t => tick(t),
   reload: () => look(),
   model: () => model(),
 });
-new ResizeObserver(() => {
-  const narrow = root.clientWidth < NARROW_PX;
-  if (narrow !== root.classList.contains("narrow")) { root.classList.toggle("narrow", narrow); showDrawer(false); }
-}).observe(root);
 
 // The view: {kind, id} as Status.js has it. One kept from before Needs you came (today, upcoming, a list) still opens
 const kept = localStorage.getItem(KEEP_VIEW) || "needs";
@@ -176,8 +165,7 @@ box.addEventListener("click", e => {
     localStorage.setItem(KEEP_MORE, fold.open ? "1" : "");
     return render();
   }
-  if (e.target.closest(".tk-menu")) return showDrawer(!root.classList.contains("drawer"));
-  if (e.target.closest(".tk-scrim")) return showDrawer(false);
+  if (e.target.closest(".af-menu, .af-scrim")) return;     // appframe.js's
   if (e.target.closest(".tk-add")) return openAdd({ list: view.kind === "list" ? view.id : null, due: newDue() });
   if (e.target.closest(".tk-sync.tappable")) return window.nightdrive.settings();
   const r = e.target.closest(".tk-row");

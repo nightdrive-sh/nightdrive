@@ -1,0 +1,107 @@
+/* The apps' frame (appframe.js, #4367): Tasks (#4198), Deck, Notes and Inbox in one look, as the desktop windows' kit
+   (the AppSidebar, the list's head). The sidebar: the app's name, its rows with their glyphs and counts, a section's
+   heading, a gap before the foot. Beside the list where there is room; narrow (a phone) a drawer from the left over it,
+   with a scrim to tap. */
+.af-side { width: 250px; flex: none; display: flex; flex-direction: column; background: var(--card); border-radius: 14px;
+           padding: 14px 10px; overflow-y: auto; overscroll-behavior: contain; }
+.af-title { font-size: 21px; font-weight: 600; color: var(--title); padding: 4px 12px 14px; }
+.af-rows { display: flex; flex-direction: column; gap: 2px; }
+.af-row { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 10px; color: var(--text);
+          font-size: var(--fs-text); text-align: left; flex: none; }
+.af-row .g { font-size: 18px; color: var(--dim); width: 20px; text-align: center; flex: none; }
+.af-row span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.af-row b { font-weight: 400; font-size: var(--fs-small); color: var(--dim); }
+.af-row.on { background: var(--sel); color: var(--title); font-weight: 500; }
+.af-row.on > .g:not([style]) { color: var(--accent); }
+.af-row.needs b { color: var(--primary); font-weight: 600; }
+.af-row:active { background: var(--hover); }
+.af-sec { display: flex; align-items: center; gap: 6px; font-size: var(--fs-caption); letter-spacing: .12em; text-transform: uppercase;
+          font-weight: 600; color: var(--dim); padding: 18px 12px 6px; }
+.af-more { width: 100%; text-align: left; }
+.af-more .g { font-size: 13px; }
+.af-gap { height: 18px; flex: none; }
+.af-scrim { display: none; }
+
+/* The drawer: off the screen until opened, following the finger while dragged (.dragging: no transition) */
+.af-app.narrow .af-side { position: absolute; z-index: 20; left: -16px; top: -8px; bottom: -8px; width: min(300px, 84vw);
+                          border-radius: 0 16px 16px 0; padding-left: 26px; transform: translateX(-105%);
+                          transition: transform .24s cubic-bezier(.2, .7, .3, 1); box-shadow: 8px 0 30px rgb(0 0 0 / .45); }
+.af-app.narrow.drawer .af-side { transform: translateX(0); }
+.af-app.narrow.dragging .af-side { transition: none; }
+.af-app.narrow .af-scrim { display: block; position: absolute; z-index: 19; inset: -8px -16px; background: rgb(0 0 0 / .5);
+                           opacity: 0; pointer-events: none; transition: opacity .24s; }
+.af-app.narrow.drawer .af-scrim { opacity: 1; pointer-events: auto; }
+.af-app:not(.narrow) .af-main { padding-left: 8px; }
+
+/* The head over the list (TaskList.qml's): the view's name and its count, the actions at its end */
+.af-app { flex: 1; min-height: 0; display: flex; gap: 0; position: relative; }
+.af-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.af-head { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 2px 4px 0 22px; }
+.af-menu { display: none; width: 44px; height: 44px; border-radius: 10px; background: var(--card); color: var(--accent);
+           flex: none; align-items: center; justify-content: center; font-size: 21px; }
+.af-names { flex: 1; min-width: 0; }
+.af-name { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 600; color: var(--title); white-space: nowrap; overflow: hidden;
+           text-overflow: ellipsis; display: flex; align-items: center; gap: 10px; }
+.tk-app .af-name .tk-tag { font-size: inherit; color: var(--title); gap: 12px; }
+.tk-app .af-name .tk-tag .g { font-size: 22px; }
+.af-count { font-size: var(--fs-body); color: var(--dim); min-height: 1.45em; }
+.af-add { flex: none; height: 44px; gap: 8px; padding: 0 18px; }
+.af-add.pill.main { flex: none; }
+.af-add .g { font-size: 18px; }
+
+.af-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0 24px; }
+
+/* Narrow: the sidebar's button by the name, the action pill its icon alone */
+.af-app.narrow .af-menu { display: inline-flex; }
+.af-app.narrow .af-head { padding-left: 0; gap: 10px; }
+.af-app.narrow .af-name { font-size: 21px; }
+.af-app.narrow .af-add { width: 44px; padding: 0; }
+.af-app.narrow .af-add span { display: none; }
+
+/* ← in the head: out of the view, or a step back in it (Tasks' is the home's, shown on a phone only: viewhead.css) */
+.af-back { display: inline-flex; width: 44px; height: 44px; border-radius: 10px; background: var(--card); color: var(--accent);
+           flex: none; align-items: center; justify-content: center; }
+.af-back .g { font-size: 22px; }
+.af-back:active, .af-menu:active { filter: brightness(1.4); }
+
+/* A list's row, as Tasks' (TaskLine.qml): no box, a press's ground, its title over a dim line; .on the one open.
+   An app's own row keeps its parts (a cover, a time) and takes this spacing and these sizes */
+.af-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 2px 6px; border-radius: 12px; min-height: 56px;
+           text-align: left; cursor: pointer; box-sizing: border-box; width: calc(100% - 12px); }
+.af-item:active:not(:has(button:active)) { background: var(--hover); }
+.af-item.on { background: var(--sel); }
+.af-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.af-t > b { color: var(--title); font-size: var(--fs-lead); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.af-t > span { font-size: var(--fs-body); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A section's heading in a list (Tasks' day: Overdue, a date), and the words of an empty one */
+.af-day { font-size: var(--fs-text); font-weight: 600; letter-spacing: .02em; color: var(--dim); padding: 22px 22px 6px;
+          display: flex; align-items: center; }
+.af-day:first-child { padding-top: 6px; }
+.af-empty { color: var(--dim); text-align: center; padding: 48px 24px; max-width: 34em; margin: 0 auto; }
+/* A search over the list (Notes, Inbox, Deck's Search): under the head, the rows' inset */
+.af-find { display: flex; gap: 8px; margin: 0 6px 0 20px; flex: none; }
+.af-find input { flex: 1; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 10px;
+                 border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 16px; outline: none; }
+.af-find input:focus { border-color: var(--primary); }
+.af-app.narrow .af-item { margin: 2px 0; width: 100%; padding-inline: 8px; }
+.af-app.narrow .af-day { padding-left: 8px; }
+.af-app.narrow .af-find { margin: 0; }
+
+/* In a view over the whole screen (.detail: Deck, Notes, Inbox) the frame fills it, its drawer to the screen's edges */
+.detail > .af-app { flex: 1; }
+.detail .af-app.narrow .af-side { top: -16px; bottom: -16px; }
+.detail .af-app.narrow .af-scrim { inset: -16px; }
+
+/* A list with what is open in it beside it (Notes, Inbox): the list's column (its search over it, the rows) and the
+   pane, a card. Where they don't fit side by side (a phone, an iPad upright) one at a time: the list under the head,
+   or the one open (.reading) in their place, the head too, as Tasks' page (taskpage.css .paged) */
+.af-split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 16px; }
+.af-split > section { min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.af-split > section > .af-list { padding-top: 0; }
+.af-pane { min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--card); border: 1px solid var(--line);
+           border-radius: 14px; }
+@media (max-width: 899px), (orientation: portrait) {
+  .af-split { grid-template-columns: minmax(0, 1fr); }
+  .detail.reading .af-head, .detail.reading .af-split > section, .detail:not(.reading) .af-pane { display: none; }
+  .detail.reading .af-pane { background: none; border: none; border-radius: 0; }
+}

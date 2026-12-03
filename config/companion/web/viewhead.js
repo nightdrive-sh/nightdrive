@@ -9,7 +9,7 @@ import { goHome } from "./home.js";
 
 // ← for a view's head: inner is the view's own chevron (Tasks draws with its glyphs, the rest with icons.js)
 export function homeButton(inner = icon("chevron-left", 22)) {
-  return `<button class="vh-home" aria-label="Home">${inner}</button>`;
+  return `<button class="vh-home af-back" aria-label="Home">${inner}</button>`;
 }
 
 // The connection's dot, coloured by body.offline (app.js), so it follows without a redraw

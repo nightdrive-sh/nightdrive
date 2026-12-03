@@ -1,56 +1,41 @@
-/* The Deck view (deck.js, #3186): over the whole screen (a .detail, as Notes). Wide: the sections in a sidebar, the
-   page beside them, the player's bar under both; a phone: the sections a row of chips over the page. Now playing's
-   page has the player whole (deckplayer.js), so the bar isn't there. */
-.dk-box { flex: 1; min-height: 0; display: grid; gap: 16px; grid-template-columns: 220px minmax(0, 1fr); }
-.dk-side, .dv-page { min-height: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
-.dk-side { overflow-y: auto; padding: 8px 6px; display: flex; flex-direction: column; gap: 1px; }
-.dv-page { display: flex; flex-direction: column; overflow: hidden; }
-.dk-nav { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px;
-          padding: 0 12px; border-radius: 9px; text-align: left; color: var(--muted); }
-.dk-nav .g { font-size: 19px; }
-.dk-nav em { font-style: normal; font-size: var(--fs-small); color: var(--dim); }
-.dk-nav.on { background: var(--sel); color: var(--title); }
-.dk-nav:active { background: var(--hover); }
-
-.dk-phead { padding: 12px 14px 6px; display: flex; flex-direction: column; gap: 10px; }
-.dk-title { display: flex; align-items: center; gap: 8px; min-height: 40px; }
-.dk-title .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.dk-title .who b { font-size: var(--fs-heading); font-weight: 500; color: var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dk-title .who span { font-size: var(--fs-small); color: var(--dim); }
-.dk-back { width: 40px; height: 40px; border-radius: 20px; display: flex; align-items: center; justify-content: center; flex: none; margin-left: -6px; }
-.dk-back:active { background: var(--hover); }
-.dk-switch { display: flex; padding: 3px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); flex: none; }
+/* The Deck view (deck.js, #3186): over the whole screen (a .detail, as Notes). The sidebar, the head and the list are
+   the apps' frame (appframe.css, #4367); here only Deck's own: the shelf's switch in the head, the covers, an album's
+   page, Now playing's player (deckplayer.js) and the bar under the pages (not under Now playing, which has it whole). */
+.dk-acts { display: flex; flex: none; }
+.dk-acts:empty { display: none; }
+.dk-switch { display: flex; padding: 3px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); flex: none; }
 .dk-switch button { padding: 6px 12px; border-radius: 7px; font-size: var(--fs-small); color: var(--muted); }
 .dk-switch button.on { background: var(--sel); color: var(--title); }
-.dk-find { display: flex; gap: 8px; }
-.dk-find input { flex: 1; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 10px;
-                 border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 16px; outline: none; }
-.dk-find input:focus { border-color: var(--primary); }
-.dk-find .pill { width: 52px; padding: 0; flex: none; }
+.dk-findbox:empty { display: none; }
+.af-find .pill { width: 52px; padding: 0; flex: none; }
+.dk-rows { display: flex; flex-direction: column; }
+.dk-sech .dk-link { margin-left: auto; margin-right: 8px; letter-spacing: 0; font-weight: 400; }
 
-.dk-rows { flex: 1; min-height: 0; overflow-y: auto; padding: 0 6px 8px; display: flex; flex-direction: column; gap: 2px; }
-.dk-rows .empty { padding: 14px 10px; }
-.dk-sec { padding: 14px 10px 4px; font-size: var(--fs-caption); color: var(--dim); text-transform: uppercase; letter-spacing: .06em;
-          display: flex; align-items: center; }
-.dk-sech .dk-link { margin-left: auto; text-transform: none; letter-spacing: 0; }
-.dk-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 10px; border-radius: 10px; text-align: left; width: 100%; box-sizing: border-box; }
-.dk-row:active, .dk-tap:active { background: var(--hover); }
-.dk-row.on { background: var(--sel); }
-.dv-song { padding: 0 4px 0 0; }
-.dk-tap { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 56px; padding: 4px 10px; border-radius: 10px; text-align: left; }
+/* Deck's rows in the frame's look: the cover first, the title over its line, the time or the count, then › */
+.af-t > em { font-style: normal; font-size: var(--fs-small); color: var(--dim); line-height: 1.4;
+             display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.af-item.dk-row { padding-block: 8px; }
+.af-item.dv-song { padding: 0 4px 0 0; }
+.af-item.dv-song:active:not(:has(button:active)) { background: none; }
+.dk-tap { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 56px; padding: 8px 14px; border-radius: 12px; text-align: left; }
+.dk-tap:active { background: var(--hover); }
 .dk-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .dk-t b { font-weight: 500; color: var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dk-t span { font-size: var(--fs-small); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dk-t em { font-style: normal; font-size: var(--fs-small); color: var(--dim); line-height: 1.4; margin-top: 3px;
-           display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dk-r { font-size: var(--fs-small); color: var(--dim); flex: none; font-variant-numeric: tabular-nums; }
 .dk-go { color: var(--dim); font-size: 17px; }
 .dk-n { width: 28px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; flex: none; }
-.dv-song.on .dk-n, .dv-song.on .dk-t b { color: var(--primary); }
+.dv-song.on .dk-n, .dv-song.on .af-t b { color: var(--primary); }
 .dk-icon { width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; flex: none; color: var(--muted); }
 .dk-icon .g { font-size: 20px; }
 .dk-icon:active { background: var(--hover); }
 .dk-link { color: var(--accent); padding: 0; font: inherit; }
+/* The speakers' sheet keeps a row of its own (deckplayer.js) */
+.dk-sheet .dk-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 10px; border-radius: 10px; text-align: left; width: 100%; box-sizing: border-box; }
+.dk-sheet .dk-row:active { background: var(--hover); }
+.dk-sheet .dk-row.on { background: var(--sel); }
+.af-app.narrow .af-item.dv-song { padding: 0; }
+.af-app.narrow .dk-tap { padding-inline: 8px; }
 
 /* Covers: the image when it came, else the music glyph on the card's colour */
 .dk-art, .dk-big { flex: none; overflow: hidden; background: var(--hover); display: flex; align-items: center; justify-content: center; color: var(--dim); }
@@ -63,7 +48,7 @@
 .dk-genre.on .dk-art.radio .g { color: var(--primary); }
 
 /* An album's page */
-.dk-album { display: flex; gap: 18px; padding: 6px 10px 14px; align-items: flex-end; }
+.dk-album { display: flex; gap: 18px; padding: 6px 20px 14px; align-items: flex-end; }
 .dk-album .dk-big { width: 168px; height: 168px; border-radius: 10px; }
 .dk-ainfo { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .dk-ainfo > b { font-size: 22px; font-weight: 600; color: var(--title); line-height: 1.2; }
@@ -116,26 +101,14 @@
 .dk-sheet .dk-row.on .dk-art .g, .dk-sheet .dk-row.on .dk-go { color: var(--primary); }
 
 /* The computer off (off.js): the view dimmed, its note over it */
-.deck.off :is(.dk-box, .dv-player) { opacity: .3; pointer-events: none; }
+.deck.off :is(.af-app, .dv-player) { opacity: .3; pointer-events: none; }
 .dk-offnote { display: none; }
 .deck.off .dk-offnote { display: block; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1;
                         padding: 12px 18px; border-radius: 12px; background: var(--card); border: 1px solid var(--border);
                         color: var(--muted); text-align: center; max-width: calc(100% - 48px); }
 
-/* A phone, or an iPad upright and narrow: the sections a row of chips over the page */
+/* A phone: an album's cover over its name, the player a little smaller */
 @media (max-width: 699px) {
-  .dk-box { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
-  .dk-side { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 0; gap: 6px; background: none; border: none;
-             border-radius: 0; scrollbar-width: none; }
-  .dk-side::-webkit-scrollbar { display: none; }
-  .dk-nav { grid-template-columns: auto auto; gap: 6px; min-height: 38px; padding: 0 14px 0 12px; border-radius: 19px;
-            border: 1px solid var(--border); white-space: nowrap; flex: none; }
-  .dk-nav em { display: none; }
-  .dk-nav .g { font-size: 16px; }
-  .dv-page { border: none; background: none; border-radius: 0; }
-  .dk-phead { padding: 4px 4px 6px; }
-  .dk-rows { padding: 0 0 8px; }
-  .dk-row { padding: 6px 6px; }
   .dk-album { flex-direction: column; align-items: flex-start; padding: 4px 6px 12px; }
   .dk-album .dk-big { width: min(220px, 60vw); height: min(220px, 60vw); }
   .dv-np { gap: 12px; padding: 4px 4px 12px; }

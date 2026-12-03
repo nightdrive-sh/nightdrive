@@ -1,7 +1,7 @@
 /* A task's page in the Tasks view (taskpage.js, tasknote.js, taskthread.js, #4199): in the list's place, as the
    desktop's TaskPage. The rows inside it are tasks.css's. */
 .tk-page { display: none; }
-.tk-app.paged .tk-head, .tk-app.paged .tk-list { display: none; }
+.tk-app.paged .af-head, .tk-app.paged .af-list { display: none; }
 .tk-app.paged .tk-page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 0 4px 0 22px; }
 /* The page wants its two columns: the dictation's panel gives its room while a task is open */
 body.app-tasks.tk-paged .side { display: none; }
