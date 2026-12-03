@@ -1,6 +1,7 @@
 // The home's low cards for Sessions, Inbox and Notes (home.js, #4282; cards of their own since #4189): the app's name
 // and one short state, a tap opens it. Sessions dims with the computer off (off.js, #4071); Inbox (#4075) and Notes
-// work from the app's own copy then, so theirs don't. Inbox and Notes open over the whole screen (inbox.js, notes.js).
+// work from the app's own copy then, so theirs don't. Inbox and Notes open over the whole screen (inbox.js, notes.js),
+// Desktop the app's own view over the page.
 import { store } from "./api.js";
 import { lowHtml, put } from "./tile.js";
 import { openInbox } from "./inbox.js";
@@ -46,3 +47,9 @@ const card = (id, ic, name, state, more) => ({
 export const sessions = card("sessions", "terminal", "Sessions", sessionsState, { computer: true });
 export const inboxCard = card("inbox", "inbox", "Inbox", inboxState, { open: openInbox, on: [onInbox] });
 export const notesCard = card("notes", "note", "Notes", notesState, { open: openNotes, on: [onNotes] });
+// The computer's screen (#4363): the iOS app's own view (RoyalVNC), from bridge 5 on; a browser has no such view, so
+// no card there. It needs the computer on, as Sessions does.
+const desktopState = () => `<span>${store.state?.cached ? "" : "Its screen, here"}</span>`;
+export const desktopCard = card("desktop", "monitor", "Desktop", desktopState, {
+  computer: true, when: () => !!window.nightdrive?.desktop, open: () => window.nightdrive.desktop(),
+});

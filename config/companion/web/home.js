@@ -15,7 +15,7 @@ import { esc, store, subscribe } from "./api.js";
 import { tasksTile } from "./tiletasks.js";
 import { todayTile } from "./tiletoday.js";
 import { deckTile } from "./tiledeck.js";
-import { sessions, inboxCard, notesCard, needCount } from "./tilecards.js";
+import { sessions, inboxCard, notesCard, desktopCard, needCount } from "./tilecards.js";
 import { edgeSwipe } from "./swipe.js";
 
 export { needCount };
@@ -24,12 +24,13 @@ const left = document.querySelector(".left");
 const box = left.querySelector("section.home");
 
 // In order: the tall ones first, then the low ones
-const TILES = [tasksTile, todayTile, deckTile, sessions, inboxCard, notesCard];
+const TILES = [tasksTile, todayTile, deckTile, sessions, inboxCard, notesCard, desktopCard];
 const VIEWS = TILES.filter(t => t.app && !t.open);
 
 // The tiles drawn: those whose plugin the computer has. Before the state says (no `plugins`: not heard yet, or an
 // older server) a plugin's tile waits.
-const present = () => TILES.filter(t => !t.plugin || (store.state?.plugins || []).includes(t.plugin));
+// `when`: a tile only some clients have (Desktop: the app's)
+const present = () => TILES.filter(t => (!t.plugin || (store.state?.plugins || []).includes(t.plugin)) && (!t.when || t.when()));
 
 let drawn = "";
 function draw(list) {

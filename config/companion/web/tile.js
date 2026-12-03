@@ -3,6 +3,7 @@
 //   size    "tall" (content inside: Tasks, Today) or "low" (one row: Now playing, Sessions, Inbox, Notes)
 //   plugin  the computer's plugin it shows (the state's `plugins`): without it the tile isn't drawn
 //   app     the view a tap opens (home.js openApp), when it opens one
+//   when    drawn only while it says so (Desktop: in the app, bridge 5)
 //   computer  it needs the computer: it dims with it off (off.js, off.css), as Sessions' view does
 //   on      the data's own listeners (onTasks …) it is drawn again on, besides the state
 //   html()  its markup once; render(el) fills it, each time anything it reads may have changed

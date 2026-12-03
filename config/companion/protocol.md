@@ -351,12 +351,18 @@ Answers: `200 {"ok": true}`, or `4xx {"error": "…"}` with the reason in plain 
 ## The app
 
 Nightdrive's iOS app (iPhone and iPad; its own repo, `nightdrive-companion`) shows this page in a web view and adds,
-before the page's scripts run, `window.nightdrive`: `{ app: "ios", version: 4, device: "iPad", SpeechRecognition,
-microphone, settings }`. A browser has no `window.nightdrive`; version 1 (no `device`, `microphone`, `remote`) is the
-app's first, version 2 has no `settings`, version 3 (build 112) doesn't bring new files on a reload.
+before the page's scripts run, `window.nightdrive`: `{ app: "ios", version: 5, device: "iPad", SpeechRecognition,
+microphone, settings, desktop }`. A browser has no `window.nightdrive`; version 1 (no `device`, `microphone`, `remote`) is the
+app's first, version 2 has no `settings`, version 3 (build 112) doesn't bring new files on a reload, version 4 has no
+`desktop`.
 
 `settings()` posts `{ id: 0, op: "settings" }`: the app opens its own screen of computers and the Hub over the page.
 The page calls it when the computer's name in its top bar is tapped.
+
+`desktop()` posts `{ id: 0, op: "desktop" }`: the app opens its own view of the computer's screen over the page (#4363,
+RoyalVNC), which asks for it with `/api/vnc/start` and ends it with `/api/vnc/stop` when it closes or the app leaves
+the front (#3185's contract). The home's Desktop card calls it; the card is there only when `desktop` is, and dims with
+the computer off, as Sessions' does.
 
 `SpeechRecognition` is the app's own dictation (Apple's speech recognition, natively) in the Web Speech API's shape:
 `lang`, `continuous`, `interimResults`, `start()`, `stop()`, `abort()`, and `onstart`, `onresult` (`results[0][0].transcript`:
