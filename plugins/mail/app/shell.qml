@@ -296,7 +296,7 @@ ShellRoot {
             nm.show(t.thread, m => { if (m.length) messageWindow.createObject(shell, { msgs: m, threadId: t.thread, win: win, ops: ops }) })
         }
 
-        // An attachment opens in the app the desktop picks for it, or is saved in the downloads folder.
+        // An attachment opens in the app the desktop picks for it (a double click on its chip), or is saved.
         function openPart(msg, f) {
             say("Opening " + f.name + "…")
             nm.part("open", msg.id, f.part, f.name, r => {
@@ -314,10 +314,10 @@ ShellRoot {
                 Qt.openUrlExternally("file://" + r.path)
             })
         }
-        // Saving goes straight to the downloads folder, without asking (#3627); the toast says where, with Open and Show
-        // in folder, and no folder opens by itself
-        function savePart(msg, f) { nm.part("save", msg.id, f.part, f.name, r => saved(r.error, r.path ? [r.path] : [])) }
-        function saveAll(msg) { nm.saveAll(msg.id, msg.files, r => saved(r.error, r.paths || [])) }
+        // Saving goes straight to the downloads folder, without asking (#3627), or to dir (the chip menu's Save to…,
+        // #4307); the toast says where, with Open and Show in folder, and no folder opens by itself
+        function savePart(msg, f, dir) { nm.part("save", msg.id, f.part, f.name, r => saved(r.error, r.path ? [r.path] : []), dir) }
+        function saveAll(msg, dir) { nm.saveAll(msg.id, msg.files, r => saved(r.error, r.paths || []), dir) }
         function saved(error, paths) {
             if (error || !paths.length) { say(error || "Nothing was saved", { danger: true }); return }
             const home = Quickshell.env("HOME")

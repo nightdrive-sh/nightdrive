@@ -156,10 +156,11 @@ QtObject {
     }
 
     // An attachment of a message being read (lib/parts.py): "open" copies it where it can be opened from, "save" to
-    // the downloads folder (never over a file there: "name (2).pdf"). done gets { path } or { error }.
+    // the downloads folder, or to dir when given (never over a file there: "name (2).pdf"). done gets { path } or { error }.
     readonly property string parter: composer.replace(/compose\.py$/, "parts.py")
-    function part(cmd, msgid, part, name, done) {
-        proc.createObject(nm, { command: ["python3", parter, cmd, msgid, String(part), name], done: t => {
+    function part(cmd, msgid, part, name, done, dir) {
+        const to = dir ? ["--to", dir] : []
+        proc.createObject(nm, { command: ["python3", parter, cmd].concat(to, [msgid, String(part), name]), done: t => {
             let r
             try { r = JSON.parse(t) } catch (e) { r = { error: t.trim() || "No answer from parts.py" } }
             done(r)
@@ -176,10 +177,11 @@ QtObject {
         } })
     }
 
-    // All of a message's attachments ({ part, name }) to the downloads folder; done gets { paths } or { error }.
-    function saveAll(msgid, files, done) {
+    // All of a message's attachments ({ part, name }) to the downloads folder, or dir; done gets { paths } or { error }.
+    function saveAll(msgid, files, done, dir) {
         const pairs = files.reduce((a, f) => a.concat([String(f.part), f.name]), [])
-        proc.createObject(nm, { command: ["python3", parter, "save-all", msgid].concat(pairs), done: t => {
+        const to = dir ? ["--to", dir] : []
+        proc.createObject(nm, { command: ["python3", parter, "save-all"].concat(to, [msgid], pairs), done: t => {
             let r
             try { r = JSON.parse(t) } catch (e) { r = { error: t.trim() || "No answer from parts.py" } }
             done(r)
@@ -193,6 +195,14 @@ QtObject {
     function pick(done) {
         proc.createObject(nm, { command: ["zenity", "--file-selection", "--multiple", "--separator=\n", "--title=Attach files"],
                                 done: t => done(t.split("\n").filter(p => p !== "")) })
+    }
+
+    // A folder to save in (Save to…), from the desktop's file picker, starting in start; done gets its path, or "" when
+    // cancelled. The trailing slash opens the picker inside start rather than at it in its parent (Disk Usage's too).
+    function pickDir(start, done) {
+        proc.createObject(nm, { command: ["zenity", "--file-selection", "--directory", "--title=Save to",
+                                          "--filename=" + start.replace(/\/?$/, "/")],
+                                done: t => done(t.trim()) })
     }
 
     // Everyone in the mail, for completing To and Cc: { name, address, nameAddr }, the most written with first.

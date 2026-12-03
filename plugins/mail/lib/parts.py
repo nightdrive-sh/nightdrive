@@ -5,6 +5,8 @@
     parts.py save MSGID PART NAME    copies it to the downloads folder and prints {"path": ...}
     parts.py save-all MSGID PART NAME [PART NAME …]
                                      the same for each, all or none, and prints {"paths": [...]}
+    parts.py save|save-all --to DIR MSGID …
+                                     the same into DIR instead (the chip menu's Save to…, #4307)
     parts.py show PATH [PATH …]      the folder they are in, with them picked, in the file manager (Show in folder)
     parts.py html MSGID              writes the message's HTML for the browser, with nothing that loads from the network,
                                      to $XDG_RUNTIME_DIR/nightmail/ and prints {"path": ...} to open. With remote images
@@ -71,10 +73,10 @@ def write(msgid, part, name):
     return path
 
 
-def save(msgid, pairs):
-    """Parts ([part, name, part, name …]) saved in the downloads folder without asking (#3627): never over a file
-    there, a name taken gets " (2)" (newfile), and all or none. Returns their paths."""
-    folder = downloads()
+def save(msgid, pairs, folder=None):
+    """Parts ([part, name, part, name …]) saved in the downloads folder without asking (#3627), or in folder (Save
+    to…): never over a file there, a name taken gets " (2)" (newfile), and all or none. Returns their paths."""
+    folder = folder or downloads()
     os.makedirs(folder, exist_ok=True)
     files = [(newfile.clean_name(pairs[i + 1]), raw(msgid, pairs[i])) for i in range(0, len(pairs) - 1, 2)]
     return [str(p) for p in newfile.write_all(folder, files)]
@@ -159,19 +161,25 @@ def page(msgid):
     return write(stem + ".html", "", bar)
 
 
-def main():
-    cmd, msgid = sys.argv[1], sys.argv[2]
+def main(argv=None):
+    argv = list(sys.argv if argv is None else argv)
+    # save and save-all take --to DIR before the message: the folder Save to… picked
+    folder = None
+    if len(argv) > 3 and argv[1] in ("save", "save-all") and argv[2] == "--to":
+        folder = os.path.expanduser(argv[3])
+        del argv[2:4]
+    cmd, msgid = argv[1], argv[2]
     if cmd == "html":
         print(json.dumps({"path": page(msgid)}))
     elif cmd == "save-all":
-        print(json.dumps({"paths": save(msgid, sys.argv[3:])}))
+        print(json.dumps({"paths": save(msgid, argv[3:], folder)}))
     elif cmd == "save":
-        print(json.dumps({"path": save(msgid, sys.argv[3:5])[0]}))
+        print(json.dumps({"path": save(msgid, argv[3:5], folder)[0]}))
     elif cmd == "show":
-        show(sys.argv[2:])
-        print(json.dumps({"shown": len(sys.argv) - 2}))
+        show(argv[2:])
+        print(json.dumps({"shown": len(argv) - 2}))
     else:
-        print(json.dumps({"path": write(msgid, sys.argv[3], sys.argv[4])}))
+        print(json.dumps({"path": write(msgid, argv[3], argv[4])}))
 
 
 if __name__ == "__main__":
