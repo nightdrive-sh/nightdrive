@@ -21,7 +21,9 @@ Item {
     readonly property string copied: launcher ? launcher.rowCopy.copied : ""
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/nightdrive"
 
-    // nightdrive hub status --json: { joined, url, state: ok|offline|error, error, last_ok, last_try, lines: {app: text} }
+    // nightdrive hub status --json: { joined, url, state: ok|offline|error|hub_changed, error, last_ok, last_try,
+    // lines: {app: text} }. hub_changed: another Hub answers at the address, and nothing syncs until it is joined again
+    // (#4348)
     property var st: ({})
     property bool syncing: false
     property string message: ""     // what Sync now said when it didn't go through
@@ -29,11 +31,14 @@ Item {
 
     readonly property bool joined: st.joined === true
     // The Settings row's summary: the state at a glance, nothing while not joined
-    readonly property string summary: !joined ? "" : syncing ? "syncing…" : st.state === "error" ? "failed"
+    readonly property bool changed: st.state === "hub_changed"
+    readonly property string summary: !joined ? "" : syncing ? "syncing…" : changed ? "stopped" : st.state === "error" ? "failed"
                                       : st.state === "offline" ? "out of reach" : st.last_ok ? ago(st.last_ok) : ""
 
     function row(r) { return { item: r, text: r.kind === "header" || r.kind === "hint" || r.kind === "note" ? "" : r.name, extra: r.extra || "" } }
     function sel() { if (launcher) launcher.keepSelection() }
+    // A word for the terminal's bash -c script, single-quoted: the URL comes from the config file, not from code
+    function quote(w) { return "'" + String(w).replace(/'/g, "'\\''") + "'" }
 
     // "2026-11-23T18:38:06+0200" (cli.now) as a Date: JavaScript wants the offset's colon
     function parse(t) { return new Date(String(t).replace(/([+-]\d\d)(\d\d)$/, "$1:$2")) }
@@ -91,17 +96,23 @@ Item {
         // What the last try met, and what each app's sync did, go in a row's second line (`sub`), which wraps on a
         // narrow card where a name or a hint would be cut
         const trouble = st.state === "offline" ? "Out of reach: the changes wait here and go with the next sync"
+                      : changed ? "Another Hub answers at this address: the Hub set up again, or someone else's machine "
+                                  + "under its name. Nothing syncs until you join it again."
                       : st.state === "error" ? "The last try failed: " + (st.error || "unknown") : ""
         const r = [
             // The address on its own line, which wraps: a tailnet name with its port is cut beside the name on a
             // small screen. Enter copies it.
             { kind: "stat", name: "Hub", glyph: "server", copy: st.url, sub: st.url, summary: copied === st.url ? "copied" : "" },
             Object.assign({ kind: "stat", name: "Last sync", summary: st.last_ok ? ago(st.last_ok) : "never",
-                            glyph: st.state === "error" ? "circle-alert" : st.state === "offline" ? "cloud-off" : "circle-check" },
+                            glyph: changed ? "shield-alert" : st.state === "error" ? "circle-alert" : st.state === "offline" ? "cloud-off" : "circle-check" },
                           trouble !== "" ? { sub: trouble } : {}),
             Object.assign({ kind: "hubsync", name: "Sync now", glyph: "refresh-cw", summary: syncing ? "syncing…" : "" },
                           message !== "" ? { sub: message } : {})
         ]
+        // join asks in a terminal, after saying whose machine it is: the person decides there, not by one Enter here
+        if (changed)
+            r.splice(2, 0, { kind: "hubterm", name: "Use the new Hub…", glyph: "log-in", sub_cmd: "join " + quote(st.url || ""),
+                             summary: "nightdrive hub join" })
         const lines = st.lines || {}
         const apps = Object.keys(lines)
         if (apps.length) {

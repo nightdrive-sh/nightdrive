@@ -115,10 +115,12 @@ def install(src, port, owner):
     return subprocess.run(cmd, cwd=str(src)).returncode
 
 
-def join(url):
+def join(url, installed=False):
+    """Joins url as `hub join URL`. installed: setup has just put the Hub there, so a changed id at a known address is
+    that new Hub and needs no question (#4348)."""
     import argparse
     import cli
-    return cli.cmd_join(argparse.Namespace(url=url, no_timer=False))
+    return cli.cmd_join(argparse.Namespace(url=url, no_timer=False, yes=installed))
 
 
 def here(port=None, owner=None):
@@ -163,7 +165,7 @@ def here(port=None, owner=None):
               "setup here again." % url)
         return 1
     print()
-    return join(url)
+    return join(url, installed=True)
 
 
 def ask():

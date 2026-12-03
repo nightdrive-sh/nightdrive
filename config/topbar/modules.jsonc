@@ -28,6 +28,7 @@
 [
   { "name": "camera",        "interval": 2,  "first": true },
   { "name": "microphone",    "interval": 2,  "first": true },
+  { "name": "hub",           "interval": 30, "first": true, "menu": "", "click": "qs ipc call launcher openLevel hub", "label": "Hub", "glyph": "server" },
   { "name": "printers",      "interval": 3,  "first": true, "label": "Printing", "glyph": "printer" },
   { "name": "claude",        "interval": 15, "right": "~/.config/topbar/scripts/claude-bar next", "middle": "xdg-open https://claude.ai/settings/usage" },
   { "name": "claude2",       "interval": 15, "right": "~/.config/topbar/scripts/claude-bar next 2", "middle": "xdg-open https://claude.ai/settings/usage" },

@@ -1,10 +1,12 @@
 """A Hub lost and set up again, or put back from a backup, at the same address (#3398): the devices fill it again
 ("seed") and nothing is deleted on any of them, identical files make no conflict, and an edit is never rolled back to
 an older copy (fresh.py). Each scenario runs against the Hub in memory and, when its checkout is there, the real one.
+A new id at the address stops the sync until the device joins again and says yes (#4348): sync() does both.
 
     python3 config/hub/lib/newhub_test.py
 """
 import os
+import json
 import re
 import shutil
 import subprocess
@@ -93,6 +95,21 @@ class Scenarios:
         self.hub = self.make_hub()
         self.a, self.b = devices.Device("a"), devices.Device("b")
 
+    def sync(self, d):
+        """The tasks report of d's next sync. When the Hub's id changed since its last one, the sync stops first
+        (hub_changed, nothing synced), and joining again with a yes runs that sync."""
+        st = d.run("sync", "--json", ok=False)
+        st = json.loads(st.stdout)
+        if st["state"] == "hub_changed":
+            before = d.files()
+            self.assertNotEqual(st["new_server"], st["server"])
+            self.assertEqual(d.files(), before)
+            r = d.run("join", self.hub.url, "--no-timer", input="y\n")
+            self.assertIn("isn't the Hub this computer synced with", r.stdout)
+            st = d.status()
+        self.assertEqual(st["state"], "ok")
+        return st["collections"]["tasks"]
+
     def tearDown(self):
         self.a.close()
         self.b.close()
@@ -114,7 +131,7 @@ class Scenarios:
         self.b.write(t[2], devices.vtodo(t[2][5:-4], "Task 2, edited"))
         self.hub.replace()
         for d in (self.a, self.b, self.a):
-            rep = d.sync()["collections"]["tasks"]
+            rep = self.sync(d)
             self.quiet(rep)
             self.assertEqual((rep["deleted_here"], rep["deleted_there"]), (0, 0))
         for d in (self.a, self.b):
@@ -132,13 +149,13 @@ class Scenarios:
         self.a.sync()                       # b never got this edit: it is behind on t1
         self.b.write(t2, devices.vtodo(t2[5:-4], "Two, edited on b"))     # and never sent this one
         self.hub.replace()
-        rep = self.b.sync()["collections"]["tasks"]     # b seeds the new Hub with its old t1
+        rep = self.sync(self.b)     # b seeds the new Hub with its old t1
         self.assertTrue(rep["fresh"])
-        rep = self.a.sync()["collections"]["tasks"]
+        rep = self.sync(self.a)
         self.assertTrue(rep["fresh"])
         self.quiet(rep)
         self.assertEqual((rep["sent"], rep["fetched"]), (1, 1))     # its t1 over b's old one, b's t2 over its own
-        self.quiet(self.b.sync()["collections"]["tasks"])
+        self.quiet(self.sync(self.b))
         for d in (self.a, self.b):
             self.assertIn("One, edited on a", d.read(t1))
             self.assertIn("Two, edited on b", d.read(t2))
@@ -152,7 +169,7 @@ class Scenarios:
         self.b.write(t, devices.vtodo(t[5:-4], "Task, b's way"))
         self.hub.replace()
         for d in (self.a, self.b, self.a):
-            d.sync()
+            self.sync(d)
         self.assertEqual(self.a.files(), self.b.files())
         text = "".join(self.a.files().values())
         self.assertIn("a's way", text)      # merged into one task or kept as two: either way, both are there
@@ -171,7 +188,7 @@ class Scenarios:
         self.b.write(t2, devices.vtodo(t2[5:-4], "Two, edited on b"))    # not sent before the Hub was lost
         self.hub.restore(snap)
         for d in (self.b, self.a, self.b):
-            self.quiet(d.sync()["collections"]["tasks"])
+            self.quiet(self.sync(d))
         for d in (self.a, self.b):
             self.assertIn("One, after the backup", d.read(t1))
             self.assertIn("Two, edited on b", d.read(t2))
@@ -185,7 +202,7 @@ class Scenarios:
         self.a.write(t, devices.vtodo(t[5:-4], "Task, after the backup"))
         self.a.sync()
         self.hub.restore(snap, same_id=True)
-        rep = self.a.sync()["collections"]["tasks"]
+        rep = self.sync(self.a)
         self.assertTrue(rep["fresh"])
         self.quiet(rep)
         self.assertEqual(rep["sent"], 1)

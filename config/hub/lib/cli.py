@@ -3,8 +3,10 @@
 
     nightdrive hub setup [here|USER@HOST|URL]  put a Hub on this computer or another over ssh and join it, or join
                                             one (setup.py, remote.py)
-    nightdrive hub join [URL] [--no-timer]  remember the Hub, sync once, and on every change from then on; without
-                                            URL, the Hub found in the tailnet (find.py)
+    nightdrive hub join [URL] [--no-timer] [--yes]
+                                            remember the Hub, sync once, and on every change from then on; without
+                                            URL, one of the person's own Hubs found in the tailnet (find.py). Again
+                                            after the Hub's id changed (status hub_changed): asks, then syncs with it
     nightdrive hub find [--json]            the Hubs in the tailnet
     nightdrive hub sync [--quiet] [--json] [--allow-deletes]
     nightdrive hub status [--json]
@@ -67,11 +69,20 @@ def run_sync(allow_deletes=False):
     try:
         with settings.Lock():
             info = hub.info()
-            if info["server"] != cfg.get("server"):
-                # Another Hub at this address (the old one lost or replaced): every collection starts over, adding
-                # and merging only (manifest.start), and this one is the Hub from now on
+            if cfg.get("server") and info["server"] != cfg["server"]:
+                # Another Hub at this address: the old one lost or set up again, or another machine under a reused
+                # name (#4348), which would get every app's data. Nothing syncs until the person joins it again
+                # (`hub join URL`, Settings › Hub's Use the new Hub…), which says whose machine it is and asks.
+                status.update(state="hub_changed", new_server=info["server"],
+                              error="Another Hub answers at %s (its id changed): nothing syncs until you join it "
+                                    "again (nightdrive hub join %s)" % (cfg["url"], cfg["url"]))
+                settings.write_json(settings.status_file(), status)
+                return status
+            if not cfg.get("server"):
+                # Joined just now (or joined again after a change): every collection starts over with this Hub,
+                # adding and merging only (manifest.start), and it is the Hub from now on
                 settings.save_config(cfg["url"], info["server"])
-                status["new_server"] = now()
+                status.pop("new_server", None)
             hub.server = info["server"]
             newest = hub.collections()
             reports = {}
@@ -124,9 +135,9 @@ def summary(rep):
 
 
 def cmd_join(a):
+    import find
     url = a.url
     if not url:
-        import find
         url = find.pick()
         if not url:
             return 1
@@ -139,10 +150,30 @@ def cmd_join(a):
         return 1
     finally:
         hub.close()
+    # Whose machine it is, when Tailscale knows it: a Hub gets every app's data (#4348). An address given by hand is
+    # the person's choice, so another's machine is only warned of here; join without one never offers it (find.pick)
+    own = find.owner_of(url)
+    if own and not own["mine"] and a.url:
+        print("Warning: %s is %s. Everything Tasks, Notes, Inbox and Recorder hold here goes to it." %
+              (own["host"], find.describe(own)), file=sys.stderr)
     old = settings.load_config()
-    # The id is not saved here but by the first sync, which sees it is new and starts fresh: the same path whether
+    if old and old["url"] == url and old.get("server") and old["server"] != info["server"] and not a.yes:
+        # The sync stopped on this (hub_changed): joining again is how the person says this Hub is the right one
+        print("This isn't the Hub this computer synced with: its id changed (%s, now %s). A Hub set up again "
+              "answers so, and so does another machine given its name." % (old["server"], info["server"]))
+        if own:
+            print("It runs on %s, %s." % (own["host"], find.describe(own)))
+        try:
+            answer = input("Sync with it from now on? Everything here is merged into it, nothing is deleted. [y/N] ")
+        except EOFError:
+            answer = ""
+        if answer.strip().lower() not in ("y", "yes"):
+            print("Nothing changed; the sync stays stopped.")
+            return 1
+    # The id is not saved here but by the first sync, which sees there is none and starts fresh: the same path whether
     # this is the first Hub or a replacement
-    settings.save_config(url, old["server"] if old and old["url"] == url else None)
+    same = old and old["url"] == url and old.get("server") == info["server"]
+    settings.save_config(url, info["server"] if same else None)
     print("Joined the Hub at %s (%s)." % (url, info["server"]))
     code = cmd_sync(argparse.Namespace(quiet=False, json=False, allow_deletes=False))
     if not a.no_timer:
@@ -167,12 +198,12 @@ def cmd_sync(a):
     elif st["state"] == "offline":
         if not a.quiet:
             print("The Hub is out of reach; the changes wait here. (%s)" % st["error"])
-    elif st["state"] == "error":
+    elif st["state"] in ("error", "hub_changed"):
         print("Sync failed: %s" % st["error"], file=sys.stderr)
     elif not a.quiet:
         for name, rep in st["collections"].items():
             print("%s: %s" % (name.capitalize(), summary(rep)))
-    return 1 if st["state"] == "error" else 0
+    return 1 if st["state"] in ("error", "hub_changed") else 0
 
 
 def cmd_status(a):
@@ -254,6 +285,7 @@ def main(argv=None):
     j.add_argument("url", nargs="?", help="the Hub's address, e.g. https://hub.tailnet.ts.net; without it, the Hub "
                    "found in your tailnet")
     j.add_argument("--no-timer", action="store_true", help="sync only when asked")
+    j.add_argument("--yes", action="store_true", help="join without asking when the Hub at the address has changed")
     j.set_defaults(fn=cmd_join)
     f = sub.add_parser("find", help="the Hubs in your tailnet")
     f.add_argument("--json", action="store_true")

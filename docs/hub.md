@@ -45,9 +45,11 @@ On each other computer (or Settings › Hub › Join a Hub…):
 nightdrive hub join
 ```
 
-Without an address it looks for the Hub in your tailnet (every machine on port 8470) and asks to join the one it finds,
-or which one when there are more; `nightdrive hub find [--json]` only lists them. A Hub on another port is joined by
-its address: `nightdrive hub join https://<machine>.<tailnet>.ts.net:PORT`.
+Without an address it looks for the Hub in your tailnet (every machine on port 8470) and asks to join the one it finds
+(No unless you say yes), or which one when there are more; `nightdrive hub find [--json]` only lists them, with each
+machine's Tailscale owner. Only your own machines are offered: a Hub on someone else's (shared into your tailnet, or a
+tagged machine) is listed with its owner and joined only by its address, if you trust it, since the Hub gets every
+app's files. A Hub on another port is joined by its address too: `nightdrive hub join https://<machine>.<tailnet>.ts.net:PORT`.
 
 That syncs once and then on every change: a task added or done on one computer (or on the Hub, from the phone) is on
 the others within seconds. A quiet Hub costs one request a minute, and a sync every few minutes catches what that
@@ -145,8 +147,10 @@ computers number one task at once, the number that reached the Hub first stays.
 ## When the Hub is lost
 
 Every computer has all the files, so losing the Hub loses no tasks, notes or recordings. Set up a new one (`install-server.sh`, the same
-address or another) and join it on each computer (`nightdrive hub join URL`; at the same address the next sync notices
-by itself). The first computer fills the new Hub, and the others add what only they have. Nothing is deleted on any
+address or another) and join it on each computer (`nightdrive hub join URL`). At the same address the sync stops
+when it notices another Hub there, since a machine given the old one's name would answer the same way: the top bar
+shows a red shield, Settings › Hub says so, and joining again (*Use the new Hub…* there, or `nightdrive hub join URL`)
+says whose machine it is and asks before syncing. The first computer fills the new Hub, and the others add what only they have. Nothing is deleted on any
 of them, even a task deleted while the Hub was gone (it comes back: delete it again). Each computer remembers what its
 files were before, so a task changed on only one computer takes that change everywhere; only one changed on two is
 merged or kept twice, as above.
@@ -168,7 +172,7 @@ python3 -m hub prune --data ~/nightdrive-hub [--days 90] [--dry-run] [--json]
 ```
 
 You need a backup only when the computers lost their files too, or for an old version. A restored Hub gets a new id,
-so each computer syncs with it as with a new Hub: nothing is deleted, and an edit made after the copy isn't rolled
+so each computer is joined to it again (above) and syncs with it as with a new Hub: nothing is deleted, and an edit made after the copy isn't rolled
 back to the copy's older version. Restore into a new folder, then stop the Hub (`systemctl --user stop
 nightdrive-hub`), put the folder in place of `~/nightdrive-hub`, and start it again.
 

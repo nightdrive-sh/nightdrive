@@ -8,8 +8,10 @@ each what changed and keeps every version. Its rules are the Hub's `docs/protoco
 nightdrive hub setup here                        # the Hub on this computer: Tailscale checked, installed, joined
 nightdrive hub setup USER@HOST                   # the Hub on another Linux machine over ssh, then joined
 nightdrive hub join [https://hub.tailnet.ts.net] # remember the Hub, sync once, then on every change (below);
-                                                 # without the address, the Hub found in the tailnet
-nightdrive hub find [--json]                     # the Hubs in the tailnet (every machine asked on port 8470)
+                                                 # without the address, one of your own Hubs found in the tailnet;
+                                                 # [--yes]: a changed Hub at the address without asking
+nightdrive hub find [--json]                     # the Hubs in the tailnet and their owners (every machine asked
+                                                 # on port 8470)
 nightdrive hub sync                              # now; --json for the status, --allow-deletes (below)
 nightdrive hub status [--json]                   # the last sync, and what waits to be sent (Settings › Hub shows it)
 nightdrive hub timer on|off                      # the live service and the 5-minute timer
@@ -62,7 +64,11 @@ and on waking) stays as the fallback. The service and the timer go on and off to
   one is kept beside it (`keep_file`). A Hub without uploads in its Info gets a file up to 64 MiB as one write, and a
   bigger one is refused (`too_large`) until it is updated. Its hash is kept by size, times and inode
   (`…/hub/hashes/<collection>.json`), so a scan doesn't read every recording again.
-- A new Hub (another server id), a Hub restored from a copy, or one put back by hand (its newest version older than
+- Another server id at the joined address stops the sync (status `hub_changed`, the bar's `hub` module, Settings ›
+  Hub) until `hub join` again, which names the machine's owner and asks (#4348): a reused MagicDNS name would
+  otherwise get everything. `join` without an address offers only this person's own machines (Tailscale's `UserID`
+  as `Self`'s, not tagged) and lists every machine answering, two with the same id included (`lib/find.py`).
+- A new Hub (another server id, once joined again), a Hub restored from a copy, or one put back by hand (its newest version older than
   one this computer has seen): a fresh start. Files with the same content match, nothing is deleted on either side, and
   the manifest from before tells which side of a difference is newer (`lib/fresh.py`: it keeps a few earlier contents
   of each file), so an older copy on the Hub doesn't roll an edit back and a newer one is taken. Only two that both

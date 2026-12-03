@@ -4,12 +4,16 @@
 """
 import json
 import os
+import shutil
+import subprocess
 import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import devices  # noqa: E402
 import testhub  # noqa: E402
+
+BAR_STATUS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "topbar", "scripts", "status")
 
 
 class CliTest(unittest.TestCase):
@@ -63,6 +67,64 @@ class CliTest(unittest.TestCase):
         self.d.write(t, devices.vtodo("x", "Edited"))
         self.d.add("home", "New")
         self.assertIn("2 changes to send", self.d.run("status").stdout)
+
+
+class HubChangedTest(unittest.TestCase):
+    """Another Hub at the joined address (set up again, or another machine under a reused name) gets nothing until the
+    person joins it again and says yes (#4348)."""
+
+    def setUp(self):
+        self.hub = testhub.TestHub()
+        self.d = devices.Device("changed")
+        self.t = self.d.add("home", "Task")
+        self.d.run("join", self.hub.url)
+        self.old = self.hub.mem.server_id
+        self.hub.replace()
+
+    def tearDown(self):
+        self.d.close()
+        self.hub.stop()
+
+    def bar(self):
+        out = subprocess.run(["bash", BAR_STATUS, "hub"], env=self.d.env, capture_output=True, text=True, check=True)
+        return json.loads(out.stdout)
+
+    def test_the_sync_stops_and_says_so(self):
+        self.d.add("home", "Another")
+        r = self.d.run("sync", ok=False)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Another Hub answers at %s" % self.hub.url, r.stderr)
+        self.assertEqual(self.hub.live(), {})               # nothing went to it
+        st = self.d.status()
+        self.assertEqual((st["state"], st["server"]), ("hub_changed", self.old))
+        self.assertIn("then hub_changed", self.d.run("status").stdout)
+        self.assertEqual(self.d.run("sync", "--quiet", ok=False).returncode, 1)
+        if shutil.which("jq"):
+            self.assertEqual((self.bar()["icon"], self.bar()["class"]), ("shield-alert", "critical"))
+
+    def test_joining_again_asks_and_no_keeps_it_stopped(self):
+        self.d.run("sync", ok=False)
+        for answer in ("n\n", ""):
+            r = self.d.run("join", self.hub.url, input=answer, ok=False)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("its id changed (%s, now %s)" % (self.old, self.hub.mem.server_id), r.stdout)
+            self.assertIn("the sync stays stopped", r.stdout)
+            self.assertEqual(self.hub.live(), {})
+        self.assertEqual(self.d.status()["state"], "hub_changed")
+
+    def test_yes_syncs_with_the_new_hub_from_then_on(self):
+        r = self.d.run("join", self.hub.url, input="y\n")
+        self.assertIn("Tasks: 2 sent", r.stdout)
+        st = self.d.status()
+        self.assertEqual((st["state"], st["server"]), ("ok", self.hub.mem.server_id))
+        self.assertIn(self.t[len("home/"):], "".join(self.hub.live()))
+        self.assertIn("up to date", self.d.run("sync").stdout)
+        if shutil.which("jq"):
+            self.assertEqual(self.bar()["icon"], "")
+
+    def test_yes_flag_asks_nothing(self):
+        self.assertIn("Joined", self.d.run("join", self.hub.url, "--yes").stdout)
+        self.assertEqual(self.d.status()["state"], "ok")
 
 
 class TimerTest(unittest.TestCase):

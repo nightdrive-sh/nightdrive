@@ -255,6 +255,6 @@ def setup_there(target, port=None, owner=None):
                   "-n 20" % (url, ssh.target))
             return 1
         print()
-        return setup.join(url)
+        return setup.join(url, installed=True)
     finally:
         ssh.close()

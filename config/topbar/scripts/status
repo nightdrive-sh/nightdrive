@@ -106,6 +106,12 @@ case $kind in
     n=0
     [[ -f $f ]] && n=$(jq -r '.reminders | length' "$f" 2>/dev/null)
     emit menu "$( (( ${n:-0} > 0 )) && echo "$n")" ;;
+  hub)
+    # Only while Hub sync has stopped because another Hub answers at its address (#4348, config/hub/lib/cli.py): a click
+    # opens Settings › Hub, whose Use the new Hub… row joins it again after showing whose machine it is
+    f=${XDG_STATE_HOME:-$HOME/.local/state}/nightdrive/hub/status.json
+    if [[ -f $f && $(jq -r '.state // ""' "$f" 2>/dev/null) == hub_changed ]]; then emit shield-alert "" critical
+    else emit "" ""; fi ;;
   printers)
     # Only while a job waits or prints, or a printer here has stopped with an error (a jam, a door open), from the
     # state file nightdrive-printers.service writes (config/printers/service.py). Red while a job's printer is in
