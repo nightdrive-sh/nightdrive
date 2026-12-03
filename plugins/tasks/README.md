@@ -4,7 +4,7 @@ Your tasks, kept on your computer, and the work Claude does on them. The sidebar
 asking (a done task's session too), a reply or a finish you haven't read (opening the task reads it; the next turn brings
 it back), a task a session says waits for you, and why, one whose branch waits to land (Try and Land on its row), or one
 Claude says is done: *Review* (a full ball in the theme colour), until you check it and
-press its row's or page's **Done** (`⌃D`, Ctrl: ⌘D is the Drawer). Only you mark a task done: Claude's `tasks_done` (or `tasks done` in its
+press its row's or page's **Done** (`⌃D`, Ctrl: ⌘D is the Drawer). The ring before a task's title is its checkbox: a click marks it done and a done one's check opens it again, as does a click on Review's ball or Land's mark (Done); while Claude works on it, asks or waits for your reply, its mark only says so. Only you mark a task done: Claude's `tasks_done` (or `tasks done` in its
 session) leaves it in Review, read or not; its next turn opens it again (even one you marked done, so the turn's commits get their Land), and its done there puts it in Review again. A task moved later (Later, `z`, or a due ahead) stays out of
 it until then, unless it asks or waits. Then *Running* (every project's tasks whose session runs now, done ones too, with
 its last step and how long it has worked; one that asks you is in Needs you too), Today, Upcoming, your projects (lists) and Done. A task has a number (`#42`): you and

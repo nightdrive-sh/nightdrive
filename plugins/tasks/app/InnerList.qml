@@ -131,7 +131,6 @@ Column {
                         x: 10; anchors.verticalCenter: parent.verticalCenter
                         kind: rowItem.st.kind
                         done: rowItem.modelData.done
-                        taskKind: rowItem.modelData.kind || ""
                     }
                     NumberChip {
                         id: chip

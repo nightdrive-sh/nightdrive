@@ -3,7 +3,7 @@ import qs
 import qs.kit
 import "Status.js" as Status
 
-// A task in a list: a thick row with room around it. Its status mark (StatusMark), the title, the number after it
+// A task in a list: a thick row with room around it. Its status mark (StatusMark: a click on its ring ticks it off), the title, the number after it
 // (a click copies it), and under them when it's due, then Claude's last line or the note's first (Status.subline); a
 // task with tasks in it says how many are done; a high priority has a flag, a type its chip (KindChip, #3898). A click
 // opens its page. One Claude said is done (ready, #4054) has a Done button at its end: you check it and tick it off;
@@ -35,7 +35,7 @@ Item {
     signal picked()
     signal toggleMark()               // Ctrl-click
     signal markTo(bool add)           // ⇧-click, ⌘⇧-click: the rows from the anchor to it
-    signal markDone()                 // the ready row's Done (#4054)
+    signal markDone()                 // the ready row's Done (#4054), and a click on its mark (#4275)
     signal tryIt(Item anchor)         // the Try of a row whose branch waits to land (#4066), its menu under anchor
     signal land(string repo)          // and its Land: repo "" or the one its button names (#4212)
     property bool landing: false      // its Land runs: the button turns
@@ -81,7 +81,8 @@ Item {
         x: 36 + line.indent; y: 16               // 2 px over the title's centre: the ring sits with its letters' bodies
         kind: line.st.kind
         done: line.task.done
-        taskKind: line.task.kind || ""
+        clickable: true
+        onToggled: line.markDone()          // the ring ticks it off, as Ctrl D; Ready's ball is its Done (#4275)
     }
 
     Row {
@@ -316,6 +317,7 @@ Item {
     // A tap on the row's buttons is theirs alone (#4065): their TapHandler only watches the press, as the row's does,
     // so the row saw the same click and opened the task's page over the list Done had just changed
     function onDone(point) {
+        if (mark.takes(line, point.position)) return true      // the mark's click, a checkbox (#4275)
         if (!actions.visible) return false
         const p = actions.mapFromItem(line, point.position)
         return actions.contains(p)
