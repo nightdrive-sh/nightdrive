@@ -182,7 +182,7 @@ export function taskPage(box, on) {
     const r = e.target.closest(".tk-row");
     const kid = r && data.tasks.find(x => x.uid === r.dataset.uid);
     if (!kid) return;
-    if (e.target.closest(".tk-done")) return on.tick(kid);
+    if (e.target.closest(".tk-done, .tk-tick")) return on.tick(kid);
     open(kid.uid, backTo, m);
   });
   document.addEventListener("keydown", e => {

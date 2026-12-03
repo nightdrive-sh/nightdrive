@@ -178,7 +178,7 @@ box.addEventListener("click", e => {
   const r = e.target.closest(".tk-row");
   const t = r && data.tasks.find(x => x.uid === r.dataset.uid);
   if (!t) return;
-  if (e.target.closest(".tk-done")) return tick(t);
+  if (e.target.closest(".tk-done, .tk-tick")) return tick(t);
   if (e.target.closest(".tk-inner")) {
     opened[t.uid] ? delete opened[t.uid] : opened[t.uid] = true;
     return render();

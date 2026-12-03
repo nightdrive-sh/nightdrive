@@ -1,8 +1,10 @@
 // A task's row in the Tasks view as the desktop window draws it (TaskLine.qml, #4198): its status mark, the title with
 // its number and type chips, and under them its due, its project where the view mixes them, the task it is in, its
 // session's state, its tasks inside and Claude's last line or the note's first. The words are Status.js's own.
-// The mark follows StatusMark.qml's rules and is only a mark, not a button (#4236: a ring to tap read as the desktop's
-// checkbox, which it no longer is): Done is on the task's page (#4199), and the row's Done for one Claude said is done.
+// The mark follows StatusMark.qml's rules (#4275): a task without a session at work has a ring, which a tap ticks done
+// (a done one's check takes it back), so Tasks works as a plain tasks app without Claude; Ready's mark taps to Done,
+// as the row's Done does. A turn running and Your turn (the run waits for you) aren't taps: the run isn't through.
+// The type's glyph left the mark (#4222's), the chip says the type.
 import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
 import { Kinds, Status } from "./taskstatus.js";
@@ -12,19 +14,26 @@ const MARKS = { ready: ["circle-check", "primary"], land: ["git-merge", "primary
                 working: ["loader-circle", "primary"], failed: ["circle-alert", "danger"],
                 permission: ["shield-alert", "caution"], asking: ["message-circle-question", "danger"] };
 
-// No session, or one with nothing for the user to act on: the type speaks for the row (StatusMark's bare, #4222)
+// No session, or one with nothing for the user to act on from it: the ring (StatusMark's bare)
 const BARE = ["", "effort", "closed", "stopped"];
+// Why a mark that isn't a tap isn't one, said where a pointer can read it
+const BUSY = { working: "Claude is at work on it", replied: "Your turn: the run waits for you",
+               done: "Your turn: the run waits for you", asking: "Your turn: the run waits for you",
+               permission: "Your turn: the run waits for you", plan: "Its plan waits for you", failed: "Its run failed" };
 
 function mark(t, st) {
   const closed = st.kind === "closed" || st.kind === "stopped";
-  const type = !t.shownDone && BARE.includes(st.kind) ? Kinds?.of(t.kind || "") : null;
+  const bare = !t.shownDone && BARE.includes(st.kind);
   let inner;
   if (t.shownDone) inner = glyph("check", "dim");
-  else if (type) inner = glyph(type.icon, "type" + (closed ? " closed" : ""));
   else if (MARKS[st.kind]) inner = glyph(MARKS[st.kind][0], MARKS[st.kind][1] + (st.kind === "working" ? " turn" : ""));
   else if (st.kind === "replied" || st.kind === "done") inner = `<span class="dot"></span>`;
   else inner = `<span class="ring${closed ? " closed" : ""}"></span>`;
-  return `<span class="tk-mark" aria-hidden="true">${inner}</span>`;
+  // .tk-tick is the tap: tasks.js and taskpage.js tick the task with it, as with the row's Done (.tk-done)
+  const word = t.shownDone ? "Not done" : st.kind === "ready" || st.kind === "land" ? "Done" : bare ? "Mark done" : "";
+  if (word) return `<button class="tk-mark tk-tick" aria-label="${word}" title="${word}">${inner}</button>`;
+  const why = BUSY[st.kind] || "";
+  return `<span class="tk-mark" aria-hidden="true"${why ? ` title="${esc(why)}"` : ""}>${inner}</span>`;
 }
 
 // KindChip.qml: the type's glyph and name in its tint. Kinds.tint picks a theme role from its c: here the roles are

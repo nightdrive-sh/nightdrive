@@ -42,9 +42,11 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .tk-mark .ring.closed { border-color: var(--dim); }
 .tk-mark .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--primary); }
 .tk-mark .turn { animation: spin 1.6s linear infinite; }
-/* The type's glyph (StatusMark's 16 px beside 17): faint as the ring was, dim for a closed or stopped session */
-.tk-mark .type { font-size: 17px; color: var(--dim); opacity: .6; }
-.tk-mark .type.closed { opacity: 1; }
+/* The ring, Ready's mark and a done one's check are a tap (.tk-tick, #4275): a button with no look of its own, a
+   round press behind the mark as the row's */
+.tk-tick { width: 30px; margin-inline: 2px; border: 0; padding: 0; background: none; color: inherit; border-radius: 50%; cursor: pointer; }
+.tk-tick:active { background: var(--hover); }
+.tk-tick:active .ring { border-color: var(--primary); }
 .tk-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .tk-top { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; min-width: 0; }
 .tk-title { color: var(--title); font-size: var(--fs-lead); font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
