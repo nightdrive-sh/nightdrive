@@ -104,7 +104,10 @@ QtObject {
             else if (enter || k === Qt.Key_Right || k === Qt.Key_Escape || t === "l" || t === "h") a.pane = "list"
             else if (t === "r" || k === Qt.Key_F2) a.listOps.rename(a.view)
             else if (t === "d" || k === Qt.Key_Delete) a.listOps.remove(a.view)
-            else if (t === "a" || t === "n") a.listOps.create()
+            // n is a new task here too, in the project picked, as the key sheet says: h ← Tab land here so often that
+            // n making a project instead surprised (#4264). A project is ⇧N, ⌘⇧N or a
+            else if (t === "n") a.jumper.newTask("")
+            else if (t === "a") a.listOps.create()
             else if (k === Qt.Key_Space) a.pinner.toggle()        // More, open or closed (#3908)
             else return false
             return true
