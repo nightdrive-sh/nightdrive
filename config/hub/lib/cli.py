@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """`nightdrive hub`: this computer's side of Nightdrive Hub (#3391), which carries apps' files between devices.
 
-    nightdrive hub setup [here|URL]         put a Hub on this computer and join it, or join one (setup.py)
+    nightdrive hub setup [here|USER@HOST|URL]  put a Hub on this computer or another over ssh and join it, or join
+                                            one (setup.py, remote.py)
     nightdrive hub join [URL] [--no-timer]  remember the Hub, sync once, and on every change from then on; without
                                             URL, the Hub found in the tailnet (find.py)
     nightdrive hub find [--json]            the Hubs in the tailnet
@@ -244,10 +245,10 @@ def cmd_leave(a):
 def main(argv=None):
     p = argparse.ArgumentParser(prog="nightdrive hub", description="Nightdrive Hub: apps' files on every device.")
     sub = p.add_subparsers(dest="command", required=True)
-    su = sub.add_parser("setup", help="a Hub on this computer (here), or join one (URL); asks when not told")
-    su.add_argument("where", nargs="?", help="here, or a running Hub's address")
-    su.add_argument("--port", type=int, help="the Hub's HTTPS port on the tailnet (here; default 8470)")
-    su.add_argument("--owner", help="whose Hub it is, on a tagged machine (here)")
+    su = sub.add_parser("setup", help="a Hub on this computer (here) or another over ssh (USER@HOST), or join one (URL); asks when not told")
+    su.add_argument("where", nargs="?", help="here, USER@HOST (ssh), or a running Hub's address")
+    su.add_argument("--port", type=int, help="the Hub's HTTPS port on the tailnet (default 8470)")
+    su.add_argument("--owner", help="whose Hub it is, on a tagged machine")
     su.set_defaults(fn=cmd_setup)
     j = sub.add_parser("join", help="join a Hub, sync once and on every change from then on")
     j.add_argument("url", nargs="?", help="the Hub's address, e.g. https://hub.tailnet.ts.net; without it, the Hub "

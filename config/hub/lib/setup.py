@@ -3,6 +3,7 @@
     nightdrive hub setup                  asks where the Hub goes
     nightdrive hub setup here [--port N] [--owner LOGIN]
     nightdrive hub setup URL              join a Hub that runs already (as `hub join URL`)
+    nightdrive hub setup USER@HOST [--port N] [--owner LOGIN]   the Hub on another Linux machine over ssh (remote.py)
 
 "here" checks Tailscale first (installed, tailscaled running, logged in, MagicDNS and HTTPS certificates), naming
 every fix in a line and stopping; then fetches the Hub's code (GitHub, or the checkout in HUB_FROM), runs its
@@ -43,8 +44,13 @@ def tailscale():
         return (["Tailscale isn't installed: sudo dnf install tailscale (or tailscale.com/download), "
                  "then sudo systemctl enable --now tailscaled"], None)
     r = subprocess.run(["tailscale", "status", "--json"], capture_output=True, text=True, timeout=15)
+    return read_status(r.stdout)
+
+
+def read_status(text):
+    """tailscale() for `tailscale status --json`'s output, here or another machine's (remote.py)."""
     try:
-        st = json.loads(r.stdout)
+        st = json.loads(text)
     except ValueError:
         st = None
     if not isinstance(st, dict):
@@ -165,7 +171,7 @@ def ask():
     print("Where does your Hub go?\n"
           "  1  This computer\n"
           "  2  Another computer that runs one already (you have its address)\n"
-          "  3  Another computer, not set up yet")
+          "  3  Another Linux computer, not set up yet (over ssh)")
     choice = input("1, 2 or 3: ").strip()
     if choice == "1":
         return "here"
@@ -177,9 +183,12 @@ def ask():
         import find
         return find.pick()
     if choice == "3":
-        print("On that computer: nightdrive hub setup here (or, without Nightdrive, nightdrive-hub's "
-              "install-server.sh: %s). It ends with the address; then here: nightdrive hub setup ADDRESS" % REPO)
-        return None
+        # Over ssh (remote.py); with Nightdrive there, its own setup here does the same
+        target = input("Its ssh login, USER@HOST (on a Nightdrive computer, nightdrive hub setup here there "
+                       "does it too): ").strip()
+        if target and "@" not in target and "://" not in target:
+            target = "ssh:" + target            # a Host from ~/.ssh/config
+        return target or None
     print("Nothing chosen.")
     return None
 
@@ -199,7 +208,10 @@ def main(a):
             return 0
     if where == "here":
         return here(a.port, a.owner)
+    import remote
+    if remote.is_target(where):
+        return remote.setup_there(where, a.port, a.owner)
     if a.port or a.owner:
-        print("--port and --owner are for a Hub here (nightdrive hub setup here)", file=sys.stderr)
+        print("--port and --owner are for a Hub set up here or over ssh (here, USER@HOST)", file=sys.stderr)
         return 2
     return join(where.rstrip("/"))

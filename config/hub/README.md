@@ -6,6 +6,7 @@ each what changed and keeps every version. Its rules are the Hub's `docs/protoco
 
 ```sh
 nightdrive hub setup here                        # the Hub on this computer: Tailscale checked, installed, joined
+nightdrive hub setup USER@HOST                   # the Hub on another Linux machine over ssh, then joined
 nightdrive hub join [https://hub.tailnet.ts.net] # remember the Hub, sync once, then on every change (below);
                                                  # without the address, the Hub found in the tailnet
 nightdrive hub find [--json]                     # the Hubs in the tailnet (every machine asked on port 8470)
@@ -77,6 +78,7 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 | `lib/cli.py` | the command, status, timer |
 | `lib/find.py` | finding the Hub in the tailnet for `join` without an address and `find` (`find_test.py`) |
 | `lib/setup.py` | `hub setup`: Tailscale's checks, the Hub's code fetched and `install-server.sh` run, joining (`setup_test.py`: a fake tailscale and installer) |
+| `lib/remote.py` | `hub setup USER@HOST`: the same on another machine over one shared ssh connection, its checks before a yes, sudo steps with `ssh -t` (`remote_test.py`: a fake ssh into a second throwaway home) |
 | `lib/sync.py` | one sync of one collection: first from the Hub, then to it |
 | `lib/live.py` | the service that starts a sync on a change here or on the Hub |
 | `lib/manifest.py` | what this computer and the Hub last agreed on (`~/.local/state/nightdrive/hub/<collection>.json`) |
