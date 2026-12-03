@@ -14,7 +14,6 @@ Column {
     property var inner: []
     property var states: ({})
     signal openTask(var task)
-    signal copyNumber(var task)             // a row's number chip: copied, the row stays shut (#4335, as #3916)
     signal copyNumber(var task)             // a row's number chip: copied, the row stays shut (#4335)
     signal addInside()
     signal move(var task, var where)        // ["--before", id] or ["--after", id]
