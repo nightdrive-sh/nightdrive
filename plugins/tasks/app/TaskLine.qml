@@ -66,7 +66,7 @@ Item {
         c: line.c
         anchors.fill: parent
         // The sides' room as the top's (Jari, #3881): the ring is 17 px under the top edge (y 16 + 4 in its box, less 3), so
-        // the ground starts 17 px before the ring (x 40) and ends 17 px after the text and flag (40 from the right)
+        // the ground starts 17 px before the ring (x 40) and ends 17 px after the text (40 from the right)
         anchors.leftMargin: 23 + line.indent; anchors.rightMargin: 23
         anchors.topMargin: 3; anchors.bottomMargin: 3
         selected: line.selected
@@ -90,8 +90,8 @@ Item {
     Row {
         id: top
         anchors.left: mark.right; anchors.leftMargin: 12
-        anchors.right: flag.visible ? flag.left : actions.visible ? actions.left : parent.right
-        anchors.rightMargin: flag.visible || actions.visible ? 16 : 40
+        anchors.right: actions.visible ? actions.left : parent.right
+        anchors.rightMargin: actions.visible ? 16 : 40
         y: 18
         spacing: 10
         // The title has the line to itself: it is what a row is read by, and in a narrow window the number and type
@@ -99,7 +99,8 @@ Item {
         Text {
             id: title
             width: Math.min(implicitWidth, top.width - (stepsChip.visible ? stepsChip.width + top.spacing : 0)
-                                                     - (topRepeat.visible ? topRepeat.width + top.spacing : 0))
+                                                     - (topRepeat.visible ? topRepeat.width + top.spacing : 0)
+                                                     - (flag.visible ? flag.width + top.spacing : 0))
             anchors.verticalCenter: parent.verticalCenter
             text: line.task.title
             elide: Text.ElideRight
@@ -125,17 +126,16 @@ Item {
             font.family: Icons.familyLight; font.pixelSize: 14
             color: line.c.dim
         }
-    }
-    // A high priority's flag at the row's end (DuePanel, !)
-    Text {
-        id: flag
-        visible: line.task.priority === "high" && !line.task.done
-        anchors.right: actions.visible ? actions.left : parent.right
-        anchors.rightMargin: actions.visible ? 16 : 40
-        anchors.verticalCenter: top.verticalCenter
-        text: Icons.g("flag")
-        font.family: Icons.familyLight; font.pixelSize: 14
-        color: line.c.accent
+        // A high priority's flag (DuePanel, !) with the title's other marks, not alone at the row's end: there it sat
+        // on the title's line, higher than Done's centre and 16 px from it (#4385)
+        Text {
+            id: flag
+            visible: line.task.priority === "high" && !line.task.done
+            anchors.verticalCenter: parent.verticalCenter
+            text: Icons.g("flag")
+            font.family: Icons.familyLight; font.pixelSize: 14
+            color: line.c.accent
+        }
     }
 
     // The row's buttons at its end. Done for a task Claude said is done (#4054): one press, as x and the page's Done. A
