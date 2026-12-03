@@ -31,7 +31,7 @@ REPO = "https://github.com/nightdrive-sh/nightdrive-hub"
 # The Hub's code a new Hub runs: this commit, never whatever the repo's default branch has now, as install-server.sh
 # runs right before the sudo steps (#4349). Moved by hand with Nightdrive's releases (release-pins warns when HUB_TAG
 # isn't the Hub's newest tag); HUB_TAG is its release tag, empty while the Hub has none.
-HUB_REF = "2c88539e4a2636de0a59b9da39d4ff74bde79508"
+HUB_REF = "317366c0122922af1c44ed62b3769c95269d363e"
 HUB_TAG = ""
 PORT = 8470                 # install-server.sh's own default: 443 is often a web server's already
 ADMIN_DNS = "https://login.tailscale.com/admin/dns"
@@ -109,7 +109,7 @@ def git(src, *args):
 
 
 def label():
-    """What the pinned code is called: "Nightdrive Hub v0.1.0 (2c88539e4a26)", or the commit alone without a tag."""
+    """What the pinned code is called: "Nightdrive Hub v0.1.0 (317366c01229)", or the commit alone without a tag."""
     return "Nightdrive Hub %s(%s)" % (HUB_TAG + " " if HUB_TAG else "", HUB_REF[:12])
 
 
