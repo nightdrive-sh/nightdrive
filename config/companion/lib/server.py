@@ -32,6 +32,7 @@ try:
 except ImportError:     # a copy of Companion without the repo's Tasks beside it (the app's simulator tests)
     taskview = taskview_demo = tasklive = None
 import calendarview
+import calendarcopy
 import calendarview_demo
 import deckview
 import deckview_demo
@@ -92,6 +93,8 @@ class State:
         self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
         self.devices = None if demo else devices.Devices()  # which devices have it open, on the signal bus (devices.py)
         self.snapshot = None if demo else snapshot.Writer()  # the sessions on the Hub, for the app (snapshot.py)
+        # and today's events, for the app's Today tile with the computer off (calendarcopy.py, #4285)
+        self.calendarcopy = None if demo else calendarcopy.Copy(self.calendarview)
         self.actions = control.DEMO_CONFIG if demo else control.CONFIG
         self.json = "{}"
         self.version = 0
@@ -192,10 +195,16 @@ class State:
     def before_sleep(self):
         """sleepwatch.py: a look now, and the snapshot written with it, while logind waits"""
         came = time.time()
+        # the calendar's at once beside it: both within logind's few seconds
+        cal = threading.Thread(target=self.calendarcopy.flush, daemon=True) if self.calendarcopy else None
+        if cal:
+            cal.start()
         self.wake.set()
         with self.cond:
             self.cond.wait_for(lambda: self.built >= came, timeout=SLEEP_LOOK)
         self.snapshot.flush()
+        if cal:
+            cal.join(snapshot.TIMEOUT)
 
     def watch(self, delta):
         """A page opened (1) or closed (-1) the event stream; the loop wakes either way, a new page gets a look at once."""
@@ -542,11 +551,13 @@ def serve(port, demo):
     Handler.state = state
     threading.Thread(target=state.loop, daemon=True).start()
     if state.snapshot:
+        state.calendarcopy.start()
         sleepwatch.start(state.before_sleep, state._snapshots)
 
         def stopping(*_):
             # stopped (logout, shutdown, nightdrive companion off): the last look goes to the Hub, as it was
             state.snapshot.flush()
+            state.calendarcopy.flush(fresh=False)
             raise SystemExit(0)
         signal.signal(signal.SIGTERM, stopping)
     if demo:

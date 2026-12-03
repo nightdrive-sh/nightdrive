@@ -41,8 +41,8 @@ def host():
     return socket.gethostname().split(".")[0]
 
 
-def path(name=None):
-    return f"{name or host()}/sessions.json"
+def path(name=None, file="sessions.json"):
+    return f"{name or host()}/{file}"
 
 
 def _cut(text, n):
@@ -81,12 +81,19 @@ def document(sessions, name, at):
 
 
 class Writer:
-    """offer(sessions) after each look; a thread of its own writes, so a slow Hub never holds the looks up."""
+    """offer(sessions) after each look; a thread of its own writes, so a slow Hub never holds the looks up.
 
-    def __init__(self, name=None, clock=time.time, config=None):
+    The calendar's copy (calendarcopy.py) is written the same way: its own file, shape, document and heartbeat."""
+
+    def __init__(self, name=None, clock=time.time, config=None, file="sessions.json", shape=None, make=None,
+                 heartbeat=None):
         self.name = name or host()
         self.clock = clock
         self.config = config or (hubsettings.load_config if hubsettings else lambda: None)
+        self.file = file
+        self.shape = shape or public        # what is offered → what is written (and compared)
+        self.make = make or document        # (shaped, host, at) → the file's bytes
+        self.heartbeat = heartbeat          # None: HEARTBEAT, read when due (the tests patch it)
         self.cond = threading.Condition()
         self.latest = None        # (public sessions, when read)
         self.written = None       # the public sessions last written
@@ -100,7 +107,7 @@ class Writer:
 
     def offer(self, sessions):
         with self.cond:
-            self.latest = (public(sessions), self.clock())
+            self.latest = (self.shape(sessions), self.clock())
             self.cond.notify()
         if self.thread is None:
             self.thread = threading.Thread(target=self._loop, daemon=True)
@@ -113,7 +120,7 @@ class Writer:
         gap = self.clock() - self.written_at
         if self.latest[0] != self.written:
             return max(0.0, MIN_GAP - gap)
-        return max(0.0, HEARTBEAT - gap)
+        return max(0.0, (HEARTBEAT if self.heartbeat is None else self.heartbeat) - gap)
 
     def _loop(self):
         while True:
@@ -138,13 +145,13 @@ class Writer:
         if not cfg or latest is None:
             return False
         sessions, at = latest
-        body = document(sessions, self.name, at)
+        body = self.make(sessions, self.name, at)
         with self.lock:
             hub = hubclient.Client(cfg["url"], cfg.get("server"), timeout=TIMEOUT)
             try:
                 for _ in range(2):
                     try:
-                        got = hub.put(COLLECTION, path(self.name), body, self.version, hubmanifest.data_hash(body))
+                        got = hub.put(COLLECTION, path(self.name, self.file), body, self.version, hubmanifest.data_hash(body))
                         self.version = got.get("version", self.version)
                         break
                     except hubclient.Conflict as c:     # a first write, or written before this server started
@@ -152,7 +159,7 @@ class Writer:
                 else:
                     return False
             except (hubclient.Offline, hubclient.ServerChanged, hubclient.HubError, ValueError) as e:
-                print("companion: snapshot not written:", e, flush=True)
+                print(f"companion: {self.file} not written to the Hub:", e, flush=True)
                 return False
             finally:
                 hub.close()

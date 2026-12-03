@@ -292,8 +292,8 @@ changes with its sync), with `?since=`.
 
 The home's Today tile (`web/tiletoday.js`, #4286) asks the computer's Calendar for today's events (`lib/calendarview.py`,
 #4284; the demo's are made up around now). Only the computer answers it. With the computer off, the tile asks the iOS
-app for the computer's copy through the Hub, `GET /app/calendar/<host>` (#4285): the same answer with `at`, epoch ms
-when it was written, shown dimmed with that time; without one, the page's own last answer.
+app for the computer's copy through the Hub, `GET /app/calendar/<host>` (The calendar copy, below), shown dimmed with
+its time; without one, the page's own last answer.
 
 | Request | Answer |
 | --- | --- |
@@ -430,6 +430,26 @@ With the computer off, the page (`web/snapshot.js`) shows those tiles in place o
 buttons, under *<computer> isn't on · as it was at 14:32*; a Tasks run's tile fires `nightdrive:open-task`
 (`{number}`, cancelable), which the Tasks view (`web/tasks.js`) takes: it opens with the task over it, read from the
 app's copy first when the copy doesn't have it yet. Back on, the live tiles return.
+
+## The calendar copy
+
+The home's Today tile with the computer off (#4285). While a Hub is joined and the Calendar plugin is on, the server
+writes `companion/<host>/calendar.json` there (`lib/calendarcopy.py`, beside the sessions' snapshot):
+
+```json
+{ "format": 1, "host": "laptop", "at": 1796199610366, "installed": true, "from": "2026-12-03", "to": "2026-12-05",
+  "events": [{ "title": "Stand-up", "start": "2026-12-03T09:00", "end": "2026-12-03T09:15", "all_day": false,
+               "location": "", "calendar_name": "Work", "color": "#4C8BF5", "meeting": null }] }
+```
+
+It is `GET /api/calendar/today`'s answer with `at`, when the events were read (epoch ms): the same fields, so no notes,
+ids or reminders. It is written when the events change (`calendar.event.*` heard, a sync's end: looked at every 30 s),
+when the day turns, every hour when nothing changes (so `at` stays fresh), and before sleep or shutdown, with the
+snapshot. Nothing is written without a Hub or the Calendar plugin.
+
+The app answers `GET /app/calendar/<host>` from its copy of the collection (404 when it has none). With the computer
+off, the tile (`web/tiletoday.js`) shows it, or the page's own last answer if newer, dimmed with *<computer> isn't on ·
+as it was at 14:32*.
 
 ## The microphone
 
