@@ -80,13 +80,16 @@ export function goHome() {
   if (history.state?.app) history.back();
 }
 
-box.addEventListener("click", e => {
+// A tile with a tap of its own (tap: Tasks' rows, #4283) takes it first; true: it opened what it meant to
+function tapped(e) {
   const c = e.target.closest("[data-app]");
-  if (c) openApp(c.dataset.app);
-});
+  if (!c) return;
+  const own = TILES.find(t => t.id === c.dataset.tile)?.tap;
+  if (!own || !own(e)) openApp(c.dataset.app);
+}
+box.addEventListener("click", tapped);
 box.addEventListener("keydown", e => {
-  const c = e.target.closest("[data-app]");
-  if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openApp(c.dataset.app); }
+  if (e.target.closest("[data-app]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); tapped(e); }
 });
 addEventListener("popstate", () => {
   // a session's view or the Inbox closing leaves the app's step: its view stays

@@ -21,7 +21,8 @@ import { homeButton, linkMark } from "./viewhead.js";
 const KEEP_VIEW = "nightdrive.tasks.view";    // needs, running, today, upcoming, done or a list's id
 const KEEP_MORE = "nightdrive.tasks.more";    // More's projects shown
 const LOOK_MS = 3000;           // how often the open view asks again: a change from elsewhere shows within seconds
-const LOOK_HIDDEN_MS = 60000;   // with another view in front, for the home's card only
+const LOOK_HOME_MS = 5000;      // on the home: its Tasks tile has Needs you's rows, the computer's part too (#4283)
+const LOOK_HIDDEN_MS = 60000;   // with another view in front
 const NARROW_PX = 720;          // under this the sidebar is a drawer over the list
 const VIEWS = ["needs", "running", "today", "upcoming", "done"];
 const NewTask = await import("./shared/NewTask.js").catch(() => null);
@@ -211,6 +212,12 @@ addEventListener("nightdrive:open-task", async e => {
   if (t) openPage(t); else toast(`#${n} isn't in Tasks' copy`, true);
 });
 
+// The home's Tasks tile, away from its rows (tiletasks.js, #4283): the view on Needs you
+addEventListener("nightdrive:tasks-view", e => {
+  setView(e.detail?.view || "needs");
+  openApp("tasks");
+});
+
 // The tasks (from the copy in the app) and the computer's part of them, asked for together
 async function look() {
   lastLook = Date.now();
@@ -219,16 +226,17 @@ async function look() {
 }
 
 onTasks(render);
-onApp(id => { if (id === "tasks") look(); });
+onApp(id => { if (id === "tasks" || id === "home") look(); });
 render();
 let lastLook = 0;
 look();
-// The view asks again every few seconds while it is in front, and seldom behind another (for the home's card)
+// The view asks again every few seconds while it is in front, the home's tile a little less often, seldom behind
+// another view
 setInterval(() => {
   if (document.visibilityState !== "visible") return;
-  const every = app() === "tasks" ? LOOK_MS : LOOK_HIDDEN_MS;
+  const every = app() === "tasks" ? LOOK_MS : app() === "home" ? LOOK_HOME_MS : LOOK_HIDDEN_MS;
   if (Date.now() - lastLook >= every) look();
 }, 1000);
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && app() === "tasks") look();
+  if (document.visibilityState === "visible" && (app() === "tasks" || app() === "home")) look();
 });
