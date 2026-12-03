@@ -36,11 +36,6 @@ import calendarview
 import calendarcopy
 import calendarview_demo
 import deckapi
-import deckart
-import decklib
-import decklib_demo
-import deckview
-import deckview_demo
 import noteview
 import noteview_demo
 import sharedjs
@@ -92,13 +87,11 @@ class State:
         # Today's events for the home's Today tile (#4284), through the `calendar` command or the demo's own
         self.calendarview = calendarview_demo.Demo() if demo else calendarview.Computer(PLUGINS)
         self.wake = threading.Event()
-        # What Deck plays, for the Now playing tile (#4287): `deck status`, asked again when Deck says it changed
         # Settings › Region's clock, so the page writes 13:00 or 1:00 PM as the desktop does (#4340)
         self.region = regional.Region()
-        self.deckview = deckview_demo.Demo() if demo else deckview.Computer(PLUGINS, wake=self.wake.set)
-        # and the Deck view's library, search, queue and speaker (#3186): Deck's files and commands, `nightdrive sound`
-        self.decklib = decklib_demo.Demo(self.deckview) if demo else decklib.Library(changed=self.deckview.changed)
-        self.deckart = decklib_demo.Art() if demo else deckart.Art()
+        # Deck: what it plays for the Now playing tile (#4287), and the Deck view's library, search, queue and speaker
+        # (#3186), each asked again when Deck says it changed (deckapi.py)
+        self.deck = deckapi.Deck(demo, PLUGINS, self.wake.set)
         self.cond = threading.Condition()
         self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
         self.devices = None if demo else devices.Devices()  # which devices have it open, on the signal bus (devices.py)
@@ -132,9 +125,6 @@ class State:
             pass
         return self.usage
 
-    def deck_on(self):
-        return self.demo or self.deckview.installed()
-
     def _plugins(self):
         if self.demo:
             return list(TILE_PLUGINS)
@@ -159,7 +149,7 @@ class State:
                 # the lid is closed: the dictation key wants the app's microphone (mic.py), and the app keeps awake
                 "mic": {"wanted": not self.demo and mic.lid_closed()},
                 "actions": control.public_actions(self.actions), "web": WEBFILES.version()}
-        deck = self.deckview.state()    # none without the Deck plugin
+        deck = self.deck.view.state()    # none without the Deck plugin
         if deck is not None:
             built["deck"] = deck
         return built
@@ -285,16 +275,9 @@ class Handler(BaseHTTPRequestHandler):
         if parts[:2] == ["api", "calendar"]:
             # today's and tomorrow's events (calendarview.py); {installed: false} without the Calendar plugin
             return self._send(*calendarview.get(self.state.calendarview, parts[2:]))
-        if parts[:2] == ["api", "deck"] and len(parts) == 3 and parts[2] in deckapi.GETS:
-            # the Deck view's (deckapi.py): the library, Spotify's albums and search, the queue, the speakers, covers
-            if not self.state.deck_on():
-                return self._send(404, {"error": "Deck isn't on this computer"})
-            code, body, ctype = deckapi.get(self.state.decklib, self.state.deckart, parts[2:],
-                                            parse_qs(self.path.partition("?")[2]))
-            return self._cover(body, ctype) if ctype else self._send(code, body)
         if parts[:2] == ["api", "deck"]:
-            # what Deck plays, and its cover (deckview.py): the page's CSP takes images from here alone
-            code, body, ctype = deckview.get(self.state.deckview, parts[2:], parse_qs(self.path.partition("?")[2]))
+            # what Deck plays, the Deck view's library, search, queue and speakers, covers (deckapi.py)
+            code, body, ctype = self.state.deck.get(parts[2:], parse_qs(self.path.partition("?")[2]))
             return self._cover(body, ctype) if ctype else self._send(code, body)
         if parts == ["api", "tasks"] and self.state.taskview:
             # the Tasks view's (taskview.py); ?since=VERSION answers {same: true} when nothing changed
@@ -447,16 +430,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(500, {"error": f"It didn't work: {e}"})
         if len(parts) == 2 and parts[0] == "notes":
             return self._send(*noteview.post(self.state.noteview, parts[1], body))
-        if parts[:1] == ["deck"] and len(parts) == 2 and parts[1] in deckapi.POSTS:
-            # the Deck view's play, queue, seek, speaker and volume (deckapi.py)
-            if not self.state.deck_on():
-                return self._send(404, {"error": "Deck isn't on this computer"})
-            code, answer = deckapi.post(self.state.decklib, parts[1:], body)
-            self.state.wake.set()
-            return self._send(code, answer)
         if parts[:1] == ["deck"]:
-            # Deck's play/pause, next, previous and like (deckview.py): the state comes back with it
-            code, answer = deckview.post(self.state.deckview, parts[1:], body)
+            # Deck's controls, and the Deck view's play, queue, seek, speaker and volume (deckapi.py)
+            code, answer = self.state.deck.post(parts[1:], body)
             self.state.wake.set()
             return self._send(code, answer)
         if len(parts) == 3 and parts[0] == "inbox" and parts[2] == "press":

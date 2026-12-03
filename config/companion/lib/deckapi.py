@@ -1,13 +1,41 @@
-"""The Deck view's requests (web/deck*.js, #3186), for server.py: GET and POST /api/deck/… past what the home's tile
-asks (deckview.py: the state's `deck`, control, cover). What they do is decklib.py's (deckart.py's for covers);
-protocol.md › Deck lists them. Each answers (status, body[, type]).
+"""Deck's requests, for server.py (protocol.md › Deck): GET and POST /api/deck/…. The home's tile's (the state's `deck`,
+control, cover) are deckview.py's (#4287); the Deck view's (web/deck*.js, #3186) decklib.py's, deckart.py's for covers,
+all of them 404 without the Deck plugin. Each answers (status, body[, type]).
 """
 import subprocess
 
+import deckart
 import decklib
+import decklib_demo
+import deckview
+import deckview_demo
 
 GETS = ("library", "playing", "search", "album", "artist", "speakers", "art")
+OFF = {"error": "Deck isn't on this computer"}
 POSTS = ("play", "queue", "unqueue", "clear", "seek", "speaker", "volume")
+
+
+class Deck:
+    """The server's Deck: `view` the tile's (its state() goes in the state), `lib` and `art` the Deck view's; the demo's
+    made-up ones with demo"""
+    def __init__(self, demo, plugins, wake):
+        self.demo = demo
+        self.view = deckview_demo.Demo() if demo else deckview.Computer(plugins, wake=wake)
+        self.lib = decklib_demo.Demo(self.view) if demo else decklib.Library(changed=self.view.changed)
+        self.art = decklib_demo.Art() if demo else deckart.Art()
+
+    def on(self):
+        return self.demo or self.view.installed()
+
+    def get(self, parts, query):
+        if len(parts) != 1 or parts[0] not in GETS:
+            return deckview.get(self.view, parts, query)
+        return get(self.lib, self.art, parts, query) if self.on() else (404, OFF, None)
+
+    def post(self, parts, body):
+        if len(parts) != 1 or parts[0] not in POSTS:
+            return deckview.post(self.view, parts, body)
+        return post(self.lib, parts, body) if self.on() else (404, OFF)
 
 
 def _one(query, name):
