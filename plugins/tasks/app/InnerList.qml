@@ -14,6 +14,8 @@ Column {
     property var inner: []
     property var states: ({})
     signal openTask(var task)
+    signal copyNumber(var task)             // a row's number chip: copied, the row stays shut (#4335, as #3916)
+    signal copyNumber(var task)             // a row's number chip: copied, the row stays shut (#4335)
     signal addInside()
     signal move(var task, var where)        // ["--before", id] or ["--after", id]
     property string owner: ""                // the page's task: each keeps its own pick, so back from one inside finds it
@@ -138,6 +140,7 @@ Column {
                         anchors.left: mark.right; anchors.leftMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
                         number: rowItem.modelData.number || 0
+                        onCopy: box.copyNumber(rowItem.modelData)
                     }
                     Text {
                         anchors.left: chip.visible ? chip.right : mark.right; anchors.leftMargin: 10

@@ -23,6 +23,7 @@ Flickable {
     signal toggleBox(int k)
     signal openNumber(int n)
     signal openTask(var task)
+    signal copyNumber(var task)
     signal addInside()
     signal moveInside(var task, var where)
     signal editNote()
@@ -173,6 +174,7 @@ Flickable {
             inner: view.inner
             states: view.states
             onOpenTask: t => view.openTask(t)
+            onCopyNumber: t => view.copyNumber(t)
             onAddInside: view.addInside()
             onMove: (t, where) => view.moveInside(t, where)
         }

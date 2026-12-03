@@ -466,6 +466,7 @@ ShellRoot {
                 onTickStep: (k, on) => taskEdits.tickStep(win.openTask, k, on)
                 onOpenNumber: n => win.openNumber(n)
                 onOpenTask: t => win.open(t)
+                onCopyInner: t => taskEdits.copyNumber(t)
                 onAddInside: taskEdits.add(win.openTask.id, "", "")
                 onMoveInside: (t, where) => taskEdits.moveInside(t, where)
                 onSend: text => talk.send(text)

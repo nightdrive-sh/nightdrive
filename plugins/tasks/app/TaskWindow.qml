@@ -252,6 +252,7 @@ FloatingWindow {
             onTickStep: (k, on) => taskEdits.tickStep(tw.openTask, k, on)
             onOpenNumber: n => tw.openNumber(n)
             onOpenTask: t => tw.open(t)
+            onCopyInner: t => taskEdits.copyNumber(t)
             onAddInside: taskEdits.add(tw.openTask.id, "", "")
             onMoveInside: (t, where) => taskEdits.moveInside(t, where)
             onSend: text => talk.send(text)
