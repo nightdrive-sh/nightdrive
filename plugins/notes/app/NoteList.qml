@@ -26,14 +26,21 @@ AppSidebar {
     signal newNote()
     signal showNav()
     // Beside the folders, the one picked shows there, and the search field takes the title's line; without them the
-    // title says which folder or tag the list is
-    title: navShown ? "" : store.scopeName
+    // title says which folder or tag the list is, with a search button: the field takes that line only while it is used
+    // (/, ⌘F, the button), so a narrow list keeps its rows (#4404)
+    readonly property bool searchShown: navShown || field.activeFocus || field.text !== ""
+    title: searchShown ? "" : store.scopeName
     // Beside the folders the search is level with their logo, and the first note's top with All notes' (rowsTop: the
     // folders' contentTop), as Contacts' and Deck's (#3977); no line under the header
     property real rowsTop: 0
     readonly property int searchTop: c.top - (c.compact ? 0 : 2) - 7
-    contentTop: navShown ? searchTop : headerHeight + 13
+    contentTop: searchShown ? searchTop : headerHeight + 13
     titleItems: [
+        AppIconButton {
+            visible: !root.searchShown
+            c: root.c; glyph: "search"; tip: "Search"; keys: "/"; tipAlign: "right"
+            onClicked: root.field.forceActiveFocus()
+        },
         AppIconButton {
             visible: !root.navShown
             c: root.c; glyph: "folder-tree"; tip: "Folders and tags"; keys: "f"; tipAlign: "right"
@@ -46,15 +53,18 @@ AppSidebar {
         }
     ]
 
-    // The region's way (Settings › Region): "14:05" today, Yesterday, "Tue" this week, "28.10." this year, else the whole date
-    function when(iso) { return Regional.relative(new Date(iso)) }
+    // How long ago: "6 min", "3 h" today (the time of day said little, #4404), then the region's way (Settings › Region):
+    // Yesterday, "Tue" this week, "28.10." this year, else the whole date
+    function when(iso) { return Regional.age(new Date(iso)) }
 
     AppSearchField {
         id: field
         Layout.fillWidth: true
-        Layout.leftMargin: root.c.inset + root.c.rowPad; Layout.rightMargin: 20
-        Layout.preferredHeight: 36
-        Layout.bottomMargin: root.navShown ? Math.max(10, root.rowsTop - root.searchTop - 36 - 2) : 10     // 2: the list's own top room
+        Layout.leftMargin: root.c.inset + root.c.rowPad
+        Layout.rightMargin: root.navShown ? 20 : root.titleItemsWidth + 8    // on the title's line: short of its buttons
+        Layout.preferredHeight: collapsed ? 0 : 36
+        Layout.bottomMargin: collapsed ? 0 : root.navShown ? Math.max(10, root.rowsTop - root.searchTop - 36 - 2) : 10     // 2: the list's own top room
+        collapsed: !root.searchShown
         c: root.c
         pixelSize: Theme.size.text
         placeholder: "Search notes"
@@ -95,7 +105,7 @@ AppSidebar {
             id: row
             required property var modelData
             required property int index
-            implicitHeight: 58
+            implicitHeight: 66      // a little more air than 58 (#4404)
             c: root.c
             selected: index === root.store.index
             checked: root.marks.has(modelData)
@@ -125,7 +135,7 @@ AppSidebar {
                 anchors.left: parent.left; anchors.leftMargin: root.c.rowPad
                 anchors.right: parent.right; anchors.rightMargin: root.c.rowPad
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 3
+                spacing: 6
                 Item {
                     width: parent.width; height: titleText.implicitHeight
                     // Plain text: a title is the user's (or Claude's) data, which Qt would read as HTML if it held a tag

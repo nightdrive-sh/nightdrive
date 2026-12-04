@@ -35,7 +35,7 @@ session can leave one whether this window is installed or not.
 - A task run's **Try** opens its change from the run's worktree, beside what runs now (several things to try: a menu asks which), as the task's Try in Tasks. **Land** shows the commits and where they go (its project's branch, `dev` in Nightdrive), and `Enter` lands them as Claude's `tasks_land` does: rebased, never pushed, `tasks unland N` takes it back. Once landed, the button says *Landed in dev* and does nothing.
 - **Make a task** opens Tasks' New task with the message's title: pick its project, and the task gets the message's text as its note and its pictures as attachments. *Archive the message* there (on unless you turn it off) archives it once the task is added; the message keeps the task's number as a button (*Made #N*) that opens it.
 - The task button opens the task at the address in `~/.config/nightdrive/inbox.json` (`{"task_url": "https://…/tasks/{n}"}`); without one, it copies the task's number.
-- Below 960 px the sidebar hides (`Tab` or the button by the list's title shows it); below 720 px the list and the message take turns: `Enter`, `o` `l` or → opens the message, `Esc`, `h` or ← goes back to the list (← → play the sounds while a message with sounds is open).
+- Below 960 px the sidebar hides (`Tab` or the button by the list's title shows it), the search is a button there too (`/`, ⌘F) and a narrow list leaves out the files' and buttons' glyphs; below 720 px the list and the message take turns: `Enter`, `o` `l` or → opens the message, `Esc`, `h` or ← goes back to the list (← → play the sounds while a message with sounds is open).
 
 ## In a terminal
 

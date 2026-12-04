@@ -25,6 +25,7 @@ Rectangle {
     property alias spacing: column.spacing
     default property alias content: column.data
     property alias titleItems: titleRow.data
+    readonly property real titleItemsWidth: titleRow.width + titleRightMargin    // a field on the title's line stops short of them
     readonly property alias titleHovered: titleHover.hovered
     // The title items' right edge from the sidebar's: 10 by default; Tasks puts its gear in the rows' button column
     // (navButtonsRight), under which AppNavSection's + and AppNavRow's counts line up (#4014)

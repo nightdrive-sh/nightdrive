@@ -135,6 +135,21 @@ function relative(v, r, now) {
     return format(d, d.getFullYear() === n.getFullYear() ? "day" : "short", r)
 }
 
+// How long ago, for a list where the time of day says little (Inbox's messages, Notes' notes, #4404): "now", "6 min",
+// "3 h" through today (and the last 12 hours, so 23:50 is "1 h" at 00:50), then relative()'s Yesterday, weekday, day.
+// A time ahead (a clock a little off) is "now"
+function age(v, r, now) {
+    const d = toDate(v)
+    if (!d) return ""
+    const n = now || new Date()
+    const min = Math.floor((n - d) / 60000)
+    if (min < 1) return "now"
+    if (min < 60) return min + " min"
+    const today = d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()
+    if (today || min < 12 * 60) return Math.floor(min / 60) + " h"
+    return relative(d, r, n)
+}
+
 // What a field's hint says to type: "5.11.2026", "11/5/2026"
 function example(r) { return format(new Date(2026, 10, 5), "short", r) }
 

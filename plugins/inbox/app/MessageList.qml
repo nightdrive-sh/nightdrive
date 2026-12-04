@@ -7,7 +7,8 @@ import qs.kit
 // over who sent it, with a paperclip and a count when it has files. An unread one has a dot and a brighter title, so
 // what is new stands apart without a list of its own (the sidebar's Unread is that list). A click opens one; in a narrow
 // window the list takes the whole width while it shows (shell.qml's onePane). While the sidebar is hidden its title is
-// what the list shows (Inbox, Archive, a project), with a button to show the sidebar.
+// what the list shows (Inbox, Archive, a project), with a button to show the sidebar and one to search: the field is
+// on the title's line only while it is used (/, ⌘F, the button), so a narrow list keeps its rows (#4404).
 AppSidebar {
     id: root
     required property QtObject store
@@ -24,24 +25,37 @@ AppSidebar {
     signal pickedRange(int index)        // ⇧-click: select from the open message to this one
     signal pickedOne(int index)          // Ctrl-click: this one in or out of the selection
     signal showNav()
-    title: navShown ? "" : store.scopeName
+    // The search shows while the sidebar does, or while it has the keys or words; else the title's line has its button
+    readonly property bool searchShown: navShown || field.activeFocus || field.text !== ""
+    // Too narrow for the files' and buttons' glyphs beside the sender (the list beside the message, sidebar hidden)
+    readonly property bool narrow: width < 360
+    title: searchShown ? "" : store.scopeName
     headerHeight: barHeight
-    contentTop: navShown ? searchTop : headerHeight + 13      // no line under the header (#3977, as Mail's)
-    titleItems: AppIconButton {
-        visible: !root.navShown
-        c: root.c; glyph: "folder-tree"; tip: "Inbox, unread and archive"; keys: "Tab"; tipAlign: "right"
-        onClicked: root.showNav()
-    }
+    contentTop: searchShown ? searchTop : headerHeight + 13      // no line under the header (#3977, as Mail's)
+    titleItems: [
+        AppIconButton {
+            visible: !root.searchShown
+            c: root.c; glyph: "search"; tip: "Search"; keys: "/"; tipAlign: "right"
+            onClicked: root.field.forceActiveFocus()
+        },
+        AppIconButton {
+            visible: !root.navShown
+            c: root.c; glyph: "folder-tree"; tip: "Inbox, unread and archive"; keys: "Tab"; tipAlign: "right"
+            onClicked: root.showNav()
+        }
+    ]
 
-    // The region's way (Settings › Region): the time today, Yesterday, the weekday this week, then the day
-    function when(iso) { return Regional.relative(new Date(iso)) }
+    // How long ago (Settings › Region past today): the time of day said little in a list of what sessions left (#4404)
+    function when(iso) { return Regional.age(new Date(iso)) }
 
     AppSearchField {
         id: field
         Layout.fillWidth: true
-        Layout.leftMargin: root.c.inset + root.c.rowPad; Layout.rightMargin: 20
-        Layout.preferredHeight: root.searchHeight        // held to the line's height, as Mail's
-        Layout.bottomMargin: root.navShown ? Math.max(10, root.firstRow - root.searchTop - root.searchHeight - 2) : 10   // 2: the list's own top room
+        Layout.leftMargin: root.c.inset + root.c.rowPad + root.c.dotPad
+        Layout.rightMargin: root.navShown ? 20 : root.titleItemsWidth + 8    // on the title's line: short of its buttons
+        Layout.preferredHeight: collapsed ? 0 : root.searchHeight        // held to the line's height, as Mail's
+        Layout.bottomMargin: collapsed ? 0 : Math.max(10, root.firstRow - root.searchTop - root.searchHeight - 2)   // 2: the list's own top room
+        collapsed: !root.searchShown
         c: root.c
         pixelSize: Theme.size.text
         placeholder: "Search " + root.store.scopeName.toLowerCase()
@@ -73,7 +87,7 @@ AppSidebar {
             required property var modelData
             required property int index
             readonly property bool unread: !modelData.read
-            implicitHeight: rowCol.implicitHeight + 28     // as Mail's rows
+            implicitHeight: rowCol.implicitHeight + 32     // as Mail's rows (#4404: a little more air)
             c: root.c
             // Selected (Selection.qml), or the open one; with several selected a thin frame shows where the keys are
             readonly property bool chosen: root.store.selection.has(modelData.id)
@@ -86,10 +100,10 @@ AppSidebar {
             TapHandler { acceptedModifiers: Qt.ControlModifier; onTapped: root.pickedOne(row.index) }
             Column {
                 id: rowCol
-                anchors.left: parent.left; anchors.leftMargin: root.c.rowPad
+                anchors.left: parent.left; anchors.leftMargin: root.c.rowPad + root.c.dotPad     // the dot's column
                 anchors.right: parent.right; anchors.rightMargin: root.c.rowPad
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 6
+                spacing: 7
                 Item {
                     width: parent.width; height: titleText.implicitHeight
                     // Plain text: a title is a sender's data, which Qt would read as HTML if it held a tag
@@ -103,11 +117,11 @@ AppSidebar {
                         font.weight: row.unread ? Theme.weight.demibold : Theme.weight.normal
                         color: row.selected || row.unread ? root.c.title : root.c.dim
                     }
-                    // Unread: a dot in the row's left padding, as Mail's
+                    // Unread: a dot in the row's left room, as Mail's, in a column of its own (AppLook.dotX, #4404)
                     Rectangle {
                         visible: row.unread
                         width: 6; height: 6; radius: 3
-                        x: -12; anchors.verticalCenter: titleText.verticalCenter     // 6 px clear of the title (#4237)
+                        x: root.c.dotX; anchors.verticalCenter: titleText.verticalCenter
                         color: root.c.primary
                     }
                     Text {
@@ -123,15 +137,17 @@ AppSidebar {
                     Text {
                         id: fromText
                         textFormat: Text.PlainText
-                        anchors.left: parent.left; anchors.right: extras.left; anchors.rightMargin: 8
+                        anchors.left: parent.left; anchors.right: extras.visible ? extras.left : parent.right; anchors.rightMargin: extras.visible ? 8 : 0
                         elide: Text.ElideRight
                         text: row.modelData.sender.short
                         font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.faint
                     }
                     // Files and buttons it has, as glyphs: what is in it before it is opened. 13 px, and 1 px down: the
-                    // glyphs sit high in their line box, so centred they looked above the text (#4237)
+                    // glyphs sit high in their line box, so centred they looked above the text (#4237). Not in a narrow
+                    // list, where they took the sender's room (#4404): the message shows its files and buttons
                     Row {
                         id: extras
+                        visible: !root.narrow
                         anchors.right: parent.right; anchors.verticalCenter: fromText.verticalCenter
                         anchors.verticalCenterOffset: 1
                         spacing: 8

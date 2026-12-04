@@ -15,7 +15,7 @@ AppRow {
     required property int index
     readonly property bool unread: modelData.tags.indexOf("unread") >= 0
     readonly property bool picked: win.picked.indexOf(modelData.thread) >= 0
-    implicitHeight: col.implicitHeight + 28
+    implicitHeight: col.implicitHeight + 32     // #4404: a little more air than 28
     c: win.look
     // With Tab in the folders (Panes.qml), the open one is only marked
     selected: picked || index === win.current && !win.picked.length && panes.at === "list"
@@ -48,9 +48,9 @@ AppRow {
     Column {
         id: col
         anchors.left: parent.left; anchors.right: parent.right
-        anchors.leftMargin: c.rowPad; anchors.rightMargin: c.rowPad
+        anchors.leftMargin: c.rowPad + c.dotPad; anchors.rightMargin: c.rowPad     // the dot's column (#4404)
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 6
+        spacing: 7
         Item {
             width: parent.width; height: who.implicitHeight
             // The names take what the count and the date leave, so only they elide and the
@@ -85,11 +85,12 @@ AppRow {
                     font.family: c.font; font.pixelSize: Theme.size.caption; color: row.unread ? c.title : c.dim
                 }
             }
-            // Unread: a dot in the row's left padding, in the accent of the cursor by the name.
+            // Unread: a dot in the row's left room, in the accent of the cursor by the name, in a column of its own
+            // (AppLook.dotX, #4404)
             Rectangle {
                 visible: row.unread
                 width: 6; height: 6; radius: 3
-                x: -12; anchors.verticalCenter: who.verticalCenter     // 6 px clear of the name (#4237)
+                x: c.dotX; anchors.verticalCenter: who.verticalCenter
                 color: c.primary
             }
             // A file attached somewhere in the thread (Notmuch.attachments): a paperclip at the right edge, in the

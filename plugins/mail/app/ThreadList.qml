@@ -8,6 +8,9 @@ import qs.kit
 //
 // In one pane it fills the window, and while the thread shows it is there at no width: it keeps the keyboard, so j k
 // and the rest go on working from the thread.
+//
+// While the folders hide, its head is Mail's logo, as Inbox's list has its own, with a search button and one for the
+// folders: the field takes the logo's line only while it is used (/, ⌘F, the button), and says which folder (#4404).
 Rectangle {
     id: root
     required property var win
@@ -19,6 +22,8 @@ Rectangle {
     readonly property QtObject c: win.look
     readonly property alias list: list
     readonly property alias search: search
+    readonly property bool head: !win.showFolders
+    readonly property bool searchShown: !head || search.activeFocus || search.text !== ""
     ListKeys { id: keys; win: root.win; ops: root.ops; writer: root.writer; panes: root.panes; sheet: root.sheet; reader: root.reader; cut: root.win.cuts }
     // A third of a wide window, up to 460: at 370 the names and subjects were cut short even in a big one (#4237)
     Layout.preferredWidth: win.onePane ? (win.readerOpen ? 0 : -1) : Math.max(280, Math.min(460, win.width * 0.32 - 20))
@@ -26,6 +31,29 @@ Rectangle {
     Layout.fillHeight: true
     clip: true
     color: "transparent"
+    // The head: where the folders' logo is, at its size, so showing them (⌘B) doesn't move it; above the list (z), which
+    // scrolls under it
+    Item {
+        visible: root.head
+        z: 2
+        width: parent.width; height: win.rowsTop
+        AppTitle { visible: !root.searchShown; x: c.compact ? 24 : 28; y: win.logoTop; c: root.c; text: "Mail"; pixelSize: 19 }
+        Row {
+            id: headButtons
+            anchors.right: parent.right; anchors.rightMargin: 10
+            y: win.logoTop + 11 - height / 2        // on the logo's middle (its line is 22 high at 19 px)
+            spacing: 2
+            AppIconButton {
+                visible: !root.searchShown
+                c: root.c; glyph: "search"; tip: "Search"; keys: "/"; tipAlign: "right"
+                onClicked: search.forceActiveFocus()
+            }
+            AppIconButton {
+                c: root.c; glyph: "folder-tree"; tip: "Folders"; keys: "⌘B"; tipAlign: "right"
+                onClicked: win.foldersChoice = true
+            }
+        }
+    }
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -33,10 +61,17 @@ Rectangle {
             id: search
             Layout.fillWidth: true
             Layout.margins: 28
-            Layout.leftMargin: c.inset + c.rowPad     // where the rows' text starts (#4147)
-            Layout.topMargin: win.barTop    // level with the folders' logo (#3977)
-            Layout.preferredHeight: 36
+            Layout.leftMargin: c.inset + c.rowPad + c.dotPad     // where the rows' text starts (#4147, #4404)
+            Layout.rightMargin: root.head ? headButtons.width + 18 : 28     // on the head's line: short of its buttons
+            // level with the folders' logo (#3977); closed under the head, the list's top just over the first message's,
+            // so what scrolls up is cut there rather than passing under the logo
+            Layout.topMargin: collapsed ? win.rowsTop - 8 : win.barTop
+            Layout.preferredHeight: collapsed ? 0 : 36
             Layout.bottomMargin: 0
+            collapsed: !root.searchShown
+            // In the head, which folder it searches, as the folders aren't there to say
+            placeholder: !root.head ? "Search" : "Search " + (win.folders[win.folder].own ? win.folders[win.folder].name
+                                                                     : win.folders[win.folder].name.toLowerCase())
             c: win.look
             pixelSize: Theme.size.text
             onEdited: searchDelay.restart()
@@ -55,7 +90,7 @@ Rectangle {
         // short, so it fits the narrowest list (250 px) as it is.
         AppSegments {
             visible: win.searcher.on
-            Layout.leftMargin: c.inset + c.rowPad
+            Layout.leftMargin: c.inset + c.rowPad + c.dotPad
             Layout.topMargin: 14
             c: win.look
             options: [{ label: "All folders", tip: "Every folder but Spam and Trash", keys: "⌥F" },
@@ -78,7 +113,7 @@ Rectangle {
             TouchScroll { view: list }
             spacing: 2
             // The rest of the gap under the search, so the first message is level with the first folder
-            topMargin: win.searcher.on ? 12 : Math.max(8, win.rowsTop - win.barTop - 36)
+            topMargin: win.searcher.on ? 12 : search.collapsed ? 8 : Math.max(8, win.rowsTop - win.barTop - 36)
             bottomMargin: 12
             focus: true
             Keys.onPressed: e => keys.pressed(e)
@@ -93,7 +128,7 @@ Rectangle {
         // In Trash or Spam: emptying it, which asks first
         AppKeyAction {
             readonly property string dir: win.folders[win.folder].dir
-            Layout.leftMargin: c.inset + c.rowPad
+            Layout.leftMargin: c.inset + c.rowPad + c.dotPad
             Layout.topMargin: 8
             Layout.bottomMargin: 24
             // (not over a search of all folders: what it found isn't in Trash or Spam)

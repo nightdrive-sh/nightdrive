@@ -12,15 +12,20 @@ FocusScope {
     property alias cursorPosition: input.cursorPosition     // kept over a reload (AppKeep)
     property int pixelSize: Theme.size.text
     property int reach: 14      // px around the line where a click still lands in the field, so the whole box takes it
+    // Out of sight while closed, though it still takes the keyboard (/, ⌘F): no height, no clicks. A narrow list's head
+    // (Mail, Inbox, Notes, #4404) has a search button instead, and shows the field while it has the focus or words
+    property bool collapsed: false
     property var keyFilter: null    // function(e): sees each key before the field (Mail's ⌥F); e.accepted = true takes it
     signal edited()
     signal returnPressed()
     signal downPressed()
     signal escapePressed()
-    implicitHeight: 30
+    implicitHeight: collapsed ? 0 : 30
+    opacity: collapsed ? 0 : 1
     // A click beside the text (the glyph, the empty end, the space around) puts the cursor at the end of what's there;
     // one on the text itself is the field's own, to place the cursor or select
     MouseArea {
+        enabled: !root.collapsed
         anchors.fill: parent
         anchors.margins: -root.reach
         cursorShape: Qt.IBeamCursor

@@ -146,6 +146,10 @@ QtObject {
     // read as one (#4147). The search over the list starts where the rows' text does: inset + rowPad.
     readonly property int inset: compact ? 8 : 14
     readonly property int rowPad: 14
+    // A list whose rows have the unread dot in their left room (Mail's, Inbox's) has its text this much further in, so
+    // the dot has a column of its own, as far from the row's edge as from the text (#4404); its search moves with it
+    readonly property int dotPad: 6
+    readonly property real dotX: -(rowPad + dotPad + 6) / 2     // the dot's x from the text's left edge (6 px wide)
     readonly property int textSize: Theme.size.text
     readonly property int titleSize: compact ? Theme.size.titleCompact : Theme.size.title  // a page's heading
 }
