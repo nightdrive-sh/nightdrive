@@ -57,6 +57,13 @@ class NetDrives(unittest.TestCase):
             self.assertEqual(places.mount("netdrive:Files"), {"path": f"{self.home}/Storage/Files"})
         self.assertEqual(self.calls.read_text().split("\n")[1:3], ["stop Files", "start Files"])
 
+    def test_glyph(self):
+        # An ssh drive (a Storage Box) is a server, an rclone remote a cloud (#4407)
+        ssh, remote = {"source": "ssh storage-files"}, {"source": "jotta:Sync"}
+        self.assertEqual([netdrives.glyph(ssh, True), netdrives.glyph(ssh, False)], ["server", "server-off"])
+        self.assertEqual([netdrives.glyph(remote, True), netdrives.glyph(remote, False)], ["cloud", "cloud-off"])
+        self.assertEqual(netdrives.glyph({}, True), "cloud")
+
     def test_mount_gives_up(self):
         with mock.patch.object(netdrives, "MOUNT_WAIT", 0.5), \
              mock.patch.object(netdrives, "mounted", lambda t=None: {}), self.assertRaises(trash.Refused):

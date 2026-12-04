@@ -5,11 +5,13 @@ import "addresses.js" as Addresses
 
 // Who a message in the thread went to (#3716): one of its To, Cc and Bcc under the sender's address, by name and short
 // ("Anna, Pekka and 3 more"). A click opens it: each person on a line of their own with the address as the sender's
-// shows it, and with Nightdrive Contacts the card's button. Plain text, as the rest of the header (Thread.qml).
+// shows it, and with Nightdrive Contacts the card's button. Plain text, as the rest of the header (Thread.qml). A right
+// click opens the address menu (AddressMenu.qml, #4412): on a person's line for them, on the closed line for everyone.
 Item {
     id: root
     required property QtObject c
     required property var app
+    required property var menu              // AddressMenu.qml, the thread's
     property string label                   // "To", "Cc", "Bcc"
     property string list                    // the header as notmuch gives it
     readonly property var people: Addresses.split(list)
@@ -45,6 +47,7 @@ Item {
             color: shortHover.hovered ? c.text : c.dim; font.family: c.font; font.pixelSize: Theme.size.small
             HoverHandler { id: shortHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: root.open = true }
+            TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => root.menu.show(parent, point.position, root.people) }
         }
         // Open: everyone with their address; a click on a name closes it again
         Repeater {
@@ -55,6 +58,7 @@ Item {
                 readonly property bool known: app.book.known(modelData.address)
                 readonly property bool hasButton: app.book.available && modelData.address.indexOf("@") > 0
                 width: lines.width; height: nameText.implicitHeight
+                TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => root.menu.show(person, point.position, [person.modelData]) }
                 // The name keeps at least half the line; the address gives way first
                 readonly property real room: width - (hasButton ? bookButton.width + 6 : 0)
                 Text {

@@ -21,9 +21,12 @@ Column {
 
     // A script, not a command: Sh sets exitCode only for one (the path is the plugin's, with no quote in it)
     function run(args) { cmd.script = "'" + m.cmdPath + "' " + args.join(" ") + " 2>&1"; cmd.running = true }
+    // A drive on an ssh server (a Storage Box) is a server, an rclone remote a cloud, as in Files' sidebar
+    // (plugins/files/lib/netdrives.py glyph); uploading shows over either
     function iconOf(d) {
-        if (d.state !== "mounted") return "cloud-off"
-        return d.uploads ? "cloud-upload" : "hard-drive"
+        const server = (d.source || "").startsWith("ssh ")
+        if (d.state !== "mounted") return server ? "server-off" : "cloud-off"
+        return d.uploads ? "cloud-upload" : server ? "server" : "cloud"
     }
     function detailOf(d) {
         if (d.state !== "mounted") return m.stateText[d.state] || d.state
