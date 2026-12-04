@@ -91,6 +91,7 @@ section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
   .nt-rows .tk-row:nth-child(n + 6) { display: none; }
   .nt-empty { padding: 40px 0; }
   .tile-name { font-size: var(--fs-text); }
+  /* the first part alone ("3 need you"): two don't fit beside the icon, and an ellipsis after the dot read as a full stop */
   .tile-state { font-size: var(--fs-small); }
-  .tile-state .sep { margin: 0 5px; }
+  .tile-state .sep, .tile-state .sep ~ * { display: none; }
 }
