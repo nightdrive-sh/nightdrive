@@ -6,7 +6,7 @@
 // part of it): add, update, flush, live, busy …
 // A request (askClaude) goes on with this conversation, or starts a new one after New (fresh) or 15 minutes idle,
 // which the server decides as the desktop does.
-import { esc, store, subscribe, toast } from "./api.js";
+import { store, subscribe, toast } from "./api.js";
 
 const Events = await import("./shared/AskClaudeEvents.js").catch(() => null);
 const Unsure = await import("./shared/AskClaudeUnsure.js").catch(() => null);
@@ -120,9 +120,10 @@ export function tileState() {
   const a = store.state?.ask;
   if (store.state?.cached) return "";
   if (!a?.id) return "<span>Ask anything</span>";
-  if (a.running) return `<span class="need"><i></i>Working</span><span class="sep">·</span><span>${esc(a.prompt)}</span>`;
+  // the state alone (#4414): a small tile has one line under its name, and the request and its answer are in the view
+  if (a.running) return `<span class="need"><i></i>Working</span>`;
   const how = a.status === "error" || a.status === "timeout" ? "Didn't answer" : a.status === "cancelled" ? "Stopped" : "Answered";
-  return `<span>${how}</span><span class="sep">·</span><span>${esc(a.prompt)}</span>`;
+  return `<span>${how}</span>`;
 }
 
 subscribe(() => load());
