@@ -135,6 +135,8 @@ Flickable {
     OutDrag { id: outDrag; c: root.c }
     AttachmentDrag { id: fileDrag; c: root.c; nm: root.nm }
     AttachmentMenu { id: fileMenu; c: root.c; nm: root.nm; app: root.app }
+    // A right click on the sender or a recipient: copy the address, write to it (#4412)
+    AddressMenu { id: addressMenu; c: root.c; app: root.app }
     // The buttons measured with their names and short names, to see which fit left of the view button
     Row {
         id: fullBar
@@ -376,6 +378,7 @@ Flickable {
                                 anchors.rightMargin: head.wide ? 24 : 0
                                 elide: Text.ElideRight
                                 text: app.name(modelData.from); color: c.accent; font.family: c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium
+                                TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => addressMenu.show(sender, point.position, [fromLine.person]) }
                             }
                             Text {
                                 id: sideDate
@@ -389,6 +392,7 @@ Flickable {
                             id: fromLine
                             readonly property string addr: app.address(modelData.from) || modelData.from.trim()
                             readonly property bool known: app.book.known(addr)
+                            readonly property var person: ({ name: app.name(modelData.from), address: addr })
                             width: parent.width; height: addrText.implicitHeight
                             Text {
                                 id: addrText
@@ -396,6 +400,7 @@ Flickable {
                                 width: Math.min(implicitWidth, parent.width - (bookButton.visible ? bookButton.width + 6 : 0))
                                 elide: Text.ElideRight
                                 text: app.address(modelData.from); color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
+                                TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => addressMenu.show(addrText, point.position, [fromLine.person]) }
                             }
                             AppIconButton {
                                 id: bookButton
@@ -415,9 +420,9 @@ Flickable {
                         }
                         // Who it went to, short; a click opens each line (#3716)
                         Item { visible: toLine.visible; width: 1; height: 2 }
-                        Recipients { id: toLine; width: parent.width; c: root.c; app: root.app; label: "To"; list: modelData.to }
-                        Recipients { width: parent.width; c: root.c; app: root.app; label: "Cc"; list: modelData.cc }
-                        Recipients { width: parent.width; c: root.c; app: root.app; label: "Bcc"; list: modelData.bcc }
+                        Recipients { id: toLine; width: parent.width; c: root.c; app: root.app; menu: addressMenu; label: "To"; list: modelData.to }
+                        Recipients { width: parent.width; c: root.c; app: root.app; menu: addressMenu; label: "Cc"; list: modelData.cc }
+                        Recipients { width: parent.width; c: root.c; app: root.app; menu: addressMenu; label: "Bcc"; list: modelData.bcc }
                         // The attachments last in the header, in sight as the message opens, a little apart from
                         // the address above them
                         Item { visible: attachments.visible; width: 1; height: 8 }
