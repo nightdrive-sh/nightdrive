@@ -32,7 +32,8 @@ def _save(ps):
 
 
 def rows():
-    """[{name, path, glyph, missing}]: home is "Home", home's own folders keep their glyphs, any other a folder's"""
+    """[{name, path, glyph, missing}]: home is "Home", home's own folders keep their glyphs, the KNOWN ones theirs
+    (places.known_glyph), any other a folder's"""
     home = str(Path.home())
     glyphs = {home: "house"}
     dirs = places.user_dirs()
@@ -44,7 +45,7 @@ def rows():
     for p in paths():
         missing = places.missing(p, drives)
         out.append({"name": "Home" if p == home else Path(p).name or p, "path": p,
-                    "glyph": "folder-x" if missing else glyphs.get(p, "folder"), "missing": missing})
+                    "glyph": "folder-x" if missing else glyphs.get(p) or places.known_glyph(p), "missing": missing})
     return out
 
 

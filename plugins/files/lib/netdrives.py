@@ -1,4 +1,5 @@
-"""Network Drives (plugins/netdrive) in Files' sidebar, among the disks: each drive with a cloud, mounted or not.
+"""Network Drives (plugins/netdrive) in Files' sidebar, among the disks, mounted or not: a drive on an ssh server (a
+Storage Box) with a server, an rclone remote (a cloud service) with a cloud (glyph).
 
 Gio lists a mounted drive as a disk of its own, and its eject would only unmount it under its service. So places.py
 asks here: a drive is known by its mount's device, netdrive:NAME (/proc/self/mounts; rclone's --devname), its row
@@ -55,8 +56,15 @@ def rows():
     for d in drives:
         is_mounted = now.get(d.get("path", "")) == d.get("name")
         out.append({"name": d["name"], "path": d["path"] if is_mounted else "", "device": PREFIX + d["name"],
-                    "glyph": "cloud" if is_mounted else "cloud-off", "unmount": is_mounted})
+                    "glyph": glyph(d, is_mounted), "unmount": is_mounted})
     return out
+
+
+def glyph(drive, is_mounted):
+    """server for a drive on an ssh server (netdrive's source "ssh HOST"), cloud for an rclone remote; -off unmounted.
+    The top bar's Network Drives menu shows the same (NetdriveMenu.iconOf)."""
+    kind = "server" if str(drive.get("source", "")).startswith("ssh ") else "cloud"
+    return kind if is_mounted else kind + "-off"
 
 
 def mount(device):

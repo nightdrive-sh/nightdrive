@@ -22,6 +22,14 @@ import udisks
 XDG = [("DOCUMENTS", "file-text"), ("DOWNLOAD", "download"), ("PICTURES", "image"), ("MUSIC", "music"),
        ("VIDEOS", "clapperboard"), ("DESKTOP", "monitor")]
 
+# Other well-known folders right in home and their glyphs, so a code or cloud folder in the sidebar stands out from
+# plain ones (#4407): the usual names for a code tree, and the folders cloud services sync (Jotta's plugin syncs ~/Jotta).
+# By name in home only: ~/Projects/foo or a Dropbox elsewhere is a folder like any other.
+KNOWN = {**dict.fromkeys(("Projects", "projects", "Code", "code", "Developer", "dev", "src", "git", "repos"),
+                         "folder-code"),
+         **dict.fromkeys(("Jotta", "Dropbox", "OneDrive", "Nextcloud", "ownCloud", "pCloudDrive", "Google Drive",
+                          "MEGA", "iCloud Drive", "Proton Drive", "Sync"), "cloud")}
+
 
 def config_home():
     return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
@@ -61,6 +69,12 @@ def standard():
     return rows
 
 
+def known_glyph(path, default="folder"):
+    """The glyph of one of the KNOWN folders in home, default for any other path"""
+    p = Path(path)
+    return KNOWN.get(p.name, default) if p.parent == Path.home() else default
+
+
 def _lines():
     try:
         return bookmarks_file().read_text().splitlines()
@@ -69,7 +83,8 @@ def _lines():
 
 
 def bookmarks():
-    """[{name, path, missing}]: the local folders of GTK's bookmarks, in their order"""
+    """[{name, path, missing, glyph}]: the local folders of GTK's bookmarks, in their order; glyph a KNOWN folder's,
+    else "" (the window's bookmark)"""
     rows = []
     for line in _lines():
         uri, _, label = line.partition(" ")
@@ -77,7 +92,8 @@ def bookmarks():
         if u.scheme != "file":
             continue
         path = unquote(u.path)
-        rows.append({"name": label.strip() or Path(path).name or path, "path": path, "missing": missing(path)})
+        rows.append({"name": label.strip() or Path(path).name or path, "path": path, "missing": missing(path),
+                     "glyph": known_glyph(path, "")})
     return rows
 
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Files' sidebar: `python3 plugins/files/lib/places_test.py`. Home's folders come from user-dirs.dirs (one set to home
 is left out), GTK's bookmarks are read with their names, and adding or removing one keeps the other lines as they are;
-Files' own first group (pinned.py) starts with home, and folders move within and between the groups."""
+Files' own first group (pinned.py) starts with home, and folders move within and between the groups; a code or cloud
+folder right in home has its own glyph in either group (#4407)."""
 
 import os
 import sys
@@ -44,7 +45,8 @@ class Places(unittest.TestCase):
         f = self.home / ".config/gtk-3.0/bookmarks"
         f.write_text(f"file://{self.home}/Work%20dir Work\nsftp://server/x Server\nfile:///gone\n")
         rows = places.bookmarks()
-        self.assertEqual(rows[0], {"name": "Work", "path": str(self.home / "Work dir"), "missing": False})
+        self.assertEqual(rows[0], {"name": "Work", "path": str(self.home / "Work dir"), "missing": False,
+                                   "glyph": ""})
         self.assertTrue(rows[1]["missing"])
         self.assertEqual(len(rows), 2)
         places.bookmark(self.home / "Pictures", True)
@@ -73,6 +75,21 @@ class Places(unittest.TestCase):
         f.write_text(f"file://{pics}\nfile://{self.home}/Work%20dir Work\n")
         places.bookmark_at(work, pics)
         self.assertEqual(f.read_text(), f"file://{self.home}/Work%20dir Work\nfile://{pics}\n")
+
+    def test_known_folders_glyphs(self):
+        import pinned
+        for d in ("Projects", "Jotta", "Projects/Jotta"):
+            (self.home / d).mkdir()
+        proj, jotta, inner = (str(self.home / d) for d in ("Projects", "Jotta", "Projects/Jotta"))
+        self.assertEqual(places.known_glyph(proj), "folder-code")
+        self.assertEqual(places.known_glyph(jotta), "cloud")
+        self.assertEqual(places.known_glyph(inner), "folder")         # only right in home
+        self.assertEqual(places.known_glyph(str(self.home / "Work dir"), ""), "")
+        pinned._save([str(self.home), str(self.home / "Pictures"), proj, jotta, inner, str(self.home / "Gone")])
+        self.assertEqual([r["glyph"] for r in pinned.rows()],
+                         ["house", "image", "folder-code", "cloud", "folder", "folder-x"])
+        (self.home / ".config/gtk-3.0/bookmarks").write_text(f"file://{proj}\nfile://{inner}\n")
+        self.assertEqual([r["glyph"] for r in places.bookmarks()], ["folder-code", ""])
 
 
 if __name__ == "__main__":
