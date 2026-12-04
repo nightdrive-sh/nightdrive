@@ -25,6 +25,10 @@ ClaudeThread {
     // and the pointer resting on one shows the task's title (#4170), in your lines; the replies' MessageText its own
     refTip: id => (thread.tasks.find(t => t.number === +id.slice(1)) || {}).title || ""
     onOpenRef: id => openNumber(parseInt(id.slice(1)))
+    // Another session's messages opened whole (SessionMessage.key, #4415): kept here, as the view makes a row again
+    // once it scrolls back into sight
+    property var fromOpen: ({})
+    function toggleFrom(key) { const o = Object.assign({}, fromOpen); o[key] = !o[key]; fromOpen = o }
 
     emptyTitle: hasSession ? "The session has said nothing yet."
               : askedIn ? "No session of its own: #" + askedIn + "'s session did its work and asks there."
@@ -64,6 +68,7 @@ ClaudeThread {
     fromReply: Component {
         SessionMessage {
             c: thread.c
+            keep: thread
             refs: thread.refs
             tasks: thread.tasks
             own: thread.own
