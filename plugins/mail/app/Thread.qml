@@ -48,8 +48,10 @@ Flickable {
     readonly property color paperText: "#1d1a21"
     // Selected text on the paper: the theme's colour, as the kit's textSel, but light under the sender's dark text
     readonly property color paperSelection: Qt.tint(paperBg, Qt.rgba(c.primary.r, c.primary.g, c.primary.b, 0.35))
-    // Long threads: from foldFrom messages on, the read ones before the last show folded (sender, first line, date), and
-    // a click opens one. The quote at the end of a message hides behind "…" only when all its text is in an earlier
+    // Long threads: from foldFrom messages on, every message but the newest (and a draft) shows folded, a thin tile of
+    // sender, snippet and time (FoldedMessage.qml), so the thread reads as a stack above the newest one, open (#4413). A
+    // click opens a tile in place and a click on its header folds it again; several may be open. An unread one folds
+    // too, with a dot: SeenOnShow marks it read as the thread shows anyway. The quote at the end of a message hides behind "…" only when all its text is in an earlier
     // message of the thread, so nothing that is only there is ever out of sight.
     readonly property int foldFrom: 3
     property var unfolded: ({})         // message ids opened by a click
@@ -85,10 +87,8 @@ Flickable {
     function barAct(id) { if (id === "unsubscribe") { if (unsubLink) openLink(unsubLink.url) } else act(id) }
     // The newest message received or sent stays open, also when a draft written later comes after it
     readonly property int newest: Order.newest(messages)
-    function folded(m, i) {
-        return messages.length >= foldFrom && i < messages.length - 1 && i !== newest && !m.draft
-               && m.tags.indexOf("unread") < 0 && !unfolded[m.id]
-    }
+    function foldable(m, i) { return messages.length >= foldFrom && i < messages.length - 1 && i !== newest && !m.draft }
+    function folded(m, i) { return foldable(m, i) && !unfolded[m.id] }
     // A link in a message opens on the web, or as a new message (mailto:). Any other kind (file:, smb:, an app's own)
     // would open something on this computer at a stranger's word, so it doesn't open at all.
     function openLink(link) {
@@ -97,14 +97,18 @@ Flickable {
         else if (/^mailto:/i.test(link)) app.compose("new", null, app.mailtoFields(link))
         else app.say("Only web and email links open from a message")
     }
-    function unfold(m) { const u = Object.assign({}, unfolded); u[m.id] = true; unfolded = u }
+    function toggle(m) { const u = Object.assign({}, unfolded); u[m.id] = !u[m.id]; unfolded = u }
     function showQuote(m) { const q = Object.assign({}, quotesShown); q[m.id] = true; quotesShown = q }
     // The text without quote marks, whitespace as single spaces: a quote compared with the message it quotes
     function plain(t) { return t.replace(/^[ \t]*(>[ \t]?)+/gm, "").replace(/\s+/g, " ").trim() }
-    // The first line of what the message itself says, for a folded one
-    function firstLine(m, i) {
+    // What the message itself says, on one line, for a folded one: its own lines up to the signature, without quotes,
+    // so a greeting alone ("Moikka Jari,") doesn't stand for the whole message
+    function snippet(m, i) {
         const q = split(m, i)
-        return ((q ? q.own : m.body).split("\n").find(l => l.trim() !== "" && !/^\s*>/.test(l)) || "").trim()
+        const lines = (q ? q.own : m.body).split("\n")
+        const sig = lines.findIndex(l => /^-- ?$/.test(l))
+        return lines.slice(0, sig < 0 ? lines.length : sig).filter(l => !/^\s*>/.test(l)).join(" ")
+                    .replace(/\s+/g, " ").trim().slice(0, 300)
     }
     // The message's own text and the quote it ends with ({ own, quote }), or null when there is none or when some of
     // it can't be found in an earlier message. The quote is the > lines at the end, with blank lines among them, and
@@ -318,33 +322,16 @@ Flickable {
                 spacing: isFolded ? 0 : 28
                 // An open message after a folded one gets its gap above
                 Item { visible: !msgCol.isFolded && msgCol.index > 0 && root.folded(root.messages[msgCol.index - 1], msgCol.index - 1); width: 1; height: 4 }
-                // Folded: one line, a click opens it
-                Item {
+                // Folded: a thin tile, a click opens it
+                FoldedMessage {
                     visible: msgCol.isFolded
-                    width: parent.width; height: visible ? 44 : 0
-                    HoverHandler { id: foldHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: root.unfold(msgCol.modelData) }
-                    Text {
-                        id: foldName
-                        textFormat: Text.PlainText
-                        anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, parent.width * 0.3); elide: Text.ElideRight
-                        text: app.name(msgCol.modelData.from); color: c.accent; font.family: c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium
-                    }
-                    Text {
-                        textFormat: Text.PlainText
-                        anchors.left: foldName.right; anchors.leftMargin: 16; anchors.right: foldDate.left; anchors.rightMargin: 16
-                        anchors.baseline: foldName.baseline
-                        elide: Text.ElideRight
-                        text: msgCol.isFolded ? root.firstLine(msgCol.modelData, msgCol.index) : ""
-                        color: foldHover.hovered ? c.text : c.dim; font.family: c.font; font.pixelSize: Theme.size.body
-                    }
-                    Text {
-                        id: foldDate
-                        anchors.right: parent.right; anchors.baseline: foldName.baseline
-                        text: app.when(msgCol.modelData.timestamp); color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
-                    }
-                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: c.line }
+                    width: parent.width; height: visible ? implicitHeight : 0
+                    c: root.c
+                    sender: app.name(msgCol.modelData.from)
+                    snippet: msgCol.isFolded ? root.snippet(msgCol.modelData, msgCol.index) : ""
+                    time: app.when(msgCol.modelData.timestamp)
+                    unread: msgCol.modelData.tags.indexOf("unread") >= 0
+                    onOpen: root.toggle(msgCol.modelData)
                 }
                 Item {
                     id: head
@@ -355,6 +342,11 @@ Flickable {
                     // Dragged, the message goes out as a line Claude reads it by (OutDrag.qml, #3611): into a
                     // terminal, or any app that takes text. The chip is made as it is pressed, ready for the drag.
                     PointHandler { onActiveChanged: if (active) outDrag.prepare(msgCol.modelData.subject, false) }
+                    // An earlier message opened from its tile folds again with a click on its header (#4413); the left
+                    // button only, so a right click on an address keeps its own menu
+                    readonly property bool canFold: root.foldable(msgCol.modelData, msgCol.index)
+                    HoverHandler { enabled: head.canFold; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { enabled: head.canFold; acceptedButtons: Qt.LeftButton; onTapped: root.toggle(msgCol.modelData) }
                     DragHandler {
                         target: null
                         grabPermissions: PointerHandler.TakeOverForbidden
