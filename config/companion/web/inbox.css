@@ -68,3 +68,19 @@
 .icmd { margin: 0; background: var(--bg); border-radius: 8px; padding: 10px 12px; font-family: var(--mono);
         font-size: var(--fs-body); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
 .ipick { justify-content: flex-start; border: 1px solid var(--border); }
+
+/* A phone (#4411): the search floats at the list's foot, a capsule over the rows as they scroll under it (on the
+   keyboard while it is up: the view follows the visible part, keyboard.js), and the head without its line under the
+   name unless the sync has something to say (inbox.js countLine). The glyph shows only here */
+.ifind { display: none; }
+@media (max-width: 600px) {
+  .inbox .af-count:empty { display: none; }
+  .inbox .ilist { position: relative; }
+  .inbox .ilist > .af-find { position: absolute; z-index: 2; left: 0; right: 0; bottom: 4px; margin: 0; }
+  .inbox .ilist > .af-find input { height: 50px; border-radius: 25px; padding-left: 46px;
+    background: color-mix(in srgb, var(--card) 84%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+    box-shadow: 0 10px 30px rgb(0 0 0 / .5); }
+  .inbox .ifind { display: block; position: absolute; z-index: 1; left: 18px; top: 50%; transform: translateY(-50%); font-size: 18px;
+                  color: var(--dim); pointer-events: none; }
+  .inbox .irows { padding-bottom: 76px; }   /* the last row scrolls up clear of the field */
+}

@@ -11,6 +11,9 @@
 // (←, the list's name and the unread count) and the drawer are the apps' frame, as Tasks' (appframe.js, #4367).
 // Unread is the inbox's list narrowed here; the archive and the search are the answerer's (inboxdata.js), the search
 // the page's own over titles and senders where it doesn't know them.
+// On a phone (#4411) the search floats at the list's foot, in the thumb's reach as iOS's own apps have it now, on the
+// keyboard while it is up (keyboard.js), and the head's line under the name keeps only what needs a look (offline,
+// waiting to send, no Hub): the unread count is in the title's menu, by Inbox and Unread.
 // The view and an open message are steps in the browser's history, so Back and the edge swipe (swipe.js) go back one.
 // The list is looked at again every few seconds while the view is open, and when the state's inbox.stamp changes.
 import { esc, store, subscribe, toast } from "./api.js";
@@ -30,6 +33,7 @@ const NARROW_PX = 1100;  // the frame narrower than this: the sidebar a drawer (
 const DAY_MS = 864e5;
 const LOOK_MS = 5000;   // the list looked at again this often while the view is open (a ?since= look: small)
 const SEARCH_MS = 250;  // typed words wait this long for the next key before the list is asked for them
+const PHONE = matchMedia("(max-width: 600px)");   // appframe.js's: the head's line keeps only the sync's trouble there
 // The sidebar's rows, as the window's NavSidebar.qml
 const VIEWS = [
   { key: "inbox", glyph: "mailbox", label: "Inbox" },
@@ -71,7 +75,7 @@ export function openInbox() {
   el.innerHTML = frameHtml({
     title: "Inbox", label: "Inbox, unread and archive",
     body: `<div class="af-split"><section class="ilist">
-        <div class="af-find"><input class="isearch" type="search" placeholder="Search inbox" aria-label="Search the messages" autocomplete="off"></div>
+        <div class="af-find">${glyph("search", "ifind")}<input class="isearch" type="search" placeholder="Search inbox" aria-label="Search the messages" autocomplete="off"></div>
         <nav class="af-list irows" aria-label="Messages"></nav></section>
       <article class="af-pane imsg"></article></div>`,
   });
@@ -89,6 +93,7 @@ export function openInbox() {
   });
   playerFallback(el.querySelector(".imsg"));
   edgeSwipe(el, back);
+  PHONE.onchange = () => view && renderList();   // a turned iPad, a window made narrower: the head's line again
   renderSide();
   load({ archived: false, query: "" });
 }
@@ -168,13 +173,15 @@ async function load(scope) {
   else if (!v.msg) renderMsg();
 }
 
-// "3 unread · Synced 14:32": the app's sync as the Tasks and Notes views say it; the unread alone in a browser
+// "3 unread · Synced 14:32": the app's sync as the Tasks and Notes views say it; the unread alone in a browser.
+// On a phone only the sync's trouble ("Offline · 2 waiting"), and nothing when all is well: the line goes (inbox.css)
 function countLine() {
   if (data.error && !data.loaded) return "";
-  const unread = data.unread ? `${data.unread} unread` : "All read";
+  const phone = PHONE.matches;
+  const unread = phone ? "" : data.unread ? `${data.unread} unread` : "All read";
   const s = data.sync;
   if (!s) return unread;
-  const time = s.last ? clock(new Date(s.last)) : "";
+  const time = s.last && !phone ? clock(new Date(s.last)) : "";
   const sync = s.reach === "noHub" ? "No Hub set" : s.reach === "offline" ? `Offline${s.pending ? ` · ${s.pending} waiting` : ""}`
     : s.pending ? `${s.pending} to send` : time ? `Synced ${time}` : "";
   return [unread, sync].filter(Boolean).join(" · ");
