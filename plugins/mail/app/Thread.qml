@@ -2,6 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 import "order.js" as Order
+import "addresses.js" as Addresses
 import "unsubscribe.js" as Unsub
 import "kit/LineHeight.js" as LineHeight
 
@@ -96,6 +97,21 @@ Flickable {
         if (/^https?:\/\//i.test(link)) Qt.openUrlExternally(link)
         else if (/^mailto:/i.test(link)) app.compose("new", null, app.mailtoFields(link))
         else app.say("Only web and email links open from a message")
+    }
+    // Who takes part, under the subject (Jari 4.12.): everyone the messages came from or went to, in the order they
+    // first appear, each once, and how many messages there are
+    function participants() {
+        const seen = {}, names = []
+        for (const m of messages) {
+            for (const p of Addresses.split([m.from, m.to, m.cc].filter(x => x).join(", "))) {
+                const k = (p.address || p.name).toLowerCase()
+                if (k === "" || seen[k]) continue
+                seen[k] = true
+                names.push(p.name)
+            }
+        }
+        const shown = names.length <= 5 ? names.join(", ") : names.slice(0, 4).join(", ") + " and " + (names.length - 4) + " more"
+        return shown + " · " + messages.length + " messages"
     }
     function toggle(m) { const u = Object.assign({}, unfolded); u[m.id] = !u[m.id]; unfolded = u }
     function showQuote(m) { const q = Object.assign({}, quotesShown); q[m.id] = true; quotesShown = q }
@@ -296,7 +312,8 @@ Flickable {
         TextEdit {
             textFormat: TextEdit.PlainText
             width: parent.width
-            bottomPadding: 12
+            // Closer to the participants' line under it, when there is one
+            bottomPadding: participantsLine.visible ? 4 : 12
             visible: root.messages.length > 0
             text: root.messages.length ? root.messages[0].subject : ""
             wrapMode: TextEdit.Wrap
@@ -309,6 +326,17 @@ Flickable {
             font.family: c.font; font.pixelSize: c.titleSize; font.weight: Theme.weight.demibold; font.letterSpacing: -0.4
             color: c.title
             HoverHandler { cursorShape: Qt.IBeamCursor }
+        }
+        // A thread's people and its length, small and grey under the subject, with room under it before the tiles
+        Text {
+            id: participantsLine
+            visible: root.messages.length > 1
+            textFormat: Text.PlainText
+            width: parent.width
+            bottomPadding: 22
+            elide: Text.ElideRight
+            text: visible ? root.participants() : ""
+            color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
         }
         RuleLine { c: root.c; rule: root.sortRule; onStop: root.stopSorting() }
         Repeater {

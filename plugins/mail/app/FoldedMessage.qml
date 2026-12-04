@@ -3,7 +3,8 @@ import qs
 import qs.kit
 
 // An earlier message of a long thread, folded to a thin tile: sender, a snippet of its own text and the time on one
-// line, on the raised surface the kit's cards use, so the thread reads as a stack above the newest message (#4413).
+// line, on a surface tinted with the theme's primary colour (Jari 4.12.: the raised grey read as no colour at all), so
+// the thread reads as a stack above the newest message (#4413).
 // A click opens it in place (Thread.qml); an unread one has a dot, as the list's rows.
 Item {
     id: root
@@ -21,7 +22,7 @@ Item {
         id: tile
         width: parent.width; height: root.tileHeight
         radius: 10
-        color: c.raised
+        color: Qt.rgba(c.primary.r, c.primary.g, c.primary.b, 0.13)
         // The hover is the theme's, laid over the tile so it shows on the raised surface too
         Rectangle { anchors.fill: parent; radius: parent.radius; color: hover.hovered ? c.hover : "transparent" }
         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
