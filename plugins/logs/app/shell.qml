@@ -57,7 +57,16 @@ ShellRoot {
             if (onePane) navOpen = true; else sidebarChoice = true
             nav.forceActiveFocus()
         }
-        function fromSources() { navOpen = false; list.forceActiveFocus() }
+        // From the sidebar's keys (l ⏎ → Esc Tab) the entries come with one picked, as the other apps' lists (#4435)
+        function fromSources(keys) { navOpen = false; list.forceActiveFocus(); if (keys) showPicked() }
+        // → l with no entry picked step into the list: while following, the newest (where the eye is), else the top one
+        // in sight; it stops following, as j k do, so the entry stays put while more come (#4435)
+        function showPicked() {
+            if (store.index >= 0 || !store.shown.count) return
+            win.look.keyboard = true
+            if (store.following) { store.following = false; store.pick(store.shown.count - 1) }
+            else store.pick(win.look.topRow(list.view))
+        }
         function find() {
             if (onePane) navOpen = false
             list.filter.field.forceActiveFocus()
@@ -186,7 +195,7 @@ ShellRoot {
                 c: win.look
                 store: store
                 active: activeFocus
-                onDone: win.fromSources()
+                onDone: win.fromSources(true)
                 onChosen: if (win.onePane) win.fromSources()
                 onAddFile: win.addFile()
                 onRemoveFile: s => win.removeFile(s)
@@ -223,6 +232,7 @@ ShellRoot {
             else if (k === Qt.Key_Home || gg) win.first()
             else if (e.text === "g") { win.gPending = true; gTimer.restart() }
             else if (k === Qt.Key_End || e.text === "G") win.last()
+            else if ((e.text === "l" || k === Qt.Key_Right) && store.index < 0) win.showPicked()
             else if (enter || e.text === "o" || e.text === "l" || k === Qt.Key_Right) store.toggle(store.index)
             else if (e.text === "h" || k === Qt.Key_Left || k === Qt.Key_Tab || k === Qt.Key_Backtab) { win.look.keyboard = true; win.toSources() }
             else if (k >= Qt.Key_1 && k <= Qt.Key_9) nav.openAt(k - Qt.Key_1)

@@ -29,7 +29,7 @@ QtObject {
         { title: "Views", keys: [
             ["1 – 3", "Inbox, Unread, Archive"],
             ["Ctrl ↑ ↓", "Previous, next"],
-            Shared.like("back", "h ←  Tab", "To the sidebar (j k pick; l ⏎ → back)"),
+            Shared.like("back", "h ←  Tab", "To the sidebar (j k 1–3 pick; l ⏎ → back)"),
             ["⌘B", "Show or hide the sidebars"]] },
         { title: "Window", keys: [
             Shared.like("open", "⏎  o  l  →", "Narrow window: open the message"),

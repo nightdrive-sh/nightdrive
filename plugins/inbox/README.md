@@ -23,7 +23,7 @@ session can leave one whether this window is installed or not.
 | `i` | Its first picture over the whole window: ← → the others, `Esc` back, `o` in the image viewer |
 | `p`, ← → | Play or pause its sound file; play the one before or after, to compare a few |
 | `1`–`3` or Ctrl+↑ Ctrl+↓ | Inbox, Unread, Archive |
-| `h` (← when the message has no sounds), `Tab` | Keys to the sidebar: `j` `k` pick, `l` ⏎ → or `Esc` back to the messages |
+| `h` (← when the message has no sounds), `Tab` | Keys to the sidebar: `j` `k` or `1`–`3` pick, `l` ⏎ → or `Esc` back to the messages |
 | `Space` ⇧Space | Scroll the message |
 | ⌘B | Hide or show the sidebars |
 

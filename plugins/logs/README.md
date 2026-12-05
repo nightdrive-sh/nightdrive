@@ -15,7 +15,7 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 | --- | --- |
 | `?` | Logs' keys |
 | ↑ ↓ or `j` `k` | Pick an entry (and stop following); `gg` `Home` the oldest, ⇧G `End` the newest, following again |
-| ⏎ `o` `l` | Open or fold the entry's stack trace (a click on its line count does too), `Esc` folds it |
+| ⏎ `o` `l` | Open or fold the entry's stack trace (a click on its line count does too), `Esc` folds it. → `l` with none picked pick the newest |
 | `/` or ⌘F | Filter by words, in the message, the unit and the trace. `Enter` or ↓ back to the entries, `Esc` clears them |
 | `e` | The least level shown: All, Info, Warnings, Errors |
 | `f` | Follow what comes, or stop where it is |
@@ -24,7 +24,7 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 | ⇧C | Inspect with Claude: Ask Claude explains them at once and says whether you need to do something |
 | Right click, `Menu` ⇧F10 | Inspect with Claude, Send to Claude… (pick the session; they wait at its prompt for your question), Copy |
 | `1`–`9` | The sidebar's rows: all your units, System, Signals, then the files |
-| `h` ←, `Tab` | Keys to the sidebar: `j` `k` open a source, `l` ⏎ → or `Esc` back to the entries |
+| `h` ←, `Tab` | Keys to the sidebar: `j` `k` or `1`–`9` open a source, `l` ⏎ → or `Esc` back to the entries, the newest picked (the top one in sight when not following) |
 | `n` (⌘N), `d` | Add a log file or glob; take out one you added (⌘Z puts it back) |
 | ⌘R | Read the source again |
 | `Space` ⇧Space | Page down, up |

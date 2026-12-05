@@ -5,8 +5,8 @@ import qs.kit
 
 // The sources, as `logs sources` lists them, in the order one looks for them: all of your units, the system journal and
 // the signals first (1–3), then the log files (+ adds one), Nightdrive's own units and the rest of your units, the last
-// two folding (the others are many). From the keyboard (Tab, h or ←: shell.qml): j k pick and open, l ⏎ → Esc or Tab
-// back to the entries, n adds a file, d takes out one you added.
+// two folding (the others are many). From the keyboard (Tab, h or ←: shell.qml): j k and 1–9 pick and open, l ⏎ → Esc or
+// Tab back to the entries (the newest picked), n adds a file, d takes out one you added.
 AppSidebar {
     id: root
     required property QtObject store
@@ -65,6 +65,8 @@ AppSidebar {
         else if (k === Qt.Key_Up || k === Qt.Key_K) step(-1)
         else if (k === Qt.Key_Home) step(-rows.length)
         else if (k === Qt.Key_End) step(rows.length)
+        else if (k >= Qt.Key_1 && k <= Qt.Key_9 && !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)))
+            openAt(k - Qt.Key_1)                                  // as in the entries, rather than nothing (#4435)
         else if (e.text === "n") root.addFile()
         else if (e.text === "d" || k === Qt.Key_Delete) { if (store.current) root.removeFile(store.current) }
         else if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape, Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Right].indexOf(k) >= 0
