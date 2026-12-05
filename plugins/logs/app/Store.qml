@@ -33,6 +33,11 @@ Item {
     property string level: "debug"              // the least level shown
     property string words: ""
     property int index: -1                      // the picked row in shown; -1: none
+    // Marked rows (#4433), by their n so a filter or a rebuild keeps them: what c, Inspect with Claude and Send to
+    // Claude act on instead of the picked row. anchorN is where a ⇧-click's span starts
+    property var marks: ({})
+    readonly property int markCount: Object.keys(marks).length
+    property int anchorN: -1
     property bool following: true               // the list keeps to its end as entries come
     property int unseen: 0                      // entries that came while not following
     property bool loading: false                // the first entries haven't come yet
@@ -77,6 +82,7 @@ Item {
         stopping = proc.running             // its exit is ours, not an error to show
         proc.running = false
         source = id; all = []; seq = 0; shown.clear(); index = -1; unseen = 0; error = ""; following = true
+        marks = ({}); anchorN = -1
         loading = true; pending = []
         later.restart()
     }
@@ -117,6 +123,11 @@ Item {
         for (const e of got) { e.n = ++seq; all.push(e) }
         if (all.length > cap + 500) {           // trimmed in steps, so the list is rebuilt seldom
             all = all.slice(all.length - cap)
+            if (markCount) {                    // marks on the entries that went, gone too
+                const m = {}
+                for (const e of all) if (marks[e.n] === true) m[e.n] = true
+                marks = m
+            }
             return rebuild()
         }
         let came = 0
@@ -177,6 +188,38 @@ Item {
         const head = [(e.time || "").replace("T", " ").slice(0, 23), e.level.toUpperCase(), e.unit || e.topic || ""]
         return head.filter(s => s).join("  ") + "  " + plain(e.message) + (e.trace ? "\n" + plain(e.trace) : "")
     }
+    // --- Marks (shell.qml's keys and EntryRow's clicks; the kit's select: s ⇧↑ ⇧↓ ⌘A, Esc lets go)
+    function nAt(i) { return i >= 0 && i < shown.count ? shown.get(i).n : -1 }
+    function setMark(i, on) {
+        const n = nAt(i)
+        if (n < 0) return
+        const m = Object.assign({}, marks)
+        if (on) m[n] = true; else delete m[n]
+        marks = m
+    }
+    function toggleMark(i) { setMark(i, marks[nAt(i)] !== true); anchorN = nAt(i) }
+    // ⇧-click: the rows from the anchor (else the picked row) to i, in place of the marks before; add keeps them
+    function markTo(i, add) {
+        let a = -1
+        for (let j = 0; anchorN >= 0 && j < shown.count; j++) if (shown.get(j).n === anchorN) { a = j; break }
+        if (a < 0) a = index >= 0 ? index : i
+        const m = add ? Object.assign({}, marks) : {}
+        for (let j = Math.min(a, i); j <= Math.max(a, i); j++) m[nAt(j)] = true
+        marks = m
+        anchorN = nAt(a)
+        index = i
+    }
+    function markAll() { const m = {}; for (let i = 0; i < shown.count; i++) m[nAt(i)] = true; marks = m }
+    function clearMarks() { marks = ({}); anchorN = -1 }
+    // The rows an action is for: the marked ones in sight, in their order, else the picked one, else the newest
+    function chosen() {
+        const out = []
+        if (markCount) for (let i = 0; i < shown.count; i++) if (marks[shown.get(i).n] === true) out.push(i)
+        if (out.length) return out
+        const t = index >= 0 ? index : shown.count - 1
+        return t >= 0 ? [t] : []
+    }
+
     function toggle(i) { if (i >= 0 && i < shown.count && shown.get(i).trace) shown.setProperty(i, "open", !shown.get(i).open) }
     function pick(i) { index = Math.max(-1, Math.min(shown.count - 1, i)) }
 

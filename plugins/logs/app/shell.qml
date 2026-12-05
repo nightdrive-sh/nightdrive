@@ -8,7 +8,9 @@ import qs.kit
 // Logs (#4425, #3286's plan): the journal, log files and the signal bus in one window. The sources in the sidebar
 // (SourceSidebar), the open one's entries followed live (EntryList, EntryRow), filtered by level and words (FilterBar),
 // all kept by Store, which reads them from bin/logs (lib/cli.py). This file holds the window together: the narrow
-// window's turns, the IPC (`logs open SOURCE --at TIME`), the keys (their sheet: KeyHelp.qml), copy and send to Claude.
+// window's turns, the IPC (`logs open SOURCE --at TIME`), the keys (their sheet: KeyHelp.qml), copy and Claude: the marked
+// rows (s, ⇧↑ ⇧↓, ⇧-click) or else the picked one go to Ask Claude or a session (bin/logs ask, masked there), and a
+// right click offers it all (EntryMenu).
 ShellRoot {
     id: shell
     // Where it was, over a reload on save (kit/AppKeep): the source, the filter and the sidebar's folds
@@ -35,6 +37,8 @@ ShellRoot {
 
         AppLook { id: c; compact: win.width < 900 }
         Store { id: store }
+        AppCli { id: ask; command: [store.logs] }
+        readonly property QtObject logStore: store
         KeyHelp { id: keyHelp }
         readonly property QtObject look: c
 
@@ -62,21 +66,51 @@ ShellRoot {
             if (clear) { list.filter.field.text = ""; store.words = "" }
             list.forceActiveFocus()
         }
-        // The picked entry, else the newest in sight
-        function target() { return store.index >= 0 ? store.index : store.shown.count - 1 }
+        // The marked entries, else the picked one, else the newest in sight (Store.chosen)
         function copy() {
-            const t = store.text(target())
+            const rows = store.chosen()
+            const t = rows.map(i => store.text(i)).filter(t => t).join("\n")
             if (!t) return
             Quickshell.execDetached(["wl-copy", "--", t])
-            toast.show("Copied the entry" + (store.entry(target()).trace ? " with its trace" : ""))
+            toast.show(rows.length > 1 ? "Copied " + rows.length + " entries"
+                       : "Copied the entry" + (store.entry(rows[0]).trace ? " with its trace" : ""))
         }
-        // As ⌘⌃C: the entry goes to the clipboard, then the launcher's Send to Claude offers it to a session, where it
-        // waits at the prompt for the question (config/hypr/scripts/send-capture, claude-send-paste)
+        // What goes to Claude: the entries as Store has them, for bin/logs ask (lib/ask.py) to slim and mask
+        function request() {
+            const entries = store.chosen().map(i => store.entry(i)).filter(e => e)
+            return entries.length ? JSON.stringify({ source: store.source, title: list.title(), entries: entries }) : ""
+        }
+        // ⇧C, Inspect with Claude: a request to Ask Claude at once (explain these, need I do something), its answer in
+        // Ask Claude's toast
+        function inspect() {
+            const req = request()
+            if (!req) return
+            const n = store.chosen().length
+            ask.run(["ask", "inspect"], (d, err) => {
+                if (err) return toast.show(err, { danger: true })
+                toast.show(d && d.state === "busy" ? "Claude is busy: the request waits in Ask Claude"
+                           : d && d.to === "notification" ? "Asked Claude: the answer comes as a notification"
+                           : "Asked Claude about " + (n > 1 ? n + " entries" : "the entry"))
+            }, req)
+        }
+        // Send to Claude…, as ⌘⌃C: the entries (masked) to the clipboard, then the launcher's Send to Claude offers them
+        // to a session, where they wait at the prompt for the question (config/hypr/scripts/send-capture)
         function toClaude() {
-            const t = store.text(target())
-            if (!t) return
-            Quickshell.execDetached(["sh", "-c", 'printf %s "$1" | wl-copy && exec "$HOME/.config/hypr/scripts/send-capture" sendclaude',
-                                     "sh", t])
+            const req = request()
+            if (req) ask.run(["ask", "send"], (d, err) => { if (err) toast.show(err, { danger: true }) }, req)
+        }
+        // s marks or unmarks the row and goes on to the next; ⇧↓ ⇧↑ mark on the way, both ends (the kit's select)
+        function mark() {
+            if (store.index < 0) { store.following = false; store.pick(store.shown.count - 1) }
+            if (store.index < 0) return
+            store.toggleMark(store.index)
+            step(1)
+        }
+        function markMove(d) {
+            if (store.index < 0) return step(d)
+            store.setMark(store.index, true)
+            step(d)
+            store.setMark(store.index, true)
         }
         function step(d) {
             store.following = false
@@ -133,6 +167,8 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl+Z", "Meta+Z"]; enabled: !list.filter.field.activeFocus; onActivated: toast.act() }
         Shortcut { sequences: ["Ctrl+C", "Meta+C"]; enabled: list.activeFocus; onActivated: win.copy() }
         Shortcut { sequences: ["Ctrl+N", "Meta+N"]; enabled: !prompt.visible; onActivated: win.addFile() }
+        Shortcut { sequences: ["Ctrl+A", "Meta+A"]; enabled: list.activeFocus; onActivated: store.markAll() }
+        Shortcut { sequences: ["Menu", "Shift+F10"]; enabled: list.activeFocus; onActivated: menu.atCurrent(list.view) }
 
         RowLayout {
             id: content
@@ -167,6 +203,7 @@ ShellRoot {
                 focus: true
                 onShowNav: win.toSources()
                 onSearchDone: clear => win.searchDone(clear)
+                onRowMenu: (row, i, pos) => menu.at(row, i, pos)
                 Keys.onPressed: e => win.key(e)
             }
         }
@@ -180,7 +217,8 @@ ShellRoot {
             if (e.accepted || cmd) return
             const gg = win.gPending && e.text === "g"
             win.gPending = false
-            if (k === Qt.Key_Down || k === Qt.Key_J) win.step(1)
+            if (shift && (k === Qt.Key_Down || k === Qt.Key_Up)) win.markMove(k === Qt.Key_Down ? 1 : -1)
+            else if (k === Qt.Key_Down || k === Qt.Key_J) win.step(1)
             else if (k === Qt.Key_Up || k === Qt.Key_K) win.step(-1)
             else if (k === Qt.Key_Home || gg) win.first()
             else if (e.text === "g") { win.gPending = true; gTimer.restart() }
@@ -192,14 +230,16 @@ ShellRoot {
             else if (e.text === "e") list.filter.next()
             else if (e.text === "f") store.following = !store.following
             else if (e.text === "c") win.copy()
-            else if (e.text === "C") win.toClaude()
+            else if (e.text === "C") win.inspect()
+            else if (e.text === "s") win.mark()
             else if (e.text === "n") win.addFile()
             else if (e.text === "d" || k === Qt.Key_Delete) win.removeFile(store.current)
             else if (k === Qt.Key_Space) win.scroll((shift ? -1 : 1) * (list.view.height - 80))
             else if (k === Qt.Key_PageDown) win.scroll(list.view.height - 80)
             else if (k === Qt.Key_PageUp) win.scroll(-(list.view.height - 80))
             else if (k === Qt.Key_Escape) {
-                if (store.index >= 0 && store.shown.get(store.index).open) store.toggle(store.index)
+                if (store.markCount) store.clearMarks()
+                else if (store.index >= 0 && store.shown.get(store.index).open) store.toggle(store.index)
                 else if (store.words) win.searchDone(true)
                 else if (store.index >= 0) store.pick(-1)
                 else return
@@ -208,6 +248,7 @@ ShellRoot {
             e.accepted = true
         }
 
+        EntryMenu { id: menu; app: win }
         AppPrompt { id: prompt; behind: content; c: win.look; onClosed: list.forceActiveFocus() }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
         AppToast { id: toast; c: win.look }

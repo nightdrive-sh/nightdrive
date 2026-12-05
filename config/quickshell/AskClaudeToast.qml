@@ -200,6 +200,13 @@ Toast {
         function draft(text: string): void { toast.draft(text) }
         function cancel(): void { toast.cancel() }
         function toggle(): string { toast.toggle(); return "ok" }
+        // A request from an app (Logs' Inspect with Claude, #4433): a new conversation in the open toast, as the
+        // launcher's. "busy" while one runs: the toast opens with the text in its field, to send once it is done
+        function ask(text: string): string {
+            const busy = AskClaudeSession.busy
+            toast.request(text, true)
+            return busy ? "busy" : "ok"
+        }
         function open(): string { if (!toast.asking) toast.reopen(); return "ok" }
         function shown(): string { return toast.asking ? "open" : "closed" }
         // Its history in the card, as ⌘H in the field (#3713): "ok"

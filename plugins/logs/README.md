@@ -19,8 +19,10 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 | `/` or ⌘F | Filter by words, in the message, the unit and the trace. `Enter` or ↓ back to the entries, `Esc` clears them |
 | `e` | The least level shown: All, Info, Warnings, Errors |
 | `f` | Follow what comes, or stop where it is |
-| `c` (⌘C) | Copy the entry with its trace, as `logs show` prints it |
-| ⇧C | Send it to Claude, as ⌘⌃C does: pick the session, and it waits at its prompt for your question |
+| `s`, ⇧↑ ⇧↓, ⌘A | Mark an entry (and on to the next), mark on the way, mark all; ⇧-click marks a span, ⌘- or Ctrl-click one. `Esc` lets go |
+| `c` (⌘C) | Copy the marked entries (else the picked one) with their traces, as `logs show` prints them |
+| ⇧C | Inspect with Claude: Ask Claude explains them at once and says whether you need to do something |
+| Right click, `Menu` ⇧F10 | Inspect with Claude, Send to Claude… (pick the session; they wait at its prompt for your question), Copy |
 | `1`–`9` | The sidebar's rows: all your units, System, Signals, then the files |
 | `h` ←, `Tab` | Keys to the sidebar: `j` `k` open a source, `l` ⏎ → or `Esc` back to the entries |
 | `n` (⌘N), `d` | Add a log file or glob; take out one you added (⌘Z puts it back) |
@@ -30,6 +32,7 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 
 - A window keeps the last 5000 entries of its source; it reads the last 1000 when the source opens.
 - A signal's rules (`rule.fired`) show under the signal that fired them.
+- What goes to Claude has its codes, keys and passwords hidden first, as `logs_recent`'s; at most the last 50 marked entries, each trace its last 60 lines.
 - Below 720 px the sidebar and the entries take turns (`Tab` or the header's button shows the sources), and below 560 px an entry's time and unit go on a line over its message.
 
 ## Sources
@@ -53,6 +56,7 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 | `logs show SOURCE [-n N] [--since WHEN] [--level LEVEL] [--grep TEXT] [-f] [--json]` | The last N entries (200), then with `-f` what comes. WHEN: `10m`, `2h`, `today`, `14:00` or an ISO time; LEVEL: the least shown, `debug` `info` `notice` `warning` `error` `critical`; TEXT: case-insensitive |
 | `logs add PATH`, `logs remove PATH` | A log file (or a glob) of your own among the sources |
 | `logs`, `logs open SOURCE [--at TIME]` | The window, on that source and at that time (an entry's `time`) |
+| `logs ask inspect\|send\|prompt` | Entries as JSON on stdin (`{source, title, entries}`, as `show --json` gives them) to Ask Claude, to a session, or the request printed: masked |
 | `logs install`, `logs uninstall` | Logs among the desktop's apps, or out of them |
 
 `--json` gives `{source, entries}`, or with `-f` one entry a line: `time` (ISO, local), `level`, `source`, `unit` or

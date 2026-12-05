@@ -17,8 +17,7 @@ Item {
     readonly property alias filter: filterBar
     signal searchDone(bool clear)
     signal showNav()
-    signal copy()
-    signal toClaude()
+    signal rowMenu(Item row, int index, point pos)   // a right click on a row (shell.qml's EntryMenu)
     readonly property bool narrow: width < 560
 
     function title() {
@@ -34,7 +33,19 @@ Item {
         const n = store.shown.count, all = store.all.length
         const count = store.loading ? "loading…" : n === all ? n + (n === 1 ? " entry" : " entries") : n + " of " + all + " entries"
         const live = store.following ? "following" : store.unseen ? store.unseen + " new below" : "paused"
-        return [what, count, live].filter(t => t).join("  ·  ")
+        const marked = store.markCount ? store.markCount + " marked" : ""
+        return [what, count, marked, live].filter(t => t).join("  ·  ")
+    }
+
+    // A click picks the row and lets go of the marks; ⇧ marks the span from the anchor (⌘⇧ beside the marks), ⌘ or Ctrl
+    // marks or unmarks the one row, as in Files
+    function clicked(i, m) {
+        const cmd = (m & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
+        store.following = false
+        if (m & Qt.ShiftModifier) store.markTo(i, cmd)
+        else if (cmd) { store.toggleMark(i); store.pick(i) }
+        else { store.clearMarks(); store.pick(i) }
+        list.forceActiveFocus()
     }
 
     // The list keeps to its end while following
@@ -103,8 +114,9 @@ Item {
                 whoWidth: !root.store.mixed ? 0 : root.width < 900 ? 130 : 190
                 active: root.active
                 border.color: selected && active ? root.c.frame : "transparent"
-                onPicked: { root.store.following = false; root.store.pick(index); list.forceActiveFocus() }
+                onPicked: m => root.clicked(index, m)
                 onToggled: root.store.toggle(index)
+                onMenu: pos => root.rowMenu(this, index, pos)
             }
             footer: Item { width: 1; height: 14 }
         }

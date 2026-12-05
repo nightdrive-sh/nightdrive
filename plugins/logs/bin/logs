@@ -62,6 +62,8 @@ Usage: logs [command]
                          WHEN: 10m, 2h, today, 14:00, an ISO time. LEVEL: the least shown (debug … critical)
   add PATH|GLOB          a log file of your own among the sources (a glob: its newest file)
   remove PATH|GLOB       take it out again
+  ask inspect|send|prompt   entries as JSON on stdin ({source, title, entries}) to Claude, masked:
+                         Ask Claude at once, a session's prompt, or the request printed
   install, uninstall     Logs among the desktop's apps, or out of them
   restart, quit, log     after a change to the app; close it; follow its log
   help                   this text
@@ -70,6 +72,7 @@ USAGE
 
 case ${1:-open} in
   sources|show|add|remove) exec python3 "$LIB/cli.py" "$@" ;;
+  ask) exec python3 "$LIB/ask.py" "${@:2}" ;;
   open)
     if (($# > 1)); then open_source "${@:2}"; else app_command open; fi ;;
   install) install_app ;;

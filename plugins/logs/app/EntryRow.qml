@@ -5,7 +5,8 @@ import qs.kit
 // One entry: its time, its level as a coloured word, the unit or signal it came from (in a list of several), and its message on one line. A
 // stack trace is folded under it (a count of its lines at the right); open (⏎ or a click on the count) shows it whole in
 // the monospace and the message wrapped. A rule.fired sits under the signal that fired it, its topic after a ↳. In a narrow
-// list the time and the unit go on a line of their own over the message.
+// list the time and the unit go on a line of their own over the message. A marked row (s, ⇧-click) has the kit's checked
+// colour.
 AppRow {
     id: row
     required property QtObject store
@@ -20,8 +21,9 @@ AppRow {
     required property bool child
     property bool narrow: false
     property int whoWidth: 170
-    signal picked()
+    signal picked(int modifiers)        // a click, with the keys held: ⇧ marks a span, ⌘/Ctrl one row (#4433)
     signal toggled()
+    signal menu(point pos)              // a right click, at the pointer in the row's coordinates
 
     readonly property int lines: trace ? trace.split("\n").length : 0
     readonly property color levelColor: level === "error" || level === "critical" ? c.danger
@@ -31,8 +33,14 @@ AppRow {
     width: ListView.view ? ListView.view.width : 0
     implicitHeight: body.implicitHeight + (narrow ? 14 : 10)
     selected: index === store.index
+    checked: store.marks[n] === true
 
-    TapHandler { onTapped: row.picked(); onDoubleTapped: row.toggled() }
+    TapHandler {
+        acceptedModifiers: Qt.KeyboardModifierMask
+        onTapped: row.picked(point.modifiers)
+        onDoubleTapped: if (!(point.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.MetaModifier))) row.toggled()
+    }
+    TapHandler { acceptedButtons: Qt.RightButton; onTapped: row.menu(point.position) }
 
     Item {
         id: body
@@ -50,7 +58,7 @@ AppRow {
             Text {
                 id: timeText
                 width: row.narrow ? implicitWidth : 62
-                text: row.time; color: row.c.faint
+                text: row.time; color: row.checked ? row.c.dim : row.c.faint
                 font.family: row.c.mono; font.pixelSize: Theme.size.small
             }
             Text {
@@ -79,7 +87,7 @@ AppRow {
             wrapMode: row.open ? Text.Wrap : Text.NoWrap
             maximumLineCount: row.open ? 40 : 1
             elide: Text.ElideRight
-            color: row.level === "error" || row.level === "critical" ? row.c.title : row.selected ? row.c.title : row.c.text
+            color: row.level === "error" || row.level === "critical" || row.selected || row.checked ? row.c.title : row.c.text
             font.family: row.c.font; font.pixelSize: Theme.size.body
             FontMetrics { id: fm; font: msg.font }
         }
