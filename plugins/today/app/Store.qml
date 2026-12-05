@@ -11,7 +11,7 @@ Item {
     id: root
     readonly property string today: Quickshell.shellDir + "/../bin/today"
     readonly property int refreshMs: 3 * 60 * 1000
-    readonly property int overviewMax: 6        // items a section shows in the whole day's view; its own view has all
+    readonly property int overviewMax: 5        // items a card shows in the whole day's grid; its own view has all
     // The apps' commands by their full path: the compositor that started us may not have ~/.local/bin in its PATH
     function bin(name) { return Quickshell.env("HOME") + "/.local/bin/" + name }
 
@@ -33,6 +33,11 @@ Item {
     property string view: "all"                  // "all", or a section's key
     property int index: -1                       // the picked row in rows (never a heading)
     readonly property ListModel rows: ListModel {}
+    // The whole day's cards (ReviewList's grid): one per section, its heading, items and last line as a range of rows
+    property var cards: []
+    // The same rows as plain objects, which the rows' items read: a ListModel row's object dies with rows.clear(),
+    // while a delegate on its way out still reads it
+    property var rowData: []
     readonly property var current: index >= 0 && index < rows.count ? rows.get(index) : null
     signal changed()                             // a task done, a day set: the toast says so
 
@@ -131,26 +136,26 @@ Item {
     function build() {
         const keep = current ? current.title : ""
         rows.clear()
-        if (!data) return
+        const made = [], plain = []
+        const add = o => { plain.push(o); rows.append(o) }
+        if (!data) { cards = made; rowData = plain; return }
         for (const s of shown) {
             if (view !== "all" && view !== s.key) continue
             const all = items(s.key)
-            const cut = view === "all" && all.length > overviewMax + 1
+            // The whole day shows each part as a card of the same few rows (Jari 5.12.); its heading or Show all, all
+            const cut = view === "all" && all.length > overviewMax
             const list = cut ? all.slice(0, overviewMax) : all
-            rows.append({ kind: "head", section: s.key, title: s.name, glyph: s.glyph, when: "", detail: "",
-                          count: count(s.key), dot: "", tone: "", dim: false, act: "" })
-            for (const it of list)
-                rows.append({ kind: "item", section: s.key, title: it.title || "", glyph: "", when: it.when || "",
-                              detail: it.detail || "", count: 0, dot: it.dot || "", tone: it.tone || "",
-                              dim: !!it.dim, act: JSON.stringify(it.act) })
-            // The whole day keeps each part short: the rest is a key away (its place in the sidebar)
+            const first = rows.count
+            add(row("head", s.key, { title: s.name, count: count(s.key) }))
+            for (const it of list) add(row("item", s.key, it))
             const total = s.key === "mail" ? data.mail.total : s.key === "inbox" ? data.inbox.unread : all.length
-            const n = !cut ? note(s, list.length)
-                : total > all.length ? { text: (total - list.length) + " more in " + s.name, tone: "" }
-                : { text: (total - list.length) + " more: " + (shown.indexOf(s) + 2) + " shows them all", tone: "" }
-            if (n) rows.append({ kind: "note", section: s.key, title: n.text, glyph: "", when: "", detail: "", count: 0,
-                                 dot: "", tone: n.tone, dim: false, act: "" })
+            const n = cut ? null : note(s, list.length)
+            if (cut) add(row("more", s.key, { title: "Show all " + total, act: { kind: "view", key: s.key } }))
+            else if (n) add(row("note", s.key, { title: n.text, tone: n.tone }))
+            made.push({ key: s.key, name: s.name, count: count(s.key), first: first, last: rows.count - 1 })
         }
+        rowData = plain
+        cards = made
         // The same row picked again after a refresh, else the first item
         let i = -1
         for (let r = 0; r < rows.count; r++) {
@@ -162,7 +167,14 @@ Item {
     }
     onViewChanged: build()
 
-    function selectable(i) { return i >= 0 && i < rows.count && rows.get(i).kind === "item" }
+    // One row of the model, its roles all there (a ListModel takes its roles from the first row)
+    function row(kind, section, it) {
+        return { kind: kind, section: section, title: it.title || "", when: it.when || "", detail: it.detail || "",
+                 count: it.count || 0, dot: it.dot || "", tone: it.tone || "", dim: !!it.dim,
+                 act: it.act ? JSON.stringify(it.act) : "" }
+    }
+    // Items and a card's Show all are picked; headings and notes aren't
+    function selectable(i) { return i >= 0 && i < rows.count && (rows.get(i).kind === "item" || rows.get(i).kind === "more") }
     function pick(i) { if (selectable(i)) index = i }
     // j k: the next item past headings and notes
     function step(d) {
@@ -184,7 +196,8 @@ Item {
     function open(i) {
         const a = act(i)
         if (!a) return
-        if (a.kind === "event") Quickshell.execDetached([bin("calendar"), "open-event", a.cal, a.uid, a.day])
+        if (a.kind === "view") view = a.key
+        else if (a.kind === "event") Quickshell.execDetached([bin("calendar"), "open-event", a.cal, a.uid, a.day])
         else if (a.kind === "task" || a.kind === "suggest") Quickshell.execDetached([bin("tasks"), "task", String(a.task)])
         else if (a.kind === "mail") Quickshell.execDetached(a.id ? [bin("nightmail"), "show", a.id] : [bin("nightmail")])
         else if (a.kind === "inbox") Quickshell.execDetached([bin("inbox"), "show", a.id])

@@ -7,15 +7,16 @@ your open tasks, and on the day's first unlock a notification invites you to the
 
 ## Using it
 
-Open it from the launcher, or the morning notification's Open. The whole day shows each part briefly;
-the sidebar's rows (`1`–`9`) show one part whole. A row opens in its own app: an event in Calendar, a task in Tasks, a
+Open it from the launcher, or the morning notification's Open. The whole day shows each part as a card of its first
+five rows, two cards side by side where there is room; a card's heading, its Show all or the sidebar's rows (`1`–`9`)
+show one part whole. A row opens in its own app: an event in Calendar, a task in Tasks, a
 mail in Mail, a message in Inbox, a session in Tasks or its window.
 
 | Keys | |
 | --- | --- |
 | `?` | Today's keys |
 | ↑ ↓ or `j` `k` | Pick a row; `gg` `Home` the first, ⇧G `End` the last |
-| ⏎ `o` `l` | Open it in its app |
+| ⏎ `o` `l` | Open it in its app (on Show all: the part whole) |
 | Ctrl D | Mark the task done |
 | `t` | Put the task on today (a suggestion's, or one due later) |
 | `w` | Move the task off today: tomorrow, next Monday, in a week or no date |
@@ -27,7 +28,7 @@ mail in Mail, a message in Inbox, a session in Tasks or its window.
 | ⌘, | Settings |
 | ⌘B | Hide or show the sidebar |
 
-- Below 720 px the sidebar and the list take turns; below 560 px a row's second line goes under its title.
+- Below 720 px the sidebar and the list take turns, and the cards go in one column when the list is narrower than 720 px.
 - A part whose app isn't installed isn't there.
 
 ## The morning invitation

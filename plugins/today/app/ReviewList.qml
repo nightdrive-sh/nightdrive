@@ -4,14 +4,13 @@ import qs
 import qs.kit
 
 // The review: the day's name and what it has over the list (AppPageHeader), Ask Claude and Settings at its right, then
-// the picked view's rows (ItemRow): headings, items and notes in one list.
+// the whole day as a grid of cards (SectionCard), or one part's rows in a list (ItemRow).
 Item {
     id: root
     required property QtObject c
     required property QtObject store
     property bool active: false
     property bool navShown: true
-    readonly property alias view: list
     signal showNav()
     signal askClaude()
     signal settings()
@@ -25,7 +24,7 @@ Item {
     function subtitle() { return store.error }
     Connections {
         target: root.store
-        function onIndexChanged() { if (root.store.index >= 0) list.positionViewAtIndex(root.store.index, ListView.Contain) }
+        function onIndexChanged() { Qt.callLater(root.reveal) }
     }
 
     ColumnLayout {
@@ -54,8 +53,10 @@ Item {
             }
         }
 
+        // A part whole: its rows in one list
         ListView {
             id: list
+            visible: root.store.view !== "all"
             TouchScroll { view: list }
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -64,19 +65,77 @@ Item {
             Layout.topMargin: 6
             clip: true
             spacing: 1
-            model: root.store.rows
+            model: visible ? root.store.rows : null
             boundsBehavior: Flickable.StopAtBounds
             highlightFollowsCurrentItem: false
             delegate: ItemRow {
+                required property int index
+                width: ListView.view ? ListView.view.width : 0
                 c: root.c
-                narrow: root.narrow
+                r: root.store.rowData[index]
+                rowIndex: index
                 selected: index === root.store.index
                 active: root.active
-                onPicked: { root.store.pick(index); list.forceActiveFocus() }
+                onPicked: { root.store.pick(index); root.forceActiveFocus() }
                 onOpened: root.store.open(index)
             }
             footer: Item { width: 1; height: 18 }
         }
+
+        // The whole day: a card per part, two columns where there is room, the cards of a row as high as each other
+        Flickable {
+            id: flick
+            visible: root.store.view === "all"
+            TouchScroll { view: flick }
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentHeight: grid.implicitHeight + 24
+            boundsBehavior: Flickable.StopAtBounds
+            GridLayout {
+                id: grid
+                x: root.c.inset + 6
+                y: 8
+                width: flick.width - 2 * x
+                columns: width >= 720 ? 2 : 1
+                columnSpacing: 14
+                rowSpacing: 14
+                Repeater {
+                    model: flick.visible ? root.store.cards : []
+                    delegate: SectionCard {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: (grid.width - grid.columnSpacing * (grid.columns - 1)) / grid.columns
+                        Layout.alignment: Qt.AlignTop
+                        c: root.c
+                        store: root.store
+                        card: modelData
+                        active: root.active
+                        onPicked: root.forceActiveFocus()
+                    }
+                }
+            }
+        }
+    }
+
+    // The picked row's item, in the list or a card: w's menu opens at it
+    function rowItem(i) {
+        if (store.view !== "all") return list.itemAtIndex(i)
+        for (const ch of grid.children) if (ch.itemAt) { const it = ch.itemAt(i); if (it) return it }
+        return null
+    }
+    // The picked row in sight
+    function reveal() {
+        const i = store.index
+        if (i < 0) return
+        if (store.view !== "all") { list.positionViewAtIndex(i, ListView.Contain); return }
+        const it = rowItem(i)
+        if (!it) return
+        const p = it.mapToItem(flick.contentItem, 0, 0)
+        if (p.y < flick.contentY + 8) flick.contentY = Math.max(0, p.y - 8)
+        else if (p.y + it.height > flick.contentY + flick.height - 8)
+            flick.contentY = Math.min(flick.contentHeight - flick.height, p.y + it.height - flick.height + 8)
     }
 
     AppEmpty {

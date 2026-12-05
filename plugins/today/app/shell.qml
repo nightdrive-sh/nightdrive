@@ -61,7 +61,7 @@ ShellRoot {
         function moveOff() {
             if (!store.isTask(store.index)) return toast.show("w moves a task to another day")
             dueMenu.index = store.index
-            dueMenu.open(list.view.itemAtIndex(store.index) || list, [
+            dueMenu.open(list.rowItem(store.index) || list, [
                 { text: "Tomorrow", when: "tomorrow", said: "tomorrow" },
                 { text: "Next Monday", when: "mon", said: "next Monday" },
                 { text: "In a week", when: "+7d", said: "in a week" },
