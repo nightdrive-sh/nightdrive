@@ -4,6 +4,11 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 
 /* The list's side of the window (TaskList.qml, #4198): its name and count over the rows, as the desktop's. The frame
    (the sidebar, the drawer, the head and the list's box) is appframe.css's, shared with the other apps' views (#4367). */
+/* A phone (#4417): the name alone in the head, without its count under it: the rows are right below and say it, and
+   the head's line only took the list's room */
+@media (max-width: 600px) {
+  .tk-app .af-count { display: none; }
+}
 .tk-sync { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-caption); color: var(--dim); }
 .tk-sync .g { font-size: 15px; }
 .tk-sync.tappable { cursor: pointer; }
