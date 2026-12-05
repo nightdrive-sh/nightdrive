@@ -7,6 +7,8 @@
 // field open (#3122): you didn't see what was heard before it went.
 // It opens over the page as a session's view does (detail.js, whose looks it shares: app.css .detail), a step in the
 // browser's history, closed by ←, Esc, Back or the swipe from the left edge.
+// With the computer off, in the app, the conversation is the Hub's (#4422, askdata.js): a line at its top says Claude
+// reaches only Tasks, Notes and Inbox there.
 import { esc, store, subscribe, toast } from "./api.js";
 import { icon } from "./icons.js";
 import { glyph } from "./glyph.js";
@@ -17,7 +19,7 @@ import { writeBar } from "./writebar.js";
 import { onViewport } from "./keyboard.js";
 import { backButton } from "./appframe.js";
 import { linkMark } from "./viewhead.js";
-import { askClaude, conv, fileUrl, fresh, onAsk, stop } from "./askdata.js";
+import { askClaude, conv, fileUrl, fresh, latestAt, onAsk, onHub, stop } from "./askdata.js";
 import { players } from "./media.js";
 import { when } from "./off.js";
 
@@ -111,8 +113,12 @@ function draw(first = false) {
   else if (conv.busy) parts.push(`<div class="ask-step thinking">${icon("message-circle-more", 16)}<span>Claude is working…</span></div>`);
   // Claude wasn't sure what you meant, or the request failed: said large over its answer, the field open (#3122)
   if (look) parts.push(`<div class="ask-look">${look === "unsure" ? "Claude asks: answer it below" : "It didn't go through: say it again below"}</div>`);
-  const html = parts.join("") || `<div class="ask-empty">${icon("message-circle-more", 32, 1.5)}
-    <p>Ask Claude to do something on ${esc(store.state?.host || "the computer")}: play an album, add a task, remind you…</p></div>`;
+  const html = (onHub() ? `<div class="ask-hub">${icon("cloud", 14)}<span>On the Hub: Tasks, Notes and Inbox only</span></div>` : "") +
+    (parts.join("") || (onHub()
+      ? `<div class="ask-empty">${icon("message-circle-more", 32, 1.5)}
+    <p>${esc(store.state?.host || "The computer")} is off, so Claude answers on the Hub: add a task, find a note, look through the Inbox…</p></div>`
+      : `<div class="ask-empty">${icon("message-circle-more", 32, 1.5)}
+    <p>Ask Claude to do something on ${esc(store.state?.host || "the computer")}: play an album, add a task, remind you…</p></div>`));
   const sig = html;
   if (sig !== view.logSig) {
     view.logSig = sig;
@@ -126,8 +132,8 @@ function draw(first = false) {
 
 function frame() {
   if (!view) return;
-  const a = store.state?.ask;
-  const state = conv.busy ? "Working…" : conv.entries.length && a?.at ? `Answered ${when(a.ended || a.at)}` : "";
+  const at = latestAt();
+  const state = conv.busy ? "Working…" : conv.entries.length && at ? `Answered ${when(at)}` : "";
   const head = `${backButton()}<div class="af-names"><h2 class="af-name">Ask Claude</h2>
     <div class="af-count">${esc(state)}</div></div>
     <button class="pill quiet" data-ask="new" aria-label="New chat">${icon("plus", 16)}<span>New</span></button>${linkMark()}`;

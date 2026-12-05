@@ -18,6 +18,9 @@
 /* Claude wasn't sure, or it failed, on a dictated request (#3122): said large, the latest answer above it outlined */
 .ask-look { font-size: var(--fs-lead); font-weight: 600; color: var(--caution); }
 .askview .looked { border-left: 3px solid var(--caution); padding-left: 12px; font-size: var(--fs-lead); }
+/* The Hub's Ask Claude, the computer off (#4422): what Claude reaches there, quiet at the conversation's top */
+.ask-hub { display: flex; align-items: center; gap: 6px; font-size: var(--fs-small); color: var(--dim); }
+.ask-hub svg { flex: none; color: var(--primary); }
 .ask-empty { margin: auto; text-align: center; color: var(--muted); max-width: 26em; }
 .ask-empty svg { color: var(--primary); }
 .ask-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }

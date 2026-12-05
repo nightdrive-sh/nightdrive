@@ -6,7 +6,13 @@
 // part of it): add, update, flush, live, busy …
 // A request (askClaude) goes on with this conversation, or starts a new one after New (fresh) or 15 minutes idle,
 // which the server decides as the desktop does.
+// With the computer off, Nightdrive's iOS app sends these requests to the Hub's Ask Claude instead (#4422, its
+// HubAskAPI; config/hub/ask, #4421): the same requests and events, its conversation of its own, with Claude reaching
+// only Tasks, Notes and Inbox there. No state stream comes from it, so its GET /api/ask/state is asked for now and then
+// (often while a request runs) in place of the state's `ask`; its "hub": true says it is there, and the tile isn't
+// dimmed (tilecards.js), the view says so (ask.js). Without one (no hub-ask, no Hub, a browser) it answers 404/503.
 import { store, subscribe, toast } from "./api.js";
+import { inApp, onOff } from "./off.js";
 
 const Events = await import("./shared/AskClaudeEvents.js").catch(() => null);
 const Unsure = await import("./shared/AskClaudeUnsure.js").catch(() => null);
@@ -15,6 +21,45 @@ export const shared = !!(Events && Unsure);     // a copy of Companion without t
 const listeners = [];
 export function onAsk(fn) { listeners.push(fn); }
 const changed = () => { for (const fn of listeners) fn(conv); };
+
+// The Hub's Ask Claude while the computer is off: its last /api/ask/state ({ ask, limit, hub: true }), or null
+let hub = null, off = false, hubTimer = null;
+const HUB_BUSY_MS = 1500, HUB_IDLE_MS = 20000;
+export const onHub = () => !!hub;
+// The conversation the page shows: the Hub's while it is there, else the computer's (the state's)
+const latest = () => hub ? hub.ask : store.state?.ask;
+
+async function hubLook() {
+  clearTimeout(hubTimer);
+  hubTimer = null;
+  if (!off || !inApp) return;
+  let got = null;
+  try {
+    const r = await fetch("/api/ask/state");
+    if (r.ok) got = await r.json();
+  } catch { /* not there: the tile stays dimmed */ }
+  if (!off) return;
+  const was = !!hub;
+  hub = got?.hub ? got : null;
+  if (was !== !!hub) document.body.classList.toggle("hub-ask", !!hub);
+  changed();
+  load();
+  hubTimer = setTimeout(hubLook, hub && (conv.busy || hub.ask?.running) ? HUB_BUSY_MS : HUB_IDLE_MS);
+}
+
+onOff(isOff => {
+  off = isOff;
+  if (off) return hubLook();
+  clearTimeout(hubTimer);
+  hubTimer = null;
+  if (!hub) return;
+  hub = null;              // the computer back: its own conversation again, from its state
+  document.body.classList.remove("hub-ask");
+  changed();
+  load();
+});
+// The page opened with the computer already off: off.js said so before this module (its shared files' import) was in
+if (document.body.classList.contains("machine-off")) { off = true; hubLook(); }
 
 export const conv = {
   id: "", from: 0, entries: [], live: "", busy: false, dictated: false, unsure: false, turnAt: 0, cards: [],
@@ -45,7 +90,7 @@ function reset(id) {
 
 let loading = false, cardsWanted = false;
 async function load() {
-  const want = store.state?.ask;
+  const want = latest();
   if (loading || !Events || !want?.id) return;
   if (want.id !== conv.id) { reset(want.id); conv.fresh = false; }
   if (want.size <= conv.from && conv.loaded) return;
@@ -66,7 +111,8 @@ async function load() {
   } catch { /* the next state tries again */ }
   loading = false;
   changed();
-  if (store.state?.ask?.id !== conv.id || store.state.ask.size > conv.from) load();
+  const now = latest();
+  if (now?.id && (now.id !== conv.id || now.size > conv.from)) load();
 }
 
 async function loadCards() {
@@ -90,15 +136,17 @@ export async function askClaude(text, dictated = false) {
     conv.fresh = false;
     conv.busy = true;      // until its own lines say so: the button shows Stop at once
     changed();
+    if (hub) hubLook();    // its events come with the next look, not a state stream
     return true;
   } catch {
-    toast("No connection to the computer", true);
+    toast(hub ? "No connection to the Hub" : "No connection to the computer", true);
     return false;
   }
 }
 
 export async function stop() {
   await fetch("/api/ask/cancel", { method: "POST", headers: { "X-Companion": "1" } }).catch(() => {});
+  if (hub) hubLook();
 }
 
 // New: an empty conversation on the page; the computer's goes on as it was until the next request
@@ -115,9 +163,13 @@ export function fresh() {
 // A card's file, served only as a card names it (lib/ask.py)
 export const fileUrl = name => `/api/ask/files/${encodeURIComponent(name)}?id=${encodeURIComponent(conv.id)}`;
 
-// The tile's line: what it is doing or how the last request went
+// When the latest conversation last changed (the view's "Answered 14:32")
+export const latestAt = () => { const a = latest(); return a?.at ? a.ended || a.at : 0; };
+
+// The tile's line: what it is doing or how the last request went; on the Hub, that it is the Hub's
 export function tileState() {
-  const a = store.state?.ask;
+  const a = latest();
+  if (hub) return a?.running ? `<span class="need"><i></i>Working</span>` : "<span>On the Hub</span>";
   if (store.state?.cached) return "";
   if (!a?.id) return "<span>Ask anything</span>";
   // the state alone (#4414): a small tile has one line under its name, and the request and its answer are in the view

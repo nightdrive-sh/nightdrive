@@ -9,7 +9,7 @@ import { data as inbox, onInbox } from "./inboxdata.js";
 import { data as notes, onNotes } from "./notedata.js";
 import { openNotes } from "./notes.js";
 import { openAsk } from "./ask.js";
-import { shared as askShared, tileState as askState } from "./askdata.js";
+import { onAsk, onHub, shared as askShared, tileState as askState } from "./askdata.js";
 
 // What needs you: one that asks you something (a PM's too), or one that finished while you were away, not done with ✅
 // and not a PM (a project manager waits for you most of the time: it would always count). app.js's title counts it too.
@@ -49,11 +49,13 @@ const card = (id, ic, name, state, more) => ({
 export const sessions = card("sessions", "terminal", "Sessions", sessionsState, { computer: true });
 export const inboxCard = card("inbox", "inbox", "Inbox", inboxState, { open: openInbox, on: [onInbox] });
 export const notesCard = card("notes", "note", "Notes", notesState, { open: openNotes, on: [onNotes] });
-// Ask Claude (#4397): the desktop's conversation, on the computer, so dimmed with it off. Not drawn in a copy of
+// Ask Claude (#4397): the desktop's conversation, on the computer, so dimmed with it off, unless the app has the Hub's
+// Ask Claude then (#4422, askdata.js onHub): it needs the computer only while there is none. Not drawn in a copy of
 // Companion without the desktop's files, which reads its events (askdata.js)
-export const askCard = card("ask", "message-circle-more", "Ask Claude", askState, {
-  computer: true, when: () => askShared, open: openAsk,
+const askBase = card("ask", "message-circle-more", "Ask Claude", askState, {
+  computer: true, when: () => askShared, open: openAsk, on: [onAsk],
 });
+export const askCard = { ...askBase, render: el => { el.classList.toggle("needs-computer", !onHub()); askBase.render(el); } };
 // The computer's screen (#4363): the iOS app's own view (RoyalVNC), from bridge 5 on; a browser has no such view, so
 // no card there. It needs the computer on, as Sessions does.
 const desktopState = () => `<span>${store.state?.cached ? "" : "Its screen, here"}</span>`;

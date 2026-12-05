@@ -401,6 +401,13 @@ as the toast's does. `dictated`: held and talked, so Claude gets the dictation's
 of (`[?]`, `AskClaudeUnsure.js`): the view shows that answer, or an error, large with the field open (#3122). `409`
 while a turn runs (one at a time, the desktop's too), `503` without Claude Code or the tools.
 
+**On the Hub** (#4422): with the computer off, Nightdrive's iOS app sends `/api/ask…` to the Hub's Ask Claude instead
+(`config/hub/ask/server.py`, #4421: the Hub's host, port 8471), which answers these same requests (no cards' files)
+and `GET /api/ask/state` → `{ ask, limit: { used, max }, hub: true }`, `ask` as the state's. With no state stream from
+it, the page asks for that every 20 s, every 1.5 s while a request runs (`web/askdata.js`); its `hub: true` lights the
+tile ("On the Hub") and the view says *On the Hub: Tasks, Notes and Inbox only*. Without one, the app answers `503`
+(or the Hub's machine `404`) and the tile stays dimmed. `429` past its requests a day.
+
 ## Cards
 
 Nightdrive's confirmation cards (`config/mcp/confirm.py`, docs/claude.md › The card) on the phone while you are away
