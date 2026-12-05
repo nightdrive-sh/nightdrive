@@ -117,7 +117,7 @@ preview; in the last three ← → seek, in Inbox step through the sounds, in De
 are its own; Calendar's hjkl and ← → move in its grid (j joins an event's meeting, ↓ opens a date's month); ← → ↑ ↓ move
 a screen in Displays, and ← → h l a column in Claude access; ⏎ is the text's in Notes and Story while writing, does the
 task on a Tasks page, saves while Recorder records, closes or saves a Calendar event and restores a Garage snapshot;
-Story's c goes to Claude and its Esc from the tree into the text; where nothing is selected s is the app's
+Story's c goes to Claude and its Esc from the tree into the text; Today's r asks Claude's suggestions again; where nothing is selected s is the app's
 own (Garage, Story), and where it is, what s did moved to ⇧S. The user's side of this list is the README's Keys in
 every app; both name every key and exception, as `sharedkeys_test.py` checks.
 

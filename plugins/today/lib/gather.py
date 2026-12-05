@@ -93,8 +93,24 @@ def needs(out):
 def mail(out):
     out = out or {}
     keep = ("id", "date", "authors", "subject", "messages")
-    return {"total": out.get("total", len(out.get("threads", []))), "note": out.get("note") or "",
-            "threads": [{k: th.get(k) for k in keep} for th in out.get("threads", [])[:MAIL_MAX]]}
+    threads = [{k: th.get(k) for k in keep} for th in out.get("threads", [])[:MAIL_MAX]]
+    for th in threads:
+        th["message"] = newest_message(th["id"])
+    return {"total": out.get("total", len(out.get("threads", []))), "note": out.get("note") or "", "threads": threads}
+
+
+def newest_message(thread):
+    """The thread's newest message id, which `nightmail show` opens (Mail opens a message, not a thread); "" when
+    notmuch can't say, and the row opens Mail as it is."""
+    if not thread or not shutil.which("notmuch"):
+        return ""
+    try:
+        p = subprocess.run(["notmuch", "search", "--output=messages", "--sort=newest-first", "--limit=1", thread],
+                           capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    line = p.stdout.strip().splitlines()[:1]
+    return line[0][3:] if p.returncode == 0 and line and line[0].startswith("id:") else ""
 
 
 def inbox(out):

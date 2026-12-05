@@ -1,0 +1,13 @@
+[Desktop Entry]
+# `today install` copies this to ~/.local/share/applications with Exec's full path filled in (the compositor's PATH
+# may not have ~/.local/bin), and the icon to ~/.local/share/icons/hicolor/scalable/apps.
+Type=Application
+Name=Today
+GenericName=Nightdrive Today
+Comment=The day's review: calendar, tasks, mail, Inbox and Claude sessions
+Keywords=today;day;review;morning;agenda;
+Icon=nightdrive-today
+Exec=today
+Terminal=false
+Categories=Utility;
+StartupNotify=false

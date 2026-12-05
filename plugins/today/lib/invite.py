@@ -16,7 +16,8 @@ import gather  # noqa: E402
 import settings  # noqa: E402
 import suggest  # noqa: E402
 
-SIGNALS = os.path.expanduser("~/.config/hypr/scripts/signals")
+# The repo's own (Today is one of its plugins): its catalogue has today.morning's template for the fallback
+SIGNALS = os.path.realpath(os.path.join(HERE, "../../../config/hypr/scripts/signals"))
 TODAY = os.path.realpath(os.path.join(HERE, "../bin/today"))
 
 

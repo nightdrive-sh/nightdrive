@@ -25,7 +25,7 @@ def full():
     g["summary"] = gather.summary(g)
     g["light"] = suggest.light(g)
     g["suggestions"] = suggest.read(g["date"])
-    g["settings"] = settings.read()
+    g["settings"] = {**settings.read(), "invite": settings.invite_on()}
     return g
 
 

@@ -63,7 +63,7 @@ copies it. Exchange rates refresh daily, and Settings › Launcher › *Decimal 
 
 ### Apps of its own
 
-Files, Mail, Contacts, Deck, Ferry, Notes, Text, Tasks, Calendar, Disk Usage and Games come with every install; Garage waits in
+Files, Mail, Contacts, Deck, Ferry, Notes, Text, Tasks, Calendar, Today, Disk Usage and Games come with every install; Garage waits in
 Launcher › System › Install › Recommended. They're made for the keyboard, in the desktop's colours, and fit any window: tiled
 narrower, the sidebar steps aside; narrower still, the list and the message take turns.
 
@@ -84,6 +84,9 @@ narrower, the sidebar steps aside; narrower still, the list and the message take
 - **[Tasks](plugins/tasks/README.md)**: your tasks and the work Claude does on them: Create plan and Do task run a Claude
   session inside the window, its conversation on the task's page. Today, Upcoming, your projects, and a notification when
   one comes due; Claude adds and changes them too ([Claude and your desktop](docs/claude.md))
+- **[Today](plugins/today/README.md)**: the day's review in one window: events, tasks due, what needs you, unread mail,
+  Inbox and the Claude sessions waiting; a notification invites you on the day's first unlock, and on a light day
+  Claude suggests what to do
 - **[Games](plugins/games/README.md)**: your games with their covers, Steam's too; the controller's Xbox button opens it,
   and the d-pad and A play one
 
@@ -668,7 +671,7 @@ page in Tasks, saves in Recorder while it records, closes or saves an event in C
 in Deck `n` goes to what plays, `r` picks an album and `o` where the sound plays; Calendar's `h` `j` `k` `l` and ← → move
 in its grid (on an event `j` joins its meeting), ← → ↑ ↓ move a screen in Displays, and ← → `h` `l` go between Read,
 Modify and Delete in Claude access; in Garage `s` starts or stops a machine; in Story `s` opens the story's menu, `c` goes
-to Claude and Esc from the tree into the text. Where
+to Claude and Esc from the tree into the text; in Today `r` asks Claude's suggestions again. Where
 `s` selects, what it did moved to `S`: Files sorts, Tasks starts a Project Manager, Inbox goes to a message's session.
 
 ## Make it yours

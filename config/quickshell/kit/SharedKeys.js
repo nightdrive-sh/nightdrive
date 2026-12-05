@@ -61,6 +61,7 @@ const DATA = (
     { "app": "calendar", "key": "j",  "what": "On an event: join its meeting", "why": "an event is one card, with nothing to move through; Join is what it is opened for" },
     { "app": "calendar", "key": "⏎",  "what": "On an event: close it; in a new or edited one: save it", "why": "the card is open already: ⏎ is its strong button" },
     { "app": "calendar", "key": "↓",  "what": "In a form's date: a month to pick from", "why": "a form's field opens its list downwards, as anywhere" },
+    { "app": "today",    "key": "r",  "what": "Claude suggests again",   "why": "a review of the day renames nothing" },
     { "app": "garage",   "key": "s",  "what": "Start or stop",           "why": "nothing is selected there" },
     { "app": "garage",   "key": "⏎",  "what": "In the snapshots: restore one", "why": "a snapshot has nothing to open: restoring is what it is for" },
     { "app": "story",    "key": "s",  "what": "The story's menu",        "why": "nothing is selected there" },

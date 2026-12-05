@@ -9,6 +9,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -160,6 +161,30 @@ class InviteTest(Base):
         d = invite.data(self.gather.gather(DAY))
         self.assertEqual((d["date"], d["events"], d["mail"], d["sessions"]), (DAY, "2", "12", "1"))
         self.assertTrue(all(isinstance(v, str) for v in d.values()))
+
+    def test_notification_without_a_bus(self):
+        """No bus (an empty runtime dir): `signals emit --or-notify` shows today.morning's notification itself, from the
+        catalogue's template, here to a stand-in for notify-send that writes its arguments down."""
+        import invite
+        shown = os.path.join(self.home, "shown")
+        stand_in = os.path.join(self.home, "notify")
+        with open(stand_in, "w") as f:
+            f.write('#!/bin/sh\nprintf "%s|" "$@" >> "' + shown + '"\n')
+        os.chmod(stand_in, 0o755)
+        os.makedirs(os.path.join(self.home, "run"))
+        os.environ.update({"XDG_RUNTIME_DIR": os.path.join(self.home, "run"), "NIGHTDRIVE_RULES_NOTIFY": stand_in,
+                           "NIGHTDRIVE_RULES_DIRECT": "1"})
+        self.settings.write(few=0)          # not a light day: no suggestions started
+        d, code = invite.invite()
+        self.assertEqual(code, 1)           # not sent: shown here instead
+        # With buttons it is shown by a runner of its own, which waits for the click: it comes a moment later
+        end = time.monotonic() + 10
+        while not os.path.exists(shown) and time.monotonic() < end:
+            time.sleep(0.05)
+        time.sleep(0.1)
+        with open(shown) as f:
+            got = f.read()
+        self.assertIn("|Good morning|" + d["summary"] + "|", got)
 
 
 if __name__ == "__main__":

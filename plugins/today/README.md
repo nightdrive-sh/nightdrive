@@ -1,0 +1,59 @@
+# Today
+
+The day's review in one window, to get going in the morning: today's events, the tasks due or overdue, what needs you
+in Tasks, unread mail, Inbox and the Claude sessions waiting for you. It gathers what Calendar, Tasks, Mail, Inbox and
+the sessions bar already have, so it opens at once and costs no tokens. On a light day Claude suggests what to do from
+your open tasks, and on the day's first unlock a notification invites you to the review. It never opens by itself.
+
+## Using it
+
+Open it with Hyper D, from the launcher, or the morning notification's Open. The whole day shows each part briefly;
+the sidebar's rows (`1`–`9`) show one part whole. A row opens in its own app: an event in Calendar, a task in Tasks, a
+mail in Mail, a message in Inbox, a session in Tasks or its window.
+
+| Keys | |
+| --- | --- |
+| `?` | Today's keys |
+| ↑ ↓ or `j` `k` | Pick a row; `gg` `Home` the first, ⇧G `End` the last |
+| ⏎ `o` `l` | Open it in its app |
+| Ctrl D | Mark the task done |
+| `t` | Put the task on today (a suggestion's, or one due later) |
+| `r` | Claude suggests again |
+| ⇧C | Ask Claude for a review of the day (in Ask Claude, with its tools) |
+| `1`–`9` | The sidebar's rows: the whole day, then each part |
+| `h` ←, `Tab` | Keys to the sidebar: `j` `k` pick, `l` ⏎ → or `Esc` back to the list |
+| ⌘R | Read the day again (it does every 3 minutes, and as the window comes forward) |
+| ⌘, | Settings |
+| ⌘B | Hide or show the sidebar |
+
+- Below 720 px the sidebar and the list take turns; below 560 px a row's second line goes under its title.
+- A part whose app isn't installed isn't there.
+
+## The morning invitation
+
+On the day's first unlock (`day.first_unlock`) a notification says "Good morning" and what the day has (3 events · 5
+tasks · 12 unread), with Open. It is the signal `today.morning`, so a rule of yours can replace it
+([docs/signals.md](../../docs/signals.md)): read it aloud, or open Today instead. Turn it off in Today's Settings, or
+with `nightdrive rules mute default:today.morning`.
+
+## Claude's suggestions
+
+When fewer tasks are due than Settings' light day (3), Claude picks up to five of your open tasks without a day, or due
+later, and says why, once a day (the invitation asks, so they are ready when you open Today). `t` puts one on today.
+
+- Claude gets the day's events and tasks and up to 80 open tasks in its prompt, and no tools: nothing it reads can make it act. Each part only as Settings › Claude › Access lets Claude read it; without Tasks there are no suggestions. No mail.
+- Kept in `~/.cache/nightdrive/today` for the day; `r` or `today suggest --force` asks again.
+
+## Commands
+
+| Command | |
+| --- | --- |
+| `today` | The window |
+| `today show [--json]` | The day's review; `--json` as the window reads it: `events`, `tasks`, `needs`, `mail`, `inbox`, `sessions`, `counts`, `summary`, `suggestions`, and `errors` for a source that failed |
+| `today suggest [--force] [--json]` | Claude's suggestions for a light day |
+| `today invite` | The morning invitation, as the rule sends it |
+| `today set suggest on\|off`, `today set few N` | Settings (`~/.config/nightdrive/today.json`) |
+| `today settings` | The window's Settings |
+| `today install`, `today uninstall` | Today among the desktop's apps, or out of them |
+
+Keys: Hyper D

@@ -31,6 +31,16 @@ def read():
     return out
 
 
+def invite_on():
+    """Whether the morning invitation is on: its default rule not muted (rules_defaults.py's file, read as it is)."""
+    p = os.path.expanduser("~/.local/state/nightdrive/rules-defaults.json")   # rules_defaults.path()
+    try:
+        with open(p) as f:
+            return "default:today.morning" not in json.load(f).get("muted", [])
+    except (OSError, ValueError, AttributeError):
+        return True
+
+
 def write(**changes):
     """Changes some of them → all of them, as kept."""
     cur = read()
