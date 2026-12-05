@@ -36,7 +36,8 @@ import settings
 
 def host():
     """This computer's short name, for a copy's name: which device's version it is."""
-    return socket.gethostname().split(".")[0] or "this computer"
+    # NIGHTDRIVE_HOST: the Hub's Ask Claude names its copy "hub" (config/hub/ask, #4421)
+    return os.environ.get("NIGHTDRIVE_HOST") or socket.gethostname().split(".")[0] or "this computer"
 
 
 def safe_path(path):

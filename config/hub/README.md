@@ -101,5 +101,13 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 | `lib/inbox_sync_test.py` | Inbox between two devices: read and archived merged, an update, an undone message, the old archive (e2e_test too) |
 | `lib/recorder_sync_test.py` | Recorder between two devices: a cut upload and download going on, a conflict's copy, the trash (e2e_test runs those that don't break a connection) |
 
+## Ask Claude on the Hub's machine
+
+`ask/` is `nightdrive-hub-ask` (docs/hub.md › Ask Claude on the Hub, #4421). `server.py` handles Companion's
+`/api/ask` requests on a Unix socket behind `tailscale serve --https=8471` and lets in only tailscaled and the owner's
+login. `turn.py` runs one `claude -p` with the desktop's flags, the Hub's MCP server (`config/mcp/hub.py`) and the
+desktop's `events.jsonl` form. `install.py` is `hub setup … ask on|off`. Tests: `server_test.py` (a fake Claude),
+`install_test.py` (a fake machine), `e2e_test.py` (the real server and MCP tools against the Hub in memory).
+
 `e2e_test.py` runs the sync scenarios against the real Hub when its checkout is in `~/Projects/nightdrive-hub` (or
 `NIGHTDRIVE_HUB_SRC`), as `merge_sync_test.py` does its merges; the other tests need nothing.

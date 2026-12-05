@@ -180,6 +180,37 @@ nightdrive-hub`), put the folder in place of `~/nightdrive-hub`, and start it ag
 file edited by hand under `~/nightdrive-hub/.doctor/`. Damaged content it can't put right; the computers have it, and
 restoring a copy or a new Hub has them send it again.
 
+## Ask Claude on the Hub
+
+Optional: Ask Claude also works while your computer is off, on the Hub's machine, with only Tasks, Notes and Inbox.
+
+```sh
+nightdrive hub setup you@server ask on   # or here; --limit N requests a day (default 30), --new-token
+nightdrive hub setup you@server ask off
+```
+
+`ask on` checks the machine first and lists what it will do before anything changes. That machine needs systemd 250 or
+newer (EL9 is fine) and Claude Code installed for your user (`curl -fsSL https://claude.ai/install.sh | bash`).
+
+- **What runs:** `nightdrive-hub-ask`, a system service that runs as your user beside the Hub, not inside it. It is a Hub
+  client like a computer, named `hub`, with its own copy of Tasks, Notes and Inbox in
+  `~/.local/share/nightdrive/hub-ask/home`. It syncs before and after each request. A request runs `claude -p` as the
+  desktop's Ask Claude does, but with only these tools. Claude can read and change, but not delete, run commands, use
+  the web or reach Mail, Deck or devices; secrets stay hidden from it. Every change can be undone: ask Claude to undo it.
+- **Who gets in:** `tailscale serve` on port 8471 (`https://server.tailnet.ts.net:8471`), for your own Tailscale login
+  only, as with the Hub.
+- **The token:** `claude setup-token` runs on this computer (a sign-in in the browser), and you paste the token it
+  prints. It is a long-lived token that uses your Claude subscription. It goes over ssh to that machine and is
+  encrypted there with the machine's own key (`systemd-creds`) into `/etc/credstore.encrypted/nightdrive-hub-ask.claude-token`.
+  Only systemd decrypts it, for this service alone. Running `ask on` again keeps the token unless you add
+  `--new-token`.
+- **Limits:** at most 30 requests a day. The service is sandboxed: it sees only its own folder and Claude Code (read
+  only), not the Hub's data or the rest of your home.
+- **Turning it off:** `ask off` removes the service, the token's file, the serve on port 8471 and the copy. The token
+  itself stays valid until you revoke it on claude.ai, in your account's settings where Claude Code's tokens are
+  listed. Do that if the machine may have been compromised.
+- **Its log:** `sudo journalctl -u nightdrive-hub-ask` on that machine.
+
 ## Limits
 
 - Only your own Tailscale user gets in. The traffic is encrypted; the files on the Hub's disk are not.

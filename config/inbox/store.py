@@ -49,7 +49,8 @@ def root():
 
 def host():
     """This computer's short name: which one a message was left on (the Hub brings every computer's, #3513)."""
-    return socket.gethostname().split(".")[0] or "this computer"
+    # NIGHTDRIVE_HOST: the Hub's Ask Claude names its copy "hub" (config/hub/ask, #4421)
+    return os.environ.get("NIGHTDRIVE_HOST") or socket.gethostname().split(".")[0] or "this computer"
 
 
 def now_iso():
