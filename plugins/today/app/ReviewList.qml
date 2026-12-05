@@ -21,18 +21,8 @@ Item {
         const d = store.data ? store.data.date : new Date()
         return Regional.format(d, "long").replace(/\d{4}/, "").replace(/[, ]+$/, "").trim() || "Today"
     }
-    function subtitle() {
-        if (store.loading && !store.data) return "Reading your day…"
-        if (store.error) return store.error
-        if (!store.data) return ""
-        return (width < 900 ? shortSummary(store.data.counts || {}) : store.data.summary) || ""
-    }
-    // A narrow header has room for the numbers and a word each, not the summary's phrases
-    function shortSummary(n) {
-        const parts = [["events", "event", "events"], ["tasks", "task", "tasks"], ["needs", "needs you", "need you"],
-                       ["mail", "mail", "mail"], ["inbox", "Inbox", "Inbox"], ["sessions", "session", "sessions"]]
-        return parts.filter(p => n[p[0]]).map(p => n[p[0]] + " " + (n[p[0]] === 1 ? p[1] : p[2])).join(" · ") || "A clear day"
-    }
+    // Only an error under the day's name (Jari 5.12.: the counts are the sidebar's, the header had too much)
+    function subtitle() { return store.error }
     Connections {
         target: root.store
         function onIndexChanged() { if (root.store.index >= 0) list.positionViewAtIndex(root.store.index, ListView.Contain) }
@@ -80,7 +70,6 @@ Item {
             delegate: ItemRow {
                 c: root.c
                 narrow: root.narrow
-                whenWidth: root.narrow ? 0 : 84
                 selected: index === root.store.index
                 active: root.active
                 onPicked: { root.store.pick(index); list.forceActiveFocus() }

@@ -18,6 +18,7 @@ mail in Mail, a message in Inbox, a session in Tasks or its window.
 | ⏎ `o` `l` | Open it in its app |
 | Ctrl D | Mark the task done |
 | `t` | Put the task on today (a suggestion's, or one due later) |
+| `w` | Move the task off today: tomorrow, next Monday, in a week or no date |
 | `r` | Claude suggests again |
 | ⇧C | Ask Claude for a review of the day (in Ask Claude, with its tools) |
 | `1`–`9` | The sidebar's rows: the whole day, then each part |

@@ -11,6 +11,7 @@ QtObject {
             Shared.line("open", "Open it in its app (an event in Calendar, a task in Tasks…)"),
             ["Ctrl D", "Mark the task done"],
             ["t", "Do the task today (a suggestion's, or one due later)"],
+            ["w", "Move the task off today: tomorrow, next Monday, in a week, no date"],
             ["r", "Claude suggests again"],
             ["⇧C", "Ask Claude for a review of the day"],
             ["⌘R", "Read the day again"]] },

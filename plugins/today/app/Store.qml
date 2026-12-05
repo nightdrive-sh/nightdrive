@@ -84,8 +84,6 @@ Item {
     Component.onCompleted: reload()
 
     // --- the rows ---------------------------------------------------------------------------------------------------
-    // Tasks' due words are a row's own (Yesterday, Mon): after "since" they read in lower case
-    function since(label) { return /^[A-Z][a-z]+$/.test(label) ? label.toLowerCase() : label }
     function hhmm(iso) { return iso && iso.length > 10 ? Regional.time(iso.slice(11, 16)) : "" }
     function items(key) {
         const d = data
@@ -94,21 +92,21 @@ Item {
             detail: [e.calendar_name, e.location].filter(x => x).join(" · "), dot: e.color || "",
             dim: !e.all_day && e.end && e.end.slice(0, 16) < d.now, act: { kind: "event", cal: e.calendar, uid: e.uid, day: d.date, meeting: e.meeting } }))
         if (key === "tasks") return (d.tasks || []).map(t => ({
-            title: t.title, when: "#" + t.number, detail: t.list + (t.overdue ? " · since " + since(t.due_label) : ""),
-            tone: t.overdue ? "warning" : "", act: { kind: "task", task: t.number } }))
+            title: t.title, detail: t.list + " · #" + t.number, act: { kind: "task", task: t.number } }))
         if (key === "needs") return (d.needs || []).map(t => ({
-            title: t.title, when: "#" + t.number, tone: t.state === "waiting" ? "accent" : "",
-            detail: t.state === "waiting" ? "Waits for you: " + t.why : t.state === "plan" ? "A plan to accept" : "Ready to look at",
+            title: t.title, tone: t.state === "waiting" ? "accent" : "",
+            detail: (t.state === "waiting" ? "Waits for you: " + t.why : t.state === "plan" ? "A plan to accept" : "Ready to look at")
+                    + " · #" + t.number,
             act: { kind: "task", task: t.number } }))
         if (key === "suggest") return ((suggestions || {}).suggestions || []).map(x => ({
-            title: x.title, when: "#" + x.task, detail: x.why, act: { kind: "suggest", task: x.task, due: x.due } }))
+            title: x.title, detail: x.why + " · #" + x.task, act: { kind: "suggest", task: x.task, due: x.due } }))
         if (key === "mail") return ((d.mail || {}).threads || []).map(m => ({
             title: m.subject || "(no subject)", when: Regional.relative(m.date || ""), detail: m.authors,
             act: { kind: "mail", id: m.message } }))
         if (key === "inbox") return ((d.inbox || {}).messages || []).map(m => ({
             title: m.title, when: Regional.relative(m.at || ""), detail: m.from, act: { kind: "inbox", id: m.id } }))
         if (key === "sessions") return (d.sessions || []).map(s => ({
-            title: s.name, when: s.task ? "#" + s.task : "",
+            title: s.name,
             detail: s.status === "asking" ? "Asks you something" : s.status === "waiting" ? "Waiting for you" : "Done",
             tone: s.status === "asking" ? "accent" : s.status === "done" ? "ok" : "",
             act: { kind: "session", task: s.task, window: s.window } }))
@@ -218,6 +216,13 @@ Item {
         if (!a || (a.kind !== "task" && a.kind !== "suggest")) return false
         taskCmd([bin("tasks"), "done", String(a.task)], "#" + a.task + " done")
         return true
+    }
+    // w: off today, as Tasks' w moves a due (the menu's pick: tomorrow, mon, +7d, or "" for no day)
+    function isTask(i) { const a = act(i); return !!a && (a.kind === "task" || a.kind === "suggest") }
+    function moveDue(i, when, said) {
+        const a = act(i)
+        if (!a) return
+        taskCmd([bin("tasks"), "edit", String(a.task)].concat(when ? ["--due", when] : ["--no-due"]), "#" + a.task + ": " + said)
     }
     function forToday(i) {
         const a = act(i)

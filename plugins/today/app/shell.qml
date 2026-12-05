@@ -57,6 +57,16 @@ ShellRoot {
                 + "Answer in the language my tasks are written in."
             Quickshell.execDetached(["qs", "ipc", "call", "askClaude", "draft", text])
         }
+        // w: the picked task off today, as Tasks' w (Jari 5.12.): a few days to pick at its row
+        function moveOff() {
+            if (!store.isTask(store.index)) return toast.show("w moves a task to another day")
+            dueMenu.index = store.index
+            dueMenu.open(list.view.itemAtIndex(store.index) || list, [
+                { text: "Tomorrow", when: "tomorrow", said: "tomorrow" },
+                { text: "Next Monday", when: "mon", said: "next Monday" },
+                { text: "In a week", when: "+7d", said: "in a week" },
+                { text: "No date", when: "", said: "no date" }])
+        }
         function suggestAgain() {
             store.suggest(true)
             if (store.view !== "all" && store.view !== "suggest") store.view = "suggest"
@@ -129,6 +139,7 @@ ShellRoot {
             else if (e.text === "h" || k === Qt.Key_Left || k === Qt.Key_Tab || k === Qt.Key_Backtab) { win.look.keyboard = true; win.toViews() }
             else if (k >= Qt.Key_1 && k <= Qt.Key_9) nav.openAt(k - Qt.Key_1)
             else if (e.text === "t") { if (!store.forToday(store.index)) toast.show("t puts a task on today") }
+            else if (e.text === "w") win.moveOff()
             else if (e.text === "r") win.suggestAgain()
             else if (e.text === "C") win.askClaude()
             else if (k === Qt.Key_Escape) {
@@ -146,6 +157,16 @@ ShellRoot {
             c: win.look
             store: store
             onDone: { visible = false; list.forceActiveFocus() }
+        }
+        AppMenu {
+            id: dueMenu
+            property int index: -1
+            c: win.look
+            title: "Move it to"
+            search: false
+            menuWidth: 220
+            onPicked: item => store.moveDue(index, item.when, item.said)
+            onClosed: list.forceActiveFocus()
         }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
         AppToast { id: toast; c: win.look }
