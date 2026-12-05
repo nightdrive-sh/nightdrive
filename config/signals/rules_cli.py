@@ -311,7 +311,8 @@ def defaults():
     import catalog
     entries, _ = catalog.load()
     muted = rules_defaults.read_muted()
-    return entries, [{**r, "muted": r["id"] in muted} for r in rules_defaults.rules(entries).values()]
+    sent = [r for rs in rules_defaults.triggers(entries).values() for r in rs]   # an entry's sent_on (#3287)
+    return entries, [{**r, "muted": r["id"] in muted} for r in [*rules_defaults.rules(entries).values(), *sent]]
 
 
 def find(rid):

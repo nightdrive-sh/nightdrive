@@ -58,6 +58,7 @@ class Engine:
         self.rules, self.index = [], rules_match.Index([])
         self.clock, self.durations = Clock(), Durations()     # rules_time.py: on clock, and for
         self.entries, self.defaults, self.muted_mtime = [], {}, None   # rules_defaults.py: the catalogue's
+        self.triggers = {}            # rules_defaults.triggers: an entry's sent_on, by the topic it waits for
         self.spent = set()            # ids fired once or expired, until the file no longer has them
         self.rate = Rate()
         self.children = []
@@ -78,7 +79,9 @@ class Engine:
             self.muted_mtime = os.stat(p).st_mtime_ns
         except OSError:
             self.muted_mtime = None
-        self.defaults = rules_defaults.rules(self.entries, rules_defaults.read_muted(p))
+        muted = rules_defaults.read_muted(p)
+        self.defaults = rules_defaults.rules(self.entries, muted)
+        self.triggers = rules_defaults.triggers(self.entries, muted)
 
     def reload(self):
         try:
@@ -141,7 +144,7 @@ class Engine:
 
     def on_signal(self, msg):
         """Fires the rules this signal fires → those rules (a request's answer depends on them: holds.py)."""
-        if msg["t"] in QUIET or not (self.rules or self.defaults):
+        if msg["t"] in QUIET or not (self.rules or self.defaults or self.triggers):
             return []
         self.durations.on_signal(msg, self.current, time.time())
         instead = False
@@ -155,6 +158,10 @@ class Engine:
         if (default is not None and not instead and not default.get("shown_by")
                 and rules_match.matches(default, msg, self.current)):
             self.fire(default, msg)
+        # A sent_on rule sends its own signal (Today's invitation): a user's "instead" replaces only this topic's
+        # notification, not what another topic's entry does on it
+        for r in self.triggers.get(msg["t"], ()):
+            self.fire(r, msg)
         return fired
 
     def fire(self, r, msg):

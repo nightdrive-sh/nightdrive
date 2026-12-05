@@ -16,6 +16,8 @@ the card rather than a button, one with "if": "field" shows only when that field
 "when": [{field, op, value}] (rules_match's conditions) says when it shows at all ("batch le 3"). "shown_by": "…"
 names a source that shows the notification itself, as it lives on after it shows (Bluetooth's gains the battery, "No
 internet" is taken back): still a default rule to mute or replace, but the bus doesn't show it (rules_shown.py, #3778).
+"sent_on": {"on": "day.first_unlock", "run": ["today", "invite"]} is the default rule that sends it: on that other
+signal, the command runs and sends this one (Today's morning invitation, #3287), muted with its notification.
 name is a topic (wire.py), or a family ending in .* (user.*: scripts' own); kind event, state or request (and a
 request's name ends in .request); area the Access area that may read it (config/mcp/areas.py, "signals" for the
 desktop's own: power, devices, sessions, or a plugin's own id, as for its tools); data each field's meaning, as text, or {"desc": …, "area": …} for a field
@@ -33,7 +35,8 @@ import glob, json, os, sys
 HERE = os.path.dirname(os.path.realpath(__file__))
 REPO = os.path.realpath(os.path.join(HERE, "../.."))
 EXTERNAL = os.path.expanduser("~/.local/share/nightdrive/plugins")
-KEYS = {"name", "kind", "area", "summary", "data", "examples", "source", "key", "coalesce_ms", "notify", "hide_unless"}
+KEYS = {"name", "kind", "area", "summary", "data", "examples", "source", "key", "coalesce_ms", "notify", "hide_unless",
+        "sent_on"}
 NOTIFY_KEYS = {"title", "body", "icon", "urgency", "actions", "app", "tag", "desktop_entry", "when", "shown_by"}
 BUTTON_KEYS = {"label", "run", "click", "if"}
 MAX_BUTTONS = 4     # Mail's Reply, Reply with Claude, Archive and Delete; the click on the card isn't one
@@ -106,6 +109,8 @@ def check_entry(e, known_areas):
             out.append("hide_unless: {\"field\": one of its data fields, \"option\": one of its area's own choices}")
     if "notify" in e:
         out += notify_problems(e["notify"], kind, family)
+    if "sent_on" in e:
+        out += sent_on_problems(e["sent_on"], kind, family)
     if "coalesce_ms" in e:
         c = e["coalesce_ms"]
         if kind != "state":
@@ -118,6 +123,16 @@ def check_entry(e, known_areas):
     if "source" in e and not isinstance(e["source"], str):
         out.append("source: text")
     return out
+
+
+def sent_on_problems(s, kind, family):
+    """The default rule that sends an event: {"on": another topic, "run": [command, args…]} (rules_defaults.py)."""
+    if family or kind != "event":
+        return ["sent_on: only for one event, not a state, a request or a family"]
+    if not (isinstance(s, dict) and set(s) == {"on", "run"} and isinstance(s["on"], str) and wire.valid_topic(s["on"])
+            and isinstance(s["run"], list) and s["run"] and all(isinstance(x, str) and x for x in s["run"])):
+        return ['sent_on: {"on": a topic, "run": [command, args…]}']
+    return []
 
 
 def notify_problems(n, kind, family):

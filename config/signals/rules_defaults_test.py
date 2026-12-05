@@ -18,6 +18,9 @@ import rules_defaults  # noqa: E402
 from testbus import Bus, CLI  # noqa: E402
 
 RULES_CLI = os.path.realpath(os.path.join(HERE, "../hypr/scripts/rules"))
+# Sent on another signal (#3287), as Today's morning invitation is on day.first_unlock: its command writes a file
+SENT = {"name": "fake.morning", "kind": "event", "area": "signals", "summary": "A fake invitation.", "data": {},
+        "sent_on": {"on": "fake.start", "run": ["sh", "-c", 'printf x >> "$HOME/sent"']}}
 ENTRY = {"name": "fake.done", "kind": "event", "area": "apps-files", "summary": "A fake thing finished.",
          "data": {"name": "what"}, "notify": {"title": "{name} is done", "body": "from {@src}", "icon": "lucide:check"}}
 
@@ -41,6 +44,20 @@ class TemplateTest(unittest.TestCase):
         self.assertEqual((r["id"], r["by"], r["do"][0]["type"]), ("default:fake.done", "default", "notify"))
         self.assertEqual(rules_defaults.rules(entries, {"default:fake.done"}), {})
 
+    def test_sent_on(self):
+        areas = catalog.areas()
+        self.assertEqual(catalog.check_entry(SENT, areas), [])
+        for bad in ({"on": "fake.start"}, {"on": "Not A Topic", "run": ["x"]}, {"on": "a.b", "run": []},
+                    {"on": "a.b", "run": ["x"], "more": 1}):
+            self.assertTrue(catalog.check_entry({**SENT, "sent_on": bad}, areas), bad)
+        self.assertTrue(catalog.check_entry({**SENT, "kind": "state"}, areas))
+        got = rules_defaults.triggers([SENT, ENTRY])
+        self.assertEqual(list(got), ["fake.start"])
+        r, = got["fake.start"]
+        self.assertEqual((r["id"], r["sends"], r["do"][0]["type"]), ("default:fake.morning", "fake.morning", "run"))
+        self.assertEqual(rules_defaults.triggers([SENT], {"default:fake.morning"}), {})
+        self.assertEqual(rules_defaults.rules([SENT]), {})   # no notify template: no notification rule
+
 
 class OnTheBus(unittest.TestCase):
     def setUp(self):
@@ -48,7 +65,7 @@ class OnTheBus(unittest.TestCase):
         plugin = os.path.join(self.bus.root, ".local/share/nightdrive/plugins/fake")
         os.makedirs(plugin)
         with open(os.path.join(plugin, "signals.json"), "w") as f:
-            json.dump({"signals": [ENTRY]}, f)
+            json.dump({"signals": [ENTRY, SENT]}, f)
         # notify-send's stand-in: one line of its arguments per notification
         self.shown = os.path.join(self.bus.root, "shown")
         stand_in = os.path.join(self.bus.root, "notify")
@@ -94,6 +111,23 @@ class OnTheBus(unittest.TestCase):
         self.assertEqual(len(got), 2, got)
         self.assertIn("|Mine: Again|", got[1])
         self.assertNotIn("Muted", "".join(got))
+
+    def test_sent_on_runs_and_mutes(self):
+        self.bus.start()
+        sent = os.path.join(self.bus.root, "sent")
+        self.bus.datagram({"t": "fake.start"})
+        end = time.monotonic() + 10
+        while not os.path.exists(sent) and time.monotonic() < end:
+            time.sleep(0.02)
+        self.assertTrue(os.path.exists(sent), "the sent_on command never ran")
+        listed = json.loads(self.rules("list", "--json").stdout)["defaults"]
+        self.assertIn(("default:fake.morning", "fake.start"), [(r["id"], r["on"]) for r in listed])
+        self.assertEqual(self.rules("mute", "default:fake.morning").returncode, 0)
+        time.sleep(1.2)   # the engine looks at the muted file now and then (STAT_EVERY)
+        self.bus.datagram({"t": "fake.start", "id": "again"})
+        time.sleep(1)
+        with open(sent) as f:
+            self.assertEqual(f.read(), "x")
 
     def test_fallback_without_a_bus(self):
         r = subprocess.run([CLI, "emit", "fake.done", "name=Offline", "--src", "fake", "--or-notify"],

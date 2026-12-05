@@ -9,6 +9,9 @@ the headphones, a quieter notification). With neither, it shows as before.
   only what the user changed is kept, in rules-defaults.json ({"muted": [ids]}).
 - The fallback (emit_or_notify, `signals emit --or-notify`): when the signal can't be sent (no bus), the source shows
   the same notification itself, from the same template, so a notification is never lost. Muting needs the bus.
+- An entry's "sent_on" ({"on": TOPIC, "run": argv}) is the default rule that sends it (#3287: Today's morning
+  invitation runs `today invite` on day.first_unlock, which sends today.morning, whose notification invites): a run
+  rule on that other topic, under the same id, so muting the notification stops the command as well.
 - No loop: what the rules show is marked x-nightdrive-src=signals (actions.notify_argv), and notification.received
   (#3769) leaves such ones out.
 """
@@ -75,9 +78,29 @@ def rules(entries, muted=None):
     return out
 
 
+def trigger_of(entry):
+    """The run rule an entry's sent_on makes, on the other topic, or None."""
+    s = entry.get("sent_on")
+    if not isinstance(s, dict) or not s.get("on") or not s.get("run") or entry["name"].endswith(".*"):
+        return None
+    return {"id": PREFIX + entry["name"], "on": s["on"], "do": [{"type": "run", "argv": list(s["run"])}],
+            "by": "default", "sends": entry["name"], "label": "Sends " + entry["name"], "created": 0}
+
+
+def triggers(entries, muted=None):
+    """The sent_on rules by the topic they wait for, a list each (several entries may wait for one topic), those
+    muted left out (muted None: all)."""
+    out = {}
+    for e in entries:
+        r = trigger_of(e)
+        if r and (muted is None or r["id"] not in muted):
+            out.setdefault(r["on"], []).append(r)
+    return out
+
+
 def set_muted(rid, on, entries):
     """Mutes (on) or unmutes a default rule → None, or what is wrong."""
-    if rid not in {PREFIX + e["name"] for e in entries if rule_of(e)}:
+    if rid not in {PREFIX + e["name"] for e in entries if rule_of(e) or trigger_of(e)}:
         return f"no default rule {rid} (rules list shows them)"
     with locked_muted() as muted:
         (muted.add if on else muted.discard)(rid)

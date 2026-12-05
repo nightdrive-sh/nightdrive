@@ -246,7 +246,9 @@ bus running the same notification shows anyway. A notification that lives on aft
 button answering the source) names its source, `"shown_by": "my-watcher"`: the bus leaves it to the source, which shows
 its own only when `signals shows TOPIC [--json DATA]` exits 0 (not muted, not replaced). A field more private than its signal names its
 own area, `"title": {"desc": "the window's title", "area": "screen"}`, and Claude sees it only when that area may be
-read. `"key": "name"` names the field that tells instances apart (the bus fills the signal's key from it), and a
+read. `"sent_on": {"on": "day.first_unlock", "run": ["today", "invite"]}` is the default rule that sends a signal from
+another one (Today's morning invitation): on that topic the command runs, and muting the signal's notification stops it
+too. `"key": "name"` names the field that tells instances apart (the bus fills the signal's key from it), and a
 state that changes fast says how often it may pass, `"coalesce_ms": 300`: its first value at once, then the latest
 once a period. `nightdrive plugin check` checks the file.
 
