@@ -44,6 +44,9 @@ def accept(task):
 def cmd_accept(a):
     import cli          # cli imports this module: its row and change answer are read when the command runs
     import inner_done
+    import numbering
+    import pm_news
+    import signal_emit
     import track
     lst, path, task = store.find(a.id)
     if store.is_done(task):
@@ -58,6 +61,9 @@ def cmd_accept(a):
     if not inner_done.open_inside(task, store.load()):
         track.set_ready(task, True)
     store.save(path, task)
+    # For the project's PM (#4423): accepted, it may start the tasks inside, and it didn't know until told
+    if signal_emit.by() != "claude":
+        pm_news.add(lst, pm_news.plan_accepted(numbering.number(task)))
     return cli.changed(lst, task, sid, a, "Plan accepted")
 
 

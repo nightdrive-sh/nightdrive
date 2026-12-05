@@ -18,8 +18,8 @@ shown beside the project's tasks in the window, which steers the work and starts
 - **Reports** come with `tasks pm message LIST TEXT` (Claude's tasks_pm_message): a task's session, once done, writes
   to its project's PM, with the line that says who wrote (handoff.sender). Do task's prompt asks for it when the
   project has a PM (report_line).
-- **What the user did** to the project's tasks meanwhile (Done, Undone, Land: pm_news.py, #4370) starts no turn: it
-  comes as one line before whatever starts the next (start, say, message), hidden in the thread.
+- **What the user did** to the project's tasks meanwhile (Done, Undone, Land, Accept plan: pm_news.py, #4370)
+  starts no turn: it comes as one line before whatever starts the next (start, say, message), hidden in the thread.
 
     cli.py pm [--json] show LIST              its session, last line and conversation ({} of a project without one)
     cli.py pm [--json] [--account NAME] start LIST [TEXT]   a turn with TEXT (else OPENING the first time, "go on"
@@ -81,7 +81,8 @@ The rules:
    already Ready): "Waiting for #N", out of Needs you until #N is done. A task's branch waits in their Needs you with Try and Land buttons: don't ask about landing.
 5. Decisions made here go into the task's note (`tasks edit N --note-append TEXT`), so the next session finds them.
 6. A message may begin with "[Since your last turn: …]": what the user did meanwhile (a task done, open again,
-   landed, back in Needs you). Take it as the state now; it needs no answer of its own.
+   landed, back in Needs you, its plan accepted: its tasks inside may start). Take it as the state now; it needs no
+   answer of its own.
 
 Keep replies short: what runs, what is done, what waits for the user."""
 

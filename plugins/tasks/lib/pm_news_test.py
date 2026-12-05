@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """What the user did, told to the PM (#4370, pm_news.py): run with `.github/ci/check.py --test
-plugins/tasks/lib/pm_news_test.py`. The user's Done, Undone and Land of a project's tasks are kept while the project
-has a PM, start no turn, and come as one line before what starts its next turn (the user's line, a report), hidden
-in the thread; Claude's own done isn't kept, nor anything for a project without a PM. Claude Code is work_test's
-fake, the project a git repository with a task's worktree (worktree_test's)."""
+plugins/tasks/lib/pm_news_test.py`. The user's Done, Undone, Land and Accept plan of a project's tasks are kept
+while the project has a PM, start no turn, and come as one line before what starts its next turn (the user's line, a
+report), hidden in the thread; Claude's own done isn't kept, nor anything for a project without a PM. Claude Code is
+work_test's fake, the project a git repository with a task's worktree (worktree_test's)."""
 
 import json
 import shutil
@@ -87,6 +87,17 @@ class PmNews(worktree_test.Worktree):
         # The user's Done of #2 lets #1 back into Needs you (#4369)
         self.tasks("done", "2")
         self.assertEqual(self.kept(), ["#2 done", "#1 back in Needs you: #2 done"])
+
+    def test_plan_accepted(self):
+        log = self.fake_claude()
+        self.tasks("add", "--list", "Nightdrive", "--parent", "1", "--", "Piece")
+        self.pm(log, 1)
+        # Claude's done on #1 with #2 open inside is a plan: not kept, the run reports it
+        self.claudes("done", "1")
+        self.assertEqual(self.kept(), [])
+        # The user's Accept plan is: the PM may start #2 now (#4423)
+        self.tasks("accept", "1")
+        self.assertEqual(self.kept(), ["#1 plan accepted"])
 
     def test_nothing_without_a_pm_and_a_new_session_drops_it(self):
         log = self.fake_claude()

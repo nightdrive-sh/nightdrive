@@ -158,7 +158,7 @@ next; it starts nothing until you answer. Or write to it there: the first line s
 plans the work with you, one question at a time, splits it into tasks, starts their sessions and follows
 them; a task's session reports back to it once done (`tasks_pm_message`), and with Inbox installed leaves you a message
 there too (what was done, screenshots, commits, buttons). What you do to the project's tasks meanwhile (Done, Undone,
-Land, and a task back in Needs you as the one it waited for is done) starts no turn of its own: it waits, and the PM's
+Land, Accept plan, and a task back in Needs you as the one it waited for is done) starts no turn of its own: it waits, and the PM's
 next turn, whatever starts it, begins with it as one line ("Since your last turn: #4352 done; #4368 landed in dev"),
 which the conversation doesn't show. It is this computer's, as the folder is. Its
 rules come with it; the project's own (a `CLAUDE.md` in the folder) are read too. It starts on the project's Claude account, or one

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""What the user did to a project's tasks since its PM's last turn (#4370): their Done, Undone and Land, and a task
-that came back to Needs you as the one it waited for was done (#4369). The PM didn't know of them, and reported a
-task as "can be marked done" after the user had done it.
+"""What the user did to a project's tasks since its PM's last turn (#4370): their Done, Undone, Land and Accept plan
+(#4423), and a task that came back to Needs you as the one it waited for was done (#4369). The PM didn't know of them,
+and reported a task as "can be marked done" after the user had done it, or didn't start a plan's first task.
 
 - **Quiet:** kept, not sent. The PM's next turn, whatever starts it (the user's line, a run's report), begins with
   them as one line (pm.py: start, say, message): "[Since your last turn: #4352 done, #4368 landed in dev.]". No turn
@@ -142,6 +142,10 @@ def undone(n):
 
 def landed(n, base):
     return "" if not n else f"#{n} landed in {base}" if base else f"#{n} landed"
+
+
+def plan_accepted(n):
+    return f"#{n} plan accepted" if n else ""
 
 
 def back_in_needs_you(n, after):
