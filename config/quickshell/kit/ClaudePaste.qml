@@ -15,7 +15,9 @@ Flow {
     property var cli: null
     property var toast: null
     property var where: []              // paste.py's --task ID, --list LIST, or nothing: New task's
-    property var files: []              // [{name, path, image}]
+    // [{name, path, image, label?, glyph?}]: label and glyph name a piece by what it is rather than its file (Ask
+    // Claude's selected text: the window's title and its length, #4440)
+    property var files: []
     signal pasted()                     // a file came in: a task's page reads its attachments again
     visible: files.length > 0
     spacing: 8
@@ -74,7 +76,8 @@ Flow {
                 id: chip
                 visible: !pic.image
                 c: box.c
-                name: pic.modelData.name
+                name: pic.modelData.label || pic.modelData.name
+                glyph: pic.modelData.glyph || "file"
                 path: pic.modelData.path
                 room: 26
             }

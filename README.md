@@ -50,7 +50,8 @@ Nightdrive puts all of that together into one opinionated desktop.
 
 Type a request and press ⌘Enter, or Enter on the **Ask Claude** row: Claude does it with [Nightdrive's
 tools](docs/claude.md) in a toast at the bottom centre, showing each step and its answer, and you can write back (⌘⌃Enter sends
-it to Claude Code in a terminal instead). The tools are experimental: what Claude reads with them (a mail, a file) goes to
+it to Claude Code in a terminal instead). A picture pasted into its field (⌘V) or files dropped on it go with the
+next request, shown above the field with a × each; Claude reads only those, through its `ask_attachment` tool. The tools are experimental: what Claude reads with them (a mail, a file) goes to
 Anthropic as part of the conversation ([What reaches Anthropic](docs/claude.md#what-reaches-anthropic)). When nothing
 matches, **Open in Browser** under it opens what you typed in the default browser: an address as it is, anything else
 as a search with the browser's own search engine. Search "Rename current space" to name the workspace

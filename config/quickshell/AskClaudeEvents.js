@@ -4,7 +4,8 @@
 // One line of a conversation's events.jsonl (hypr/scripts/ask-claude.d/unit.sh) into AskClaudeSession's entries:
 // Claude Code's stream-json, and Nightdrive's own lines around each turn. `s` is the session (AskClaudeSession.qml):
 // add(), update(), flush(), live, busy, lastAt and ended(), which it gives here so the parsing stays out of the view.
-//   nightdrive_turn {prompt, at, dictated?}           a request: "you", and the turn runs
+//   nightdrive_turn {prompt, at, dictated?, attachments?}   a request: "you" (with its attachments' files, #4440), and
+//                                                     the turn runs
 //   nightdrive_end {status, message, at}              how it ended: done, error, timeout, cancelled; the turn's result
 //                                                     cards (#2245) under its answer
 
@@ -16,7 +17,7 @@ function read(s, line) {
     if (!ev || typeof ev !== "object") return
     if (ev.type === "nightdrive_turn") {
         // heard: dictated, so the conversation says it is what was heard (AskClaudeThread)
-        s.add({ kind: "you", text: String(ev.prompt || ""), heard: ev.dictated === true })
+        s.add({ kind: "you", text: String(ev.prompt || ""), heard: ev.dictated === true, files: files(s, ev.attachments) })
         s.busy = true
         s.turnAt = Number(ev.at) || Date.now()
         s.dictated = ev.dictated === true   // its answer's unsure mark is read and left out (AskClaudeSession.flush)
@@ -44,6 +45,15 @@ function read(s, line) {
         if (results) s.reloadCards()   // a card may have come with it
     }
     // A failed result says so in nightdrive_end, which has the message too
+}
+
+// A request's attachments as the thread shows them (AppFileRefs: {path, name, image}): the conversation's copies,
+// which stay while it is kept, so a thumbnail still shows after a restart
+function files(s, list) {
+    if (!Array.isArray(list) || s.sessionId === "") return []
+    var dir = s.stateDir + "/" + s.sessionId + "/attachments/"
+    return list.filter(a => a && typeof a.name === "string" && a.name !== "" && a.name.indexOf("/") < 0)
+               .map(a => ({ name: a.name, path: dir + a.name, image: a.type === "image" }))
 }
 
 // The turn's end: steps still running stopped, and what went wrong as an error entry

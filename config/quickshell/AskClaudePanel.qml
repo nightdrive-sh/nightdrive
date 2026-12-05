@@ -1,11 +1,15 @@
 import QtQuick
 import Quickshell
+import qs.kit as Kit
 
 // Ask Claude's toast once it is written in (AskClaudeToast.qml, Dashboard #1895): the field (AskClaudeField), the conversation (AskClaudeThread, from AskClaudeSession) and its keys (KeyFooter). As in a chat,
 // the field is under the conversation, so the newest message is always just above it, where you wrote (the user's
 // choice, #1895); a new conversation is the field alone, so dictated text still appears where the wave was.
 // fieldOnTop puts it above instead. While you dictate, a wave across the field (AskClaudeListening) stands in its place.
 // A long conversation scrolls inside it: the toast stays within maxHeight.
+// Above the field are the pieces that go with the next request (#4440, the kit's ClaudePaste): a picture pasted (⌘V),
+// files dropped anywhere on the card, and what a capture gathered (attach: send-capture's folder), each with its ×.
+// They wait there while Claude is busy, and go with Enter (ask-claude --attach; ask-claude.d/draft.py keeps them till then).
 Item {
     id: p
     property int maxHeight: 600
@@ -45,7 +49,9 @@ Item {
     // A card from another Claude (a terminal's) can come with no conversation here: it is shown all the same, as Enter in
     // the field answers it (Dashboard #1921)
     readonly property bool hasThread: session.entries.length > 0 || session.busy || session.pendingCard
-    readonly property real fieldH: field.height
+    // The field and its pieces above it
+    readonly property real piecesH: pieces.visible ? pieces.height + gap + 2 : 0
+    readonly property real fieldH: field.height + piecesH
     readonly property real threadH: hasThread ? thread.height + gap + fieldAbove : 0
     // The other keys under the field, which keeps the whole width (#3704)
     readonly property real footerH: footer.visible ? footer.height + footerGap : 0
@@ -76,7 +82,7 @@ Item {
         id: fieldRow
         visible: !p.browsing
         x: p.pad + p.fieldSide
-        y: p.fieldOnTop ? p.topPad : p.topPad + p.threadH
+        y: (p.fieldOnTop ? p.topPad : p.topPad + p.threadH) + p.piecesH
         width: p.width - 2 * (p.pad + p.fieldSide)
         height: field.height
 
@@ -100,7 +106,7 @@ Item {
             text: Icons.g("arrow-up")
             font.family: Icons.familyMedium; font.pixelSize: 18
             color: field.text.trim() ? Theme.primary : Qt.darker(Theme.dim, 1.4)
-            TapHandler { onTapped: { if (p.session.ask(field.text)) field.begin(""); else p.refuse() } }
+            TapHandler { onTapped: p.send(field.text) }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
         }
         AskClaudeField {
@@ -113,7 +119,8 @@ Item {
             placeholder: p.session.look !== "" ? "Answer, or dictate…" : p.session.entries.length ? "Send message…" : "Ask Claude…"
             opacity: p.dictating ? 0 : 1
             // One still running: the text waits in the field
-            onSent: text => { if (p.session.ask(text)) field.begin(""); else p.refuse() }
+            onSent: text => p.send(text)
+            pastes: pieces
             onNewChat: { p.session.reset(); field.begin("") }
             onHistory: p.showHistory()
             onLeaving: p.close()
@@ -127,6 +134,65 @@ Item {
             dictation: p.dictation
             running: visible
             anchors.verticalCenter: field.verticalCenter
+        }
+    }
+
+    // The pieces: the kit's ClaudePaste, with Ask Claude's draft folder (ask-claude draft) for Tasks' paste
+    Kit.AppLook { id: look }
+    Kit.AppCli {
+        id: draftCli
+        command: [p.session.script, "draft"]
+        failure: "That couldn't be attached."
+    }
+    // What couldn't be attached (too big, a folder) says so as a notification: the card has no toast of its own
+    QtObject {
+        id: notice
+        function show(text, opts) {
+            Quickshell.execDetached(["notify-send", "-a", "Ask Claude", "-i", "dialog-warning", "Not attached", text])
+        }
+    }
+    Kit.ClaudePaste {
+        id: pieces
+        visible: files.length > 0 && !p.browsing
+        x: p.pad + p.fieldSide
+        y: fieldRow.y - p.piecesH
+        width: fieldRow.width
+        c: look
+        cli: draftCli
+        toast: notice
+        onPasted: field.edit.forceActiveFocus()
+    }
+    Connections {
+        target: p.session
+        // The turn didn't start (an attachment too big, too many): they wait in the field again, before any added since
+        function onPiecesReturned(files) { pieces.files = files.concat(pieces.files) }
+    }
+    // One still running, or nothing written: the text and the pieces wait in the field
+    function send(text) {
+        if (p.session.ask(text, false, pieces.files)) { pieces.files = []; field.begin("") }
+        else p.refuse()
+    }
+    // What hypr/scripts/send-capture gathered in dir (askClaude attach, #4440): the part SendCapture picks by default
+    // (the selected files, else text selected just now, else the clipboard's picture or text) as a piece. "nothing"
+    // when there was none of those
+    SendCapture { id: capture }
+    function attach(dir) {
+        capture.dir = dir
+        capture.load()
+        if (capture.kind === "") return "nothing"
+        draftCli.run(["capture", "--json", "--", dir, capture.kind], (d, err) => {
+            if (d) pieces.take(d.pasted); else notice.show(err)
+        })
+        return "ok"
+    }
+    // Files dropped anywhere on the card go with the next request
+    DropArea {
+        anchors.fill: parent
+        keys: ["text/uri-list"]
+        onEntered: d => { if (p.browsing || !d.urls.some(u => u.toString().startsWith("file:///"))) d.accepted = false }
+        onDropped: d => {
+            const paths = d.urls.map(u => decodeURIComponent(u.toString().replace(/^file:\/\//, ""))).filter(f => f.startsWith("/"))
+            if (pieces.drop(paths)) d.acceptProposedAction()
         }
     }
 

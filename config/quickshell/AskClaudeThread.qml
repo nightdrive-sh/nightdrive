@@ -42,6 +42,7 @@ Item {
     ClipCopy { id: clip }
     // The result cards' one player: a sound started on one card stops another's (AskClaudeCardSound)
     Kit.AppAudio { id: player; app: "Ask Claude" }
+    Kit.AppLook { id: look }   // the kit's colours, for a request's attachments (AppFileRefs)
     readonly property bool thinking: session.busy && session.live === "" && !session.entries.some(e => e.kind === "step" && e.state === "run")
     implicitHeight: Math.min(col.implicitHeight, maxHeight)
     clip: true
@@ -197,7 +198,7 @@ Item {
                     width: t.width
                     // A request opens a new exchange: a little room above it after the first, and below it before Claude's part
                     readonly property int above: (kind === "you" && index > 0 ? t.gap : 0) + (heard.visible ? heard.height : 0)
-                    height: above + (kind === "you" ? you.height + t.gap : kind === "step" ? t.stepHeight
+                    height: above + (kind === "you" ? you.height + t.gap + (refs.visible ? refs.height + 6 : 0) : kind === "step" ? t.stepHeight
                                      : kind === "results" ? (results.visible ? results.height + t.gap : 0) : said.height + 6)
                     // A dictated request was sent unread (#3155): say it is what was heard, so a wrong word is seen as
                         // the dictation's, not yours
@@ -229,6 +230,17 @@ Item {
                             color: Theme.title   // bright on the theme highlight (#3428)
                             font.pixelSize: t.fontSize - 2
                         }
+                    }
+                    // Its attachments (#4440): thumbnails (a click shows one big) and chips, under the bubble at its right
+                    Kit.AppFileRefs {
+                        id: refs
+                        visible: entry.kind === "you" && files.length > 0
+                        c: look
+                        files: entry.kind === "you" && entry.modelData.files ? entry.modelData.files : []
+                        width: Math.round(t.width * t.youShare)
+                        x: t.width - t.youInset - 8 - width
+                        y: you.y + you.height + 6
+                        layoutDirection: Qt.RightToLeft
                     }
                     StepRow {
                         visible: entry.kind === "step"

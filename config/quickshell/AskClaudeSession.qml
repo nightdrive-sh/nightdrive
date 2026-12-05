@@ -120,9 +120,12 @@ Singleton {
 
     // A request: false while one runs or when there's nothing to send. A conversation idle for freshAfter starts anew.
     // dictated: it came from a dictation without a look at it, so Claude gets the dictation's prompt (ask-claude --dictated)
-    function ask(text, dictated) {
+    // files: the field's pieces (ClaudePaste's [{path}], #4440), copied into the conversation by ask-claude --attach.
+    // The draft folder's own go once the turn has started; a start that fails gives them back (piecesReturned)
+    function ask(text, dictated, files) {
         const q = text.trim()
         if (q === "" || busy || starter.running) return false
+        pendingFiles = files || []
         if (stale()) reset()
         const first = sessionId === ""
         // The session's name (claude -n) is the request's start, to find it again in the Claude menu and /resume
@@ -130,7 +133,8 @@ Singleton {
         const name = line.length > 40 ? line.slice(0, 40).replace(/\s+\S*$/, "") + "…" : line
         pending = q
         starter.command = [script, "--start"].concat(dictated ? ["--dictated"] : [],
-                                                     first ? ["--name", name] : ["--resume", sessionId], ["--", q])
+                                                     first ? ["--name", name] : ["--resume", sessionId],
+                                                     pendingFiles.reduce((a, f) => a.concat(["--attach", f.path]), []), ["--", q])
         busy = true
         starter.running = true
         return true
@@ -240,6 +244,8 @@ Singleton {
 
     readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/nightdrive/ask"
     property string pending: ""          // the request being started, shown with the error when it can't start
+    property var pendingFiles: []        // its pieces
+    signal piecesReturned(var files)     // the start failed: back into the field, to send again
 
     // --start: {"id"} once the turn runs, or {"error"}
     Process {
@@ -248,7 +254,14 @@ Singleton {
             onStreamFinished: {
                 let r = {}
                 try { r = JSON.parse(text) } catch (e) {}
-                if (r.id) { s.watch(r.id); return }
+                const files = s.pendingFiles
+                s.pendingFiles = []
+                if (r.id) {
+                    // Copied into the conversation: the draft folder's copies go (a dropped file is the user's and stays)
+                    if (files.length) Quickshell.execDetached([s.script, "draft", "unpaste", "--"].concat(files.map(f => f.path)))
+                    s.watch(r.id); return
+                }
+                if (files.length) s.piecesReturned(files)
                 s.busy = false
                 s.add({ kind: "you", text: s.pending })
                 s.add({ kind: "error", text: r.error === "notools" ? Events.NOTOOLS

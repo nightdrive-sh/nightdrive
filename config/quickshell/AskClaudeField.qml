@@ -23,6 +23,8 @@ Item {
     signal paged(int dir)                       // PgUp (-1) / PgDn (1): the conversation's, not the field's
     // ⌘C / ⌃C with nothing selected here: the view copies what is selected in the conversation (#1904); true = it did
     property var copyElsewhere: () => false
+    // ⌘V with a picture on the clipboard: it goes there as a piece (the kit's ClaudePaste, #4440); text pastes as ever
+    property var pastes: null
 
     // --- Tunables ---
     readonly property int bigSize: baseSize + 2   // the search field's size
@@ -91,7 +93,9 @@ Item {
                 // Enter too early, is typing: it disarms the card, so an Enter meant to send the text never allows it
                 const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter
                 if (card && !(enter && !event.isAutoRepeat && card.keyArmed) && event.key !== Qt.Key_Escape) card.disarm()
-                if (card && enter) {
+                if (!card && f.pastes && f.pastes.isPaste(event)) {
+                    f.pastes.paste(edit); event.accepted = true
+                } else if (card && enter) {
                     if (!event.isAutoRepeat && card.keyArmed) card.decide("allow")
                     event.accepted = true
                 } else if (card && event.key === Qt.Key_Escape) {

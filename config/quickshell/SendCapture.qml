@@ -14,7 +14,8 @@ import Quickshell.Io
 Item {
     id: c
 
-    readonly property string dir: (Quickshell.env("XDG_RUNTIME_DIR") || "/run/user/" + Quickshell.env("UID")) + "/nightdrive/send"
+    // send-capture's folder; Ask Claude's attach reads the one it is given (#4440)
+    property string dir: (Quickshell.env("XDG_RUNTIME_DIR") || "/run/user/" + Quickshell.env("UID")) + "/nightdrive/send"
     readonly property int excerptLines: 4     // lines of text shown in the preview
     readonly property int excerptChars: 140   // each cut at this length
     readonly property int fileNames: 4        // file names shown, then "and N more"

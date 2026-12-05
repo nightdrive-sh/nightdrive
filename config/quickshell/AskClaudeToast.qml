@@ -30,6 +30,8 @@ import "kit/Words.js" as Words
 //   qs ipc call askClaude open          opens it, as the notification of a turn that ended does (ask-claude.d/notify.sh)
 //   qs ipc call askClaude shown         "open" or "closed": whether that notification is needed
 //   qs ipc call askClaude history       opens it on its history (AskClaudeHistory.qml), as ⌘H in it does
+//   qs ipc call askClaude attach DIR    opens it with what hypr/scripts/send-capture gathered in DIR as a piece above
+//                                       the field (#4440): "ok", or "nothing" when it gathered nothing to send
 Toast {
     id: toast
     property bool stepAside: false        // a password prompt or Claude's full card is up: they get the keys
@@ -210,6 +212,10 @@ Toast {
         function open(): string { if (!toast.asking) toast.reopen(); return "ok" }
         function shown(): string { return toast.asking ? "open" : "closed" }
         // Its history in the card, as ⌘H in the field (#3713): "ok"
+        function attach(dir: string): string {
+            if (!toast.asking) toast.reopen()
+            return panel.attach(dir)
+        }
         function history(): string { if (!toast.asking) toast.reopen(); panel.showHistory(); return "ok" }
         // For the top bar's bubble (topbar/scripts/status askclaude): "bar" while the sessions bar's button has it
         // (SessionsAsk.qml), else open, busy, unseen (an answer not looked at) or idle

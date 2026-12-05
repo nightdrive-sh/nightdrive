@@ -9,6 +9,7 @@ Rectangle {
     required property var c
     property string name: ""
     property string path: ""
+    property string glyph: "file"      // a text piece's own (Ask Claude's selected text: text-cursor, #4440)
     property int room: 0               // space kept at the right for what goes over it (ClaudePaste's ×)
     property bool opens: true
     readonly property bool hovered: hover.hovered
@@ -23,7 +24,7 @@ Rectangle {
         Text {
             id: glyph
             anchors.verticalCenter: parent.verticalCenter
-            text: Icons.g("file")
+            text: Icons.g(chip.glyph)
             font.family: Icons.family; font.pixelSize: 14
             color: chip.c.dim
         }
