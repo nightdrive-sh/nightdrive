@@ -207,8 +207,8 @@ newer (EL9 is fine) and Claude Code installed for your user (`curl -fsSL https:/
 - **Limits:** at most 30 requests a day. The service is sandboxed: it sees only its own folder and Claude Code (read
   only), not the Hub's data or the rest of your home.
 - **Turning it off:** `ask off` removes the service, the token's file, the serve on port 8471 and the copy. The token
-  itself stays valid until you revoke it on claude.ai, in your account's settings where Claude Code's tokens are
-  listed. Do that if the machine may have been compromised.
+  itself stays valid until you revoke it at [claude.ai/settings/claude-code](https://claude.ai/settings/claude-code).
+  Do that if the machine may have been compromised.
 - **Its log:** `sudo journalctl -u nightdrive-hub-ask` on that machine.
 
 ## Limits

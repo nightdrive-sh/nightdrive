@@ -15,7 +15,7 @@ A system unit run as the user rather than a user unit: a user unit can load an e
 systemd 256 on, and EL9 has 252. Its sandbox shows it only its own folder of the home and Claude Code, read-only.
 
 Off: the unit stopped and removed, the token's file and the serve gone, and the folder with the copy. The token
-itself stays valid at Anthropic until it is revoked on claude.ai.
+itself stays valid at Anthropic until it is revoked at https://claude.ai/settings/claude-code.
 """
 import getpass
 import os
@@ -316,8 +316,7 @@ def off(target, ssh=None):
         code, _, _ = ssh.run(remote.sh(env + ROOT_OFF), tty=True)
         if code:
             return code
-        print("\nRemoved. The token still works until you revoke it on claude.ai (your account's settings, where "
-              "Claude Code's tokens are listed).")
+        print("\nRemoved. The token still works until you revoke it: https://claude.ai/settings/claude-code")
         return 0
     finally:
         ssh.close()
