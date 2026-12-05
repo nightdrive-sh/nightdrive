@@ -109,6 +109,7 @@ QtObject {
             else if (t === "n") a.jumper.newTask("")
             else if (t === "a") a.listOps.create()
             else if (k === Qt.Key_Space) a.pinner.toggle()        // More, open or closed (#3908)
+            else if (pick(k)) {}                                  // 1–9 as in the list; → l then go into it (#4434)
             else return false
             return true
         }
@@ -138,6 +139,9 @@ QtObject {
             if (task && (a.states[task.id] || {}).running) toast.show("#" + task.number + " is already working")
             else if (task) a.work.start("do", task)
         }
+        // → l with no row on show (a view just picked with 1–9, or a click on the sidebar) step into the list rather
+        // than doing nothing: its picked row shows, else its top one, so j k ⏎ go on from there (#4434)
+        else if ((k === Qt.Key_Right || t === "l") && !task) a.toList()
         else if (enter || k === Qt.Key_Right || t === "l" || t === "o") { if (task) a.open(task) }
         else if (t === "O") { if (task) a.openWindow(task) }      // in a window of its own, as a double click (#4051)
         // A step out, as → l go in; in a narrow window it opens the sidebar in the list's place (#4191)
