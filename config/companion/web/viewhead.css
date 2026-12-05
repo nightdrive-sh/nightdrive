@@ -15,6 +15,10 @@ body.offline .vh-link { background: var(--danger); }
   .vhead h2 { margin: 0; flex: 1; min-width: 0; font-size: 24px; line-height: 1.2; font-weight: 600; color: var(--title); }
   /* Tasks' head: ←, the name (the menu's button, appframe.css) and the rest closer together */
   .af-head { gap: 10px; padding-left: 0; }
+  /* Every view's head (#4417, #4432): ← and the name alone, without the line under it (Tasks' count, Deck's "Plays on
+     the computer", a session's state, Notes' and Inbox's sync): on a phone that line only took the view's room. One rule
+     for the apps' frame (appframe.js), a session's and Ask Claude's (detail.js, ask.js) heads; an iPad keeps it */
+  .af-head .af-count { display: none; }
   /* A task's page: the dot at the bar's end, after its buttons */
   .tp-bar .vh-link { margin-left: 4px; }
 }

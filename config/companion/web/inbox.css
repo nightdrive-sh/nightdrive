@@ -71,11 +71,10 @@
 
 /* A phone (#4411): the search floats at the list's foot, a capsule 80 % of the width in the middle, lifted off the
    bottom edge, over the rows as they scroll under it (on the
-   keyboard while it is up: the view follows the visible part, keyboard.js), and the head without its line under the
-   name unless the sync has something to say (inbox.js countLine). The glyph shows only here */
+   keyboard while it is up: the view follows the visible part, keyboard.js). The head's line under the name is gone
+   there, as every view's (viewhead.css, #4432). The glyph shows only here */
 .ifind { display: none; }
 @media (max-width: 600px) {
-  .inbox .af-count:empty { display: none; }
   .inbox .ilist { position: relative; }
   .inbox .ilist > .af-find { position: absolute; z-index: 2; left: 10%; right: 10%; bottom: 18px; margin: 0; }
   .inbox .ilist > .af-find input { height: 50px; border-radius: 25px; padding-left: 46px;
