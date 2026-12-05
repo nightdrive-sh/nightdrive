@@ -31,6 +31,7 @@ The steps of phase 3 slot in as modules beside this one, found by name:
 
 import importlib
 import json
+import os
 import re
 import sys
 from contextlib import contextmanager
@@ -57,6 +58,7 @@ ACTIVE = Path.home() / ".local/state/nightdrive/plugins.d/active"
 EXTERNAL = Path.home() / ".local/share/nightdrive/plugins"
 
 NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+ENV = re.compile(r"NIGHTDRIVE_[A-Z0-9_]{1,60}")   # a tool's `env`: only Nightdrive's own variables
 CLASSES = ("read", "change", "act")
 HINTS = {  # MCP's annotations, from the class: what Claude Code shows and decides by
     "read": {"readOnlyHint": True, "destructiveHint": False},
@@ -224,12 +226,20 @@ def problem(spec, plugin, external=False):
         return f"{name}: reply must be a list of fields of its output (\"id\", \"title\")"
     if not isinstance(spec.get("image", ""), str):
         return f"{name}: image must be the name of a field in its output"
+    if "env" in spec and not (isinstance(spec["env"], str) and ENV.fullmatch(spec["env"])):
+        return f"{name}: env must name one NIGHTDRIVE_… variable"
     timeout = spec.get("timeout", run.TIMEOUT)
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout <= run.TIMEOUT_MAX:
         return f"{name}: timeout must be 1–{run.TIMEOUT_MAX} seconds"
     if not isinstance(spec.get("annotations", {}), dict):
         return f"{name}: annotations must be an object"
     return None
+
+
+def here(tool):
+    """Whether a tool is this server's: one with `env` only where that variable is set (ask_attachment on Ask
+    Claude's server, which names the conversation's attachments with it; #4439), no other session's."""
+    return not tool.spec.get("env") or bool(os.environ.get(tool.spec["env"]))
 
 
 def read_file(path, folder, plugin):
@@ -373,7 +383,7 @@ class Registry:
                 self.logged.add(text)
                 self.log(text)
         self.rules = rules
-        shown = {n: t for n, t in tools.items() if rules.decide(t.cls, t.area, t.right) != "no"}
+        shown = {n: t for n, t in tools.items() if rules.decide(t.cls, t.area, t.right) != "no" and here(t)}
         for t in shown.values():
             t.keep(rules.options(t.area))
             t.options_from = {a: rules.options(a) for a in t.spec.get("options_from", [])}
@@ -444,6 +454,8 @@ def main():
     for name, tool in tools.items():
         decision = rules.decide(tool.cls, tool.area, tool.right)
         state = {"allow": "listed", "ask": "listed, asks on screen"}.get(decision, "hidden (Access: No)")
+        if not here(tool):
+            state = f"hidden (no {tool.spec['env']})"
         source = Path(tool.source)
         source = source.relative_to(REPO) if REPO in source.parents else source
         print(f"{name:28} {tool.cls:7} {tool.area:15} {tool.right:7} {state:24} {source}")

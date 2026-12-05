@@ -12,6 +12,7 @@ readonly SERVER=nightdrive   # the server's name here, so its tools are mcp__nig
 readonly UNIT=nightdrive-ask # the transient systemd user unit a turn runs in: one at a time, as systemd holds the name
 
 access="$scripts/../../mcp/access.py"   # Settings › Claude › Access (config/mcp)
+attachments="$scripts/../../mcp/attachments.py"   # --attach's copies and ask_attachment (#4439)
 claude_bin="$HOME/.local/bin/claude"   # where terminal-or-claude runs it too
 ask_state="${XDG_STATE_HOME:-$HOME/.local/state}/nightdrive/ask"   # one folder per conversation, beside `current`
 work_dir="$HOME/Projects"; [[ -d $work_dir ]] || work_dir=$HOME   # terminal-or-claude's, so --resume finds the session
@@ -41,8 +42,13 @@ claude_flags() {
   files="$(conv_dir "$id")/files"
   # shellcheck disable=SC2174   # its parent is the conversation's own folder, made 700 by start_turn
   mkdir -p -m 700 "$files" || return 1
-  jq -n --arg s "$SERVER" --argjson v "$srv" --arg f "NIGHTDRIVE_ASK_FILES=$files" --arg a "NIGHTDRIVE_ASK_ID=$id" \
-    '{ mcpServers: { ($s): ($v | .args = [$f, $a, .command] + (.args // []) | .command = "/usr/bin/env") } }' >"$mcp"
+  # A conversation with attachments (--attach, #4439) gets their folder too, which lists ask_attachment on this server
+  # alone (mcp/attachments.py); one without has no such tool
+  local env=("NIGHTDRIVE_ASK_FILES=$files" "NIGHTDRIVE_ASK_ID=$id")
+  [[ -d $(conv_dir "$id")/attachments ]] && env+=("NIGHTDRIVE_ASK_ATTACHMENTS=$(conv_dir "$id")/attachments")
+  jq -n --arg s "$SERVER" --argjson v "$srv" --args \
+    '{ mcpServers: { ($s): ($v | .args = $ARGS.positional + [.command] + (.args // []) | .command = "/usr/bin/env") } }' \
+    "${env[@]}" >"$mcp"
 
   # The web when Access allows it (#2241, logs 4033-4035): Claude Code's own search and page reading, whose WebFetch
   # gives the model a small model's summary of a page rather than the page. Anything but a clear allow (a broken file:

@@ -34,12 +34,19 @@ run_turn() {   # id mode name resumed prompt
   local sess
   if (( resumed )); then sess=(--resume "$id"); else sess=(--session-id "$id" ${name:+-n "$name"}); fi
 
+  # Claude gets the request with its attachments named as data (#4439): this turn's, from the line start_turn wrote;
+  # the user sees only what they asked (notifications here, the toast from events.jsonl)
+  local asked=$prompt block
+  block=$(jq -c 'select(.type? == "nightdrive_turn") | .attachments // []' "$ev" 2>/dev/null | tail -n1 \
+            | python3 "$attachments" block 2>/dev/null)
+  asked+=$block
+
   local notify=0; [[ $mode == notify ]] && notify=1
   (( notify )) && working_notice "$id" "$prompt"
 
   # --include-partial-messages streams the answer's text as it is written, for the toast
   (cd "$work_dir" && exec timeout "$LIMIT" "$claude_bin" -p --output-format stream-json --verbose \
-     --include-partial-messages "${sess[@]}" "${flags[@]}" -- "$prompt") >>"$ev" 2>"$run/err" </dev/null &
+     --include-partial-messages "${sess[@]}" "${flags[@]}" -- "$asked") >>"$ev" 2>"$run/err" </dev/null &
   pid=$!
   # systemctl stop (KillMode=mixed) or --cancel without systemd: stop Claude, then say so
   trap 'cancelled=1; kill -TERM "$pid" 2>/dev/null' TERM INT

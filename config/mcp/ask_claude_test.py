@@ -7,7 +7,8 @@ and it gets Claude Code's WebSearch and WebFetch only when Access › Web's Read
 folder (#2242). A turn runs as a systemd user unit (setsid without a user manager) and writes its events to the
 conversation's events.jsonl, which ends with how it ended; one runs at a time, and it can be cancelled. A dictated
 request (--dictated, #3154) gets the dictation's prompt with the unsure mark AskClaudeUnsure.js defines, and its turn
-says it was dictated."""
+says it was dictated. Files attached with --attach (#4439) are copied into the conversation, named in the question as
+data, and give its server their folder, so ask_attachment is listed there alone."""
 
 import json
 import os
@@ -325,6 +326,56 @@ class AskClaude(unittest.TestCase):
         r, _ = self.start("--resume", r["id"], "--", "typed")
         turns = [e for e in self.events(r["id"]) if e["type"] == "nightdrive_turn"]
         self.assertNotIn("dictated", turns[1])
+
+    # --- attachments: --attach (#4439) ---
+
+    def test_attached_files_reach_the_conversation_and_the_question_as_data(self):
+        doc = self.tmp / "notes.txt"
+        doc.write_text("hello")
+        r, rc = self.start("--attach", str(doc), "--", "what is this")
+        self.assertEqual(rc, 0)
+        turn = self.events(r["id"])[0]
+        self.assertEqual(turn["prompt"], "what is this")   # what the user sees: their own words
+        self.assertEqual(turn["attachments"], [{"name": "notes.txt", "size": 5, "type": "text"}])
+        folder = self.state / r["id"] / "attachments"
+        self.assertEqual((folder / "notes.txt").read_text(), "hello")
+        claude, _ = self.calls()
+        asked = claude[0][-1]
+        self.assertTrue(asked.startswith("what is this\n\nThe user attached files"))
+        self.assertIn('<attachments>\n[{"name": "notes.txt"', asked)
+        server = json.loads(Path(f"{self.log}.mcp").read_text())["mcpServers"]["nightdrive"]
+        self.assertIn(f"NIGHTDRIVE_ASK_ATTACHMENTS={folder}", server["args"])
+        self.assertEqual(server["args"][-2:], ["/x/bin/nightdrive", "mcp"])
+
+    def test_a_later_turn_keeps_the_tool_but_names_no_files(self):
+        doc = self.tmp / "a.txt"
+        doc.write_text("x")
+        r, _ = self.start("--attach", str(doc), "--", "first")
+        self.start("--resume", r["id"], "--", "and then")
+        claude, _ = self.calls()
+        self.assertEqual(claude[1][-1], "and then")
+        server = json.loads(Path(f"{self.log}.mcp").read_text())["mcpServers"]["nightdrive"]
+        self.assertTrue(any(a.startswith("NIGHTDRIVE_ASK_ATTACHMENTS=") for a in server["args"]))
+
+    def test_no_attachments_no_tool(self):
+        self.start("--", "hello")
+        server = json.loads(Path(f"{self.log}.mcp").read_text())["mcpServers"]["nightdrive"]
+        self.assertFalse(any("ATTACHMENTS" in a for a in server["args"]))
+
+    def test_a_missing_file_starts_nothing(self):
+        r, rc = self.start("--attach", str(self.tmp / "gone.txt"), "--", "look")
+        self.assertEqual(rc, 2)
+        self.assertIn("not a file", r["error"])
+        self.assertEqual(self.calls()[0], [])
+        self.assertFalse((self.state / "current").exists())
+
+    def test_attachments_without_the_tools_are_refused(self):
+        (self.home / ".claude.json").write_text("{}")
+        doc = self.tmp / "a.txt"
+        doc.write_text("x")
+        out = self.script("--attach", str(doc), "--", "look", check=False)
+        self.assertEqual(out.returncode, 3)
+        self.assertIn("Attachments need Ask Claude", out.stderr)
 
 
 if __name__ == "__main__":

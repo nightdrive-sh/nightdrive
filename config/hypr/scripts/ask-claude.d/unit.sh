@@ -4,7 +4,8 @@
 # One turn at a time: systemd holds the unit's name. Without a user manager (the sandbox) the turn runs under setsid
 # instead, and its pid file says whether it still runs.
 #   events.jsonl: Claude Code's stream-json, one object a line, and Nightdrive's own around each turn:
-#     {"type":"nightdrive_turn","prompt":…,"at":ms[,"dictated":true]}   written here, before the unit starts
+#     {"type":"nightdrive_turn","prompt":…,"at":ms[,"dictated":true][,"attachments":[{name,size,type}]]}   written
+#       here, before the unit starts; prompt is what the user asked, run.sh adds the attachments' block for Claude
 #     {"type":"nightdrive_end","status":done|error|timeout|cancelled,"message":…,"at":ms}   run.sh, or seal() here
 # shellcheck shell=bash
 # The parts share their globals with ask-claude, which sources them all (shellcheck can't follow its loop)
@@ -49,10 +50,21 @@ start_turn() {   # id mode name resume prompt
   mkdir -p -m 700 "$ask_state" "$dir" && touch "$dir" || { jq -cn '{ error: "Ask Claude has no folder" }'; return 1; }
   # Conversations untouched for KEEP_DAYS go, with their results and downloads (log 4039)
   find "$ask_state" -mindepth 1 -maxdepth 1 -type d -mtime +"$KEEP_DAYS" -exec rm -rf {} + 2>/dev/null
+  # --attach's files (ask-claude's global `attach`, #4439), copied into the conversation before anything says it began
+  local attached='[]' err
+  if (( ${#attach[@]} )); then
+    if ! attached=$(python3 "$attachments" copy "$dir" "${attach[@]}" 2>"$dir/attach.err"); then
+      err=$(tail -n1 "$dir/attach.err"); rm -f "$dir/attach.err"
+      [[ -n $err ]] || err="The files weren't attached"
+      jq -cn --arg e "$err" '{ error: $e }'; echo "$err" >&2; return 2
+    fi
+    rm -f "$dir/attach.err"
+  fi
   printf '%s\n' "$id" >"$ask_state/current"
   # dictated (ask-claude's global): the toast strips the unsure mark from this turn's answer, after a restart too
-  jq -cn --arg p "$prompt" --argjson at "$(now_ms)" --argjson d "$(( ${dictated:-0} ? 1 : 0 ))" \
-    '{ type: "nightdrive_turn", prompt: $p, at: $at } + (if $d == 1 then { dictated: true } else {} end)' >>"$dir/events.jsonl"
+  jq -cn --arg p "$prompt" --argjson at "$(now_ms)" --argjson d "$(( ${dictated:-0} ? 1 : 0 ))" --argjson a "$attached" \
+    '{ type: "nightdrive_turn", prompt: $p, at: $at } + (if $d == 1 then { dictated: true } else {} end)
+     + (if ($a | length) > 0 then { attachments: $a } else {} end)' >>"$dir/events.jsonl"
   local cmd=("$scripts/ask-claude" --run "$id" "$mode" ${name:+--name "$name"} ${resume:+--resume})
   (( ${dictated:-0} )) && cmd+=(--dictated)
   cmd+=(-- "$prompt")
