@@ -1,16 +1,17 @@
 """Who gets in (protocol.md › Access).
 
-The server listens on a Unix socket in the user's runtime folder, not on a port. tailscale serve proxies the tailnet's
-HTTPS to it, and tailscaled (root) is the only peer let through: no other user of this computer, and no web page in a
-browser here (DNS rebinding), can reach the API at all. Its own user's processes could, but they can run anything as
-the user anyway.
+The server listens on 127.0.0.1:PORT, and tailscale serve proxies the tailnet's HTTPS to it (tailserve.py). Only
+tailscaled (root) is let through: a connection's owner is read from the kernel's table of TCP sockets (tcp_peer_uid),
+so no other user of this computer, and no web page in a browser here (DNS rebinding), can reach the API at all. Its own
+user's processes are refused too, as they were on the Unix socket the server listened on until 12.2026; that socket
+kept Tailscale's operator from changing serve without root (tailserve.py, #4443).
 
 tailscale serve drops any Tailscale-User-Login a device sends and sets its own for a user's device, so from tailscaled
 the header can be trusted: only the machine's own Tailscale user gets in. A request without one (a tagged device,
 Funnel) is refused, never taken as local.
 
-The demo (made-up sessions) is on 127.0.0.1:PORT instead, for a browser here; it only lets in a Host of its own, so a
-rebound name can't reach it either, and it keeps its slots in a file of its own (control.DEMO_CONFIG).
+The demo (made-up sessions) is on 127.0.0.1:8746 instead (bin/companion), for a browser here; it only lets in a Host
+of its own, so a rebound name can't reach it either, and it keeps its slots in a file of its own (control.DEMO_CONFIG).
 """
 import json
 import os
@@ -21,7 +22,11 @@ import threading
 import time
 
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
-SOCKET = os.path.join(RUNTIME, "nightdrive", "companion.sock")
+SOCKET = os.path.join(RUNTIME, "nightdrive", "companion.sock")     # until 12.2026, and while serve still points here
+HOST = "127.0.0.1"
+PORT = 8747             # the server's, for tailscale serve alone
+TCP_TABLE = "/proc/net/tcp"
+TCP_ESTABLISHED = "01"
 TAILSCALED_UID = 0      # tailscaled runs as root
 OWNER_RETRY = 30        # seconds before asking Tailscale again when it didn't answer
 OWNER_KEEP = 300        # seconds a known owner is kept before asking again (a login to another account)
@@ -32,6 +37,30 @@ def peer_uid(conn):
     """The uid of the process at the other end of a Unix socket (SO_PEERCRED: pid, uid, gid)."""
     creds = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
     return struct.unpack("3i", creds)[1]
+
+
+def _tcp_key(addr):
+    """An IPv4 address as the kernel's TCP table writes it: the address's bytes as one native-endian word, the port."""
+    ip, port = addr[:2]
+    return "%08X:%04X" % (struct.unpack("=I", socket.inet_aton(ip))[0], port)
+
+
+def tcp_peer_uid(conn, table=TCP_TABLE):
+    """The uid owning the other end of a TCP connection on this machine, or None: the row of the kernel's table whose
+    local address is the peer's and whose remote one is ours. Only an established socket counts: one its owner has
+    closed lingers as a time-wait entry with uid 0 and no inode, which would pass for root's. A client could send a
+    request and close before the server accepts it, so a closed peer is refused rather than looked up."""
+    try:
+        want = (_tcp_key(conn.getpeername()), _tcp_key(conn.getsockname()))
+        with open(table) as f:
+            next(f)     # the header
+            for line in f:
+                p = line.split()
+                if len(p) > 9 and (p[1], p[2]) == want:
+                    return int(p[7]) if p[3] == TCP_ESTABLISHED and p[9] != "0" else None
+    except (OSError, ValueError, StopIteration):
+        pass
+    return None
 
 
 def tailscale_owner():

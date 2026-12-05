@@ -5,11 +5,16 @@ a terminal) get their own sections here, over the same server.
 
 ## Access
 
-The server has no port: it listens on a Unix socket, `$XDG_RUNTIME_DIR/nightdrive/companion.sock`, and lets only
-tailscaled (root) connect. `tailscale serve` puts it on the tailnet over HTTPS (`https://<machine>.<tailnet>.ts.net:8443`),
-which adding it to the home screen needs. tailscale serve drops a `Tailscale-User-Login` the device sent and sets its
-own; the server answers only the machine's own Tailscale user's. A request without one (a tagged device, Funnel) is
-refused. No other user of the computer, and no web page in a browser on it, reaches the API (`lib/access.py`).
+The server listens on `127.0.0.1:8747` and lets only tailscaled (root) connect: the owner of a connection's other end
+comes from the kernel's table of TCP sockets, and one already closed is refused. `tailscale serve` puts it on the
+tailnet over HTTPS (`https://<machine>.<tailnet>.ts.net:8443`), which adding it to the home screen needs. tailscale serve
+drops a `Tailscale-User-Login` the device sent and sets its own; the server answers only the machine's own Tailscale
+user's. A request without one (a tagged device, Funnel) is refused. No other user of the computer, and no web page in a
+browser on it, reaches the API (`lib/access.py`).
+
+Until 12.2026 serve pointed to a Unix socket, `$XDG_RUNTIME_DIR/nightdrive/companion.sock`; with one in its config,
+Tailscale lets only root change serve, Ferry's entry included. The server moves the entry to the port as it starts
+(`lib/tailserve.py`), and answers on the socket too only while Tailscale wants root for that.
 
 An open `GET /api/events` is a device connected: its `X-Forwarded-For` (set by tailscale serve) and `tailscale whois`
 name the device for the signal bus, `companion.connected` / `.disconnected` after 2 minutes without one

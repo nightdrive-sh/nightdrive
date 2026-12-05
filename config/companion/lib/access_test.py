@@ -1,4 +1,5 @@
-"""Who gets into Companion's server (access.py): only tailscaled on the socket, only the owner's login through it.
+"""Who gets into Companion's server (access.py): only tailscaled on its port (or the old socket), only the owner's login
+through it.
 
     python3 config/companion/lib/access_test.py
 """
@@ -7,6 +8,7 @@ import socket
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest import mock
 
@@ -81,24 +83,83 @@ class DemoTest(unittest.TestCase):
         self.assertFalse(access.allowed_demo(Headers(), 8746))
 
 
-class SocketTest(unittest.TestCase):
-    """The real server on a socket: a peer that isn't TAILSCALED_UID gets nothing, not even an answer."""
+class TcpPeerTest(unittest.TestCase):
+    """tcp_peer_uid: whose the other end of a loopback connection is, from the kernel's table."""
+
+    def pair(self):
+        lsn = socket.socket()
+        lsn.bind(("127.0.0.1", 0))
+        lsn.listen()
+        cli = socket.create_connection(lsn.getsockname(), timeout=5)
+        srv, _ = lsn.accept()
+        lsn.close()
+        self.addCleanup(srv.close)
+        return cli, srv
+
+    def test_own_connection_is_ours(self):
+        cli, srv = self.pair()
+        with cli:
+            self.assertEqual(access.tcp_peer_uid(srv), os.getuid())
+
+    @unittest.skipIf(os.getuid() == 0, "running as root: the peer is tailscaled's uid anyway")
+    def test_closed_peer_never_passes_for_root(self):
+        # A client can send its request and close before the server accepts it: its socket then lingers as a
+        # time-wait entry of uid 0, which must not be taken for tailscaled's
+        cli, srv = self.pair()
+        cli.close()
+        time.sleep(0.2)
+        self.assertNotEqual(access.tcp_peer_uid(srv), 0)
+
+    def table(self, rows):
+        f = tempfile.NamedTemporaryFile("w", suffix="tcp", delete=False)
+        self.addCleanup(os.unlink, f.name)
+        f.write("  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n")
+        for i, (local, rem, st, uid, inode) in enumerate(rows):
+            f.write(f"   {i}: {local} {rem} {st} 00000000:00000000 00:00000000 00000000 {uid:>5} 0 {inode} 1 0\n")
+        f.close()
+        return f.name
+
+    def conn(self):
+        return mock.Mock(**{"getpeername.return_value": ("127.0.0.1", 50000),
+                            "getsockname.return_value": ("127.0.0.1", access.PORT)})
+
+    def test_table_rows(self):
+        peer, me = access._tcp_key(("127.0.0.1", 50000)), access._tcp_key(("127.0.0.1", access.PORT))
+        self.assertTrue(peer.endswith(":C350"), peer)
+        cases = [
+            ([(me, peer, "01", 1000, 5), (peer, me, "01", 0, 7)], 0),          # tailscaled's end of it
+            ([(peer, me, "01", 1001, 7)], 1001),                                # another user's
+            ([(peer, me, "06", 0, 0)], None),                                   # time-wait: closed, uid 0
+            ([(peer, me, "05", 0, 0)], None),                                   # an orphan in FIN_WAIT2
+            ([(me, peer, "01", 0, 5)], None),                                   # only our own end: no peer row
+            ([], None)]
+        for rows, want in cases:
+            with self.subTest(rows=rows):
+                self.assertEqual(access.tcp_peer_uid(self.conn(), self.table(rows)), want)
+        self.assertIsNone(access.tcp_peer_uid(self.conn(), "/nonexistent/tcp"))
+
+
+class ServerTest(unittest.TestCase):
+    """The real server on its port: a peer that isn't TAILSCALED_UID gets nothing, not even an answer."""
+
+    def make(self, handler):
+        httpd = server.TailnetServer(("127.0.0.1", 0), handler)
+        return httpd, httpd.server_address
+
+    def dial(self, addr):
+        return socket.create_connection(addr, timeout=5)
 
     def serve(self):
-        folder = tempfile.mkdtemp()
-        path = os.path.join(folder, "s.sock")
         state = mock.Mock(demo=False, json="{}")
         handler = type("H", (server.Handler,), {"state": state, "owner": owner(OWNER)})
-        httpd = server.TailscaleServer(path, handler)
+        httpd, addr = self.make(handler)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         self.addCleanup(httpd.server_close)
         self.addCleanup(httpd.shutdown)
-        return path
+        return addr
 
-    def get(self, path, login=None):
-        with socket.socket(socket.AF_UNIX) as s:
-            s.settimeout(5)
-            s.connect(path)
+    def get(self, addr, login=None):
+        with self.dial(addr) as s:
             extra = f"Tailscale-User-Login: {login}\r\n" if login else ""
             out = b""
             try:
@@ -114,42 +175,52 @@ class SocketTest(unittest.TestCase):
 
     @unittest.skipIf(os.getuid() == 0, "running as root: the peer is tailscaled's uid")
     def test_other_peer_refused(self):
-        path = self.serve()
-        self.assertEqual(self.get(path, OWNER), "")
+        addr = self.serve()
+        self.assertEqual(self.get(addr, OWNER), "")
 
     def test_tailscaled_with_owner(self):
-        path = self.serve()
+        addr = self.serve()
         with mock.patch.object(access, "TAILSCALED_UID", os.getuid()):     # this test plays tailscaled
-            self.assertIn(" 200 ", self.get(path, OWNER).splitlines()[0])
-            self.assertIn(" 403 ", self.get(path, "friend@example.com").splitlines()[0])
-            self.assertIn(" 403 ", self.get(path).splitlines()[0])
+            self.assertIn(" 200 ", self.get(addr, OWNER).splitlines()[0])
+            self.assertIn(" 403 ", self.get(addr, "friend@example.com").splitlines()[0])
+            self.assertIn(" 403 ", self.get(addr).splitlines()[0])
 
     def test_page_load_burst_fits_the_backlog(self):
         """A page load asks for all its files at once, and tailscaled dials without waiting (EAGAIN → 502). With
         socketserver's backlog of 5 a module now and then got a 502, and one failed import stops the whole page: only
         index.html's static Dictate showed (#3080). Nothing is accepted here, so every dial must fit the backlog."""
-        folder = tempfile.mkdtemp()
-        path = os.path.join(folder, "s.sock")
-        httpd = server.TailscaleServer(path, server.Handler)
+        httpd, addr = self.make(server.Handler)
         self.addCleanup(httpd.server_close)
         burst = 2 * len(os.listdir(server.WEB))     # every file of the page, twice over: room to grow
         clients = []
         try:
             for _ in range(burst):
-                c = socket.socket(socket.AF_UNIX)
+                c = self.dial(addr)     # a full backlog leaves the dial unanswered: timeout
                 clients.append(c)
-                c.setblocking(False)
-                c.connect(path)         # BlockingIOError when the backlog is full
         finally:
             for c in clients:
                 c.close()
 
     def test_security_headers(self):
-        path = self.serve()
+        addr = self.serve()
         with mock.patch.object(access, "TAILSCALED_UID", os.getuid()):
-            out = self.get(path, OWNER)
+            out = self.get(addr, OWNER)
         self.assertIn("frame-ancestors 'none'", out)
         self.assertIn("X-Content-Type-Options: nosniff", out)
+
+
+class OldSocketTest(ServerTest):
+    """The Unix socket, answered while tailscale serve still points to it (Tailscale wanted root to move it)."""
+
+    def make(self, handler):
+        path = os.path.join(tempfile.mkdtemp(), "s.sock")
+        return server.OldSocketServer(path, handler), path
+
+    def dial(self, path):
+        s = socket.socket(socket.AF_UNIX)
+        s.settimeout(5)
+        s.connect(path)
+        return s
 
 
 if __name__ == "__main__":

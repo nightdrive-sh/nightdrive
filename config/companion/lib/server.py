@@ -1,5 +1,5 @@
-"""The companion's server: the web app's files and its API (protocol.md), on a Unix socket that only tailscaled may use;
-`tailscale serve` puts it on the tailnet over HTTPS (who gets in: access.py). One thread looks at the desktop and keeps
+"""The companion's server: the web app's files and its API (protocol.md), on 127.0.0.1:access.PORT for tailscaled alone;
+`tailscale serve` puts it on the tailnet over HTTPS (who gets in: access.py; its entry there: tailserve.py). One thread looks at the desktop and keeps
 the state (state.py); each page open holds a Server-Sent Events stream that gets the whole state when it changes.
 """
 import json
@@ -8,6 +8,7 @@ import signal
 import socket
 import socketserver
 import subprocess
+import sys
 import threading
 import time
 from urllib.parse import parse_qs, unquote
@@ -27,6 +28,7 @@ import pushwatch
 import sharedjs
 import sleepwatch
 import state
+import tailserve
 import taskruns
 import webfiles
 try:
@@ -404,15 +406,37 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("No such request")
 
 
-class TailscaleServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
-    """HTTP on a Unix socket, for tailscaled alone (access.py)."""
+class TailnetServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
+    """HTTP on 127.0.0.1:access.PORT, for tailscaled alone (access.py)."""
     daemon_threads = True
+    allow_reuse_address = True      # a restart binds again at once, past the last connections' time-wait
     # A page load dials once per file, all at once, and tailscaled doesn't wait on a full backlog: it answers 502. With
     # socketserver's 5, a module now and then failed, and one failed import stops the whole page (#3080)
     request_queue_size = socket.SOMAXCONN
 
     def verify_request(self, request, client_address):
+        return access.tcp_peer_uid(request) == access.TAILSCALED_UID
+
+
+class OldSocketServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+    """The Unix socket tailscale serve pointed to until 12.2026, answered only while it still does (tailserve.migrate:
+    Tailscale wanted root to move it), so an update doesn't leave the phone without Companion."""
+    daemon_threads = True
+    request_queue_size = socket.SOMAXCONN
+
+    def verify_request(self, request, client_address):
         return access.peer_uid(request) == access.TAILSCALED_UID
+
+
+def serve_old_socket():
+    access.make_socket_dir()
+    old = os.umask(0o177)       # the socket rw for its user alone; root (tailscaled) gets in regardless
+    try:
+        srv = OldSocketServer(access.SOCKET, Handler)
+    finally:
+        os.umask(old)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    print(f"companion: also on {access.SOCKET}, until tailscale serve moves to the port", flush=True)
 
 
 def serve(port, demo):
@@ -436,17 +460,25 @@ def serve(port, demo):
         print(f"companion: http://127.0.0.1:{port} (demo)", flush=True)
     else:
         Handler.owner = access.Owner()
-        access.make_socket_dir()
+        os.makedirs(os.path.dirname(access.SOCKET), mode=0o700, exist_ok=True)     # the card and mic sockets' folder
         if push.webpush.available():   # Nightdrive's own notifications to the subscribed phones (pushwatch.py)
             watch = pushwatch.Watch(push.Pusher(state.push))
             state.cards.notify = watch.pusher.push      # a card waiting for the phone, with the bus's Do not disturb
             threading.Thread(target=watch.run, daemon=True).start()
         mic_socket.serve(state.mic)     # the dictation key's way to the app's microphone
         cards.serve(state.cards)        # confirm.py's way to the phone's Allow or Deny (no request there allows)
-        old = os.umask(0o177)       # the socket rw for its user alone; root (tailscaled) gets in regardless
         try:
-            httpd = TailscaleServer(access.SOCKET, Handler)
-        finally:
-            os.umask(old)
-        print(f"companion: {access.SOCKET}, for tailscale serve", flush=True)
+            httpd = TailnetServer((access.HOST, access.PORT), Handler)
+        except OSError as e:
+            # Taken: by an old server still running, or by another program (then it, not Companion, would get the
+            # tailnet's requests: say whose port it is)
+            sys.exit(f"companion: {access.HOST}:{access.PORT} is taken ({e.strerror}): see `ss -ltnp sport = {access.PORT}`")
+        print(f"companion: http://{access.HOST}:{access.PORT}, for tailscale serve", flush=True)
+        if tailserve.migrate():
+            serve_old_socket()
+        else:
+            try:
+                os.unlink(access.SOCKET)    # an older server's, left behind
+            except OSError:
+                pass
     httpd.serve_forever()

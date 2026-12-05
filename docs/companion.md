@@ -32,7 +32,7 @@ Or use **Nightdrive's iOS app** (iPad and iPhone, in TestFlight for now): type o
 
 `nightdrive companion off` turns it off, `url` prints the address, `status --json` says how it is. It is off until you turn it on, and starts with the desktop while it is on. While no page has it open, the server sleeps: it costs no battery.
 
-If Tailscale refuses (*Run once: sudo tailscale set --operator=$USER*), run that once in a terminal and turn it on again.
+If Tailscale refuses (*Run once: sudo tailscale set --operator=$USER*), run that once in a terminal and turn it on again. Companion is served from a port on the computer's loopback (127.0.0.1:8747), not a Unix socket, so Ferry and others can change `tailscale serve` without sudo; an older Companion's socket entry moves there by itself when the server starts. Where Tailscale wants root even for that (another socket or path in serve), it says *sudo tailscale serve --https=8443 off*: run it, then turn Companion on again.
 
 ## Limits
 
