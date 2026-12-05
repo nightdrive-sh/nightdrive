@@ -1,0 +1,9 @@
+2026-12-05 09:00:00,123 INFO starting up
+2026-12-05 09:00:01 WARN disk almost full
+Dec  5 09:00:02 host app[12]: ERROR cannot connect
+continuation without indentation is its own row
+Exception in thread "main" java.lang.IllegalStateException: boom
+	at com.example.Main.run(Main.java:10)
+	at com.example.Main.main(Main.java:3)
+
+[2026-12-05T09:00:03Z] plain bracketed stamp with no level

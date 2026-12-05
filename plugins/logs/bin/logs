@@ -1,0 +1,63 @@
+#!/bin/bash
+# logs: Nightdrive's log viewer (plugins/logs, README.md): the journal, log files (Laravel's too) and the signal bus,
+# from the command line (lib/cli.py) and in its window (app/).
+set -uo pipefail
+
+APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
+QS_DIR=$APP_DIR/app                                     # Logs' own Quickshell config, apart from the desktop's shell
+LIB=$APP_DIR/lib
+
+# shellcheck disable=SC2034  # read by kit/app.sh, sourced below
+APP_TITLE=Logs
+# shellcheck disable=SC2034  # the same
+APP_IPC=logs
+. "$QS_DIR/kit/app.sh"
+
+# The window is built apart from the sources (#4425): until it is there, say so rather than start an empty config
+has_window() {
+  [[ -f $QS_DIR/shell.qml ]] && return 0
+  echo "Logs has no window yet: logs show SOURCE (logs sources lists them)." >&2
+  return 1
+}
+
+# logs open SOURCE [--at TIME]: the window on that source, scrolled to TIME (an ISO time, as entries have it)
+open_source() {
+  local source=${1:-} at=""
+  [[ -n $source ]] || { usage >&2; return 2; }
+  shift
+  while (($#)); do
+    case $1 in
+      --at) at=${2:-}; shift 2 ;;
+      *) usage >&2; return 2 ;;
+    esac
+  done
+  has_window || return 1
+  open_ipc openSource "$source" "$at"
+}
+
+usage() {
+  cat <<USAGE
+Usage: logs [command]
+
+  (none), open           open Logs, or bring it forward if it is open
+  open SOURCE [--at TIME]  open it on a source (journal:UNIT, file:PATH, signals), at a time
+  sources [--json]       every source: Nightdrive's units, the journal, System, Signals, log files
+  show SOURCE [-n N] [--since WHEN] [--level LEVEL] [--grep TEXT] [-f] [--json]
+                         its last N entries (200), a stack trace under its error; -f then follows.
+                         WHEN: 10m, 2h, today, 14:00, an ISO time. LEVEL: the least shown (debug … critical)
+  add PATH|GLOB          a log file of your own among the sources (a glob: its newest file)
+  remove PATH|GLOB       take it out again
+  restart, quit, log     after a change to the app; close it; follow its log
+  help                   this text
+USAGE
+}
+
+case ${1:-open} in
+  sources|show|add|remove) exec python3 "$LIB/cli.py" "$@" ;;
+  open)
+    if (($# > 1)); then open_source "${@:2}"; else has_window && app_command open; fi ;;
+  restart) has_window && app_command restart ;;
+  quit|log) app_command "$1" ;;
+  help|-h|--help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

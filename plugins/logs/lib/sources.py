@@ -1,0 +1,144 @@
+"""Logs' sources: what the sidebar lists and `logs sources` prints, and the user's own files.
+
+  journal:UNIT          a user unit; Nightdrive's own (nightdrive-*) first, in their own group
+  journal:user          every user unit at once
+  journal:system[:UNIT] the system journal, or one of its units
+  file:PATH             a log file, or a glob whose newest match is read (a daily log)
+  signals[:PATTERN]     the signal bus
+
+Files come from DISCOVER (Laravel's storage/logs under ~/Projects) and from what the user added (`logs add`), kept in
+~/.config/nightdrive/logs.json as {"files": [path or glob, …]}: per machine, never synced. A daily log's files
+(laravel-2026-12-05.log …) are one source, their glob.
+"""
+import glob
+import json
+import os
+import re
+
+DISCOVER = ("~/Projects/*/storage/logs/*.log",)   # where log files are found without being added
+OWN_PREFIX = "nightdrive-"
+DAILY = re.compile(r"^(.*)-\d{4}-\d\d-\d\d(\.log)$")
+KINDS = ("journal", "file", "signals")
+
+
+def config_path():
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.join(base, "nightdrive", "logs.json")
+
+
+def load():
+    try:
+        with open(config_path()) as f:
+            files = json.load(f).get("files", [])
+    except (OSError, ValueError, AttributeError):
+        return []
+    return [p for p in files if isinstance(p, str) and p]
+
+
+def save(files):
+    path = config_path()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump({"files": files}, f, indent=2)
+        f.write("\n")
+    os.replace(tmp, path)   # whole or not at all: the window reads it while it may be written
+
+
+def tidy(path):
+    """A path as kept: ~ for the home, absolute otherwise (a glob stays a glob)"""
+    full = os.path.abspath(os.path.expanduser(path))
+    home = os.path.expanduser("~")
+    return "~" + full[len(home):] if full == home or full.startswith(home + os.sep) else full
+
+
+def add(path):
+    """Adds a file or glob → (its kept form, whether it was new); ValueError when it matches no file"""
+    kept = tidy(path)
+    full = os.path.expanduser(kept)
+    if not (glob.glob(full) if glob.has_magic(full) else os.path.isfile(full)):
+        raise ValueError(f"{path}: no such file")
+    files = load()
+    if kept in files:
+        return kept, False
+    save(files + [kept])
+    return kept, True
+
+
+def remove(path):
+    """Takes a file or glob out of the added ones (by its path or its source id) → whether it was there"""
+    kept = tidy(path[len("file:"):] if path.startswith("file:") else path)
+    files = load()
+    if kept not in files:
+        return False
+    save([p for p in files if p != kept])
+    return True
+
+
+def title_of(path):
+    """A file's name in the list: Laravel's under its project (dashboard · laravel.log), else its path with ~"""
+    parts = path.split(os.sep)
+    name = parts[-1].replace("*", "…")
+    if len(parts) >= 4 and parts[-3:-1] == ["storage", "logs"]:
+        return f"{parts[-4]} · {name}"
+    return tidy(path).replace("*", "…")
+
+
+def collapse(paths):
+    """Files → the patterns shown: a daily log's files become one glob (laravel-*.log), the rest stay as they are"""
+    out = []
+    for p in sorted(set(paths)):
+        m = DAILY.match(os.path.basename(p))
+        pat = os.path.join(os.path.dirname(p), m.group(1) + "-*" + m.group(2)) if m else p
+        if pat not in out:
+            out.append(pat)
+    return out
+
+
+def file_sources(added=None, discover=DISCOVER):
+    """The files' sources: discovered ones, then the user's. A row the user added has "added": the path or glob they
+    gave, which `logs remove` takes (a discovered file they also added has it too)."""
+    added = load() if added is None else added
+    rows, by_path = [], {}
+    for pattern, mine in [(p, False) for p in discover] + [(p, True) for p in added]:
+        full = os.path.expanduser(pattern)
+        found = [f for f in glob.glob(full) if os.path.isfile(f)] if glob.has_magic(full) else [full]
+        for path in collapse(found):
+            row = by_path.get(path)
+            if row is None:
+                row = by_path[path] = {"id": "file:" + tidy(path), "title": title_of(path), "group": "Files",
+                                       "path": tidy(path), "added": None,
+                                       "missing": not glob.has_magic(path) and not os.path.isfile(path)}
+                rows.append(row)
+            if mine and not row["added"]:
+                row["added"] = pattern
+    return rows
+
+
+def journal_sources(user_units, system=True):
+    own = [u for u in user_units if u.startswith(OWN_PREFIX)]
+    other = [u for u in user_units if not u.startswith(OWN_PREFIX)]
+    rows = [{"id": "journal:" + u, "title": u, "group": "Nightdrive"} for u in own]
+    rows.append({"id": "journal:user", "title": "All user units", "group": "Journal"})
+    rows += [{"id": "journal:" + u, "title": u, "group": "Journal"} for u in other]
+    if system:
+        rows.append({"id": "journal:system", "title": "System", "group": "System"})
+    return rows
+
+
+def listing(user_units, added=None, discover=DISCOVER):
+    """Every source, in the sidebar's order: Nightdrive's units, the journal, System, Signals, Files"""
+    rows = journal_sources(user_units)
+    rows.append({"id": "signals", "title": "Signals", "group": "Signals"})
+    rows += file_sources(added, discover)
+    for r in rows:
+        r["kind"] = r["id"].split(":", 1)[0]
+    return rows
+
+
+def kind_of(source):
+    """A source id's kind, or ValueError for one Logs doesn't know"""
+    kind = source.split(":", 1)[0]
+    if kind not in KINDS or (kind == "file" and not source[len("file:"):]):
+        raise ValueError(f"{source}: not a source (journal:UNIT, journal:system, file:PATH, signals)")
+    return kind

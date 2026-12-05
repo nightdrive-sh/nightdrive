@@ -1,0 +1,7 @@
+{"signals": [
+  {"v": 1, "t": "mail.new", "kind": "event", "id": "a1", "ts": 1796457600.5, "src": "mail", "data": {"from": "Ann", "subject": "Hello there"}},
+  {"v": 1, "t": "rule.fired", "kind": "event", "id": "a2", "ts": 1796457600.6, "src": "signals", "data": {"rule": "r1", "label": "Mail to speaker", "signal": "a1", "topic": "mail.new"}},
+  {"v": 1, "t": "unit.failed", "kind": "event", "id": "a3", "ts": 1796457601, "src": "systemd", "data": {"unit": "x.service"}},
+  {"v": 1, "t": "power.ac", "kind": "state", "id": "a4", "ts": 1796457602, "src": "power", "data": {"on": true}},
+  {"v": 1, "t": "net.request", "kind": "request", "id": "a5", "ts": 1796457603, "src": "cli", "data": 5}
+]}
