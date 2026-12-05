@@ -80,7 +80,7 @@ moves one to the trash. They follow the task to another list and to the trash, a
 file (`tasks attach ID FILE…`, `tasks attachments ID`, `tasks detach ID NAME…`).
 **A picture or file in a message**: ⌘V with a screenshot or a copied picture on the clipboard (or files copied in Files)
 in a task's Claude pane, the project manager's or New task puts it under the field, and so does any file dropped on a
-task's or the project manager's field (not a folder); × takes it back, and more than one goes too. Claude gets its path and
+task's or the project manager's field, or anywhere on a narrow task page showing Claude (not a folder); × takes it back, and more than one goes too. Claude gets its path and
 reads it; your line in the thread shows a picture as a thumbnail, another file by name (a click opens it). A task's file
 becomes its attachment (dropped elsewhere on the page it is only attached); a project manager's is kept in
 `~/.local/state/nightdrive/tasks/pasted/` (`tasks paste`, `tasks unpaste`).

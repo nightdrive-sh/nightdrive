@@ -530,7 +530,16 @@ Item {
     }
 
     // Files dropped from Files (or another file manager) anywhere on the page are attached to the task (#3894). The
-    // note's side shows them, so a narrow page turns to it.
+    // note's side shows them, so a narrow page turns to it. A narrow page showing Claude is all conversation, so
+    // there they go with the message, as on the field of a wide one (#4436); without a place to keep them, attached.
+    readonly property bool dropToClaude: !page.wide && page.pane === 1 && !!thread.pasteCli && thread.pasteWhere.length > 0
+    function dropFiles(paths) {
+        if (!paths.length) return false
+        if (page.dropToClaude && thread.takeFiles(paths)) return true
+        page.pane = 0
+        note.attachments.attach(paths)
+        return true
+    }
     DropArea {
         id: drop
         anchors.fill: parent
@@ -539,10 +548,7 @@ Item {
         onDropped: e => {
             const paths = e.urls.map(u => decodeURIComponent(u.toString().replace(/^file:\/\//, "")))
                                 .filter(p => p.startsWith("/"))
-            if (!paths.length) return
-            e.acceptProposedAction()
-            page.pane = 0
-            note.attachments.attach(paths)
+            if (page.dropFiles(paths)) e.acceptProposedAction()
         }
     }
     Rectangle {
@@ -553,7 +559,8 @@ Item {
         border.color: page.c.primary; border.width: 2
         Text {
             anchors.centerIn: parent
-            text: "Drop to attach to " + (page.task.number ? "#" + page.task.number : "the task")
+            text: page.dropToClaude ? "Drop into the message to Claude"
+                : "Drop to attach to " + (page.task.number ? "#" + page.task.number : "the task")
             font.family: page.c.font; font.pixelSize: Theme.size.large; font.weight: Theme.weight.medium
             color: page.c.primary
         }

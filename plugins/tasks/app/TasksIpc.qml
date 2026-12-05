@@ -8,8 +8,10 @@ Item {
     id: root
     required property var app           // shell.qml
 
-    // dropText's and dropFiles': let go over the project named, "pm" the PM's pane, "" the task list (TextDrop.make)
+    // dropText's and dropFiles': let go over the project named, "pm" the PM's pane, "" the task list (TextDrop.make);
+    // "page" the open task's page, whose side on show takes them (TaskPage.dropFiles, #4436)
     function dropIn(text, paths, project) {
+        if (project === "page") { app.dropOnPage(paths); return }
         app.whenRead(() => {
             const where = project === "pm" ? "pm" : project ? "project" : "list"
             const i = where === "project" ? app.sources.findIndex(s => s.kind === "list" && s.name.toLowerCase() === project.toLowerCase()) : -1

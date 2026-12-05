@@ -280,6 +280,7 @@ ShellRoot {
         function focusForward() { taskPage.focusForward() }
         function innerKey(e) { return taskPage.innerKey(e) }
         function toggleNote() { taskPage.toggleNote() }
+        function dropOnPage(paths) { return openTask ? taskPage.dropFiles(paths) : false }
         function editNote(t) { listKeys.editNote(t) }
         function editDue(t) { listKeys.editDue(t) }
         function editDueAll(t) { listKeys.editDueAll(t) }
