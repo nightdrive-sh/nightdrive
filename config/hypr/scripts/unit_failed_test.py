@@ -79,6 +79,30 @@ class Rules(unittest.TestCase):
                  "new.service": {"count": 1, "last": now - 60}}
         self.assertEqual(list(uf.prune(state, now)), ["new.service"])
 
+    def test_last_run_opens_where_its_output_began(self):
+        # Newest first: systemd's failure lines, the run's own (a traceback over 2 s), its start, an earlier run
+        def line(ts, msg, ident="fail", mid=None):
+            e = {"__REALTIME_TIMESTAMP": str(int(ts * 1e6)), "MESSAGE": msg, "SYSLOG_IDENTIFIER": ident}
+            return json.dumps({**e, "MESSAGE_ID": mid} if mid else e)
+        journal = "\n".join([
+            line(1003, "Failed to start", "systemd", "be02cf6855d2428ba40df7e9d022f03d"),
+            line(1003, "Main process exited", "systemd"),
+            line(1002, "KeyError: x"), line(1001, "  File x.py"), line(1000, "Traceback (most recent call last):"),
+            line(999, "Starting Test", "systemd", "7d4958e842da4a758f6c1cdc7b36dcc5"),
+            line(900, "an earlier run's line")])
+        orig = uf._run
+        try:
+            uf._run = lambda cmd: journal
+            self.assertEqual(uf.last_run(UNIT, 5000), ("KeyError: x", 1000))
+            uf._run = lambda cmd: "\n".join([line(2000, "still the same error"), line(1980, "chatty"),
+                                              line(1900, "long before")])
+            self.assertEqual(uf.last_run(UNIT, 5000), ("still the same error", 1980))   # at most RUN_BACK back
+            uf._run = lambda cmd: ""
+            self.assertEqual(uf.last_run(UNIT, 5000), ("", 5000 - uf.RUN_BACK))
+        finally:
+            uf._run = orig
+        self.assertRegex(uf.iso(1000.25), r"^1970-01-01T\d\d:\d\d:\d\d\.250[+-]\d\d:\d\d$")
+
     def test_message(self):
         now = time.time()
         s, b = uf.message(UNIT, {"count": 4, "since": now - 120}, now, "Test service", "KeyError: x")
@@ -156,7 +180,7 @@ class Command(unittest.TestCase):
         self.assertEqual((a["title"], a["body"], a["app"], a["tag"]),
                          (data["summary"], data["message"], "Nightdrive", f"unit-failed-{UNIT}"))
         self.assertEqual(a["actions"][0]["label"], "Show the log")
-        self.assertEqual(a["actions"][0]["run"][-1], UNIT)
+        self.assertEqual(a["actions"][0]["run"], ["nightdrive", "unit-failed", "log", UNIT, "--at", data["at"]])
 
     def sent(self):
         try:
@@ -164,6 +188,28 @@ class Command(unittest.TestCase):
                 return [(l.split(" ", 1)[0], json.loads(l.split(" ", 1)[1])) for l in f if l.strip()]
         except OSError:
             return []
+
+    def test_log_opens_logs_when_installed(self):
+        # Show the log: Logs on the run when it is installed (its desktop file), else journalctl in a terminal
+        log = os.path.join(self.tmp.name, "argv.log")
+        bindir = os.path.join(self.tmp.name, "bin")
+        for name in ("logs", "nightdrive"):
+            path = os.path.join(bindir, name)
+            with open(path, "w") as f:
+                f.write(f'#!/bin/bash\necho "{name} $*" >> "{log}"\n')
+            os.chmod(path, 0o755)
+        at = "2026-12-05T21:00:00.000+02:00"
+        self.run_cmd("log", UNIT, "--at", at)
+        apps = os.path.join(self.tmp.name, ".local/share/applications")
+        os.makedirs(apps)
+        open(os.path.join(apps, "nightdrive-logs.desktop"), "w").close()
+        self.run_cmd("log", UNIT, "--at", at)
+        self.run_cmd("log", UNIT)
+        with open(log) as f:
+            self.assertEqual(f.read().splitlines(), [
+                f"nightdrive terminal --class floating-tui -- journalctl --user -e -n 500 -u {UNIT}",
+                f"logs open journal:{UNIT} --at {at}",
+                f"logs open journal:{UNIT}"])
 
     def test_unit_failed_signal_every_counted_failure(self):
         self.run_cmd(UNIT)

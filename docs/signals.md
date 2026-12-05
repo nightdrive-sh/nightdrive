@@ -37,6 +37,8 @@ nightdrive signals emit user.hello name=Matti count:=3
 
 In a window, the Logs app (Install › Recommended) follows them too, filtered by words and with each rule that fired
 under its signal: `logs open signals`.
+With Logs installed, a failing service's notification (`unit.failed`) opens its log there, at the failed run (its
+`at`); without it, the journal in a terminal.
 
 ## Commands
 

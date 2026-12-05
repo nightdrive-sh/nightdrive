@@ -116,6 +116,7 @@ usage() {
   row "preview lock-saver [STYLE]" "The lock's screensaver (saver, rain or clock; else the chosen style), without locking"
   section "For developers"
   row "platform [WHAT]"          "What this runs on: arch, name, machine, gpu, keyboard, pagesize"
+  row "unit-failed list|log UNIT" "Nightdrive's services failing now, or one's log (in Logs when installed)"
   row "verify [--shot NAME[=IPC]]" "For coding agents: check a change in one go (size guard, syntax, its tests, sandbox, shots), only the findings"
   row "sandbox COMMAND"          "Nightdrive in a headless container: up, check, shot, ipc, vnc, down, list"
   row "testwin [--shot FILE] -- CMD" "For coding agents: a test window on a screen out of sight, and its picture (shot, keys, close, list, check)"
@@ -171,6 +172,7 @@ case ${1:-} in
   minimal) exec "$repo/config/minimal/minimal" "${@:2}" ;;             # README › Install (Installed on Fedora KDE?)
   # topbar adjust: config/topbar/adjust.conf; software-catalog: config/quickshell/data/software.json
   platform|software-catalog|snippets) exec "$scripts/$1" "${@:2}" ;;
+  unit-failed) exec "$scripts/unit-failed" "${@:2}" ;;                # its list, and the notice's Show the log (#4426)
   theme|display|wallpaper|bar-style|notifications|arrange) exec "$scripts/$1" "${@:2}" ;;   # the desktop's own scripts (hypr/scripts)
   windows|files) exec "$scripts/$1" "${@:2}" ;;                       # also Claude's apps and files tools
   nightlight|appearance) exec "$scripts/$1" "${@:2}" ;;                # Claude's appearance tools use them too

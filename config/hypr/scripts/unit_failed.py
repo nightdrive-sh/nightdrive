@@ -27,6 +27,9 @@ FORGET = 7 * 24 * 3600       # a unit that hasn't failed for this long is droppe
 # The user manager's "Finished UNIT" (job done) message: a successful run (sd-messages.h SD_MESSAGE_UNIT_STARTED)
 FINISHED = "39f53479d3a045ac8e11786248231fbf"
 JOURNAL = ["journalctl", "--user", "--no-pager", "-o", "json"]
+# The user manager's "Starting UNIT" and "Started UNIT": a run's start (SD_MESSAGE_UNIT_STARTING, FINISHED)
+RUN_START = {"7d4958e842da4a758f6c1cdc7b36dcc5", FINISHED}
+RUN_BACK = 30                # Logs opens at most this long before the failed run's last line
 
 
 def state_path():
@@ -116,15 +119,42 @@ def last_success(unit):
     return None
 
 
-def last_error(unit):
-    """The unit's own last line of output (a Python error's last line, say), not systemd's lines about it."""
+def last_run(unit, now=None):
+    """(error, at) of the run that just failed: its own last line of output (a Python error's last line, say), not
+    systemd's lines about it, and when its output began (Unix seconds), where Logs opens (#4426). That is its oldest
+    own line back to the run's start, but at most RUN_BACK before the last: a stack trace is folded into its first
+    line's row, so opening at the last line would pass it. With no own line, `now` less RUN_BACK."""
+    error, at, newest = "", None, None
     for e in _entries(_run(JOURNAL + ["-u", unit, "-n", "40", "-r"])):
         msg = e.get("MESSAGE")
+        if e.get("MESSAGE_ID") in RUN_START:
+            break                                       # the run's start: what is older is an earlier run's
         if e.get("MESSAGE_ID") or e.get("SYSLOG_IDENTIFIER") == "systemd" or not isinstance(msg, str):
             continue
-        if msg.strip():
-            return msg.strip()[:200]
-    return ""
+        try:
+            ts = int(e["__REALTIME_TIMESTAMP"]) / 1e6
+        except (KeyError, ValueError):
+            ts = None
+        if not msg.strip():
+            continue
+        if not error:
+            error, newest = msg.strip()[:200], ts
+        if ts is not None and newest is not None and newest - ts > RUN_BACK:
+            break
+        at = ts if ts is not None else at
+    if at is None:
+        at = (now if now is not None else time.time()) - RUN_BACK
+    return error, at
+
+
+def last_error(unit):
+    return last_run(unit)[0]
+
+
+def iso(ts):
+    """ts as Logs' entries give their time (entry.iso): local, with its offset, to the millisecond."""
+    import datetime
+    return datetime.datetime.fromtimestamp(ts).astimezone().isoformat(timespec="milliseconds")
 
 
 def show(unit, prop):

@@ -59,5 +59,11 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 `topic`, `message`, `trace` (the folded lines) and `data` (the journal's pid and cursor, Laravel's env and context, a
 signal's id, sender and data).
 
+A Nightdrive service's failure notification (`unit.failed`'s **Show the log**) opens here, on its unit at the failed
+run, once Logs is installed.
+
+Claude reads the journal and the files with `logs_sources` and `logs_recent` (Settings › Claude › Access › Logs): never
+the signals, which are `signals_recent`'s, nor a file Logs doesn't list. Codes, keys and passwords in them come hidden.
+
 Needs: python3, journalctl
 Keys: Hyper L

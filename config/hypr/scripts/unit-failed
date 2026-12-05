@@ -4,6 +4,9 @@
   unit-failed UNIT              after UNIT failed: counts it, and notifies when it has failed again and again
                                 (nightdrive-unit-failed@UNIT.service runs it, from the unit's OnFailure=)
   unit-failed list [--json]     the units failing now: --json {units: [{unit, count, since, last, notified}]}
+  unit-failed log UNIT [--at TIME]
+                                its log: in Logs at TIME when Logs is installed, else journalctl in a terminal
+                                (the notification's Show the log, as `nightdrive unit-failed log`)
 
 The notification is unit.failed's default rule (config/signals/system.json, #3778): each counted failure is sent with
 notify true when it is the one to tell, and the rule shows only those, with Show the log. With no bus the same
@@ -37,9 +40,11 @@ def handle(unit):
         uf.save(state)
     description = uf.show(unit, "Description")
     if counted:     # every failure that counts, on the signal bus (docs/signals.md, #3773); offline ones aren't news
-        data = {"unit": unit, "description": description, "streak": entry["count"], "notify": notify}
+        error, at = uf.last_run(unit, now)
+        data = {"unit": unit, "description": description, "streak": entry["count"], "notify": notify,
+                "at": uf.iso(at)}
         if notify:  # the default rule's notification (#3778): shown only for these
-            data["summary"], data["message"] = uf.message(unit, entry, now, description, uf.last_error(unit))
+            data["summary"], data["message"] = uf.message(unit, entry, now, description, error)
         signal("unit.failed", data)
     print(f"{unit}: {entry.get('count', 0)} in a row" + ("" if counted else " (offline: not counted)")
           + (", notified" if notify else ""))
@@ -71,9 +76,38 @@ def listing(as_json):
         print("No Nightdrive service is failing.")
 
 
+def logs_installed():
+    """Logs (plugins/logs) is an app not everyone installs: its desktop file is its plugin.conf's installed= test."""
+    data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    return os.path.exists(os.path.join(data, "applications", "nightdrive-logs.desktop"))
+
+
+def log_argv(unit, at):
+    """The command that shows UNIT's log: Logs on the failed run (#4426), else the journal's end in a terminal."""
+    if logs_installed():
+        return ["logs", "open", "journal:" + unit] + (["--at", at] if at else [])
+    return ["nightdrive", "terminal", "--class", "floating-tui", "--",
+            "journalctl", "--user", "-e", "-n", "500", "-u", unit]
+
+
+def show_log(args):
+    unit, at = args[0], ""
+    if args[1:2] == ["--at"] and len(args) == 3:
+        at = args[2]
+    elif len(args) != 1:
+        sys.exit(__doc__.split("\n\n")[1])
+    argv = log_argv(unit, at)
+    try:
+        os.execvp(argv[0], argv)
+    except OSError as e:
+        sys.exit(f"unit-failed: {argv[0]}: {e.strerror}")
+
+
 def main(argv):
     if argv[:1] == ["list"] and set(argv[1:]) <= {"--json"}:
         listing("--json" in argv)
+    elif argv[:1] == ["log"] and len(argv) > 1:
+        show_log(argv[1:])
     elif len(argv) == 1 and not argv[0].startswith("-") and argv[0] != "list":
         handle(argv[0])
     else:

@@ -344,11 +344,11 @@ OnFailure=nightdrive-unit-failed@%n.service
 
 After each failure `unit-failed` ([unit_failed.py](../config/hypr/scripts/unit_failed.py) has the rules) counts it, and
 once the service has failed 3 times in a row (a successful run starts the count again) shows one notification: its
-`Description=`, the last line it wrote and **Show the log**; then at most one a day while it keeps failing. A unit with
-`After=network-online.target` counts no failure while the computer is offline and notifies only once it has failed for
+`Description=`, the last line it wrote and **Show the log** (in Logs at the failed run, once it is installed); then at
+most one a day while it keeps failing. A unit with `After=network-online.target` counts no failure while the computer is offline and notifies only once it has failed for
 2 hours, so a sync without a network stays quiet. Exit with 0 when there is nothing to do, and skip a round that can't
 run with `ExecCondition=` (a locked keyring, no account yet), as Mail's sync does: those aren't failures.
-`nightdrive plugin check` warns about a timer's service without the line. `~/.config/hypr/scripts/unit-failed list
+`nightdrive plugin check` warns about a timer's service without the line. `nightdrive unit-failed list
 [--json]` shows the services failing now.
 
 ## Tools for Claude: mcp.json

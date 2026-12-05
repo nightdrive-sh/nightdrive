@@ -1,0 +1,35 @@
+{
+  "tools": [
+    {
+      "name": "logs_sources",
+      "title": "Logs' sources",
+      "description": "What logs_recent reads, as Logs' sidebar lists it: {sources: [{id, title, group, missing?}]}. Groups: Nightdrive (its own user units, journal:nightdrive-….service), Journal (journal:user, every user unit, then the other user units), System (journal:system, the system journal) and Files (file:PATH: log files Logs found, Laravel's storage/logs under ~/Projects, and those the user added). The signal bus isn't here: signals_recent reads it.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["python3", "lib/claude.py", "sources"],
+      "class": "read",
+      "area": "logs"
+    },
+    {
+      "name": "logs_recent",
+      "title": "Read a log",
+      "description": "The last entries of a log, oldest first, as Logs shows them: {source, entries: [{time (ISO), level (debug, info, notice, warning, error, critical), unit?, message, trace? (a stack trace folded under its error, its last 60 lines), data? (JSON text: a Laravel entry's context, the journal's identifier)}]}. source: journal:UNIT (a user unit, nightdrive-mail-sync.service), journal:user (all user units), journal:system or journal:system:UNIT, or a file:… id from logs_sources (only those: any other file is refused). Use it for why a Nightdrive service fails or what an app logged; unit.failed signals name the unit. Filter with level (that and worse), since and grep rather than reading many entries. Secrets in it come hidden.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {"type": "string", "minLength": 6, "maxLength": 4096, "pattern": "^(journal|file):.+", "title": "Log", "description": "journal:UNIT, journal:user, journal:system[:UNIT] or a file:… id from logs_sources"},
+          "n": {"type": "integer", "minimum": 1, "maximum": 200, "title": "How many", "description": "The last N entries that pass the filters (50)"},
+          "level": {"type": "string", "enum": ["debug", "info", "notice", "warning", "error", "critical"], "title": "Level", "description": "The least shown: warning gives warnings, errors and worse"},
+          "since": {"type": "string", "maxLength": 40, "pattern": "^[0-9a-zA-Z][0-9a-zA-Z:.+ T-]*$", "title": "Since", "description": "10m, 2h, 3d, today, yesterday, 14:00 or an ISO time"},
+          "grep": {"type": "string", "minLength": 1, "maxLength": 200, "title": "Words", "description": "Only entries with this text (any case)"}
+        },
+        "required": ["source"],
+        "additionalProperties": false
+      },
+      "command": ["python3", "lib/claude.py", "recent", ["-n", "{n}"], ["--level", "{level}"], ["--since", "{since}"], ["--grep", "{grep}"], "--", "{source}"],
+      "mask": ["entries.message", "entries.trace", "entries.data"],
+      "class": "read",
+      "area": "logs",
+      "timeout": 60
+    }
+  ]
+}
