@@ -7,7 +7,8 @@ first microphone that is there, in the order chosen in Settings › Sound › Di
   bluetooth   Bluetooth headphones: already in headset mode, or in music mode with a headset mode to switch to (bt-mic)
   display     a display's or a webcam's microphone (USB)
   usb         any other USB microphone
-A kind that is off is never used. The choice is kept in ~/.config/nightdrive/dictation.json: {"order": [...], "off": [...]}.
+A kind that is off is never used. The choice is kept in ~/.config/nightdrive/dictation.json: {"order": [...], "off": [...]}
+(and dictate-media's "media", #3812).
 
   dictate-mic mics [--json]    the kinds in their order, on or off, and what is connected for each
   dictate-mic order KIND…      a new order (kinds left out keep theirs, after these)
@@ -51,10 +52,13 @@ def load():
             s = json.load(f)
     except (OSError, ValueError):
         s = {}
+    if not isinstance(s, dict):
+        s = {}
     order = [k for k in s.get("order", []) if k in KINDS] if isinstance(s.get("order"), list) else []
     order = list(dict.fromkeys(order)) + [k for k in KINDS if k not in order]
     off = [k for k in s.get("off", []) if k in KINDS] if isinstance(s.get("off"), list) else []
-    return {"order": order, "off": sorted(set(off), key=order.index)}
+    # The file's other keys (dictate-media's "media") are kept as they are when this saves it
+    return {**s, "order": order, "off": sorted(set(off), key=order.index)}
 
 
 def save(s):

@@ -1,7 +1,8 @@
 import QtQuick
 import Quickshell
 
-// The launcher's Sound › Dictation (#4168): which microphones dictation may use with the lid closed, when the
+// The launcher's Sound › Dictation: what plays while you dictate (#3812: pause, lower, mute or keep; Enter picks one,
+// hypr/scripts/dictate-media keeps it), and (#4168) which microphones dictation may use with the lid closed, when the
 // computer's own hears nothing, and in what order. One row per kind (Companion app, Bluetooth headphones, display or
 // webcam, USB microphone) with its switch and what is connected of it now; Enter turns it on or off, Ctrl+Up/Down moves
 // it. hypr/scripts/dictate-mic keeps the choice (mics --json, on/off/toggle, move) and dictate follows it. Launcher.qml
@@ -18,6 +19,15 @@ Item {
     readonly property string bin: Quickshell.env("HOME") + "/.config/hypr/scripts/dictate-mic"
     readonly property var glyphs: ({ companion: "tablet-smartphone", bluetooth: "headphones", display: "monitor", usb: "mic" })
 
+    readonly property string mediaBin: Quickshell.env("HOME") + "/.config/hypr/scripts/dictate-media"
+    property var media: ({ mode: "", modes: [] })   // dictate-media --json
+    readonly property var mediaGlyphs: ({ pause: "pause", lower: "volume-1", mute: "volume-x", keep: "play" })
+    readonly property var mediaSubs: ({
+        pause: "Deck and other players pause, and go on after if they were playing",
+        lower: "This computer's sound drops to a tenth while you speak",
+        mute: "This computer's sound is silent while you speak",
+        keep: "Nothing changes: music may end up in the dictation" })
+
     property var order: []    // dictate-mic mics --json's order: [{ kind, name, on, connected }]
     property var first: null  // the microphone it would take now with the lid closed
     property string lid: ""
@@ -27,10 +37,11 @@ Item {
 
     function footer(level, query) {
         const cur = launcher.results[launcher.selIndex] || {}
-        return cur.kind === "dictmic" ? "Enter: on/off  ·  Ctrl+Up/Down: order" : ""
+        return cur.kind === "dictmic" ? "Enter: on/off  ·  Ctrl+Up/Down: order"
+             : cur.kind === "dictmedia" && cur.key !== media.mode ? "Enter: use this" : ""
     }
     function opened() {}
-    function entered(level) { if (level === "dictation") stateProc.running = true }
+    function entered(level) { if (level === "dictation") { stateProc.running = true; mediaProc.running = true } }
     function shiftActivate(item) {}
 
     function items(level, q) {
@@ -39,6 +50,12 @@ Item {
     }
 
     function activate(it) {
+        if (it.kind === "dictmedia") {
+            sel()
+            media = { mode: it.key, modes: media.modes }   // at once on screen, then written
+            change.command = [mediaBin, "set", it.key]; change.running = true
+            return true
+        }
         if (it.kind !== "dictmic") return false
         sel()
         run(["toggle", it.key])
@@ -62,7 +79,11 @@ Item {
     function run(args) { change.command = [bin].concat(args); change.running = true }
 
     function rows() {
-        const r = [{ kind: "header", name: "With the lid closed" }]
+        const r = [{ kind: "header", name: "While you dictate" }]
+        media.modes.forEach(m => r.push({
+            kind: "dictmedia", key: m.id, name: m.name, glyph: m.id === media.mode ? "check" : mediaGlyphs[m.id] || "music",
+            sub: mediaSubs[m.id] || "", extra: "dictation music media playing pause lower volume mute " + m.id }))
+        r.push({ kind: "header", name: "With the lid closed" })
         order.forEach((o, i) => r.push({
             kind: "dictmic", key: o.kind, name: (i + 1) + ".  " + o.name, glyph: glyphs[o.kind] || "mic", switchOn: o.on,
             summary: o.connected.length ? o.connected.join(", ") : "none now",
@@ -86,7 +107,18 @@ Item {
         }
     }
     Sh {
+        id: mediaProc
+        command: [s.mediaBin, "--json"]
+        onResult: text => {
+            let j
+            try { j = JSON.parse(text) } catch (e) { return }
+            if (JSON.stringify(j) === JSON.stringify(s.media)) return
+            s.sel()
+            s.media = j
+        }
+    }
+    Sh {
         id: change
-        onResult: text => stateProc.running = true
+        onResult: text => { stateProc.running = true; mediaProc.running = true }
     }
 }

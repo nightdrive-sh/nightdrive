@@ -66,8 +66,9 @@ max_duration_secs = 60
 # Lower active media stream volume while recording, then restore it as soon as
 # recording stops. This is separate from pause_media; enable one behavior or
 # the other depending on whether you want media paused or only quieter.
-# Music (Deck, the browser …) would end up in the dictation, so it drops to 10% while the key is held
-duck_media = true
+# Off: hypr/scripts/dictate-media pauses, lowers or mutes what plays while you dictate, as Settings › Sound › Dictation
+# says (#3812), with the app's microphone too
+duck_media = false
 #
 # Percent of its current amplitude a ducked stream keeps: 70 keeps media at
 # 70% (-3.1 dB), 50 at half (-6 dB). Converted internally to PulseAudio's

@@ -13,6 +13,8 @@
 # dictate post-process: Voxtype's post-process (the daemon's config copy names it): your own cleanup, then
 #   dictation.done on the signal bus (docs/signals.md, #3774) with how much was said, never the words, and the words
 #   fitted to the text before the cursor where it can be read (dictate-context, #3813).
+# While the key is held, what plays is paused, lowered or muted, as Settings › Sound › Dictation says (dictate-media,
+#   #3812), in the background so the recording starts as soon as before; after it, what played goes on.
 # With the lid closed the built-in mic hears nothing: dictation takes the first microphone that is there, in the order of
 #   Settings › Sound › Dictation (dictate-mic, #4168): Nightdrive's iOS app when it is open and ready (Companion, #3173:
 #   bin/companion mic, config/companion/lib/mic.py; its words go where Voxtype's would have), Bluetooth headphones
@@ -119,6 +121,9 @@ accurate() {
     curl -s --max-time 2 --unix-socket "$run/nightdrive/dictation.sock" -X POST "http://localhost/$1"
   ) </dev/null >/dev/null 2>&1 &
 }
+# What plays while you dictate (dictate-media, #3812): hold when recording starts, release when the key is let go. In
+# the background, as accurate: the recording never waits for a slow player.
+media() { "$scripts/dictate-media" "$1" </dev/null >/dev/null 2>&1 & }
 case $1 in
   daemon)
     # A daemon that is killed (pkill, an update) leaves its OSD running: each restart added one more Quickshell. Its OSD
@@ -187,6 +192,7 @@ case $1 in
     lid_how="" lid_node=""
     [[ $(cat "$run/nightdrive-lid" 2>/dev/null) == closed ]] && { lid_pick || lid_how=none; }
     if [[ $lid_how == remote ]]; then
+      media hold
       [[ -e $claude_txt ]] && qs ipc call askClaude dictating >/dev/null 2>&1
     elif [[ ! -e $held ]]; then
       rm -f "$claude_txt"       # let go while a microphone was tried: its stop has ended it, nothing to record
@@ -205,6 +211,7 @@ case $1 in
       # doesn't show first
       [[ -e $claude_txt ]] && qs ipc call askClaude dictating >/dev/null 2>&1
       accurate hold
+      media hold
       [[ -n $lid_node ]] && printf '%s\n' "$lid_label" >"$mic_file"
       "$vt" record start "${file[@]}" >/dev/null 2>&1
       [[ -n $lid_node ]] && { "$mic" route "$lid_node" </dev/null >/dev/null 2>&1 & }
@@ -221,6 +228,7 @@ case $1 in
     "$scripts/bt-mic" release ;;
   stop)
     rm -f "$held"
+    media release   # whatever the start did: after a blocked one there is nothing to give back
     [[ -e $bt_mark ]] && { touch "$bt_mark"; setsid -f "$0" bt-idle </dev/null >/dev/null 2>&1; }
     # If the start was blocked, there is nothing to stop
     if [[ -e $run/dictate-blocked ]]; then rm -f "$run/dictate-blocked" "$claude_txt"

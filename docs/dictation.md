@@ -38,6 +38,14 @@ The settings are in `config/voxtype/config.toml`, which `link.sh` links into `~/
 starts the daemon with the best model installed, and handles the keys and the muted-mic check. The mic is the MacBook's
 own on a Mac, and the default one elsewhere; with the lid closed, the next one there (below).
 
+## While you dictate
+
+While the key is held, what plays pauses (Deck, a video in the browser, any player the media keys reach), and after you
+let go, what was playing goes on. **Settings › Sound › Dictation** picks instead **Lower the volume** (this computer's
+sound drops to a tenth), **Mute**, or **Keep playing**; `nightdrive dictation media` shows the choice, and
+`nightdrive dictation media pause|lower|mute|keep` changes it. Lowering and muting reach only this computer's sound:
+Deck playing on a speaker keeps playing then, while a pause stops it there too.
+
 ## The lid closed
 
 With the lid closed a laptop's own microphone hears nothing, so dictation takes the first of these that is there:

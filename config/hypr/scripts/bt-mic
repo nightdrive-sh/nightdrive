@@ -95,6 +95,9 @@ case ${1:-} in
       # doesn't count, only music started afterwards
       (( SECONDS < 2 )) && continue
       [[ $status == Playing ]] || continue
+      # Headset mode dictation picked goes back to music mode by itself (dictate's bt-idle), and its own pause gives the
+      # music back as the key is let go (dictate-media, #3812): nothing to ask then
+      [[ -e ${XDG_RUNTIME_DIR:-/run/user/$UID}/dictate-bt ]] && continue
       name=$(headset); [[ -n $name ]] || break
       # In a call the headset mode is wanted: music then isn't a reason to ask
       [[ $(~/.config/topbar/scripts/privacy | jq '.mic | length') == 0 ]] || continue
