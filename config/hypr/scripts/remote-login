@@ -4,15 +4,19 @@
 # space too, so a network is trusted by name, one NetworkManager connection at a time. SSH is open only in the zone
 # $ZONE (a copy of the default zone with ssh; tailscale0 is in it), the default zone loses it, and a trusted
 # connection is put in $ZONE. A connection's zone is also the answer to "allow it?": $ZONE yes, the default zone's
-# name no, empty never asked, so nothing else is stored.
+# name no, empty never asked. A wired connection's profile matches any cable ("Wired connection 1"), so its yes holds only
+# behind the router it was given at: the gateway's MAC is kept in $GATEWAYS, and another one makes it ask again (#1741).
 #   status            on|off|none, then the primary connection's uuid, name and yes|no|"" (its answer)
-#   on | off          sshd on (after setup, trusting the networks it is on now: almost always home) or off
+#   on | off          sshd on (after setup; trusting no network by itself: those never answered ask at once) or off
 #   allow|deny [UUID] trust a connection or not (the primary one without UUID)
 #   setup             the zone and the default zone without ssh, once; sshd already on (an install from before,
 #                     23.10.2026): its networks now are trusted, so nothing stops working. Exit 1 if it had nothing to
 #                     do, 2 if it failed or needs root (over ssh firewalld lets no one but root in)
 #   watch             started by hyprland.lua: a network joined for the first time while sshd is on asks with a
-#                     notification whether to allow remote login from it
+#                     notification whether to allow remote login from it, and so does a trusted cable behind another
+#                     router
+# sshd itself refuses root and, once ~/.ssh/authorized_keys has a key, passwords: config/system/sshd*.conf, put in
+# place by config/system/sync (install, nightdrive update).
 # NetworkManager lets wheel users in the session change a connection without a password; firewalld only on Fedora KDE
 # and Workstation (its desktop polkit rule), elsewhere it asks, and so does systemd for sshd: two password prompts.
 # One (pkexec, or a polkit rule of Nightdrive's) was turned down, 24.10.2026: neither is worth even a small risk.
@@ -20,6 +24,7 @@
 # reaches the computer wherever it did before. update runs setup with sudo when there's no session (ssh).
 ZONE=nightdrive-home
 TAILSCALE_IF=tailscale0
+GATEWAYS=${XDG_STATE_HOME:-$HOME/.local/state}/nightdrive/remote-login-gateways   # "uuid mac" a line
 
 # Not firewall-cmd --state: over ssh firewalld refuses a user that, which read as "no firewalld"
 has_firewalld() { command -v firewall-cmd >/dev/null && systemctl -q is-active firewalld.service; }
@@ -40,11 +45,64 @@ answer() {
     "") ;; "$ZONE") echo yes ;; *) echo no ;;
   esac
 }
+dev_of() { nmcli -g GENERAL.DEVICES connection show "$1" 2>/dev/null; }
+type_of() { nmcli -g connection.type connection show "$1" 2>/dev/null; }
 # NetworkManager hands an active connection's new zone to firewalld at once (reapply), not at the next connect
 set_zone() {
   nmcli connection modify "$1" connection.zone "$2" || return 1
-  local dev; dev=$(nmcli -g GENERAL.DEVICES connection show "$1" 2>/dev/null)
+  local dev; dev=$(dev_of "$1")
   [[ -z $dev ]] || nmcli device reapply "$dev" >/dev/null
+}
+
+# The MAC neighbour $1 has on device $2 (no "dev" column when one is named, so found by its word)
+lladdr() { ip neigh show "$1" dev "$2" 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "lladdr") { print $(i + 1); exit } }'; }
+# The MAC of device $1's default gateway. Right after "connected" the neighbour may not be resolved yet: one ping asks
+gateway_mac() {
+  local ip mac v
+  for v in -4 -6; do ip=$(ip "$v" route show default dev "$1" 2>/dev/null | awk '{ print $3; exit }'); [[ -n $ip ]] && break; done
+  [[ -n $ip ]] || return 1
+  mac=$(lladdr "$ip" "$1")
+  if [[ -z $mac ]]; then
+    ping -c1 -W1 -I "$1" "$ip" >/dev/null 2>&1
+    mac=$(lladdr "$ip" "$1")
+  fi
+  [[ -n $mac ]] && echo "$mac"
+}
+# Connection $1's kept gateway ($2 empty: forgotten)
+keep_gateway() {
+  mkdir -p "$(dirname "$GATEWAYS")"
+  { [[ -f $GATEWAYS ]] && awk -v u="$1" '$1 != u' "$GATEWAYS"; [[ -z $2 ]] || echo "$1 $2"; } >"$GATEWAYS.tmp" &&
+    mv "$GATEWAYS.tmp" "$GATEWAYS"
+}
+kept_gateway() { [[ -f $GATEWAYS ]] && awk -v u="$1" '$1 == u { print $2; exit }' "$GATEWAYS"; }
+
+# Allow connection $1; a cable's gateway is kept with it, as its yes holds only behind that router
+trust() {
+  set_zone "$1" "$ZONE" || return 1
+  [[ $(type_of "$1") == *ethernet ]] || return 0
+  local dev; dev=$(dev_of "$1")
+  keep_gateway "$1" "$([[ -n $dev ]] && gateway_mac "$dev")"
+}
+deny() { set_zone "$1" "$(firewall-cmd --get-default-zone)"; }
+
+# A trusted cable behind another router (or one whose router isn't known) is never asked about again: its yes is taken
+# back (the default zone, SSH closed) so that it asks. Exit 0 if connection $1 needs the question
+needs_asking() {
+  local a; a=$(answer "$1")
+  [[ -z $a ]] && return 0
+  [[ $a == yes && $(type_of "$1") == *ethernet ]] || return 1
+  local dev mac; dev=$(dev_of "$1"); mac=$([[ -n $dev ]] && gateway_mac "$dev")
+  [[ -n $mac && $mac == "$(kept_gateway "$1")" ]] && return 1
+  set_zone "$1" "" || return 1
+  return 0
+}
+# The question, in the background (a dismissed one asks the next time)
+ask() {
+  ( got=$(notify-send -a Settings -i lucide:terminal -A allow="Allow" -A deny="Not here" -w \
+      "Remote login on “$2”?" \
+      "Allow logging in to this computer with SSH from this network? Safe at home or work, not on a café's or hotel's. Tailscale works everywhere anyway.")
+    case $got in allow) trust "$1" ;; deny) deny "$1" ;; esac
+  ) </dev/null >/dev/null 2>&1 9>&- &
 }
 
 # firewall-cmd with only its error, for the notification (-q would hide that too). "Not authorized" (253: its password
@@ -139,13 +197,9 @@ watch() {
     dev=${BASH_REMATCH[1]}
     sshd_on && has_firewalld || continue
     IFS=$'\t' read -r type uuid name < <(conn_of "$dev")
-    [[ ($type == wifi || $type == ethernet) && -n $uuid && -z $(answer "$uuid") ]] || continue
-    # In the background (without the lock), so the next network's event isn't held up by an unanswered one
-    ( got=$(notify-send -a Settings -i lucide:terminal -A allow="Allow" -A deny="Not here" -w \
-        "Remote login on “$name”?" \
-        "Allow logging in to this computer with SSH from this network? Safe at home or work, not on a café's or hotel's. Tailscale works everywhere anyway.")
-      case $got in allow) set_zone "$uuid" "$ZONE" ;; deny) set_zone "$uuid" "$(firewall-cmd --get-default-zone)" ;; esac
-    ) 9>&- &
+    [[ ($type == wifi || $type == ethernet) && -n $uuid ]] || continue
+    # ask runs in the background (without the lock), so the next network's event isn't held up by an unanswered one
+    needs_asking "$uuid" && ask "$uuid" "$name"
   done
 }
 
@@ -165,21 +219,24 @@ case ${1:-} in
     sshd_on && echo on || echo off
     if has_firewalld && IFS=$'\t' read -r uuid name < <(primary); then printf '%s\n%s\n%s\n' "$uuid" "$name" "$(answer "$uuid")"; fi ;;
   on)
-    # setup's steps with the networks it is on now trusted (unless one was answered "Not here" before), then sshd: only
-    # errors are printed, for the notification
+    # setup's steps, then sshd, then the networks it is on that were never answered ask (#1741: none is trusted by
+    # itself, not even the one it is turned on at). Only errors are printed, for the notification
     if has_firewalld; then
       def=$(firewall-cmd --get-default-zone) || exit 1
       make_zone "$def"; (( $? == 2 )) && exit 1
-      for c in $(active); do [[ $(answer "$c") == no ]] || set_zone "$c" "$ZONE" || exit 1; done
       close_default "$def" || exit 1
     fi
-    sshd_unit enable ;;
+    sshd_unit enable || exit 1
+    if has_firewalld; then
+      for c in $(active); do needs_asking "$c" && ask "$c" "$(nmcli -g connection.id connection show "$c" 2>/dev/null)"; done
+    fi
+    exit 0 ;;
   off) sshd_unit disable ;;
   allow|deny)
     uuid=${2:-}; [[ -n $uuid ]] || IFS=$'\t' read -r uuid _ < <(primary)
     [[ -n $uuid ]] || { echo "Not on a Wi-Fi or wired network" >&2; exit 1; }
     has_firewalld || { echo "No firewalld" >&2; exit 1; }
-    if [[ $1 == allow ]]; then set_zone "$uuid" "$ZONE"; else set_zone "$uuid" "$(firewall-cmd --get-default-zone)"; fi ;;
+    if [[ $1 == allow ]]; then trust "$uuid"; else deny "$uuid"; fi ;;
   setup) setup ;;
   watch) watch ;;
   *) echo "usage: remote-login status|on|off|allow [UUID]|deny [UUID]|setup|watch" >&2; exit 1 ;;

@@ -441,6 +441,11 @@ if (( ssh_preset )) && ! sudo firewall-cmd --permanent --get-zones 2>/dev/null |
   sudo systemctl disable --now sshd.service
 fi
 
+# sshd's own rules (config/system/sshd*.conf, #1741): no root login, and no passwords once ~/.ssh/authorized_keys has a
+# key. sync puts every system file in place that isn't yet, this one among them
+echo "==> sshd: no root login, keys only once you have one (config/system/sync)"
+"$repo/config/system/sync" || echo "    failed: nightdrive update tries it again"
+
 # sshd already on before the install (as in a VM reached over ssh) would otherwise stay open on every network until
 # Remote login is turned off and on, or the next update runs this
 echo "==> Remote login: SSH only over Tailscale and on the networks you allow (config/hypr/scripts/remote-login)"

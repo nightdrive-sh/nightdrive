@@ -10,6 +10,8 @@
 # default.conf after #1731, #1917). It counts these too.
 set -uo pipefail
 repo=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
+SSHD_CONF=/etc/nightdrive/sshd.conf
+SSHD_LINK=/etc/ssh/sshd_config.d/10-nightdrive.conf
 
 # One line each: the repo's file, where it goes, its mode
 files() {
@@ -27,7 +29,25 @@ LIST
     echo "config/system/apple-partitions.rules /etc/udev/rules.d/61-nightdrive-apple-partitions.rules 644"
   # Mac Keyboard Shortcuts (plugins/keyd): its /etc config follows the repo's, if the plugin is installed
   [[ -f /etc/keyd/default.conf ]] && echo "plugins/keyd/default.conf /etc/keyd/default.conf 644"
+  # sshd (Remote login, #1741): no root, and no passwords once the user has a key to log in with, so a key added or
+  # removed shows up here as a change. In /etc/nightdrive and linked from sshd_config.d (sshd_link), as that folder is
+  # root's alone and --check, run as the user, could never compare a file in it
+  if [[ -d /etc/ssh/sshd_config.d ]]; then
+    if grep -qsE '^[[:space:]]*[^#[:space:]]' "$HOME/.ssh/authorized_keys" "$HOME/.ssh/authorized_keys2"; then
+      echo "config/system/sshd-nightdrive-keys.conf $SSHD_CONF 644"
+    else
+      echo "config/system/sshd-nightdrive.conf $SSHD_CONF 644"
+    fi
+  fi
   return 0
+}
+
+# The link sshd reads it through, and sshd told: refused by sshd -t (an option its version lacks), the link goes again,
+# so sshd keeps starting. A reload keeps the sessions open
+sshd_link() {
+  sudo ln -sfn "$SSHD_CONF" "$SSHD_LINK" || return 1
+  if ! sudo sshd -t; then sudo rm -f "$SSHD_LINK"; return 1; fi
+  sudo systemctl try-reload-or-restart sshd.service
 }
 
 # The ones that differ from the repo's (or are missing)
@@ -47,10 +67,10 @@ fi
 # Each file's reader is told once, after its copy: logind re-reads its drop-ins on HUP, udev applies new rules to the
 # disks already there with a trigger, keyd starts again, NetworkManager reloads its config (the connectivity check),
 # and sysctl applies the inotify limit now rather than at the next boot (only when raising it: a higher value of the
-# user's own stays).
+# user's own stays); sshd gets its link and a reload (sshd_link).
 # Not `keyd reload`: keyd 2.6.0 segfaulted on the next key event after one (the release of the Enter that ran this,
 # held through the reload; 18.10. and 2.11.2026, #1917) and stayed down.
-failed=0 logind=0 udev=0 keyd=0 nm=0 sysctl=0
+failed=0 logind=0 udev=0 keyd=0 nm=0 sysctl=0 sshd=0
 mapfile -t todo < <(stale)   # read first: sudo below keeps the terminal's stdin for its password prompt
 (( ${#todo[@]} )) || echo "    up to date"
 for line in "${todo[@]}"; do
@@ -63,12 +83,14 @@ for line in "${todo[@]}"; do
     /etc/keyd/*) keyd=1 ;;
     /etc/NetworkManager/*) nm=1 ;;
     /etc/sysctl.d/*) sysctl=1 ;;
+    "$SSHD_CONF") sshd=1 ;;
   esac
 done
 (( logind )) && { sudo systemctl kill -s HUP systemd-logind || failed=1; }
 (( udev )) && { sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=block --action=change || failed=1; }
 (( keyd )) && { sudo systemctl restart keyd || failed=1; }
 (( nm )) && { sudo nmcli general reload conf || failed=1; }
+(( sshd )) && { sshd_link || failed=1; }
 (( sysctl )) && (( $(sysctl -n fs.inotify.max_user_instances) < 1024 )) &&
   { sudo sysctl -q -p /etc/sysctl.d/60-nightdrive-inotify.conf || failed=1; }
 exit $failed

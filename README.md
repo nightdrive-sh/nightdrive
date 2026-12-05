@@ -310,8 +310,9 @@ a to-do list or a chat you want one keystroke away without giving them a workspa
   Nightdrive's apps follow at once; it is `LC_TIME` in `~/.config/locale.conf`, so other programs started after follow
   it too, and write their month and day names in the region's language. Not chosen, the apps write ISO dates and 24 h.
 - **Remote login**: SSH into this computer from another one, off by default. Turn it on in Launcher › Settings › Remote
-  login. It works over Tailscale from anywhere, and on the networks you allow: the one you turn it on at, and each new
-  one asks with a notification (safe at home or work, not at a café).
+  login. It works over Tailscale from anywhere, and on the networks you allow: each one asks with a notification the
+  first time (safe at home or work, not at a café), a cable again behind another router. Root can't log in, and once
+  `~/.ssh/authorized_keys` has a key, neither can a password (from the next `nightdrive update`).
 - **Login apps**: what starts at login, in Launcher › Settings › Apps › Startup (or ⌥Enter on an app). Background apps
   start hidden. Only 1Password (if installed) is on by default, as its SSH agent and the Passwords level need it.
 - **Login screen**: a password-only login screen in the theme's colours, for the user who installed Nightdrive. It is the
