@@ -1,4 +1,4 @@
-// The Tasks view's data (#3401, protocol.md › The Tasks view): GET /api/tasks and POST /api/tasks/add|edit. In
+// The Tasks view's data (#3401, protocol.md › The Tasks view): GET /api/tasks and POST /api/tasks/add|edit|attach. In
 // Nightdrive's iOS app the app answers them itself, from its own copy of the tasks synced through the Hub, so they work
 // with the computer off and with no network; in a browser the computer answers them from Tasks' files. Either way the
 // same JSON, so this file doesn't know which.
@@ -46,6 +46,13 @@ export async function add(fields) {
   const { task } = await call("/api/tasks/add", fields);
   put(task);
   return task;
+}
+
+// A picture into the task's attachments (#4416): { name, data } as taskpics.js made it; the name Tasks gave it
+export async function attach(uid, { name, data: picture }) {
+  const got = await call("/api/tasks/attach", { uid, name, data: picture });
+  put(got.task);
+  return got.name;
 }
 
 // A change shown at once, and taken back when the answer says no

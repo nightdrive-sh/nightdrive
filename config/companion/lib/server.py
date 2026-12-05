@@ -39,10 +39,12 @@ FRESH_WAIT = 5      # seconds a page opening the stream waits for a look made af
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "web")
 MAX_BODY = 64 * 1024  # bytes a request's body may have: a send is at most control.MAX_TEXT characters
 NOTE_BODY = 4 * 1024 * 1024     # a note's save: its whole text (noteview.TEXT_MAX characters)
+ATTACH_BODY = 12 * 1024 * 1024  # a new task's picture in base64 (taskview.PICTURE_MAX, #4416)
 # The page's own files and nothing else: a text that got into the page as markup can't load or send anywhere, and no
-# other page can frame it to catch a tap
+# other page can frame it to catch a tap. blob: images are the page's own (a new task's pictures before they are sent,
+# taskpics.js, #4416): only its own script makes one
 SECURITY_HEADERS = {
-    "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+    "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
                                "object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -262,7 +264,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, {"error": "Missing X-Companion header"})
         try:
             n = int(self.headers.get("Content-Length") or 0)
-            if not 0 <= n <= (NOTE_BODY if self.path.startswith("/api/notes/") else MAX_BODY):
+            most = (NOTE_BODY if self.path.startswith("/api/notes/") else
+                    ATTACH_BODY if self.path.split("?")[0] == "/api/tasks/attach" else MAX_BODY)
+            if not 0 <= n <= most:
                 return self._send(413, {"error": "Too long"})
             body = json.loads(self.rfile.read(n) or b"null") if n else None
         except ValueError:
@@ -291,7 +295,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(code, answer)
         if len(parts) == 3 and parts[0] == "inbox" and parts[2] == "press":
             return self._press(parts[1], body if isinstance(body, dict) else {})
-        if parts in (["tasks", "add"], ["tasks", "edit"]) and self.state.taskview:
+        if parts in (["tasks", "add"], ["tasks", "edit"], ["tasks", "attach"]) and self.state.taskview:
             return self._taskview(parts[1], body if isinstance(body, dict) else {})
         try:
             self._route(parts, body)
@@ -319,7 +323,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(500, {"error": f"It didn't work: {e}"})
 
     def _taskview(self, what, body):
-        """The Tasks view's add and edit (taskview.py): the task as it is now, for the page to show at once"""
+        """The Tasks view's add, edit and attach (taskview.py): the task as it is now, for the page to show at once"""
         try:
             return self._send(200, getattr(self.state.taskview, what)(body))
         except (ValueError, KeyError, LookupError, taskview.store.NotFound) as e:

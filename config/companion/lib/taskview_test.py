@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """The Tasks view's requests on the computer (taskview.py, #3401): the JSON the page reads from Tasks' files, the
-look that answers "same" while nothing changed, and add and edit through the real `tasks` command on a throwaway
+look that answers "same" while nothing changed, and add, edit and a picture attached (#4416) through the real `tasks` command on a throwaway
 store; the demo's own changes (taskview_demo.py), which write the files as the iOS app does.
 
     .github/ci/check.py --test config/companion/lib/taskview_test.py
 """
+import base64
 import os
 import sys
 import tempfile
@@ -26,6 +27,8 @@ import taskview  # noqa: E402
 import taskview_demo  # noqa: E402
 
 TASKS_CMD = str(HERE.parents[2] / "plugins/tasks/bin/tasks")
+PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000")   # a picture's first bytes will do
+B64 = base64.b64encode(PNG).decode()
 
 
 def write(path, *props, uid="u1"):
@@ -132,6 +135,28 @@ class Demo(unittest.TestCase):
         with self.assertRaises(ValueError):
             demo.edit({"uid": "../x"})
 
+    def test_a_picture_into_the_tasks_files_folder(self):
+        demo = taskview_demo.Demo(today=date(2026, 12, 2))
+        new = demo.add({"title": "With a picture", "list": "home"})["task"]
+        got = demo.attach({"uid": new["uid"], "name": "image.png", "data": B64})
+        again = demo.attach({"uid": new["uid"], "name": "image.png", "data": B64})
+        self.assertEqual((got["task"]["uid"], got["name"], again["name"]), (new["uid"], "image.png", "image 2.png"))
+        folder = demo.root / "home" / f"{new['uid']}.files"
+        self.assertEqual((folder / "image.png").read_bytes(), PNG)
+
+
+class Picture(unittest.TestCase):
+    """What the page's picture may be: a picture's name, base64, not too big"""
+
+    def test_name_and_bytes(self):
+        self.assertEqual(taskview.picture({"name": "../.Shot.PNG", "data": B64}), ("Shot.PNG", PNG))
+
+    def test_refused(self):
+        for body in ({"name": "notes.txt", "data": B64}, {"name": "a.png"}, {"name": "a.png", "data": "not base64!"},
+                     {"name": "a.png", "data": "A" * (taskview.PICTURE_MAX * 2)}):
+            with self.assertRaises(ValueError):
+                taskview.picture(body)
+
 
 @unittest.skipUnless(os.access(TASKS_CMD, os.X_OK), "no tasks command")
 class Computer(unittest.TestCase):
@@ -161,6 +186,17 @@ class Computer(unittest.TestCase):
         self.assertFalse(view.edit({"uid": got["uid"], "done": False})["task"]["done"])
         with self.assertRaises(ValueError):
             view.edit({"uid": got["uid"], "title": ""})
+
+    def test_a_picture_through_tasks_attach(self):
+        view = taskview.Computer()
+        got = view.add({"title": "Picture", "list": "Home"})["task"]
+        self.assertEqual(view.attach({"uid": got["uid"], "name": "image.png", "data": B64})["name"], "image.png")
+        self.assertEqual(view.attach({"uid": got["uid"], "name": "image.png", "data": B64})["name"], "image 2.png")
+        files = sorted(Path(TMP, "tasks").glob("*/*.files/*"))
+        self.assertEqual([f.name for f in files], ["image 2.png", "image.png"])
+        self.assertEqual(files[0].read_bytes(), PNG)
+        with self.assertRaises(ValueError):
+            view.attach({"uid": "no-such-task", "name": "image.png", "data": B64})
 
     def test_done_with_steps_of_the_users_own(self):
         """A step not ticked refuses a plain Done; the page asked, so steps_done ticks it with the Done (#4205)"""

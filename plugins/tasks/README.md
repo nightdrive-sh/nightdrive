@@ -73,7 +73,7 @@ turn: the session takes your next line at once, its state says *1 command in the
 manager's ■, `tasks stop`) ends it. The sessions bar lists the runs (an idle one whose task is due after today stays out until that day or until you write to it); a click opens the task, and while Tasks is in front its open task's run (or project's manager) shows as the active one. Its **+** lists today's tasks: a click starts one as Do task does.
 Pictures a question or a reply names by its path (a screenshot in `/tmp`, say) show as thumbnails under it; a click
 shows one big over the screen (← → through the others, Esc closes).
-**Attachments** stay with a task: drop files from Files on its page, or Claude adds them with `tasks_attach` (its before
+**Attachments** stay with a task: drop files from Files on its page, add pictures to a new task in [Companion](../../docs/companion.md) or Claude adds them with `tasks_attach` (its before
 and after screenshots, a report), copied beside the task's file (`<list>/<task>.files/`), so a cleaned `/tmp` doesn't
 take them. Pictures show as thumbnails under the note, other files by name (a click opens them); the × under the pointer
 moves one to the trash. They follow the task to another list and to the trash, and the Hub syncs them; at most 50 MB a

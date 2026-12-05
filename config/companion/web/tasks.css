@@ -88,6 +88,18 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .tk-when input { height: 40px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 0 10px;
                  font-size: var(--fs-text); color-scheme: dark; }
 .tk-when input:disabled { opacity: .4; }
+/* A new task's pictures (taskpics.js, #4416): thumbnails with their ×, the Picture button under them */
+.tk-f-pics { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.tk-pics { display: flex; gap: 8px; flex-wrap: wrap; }
+.tk-pics[hidden] { display: none; }
+.tk-pic { position: relative; width: 64px; height: 64px; border-radius: 10px; overflow: hidden; background: var(--bg);
+          border: 1px solid var(--border); display: grid; place-items: center; color: var(--dim); }
+.tk-pic img { width: 100%; height: 100%; object-fit: cover; }
+.tk-pic button { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 11px; display: grid;
+                 place-items: center; background: rgba(0, 0, 0, .6); color: #fff; }
+.tk-pic.wait svg { animation: spin 1s linear infinite; }
+.tk-pic-add { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 17px;
+              border: 1px solid var(--line); color: var(--muted); }
 
 /* Narrow (appframe.js's .narrow) */
 .tk-app.narrow .tk-sync span { display: none; }

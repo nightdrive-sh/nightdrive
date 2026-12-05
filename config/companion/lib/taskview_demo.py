@@ -7,7 +7,7 @@ import uuid
 from datetime import date, datetime, timedelta
 
 import taskview
-from taskview import Files, due_fields, ics, kind, store, text, uid_of
+from taskview import Files, attach, due_fields, ics, kind, picture, store, text, uid_of
 
 LISTS = {"nightdrive": "Nightdrive", "home": "Home"}
 # Their look in the sidebar (taskview.look): icon, colour, pinned
@@ -134,6 +134,16 @@ class Demo(Files):
         store.write(f, str(task))
         return {"task": self.one(uid)}
 
+
+    def attach(self, body):
+        """The picture into the task's attachments' folder, as the app writes it into its copy (attach.py's names)"""
+        uid = uid_of(body)
+        name, data = picture(body)
+        d = attach.folder(self.path(uid))
+        d.mkdir(exist_ok=True)
+        name = attach.free_name(d, name)
+        (d / name).write_bytes(data)
+        return {"task": self.one(uid), "name": name}
 
     def close_inside(self, uid):
         """Done with the tasks inside it, as the page asked (the computer's `tasks done --with-inner`)"""

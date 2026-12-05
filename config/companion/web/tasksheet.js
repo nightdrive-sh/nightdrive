@@ -1,9 +1,11 @@
-// The Tasks view's sheets (tasks.js): a new task (its title, project, due and type; in a task, its project's), and
+// The Tasks view's sheets (tasks.js): a new task (its title, project, due, type and pictures, #4416; in a task, its
+// project's), and
 // from a task's page (taskpage.js, #4199) its title, its due and its note, each a sheet of its own as the desktop
 // page's targets are, or all three under its Edit. Save sends only what changed, so a field edited meanwhile on another device stays as the merge
 // leaves it (docs/hub.md).
 import { esc, sheet, toast } from "./api.js";
-import { add, addDays, data, edit, isoDay } from "./taskdata.js";
+import { add, addDays, attach, data, edit, isoDay } from "./taskdata.js";
+import { picturePicker } from "./taskpics.js";
 
 const KINDS = [["", "None"], ["bug", "Bug"], ["feature", "Feature"], ["idea", "Idea"]];
 
@@ -56,22 +58,34 @@ export function openAdd({ list = null, due = null, parent = null } = {}) {
       `<option value="${esc(l.id)}"${l.id === into ? " selected" : ""}>${esc(l.name)}</option>`).join("")}</select></label>
     <div class="tk-f"><span>Due</span><div class="tk-due-pick"></div></div>
     <div class="tk-f"><span>Type</span><div class="tk-kinds"></div></div>
-    ${buttons("Add")}`, { cls: "tk-sheet" });
+    <div class="tk-f-pics"></div>
+    ${buttons("Add")}`, { cls: "tk-sheet", onClose: () => pics.free() });
   const title = s.el.querySelector(".tk-f-title");
   const due$ = duePicker(s.el.querySelector(".tk-due-pick"), due);
   const kind$ = kindPicker(s.el.querySelector(".tk-kinds"), "");
+  const pics = picturePicker(s.el.querySelector(".tk-f-pics"), s.el);
   const go = async () => {
     if (!title.value.trim()) return title.focus();
+    if (pics.busy()) return toast("A picture is still being made ready");
     const yes = s.el.querySelector(".yes");
     yes.disabled = true;
+    let task;
     try {
-      await add({ title: title.value.trim(), list: s.el.querySelector(".tk-f-list").value, due: due$() || null,
-                  kind: kind$(), ...(parent ? { parent } : {}) });
-      s.close();
+      task = await add({ title: title.value.trim(), list: s.el.querySelector(".tk-f-list").value, due: due$() || null,
+                         kind: kind$(), ...(parent ? { parent } : {}) });
     } catch (e) {
       yes.disabled = false;
-      toast(e.message, true);
+      return toast(e.message, true);
     }
+    // The task is there: its pictures one at a time (each a body of its own, a few MB), what failed said after
+    const list = pics.list(), failed = [];
+    for (const [i, p] of list.entries()) {
+      yes.textContent = `Picture ${i + 1}/${list.length}…`;
+      try { await attach(task.uid, p); } catch (e) { failed.push(e.message); }
+    }
+    s.close();
+    if (failed.length) toast(`Added, but ${failed.length === list.length ? "its pictures weren't" :
+                              `${failed.length} of its pictures weren't`} attached: ${failed[0]}`, true);
   };
   title.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(); } });
   s.el.querySelector(".no").onclick = s.close;

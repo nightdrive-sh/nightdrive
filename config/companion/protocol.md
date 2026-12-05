@@ -153,7 +153,7 @@ The page's Tasks view, opened from its card on the home (`web/tasks.js`, #3401; 
 desktop window is (#4198): its sidebar (`web/taskside.js`, in the frame the views share, `web/appframe.js`, #4367) and rows (`web/taskrow.js`); add, done, and a task's page
 (#4199: `web/taskpage.js`, its note and tasks inside `web/tasknote.js`, its conversation `web/taskthread.js`), where its
 title, due and note change. What a view has, its order and a row's words are the window's own `Status.js`, `Kinds.js` and
-`NewTask.js` (`web/taskstatus.js` is the shim to them), served as they are under `shared/` (below). Nightdrive's iOS app answers these three itself, from its own copy of the tasks synced through the Hub
+`NewTask.js` (`web/taskstatus.js` is the shim to them), served as they are under `shared/` (below). Nightdrive's iOS app answers these itself, from its own copy of the tasks synced through the Hub
 (nightdrive-companion's `TasksCopy.swift`), so they work with the computer off and with no network; the computer
 answers them from Tasks' files (`lib/taskview.py`, its changes through the `tasks` command; the demo's in a folder of
 its own). The JSON is the same both ways.
@@ -163,6 +163,7 @@ its own). The JSON is the same both ways.
 | `GET /api/tasks[?since=V]` | | `{ version, today, lists, tasks, source, sync }`; `{ version, same: true }` while V is still the version |
 | `POST /api/tasks/add` | `{ title, list, due?, kind?, parent? }` | `{ task }`; in a task (`parent`) it goes in that one's list |
 | `POST /api/tasks/edit` | `{ uid, title?, due?, note?, done?, steps_done?, anyway? }` | `{ task }`; only the keys given change, `due` `""`/null takes it away; `steps_done` ticks the steps the page asked about with the Done; `anyway`: Done though its run's files are uncommitted or it waits, which the page asked about (#4303) |
+| `POST /api/tasks/attach` | `{ uid, name, data }` | `{ task, name }`: a picture (`data` its bytes in base64, at most 8 MB; `name`'s suffix a picture's, Tasks' `attach.IMAGES`) into the task's attachments, `<list>/<task>.files/` beside its file, which the Hub carries with it; `name` what it was given there (" 2" before the suffix when taken). The page's New task sheet sends each picture once the task is added, a photo scaled to 2560 px as JPEG first (`web/taskpics.js`, #4416); the computer through `tasks attach`, the app into its copy |
 | `GET /api/tasks/live` | | `{ sessions, runs, seen, last, last_before, lands, uncommitted }` (`uncommitted`: by uid, a run's files waiting for a commit, #4303): the computer's alone (the app never answers it) |
 | `GET /api/tasks/N/thread` | | `{ number, session, thread }`, `tasks thread N` (the lines as a session's log has them); the computer's alone |
 | `POST /api/tasks/N/accept`, `land`, `later` | | the page's buttons (#4199): `tasks accept N`, `tasks land --ready N` (Land's own: Ready after), `tasks snooze N`; what it answered. The computer's alone |

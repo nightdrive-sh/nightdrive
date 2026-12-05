@@ -1,4 +1,4 @@
-"""The page's Tasks view (web/tasks.js, #3401) from this computer: GET /api/tasks and POST /api/tasks/add|edit
+"""The page's Tasks view (web/tasks.js, #3401) from this computer: GET /api/tasks and POST /api/tasks/add|edit|attach
 (protocol.md › The Tasks view).
 
 Nightdrive's iOS app answers the same three requests itself, from its own copy of the tasks that it syncs through
@@ -10,12 +10,15 @@ Reading is Tasks' library on the files (plugins/tasks/lib), with a parse kept pe
 look every few seconds costs a stat of each file. Every change goes through the `tasks` command, as the window's
 does: its numbers, undo and signals are Tasks'.
 """
+import base64
+import binascii
 import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -25,6 +28,7 @@ import taskruns
 TASKS_LIB = Path(__file__).resolve().parents[3] / "plugins/tasks/lib"
 if str(TASKS_LIB) not in sys.path:
     sys.path.insert(0, str(TASKS_LIB))
+import attach  # noqa: E402
 import ics  # noqa: E402
 import kind  # noqa: E402
 import numbering  # noqa: E402
@@ -44,6 +48,9 @@ UID = re.compile(r"[A-Za-z0-9@._:-]{1,200}")
 DUE = re.compile(r"(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?")
 TITLE_MAX = 500
 NOTE_MAX = 100_000
+# A picture added with a new task (#4416): the page sends a photo scaled down (2560 px, JPEG) or a screenshot as it is,
+# so a few MB; the bound keeps a body the server reads whole in memory small (server.py's ATTACH_BODY, base64's 4/3)
+PICTURE_MAX = 8 * 1024 * 1024
 
 
 def priority(task):
@@ -226,6 +233,26 @@ def uid_of(body, name="uid", need=True):
     return v
 
 
+def picture(body):
+    """The page's picture (#4416): {name, data} with data in base64, as (a name Tasks keeps, its bytes). Pictures
+    only (attach.IMAGES), as the page offers no other file and a device's file the window would show as one."""
+    name = attach.clean_name(str(body.get("name") or ""))
+    if Path(name).suffix.lower() not in attach.IMAGES:
+        raise ValueError("Only a picture can be attached here (.png, .jpg, …)")
+    raw = body.get("data")
+    if not isinstance(raw, str) or not raw:
+        raise ValueError("No picture")
+    if len(raw) > PICTURE_MAX * 4 // 3 + 4:
+        raise ValueError(f"The picture is over {PICTURE_MAX // 1024 // 1024} MB")
+    try:
+        data = base64.b64decode(raw, validate=True)
+    except (binascii.Error, ValueError):
+        raise ValueError("The picture isn't base64") from None
+    if not data or len(data) > PICTURE_MAX:
+        raise ValueError(f"The picture is over {PICTURE_MAX // 1024 // 1024} MB")
+    return name, data
+
+
 def call(args, stdin=None):
     """`tasks ARGS` as the user's (taskruns' environment), its JSON answer"""
     if not taskruns.TASKS:
@@ -273,3 +300,14 @@ class Computer(Files):
                 ticks += ["--anyway"] if body.get("anyway") is True else []
                 call(["done", "--json", "--with-inner", *ticks, "--", uid] if body["done"] else ["undone", "--json", "--", uid])
         return {"task": self.one(uid)}
+
+    def attach(self, body):
+        """POST /api/tasks/attach (#4416): `tasks attach`, from a file of the picture's name in a folder of its own, so
+        Tasks keeps its name (" 2" before the suffix when the task has one by that name already)"""
+        uid = uid_of(body)
+        name, data = picture(body)
+        with tempfile.TemporaryDirectory(prefix="companion-attach-") as d:
+            f = Path(d) / name
+            f.write_bytes(data)
+            made = call(["attach", "--json", "--", uid, str(f)])
+        return {"task": self.one(uid), "name": (made.get("attached") or [name])[0]}
