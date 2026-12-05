@@ -7,7 +7,7 @@ your open tasks, and on the day's first unlock a notification invites you to the
 
 ## Using it
 
-Open it with Hyper D, from the launcher, or the morning notification's Open. The whole day shows each part briefly;
+Open it from the launcher, or the morning notification's Open. The whole day shows each part briefly;
 the sidebar's rows (`1`–`9`) show one part whole. A row opens in its own app: an event in Calendar, a task in Tasks, a
 mail in Mail, a message in Inbox, a session in Tasks or its window.
 
@@ -56,4 +56,4 @@ later, and says why, once a day (the invitation asks, so they are ready when you
 | `today settings` | The window's Settings |
 | `today install`, `today uninstall` | Today among the desktop's apps, or out of them |
 
-Keys: Hyper D
+Needs: Calendar, Tasks, Mail or Inbox for their parts; Claude Code for the suggestions

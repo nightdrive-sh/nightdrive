@@ -41,7 +41,7 @@ ShellRoot {
         onOnePaneChanged: navOpen = false
         property bool gPending: false
         Timer { id: gTimer; interval: 800; onTriggered: win.gPending = false }
-        // Opened again (a click on the invitation, Hyper D): the day may have moved on
+        // Opened again (a click on the invitation, the launcher): the day may have moved on
         onVisibleChanged: if (visible) store.reload()
 
         function toViews() {

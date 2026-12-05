@@ -1,3 +1,0 @@
--- Today's key (plugins/README.md › Keys): its window, started if it isn't running, or brought forward
-local p = ...
-hl.bind("MOD3 + D", hl.dsp.exec_cmd(p.dir .. "/bin/today"))

@@ -189,7 +189,7 @@ class InviteTest(Base):
 
 class CommandTest(Base):
     def test_open_without_arguments(self):
-        """`today` alone (the launcher's Exec, Hyper D) starts the window: under set -u its open had no $1 and stopped
+        """`today` alone (the launcher's Exec) starts the window: under set -u its open had no $1 and stopped
         before qs. qs is a stand-in that writes its arguments down; no window is made."""
         import subprocess
         called = os.path.join(self.home, "qs-called")
