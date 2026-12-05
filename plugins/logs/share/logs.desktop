@@ -1,0 +1,13 @@
+[Desktop Entry]
+# `logs install` copies this to ~/.local/share/applications with Exec's full path filled in (the compositor's PATH
+# may not have ~/.local/bin), and the icon to ~/.local/share/icons/hicolor/scalable/apps.
+Type=Application
+Name=Logs
+GenericName=Log viewer
+Comment=The journal, log files and signals, followed live and filtered
+Keywords=logs;journal;journalctl;systemd;laravel;signals;errors;
+Icon=nightdrive-logs
+Exec=logs
+Terminal=false
+Categories=Utility;System;
+StartupNotify=false

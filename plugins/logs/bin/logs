@@ -13,11 +13,27 @@ APP_TITLE=Logs
 APP_IPC=logs
 . "$QS_DIR/kit/app.sh"
 
-# The window is built apart from the sources (#4425): until it is there, say so rather than start an empty config
-has_window() {
-  [[ -f $QS_DIR/shell.qml ]] && return 0
-  echo "Logs has no window yet: logs show SOURCE (logs sources lists them)." >&2
-  return 1
+# Puts Logs among the desktop's apps (share/logs.desktop), with Exec's full path filled in: the compositor's PATH may
+# not have ~/.local/bin.
+install_app() {
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
+  mkdir -p "$apps" "$icons"
+  cp "$APP_DIR/share/logs.svg" "$icons/nightdrive-logs.svg"
+  sed "s|^Exec=logs|Exec=$HOME/.local/bin/logs|" "$APP_DIR/share/logs.desktop" > "$apps/nightdrive-logs.desktop"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  echo "Installed: $apps/nightdrive-logs.desktop"
+}
+
+# Takes Logs out of the desktop's apps; the files you added stay in ~/.config/nightdrive/logs.json
+uninstall_app() {
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  app_command quit >/dev/null 2>&1 || true
+  rm -f "$data/applications/nightdrive-logs.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-logs.svg"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  echo "Logs is out of your apps; logs show still reads them."
 }
 
 # logs open SOURCE [--at TIME]: the window on that source, scrolled to TIME (an ISO time, as entries have it)
@@ -31,7 +47,6 @@ open_source() {
       *) usage >&2; return 2 ;;
     esac
   done
-  has_window || return 1
   open_ipc openSource "$source" "$at"
 }
 
@@ -47,6 +62,7 @@ Usage: logs [command]
                          WHEN: 10m, 2h, today, 14:00, an ISO time. LEVEL: the least shown (debug … critical)
   add PATH|GLOB          a log file of your own among the sources (a glob: its newest file)
   remove PATH|GLOB       take it out again
+  install, uninstall     Logs among the desktop's apps, or out of them
   restart, quit, log     after a change to the app; close it; follow its log
   help                   this text
 USAGE
@@ -55,9 +71,10 @@ USAGE
 case ${1:-open} in
   sources|show|add|remove) exec python3 "$LIB/cli.py" "$@" ;;
   open)
-    if (($# > 1)); then open_source "${@:2}"; else has_window && app_command open; fi ;;
-  restart) has_window && app_command restart ;;
-  quit|log) app_command "$1" ;;
+    if (($# > 1)); then open_source "${@:2}"; else app_command open; fi ;;
+  install) install_app ;;
+  uninstall) uninstall_app ;;
+  restart|quit|log) app_command "$1" ;;
   help|-h|--help) usage ;;
   *) usage >&2; exit 2 ;;
 esac

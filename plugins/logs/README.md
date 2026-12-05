@@ -4,6 +4,34 @@ The journal, log files and the signal bus in one place: Nightdrive's own service
 the system journal, any log file (Laravel's `storage/logs` under `~/Projects` is found by itself), and the signals as
 they pass. A stack trace is folded into its error's row.
 
+## Using it
+
+Open it with Hyper L, from the launcher, or `logs open SOURCE` on a source. The sidebar lists the sources: all your units,
+the system journal and the signals first, then the log files, Nightdrive's units and your other units (the last two
+fold). The entries come oldest first and follow what is written, as `tail -f` does: scroll up or pick a row and it
+stops there (the header counts what came meanwhile), End or `f` follows again.
+
+| Keys | |
+| --- | --- |
+| `?` | Logs' keys |
+| ↑ ↓ or `j` `k` | Pick an entry (and stop following); `gg` `Home` the oldest, ⇧G `End` the newest, following again |
+| ⏎ `o` `l` | Open or fold the entry's stack trace (a click on its line count does too), `Esc` folds it |
+| `/` or ⌘F | Filter by words, in the message, the unit and the trace. `Enter` or ↓ back to the entries, `Esc` clears them |
+| `e` | The least level shown: All, Info, Warnings, Errors |
+| `f` | Follow what comes, or stop where it is |
+| `c` (⌘C) | Copy the entry with its trace, as `logs show` prints it |
+| ⇧C | Send it to Claude, as ⌘⌃C does: pick the session, and it waits at its prompt for your question |
+| `1`–`9` | The sidebar's rows: all your units, System, Signals, then the files |
+| `h` ←, `Tab` | Keys to the sidebar: `j` `k` open a source, `l` ⏎ → or `Esc` back to the entries |
+| `n` (⌘N), `d` | Add a log file or glob; take out one you added (⌘Z puts it back) |
+| ⌘R | Read the source again |
+| `Space` ⇧Space | Page down, up |
+| ⌘B | Hide or show the sidebar |
+
+- A window keeps the last 5000 entries of its source; it reads the last 1000 when the source opens.
+- A signal's rules (`rule.fired`) show under the signal that fired them.
+- Below 720 px the sidebar and the entries take turns (`Tab` or the header's button shows the sources), and below 560 px an entry's time and unit go on a line over its message.
+
 ## Sources
 
 | Source | |
@@ -24,9 +52,12 @@ they pass. A stack trace is folded into its error's row.
 | `logs sources [--json]` | Every source, grouped as the window lists them |
 | `logs show SOURCE [-n N] [--since WHEN] [--level LEVEL] [--grep TEXT] [-f] [--json]` | The last N entries (200), then with `-f` what comes. WHEN: `10m`, `2h`, `today`, `14:00` or an ISO time; LEVEL: the least shown, `debug` `info` `notice` `warning` `error` `critical`; TEXT: case-insensitive |
 | `logs add PATH`, `logs remove PATH` | A log file (or a glob) of your own among the sources |
+| `logs`, `logs open SOURCE [--at TIME]` | The window, on that source and at that time (an entry's `time`) |
+| `logs install`, `logs uninstall` | Logs among the desktop's apps, or out of them |
 
 `--json` gives `{source, entries}`, or with `-f` one entry a line: `time` (ISO, local), `level`, `source`, `unit` or
 `topic`, `message`, `trace` (the folded lines) and `data` (the journal's pid and cursor, Laravel's env and context, a
 signal's id, sender and data).
 
 Needs: python3, journalctl
+Keys: Hyper L

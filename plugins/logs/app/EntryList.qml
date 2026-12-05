@@ -1,0 +1,125 @@
+import QtQuick
+import QtQuick.Layouts
+import qs
+import qs.kit
+
+// The open source's entries, oldest at the top and the newest at the end, as a terminal shows a log: its name and how
+// many entries over the filter (FilterBar), then a row each (EntryRow). While following, the list keeps to its end as
+// entries come; scrolling up or picking a row stops it (f, End or ⇧G follow again), and the header counts what came
+// meanwhile.
+Item {
+    id: root
+    required property QtObject c
+    required property QtObject store
+    property bool active: false                 // the keys are here: the picked row has the kit's frame
+    property bool navShown: true
+    readonly property alias view: list
+    readonly property alias filter: filterBar
+    signal searchDone(bool clear)
+    signal showNav()
+    signal copy()
+    signal toClaude()
+    readonly property bool narrow: width < 560
+
+    function title() {
+        const s = store.current
+        if (!s) return "Logs"
+        if (s.id === "journal:user") return "All your units"
+        return s.kind === "journal" && s.id !== "journal:system" ? s.title.replace(/^nightdrive-/, "").replace(/\.service$/, "") : s.title
+    }
+    function subtitle() {
+        const s = store.current
+        const what = !s ? "" : s.kind === "file" ? (s.path || "") : s.kind === "signals" ? "The signal bus, as it passes"
+            : s.id === "journal:system" ? "The system journal" : s.id === "journal:user" ? "Every user unit's journal" : s.title
+        const n = store.shown.count, all = store.all.length
+        const count = store.loading ? "loading…" : n === all ? n + (n === 1 ? " entry" : " entries") : n + " of " + all + " entries"
+        const live = store.following ? "following" : store.unseen ? store.unseen + " new below" : "paused"
+        return [what, count, live].filter(t => t).join("  ·  ")
+    }
+
+    // The list keeps to its end while following
+    Connections {
+        target: root.store
+        function onAdded() { if (root.store.following) Qt.callLater(() => list.positionViewAtEnd()) }
+        function onIndexChanged() { if (root.store.index >= 0) list.positionViewAtIndex(root.store.index, ListView.Contain) }
+        function onFollowingChanged() { if (root.store.following) { root.store.unseen = 0; list.positionViewAtEnd() } }
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        AppPageHeader {
+            id: header
+            Layout.fillWidth: true
+            c: root.c
+            title: root.title()
+            subtitle: root.subtitle()
+            AppIconButton {
+                visible: !root.navShown
+                c: root.c; glyph: "panel-left"; tip: "Sources"; keys: "Tab"; tipAlign: "right"
+                onClicked: root.showNav()
+            }
+            AppButton {
+                c: root.c; glyph: root.store.following ? "pause" : "arrow-down-to-line"
+                label: root.narrow ? "" : root.store.following ? "Pause" : "Follow"
+                tip: root.store.following ? "Stop at what is on show" : "Keep to the newest"; keys: "f"
+                onClicked: root.store.following = !root.store.following
+            }
+        }
+
+        FilterBar {
+            id: filterBar
+            Layout.fillWidth: true
+            Layout.leftMargin: header.indent
+            Layout.rightMargin: header.indent
+            Layout.topMargin: 14
+            Layout.bottomMargin: 10
+            c: root.c
+            store: root.store
+            compact: root.width < 720
+            onSearchDone: clear => root.searchDone(clear)
+        }
+
+        ListView {
+            id: list
+            TouchScroll { view: list }
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.leftMargin: root.c.inset
+            Layout.rightMargin: root.c.inset
+            clip: true
+            spacing: 1
+            model: root.store.shown
+            boundsBehavior: Flickable.StopAtBounds
+            highlightFollowsCurrentItem: false
+            // A scroll by hand decides: up stops following, back down to the end follows again
+            onMovementEnded: root.store.following = atYEnd
+            onFlickEnded: root.store.following = atYEnd
+            delegate: EntryRow {
+                c: root.c
+                store: root.store
+                narrow: root.narrow
+                whoWidth: !root.store.mixed ? 0 : root.width < 900 ? 130 : 190
+                active: root.active
+                border.color: selected && active ? root.c.frame : "transparent"
+                onPicked: { root.store.following = false; root.store.pick(index); list.forceActiveFocus() }
+                onToggled: root.store.toggle(index)
+            }
+            footer: Item { width: 1; height: 14 }
+        }
+    }
+
+    AppEmpty {
+        anchors.centerIn: parent
+        anchors.verticalCenterOffset: 60
+        visible: root.store.shown.count === 0 && !root.store.loading
+        c: root.c
+        danger: root.store.error !== ""
+        title: root.store.error ? "Can't read it" : root.store.all.length ? "Nothing matches the filter" : "Nothing here yet"
+        text: root.store.error ? root.store.error
+            : root.store.all.length ? "Esc clears the words; e shows another level."
+            : root.store.current && root.store.current.missing ? "The file isn't there (yet): it shows once it is written."
+            : "What comes is shown as it comes."
+    }
+}
