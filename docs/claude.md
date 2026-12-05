@@ -58,6 +58,10 @@ anything else Claude reads does. Only what a tool returns goes, and only when Cl
 background. Limit it with the level and the areas in Settings › Claude › Access, below (on Normal, reading what is
 private asks each time), and turn it all off with its switch ([Turning it off](#turning-it-off)).
 
+What you attach to Ask Claude yourself (a picture pasted, files dropped, what ⌘⌃C took from a window) goes the same
+way, when Claude reads it with `ask_attachment`: a picture as a picture, text with codes and keys masked. Each piece
+shows above the field with its ×, so nothing goes that you didn't see.
+
 ## Three kinds of tools
 
 | Kind | Examples | What happens |
@@ -295,8 +299,9 @@ while it is empty; if something new is in the way, nothing moves back.
 
 ## What Claude never gets
 
-- Passwords and the keyring, and the windows Send to Claude leaves out (password managers, private browser windows, the
-  apps you list there): Claude sees no title of theirs and no picture.
+- Passwords and the keyring, and the windows Claude never sees (password managers, private browser windows, the
+  apps you list in Launcher › Settings › Claude writes › Not in these apps): Claude sees no title of theirs and no
+  picture, and ⌘⌃C attaches nothing from them.
 - Hidden files and folders (`~/.ssh`, `~/.config`…): not listed, opened, moved, renamed, trashed or sent with Ferry,
   on any level, and nothing is moved into one or given a name that starts with a dot.
 - Nothing in `~/Mail`, `~/Notes`, `~/Projects`, another mail folder or a git repository goes to the trash or is moved

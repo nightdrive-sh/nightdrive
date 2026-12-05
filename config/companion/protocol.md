@@ -138,7 +138,7 @@ question's answers `tasks permit N allow|deny [--answer …]`, its log `tasks th
 `focus` opens the task in Tasks (`tasks task N`); a PM's the same with `tasks pm ACTION LIST`. `close` is refused: there
 is no window. Its `permission` and `question` come from what the turn waits for (Tasks' `ask`), its `request` that
 ask's id, checked afresh before an answer. Sending and stopping go through the
-desktop: its window comes to the front, as with ⌘⌃C (Send to Claude), and nothing is typed until it has the keyboard.
+desktop: its window comes to the front first, and nothing is typed until it has the keyboard.
 
 ## Tasks
 

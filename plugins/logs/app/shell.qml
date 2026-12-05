@@ -102,12 +102,6 @@ ShellRoot {
                            : "Asked Claude about " + (n > 1 ? n + " entries" : "the entry"))
             }, req)
         }
-        // Send to Claude…, as ⌘⌃C: the entries (masked) to the clipboard, then the launcher's Send to Claude offers them
-        // to a session, where they wait at the prompt for the question (config/hypr/scripts/send-capture)
-        function toClaude() {
-            const req = request()
-            if (req) ask.run(["ask", "send"], (d, err) => { if (err) toast.show(err, { danger: true }) }, req)
-        }
         // s marks or unmarks the row and goes on to the next; ⇧↓ ⇧↑ mark on the way, both ends (the kit's select)
         function mark() {
             if (store.index < 0) { store.following = false; store.pick(store.shown.count - 1) }

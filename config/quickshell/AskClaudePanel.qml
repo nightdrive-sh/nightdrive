@@ -8,7 +8,8 @@ import qs.kit as Kit
 // fieldOnTop puts it above instead. While you dictate, a wave across the field (AskClaudeListening) stands in its place.
 // A long conversation scrolls inside it: the toast stays within maxHeight.
 // Above the field are the pieces that go with the next request (#4440, the kit's ClaudePaste): a picture pasted (⌘V),
-// files dropped anywhere on the card, and what a capture gathered (attach: send-capture's folder), each with its ×.
+// files dropped anywhere on the card, and what ⌘⌃C gathered (attach: send-capture's folder, AskClaudeCapture), each
+// with its ×; the capture's has a ▾ too, its other parts.
 // They wait there while Claude is busy, and go with Enter (ask-claude --attach; ask-claude.d/draft.py keeps them till then).
 Item {
     id: p
@@ -161,6 +162,7 @@ Item {
         cli: draftCli
         toast: notice
         onPasted: field.edit.forceActiveFocus()
+        onMenuRequested: (i, anchor) => capture.openMenu(i, anchor)
     }
     Connections {
         target: p.session
@@ -172,19 +174,17 @@ Item {
         if (p.session.ask(text, false, pieces.files)) { pieces.files = []; field.begin("") }
         else p.refuse()
     }
-    // What hypr/scripts/send-capture gathered in dir (askClaude attach, #4440): the part SendCapture picks by default
-    // (the selected files, else text selected just now, else the clipboard's picture or text) as a piece. "nothing"
-    // when there was none of those
-    SendCapture { id: capture }
-    function attach(dir) {
-        capture.dir = dir
-        capture.load()
-        if (capture.kind === "") return "nothing"
-        draftCli.run(["capture", "--json", "--", dir, capture.kind], (d, err) => {
-            if (d) pieces.take(d.pasted); else notice.show(err)
-        })
-        return "ok"
+    // What hypr/scripts/send-capture gathered in dir (askClaude attach, ⌘⌃C, #4441): the part that goes by default as a
+    // piece, the rest in its menu (AskClaudeCapture). "nothing" when it gathered nothing at all
+    AskClaudeCapture {
+        id: capture
+        pieces: pieces
+        cli: draftCli
+        notice: notice
+        look: look
+        anchorItem: fieldRow
     }
+    function attach(dir) { return capture.attach(dir) }
     // Files dropped anywhere on the card go with the next request
     DropArea {
         anchors.fill: parent

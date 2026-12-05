@@ -5,7 +5,7 @@ address. `nightdrive windows …` runs it; Claude's tools are config/mcp/tools/a
   windows [list] [--json]          the open windows, the most recently used first. --json: {focused, windows: [{address,
                                    app, class, title, workspace, monitor, focused, onScreen, hidden, private, size, floating,
                                    xwayland}]}. size: [width, height] in the screen's logical pixels.
-                                   A window Send to Claude leaves out (claude-write blocked) has no title here
+                                   A window Claude never sees (claude-write blocked) has no title here
   windows focus WINDOW [--json] [--unless-typing]
                                    brings it forward (from the background too, as its key does). WINDOW is an address
                                    or an app (its name or window class); "" does nothing. --json: {address, app, title,
@@ -15,8 +15,8 @@ address. `nightdrive windows …` runs it; Claude's tools are config/mcp/tools/a
                                    refuses
   windows shot WINDOW [--out FILE] [--json] [--inline] [--check]
                                    a picture of a window on screen (PNG, at most MAX_EDGE px on its long side): its
-                                   own buffer (grim -T), so nothing over it is in it. Never of one Send to Claude
-                                   leaves out; thrown away if the window changed while grim ran. Default FILE:
+                                   own buffer (grim -T), so nothing over it is in it. Never of one Claude never
+                                   sees; thrown away if the window changed while grim ran. Default FILE:
                                    $XDG_RUNTIME_DIR/nightdrive/windows/shot.png. --inline puts it in the JSON
                                    ({image: {mimeType, data}}, base64) instead of a file. --check takes none: it says
                                    for Claude's card which window it would be ({App, Title, Window}: the run refuses
@@ -108,7 +108,7 @@ def on_screen_workspaces():
 
 
 def blocked(c):
-    """Whether Send to Claude leaves the window out; 1 is the only "no": an error or an older claude-write is a yes."""
+    """Whether it is a window Claude never sees; 1 is the only "no": an error or an older claude-write is a yes."""
     try:
         return subprocess.run([WRITE, "blocked", c.get("class", ""), c.get("title", "")],
                               capture_output=True, timeout=5).returncode != 1
@@ -269,9 +269,9 @@ def listed(c, apps):
 
 
 def pictureable(c):
-    """Dies unless a picture of the window may be taken: not one Send to Claude leaves out, and on screen."""
+    """Dies unless a picture of the window may be taken: not one Claude never sees, and on screen."""
     if blocked(c):
-        die("That window is left out, as Send to Claude leaves it out (a password manager, a private window, or an "
+        die("Claude never sees that window (a password manager, a private window, or an "
             "app in Launcher › Settings › Claude writes › Not in these apps): no picture was taken.")
     if c["workspace"]["name"] not in on_screen_workspaces() or c.get("hidden"):
         die("That window isn't on screen (its workspace isn't shown): bring it forward first (windows focus).")

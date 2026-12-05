@@ -1,7 +1,7 @@
 """What the companion does on the desktop: types into a session or the window with the keyboard, stops a session, brings
 a window up, starts a new session, and runs the six action slots (protocol.md › Sessions, Actions).
 
-Typing goes the way Send to Claude pastes (hypr/scripts/claude-send-paste): the text on the clipboard, Shift+Insert in
+Typing goes the way Send to Claude pasted (hypr/scripts/claude-send-paste, gone in #4441): the text on the clipboard, Shift+Insert in
 the window, and the clipboard's old text back after the terminal has read it.
 """
 import json

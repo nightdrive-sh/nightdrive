@@ -170,7 +170,7 @@ Windows and apps pass as Hyprland sees them: `app.opened` and `app.closed` (an a
 closed; `app` its name, `class` the window class), `window.opened`, `window.closed`, `window.urgent`, and the states
 `window.focused`, `window.fullscreen` and `workspace.changed`. "When Zoom closes, turn Do Not Disturb off" is
 `nightdrive rules add app.closed --if 'app eq zoom' --tool notifications_dnd_off`. A window's `title` is Access ›
-What's on screen's, beside Apps and files for the rest, and a window Send to Claude leaves out (a password manager, a
+What's on screen's, beside Apps and files for the rest, and a window Claude never sees (a password manager, a
 private browser window) has none on the bus at all.
 
 The microphone and the camera pass as PipeWire sees them: the states `mic.in_use` and `camera.in_use`, one per app

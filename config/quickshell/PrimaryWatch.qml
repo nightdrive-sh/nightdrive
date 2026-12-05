@@ -5,7 +5,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 
 // When the primary selection (the selected text) last changed, and in which window: a selection stays on offer long after
-// it's gone from the screen, so Claude writes (ClaudeWrite.qml) and Send to Claude (SendClaudeLevels.qml) count only
+// it's gone from the screen, so Claude writes (ClaudeWrite.qml) and ⌘⌃C's capture (AskClaudeCapture.qml) count only
 // one made in the last minute, in the window their key was pressed in. The text itself isn't kept.
 // ClaudeWrite binds to it, so the watch starts with the shell, not on the first key press.
 Singleton {

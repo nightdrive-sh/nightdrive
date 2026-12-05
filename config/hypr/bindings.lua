@@ -171,9 +171,9 @@ hl.bind(mod .. " + SHIFT + C", function ()
         hl.dispatch(hl.dsp.exec_cmd(scripts .. "/claude-write"))
     end
 end)
--- Send to Claude: the selected text or files, or the clipboard's picture, to a Claude Code session's prompt, not sent
--- (scripts/send-capture gathers them, the launcher's Send to Claude level shows them and the sessions)
-hl.bind(mod .. " + CTRL + C",    hl.dsp.exec_cmd(scripts .. "/send-capture sendclaude"))
+-- Ask Claude about this window: the selected text or files, or the clipboard's picture, as a piece above Ask Claude's
+-- field, for the question you write (scripts/send-capture gathers them, quickshell/AskClaudeCapture.qml picks the part)
+hl.bind(mod .. " + CTRL + C",    hl.dsp.exec_cmd(scripts .. "/send-capture"))
 -- Shelf (quickshell/Shelf.qml): no key, a file dragged to the top edge of the screen opens it (qs ipc call shelf toggle)
 hl.bind(mod .. " + ESCAPE",      hl.dsp.exec_cmd("qs ipc call menu toggle notifications"))
 -- Through the signal bus (scripts/power, #3753): a rule may hold it; with none it is loginctl lock-session at once

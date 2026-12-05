@@ -53,8 +53,8 @@ Item {
             lv.rules.toolRow,    // RulesLevels.qml: the signal bus's rules and alarms (docs/signals.md)
             { kind: "action", name: "Color Picker", glyph: "pipette", cmd: ["bash", "-c", "sleep 0.4; \"$HOME/.config/hypr/scripts/color-picker\""] },
             // as ⌘⌃C, once the launcher is gone: the window under it is what's gathered, and its screenshot is without the launcher
-            { kind: "action", name: "Send to Claude", glyph: "bot", keyHint: true, extra: "selection files picture screenshot prompt claude code",
-              cmd: ["bash", "-c", "sleep 0.4; \"$HOME/.config/hypr/scripts/send-capture\" sendclaude"] }
+            { kind: "action", name: "Ask Claude about this window", glyph: "bot", keyHint: true, extra: "send selection files picture screenshot attach",
+              cmd: ["bash", "-c", "sleep 0.4; \"$HOME/.config/hypr/scripts/send-capture\""] }
         ].concat(Plugins.has("localsend") ? [   // to a phone running LocalSend (plugins/localsend); several: picked from a list
             { kind: "action", name: "Send clipboard with LocalSend", glyph: "smartphone", cmd: [Quickshell.env("HOME") + "/.local/bin/localsend", "send-clipboard"],
               extra: "phone iphone share airdrop text link" },

@@ -16,7 +16,8 @@
 #   claude-write block CLASS, unblock CLASS   an app of your own left out, or back in (launcher › Settings › Claude writes)
 #   claude-write always      the classes that are always left out (a regex), so the launcher doesn't offer them
 #   claude-write blocked CLASS TITLE   exit 0 when a window is left out (these apps, a private browser window, your own
-#                            list): Send to Claude and Claude's window tools (windows shot) ask it too
+#                            list, "the windows Claude never sees"): ⌘⌃C's send-capture and Claude's window tools
+#                            (windows shot) ask it too
 # What Claude gets: the selection (or what you typed), the window's class and title, nothing else. It has no tools
 # (--tools "" is only the built-in ones, so --strict-mcp-config leaves out your MCP servers and claude.ai connectors too)
 # and no saved session, so the worst a selection that tries to steer it can do is write the wrong text, which the

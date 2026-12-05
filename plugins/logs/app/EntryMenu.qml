@@ -7,7 +7,7 @@ import qs.kit
 // open it under the picked row. Esc or a click outside closes it and the keys go back to the list.
 Item {
     id: root
-    required property var app       // the window: its look, logStore and actions (inspect, toClaude, copy)
+    required property var app       // the window: its look, logStore and actions (inspect, copy)
     readonly property alias shown: menu.shown
 
     // row: the EntryRow clicked, index its place in the store's shown, pos the click in its coordinates
@@ -37,13 +37,11 @@ Item {
         menu.title = n > 1 ? n + " entries" : ""
         menu.open(spot, [
             { id: "inspect", text: "Inspect with Claude", glyph: "sparkles", keys: "⇧C" },
-            { id: "send", text: "Send to Claude…", glyph: "send" },
             { id: "copy", text: n > 1 ? "Copy " + n + " entries" : "Copy", glyph: "copy", keys: "c" }
         ])
     }
     function run(id) {
         if (id === "inspect") app.inspect()
-        else if (id === "send") app.toClaude()
         else if (id === "copy") app.copy()
     }
 

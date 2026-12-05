@@ -9,7 +9,7 @@ the socket so the tests can drive it. sensors/hyprland.py feeds it; windows.json
   workspace.changed (state)      {workspace, monitor}: the focused workspace
 
 A title can say much (a mail's subject, a private tab): its field belongs to Access › What's on screen (windows.json),
-and a window Send to Claude leaves out (a password manager, a private browser window: private.py) has none at all, so
+and a window Claude never sees (a password manager, a private browser window: private.py) has none at all, so
 it never reaches the bus. A focused window's title changing passes at most once per TITLE_EVERY s, its latest at the
 end, and a change only in leading symbols (a terminal's spinner) not at all, so a busy title doesn't fill the bus.
 Hyprland follows a focused window's new title with activewindow and activewindowv2 too, so focus() tells a title-only

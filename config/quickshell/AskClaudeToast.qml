@@ -30,8 +30,9 @@ import "kit/Words.js" as Words
 //   qs ipc call askClaude open          opens it, as the notification of a turn that ended does (ask-claude.d/notify.sh)
 //   qs ipc call askClaude shown         "open" or "closed": whether that notification is needed
 //   qs ipc call askClaude history       opens it on its history (AskClaudeHistory.qml), as ⌘H in it does
-//   qs ipc call askClaude attach DIR    opens it with what hypr/scripts/send-capture gathered in DIR as a piece above
-//                                       the field (#4440): "ok", or "nothing" when it gathered nothing to send
+//   qs ipc call askClaude attach DIR    opens it with what hypr/scripts/send-capture gathered in DIR (⌘⌃C) as a piece
+//                                       above the field (#4440, AskClaudeCapture.qml): "ok", or "nothing" when it
+//                                       gathered nothing at all
 Toast {
     id: toast
     property bool stepAside: false        // a password prompt or Claude's full card is up: they get the keys

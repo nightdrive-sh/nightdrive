@@ -15,7 +15,7 @@ QtObject {
             Shared.line("select", "Mark, and on to the next; on the way; all (⇧-click a span, ⌘-click one)"),
             Shared.line("copy", "Copy the entries with their traces"),
             ["⇧C", "Inspect with Claude: Ask Claude explains them at once"],
-            ["Menu  ⇧F10", "The entries' menu, as a right click: Send to Claude… (pick the session)"],
+            ["Menu  ⇧F10", "The entries' menu, as a right click: Inspect with Claude, Copy"],
             ["Space  ⇧Space", "Page down, up"],
             Shared.like("close", "Esc", "Let go of the marks, fold the trace, or let go of the entry")] },
         { title: "Sources", keys: [

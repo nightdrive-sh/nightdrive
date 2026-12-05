@@ -1,8 +1,7 @@
-"""Logs' rows to Claude (#4433): the window's Inspect with Claude and Send to Claude…, with secrets masked first.
+"""Logs' rows to Claude (#4433): the window's Inspect with Claude, with secrets masked first. (Send to Claude…, the
+entries at a Claude Code session's prompt, went with the launcher's Send to Claude in #4441: copy them instead.)
 
   ask.py inspect      stdin {source, title?, entries}: a request to Ask Claude at once, the entries in it as data
-  ask.py send         the same entries as text to the clipboard, then the launcher's Send to Claude picks a session
-                      (config/hypr/scripts/send-capture), where they wait at the prompt for the user's question
   ask.py prompt       prints inspect's request instead of sending it (a test, a look at it)
 
 entries are Store's (`logs show --json`'s): time, level, unit or topic, message, trace, data. Each is slimmed as
@@ -61,15 +60,6 @@ def masked(entries):
     return out
 
 
-def as_text(entries):
-    """As `logs show` prints them and the window's c copies them: time, level, who, message, then the trace"""
-    lines = []
-    for e in entries:
-        head = [e["time"].replace("T", " ")[:23], e["level"].upper(), e.get("unit") or e.get("topic") or ""]
-        lines.append("  ".join(h for h in head if h) + "  " + e["message"] + ("\n" + e["trace"] if e.get("trace") else ""))
-    return "\n".join(lines)
-
-
 def prompt(req, entries):
     title = req.get("title") or req.get("source") or "a log"
     many = len(entries) != 1
@@ -123,32 +113,16 @@ def inspect(req, entries):
     print(json.dumps({"to": "notification", "entries": len(entries)}))
 
 
-def send(entries):
-    text = as_text(entries)
-    try:
-        subprocess.run(["wl-copy", "--", text], check=True, timeout=5)
-    except (OSError, subprocess.SubprocessError) as e:
-        fail(f"Couldn't copy it: {e}")
-    try:
-        subprocess.Popen([str(SCRIPTS / "send-capture"), "sendclaude"], start_new_session=True,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except OSError as e:
-        fail(f"Copied, but couldn't open Send to Claude: {e}")
-    print(json.dumps({"to": "session", "entries": len(entries)}))
-
-
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    if len(argv) != 1 or argv[0] not in ("inspect", "send", "prompt"):
-        fail("Usage: ask.py inspect|send|prompt < {source, title?, entries}", 2)
+    if len(argv) != 1 or argv[0] not in ("inspect", "prompt"):
+        fail("Usage: ask.py inspect|prompt < {source, title?, entries}", 2)
     req = read_request()
     entries = masked(req["entries"])
     if argv[0] == "prompt":
         print(prompt(req, entries))
-    elif argv[0] == "inspect":
-        inspect(req, entries)
     else:
-        send(entries)
+        inspect(req, entries)
 
 
 if __name__ == "__main__":

@@ -33,7 +33,7 @@
   ⌘ ⇧ V              Clipboard history (Enter pastes into the active window, ⇧ Enter copies only; over a Launcher text field it pastes there)
   ⌘ ⇧ E              Emoji picker (Enter pastes, ⇧ Enter copies only)
   ⌘ ⇧ C              Claude writes the selected text out (a preview first: Enter replaces, ⌘ ⇧ C writes a new one, Esc cancels; nothing selected: it asks what to write and inserts it; in terminals, if turned on: the command)
-  ⌘ ⌃ C              Send to Claude: the selected text or files, or the clipboard's picture, to a Claude Code session's prompt, not sent (a preview and the sessions first; a new one too)
+  ⌘ ⌃ C              Ask Claude about this window: the selected text or files, or the clipboard's picture, attached to Ask Claude's next question (its ▾: a screenshot instead)
 
 ## Windows
   ⌘ W                Close window; background apps (Deck, WhatsApp, Slack, 1Password…) are only hidden and keep running, with a green dot in the Launcher (their shortcut brings them back). A fullscreen window (a game) closes only with a second ⌘W within 2 s; the same for ⌘Q

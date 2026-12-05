@@ -1,16 +1,17 @@
 #!/bin/bash
-# The Send keys' first half (⌘⌃C Send to Claude, bindings.lua): what you have in the window is gathered while it still
-# has the keyboard, then a launcher level shows it and where it can go (LEVEL: quickshell/SendClaudeLevels.qml, which
-# reads the capture with SendCapture.qml). Nothing here knows the target: another one (Mail, Ferry…) reuses it as it is.
-#   send-capture LEVEL   gather and open that launcher level (sendclaude)
+# ⌘⌃C (bindings.lua; Launcher › Tools › Ask Claude about this window): what you have in the window is gathered while it
+# still has the keyboard, then Ask Claude's card opens with it as a piece above its field (qs ipc call askClaude attach
+# DIR: AskClaudeCapture.qml picks the part, ask-claude.d/draft.py keeps it till Enter sends it). Nothing here knows the
+# target: another one (Mail, Ferry…) could reuse it as it is.
+#   send-capture   gather and open the card (an older binding's argument, the launcher level sendclaude, is ignored)
 # What is gathered, in DIR ($XDG_RUNTIME_DIR/nightdrive/send, only you can read it), each only when there is one:
 #   files          the files selected in a file manager (Files: its own ⌘C, read from the clipboard, which gets its old
 #                  content back), one path per line
-#   primary.txt    the selected text (the primary selection: the clipboard stays as it is). The level tells an old
+#   primary.txt    the selected text (the primary selection: the clipboard stays as it is). The card tells an old
 #                  selection apart, as Claude writes does
 #   clipboard.png  the clipboard's picture, or clipboard.txt its text. A password manager's copy (they mark it secret) is
 #                  never read; text that looks like a password, a code or a card number is marked so (meta's clip
-#                  "secret"), and the level hides it until chosen
+#                  "secret"), and the card takes it only when chosen
 #   window.png     a screenshot of the window
 #   meta.json      { addr, class, title, window: {x, y, w, h}, files, primary, clip, clipChars, shot }
 # The same apps are left out as in Claude writes: password managers, keyrings, private browser windows (claude-write
@@ -24,7 +25,8 @@ readonly FILE_MANAGERS='^(org\.gnome\.Nautilus|nautilus|thunar|nemo|pcmanfm(-qt)
 readonly COPY_WAIT=20          # × 0.05 s for the file manager's copy to reach the clipboard
 readonly SECRET_HINT='x-kde-passwordManagerHint'   # the type password managers add to a secret they copy
 
-notify() { notify-send -a Nightdrive -i document-send "Send" "$1"; }
+notify() { notify-send -a "Ask Claude" -i claude "Ask Claude" "$1"; }
+open_card() { qs ipc call askClaude open >/dev/null 2>&1 || notify "Ask Claude didn't open (is Quickshell running?)."; }
 
 # A payment card's number: 13–19 digits, in groups with spaces or dashes or without, that pass the Luhn check (the
 # check digit every card number has, so a random run of digits seldom passes)
@@ -41,7 +43,7 @@ is_card() {
 
 # Text that may be a password, a one-time code or a card number: a card's number (is_card), or one word of up to 64
 # characters that is 4–8 digits, or 8 or more characters mixing three of lower case, upper case, digits and symbols.
-# Not a link or a path. A guess both ways: the level only hides such text until it's chosen
+# Not a link or a path. A guess both ways: the card only leaves such text out until it's chosen
 looks_secret() {
   local t=$1 kinds=0
   is_card "$t" && return 0
@@ -72,22 +74,21 @@ uri_paths() {
   done
 }
 
-level=${1:-}
-[[ $level =~ ^[a-z]+$ ]] || { echo "usage: send-capture LEVEL" >&2; exit 2; }
 win=$(hyprctl -j activewindow 2>/dev/null) || win='{}'
 addr=$(jq -r '.address // ""' <<<"$win"); class=$(jq -r '.class // ""' <<<"$win")
 title=$(jq -r '.title // ""' <<<"$win")
-[[ -z $addr ]] && exit 0
+[[ -z $addr ]] && { open_card; exit 0; }
 "$WRITE" blocked "$class" "$title"
 if (( $? != 1 )); then   # 1 is "not left out": anything else (an error, an older claude-write) gathers nothing
-  notify "Not in this window: nothing was gathered."
+  notify "Claude never sees this window: nothing was attached."
+  open_card
   exit 0
 fi
 
 rm -rf "$WORK"; mkdir -p -m 700 "$WORK"
 umask 077
 
-# The window as it is now, before the launcher covers it
+# The window as it is now, before the card covers it
 geom=$(jq -r '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"' <<<"$win")
 shot=false
 grim -g "$geom" "$WORK/window.png" 2>/dev/null && shot=true
@@ -142,4 +143,5 @@ jq -n --arg addr "$addr" --arg class "$class" --arg title "$title" --argjson win
       '{ addr: ($addr | sub("^0x"; "")), class: $class, title: $title,
          window: { x: $win.at[0], y: $win.at[1], w: $win.size[0], h: $win.size[1] },
          files: $files, primary: $primary, clip: $clip, clipChars: $clipchars, shot: $shot }' >"$WORK/meta.json"
-qs ipc call launcher openLevel "$level" >/dev/null 2>&1 || notify "The launcher didn't open (is Quickshell running?)."
+# "nothing": none of the parts goes by default and there's nothing else either; the card is open all the same
+qs ipc call askClaude attach "$WORK" >/dev/null 2>&1 || notify "Ask Claude didn't open (is Quickshell running?)."

@@ -15,10 +15,12 @@ Flow {
     property var cli: null
     property var toast: null
     property var where: []              // paste.py's --task ID, --list LIST, or nothing: New task's
-    // [{name, path, image, label?, glyph?}]: label and glyph name a piece by what it is rather than its file (Ask
-    // Claude's selected text: the window's title and its length, #4440)
+    // [{name, path, image, label?, glyph?, menu?}]: label and glyph name a piece by what it is rather than its file (Ask
+    // Claude's selected text: the window's title and its length, #4440); menu gives it a ▾ beside its ×, and a right
+    // click on it does the same: menuRequested, the app's menu (Ask Claude's capture: another part instead, #4441)
     property var files: []
     signal pasted()                     // a file came in: a task's page reads its attachments again
+    signal menuRequested(int index, Item anchor)
     visible: files.length > 0
     spacing: 8
 
@@ -79,7 +81,7 @@ Flow {
                 name: pic.modelData.label || pic.modelData.name
                 glyph: pic.modelData.glyph || "file"
                 path: pic.modelData.path
-                room: 26
+                room: pic.modelData.menu === true ? 50 : 26
             }
             Rectangle {
                 visible: pic.image
@@ -98,8 +100,29 @@ Flow {
                     horizontalAlignment: Image.AlignLeft; verticalAlignment: Image.AlignTop
                 }
             }
+            TapHandler {
+                enabled: pic.modelData.menu === true
+                acceptedButtons: Qt.RightButton
+                onTapped: box.menuRequested(pic.index, pic)
+            }
+            // Its menu, left of the ×
+            Rectangle {
+                visible: pic.modelData.menu === true
+                anchors.right: xButton.left; anchors.rightMargin: 4; anchors.verticalCenter: xButton.verticalCenter
+                width: 20; height: 20; radius: 10
+                color: menuHover.hovered ? box.c.hover : Qt.rgba(0, 0, 0, 0.6)
+                Text {
+                    anchors.centerIn: parent
+                    text: Icons.g("chevron-down")
+                    font.family: Icons.family; font.pixelSize: 11
+                    color: "white"
+                }
+                HoverHandler { id: menuHover; cursorShape: Qt.PointingHandCursor }
+                MouseArea { anchors.fill: parent; onClicked: box.menuRequested(pic.index, pic) }
+            }
             // Always there, not only under the pointer: it is how a file pasted by mistake goes
             Rectangle {
+                id: xButton
                 anchors.right: parent.right; anchors.top: parent.top
                 anchors.margins: pic.image ? 6 : 8
                 width: 20; height: 20; radius: 10

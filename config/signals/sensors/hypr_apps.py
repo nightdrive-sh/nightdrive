@@ -1,7 +1,7 @@
 """What a window is, for sensors/hypr_windows.py (Dashboard #3766): its app's name, and whether its title stays off
 the signal bus.
 
-A window's title is private when Send to Claude leaves the window out: a password manager, a keyring or polkit prompt,
+A window's title is private when it is a window Claude never sees: a password manager, a keyring or polkit prompt,
 a private browser window, or a class the user blocked there. That list lives in claude-write (BLOCKED_CLASSES,
 BLOCKED_TITLES, and `blocked` in its settings); it is read from there, so the two can't drift apart, and if it can't
 be read every title is private rather than none.

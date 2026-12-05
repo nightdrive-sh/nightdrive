@@ -22,7 +22,7 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 | `s`, ⇧↑ ⇧↓, ⌘A | Mark an entry (and on to the next), mark on the way, mark all; ⇧-click marks a span, ⌘- or Ctrl-click one. `Esc` lets go |
 | `c` (⌘C) | Copy the marked entries (else the picked one) with their traces, as `logs show` prints them |
 | ⇧C | Inspect with Claude: Ask Claude explains them at once and says whether you need to do something |
-| Right click, `Menu` ⇧F10 | Inspect with Claude, Send to Claude… (pick the session; they wait at its prompt for your question), Copy |
+| Right click, `Menu` ⇧F10 | Inspect with Claude, Copy |
 | `1`–`9` | The sidebar's rows: all your units, System, Signals, then the files |
 | `h` ←, `Tab` | Keys to the sidebar: `j` `k` or `1`–`9` open a source, `l` ⏎ → or `Esc` back to the entries, the newest picked (the top one in sight when not following) |
 | `n` (⌘N), `d` | Add a log file or glob; take out one you added (⌘Z puts it back) |
@@ -56,7 +56,7 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 | `logs show SOURCE [-n N] [--since WHEN] [--level LEVEL] [--grep TEXT] [-f] [--json]` | The last N entries (200), then with `-f` what comes. WHEN: `10m`, `2h`, `today`, `14:00` or an ISO time; LEVEL: the least shown, `debug` `info` `notice` `warning` `error` `critical`; TEXT: case-insensitive |
 | `logs add PATH`, `logs remove PATH` | A log file (or a glob) of your own among the sources |
 | `logs`, `logs open SOURCE [--at TIME]` | The window, on that source and at that time (an entry's `time`) |
-| `logs ask inspect\|send\|prompt` | Entries as JSON on stdin (`{source, title, entries}`, as `show --json` gives them) to Ask Claude, to a session, or the request printed: masked |
+| `logs ask inspect\|prompt` | Entries as JSON on stdin (`{source, title, entries}`, as `show --json` gives them) to Ask Claude, or the request printed: masked |
 | `logs install`, `logs uninstall` | Logs among the desktop's apps, or out of them |
 
 `--json` gives `{source, entries}`, or with `-f` one entry a line: `time` (ISO, local), `level`, `source`, `unit` or

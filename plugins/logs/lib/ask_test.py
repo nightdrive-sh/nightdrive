@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for Logs' Inspect with Claude and Send to Claude… (ask.py, #4433): the entries go masked and as data, cut to
+"""Tests for Logs' Inspect with Claude (ask.py, #4433): the entries go masked and as data, cut to
 MAX_ENTRIES, and inspect reaches Ask Claude through `qs ipc call askClaude ask`. qs, ask-claude and wl-copy are stand-ins
 on a throwaway PATH and HOME, so no desktop, clipboard or Claude is touched."""
 import json
@@ -87,18 +87,6 @@ class AskTest(unittest.TestCase):
         os.chmod(os.path.join(scripts, "ask-claude"), 0o755)
         r = self.run_ask("inspect", {"source": "journal:user", "entries": [entry("one")]})
         self.assertEqual(json.loads(r.stdout)["to"], "notification", r.stderr)
-
-    def test_send_copies_masked_text(self):
-        self.stub("wl-copy", f'printf "%s" "$2" > "{self.got}"')
-        r = self.run_ask("send", {"source": "journal:user", "entries": [entry("code is 482913 for login"),
-                                                                       entry("second", trace="at x")]})
-        # send-capture isn't in the throwaway home: copied, then it says so
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("couldn't open Send to Claude", r.stderr)
-        with open(self.got) as f:
-            text = f.read()
-        self.assertNotIn("482913", text)
-        self.assertIn("WARNING  wireplumber.service  second\nat x", text)
 
     def test_nothing_to_send(self):
         r = self.run_ask("inspect", {"source": "journal:user", "entries": []})

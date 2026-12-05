@@ -37,7 +37,7 @@ If Tailscale refuses (*Run once: sudo tailscale set --operator=$USER*), run that
 ## Limits
 
 - Several computers: each has its own address, and a web app of its own on the iPad; the app knows them all and shows one at a time.
-- Sending text and Stop bring the session's window to the front on the computer, as Send to Claude does.
+- Sending text and Stop bring the session's window to the front on the computer first.
 - A permission request for an edit, a write, an MCP tool or a long command has *Review*: it shows what it would do whole (the file, the text taken out and put in, the tool's input), with Deny and Allow under it. A character that wouldn't show is written out as ⟨U+…⟩. One over 200,000 characters is answered in the terminal.
 - A question with choices or a permission request stays here as long as it is open in the terminal, up to a day, and goes once it is answered anywhere. With an older Claude Code, which keeps no record of its sessions, it is here for about ten minutes, and not when it was asked while you were in that session's window (unless you were away): then answer it in its terminal (the tile says so).
 - A page that didn't load whole (a file lost on the way) loads once more by itself; when that fails too, it says so, with *Reload*.

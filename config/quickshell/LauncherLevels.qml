@@ -9,7 +9,7 @@ import Quickshell
 // (Home Assistant), DefaultAppsLevels, AppKeyLevels (App shortcuts), BehaviourLevels (Mouse, Launcher, Firefox, Computer
 // name, Remote login, Notifications, Crash reports, Update channel), RegionLevels, InstallLevels, ToolsLevels (Clipboard, Emoji,
 // Snippets), RemindLevels, ScheduleLevels, RulesLevels (the signal bus's), PlacesLevels, SessionsLevels (Claude Code's), AppearanceLevels (Top bar, Screensaver), DisplayLevels (Display, Battery), RemoveLevels, PasswordLevels (with
-// 1Password), ThemeLevels (Theme, Background), ClaudeWriteLevels, ClaudeAccessLevels, SendClaudeLevels, AskClaudeLevels,
+// 1Password), ThemeLevels (Theme, Background), ClaudeWriteLevels, ClaudeAccessLevels, AskClaudeLevels,
 // AskClaudeHistoryLevels (Ask Claude's earlier conversations), WebSearchLevels (Open in Browser), GamesLevels (Games, the Xbox button's), AboutLevels, the plugins' and the private extension.
 Item {
     id: root
@@ -32,7 +32,6 @@ Item {
     property alias region: regionLv
     property alias cwrite: cwriteLv
     property alias caccess: caccessLv
-    property alias sendclaude: sendclaudeLv
     property alias askHint: askHintLv
     property alias ask: askLv
     property alias askHistory: askHistLv
@@ -58,7 +57,7 @@ Item {
     // Personal additions from a private overlay: local/LauncherExtension.qml (not in the repo, see README). It may add
     // root items and whole levels; shell.qml sets the launcher's extSource when the file exists
     readonly property var ext: extLoader.item
-    readonly property var exts: [wifiLv, btLv, printersLv, soundLv, dictLv, tsLv, compLv, hubLv, statsLv, mirrorLv, homeLv, defsLv, akeysLv, behaveLv, regionLv, instLv, toolsLv, remindLv, scheduleLv, rulesLv, placesLv, sessionsLv, lookLv, dispLv, rmLv, pwLv, themesLv, gamesLv, cwriteLv, caccessLv, sendclaudeLv, askLv, askHistLv, webLv, aboutLv].concat(pluginExts, ext ? [ext] : [])
+    readonly property var exts: [wifiLv, btLv, printersLv, soundLv, dictLv, tsLv, compLv, hubLv, statsLv, mirrorLv, homeLv, defsLv, akeysLv, behaveLv, regionLv, instLv, toolsLv, remindLv, scheduleLv, rulesLv, placesLv, sessionsLv, lookLv, dispLv, rmLv, pwLv, themesLv, gamesLv, cwriteLv, caccessLv, askLv, askHistLv, webLv, aboutLv].concat(pluginExts, ext ? [ext] : [])
     // A plugin's row above the search field (topRow; Deck's player): the first file that has one. ↑ from the list's first
     // row selects it, its keys then go to topKey(event), and Ctrl+Space anywhere to topPress()
     readonly property var topExt: exts.find(e => e.topRow) || null
@@ -83,7 +82,6 @@ Item {
     BehaviourLevels { id: behaveLv; launcher: root.launcher }
     ClaudeWriteLevels { id: cwriteLv; launcher: root.launcher }
     ClaudeAccessLevels { id: caccessLv; launcher: root.launcher }
-    SendClaudeLevels { id: sendclaudeLv; launcher: root.launcher }
     AskClaudeHint { id: askHintLv; launcher: root.launcher }
     AskClaudeLevels { id: askLv; launcher: root.launcher; hint: askHintLv }
     AskClaudeHistoryLevels { id: askHistLv; launcher: root.launcher; hint: askHintLv }

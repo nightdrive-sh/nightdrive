@@ -204,7 +204,7 @@ PanelWindow {
 
     // Rows that can't be selected: section headers, and notes (kind "note": a line of help in small text, e.g. Settings ›
     // App shortcuts' "the others are in the config files"), unlike a hint, which stands in for the rows ("Loading…"), and
-    // quotes (kind "quote": lines of what something holds, in a darker box: Send to Claude's preview)
+    // quotes (kind "quote": lines of what something holds, in a darker box: Settings › Claude › Access's note)
     function fixedRow(it) { return it.kind === "header" || it.kind === "note" || it.kind === "quote" }
     function firstSelectable() {
         for (let i = 0; i < results.length; i++) if (!fixedRow(results[i])) return i
@@ -338,13 +338,11 @@ PanelWindow {
     // A new search selects its best match; emptied on the first level, nothing again
     function selectFirst() { list.currentIndex = firstSelectable(); noSel = emptyRoot() && !rowNav }
     function selectWhere(pred) { const i = results.findIndex(pred); if (i >= 0) { noSel = false; list.currentIndex = i } }
-    // Back to the list's top after the selection moved down to a row (Send to Claude: its preview stays in view)
-    function showTop() { Qt.callLater(() => list.positionViewAtBeginning()) }
     function back() {
         if (detail !== null) { details.close(); return }
         if (lv.tools.picker.back()) return      // Clipboard as a text field's picker: back to the field, its text kept
         if (level === "root") { win.open = false; return }
-        // The level a key or a menu opened the launcher on (openLevel: ⌘⇧E Emoji, ⌘⌃C Send to Claude): there's nothing
+        // The level a key or a menu opened the launcher on (openLevel: ⌘⇧E Emoji): there's nothing
         // in the launcher to go back to, so Esc closes it, as that key's own card would
         if (level === keyLevel) { win.open = false; return }
         const s = fromSearch[level]

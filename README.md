@@ -105,18 +105,17 @@ it sends is under [Good to know](#good-to-know).
 
 ![Replying in Mail: a few careless words, ⌘⇧C, and Claude's reply goes in with Enter](docs/releases/0.6.0-claude-writes.gif)
 
-### Send to Claude
+### Ask Claude about this window
 
-Press ⌘⌃C (or Launcher › Tools › Send to Claude) to send what you're looking at to Claude Code: the selected text, the
-files selected in Files, or the picture on the clipboard. The Launcher shows what goes, and Enter puts it at the prompt
-of the session you pick, or of a new one (in the files' folder if Claude Code already trusts it, else in ~/Projects),
-without sending it: you write your question after it. Instead offers the rest: the clipboard's text, a screenshot of the
-window. Text goes as data between tags with the window's title; files and pictures as their paths, which Claude opens
-itself.
+Press ⌘⌃C (or Launcher › Tools › Ask Claude about this window) and Ask Claude opens with what you're looking at
+attached above its field: the files selected in Files, else the text you just selected, else the picture or text on the
+clipboard. Write your question and Enter sends both. The piece's ▾ (or a right click) offers the rest instead: a
+screenshot of the window, an older selection; with nothing selected that list opens by itself. Claude reads the piece
+only through its `ask_attachment` tool. For a Claude Code session, copy it and paste it there.
 
-Nothing is read from the apps Claude writes leaves out (password managers, private windows, your own list in its
+Nothing is read from the windows Claude never sees (password managers, private windows, your own list in Claude writes'
 settings), a password manager's copy on the clipboard is never read, and clipboard text that looks like a password, a
-code or a card number stays hidden until you choose it.
+code or a card number goes only when you choose it.
 
 ### Menus you want to click
 
@@ -586,7 +585,7 @@ The same `nightdrive` command reaches the settings from a terminal (`nightdrive`
 | `nightdrive schedule 14:45 "make"` | Runs a command at a time (`14:45`, the next one), in minutes (`15`, `1h30m`; up to a week), on `wake` (the first unlock after the computer next wakes from sleep), at the next `login`, or on arriving at or leaving a place of `nightdrive places` (`schedule "arrive work" make`, `"leave work"`: its Wi-Fi comes or goes; `--from 05:00`: not before then, so said in the evening it waits for the morning; one that hasn't come in a week asks, **Run** or **Skip**), once, with a notification saying what ran and how it went (its output: `journalctl --user -u 'nightdrive-*schedule-ID*'`); one argument is a shell line, several are words. A line whose first word isn't a program (`schedule wake "start the morning's tasks"`) is a message to Claude instead: a new Claude Code session gets it in a window of its own, or with `--to SESSION` (an id or a name from `nightdrive sessions`, e.g. `--to "Nightdrive Project Manager"`) that session: typed into its window after a 5-second warning if it runs (not while it waits for your answer or has a draft of yours in its input line: it waits up to 10 minutes, then the notification says it wasn't sent; the draft is read in kitty only, other terminals get it typed as before), else resumed with it. Adding it says which it is (**Run** or **Ask Claude**, as `schedule list` does); `--run` or `--claude` says it instead. `--dry-run --json` only says how it would be read. `schedule list` shows the waiting ones (`--json`), `schedule run ID` runs one now, `schedule cancel ID` (or `all`) takes one away and `schedule uncancel ID` gives it back. Claude can schedule one too (its tools in [Claude](docs/claude.md)), say to go on with the work in the morning: you allow each on the card, and it shows as by Claude. Nothing runs behind the lock: a time or an arrival that comes while the computer sleeps or is locked runs at the unlock. One missed over a logout or a restart runs at login if it is under 12 hours late; an older one asks, **Run** or **Skip**. Each is a rule on the signal bus ([Signals](docs/signals.md) › Rules) and runs once, even with the bus down |
 | `nightdrive places add work` | Names the Wi-Fi network you're on as a place (`add home "Koti" "Koti 5G"` names others), for reminders and commands that wait for arriving or leaving; `places` lists them and whether you're there (`--json`), `places here` says where you are, `remove NAME` and `forget NAME SSID` take one away. Names match in any case; one network may be in two places (eduroam). Kept in `~/.config/nightdrive/places.json`, yours only. `places check` (`--json`) notices arriving and leaving, run by itself when the network changes, at waking, login and unlock: arriving is joining a place's network after 2 h away (a weekend asleep counts, a lunch nap doesn't), leaving is its network gone for 3 min; `journalctl -t nightdrive-places` shows them |
 | `nightdrive signals watch` | Follows the signal bus, Nightdrive's events in one stream, as they come (`'mail.*'` for some; `--json` for scripts); `signals emit user.NAME key=value` sends one of your own, `recent` and `state` show what it remembers, `list` the signals there are; `nightdrive rules add` acts on them, can hold Sleep or Shut down with a card first, and `nightdrive alarm` raises an alarm that sounds until acknowledged ([docs/signals.md](docs/signals.md)) |
-| `nightdrive windows` | The open windows (`--json`); `focus WINDOW` brings one forward (an address or an app), `shot WINDOW` takes a picture of one on screen (never of one Send to Claude leaves out), `open firefox` opens an app or brings it forward, `open https://…` an address |
+| `nightdrive windows` | The open windows (`--json`); `focus WINDOW` brings one forward (an address or an app), `shot WINDOW` takes a picture of one on screen (never of a window Claude never sees), `open firefox` opens an app or brings it forward, `open https://…` an address |
 | `nightdrive files recent` | The newest files in Downloads, Pictures and Documents (`--in downloads`, `--name TEXT`, `--json`); `open PATH` opens one in its default app, `trash PATH…` moves to the trash, `restore NAME…` puts back, `mkdir PATH` makes a folder, `move --into FOLDER PATH…` and `rename PATH NAME` move and rename (never over a file; `move-back` is their undo) and `check PATH…` lists what a send (Claude's Ferry tool) would take. Only in your home folder and nothing hidden; programs and scripts aren't opened. Claude's tools keep also to the folders in Access (docs/claude.md); `folders` lists those it offers |
 | `nightdrive topbar adjust` | Top bar icon and text sizes, half a pixel at a time, live |
 | `nightdrive topbar date dmy` | The clock's date: `dmy` 19.10., `mdy` 10/19, `iso` 10-19 or `auto` (the region's, Settings › Region, which also sets its time: 2:30 PM in the US); also Launcher › Settings › Top bar › Date format |
@@ -632,7 +631,7 @@ which app is yours to choose (Launcher › Settings › Apps › App shortcuts).
 | ⌘ ⇧ V | Clipboard history |
 | ⌘ ⇧ E | Emoji |
 | ⌘ ⇧ C | Claude writes, in any app ([Claude writes](#claude-writes)) |
-| ⌘ ⌃ C | Send the selection, files or a picture to a Claude Code session ([Send to Claude](#send-to-claude)) |
+| ⌘ ⌃ C | Ask Claude about the selection, files or a picture ([Ask Claude about this window](#ask-claude-about-this-window)) |
 | ⌘ ⇧ S | Screenshot of a region, to the clipboard (Save in the notification keeps a copy); its size in points shows as you drag, so Esc after it just measures |
 | ⌘ ⌥ S / ⌘ ⌥ ⇧ S | Screenshot of a window / of the screen |
 | ⌘ ⌃ S | The text in a region to the clipboard (OCR, English; other languages: their `tesseract-langpack-<lang>`, and e.g. `eng+fin` in `~/.config/nightdrive/ocr-languages`) |
