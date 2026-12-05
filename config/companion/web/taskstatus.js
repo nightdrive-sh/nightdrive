@@ -88,3 +88,11 @@ export function shown(m, view, open, order) {
 export function needsRows(m) {
   return Status.shown({ kind: "needs", name: "Needs you" }, m.rows, m.states, m.today, dayLabel, m.now, m.lists);
 }
+
+// What comes next when nothing needs you (the home's Tasks tile, #4418): Upcoming's rows as the desktop's view has
+// them (Status.shown: late ones first, then by day; a task inside one of them goes under it, folded), its top rows only
+export function nextRows(m) {
+  const view = { kind: "upcoming", name: "Upcoming" };
+  const rs = Status.shown(view, m.rows, m.states, m.today, dayLabel, m.now, m.lists);
+  return Status.nest(rs, view, m.rows, {}).filter(r => !r.depth);
+}

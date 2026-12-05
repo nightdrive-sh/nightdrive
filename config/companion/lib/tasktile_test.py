@@ -2,7 +2,8 @@
 demo's tasks. The desktop's side is Tasks' own `list --json` over the demo's files with its window's Status.js
 (shell.qml: innerCounts, state, shown on Needs you); the page's is web/taskstatus.js's needsRows over the demo's
 /api/tasks answer (taskview_demo) and its computer's part (tasklive.Demo), as the tile draws it. With the computer off
-(no live part) the tile still has what the files say: waiting for you, Ready, a plan.
+(no live part) the tile still has what the files say: waiting for you, Ready, a plan. With Needs you empty it lists
+Upcoming's top rows instead (#4418), the same as the window's.
 
     .github/ci/check.py --test config/companion/lib/tasktile_test.py
 """
@@ -43,8 +44,13 @@ function desktop(live) {
   });
   const counts = S.innerCounts(rows), states = {};
   for (const t of rows) states[t.id] = S.state(t, live.sessions, live.runs, counts);
-  return S.shown({ kind: "needs", name: "Needs you" }, rows, states, input.cli.now.slice(0, 10), d => d, input.cli.now,
-                 input.cli.lists).map(t => [t.number, S.labelWith(states[t.id])]);
+  const needs = S.shown({ kind: "needs", name: "Needs you" }, rows, states, input.cli.now.slice(0, 10), d => d,
+                        input.cli.now, input.cli.lists).map(t => [t.number, S.labelWith(states[t.id])]);
+  // Upcoming's top rows, as its window shows them with nothing opened: what the tile has with Needs you empty
+  const up = { kind: "upcoming", name: "Upcoming" };
+  const next = S.nest(S.shown(up, rows, states, input.cli.now.slice(0, 10), d => d, input.cli.now, input.cli.lists),
+                      up, rows, {}).filter(t => !t.depth).map(t => t.number);
+  return { needs, next };
 }
 
 // The page's: the tile's rows from the view's data, with the computer's part fetched as the page does
@@ -53,7 +59,7 @@ async function page(live) {
   globalThis.fetch = async () => live ? { ok: true, json: async () => live } : { ok: false, status: 502 };
   await P.loadLive();
   const m = P.model();
-  return P.needsRows(m).map(t => [t.number, S.labelWith(m.states[t.id])]);
+  return { needs: P.needsRows(m).map(t => [t.number, S.labelWith(m.states[t.id])]), next: P.nextRows(m).map(t => t.number) };
 }
 
 const none = { sessions: [], runs: {}, seen: {}, last: {}, last_before: {}, lands: {} };
@@ -107,24 +113,31 @@ class TileMatchesNeedsYou(unittest.TestCase):
         cls.tmp.cleanup()
 
     def test_same_tasks_in_the_same_order(self):
-        desk = [n for n, _ in self.got["desktop"]]
+        desk = [n for n, _ in self.got["desktop"]["needs"]]
         self.assertTrue(desk, "the demo has tasks in Needs you")
-        self.assertEqual([n for n, _ in self.got["page"]], desk)
+        self.assertEqual([n for n, _ in self.got["page"]["needs"]], desk)
         # and in the same states, by the window's words (the tile's rows are the Tasks view's, which says them)
-        self.assertEqual(self.got["page"], self.got["desktop"])
+        self.assertEqual(self.got["page"]["needs"], self.got["desktop"]["needs"])
 
     def test_states(self):
         # 4108 a terminal's session said waits, 4104 a branch to land, 4111 Ready, 4107 a plan, 4101 a reply
         # unread, 4105 a permission asked
-        self.assertEqual(dict(map(tuple, self.got["page"])), {4108: "", 4104: "Land?", 4111: "Review", 4107: "Plan ready",
+        self.assertEqual(dict(map(tuple, self.got["page"]["needs"])), {4108: "", 4104: "Land?", 4111: "Review", 4107: "Plan ready",
                                                              4101: "Your turn", 4105: "Wants permission"})
 
     def test_computer_off(self):
-        off = [n for n, _ in self.got["pageOff"]]
-        self.assertEqual(off, [n for n, _ in self.got["desktopOff"]])
+        off = [n for n, _ in self.got["pageOff"]["needs"]]
+        self.assertEqual(off, [n for n, _ in self.got["desktopOff"]["needs"]])
         # what the files say stays: waiting, Ready (4104's own ready too), the plan; the sessions' go
         self.assertEqual(set(off), {4108, 4104, 4111, 4107})
-        self.assertEqual(dict(map(tuple, self.got["pageOff"])), {4108: "", 4104: "Review", 4111: "Review", 4107: "Plan ready"})
+        self.assertEqual(dict(map(tuple, self.got["pageOff"]["needs"])), {4108: "", 4104: "Review", 4111: "Review", 4107: "Plan ready"})
+
+    def test_up_next(self):
+        # With Needs you empty the tile lists Upcoming's top rows (#4418): the window's, in its order, live or not
+        desk = self.got["desktop"]["next"]
+        self.assertTrue(desk, "the demo has tasks with a due")
+        self.assertEqual(self.got["page"]["next"], desk)
+        self.assertEqual(self.got["pageOff"]["next"], self.got["desktopOff"]["next"])
 
 
 if __name__ == "__main__":
