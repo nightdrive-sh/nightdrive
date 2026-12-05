@@ -116,10 +116,43 @@ Usage: tasks [command]
   restart, quit, log
   help           this text
 
+From an agent's shell (CLAUDECODE=1) the commands that open the window (open, task, window, new, project, search,
+settings, do, done-here) leave the user's window alone: search prints what it finds (as list --view all --query,
+--json too), the others say what to use instead. --window opens it anyway (Try, or when the user asks).
+
 WHEN: [DAY] [TIME]. DAY: today, tomorrow, mon … sun (the next one), 5.11., 5.11.2027, 2026-11-05, +3d.
 TIME: 9:30, 930, 14 (alone: the next such time). Or +30m, +2h.
 USAGE
 }
+
+# The commands that open, move or show the user's Tasks window. From an agent's shell (Claude Code sets CLAUDECODE=1)
+# they leave it alone (#4445): a run's `tasks search WORD`, meant as a lookup, took the user's window to its search.
+# There search prints what it finds instead and the others say what to use; --window opens it all the same (Try, or
+# when the user asks). The desktop's own callers (notifications, Inbox, the sessions bar) have no terminal either, so
+# only CLAUDECODE tells an agent apart.
+WINDOW_COMMANDS=" task window new project search settings open do done-here "
+if [[ $WINDOW_COMMANDS == *" ${1:-open} "* ]]; then
+  forced=0; args=()
+  for a in "$@"; do if [[ $a == --window ]]; then forced=1; else args+=("$a"); fi; done
+  set -- "${args[@]}"
+  if [[ ${CLAUDECODE:-} == 1 ]] && ((!forced)); then
+    case ${1:-open} in
+      search)
+        shift; json=(); words=()
+        for a in "$@"; do if [[ $a == --json ]]; then json=(--json); else words+=("$a"); fi; done
+        # #N alone is that task, as the window's search finds it
+        if ((${#words[@]} == 1)) && [[ ${words[0]} =~ ^#?[0-9]+$ ]]; then cli show "${json[@]}" "${words[0]#\#}"; exit; fi
+        cli list --view all --query "${words[*]}" "${json[@]}"; exit ;;
+      task|window) hint="tasks show N reads the task" ;;
+      do)          hint="tasks start N (or tasks_run) starts it" ;;
+      new)         hint="tasks add TITLE adds one" ;;
+      project)     hint="tasks list --list LIST shows its tasks, tasks pm show LIST its project manager" ;;
+      *)           hint="tasks list, tasks show N and tasks search WORDS read without it" ;;
+    esac
+    echo "tasks ${1:-open}: opens the user's Tasks window, so not from an agent's shell (CLAUDECODE=1): $hint; --window opens it anyway." >&2
+    exit 1
+  fi
+fi
 
 case ${1:-open} in
   # The page first, then the window forward (open_ipc): the sessions bar's click shows it drawn (#3956)

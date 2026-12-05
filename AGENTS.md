@@ -40,6 +40,7 @@ Qt window out of focus ignores (#4160): our apps' windows (each has an `AppTestK
 (#4266), any other program's takes the keyboard for the moment; exit 3 means a key of the user's came meanwhile. The exceptions are a window the user is meant to see (Try, a demo they asked for): started from your shell, not
 through `hyprctl dispatch exec`, it opens as a tile without the keyboard, never in a tab group (`config/hypr/agent-windows.lua`
 knows it by `CLAUDECODE=1`); it needs no agent-warn, but say it opened, as the user has to click it.
+`tasks search`, `task`, `window`, `new`, `project`, `do` and `open` move the user's Tasks window: from your shell (`CLAUDECODE=1`) they don't (#4445), `search` prints its matches and the others refuse; `--window` only when the user asks.
 Don't press Enter over IPC on rows that act on real things (Home Assistant devices, Power).
 On a machine without Hyprland, or to leave the user's desktop alone, use the headless container: `nightdrive sandbox
 check` (exit 1 with the findings) and `nightdrive sandbox shot NAME`, `ipc …` for the rest (docs/sandbox.md; no agent-warn there).
