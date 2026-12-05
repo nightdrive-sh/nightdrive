@@ -3,7 +3,7 @@
     {
       "name": "logs_sources",
       "title": "Logs' sources",
-      "description": "What logs_recent reads, as Logs' sidebar lists it: {sources: [{id, title, group, missing?}]}. Groups: Nightdrive (its own user units, journal:nightdrive-….service), Journal (journal:user, every user unit, then the other user units), System (journal:system, the system journal) and Files (file:PATH: log files Logs found, Laravel's storage/logs under ~/Projects, and those the user added). The signal bus isn't here: signals_recent reads it.",
+      "description": "What logs_recent reads, as Logs' sidebar lists it: {sources: [{id, title, group, missing?}]}. Groups: Nightdrive (its own user units, journal:nightdrive-….service), Journal (journal:user, every user unit, then the other user units), System (journal:system, the system journal) and Files (file:PATH: log files Logs found, Laravel's storage/logs under ~/Projects, and those the user added). The signal bus isn't here: it has a tool of its own, in Signals.",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
       "command": ["python3", "lib/claude.py", "sources"],
       "class": "read",

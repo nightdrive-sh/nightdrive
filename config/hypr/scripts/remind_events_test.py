@@ -330,7 +330,9 @@ class Open(Stubbed):
 
     def test_without_quickshell_the_runners_notification(self):
         sent = []
+        # came() emits remind.came through the same subprocess.run: only the runner's notification is counted here
         with mock.patch.object(remind.remind_open, "banner", lambda *a, **k: False), \
+                mock.patch.object(remind.remind_open, "came", lambda *a, **k: None), \
                 mock.patch.object(actions.subprocess, "run", lambda argv, **k: sent.append(argv)):
             actions.remind({"type": "remind", "text": "Charger"}, {"id": "h1", "on": "sleep.request"})
         self.assertEqual(len(sent), 1)

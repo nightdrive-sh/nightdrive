@@ -46,7 +46,7 @@ MIRROR = HERE / "mirror.py"
 # part of Nightdrive's MCP server permit.py is built on (modulefinder's list; remote_test checks it imports alone)
 BUNDLE = tuple(f"plugins/tasks/lib/{n}.py" for n in ("turn", "sent", "permit", "plan_mode", "claude_files", "signal_emit", "remote_agent", "remote_tools")) + tuple(
     f"config/mcp/{n}.py" for n in ("server", "confirm", "registry", "access", "allowed", "areas", "levels", "mask",
-                                   "invisible", "pace", "run"))
+                                   "invisible", "pace", "phone", "hub_profile", "run"))
 # ssh itself; a test gives another command (one that runs it here), and an option or two can come with it
 SSH = shlex.split(os.environ.get("NIGHTDRIVE_TASKS_SSH") or "ssh")
 # No password question (nobody sees it), and a dead link noticed within ~30 s, so the mirror connects again
