@@ -4,8 +4,8 @@ import qs.kit
 
 // Another Claude session's message in a thread (#3938): a task's session reporting to the PM, a PM to a task, one
 // session to another (lib/handoff.py sender). The transcript gives it as the user's, so it read as yours; here it has
-// a heading of its own (the bot's icon, who sent it, its task's #N chip, which opens the task) and a quiet card with a
-// line down its left edge, never your bubble. The line before it that tells Claude how to answer is not shown
+// a heading of its own (the bot's icon, who sent it, its task's #N chip, which opens the task) and a quiet card,
+// never your bubble (its tint and heading set it apart; its left edge's line went in #4442). The line before it that tells Claude how to answer is not shown
 // (transcript.said_line): Claude still has it.
 // Folded to one line by default (#4415): with many runs reporting, their whole reports (often 10+ lines) filled the
 // thread, though they are there only to say "this was sent" and the reply after one says what matters. Folded, the
@@ -59,14 +59,6 @@ Rectangle {
     HoverHandler { id: hover; cursorShape: !card.open || point.position.y < body.y ? Qt.PointingHandCursor : Qt.ArrowCursor }
     TapHandler {
         onTapped: (point) => { if (!card.open || point.position.y < body.y - 4) card.toggle() }
-    }
-
-    // The line down its left edge: what sets it apart at a glance, as the bubble does yours
-    Rectangle {
-        width: 3; radius: 1.5
-        anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.margins: 8
-        x: 0
-        color: Qt.rgba(card.c.primary.r, card.c.primary.g, card.c.primary.b, 0.55)
     }
 
     Row {
