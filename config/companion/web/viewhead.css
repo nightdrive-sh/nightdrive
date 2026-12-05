@@ -3,6 +3,12 @@
 .vh-home, .vh-link, .vhead { display: none; }
 .vh-link { flex: none; }
 body.offline .vh-link { background: var(--danger); }
+/* A sync that needs a look (viewhead.js linkTrouble, #4432): the dot amber or red, a tap on it (a finger's room round
+   it) says why. The computer gone (body.offline) still wins */
+.vh-link.trouble { background: var(--caution); }
+.vh-link.bad { background: var(--danger); }
+.vh-link[data-why] { position: relative; cursor: pointer; }
+.vh-link[data-why]::after { content: ""; position: absolute; inset: -18px; }
 
 @media (max-width: 600px) {
   body:not(.at-home) .top { display: none; }

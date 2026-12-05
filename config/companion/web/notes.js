@@ -9,6 +9,7 @@
 import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
 import { frame, frameHtml, setHead } from "./appframe.js";
+import { linkTrouble, syncTrouble } from "./viewhead.js";
 import { clock } from "./region.js";
 import { data, hasTag, load, onNotes, search, under, when } from "./notedata.js";
 import { busy, current, initNotePage, leave, newNote, openNote, render as renderNote, reread } from "./notepage.js";
@@ -124,9 +125,7 @@ function syncLine() {
   const count = data.loaded ? `${data.notes.length} note${data.notes.length === 1 ? "" : "s"}` : "";
   if (!s) return esc(count);
   const time = s.last ? clock(new Date(s.last)) : "";
-  const waiting = s.pending ? `${s.pending} waiting` : "";
-  const sync = s.reach === "noHub" ? "No Hub set" : s.reach === "offline" ? `Offline${waiting ? " · " + waiting : ""}`
-    : s.pending ? `${s.pending} to send` : time ? `Synced ${time}` : "";
+  const sync = syncTrouble(s) || (time ? `Synced ${time}` : "");
   return [count, sync].filter(Boolean).map(esc).join(" · ");
 }
 
@@ -141,6 +140,9 @@ function render() {
   // the count and the sync under the scope's name, a tap on it the app's Hub settings
   setHead(el, esc(scopeName()), syncLine());
   el.querySelector(".af-count").classList.toggle("tappable", !!window.nightdrive?.settings && !!data.sync);
+  // a phone's head has no such line (viewhead.css, #4432): its trouble colours the dot, red for an error
+  const bad = data.error && data.loaded, why = bad ? data.error : syncTrouble(data.sync);
+  linkTrouble(el, why && `Notes: ${why}`, !!bad);
 }
 
 function pick(scope) {

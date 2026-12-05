@@ -25,6 +25,7 @@ import { edgeSwipe } from "./swipe.js";
 import { fetchTask, taskButtonHTML, taskDoneClick } from "./taskdone.js";
 import { glyph } from "./glyph.js";
 import { frame, frameHtml, setHead } from "./appframe.js";
+import { linkTrouble, syncTrouble } from "./viewhead.js";
 import { data, load as loadList, mark, onInbox, readMessage, senderLabel, senderShort, shownRows } from "./inboxdata.js";
 import { buttonClick, buttonsHTML } from "./inboxbuttons.js";
 
@@ -33,7 +34,6 @@ const NARROW_PX = 1100;  // the frame narrower than this: the sidebar a drawer (
 const DAY_MS = 864e5;
 const LOOK_MS = 5000;   // the list looked at again this often while the view is open (a ?since= look: small)
 const SEARCH_MS = 250;  // typed words wait this long for the next key before the list is asked for them
-const PHONE = matchMedia("(max-width: 600px)");   // appframe.js's: the head's line keeps only the sync's trouble there
 // The sidebar's rows, as the window's NavSidebar.qml
 const VIEWS = [
   { key: "inbox", glyph: "mailbox", label: "Inbox" },
@@ -93,7 +93,6 @@ export function openInbox() {
   });
   playerFallback(el.querySelector(".imsg"));
   edgeSwipe(el, back);
-  PHONE.onchange = () => view && renderList();   // a turned iPad, a window made narrower: the head's line again
   renderSide();
   load({ archived: false, query: "" });
 }
@@ -120,7 +119,7 @@ function find(words) {
 function renderSide() {
   const { el, scope } = view;
   const name = VIEWS.find(x => x.key === scope).label;
-  setHead(el, esc(name), esc(countLine()));
+  headLine();
   el.querySelector(".isearch").placeholder = `Search ${name.toLowerCase()}`;
   // The inbox's unread count by Inbox and Unread; the archive has none to count (as the window's)
   el.querySelector(".af-rows").innerHTML = VIEWS.map(x => {
@@ -173,18 +172,23 @@ async function load(scope) {
   else if (!v.msg) renderMsg();
 }
 
-// "3 unread · Synced 14:32": the app's sync as the Tasks and Notes views say it; the unread alone in a browser.
-// On a phone only the sync's trouble ("Offline · 2 waiting"), and nothing when all is well: the line goes (inbox.css)
+// "3 unread · Synced 14:32": the app's sync as the Tasks and Notes views say it; the unread alone in a browser. A
+// phone's head hasn't this line (viewhead.css, #4432): the sync's trouble colours its dot instead (headLine)
 function countLine() {
   if (data.error && !data.loaded) return "";
-  const phone = PHONE.matches;
-  const unread = phone ? "" : data.unread ? `${data.unread} unread` : "All read";
+  const unread = data.unread ? `${data.unread} unread` : "All read";
   const s = data.sync;
   if (!s) return unread;
-  const time = s.last && !phone ? clock(new Date(s.last)) : "";
-  const sync = s.reach === "noHub" ? "No Hub set" : s.reach === "offline" ? `Offline${s.pending ? ` · ${s.pending} waiting` : ""}`
-    : s.pending ? `${s.pending} to send` : time ? `Synced ${time}` : "";
+  const sync = syncTrouble(s) || (s.last ? `Synced ${clock(new Date(s.last))}` : "");
   return [unread, sync].filter(Boolean).join(" · ");
+}
+
+// The head's name, its line and the dot's trouble
+function headLine() {
+  const { el } = view;
+  setHead(el, esc(VIEWS.find(x => x.key === view.scope).label), esc(countLine()));
+  const why = data.loaded ? syncTrouble(data.sync) : "";
+  linkTrouble(el, why && `Inbox: ${why}`);
 }
 
 // The list's empty words, as the window's MessageList.qml
@@ -197,7 +201,7 @@ function emptyLine() {
 
 function renderList() {
   const { msg, el } = view;
-  setHead(el, esc(VIEWS.find(x => x.key === view.scope).label), esc(countLine()));
+  headLine();
   const rows = shownRows(view.scope, msg?.id);
   el.querySelector(".irows").innerHTML = !data.loaded ? `<div class="af-empty">${esc(data.error || "Loading…")}</div>`
     : rows.length ? rows.map(m => `
