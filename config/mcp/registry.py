@@ -40,6 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import access  # noqa: E402  (after the path above)
 import allowed  # noqa: E402
+import hub_profile  # noqa: E402
 import mask  # noqa: E402
 import pace  # noqa: E402
 import run  # noqa: E402
@@ -352,12 +353,15 @@ class Registry:
         self.core, self.active, self.access_file = Path(core), Path(active), access_file
         self.log = log or (lambda text: print(f"nightdrive mcp: {text}", file=sys.stderr, flush=True))
         self.logged = set()   # problems already in the log: it's read on every call
-        self.confirm = optional("confirm")
+        # On the Hub (hub.py) no one answers a card: what would ask is refused there with why
+        self.confirm = hub_profile.NoCard if hub_profile.active() else optional("confirm")
         self.undo = optional("undo")
         self.pace = pace.Pace()   # how much Claude changed unasked, and what the user refused on the card (#1882)
         self.rules = None     # the Access that visible() last read: call() decides by the same one it listed by
 
     def load(self):
+        if hub_profile.active():   # the Hub's fixed list, whatever plugins this home has on (#4420)
+            return hub_profile.load()
         return all_tools(self.core, self.active)
 
     def visible(self):

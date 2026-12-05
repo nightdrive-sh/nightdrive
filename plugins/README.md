@@ -414,6 +414,10 @@ Modify (`change` and `act`) and Delete (`deletes`) is Allow, Ask or No: No leave
 card before each call, and an `act` tool asks whatever the choice. `python3 config/mcp/registry.py` lists what the
 server would give, and the files it left out and why.
 
+The Hub's machine runs a server of its own for Ask Claude while the computer is off (`config/mcp/hub.py`): Tasks',
+Notes' and Inbox's tools named in `TOOLS` in `config/mcp/hub_profile.py`, Read and Modify only, no card, no
+notification, secrets masked. A new tool of theirs stays off there until it is listed, and runs on Python 3.9 (EL9).
+
 An `act` tool's call first waits on Nightdrive's confirmation card, which shows the tool's `title` and every argument
 as plain text, each labelled with its schema `title` (else its name): give the arguments a user can check (`to`,
 `body`, `entity`), not an id that says nothing. Enter allows; Esc, 60 s without an answer, or a card that can't be shown

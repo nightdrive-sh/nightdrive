@@ -186,6 +186,9 @@ def installed():
 
 
 def load(path=None):
+    if os.environ.get("NIGHTDRIVE_MCP_HUB") == "1":   # the Hub's fixed level, not a file (hub_profile.py, #4420)
+        import hub_profile
+        return hub_profile.rules()
     path = FILE if path is None else path   # FILE when called, not when defined: tests point it elsewhere
     try:
         data = json.loads(Path(path).read_text())
