@@ -187,5 +187,26 @@ class InviteTest(Base):
         self.assertIn("|Good morning|" + d["summary"] + "|", got)
 
 
+class CommandTest(Base):
+    def test_open_without_arguments(self):
+        """`today` alone (the launcher's Exec, Hyper D) starts the window: under set -u its open had no $1 and stopped
+        before qs. qs is a stand-in that writes its arguments down; no window is made."""
+        import subprocess
+        called = os.path.join(self.home, "qs-called")
+        with open(os.path.join(self.bin, "qs"), "w") as f:
+            f.write('#!/bin/sh\necho "$*" >> "' + called + '"\n')
+        os.chmod(os.path.join(self.bin, "qs"), 0o755)
+        today = os.path.join(HERE, "..", "bin", "today")
+        env = {"HOME": self.home, "PATH": self.bin + ":/usr/bin:/bin"}
+        p = subprocess.run([today], env=env, capture_output=True, text=True, timeout=20)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        end = time.monotonic() + 5            # setsid -f returns before the stand-in has written
+        while not os.path.exists(called) and time.monotonic() < end:
+            time.sleep(0.05)
+        with open(called) as f:
+            calls = f.read()
+        self.assertIn("-p " + os.path.realpath(os.path.join(HERE, "..", "app")), calls)
+
+
 if __name__ == "__main__":
     unittest.main()

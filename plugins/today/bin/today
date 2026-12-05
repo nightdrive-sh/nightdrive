@@ -65,7 +65,7 @@ case ${1:-open} in
     app_command settings ;;
   install) install_app ;;
   uninstall) uninstall_app ;;
-  open|restart|quit|log) app_command "$1" ;;
+  open|restart|quit|log) app_command "${1:-open}" ;;
   help|-h|--help) usage ;;
   *) usage >&2; exit 2 ;;
 esac
