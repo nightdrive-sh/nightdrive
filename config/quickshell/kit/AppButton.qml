@@ -15,6 +15,10 @@ import qs
 // glyph alone, and the tip says the rest.
 // cap shows its key in the pill as the kit's KeyCap, after the label ("▷ Start [S]"), the button otherwise as it was:
 // for a button that is the view's one way on, where the key is worth seeing without the pointer (Tasks' PM Start, #4039).
+// maxWidth caps it: past it the label ends in an ellipsis, so a button with a long label (Tasks' back to a project, #4438)
+// gives way to its neighbours instead of lying under them. Unset, it is as wide as its label. compact shows the glyph
+// alone, its label left to the tip; fullWidth is its width with the label all the same, so a bar can tell whether its
+// buttons' labels fit and make them compact without the measure looping back (Tasks' page bar, #4438).
 Rectangle {
     id: root
     required property QtObject c
@@ -33,9 +37,19 @@ Rectangle {
     property string keys: ""
     property string cap: ""                // a key shown as a cap in the pill ("s"); "": none
     property string tipAlign: "right"      // the tip's edge that lines up with the button's: "right" or "left"
+    property real maxWidth: Infinity
+    property bool compact: false
+    readonly property bool labelShown: label !== "" && !compact
+    readonly property real fullWidth: (glyph !== "" ? glyphText.implicitWidth : 0)
+        + (label !== "" ? labelText.implicitWidth + (glyph !== "" ? row.spacing : 0) + (large ? 30 : 24) : (large ? 20 : 14))
+        + (cap !== "" ? capKey.implicitWidth + row.spacing : 0)
     readonly property alias hovered: hover.hovered
     signal clicked()
-    implicitWidth: row.implicitWidth + (label !== "" ? (large ? 30 : 24) : (large ? 20 : 14))
+    readonly property real pad: labelShown ? (large ? 30 : 24) : (large ? 20 : 14)
+    // From maxWidth, not width, so the label's width doesn't loop back through implicitWidth
+    readonly property real labelRoom: maxWidth - pad - (glyph !== "" ? glyphText.implicitWidth + row.spacing : 0)
+                                      - (cap !== "" ? capKey.implicitWidth + row.spacing : 0)
+    implicitWidth: Math.min(maxWidth, row.implicitWidth + pad)
     implicitHeight: large ? 36 : 28
     radius: height / 2
     z: hovered ? 1 : 0
@@ -69,14 +83,18 @@ Rectangle {
             }
         }
         Text {
-            visible: root.label !== ""
+            id: labelText
+            visible: root.labelShown
             anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(0, Math.min(implicitWidth, root.labelRoom))
+            elide: Text.ElideRight
             text: root.label; font.family: root.c.font; font.pixelSize: root.large ? Theme.size.text : Theme.size.small
             font.weight: root.strong ? Theme.weight.demibold : Theme.weight.medium
             color: root.strong ? root.c.solid : root.c.text
         }
         // In the label's colour, so it reads on strong's fill as on plain's ground; smaller than a hint's, to fit the pill
         KeyCap {
+            id: capKey
             visible: root.cap !== ""
             anchors.verticalCenter: parent.verticalCenter
             c: root.c; keys: root.cap

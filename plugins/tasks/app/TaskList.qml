@@ -127,13 +127,16 @@ Item {
             keys: "⌘B"
             onClicked: page.showSidebar()
         }
-        AppIconButton {
+        // A pill as large as New task and the PM's beside it, on the same ground as New task (Jari, #4438: as an icon
+        // button it was a small target)
+        AppButton {
             id: more
+            large: true
             c: page.c
             anchors.verticalCenter: parent.verticalCenter
             visible: page.view.kind === "list"
             glyph: "ellipsis"; glyphSize: 16
-            hitSize: 44         // the touch guidelines' target (Jari, #3881); New task, declared after it, keeps its own edge
+            width: Math.max(implicitWidth, pmButton.implicitWidth)
             // No tip (Jari, #3881): the menu it opens says what is in it
             onClicked: page.projectMenu(more)
             // A repo's build (TestFlight, #4393) is a row in the menu (Jari, #4402: as a button it took over the head);

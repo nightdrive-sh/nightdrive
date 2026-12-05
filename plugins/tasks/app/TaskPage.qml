@@ -115,6 +115,16 @@ Item {
     // Waiting for #N has a line of its own under the heading, with its chips (#4369)
     readonly property bool headStatus: st.kind !== "" && st.kind !== "working" && st.kind !== "waits"
     readonly property bool wide: width >= 980
+    // The bar's buttons with their labels don't fit beside Back (its chevron and a few letters, 160 px): they show
+    // their glyphs alone, the main one (Stop, Do task) excepted, rather than lying over Back (Jari, #4438). From each
+    // button's fullWidth, its width with the label, so dropping the labels doesn't undo the measure
+    readonly property bool crowded: {
+        if (narrow) return false
+        let sum = 0, n = 0
+        for (const b of barButtons.children)
+            if (b.visible && b.fullWidth !== undefined) { sum += b.fullWidth; n++ }
+        return sum + Math.max(0, n - 1) * barButtons.spacing > width - 2 * side - 160
+    }
     // Wide: the task's number, title, state and note in the left column, Claude's conversation in the right one
     // The page's sides as the list's (TaskList: its heading at pad + 16, New task as far from the right), so opening a
     // task doesn't shift the edges (Jari, #3881)
@@ -165,9 +175,13 @@ Item {
         glyph: "chevron-left"
         glyphSize: label ? 15 : 22       // alone in a small window, the chevron is the whole button: bigger (Jari, #3881)
         label: page.narrow ? "" : page.backTo
+        // Up to the buttons on the right, 12 px short of them: a long project name ends in an ellipsis rather than
+        // lying under Stop (#4438)
+        maxWidth: Math.max(implicitHeight, barButtons.x - x - 12)
         onClicked: page.back()
     }
     Row {
+        id: barButtons
         anchors.right: parent.right; anchors.rightMargin: page.side
         anchors.verticalCenter: backButton.verticalCenter
         spacing: 10
@@ -175,6 +189,7 @@ Item {
         AppButton {
             id: accountButton
             large: true
+            compact: page.crowded
             visible: page.picksAccount && !page.task.done
             c: page.c
             quiet: true
@@ -197,6 +212,7 @@ Item {
         // What the window doesn't do: the session in a terminal (T), once it has one and no turn runs here
         AppButton {
             large: true
+            compact: page.crowded
             visible: !!page.task.session && !page.st.address
             c: page.c
             quiet: true
@@ -210,6 +226,7 @@ Item {
         AppButton {
             id: askButton
             large: true
+            compact: page.crowded
             visible: !page.task.done
             c: page.c
             quiet: true
@@ -222,6 +239,7 @@ Item {
         // Later, as the notification's: an hour on, or tomorrow for a day without a time (z). Before Try and Land, so the waiting task's Try, Land and Done sit together at the end (#4123)
         AppButton {
             large: true
+            compact: page.crowded
             visible: !page.task.done
             c: page.c
             quiet: true
@@ -233,6 +251,7 @@ Item {
         AppButton {
             id: tryButton
             large: true
+            compact: page.crowded
             visible: page.trial.length > 0
             c: page.c
             quiet: true
@@ -244,20 +263,27 @@ Item {
         }
         // Land (#4066): while its worktree's branch has commits waiting to land, for as long as it takes (the run ends
         // without asking). Strong once its session has ended: what the page leads to then. The word is the project's
-        // One per repo whose branch waits (#4212), its word naming the repo; Ctrl L is the first's
+        // One per repo whose branch waits (#4212); Ctrl L is the first's. The word without its repo (" · dotfiles"), which
+        // took half the bar with two of them (Jari, #4438): the tip names it
         Repeater {
             model: page.task.done ? [] : Status.lands(page.task)
             AppButton {
                 required property var modelData
                 required property int index
                 large: true
+                compact: page.crowded
                 c: page.c
                 strong: page.st.kind === "land"
                 quiet: !strong
                 busy: page.landing
                 glyph: page.landing ? "loader-circle" : "git-merge"
-                label: page.narrow ? "" : modelData.land_word || "Land"
-                tip: (modelData.land_word && page.narrow ? modelData.land_word + ": " : "") + (modelData.to_land || 0)
+                readonly property string word: {
+                    const w = modelData.land_word || "Land", tail = " · " + (modelData.repo || "")
+                    return modelData.repo && w.endsWith(tail) ? w.slice(0, -tail.length) : w
+                }
+                label: page.narrow ? "" : word
+                tip: (page.narrow || page.crowded ? word + (modelData.repo ? " · " + modelData.repo : "") + ": "
+                                  : modelData.repo ? modelData.repo + ": " : "") + (modelData.to_land || 0)
                      + ((modelData.to_land || 0) === 1 ? " commit" : " commits") + " to land; then it is in Review"
                 keys: index === 0 ? "Ctrl L" : ""
                 enabled: !page.st.running
@@ -266,6 +292,7 @@ Item {
         }
         AppButton {
             large: true
+            compact: page.crowded
             c: page.c
             // Claude said it is done (#4054): Done is what the page leads to, your check's tick. A plan ready (#4121)
             // has Accept plan in its place: the task stays open as an effort, whose Done comes back here
