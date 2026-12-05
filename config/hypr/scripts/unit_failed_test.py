@@ -87,16 +87,21 @@ class Rules(unittest.TestCase):
         journal = "\n".join([
             line(1003, "Failed to start", "systemd", "be02cf6855d2428ba40df7e9d022f03d"),
             line(1003, "Main process exited", "systemd"),
-            line(1002, "KeyError: x"), line(1001, "  File x.py"), line(1000, "Traceback (most recent call last):"),
+            line(1002.2, "KeyError: x"), line(1002.1, "  File x.py"), line(1002, "Traceback (most recent call last):"),
+            line(1001, "synced 1"),        # a second before the trace: not its burst
             line(999, "Starting Test", "systemd", "7d4958e842da4a758f6c1cdc7b36dcc5"),
             line(900, "an earlier run's line")])
         orig = uf._run
         try:
             uf._run = lambda cmd: journal
-            self.assertEqual(uf.last_run(UNIT, 5000), ("KeyError: x", 1000))
-            uf._run = lambda cmd: "\n".join([line(2000, "still the same error"), line(1980, "chatty"),
-                                              line(1900, "long before")])
-            self.assertEqual(uf.last_run(UNIT, 5000), ("still the same error", 1980))   # at most RUN_BACK back
+            self.assertEqual(uf.last_run(UNIT, 5000), ("KeyError: x", 1002))
+            uf._run = lambda cmd: "\n".join([line(1000.2, "error"), line(1000.1, "a"), line(1000, "b"),
+                                              line(999.5, "the run's first line"),
+                                              line(999, "Started", "systemd", uf.FINISHED), line(998, "before")])
+            self.assertEqual(uf.last_run(UNIT, 5000), ("error", 999.5))      # back to the run's start
+            chatty = [line(2000 - i * 0.25, f"line {i}") for i in range(200)]
+            uf._run = lambda cmd: "\n".join(chatty)
+            self.assertEqual(uf.last_run(UNIT, 5000), ("line 0", 2000 - uf.RUN_BACK))   # at most RUN_BACK back
             uf._run = lambda cmd: ""
             self.assertEqual(uf.last_run(UNIT, 5000), ("", 5000 - uf.RUN_BACK))
         finally:
