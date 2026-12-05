@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Today's review, suggestions and settings (#3287): `.github/ci/check.py --test plugins/today/lib/today_test.py`.
+
+Each source's command is a stand-in in the throwaway home's ~/.local/bin that prints a fixture, so nothing here reads
+the user's calendar, tasks, mail or bus; Claude is a function given to suggest(), never the real one.
+"""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+
+DAY = "2026-12-07"
+EVENTS = {"events": [
+    {"uid": "b", "calendar": "c", "calendar_name": "Work", "color": "#f00", "title": "Standup", "start": DAY + "T09:30",
+     "end": DAY + "T09:45", "all_day": False, "location": "", "meeting": {"url": "https://meet.example/x"}},
+    {"uid": "a", "calendar": "c", "calendar_name": "Family", "color": "#0f0", "title": "Bin day", "start": DAY,
+     "end": DAY, "all_day": True, "location": "", "meeting": None}]}
+TODAY_TASKS = {"tasks": [
+    {"number": 1, "id": "1", "title": "Pay the invoice", "due": "2026-12-05", "due_label": "5.12.", "overdue": True,
+     "list": "Home"},
+    {"number": 2, "id": "2", "title": "Look at the release", "due": DAY, "ready": "2026-12-07T08:00", "list": "Work"}]}
+OPEN_TASKS = {"tasks": [
+    TODAY_TASKS["tasks"][1],
+    {"number": 3, "id": "3", "title": "Answer the question", "waiting": "Which colour?", "list": "Work"},
+    {"number": 4, "id": "4", "title": "Write the docs", "list": "Work", "priority": "high", "note": "a\n  long   note"},
+    {"number": 5, "id": "5", "title": "Paint the fence", "list": "Home", "due": "2026-12-20"},
+    {"number": 6, "id": "6", "title": "Due today", "list": "Home", "due": DAY}]}
+MAIL = {"total": 12, "threads": [{"id": "thread:1", "date": DAY + "T07:00+02:00", "authors": "Matti", "subject": "Hi",
+                                  "messages": 1, "tags": ["unread"]}]}
+INBOX = {"messages": [{"id": "m1", "title": "Build done", "at": DAY + "T06:00", "from": {"name": "#9 Build"},
+                       "task": 9}]}
+SESSIONS = {"signals": [
+    {"ts": 2, "data": {"id": "s1", "name": "#7 Fix", "task": 7, "status": "asking", "window": "0x1"}},
+    {"ts": 3, "data": {"id": "s2", "name": "Chat", "task": 0, "status": "working"}},
+    {"ts": 1, "data": {"id": "s3", "name": "#8 Done", "task": 8, "status": "done"}}]}
+
+
+def stand_in(bindir, name, cases):
+    """A command printing a fixture by its arguments: cases [(word in the arguments, JSON)], the first that matches."""
+    lines = ["#!/bin/sh", 'args="$*"']
+    for word, out in cases:
+        lines.append(f"case \"$args\" in *{word}*) cat <<'JSON'\n{json.dumps(out)}\nJSON\nexit 0;; esac")
+    lines.append('echo "no fixture for $args" >&2; exit 1')
+    path = os.path.join(bindir, name)
+    with open(path, "w") as f:
+        f.write("\n".join(lines) + "\n")
+    os.chmod(path, 0o755)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.home, True)
+        self.bin = os.path.join(self.home, ".local/bin")
+        os.makedirs(self.bin)
+        self.env = dict(os.environ)
+        os.environ.update({"HOME": self.home, "PATH": "/usr/bin:/bin", "XDG_CONFIG_HOME": self.home + "/.config",
+                           "XDG_CACHE_HOME": self.home + "/.cache"})
+        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(self.env)))
+        stand_in(self.bin, "calendar", [("events", EVENTS)])
+        stand_in(self.bin, "tasks", [("today", TODAY_TASKS), ("open", OPEN_TASKS)])
+        stand_in(self.bin, "nightmail", [("unread", MAIL)])
+        stand_in(self.bin, "inbox", [])
+        stand_in(self.bin, "nightdrive", [("inbox", INBOX), ("session.status", SESSIONS)])
+        import gather, settings, suggest  # noqa: E401
+        self.gather, self.settings, self.suggest = gather, settings, suggest
+
+
+class GatherTest(Base):
+    def test_every_source(self):
+        g = self.gather.gather(DAY)
+        self.assertEqual(g["errors"], {})
+        self.assertEqual(g["sources"], ["events", "inbox", "mail", "needs", "sessions", "tasks"])
+        self.assertEqual([e["title"] for e in g["events"]], ["Bin day", "Standup"])   # all-day first
+        self.assertEqual(g["events"][1]["meeting"], "https://meet.example/x")
+        self.assertEqual([t["number"] for t in g["tasks"]], [1])        # the ready one is Needs you's
+        self.assertEqual([(t["number"], t["state"]) for t in g["needs"]], [(3, "waiting"), (2, "ready")])
+        self.assertEqual(g["needs"][0]["why"], "Which colour?")
+        self.assertEqual((g["mail"]["total"], g["mail"]["threads"][0]["authors"]), (12, "Matti"))
+        self.assertEqual((g["inbox"]["unread"], g["inbox"]["messages"][0]["from"]), (1, "#9 Build"))
+        self.assertEqual([s["id"] for s in g["sessions"]], ["s1", "s3"])   # working left out, asking first
+        self.assertEqual(self.gather.summary(g),
+                         "2 events · 1 task · 2 need you · 12 unread · 1 in Inbox · 1 session waiting")
+
+    def test_missing_and_failing(self):
+        os.remove(os.path.join(self.bin, "nightmail"))
+        stand_in(self.bin, "calendar", [])          # fails: no fixture
+        g = self.gather.gather(DAY)
+        self.assertNotIn("mail", g["sources"])
+        self.assertNotIn("mail", g)
+        self.assertIn("no fixture", g["errors"]["events"])
+        self.assertEqual(self.gather.summary({"sources": []}), "A clear day")
+
+
+class SuggestTest(Base):
+    def test_light_candidates_and_answer(self):
+        g = self.gather.gather(DAY)
+        self.assertTrue(self.suggest.light(g, 3))
+        self.assertFalse(self.suggest.light(g, 1))
+        cands = self.suggest.candidates(DAY)
+        # Not due by today, not Needs you's; high priority first, then those without a day
+        self.assertEqual([c["task"] for c in cands], [4, 5])
+        self.assertEqual(cands[0]["note"], "a long note")
+        asked = []
+
+        def claude(text):
+            asked.append(text)
+            return '```json\n{"suggestions": [{"task": 4, "title": "Docs", "why": "High."}, {"task": 99}]}\n```'
+
+        self.suggest.allowed = lambda area: True
+        r = self.suggest.suggest(g=g, ask=claude)
+        self.assertEqual(r["state"], "ready")
+        self.assertEqual([(x["task"], x["title"], x["task_title"]) for x in r["suggestions"]],
+                         [(4, "Docs", "Write the docs")])
+        self.assertIn('"Paint the fence"', asked[0])
+        self.assertIn("Standup", asked[0])
+        # Kept for the day: no second question
+        self.assertEqual(self.suggest.suggest(g=g, ask=lambda t: self.fail("asked twice"))["suggestions"],
+                         r["suggestions"])
+
+    def test_off_heavy_no_access_and_failure(self):
+        g = self.gather.gather(DAY)
+        never = lambda t: self.fail("Claude was asked")  # noqa: E731
+        self.suggest.allowed = lambda area: True
+        self.settings.write(few=1)
+        self.assertEqual(self.suggest.suggest(g=g, ask=never)["state"], "not-light")
+        self.settings.write(few=5, suggest=False)
+        self.assertEqual(self.suggest.suggest(g=g, ask=never)["state"], "off")
+        self.settings.write(suggest=True)
+        self.suggest.allowed = lambda area: area != "tasks"
+        self.assertEqual(self.suggest.suggest(g=g, ask=never)["state"], "no-access")
+        self.suggest.allowed = lambda area: area != "calendar"
+        r = self.suggest.suggest(g=g, force=True, ask=lambda t: "I can't")
+        self.assertEqual(r["state"], "failed")
+        self.assertIn("no JSON", r["error"])
+        # The calendar not allowed: its events stay out of the prompt
+        asked = []
+        self.suggest.suggest(g=g, force=True, ask=lambda t: asked.append(t) or '{"suggestions": []}')
+        self.assertNotIn("Standup", asked[0])
+
+
+class SettingsTest(Base):
+    def test_defaults_and_bounds(self):
+        self.assertEqual(self.settings.read(), {"suggest": True, "few": 3})
+        self.assertEqual(self.settings.write(few=99)["few"], self.settings.FEW_MAX)
+        with open(self.settings.path(), "w") as f:
+            f.write('{"suggest": "yes", "few": true}')
+        self.assertEqual(self.settings.read(), {"suggest": True, "few": 3})
+
+
+class InviteTest(Base):
+    def test_data(self):
+        import invite
+        d = invite.data(self.gather.gather(DAY))
+        self.assertEqual((d["date"], d["events"], d["mail"], d["sessions"]), (DAY, "2", "12", "1"))
+        self.assertTrue(all(isinstance(v, str) for v in d.values()))
+
+
+if __name__ == "__main__":
+    unittest.main()

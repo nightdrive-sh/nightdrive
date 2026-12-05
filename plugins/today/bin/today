@@ -1,0 +1,71 @@
+#!/bin/bash
+# today: Nightdrive's Today (plugins/today, README.md), the day's review in one window: the calendar, tasks, unread mail,
+# Inbox and the Claude sessions waiting for you, gathered from their apps (lib/gather.py), Claude's suggestions on a
+# light day (lib/suggest.py), and the morning invitation on the day's first unlock (lib/invite.py).
+set -uo pipefail
+
+APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
+QS_DIR=$APP_DIR/app                                     # Today's own Quickshell config, apart from the desktop's shell
+LIB=$APP_DIR/lib
+
+# shellcheck disable=SC2034  # read by kit/app.sh, sourced below
+APP_TITLE=Today
+# shellcheck disable=SC2034  # the same
+APP_IPC=today
+. "$QS_DIR/kit/app.sh"
+
+# Puts Today among the desktop's apps (share/today.desktop), with Exec's full path filled in: the compositor's PATH may
+# not have ~/.local/bin.
+install_app() {
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
+  mkdir -p "$apps" "$icons"
+  cp "$APP_DIR/share/today.svg" "$icons/nightdrive-today.svg"
+  sed "s|^Exec=today|Exec=$HOME/.local/bin/today|" "$APP_DIR/share/today.desktop" > "$apps/nightdrive-today.desktop"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  echo "Installed: $apps/nightdrive-today.desktop"
+}
+
+# Takes Today out of the desktop's apps; its settings stay in ~/.config/nightdrive/today.json
+uninstall_app() {
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  app_command quit >/dev/null 2>&1 || true
+  rm -f "$data/applications/nightdrive-today.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-today.svg"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  echo "Today is out of your apps."
+}
+
+usage() {
+  cat <<USAGE
+Usage: today [command]
+
+  (none), open           open Today, or bring it forward if it is open
+  show [--json]          the day's review: events, tasks, Needs you, unread mail, Inbox, sessions waiting
+  suggest [--force] [--json]
+                         Claude's suggestions for a light day (fewer tasks due than Settings' few), once a day;
+                         --force asks again, whatever the day
+  invite                 the morning invitation (the default rule default:today.morning runs it on the day's first
+                         unlock; nightdrive rules mute default:today.morning turns it off)
+  settings [--json]      Today's settings in its window (--json: as they are kept)
+  set suggest on|off     Claude's suggestions on a light day
+  set few N              a light day has fewer than N tasks due
+  install, uninstall     Today among the desktop's apps, or out of them
+  restart, quit, log     after a change to the app; close it; follow its log
+  help                   this text
+USAGE
+}
+
+case ${1:-open} in
+  show|suggest|invite|set) exec python3 "$LIB/cli.py" "$@" ;;
+  --json) exec python3 "$LIB/cli.py" show --json ;;
+  settings)
+    if [[ ${2:-} == --json ]]; then exec python3 "$LIB/cli.py" settings --json; fi
+    app_command settings ;;
+  install) install_app ;;
+  uninstall) uninstall_app ;;
+  open|restart|quit|log) app_command "$1" ;;
+  help|-h|--help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

@@ -1,0 +1,34 @@
+{
+  "signals": [
+    {
+      "name": "today.morning",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The morning invitation to Today's review, on the day's first unlock: what the day has, as counts. Today runs it by itself (sent_on); muting its notification (rules mute default:today.morning) stops both.",
+      "data": {
+        "date": "the day (YYYY-MM-DD)",
+        "summary": "what the day has, as the notification says it (3 events · 5 tasks · 12 unread)",
+        "events": "the day's events",
+        "tasks": "tasks due today or overdue",
+        "needs": "tasks that need you (ready, waiting for you, a plan to accept)",
+        "mail": "unread mail in the inboxes",
+        "inbox": "unread Inbox messages",
+        "sessions": "Claude sessions waiting for you"
+      },
+      "examples": ["when my morning review is ready, read it aloud", "in the morning, instead of the notification, show Today"],
+      "source": "today invite (plugins/today/lib/invite.py), run on day.first_unlock",
+      "sent_on": {"on": "day.first_unlock", "run": ["today", "invite"]},
+      "notify": {
+        "title": "Good morning",
+        "body": "{summary}",
+        "icon": "lucide:sunrise",
+        "app": "Today",
+        "desktop_entry": "nightdrive-today",
+        "actions": [
+          {"label": "Open", "run": ["today"], "click": true},
+          {"label": "Open", "run": ["today"]}
+        ]
+      }
+    }
+  ]
+}
