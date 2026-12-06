@@ -1,11 +1,13 @@
 """Claude's side of Logs (mcp.json, #4426): logs_sources and logs_recent, `logs show --json` slimmed for a reader.
 
-  claude.py sources                   the journal's and the files' sources: {sources: [{id, title, group}]}
+  claude.py sources                   the journal's, the files' and the containers' sources: {sources: [{id, title,
+                                      group}]}
   claude.py recent SOURCE [-n N] [--since WHEN] [--level LEVEL] [--grep TEXT]
                                       its last entries: {source, entries: [{time, level, unit?, message, trace?,
                                       data? (JSON text)}]}
 
-Only the journal and the files Logs lists: the signal bus stays with signals_recent, which keeps to Access (a mail's
+Only the journal, the files Logs lists and the containers here (docker:NAME, podman:NAME, as `ENGINE logs` reads them
+for the user): the signal bus stays with signals_recent, which keeps to Access (a mail's
 signal, a notification), and file:PATH is refused for any file that isn't among Logs' sources, so this never reads
 ~/.ssh or a .env. Secrets in what it returns are masked by the MCP server (mcp.json's mask), unless Access says not.
 """
@@ -18,6 +20,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cli  # noqa: E402
+import containers  # noqa: E402
 import journal  # noqa: E402
 import sources  # noqa: E402
 
@@ -65,10 +68,10 @@ def slim(e):
 
 
 def list_sources():
-    rows = sources.journal_sources(journal.units()) + sources.file_sources()
-    print(json.dumps({"sources": [{k: r[k] for k in ("id", "title", "group")} | ({"missing": True} if r.get("missing")
-                                                                                 else {}) for r in rows]},
-                     ensure_ascii=False))
+    rows = sources.journal_sources(journal.units()) + sources.file_sources() + containers.container_sources()
+    def short(r):
+        return {k: r[k] for k in ("id", "title", "group")} | {k: True for k in ("missing", "running") if r.get(k)}
+    print(json.dumps({"sources": [short(r) for r in rows]}, ensure_ascii=False))
 
 
 def recent(a):

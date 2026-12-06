@@ -5,6 +5,7 @@
   journal:system[:UNIT] the system journal, or one of its units
   file:PATH             a log file, or a glob whose newest match is read (a daily log)
   signals[:PATTERN]     the signal bus
+  docker:NAME, podman:NAME  a container (containers.py)
 
 Files come from DISCOVER (Laravel's storage/logs under ~/Projects) and from what the user added (`logs add`), kept in
 ~/.config/nightdrive/logs.json as {"files": [path or glob, …]}: per machine, never synced. A daily log's files
@@ -18,7 +19,7 @@ import re
 DISCOVER = ("~/Projects/*/storage/logs/*.log",)   # where log files are found without being added
 OWN_PREFIX = "nightdrive-"
 DAILY = re.compile(r"^(.*)-\d{4}-\d\d-\d\d(\.log)$")
-KINDS = ("journal", "file", "signals")
+KINDS = ("journal", "file", "signals", "docker", "podman")
 
 
 def config_path():
@@ -126,11 +127,13 @@ def journal_sources(user_units, system=True):
     return rows
 
 
-def listing(user_units, added=None, discover=DISCOVER):
-    """Every source, in the sidebar's order: Nightdrive's units, the journal, System, Signals, Files"""
+def listing(user_units, added=None, discover=DISCOVER, containers=()):
+    """Every source, in the sidebar's order: Nightdrive's units, the journal, System, Signals, Files, Containers
+    (containers.container_sources())"""
     rows = journal_sources(user_units)
     rows.append({"id": "signals", "title": "Signals", "group": "Signals"})
     rows += file_sources(added, discover)
+    rows += list(containers)
     for r in rows:
         r["kind"] = r["id"].split(":", 1)[0]
     return rows
@@ -139,6 +142,7 @@ def listing(user_units, added=None, discover=DISCOVER):
 def kind_of(source):
     """A source id's kind, or ValueError for one Logs doesn't know"""
     kind = source.split(":", 1)[0]
-    if kind not in KINDS or (kind == "file" and not source[len("file:"):]):
-        raise ValueError(f"{source}: not a source (journal:UNIT, journal:system, file:PATH, signals)")
+    if kind not in KINDS or (kind in ("file", "docker", "podman") and not source[len(kind) + 1:]):
+        raise ValueError(f"{source}: not a source (journal:UNIT, journal:system, file:PATH, signals, docker:NAME, "
+                         "podman:NAME)")
     return kind

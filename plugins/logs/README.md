@@ -1,14 +1,14 @@
 # Logs
 
 The journal, log files and the signal bus in one place: Nightdrive's own services first, then your other user units and
-the system journal, any log file (Laravel's `storage/logs` under `~/Projects` is found by itself), and the signals as
-they pass. A stack trace is folded into its error's row.
+the system journal, any log file (Laravel's `storage/logs` under `~/Projects` is found by itself), your Docker and
+Podman containers, and the signals as they pass. A stack trace is folded into its error's row.
 
 ## Using it
 
 Open it with Hyper L, from the launcher, or `logs open SOURCE` on a source. The sidebar lists the sources: all your units,
-the system journal and the signals first, then the log files, Nightdrive's units and your other units (the last two
-fold). The entries come oldest first and follow what is written, as `tail -f` does: scroll up or pick a row and it
+the system journal and the signals first, then the log files, the containers (running ones first), Nightdrive's units
+and your other units (the last three fold). The entries come oldest first and follow what is written, as `tail -f` does: scroll up or pick a row and it
 stops there (the header counts what came meanwhile), End or `f` follows again.
 
 | Keys | |
@@ -42,6 +42,7 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 | `journal:UNIT` | A user unit (`journal:nightdrive-mail-sync.service`); `journal:user` all of them |
 | `journal:system`, `journal:system:UNIT` | The system journal, or one of its units (all of it only in the `wheel` or `systemd-journal` group) |
 | `file:PATH` | A log file; a glob reads its newest match. Laravel's format is read with its context and trace, any other line by line, its level guessed from words such as ERROR and WARN |
+| `docker:NAME`, `podman:NAME` | A container's log (`docker logs`), stdout and stderr, at the engine's times. Docker's are listed only when you may use it (the `docker` group) |
 | `signals`, `signals:PATTERN` | The signal bus ([docs/signals.md](../../docs/signals.md)); `rule.fired` points at the signal that fired it. Only read, never kept |
 
 - Found by themselves: `~/Projects/*/storage/logs/*.log`; a daily log's files (`laravel-2026-12-05.log` …) are one source, its newest file.
@@ -66,7 +67,7 @@ signal's id, sender and data).
 A Nightdrive service's failure notification (`unit.failed`'s **Show the log**) opens here, on its unit at the failed
 run, once Logs is installed.
 
-Claude reads the journal and the files with `logs_sources` and `logs_recent` (Settings › Claude › Access › Logs): never
+Claude reads the journal, the files and the containers with `logs_sources` and `logs_recent` (Settings › Claude › Access › Logs): never
 the signals, which are `signals_recent`'s, nor a file Logs doesn't list. Codes, keys and passwords in them come hidden.
 
 Needs: python3, journalctl

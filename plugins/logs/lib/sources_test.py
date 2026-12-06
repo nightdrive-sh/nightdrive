@@ -78,7 +78,7 @@ class SourcesTest(unittest.TestCase):
                                                    "journal:a.service", "journal:system", "signals"])
         self.assertEqual([r["kind"] for r in rows], ["journal"] * 4 + ["signals"])
         self.assertEqual(sources.kind_of("file:/x"), "file")
-        for bad in ("file:", "docker:x", "nothing"):
+        for bad in ("file:", "lxc:x", "nothing"):
             with self.assertRaises(ValueError):
                 sources.kind_of(bad)
 

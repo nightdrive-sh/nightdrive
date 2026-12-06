@@ -5,6 +5,9 @@
                                       the last N entries (200); -f then follows. --json: {source, entries: […]}, or
                                       with -f one entry a line
   add PATH|GLOB, remove PATH|GLOB     a log file of your own among the sources (logs.json)
+
+A failure (journalctl or a container's engine refusing, ssh not getting in) ends with its last line on stderr and
+exit 1, following too: the window shows that line.
 """
 import argparse
 import json
@@ -12,8 +15,10 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import containers   # noqa: E402
 import entry        # noqa: E402
 import filelog      # noqa: E402
 import journal      # noqa: E402
@@ -32,32 +37,45 @@ def printer(as_json):
     return emit
 
 
-def run_lines(argv, parser):
-    """A command's whole output through a parser → its entries (journalctl, signals recent)"""
+def last_line(text, argv, code=None):
+    lines = (text.decode("utf-8", "replace") if isinstance(text, bytes) else text or "").strip().splitlines()
+    return lines[-1] if lines else f"{argv[0]} " + ("failed" if code is None else f"ended ({code})")
+
+
+def run_lines(argv, parser, merge=False):
+    """A command's whole output through a parser → its entries (journalctl, signals recent; merge: its stderr too,
+    as a container writes its log to both)"""
     try:
-        r = subprocess.run(argv, capture_output=True, timeout=60)
+        r = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merge else subprocess.PIPE,
+                           timeout=60)
     except (OSError, subprocess.TimeoutExpired) as e:
         fail(f"{argv[0]}: {e}")
     if r.returncode and not r.stdout:
-        fail((r.stderr.decode("utf-8", "replace").strip() or f"{argv[0]} failed").splitlines()[-1])
+        fail(last_line(r.stderr, argv))
     out = []
     for line in r.stdout.decode("utf-8", "replace").split("\n"):
         out += parser.push(line)
     return out + parser.flush()
 
 
-def follow(argv, parser, emit):
-    """Follows a command's output (journalctl -f, tail -F, signals watch) until it ends or we are stopped"""
+def follow(argv, parser, emit, merge=False):
+    """Follows a command's output (journalctl -f, tail -F, signals watch, ENGINE logs -f) until it ends or we are
+    stopped. Its stderr is kept aside (merge: read as its output, a container's), and when it ends by itself with an
+    error, its last line is ours."""
+    err = tempfile.TemporaryFile()
     try:
-        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merge else err)
     except OSError as e:
         fail(f"{argv[0]}: {e}")
     try:
         entry.follow(proc.stdout, parser, emit)
     except (KeyboardInterrupt, BrokenPipeError):
-        pass
-    finally:
         proc.terminate()
+        return
+    code = proc.wait()
+    if code:
+        err.seek(0)
+        fail(last_line(err.read(), argv, code))
 
 
 def show(a):
@@ -91,6 +109,8 @@ def show(a):
         file_kind = filelog.kind_of(path)
         rows = filelog.tail(path, a.source, a.n, keep, file_kind, since)
         follow_with = (filelog.tail_argv(path), filelog.parser(file_kind, a.source))
+    elif kind in containers.ENGINES:
+        rows, follow_with = container_rows(a, since)
     else:
         r = subprocess.run(signals_src.recent_argv(a.source, max(a.n, 1000) if (a.grep or a.level or since) else a.n),
                            capture_output=True, text=True, timeout=30)
@@ -107,8 +127,26 @@ def show(a):
     for e in rows:
         emit(e)
     if a.follow:
-        argv, parser = follow_with
-        follow(argv, Filtered(parser, keep), emit)
+        argv, parser, *merge = follow_with
+        follow(argv, Filtered(parser, keep), emit, *merge)
+
+
+def container_rows(a, since):
+    """A container's last rows, or with -f nothing yet: one `logs --tail N --follow` gives them and what comes after,
+    with no gap between. A filter reads further back, as it lets fewer through."""
+    try:
+        r = subprocess.run(containers.exists_argv(a.source), capture_output=True, text=True, timeout=30)
+    except ValueError as e:
+        fail(str(e), 2)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        fail(f"{a.source.split(':')[0]}: {e}")
+    if r.returncode:
+        fail(last_line(r.stderr, [a.source.split(":")[0]]))
+    n = a.n if not (a.level or a.grep) else max(a.n * 10, 2000)
+    if a.follow:
+        return [], (containers.argv(a.source, n, since, follow=True), containers.Parser(a.source), True)
+    rows = run_lines(containers.argv(a.source, n, since), containers.Parser(a.source), merge=True)
+    return sorted(rows, key=lambda e: e["ts"] or 0), None
 
 
 class Filtered:
@@ -125,7 +163,7 @@ class Filtered:
 
 
 def list_sources(a):
-    rows = sources.listing(journal.units())
+    rows = sources.listing(journal.units(), containers=containers.container_sources())
     if a.json:
         print(json.dumps({"sources": rows}, ensure_ascii=False, indent=2))
         return

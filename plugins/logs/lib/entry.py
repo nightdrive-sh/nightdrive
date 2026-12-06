@@ -15,7 +15,7 @@ LEVELS = ("debug", "info", "notice", "warning", "error", "critical")
 RANK = {name: i for i, name in enumerate(LEVELS)}
 ALIASES = {"warn": "warning", "err": "error", "fatal": "critical", "crit": "critical", "alert": "critical",
            "emergency": "critical", "emerg": "critical", "panic": "critical", "trace": "debug",
-           "information": "info"}
+           "information": "info", "note": "notice"}
 
 # A line that belongs to the row above it: an indented line (Python's frames, Java's "at"), PHP's "#0 …" frames,
 # Laravel's markers, and the "} that closes Laravel's context
@@ -24,6 +24,8 @@ PY_TRACEBACK = "Traceback (most recent call last):"
 
 # Upper-case level words, as loggers write them; Error/Exception in a word's case only when they start a message part
 LEVEL_WORD = re.compile(r'\b(CRITICAL|FATAL|EMERGENCY|ALERT|PANIC|ERROR|ERR|WARNING|WARN|NOTICE|INFO|DEBUG|TRACE)\b')
+# A level in brackets in any case, as MariaDB's [Note] [Warning] [ERROR] and many servers write it
+BRACKET_LEVEL = re.compile(r'\[(note|notice|info|warn|warning|error|err|crit|critical|fatal|alert|emerg|debug)\]', re.I)
 ERROR_WORD = re.compile(r'(^|[\s:\]])(\w*Error|\w*Exception|Traceback)\b')
 FLUSH_IDLE = 0.3   # s without a new line before a pending row (its trace may go on) is let out while following
 
@@ -38,7 +40,7 @@ def level_name(word):
 def guess_level(text):
     """The level of a plain log line from its words; info when it names none"""
     head = text[:300]
-    m = LEVEL_WORD.search(head)
+    m = BRACKET_LEVEL.search(head) or LEVEL_WORD.search(head)
     if m:
         return level_name(m.group(1))
     if ERROR_WORD.search(head):

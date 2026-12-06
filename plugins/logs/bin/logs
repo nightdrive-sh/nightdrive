@@ -55,8 +55,8 @@ usage() {
 Usage: logs [command]
 
   (none), open           open Logs, or bring it forward if it is open
-  open SOURCE [--at TIME]  open it on a source (journal:UNIT, file:PATH, signals), at a time
-  sources [--json]       every source: Nightdrive's units, the journal, System, Signals, log files
+  open SOURCE [--at TIME]  open it on a source (journal:UNIT, file:PATH, docker:NAME, signals), at a time
+  sources [--json]       every source: Nightdrive's units, the journal, System, Signals, log files, containers
   show SOURCE [-n N] [--since WHEN] [--level LEVEL] [--grep TEXT] [-f] [--json]
                          its last N entries (200), a stack trace under its error; -f then follows.
                          WHEN: 10m, 2h, today, 14:00, an ISO time. LEVEL: the least shown (debug … critical)

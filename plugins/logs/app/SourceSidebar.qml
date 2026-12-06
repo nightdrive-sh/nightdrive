@@ -4,8 +4,8 @@ import qs
 import qs.kit
 
 // The sources, as `logs sources` lists them, in the order one looks for them: all of your units, the system journal and
-// the signals first (1–3), then the log files (+ adds one), Nightdrive's own units and the rest of your units, the last
-// two folding (the others are many). From the keyboard (Tab, h or ←: shell.qml): j k and 1–9 pick and open, l ⏎ → Esc or
+// the signals first (1–3), then the log files (+ adds one), the containers (docker's and podman's, running ones first),
+// Nightdrive's own units and the rest of your units, the last three folding (the others are many). From the keyboard (Tab, h or ←: shell.qml): j k and 1–9 pick and open, l ⏎ → Esc or
 // Tab back to the entries (the newest picked), n adds a file, d takes out one you added.
 AppSidebar {
     id: root
@@ -13,6 +13,7 @@ AppSidebar {
     property bool active: false
     property bool ownOpen: true                 // Nightdrive's units unfolded
     property bool unitsOpen: false              // the other units folded: there are dozens
+    property bool containersOpen: true
     signal done()
     signal chosen()                             // a click opened a source: a narrow window shows the entries again
     signal addFile()
@@ -23,9 +24,11 @@ AppSidebar {
     readonly property var files: store.sources.filter(s => s.kind === "file")
     readonly property var own: store.sources.filter(s => s.group === "Nightdrive")
     readonly property var units: store.sources.filter(s => s.group === "Journal" && s.id !== "journal:user")
+    readonly property var boxes: store.sources.filter(s => s.group === "Containers")
     readonly property var pinned: topIds.map(id => store.sources.find(s => s.id === id)).filter(s => s)
     // Every row in sight, in order: what j k and 1–9 step through
-    readonly property var rows: pinned.concat(files, ownOpen ? own : [], unitsOpen ? units : [])
+    readonly property var rows: pinned.concat(files, containersOpen ? boxes : [], ownOpen ? own : [],
+                                              unitsOpen ? units : [])
     readonly property int current: rows.findIndex(s => s.id === store.source)
 
     // A unit's name without what every one of the group has: nightdrive-mail-sync.service is "mail-sync"
@@ -36,7 +39,8 @@ AppSidebar {
     }
     function glyph(s) {
         return s.id === "journal:user" ? "layers" : s.id === "journal:system" ? "server" : s.kind === "signals" ? "radio"
-            : s.kind === "file" ? (s.missing ? "file-warning" : "file-text") : s.title.endsWith(".timer") ? "clock" : "cog"
+            : s.kind === "file" ? (s.missing ? "file-warning" : "file-text")
+            : s.kind === "docker" || s.kind === "podman" ? "box" : s.title.endsWith(".timer") ? "clock" : "cog"
     }
     function step(d) {
         if (!rows.length) return
@@ -82,7 +86,8 @@ AppSidebar {
         label: root.label(modelData)
         selected: root.store.source === modelData.id
         active: root.active
-        glyphColor: modelData.missing ? root.c.faint : selected ? root.c.accent : root.c.dim
+        // A file not there yet, a container that isn't running: in sight, but quiet
+        glyphColor: modelData.missing || modelData.running === false ? root.c.faint : selected ? root.c.accent : root.c.dim
         onClicked: { root.store.open(modelData.id); root.chosen() }
     }
 
@@ -107,6 +112,14 @@ AppSidebar {
                 onClicked: root.addFile()
             }
             Repeater { model: root.files; delegate: SourceRow {} }
+
+            AppNavSection {
+                visible: root.boxes.length > 0
+                c: root.c; text: "Containers"; folds: true; open: root.containersOpen
+                Layout.topMargin: 14
+                onToggled: root.containersOpen = !root.containersOpen
+            }
+            Repeater { model: root.containersOpen ? root.boxes : []; delegate: SourceRow {} }
 
             AppNavSection {
                 c: root.c; text: "Nightdrive"; folds: true; open: root.ownOpen

@@ -48,6 +48,7 @@ class ClaudeTest(unittest.TestCase):
         self.assertIn("not among Logs' files", claude.allowed("file:~/.ssh/config"))
         self.assertIn("not among Logs' files", claude.allowed("file:~/Projects/shop/storage/logs/../../../.ssh/config"))
         self.assertIn("not a source", claude.allowed("/etc/passwd"))
+        self.assertIsNone(claude.allowed("docker:web"))
 
     def test_slim(self):
         e = {"time": "2026-12-05T10:00:00.000+02:00", "ts": 1.0, "level": "error", "source": "journal:x",
@@ -86,8 +87,9 @@ class ClaudeTest(unittest.TestCase):
         self.assertEqual(p.stdout, "")
 
     def test_sources_has_no_signals(self):
-        orig = claude.journal.units
+        orig, orig_boxes = claude.journal.units, claude.containers.container_sources
         claude.journal.units = lambda: ["nightdrive-mail-sync.service", "pipewire.service"]
+        claude.containers.container_sources = lambda: [{"id": "docker:web", "title": "web", "group": "Containers"}]
         try:
             from io import StringIO
             from contextlib import redirect_stdout
@@ -95,10 +97,10 @@ class ClaudeTest(unittest.TestCase):
             with redirect_stdout(buf):
                 claude.list_sources()
         finally:
-            claude.journal.units = orig
+            claude.journal.units, claude.containers.container_sources = orig, orig_boxes
         ids = [r["id"] for r in json.loads(buf.getvalue())["sources"]]
         self.assertEqual(ids, ["journal:nightdrive-mail-sync.service", "journal:user", "journal:pipewire.service",
-                               "journal:system", "file:~/Projects/shop/storage/logs/laravel.log"])
+                               "journal:system", "file:~/Projects/shop/storage/logs/laravel.log", "docker:web"])
 
 
 if __name__ == "__main__":
