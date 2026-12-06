@@ -91,6 +91,9 @@ class ClaudeTest(unittest.TestCase):
         orig, orig_boxes = claude.journal.units, claude.containers.container_sources
         claude.journal.units = lambda: ["nightdrive-mail-sync.service", "pipewire.service"]
         claude.containers.container_sources = lambda: [{"id": "docker:web", "title": "web", "group": "Containers"}]
+        orig_web = claude.sources.web_sources
+        claude.sources.web_sources = lambda: [{"id": "file:/var/log/httpd/error_log", "title": "Apache · error_log",
+                                               "group": "Web", "denied": True}]
         try:
             from io import StringIO
             from contextlib import redirect_stdout
@@ -99,9 +102,13 @@ class ClaudeTest(unittest.TestCase):
                 claude.list_sources()
         finally:
             claude.journal.units, claude.containers.container_sources = orig, orig_boxes
-        ids = [r["id"] for r in json.loads(buf.getvalue())["sources"]]
+            claude.sources.web_sources = orig_web
+        rows = json.loads(buf.getvalue())["sources"]
+        self.assertTrue(rows[-2]["denied"])
+        ids = [r["id"] for r in rows]
         self.assertEqual(ids, ["journal:nightdrive-mail-sync.service", "journal:user", "journal:pipewire.service",
-                               "journal:system", "file:~/Projects/shop/storage/logs/laravel.log", "docker:web"])
+                               "journal:system", "file:~/Projects/shop/storage/logs/laravel.log",
+                               "file:/var/log/httpd/error_log", "docker:web"])
 
 
 if __name__ == "__main__":

@@ -108,7 +108,7 @@ class OverSshTest(unittest.TestCase):
             self.assertEqual(sources.add("ssh:web1"), ("ssh:web1:journal:system", True))
             self.assertEqual(sources.add("ssh:web1:journal:system"), ("ssh:web1:journal:system", False))
             self.assertEqual(sources.load(), ["~/mine.log"])
-            rows = sources.listing([], discover=())
+            rows = sources.listing([], discover=(), web=[])
             self.assertEqual([r["id"] for r in rows if r["group"] == "Remote"], ["ssh:web1:journal:system"])
             self.assertEqual(sources.kind_of("ssh:web1"), "ssh")
             self.assertTrue(sources.remove("ssh:web1"))

@@ -108,7 +108,7 @@ def show(a):
     elif kind == "file":
         path = filelog.resolve(a.source[len("file:"):])
         if not path:
-            fail(f"{a.source}: no such file")
+            fail(filelog.denied_hint(a.source[len("file:"):]) or f"{a.source}: no such file")
         file_kind = filelog.kind_of(path)
         rows = filelog.tail(path, a.source, a.n, keep, file_kind, since)
         follow_with = (filelog.tail_argv(path), filelog.parser(file_kind, a.source))

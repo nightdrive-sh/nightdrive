@@ -123,9 +123,11 @@ class Parser:
         self.last_ts = ts
         if near and entry.CONTINUATION.match(rest):
             return self.folder.push(entry.make(self.source, rest, ts=ts))     # folds into the row above
-        body = rest.lstrip()
-        _, body = filelog.stamp(body)     # the program's own time: the engine's is the row's
-        return self.folder.push(entry.make(self.source, body, ts=ts, level=entry.guess_level(body)))
+        # The program's own time is taken off (the engine's is the row's), a web server's line read whole
+        _, level, body, data, cont = filelog.read_line(rest.lstrip())
+        if cont:
+            body = "    " + body
+        return self.folder.push(entry.make(self.source, body, ts=ts, level=level, data=data))
 
     def flush(self):
         return self.folder.flush()

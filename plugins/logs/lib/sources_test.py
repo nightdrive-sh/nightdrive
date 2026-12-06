@@ -73,7 +73,7 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(rows[0]["added"], "~/Projects/shop/storage/logs/laravel.log")
 
     def test_listing_order_and_kinds(self):
-        rows = sources.listing(["a.service", "nightdrive-mail-sync.service"], added=[])
+        rows = sources.listing(["a.service", "nightdrive-mail-sync.service"], added=[], web=[])
         self.assertEqual([r["id"] for r in rows], ["journal:nightdrive-mail-sync.service", "journal:user",
                                                    "journal:a.service", "journal:system", "signals"])
         self.assertEqual([r["kind"] for r in rows], ["journal"] * 4 + ["signals"])

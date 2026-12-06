@@ -1,14 +1,14 @@
 # Logs
 
 The journal, log files and the signal bus in one place: Nightdrive's own services first, then your other user units and
-the system journal, any log file (Laravel's `storage/logs` under `~/Projects` is found by itself), your Docker and
-Podman containers, your servers' logs over ssh, and the signals as they pass. A stack trace is folded into its error's row.
+the system journal, any log file (Laravel's `storage/logs` under `~/Projects` is found by itself), Apache's, nginx's
+and PHP-FPM's logs, your Docker and Podman containers, your servers' logs over ssh, and the signals as they pass. A stack trace is folded into its error's row.
 
 ## Using it
 
 Open it with Hyper L, from the launcher, or `logs open SOURCE` on a source. The sidebar lists the sources: all your units,
-the system journal and the signals first, then the log files, the containers (running ones first), the other
-computers' logs, Nightdrive's units and your other units (the last four fold). The entries come oldest first and follow what is written, as `tail -f` does: scroll up or pick a row and it
+the system journal and the signals first, then the log files, the web servers' logs, the containers (running ones
+first), the other computers' logs, Nightdrive's units and your other units (the last five fold). The entries come oldest first and follow what is written, as `tail -f` does: scroll up or pick a row and it
 stops there (the header counts what came meanwhile), End or `f` follows again.
 
 | Keys | |
@@ -41,12 +41,13 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 | --- | --- |
 | `journal:UNIT` | A user unit (`journal:nightdrive-mail-sync.service`); `journal:user` all of them |
 | `journal:system`, `journal:system:UNIT` | The system journal, or one of its units (all of it only in the `wheel` or `systemd-journal` group) |
-| `file:PATH` | A log file; a glob reads its newest match. Laravel's format is read with its context and trace, any other line by line, its level guessed from words such as ERROR and WARN |
+| `file:PATH` | A log file; a glob reads its newest match. Laravel's format is read with its context and trace; Apache's and nginx's error and access logs (a 4xx a warning, a 5xx an error), PHP's error log and PHP-FPM's with their levels and times; any other line by line, its level guessed from words such as ERROR and WARN |
 | `docker:NAME`, `podman:NAME` | A container's log (`docker logs`), stdout and stderr, at the engine's times. Docker's are listed only when you may use it (the `docker` group) |
 | `ssh:HOST`, `ssh:HOST:journal:…`, `ssh:HOST:file:PATH` | Another computer's journal (its system journal by default, any `journal:` source as above) or a file there (absolute, or in the home you log in to; no glob), read over ssh. Read only: only `journalctl` and `tail` run there. ssh asks nothing (BatchMode), so a key or agent must let you in and its host key be known: `ssh HOST` once in a terminal first |
 | `signals`, `signals:PATTERN` | The signal bus ([docs/signals.md](../../docs/signals.md)); `rule.fired` points at the signal that fired it. Only read, never kept |
 
 - Found by themselves: `~/Projects/*/storage/logs/*.log`; a daily log's files (`laravel-2026-12-05.log` …) are one source, its newest file.
+- Web: Apache's, nginx's and PHP-FPM's services (their lines in the system journal) and current logs in `/var/log/httpd`, `apache2`, `nginx` and `php-fpm`. Fedora lets only root read `/var/log/httpd`: its `error_log` shows with a lock, and opening it gives the one-time command that lets you read it (`sudo setfacl -R -m u:$USER:rX /var/log/httpd && sudo setfacl -d -m u:$USER:rX /var/log/httpd`).
 - Your own files and remote logs (`logs add`) are kept in `~/.config/nightdrive/logs.json`, on this machine only.
 - Following a file goes on through its rotation (`tail -F`).
 
@@ -68,7 +69,7 @@ signal's id, sender and data).
 A Nightdrive service's failure notification (`unit.failed`'s **Show the log**) opens here, on its unit at the failed
 run, once Logs is installed.
 
-Claude reads the journal, the files and the containers with `logs_sources` and `logs_recent` (Settings › Claude › Access › Logs): never
+Claude reads the journal, the files, the web servers' logs and the containers with `logs_sources` and `logs_recent` (Settings › Claude › Access › Logs): never
 the signals, which are `signals_recent`'s, a file Logs doesn't list, nor another computer's log. Codes, keys and passwords in them come hidden.
 
 Needs: python3, journalctl

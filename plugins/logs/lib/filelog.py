@@ -1,7 +1,7 @@
 """A log file as a source of Logs (entry.py): file:PATH, where PATH may be a glob (a daily log's laravel-*.log: the
 newest match is read). Laravel's files go through laravel.py; any other file is read line by line, its time from a
-leading timestamp where it has one, its level guessed from its words, and indented or "#0 " lines folded into the row
-above. The tail is read from the end, so a big file costs only what is shown; following is `tail -F`, which keeps up
+leading timestamp where it has one, its level guessed from its words (a web server's or PHP's line is read whole by
+weblog.py), and indented or "#0 " lines folded into the row above. The tail is read from the end, so a big file costs only what is shown; following is `tail -F`, which keeps up
 with rotation.
 """
 import datetime
@@ -11,6 +11,7 @@ import re
 
 import entry
 import laravel
+import weblog
 
 HEAD_BYTES = 4096           # what is read to tell Laravel's format
 FIRST_CHUNK = 512 * 1024    # the first read from a file's end; doubled while too few rows came
@@ -26,6 +27,23 @@ def resolve(pattern):
         return path if os.path.isfile(path) else None
     found = [p for p in glob.glob(path) if os.path.isfile(p)]
     return max(found, key=lambda p: (os.path.getmtime(p), p)) if found else None
+
+
+def denied_hint(pattern):
+    """Why a file can't be read when only root may (Fedora's /var/log/httpd), and the one-time way in; else None"""
+    path = os.path.expanduser(pattern)
+    folder = os.path.dirname(path)
+    if os.path.isdir(folder) and not os.access(folder, os.R_OK | os.X_OK):
+        where = folder
+    elif os.path.isfile(path) and not os.access(path, os.R_OK):
+        where = path
+    else:
+        return None
+    acl = f"sudo setfacl -R -m u:$USER:rX {where}"
+    if where == folder:
+        acl += f" && sudo setfacl -d -m u:$USER:rX {where}"
+    return (f"{path}: only root may read it. To read it here, once: {acl} "
+            "(or its service's journal, in Web)")
 
 
 def kind_of(path):
@@ -57,6 +75,16 @@ def stamp(line, year=None):
     return None, line
 
 
+def read_line(line):
+    """A plain line → (ts or None, level, message, data, cont): a web server's format whole (weblog.py), else a leading
+    timestamp taken off and the level guessed from the words"""
+    w = weblog.parse(line)
+    if w:
+        return w
+    ts, rest = stamp(line)
+    return ts, entry.guess_level(rest), rest, {}, False
+
+
 class PlainParser:
     """Any file's lines → entries: one a line, a continuation folded in; a line with no time takes the one above's"""
 
@@ -67,14 +95,16 @@ class PlainParser:
         line = line.rstrip("\r\n")
         if not line.strip():
             return []
-        ts, rest = stamp(line)
+        if entry.CONTINUATION.match(line):
+            return self.folder.push(entry.make(self.source, line, ts=self.last_ts))
+        ts, level, message, data, cont = read_line(line)
         if ts is None:
             ts = self.last_ts
         else:
             self.last_ts = ts
-        e = entry.make(self.source, rest if entry.CONTINUATION.match(line) is None else line, ts=ts,
-                       level=entry.guess_level(rest))
-        return self.folder.push(e)
+        if cont:
+            message = "    " + message      # indented: entry.Folder folds it into the row above
+        return self.folder.push(entry.make(self.source, message, ts=ts, level=level, data=data))
 
     def flush(self):
         return self.folder.flush()

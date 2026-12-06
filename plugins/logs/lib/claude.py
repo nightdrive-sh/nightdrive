@@ -46,7 +46,7 @@ def allowed(source, files=None):
         return ("Another computer's log stays in Logs' window and `logs show`: these tools don't reach other machines "
                 "through the user's ssh keys.")
     if kind == "file":
-        files = sources.file_sources() if files is None else files
+        files = sources.file_sources() + sources.web_sources() if files is None else files
         ids = {r["id"] for r in files}
         if source not in ids and "file:" + sources.tidy(source[len("file:"):]) not in ids:
             return (f"{source}: not among Logs' files (logs_sources lists them; the user adds one in Logs with + "
@@ -71,9 +71,10 @@ def slim(e):
 
 
 def list_sources():
-    rows = sources.journal_sources(journal.units()) + sources.file_sources() + containers.container_sources()
+    rows = sources.journal_sources(journal.units()) + sources.file_sources() + sources.web_sources() \
+        + containers.container_sources()
     def short(r):
-        return {k: r[k] for k in ("id", "title", "group")} | {k: True for k in ("missing", "running") if r.get(k)}
+        return {k: r[k] for k in ("id", "title", "group")} | {k: True for k in ("missing", "running", "denied") if r.get(k)}
     print(json.dumps({"sources": [short(r) for r in rows]}, ensure_ascii=False))
 
 

@@ -8,6 +8,10 @@
   docker:NAME, podman:NAME  a container (containers.py)
   ssh:HOST:journal:…, ssh:HOST:file:PATH   another computer's, read over ssh (remote.py)
 
+A web server's logs (Apache, nginx, PHP-FPM) are found by themselves in WEB_DIRS, with their units in the system
+journal (group Web). Fedora keeps /var/log/httpd root's alone: its main log is listed anyway, "denied", and reading it
+says how to let the user in (filelog.denied_hint).
+
 Files come from DISCOVER (Laravel's storage/logs under ~/Projects) and from what the user added (`logs add`), kept in
 ~/.config/nightdrive/logs.json as {"files": [path or glob, …], "remote": [ssh:… id, …]}: per machine, never synced. A daily log's files
 (laravel-2026-12-05.log …) are one source, their glob.
@@ -20,6 +24,13 @@ import re
 import remote
 
 DISCOVER = ("~/Projects/*/storage/logs/*.log",)   # where log files are found without being added
+# A web server's log folder → its name, and the log listed when the folder can't be read (whose files aren't known)
+WEB_DIRS = (("/var/log/httpd", "Apache", "error_log"), ("/var/log/apache2", "Apache", "error.log"),
+            ("/var/log/nginx", "nginx", "error.log"), ("/var/log/php-fpm", "PHP-FPM", "error.log"))
+WEB_UNITS = (("httpd.service", "Apache"), ("apache2.service", "Apache"), ("nginx.service", "nginx"),
+             ("php-fpm.service", "PHP-FPM"))
+UNIT_DIRS = ("/etc/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system")
+CURRENT_LOG = re.compile(r"^[\w.-]*(_log|\.log)$")    # error_log, access.log; not error_log-20261206, error.log.1.gz
 OWN_PREFIX = "nightdrive-"
 DAILY = re.compile(r"^(.*)-\d{4}-\d\d-\d\d(\.log)$")
 KINDS = ("journal", "file", "signals", "docker", "podman", "ssh")
@@ -147,6 +158,32 @@ def file_sources(added=None, discover=DISCOVER):
     return rows
 
 
+def web_sources(dirs=WEB_DIRS, units=WEB_UNITS, unit_dirs=UNIT_DIRS):
+    """The web servers' logs here: each server's unit (in the system journal), then its current log files. A folder
+    that can't be read lists its main log, denied"""
+    rows, seen = [], set()
+    for unit, name in units:
+        if any(os.path.isfile(os.path.join(d, unit)) for d in unit_dirs):
+            rows.append({"id": "journal:system:" + unit, "title": f"{name} service", "group": "Web"})
+    for folder, name, main in dirs:
+        if not os.path.isdir(folder) or folder in seen:
+            continue
+        seen.add(folder)
+        try:
+            files = sorted(f for f in os.listdir(folder) if CURRENT_LOG.match(f)
+                           and os.path.isfile(os.path.join(folder, f)))
+            denied = False
+        except PermissionError:
+            files, denied = [main], True
+        except OSError:
+            continue
+        for f in files:
+            path = os.path.join(folder, f)
+            rows.append({"id": "file:" + path, "title": f"{name} · {f}", "group": "Web", "path": path,
+                         "denied": denied or not os.access(path, os.R_OK)})
+    return rows
+
+
 def remote_sources(added=None):
     """The user's remote sources, as added (nothing is asked of the other computer to list them)"""
     rows = []
@@ -170,12 +207,13 @@ def journal_sources(user_units, system=True):
     return rows
 
 
-def listing(user_units, added=None, discover=DISCOVER, containers=(), remotes=None):
-    """Every source, in the sidebar's order: Nightdrive's units, the journal, System, Signals, Files, Containers
+def listing(user_units, added=None, discover=DISCOVER, containers=(), remotes=None, web=None):
+    """Every source, in the sidebar's order: Nightdrive's units, the journal, System, Signals, Files, Web, Containers
     (containers.container_sources()), Remote"""
     rows = journal_sources(user_units)
     rows.append({"id": "signals", "title": "Signals", "group": "Signals"})
     rows += file_sources(added, discover)
+    rows += web_sources() if web is None else web
     rows += list(containers)
     rows += remote_sources(remotes)
     for r in rows:
