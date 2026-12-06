@@ -682,7 +682,9 @@ to Claude and Esc from the tree into the text; in Today `r` asks Claude's sugges
   over it. The defaults at the top of [`config/hypr/hyprland.lua`](config/hypr/hyprland.lua) are a MacBook's (scale 2,
   Finnish Mac keyboard).
 - **X11 apps** (REAPER, Steam, Discord) draw at the screen's full resolution, so they are sharp but small on a scaled
-  screen: turn up the app's own scale or zoom in its settings.
+  screen: turn up the app's own scale or zoom in its settings. Steam gets the main display's scale by itself
+  (`STEAM_FORCE_DESKTOPUI_SCALING`, read as it starts; a new scale reaches the launcher's Steam at the next login):
+  `STEAM_SCALE = 1.5` in `local.lua` picks another, `STEAM_SCALE = false` leaves it to you.
 - **Per-machine overrides** go to `config/hypr/local.lua`, which git ignores.
 - **HDR** stays off: a fullscreen HDR video doesn't switch the screen to HDR, as that washed out the colours on screens
   and drivers without it. Where HDR works, `hl.config({ render = { cm_auto_hdr = 1 } })` in `local.lua` turns it on.

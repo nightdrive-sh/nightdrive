@@ -20,6 +20,7 @@ require("region")   -- LC_TIME of Settings › Region for what starts here: regi
 
 -- Each part is a file of its own beside this one; the order below is the order they ran in when they were one file.
 require("display")({ scale = MONITOR_SCALE, builtin = BUILTIN_DISPLAY })   -- screens, the lid, workspaces: display.lua
+require("steam-scale")(BUILTIN_DISPLAY)   -- Steam at the main display's scale; before autostart, whose programs keep the env: steam-scale.lua
 local session = require("autostart")   -- what starts with the session, the autologin start: autostart.lua
 
 -------------------------------
