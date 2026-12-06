@@ -82,10 +82,12 @@ the shared file.
 | Contacts | `~/.config/contacts/accounts.conf` | `contacts/` | – |
 | Calendar | `~/.config/calendar/calendars.conf`, `colors.json` | `calendar/` | – (its next sync) |
 | Recorder | `~/.config/recorder/settings.json`, but the mic | `recorder/` | – |
+| Deck | `~/.config/deck/config.toml` (`bitrate`, `lastfm_user`) | `deck.json` | written to `config.toml` (Deck knows nothing of Nightdrive) |
 | Programs | – | `programs/` | the missing ones installed |
 
-Without a folder, the files are in `~/.local/state/nightdrive/`. Region and Browser keep writing the files other
-programs read (`locale.conf`, Firefox's profile): those are written from the setting, not synced themselves.
+Without a folder, the files are in `~/.local/state/nightdrive/`. Region, Browser and Deck keep writing the files other
+programs read (`locale.conf`, Firefox's profile, Deck's `config.toml`): those are written from the setting, not synced
+themselves.
 
 ## What stays with each machine
 
@@ -111,8 +113,8 @@ programs read (`locale.conf`, Firefox's profile): those are written from the set
   crash reports muted, the welcome and the apps once offered, plugins' installed markers, the launcher's history.
 - **Files written from settings**: `~/.cache`, GTK and dconf, `hypridle.conf`, `plugins.d/`.
 - **App data**: Tasks, Notes and the rest go through the Hub's own sync, by file, not by `nightdrive sync`.
-- **Deck's folder** (`~/.config/deck`): it holds Deck's data (curations, the shelf, history) and its API keys with its
-  few settings. It is data for the Hub's app sync, not settings.
+- **Deck's data and keys**: its shelf, Curated and history (`~/.local/share/deck`) go through the Hub's own sync
+  ([Hub › Deck](hub.md#deck)); its API keys (`~/.config/deck/keys.toml`) stay on each machine.
 - **Your private additions** (the git-ignored local slots): they are already a repository of your own.
 
 ## Decisions

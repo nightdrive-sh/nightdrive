@@ -46,7 +46,9 @@ A fast, clean Spotify player for whole albums. Keep the ones you love on a shelf
 
 Deck comes as the `deck` package from Nightdrive's COPR (aarch64 and x86_64), and `nightdrive update` updates it; where there is no package (another architecture, the COPR unreachable), the Deck release pinned in `install.sh` is built from source, after a warning. It needs the Client ID of your own free Spotify developer app: Deck's README shows how.
 
-Curated needs that Spotify app too, and something to go on: your Last.fm listening history (an account that records your Spotify listening, and its API key in Deck's config), or a few lines about your taste in `~/.config/deck/taste.md` (Deck's README › Setting up Curated).
+Curated needs that Spotify app too, and something to go on: your Last.fm listening history (an account that records your Spotify listening, and its API key in Deck's `keys.toml`), or a few lines about your taste in `~/.config/deck/taste.md` (Deck's README › Setting up Curated).
+
+Your shelf, Curated, genres and history are in `~/.local/share/deck`, the same on all your computers with [Hub](../../docs/hub.md#deck) (Deck moves them there from `~/.config/deck` when it starts). Its keys and settings stay on each computer.
 
 Deck's first start offers Set up with Claude: Claude Code goes through what is missing with you a step at a time, and without Last.fm, talks with you about the music you like and writes it down. `deck-window setup`, Curated's button and Welcome to Nightdrive (Launcher › System › Set up Nightdrive) do the same. Sign-ins happen only in your browser.
 

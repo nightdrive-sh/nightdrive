@@ -89,6 +89,20 @@ class Lib(unittest.TestCase):
         self.assertEqual([(g["id"], g["fav"], g["own"]) for g in lib["genres"]],
                          [("synthwave", True, True), ("jazz", False, False)])
 
+    def test_library_reads_decks_data_folder_first(self):
+        data, cfg = self.home / ".local/share/deck", self.home / ".config/deck"
+        data.mkdir(parents=True)
+        (cfg / "shelf.json").write_text(json.dumps([{"uri": "old"}]))     # left behind by hand: the new one wins
+        (data / "shelf.json").write_text(json.dumps([{"uri": ALBUM}]))
+        (data / "listened.json").write_text(json.dumps({ALBUM: {"listened": True}}))
+        (data / "genres.json").write_text(json.dumps({"favorites": ["jazz"]}))
+        (cfg / "curated.json").write_text(json.dumps({"round": "W49", "albums": []}))   # not moved yet: the old place
+        lib = self.lib.library()
+        self.assertEqual(lib["shelf"], [{"uri": ALBUM}])
+        self.assertEqual(lib["heard"], {ALBUM: "Listened"})
+        self.assertEqual(lib["curated"]["round"], "W49")
+        self.assertEqual([g["id"] for g in lib["genres"] if g["fav"]], ["jazz"])
+
     def test_library_without_files(self):
         lib = self.lib.library()
         self.assertEqual((lib["shelf"], lib["curated"]["albums"], lib["history"], lib["heard"]), ([], [], [], {}))

@@ -24,7 +24,8 @@ Open: Spotify's developer dashboard | https://developer.spotify.com/dashboard
 
 ## Give Deck the Client ID
 
-Copy the Client ID from the app's settings and paste it here. The command then adds it to Deck's settings file.
+Copy the Client ID from the app's settings and paste it here. The command then gives it to Deck, which keeps it with
+its keys on this computer.
 
 Ask: client_id | The Client ID | 1a2b3c…
 
@@ -32,7 +33,7 @@ Ask: client_id | The Client ID | 1a2b3c…
 mkdir -p ~/.config/deck && echo 'client_id = "{client_id}"' >> ~/.config/deck/config.toml
 ```
 
-Done when: grep -qE '^\s*client_id\s*=\s*"[^"]+"' ~/.config/deck/config.toml
+Done when: grep -qsE '^\s*client_id\s*=\s*"[^"]+"' ~/.config/deck/keys.toml ~/.config/deck/config.toml
 
 ## Sign the player in
 

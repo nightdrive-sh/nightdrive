@@ -128,15 +128,17 @@ Item {
         return false
     }
 
-    // Deck's shelf (sorted by artist and year, like in Deck) and the Curated list
+    // Deck's shelf (sorted by artist and year, like in Deck) and the Curated list: in ~/.local/share/deck (#3412), or in
+    // ~/.config/deck while a Deck from before hasn't moved them
     Sh {
         id: musicProc
-        script: 'd="$HOME/.config/deck"; s=$(cat "$d/shelf.json" 2>/dev/null || echo "[]"); c=$(cat "$d/curated.json" 2>/dev/null || echo "{}")
+        script: 'f() { cat "$HOME/.local/share/deck/$1" 2>/dev/null || cat "$HOME/.config/deck/$1" 2>/dev/null || echo "$2"; }
+s=$(f shelf.json "[]"); c=$(f curated.json "{}")
 jq -cn --argjson s "$s" --argjson c "$c" \'[($s | sort_by((.artist | ascii_downcase), .year) | .[] | {uri, name, artist, artist_id, year, list: "shelf"}),
   ($c.albums // [] | .[] | {uri, name, artist, artist_id, year, list: "curated"})]\''
         onResult: text => { try { m.albums = JSON.parse(text) } catch (e) { m.albums = [] } }
     }
-    // Music › Search: Spotify through Deck's own client (needs client_id in Deck's config.toml); one request after typing pauses
+    // Music › Search: Spotify through Deck's own client (needs client_id in Deck's keys.toml); one request after typing pauses
     Connections {
         target: m.launcher
         function onQueryChanged() { if (m.launcher.level === "musicsearch" && m.launcher.query.trim() !== "") spotifyDelay.restart() }

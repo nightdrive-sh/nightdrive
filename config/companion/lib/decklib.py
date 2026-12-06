@@ -29,6 +29,8 @@ REPO = Path(__file__).resolve().parents[3]
 PLAYBACK = [sys.executable, str(REPO / "plugins/deck/lib/playback.py")]
 SOUND = ["nightdrive", "sound"]
 HOME = Path(os.path.expanduser("~"))
+# Where a Deck from before kept its data files: _deck_file reads ~/.local/share/deck first (#3412)
+CONFIG, STATE = ".config/deck", ".local/state/deck"
 URIS = {"album": re.compile(r"spotify:album:[0-9A-Za-z]{22}"), "track": re.compile(r"spotify:track:[0-9A-Za-z]{22}")}
 ARTIST = re.compile(r"[0-9A-Za-z]{22}")
 GENRE = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
@@ -50,6 +52,13 @@ def _json_file(path, default):
         return json.loads(Path(path).read_text())
     except (OSError, ValueError):
         return default
+
+
+def _deck_file(home, name, old):
+    """One of Deck's data files: in ~/.local/share/deck, the folder the Hub syncs (#3412), or in its old place (old,
+    ~/.config/deck or ~/.local/state/deck) while a Deck from before hasn't moved it there."""
+    new = Path(home) / ".local/share/deck" / name
+    return new if new.exists() else Path(home) / old / name
 
 
 def _album(a):
@@ -106,7 +115,7 @@ class Library:
                 self.genre_list = (time.monotonic(), got)
             except Failed:
                 pass
-        favs = _json_file(self.home / ".config/deck/genres.json", {}).get("favorites") or []
+        favs = _json_file(_deck_file(self.home, "genres.json", CONFIG), {}).get("favorites") or []
         rows = [{"id": g["id"], "name": g.get("name") or g["id"], "fav": g["id"] in favs, "own": bool(g.get("own"))}
                 for g in got]
         order = {g: i for i, g in enumerate(favs)}
@@ -114,12 +123,11 @@ class Library:
 
     def library(self):
         """Deck's own files: {shelf, curated, history, heard, genres}"""
-        cfg, state = self.home / ".config/deck", self.home / ".local/state/deck"
-        shelf = _json_file(cfg / "shelf.json", [])
-        curated = _json_file(cfg / "curated.json", {})
-        history = _json_file(state / "history.json", [])
+        shelf = _json_file(_deck_file(self.home, "shelf.json", CONFIG), [])
+        curated = _json_file(_deck_file(self.home, "curated.json", CONFIG), {})
+        history = _json_file(_deck_file(self.home, "history.json", STATE), [])
         heard = {}
-        for uri, l in (_json_file(state / "listened.json", {}) or {}).items():
+        for uri, l in (_json_file(_deck_file(self.home, "listened.json", STATE), {}) or {}).items():
             if isinstance(l, dict) and l.get("listened"):
                 heard[uri] = "Listened"
             elif isinstance(l, dict) and l.get("played") and l.get("tracks"):

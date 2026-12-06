@@ -7,7 +7,7 @@
 # `nightdrive update` runs this again when that source changes, or the pin.
 # Either way the binary is ~/.local/bin/deck (the package's is linked there), the path the rest of the plugin calls.
 # Launch: Deck (⌘Space) and Hyper+M (bin/deck-window). Needs Spotify Premium and the Client ID of your own Spotify app
-# (~/.config/deck/config.toml), see Deck's README.
+# (~/.config/deck/keys.toml), see Deck's README.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 src=${DECK_SRC:-$HOME/.local/src/deck}

@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Io
 import qs.kit
 
 // Deck's own files, read and watched: the shelf, Curated, what you have listened to and played lately, and the genres
@@ -11,36 +10,30 @@ Item {
 
     property var shelf: []
     property var curated: []
-    FileView {
-        path: root.win.home + "/.config/deck/shelf.json"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
+    DeckFile {
+        home: root.win.home
+        name: "shelf.json"
         onLoaded: { try { root.shelf = JSON.parse(text()) } catch (e) { root.shelf = [] } }
     }
-    FileView {
-        path: root.win.home + "/.config/deck/curated.json"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
+    DeckFile {
+        home: root.win.home
+        name: "curated.json"
         onLoaded: { try { root.curated = JSON.parse(text()).albums || [] } catch (e) { root.curated = [] } }
     }
     // What you have listened to in Deck: a track halfway counts, an album with half its tracks is listened
     property var listened: ({})
-    FileView {
-        path: root.win.home + "/.local/state/deck/listened.json"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
+    DeckFile {
+        home: root.win.home
+        name: "listened.json"
+        oldDir: ".local/state/deck"
         onLoaded: { try { root.listened = JSON.parse(text()) } catch (e) { root.listened = {} } }
     }
     // What you have played lately, album by album, newest first (Deck keeps 30 days)
     property var history: []
-    FileView {
-        path: root.win.home + "/.local/state/deck/history.json"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
+    DeckFile {
+        home: root.win.home
+        name: "history.json"
+        oldDir: ".local/state/deck"
         onLoaded: { try { root.history = JSON.parse(text()) } catch (e) { root.history = [] } }
     }
     // When, as the other apps' lists say it (the kit's Regional, Settings › Region): the time today, Yesterday, the
@@ -64,13 +57,10 @@ Item {
     // Deck keeps the names in lowercase; here each word starts with a capital, as the window's other titles (Indie Rock)
     function genreName(name) { return name.replace(/(^|[\s-])(\S)/g, (m, sep, ch) => sep + ch.toUpperCase()) }
     function loadGenres() { win.deck.run(["genre", "list"], text => genres = JSON.parse(text).map(g => ({ id: g.id, name: genreName(g.name) })), err => {}) }
-    FileView {
-        path: root.win.home + "/.config/deck/genres.json"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
+    DeckFile {
+        home: root.win.home
+        name: "genres.json"
         onLoaded: { try { root.favorites = JSON.parse(text()).favorites || [] } catch (e) { root.favorites = [] } }
-        onLoadFailed: root.favorites = []
     }
     readonly property var genreRows: {
         const fav = favorites.map(id => genres.find(g => g.id === id)).filter(g => g)

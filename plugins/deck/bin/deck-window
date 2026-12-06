@@ -10,6 +10,7 @@ QS_DIR=$APP_DIR/app
 DECK=$HOME/.local/bin/deck
 RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$UID}/deck
 DECK_CONFIG=$HOME/.config/deck/config.toml
+DECK_KEYS=$HOME/.config/deck/keys.toml                  # its API keys since #3412; a Deck from before has them in config.toml
 SERVE_LOG=$HOME/.cache/deck/serve.log                   # what `deck serve` says before its own log (deck.log) opens
 START_WAIT=50                                           # × 0.2 s for the player to answer
 DECK_README=${DECK_SRC:-$HOME/.local/src/deck}/README.md  # a source build's clone (install.sh)
@@ -58,11 +59,12 @@ start_player() {
 }
 
 # What Deck's config has, as the window reads it (app/CurateSetup.qml): your own Spotify app, and Curated's taste (Last.fm, or a
-# few lines of your own in taste.md). Both there is Deck set up: `configured`, plugin.conf's test for Welcome.
-has_app() { grep -qE '^\s*client_id\s*=\s*"[^"]+"' "$DECK_CONFIG" 2>/dev/null; }
+# few lines of your own in taste.md). Both there is Deck set up: `configured`, plugin.conf's test for Welcome. A key is
+# looked for in both files, as Deck does.
+deck_has() { grep -qsE "^\s*$1\s*=\s*\"[^\"]+\"" "$DECK_KEYS" "$DECK_CONFIG"; }
+has_app() { deck_has client_id; }
 has_taste() {
-  { grep -qE '^\s*lastfm_api_key\s*=\s*"[^"]+"' "$DECK_CONFIG" && grep -qE '^\s*lastfm_user\s*=\s*"[^"]+"' "$DECK_CONFIG"; } 2>/dev/null \
-    || grep -q '[^[:space:]]' "$HOME/.config/deck/taste.md" 2>/dev/null
+  { deck_has lastfm_api_key && deck_has lastfm_user; } || grep -q '[^[:space:]]' "$HOME/.config/deck/taste.md" 2>/dev/null
 }
 
 # Setting up Deck with Claude (the window's first start offers it, and so does Curated until it is done): Claude Code
@@ -77,7 +79,8 @@ setup() {
   if ! has_app; then
     steps+="$n) My own Spotify app, by the README's \"2. Create your own Spotify app\" and \"3. Write the config file\": \
 guide me through the developer dashboard (it needs the same Spotify account I play with, with Premium). I paste the Client \
-ID here and you add client_id to ~/.config/deck/config.toml, keeping the lines already there. Then restart the player so it \
+ID here and you add client_id to Deck's keys file, ~/.config/deck/keys.toml (an older Deck, whose README has no keys.toml, \
+reads it from config.toml), keeping the lines already there. Then restart the player so it \
 signs in to the app: \`deck ctl quit\`, then \`deck-window player\`; my browser opens \"Sign in to the Deck Spotify app\", \
 and I accept it there. "
     n=$((n + 1))
@@ -85,7 +88,8 @@ and I accept it there. "
   if ! has_taste; then
     steps+="$n) Curated's taste, by the README's \"Setting up Curated (optional, recommended)\". First ask whether I have a \
 Last.fm account that has been recording my listening for a while (Spotify can scrobble there: Settings › Applications). If \
-so, the API key: I paste it here, and you add lastfm_api_key and lastfm_user to the config, keeping the lines already there. \
+so, the API key: I paste it here, and you add lastfm_api_key to the keys file and lastfm_user to config.toml (an older Deck: \
+both to config.toml), keeping the lines already there. \
 If not, don't send me to make one (a new account has no history yet; I can add it later): talk with me about the music I \
 like instead (artists and albums I love, eras, moods, what I want more of, what I don't), a few questions at a time, and \
 write it in my words to ~/.config/deck/taste.md; tell me that putting favourite albums on Deck's shelf (Search, then a) \

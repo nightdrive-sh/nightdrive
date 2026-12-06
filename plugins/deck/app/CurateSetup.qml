@@ -11,23 +11,34 @@ Item {
     // Your own Spotify app (likes, search without the shared limits, and Curated, which finds its albums through it),
     // and Curated's taste: Last.fm (your history there) or, without it, a few lines of your own (taste.md). Until both
     // are there, Deck's setup with Claude is offered for what is missing.
-    property bool hasApp: false
-    property bool hasLastfm: false
+    // The keys are in keys.toml (#3412), its settings in config.toml, where a Deck from before kept the keys too: Deck
+    // reads both, and so does this
+    readonly property string deckConfig: configText + "\n" + keysText
+    readonly property bool hasApp: /^\s*client_id\s*=\s*"[^"]+"/m.test(deckConfig)
+    readonly property bool hasLastfm: /^\s*lastfm_api_key\s*=\s*"[^"]+"/m.test(deckConfig)
+                                      && /^\s*lastfm_user\s*=\s*"[^"]+"/m.test(deckConfig)
     property bool hasNotes: false
     readonly property bool curatedReady: hasApp && (hasLastfm || hasNotes)
-    property bool configRead: false
+    readonly property bool configRead: configDone && keysDone
+    property string configText: ""
+    property bool configDone: false
     FileView {
         path: root.win.home + "/.config/deck/config.toml"
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: {
-            const t = text()
-            root.hasApp = /^\s*client_id\s*=\s*"[^"]+"/m.test(t)
-            root.hasLastfm = /^\s*lastfm_api_key\s*=\s*"[^"]+"/m.test(t) && /^\s*lastfm_user\s*=\s*"[^"]+"/m.test(t)
-            root.configRead = true
-        }
-        onLoadFailed: { root.hasApp = false; root.hasLastfm = false; root.configRead = true }
+        onLoaded: { root.configText = text(); root.configDone = true }
+        onLoadFailed: { root.configText = ""; root.configDone = true }
+    }
+    property string keysText: ""
+    property bool keysDone: false
+    FileView {
+        path: root.win.home + "/.config/deck/keys.toml"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: { root.keysText = text(); root.keysDone = true }
+        onLoadFailed: { root.keysText = ""; root.keysDone = true }
     }
     FileView {
         path: root.win.home + "/.config/deck/taste.md"
