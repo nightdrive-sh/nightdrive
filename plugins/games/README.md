@@ -4,6 +4,8 @@ The games on this computer with their covers, in a window that floats in the mid
 Xbox button opens it, the d-pad or the left stick picks a game, and A plays it: the window closes, and the game has the
 screen and the controller.
 
+![Games: five covers in a row, the picked one's picture behind them](games.jpg)
+
 ## Using it
 
 | Keys | Controller | |
