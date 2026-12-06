@@ -162,6 +162,8 @@ ShellRoot {
             highlightFollowsCurrentItem: true
             model: win.shown
             onModelChanged: Qt.callLater(win.restore)
+            // The touchpad as in every app (Library is many rows): Qt's own is slow and stops dead
+            TouchScroll { view: grid }
             delegate: Item {
                 required property var modelData
                 required property int index
