@@ -1,7 +1,7 @@
 # Hub
 
 Nightdrive Hub keeps your apps' data the same on all your computers, through a small server of your own instead of a
-paid cloud. It syncs Tasks, and Notes, Inbox and Recorder where their plugins are on. Every computer
+paid cloud. It syncs Tasks, and Notes, Inbox, Recorder and Deck where their plugins are on. Every computer
 keeps a full copy and works on it, online or not: the Hub only carries the changes between them and keeps every
 version. A task's attachments (files dropped on it, Claude's screenshots) sync with it, and a note's pictures with it. With [Companion](companion.md) on, a computer also leaves its Claude Code sessions there as they were
 when it last looked (`companion/<computer>/sessions.json`), for the iOS app to show while the computer is off.
@@ -128,6 +128,20 @@ A recording being made, and its exports (MP3 and the rest), stay on their comput
   recording on the Hub and a deletion of the old name.
 - A Hub from before pieces (its `docs/protocol.md` › Big files) takes recordings up to 64 MiB (about eleven minutes) whole
   and keeps a longer one back until it is updated: `nightdrive hub status` shows it as refused (`too_large`).
+
+## Deck
+
+Deck syncs its data (`~/.local/share/deck`): the shelf, Curated and its history, your favourite and own genres, and
+what you have played and listened to. Its API keys (`~/.config/deck/keys.toml`), its settings (`config.toml`) and
+what it is playing now stay on each computer.
+
+- Deck merges its own files when two computers changed one before they synced: albums and genres added or removed on
+  either side are added or removed on both, Curated keeps the newer week's list with the albums rejected on either
+  side left out, and the histories are put together. Two shelves kept before joining become one.
+- It syncs once Deck has moved its files there, which it does when it starts (an older Deck kept them in
+  `~/.config/deck` and `~/.local/state/deck`): update Deck on each computer. Where Deck can't merge a file, this
+  computer's side waits in the Hub's conflicts folder.
+- Deck works the same without a Hub: it only reads and writes its files, and an open Deck shows what a sync brought.
 
 ## Task numbers
 

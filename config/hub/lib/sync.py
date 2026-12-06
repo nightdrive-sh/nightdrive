@@ -110,7 +110,8 @@ class Sync(sync_big.BigFiles):
         the Hub's goes in place."""
         m = self.man.get(path)
         base = self.bases.get(path, m["h"] if m else self.man.ancestor(path))
-        merged = self.rule.merge(path, base, mine, theirs) if base is not None else None
+        merged = (self.rule.merge(path, base, mine, theirs)
+                  if base is not None or self.rule.merges_without_base else None)
         if merged is not None:
             if path not in self.report.merged:
                 self.report.merged.append(path)

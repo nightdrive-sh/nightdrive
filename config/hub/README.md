@@ -1,7 +1,7 @@
 # Nightdrive Hub: the client
 
 Nightdrive's side of [Nightdrive Hub](https://github.com/nightdrive-sh/nightdrive-hub), a small server that carries
-apps' files between one person's computers (Tasks, and Notes, Inbox and Recorder where their plugins are on). Every computer keeps a full copy and reads it; the Hub tells
+apps' files between one person's computers (Tasks, and Notes, Inbox, Recorder and Deck where their plugins are on). Every computer keeps a full copy and reads it; the Hub tells
 each what changed and keeps every version. Its rules are the Hub's `docs/protocol.md`.
 
 ```sh
@@ -56,6 +56,12 @@ and on waking) stays as the fallback. The service and the timer go on and off to
   joined) or exports. Two different recordings of one name: the Hub's keeps it, this one and its own transcript become
   `NAME (host)` (`Rule.keep_file`; a transcript that came first waits under that name). A deleted one goes to the
   freedesktop trash.
+- Deck (`lib/deck_rule.py`): its seven data files in `~/.local/share/deck`, by name; not its keys, settings or
+  per-computer state, which live elsewhere. Deck is a player of its own that knows nothing of the Hub, so it merges its
+  own files: the rule runs `deck merge NAME BASE MINE THEIRS` (none, a failure or 10 s: both kept). Its rule merges
+  without an agreed version too (`Rule.merges_without_base`, an empty BASE), so two shelves from before joining become
+  one. It syncs only once Deck has made the folder (`wanted`): a Hub-made folder would look already moved to a newer
+  Deck, which would leave the older data behind.
 - A file over 16 MiB (`NIGHTDRIVE_HUB_BIG`) is a big file (`lib/sync_big.py`, `lib/transfer.py`): sent in pieces of up
   to 8 MiB (protocol.md › Big files), the Hub finding an unfinished upload again by its path and hash, so a sync after
   a break sends only the rest and the client keeps no upload state; fetched as it comes into
@@ -92,13 +98,14 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 | `lib/bases.py` | the content of that agreement, kept for a merge (`…/hub/base/<collection>/`) |
 | `lib/client.py` | the Hub's requests |
 | `lib/sync_big.py`, `lib/transfer.py` | big files: in pieces, read as they come, going on after a break |
-| `lib/apps.py`, `lib/tasks_rule.py`, `lib/notes_rule.py`, `lib/inbox_rule.py`, `lib/recorder_rule.py` | each app's folder and its answer to a conflict, a rename or a deletion |
+| `lib/apps.py`, `lib/tasks_rule.py`, `lib/notes_rule.py`, `lib/inbox_rule.py`, `lib/recorder_rule.py`, `lib/deck_rule.py` | each app's folder and its answer to a conflict, a rename or a deletion |
 | `lib/settings.py` | `~/.config/nightdrive/hub.json` (the Hub joined), the state folder, the lock |
 | `lib/testhub.py`, `lib/devices.py` | for the tests: a Hub in memory, devices with homes of their own |
 | `lib/newhub_test.py` | a Hub replaced or restored, against the Hub in memory and the real one |
-| `lib/tree_watch.py` | `hub live`'s inotify watch on folders at any depth (Notes, Inbox, Recorder) |
+| `lib/tree_watch.py` | `hub live`'s inotify watch on folders at any depth (Notes, Inbox, Recorder, Deck) |
 | `lib/notes_sync_test.py` | Notes between two devices: renames, copies, the trash (e2e_test runs it on the real Hub) |
 | `lib/inbox_sync_test.py` | Inbox between two devices: read and archived merged, an update, an undone message, the old archive (e2e_test too) |
+| `lib/deck_rule_test.py`, `lib/deck_sync_test.py` | Deck's rule with a fake `deck merge`, and between two devices: a shelf merged, also on a first sync, or kept aside without `deck merge` |
 | `lib/recorder_sync_test.py` | Recorder between two devices: a cut upload and download going on, a conflict's copy, the trash (e2e_test runs those that don't break a connection) |
 
 ## Ask Claude on the Hub's machine

@@ -7,7 +7,8 @@ is the app's to say, because only the app knows its files (#3391 › Ristiriidat
 - accept(path): which files under it belong to the collection;
 - merge(path, base, mine, theirs): both sides edited the file since they last agreed (base): one file with both
   sides' changes, or None when the app can't merge it; keeps_base(path) says which files it merges, so the sync
-  keeps their agreed version (bases.py);
+  keeps their agreed version (bases.py). Without an agreed version (a first sync) it isn't asked, and both are kept,
+  unless merges_without_base: then base is None (Deck: two shelves kept before joining become one);
 - keep_both(path, data): an edit made here lost the race to the Hub's and couldn't be merged: keep this side too,
   so nothing is lost; keep_file(path) the same for a big file (sync_big.py), moved rather than read;
 - put_away(path): the file was deleted on another device: move it out of the app's sight, never unlink it;
@@ -61,6 +62,7 @@ def free_path(path):
 
 class Rule:
     name = None
+    merges_without_base = False
 
     def root(self):
         raise NotImplementedError
@@ -163,14 +165,16 @@ def plugin_module(lib, name):
 
 
 def rules():
-    """{collection: rule} of the apps this computer has: Tasks always (#3395), Notes (#3399), Inbox (#3513) and
-    Recorder (#3400) where they are on."""
+    """{collection: rule} of the apps this computer has: Tasks always (#3395), Notes (#3399), Inbox (#3513), Recorder
+    (#3400) and Deck (#3412) where they are on."""
+    import deck_rule
     import inbox_rule
     import notes_rule
     import recorder_rule
     import tasks_rule
     found = [tasks_rule.TasksRule()]
-    for mod, cls in ((notes_rule, "NotesRule"), (inbox_rule, "InboxRule"), (recorder_rule, "RecorderRule")):
+    for mod, cls in ((notes_rule, "NotesRule"), (inbox_rule, "InboxRule"), (recorder_rule, "RecorderRule"),
+                     (deck_rule, "DeckRule")):
         if mod.wanted():
             found.append(getattr(mod, cls)())
     return {r.name: r for r in found}
