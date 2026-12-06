@@ -7,7 +7,7 @@
                                       data? (JSON text)}]}
 
 Only the journal, the files Logs lists and the containers here (docker:NAME, podman:NAME, as `ENGINE logs` reads them
-for the user): the signal bus stays with signals_recent, which keeps to Access (a mail's
+for the user): another computer's (ssh:…) is refused, as it would reach it with the user's keys; the signal bus stays with signals_recent, which keeps to Access (a mail's
 signal, a notification), and file:PATH is refused for any file that isn't among Logs' sources, so this never reads
 ~/.ssh or a .env. Secrets in what it returns are masked by the MCP server (mcp.json's mask), unless Access says not.
 """
@@ -42,6 +42,9 @@ def allowed(source, files=None):
         return str(e)
     if kind == "signals":
         return "The signal bus is signals_recent's: it keeps to what Access lets you read."
+    if kind == "ssh":
+        return ("Another computer's log stays in Logs' window and `logs show`: these tools don't reach other machines "
+                "through the user's ssh keys.")
     if kind == "file":
         files = sources.file_sources() if files is None else files
         ids = {r["id"] for r in files}

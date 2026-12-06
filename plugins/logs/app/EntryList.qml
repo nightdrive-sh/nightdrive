@@ -29,7 +29,10 @@ Item {
     function subtitle() {
         const s = store.current
         const what = !s ? "" : s.kind === "file" ? (s.path || "") : s.kind === "signals" ? "The signal bus, as it passes"
-            : s.id === "journal:system" ? "The system journal" : s.id === "journal:user" ? "Every user unit's journal" : s.title
+            : s.id === "journal:system" ? "The system journal" : s.id === "journal:user" ? "Every user unit's journal"
+            : s.kind === "docker" || s.kind === "podman" ? (s.kind === "docker" ? "Docker" : "Podman") + " container"
+                + (s.image ? ", " + s.image : "") + (s.running === false ? ", stopped" : "")
+            : s.kind === "ssh" ? "Over ssh, read only: " + s.id.slice(4) : s.title
         const n = store.shown.count, all = store.all.length
         const count = store.loading ? "loading…" : n === all ? n + (n === 1 ? " entry" : " entries") : n + " of " + all + " entries"
         const live = store.following ? "following" : store.unseen ? store.unseen + " new below" : "paused"

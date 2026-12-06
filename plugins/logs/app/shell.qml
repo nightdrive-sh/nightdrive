@@ -128,17 +128,19 @@ ShellRoot {
             store.following = v.atYEnd
         }
 
-        // n: a log file of one's own, by its path or a glob; d takes one out, ⌘Z puts it back
+        // n: a log file of one's own, by its path or a glob, or another computer's (ssh:HOST…); d takes one out, ⌘Z
+        // puts it back
         function addFile() {
-            prompt.ask("Add a log file", "", text => store.addFile(text, (ok, out) => {
+            prompt.ask("Add a log", "", text => store.addFile(text, (ok, out) => {
                 if (!ok) return toast.show(out || "Couldn't add it", { danger: true })
                 toast.show(out)
-                Qt.callLater(() => store.open("file:" + out.replace(/^(Added|Already there): /, "")))
-            }), -1, "A path, or a glob: ~/Projects/app/logs/*.log reads its newest file")
+                const kept = out.replace(/^(Added|Already there): /, "")
+                Qt.callLater(() => store.open(kept.startsWith("ssh:") ? kept : "file:" + kept))
+            }), -1, "A file or a glob (~/Projects/app/logs/*.log reads its newest), or ssh:HOST for a server's journal, ssh:HOST:file:/var/log/app.log")
         }
         function removeFile(s) {
-            if (!s || s.kind !== "file" || !s.added)
-                return toast.show(s && s.kind === "file" ? "Found by itself: it can't be taken out" : "Only a file you added can be taken out")
+            if (!s || !s.added)
+                return toast.show(s && s.kind === "file" ? "Found by itself: it can't be taken out" : "Only a log you added can be taken out")
             const path = s.added
             store.removeFile(path, (ok, out) => {
                 if (!ok) return toast.show(out, { danger: true })

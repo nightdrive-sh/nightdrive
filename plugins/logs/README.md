@@ -2,13 +2,13 @@
 
 The journal, log files and the signal bus in one place: Nightdrive's own services first, then your other user units and
 the system journal, any log file (Laravel's `storage/logs` under `~/Projects` is found by itself), your Docker and
-Podman containers, and the signals as they pass. A stack trace is folded into its error's row.
+Podman containers, your servers' logs over ssh, and the signals as they pass. A stack trace is folded into its error's row.
 
 ## Using it
 
 Open it with Hyper L, from the launcher, or `logs open SOURCE` on a source. The sidebar lists the sources: all your units,
-the system journal and the signals first, then the log files, the containers (running ones first), Nightdrive's units
-and your other units (the last three fold). The entries come oldest first and follow what is written, as `tail -f` does: scroll up or pick a row and it
+the system journal and the signals first, then the log files, the containers (running ones first), the other
+computers' logs, Nightdrive's units and your other units (the last four fold). The entries come oldest first and follow what is written, as `tail -f` does: scroll up or pick a row and it
 stops there (the header counts what came meanwhile), End or `f` follows again.
 
 | Keys | |
@@ -25,7 +25,7 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 | Right click, `Menu` ⇧F10 | Inspect with Claude, Copy |
 | `1`–`9` | The sidebar's rows: all your units, System, Signals, then the files |
 | `h` ←, `Tab` | Keys to the sidebar: `j` `k` or `1`–`9` open a source, `l` ⏎ → or `Esc` back to the entries, the newest picked (the top one in sight when not following) |
-| `n` (⌘N), `d` | Add a log file or glob; take out one you added (⌘Z puts it back) |
+| `n` (⌘N), `d` | Add a log file or glob, or another computer's log (`ssh:HOST…`); take out one you added (⌘Z puts it back) |
 | ⌘R | Read the source again |
 | `Space` ⇧Space | Page down, up |
 | ⌘B | Hide or show the sidebar |
@@ -43,10 +43,11 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 | `journal:system`, `journal:system:UNIT` | The system journal, or one of its units (all of it only in the `wheel` or `systemd-journal` group) |
 | `file:PATH` | A log file; a glob reads its newest match. Laravel's format is read with its context and trace, any other line by line, its level guessed from words such as ERROR and WARN |
 | `docker:NAME`, `podman:NAME` | A container's log (`docker logs`), stdout and stderr, at the engine's times. Docker's are listed only when you may use it (the `docker` group) |
+| `ssh:HOST`, `ssh:HOST:journal:…`, `ssh:HOST:file:PATH` | Another computer's journal (its system journal by default, any `journal:` source as above) or a file there (absolute, or in the home you log in to; no glob), read over ssh. Read only: only `journalctl` and `tail` run there. ssh asks nothing (BatchMode), so a key or agent must let you in and its host key be known: `ssh HOST` once in a terminal first |
 | `signals`, `signals:PATTERN` | The signal bus ([docs/signals.md](../../docs/signals.md)); `rule.fired` points at the signal that fired it. Only read, never kept |
 
 - Found by themselves: `~/Projects/*/storage/logs/*.log`; a daily log's files (`laravel-2026-12-05.log` …) are one source, its newest file.
-- Your own files (`logs add`) are kept in `~/.config/nightdrive/logs.json`, on this machine only.
+- Your own files and remote logs (`logs add`) are kept in `~/.config/nightdrive/logs.json`, on this machine only.
 - Following a file goes on through its rotation (`tail -F`).
 
 ## Commands
@@ -55,7 +56,7 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 | --- | --- |
 | `logs sources [--json]` | Every source, grouped as the window lists them |
 | `logs show SOURCE [-n N] [--since WHEN] [--level LEVEL] [--grep TEXT] [-f] [--json]` | The last N entries (200), then with `-f` what comes. WHEN: `10m`, `2h`, `today`, `14:00` or an ISO time; LEVEL: the least shown, `debug` `info` `notice` `warning` `error` `critical`; TEXT: case-insensitive |
-| `logs add PATH`, `logs remove PATH` | A log file (or a glob) of your own among the sources |
+| `logs add PATH`, `logs remove PATH` | A log file (or a glob) of your own among the sources, or another computer's: `logs add ssh:web1`, `logs add ssh:web1:file:/var/log/nginx/error.log` |
 | `logs`, `logs open SOURCE [--at TIME]` | The window, on that source and at that time (an entry's `time`) |
 | `logs ask inspect\|prompt` | Entries as JSON on stdin (`{source, title, entries}`, as `show --json` gives them) to Ask Claude, or the request printed: masked |
 | `logs install`, `logs uninstall` | Logs among the desktop's apps, or out of them |
@@ -68,7 +69,7 @@ A Nightdrive service's failure notification (`unit.failed`'s **Show the log**) o
 run, once Logs is installed.
 
 Claude reads the journal, the files and the containers with `logs_sources` and `logs_recent` (Settings › Claude › Access › Logs): never
-the signals, which are `signals_recent`'s, nor a file Logs doesn't list. Codes, keys and passwords in them come hidden.
+the signals, which are `signals_recent`'s, a file Logs doesn't list, nor another computer's log. Codes, keys and passwords in them come hidden.
 
 Needs: python3, journalctl
 Keys: Hyper L

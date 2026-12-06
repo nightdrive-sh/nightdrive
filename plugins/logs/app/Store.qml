@@ -22,11 +22,12 @@ Item {
     readonly property var current: !source ? null : sources.find(s => s.id === source) || made(source)
     function made(id) {
         const kind = id.split(":")[0]
+        if (kind === "ssh") return { id: id, kind: "ssh", title: id.slice(4) }
         if (kind === "file") return { id: id, kind: "file", title: id.replace(/.*\//, ""), path: id.slice(5) }
         return { id: id, kind: kind, title: id.slice(kind.length + 1) || id }
     }
     // Several units or topics in one list: each row says whose it is
-    readonly property bool mixed: source === "journal:user" || source === "journal:system" || source.startsWith("signals")
+    readonly property bool mixed: /^(ssh:[^:]+:)?journal:(user|system)$/.test(source) || source.startsWith("signals")
     property var all: []                        // every entry of the open source, oldest first, each with its n
     property int seq: 0
     readonly property ListModel shown: ListModel {}

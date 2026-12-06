@@ -49,6 +49,7 @@ class ClaudeTest(unittest.TestCase):
         self.assertIn("not among Logs' files", claude.allowed("file:~/Projects/shop/storage/logs/../../../.ssh/config"))
         self.assertIn("not a source", claude.allowed("/etc/passwd"))
         self.assertIsNone(claude.allowed("docker:web"))
+        self.assertIn("other machines", claude.allowed("ssh:server:journal:system"))
 
     def test_slim(self):
         e = {"time": "2026-12-05T10:00:00.000+02:00", "ts": 1.0, "level": "error", "source": "journal:x",

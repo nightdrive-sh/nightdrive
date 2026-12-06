@@ -6,9 +6,10 @@
   file:PATH             a log file, or a glob whose newest match is read (a daily log)
   signals[:PATTERN]     the signal bus
   docker:NAME, podman:NAME  a container (containers.py)
+  ssh:HOST:journal:…, ssh:HOST:file:PATH   another computer's, read over ssh (remote.py)
 
 Files come from DISCOVER (Laravel's storage/logs under ~/Projects) and from what the user added (`logs add`), kept in
-~/.config/nightdrive/logs.json as {"files": [path or glob, …]}: per machine, never synced. A daily log's files
+~/.config/nightdrive/logs.json as {"files": [path or glob, …], "remote": [ssh:… id, …]}: per machine, never synced. A daily log's files
 (laravel-2026-12-05.log …) are one source, their glob.
 """
 import glob
@@ -16,10 +17,12 @@ import json
 import os
 import re
 
+import remote
+
 DISCOVER = ("~/Projects/*/storage/logs/*.log",)   # where log files are found without being added
 OWN_PREFIX = "nightdrive-"
 DAILY = re.compile(r"^(.*)-\d{4}-\d\d-\d\d(\.log)$")
-KINDS = ("journal", "file", "signals", "docker", "podman")
+KINDS = ("journal", "file", "signals", "docker", "podman", "ssh")
 
 
 def config_path():
@@ -27,21 +30,30 @@ def config_path():
     return os.path.join(base, "nightdrive", "logs.json")
 
 
-def load():
+def load_all():
     try:
         with open(config_path()) as f:
-            files = json.load(f).get("files", [])
-    except (OSError, ValueError, AttributeError):
-        return []
-    return [p for p in files if isinstance(p, str) and p]
+            got = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return got if isinstance(got, dict) else {}
 
 
-def save(files):
+def load(key="files"):
+    """One of logs.json's lists: files, remote"""
+    items = load_all().get(key, [])
+    return [p for p in items if isinstance(p, str) and p] if isinstance(items, list) else []
+
+
+def save(items, key="files"):
+    """One list into logs.json, the others kept"""
     path = config_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    got = load_all()
+    got[key] = items
     tmp = path + ".tmp"
     with open(tmp, "w") as f:
-        json.dump({"files": files}, f, indent=2)
+        json.dump(got, f, indent=2)
         f.write("\n")
     os.replace(tmp, path)   # whole or not at all: the window reads it while it may be written
 
@@ -54,7 +66,15 @@ def tidy(path):
 
 
 def add(path):
-    """Adds a file or glob → (its kept form, whether it was new); ValueError when it matches no file"""
+    """Adds a file or glob, or a remote source (ssh:…) → (its kept form, whether it was new); ValueError when a file
+    matches none, or a remote source isn't one"""
+    if path.startswith("ssh:"):
+        kept = remote.canonical(path)
+        added = load("remote")
+        if kept in added:
+            return kept, False
+        save(added + [kept], "remote")
+        return kept, True
     kept = tidy(path)
     full = os.path.expanduser(kept)
     if not (glob.glob(full) if glob.has_magic(full) else os.path.isfile(full)):
@@ -67,7 +87,18 @@ def add(path):
 
 
 def remove(path):
-    """Takes a file or glob out of the added ones (by its path or its source id) → whether it was there"""
+    """Takes a file or glob out of the added ones (by its path or its source id), or a remote source → whether it was
+    there"""
+    if path.startswith("ssh:"):
+        try:
+            kept = remote.canonical(path)
+        except ValueError:
+            return False
+        added = load("remote")
+        if kept not in added:
+            return False
+        save([p for p in added if p != kept], "remote")
+        return True
     kept = tidy(path[len("file:"):] if path.startswith("file:") else path)
     files = load()
     if kept not in files:
@@ -116,6 +147,18 @@ def file_sources(added=None, discover=DISCOVER):
     return rows
 
 
+def remote_sources(added=None):
+    """The user's remote sources, as added (nothing is asked of the other computer to list them)"""
+    rows = []
+    for source in load("remote") if added is None else added:
+        try:
+            rows.append({"id": remote.canonical(source), "title": remote.title_of(source), "group": "Remote",
+                         "added": source})
+        except ValueError:
+            continue
+    return rows
+
+
 def journal_sources(user_units, system=True):
     own = [u for u in user_units if u.startswith(OWN_PREFIX)]
     other = [u for u in user_units if not u.startswith(OWN_PREFIX)]
@@ -127,13 +170,14 @@ def journal_sources(user_units, system=True):
     return rows
 
 
-def listing(user_units, added=None, discover=DISCOVER, containers=()):
+def listing(user_units, added=None, discover=DISCOVER, containers=(), remotes=None):
     """Every source, in the sidebar's order: Nightdrive's units, the journal, System, Signals, Files, Containers
-    (containers.container_sources())"""
+    (containers.container_sources()), Remote"""
     rows = journal_sources(user_units)
     rows.append({"id": "signals", "title": "Signals", "group": "Signals"})
     rows += file_sources(added, discover)
     rows += list(containers)
+    rows += remote_sources(remotes)
     for r in rows:
         r["kind"] = r["id"].split(":", 1)[0]
     return rows
@@ -142,7 +186,9 @@ def listing(user_units, added=None, discover=DISCOVER, containers=()):
 def kind_of(source):
     """A source id's kind, or ValueError for one Logs doesn't know"""
     kind = source.split(":", 1)[0]
-    if kind not in KINDS or (kind in ("file", "docker", "podman") and not source[len(kind) + 1:]):
+    if kind == "ssh":
+        remote.split(source)
+    elif kind not in KINDS or (kind in ("file", "docker", "podman") and not source[len(kind) + 1:]):
         raise ValueError(f"{source}: not a source (journal:UNIT, journal:system, file:PATH, signals, docker:NAME, "
-                         "podman:NAME)")
+                         "podman:NAME, ssh:HOST:…)")
     return kind

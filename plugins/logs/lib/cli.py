@@ -4,7 +4,9 @@
   show SOURCE [-n N] [--since WHEN] [--level LEVEL] [--grep TEXT] [-f] [--json]
                                       the last N entries (200); -f then follows. --json: {source, entries: […]}, or
                                       with -f one entry a line
-  add PATH|GLOB, remove PATH|GLOB     a log file of your own among the sources (logs.json)
+  add PATH|GLOB|ssh:HOST[:SOURCE], remove …
+                                      a log file of your own, or another computer's log, among the sources
+                                      (logs.json)
 
 A failure (journalctl or a container's engine refusing, ssh not getting in) ends with its last line on stderr and
 exit 1, following too: the window shows that line.
@@ -22,6 +24,7 @@ import containers   # noqa: E402
 import entry        # noqa: E402
 import filelog      # noqa: E402
 import journal      # noqa: E402
+import remote       # noqa: E402
 import signals_src  # noqa: E402
 import sources      # noqa: E402
 
@@ -111,6 +114,8 @@ def show(a):
         follow_with = (filelog.tail_argv(path), filelog.parser(file_kind, a.source))
     elif kind in containers.ENGINES:
         rows, follow_with = container_rows(a, since)
+    elif kind == "ssh":
+        rows, follow_with = remote_rows(a, since, level, keep)
     else:
         r = subprocess.run(signals_src.recent_argv(a.source, max(a.n, 1000) if (a.grep or a.level or since) else a.n),
                            capture_output=True, text=True, timeout=30)
@@ -129,6 +134,27 @@ def show(a):
     if a.follow:
         argv, parser, *merge = follow_with
         follow(argv, Filtered(parser, keep), emit, *merge)
+
+
+def remote_rows(a, since, level, keep):
+    """Another computer's journal or file over ssh: journalctl there as here (-f gives the last N and what comes), a
+    file's end read whole and its kind told from it (remote.py)"""
+    _, inner = remote.split(a.source)
+    if inner.startswith("journal:"):
+        argv = remote.journal_argv(a.source, a.n, since, level, a.grep, follow=a.follow)
+        if a.follow:
+            return [], (argv, journal.Parser(a.source))
+        return sorted(run_lines(argv, journal.Parser(a.source)), key=lambda e: e["ts"] or 0), None
+    if a.follow:
+        marker = remote.new_marker()
+        return [], (remote.file_argv(a.source, a.n, marker), remote.FollowParser(a.source, a.n, keep, marker))
+    try:
+        r = subprocess.run(remote.file_argv(a.source, a.n), capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        fail(f"ssh: {e}")
+    if r.returncode:
+        fail(last_line(r.stderr, ["ssh"]))
+    return remote.file_rows(r.stdout.decode("utf-8", "replace"), a.source, a.n, keep)[0], None
 
 
 def container_rows(a, since):
@@ -185,7 +211,7 @@ def add(a):
 
 def remove(a):
     if not sources.remove(a.path):
-        fail(f"{a.path}: not among the files you added (logs sources lists them)")
+        fail(f"{a.path}: not among the files or computers you added (logs sources lists them)")
     print(f"Removed: {a.path}")
 
 

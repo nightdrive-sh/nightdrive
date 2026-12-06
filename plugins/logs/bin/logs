@@ -61,7 +61,9 @@ Usage: logs [command]
                          its last N entries (200), a stack trace under its error; -f then follows.
                          WHEN: 10m, 2h, today, 14:00, an ISO time. LEVEL: the least shown (debug … critical)
   add PATH|GLOB          a log file of your own among the sources (a glob: its newest file)
-  remove PATH|GLOB       take it out again
+  add ssh:HOST[:SOURCE]  another computer's log, read over ssh: its system journal, ssh:HOST:journal:UNIT,
+                         ssh:HOST:file:PATH
+  remove PATH|GLOB|ssh:… take it out again
   ask inspect|prompt     entries as JSON on stdin ({source, title, entries}) to Claude, masked:
                          Ask Claude at once, or the request printed
   install, uninstall     Logs among the desktop's apps, or out of them
