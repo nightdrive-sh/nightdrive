@@ -4,8 +4,8 @@
 Run by nightdrive-gamepad.service. Reads every game controller's evdev device (an Xbox controller over Bluetooth or
 USB, a PlayStation one: whatever has a home button and A), picking up one that connects later or again.
 
-Why it only listens: the controller is the game's. Nothing is sent anywhere while a game plays: the d-pad, A and B go
-to Games (`games pad`, or the Launcher's `qs ipc call games …`: GamesLevels.qml) only after the Xbox button opened it,
+Why it only listens: the controller is the game's. Nothing is sent anywhere while a game plays: the d-pad, A, B and
+the bumpers (LB RB: the app's Installed · Library, #4453) go to Games (`games pad`, or the Launcher's `qs ipc call games …`: GamesLevels.qml) only after the Xbox button opened it,
 and then the controllers are grabbed (EVIOCGRAB), so a game behind it doesn't see them either. They are let go as soon
 as Games closes or loses the focus, by B, a game starting, Esc or a click: while grabbed, it is asked twice a second.
 While a Steam game runs the button is the Steam overlay's (games_library.steam_game_running), so nothing happens here.
@@ -38,6 +38,9 @@ HOME_DEBOUNCE = 0.35  # s: one press may come as both BTN_MODE and KEY_HOMEPAGE,
 HOME_KEYS = {E.BTN_MODE, E.KEY_HOMEPAGE}
 # A d-pad that comes as buttons (some controllers' drivers) rather than the hat's axes: its (x, y)
 DPAD_KEYS = {E.BTN_DPAD_UP: (0, -1), E.BTN_DPAD_DOWN: (0, 1), E.BTN_DPAD_LEFT: (-1, 0), E.BTN_DPAD_RIGHT: (1, 0)}
+# Buttons sent as they are while armed: A, B, and the bumpers, which switch the Games app's views (the Launcher's page
+# answers them with nothing)
+BUTTONS = {E.BTN_SOUTH: "a", E.BTN_EAST: "b", E.BTN_TL: "lb", E.BTN_TR: "rb"}
 
 
 def is_pad(dev):
@@ -160,10 +163,8 @@ class Pads:
         if ev.type == E.EV_KEY and ev.value == 1:
             if ev.code in HOME_KEYS:
                 self.home()
-            elif self.armed and ev.code == E.BTN_SOUTH:
-                self.send("a")
-            elif self.armed and ev.code == E.BTN_EAST:
-                self.send("b")
+            elif self.armed and ev.code in BUTTONS:
+                self.send(BUTTONS[ev.code])
             elif self.armed and ev.code in DPAD_KEYS:
                 self.hat = DPAD_KEYS[ev.code]
                 self.direction()

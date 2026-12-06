@@ -9,6 +9,9 @@ import qs.kit
 // Store.qml); a card is GameCard.qml. The controller's Xbox button opens it in the controller's mode (`games tv`: its
 // hints, A and B), and hypr/scripts/gamepad-home sends the controller's moves here over IPC (pad) while it shows.
 // Once a game starts the window closes, so the game has the screen and the controller.
+// Two views (#4453): Installed, what plays now (and what Steam downloads), where it opens, and Library, every game you
+// own in Steam too, the uninstalled ones dimmed; A on one of those opens Steam's install dialog. Tab, or LB and RB,
+// switch them (ViewTabs.qml), and each keeps its own picked game.
 ShellRoot {
     FloatingWindow {
         id: win
@@ -23,7 +26,11 @@ ShellRoot {
         readonly property QtObject look: c
         Store {
             id: store
-            onStarted: (name, running) => { toast.show((running ? "Switching to " : "Starting ") + name + "…"); closeTimer.restart() }
+            onStarted: (name, running, installing) => {
+                toast.show(installing ? "Opening Steam's install dialog for " + name + "…"
+                                      : (running ? "Switching to " : "Starting ") + name + "…")
+                closeTimer.restart()
+            }
             onErrorChanged: if (error !== "") toast.show(error, { danger: true })
         }
         // A moment for the toast, then away: the game's window comes up in the window's place
@@ -36,7 +43,14 @@ ShellRoot {
         readonly property int coverWidth: Math.round(170 * k)
         readonly property int gap: Math.round(32 * k)
         readonly property int margin: Math.round(36 * k)
-        readonly property var picked: store.games[grid.currentIndex] || null
+        readonly property var views: ["Installed", "Library"]
+        property int view: 0                           // opens in Installed, as the window was before Library came
+        readonly property var shown: view === 0 ? store.installed : store.library
+        readonly property var picked: shown[grid.currentIndex] || null
+        readonly property bool pickedOwned: picked !== null && picked.state === "library"   // A installs it
+        // Each view's picked game, by its id (and its place, should it go): kept on the user's moves only, as a new
+        // list (every 5 s while Steam downloads) or the other view's resets the grid to its first card
+        property var kept: [{ id: "", index: 0 }, { id: "", index: 0 }]
 
         function play() {
             const g = picked
@@ -44,21 +58,44 @@ ShellRoot {
             store.launch(g)
         }
         function move(dir) {
-            if (!store.games.length) return
+            if (!shown.length) return
             if (dir === "left") grid.moveCurrentIndexLeft()
             else if (dir === "right") grid.moveCurrentIndexRight()
             else if (dir === "up") grid.moveCurrentIndexUp()
             else if (dir === "down") grid.moveCurrentIndexDown()
+            keep()
+        }
+        function keep() {
+            const g = shown[grid.currentIndex]
+            kept[view] = { id: g ? g.id : "", index: grid.currentIndex }
+        }
+        function restore() {
+            if (!shown.length) return
+            const k = kept[view]
+            let i = shown.findIndex(g => g.id === k.id)
+            if (i < 0) i = Math.max(0, Math.min(k.index, shown.length - 1))
+            grid.currentIndex = i
+            grid.positionViewAtIndex(i, GridView.Contain)
+        }
+        function setView(v) {
+            v = Math.max(0, Math.min(views.length - 1, v))
+            if (v === view) return
+            keep()
+            view = v
+            restore()
+            grid.forceActiveFocus()
         }
 
         IpcHandler {
             target: "games"
             // `games tv`: the controller's mode, bigger and with its hints
             function tv(on: bool): void { win.tv = on; grid.forceActiveFocus() }
-            // The controller (gamepad-home): up, down, left, right, a, b. "ok"
+            // The controller (gamepad-home): up, down, left, right, a, b, lb, rb (the views). "ok"
             function pad(button: string): string {
                 if (button === "a") win.play()
                 else if (button === "b") Qt.quit()
+                else if (button === "lb") win.setView(win.view - 1)
+                else if (button === "rb") win.setView(win.view + 1)
                 else win.move(button)
                 return "ok"
             }
@@ -93,22 +130,26 @@ ShellRoot {
             pixelSize: Math.round(19 * win.k)     // the wordmark, Tasks' 19 (#3977), growing with the window; not the UI font's scale
             anchors { left: parent.left; top: parent.top; leftMargin: win.margin; topMargin: Math.round(22 * win.k) }
         }
-        Text {
-            anchors { right: parent.right; rightMargin: win.margin; verticalCenter: title.verticalCenter }
-            text: store.games.length ? store.games.length + (store.games.length === 1 ? " game" : " games") : ""
-            color: c.dim
-            font { family: c.font; pixelSize: Theme.px(12 * win.k) }
+        ViewTabs {
+            anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: title.verticalCenter }
+            visible: store.loaded
+            c: win.look
+            k: win.k
+            tv: win.tv
+            current: win.view
+            options: [{ label: "Installed", count: store.installed.length }, { label: "Library", count: store.library.length }]
+            onPicked: i => win.setView(i)
         }
 
         GridView {
             id: grid
             readonly property int columns: Math.max(1, Math.floor((win.width - 2 * win.margin) / cellWidth))
             // A row or two of covers sit in the middle, as a console's home does
-            readonly property int rows: Math.ceil(store.games.length / columns)
+            readonly property int rows: Math.ceil(win.shown.length / columns)
             readonly property int room: hints.y - title.y - title.height - 16
             anchors { top: title.bottom; bottom: hints.top; bottomMargin: 16
                       topMargin: Math.max(Math.round(28 * win.k), Math.round((room - rows * cellHeight) / 2)) }
-            width: Math.min(store.games.length, columns) * cellWidth
+            width: Math.min(win.shown.length, columns) * cellWidth
             x: Math.round((win.width - width) / 2)
             cellWidth: win.coverWidth + win.gap
             cellHeight: win.coverWidth * 1.5 + 54 + win.gap
@@ -119,7 +160,8 @@ ShellRoot {
             focus: true
             keyNavigationWraps: false
             highlightFollowsCurrentItem: true
-            model: store.games
+            model: win.shown
+            onModelChanged: Qt.callLater(win.restore)
             delegate: Item {
                 required property var modelData
                 required property int index
@@ -131,23 +173,33 @@ ShellRoot {
                     game: modelData
                     coverWidth: win.coverWidth
                     current: index === grid.currentIndex
-                    onClicked: { grid.currentIndex = index; grid.forceActiveFocus() }
-                    onDoubleClicked: { grid.currentIndex = index; win.play() }
+                    onClicked: { grid.currentIndex = index; win.keep(); grid.forceActiveFocus() }
+                    onDoubleClicked: { grid.currentIndex = index; win.keep(); win.play() }
                 }
             }
             Keys.onReturnPressed: win.play()
             Keys.onEnterPressed: win.play()
             Keys.onEscapePressed: Qt.quit()   // a floating window over the desktop, gone as a launcher is
             Keys.onSpacePressed: win.play()
+            // The arrows through move(), which keeps the view's picked game; Tab and ⇧Tab switch the view
+            Keys.onLeftPressed: win.move("left")
+            Keys.onRightPressed: win.move("right")
+            Keys.onUpPressed: win.move("up")
+            Keys.onDownPressed: win.move("down")
+            Keys.onTabPressed: win.setView((win.view + 1) % win.views.length)
+            Keys.onBacktabPressed: win.setView((win.view + win.views.length - 1) % win.views.length)
         }
 
         Text {
             anchors.centerIn: parent
-            visible: store.loaded && !store.games.length
+            visible: store.loaded && !win.shown.length
             width: Math.min(parent.width - 2 * win.margin, 520)
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
-            text: "No games yet. Games you install, from Steam or as apps, show here."
+            // An empty Installed with games in Steam's library points there
+            text: win.view === 0 && store.library.length
+                  ? "Nothing installed yet: " + (win.tv ? "RB" : "Tab") + " shows your Steam library"
+                  : "No games yet. Games you install, from Steam or as apps, show here."
             color: c.dim
             font { family: c.font; pixelSize: Theme.px(14 * win.k) }
         }
@@ -158,8 +210,10 @@ ShellRoot {
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Math.round(18 * win.k) }
             spacing: Math.round(24 * win.k)
             Repeater {
-                model: win.tv ? [["A", "Play"], ["B", "Close"], ["↑ ↓ ← →", "Move"]]
-                              : [["⏎", "Play"], ["↑ ↓ ← →", "Move"], ["Esc", "Close"]]
+                model: win.tv ? [["A", win.pickedOwned ? "Install" : "Play"], ["B", "Close"], ["↑ ↓ ← →", "Move"],
+                                 ["LB RB", "Installed · Library"]]
+                              : [["⏎", win.pickedOwned ? "Install" : "Play"], ["↑ ↓ ← →", "Move"],
+                                 ["Tab", "Installed · Library"], ["Esc", "Close"]]
                 Row {
                     required property var modelData
                     spacing: 8

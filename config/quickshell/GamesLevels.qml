@@ -79,7 +79,8 @@ Item {
             g.launcher.keyLevel = "games"   // Esc and B close the launcher from here, as from a level a key opened
             return "open"
         }
-        // up | down | a | b: "ok", or "" when Games isn't open (the button is the game's then)
+        // up | down | a | b: "ok", or "" when Games isn't open (the button is the game's then). left, right, lb and rb
+        // (the Games app's views, #4453) do nothing on this list, and answer "ok" as the others do
         function pad(button: string): string {
             if (!g.showing) return ""
             const L = g.launcher

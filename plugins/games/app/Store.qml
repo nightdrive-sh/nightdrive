@@ -2,16 +2,21 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// The games, from the core's list (hypr/scripts/games list --json: .desktop games and Steam's library), and starting
-// one. Read when the window opens and every 5 s after while it is open, so a Steam download's progress moves and a game
-// installed meanwhile shows up without a restart.
+// The games, from the core's list (hypr/scripts/games list --all --json: .desktop games, what Steam has installed and
+// every game you own there), and starting or installing one. Read when the window opens and every 5 s after while it is
+// open, so a Steam download's progress moves and a game installed meanwhile shows up without a restart. The window's
+// two views (#4453) are installed (what plays now, downloads too) and library (everything, the uninstalled dimmed).
 Item {
     id: s
     readonly property string cmd: Quickshell.env("HOME") + "/.config/hypr/scripts/games"
-    property var games: []        // [{ id, name, source, icon, installed, progress, running, cover, hero, path }]
+    property var games: []        // [{ id, name, source, icon, installed, progress, state, running, cover, hero, path }]
+    // state: installed | downloading | library (owned in Steam, not installed)
+    readonly property var installed: games.filter(g => g.state !== "library")
+    readonly property var library: games
     property bool loaded: false
     property string error: ""
-    signal started(string name, bool running)   // running: it was open already and came forward (#3632)
+    // running: it was open already and came forward (#3632); installing: Steam's install dialog opened for it (#4453)
+    signal started(string name, bool running, bool installing)
 
     function refresh() { if (!listProc.running) listProc.running = true }
     function launch(game) {
@@ -23,7 +28,7 @@ Item {
 
     Process {
         id: listProc
-        command: [s.cmd, "list", "--json"]
+        command: [s.cmd, "list", "--all", "--json"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -42,9 +47,9 @@ Item {
         stdout: StdioCollector { id: launchOut }
         stderr: StdioCollector { id: launchErr }
         onExited: code => {
-            let running = false
-            try { running = JSON.parse(launchOut.text).running === true } catch (e) {}
-            if (code === 0) s.started(name, running)
+            let out = {}
+            try { out = JSON.parse(launchOut.text) || {} } catch (e) {}
+            if (code === 0) s.started(name, out.running === true, out.installing === true)
             else s.error = launchErr.text.trim() || "Couldn't start " + name
         }
     }
