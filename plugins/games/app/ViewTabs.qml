@@ -4,8 +4,8 @@ import qs.kit
 
 // The window's two views, "Installed · Library" (#4453), as a console's home has its tabs: each name with its count, the
 // picked one bright and underlined. Its sizes follow the window (k), as the covers' do, so they read from the sofa full
-// screen too. In the controller's mode LB and RB stand at its ends, the buttons that switch them; the keyboard's Tab is
-// in the hints. picked(i) on a click: the window switches the view itself.
+// screen too. In the controller's mode LB and RB stand at its ends, the buttons that switch them (the keyboard's Tab and
+// ⇧Tab are in the README). picked(i) on a click: the window switches the view itself.
 Row {
     id: tabs
     required property QtObject c

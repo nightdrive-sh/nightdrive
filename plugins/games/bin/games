@@ -16,7 +16,7 @@ APP_IPC=games
 # The window's answer to an IPC call (kit's ipc throws it away)
 ask() { qs ipc -p "$QS_DIR" call games "$@" 2>/dev/null; }
 
-# tv: open in the controller's mode: bigger covers and the controller's hints. hyprland.lua floats the window in the
+# tv: open in the controller's mode: LB and RB shown by the view tabs. hyprland.lua floats the window in the
 # middle; from the Xbox button it takes the focus, so the keys work too
 tv() {
   open_ready || return 1
@@ -73,7 +73,7 @@ usage() {
 Usage: games [command]
 
   (none), open     open Games, or bring it forward if it is open
-  tv               open it in the controller's mode (bigger, with its hints)
+  tv               open it in the controller's mode (LB RB by the tabs)
   home             the Xbox button: open in the controller's mode, or close when it is showing
   pad BUTTON       the controller in the window: up, down, left, right, a, b (prints ok, or nothing when it isn't showing)
   state            open while the window is showing and has the focus, else nothing

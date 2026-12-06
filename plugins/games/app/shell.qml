@@ -6,9 +6,10 @@ import qs.kit
 
 // Games, Nightdrive's window for the games on this computer (#3530): their covers in a grid, Enter (or the
 // controller's A) plays the picked one. The list and the starting are the core's (hypr/scripts/games, through
-// Store.qml); a card is GameCard.qml. The controller's Xbox button opens it in the controller's mode (`games tv`: its
-// hints, A and B), and hypr/scripts/gamepad-home sends the controller's moves here over IPC (pad) while it shows.
-// Once a game starts the window closes, so the game has the screen and the controller.
+// Store.qml); a card is GameCard.qml. The controller's Xbox button opens it in the controller's mode (`games tv`: LB
+// and RB by the tabs, A and B), and hypr/scripts/gamepad-home sends the controller's moves here over IPC (pad) while it shows.
+// Once a game starts the window closes, so the game has the screen and the controller. No key hints at the foot: the
+// keys are the console's own and the README's, and the covers have the room.
 // Two views (#4453): Installed, what plays now (and what Steam downloads), where it opens, and Library, every game you
 // own in Steam too, the uninstalled ones dimmed; A on one of those opens Steam's install dialog. Tab, or LB and RB,
 // switch them (ViewTabs.qml), and each keeps its own picked game.
@@ -36,9 +37,9 @@ ShellRoot {
         // A moment for the toast, then away: the game's window comes up in the window's place
         Timer { id: closeTimer; interval: 900; onTriggered: Qt.quit() }
 
-        property bool tv: false                        // the controller's mode (`games tv`): its hints, A and B
+        property bool tv: false                        // the controller's mode (`games tv`): LB RB by the tabs, A and B
         // Sizes follow the window: the kit's own in the floating window (1240 wide), up to 1.8 times that full screen
-        // (⌘⇧F), where the covers, the title and the hints are seen from further away
+        // (⌘⇧F), where the covers and the title are seen from further away
         readonly property real k: Math.max(1, Math.min(1.8, width / 1240))
         readonly property int coverWidth: Math.round(170 * k)
         readonly property int gap: Math.round(32 * k)
@@ -47,7 +48,6 @@ ShellRoot {
         property int view: 0                           // opens in Installed, as the window was before Library came
         readonly property var shown: view === 0 ? store.installed : store.library
         readonly property var picked: shown[grid.currentIndex] || null
-        readonly property bool pickedOwned: picked !== null && picked.state === "library"   // A installs it
         // Each view's picked game, by its id (and its place, should it go): kept on the user's moves only, as a new
         // list (every 5 s while Steam downloads) or the other view's resets the grid to its first card
         property var kept: [{ id: "", index: 0 }, { id: "", index: 0 }]
@@ -88,7 +88,7 @@ ShellRoot {
 
         IpcHandler {
             target: "games"
-            // `games tv`: the controller's mode, bigger and with its hints
+            // `games tv`: the controller's mode, with LB and RB by the tabs
             function tv(on: bool): void { win.tv = on; grid.forceActiveFocus() }
             // The controller (gamepad-home): up, down, left, right, a, b, lb, rb (the views). "ok"
             function pad(button: string): string {
@@ -146,8 +146,8 @@ ShellRoot {
             readonly property int columns: Math.max(1, Math.floor((win.width - 2 * win.margin) / cellWidth))
             // A row or two of covers sit in the middle, as a console's home does
             readonly property int rows: Math.ceil(win.shown.length / columns)
-            readonly property int room: hints.y - title.y - title.height - 16
-            anchors { top: title.bottom; bottom: hints.top; bottomMargin: 16
+            readonly property int room: win.height - title.y - title.height - anchors.bottomMargin
+            anchors { top: title.bottom; bottom: parent.bottom; bottomMargin: Math.round(24 * win.k)
                       topMargin: Math.max(Math.round(28 * win.k), Math.round((room - rows * cellHeight) / 2)) }
             width: Math.min(win.shown.length, columns) * cellWidth
             x: Math.round((win.width - width) / 2)
@@ -202,30 +202,6 @@ ShellRoot {
                   : "No games yet. Games you install, from Steam or as apps, show here."
             color: c.dim
             font { family: c.font; pixelSize: Theme.px(14 * win.k) }
-        }
-
-        // What the keys do: the controller's in its mode, else the keyboard's
-        Row {
-            id: hints
-            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Math.round(18 * win.k) }
-            spacing: Math.round(24 * win.k)
-            Repeater {
-                model: win.tv ? [["A", win.pickedOwned ? "Install" : "Play"], ["B", "Close"], ["↑ ↓ ← →", "Move"],
-                                 ["LB RB", "Installed · Library"]]
-                              : [["⏎", win.pickedOwned ? "Install" : "Play"], ["↑ ↓ ← →", "Move"],
-                                 ["Tab", "Installed · Library"], ["Esc", "Close"]]
-                Row {
-                    required property var modelData
-                    spacing: 8
-                    KeyCap { c: win.look; keys: modelData[0]; capSize: Math.round(22 * win.k); anchors.verticalCenter: parent.verticalCenter }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: modelData[1]
-                        color: c.dim
-                        font { family: c.font; pixelSize: Theme.px(12 * win.k) }
-                    }
-                }
-            }
         }
 
         AppToast { id: toast; c: win.look }
