@@ -14,9 +14,11 @@ Column {
     property bool done: false            // a done task's steps: shown, but its boxes stay as they are
     signal tick(int k, bool on)
     readonly property real lineHeight: 1.35      // the note's (NoteView)
-    // One line's height at it, to set the box on the first line's middle
+    // The middle of the first line's capitals, to set the box on (Jari, #4455): Qt shares the line height's extra
+    // above and below each line, the first too (measured), so the font's own middle is half of it down
     FontMetrics { id: metrics; font.family: root.c.font; font.pixelSize: root.c.textSize }
-    readonly property real line: metrics.height * lineHeight
+    readonly property real capMiddle: metrics.height * (lineHeight - 1) / 2 + metrics.ascent
+                                      - metrics.tightBoundingRect("H").height / 2
     visible: steps.length > 0
     spacing: 4                           // between steps, as between the note's list items
 
@@ -42,8 +44,12 @@ Column {
                 spacing: 10
                 Text {
                     id: box
-                    anchors.top: parent.top; anchors.topMargin: Math.max(0, (root.line - height) / 2)
+                    anchors.top: parent.top; anchors.topMargin: Math.round(root.capMiddle - box.inkMiddle)
                     text: Icons.g(step.modelData.done ? "square-check-big" : "square")
+                    // Where the glyph's ink is centred, from its top: the icon font's box isn't the square's
+                    readonly property rect ink: boxMetrics.tightBoundingRect(text)
+                    readonly property real inkMiddle: boxMetrics.ascent + ink.y + ink.height / 2
+                    FontMetrics { id: boxMetrics; font: box.font }
                     font.family: Icons.familyLight; font.pixelSize: 17
                     color: step.modelData.done ? root.c.primary : boxHover.hovered ? root.c.title : root.c.dim
                     HoverHandler { id: boxHover; enabled: !root.done; cursorShape: Qt.PointingHandCursor }
