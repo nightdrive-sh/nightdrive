@@ -22,9 +22,12 @@ Column {
 
     Text {
         text: "Yours to do"
-        bottomPadding: 4                 // the heading a little apart from its steps
-        font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
-        color: root.steps.some(s => !s.done) && !root.done ? root.c.warning : root.c.dim
+        // A heading as the note's (NoteView's "Note"), apart from the chips above it and as far from its steps (Jari,
+        // #4455): the row's StepsChip still marks steps not ticked in the warning's tint
+        topPadding: 14
+        bottomPadding: 8
+        font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
+        color: root.c.title
     }
     Repeater {
         model: root.steps
