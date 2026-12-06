@@ -138,6 +138,16 @@ ShellRoot {
                 Qt.callLater(() => store.open(kept.startsWith("ssh:") ? kept : "file:" + kept))
             }), -1, "A file or a glob (~/Projects/app/logs/*.log reads its newest), or ssh:HOST for a server's journal, ssh:HOST:file:/var/log/app.log")
         }
+        // a: the open source's errors as log.error signals (a notification by default, rules may act on them)
+        function toggleAlert() {
+            const s = store.current
+            if (!s || s.kind === "signals") return toast.show("Signals can't send log.error: a rule's error would fire it again")
+            const on = !s.alert
+            store.setAlert(on, (ok, out) => {
+                if (!ok) return toast.show(out || "Couldn't change it", { danger: true })
+                toast.show(on ? "Its errors now send log.error: a notification, or your rules" : "No longer sends log.error")
+            })
+        }
         function removeFile(s) {
             if (!s || !s.added)
                 return toast.show(s && s.kind === "file" ? "Found by itself: it can't be taken out" : "Only a log you added can be taken out")
@@ -195,6 +205,7 @@ ShellRoot {
                 onChosen: if (win.onePane) win.fromSources()
                 onAddFile: win.addFile()
                 onRemoveFile: s => win.removeFile(s)
+                onAlertToggled: win.toggleAlert()
             }
             EntryList {
                 id: list
@@ -209,6 +220,7 @@ ShellRoot {
                 onShowNav: win.toSources()
                 onSearchDone: clear => win.searchDone(clear)
                 onRowMenu: (row, i, pos) => menu.at(row, i, pos)
+                onAlertToggled: win.toggleAlert()
                 Keys.onPressed: e => win.key(e)
             }
         }
@@ -239,6 +251,7 @@ ShellRoot {
             else if (e.text === "C") win.inspect()
             else if (e.text === "s") win.mark()
             else if (e.text === "n") win.addFile()
+            else if (e.text === "a") win.toggleAlert()
             else if (e.text === "d" || k === Qt.Key_Delete) win.removeFile(store.current)
             else if (k === Qt.Key_Space) win.scroll((shift ? -1 : 1) * (list.view.height - 80))
             else if (k === Qt.Key_PageDown) win.scroll(list.view.height - 80)

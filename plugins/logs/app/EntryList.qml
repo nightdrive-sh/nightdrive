@@ -17,6 +17,7 @@ Item {
     readonly property alias filter: filterBar
     signal searchDone(bool clear)
     signal showNav()
+    signal alertToggled()                            // the header's bell (shell.qml's toggleAlert)
     signal rowMenu(Item row, int index, point pos)   // a right click on a row (shell.qml's EntryMenu)
     readonly property bool narrow: width < 560
 
@@ -73,6 +74,14 @@ Item {
                 visible: !root.navShown
                 c: root.c; glyph: "panel-left"; tip: "Sources"; keys: "Tab"; tipAlign: "right"
                 onClicked: root.showNav()
+            }
+            AppIconButton {
+                visible: !!root.store.current && root.store.current.kind !== "signals"
+                readonly property bool on: !!root.store.current && !!root.store.current.alert
+                c: root.c; glyph: on ? "bell-ring" : "bell"; tipAlign: "right"; keys: "a"
+                glyphColor: on ? root.c.accent : root.c.dim
+                tip: on ? "Its errors send log.error (a notification by default): stop" : "Send log.error on its errors (a notification by default)"
+                onClicked: root.alertToggled()
             }
             AppButton {
                 c: root.c; glyph: root.store.following ? "pause" : "arrow-down-to-line"

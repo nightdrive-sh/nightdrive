@@ -25,6 +25,7 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 | Right click, `Menu` ⇧F10 | Inspect with Claude, Copy |
 | `1`–`9` | The sidebar's rows: all your units, System, Signals, then the files |
 | `h` ←, `Tab` | Keys to the sidebar: `j` `k` or `1`–`9` open a source, `l` ⏎ → or `Esc` back to the entries, the newest picked (the top one in sight when not following) |
+| `a` (the header's bell) | Its errors send the `log.error` signal: a notification by default (**Show** opens the entry here), or what your rules make of it. Again to stop |
 | `n` (⌘N), `d` | Add a log file or glob, or another computer's log (`ssh:HOST…`); take out one you added (⌘Z puts it back) |
 | ⌘R | Read the source again |
 | `Space` ⇧Space | Page down, up |
@@ -32,6 +33,7 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 
 - A window keeps the last 5000 entries of its source; it reads the last 1000 when the source opens.
 - A signal's rules (`rule.fired`) show under the signal that fired them.
+- `log.error` comes from the logs you picked with `a` (or `logs alert add`), at error or worse and from then on: at most one a minute per log (the rest counted in its `count`), its message cut to 300 characters with codes and keys hidden. A service of its own follows them (`nightdrive-logs-alert.service`), running only while one is picked. The signal bus itself can't be picked.
 - What goes to Claude has its codes, keys and passwords hidden first, as `logs_recent`'s; at most the last 50 marked entries, each trace its last 60 lines.
 - Below 720 px the sidebar and the entries take turns (`Tab` or the header's button shows the sources), and below 560 px an entry's time and unit go on a line over its message.
 
@@ -59,6 +61,7 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 | `logs show SOURCE [-n N] [--since WHEN] [--level LEVEL] [--grep TEXT] [-f] [--json]` | The last N entries (200), then with `-f` what comes. WHEN: `10m`, `2h`, `today`, `14:00` or an ISO time; LEVEL: the least shown, `debug` `info` `notice` `warning` `error` `critical`; TEXT: case-insensitive |
 | `logs add PATH`, `logs remove PATH` | A log file (or a glob) of your own among the sources, or another computer's: `logs add ssh:web1`, `logs add ssh:web1:file:/var/log/nginx/error.log` |
 | `logs`, `logs open SOURCE [--at TIME]` | The window, on that source and at that time (an entry's `time`) |
+| `logs alert add\|remove SOURCE`, `logs alert list [--json]` | Its errors as `log.error` signals, or not; the ones picked |
 | `logs ask inspect\|prompt` | Entries as JSON on stdin (`{source, title, entries}`, as `show --json` gives them) to Ask Claude, or the request printed: masked |
 | `logs install`, `logs uninstall` | Logs among the desktop's apps, or out of them |
 

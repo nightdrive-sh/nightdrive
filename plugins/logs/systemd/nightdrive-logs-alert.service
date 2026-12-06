@@ -1,0 +1,15 @@
+# Logs' alerts (plugins/logs, lib/alert.py): log.error from the logs picked with `a` in Logs or `logs alert add`. Off
+# until one is picked (alert.py enables it by its path and restarts it on each pick); the last one let go stops it.
+[Unit]
+Description=Nightdrive Logs: errors in the picked logs as signals
+PartOf=nightdrive-session.target
+After=nightdrive-session.target
+OnFailure=nightdrive-unit-failed@%n.service
+
+[Service]
+ExecStart=%h/.local/bin/logs alert run
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=nightdrive-session.target

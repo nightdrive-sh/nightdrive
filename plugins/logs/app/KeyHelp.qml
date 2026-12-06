@@ -23,6 +23,7 @@ QtObject {
             Shared.like("back", "h ←  Tab", "To the sidebar (j k 1–9 open; l ⏎ → back)"),
             Shared.line("new", "Add a log file (or a glob), or ssh:HOST for another computer's"),
             Shared.like("delete", "d  Del", "Take out a log you added (⌘Z puts it back)"),
+            ["a", "Its errors send log.error: a notification, or your rules act on it"],
             ["⌘R", "Read the source again"],
             ["⌘B", "Show or hide the sidebar"]] },
         { title: "Window", keys: [

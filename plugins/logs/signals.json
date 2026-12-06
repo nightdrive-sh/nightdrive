@@ -1,0 +1,29 @@
+{
+  "signals": [
+    {
+      "name": "log.error",
+      "kind": "event",
+      "area": "logs",
+      "summary": "A log the user picked in Logs (a in the window, logs alert add) wrote an error or worse: a service, a log file, a container or a server's log over ssh. At most one a minute per log: count says how many it stands for, the message is the latest's, masked and cut.",
+      "data": {
+        "source": "the log, as Logs names it (journal:UNIT, file:PATH, docker:NAME, ssh:HOST:…)",
+        "title": "its name as Logs' sidebar shows it",
+        "level": "error or critical",
+        "message": "the entry's message, at most 300 characters, codes and keys hidden",
+        "unit": "the journal unit that wrote it, when it is the journal",
+        "time": "the entry's time (ISO), which logs open SOURCE --at takes",
+        "count": "how many errors it stands for (more than 1 when several came within the minute)"
+      },
+      "key": "source",
+      "examples": [
+        "when my Laravel app logs an error",
+        "when the server's nginx log has an error, tell me on the speaker",
+        "when the database container logs an error"
+      ],
+      "source": "Logs' alerts (plugins/logs/lib/alert.py, nightdrive-logs-alert.service, #4427)",
+      "notify": {"title": "Error in {title}", "body": "{message}", "app": "Logs", "icon": "lucide:scroll-text",
+                 "tag": "logs-alert-{source}",
+                 "actions": [{"label": "Show", "run": ["logs", "open", "{source}", "--at", "{time}"], "click": true}]}
+    }
+  ]
+}

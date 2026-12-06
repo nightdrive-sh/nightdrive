@@ -7,7 +7,7 @@ import qs.kit
 // the signals first (1–3), then the log files (+ adds one, or another computer's log), the web servers' (Apache, nginx,
 // PHP-FPM: their services and logs; a lock on one only root may read), the containers (docker's and podman's, running
 // ones first), the other computers' logs, Nightdrive's own units and the rest of your units, the last five folding. From the keyboard (Tab, h or ←: shell.qml): j k and 1–9 pick and open, l ⏎ → Esc or
-// Tab back to the entries (the newest picked), n adds a file or a remote log, d takes out one you added.
+// Tab back to the entries (the newest picked), n adds a file or a remote log, d takes out one you added, a turns its log.error on or off.
 AppSidebar {
     id: root
     required property QtObject store
@@ -21,6 +21,7 @@ AppSidebar {
     signal chosen()                             // a click opened a source: a narrow window shows the entries again
     signal addFile()
     signal removeFile(var source)
+    signal alertToggled()
     title: "Logs"
 
     readonly property var topIds: ["journal:user", "journal:system", "signals"]
@@ -78,6 +79,7 @@ AppSidebar {
         else if (k >= Qt.Key_1 && k <= Qt.Key_9 && !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)))
             openAt(k - Qt.Key_1)                                  // as in the entries, rather than nothing (#4435)
         else if (e.text === "n") root.addFile()
+        else if (e.text === "a") root.alertToggled()
         else if (e.text === "d" || k === Qt.Key_Delete) { if (store.current) root.removeFile(store.current) }
         else if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape, Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Right].indexOf(k) >= 0
                  || e.text === "l" || e.text === "h") root.done()

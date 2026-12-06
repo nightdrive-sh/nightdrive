@@ -16,7 +16,7 @@ Item {
     readonly property int cap: 5000             // kept in memory per source; the oldest go first
     readonly property var levels: ["debug", "info", "notice", "warning", "error", "critical"]
 
-    property var sources: []                    // [{ id, title, group, kind, added?, missing? }]
+    property var sources: []                    // [{ id, title, group, kind, added?, missing?, denied?, running?, alert? }]
     property string source: ""                  // the open one's id
     // A source not in the list (`logs open file:…` of a file never added) is still named, from its id
     readonly property var current: !source ? null : sources.find(s => s.id === source) || made(source)
@@ -233,6 +233,9 @@ Item {
             if (e && Date.parse(e.time) >= t) { following = false; index = i; return }
         }
     }
+
+    // logs alert add / remove: the open source's errors as log.error signals, or not
+    function setAlert(on, then) { run(["alert", on ? "add" : "remove", source], then) }
 
     // logs add / remove: a file of the user's own
     function addFile(path, then) { run(["add", path], then) }

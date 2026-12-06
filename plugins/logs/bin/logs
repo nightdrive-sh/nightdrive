@@ -26,10 +26,12 @@ install_app() {
   echo "Installed: $apps/nightdrive-logs.desktop"
 }
 
-# Takes Logs out of the desktop's apps; the files you added stay in ~/.config/nightdrive/logs.json
+# Takes Logs out of the desktop's apps, and stops its alerts; the files and alerts you added stay in
+# ~/.config/nightdrive/logs.json
 uninstall_app() {
   local data=${XDG_DATA_HOME:-$HOME/.local/share}
   app_command quit >/dev/null 2>&1 || true
+  systemctl --user disable --now nightdrive-logs-alert.service >/dev/null 2>&1 || true
   rm -f "$data/applications/nightdrive-logs.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-logs.svg"
   command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
   "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
@@ -64,6 +66,8 @@ Usage: logs [command]
   add ssh:HOST[:SOURCE]  another computer's log, read over ssh: its system journal, ssh:HOST:journal:UNIT,
                          ssh:HOST:file:PATH
   remove PATH|GLOB|ssh:… take it out again
+  alert add|remove SOURCE  its errors (and worse) send the log.error signal, which notifies by default and
+                         rules can act on; alert list [--json] the ones picked
   ask inspect|prompt     entries as JSON on stdin ({source, title, entries}) to Claude, masked:
                          Ask Claude at once, or the request printed
   install, uninstall     Logs among the desktop's apps, or out of them
@@ -75,6 +79,7 @@ USAGE
 case ${1:-open} in
   sources|show|add|remove) exec python3 "$LIB/cli.py" "$@" ;;
   ask) exec python3 "$LIB/ask.py" "${@:2}" ;;
+  alert) exec python3 "$LIB/alert.py" "${@:2}" ;;
   open)
     if (($# > 1)); then open_source "${@:2}"; else app_command open; fi ;;
   install) install_app ;;

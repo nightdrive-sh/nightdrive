@@ -15,7 +15,7 @@ with the battery's charge (`battery.level`, at most once a minute), each sound o
 (`audio.volume`, `audio.muted`) and each Tailscale device online or not (`tailscale.peer.online`, asked every minute).
 
 Plugins send their own: Garage a VM started, up or stopped and a snapshot taken; Files a long copy or move done;
-Games whether a game runs; LocalSend files received; AirPlay Receiver and Screen Mirroring whether they stream; Network
+Games whether a game runs; Logs an error in a log you picked (`log.error`); LocalSend files received; AirPlay Receiver and Screen Mirroring whether they stream; Network
 Drives a drive mounted or failed; Home Assistant the states of the entities a rule names, and only those (its
 README › Signals). `nightdrive signals list` has them all, with their data.
 

@@ -190,6 +190,10 @@ class Filtered:
 
 def list_sources(a):
     rows = sources.listing(journal.units(), containers=containers.container_sources())
+    alerts = set(sources.load("alerts"))
+    for r in rows:
+        if r["id"] in alerts:
+            r["alert"] = True      # its errors send log.error (alert.py)
     if a.json:
         print(json.dumps({"sources": rows}, ensure_ascii=False, indent=2))
         return
