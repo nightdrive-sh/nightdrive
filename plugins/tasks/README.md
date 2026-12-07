@@ -29,6 +29,13 @@ puts on the task (`tasks edit ID --step TEXT --cmd CMD`, Claude's `tasks_edit`),
 (`tasks step ID --tick K|all`, `--untick K`, `--remove K`). Your Done with one not ticked asks first (*1 step not
 ticked: … Done?*) and ticks them with the Done (`tasks done --steps-done ID`); one Undo puts it all back.
 
+**Quick tasks.** Small things to come back to that are no task of their own: a notification you put off with its
+*Later*, and every open step of yours on an open task. Each opens the very thing it came from (the mail, the task, its
+command) and goes once it is cleared; a step cleared here is ticked on its task, and one ticked there is gone here. A
+task due later keeps its steps out until then, as Needs you does. `tasks quick list` (`--all`: the held ones too),
+`tasks quick done ID`, `tasks quick add TITLE --open '["nightmail","show","ID"]'` (`--app`, `--entry`, `--wmclass`,
+`--body`, `--cmd`, `--clear`; `--stdin` takes them as JSON); Claude's `tasks_quick_list` and `tasks_quick_done`.
+
 **A new task from anywhere**: Hyper Space in any window, Add task in the launcher, or Add task in the menu of the top
 bar's checklist opens New task, a small floating window, only for that: ⏎ adds the task and closes it, ⇧⏎ adds it and
 starts Do task, ⌃⇧⏎ (the Ctrl key) adds it and opens it in Tasks, Esc closes it. **Project** and **Due** under the field
@@ -271,12 +278,14 @@ in `~/.config/nightdrive/tasks`; `NIGHTDRIVE_TASKS_CONFIG` names another.
 ## Signals
 
 Tasks sends `task.added`, `task.done` (yours), `task.ready` (Claude says it is done), `task.snoozed` and `task.trashed` (with `by`: `user` or `claude`) and
-`task.due` when a task's time comes, each with the task's `id`, `title`, `list` and `due`, for rules ([Signals](../../docs/signals.md)):
+`task.due` when a task's time comes, each with the task's `id`, `title`, `list` and `due`, and `quick.added` and
+`quick.done` for quick tasks (`kind`, `title`, `app`, `by`), for rules ([Signals](../../docs/signals.md)):
 "when a task in the Home list comes due, turn on the hall light". `nightdrive signals watch 'task.*'` shows them.
 
 ## Where they are
 
 - Each task is a VTODO file (iCalendar, the standard), a folder per list (its name, colour, icon, place among the pinned and archive mark in its `displayname`, `color`, `icon`, `pinned` and `archived` files), in `~/.local/share/nightdrive/tasks`: the layout vdirsyncer keeps a CalDAV calendar in, so syncing them with iCloud or another server can come later without a conversion. [Hub](../../docs/hub.md) syncs them between your computers now, a task edited on two of them merged field by field. What another app wrote in a file (alarms, repeats, its own fields) is kept when Tasks changes it. A list's order is each task's `X-APPLE-SORT-ORDER`, which Nextcloud Tasks, tasks.org and Apple's CalDAV Reminders read too; a task moved on two computers before they synced keeps the newer move.
+- Quick tasks put off from a notification are VTODOs too, in a folder of their own there (`quick-tasks`, marked by its `quick` file, so no list shows it); for now they stay on this computer. A cleared one stays a week for its Undo.
 - A task moved to the trash stays in `~/.local/state/nightdrive/tasks/trash` for 30 days.
 - `tasks disable` stops the notifications and takes Tasks out of the apps; your tasks stay.
 

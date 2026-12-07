@@ -46,6 +46,16 @@ class TasksRuleTest(unittest.TestCase):
         self.assertTrue(self.rule.accept("home/abc.files/shot.png"))
         self.assertFalse(self.rule.accept("home/abc.files/more/shot.png"))
 
+    def test_quick_tasks_stay_here_for_now(self):
+        # Quick tasks' folder (#4488) isn't synced until Companion's copy knows it is no list (#4493)
+        put("quick-tasks/quick", "")
+        put("quick-tasks/q.ics", devices.vtodo("q", "Answer Anna"))
+        self.assertFalse(self.rule.accept("quick-tasks/q.ics"))
+        self.assertFalse(self.rule.accept("quick-tasks/displayname"))
+        self.assertFalse(self.rule.accept("other/quick"))     # its marker alone, coming before the rest
+        self.assertTrue(self.rule.accept("home/x.ics"))
+        self.assertNotIn("quick-tasks", [l["id"] for l in store.lists()])
+
     def test_keep_both_makes_a_task_tasks_reads(self):
         put("home/abc.ics", devices.vtodo("abc", "Hub's side"))
         mine = devices.vtodo("abc", "My side", "DUE;VALUE=DATE:20261201\r\n").encode()

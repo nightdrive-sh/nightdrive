@@ -113,6 +113,43 @@
       "area": "tasks"
     },
     {
+      "name": "tasks_quick_list",
+      "title": "List quick tasks",
+      "description": "The user's quick tasks in Nightdrive Tasks: small things to come back to that are no task of their own, shown beside Ask Claude in the sessions bar and in Tasks' Quick tasks. Two kinds: later (a notification the user put off with its Later: its app, title, text, and what opens it) and step (an open step of the user's own on an open task, its Yours to do: task gives its number and title, cmd its command). Each row's id is what tasks_quick_done takes. A step of a task due later stays out until then unless all is true (until says when). To give the user a step to do, add it to its task with tasks_edit's step: it shows here by itself.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "all": {"type": "boolean", "title": "Held too", "description": "The steps of tasks due later too"}
+        },
+        "additionalProperties": false
+      },
+      "command": ["tasks", "quick", "list", "--json", ["--all", "{all}"]],
+      "mask": ["rows.title", "rows.body"],
+      "class": "read",
+      "area": "tasks"
+    },
+    {
+      "name": "tasks_quick_done",
+      "title": "Clear a quick task",
+      "description": "Marks one of the user's quick tasks dealt with (tasks_quick_list gives the ids): a later one leaves the list, a step is ticked on its task too. Only when the user said it is done, or you did it yourself on their word.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "title": "Quick task", "description": "Its id from tasks_quick_list"}
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      },
+      "command": ["tasks", "quick", "done", "--json", "--", "{id}"],
+      "mask": ["title", "body"],
+      "undo": ["tasks", "restore", "{undo}"],
+      "notice": "Cleared the quick task {title}",
+      "reply": ["id", "kind", "title", "undo"],
+      "class": "change",
+      "notify": false,
+      "area": "tasks"
+    },
+    {
       "name": "tasks_snooze",
       "title": "Move a task's due",
       "description": "Gives a task in Nightdrive Tasks a new due time, as the notification's Later does: without until, an hour from now (a task due on a day without a time: tomorrow). With until, that time (also to set a due on a task that has none, or to bring one earlier). It is notified again at the new time.",

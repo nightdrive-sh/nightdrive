@@ -51,6 +51,24 @@ class Field(unittest.TestCase):
             with self.assertRaises(ValueError):
                 steps.tick(t, k)
 
+    def test_ids_name_a_step_after_another_goes(self):
+        # Quick tasks name a step by its id (#4488): removing one before it mustn't make it another
+        t = Task.new("x")
+        steps.add(t, "One")
+        steps.add(t, "Two")
+        two = steps.of(t)[1]["id"]
+        steps.remove(t, "1")
+        steps.tick(t, two)
+        self.assertEqual([(s["text"], bool(s["done"])) for s in steps.of(t)], [("Two", True)])
+        self.assertEqual(steps.of(t)[0]["id"], two)
+
+    def test_a_step_from_before_ids_gets_one_when_written(self):
+        t = Task.new("x")
+        t.set(steps.STEPS, json.dumps([{"text": "Old", "cmd": "", "done": ""}]))
+        self.assertNotIn("id", steps.of(t)[0])
+        steps.tick(t, "1")              # named by its place, then written with an id
+        self.assertRegex(steps.of(t)[0]["id"], r"^s[0-9a-f]{7}$")
+
     def test_an_unreadable_field_is_none(self):
         t = Task.new("x")
         t.set(steps.STEPS, "not json")
@@ -84,7 +102,9 @@ class Cli(unittest.TestCase):
         n = str(t["number"])
         self.ok("edit", "--step", "Update the Hub", "--cmd", "nightdrive hub update", n, NIGHTDRIVE_MCP="1")
         r = self.ok("edit", "--step", "Restart Quickshell", n)
-        self.assertEqual(self.ok("show", n)["steps"][0], {"text": "Update the Hub", "cmd": "nightdrive hub update", "done": ""})
+        first = self.ok("show", n)["steps"][0]
+        self.assertRegex(first.pop("id"), r"^s[0-9a-f]{7}$")
+        self.assertEqual(first, {"text": "Update the Hub", "cmd": "nightdrive hub update", "done": ""})
         self.assertEqual(len(self.ok("show", n)["steps"]), 2)
         # The step's undo takes it away again
         self.ok("restore", r["undo"])

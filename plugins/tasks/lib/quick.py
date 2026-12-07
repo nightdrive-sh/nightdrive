@@ -1,0 +1,299 @@
+#!/usr/bin/env python3
+"""Quick tasks (#4486, #4488): small things to come back to that are no task of their own. A link, not a note: each
+opens exactly the thing it came from (a mail's thread, a task, a command to run), and goes once it is dealt with.
+
+Two kinds, one list:
+- later: a notification the user put off with its Later (#4490). A VTODO in the quick tasks' folder (store.is_quick:
+  a vdir like a list's, so undo, the Hub and the merge take it as one, but no list: no project in the sidebar, Today or
+  Companion), with what opens it: X-NIGHTDRIVE-QUICK-APP {name, entry, icon, wmclass}, -OPEN an argv, -CMD a command to
+  run, -CLEAR the signal that says it was dealt with {topic, match} (#4492). Done is STATUS:COMPLETED, so undo is a
+  restore like a task's; done ones go after KEEP_DONE.
+- step: an open step of the user's own on an open task (Yours to do, steps.py). Not copied: read from the task each
+  time, so a step ticked in Tasks is gone here, and one ticked here (`tasks quick done step:UID:SID`) is ticked there.
+  A task whose due is ahead keeps its steps out until then, as Needs you does (#4487): `until` says when.
+
+`tasks quick list|add|done --json`. Every change rewrites CACHE, which the sessions bar and Today read with a file
+watch instead of running this (a list reads every task for the steps). cli.changed rewrites it when a task with steps
+changes. Signals quick.added and quick.done (signals.json).
+"""
+
+import json
+from datetime import datetime, timedelta
+
+import ics
+import signal_emit
+import steps
+import store
+
+FOLDER = "quick-tasks"          # its folder's name when made; the marker file is what makes it the quick tasks'
+NAME = "Quick tasks"
+APP = "X-NIGHTDRIVE-QUICK-APP"
+OPEN = "X-NIGHTDRIVE-QUICK-OPEN"
+CMD = "X-NIGHTDRIVE-QUICK-CMD"
+CLEAR = "X-NIGHTDRIVE-QUICK-CLEAR"
+CACHE = store.STATE / "quick.json"
+KEEP_DONE = timedelta(days=7)   # a done one stays this long for its undo, then goes
+TITLE_MAX = 200
+BODY_MAX = 2000                 # a notification's text, not a note
+ARGV_MAX = 20
+# Where a step's row opens: its task in Tasks, with Tasks' icon
+TASKS_APP = {"name": "Tasks", "entry": "tasks", "icon": "nightdrive-tasks", "wmclass": ""}
+
+
+def folder(make=False):
+    """The quick tasks' folder as a list-like {id, name, path}, or None when there is none yet"""
+    if store.DATA.is_dir():
+        for d in sorted(store.DATA.iterdir()):
+            if d.is_dir() and not d.name.startswith(".") and store.is_quick(d):
+                return {"id": d.name, "name": NAME, "path": d}
+    if not make:
+        return None
+    d = store.DATA / FOLDER
+    while d.exists():           # a list of the user's with that name stays theirs
+        d = d.with_name(d.name + "-1")
+    store.write(d / "displayname", NAME + "\n")
+    store.write(d / store.QUICK_MARK, "Quick tasks (Tasks' quick.py): not a list.\n")
+    return {"id": d.name, "name": NAME, "path": d}
+
+
+def _json(task, name, default):
+    try:
+        v = json.loads(task.get(name) or "null")
+    except ValueError:
+        return default
+    return v if isinstance(v, type(default)) else default
+
+
+def later_row(task):
+    return {"id": task.get("UID"), "kind": "later", "title": task.get("SUMMARY"), "body": task.get("DESCRIPTION"),
+            "app": _json(task, APP, {}), "open": _json(task, OPEN, []), "cmd": task.get(CMD),
+            "clear": _json(task, CLEAR, {}), "task": None, "until": "",
+            "created": ics.as_text(task.time("CREATED")), "done": store.is_done(task)}
+
+
+def step_id(task, i, s):
+    return f"step:{task.get('UID')}:{s.get('id') or i + 1}"
+
+
+def step_rows(task, number):
+    """A task's open steps as rows; until is its due while that is ahead (held, as in Needs you)"""
+    due = task.time("DUE")
+    now = datetime.now()
+    ahead = due is not None and (due > now.date() if ics.is_date(due) else due > now)
+    return [{"id": step_id(task, i, s), "kind": "step", "title": s["text"], "body": "", "app": TASKS_APP,
+             "open": ["tasks", "task", str(number)] if number else ["tasks", "open"], "cmd": s["cmd"], "clear": {},
+             "task": {"id": task.get("UID"), "number": number or 0, "title": task.get("SUMMARY")},
+             "until": ics.as_text(due) if ahead else "", "created": ics.as_text(task.time("CREATED")), "done": False}
+            for i, s in enumerate(steps.of(task)) if not s["done"]]
+
+
+def every(held=True):
+    """Every open quick task, the newest first: the later ones, then the steps of open tasks (held ones too with
+    held, for the cache, whose readers tell by `until` when one is due)"""
+    import numbering    # here: numbering reads the store
+    out = []
+    q = folder()
+    if q:
+        out = [later_row(t) for _, _, t in store.load(q) if not store.is_done(t)]
+    out.sort(key=lambda r: r["created"], reverse=True)
+    for _, _, task in store.load():
+        if not store.is_done(task) and task.get(steps.STEPS):
+            rows = step_rows(task, numbering.number(task))
+            out += rows if held else [r for r in rows if not r["until"]]
+    return out
+
+
+def write_cache(rows=None):
+    """CACHE: {rows, at}, every open one with its until; the sessions bar and Today watch it (#4491, #4493)"""
+    prune()
+    rows = every() if rows is None else rows
+    store.write(CACHE, json.dumps({"rows": rows, "at": ics.as_text(datetime.now().replace(microsecond=0))},
+                                  ensure_ascii=False))
+
+
+def prune():
+    """Done ones older than KEEP_DONE go: their undo is long past"""
+    q = folder()
+    if not q:
+        return
+    old = datetime.now() - KEEP_DONE        # parse_time gives local naive times
+    for _, path, task in store.load(q):
+        t = task.time("COMPLETED")
+        if t is not None and not ics.is_date(t) and t < old:
+            path.unlink(missing_ok=True)
+
+
+def find(qid):
+    """(kind, list, path, task, step index) for a row's id: a later one's UID (or its start), or step:UID:K"""
+    if qid.startswith("step:"):
+        _, uid, k = (qid.split(":", 2) + ["", ""])[:3]
+        lst, path, task = store.find(uid)
+        i = steps.which(task, k)[0]
+        return "step", lst, path, task, i
+    q = folder()
+    found = [(l, p, t) for l, p, t in store.load(q)
+             if t.get("UID") == qid or (qid and t.get("UID").startswith(qid))] if q else []
+    if len(found) != 1:
+        raise store.NotFound(f"No quick task {qid!r}: tasks quick list gives the ids.")
+    return ("later",) + found[0] + (None,)
+
+
+def _argv(v, what):
+    if v in (None, "", []):
+        return []
+    if isinstance(v, str):
+        try:
+            v = json.loads(v)
+        except ValueError:
+            raise ValueError(f"{what} is a JSON list of strings: [\"nightmail\", \"show\", \"ID\"].") from None
+    if not (isinstance(v, list) and all(isinstance(x, str) for x in v) and len(v) <= ARGV_MAX):
+        raise ValueError(f"{what} is a list of at most {ARGV_MAX} strings.")
+    return v
+
+
+def _clear(v):
+    if v in (None, "", {}):
+        return {}
+    if isinstance(v, str):
+        try:
+            v = json.loads(v)
+        except ValueError:
+            raise ValueError('--clear is JSON: {"topic": "mail.sent", "match": {"thread": "…"}}.') from None
+    ok = (isinstance(v, dict) and isinstance(v.get("topic"), str) and v["topic"]
+          and isinstance(v.get("match", {}), dict) and all(isinstance(x, str) for x in v.get("match", {}).values()))
+    if not ok:
+        raise ValueError('--clear is {"topic": "…", "match": {"field": "value"}}.')
+    return {"topic": v["topic"], "match": dict(v.get("match") or {})}
+
+
+def add(title, body="", app=None, open_argv=None, cmd="", clear=None):
+    """A later one: (folder, path, task); nothing is written yet"""
+    title = " ".join((title or "").split())
+    if not title:
+        raise ValueError("A quick task needs a title: what it is about.")
+    app = {k: str((app or {}).get(k) or "")[:200] for k in ("name", "entry", "icon", "wmclass")}
+    open_argv, clear = _argv(open_argv, "--open"), _clear(clear)
+    cmd = (cmd or "").strip()
+    if len(cmd) > steps.CMD_MAX:
+        raise ValueError(f"A command is at most {steps.CMD_MAX} characters.")
+    if not (open_argv or cmd or app["entry"] or app["wmclass"]):
+        raise ValueError("A quick task opens something: give --open, --cmd, or the app's --entry or --wmclass.")
+    task = ics.Task.new(title[:TITLE_MAX])
+    task.set("DESCRIPTION", (body or "").strip()[:BODY_MAX])
+    task.set(APP, json.dumps(app, ensure_ascii=False) if any(app.values()) else "")
+    task.set(OPEN, json.dumps(open_argv, ensure_ascii=False) if open_argv else "")
+    task.set(CMD, cmd)
+    task.set(CLEAR, json.dumps(clear, ensure_ascii=False) if clear else "")
+    q = folder(make=True)
+    return q, store.path_for(q, task), task
+
+
+def signal(topic, r, how):
+    d = {"id": r["id"], "kind": r["kind"], "title": (r["title"] or "")[:signal_emit.FIELD_MAX],
+         "app": (r.get("app") or {}).get("name", ""), "by": how}
+    if r.get("task"):
+        d["number"] = r["task"]["number"]
+    if r.get("undo"):
+        d["undo"] = r["undo"]
+    signal_emit.send(topic, d, key=r["id"])
+
+
+# The command: tasks quick list|add|done
+
+
+def cmd_quick(a):
+    return {"list": q_list, "add": q_add, "done": q_done}[a.action](a)
+
+
+def q_list(a):
+    rows = every(held=a.all)
+    write_cache()
+    if a.json:
+        return {"rows": rows}
+    return "\n".join(f"{r['id'][:8] if r['kind'] == 'later' else r['id']}  {r['title']}"
+                     + (f"  · #{r['task']['number']}" if r.get("task") else f"  · {r['app'].get('name', '')}")
+                     for r in rows) or "No quick tasks."
+
+
+def q_add(a):
+    if a.stdin:
+        import sys
+        try:
+            d = json.load(sys.stdin)
+        except ValueError:
+            raise ValueError("The quick task wasn't readable JSON.") from None
+        if not isinstance(d, dict):
+            raise ValueError("The quick task is a JSON object: {title, body, app, open, cmd, clear}.")
+    else:
+        d = {"title": " ".join(a.words), "body": a.body, "open": a.open, "cmd": a.cmd, "clear": a.clear,
+             "app": {"name": a.app, "entry": a.entry, "icon": a.icon, "wmclass": a.wmclass}}
+    q, path, task = add(d.get("title"), d.get("body"), d.get("app"), d.get("open"), d.get("cmd"), d.get("clear"))
+    sid = store.snapshot([path])
+    store.save(path, task)
+    store.settle(sid)
+    r = dict(later_row(task), undo=sid)
+    write_cache()
+    signal("quick.added", r, signal_emit.by())
+    return r if a.json else f"Quick task added: {r['title']}"
+
+
+def q_done(a):
+    if not a.words:
+        raise ValueError("Which one: tasks quick done ID (tasks quick list gives the ids).")
+    kind, lst, path, task, i = find(a.words[0])
+    sid = store.snapshot([path])
+    if kind == "step":
+        r = next(x for x in step_rows(task, _number(task)) if x["id"] == step_id(task, i, steps.of(task)[i]))
+        steps.tick(task, str(i + 1))
+    else:
+        task.set("STATUS", "COMPLETED")
+        task.put(ics.Line("COMPLETED", {}, ics.stamp()))      # UTC, as inner_done's
+        r = later_row(task)
+    store.save(path, task)
+    store.settle(sid)
+    r = dict(r, done=True, undo=sid)
+    write_cache()
+    signal("quick.done", r, a.by or signal_emit.by())
+    return r if a.json else f"Done: {r['title']}"
+
+
+def _number(task):
+    import numbering
+    return numbering.number(task)
+
+
+def changed(task):
+    """cli.changed's word: a change to a task with steps, its done or trash, may change the list"""
+    if task.get(steps.STEPS):
+        try:
+            write_cache()
+        except OSError:
+            pass
+
+
+def restored(paths):
+    """cli's restore: an undo of a quick task's change, or of a task's with steps, changes the list too"""
+    q = folder()
+    if any((q and p.parent == q["path"]) or (p.is_file() and steps.STEPS in p.read_text(encoding="utf-8", errors="replace"))
+           for p in paths):
+        try:
+            write_cache()
+        except OSError:
+            pass
+
+
+def add_commands(command):
+    c = command("quick", cmd_quick)
+    c.add_argument("action", choices=("list", "add", "done"))
+    c.add_argument("--all", action="store_true", help="list: the steps of tasks due later too (their until says when)")
+    c.add_argument("--body", default="")
+    c.add_argument("--app", default="", help="the app it came from, by name")
+    c.add_argument("--entry", default="", help="its desktop entry (tasks, org.gnome.Nautilus)")
+    c.add_argument("--icon", default="")
+    c.add_argument("--wmclass", default="")
+    c.add_argument("--open", help='what opens it, a JSON argv: ["nightmail", "show", "ID"]')
+    c.add_argument("--cmd", default="", help="a command to run, with Run")
+    c.add_argument("--clear", help='the signal that says it was dealt with: {"topic": …, "match": {…}}')
+    c.add_argument("--by", choices=("user", "claude", "auto"), help="done: who; auto for a rule's (#4492)")
+    c.add_argument("--stdin", action="store_true", help="add: {title, body, app, open, cmd, clear} as JSON")
+    c.add_argument("words", nargs="*", help="add: the title; done: the id")

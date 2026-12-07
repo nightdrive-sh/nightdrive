@@ -136,6 +136,41 @@
       },
       "examples": ["when a task is thrown away"],
       "source": "Tasks' changes, cli.py (#3770)"
+    },
+    {
+      "name": "quick.added",
+      "kind": "event",
+      "area": "tasks",
+      "key": "id",
+      "summary": "A notification was put off with its Later: it is a quick task now, beside Ask Claude in the sessions bar.",
+      "data": {
+        "id": "the quick task's id (tasks quick done ID)",
+        "kind": "later",
+        "title": "its title, the notification's",
+        "app": "the app it came from",
+        "by": "who: user, or claude",
+        "undo": "the change's undo id (tasks restore UNDO)"
+      },
+      "examples": ["when I put a notification off for later"],
+      "source": "Tasks' quick tasks, quick.py (#4488)"
+    },
+    {
+      "name": "quick.done",
+      "kind": "event",
+      "area": "tasks",
+      "key": "id",
+      "summary": "A quick task was cleared: a notification put off for later dealt with, or a step of the user's own ticked from Quick tasks.",
+      "data": {
+        "id": "the quick task's id",
+        "kind": "later, or step (a step of a task's Yours to do)",
+        "title": "its title",
+        "app": "the app it came from (Tasks for a step)",
+        "number": "a step's task number (#N)",
+        "by": "who: user, claude, or auto (the thing was dealt with)",
+        "undo": "the change's undo id (tasks restore UNDO)"
+      },
+      "examples": ["when I clear a quick task"],
+      "source": "Tasks' quick tasks, quick.py (#4488)"
     }
   ]
 }

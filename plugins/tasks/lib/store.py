@@ -28,6 +28,7 @@ STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") /
 UNDO = STATE / "undo"
 TRASH = STATE / "trash"
 DEFAULT = "Tasks"       # the list a task goes in when none is named, made on the first add
+QUICK_MARK = "quick"    # the file that makes a folder the quick tasks' (quick.py), not a list
 KEEP_UNDO = 200         # snapshots kept, the newest
 KEEP_TRASH = 30 * 86400  # seconds a trashed task stays in the state folder
 
@@ -49,13 +50,19 @@ def write(path, text):
     os.replace(tmp, path)
 
 
+def is_quick(d):
+    """The quick tasks' folder (quick.py, #4488): a vdir like a list's, so the Hub and undo take it as one, but no list:
+    its marker file keeps it out of every list, Today and Companion's projects"""
+    return (d / QUICK_MARK).is_file()
+
+
 def lists():
-    """[{id, name, path}] by name: every folder of DATA that isn't hidden"""
+    """[{id, name, path}] by name: every folder of DATA that isn't hidden, nor the quick tasks'"""
     if not DATA.is_dir():
         return []
     out = []
     for d in DATA.iterdir():
-        if d.is_dir() and not d.name.startswith("."):
+        if d.is_dir() and not d.name.startswith(".") and not is_quick(d):
             named = d / "displayname"
             name = named.read_text(encoding="utf-8").strip() if named.is_file() else ""
             out.append({"id": d.name, "name": name or d.name, "path": d})

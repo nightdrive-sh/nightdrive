@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Quick tasks (#4488): `.github/ci/check.py --test plugins/tasks/lib/quick_test.py`. A notification put off with
+Later is one, in a folder no list shows; a step of the user's own on an open task is one too, read from the task, so a
+tick in either place is a tick in both; a task due later keeps its steps out until then; done goes back with its undo;
+every change rewrites the cache the sessions bar watches."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+MAIL = {"title": "Anna: the offer", "body": "Can you look at it today?",
+        "app": {"name": "Mail", "entry": "nightmail", "icon": "nightdrive-mail"},
+        "open": ["nightmail", "show", "abc123"], "clear": {"topic": "mail.sent", "match": {"thread": "t1"}}}
+
+
+class Quick(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name).resolve()
+        self.env = {k: v for k, v in os.environ.items()
+                    if not k.startswith(("XDG_", "NIGHTDRIVE_")) and k != "CLAUDECODE"}
+        self.env.update(HOME=str(self.home), NIGHTDRIVE_TASKS_DIR=str(self.home / "tasks"),
+                        XDG_STATE_HOME=str(self.home / "state"), XDG_CONFIG_HOME=str(self.home / "config"),
+                        NIGHTDRIVE_TASKS_NO_SIGNALS="1")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_cli(self, *argv, stdin=None):
+        return subprocess.run([sys.executable, str(HERE / "cli.py"), *argv], capture_output=True, text=True,
+                              env=self.env, timeout=30, input=stdin if stdin is not None else "")
+
+    def ok(self, *argv, stdin=None):
+        p = self.run_cli(argv[0], "--json", *argv[1:], stdin=stdin)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return json.loads(p.stdout)
+
+    def rows(self, *extra):
+        return self.ok("quick", "list", *extra)["rows"]
+
+    def cache(self):
+        return json.loads((self.home / "state/nightdrive/tasks/quick.json").read_text())["rows"]
+
+    def later(self):
+        return self.ok("quick", "add", "--stdin", stdin=json.dumps(MAIL))
+
+    def test_later_is_kept_with_what_opens_it(self):
+        r = self.later()
+        self.assertEqual((r["kind"], r["title"], r["open"], r["clear"]["topic"], r["app"]["name"]),
+                         ("later", "Anna: the offer", ["nightmail", "show", "abc123"], "mail.sent", "Mail"))
+        self.assertEqual([x["id"] for x in self.rows()], [r["id"]])
+        self.assertEqual([x["id"] for x in self.cache()], [r["id"]])
+        # No list: not among the lists, nor a task of any list
+        self.assertEqual(self.ok("lists"), [])
+        self.assertEqual(self.ok("list", "--view", "all")["tasks"], [])
+
+    def test_done_and_its_undo(self):
+        r = self.later()
+        d = self.ok("quick", "done", r["id"][:8])
+        self.assertTrue(d["done"])
+        self.assertEqual(self.rows(), [])
+        self.assertEqual(self.cache(), [])
+        self.ok("restore", d["undo"])
+        self.assertEqual([x["id"] for x in self.rows()], [r["id"]])
+        self.assertEqual(len(self.cache()), 1)      # the undo rewrote it too
+        # The add's own undo takes it away
+        self.ok("restore", r["undo"])
+        self.assertEqual(self.rows(), [])
+
+    def test_a_step_is_one_and_ticks_both_ways(self):
+        t = self.ok("add", "Ship it")
+        n = str(t["number"])
+        self.ok("edit", "--step", "Update the Hub", "--cmd", "nightdrive hub update", n)
+        self.ok("edit", "--step", "Restart Quickshell", n)
+        rows = self.rows()
+        self.assertEqual([(x["kind"], x["title"], x["task"]["number"]) for x in rows],
+                         [("step", "Update the Hub", t["number"]), ("step", "Restart Quickshell", t["number"])])
+        self.assertEqual(rows[0]["cmd"], "nightdrive hub update")
+        self.assertEqual(rows[0]["open"], ["tasks", "task", n])
+        self.assertEqual(len(self.cache()), 2)      # the edit rewrote it
+        # Ticked here: ticked on the task
+        self.ok("quick", "done", rows[0]["id"])
+        self.assertTrue(self.ok("show", n)["steps"][0]["done"])
+        self.assertEqual([x["title"] for x in self.rows()], ["Restart Quickshell"])
+        # Ticked in Tasks: gone here, and from the cache the change rewrote
+        self.ok("step", "--tick", "2", n)
+        self.assertEqual(self.rows(), [])
+        self.assertEqual(self.cache(), [])
+
+    def test_a_done_tasks_steps_go(self):
+        n = str(self.ok("add", "Ship it")["number"])
+        self.ok("edit", "--step", "Update the Hub", n)
+        self.ok("done", "--anyway", "--steps-done", n)
+        self.assertEqual(self.rows(), [])
+        self.assertEqual(self.cache(), [])
+
+    def test_a_step_names_the_same_one_after_another_goes(self):
+        n = str(self.ok("add", "Ship it")["number"])
+        self.ok("edit", "--step", "One", n)
+        self.ok("edit", "--step", "Two", n)
+        two = self.rows()[1]["id"]
+        self.ok("step", "--remove", "1", n)
+        self.ok("quick", "done", two)
+        self.assertEqual([(s["text"], bool(s["done"])) for s in self.ok("show", n)["steps"]], [("Two", True)])
+
+    def test_a_task_due_later_holds_its_steps(self):
+        n = str(self.ok("add", "--due", "tomorrow 18:00", "At home")["number"])
+        self.ok("edit", "--step", "Plug in the speaker", n)
+        self.assertEqual(self.rows(), [])
+        held = self.rows("--all")
+        self.assertEqual(len(held), 1)
+        self.assertTrue(held[0]["until"].endswith("18:00"), held[0]["until"])
+        self.assertEqual(self.cache()[0]["until"], held[0]["until"])     # the bar tells by until itself
+
+    def test_wrong_ones_are_refused(self):
+        bad = [{"title": "  "}, {"title": "x"},                     # no title; nothing that opens it
+               {"title": "x", "open": "nightmail show"},           # an argv is a list
+               {"title": "x", "open": ["a"], "clear": {"match": {}}}]
+        for d in bad:
+            self.assertNotEqual(self.run_cli("quick", "add", "--json", "--stdin", stdin=json.dumps(d)).returncode, 0, d)
+        self.assertNotEqual(self.run_cli("quick", "done", "nope").returncode, 0)
+        self.assertEqual(self.rows(), [])
+
+    def test_its_flags_too(self):
+        r = self.ok("quick", "add", "--app", "Slack", "--wmclass", "chrome-app.slack.com", "--body", "@jari", "Reply to Mikko")
+        self.assertEqual((r["title"], r["app"]["wmclass"], r["open"]), ("Reply to Mikko", "chrome-app.slack.com", []))
+
+    def test_a_list_named_so_stays_a_list(self):
+        self.ok("list-new", "Quick tasks")
+        self.later()
+        self.assertEqual([l["name"] for l in self.ok("lists")], ["Quick tasks"])
+        self.assertEqual(len(self.rows()), 1)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

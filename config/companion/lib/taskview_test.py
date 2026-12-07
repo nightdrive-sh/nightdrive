@@ -205,7 +205,8 @@ class Computer(unittest.TestCase):
         subprocess.run([TASKS_CMD, "edit", got["uid"], "--step", "Update the Hub", "--cmd", "nightdrive hub update"],
                        check=True, capture_output=True)
         got = view.one(got["uid"])
-        self.assertEqual(got["steps"], [{"text": "Update the Hub", "cmd": "nightdrive hub update", "done": ""}])
+        self.assertEqual([{k: v for k, v in st.items() if k != "id"} for st in got["steps"]],   # each has an id (#4488)
+                         [{"text": "Update the Hub", "cmd": "nightdrive hub update", "done": ""}])
         with self.assertRaises(ValueError):
             view.edit({"uid": got["uid"], "done": True})
         got = view.edit({"uid": got["uid"], "done": True, "steps_done": True})["task"]

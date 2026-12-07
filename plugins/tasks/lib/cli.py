@@ -31,6 +31,7 @@
     cli.py attach | attachments | detach    a task's files, kept beside it (attach.py)
     cli.py build [REPO] [--start]   a repo's Build button: the tasks landed since its last build (build.py)
     cli.py paste | unpaste          a picture pasted or dropped into a message field (paste.py)
+    cli.py quick list|add|done      quick tasks: notifications put off with Later, and the steps of the user's own (quick.py)
 
 A task is named by its UID (or the start of one) or by its number (#42 or 42, numbering.py). add and edit take
 --parent ID: the task it goes in (work.py), after those already in it (inside.py); edit --note-file FILE (- for stdin) takes a long note, a plan.
@@ -72,6 +73,7 @@ import outside
 import paste
 import pm
 import pm_news
+import quick
 import repeat
 import seen
 import signal_emit
@@ -211,6 +213,7 @@ def changed(lst, task, sid, a, verb, topic=None, **extra):
         signal_emit.change(topic, r)
     if topic == "task.added":     # Claude's: a card in its run's thread, or one notification for many (#4481)
         added.told(r)
+    quick.changed(task)           # its steps are quick tasks (#4488)
     return r if a.json else f"{verb}: {text_row(r)}" + (f"  {carry.words(r['carried'])}" if r.get("carried") else "")
 
 
@@ -502,6 +505,7 @@ def cmd_trash(a):
 
 def cmd_restore(a):
     paths = store.restore(a.undo)
+    quick.restored(paths)
     out = {"restored": [str(p.relative_to(store.DATA)) for p in paths]}
     return out if a.json else "Put back as it was."
 
@@ -586,6 +590,7 @@ def parser():
     attach.add_commands(command)
     paste.add_commands(command)
     steps.add_commands(command)
+    quick.add_commands(command)
     build.add_commands(command)
     return p
 

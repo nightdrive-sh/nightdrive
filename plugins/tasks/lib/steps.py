@@ -10,10 +10,13 @@ past them unseen.
 - The user's Done doesn't stop at them but asks first ("1 step not ticked: … Done?"): yes ticks them and marks the
   task done in the same press (`tasks done --steps-done`). A terminal's Done asks y/N; one that can't ask is refused
   and says how. Claude's done is untouched: it leaves the task in Review, where the steps show.
-- `tasks step ID --tick K|all`, `--untick K`, `--remove K|all` (K counted from 1) for the rest.
+- `tasks step ID --tick K|all`, `--untick K`, `--remove K|all` (K counted from 1, or a step's id) for the rest.
+- Each step has an id ("s" and 7 hex, #4488), so Quick tasks (quick.py) can name one that stays the same when another
+  is removed before it. A step written before ids has none, and is named by its place (1, 2 …) until it is written again.
 """
 
 import json
+import uuid
 
 import ics
 
@@ -34,8 +37,14 @@ def of(task):
         return []
     if not isinstance(v, list):
         return []
-    return [{"text": str(s.get("text") or ""), "cmd": str(s.get("cmd") or ""), "done": str(s.get("done") or "")}
+    return [{"text": str(s.get("text") or ""), "cmd": str(s.get("cmd") or ""), "done": str(s.get("done") or ""),
+             **({"id": str(s["id"])} if s.get("id") else {})}
             for s in v if isinstance(s, dict) and s.get("text")]
+
+
+def new_id():
+    # A letter first, so an id is never read as a step's place
+    return "s" + uuid.uuid4().hex[:7]
 
 
 def open_steps(task):
@@ -43,6 +52,8 @@ def open_steps(task):
 
 
 def put(task, steps):
+    # One written before ids gets its id now, and keeps it from here on
+    steps = [s if s.get("id") else {**s, "id": new_id()} for s in steps]
     task.set(STEPS, json.dumps(steps, ensure_ascii=False) if steps else "")
 
 
@@ -55,19 +66,23 @@ def add(task, text, cmd=""):
         raise ValueError(f"A step is at most {TEXT_MAX} characters; the command goes in --cmd.")
     if len(cmd) > CMD_MAX:
         raise ValueError(f"A step's command is at most {CMD_MAX} characters.")
-    put(task, of(task) + [{"text": text, "cmd": cmd, "done": ""}])
+    put(task, of(task) + [{"text": text, "cmd": cmd, "done": "", "id": new_id()}])
 
 
 def which(task, k):
-    """The indexes K names: a number from 1, or all"""
-    n = len(of(task))
+    """The indexes K names: a number from 1, a step's id, or all"""
+    every = of(task)
+    n = len(every)
     if not n:
         raise ValueError("The task has no steps of yours.")
     if str(k).strip().lower() == "all":
         return list(range(n))
     k = str(k).strip()
+    by_id = [i for i, s in enumerate(every) if s.get("id") == k]
+    if by_id:
+        return by_id
     if not k.isdigit() or not 1 <= int(k) <= n:
-        raise ValueError(f"No step {k!r}: 1 to {n}, or all.")
+        raise ValueError(f"No step {k!r}: 1 to {n}, a step's id, or all.")
     return [int(k) - 1]
 
 

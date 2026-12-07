@@ -45,6 +45,10 @@ class TasksRule(apps.Rule):
         parts = path.split("/")
         if not apps.safe_path(path):
             return False        # "../x", ".hidden": no list's (#4347)
+        if store.is_quick(Path(self.root()) / parts[0]) or parts[-1] == store.QUICK_MARK:
+            # Quick tasks (#4488) stay on this computer until Companion's own copy (TasksCopy.swift) knows their
+            # folder is no list: it would show it as a project. #4493 lets them through.
+            return False
         return len(parts) == 2 or (len(parts) == 3 and parts[1].endswith(".files"))
 
     def keeps_base(self, path):

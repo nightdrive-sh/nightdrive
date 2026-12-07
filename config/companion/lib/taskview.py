@@ -151,7 +151,7 @@ class Files:
         if not self.root.is_dir():
             return files, lists
         for d in sorted(self.root.iterdir()):
-            if not d.is_dir() or d.name.startswith("."):
+            if not d.is_dir() or d.name.startswith(".") or store.is_quick(d):    # quick tasks: no list (#4488)
                 continue
             named = d / "displayname"
             try:
