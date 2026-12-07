@@ -314,7 +314,8 @@ function NIGHTDRIVE_TOGGLESPLIT()
 end
 hl.bind(mod .. " + SHIFT + J", function() NIGHTDRIVE_TOGGLESPLIT() end)
 
--- Focus with arrows, move window with Shift+arrows
+-- Focus with arrows, move window with Shift+arrows. These, ⌘⇧T, ⌘⌥− / ⌘⌥+ and the ⌘ drags work over a VM window too
+-- (dont_inhibit: see Workspaces, #1871); ⌘W and ⌘Q don't, as closing qemu's window pulls the VM's plug
 -- A window group (a project manager's sessions, pm-space.lua) is one window to ⌘ arrows: they go straight to the next
 -- window (#3164: going through the tabs first took several presses to leave a group); ⌃⌥⌘←/→ switch its tabs
 -- (window-groups.lua)
@@ -325,8 +326,8 @@ hl.config({ binds = { movefocus_cycles_groupfirst = false,
     window_direction_monitor_fallback = false } })
 require("monitor-focus")
 for _, dir in ipairs({ "left", "right", "up", "down" }) do
-    hl.bind(mod .. " + " .. dir,             function() NIGHTDRIVE_FOCUS(dir) end)
-    hl.bind(mod .. " + SHIFT + " .. dir,     function() NIGHTDRIVE_SWAP(dir) end)   -- slides (appearance.lua)
+    hl.bind(mod .. " + " .. dir,             function() NIGHTDRIVE_FOCUS(dir) end, { dont_inhibit = true })
+    hl.bind(mod .. " + SHIFT + " .. dir,     function() NIGHTDRIVE_SWAP(dir) end, { dont_inhibit = true })   -- slides (appearance.lua)
 end
 require("window-groups")   -- ⌘⇧G: a group of tabs or none; ⌘⌥⇧ arrows: into the group that way, or out of its own
 require("window-width")    -- ⌘⌥− / ⌘⌥+: the window narrower or wider (window-width.lua)
@@ -523,8 +524,8 @@ hl.bind(mod .. " + D", hl.dsp.workspace.toggle_special("drawer"))   -- empty, it
 -- ⌘+drag moves an icon (quickshell/Bar.qml); the bar has no keyboard focus to see ⌘, so this event tells it. It comes
 -- first: the last binding's result decides whether the press goes on.
 hl.bind(mod .. " + mouse:272", hl.dsp.event("nightdrive-cmd-press"), { non_consuming = true })
-hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
-hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true, dont_inhibit = true })
+hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true, dont_inhibit = true })
 
 
 -- Media keys (MacBook top row)

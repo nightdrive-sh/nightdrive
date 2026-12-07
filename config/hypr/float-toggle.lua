@@ -67,7 +67,7 @@ local function toggle_float()
     tame_float(hl.get_active_window(), known)
 end
 
-hl.bind("SUPER + SHIFT + T", toggle_float)
+hl.bind("SUPER + SHIFT + T", toggle_float, { dont_inhibit = true })   -- over a VM window too (bindings.lua)
 hl.on("window.close", function (w) if w then remembered[w.address] = nil end end)
 
 return { toggle = toggle_float }   -- for tests: hyprctl eval 'require("float-toggle").toggle()'

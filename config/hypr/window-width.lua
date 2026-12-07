@@ -45,8 +45,8 @@ end
 local function narrower() width(-1) end
 local function wider() width(1) end
 for _, key in ipairs({ "minus", "KP_Subtract" }) do
-    hl.bind("SUPER + ALT + " .. key, narrower, { repeating = true })
+    hl.bind("SUPER + ALT + " .. key, narrower, { repeating = true, dont_inhibit = true })
 end
 for _, key in ipairs({ "plus", "equal", "SHIFT + equal", "SHIFT + plus", "KP_Add" }) do
-    hl.bind("SUPER + ALT + " .. key, wider, { repeating = true })
+    hl.bind("SUPER + ALT + " .. key, wider, { repeating = true, dont_inhibit = true })
 end
