@@ -25,9 +25,11 @@ Item {
             all = Array.isArray(d.rows) ? d.rows : []
         } catch (e) {}
     }
-    Component.onCompleted: cli.run(["quick", "list", "--json", "--all"], d => { if (d) all = d.rows || [] })
+    // reload: the list's write made the folder if it was missing, which the watch needs to have been there (#4515)
+    Component.onCompleted: cli.run(["quick", "list", "--json", "--all"], d => { if (d) all = d.rows || []; file.reload() })
 
     FileView {
+        id: file
         path: root.path
         watchChanges: true
         onFileChanged: reload()

@@ -34,10 +34,19 @@ Row {
     Timer { interval: 30000; repeat: true; running: q.bar.visible; triggeredOnStart: true; onTriggered: q.tick() }
 
     FileView {
+        id: file
         path: q.path; watchChanges: true; printErrors: false
         onFileChanged: reload()
         onLoaded: { try { const d = JSON.parse(text()); q.all = Array.isArray(d.rows) ? d.rows : [] } catch (e) {} }
-        onLoadFailed: q.all = []
+        onLoadFailed: { q.all = []; if (!folder.made) folder.running = true }
+    }
+    // A file made later is noticed only when its folder was there to watch: before Tasks' first write it isn't, and the
+    // first quick task stayed out until a restart (#4515). So the folder is made, once, and reload() watches it
+    Process {
+        id: folder
+        property bool made: false
+        command: ["mkdir", "-p", q.path.slice(0, q.path.lastIndexOf("/"))]
+        onExited: { made = true; file.reload() }
     }
 
     function open(r) { Quickshell.execDetached([tasksCmd, "quick", "open", r.id]) }
