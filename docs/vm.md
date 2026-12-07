@@ -10,8 +10,8 @@ computer you already have, Mac or PC.
 3. In Fedora's installer pick *Fedora Custom Operating System* in Software Selection, and create your user with *Make
    this user administrator* ticked.
 4. Reboot, log in and install as in [Install](../README.md#install). The installer recognises the VM (`--vm` forces it)
-   and sets the display scale to 2 (in Garage, that of the host screen its window is on): pick another in the
-   Launcher › Settings › Display.
+   and sets the display scale to 2, or less on a small screen (in Garage, that of the host screen its window is on):
+   pick another in the Launcher › Settings › Display.
 
 ## Which app
 

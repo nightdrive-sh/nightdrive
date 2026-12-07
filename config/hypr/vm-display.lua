@@ -12,9 +12,12 @@
 -- The scale until one is picked in Settings › Display: the host screen's, that of the screen the window is on, which
 -- Garage writes to HOST_SCALE_FILE through the guest agent (plugins/garage/lib/qemu.sh: guest_scale), and again when the
 -- window goes to a screen of another scale (#1630); the window's pixels are the host's, so the same scale gives the same
--- size of text. VM_SCALE without it (another host's qemu, no guest agent): right in a window on a Retina screen. A guest
--- that came with another local.lua (a converted desktop's "auto" gives 1) gets them too.
-local VM_SCALE = 2.0
+-- size of text. Without it (another host's qemu, no guest agent) the first of VM_SCALES that leaves ROOM: 2 is right in a
+-- window on a Retina screen, but the 1280x800 a VM often starts with would be 640x400, and Welcome, a new user's first
+-- window, mostly outside it (#4545). A guest that came with another local.lua (a converted desktop's "auto" gives 1) gets
+-- them too.
+local VM_SCALES = { 2.0, 1.5, 1.0 }
+local ROOM = { 1000, 660 }     -- in layout pixels: Welcome (960x600, welcome.lua) under the top bar, with some margin
 local HOST_SCALE_FILE = "/run/nightdrive-host-scale"
 
 -- The host's scale, or nil: anyone in the guest may write the file, so only a plausible number counts
@@ -25,6 +28,14 @@ local function hostScale()
     f:close()
     if s and s >= 0.5 and s <= 4 then return s end
     return nil
+end
+
+-- The scale for a screen of this size when the host's isn't known; the last one when none leaves the room
+local function roomyScale(size)
+    for _, s in ipairs(VM_SCALES) do
+        if size[1] / s >= ROOM[1] and size[2] / s >= ROOM[2] then return s end
+    end
+    return VM_SCALES[#VM_SCALES]
 end
 
 -- The virtual GPU's outputs and their preferred modes, from sysfs: { name = { w, h } }. Not hl.get_monitors(): at
@@ -65,7 +76,7 @@ return function(scales, modes)
         local host = hostScale()
         for name, size in pairs(virtualOutputs()) do
             if not modes[name] then
-                local scale = scales[name] or host or VM_SCALE
+                local scale = scales[name] or host or roomyScale(size)
                 local n = step(scale)
                 local mode = (size[1] - size[1] % n) .. "x" .. (size[2] - size[2] % n)
                 local now = current[name]
