@@ -195,7 +195,7 @@ update() {
     echo "==> Ferry"
     # Not through as_root: Ferry's installer comes from another repo, so the sudo timestamp the steps above cached is
     # dropped first, and it gets root only by asking for the password itself (a package it lacks). What it runs is the
-    # release pinned in plugins/ferry/release.conf, checked by its sha256. Nothing after this step needs sudo.
+    # release pinned in plugins/ferry/release.conf, checked by its signature and sha256. Nothing after this step needs sudo.
     sudo -k
     "$repo/plugins/ferry/install.sh" --update \
       || { echo "    failed" >&2; missed+=("Ferry: $repo/plugins/ferry/install.sh --update"); }

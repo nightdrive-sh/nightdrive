@@ -2,16 +2,18 @@
 # Installs Ferry (https://github.com/nightdrive-sh/ferry) with Ferry's own install script: its server and `ferry`
 # command, its window and Files' "Open With → Ferry", but not its tray icon, whose place the top bar's module and menu
 # take. Then the hook through which Ferry tells that menu something changed. The release is the one pinned in
-# release.conf (./pin writes it): its install script and tarball are downloaded by that tag and run only when both match
-# the sha256 there, so a changed release asset never runs. Running it again updates Ferry to the pinned release;
-# `nightdrive update` runs it with --update, which does nothing while the installed Ferry is that release.
+# release.conf (./pin writes it): its install script and tarball are downloaded by that tag and run only when Ferry's
+# release key signed them (lib/release.sh) and both match the sha256 there, so a changed release asset never runs.
+# Running it again updates Ferry to the pinned release; `nightdrive update` runs it with --update, which does nothing
+# while the installed Ferry is that release.
 # A Ferry from before, this plugin's own server, is replaced, and its phones and box come along (Ferry moves its state).
 #
 # FERRY_FROM=<a Ferry checkout's linux/ folder, or a folder with a release's install.sh and ferry-linux.tar.gz> installs
 # that instead of the release, unchecked (to try a Ferry that isn't released or pinned yet).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-repo=nightdrive-sh/ferry
+repo=""   # lib/release.sh sets it (named here for shellcheck, which doesn't follow the path)
+. "$here/lib/release.sh"
 from=${FERRY_FROM:-}
 # Ferry's flag that Nightdrive updates it, so Ferry doesn't offer its own update past the pinned release
 managed=${XDG_CONFIG_HOME:-$HOME/.config}/ferry/managed
@@ -39,13 +41,12 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 args=()
 if [[ -z $from ]]; then
-  for f in install.sh ferry-linux.tar.gz; do
-    curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/$f" "https://github.com/$repo/releases/download/$tag/$f" \
-      || { echo "Couldn't download $f of Ferry $tag from github.com/$repo" >&2; exit 1; }
-  done
+  # Fedora Minimal has no openssl command, and the signature is checked before Ferry's own script could install it
+  command -v openssl >/dev/null || sudo dnf install -y openssl || true   # release_fetch says it when it's still missing
+  release_fetch "$tag" "$tmp" "not installed"
   # Neither runs unless both are what was pinned: the tarball too, since the script would otherwise fetch its own
   printf '%s  install.sh\n%s  ferry-linux.tar.gz\n' "$(pinned install_sha256)" "$(pinned tarball_sha256)" \
-    | (cd "$tmp" && sha256sum --quiet -c) \
+    | (cd "$tmp" && sha256sum --status -c) \
     || { echo "Ferry $tag from github.com/$repo doesn't match the sha256 in $here/release.conf: not installed" >&2; exit 1; }
   script=$tmp/install.sh; args=(--from "$tmp/ferry-linux.tar.gz")
 elif [[ -f $from/ferry-linux.tar.gz ]]; then

@@ -4,7 +4,7 @@ A mailbox between your computers and your phone: leave photos, files, text or a 
 
 ![Ferry's menu in the top bar](ferry.jpg)
 
-Ferry is an app of its own, for Linux, the Mac and the iPhone, and comes with Nightdrive: the release Nightdrive pins, checked against its sha256 before it's installed, with its menu in the top bar; `nightdrive update` updates it, and Ferry doesn't offer its own update past that release (removed, `nightdrive apps install ferry` brings it back). Welcome to Nightdrive sets it up after Tailscale. ⌘⇧T tiles its window. A Ferry from before, when the plugin had its own server, moves over with its phones and its box.
+Ferry is an app of its own, for Linux, the Mac and the iPhone, and comes with Nightdrive: the release Nightdrive pins, checked against Ferry's signature and its sha256 before it's installed, with its menu in the top bar; `nightdrive update` updates it, and Ferry doesn't offer its own update past that release (removed, `nightdrive apps install ferry` brings it back). Welcome to Nightdrive sets it up after Tailscale. ⌘⇧T tiles its window. A Ferry from before, when the plugin had its own server, moves over with its phones and its box.
 
 ## On the computer
 
@@ -48,7 +48,7 @@ ferry enable
 | `ferry rm <n>` | Takes an item out of the box, or cancels a send that waits |
 | `ferry qr` | The page's QR code, for adding a phone |
 
-A new Ferry release reaches Nightdrive once `plugins/ferry/pin` has written its tag and sha256 to `release.conf` and that is committed; `nightdrive release` warns when the pin is behind Ferry's latest release. `FERRY_FROM=<a Ferry checkout's linux/>` installs one that isn't pinned (`plugins/ferry/install.sh`).
+A new Ferry release reaches Nightdrive once `plugins/ferry/pin` has checked its signature and written its tag and sha256 to `release.conf` and that is committed; `nightdrive release` warns when the pin is behind Ferry's latest release. `FERRY_FROM=<a Ferry checkout's linux/>` installs one that isn't pinned (`plugins/ferry/install.sh`).
 
 ## Claude
 

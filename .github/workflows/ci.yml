@@ -38,7 +38,7 @@ jobs:
           tzdata jq lua glib2 shared-mime-info xdg-user-dirs notmuch khal ffmpeg-free fd-find ripgrep restic
           python3-icalendar python3-dateutil python3-vobject python3-cryptography
           python3-gobject gdk-pixbuf2 libxkbcommon poppler-utils xdg-utils perl-File-MimeInfo dbus-daemon desktop-file-utils
-          procps-ng qemu-img quickshell rsms-inter-vf-fonts jetbrains-mono-fonts
+          procps-ng qemu-img openssl quickshell rsms-inter-vf-fonts jetbrains-mono-fonts
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # gitleaks reads every commit
