@@ -6,9 +6,10 @@ import "kit/SharedKeys.js" as Shared
 QtObject {
     readonly property var groups: [
         { title: "The day", keys: [
-            Shared.line("move"),
+            Shared.line("move", "Previous, next: in the whole day, on to the card below"),
+            ["← →  h l", "In the whole day: the card beside (left of the left ones: the sidebar)"],
             Shared.line("ends"),
-            Shared.line("open", "Open it in its app (an event in Calendar, a task in Tasks…)"),
+            Shared.like("open", "⏎  o", "Open it in its app (an event in Calendar, a task in Tasks…; Show all: the part whole); in one part l → too"),
             ["Ctrl D", "Mark the task done"],
             ["t", "Do the task today (a suggestion's, or one due later)"],
             ["w", "Move the task off today: tomorrow, next Monday, in a week, no date"],

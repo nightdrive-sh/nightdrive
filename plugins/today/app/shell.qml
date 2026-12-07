@@ -130,13 +130,20 @@ ShellRoot {
             if (e.accepted || cmd) return
             const gg = win.gPending && e.text === "g"
             win.gPending = false
-            if (k === Qt.Key_Down || k === Qt.Key_J) store.step(1)
-            else if (k === Qt.Key_Up || k === Qt.Key_K) store.step(-1)
+            // The whole day's cards are a grid (ReviewList, #4458): hjkl and the arrows move in it, only ⏎ and o open;
+            // one part's view is a list as before, where l and → open too
+            const grid = list.gridShown
+            const right = e.text === "l" || k === Qt.Key_Right
+            const left = e.text === "h" || k === Qt.Key_Left
+            if (k === Qt.Key_Down || k === Qt.Key_J) grid ? list.vertical(1) : store.step(1)
+            else if (k === Qt.Key_Up || k === Qt.Key_K) grid ? list.vertical(-1) : store.step(-1)
             else if (k === Qt.Key_Home || gg) store.ends(false)
             else if (e.text === "g") { win.gPending = true; gTimer.restart() }
             else if (k === Qt.Key_End || e.text === "G") store.ends(true)
-            else if (enter || e.text === "o" || e.text === "l" || k === Qt.Key_Right) store.open(store.index)
-            else if (e.text === "h" || k === Qt.Key_Left || k === Qt.Key_Tab || k === Qt.Key_Backtab) { win.look.keyboard = true; win.toViews() }
+            else if (enter || e.text === "o" || (right && !grid)) store.open(store.index)
+            else if (right) list.sideways(1)
+            else if (left && grid && list.sideways(-1)) {}
+            else if (left || k === Qt.Key_Tab || k === Qt.Key_Backtab) { win.look.keyboard = true; win.toViews() }
             else if (k >= Qt.Key_1 && k <= Qt.Key_9) nav.openAt(k - Qt.Key_1)
             else if (e.text === "t") { if (!store.forToday(store.index)) toast.show("t puts a task on today") }
             else if (e.text === "w") win.moveOff()

@@ -15,8 +15,9 @@ mail in Mail, a message in Inbox, a session in Tasks or its window.
 | Keys | |
 | --- | --- |
 | `?` | Today's keys |
-| ↑ ↓ or `j` `k` | Pick a row; `gg` `Home` the first, ⇧G `End` the last |
-| ⏎ `o` `l` | Open it in its app (on Show all: the part whole) |
+| ↑ ↓ or `j` `k` | Pick a row; in the whole day, on from a card's end to the card below. `gg` `Home` the first, ⇧G `End` the last |
+| ← → or `h` `l` | In the whole day: the card beside, at the same height (← from the left ones: the sidebar) |
+| ⏎ `o` | Open it in its app (on Show all: the part whole); in one part's view `l` → too |
 | Ctrl D | Mark the task done |
 | `t` | Put the task on today (a suggestion's, or one due later) |
 | `w` | Move the task off today: tomorrow, next Monday, in a week or no date |

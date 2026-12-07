@@ -125,6 +125,45 @@ Item {
         for (const ch of grid.children) if (ch.itemAt) { const it = ch.itemAt(i); if (it) return it }
         return null
     }
+    // The whole day's cards are a grid, as Calendar's days and Claude access's areas (#4458): ↑ ↓ go row by row in a
+    // card and on from its end to the card below, ← → to the card beside. Store's cards are in the grid's order, row by
+    // row, so the card below card n is n + columns.
+    readonly property bool gridShown: store.view === "all"
+    function cardOf(i) { return store.cards.findIndex(cd => i >= cd.first && i <= cd.last) }
+    function pickable(n) {
+        const cd = store.cards[n], out = []
+        if (cd) for (let i = cd.first; i <= cd.last; i++) if (store.selectable(i)) out.push(i)
+        return out
+    }
+    // ↓ (d 1) ↑ (d -1): the next row of the card, else the first (last) row of the nearest card below (above) that has any
+    function vertical(d) {
+        const n = cardOf(store.index)
+        if (n < 0) return store.step(d)
+        const own = pickable(n), p = own.indexOf(store.index) + d
+        if (p >= 0 && p < own.length) { store.index = own[p]; return }
+        for (let m = n + d * grid.columns; m >= 0 && m < store.cards.length; m += d * grid.columns) {
+            const s = pickable(m)
+            if (s.length) { store.index = d > 0 ? s[0] : s[s.length - 1]; return }
+        }
+    }
+    // → (d 1) ← (d -1): the card beside, its row nearest the picked one's height. False when ← is past the left
+    // column: the keys go to the sidebar then, as the kit's back.
+    function sideways(d) {
+        const n = cardOf(store.index)
+        if (n < 0) return d > 0
+        const col = n % grid.columns
+        if (d < 0 && col === 0) return false
+        if (d > 0 && col === grid.columns - 1) return true
+        const s = pickable(n + d)
+        if (!s.length) return true
+        const mid = it => { const r = rowItem(it); return r ? r.mapToItem(flick.contentItem, 0, r.height / 2).y : 0 }
+        const y = mid(store.index)
+        let best = s[0]
+        for (const i of s) if (Math.abs(mid(i) - y) < Math.abs(mid(best) - y)) best = i
+        store.index = best
+        return true
+    }
+
     // The picked row in sight
     function reveal() {
         const i = store.index

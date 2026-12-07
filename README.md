@@ -672,7 +672,7 @@ page in Tasks, saves in Recorder while it records, closes or saves an event in C
 in Deck `n` goes to what plays, `r` picks an album and `o` where the sound plays; Calendar's `h` `j` `k` `l` and ← → move
 in its grid (on an event `j` joins its meeting), ← → ↑ ↓ move a screen in Displays, and ← → `h` `l` go between Read,
 Modify and Delete in Claude access; in Garage `s` starts or stops a machine; in Story `s` opens the story's menu, `c` goes
-to Claude and Esc from the tree into the text; in Today `r` asks Claude's suggestions again. Where
+to Claude and Esc from the tree into the text; in Today `r` asks Claude's suggestions again, and ← → `h` `l` go between the whole day's cards (⏎ `o` open). Where
 `s` selects, what it did moved to `S`: Files sorts, Tasks starts a Project Manager, Inbox goes to a message's session.
 
 ## Make it yours
