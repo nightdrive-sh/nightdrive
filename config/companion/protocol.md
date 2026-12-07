@@ -191,9 +191,10 @@ its own). The JSON is the same both ways.
   session's id (`X-NIGHTDRIVE-SESSION`), `waiting` why it waits for you and `waiting_at` since when, `waiting_by` the
   number of the task whose session asks it (0), `ready_at` when Claude said it is done, `plan_at` when its plan is
   ready, `accepted` its plan accepted (stamps as `20261202T093000Z`, `""` for none; a done task's are `""`), `steps`
-  the steps of the user's own (`[{ text, cmd, done }]`, #4205), which its Done asks about first, `waits_for` the numbers
-  of the tasks it waits for before Ready (#4369, `X-NIGHTDRIVE-WAITS-FOR`; the page keeps those open in its view:
-  "Waiting for #N", out of Needs you).
+  the steps of the user's own (`[{ text, cmd, done, id?, icon? }]`, #4205; `icon` its sort's Lucide name, #4518; an older
+  step has no `id` or `icon`), which its Done asks about first, `waits_for` the numbers of the tasks it waits
+  for before Ready (#4369, `X-NIGHTDRIVE-WAITS-FOR`; the page keeps those open in its view: "Waiting for #N", out of
+  Needs you).
 - `GET /api/tasks/live`, for Needs you and the rows' states while the computer answers (`lib/tasklive.py`), for the
   tasks the view has: `sessions` claude-sessions' rows of their sessions (`{ id, status, waitingFor, since, last }`),
   `runs` Tasks' runs by session id (`{ running, queued, status, message, at, started, ask: { tool, at } | null,

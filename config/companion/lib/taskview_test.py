@@ -206,7 +206,8 @@ class Computer(unittest.TestCase):
                        check=True, capture_output=True)
         got = view.one(got["uid"])
         self.assertEqual([{k: v for k, v in st.items() if k != "id"} for st in got["steps"]],   # each has an id (#4488)
-                         [{"text": "Update the Hub", "cmd": "nightdrive hub update", "done": ""}])
+                         [{"text": "Update the Hub", "cmd": "nightdrive hub update", "done": "",
+                           "icon": "terminal"}])     # its sort's, set when added (#4518)
         with self.assertRaises(ValueError):
             view.edit({"uid": got["uid"], "done": True})
         got = view.edit({"uid": got["uid"], "done": True, "steps_done": True})["task"]
