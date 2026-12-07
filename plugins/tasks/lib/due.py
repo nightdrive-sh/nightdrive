@@ -93,12 +93,12 @@ def many_body(due):
     return "\n".join(titles[:5]) + (f"\n…and {len(titles) - 5} more" if len(titles) > 5 else "")
 
 
-def spawn(args):
+def spawn(args, script=None):
     """The notification waits for its buttons in a unit of its own. systemd-run is waited for (it returns once the
     unit is there): left running as a child, it was killed with the timer's oneshot service before it got there, and
     about every other notification was lost (#3326, as unit-failed's in #3313). Without a user manager (a container, a
-    shell outside the session) a process of its own instead."""
-    cmd = [sys.executable, str(Path(__file__).resolve())] + args
+    shell outside the session) a process of its own instead. script: another module's own (added.py's notice)."""
+    cmd = [sys.executable, str(script or Path(__file__).resolve())] + args
     quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if shutil.which("systemd-run"):
         # The unit starts from the user manager's environment: carry over which tasks these are

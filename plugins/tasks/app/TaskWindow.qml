@@ -255,6 +255,7 @@ FloatingWindow {
             onOpenTask: t => tw.open(t)
             onCopyInner: t => taskEdits.copyNumber(t)
             onDoInner: t => taskRuns.start("do", t)
+            onUndoAdded: sids => undoSteps.undo({ sid: sids[0], sids: sids })
             onAddInside: taskEdits.add(tw.openTask.id, "", "")
             onMoveInside: (t, where) => taskEdits.moveInside(t, where)
             onSend: text => talk.send(text)

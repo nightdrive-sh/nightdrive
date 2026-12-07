@@ -20,6 +20,7 @@
       "notify": {"title": "Claude added task #{number}", "body": "{title}", "app": "Tasks", "icon": "lucide:list-checks",
                  "tag": "tasks-{id}",
                  "when": [{"field": "by", "op": "eq", "value": "claude"}],
+                 "shown_by": "Tasks (plugins/tasks/lib/added.py, #4481): those a session adds close together are one notification, and a Tasks run's or project manager's are a card in its thread instead",
                  "actions": [{"label": "Open", "run": ["tasks", "task", "{number}"], "click": true},
                              {"label": "Do task", "run": ["tasks", "do", "{number}"]},
                              {"label": "Undo", "run": ["tasks", "restore", "{undo}"], "if": "undo"}]}

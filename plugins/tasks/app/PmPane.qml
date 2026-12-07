@@ -32,6 +32,7 @@ Item {
     readonly property bool typing: thread.typing    // and the keys in its field, with the cursor (#4176)
     property alias cursor: thread.cursor
     signal changed()                      // a turn started or stopped: the window reads its runs again
+    signal undoAdded(var sids)            // Undo on the thread's card of tasks it added (AddedCard, #4481)
 
     function focusField() { thread.focusField() }
     // Text dragged onto the pane (TextDrop, #4290): a mail from Mail's list goes into its message, to be asked about
@@ -267,6 +268,9 @@ Item {
         onRetry: line => pane.retry(line)
         onDiscard: line => outbox.discard(pane.listId, line)
         onOpenNumber: n => pane.app.openNumber(n)
+        // The card of tasks it added (AddedCard, #4481): Do task as the list's ⇧⏎, Undo through the window's steps
+        onDoNumber: n => { const t = pane.app.tasks.find(x => x.number === n); if (t) pane.app.work.start("do", t) }
+        onUndoAdded: sids => pane.undoAdded(sids)
         onLeave: pane.app.keysBack()
         onAnswered: (allow, chosen) => pane.permit(allow, chosen)
     }

@@ -4,7 +4,7 @@ import qs.kit
 
 // A task's or the project manager's conversation: the kit's ClaudeThread (#4117, shared with Story) with what is
 // Tasks' own. Claude's replies end in a done card (MessageText, #4091), another session's message has its heading
-// (SessionMessage, #3938), a task's #N is a link to it (refs, #4148), a picture pasted is kept with the task or the project (lib/paste.py through Cli), and the
+// (SessionMessage, #3938), the tasks the session added are a card (AddedCard, #4481), a task's #N is a link to it (refs, #4148), a picture pasted is kept with the task or the project (lib/paste.py through Cli), and the
 // empty pane says what a task's state means: no session yet, one that asks in another task (#3904), or a terminal's
 // session at work on it (#3994) with Show terminal.
 ClaudeThread {
@@ -65,7 +65,29 @@ ClaudeThread {
             onOpenNumber: n => thread.openNumber(n)
         }
     }
+    // Another session's message, or the tasks this session added (AddedCard, #4481: from.kind "added"), whose Do task
+    // and Undo the page or the PM pane carry out
+    signal doNumber(int n)
+    signal undoAdded(var sids)
     fromReply: Component {
+        Item {
+            id: fromItem
+            property var from: ({})
+            property string text: ""
+            property var linkMenu: null
+            implicitHeight: one.item ? one.item.implicitHeight : 0
+            Loader {
+                id: one
+                width: parent.width
+                sourceComponent: fromItem.from.kind === "added" ? addedCard : sessionMessage
+                Binding { target: one.item; property: "from"; value: fromItem.from; when: !!one.item }
+                Binding { target: one.item; property: "text"; value: fromItem.text; when: !!one.item }
+                Binding { target: one.item; property: "linkMenu"; value: fromItem.linkMenu; when: !!one.item }
+            }
+        }
+    }
+    Component {
+        id: sessionMessage
         SessionMessage {
             c: thread.c
             keep: thread
@@ -73,6 +95,17 @@ ClaudeThread {
             tasks: thread.tasks
             own: thread.own
             onOpenNumber: n => thread.openNumber(n)
+        }
+    }
+    Component {
+        id: addedCard
+        AddedCard {
+            c: thread.c
+            keep: thread
+            tasks: thread.tasks
+            onOpenNumber: n => thread.openNumber(n)
+            onDoNumber: n => thread.doNumber(n)
+            onUndo: sids => thread.undoAdded(sids)
         }
     }
 }

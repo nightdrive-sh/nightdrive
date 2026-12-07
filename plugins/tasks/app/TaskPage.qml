@@ -45,7 +45,8 @@ Item {
     signal stopWaiting()           // Waiting for #N's Don't wait: Ready now, or as its session says (#4369)
     signal openTask(var task)
     signal copyInner(var task)     // a task inside's number chip (InnerList, #4335)
-    signal doInner(var task)       // a task inside's Do task, without opening it (InnerList, #4461)
+    signal doInner(var task)       // a task inside's Do task, without opening it (InnerList, #4461); a thread card's (#4481)
+    signal undoAdded(var sids)     // the thread's card of tasks its session added: Undo (AddedCard, #4481)
     signal addInside()
     signal moveInside(var task, var where)   // a task inside dragged to another place (InnerList)
     signal send(string text)
@@ -553,6 +554,8 @@ Item {
         onRetry: line => page.retry(line)
         onDiscard: line => page.discard(line)
         onOpenNumber: n => page.openNumber(n)
+        onDoNumber: n => { const t = page.tasks.find(x => x.number === n); if (t) page.doInner(t) }
+        onUndoAdded: sids => page.undoAdded(sids)
         onLeave: page.leaveField()
         ask: page.st.ask || null
         onAnswered: (allow, chosen) => page.permit(allow, chosen)

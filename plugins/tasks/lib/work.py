@@ -107,12 +107,14 @@ def thread(task):
     projects folder it is: a worktree's run has its own); [] without one. Not the tail recent() reads: a turn's long
     requests filled it, and after a restart only the last steps showed (#3917). A session set aside after Ask's
     questions (ASKED) comes first: it was before the work began. What is on its way to the session and not in it yet
-    comes last, marked pending (pending.py, #3926)."""
-    out = []
-    for sid in (task.get(ASKED), task.get(SESSION)):
-        path = transcript(sid)
-        out += reader().whole(path) if path else []
-    return pending.lines(task.get(SESSION), out, path)       # path: the last one's, the session's own
+    comes last, marked pending (pending.py, #3926). The tasks its session added are cards among its lines
+    (added_card.py, #4481)."""
+    import added_card
+    asked = transcript(task.get(ASKED))
+    out = reader().whole(asked) if asked else []
+    path = transcript(task.get(SESSION))
+    out += added_card.lines(task.get(SESSION), reader().whole(path, stamps=True) if path else [])
+    return pending.lines(task.get(SESSION), out, path)
 
 
 def asked_before(task):

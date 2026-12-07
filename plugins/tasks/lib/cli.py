@@ -49,6 +49,7 @@ import json
 import sys
 from datetime import datetime
 
+import added
 import archive
 import ask
 import attach
@@ -208,6 +209,8 @@ def changed(lst, task, sid, a, verb, topic=None, **extra):
     waits_for.mark([r])
     if topic:
         signal_emit.change(topic, r)
+    if topic == "task.added":     # Claude's: a card in its run's thread, or one notification for many (#4481)
+        added.told(r)
     return r if a.json else f"{verb}: {text_row(r)}" + (f"  {carry.words(r['carried'])}" if r.get("carried") else "")
 
 

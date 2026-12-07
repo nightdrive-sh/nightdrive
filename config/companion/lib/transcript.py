@@ -164,7 +164,7 @@ def _queued(entry):
     return text if text and not text.startswith("<") else None
 
 
-def _conversation(path, tail=RECENT_TAIL, keep=RECENT, asks=False):
+def _conversation(path, tail=RECENT_TAIL, keep=RECENT, asks=False, stamps=False):
     """What the session's own view shows (web/detail.js): your prompts, also those given while it worked, Claude's
     texts whole up to LONG, and its tool calls as one line each. Tool results, thinking and Claude Code's own wrappers
     (<command-name>, <system-reminder>, which come as a user's text) are left out, but a result's outcome marks its
@@ -173,21 +173,27 @@ def _conversation(path, tail=RECENT_TAIL, keep=RECENT, asks=False):
     With asks, an AskUserQuestion is Claude's text (_asked) and its answer yours (_answered), as they were said.
     A tail that holds fewer than keep of them is read again twice as long, up to the whole file: a picture read in
     the session is a line of a megabyte or so (its base64), and two of them filled the tail, leaving the PM pane only
-    its last steps (#3986)."""
+    its last steps (#3986). With stamps each line has its entry's time (ts, as the transcript writes it), for Tasks to
+    put its own lines among them (lib/added_card.py, #4481)."""
     size = os.path.getsize(path) if tail else 0
     while True:
-        out = _said(_lines(path, tail), asks)
+        out = _said(_lines(path, tail), asks, stamps)
         if not tail or len(out) >= keep or tail >= size:
             return out[-keep:] if keep else out
         tail *= 2
 
 
-def _said(entries, asks):
+def _said(entries, asks, stamps=False):
     """_conversation's lines from the transcript's entries, oldest first"""
     out = []
     calls = {}            # tool_use id → its line in out
     asked = {}            # an AskUserQuestion's tool_use id → its line in out, until its answer comes
+    stamped, seen = 0, ""    # with stamps: the lines up to stamped have their entry's time; seen is the last entry's
     for entry in entries:
+        if stamps:
+            for line in out[stamped:]:
+                line["ts"] = seen
+            stamped, seen = len(out), entry.get("timestamp") or ""
         role = entry.get("type")
         if role == "attachment":
             text = _queued(entry)
@@ -217,6 +223,8 @@ def _said(entries, asks):
                 out.append({"role": role, "kind": "tool", "text": _describe(item), "status": "running"})
                 if item.get("id"):
                     calls[item["id"]] = out[-1]
+    for line in out[stamped:] if stamps else []:
+        line["ts"] = seen
     waiting = {id(line) for line in calls.values()}
     for line in out:
         if line.get("status") == "running" and id(line) not in waiting:
@@ -326,20 +334,20 @@ def recent(path, cwd, started):
     return _cached(_recent_cache, (path, cwd, started), _conversation, [])
 
 
-def asking(path):
+def asking(path, stamps=False):
     """recent(), with the questions and their answers as said (whole's): the PM pane's thread, whose answer to a
     question would otherwise never show, and which the window's outbox waited for faint for ever (#3896). Not the
     whole transcript: a PM's session is long, and the pane reads it every few seconds."""
     try:
-        return _conversation(path, asks=True)
+        return _conversation(path, asks=True, stamps=stamps)
     except OSError:
         return []
 
 
-def whole(path):
+def whole(path, stamps=False):
     """Everything said and done in the session, oldest first, its questions and their answers as said: a task's
     thread in Tasks (#3917). Read from the whole transcript, as a turn's long requests can fill recent()'s tail."""
     try:
-        return _conversation(path, 0, 0, True)
+        return _conversation(path, 0, 0, True, stamps)
     except OSError:
         return []

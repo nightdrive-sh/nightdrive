@@ -162,8 +162,10 @@ def prompt(lst):
 
 
 def lines(sid):
+    """Its conversation: its questions and answers too (#3896), and the tasks it added as cards (#4481)"""
+    import added_card
     path = work.transcript(sid)
-    return work.reader().asking(path) if path else []   # its questions and answers too (#3896)
+    return added_card.lines(sid, work.reader().asking(path, stamps=True) if path else [])
 
 
 def last_line(said):

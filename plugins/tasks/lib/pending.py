@@ -140,6 +140,9 @@ def lines(sid, said, path=""):
 
 def plain(line):
     """A thread's line as `tasks thread` and `tasks pm show` print it: yours after "> ", on its way marked so"""
+    if line.get("kind") == "added":      # the tasks its session added (added_card.py, #4481): each on a line
+        return "[" + line["text"] + "]" + "".join(f"\n  #{t.get('number')} {t.get('title')}"
+                                                 for t in line["from"]["tasks"] if len(line["from"]["tasks"]) > 1)
     mark = f"[{line['pending']}] " if line.get("pending") else ""
     who = line.get("from")
     if who:      # another session's message: who sent it, as the thread's heading says (#3938)

@@ -417,6 +417,7 @@ ShellRoot {
             }
             PmPane {
                 id: pmPane
+                onUndoAdded: sids => undoSteps.undo({ sid: sids[0], sids: sids })
                 visible: win.pmShown && !win.sideOnly
                 anchors.right: parent.right; anchors.rightMargin: win.look.pad + 16
                 // Under the project's head and its buttons (#4400), its title level with the list's first heading (Jari,
@@ -485,6 +486,7 @@ ShellRoot {
                 onOpenTask: t => win.open(t)
                 onCopyInner: t => taskEdits.copyNumber(t)
                 onDoInner: t => taskRuns.start("do", t)
+                onUndoAdded: sids => undoSteps.undo({ sid: sids[0], sids: sids })
                 onAddInside: taskEdits.add(win.openTask.id, "", "")
                 onMoveInside: (t, where) => taskEdits.moveInside(t, where)
                 onSend: text => talk.send(text)

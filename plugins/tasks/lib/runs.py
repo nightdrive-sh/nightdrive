@@ -15,6 +15,7 @@ Per session, in Tasks' state folder (runs/):
                (#4308, Claude reads it in at its next step), else as the next turn's prompt
 - SID.live     while a turn runs here and takes what is written at once (turn.feed): say() tells "sent", not "queued"
 - SID.sent     what was given to the running turn and Claude hasn't read in yet (sent.py): shown as sent
+- SID.added.jsonl  the tasks the session added (added.py, #4481): its thread shows them as a card, not a notification
 - SID.ask.json what Claude wants to run and its auto mode would ask about (permit.py), until the window answers
                in SID.answer.json (answer())
 - SID.remote, SID.mirror.json, SID.transcript.jsonl  a run on another computer (remote.py, #4203): its folder
@@ -53,7 +54,7 @@ def files(sid):
     return {k: RUNS / f"{sid}{s}" for k, s in (("spec", ".json"), ("events", ".jsonl"), ("pid", ".pid"),
                                              ("queue", ".queue"), ("ask", ".ask.json"), ("answer", ".answer.json"),
                                              ("settings", ".settings.json"), ("extras", ".extras"), ("hold", ".hold"),
-                                             ("sent", ".sent"), ("live", ".live"))}
+                                             ("sent", ".sent"), ("live", ".live"), ("added", ".added.jsonl"))}
 
 
 def unit(sid):
