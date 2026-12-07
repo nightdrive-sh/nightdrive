@@ -228,6 +228,40 @@ class OnTheBus(unittest.TestCase):
         self.assertEqual(len(got), 1)
         self.assertEqual(self.plain(0)["title"], "#4360 is ready")
 
+    def test_a_reminder_goes_with_someone_at_the_computer(self):
+        # #4497: Tasks and Claude wait for you to be away, a reminder doesn't
+        self.pusher.away = lambda: False
+        self.asking()
+        self.emit("session.done", {"name": "dotfiles", "window": "w1", "last": "Done"})
+        self.emit("remind.came", {"id": "r1", "text": "Bins out"})
+        got = self.relay.wait(1)
+        time.sleep(0.1)
+        self.assertEqual(len(got), 1)
+        self.assertEqual(self.plain(0), {"title": "Reminder", "body": "Bins out", "app": "remind"})
+
+    def test_a_reminder_reaches_every_device(self):
+        other = Phone()
+        sub = {**other.subscription(), "device": "other-ipad", "name": "iPad"}
+        sub["endpoint"] = sub["endpoint"].replace("addr1", "addr2")
+        self.assertEqual(push.api(self.store, "POST", sub), (200, {"ok": True}))
+        self.pusher.away = lambda: False
+        self.emit("remind.came", {"id": "r1", "text": "Bins out"})
+        got = self.relay.wait(2)
+        self.assertEqual(sorted(g[0] for g in got), ["/v1/push/addr1", "/v1/push/addr2"])
+        self.assertEqual(json.loads(other.decrypt(next(g for g in got if g[0].endswith("addr2"))[2]))["body"],
+                         "Bins out")
+
+    def test_do_not_disturb_holds_a_reminder_too(self):
+        self.pusher.away = lambda: False
+        self.emit("dnd", {"on": True}, kind="state")
+        self.emit("remind.came", {"id": "r1", "text": "Bins out"})
+        self.emit("dnd", {"on": False}, kind="state")
+        self.emit("remind.came", {"id": "r2", "text": "Call back"})
+        got = self.relay.wait(1)
+        time.sleep(0.1)
+        self.assertEqual(len(got), 1)
+        self.assertEqual(self.plain(0)["body"], "Call back")
+
     def test_do_not_disturb_sends_nothing(self):
         self.emit("dnd", {"on": True}, kind="state")
         self.asking()
@@ -334,6 +368,10 @@ class Plaintext(unittest.TestCase):
         self.assertEqual(p.why_not({"app": "tasks"}), "")
         p.away = lambda: False
         self.assertEqual(p.why_not({"app": "tasks"}), "someone is at the computer")
+        self.assertEqual(p.why_not({"app": "claude"}), "someone is at the computer")
+        self.assertEqual(p.why_not({"app": "remind"}), "", "a reminder goes with someone there too (#4497)")
+        p.dnd = lambda: True
+        self.assertEqual(p.why_not({"app": "remind"}), "do not disturb")
 
 
 class Away(unittest.TestCase):

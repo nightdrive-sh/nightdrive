@@ -6,8 +6,8 @@ per device (the same device again replaces its own), DELETE {device} to drop it.
 ~/.local/state/nightdrive/companion-push.json, 0600: an address and its keys let anyone who has them notify the phone.
 
 What goes there is pushwatch.py's: only Nightdrive's own (Tasks, Claude, Remind), never another app's (Mail, the
-browser: the phone has its own apps for those), and only while nobody is at the computer (away(): the screen locked,
-or no input for a minute, as Ferry's idle), none in Do not disturb. A relay's 404 or 410 drops the subscription.
+browser: the phone has its own apps for those), Tasks' and Claude's only while nobody is at the computer (away(): the
+screen locked, or no input for a minute, as Ferry's idle), Remind's always (ALWAYS), none in Do not disturb. A relay's 404 or 410 drops the subscription.
 """
 import json
 import os
@@ -19,6 +19,8 @@ import presence
 import webpush
 
 APPS = ("tasks", "claude", "remind")       # the plaintext's `app`: whose notifications may go to the phone at all
+ALWAYS = ("remind",)                       # these go also with someone at the computer: a reminder is for you, wherever
+                                           # you are, and the phone may be all you have with you (#4497)
 IDLE_AFTER = 60                            # seconds without input before the computer counts as idle (Ferry's)
 TTL = 4 * 3600                             # seconds a relay keeps one for a phone that is off: later it's old news
 TITLE, BODY = 120, 300                     # characters: the relay takes ~2800 bytes encrypted (APNs' 4 KB as base64)
@@ -146,7 +148,7 @@ class Pusher:
             return "not Nightdrive's own"
         if self.dnd():
             return "do not disturb"
-        if not self.away():
+        if p["app"] not in ALWAYS and not self.away():
             return "someone is at the computer"
         return ""
 

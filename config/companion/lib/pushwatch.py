@@ -1,6 +1,6 @@
 """What goes to the phone (#4361): the signals of Nightdrive's own notifications, watched on the signal bus
-(docs/signals.md), each made the push's plaintext (protocol.md › Push) and handed to push.Pusher, which sends it only
-while nobody is at the computer and Do not disturb is off.
+(docs/signals.md), each made the push's plaintext (protocol.md › Push) and handed to push.Pusher, which sends it while
+Do not disturb is off: a reminder always, the rest only while nobody is at the computer.
 
   task.asking          a Tasks run asks: a question, or Allow / Deny (plugins/tasks/lib/permit.py)  → tasks, its task
   task.ready           Claude says a task is done (tasks_done)                                   → tasks, its task

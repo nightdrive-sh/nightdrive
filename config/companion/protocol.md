@@ -527,7 +527,7 @@ answer's, opens Ask Claude's, web/ask.js; `card`, a confirmation card's, shows b
 
 ## Push
 
-The app's notifications from this computer while nobody is at it (#2894, #4361; config/companion/lib/push.py). The app
+The app's notifications from this computer, most only while nobody is at it (#2894, #4361; config/companion/lib/push.py). The app
 registers with its relay (`https://notify.nightdrive.sh/`, Ferry's relay code with Companion's topic), which binds each
 address to this computer's VAPID key, and subscribes here:
 
@@ -556,9 +556,10 @@ signal bus):
 | a confirmation card taken (§ Cards; not a signal: lib/cards.py) | "Claude asks" / "TOOL: Allow or Deny" | claude, `card` |
 | `remind.came` | "Reminder" / its text | remind |
 
-Nothing else (Mail, Calendar, the browser's: the phone has its own apps for those), and only while nobody is at the
-computer: its screen locked, or no input for a minute (logind's idle hint, as Ferry's idle). Nothing in Do not disturb
-(the bus's `dnd`). A permission's notification names the tool, never its command: the lock screen shows it.
+Nothing else (Mail, Calendar, the browser's: the phone has its own apps for those). Tasks' and Claude's go only while
+nobody is at the computer: its screen locked, or no input for a minute (logind's idle hint, as Ferry's idle). A
+reminder (`remind`) goes to every subscribed device always, also with you at the computer (#4497). Nothing in Do not
+disturb (the bus's `dnd`), reminders included. A permission's notification names the tool, never its command: the lock screen shows it.
 
 ## The app's copy
 
