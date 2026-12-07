@@ -175,6 +175,10 @@ class Sessions:
                 "project": project if run else d.rstrip("/").split("/")[-1] or "/",
                 # a run: no window (no End; a tap opens it in Tasks), the task's number (0 for a PM)
                 **({"run": True, "task": run.task} if run else {}),
+                # a run inside a task whose own finished run the bar hides meanwhile: that task, which its tile names
+                # "in #N" as the bar's chip does (runs_bar.py, #4499, #4501)
+                **({"parentTask": f["parentTask"], "parentTitle": str(f.get("parentTitle") or "")}
+                   if run and type(f.get("parentTask")) is int and f["parentTask"] > 0 else {}),
                 # its own name (/rename; Claude Code's record, via claude-sessions), else the window title's topic
                 "name": topic if run else f.get("name") or topic,
                 # a project manager's: claude-sessions decides it by the name alone, as the PM space does (#3079)
@@ -347,7 +351,7 @@ class Demo:
              **({"state": "working"} if "demo-web" in self.answered else {"state": "permission", "permission": DEMO_EDIT})},
             {"id": "run-demo", "project": "Nightdrive", "dir": "~/dotfiles", "topic": "#3919 Companion: Tasks' runs",
              "state": "working", "started": now - 300, "last": "Edit: config/companion/lib/taskruns.py",
-             "run": True, "task": 3919},
+             "run": True, "task": 3919, "parentTask": 3900, "parentTitle": "Companion"},   # inside #3900 (#4501)
             {"id": "demo-mail", "project": "mail", "dir": "~/dotfiles", "topic": "Thread sort order",
              "state": "waiting", "started": now - 3600,
              "last": "Threads sort by the newest reply again. Tests pass, nothing committed.",

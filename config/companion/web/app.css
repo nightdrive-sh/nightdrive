@@ -102,6 +102,8 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 .tile .head { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .tile .head .name { position: relative; top: -2px; }   /* centred, the name sat low beside its icon */
 .tile .head > :not(.name) { flex: none; }
+/* "in #N" (sessions.js inTask, #4501): as small and dim as the bar's tag, kept while the name before it is shortened */
+.tile .head .in-task { font-size: var(--fs-small); color: var(--dim); white-space: nowrap; margin-left: -4px; }
 .spin { display: inline-flex; animation: spin 1.6s linear infinite; }   /* working, as the sessions bar's spinner */
 @keyframes spin { to { transform: rotate(360deg); } }
 .tile .name { font-size: var(--fs-large); color: var(--title); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

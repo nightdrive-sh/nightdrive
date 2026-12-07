@@ -6,7 +6,7 @@
 import { esc, get, toast } from "./api.js";
 import { icon } from "./icons.js";
 import { ASKS } from "./act.js";
-import { mark, plain } from "./sessions.js";
+import { inTask, mark, plain } from "./sessions.js";
 import { onOff, when } from "./off.js";
 
 const LOOK_MS = 30000;      // how often the copy is asked again while the computer is off: the app syncs it meanwhile
@@ -44,7 +44,7 @@ function tile(s) {
   const task = s.task > 0 ? s.task : 0;
   return `<article class="tile${asks ? " ask" : s.done && !s.pm ? " done" : ""}"${task ? ` data-task="${task}"` : ""}>
     <div class="head"><span style="color:${colour}">${glyph}</span>
-      <span class="name">${esc(s.name || s.project)}</span></div>
+      <span class="name">${esc(s.name || s.project)}</span>${inTask(s)}</div>
     ${body(s)}
     <div class="fill"></div>
     <div class="row snap-foot"><span>${esc(s.project || "")}</span>

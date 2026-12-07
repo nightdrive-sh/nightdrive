@@ -64,7 +64,9 @@ when it hears nothing for 40 s (iOS can leave a dropped connection silent).
     }
   }],
   // A Tasks run (Do task, tasks_run, a project's PM in Tasks) has no window: its id is "run-<session id>", with
-  // "run": true and "task": its number (0 for a PM, which is pm, its project the list's name). Below.
+  // "run": true and "task": its number (0 for a PM, which is pm, its project the list's name). Below. A run inside a
+  // task whose own finished run is hidden meanwhile (as in the sessions bar) has "parentTask" and "parentTitle": that
+  // task, which its tile names "in #N" after its name.
   "active": { "session": "0x5d1f2a40", "name": "nightdrive", "detail": "Companion proto" },  // the window with the keyboard
   "presence": { "away": false, "why": "", "set": false },  // below
   "actions": [null, { "label": "Lock", "icon": "lock", "preset": "lock" }, null, null, null, null],
@@ -628,9 +630,9 @@ the computers' sync leaves alone):
 ```
 
 `at` is when the sessions were read (epoch ms). A session has the state's fields the tiles show (`id`, `project`,
-`name`, `topic`, `task`, `run`, `pm`, `state`, `since`, `started`, `done`, `asks`, `last` cut to 400 characters, and
-`permission` as `{tool, what}` or `question` without its `request`): no request id that answers it, no folder and no
-Review text, which may hold a file's content. It is written when the sessions change, at most once a minute, every 10
+`name`, `topic`, `task`, `run`, `pm`, `state`, `since`, `started`, `done`, `asks`, `parentTask`, `parentTitle`, `last`
+cut to 400 characters, and `permission` as `{tool, what}` or `question` without its `request`): no request id that
+answers it, no folder and no Review text, which may hold a file's content. It is written when the sessions change, at most once a minute, every 10
 minutes when they don't (so `at` says how fresh it is after a crash), and before sleep or shutdown: the server holds a
 logind delay inhibitor while a Hub is joined (`lib/sleepwatch.py`) and writes a fresh look then, and the last look when
 it stops. With nobody watching, it looks once a minute for this alone. A look without Hyprland's answer (gone at

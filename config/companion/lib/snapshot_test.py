@@ -24,6 +24,7 @@ ASKING = {
 }
 PERMISSION = {
     "id": "run-77", "project": "Nightdrive", "name": "#4073 Snapshot", "run": True, "task": 4073, "pm": False,
+    "parentTask": 4072, "parentTitle": "Hub",
     "state": "permission", "last": "Bash: ls",
     "permission": {"tool": "Bash", "what": "nightdrive sandbox check", "request": "r9", "allow": True, "review": False},
 }
@@ -43,6 +44,7 @@ class PublicTest(unittest.TestCase):
         self.assertEqual(a["question"]["questions"][0]["options"][1]["label"], "Drop")
         self.assertEqual(p["permission"], {"tool": "Bash", "what": "nightdrive sandbox check"})
         self.assertEqual((p["task"], p["run"]), (4073, True))
+        self.assertEqual((p["parentTask"], p["parentTitle"]), (4072, "Hub"))   # the task it is inside (#4501)
         # a request shown only after Review: neither its text nor the Review's
         self.assertEqual(w["permission"], {"tool": "Write", "what": ""})
 

@@ -26,8 +26,17 @@ function head(s) {
   const [glyph, colour] = mark(s);
   return `<div class="head">
     <span style="color:${colour}">${glyph}</span>
-    <span class="name">${esc(s.name || s.project)}</span>
+    <span class="name">${esc(s.name || s.project)}</span>${inTask(s)}
     ${s.wants && s.state !== "permission" ? '<span class="unseen" aria-label="Unseen"></span>' : ""}</div>`;
+}
+
+// A run inside a task whose own finished run is hidden meanwhile (runs_bar.py, #4499): "in #N" small after its name,
+// as the bar's chip has it, kept while the name is shortened (#4501). Its title in the tooltip and for VoiceOver.
+export function inTask(s) {
+  const n = s.parentTask;
+  if (!(n > 0)) return "";
+  const t = s.parentTitle ? `In #${n} ${s.parentTitle}` : `In #${n}`;
+  return `<span class="in-task" title="${esc(t)}" aria-label="${esc(t)}">in #${n}</span>`;
 }
 
 // Asking you something (a permission request, a question in its terminal): the question in red, even a PM's; a PM:

@@ -34,7 +34,9 @@ MAX_LAST = 400        # characters of a session's last line
 MAX_QUESTION = 2000   # characters of a question or an option's description
 TIMEOUT = 8           # seconds a write may take: a flush before sleep has ~5 (logind's InhibitDelayMaxSec)
 # The fields of a session as the page shows them (sessions.js), and nothing else
-FIELDS = ("id", "project", "name", "topic", "task", "run", "pm", "state", "since", "started", "done", "asks")
+# parentTask, parentTitle: the task a run is inside, while that task's own run is hidden (#4501)
+FIELDS = ("id", "project", "name", "topic", "task", "run", "pm", "state", "since", "started", "done", "asks",
+          "parentTask", "parentTitle")
 
 
 def host():

@@ -37,6 +37,29 @@ class WindowTest(unittest.TestCase):
             s.window("0xa1")
 
 
+class ParentTest(unittest.TestCase):
+    """A run inside a task whose own run the bar hides names that task, as the bar's chip does (#4501)"""
+    RUN = {"address": "", "id": "0123abcd-0000-4000-8000-00000000cafe", "dir": "/w", "status": "busy", "task": 4502,
+           "title": "Inner", "list": "Nightdrive"}
+
+    def tiles(self, found, clients=()):
+        runs = {sessions.SESSIONS: found, "clients": list(clients), "activewindow": {}}
+        with mock.patch.object(sessions, "_run_json", lambda argv, d: runs.get(argv[0], runs.get(argv[-1], d))), \
+                mock.patch.object(sessions.transcript, "last", return_value=""), \
+                mock.patch.object(sessions, "STATE", tempfile.mkdtemp()):
+            return sessions.Sessions().look()
+
+    def test_parent_on_a_run(self):
+        got = self.tiles([dict(self.RUN, parentTask=4501, parentTitle="Outer")])
+        self.assertEqual((got[0]["parentTask"], got[0]["parentTitle"]), (4501, "Outer"))
+
+    def test_none_without_one_or_on_a_window(self):
+        self.assertNotIn("parentTask", self.tiles([self.RUN])[0])
+        self.assertNotIn("parentTask", self.tiles([dict(self.RUN, parentTask="4501")])[0])   # not a number
+        got = self.tiles([{"address": "0xa1", "dir": "/p", "parentTask": 4501}], [{"address": "0xa1", "title": "✳ x"}])
+        self.assertNotIn("parentTask", got[0])
+
+
 class ActiveTest(unittest.TestCase):
     def test_nightdrive_app_by_its_title(self):
         win = {"address": "0x1", "class": "org.quickshell", "title": "Tasks"}
