@@ -1,0 +1,100 @@
+{
+  "signals": [
+    {
+      "name": "forge.print.started",
+      "kind": "event",
+      "area": "forge",
+      "summary": "A 3D print began in Forge, or a paused one went on (resumed). forge.print.done or forge.print.failed always follows.",
+      "data": {
+        "id": "its folder in the library, as nightforge takes it",
+        "name": "its name",
+        "copies": "how many are printed at once",
+        "material": "pla, petg …",
+        "resumed": "true when a paused one goes on, or one that was lost is seen again"
+      },
+      "examples": ["when a print starts, turn on the light by the printer"],
+      "source": "plugins/forge/lib/watch.py, the service that follows a print (#4470)"
+    },
+    {
+      "name": "forge.print.paused",
+      "kind": "event",
+      "area": "forge",
+      "summary": "A 3D print was paused, in Forge or at the printer's server. It goes on (forge.print.started, resumed) or ends.",
+      "data": {
+        "id": "its folder in the library",
+        "name": "its name",
+        "copies": "how many are printed at once",
+        "material": "pla, petg …",
+        "seconds": "how long it had printed"
+      },
+      "examples": ["tell me if the print is paused"],
+      "source": "plugins/forge/lib/watch.py (#4470)"
+    },
+    {
+      "name": "forge.print.done",
+      "kind": "event",
+      "area": "forge",
+      "summary": "A 3D print is ready. One that got ready while the computer slept is told when it wakes.",
+      "data": {
+        "id": "its folder in the library",
+        "name": "its name",
+        "copies": "how many were printed",
+        "material": "pla, petg …",
+        "seconds": "how long it took",
+        "took": "the same in words: 2 h 4 min",
+        "grams": "the filament it took",
+        "picture": "the camera's picture of it, or the model's without a camera"
+      },
+      "examples": ["when the print is done, switch the printer off in 10 minutes", "send me the picture when it is ready"],
+      "source": "plugins/forge/lib/watch.py (#4470)",
+      "notify": {
+        "title": "{name} is ready",
+        "body": "Printed in {took}. Did it come out right?",
+        "app": "Forge",
+        "icon": "lucide:box",
+        "glyph": "box",
+        "actions": [{"label": "Open", "run": ["nightforge", "result", "{id}"], "click": true}]
+      }
+    },
+    {
+      "name": "forge.print.failed",
+      "kind": "event",
+      "area": "forge",
+      "summary": "A 3D print ended without getting ready: stopped by someone, the printer failed or went off, or its server hasn't answered for an hour (lost: it may still be printing, and its real end is told once the server answers).",
+      "data": {
+        "id": "its folder in the library",
+        "name": "its name",
+        "copies": "how many were printed at once",
+        "material": "pla, petg …",
+        "seconds": "how long it had printed",
+        "reason": "stopped, printer or lost",
+        "message": "what is known of it, in a line"
+      },
+      "examples": ["when a print fails, alarm me", "when the print ends in any way, turn the light off"],
+      "source": "plugins/forge/lib/watch.py (#4470)",
+      "notify": {
+        "title": "{name} failed",
+        "body": "The print ended: {message}",
+        "app": "Forge",
+        "icon": "lucide:triangle-alert",
+        "glyph": "box",
+        "urgency": "critical",
+        "when": [{"field": "reason", "op": "eq", "value": "printer"}],
+        "actions": [{"label": "Open", "run": ["nightforge"], "click": true}]
+      }
+    },
+    {
+      "name": "forge.printer.state",
+      "kind": "state",
+      "area": "forge",
+      "summary": "What the 3D printer does, while Forge follows a print: what must hold only during one goes by busy. It is false also when the printer's server doesn't answer.",
+      "data": {
+        "state": "printing, paused, idle, off, error, offline (its server doesn't answer) or unknown (Forge stopped following)",
+        "busy": "true while printing or paused",
+        "name": "the print it is about"
+      },
+      "examples": ["keep the computer awake while the printer prints"],
+      "source": "plugins/forge/lib/watch.py (#4470)"
+    }
+  ]
+}

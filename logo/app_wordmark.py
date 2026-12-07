@@ -24,7 +24,7 @@ FONT = "/usr/share/fonts/jetbrains-mono-fonts/JetBrainsMono-Bold.otf"
 TRACKING = -0.8 / 17        # AppTitle's letterSpacing, in em
 KIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config", "quickshell", "kit")
 # Every AppTitle's fixed text: the apps' sidebars, and the windows that show a name of their own
-NAMES = ["Calendar", "Contacts", "Deck", "Disk Usage", "Files", "Games", "Garage", "Inbox", "Logs", "Mail", "Notes", "Story", "Tasks", "Today",
+NAMES = ["Calendar", "Contacts", "Deck", "Disk Usage", "Files", "Forge", "Games", "Garage", "Inbox", "Logs", "Mail", "Notes", "Story", "Tasks", "Today",
          "Text", "Displays", "Claude's access", "Welcome to Nightdrive"]
 
 

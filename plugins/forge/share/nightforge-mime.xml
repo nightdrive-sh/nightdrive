@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Forge's addition to the file types: shared-mime-info has no STEP, and gives an .obj to Tgif's drawings as often as to
+     models. `nightforge install` puts it in ~/.local/share/mime/packages -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="model/step">
+    <comment>STEP 3D model</comment>
+    <glob pattern="*.step"/>
+    <glob pattern="*.stp"/>
+  </mime-type>
+  <mime-type type="model/obj">
+    <glob pattern="*.obj" weight="60"/>
+  </mime-type>
+</mime-info>

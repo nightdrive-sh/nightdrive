@@ -1,0 +1,14 @@
+[Desktop Entry]
+# `nightforge install` copies this to ~/.local/share/applications with Exec's full path filled in (the compositor's PATH
+# may not have ~/.local/bin). MimeType puts it in Files' Open with for a model; model/step is nightforge-mime.xml's.
+Type=Application
+Name=Forge
+GenericName=3D printing
+Comment=3D printing: a model in, its material, how many, Print
+Keywords=3d;print;printer;printing;stl;3mf;slicer;octoprint;
+Icon=nightforge
+Exec=nightforge open %F
+Terminal=false
+Categories=Utility;Graphics;3DGraphics;
+MimeType=model/stl;model/3mf;model/obj;model/step;
+StartupNotify=false

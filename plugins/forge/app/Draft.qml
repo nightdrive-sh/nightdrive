@@ -1,0 +1,100 @@
+import QtQuick
+import qs.kit
+
+// The open print's choices (material, copies, which model of a zip) and what they give: where the copies lie, the time
+// and the filament. A choice shows at once; its layout comes from `show --copies` in a moment, and it is sliced once
+// the keys have rested (`slice`, which also keeps the choices in the library). Only the latest choice counts: one made
+// while another is sliced is sliced after it, and an answer for a print no longer open is dropped.
+Item {
+    id: draft
+    required property var store
+    property string printId: ""
+    property var item: null                     // the command's latest answer for it: size, mesh, models, changes, estimate …
+    property string material: ""
+    property int copies: 1
+    property string model: ""
+    property var layout: null                   // { copies, bed: [x, y, z], brim, places: [[x, y]] }
+    property string error: ""
+    property bool touched: false                // a choice was made since it was opened
+    readonly property int most: item ? item.max_copies : 1
+    readonly property bool slicing: printId !== "" && error === "" && (rest.running || slicer.job !== null)
+    // The estimate is of the choices on show
+    readonly property bool fresh: item !== null && !!item.estimate && item.material === material
+                                  && item.copies === copies && item.model === model
+
+    function open(id) {
+        rest.stop()
+        printId = id
+        error = ""
+        touched = false
+        layout = null
+        take(store.find(id))                    // the library's row, so the page has its words at once
+        if (!id) return
+        looker.run(["show", id, "--json"], (d, e) => {
+            if (printId !== id) return
+            if (!d) { error = store.clean(e); return }
+            if (touched) { item = d; lay(); return }       // a key came first: its choice stays, and is sliced already
+            take(d)
+            if (!d.estimate) slice()
+        })
+    }
+    // An answer that is still of the choices on show, or the first one
+    function take(d) {
+        item = d
+        if (!d) return
+        material = d.material; copies = d.copies; model = d.model
+        if (d.layout) layout = d.layout
+    }
+
+    function setMaterial(id) { if (item && id !== material) { touched = true; material = id; rest.restart() } }
+    function stepMaterial(by) {
+        const ms = store.materials, i = ms.findIndex(m => m.id === material)
+        if (ms.length) setMaterial(ms[Math.max(0, Math.min(ms.length - 1, i + by))].id)
+    }
+    function setCopies(n) {
+        if (!item || n < 1 || n > most || n === copies) return
+        touched = true
+        copies = n
+        lay()
+        rest.restart()
+    }
+    // Another model is another shape: how many of it fit is known only once it is read, so it is sliced at once
+    function setModel(name) { if (item && name !== model) { touched = true; model = name; rest.stop(); slice() } }
+
+    function lay() {
+        if (looker.job) return                  // the answer on its way asks again if it is of an older number
+        const id = printId, n = copies
+        looker.run(["show", id, "--copies", String(n), "--json"], d => {
+            if (printId !== id) return
+            if (d && n === copies && d.model === model) layout = d.layout
+            else if (d && n !== copies) Qt.callLater(lay)
+        })
+    }
+
+    property bool again: false
+    function slice() {
+        error = ""
+        if (slicer.job) { again = true; return }
+        const id = printId, m = material, n = copies, which = model
+        const other = item && which !== item.model
+        slicer.run(["slice", id, "--material", m].concat(other ? ["--model", which] : ["--copies", String(n)], ["--json"]), (d, e) => {
+            store.refresh()
+            const more = again
+            again = false
+            if (printId !== id) { if (more) slice(); return }
+            if (material !== m || copies !== n || model !== which) {
+                if (d) { item = d; copies = Math.min(copies, d.max_copies) }
+                if (more) slice()               // else the choice's own rest is still running
+            }
+            else if (d) take(d)
+            else error = store.clean(e)
+        })
+    }
+    Timer { id: rest; interval: 450; onTriggered: draft.slice() }
+
+    // What `print` is given, so what is printed is what is on show, sliced yet or not
+    readonly property var args: ["--material", material, "--copies", String(copies), "--model", model]
+
+    AppCli { id: looker; command: draft.store.command; failure: draft.store.failure }
+    AppCli { id: slicer; command: draft.store.command; failure: draft.store.failure }
+}

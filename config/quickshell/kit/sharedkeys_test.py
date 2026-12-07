@@ -35,6 +35,7 @@ APPS = {
     "calendar": ["plugins/calendar/app/shell.qml"],
     "disk-usage": ["plugins/disk-usage/app/shell.qml"],
     "garage": ["plugins/garage/app/KeyHelp.qml", "plugins/garage/app/shell.qml"],
+    "forge": ["plugins/forge/app/KeyHelp.qml", "plugins/forge/app/shell.qml"],
     "story": ["plugins/story/app/KeyHelp.qml", "plugins/story/app/shell.qml"],
     "text": ["plugins/text/app/KeyHelp.qml", "plugins/text/app/shell.qml"],
     "logs": ["plugins/logs/app/KeyHelp.qml", "plugins/logs/app/shell.qml"],

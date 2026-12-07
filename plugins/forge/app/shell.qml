@@ -1,0 +1,204 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import qs
+import qs.kit
+
+// Forge, Nightdrive's window for 3D printing (#4469): a model in, its material, how many, Print. The library of prints
+// beside the sidebar (LibraryView), one of them on a page in its place (ModelPage: the bed in 3D and the choices), and
+// the print under way (PrintingView). nightforge does the work (lib/cli.py): the window runs it and shows what it says
+// (Store, Draft, Actions). This file holds the window together: what shows, the narrow window's turns, the panels.
+ShellRoot {
+    FloatingWindow {
+        id: win
+        AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
+        title: "Forge"
+        implicitWidth: 1080
+        implicitHeight: 720
+        color: c.bg
+        onClosed: Qt.quit()
+
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
+        readonly property QtObject look: c
+        Store { id: store; onFailed: text => { if (!settingsPanel.saving) toast.show(text, { danger: true }) } }    // the panel says its own
+        Draft { id: draft; store: store }
+        Actions { id: actions; app: win; store: store; toast: toast; prompt: namePanel; stopper: stopPanel }
+        Camera { id: camera; store: store; wanted: readyPanel.visible || printingView.visible }
+        Connections { target: store; function onPrintsChanged() { actions.lookForFinished() } function onLoadedChanged() { actions.lookForFinished() } }
+        // No panel, menu or field has the keyboard: one that comes up by itself takes no letter meant for another
+        readonly property bool atEase: content.activeFocus
+        onAtEaseChanged: Qt.callLater(actions.lookForFinished)
+        KeyHelp { id: keyHelp }
+        WindowKeys { id: keys; app: win; store: store; draft: draft; actions: actions; library: library; page: page }
+
+        // --- What shows: a view of the sidebar, and over the library one print's page ---
+        readonly property var views: [{ id: "library", label: "Library", glyph: "library" }]
+            .concat(store.printing ? [{ id: "printing", label: "Printing", glyph: "printer" }] : [])
+        property string view: "library"
+        property bool pageOpen: false
+        Connections { target: store; function onPrintingChanged() { if (!store.printing) actions.stopping = false; if (!store.printing && win.view === "printing") win.view = "library" } }
+        function show(id) { view = id; pageOpen = false; toList() }
+        function openPrint(id) { store.picked = id; draft.open(id); view = "library"; pageOpen = true; toList() }
+        function closePage() { pageOpen = false; toList() }
+        // A print went to the trash: its page goes too, and the list picks the next
+        function gone(id) { if (draft.printId === id) closePage() }
+
+        // One panel at a time: what was asked is let go, and a finished print is asked about again after
+        function openSettings() { actions.answered(false); actions.stopping = false; actions.finished = null; settingsPanel.open() }
+
+        // --- Where the keys are: the list (or the page), the sidebar, the search ---
+        property bool inSidebar: false
+        function toList() { inSidebar = false; listOpen = false; content.forceActiveFocus() }
+        function toSidebar() { inSidebar = true; if (onePane) listOpen = true; else sidebarChoice = null; content.forceActiveFocus() }
+        function toSearch() { show("library"); library.search.forceActiveFocus() }
+
+        // Below onePaneMax the sidebar and the page take turns, as in Garage; ⌘B shows and hides it, in a wide one too
+        readonly property int onePaneMax: 640
+        readonly property bool onePane: width < onePaneMax
+        property var sidebarChoice: null            // ⌘B's, in a wide window
+        property bool listOpen: false               // in one pane: the sidebar shows instead of the page
+        readonly property bool sidebarShown: onePane ? listOpen : sidebarChoice !== null ? sidebarChoice : true
+        onOnePaneChanged: { listOpen = false; inSidebar = false }
+        function toggleSidebar() {
+            if (sidebarShown) { if (!onePane) sidebarChoice = false; toList() }
+            else toSidebar()
+        }
+
+        IpcHandler {
+            target: "forge"
+            function refresh(): void { store.refresh(); store.readStatus() }
+            function open(id: string): void { win.openPrint(id) }
+            function again(id: string): void { settingsPanel.close(); actions.printAgain(id) }    // asks about the bed: ReadyPanel
+            function add(paths: string): void { actions.add(paths.split("\n").filter(p => p)) }     // a path a line
+            function openSettings(): void { win.openSettings() }                     // the kit's `nightforge settings`
+            function result(id: string): void { actions.showResult(id) }       // how it came out: DonePanel
+        }
+
+        Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
+        Shortcut { sequences: ["Ctrl+N", "Meta+N"]; onActivated: actions.choose() }
+        Shortcut { sequences: ["Ctrl+F", "Meta+F"]; onActivated: win.toSearch() }
+        Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: win.openSettings() }
+        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.toggleSidebar() }
+        Shortcut { sequences: ["Ctrl+Z", "Meta+Z"]; onActivated: toast.act() }      // the toast's Undo
+
+        RowLayout {
+            id: content          // what a panel turns off while it shows (AppPanel.behind)
+            anchors.fill: parent
+            spacing: 0
+            focus: true
+            Keys.onPressed: e => {
+                win.look.moved(e)                  // Tab and the arrows show the keys' frame (AppPointer)
+                sheet.pressed(e)
+                if (!e.accepted) keys.handle(e)
+            }
+            AppPointer { c: win.look }             // the pointer hides the keys' frame
+
+            Sidebar {
+                visible: win.sidebarShown
+                Layout.preferredWidth: win.onePane ? -1 : win.width < 900 ? 190 : 230
+                Layout.fillWidth: win.onePane
+                c: win.look
+                app: win
+                store: store
+            }
+            Item {
+                visible: !(win.onePane && win.listOpen)
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                LibraryView {
+                    id: library
+                    visible: win.view === "library" && !win.pageOpen
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: bar.top
+                    c: win.look
+                    app: win
+                    store: store
+                    actions: actions
+                }
+                ModelPage {
+                    id: page
+                    visible: win.view === "library" && win.pageOpen
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: bar.top
+                    c: win.look
+                    store: store
+                    draft: draft
+                    actions: actions
+                    onBack: win.closePage()
+                }
+                PrintingView {
+                    id: printingView
+                    visible: win.view === "printing"
+                    anchors.fill: parent
+                    c: win.look
+                    store: store
+                    actions: actions
+                    camera: camera
+                }
+                PrintBar {
+                    id: bar
+                    visible: store.printing && win.view !== "printing"
+                    height: visible ? implicitHeight : 0
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                    c: win.look
+                    store: store
+                    onClicked: win.show("printing")
+                }
+            }
+        }
+
+        // A model dropped anywhere on the window is added
+        DropArea {
+            id: dropper
+            anchors.fill: parent
+            enabled: !namePanel.visible && !readyPanel.visible && !stopPanel.visible && !donePanel.visible && !settingsPanel.visible
+            keys: ["text/uri-list"]
+            onDropped: e => actions.drop(e)
+            Rectangle {
+                anchors.fill: parent; anchors.margins: 8
+                visible: dropper.containsDrag
+                radius: 14
+                color: c.scrim
+                border.width: 2; border.color: c.primary
+                Text {
+                    anchors.centerIn: parent
+                    text: "Add it to the library"
+                    font.family: c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
+                    color: c.title
+                }
+            }
+        }
+
+        AppPrompt { id: namePanel; behind: content; c: win.look; onClosed: content.forceActiveFocus() }
+        // The keys go back to the page as one closes, before another opens (Print again)
+        ReadyPanel { id: readyPanel; behind: content; c: win.look; store: store; actions: actions; camera: camera; onVisibleChanged: if (!visible) content.forceActiveFocus() }
+        DonePanel { id: donePanel; behind: content; c: win.look; store: store; actions: actions; onVisibleChanged: if (!visible) content.forceActiveFocus() }
+        SettingsPanel { id: settingsPanel; behind: content; c: win.look; store: store; toast: toast; onVisibleChanged: if (!visible) content.forceActiveFocus() }
+        AppConfirm {
+            id: stopPanel
+            behind: content
+            visible: actions.stopping
+            c: win.look
+            action: "Stop"; glyph: "square"
+            onAnswered: ok => actions.stopAnswered(ok)
+            onVisibleChanged: if (!visible) content.forceActiveFocus()
+        }
+        KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
+        AppToast { id: toast; c: win.look }
+    }
+
+    // Where the window is, kept over a reload on save: the print picked, its page, the search
+    AppKeep {
+        name: "forge"
+        state: ({ picked: store.picked, page: win.pageOpen, view: win.view, query: store.query, sidebar: win.sidebarChoice })
+        onLoaded: k => {
+            if (!k) return
+            store.query = k.query || ""
+            store.picked = k.picked || ""
+            win.sidebarChoice = k.sidebar === undefined ? null : k.sidebar
+            if (k.page && k.picked) win.openPrint(k.picked)
+            win.view = k.view || "library"
+        }
+    }
+    // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
+    AppReload {}
+}

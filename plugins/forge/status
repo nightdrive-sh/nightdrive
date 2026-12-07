@@ -1,0 +1,32 @@
+#!/bin/bash
+# Forge's top bar module (module.jsonc): how far the print is and the time left, dimmed while it is paused, hidden
+# otherwise. The printer is asked every 5 s only while it prints. Else once a minute, as each question starts Python, reads
+# the keyring and takes 3 s when the printer's server is off; `nightforge print` removes the answer kept here (lib/cli.py),
+# so a print shows at once, and one begun on OctoPrint's own page within the minute.
+. ~/.config/topbar/scripts/emit
+IDLE=60         # seconds between questions while nothing prints
+SILENT=30       # a server that stops answering in the middle of a print keeps the last answer this long, faded
+
+[[ -n ${FORGE_OCTOPRINT_URL:-} ]] || grep -q '"octoprint"' "${XDG_CONFIG_HOME:-$HOME/.config}/nightdrive/forge.json" 2>/dev/null \
+  || { emit "" ""; exit; }
+kept=${XDG_RUNTIME_DIR:-$HOME/.cache}/nightforge-bar.json     # the last answer; its time is when it came
+
+age() { local t; t=$(stat -c %Y "$kept" 2>/dev/null) || t=0; echo $((EPOCHSECONDS - t)); }
+busy() { jq -e .busy "$1" >/dev/null 2>&1; }
+
+class=
+if ! busy "$kept" && (($(age) < IDLE)); then emit "" ""; exit; fi
+new=$(mktemp "$kept.XXXXXX") || { emit "" ""; exit; }
+trap 'rm -f "$new"' EXIT
+bin/nightforge status --json > "$new" 2>/dev/null
+if busy "$kept" && (($(age) < SILENT)) && [[ $(jq -r .state "$new" 2>/dev/null) == offline ]]; then class=stale
+else mv -f "$new" "$kept"; fi
+
+busy "$kept" || { emit "" ""; exit; }
+IFS=$'\t' read -r state text < <(jq -r '
+  def time: ([1, (. / 60 + 0.5 | floor)] | max) as $m
+    | if $m < 60 then "\($m) min" else "\($m / 60 | floor) h" + (if $m % 60 > 0 then " \($m % 60) min" else "" end) end;
+  [.state, "\(.progress // 0 | floor)%" + (if .state == "paused" then " · paused" elif .left then " · \(.left | time)" else "" end)]
+  | @tsv' "$kept")
+[[ -z $class && $state == paused ]] && class=off
+emit box "$text" "$class"

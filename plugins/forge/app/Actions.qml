@@ -1,0 +1,159 @@
+import QtQuick
+
+// What is done to a print: added, renamed, to the trash (both with Undo in the toast), and printed, and to
+// the print on the printer. Nothing goes to the printer before the user has said the bed is empty (ReadyPanel): only they
+// can see it. --yes tells nightforge it was asked.
+Item {
+    id: actions
+    required property var app               // the window: openPrint(), gone(), atEase
+    required property var store
+    required property var toast
+    required property var prompt            // an AppPrompt
+    required property var stopper           // an AppConfirm
+    property bool sending: false            // a print on its way to the printer: sliced first if need be
+
+    // --- Adding ---
+    FilePicker { id: picker; onChosen: paths => actions.add(paths) }
+    function choose() { picker.open() }
+    // Each in turn; one alone opens, as its material and copies come next. One that fails says why, the others go on
+    function add(paths) {
+        let left = paths.length
+        const done = []
+        const settle = () => {
+            if (--left > 0) return
+            if (!done.length) return
+            const last = done[done.length - 1]
+            store.search("")
+            store.picked = last.id
+            if (done.length === 1 && paths.length === 1) {
+                toast.show(last.new ? "Added " + last.name : last.name + " was in the library already")
+                store.keepRow(last)
+                app.openPrint(last.id)
+            } else toast.show("Added " + done.length + (done.length === 1 ? " model" : " models"))
+        }
+        if (left) toast.show("Adding " + (left === 1 ? paths[0].split("/").pop() : left + " models") + "…", { sticky: true })
+        for (const p of paths) store.act(["add", p], d => { done.push(d); settle() }, settle)
+    }
+    // Files dropped on the window (file:// URLs)
+    function drop(e) {
+        const paths = e.urls.map(u => u.toString()).filter(u => u.startsWith("file://")).map(u => decodeURIComponent(u.slice(7)))
+        if (!paths.length) { toast.show("Only files can be dropped here: download the model first", { danger: true }); return }
+        e.accept(Qt.CopyAction)             // never a move: the file stays where it was
+        add(paths)
+    }
+
+    // --- Changing ---
+    function rename(p) {
+        if (p) prompt.ask("New name", p.name, name => {
+            if (name && name !== p.name) store.act(["rename", p.id, name], d =>
+                toast.show("Renamed to " + d.name, { action: "Undo", run: () => store.act(["rename", p.id, d.was]) }))
+        })
+    }
+    function trash(p) {
+        if (p) store.act(["trash", p.id], d => {
+            app.gone(p.id)
+            toast.show("Moved " + d.name + " to the trash", { action: "Undo", run: () =>
+                store.act(["restore", d.trashed], () => store.picked = p.id) })
+        })
+    }
+
+    // --- Printing: p's settings as they are, or the open page's choices (draft). ReadyPanel asks while there is a pending ---
+    property var pending: null              // { p, draft, material }: material is p's own or f's, without a draft
+    readonly property string material: !pending ? "" : pending.draft ? pending.draft.material : pending.material
+    readonly property int copies: !pending ? 1 : pending.draft ? pending.draft.copies : pending.p.copies
+    readonly property var estimate: !pending ? null : pending.draft ? (pending.draft.fresh ? pending.draft.item.estimate : null)
+                                  : pending.material === pending.p.material ? pending.p.estimate : null
+    function printIt(p, draft) {
+        if (!p || sending) return
+        const s = store.printer
+        const no = s.state === "unset" ? "No printer yet: ⌘, sets it up"
+                 : s.state === "offline" ? "The printer's server doesn't answer"
+                 : s.busy ? "The printer is busy with " + s.name : ""
+        if (no) { toast.show(no, { danger: true }); return }
+        pending = { p: p, draft: draft, material: p.material }
+    }
+    // One asked for by its id (the launcher's Print again), once the library and the printer have been read: a window just
+    // opened has neither
+    property string againId: ""
+    function printAgain(id) { finished = null; againId = id; lookForAgain() }
+    function lookForAgain() {
+        if (!againId || !store.loaded || store.printer.state === "") return
+        const p = store.find(againId)
+        againId = ""
+        if (!p) return
+        store.search("")
+        store.picked = p.id
+        printIt(p, null)
+    }
+    Connections {
+        target: actions.store
+        function onLoadedChanged() { actions.lookForAgain() }
+        function onPrinterChanged() { actions.lookForAgain() }
+    }
+    function nextMaterial() {
+        const ms = store.materials
+        if (!pending || ms.length < 2) return
+        const next = ms[(ms.findIndex(m => m.id === material) + 1) % ms.length].id
+        if (pending.draft) pending.draft.setMaterial(next)
+        else pending = { p: pending.p, draft: null, material: next }
+    }
+    function answered(ok) {
+        const it = pending
+        if (!it) return
+        const args = it.draft ? it.draft.args : ["--material", it.material]
+        pending = null
+        if (!ok) return
+        sending = true
+        toast.show("Sending " + it.p.name + " to the printer…", { sticky: true })
+        store.act(["print", it.p.id].concat(args, ["--yes"]), () => {
+            sending = false
+            toast.show("Printing " + it.p.name)
+            store.readStatus()
+        }, () => sending = false)
+    }
+
+    // --- The print under way ---
+    function pauseOrGo() {
+        if (store.printing && !store.busy) store.act([store.printer.state === "paused" ? "resume" : "pause"], () => store.readStatus())
+    }
+    property bool stopping: false           // the question is up
+    onStoppingChanged: if (stopping) {
+        stopper.question = "Stop printing " + (store.printer.name || "it") + "?"
+        stopper.detail = Math.round(store.printer.progress || 0) + " % of it is done, and it can't go on from there later."
+    }
+    function askStop() { if (store.printing) stopping = true }
+    function stopAnswered(ok) {
+        stopping = false
+        if (ok && store.printing) store.act(["stop"], d => { toast.show("Stopped " + (d.name || "the print")); store.readStatus() })
+    }
+
+    // --- A print that got ready: asked once how it came out, when nothing else has the keyboard ---
+    property var finished: null             // the print DonePanel is about
+    property string wanted: ""              // one asked for by its id (the notification's Open)
+    property var asked: ({})                // answered or left, before the library has been read again
+    function key(p) { return p.id + " " + p.last.at }
+    function lookForFinished() {
+        if (!store.loaded || finished || pending || stopping || againId) return
+        if (wanted) {
+            const p = store.find(wanted)
+            wanted = ""
+            if (p && p.last && p.last.result === "done") finished = p
+            else if (p) app.openPrint(p.id)
+            return
+        }
+        if (!app.atEase) return
+        const last = store.prints.filter(p => p.last).sort((a, b) => b.last.at - a.last.at)[0]
+        if (last && last.last.result === "done" && !last.last.rating && !asked[key(last)]) finished = last
+    }
+    function showResult(id) { finished = null; wanted = id; lookForFinished() }
+    function rated(rating, note, again) {
+        const p = finished
+        if (!p) return
+        asked[key(p)] = true
+        finished = null
+        // Left unanswered: an answer given earlier stays
+        if (rating || !p.last.rating)
+            store.act(["rate", p.id, rating || "none", "--at", String(p.last.at)].concat(note ? ["--note=" + note] : []))
+        if (again) printIt(p, null)
+    }
+}

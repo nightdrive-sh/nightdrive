@@ -1,0 +1,398 @@
+#!/usr/bin/env python3
+"""nightforge's own commands (#4468; bin/nightforge has the window's): the library, slicing and the printer. The window,
+the top bar and Claude's tools run the same ones with --json."""
+import argparse
+import contextlib
+import getpass
+import json
+import os
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))          # python3 -I leaves it out
+
+import library  # noqa: E402
+import printer  # noqa: E402
+from words import copies_text, duration  # noqa: E402
+
+
+WATCH_UNIT = "nightdrive-forge-watch.service"
+LAYER = b";LAYER_CHANGE"
+
+
+class Stop(Exception):
+    """An error for the user, from the commands themselves."""
+
+
+def engine():
+    """prepare.py, loaded only where a mesh is needed: numpy takes longer to load than a whole `status`."""
+    try:
+        import prepare
+        return prepare
+    except ModuleNotFoundError as e:
+        if e.name != "numpy":
+            raise
+        raise Stop("numpy isn't installed: sudo dnf install python3-numpy") from None
+
+
+def out(args, data, lines):
+    print(json.dumps(data, ensure_ascii=False) if args.json else "\n".join(lines))
+
+
+def picture(p):
+    """The camera's of the finished print, else the model's where it has been drawn."""
+    own = p.path("thumb.jpg")
+    return own if os.path.exists(own) else library.cached_picture(p)
+
+
+def public(p, drawn=None):
+    """A print as --json gives it."""
+    d, history = p.data, p.history()
+    s = d.get("slice")
+    return {"id": p.id, "name": d["name"], "folder": p.folder, "added": d["added"], "url": d.get("url"),
+            "model": d["model"], "models": d["models"], "material": d["material"], "copies": d["copies"],
+            "max_copies": d["max_copies"], "size": d["size"], "settings": d["settings"], "changes": d["changes"],
+            "estimate": {k: s[k] for k in ("seconds", "grams", "layers", "warnings")} if s else None,
+            "plate": p.path("plate.3mf"), "picture": picture(p) or drawn,
+            "prints": len(history), "last": history[-1] if history else None}
+
+
+def estimate_line(p):
+    s = p.data["slice"]
+    return "%s · %s · %s · %g g · %d layers" % (p.data["material"].upper(), copies_text(p.data["copies"]),
+                                                duration(s["seconds"]), round(s["grams"] or 0, 1), s["layers"])
+
+
+def about(p):
+    d = p.data
+    lines = ["%s  (%s)" % (d["name"], p.id), "  %g × %g × %g mm, at most %s on the bed"
+             % (*d["size"], copies_text(d["max_copies"]))]
+    lines += ["  " + c for c in d["changes"]]
+    if len(d["models"]) > 1:
+        lines.append("  %s, of %d models in it (--model): %s" % (d["model"], len(d["models"]), ", ".join(d["models"])))
+    if d.get("slice"):
+        lines.append("  " + estimate_line(p))
+    return lines
+
+
+def add(args):
+    prepare = engine()
+    p, new = prepare.add(args.file, args.name, args.url, args.model)
+    out(args, {**drawn(prepare, p), "new": new},
+        about(p) + ([] if new else ["  It was in the library already."]))
+
+
+def list_(args):
+    projects = library.all_projects()
+    if args.json:
+        # The path alone, without loading numpy to draw a missing one: `show` draws it
+        return print(json.dumps([public(p) for p in projects], ensure_ascii=False))
+    if not projects:
+        print("Nothing in the library yet: nightforge add MODEL")
+    for p in projects:
+        d, s = p.data, p.data.get("slice")
+        print("%-32s %-5s %-10s %-11s %s" % (p.id, d["material"].upper(), copies_text(d["copies"]),
+                                             duration(s["seconds"]) if s else "not sliced", last_text(p)))
+
+
+def result_text(h):
+    """"came loose", "failed: the printer went off", "started"."""
+    if h.get("result") == "done":
+        return h.get("note") or library.RATINGS.get(h.get("rating"), "done")
+    return (h.get("result") or "started") + (": " + h["why"] if h.get("why") else "")
+
+
+def last_text(p):
+    history = p.history()
+    if not history:
+        return "never printed"
+    last = history[-1]
+    return "%s %s" % (result_text(last), time.strftime("%Y-%m-%d %H:%M", time.localtime(last["at"])))
+
+
+def drawn(prepare, p, copies=None):
+    """A print with what the window draws it from: its picture, its model and where the copies lie."""
+    return {**public(p, prepare.ensure_picture(p)), "mesh": prepare.ensure_mesh(p), "layout": prepare.layout(p, copies)}
+
+
+def show(args):
+    prepare = engine()
+    p = library.find(args.print)
+    if args.copies is not None and not 1 <= args.copies <= p.data["max_copies"]:
+        raise Stop("from 1 to %d copies fit on the bed" % p.data["max_copies"])
+    history = ["  %s  %s, %s" % (time.strftime("%Y-%m-%d %H:%M", time.localtime(h["at"])), result_text(h),
+                                 copies_text(h["copies"])) for h in p.history()]
+    out(args, {**drawn(prepare, p, args.copies), "history": p.history()}, about(p) + history + ["  " + p.folder])
+
+
+def slice_(args):
+    prepare = engine()
+    p = library.find(args.print)
+    prepare.slice_project(p, args.material, args.copies, args.model)
+    out(args, drawn(prepare, p),
+        about(p) + ["  PrusaSlicer: " + w for w in p.data["slice"]["warnings"]])
+
+
+def print_(args):
+    """Slices if needed and prints. Nobody but the user knows whether the last print is still on the bed, so it is
+    asked; --yes says it was."""
+    p = library.find(args.print)
+    if not args.yes and not sys.stdin.isatty():
+        raise Stop("is the bed empty and the filament the right one? Then add --yes")
+    s = printer.status()
+    if s["busy"]:
+        raise Stop("the printer is busy with %s" % named(s)["name"])
+    if s["state"] == "offline":
+        raise Stop("OctoPrint doesn't answer at %s" % printer.address())
+    driver = printer.driver()
+    prepare = engine()
+    prepare.slice_project(p, args.material, args.copies, args.model)
+    d = p.data
+    if not args.yes:
+        print("\n".join(about(p)))
+        if input("Is the bed empty and %s loaded? Print it? [y/N] " % d["material"].upper()).strip().lower() not in ("y", "yes"):
+            raise Stop("not printed")
+    driver.start(p.path("plate.gcode"), p.id + ".gcode")
+    p.started({"material": d["material"], "copies": d["copies"], "model": d["model"],
+               "estimate": d["slice"]["seconds"], "grams": d["slice"]["grams"]})
+    watch_service()
+    tell_bar()
+    out(args, public(p, prepare.ensure_picture(p)), ["Printing %s: %s" % (d["name"], estimate_line(p))])
+
+
+def watch_service():
+    """The watch for this print (watch.py), where its unit is installed. It knows the settings' printer and library only:
+    a trial with others runs `nightforge watch` itself."""
+    if any(os.environ.get(k) for k in ("FORGE_OCTOPRINT_URL", "FORGE_LIBRARY")):
+        return
+    config = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    if os.path.exists(os.path.join(config, "systemd/user", WATCH_UNIT)):
+        subprocess.run(["systemctl", "--user", "start", "--no-block", WATCH_UNIT], capture_output=True)
+
+
+def tell_bar():
+    """The top bar's icon at once: it keeps a free printer's answer for a minute (../status). Not for a trial with another
+    printer, which isn't the bar's."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if os.environ.get("FORGE_OCTOPRINT_URL") or not runtime:
+        return
+    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+        if os.path.exists(os.path.join(runtime, "nightforge-bar.json")):
+            os.unlink(os.path.join(runtime, "nightforge-bar.json"))
+        subprocess.run(["qs", "ipc", "call", "bar", "refreshModule", "forge"], capture_output=True, timeout=5)
+
+
+def watch_(args):
+    import watch
+    watch.run()
+
+
+def rate(args):
+    p = library.find(args.print)
+    if not p.rate(args.rating, args.note, args.at):
+        raise Stop("%s hasn't been printed to the end" % p.data["name"])
+    out(args, {"id": p.id, "rating": args.rating}, ["%s: %s" % (p.data["name"], args.note or library.RATINGS[args.rating])])
+
+
+def rename(args):
+    p = library.find(args.print)
+    was = library.rename(p, args.name)
+    out(args, {"id": p.id, "name": p.data["name"], "was": was}, ["%s is now %s" % (was, p.data["name"])])
+
+
+def trash(args):
+    p = library.find(args.print)
+    # Its history is written there when it ends. The printer is asked only when a print of it may be under way
+    if any(not h.get("result") for h in p.history()[-1:]):
+        s = named(printer.status())
+        if s["busy"] and s["project"] == p.id:
+            raise Stop("%s is being printed" % p.data["name"])
+    out(args, {"id": p.id, "name": p.data["name"], "trashed": library.trash(p)},
+        ["%s is in the trash" % p.data["name"]])
+
+
+def restore(args):
+    library.restore(args.name)
+    out(args, {"restored": args.name}, ["It is back in the library"])
+
+
+def materials(args):
+    import slicer
+    found = [slicer.material(m) for m in slicer.materials()]
+    out(args, found, ["%-6s %s, nozzle %d °C, bed %d °C" % (m["id"], m["name"], m["nozzle"], m["bed"]) for m in found])
+
+
+def named(s):
+    """A status with the print's name: the library's when Forge sent it (its file is named for its folder)."""
+    s = dict(s, name=None, project=None, material=None, copies=None, picture=None, layer=None, layers=None)
+    f, position, size = (s.pop(k) for k in ("file", "position", "size"))
+    if f:
+        s["name"] = os.path.splitext(os.path.basename(f))[0]
+        try:
+            p = library.load(os.path.join(library.root(), s["name"])) if "/" not in f else None
+        except library.LibraryError:
+            p = None
+        if p:
+            last = (p.history() or [p.data])[-1]          # what was sent: the project may have other choices by now
+            s.update(name=p.data["name"], project=p.id, material=last.get("material"), copies=last.get("copies"),
+                     picture=picture(p))
+            if s["busy"]:
+                s["layer"], s["layers"] = layer(p.path("plate.gcode"), position, size)
+    return s
+
+
+def layer(path, position, size):
+    """Which layer is being printed, and of how many: OctoPrint tells only how far it has read the file. Nothing when the
+    file here isn't the one it has (sliced again since)."""
+    try:
+        if position is None or os.path.getsize(path) != size:
+            return None, None
+        with open(path, "rb") as f:
+            data = f.read()
+    except OSError:
+        return None, None
+    return data.count(LAYER, 0, position), data.count(LAYER)
+
+
+STATES = {"unset": "No printer yet: nightforge printer http://ADDRESS", "offline": "The printer's server doesn't answer",
+          "off": "The printer is off or not connected", "idle": "The printer is free", "error": "The printer has an error"}
+
+
+def status(args):
+    import slicer
+    s = {**named(printer.status()), "printer": slicer.printer_name()}
+    if s["busy"]:
+        line = "%s %s: %g %%, %s left" % ("Paused:" if s["state"] == "paused" else "Printing", s["name"], s["progress"],
+                                          duration(s["left"]))
+    else:
+        line = STATES[s["state"]] + (": " + s["message"] if s["message"] else "")
+        if s["done"]:
+            line += "; %s is done" % s["name"]
+    heat = ["%s %d °C" % (n, s[k]["actual"]) + (" → %d" % s[k]["target"] if s[k]["target"] else "")
+            for n, k in (("nozzle", "nozzle"), ("bed", "bed")) if s[k]]
+    out(args, s, [" · ".join([line] + heat)])
+
+
+def control(args):
+    driver = printer.driver()
+    before = named(printer.status())
+    getattr(driver, args.command)()
+    did = {"pause": "Paused", "resume": "Going on with", "stop": "Stopped"}[args.command]
+    out(args, {"did": args.command, "name": before["name"]}, ["%s %s" % (did, before["name"] or "the print")])
+    if args.command == "stop" and before["project"]:
+        library.load(os.path.join(library.root(), before["project"])).ended("stopped", before["elapsed"])
+
+
+def camera(args):
+    library.write_bytes(args.file, printer.driver().camera())
+
+
+def printer_(args):
+    if args.address:
+        url = args.address.rstrip("/")
+        if "://" not in url:
+            url = "http://" + url
+        if not url.startswith(("http://", "https://")):
+            raise Stop("not an address: %s" % args.address)
+        have = printer.secret("lookup", "service", printer.KEYRING_SERVICE, "octoprint", url)
+        ask = "OctoPrint's API key (its Settings › Application Keys)%s: " % (", empty to keep the one there is" if have else "")
+        key = (getpass.getpass(ask) if sys.stdin.isatty() else sys.stdin.read()).strip()
+        if key:
+            printer.store_key(url, key)
+        elif not have:
+            raise Stop("no key given")
+        printer.save_settings(octoprint=url)
+        tell_bar()
+    elif printer.address() and not args.json:
+        print(printer.address())
+    status(args)
+
+
+def library_(args):
+    if args.folder:
+        folder = os.path.abspath(os.path.expanduser(args.folder))
+        os.makedirs(folder, exist_ok=True)
+        printer.save_settings(library=folder)
+    out(args, {"library": library.root()}, [library.root()])
+
+
+def config(args):
+    """For the window's settings. Whether there is a key, never the key."""
+    url = printer.address()
+    d = {"address": url, "key": bool(url and printer.key_for(url)), "library": library.root()}
+    out(args, d, ["printer: " + (url or "none yet") + ("" if d["key"] or not url else ", without its key"), "library: " + d["library"]])
+
+
+def parser():
+    ap = argparse.ArgumentParser(prog="nightforge")
+    sub = ap.add_subparsers(dest="command", required=True, metavar="COMMAND")
+
+    def command(name, run, text, *words, as_json=True):
+        c = sub.add_parser(name, help=text, description=text)
+        for w in words:
+            c.add_argument(w)
+        if as_json:
+            c.add_argument("--json", action="store_true")
+        c.set_defaults(run=run)
+        return c
+    c = command("add", add, "a model into the library: STL, 3MF, OBJ, STEP or a zip of them", "file")
+    c.add_argument("--name")
+    c.add_argument("--url", help="where it is from")
+    c.add_argument("--model", help="which one of a zip's models")
+    command("list", list_, "the library, the latest added first")
+    c = command("show", show, "one print: its size, what was changed, its history", "print")
+    c.add_argument("--copies", type=int, help="with --json: where this many would lie, without choosing them")
+    command("rename", rename, "another name for a print", "print", "name")
+    command("trash", trash, "a print and its files to the trash", "print")
+    command("restore", restore, "back from the trash, by the name trash --json gave", "name")
+    command("materials", materials, "the materials there are profiles for")
+    for name, run, text in (("slice", slice_, "the time and filament it takes"), ("print", print_, "print it")):
+        c = command(name, run, text, "print")
+        c.add_argument("--material", type=str.lower)
+        c.add_argument("--copies", type=int)
+        c.add_argument("--model")
+    c.add_argument("--yes", action="store_true", help="the bed is empty and the filament the right one: don't ask")
+    command("status", status, "what the printer does")
+    command("pause", control, "pause the print")
+    command("resume", control, "go on with it")
+    command("stop", control, "stop the print for good")
+    c = command("rate", rate, "how a finished print came out", "print")
+    c.add_argument("rating", choices=list(library.RATINGS))
+    c.add_argument("--note", help="in your own words")
+    c.add_argument("--at", type=int, help="the one that began then (history's at), not the latest")
+    command("watch", watch_, "follow the print under way to its end: its history, signals and picture", as_json=False)
+    command("camera", camera, "the camera's picture into a file", "file", as_json=False)
+    command("printer", printer_, "the printer's address, or set it and its key").add_argument("address", nargs="?")
+    command("library", library_, "the library's folder, or another one").add_argument("folder", nargs="?")
+    command("config", config, "the settings: the printer's address, whether its key is there, the library")
+    return ap
+
+
+def errors():
+    """What is told in a line, not as a traceback. mesh's only when it is loaded: see engine()."""
+    kinds = [Stop, library.LibraryError, printer.PrinterError, OSError]
+    for module, names in (("mesh", ["ModelError"]), ("slicer", ["SliceError"]), ("prepare", ["PlateError"])):
+        if module in sys.modules:
+            kinds += [getattr(sys.modules[module], n) for n in names if hasattr(sys.modules[module], n)]
+    return tuple(kinds)
+
+
+def main():
+    args = parser().parse_args()
+    try:
+        args.run(args)
+        if args.command == "status":
+            # A name lookup left behind (printer.status) would hold the exit until it gives up, 5 s or more
+            sys.stdout.flush()
+            os._exit(0)
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except Exception as e:
+        if not isinstance(e, errors()):
+            raise
+        sys.exit("nightforge: %s" % e)
+
+
+if __name__ == "__main__":
+    main()

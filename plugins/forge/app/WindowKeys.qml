@@ -1,0 +1,70 @@
+import QtQuick
+
+// The window's keys (their sheet: KeyHelp.qml), where no field or panel has the keyboard: the shared ones first, then
+// those of what is on show: the sidebar, the library, a print's page, the print under way.
+QtObject {
+    id: keys
+    required property var app
+    required property var store
+    required property var draft
+    required property var actions
+    required property var library           // LibraryView
+    required property var page              // ModelPage
+
+    property bool gPending: false           // g starts a pair, as in every app: gg the first
+    property Timer gTimer: Timer { interval: 800; onTriggered: keys.gPending = false }
+
+    function handle(e) {
+        const k = e.key, t = e.text
+        const ctrl = (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
+        const gg = gPending && t === "g"
+        gPending = false
+        const d = k === Qt.Key_Down || (k === Qt.Key_J && !ctrl) ? 1 : k === Qt.Key_Up || (k === Qt.Key_K && !ctrl) ? -1 : 0
+        const enter = k === Qt.Key_Return || k === Qt.Key_Enter
+        const back = t === "h" || k === Qt.Key_Left || k === Qt.Key_Escape
+        const on = t === "l" || k === Qt.Key_Right || t === "o" || enter
+        // The print the letters are about: the page's, or the library's picked one
+        const p = app.view !== "library" ? null : app.pageOpen ? store.find(draft.printId) : store.current
+        e.accepted = true
+        // ⌘⌫ comes as Ctrl or Meta; every other key with them is a Shortcut's or nobody's
+        if (ctrl) { if (k === Qt.Key_Backspace && p && !app.inSidebar) actions.trash(p); else e.accepted = false; return }
+        if (t.length === 1 && t >= "1" && t <= "9") { const v = app.views[Number(t) - 1]; if (v) app.show(v.id) }
+        else if (t === "n") actions.choose()
+        else if (t === "/") app.toSearch()
+        else if (app.inSidebar) sidebar(d, on, back)
+        else if (app.view === "printing") onPrinting(e, back)
+        else if (t === "r" || k === Qt.Key_F2) actions.rename(p)
+        else if (t === "d" || k === Qt.Key_Delete) actions.trash(p)
+        else if (app.pageOpen) onPage(e, d, enter, back)
+        else if (d) store.pickAt(app.look.stepFrom(library.list, store.index, d))
+        else if (gg || k === Qt.Key_Home) store.pickAt(0)
+        else if (t === "g") { gPending = true; gTimer.restart() }
+        else if (t === "G" || k === Qt.Key_End) store.pickAt(store.shown.length - 1)
+        else if (on) { if (p) app.openPrint(p.id) }
+        else if (t === "p") actions.printIt(p, null)
+        else if (k === Qt.Key_Escape && store.query) store.search("")
+        else if (back && k !== Qt.Key_Escape) app.toSidebar()
+        else e.accepted = false
+    }
+    function sidebar(d, on, back) {
+        const i = app.views.findIndex(v => v.id === app.view)
+        if (d) app.view = app.views[Math.max(0, Math.min(app.views.length - 1, i + d))].id
+        else if (on || back) app.toList()
+    }
+    function onPrinting(e, back) {
+        if (back) app.toSidebar()
+        else if (e.key === Qt.Key_Space) { if (!e.isAutoRepeat) actions.pauseOrGo() }
+        else if (e.text === "S") actions.askStop()
+        else e.accepted = false
+    }
+    function onPage(e, d, enter, back) {
+        if (enter) { if (!e.isAutoRepeat) actions.printIt(store.find(draft.printId), draft) }
+        else if (back) app.closePage()
+        else if (d) draft.stepMaterial(d)
+        else if (e.text === "+" || e.text === "=") draft.setCopies(draft.copies + 1)        // = is + without Shift (US)
+        else if (e.text === "-") draft.setCopies(draft.copies - 1)
+        else if (e.text === "m") page.pickModel()
+        else if (e.text === "0") page.lookAgain()
+        else e.accepted = false
+    }
+}

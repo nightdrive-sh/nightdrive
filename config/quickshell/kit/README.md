@@ -116,7 +116,7 @@ today: Mail's r replies; Files' ⌘N opens a window; p plays where nothing can b
 preview; in the last three ← → seek, in Inbox step through the sounds, in Deck through the tracks), and Deck's n, r and o
 are its own; Calendar's hjkl and ← → move in its grid (j joins an event's meeting, ↓ opens a date's month); ← → ↑ ↓ move
 a screen in Displays, ← → h l a column in Claude access and the cards of Today's Overview; ⏎ is the text's in Notes and Story while writing, does the
-task on a Tasks page, saves while Recorder records, closes or saves a Calendar event and restores a Garage snapshot;
+task on a Tasks page, saves while Recorder records, closes or saves a Calendar event, restores a Garage snapshot and prints on a Forge print's page (p prints again in its library);
 Story's c goes to Claude and its Esc from the tree into the text; Ask Claude's window's ⏎ sends (and allows Claude's card in it) and Esc denies the card; Today's r asks Claude's suggestions again; where nothing is selected s is the app's
 own (Garage, Story), and where it is, what s did moved to ⇧S. The user's side of this list is the README's Keys in
 every app; both name every key and exception, as `sharedkeys_test.py` checks.

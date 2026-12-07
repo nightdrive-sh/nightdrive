@@ -50,7 +50,7 @@ More in [The Launcher](docs/launcher.md) and [Ask Claude](docs/claude.md#ask-cla
 ### Apps of its own
 
 They fit any window: tiled narrower, the sidebar steps aside; narrower still, the list and the message take turns. All
-but Garage come with every install.
+but Garage and Forge come with every install.
 
 - **[Files](plugins/files/README.md)**: your files and folders, with yazi's keys beside the ⌘ ones and a preview on Space
 - **[Mail](plugins/mail/README.md)**: any IMAP account, quiet reading, notifications you can answer from
@@ -67,6 +67,7 @@ but Garage come with every install.
 - **[Games](plugins/games/README.md)**: your games with their covers, Steam's too, played with a controller
 - **[Disk Usage](plugins/disk-usage/README.md)**: what takes up the space, and the caches to clean up
 - **[Garage](plugins/garage/README.md)** (optional): virtual machines, with snapshots to go back to
+- **[Forge](plugins/forge/README.md)** (optional): 3D printing without a slicer to learn, and your prints in a library
 
 ![Mail four ways: folders, list and message; list and message; and in a narrow window the list, then the message](docs/releases/0.6.0-mail-sizes.jpg)
 
@@ -340,4 +341,4 @@ The wallpapers were made with ChatGPT image generation for now (artists welcome,
 
 ## License
 
-[MIT](LICENSE). The bundled Lucide icon font and icons are ISC-licensed.
+[MIT](LICENSE). The bundled Lucide icon font and icons are ISC-licensed. Forge's printing profiles (`plugins/forge/profiles`) are made from PrusaSlicer's and OrcaSlicer's, which are AGPL-3.0-licensed, and stay under that license.

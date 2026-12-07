@@ -34,6 +34,7 @@ session.
 | Tasks | ⏎ does the task on a task's page; in Quick tasks `r` runs one's command |
 | Calendar | `h` `j` `k` `l` and ← → move in the grid, on an event `j` joins its meeting; ⏎ closes or saves an event |
 | Garage | `s` starts or stops a machine, ⏎ restores a snapshot |
+| Forge | `p` prints again with the same settings; ⏎ prints on a print's page |
 | Story | `s` opens the story's menu, `c` goes to Claude, `Esc` goes from the tree into the text; ⏎ writes a new line while writing |
 | Today | `r` asks Claude's suggestions again, ← → `h` `l` go between Overview's cards (⏎ `o` open) |
 | Displays | ← → ↑ ↓ move a screen |

@@ -1,0 +1,154 @@
+"""From a file to G-code (#4468): added to the library, made printable (repair, way up, rules), laid out and sliced."""
+import contextlib
+import hashlib
+import json
+import os
+
+import glb
+import importer
+import library
+import mesh
+import orient
+import plate
+import render
+import rules
+import slicer
+import threemf
+
+MATERIAL = "pla"
+
+
+class PlateError(Exception):
+    """Its text is for the user."""
+
+
+def brim(project):
+    return float(project.data["settings"].get("brim_width", 0))
+
+
+def lay_out(project, model, copies):
+    places = plate.places(copies, project.data["size"], slicer.bed(project.data["printer"]), brim(project))
+    if places is None:
+        raise PlateError("%d copies don't fit on the bed: at most %d do" % (copies, project.data["max_copies"])
+                         if copies > 0 else "at least one copy")
+    tmp = project.path(".plate.tmp")
+    threemf.write(tmp, model, places)
+    os.replace(tmp, project.path("plate.3mf"))
+
+
+def make_printable(project, name):
+    """Reads source/<name>, repairs it, turns it the best way up, applies the rules, and writes plate.3mf and what was
+    changed to the project (not saved here)."""
+    d = project.data
+    read, designer, notes = importer.read(project.path("source", name))
+    model, fixed = mesh.repair(read)
+    changes = list(notes)
+    if fixed["filled"]:
+        changes.append("Repaired: %d hole%s closed" % (fixed["filled"], "" if fixed["filled"] == 1 else "s"))
+    if fixed["open"]:
+        changes.append("The model isn't quite whole: check the result")
+    # Saved in a slicer: its designer chose the way up
+    turned = None if designer else orient.best(model)
+    if turned is not None:
+        model = turned
+        changes.append("Turned to print with less hanging in the air")
+    bed = slicer.bed(d["printer"])
+    model, lines = rules.fit(model, bed)
+    changes += lines
+    model = model.on_bed()
+    settings, lines = rules.settings(model, bed, designer)
+    size = [round(float(x), 2) for x in model.size()]
+    d.update(model=name, size=size, settings=settings, changes=changes + lines, from_designer=bool(designer),
+             max_copies=plate.most(size, bed, float(settings.get("brim_width", 0))), slice=None)
+    d["copies"] = min(d["copies"], d["max_copies"])
+    lay_out(project, model, d["copies"])
+    with contextlib.suppress(FileNotFoundError):
+        os.unlink(project.path("plate.gcode"))          # another model's
+    # Named for what it is made from, so a changed model gets a new one
+    key = json.dumps([d["sha256"], name, size, render.VERSION])
+    d["picture"] = hashlib.sha256(key.encode()).hexdigest()[:24] + ".png"
+    render.picture(model, os.path.join(library.cache(), d["picture"]))
+
+
+def ensure_picture(project):
+    """The model's picture in the cache, made again when that was emptied; None when it can't be."""
+    path = os.path.join(library.cache(), os.path.basename(project.data["picture"]))
+    if not os.path.exists(path):
+        try:
+            render.picture(threemf.read_object(project.path("plate.3mf")), path)
+        except (OSError, KeyError, mesh.ModelError, ValueError):
+            return None
+    return path
+
+
+def ensure_mesh(project):
+    """The model for the window's 3D view, in the cache beside its picture; None when it can't be made."""
+    name = "%s-%d.glb" % (os.path.splitext(os.path.basename(project.data["picture"]))[0], glb.VERSION)
+    path = os.path.join(library.cache(), name)
+    if not os.path.exists(path):
+        try:
+            glb.write(threemf.read_object(project.path("plate.3mf")), path)
+        except (OSError, KeyError, mesh.ModelError, ValueError):
+            return None
+    return path
+
+
+def layout(project, copies=None):
+    """Where the copies lie, for the window to draw: the bed (mm), each copy's middle from the bed's corner, and the brim."""
+    d, b = project.data, slicer.bed(project.data["printer"])
+    copies = min(copies or d["copies"], d["max_copies"])
+    return {"copies": copies, "bed": list(b), "brim": brim(project), "places": plate.places(copies, d["size"], b, brim(project))}
+
+
+def add(path, name=None, url=None, model=None):
+    """(project, whether it is new): the same file twice is the print that is there already."""
+    if not os.path.isfile(path):
+        raise mesh.ModelError("no such file: %s" % path)
+    sha = library.digest(path)
+    there = library.same_source(sha)
+    if there and not name and (not model or model == there.data["model"]):
+        return there, False
+    with library.new(name or library.title(path)) as p:
+        models = importer.bring(path, p.path("source"))
+        if model and model not in models:
+            raise mesh.ModelError("no model %s in it: there are %s" % (model, ", ".join(models)))
+        if url:
+            with open(p.path("source", "source.url"), "w", encoding="utf-8") as f:
+                f.write("[InternetShortcut]\nURL=%s\n" % " ".join(url.split()))
+        p.data.update(sha256=sha, url=url, models=models, printer=slicer.PRINTER, material=MATERIAL, copies=1)
+        make_printable(p, model or models[0])
+    return p, True
+
+
+def slice_key(d):
+    """What the G-code depends on: a change in any of it, a profile's too, and it is sliced again."""
+    h = hashlib.sha256(json.dumps([d["sha256"], d["model"], d["size"], d["settings"], d["material"], d["copies"]],
+                                  sort_keys=True).encode())
+    for p in (("printer", d["printer"]), ("print", slicer.QUALITY), ("filament", d["material"])):
+        with open(slicer.profile(*p), "rb") as f:
+            h.update(f.read())
+    return h.hexdigest()
+
+
+def slice_project(project, material=None, copies=None, model=None):
+    """plate.gcode for these choices, which the project then keeps. Sliced only when something changed."""
+    if material and material not in slicer.materials():
+        raise PlateError("no such material: %s (there are %s)" % (material, ", ".join(slicer.materials())))
+    with project.locked():
+        d = project.data
+        if model and model != d["model"]:
+            if model not in d["models"]:
+                raise PlateError("no model %s in it: there are %s" % (model, ", ".join(d["models"])))
+            make_printable(project, model)
+        d["material"] = material or d["material"]
+        if copies is not None and copies != d["copies"]:
+            lay_out(project, threemf.read_object(project.path("plate.3mf")), copies)
+            d["copies"] = copies
+        key, gcode = slice_key(d), project.path("plate.gcode")
+        if not d.get("slice") or d["slice"]["key"] != key or not os.path.exists(gcode):
+            d["slice"] = None
+            project.save()          # the choices stay even if slicing fails
+            d["slice"] = {"key": key, **slicer.slice_plate(project.path("plate.3mf"), gcode, d["material"], d["settings"],
+                                                           d["printer"])}
+        project.save()
+    return d["slice"]

@@ -66,9 +66,10 @@ Item {
         appsettings: lv.defs.settingsItems.concat(lv.akeys.settingsItems, [
             { kind: "nav", name: "Startup", glyph: "rocket", target: "startup" },
             { kind: "nav", name: "Nightdrive apps", glyph: "app-window", target: "ndapps", summary: "on or off" }   // InstallLevels.qml
-        ], lv.behave.browserItems.length || lv.home.settingsItems.length || Plugins.has("mail") || Plugins.has("contacts") ? [{ kind: "header", name: "Installed apps" }] : [],
+        ], lv.behave.browserItems.length || lv.home.settingsItems.length || Plugins.has("mail") || Plugins.has("contacts") || Plugins.has("forge") ? [{ kind: "header", name: "Installed apps" }] : [],
            lv.behave.browserItems.concat(lv.home.settingsItems,
                Plugins.has("contacts") ? [{ kind: "action", name: "Contacts", glyph: "contact", cmd: [Quickshell.env("HOME") + "/.local/bin/contacts", "settings"] }] : [],
+               Plugins.has("forge") ? [{ kind: "action", name: "Forge", glyph: "box", cmd: [Quickshell.env("HOME") + "/.local/bin/nightforge", "settings"] }] : [],
                Plugins.has("mail") ? [{ kind: "action", name: "Mail", glyph: "mail", cmd: [Quickshell.env("HOME") + "/.local/bin/nightmail", "settings"] }] : [])
                .map(t => Object.assign({}, t, { appName: t.name })))   // an app's own: "Mail settings" in the root search
     })

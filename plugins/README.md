@@ -72,7 +72,7 @@ author=@jarilehtinen
 | `name` | Shown in the Launcher and `install.sh`; the README's title is the same |
 | `icon` | A [Lucide](https://lucide.dev/icons) icon name |
 | `description` | One line. Ending it in `(experimental)` marks the plugin as experimental in the Launcher and on the website (the README needn't say so) |
-| `default` | `on`: ticked in `install.sh`'s list; `off` (default): not. Nightdrive's apps are `on` (an `app` comes anyway, unless `bundled=no`: Garage, `off`) |
+| `default` | `on`: ticked in `install.sh`'s list; `off` (default): not. Nightdrive's apps are `on` (an `app` comes anyway, unless `bundled=no`: Garage and Forge, `off`) |
 | `install` | A shell command, or a script in the folder, run in the folder in a terminal (it may ask things, and `sudo` works). Running it again must be safe. Default: nothing to install |
 | `installed` | A shell test, run in the folder: the plugin is installed while it succeeds. Make it quick: every `nightdrive plugins` runs all of them |
 | `packages` | The dnf packages the installer installs and the plugin needs, separated by spaces, e.g. `notmuch isync zenity`. Marked as installed by you once the installer has run (and by `nightdrive update`), so removing something that had pulled one in earlier, such as KDE with `nightdrive minimal`, leaves it in place. Not installed from here: the installer does that, after the repo it may need |
@@ -99,7 +99,7 @@ the ids it has offered are kept in
 user removed afterwards is never installed again. Whether a new app comes with Nightdrive or would be bloat there (then
 it is `recommended`) is decided for each app. An app that most users wouldn't want on every install, but that is still
 one of Nightdrive's own (built on the apps' kit, Settings › Apps once installed), has `bundled=no`: `install.sh` lists
-it unticked, `nightdrive update` never installs it, and it waits in Install › Recommended (Garage). Only the repo's own plugins can be apps: `nightdrive update` doesn't
+it unticked, `nightdrive update` never installs it, and it waits in Install › Recommended (Garage, Forge). Only the repo's own plugins can be apps: `nightdrive update` doesn't
 install an external plugin by its group.
 
 Pick `installed` so it follows what the installer did: a unit that is enabled, a command that exists. A plugin with
