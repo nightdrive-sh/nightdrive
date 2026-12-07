@@ -93,6 +93,10 @@ os_name=$(. /etc/os-release; echo "$PRETTY_NAME"); wrong_version=0
 [[ $(. /etc/os-release; echo "$ID $VERSION_ID") == @(fedora|fedora-asahi-remix)" 44" ]] || wrong_version=1
 
 pkgs() { grep -vE '^\s*(#|$)' "$1" | tr '\n' ' '; }
+# packages.txt's for this machine (config/system/packages): without tuned-ppd where TLP or power-profiles-daemon has its
+# place (power), as dnf would refuse the whole list
+core=$("$repo/config/system/packages" "$repo/packages.txt" | tr '\n' ' ')
+power=$("$repo/config/system/packages" --power)
 # The names of these that are installed (rpm prints "package X is not installed" for the rest)
 installed() { (( $# )) && rpm -q --qf '%{NAME}\n' "$@" 2>/dev/null | grep -v ' ' | sort -u | tr '\n' ' ' || true; }
 
@@ -229,7 +233,7 @@ if (( remove && ${#removable[@]} )); then
   # Before the update, which would otherwise download new versions of them only for them to go minutes later
   step "Removing what a Mac seldom uses (packages-remove-asahi.txt)"
   # dnf also removes what only they needed: the packages.txt ones already here are marked as wanted first
-  keep=$(installed $(pkgs "$repo/packages.txt"))
+  keep=$(installed $core)
   [[ -z $keep ]] || sudo dnf mark user -y $keep >/dev/null
   # What needs them goes along, which only dnf's own list tells: it asks, where someone can answer
   ask=(-y); [[ -t 0 ]] && (( !yes )) && ask=()
@@ -249,10 +253,10 @@ step "Hyprland (Nightdrive's COPR @nightdrive/nightdrive, Hyprland's own package
 sudo install -Dm644 "$repo/config/system/dnf-excludes.conf" /etc/dnf/libdnf5.conf.d/90-nightdrive.conf
 sudo dnf install -y $(pkgs "$repo/packages-hyprland.txt")
 step "Fedora's packages (packages.txt)"
-sudo dnf install -y $(pkgs "$repo/packages.txt")
+sudo dnf install -y $core
 # install leaves a package that KDE (or, on Asahi Minimal, initial-setup: the sound) already pulled in marked as a
 # dependency, and removing that would take it along
-sudo dnf mark user -y $(pkgs "$repo/packages.txt") >/dev/null
+sudo dnf mark user -y $core >/dev/null
 # Printing (docs/printing.md): cups' install turns cups.socket on by Fedora's preset but doesn't start it, which would
 # leave the print dialogs without printers until the next boot. --now in case the preset didn't
 sudo systemctl enable --now cups.socket

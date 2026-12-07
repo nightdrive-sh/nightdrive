@@ -98,6 +98,18 @@ class Install(unittest.TestCase):
         with open(f"{p}/{baks[0]}") as f: self.assertEqual(f.read(), "mine")
         with open(kept) as f: self.assertEqual(f.read(), f"{p}/{baks[0]}\n")
 
+    def test_tuned_ppd_is_left_out_beside_tlp(self):
+        """dnf refuses the whole list with it: TLP and power-profiles-daemon conflict with it (#4542)."""
+        rpm = self.home + "/rpm"
+        for have, left_out in (("none", False), ("tlp", True), ("power-profiles-daemon", True)):
+            with open(rpm, "w") as f: f.write(f'#!/bin/bash\n[[ $2 == {have} ]]\n')
+            os.chmod(rpm, 0o755)
+            r = subprocess.run([REPO + "/config/system/packages", REPO + "/packages.txt", self.home + "/no-such-list"],
+                               env={**self.env, "PATH": self.home + ":" + self.env["PATH"]}, capture_output=True, text=True)
+            names = r.stdout.split("\n")
+            self.assertEqual("tuned-ppd" not in names, left_out, have)
+            self.assertIn("kitty", names)
+
     def test_the_default_run_removes_nothing(self):
         with open(REPO + "/install.sh") as f: src = f.read()
         self.assertTrue(re.search(r"^remove=0$", src, re.M))

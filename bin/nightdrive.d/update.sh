@@ -76,8 +76,9 @@ update() {
   echo "==> New packages"
   # With the machine's own list (packages-pc.txt, packages-asahi.txt), its groups (@hardware-support) left to install.sh.
   # --skip-unavailable: one this architecture lacks (microcode_ctl is x86 only)
-  want=$(cat "$repo/packages.txt" "$repo/packages-hyprland.txt" "$repo/packages-$("$scripts/platform" machine).txt" 2>/dev/null \
-    | grep -vE '^\s*(#|$|@)')
+  # Without what this machine can't have (config/system/packages: tuned-ppd beside TLP)
+  want=$("$repo/config/system/packages" "$repo/packages.txt" "$repo/packages-hyprland.txt" \
+    "$repo/packages-$("$scripts/platform" machine).txt" 2>/dev/null | grep -v '^@')
   missing=$(for p in $want; do rpm -q --whatprovides "$p" >/dev/null 2>&1 || echo "$p"; done)
   if [[ -n $missing ]]; then echo "    $(echo $missing)"; as_root "New packages" sudo dnf install -y --skip-unavailable $missing; else echo "    none"; fi
   # install.sh marks the list's packages as wanted, so removing KDE doesn't take them along. One added to it since may

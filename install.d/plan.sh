@@ -6,7 +6,7 @@
 missing_packages() {
   local lists=("$repo/packages.txt" "$repo/packages-hyprland.txt" ${own_pkgs:+"$own_pkgs"}) p
   while read -r p; do rpm -q --whatprovides "$p" >/dev/null 2>&1 || echo "$p"; done \
-    < <(cat "${lists[@]}" | grep -vE '^\s*(#|$|@)')
+    < <("$repo/config/system/packages" "${lists[@]}" | grep -v '^@')
 }
 
 # What Nightdrive does to an sshd that stays on (Remote login's setup, config/system/sshd*.conf)
@@ -45,6 +45,7 @@ show_plan() {
     on) row "SSH" "$(ssh_rules)" ;;
   esac
   (( fw_desktop )) && row "Firewall" "a desktop's settings, as on Fedora KDE: ports above 1024 open (LocalSend, AirPlay)"
+  [[ -z $power ]] || row "Power" "$power stays, in place of the tuned-ppd Nightdrive would install"
   (( mako )) && row "mako" "turned off: Nightdrive shows the notifications itself"
   (( other_dm )) && row "GTK apps" "get Nightdrive's fonts, icons and dark colours, in your other desktop too"
   if (( remove && ${#removable[@]} )); then row "Removes" "${removable[*]}" "and what needs them"
