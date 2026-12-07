@@ -191,10 +191,9 @@ PanelWindow {
     readonly property string scripts: Quickshell.env("HOME") + "/.config/hypr/scripts"
     signal openMenu(string name)              // Settings: opens a Quickshell menu (wifi, bluetooth, ...)
 
-    // Terminal window that runs a command and waits for Enter (sudo asks for the password here)
+    // Terminal window that runs a command, says Done or Failed and waits for Enter (sudo asks for the password here)
     function term(script, arg) {
-        return [scripts + "/terminal", "--class", "floating-tui", "--", "bash", "-c",
-                script + "; echo; read -rp 'Done. Press Enter to close…'", "_", arg || ""]
+        return [scripts + "/terminal", "--class", "floating-tui", "--wait", "--", "bash", "-c", script, "_", arg || ""]
     }
     // Install › Software's rows and a details card's Tab (the other source)
     function installCmd(src, id) {

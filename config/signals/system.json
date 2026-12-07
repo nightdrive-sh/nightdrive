@@ -172,10 +172,10 @@
               "terminal",
               "--class",
               "floating-tui",
+              "--wait",
               "--",
-              "bash",
-              "-c",
-              "nightdrive update; echo; read -rp 'Done. Press Enter to close…'"
+              "nightdrive",
+              "update"
             ]
           }
         ]

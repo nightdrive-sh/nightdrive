@@ -3,7 +3,7 @@
 # ~/.local/share/nightdrive/whisper.cpp, a lasting place: a scratchpad or /tmp is cleared on reboot. Fedora's own
 # whisper-cpp package has neither Vulkan nor the server. The source is the pinned tag, checked against its commit, so a
 # moved tag never builds. Running it again does nothing while that build is there; --force builds again.
-# Needs: cmake gcc-c++ git vulkan-headers vulkan-loader-devel glslc (install.sh installs them).
+# Needs: cmake gcc-c++ git vulkan-headers vulkan-loader-devel spirv-headers-devel glslc (install.sh installs them).
 set -euo pipefail
 TAG=v1.9.6
 COMMIT=96ec4d9823e9d0211944172da35f9f29134af990

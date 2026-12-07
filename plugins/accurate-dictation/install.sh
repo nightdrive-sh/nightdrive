@@ -10,7 +10,7 @@ MODELS="$HOME/.local/share/voxtype/models"
 VENV="$HOME/.local/share/nightdrive/dictation/venv"
 # The server's Python packages, pinned: the versions #3817 was measured with
 PIP_PACKAGES=(onnx-asr==0.12.0 onnxruntime==1.32.0 numpy==2.5.5)
-PACKAGES=(cmake gcc-c++ git vulkan-headers vulkan-loader-devel glslc vulkan-tools)
+PACKAGES=(cmake gcc-c++ git vulkan-headers vulkan-loader-devel spirv-headers-devel glslc vulkan-tools)
 
 [[ -x $VOXTYPE ]] || { echo "Voxtype isn't installed: docs/dictation.md has how. Dictation comes first." >&2; exit 1; }
 
@@ -42,7 +42,8 @@ printf 'engine = "parakeet"\n' >"$cfg"
   || "$VOXTYPE" -c "$cfg" setup --download --model parakeet-tdt-0.6b-v3-int8 --no-post-install
 
 echo "==> Python venv for the server"
-[[ -x $VENV/bin/python ]] || python3 -m venv "$VENV"
+# pip comes last into a venv: one cut off before it has python only, and is made again
+[[ -x $VENV/bin/pip ]] || python3 -m venv --clear "$VENV"
 "$VENV/bin/pip" install -q --disable-pip-version-check "${PIP_PACKAGES[@]}"
 
 echo "==> Services"

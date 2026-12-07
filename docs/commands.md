@@ -93,7 +93,7 @@ A printer is named as `printers` lists it, as print dialogs show it, or by its U
 | `nightdrive files open PATH` | Opens one in its default app; `trash PATH…` and `restore NAME…`, `mkdir PATH`, `move --into FOLDER PATH…`, `rename PATH NAME` and `move-back`, which undoes a move or a rename |
 | `nightdrive files folders` | The folders offered to Claude in Access; `files check PATH…` lists what a send would take |
 | `nightdrive defaults` | The default apps; `defaults set pdf org.gnome.Papers` sets one |
-| `nightdrive terminal` | Opens the terminal chosen in Default apps (`--dir DIR`, `-- COMMAND`) |
+| `nightdrive terminal` | Opens the terminal chosen in Default apps (`--dir DIR`, `-- COMMAND`; `--wait` keeps the window until Enter and says whether the command failed) |
 | `nightdrive snippets` | Your text snippets: `list`, `set`, `remove` |
 
 `files` works only in your home folder and with nothing hidden. It never moves over a file, and opens no programs or
