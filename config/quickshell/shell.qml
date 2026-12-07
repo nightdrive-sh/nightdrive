@@ -282,8 +282,6 @@ ShellRoot {
 
     Drawer {}
 
-    Shelf { enabled: launcher.prefs.shelf }
-
     PolkitWatch { id: polkit }
 
     Launcher {

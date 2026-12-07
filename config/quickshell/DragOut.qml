@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// Every drag out of the shell (a screenshot's preview, a shelf chip, a Ferry row) runs from here, not from the item that
+// Every drag out of the shell (a screenshot's preview, a Ferry row) runs from here, not from the item that
 // was pressed. Qt makes the drag's QDrag, and with it its mime data, a child of the pressed item's Drag attachment, and
 // QDrag::exec runs a nested event loop until the drop. An item destroyed meanwhile (the notification menu swapped for
 // Ferry's as the drag lingers over its bar icon, a popup expiring, a list reloading) took the mime data with it, and a
@@ -12,7 +12,7 @@ import Quickshell
 // An item starts its drag when its DragHandler or MouseArea drag turns active and releases it when that turns inactive
 // (which cancels a drag Qt hasn't started yet, and is ignored once it runs: Qt keeps it going until the drop):
 //     onActiveChanged: active ? DragOut.start(item, mime, image, hotSpot) : DragOut.release(item)
-// A menu or shelf asks DragOut.active && DragOut.from(itself) for "a drag of mine is out" rather than counting its rows'
+// A menu asks DragOut.active && DragOut.from(itself) for "a drag of mine is out" rather than counting its rows'
 // drags: a row destroyed mid-drag never counted back down. finished(action) tells them how it ended.
 Singleton {
     id: d

@@ -174,7 +174,6 @@ end)
 -- Ask Claude about this window: the selected text or files, or the clipboard's picture, as a piece above Ask Claude's
 -- field, for the question you write (scripts/send-capture gathers them, quickshell/AskClaudeCapture.qml picks the part)
 hl.bind(mod .. " + CTRL + C",    hl.dsp.exec_cmd(scripts .. "/send-capture"))
--- Shelf (quickshell/Shelf.qml): no key, a file dragged to the top edge of the screen opens it (qs ipc call shelf toggle)
 hl.bind(mod .. " + ESCAPE",      hl.dsp.exec_cmd("qs ipc call menu toggle notifications"))
 -- Through the signal bus (scripts/power, #3753): a rule may hold it; with none it is loginctl lock-session at once
 hl.bind(mod .. " + CTRL + L",    hl.dsp.exec_cmd(scripts .. "/power lock --by key"))

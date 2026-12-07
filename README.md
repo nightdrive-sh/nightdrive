@@ -235,8 +235,6 @@ a to-do list or a chat you want one keystroke away without giving them a workspa
 
 ### Little things that add up
 
-- **Shelf**: drag a file to the top edge of the screen to park it, then drag it into another app. Settings › Shelf
-  turns it off.
 - **Dictation**: hold F5 or Fn on a Mac, Insert on a PC, speak, and let go. It runs fully offline with Voxtype and Parakeet ([setup](docs/dictation.md)).
 - **Snippets**: Launcher › Tools › Snippets; Enter pastes one. With auto-expand on, typing a trigger anywhere replaces it
   with the text. A snippet can have several lines (Shift+Enter), like an email signature.
@@ -330,7 +328,7 @@ a to-do list or a chat you want one keystroke away without giving them a workspa
 | | App | How it fits in |
 |---|---|---|
 | Window manager | [Hyprland](https://hypr.land) | Lua config, ⌘ keybindings |
-| Bar, menus, Launcher | [Quickshell](https://quickshell.org) | one themed shell for the top bar, its menus, the Launcher, the on-screen displays and the shelf; the microphone and camera show in the bar while an app uses them |
+| Bar, menus, Launcher | [Quickshell](https://quickshell.org) | one themed shell for the top bar, its menus, the Launcher and the on-screen displays; the microphone and camera show in the bar while an app uses them |
 | Terminal | [kitty](https://sw.kovidgoyal.net/kitty/) | ⌘Enter, opens in `~/Projects`; ⌘C / ⌘V; Ctrl+click opens a link, or a path in the output (a file in the code editor at its line). Ghostty, foot, Alacritty or WezTerm instead: Settings › Apps › Default apps |
 | Browser | Firefox | themed, tabs below the address bar, no tab bar with one tab, starts with an empty window (Launcher › Settings › Apps › Firefox) |
 | Mail | [Mail](plugins/mail/README.md) (Nightdrive's own) | quiet reading, notifications you can answer from, replies Claude writes for you to read first |

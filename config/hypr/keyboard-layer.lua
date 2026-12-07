@@ -6,7 +6,7 @@
 --
 -- Hyprland doesn't say which surface has the keyboard. A mapped layer that asks for it has it: an exclusive one always,
 -- an on-demand one (the launcher and the menus, #2039) as it maps, until a click elsewhere, which closes ours.
--- (A layer that asks for none, as the top bar and the shelf, is left out.)
+-- (A layer that asks for none, as the top bar, is left out.)
 
 local M = {}
 

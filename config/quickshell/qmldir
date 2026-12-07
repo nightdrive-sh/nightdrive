@@ -53,7 +53,6 @@ CodeDialog 1.0 CodeDialog.qml
 Drawer 1.0 Drawer.qml
 OutsideClick 1.0 OutsideClick.qml
 Divider 1.0 Divider.qml
-Shelf 1.0 Shelf.qml
 OutputList 1.0 OutputList.qml
 singleton LastState 1.0 LastState.qml
 singleton TopBar 1.0 TopBar.qml

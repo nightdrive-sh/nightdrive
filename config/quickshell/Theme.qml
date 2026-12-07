@@ -68,5 +68,4 @@ Singleton {
     // The launcher's card and Ask Claude's, which takes over from it, have their top edge here, as a fraction of the
     // screen's height: one place for both, so going from one to the other doesn't jump (#1895)
     readonly property real cardTop: 0.15
-    readonly property int notchWidth: 190                         // about the MacBook's notch (14", scale 2), centred on the top edge
 }

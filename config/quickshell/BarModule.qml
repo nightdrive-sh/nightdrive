@@ -126,7 +126,7 @@ Item {
     }
 
     // modules.jsonc "drop": files dropped on the icon go to its command and its menu opens (Ferry's says "Sent"); lingering
-    // over it opens the menu too, as the shelf opens under a drag (Shelf.qml)
+    // over it opens the menu too
     DropArea {
         id: drop
         anchors.fill: parent
