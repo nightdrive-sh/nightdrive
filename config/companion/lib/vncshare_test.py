@@ -191,7 +191,8 @@ class ShareTest(unittest.TestCase):
         c.close()
         # GRACE after the last connection went: wayvnc and the state file go
         self.assertTrue(self.wait(lambda: self.share.state() is None))
-        self.assertFalse(os.path.exists(self.state_file()))
+        # the file only once wayvnc has exited, a moment after state() is None
+        self.assertTrue(self.wait(lambda: not os.path.exists(self.state_file())))
         with self.assertRaises(OSError):
             socket.create_connection(("127.0.0.1", a["port"]), timeout=1).close()
 

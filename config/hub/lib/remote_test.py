@@ -54,7 +54,9 @@ case "$*" in "tailscale serve"*) : > "$FAKE_SERVING" ;; esac
 
 FAKE_SYSTEMCTL = "#!/bin/sh\n[ \"$1 $2\" = '--user show-environment' ]\n"
 FAKE_LOGINCTL = "#!/bin/sh\necho no\n"
-TOOLS = ("sh", "bash", "uname", "id", "tar", "mkdir", "rm", "mv", "cat")
+# The login there is a user's, whoever runs the test: as root (CI's container) setup would refuse it (#4540)
+FAKE_ID = "#!/bin/sh\ncase \"$1\" in -un) echo me ;; *) echo 1000 ;; esac\n"
+TOOLS = ("sh", "bash", "uname", "tar", "mkdir", "rm", "mv", "cat")
 REMOTE_DNS = "server.tail1234.ts.net."
 
 
@@ -88,7 +90,7 @@ class RemoteTest(unittest.TestCase):
             os.symlink(shutil.which(t), os.path.join(self.rbin, t))
         os.symlink(sys.executable, os.path.join(self.rbin, "python3"))
         for name, text in (("tailscale", FAKE_TAILSCALE), ("sudo", FAKE_SUDO), ("systemctl", FAKE_SYSTEMCTL),
-                           ("loginctl", FAKE_LOGINCTL)):
+                           ("loginctl", FAKE_LOGINCTL), ("id", FAKE_ID)):
             self.write(os.path.join(self.rbin, name), text)
         p = lambda n: os.path.join(h, n)       # noqa: E731
         self.ts, self.rts = p("ts.json"), p("rts.json")

@@ -3,6 +3,7 @@
 against a throwaway folder, and a sync is played by changing the files between before and after; a socket of the
 test's own stands in for the bus's emit socket, so no bus of the user's is touched."""
 
+import concurrent.futures
 import json
 import os
 import socket
@@ -43,8 +44,9 @@ class Signals(unittest.TestCase):
     def signal(self):
         return json.loads(self.bus.recv(65536))
 
-    def signals(self):
-        self.bus.settimeout(0.3)
+    def signals(self, quiet=0.3):
+        """Those that come until none has for `quiet` seconds."""
+        self.bus.settimeout(quiet)
         out = []
         try:
             while True:
@@ -96,6 +98,8 @@ class Signals(unittest.TestCase):
         self.assertEqual(self.signals(), [])
 
     def test_at_most_max(self):
+        # Read as they come, as the bus does: a socket nobody reads holds net.unix.max_dgram_qlen + 1 (11 by the
+        # kernel's default, in a container; systemd raises it on a desktop), and the rest are dropped
         sys.path.insert(0, str(HERE))
         import signal_emit
         before = {"home": {}}
@@ -104,8 +108,10 @@ class Signals(unittest.TestCase):
         self.run_py("signal_emit.py", "before", "home")
         for i in range(30):
             self.card(f"n{i}", f"New {i}")
-        self.run_py("signal_emit.py", "after", "home")
-        self.assertEqual(len(self.signals()), signal_emit.MAX)
+        with concurrent.futures.ThreadPoolExecutor(1) as pool:
+            got = pool.submit(self.signals, 2)
+            self.run_py("signal_emit.py", "after", "home")
+            self.assertEqual(len(got.result()), signal_emit.MAX)
 
 
 if __name__ == "__main__":

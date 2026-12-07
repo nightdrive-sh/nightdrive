@@ -75,7 +75,9 @@ class Watcher:
             up = os.path.dirname(up)
         self.add(up)
         self.toward = os.path.relpath(self.root, up).split(os.sep)[0]
-        return False
+        # The next folder made between the look and the watch sent no event: look again from there, or the root's
+        # making would never be seen (#4540)
+        return self.setup() if os.path.isdir(os.path.join(up, self.toward)) else False
 
     def events(self, timeout):
         """[(path, name, mask)] read within timeout seconds; [] when none came."""

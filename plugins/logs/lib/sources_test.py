@@ -4,6 +4,7 @@
 through its rotation with `logs show -f`. No journal and no bus are touched."""
 import json
 import os
+import select
 import shutil
 import subprocess
 import sys
@@ -113,19 +114,27 @@ class TailTest(unittest.TestCase):
         env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": self.tmp}
         proc = subprocess.Popen([sys.executable, "-I", os.path.join(HERE, "cli.py"), "show", "file:" + path, "-f",
                                  "--json"], stdout=subprocess.PIPE, env=env)
+        got = []
+
+        def read(limit):
+            """The next row, waited for at most limit seconds (each is flushed as it comes)"""
+            if select.select([proc.stdout], [], [], limit)[0]:
+                line = proc.stdout.readline()
+                if line:
+                    got.append(json.loads(line)["message"])
         try:
-            time.sleep(1.0)
+            read(10)
+            time.sleep(1.0)                # tail starts after the rows there were
             with open(path, "a") as f:
                 f.write("2026-12-05 10:00:01 ERROR first file\n")
-            time.sleep(1.0)
+            read(10)
             os.rename(path, path + ".1")   # as logrotate does
             with open(path, "w") as f:
                 f.write("2026-12-05 10:00:02 WARN after rotation\n")
-            time.sleep(2.5)                # tail -F looks again each second
+            read(20)                       # at once with inotify; on a container's overlayfs tail polls, ~6 s
         finally:
             proc.terminate()
-            out, _ = proc.communicate(timeout=5)
-        got = [json.loads(line)["message"] for line in out.decode().splitlines()]
+            proc.communicate(timeout=5)
         self.assertEqual(got, ["INFO before", "ERROR first file", "WARN after rotation"])
 
 

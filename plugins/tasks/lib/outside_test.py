@@ -100,11 +100,15 @@ class Caller(unittest.TestCase):
     def test_found_up_the_process_tree(self):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "sessions").mkdir()
-            grand = outside.parent_of(os.getppid())
-            (Path(d) / "sessions" / f"{grand}.json").write_text(
+            (Path(d) / "sessions" / f"{os.getpid()}.json").write_text(
                 json.dumps({"sessionId": TERMINAL["id"], "name": TERMINAL["name"]}), encoding="utf-8")
-            with mock.patch.object(outside, "config_dirs", return_value=[d]):
-                self.assertEqual(outside.caller(), TERMINAL)
+            # This test is the session, two processes up from the caller (a shell between): the processes above the
+            # test may be none but PID 1, in a container
+            code = "import json, sys; sys.path.insert(0, sys.argv[1]); import outside; print(json.dumps(outside.caller()))"
+            r = subprocess.run(["sh", "-c", '"$@"; exit $?', "sh", sys.executable, "-c", code,
+                                str(Path(outside.__file__).parent)],
+                               env=dict(os.environ, CLAUDE_CONFIG_DIR=d), capture_output=True, text=True)
+            self.assertEqual(json.loads(r.stdout or "null"), TERMINAL, r.stderr)
 
     def test_none_without_a_record(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(outside, "config_dirs", return_value=[d]):

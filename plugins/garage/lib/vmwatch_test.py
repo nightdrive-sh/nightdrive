@@ -3,6 +3,7 @@ garage-ctl snapshot's garage.snapshot.done, each sent to a fake `signals` comman
 down its arguments."""
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -100,6 +101,7 @@ class Signals(unittest.TestCase):
                        env=self.env, timeout=15)
         self.assertEqual(self.sent(), [])
 
+    @unittest.skipUnless(shutil.which("qemu-img"), "needs qemu-img")
     def test_snapshot_done(self):
         root = os.path.join(self.tmp, "root")
         self.qemu.kill()
@@ -108,10 +110,8 @@ class Signals(unittest.TestCase):
         env = {**self.env, "GARAGE_ROOT": root}
         os.makedirs(os.path.join(root, "Fedora"))
         open(os.path.join(root, "Fedora", "vm.conf"), "w").close()
-        r = subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", os.path.join(root, "Fedora", "disk.qcow2"),
-                            "1M"], capture_output=True)
-        if r.returncode:
-            self.skipTest("qemu-img isn't installed")
+        subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", os.path.join(root, "Fedora", "disk.qcow2"), "1M"],
+                       check=True, capture_output=True)
         subprocess.run([ctl, "snapshot", "Fedora", "s1", "Before update"], env=env, check=True, capture_output=True)
         [line] = self.sent()
         self.assertEqual(line, "emit garage.snapshot.done name=Fedora snapshot=Before update tag=s1 --src garage -q")
