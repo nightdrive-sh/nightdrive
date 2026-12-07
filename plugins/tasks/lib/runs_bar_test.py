@@ -83,10 +83,11 @@ print(json.dumps(runs_bar.sessions(with_pms=True)["looks"]))
 
 
 class RunsBarPutOff(unittest.TestCase):
-    """An idle run whose task is due after today (#3950, runs_bar.put_off) is left out of the bar until that day"""
+    """An idle run whose task's due is ahead (#3950, runs_bar.put_off), a later day or a time later today (#4514), is
+    left out of the bar until then"""
 
-    def put_off(self, due, running=False, ask=None, waiting=""):
-        """runs_bar.put_off on 2026-11-30 for a task due `due` (an ics.time_line value, None: no due)"""
+    def put_off(self, due, running=False, ask=None, waiting="", now="datetime(2026, 11, 30, 11, 5)"):
+        """runs_bar.put_off at `now` (2026-11-30 11:05) for a task due `due` (an ics.time_line value, None: no due)"""
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         env = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "NIGHTDRIVE_", "CLAUDE"))}
@@ -103,7 +104,7 @@ if {due!r} is not None:
 if {waiting!r}:
     t.set(track.WAITING, {waiting!r})
 st = {{"running": {running!r}, "ask": {ask!r}, "at": 0}}
-print(json.dumps(runs_bar.put_off(t, st, date(2026, 11, 30))))
+print(json.dumps(runs_bar.put_off(t, st, eval({now!r}))))
 """
         p = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, env=env, timeout=30)
         self.assertEqual(p.returncode, 0, p.stderr)
@@ -115,15 +116,30 @@ print(json.dumps(runs_bar.put_off(t, st, date(2026, 11, 30))))
 
     def test_due_today_or_before_shows(self):
         self.assertFalse(self.put_off("date(2026, 11, 30)"))
-        self.assertFalse(self.put_off("datetime(2026, 11, 30, 23, 59)"))
+        self.assertFalse(self.put_off("datetime(2026, 11, 30, 9, 0)"))
         self.assertFalse(self.put_off("date(2026, 11, 2)"))
         self.assertFalse(self.put_off(None))
 
-    def test_turn_ask_or_waiting_shows(self):
-        # Written to (a turn runs), asking, or waiting for the user: shown whatever the due
-        self.assertFalse(self.put_off("date(2026, 12, 6)", running=True))
-        self.assertFalse(self.put_off("date(2026, 12, 6)", ask={"tool": "Bash"}))
-        self.assertFalse(self.put_off("date(2026, 12, 6)", waiting="a commit to approve"))
+    def test_time_later_today_is_held_till_it_comes(self):
+        # #4514: Forge 1 at rest, due 18:00 and waiting for the user, showed in the bar all morning; Needs you held it
+        due, waiting = "datetime(2026, 11, 30, 18, 0)", "print at home"
+        self.assertTrue(self.put_off(due, waiting=waiting))
+        self.assertTrue(self.put_off(due))
+        self.assertTrue(self.put_off(due, waiting=waiting, now="datetime(2026, 11, 30, 17, 59)"))
+        self.assertFalse(self.put_off(due, waiting=waiting, now="datetime(2026, 11, 30, 18, 0)"))
+        self.assertFalse(self.put_off(due, waiting=waiting, now="datetime(2026, 11, 30, 18, 1)"))
+
+    def test_turn_or_ask_shows(self):
+        # Written to (a turn runs) or asking: shown whatever the due, waiting or not
+        for due in ("date(2026, 12, 6)", "datetime(2026, 11, 30, 18, 0)"):
+            self.assertFalse(self.put_off(due, running=True))
+            self.assertFalse(self.put_off(due, running=True, waiting="print at home"))
+            self.assertFalse(self.put_off(due, ask={"tool": "Bash"}))
+            self.assertFalse(self.put_off(due, ask={"tool": "AskUserQuestion"}, waiting="print at home"))
+
+    def test_waiting_with_a_later_day_is_held(self):
+        # Waiting for the user, but on a later day: out of Needs you till then (#4487), so out of the bar too
+        self.assertTrue(self.put_off("date(2026, 12, 6)", waiting="a commit to approve"))
 
 
 class RunsBarParents(unittest.TestCase):

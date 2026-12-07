@@ -19,8 +19,9 @@ project without them, and for every task's run. looks gives the same by session 
 
 Listed: a turn running (busy, or waiting when it asks Allow or Deny), and a turn that ended in the last RECENT hours
 on a task still open (idle: your turn, as a terminal session waiting at its prompt). Older ones are left to the window.
-An idle run whose task is due after today (snoozed or put off, #3950) is left out too: it waits for that day, not for
-you, until its task is due again or you write to it (a turn runs). One that asks, or whose task waits for you, stays.
+An idle run whose task's due is ahead (snoozed or put off to a later day, #3950, or a time later today, #4514) is left
+out too: it waits for then, not for you, until its due comes or you write to it (a turn runs). One that asks stays;
+one whose task waits for you or is Ready is held till its due, as Needs you holds it (Status.js held, #4487).
 So is one whose plan you have accepted (plan.py, #4121): the effort waits for its tasks inside, not for you.
 
 A task inside another whose run is running (busy or asking) hides that other's idle row, at any depth (#4499): its
@@ -39,7 +40,7 @@ named as claude-sessions names a window's, so the bar files it under that accoun
 
 import json
 import time
-from datetime import date, datetime
+from datetime import datetime
 
 import account
 import heads
@@ -94,15 +95,17 @@ def row(sid, st, spec, task, project="", list_name="", pm_name="", project_look=
             "projectIcon": (project_look or {}).get("icon", ""), "projectColor": (project_look or {}).get("color", "")}
 
 
-def put_off(task, st, today=None):
-    """Whether an idle run waits for its task's later due day rather than for the user (#3950)"""
-    if task is None or st["running"] or st.get("ask") or track.waiting(task):
+def put_off(task, st, now=None):
+    """Whether an idle run waits for its task's due ahead rather than for the user (#3950): a later day, or a time
+    later today (#4514). One that waits for the user too (waiting, Ready) is held as Needs you holds it (Status.js
+    held, #4487): Forge's run at rest showed all day for a print at home at 18. A turn running or asking shows."""
+    if task is None or st["running"] or st.get("ask"):
         return False
     at = task.time("DUE")
     if at is None:
         return False
-    day = at.date() if isinstance(at, datetime) else at
-    return day > (today or date.today())
+    now = now or datetime.now()
+    return at > now if isinstance(at, datetime) else at > now.date()
 
 
 def accepted(task, st):
