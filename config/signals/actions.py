@@ -212,6 +212,30 @@ def claude(a):
     log(out)
 
 
+def in_service(cgroup="/proc/self/cgroup"):
+    """Whether this process is in a systemd service's cgroup, with the user's manager there to make a scope."""
+    run = os.environ.get("XDG_RUNTIME_DIR", "")
+    if not run or not os.path.exists(os.path.join(run, "systemd/private")):
+        return False
+    try:
+        with open(cgroup) as f:
+            return f.read().strip().rsplit("/", 1)[-1].endswith(".service")
+    except OSError:
+        return False
+
+
+def own_scope(argv):
+    """argv in a scope of its own when the runner is a unit's (systemd-run, as the bus and the fallback start it): a
+    unit's end takes its whole cgroup, setsid or not, so a window a command starts (`today`'s qs, a button's Open)
+    died with the runner the moment it was done, the notification gone and nothing open (#4456). The scope lives on
+    while what it started does. Outside a service unit, or without the user's systemd under $XDG_RUNTIME_DIR (the
+    tests' throwaway one, a container), argv as it is."""
+    import shutil
+    if not in_service() or not shutil.which("systemd-run"):
+        return argv
+    return ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--", *argv]
+
+
 def run_argv(a, msg, rule=None):
     env = {**os.environ, "NIGHTDRIVE_SIGNAL": json.dumps(msg, ensure_ascii=False)}
     if rule is not None and rule.get("app"):   # a schedule row's `schedule fire ID`: the row it was handed (rules_rows)
@@ -219,7 +243,7 @@ def run_argv(a, msg, rule=None):
     local = os.path.expanduser("~/.local/bin")
     if local not in env.get("PATH", "").split(":"):
         env["PATH"] = local + ":" + env.get("PATH", "/usr/bin:/bin")
-    p = subprocess.run(a["argv"], env=env, cwd=os.path.expanduser("~"), stdin=subprocess.DEVNULL,
+    p = subprocess.run(own_scope(a["argv"]), env=env, cwd=os.path.expanduser("~"), stdin=subprocess.DEVNULL,
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if p.stdout:
         log(p.stdout.rstrip())

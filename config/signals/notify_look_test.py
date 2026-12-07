@@ -83,6 +83,65 @@ class Template(unittest.TestCase):
                 actions.NOTIFY_SEND = old
 
 
+class Scope(unittest.TestCase):
+    """A button's command runs in a scope of its own when the runner is a unit's: Today's Open started its window in
+    the rule's unit, and the unit's end took it at once (#4456)."""
+
+    def test_in_service(self):
+        with tempfile.TemporaryDirectory() as root:
+            cg = os.path.join(root, "cgroup")
+            old = os.environ.get("XDG_RUNTIME_DIR")
+            os.environ["XDG_RUNTIME_DIR"] = root
+            try:
+                for path, manager, want in (("app.slice/nightdrive-rule-x.service", True, True),
+                                            ("app.slice/run-p1.scope", True, False),
+                                            ("app.slice/nightdrive-rule-x.service", False, False)):
+                    with open(cg, "w") as f:
+                        f.write(f"0::/user.slice/user@1000.service/{path}\n")
+                    if manager:
+                        os.makedirs(os.path.join(root, "systemd"), exist_ok=True)
+                        open(os.path.join(root, "systemd/private"), "w").close()
+                    elif os.path.exists(os.path.join(root, "systemd/private")):
+                        os.remove(os.path.join(root, "systemd/private"))
+                    self.assertEqual(actions.in_service(cg), want, (path, manager))
+            finally:
+                os.environ.pop("XDG_RUNTIME_DIR") if old is None else os.environ.update(XDG_RUNTIME_DIR=old)
+
+    def test_today_open_in_its_own_scope(self):
+        """today.morning's own template, both Opens (the card's click and the button), through systemd-run --scope."""
+        with open(os.path.join(HERE, "../../plugins/today/signals.json")) as f:
+            entry = json.load(f)["signals"][0]
+        rule = rules_defaults.rule_of(entry)
+        with tempfile.TemporaryDirectory() as root:
+            bin_ = os.path.join(root, "bin")
+            os.makedirs(bin_)
+            for name, body in (("systemd-run", 'printf "%s|" "$@" >> "$LOG"; echo >> "$LOG"\n'
+                                               'while [ "$1" != -- ]; do shift; done; shift; exec "$@"\n'),
+                               ("today", 'echo "today $*" >> "$LOG"\n')):
+                with open(os.path.join(bin_, name), "w") as f:
+                    f.write("#!/bin/sh\n" + body)
+                os.chmod(os.path.join(bin_, name), 0o755)
+            log = os.path.join(root, "log")
+            saved = actions.NOTIFY_SEND, actions.in_service, os.environ.get("PATH"), os.environ.get("LOG")
+            os.environ.update(PATH=bin_ + ":" + os.environ.get("PATH", "/usr/bin:/bin"), LOG=log)
+            actions.in_service = lambda: True
+            try:
+                for answer in ("default", "1"):
+                    if os.path.exists(log):
+                        os.remove(log)
+                    actions.NOTIFY_SEND = stand_in(root, answer)
+                    a = actions.filled(rule["do"][0], {"t": "today.morning", "data": {"summary": "3 events"}})
+                    actions.perform(a, rule, {"t": "today.morning", "data": {}})
+                    with open(log) as f:
+                        lines = f.read().splitlines()
+                    self.assertEqual(lines[0], "--user|--scope|--quiet|--collect|--|today|", (answer, lines))
+                    self.assertEqual(lines[1], "today ", answer)
+            finally:
+                actions.NOTIFY_SEND, actions.in_service = saved[0], saved[1]
+                for k, v in (("PATH", saved[2]), ("LOG", saved[3])):
+                    os.environ.pop(k, None) if v is None else os.environ.update({k: v})
+
+
 class When(unittest.TestCase):
     def setUp(self):
         self.bus = Bus()
