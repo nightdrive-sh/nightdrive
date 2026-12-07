@@ -1,7 +1,8 @@
 #!/bin/bash
 # Notification sounds (launcher Settings › Notifications; quickshell/Notifs.qml plays them). The files are in
 # ~/.local/share/nightdrive/sounds/<kind>/<name>.wav (the repo's sounds/, made by sounds/generate.py).
-# Choice: ~/.local/state/nightdrive/sounds, lines "<kind> <name>"; "none" = no sound; "system off", "volume off".
+# Choice: ~/.local/state/nightdrive/sounds, lines "<kind> <name>"; "none" = no sound; "system off", "volume off",
+# "level 60" (how loud they all play, 100 when not there).
 #
 #   sounds regular|urgent [NAME]       prints / sets the sound for regular or urgent (critical) notifications
 #   sounds play regular|urgent [NAME]  plays the chosen sound, or NAME (the launcher's preview)
@@ -15,6 +16,8 @@
 #   sounds session asking|done         plays the sessions bar's sound (sessions/NAME.wav: a Claude session asks you, or
 #                                      has finished), unless turned off; quickshell/SessionsSound.qml checks the rest
 #   sounds sessions [on|off]           prints / sets whether the sessions bar plays them
+#   sounds level [PERCENT]             prints / sets how loud the sounds play, 1-100 % of the output's own volume; an
+#                                      alarm always plays at 100
 # Do not disturb silences only the sounds of things that happen by themselves (charger, battery, devices): their callers
 # in Quickshell check it. Feedback on what you just did (a key, a screenshot, a lock) always plays.
 # They play only on personal outputs, never on speakers in the room: the Mac's own speakers, wired headphones or Bluetooth
@@ -55,18 +58,33 @@ for want in ("bluetooth", "wired", "speakers"):
         if kind(s) == want: print(s["name"]); sys.exit()
 '
 }
-# The Notification role: PipeWire/WirePlumber can route or duck it apart from music
+level() {
+  local v
+  v=$( { awk '$1 == "level" { print $2 }' "$state" 2>/dev/null || true; } | tail -n1)
+  [[ $v =~ ^([1-9][0-9]?|100)$ ]] || v=100
+  echo "$v"
+}
+# The Notification role: PipeWire/WirePlumber can route or duck it apart from music. But WirePlumber also remembers one
+# volume for the whole role, from any mixer that once moved it ("System Sounds" in pavucontrol) or a stream that ended
+# while it was lowered, and nothing here showed it: the sounds played 24 dB too quiet for weeks (#4547). So they neither
+# take nor leave that volume (state.restore-props), and have their own, level. Cubic, as every volume slider is;
+# pw-play reads the number by the locale, where 0.5 may be written 0,5.
+play() {
+  local vol
+  vol=$(LC_ALL=C awk -v p="${loud:-$(level)}" 'BEGIN { printf "%.4f", (p / 100) ^ 3 }')
+  LC_ALL=C.UTF-8 exec pw-play --media-role=Notification -P '{ state.restore-props = false }' --volume "$vol" "$@"
+}
 play_file() {
   local target=() sink
   sink=$(personal_sink)
   [[ -n $sink ]] && target=(--target "$sink")
-  exec pw-play --media-role=Notification "${target[@]}" "$1"
+  play "${target[@]}" "$1"
 }
 # The volume tick plays where the volume just changed, so it is heard at the new level; not on AirPlay, whose two
 # seconds' delay would make it a beat behind every key
 play_volume() {
   [[ $(pactl get-default-sink 2>/dev/null) == raop_sink.* ]] && exit 0
-  exec pw-play --media-role=Notification "$dir/system/volume.wav"
+  play "$dir/system/volume.wav"
 }
 switch() { [[ $( { awk -v k="$1" '$1 == k { print $2 }' "$state" 2>/dev/null || true; } | tail -n1) != off ]]; }
 save() {
@@ -84,7 +102,7 @@ fi
 if [[ ${1:-} == alarm ]]; then
   name=$(get urgent)
   [[ $name == none ]] && name=${default[urgent]}
-  play_file "$dir/urgent/$name.wav"
+  loud=100 play_file "$dir/urgent/$name.wav"
 fi
 [[ ${1:-} == file ]] && play_file "${2:?usage: sounds file PATH}"
 if [[ ${1:-} == event ]]; then
@@ -104,6 +122,12 @@ if [[ ${1:-} == system || ${1:-} == volume || ${1:-} == sessions ]]; then
     on|off) save "$1" "$2" ;;
     *) echo "usage: sounds $1 [on|off]" >&2; exit 2 ;;
   esac
+  exit 0
+fi
+if [[ ${1:-} == level ]]; then
+  [[ -z ${2:-} ]] && { level; exit 0; }
+  [[ $2 =~ ^([1-9][0-9]?|100)$ ]] || { echo "usage: sounds level [1-100]" >&2; exit 2; }
+  save level "$2"
   exit 0
 fi
 
