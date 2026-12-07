@@ -18,7 +18,7 @@ function albumRow(a, { right = "", note = "", sub = null } = {}) {
   const line = sub ?? [a.artist, a.year].filter(Boolean).join(" · ");
   return `<button class="af-item dk-row" data-album="${esc(a.uri)}">${art(a.uri)}
     <span class="af-t"><b>${esc(a.name)}</b><span>${esc(line)}</span>${note ? `<em>${esc(note)}</em>` : ""}</span>
-    ${right ? `<span class="dk-r">${esc(right)}</span>` : ""}${glyph("chevron-right", "dk-go")}</button>`;
+    ${right ? `<span class="dk-r${right === "Listened" ? " on" : ""}">${esc(right)}</span>` : ""}${glyph("chevron-right", "dk-go")}</button>`;
 }
 
 function artistRow(a, right = "", shelf = false) {
