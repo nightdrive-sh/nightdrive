@@ -169,7 +169,7 @@ case ${1:-} in
   verify) exec "$scripts/verify" "${@:2}" ;;                          # its --help; AGENTS.md
   sandbox) exec "$repo/config/sandbox/sandbox" "${@:2}" ;;             # docs/sandbox.md
   testwin) exec "$scripts/testwin" "${@:2}" ;;                        # docs/sandbox.md, AGENTS.md
-  minimal) exec "$repo/config/minimal/minimal" "${@:2}" ;;             # README › Install (Installed on Fedora KDE?)
+  minimal) exec "$repo/config/minimal/minimal" "${@:2}" ;;             # docs/install.md › From Fedora KDE to Minimal
   # topbar adjust: config/topbar/adjust.conf; software-catalog: config/quickshell/data/software.json
   platform|software-catalog|snippets) exec "$scripts/$1" "${@:2}" ;;
   unit-failed) exec "$scripts/unit-failed" "${@:2}" ;;                # its list, and the notice's Show the log (#4426)
@@ -179,7 +179,7 @@ case ${1:-} in
   screenshot) exec "$scripts/screenshot" "${@:2}" ;;                  # launcher › Tools › Screenshot, ⌘⇧S…
   sound|network) exec "$scripts/$1" "${@:2}" ;;                      # also Claude's sound and display tools
   printers) exec python3 "$repo/config/printers/cli.py" "${@:2}" ;;  # docs/printing.md
-  clean) case ${2:-} in                                               # README › Little things (cleaning mode)
+  clean) case ${2:-} in                                               # docs/desktop.md › Cleaning the keyboard
            stop|status) exec "$scripts/clean-input" "${@:2}" ;;
            *) exec "$scripts/clean-input" start "${@:2}" ;;
          esac ;;

@@ -45,10 +45,10 @@ APPS = {
 }
 # Apps whose sheets don't take the shared rows yet, with the task that converts them (#4245's plan)
 PENDING = {}
-# Where the shared keys are written for people: the kit's README (for the apps' makers) and the README's section
+# Where the shared keys are written for people: the kit's README (for the apps' makers) and docs/app-keys.md
 DOCS = {
     "kit README": (HERE / "README.md", "The apps share their keys", "\n\n"),
-    "README › Keys in every app": (ROOT / "README.md", "### Keys in every app", "\n## "),
+    "docs/app-keys.md": (ROOT / "docs/app-keys.md", "# Keys in every app", "\0"),
 }
 
 MODIFIERS = {"⌘", "⇧", "⌥", "⌃", "Ctrl", "Alt", "Shift", "Super", "Meta"}

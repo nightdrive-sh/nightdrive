@@ -1,0 +1,41 @@
+# Keys in every app
+
+Nightdrive's own apps (Mail, Files, Notes, Tasks, Inbox, Recorder, Deck, Contacts, Calendar…) share their keys, so one
+learnt in one works in the next. `?` shows an app's own.
+
+| Keys | Action |
+|---|---|
+| `j` `k`, ↑ ↓ | Move in a list |
+| `l` `o` ⏎ / `h` ← | Open / back (from the list to the sidebar) |
+| `gg` `G`, Home End | First, last |
+| `1`–`9` | The sidebar's rows |
+| `/` ⌘F | Search |
+| `s` | Select and go on to the next; ⇧↑ ⇧↓ on the way, ⌘A all, `Esc` lets go |
+| `c` `x` `v` | Copy, cut, paste (or move there), as ⌘C ⌘X ⌘V; `p` pastes too |
+| `n` `r` `d` | New, rename, delete (F2 renames, Delete deletes) |
+| ⌘⇧N | New folder (Files, Notes, Mail; a project in Tasks) |
+| ⌘Z | Undo |
+| `Esc` | Close or go back |
+| `?` ⌘Q | The app's keys; quit |
+
+## The exceptions
+
+Where `s` selects, what it did before is on `S`: Files sorts, Tasks starts a Project Manager, Inbox goes to a message's
+session.
+
+| App | What differs |
+|---|---|
+| Mail | `r` replies |
+| Files | ⌘N opens a new window; in the big preview `p` plays, and ← → go back and on in a sound |
+| Deck | `p` plays, ← → go to the track before or after, `n` goes to what plays, `r` picks an album, `o` picks where the sound plays |
+| Recorder | `p` plays, ← → go back and on in a sound; ⏎ saves while it records |
+| Inbox | `p` plays, ← → go to the sound before or after in a message with several |
+| Notes | ⏎ writes a new line while writing |
+| Tasks | ⏎ does the task on a task's page; in Quick tasks `r` runs one's command |
+| Calendar | `h` `j` `k` `l` and ← → move in the grid, on an event `j` joins its meeting; ⏎ closes or saves an event |
+| Garage | `s` starts or stops a machine, ⏎ restores a snapshot |
+| Story | `s` opens the story's menu, `c` goes to Claude, `Esc` goes from the tree into the text; ⏎ writes a new line while writing |
+| Today | `r` asks Claude's suggestions again, ← → `h` `l` go between Overview's cards (⏎ `o` open) |
+| Displays | ← → ↑ ↓ move a screen |
+| Claude access | ← → `h` `l` go between Read, Modify and Delete |
+| Ask Claude's window | ⏎ sends, and on Claude's card in it allows; `Esc` denies |

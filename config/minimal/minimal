@@ -19,7 +19,7 @@
 #   --no-greeter         greetd's text login instead of the Nightdrive login screen, where KDE's is in use now
 #   --no-snapshot        no snapshot (needed when the root isn't btrfs)
 #   --yes                doesn't ask
-# The way back: README › Install (Installed on Fedora KDE?), and the commands the run prints at the end and keeps in
+# The way back: docs/install.md › The way back to KDE, and the commands the run prints at the end and keeps in
 # ~/.local/state/nightdrive/minimal-undo.txt
 set -euo pipefail
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)

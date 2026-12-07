@@ -1,0 +1,144 @@
+# The nightdrive command
+
+`nightdrive` reaches the settings and the desktop from a terminal. This page has what its own list leaves out;
+`nightdrive` alone lists every command. Most that print something take `--json`, for scripts.
+
+## Updating and the system
+
+| Command | What it does |
+|---|---|
+| `nightdrive update` | Updates Nightdrive and the system; `update check` only looks for changes, and for system files (in /etc) that differ from the repo's |
+| `nightdrive channel` | The update channel; `channel dev` or `channel stable` switches |
+| `nightdrive version` | The release you have, and the channel |
+| `nightdrive restart` | Restarts the top bar, menus and notifications |
+| `nightdrive minimal --dry-run` | What turning an install on Fedora KDE into Fedora Minimal would remove ([how](install.md#from-fedora-kde-to-minimal)) |
+| `nightdrive backup` | Backs this computer up with restic ([Backup](backup.md)) |
+| `nightdrive hub` | Your apps' files on your other computers ([Hub](hub.md)) |
+| `nightdrive companion` | Your sessions and dictation on an iPad or a phone ([Companion](companion.md)) |
+| `nightdrive welcome` | Opens Welcome to Nightdrive, as Launcher › System › *Set up Nightdrive* |
+
+## The look
+
+| Command | What it does |
+|---|---|
+| `nightdrive theme color teal` | The theme colour: violet, blue, teal, green, amber, rose or graphite |
+| `nightdrive theme set background '#181722'` | One setting of the look, as the Theme Editor (Launcher › Settings › Theme); `theme look` lists them, `default` as the value puts one back |
+| `nightdrive theme save "My theme"` | Saves the colour and the look as a theme of your own; `theme themes` lists them, `use ID` switches, `delete ID` removes one, `reset` goes back to Default |
+| `nightdrive theme font "DM Sans"` | The font of the menus, the Launcher and the apps: an installed family (`fc-list : family`); `default` goes back to Inter |
+| `nightdrive wallpaper set IMAGE` | The wallpaper. An image from elsewhere (Downloads) is copied to your own backgrounds first; `wallpaper current` prints it |
+| `nightdrive bar-style opacity 80` | The top bar's opacity; also `icons`, `icon-opacity` and `highlight` |
+| `nightdrive topbar adjust` | The top bar's icon and text sizes, half a pixel at a time, live |
+| `nightdrive topbar date dmy` | The clock's date: `dmy` 19.10., `mdy` 10/19, `iso` 10-19, or `auto` for the region's |
+| `nightdrive region set fi` | How dates and times are written: `fi`, `se`, `de`, `uk`, `us` or `iso` ([Region](desktop.md#region)) |
+| `nightdrive appearance` | The wallpaper, theme, night light and the top bar's look now, as JSON |
+
+`theme color` changes aerc's colours too, if you use it, unless you picked a styleset of your own. The Launcher has a
+Font page only with `font` in the local slot `trials` ([Private additions](make-it-yours.md#private-additions)).
+
+## Screens, sound and power
+
+| Command | What it does |
+|---|---|
+| `nightdrive display list` | Each screen's even scales; `display scale eDP-1 2` sets one, `display mode eDP-1 2560x1440` the resolution, `auto` for either the default |
+| `nightdrive displays` | The Displays window ([Displays](top-bar.md#displays)) |
+| `nightdrive arrange` | Where the screens are; `arrange side DP-1 left HDMI-A-1` puts one beside another, `main DP-1` makes it the main display, `away HEADLESS-IPHONE` puts a phone out of reach, `reset` goes back to Hyprland's own places |
+| `nightdrive brightness 60` | The screen's brightness in percent; without a number, prints it |
+| `nightdrive nightlight on` | Night light's warm tint: `on`, `off` or `toggle` |
+| `nightdrive sound` | Volume and outputs as JSON; `sound volume 40` sets the volume (`--mute on`), `sound output NAME` the output |
+| `nightdrive battery`, `nightdrive bluetooth` | The battery's charge, time left and health; the Bluetooth devices (JSON) |
+| `nightdrive low-power on` | Low Power Mode: `on`, `off`, `toggle` or `status`; `suggest off` stops the 10 % warning offering it |
+| `nightdrive game-mode on` | [Game Mode](desktop.md#games): `on`, `off`, `toggle` or `status` |
+| `nightdrive power sleep` | `sleep`, `lock`, `logout`, `restart` or `shutdown`, asking your rules first ([Signals](signals.md)) |
+| `nightdrive clean` | Locks the keyboard and touchpad for 15 seconds, to clean them |
+
+- **`--keep`** at the end of a `display` or `network` change shows a card that asks whether to keep it. Without an answer
+  it goes back in 20 seconds.
+- **`brightness 0`** turns the laptop's screen dark. Brightness up, the slider or another percent lights it, and so does
+  any key when it is the only screen.
+- A rule may hold or cancel `low-power`, `game-mode` and Do Not Disturb ([Signals](signals.md)).
+
+## Network and printers
+
+| Command | What it does |
+|---|---|
+| `nightdrive network` | Wi-Fi and the network as JSON, with whether the internet answers; `network wifi off` (or `all`) turns it off, `on` again |
+| `nightdrive printers` | The printers on this network: state, toner or ink left, two-sided and colour, the default |
+| `nightdrive printers print FILE` | Prints a PDF, an image, text or an Office document (with LibreOffice): `--printer NAME`, `--copies N`, `--duplex`, `--pages 1-3,5` |
+| `nightdrive printers jobs` | What is waiting, `--completed` what is done; `printers cancel ID` (or `--all`) cancels |
+| `nightdrive printers default NAME` | Sets the default and remembers it for this Wi-Fi |
+| `nightdrive printers testpage` | Prints CUPS's test page |
+
+A printer is named as `printers` lists it, as print dialogs show it, or by its UUID ([Printing](printing.md)).
+
+## Reminders, notifications and rules
+
+| Command | What it does |
+|---|---|
+| `nightdrive remind 15 "Tea"` | A reminder in minutes, at a time, on waking, at login or at a place ([Reminders](reminders.md#reminders)) |
+| `nightdrive schedule 14:45 "make"` | A command, or a message to Claude, at the same times ([Scheduled commands](reminders.md#scheduled-commands)) |
+| `nightdrive places add work` | Names the Wi-Fi network you're on ([Places](reminders.md#places)) |
+| `nightdrive notifications` | The latest ones (`--limit N`); `dnd on` and `off` is Do Not Disturb, `send "Title" "Text"` shows one (`--app NAME`), `remove TAG` takes it away |
+| `nightdrive signals watch` | Nightdrive's events in one stream, as they come ([Signals](signals.md#commands)) |
+| `nightdrive rules add` | Does something when an event comes ([Rules](signals.md#rules)) |
+| `nightdrive alarm "Text"` | An alarm that sounds until acknowledged |
+| `nightdrive inbox` | Messages to look at later ([Inbox](inbox.md#the-command)) |
+
+## Windows, files and screenshots
+
+| Command | What it does |
+|---|---|
+| `nightdrive windows` | The open windows; `focus WINDOW` brings one forward (an address or an app), `shot WINDOW` takes its picture, `open firefox` opens an app or brings it forward, `open https://…` an address |
+| `nightdrive screenshot region` | `region`, `window` or `full`: saved and copied; `clip`, `winclip` or `fullclip`: only copied; `text`: a region's text to the clipboard (OCR) |
+| `nightdrive files recent` | The newest files in Downloads, Pictures and Documents (`--in downloads`, `--name TEXT`) |
+| `nightdrive files open PATH` | Opens one in its default app; `trash PATH…` and `restore NAME…`, `mkdir PATH`, `move --into FOLDER PATH…`, `rename PATH NAME` and `move-back`, which undoes a move or a rename |
+| `nightdrive files folders` | The folders offered to Claude in Access; `files check PATH…` lists what a send would take |
+| `nightdrive defaults` | The default apps; `defaults set pdf org.gnome.Papers` sets one |
+| `nightdrive terminal` | Opens the terminal chosen in Default apps (`--dir DIR`, `-- COMMAND`) |
+| `nightdrive snippets` | Your text snippets: `list`, `set`, `remove` |
+
+`files` works only in your home folder and with nothing hidden. It never moves over a file, and opens no programs or
+scripts. `windows shot` takes no picture of a window Claude never sees ([What Claude never
+gets](claude.md#what-claude-never-gets)).
+
+## Apps, plugins and software
+
+| Command | What it does |
+|---|---|
+| `nightdrive apps` | Nightdrive's own apps and whether each is installed; `apps install garage` installs one |
+| `nightdrive plugins` | The optional parts; `plugins install home-assistant` runs one's installer |
+| `nightdrive plugins off ferry` | Hides an installed part and stops its services, for one that misbehaves; `on` brings it back (`apps off` too) |
+| `nightdrive plugins add GIT-URL` | Adds a plugin from someone else's repo, marked external; `nightdrive update` keeps it up to date, `plugins remove ID` deletes it |
+| `nightdrive software search gimp` | Fedora's packages and Flathub's apps; `info dnf ID` (or `flatpak`, `plugin`), `installed` and `plugins` tell more |
+| `nightdrive software install dnf ID` | Installs one (or `flatpak ID`), `remove` removes it, `preview install …` shows first what would change. dnf asks for the password in the system's own dialog |
+| `nightdrive games` | Your games, Steam's too (`--all` adds those you own but haven't installed); `games launch ID` starts one, or switches to it when it runs |
+
+## Claude
+
+| Command | What it does |
+|---|---|
+| `nightdrive ask "Fix the clock"` | Opens Claude Code in a new terminal with that as its first message ([options](#options-of-ask)) |
+| `nightdrive sessions` | Your Claude Code sessions, running and closed, the newest first (`--query TEXT`, `--limit N`); `sessions resume ID` goes on with one |
+| `nightdrive claude accounts` | Your Claude Code accounts ([Two Claude accounts](sessions.md#two-claude-accounts)) |
+| `nightdrive claude usage` | The usage limits as JSON (`--account NAME`, `--all`) |
+| `nightdrive mcp install`, `nightdrive mcp remove` | Gives Claude Code Nightdrive's tools, or takes them away; `mcp status` tells whether they're on |
+| `nightdrive mcp access` | What Claude may use; `open` opens the window, `level strict` (`normal`, `open`) sets every area, `set mail read allow` one ([Access](claude.md#settings--claude--access)) |
+| `nightdrive dictation` | The microphones and what plays while you dictate ([Dictation](dictation.md)) |
+
+### Options of `ask`
+
+| Option | |
+|---|---|
+| `--dir DIR`, `--name NAME` | Its folder, and its name in the bottom bar |
+| `--model MODEL`, `--effort LEVEL` | opus and medium unless given |
+| `--plan` | Starts in plan mode |
+| `--background`, `--workspace WS` | Without taking the keyboard; on that workspace |
+| `--account NAME` | One of `claude accounts`; without it, the account of the session it's run from |
+| `--task N` | It works on task #N of Tasks |
+| `--session-id ID` | A new conversation with that id |
+
+Run from a Claude Code session, the new one is grouped beside it in the bottom bar.
+
+## For work on Nightdrive itself
+
+`sandbox` runs the desktop in a headless container ([The sandbox](sandbox.md)), and `plugin check` checks a plugin against
+the rules ([Making a plugin](../plugins/README.md)).

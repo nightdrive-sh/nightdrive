@@ -1,0 +1,61 @@
+# Make it yours: the config files
+
+Most choices are in Launcher › Settings. This page is for the rest: the files to edit, and where your own additions go so
+that an update doesn't touch them.
+
+## This machine's settings
+
+`config/hypr/local.lua` is this machine's own file, which git ignores. The installer writes the display scale and the
+keyboard layout there, and the login screen uses the layout too. Your own Hyprland overrides go there as well.
+
+- **Scale and refresh rate** picked in Launcher › Settings › Display win over it. The defaults at the top of
+  [`config/hypr/hyprland.lua`](../config/hypr/hyprland.lua) are a MacBook's (scale 2, Finnish Mac keyboard).
+- **HDR** stays off: a fullscreen HDR video doesn't switch the screen to HDR, as that washed out the colours on screens
+  and drivers without it. Where HDR works, `hl.config({ render = { cm_auto_hdr = 1 } })` turns it on.
+
+### X11 apps
+
+X11 apps (REAPER, Steam, Discord) draw at the screen's full resolution, so they are sharp but small on a scaled screen.
+Turn up the app's own scale or zoom in its settings.
+
+Steam gets the main display's scale by itself. It reads it as it starts, and a new scale reaches the Launcher's Steam at
+the next login. `STEAM_SCALE = 1.5` in `local.lua` picks another, `STEAM_SCALE = false` leaves it to you.
+
+## Keybindings
+
+They are in [`config/hypr/bindings.lua`](../config/hypr/bindings.lua), a plugin's in its own folder. Apps open with Hyper
+(Caps Lock, `MOD3`) + a letter, chosen in Launcher › Settings › Apps › App shortcuts. A Hyper key bound in `local.lua`
+(`hl.bind("MOD3 + D", …)`) is a default that a choice there replaces.
+
+## Lists
+
+| File | What is in it |
+|---|---|
+| [`config/hypr/background-apps`](../config/hypr/background-apps) | the apps ⌘W only hides |
+| [`config/hypr/reopen-commands`](../config/hypr/reopen-commands) | the programs ⌘⇧U starts again in a closed terminal (editors and the like) |
+| [`config/fuzzel/apps-allow.txt`](../config/fuzzel/apps-allow.txt) | the apps the Launcher lists; search finds the rest |
+
+## Optional parts and plugins
+
+- **A one-line part**, such as a web app or an app from dnf or Flathub, is a line in [`plugins.txt`](../plugins.txt). Its
+  keybinding goes in `bindings.lua`'s `optional` list and in SHORTCUTS.md, with an `{id}` tag.
+- **A part with files of its own** (a top bar module and menu, keys, a service, commands) is a folder in
+  [`plugins/`](../plugins), like [`plugins/ferry`](../plugins/ferry). [`plugins/README.md`](../plugins/README.md) explains
+  how to make one, with a small example to copy.
+- **A plugin of your own** can live in its own repo, with the folder's files at its top: `nightdrive plugins add <git-url>`
+  clones it.
+
+## Private additions
+
+Some things don't belong in a public repo, like work tools or a personal dashboard. Keep them in your own private repo and
+link them into these git-ignored *local* slots. Nightdrive loads them when they exist:
+
+| Slot | What you can add there |
+|---|---|
+| `config/hypr/local.d/*.lua` | autostart entries, window rules, keybindings |
+| `config/hypr/background-apps.local`, `reopen-commands.local`, `SHORTCUTS.local.md` | more background apps, more programs ⌘⇧U starts again, your own entries in the shortcut list |
+| `config/quickshell/local/` | `<Name>Menu.qml` bar menus, `LauncherExtension.qml` for your own Launcher levels, and `trials`: a line per feature on trial to show (`font`: Launcher › Settings › Theme › Font) |
+| `config/fuzzel/apps-allow.local.txt` | more apps shown in the Launcher |
+| `config/kitty/local.conf`, `config/ghostty/local.ghostty`, `config/alacritty/local.toml`, `config/foot/local.ini` | your own terminal settings (font, size, keys), over Nightdrive's |
+| `config/firefox/user.local.js` | your own Firefox prefs (`user_pref(…)`), after Nightdrive's; written into the profile by `nightdrive update` |
+| `config/topbar/local.modules.jsonc`, `status.local`, `local.adjust.conf` | your own bar modules (at the left end of the icons), their status and icon sizes |

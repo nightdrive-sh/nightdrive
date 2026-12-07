@@ -4,58 +4,119 @@ With Nightdrive's tools on, Claude Code can use your desktop: find a mail and dr
 play an album, set the wallpaper, tell you which key does what. You ask in plain words in any Claude Code session (⌘⌃Enter
 in the Launcher, `nightdrive ask`, a terminal), and you decide in Settings how far it may go.
 
-**Ask Claude** is the quick way: type a request in the Launcher ("Open three Finnish news sites") and press ⌘Enter, or
-Enter on the **Ask Claude** row (the first, and after the hits when what you typed looks like a request; with nothing
-typed it opens the toast to write in, Shift+Enter for a new line). The Launcher closes, and a toast shows the conversation (above
-the bottom bar's speech bubble at its right end, while the bar shows; else at the bottom centre): each step Claude takes, then its answer as it is written (formatted: bold, lists, code, links that open
-in the browser), and the field to write back. ⌃C stops it,
-⌘N starts a new chat (so does a request from the search, or one after 15 minutes), PgUp and PgDn scroll a long answer,
-text dragged over with the mouse is copied with ⌘C,
-and ⌘Enter goes on with it in Claude Code in a terminal, where it has its usual tools again, in manual mode: what the
-tools read came along, so each tool asks first until you change the mode (⇧Tab). Esc, or a click beside the
-toast, closes it without stopping Claude. The speech bubble then says Claude is working (its dots hop) and turns red
-once it has answered, until you look (the row says so too); without the bottom bar the bubble is in the top bar. A
-click on it opens the toast again, as ⌘⌥Space does (⌘⌥Space anywhere opens it to write in). When Claude finishes with the toast closed, a notification says so, and its Open brings the conversation back. Each turn's end sends `askclaude.answered` on the [signal bus](signals.md) (how it ended, never the words). A
-request runs on its own, so it carries on through a restart of the desktop, which picks it up again.
-⌘H in the toast lists the conversations of the last 7 days in it, newest first: ↑↓ or J K move, Enter (or L) brings one back with
-its cards, and what you write there goes on with it; Esc (or H) goes back. **Ask Claude History** in the Launcher (search for it) is the
-same list, where typing searches the requests.
-⌘O in the toast moves its conversation into a window of its own: the same Claude session goes on there (Claude remembers
-what was asked), even mid-answer, and the toast is empty for a new one. Each conversation gets its own window, with only the
-conversation and the field under its name, so several can run side by side. Claude names it in a few words once it
-has an answer (one small call to the Haiku model, without tools; the history shows that name too); ⏎ sends, ⌃C stops, ⌃? (or F1) shows its keys and ⌘W closes
-it. Claude's card for a short request shows in the window while it is in focus, else as the full card. In the history a
-conversation in a window says "in window", and Enter brings its window forward; once closed, it opens in the toast again.
-The windows open again after a restart of the desktop. [Companion](companion.md)'s Ask Claude card shows the same conversation
-on a phone or an iPad, and a request there goes on with it.
-Claude Code works with Nightdrive's tools and nothing else (no shell, files, hooks or plugins of its own; the web only
-when Access › Web allows it, as Normal does), so the card and Access below decide as always. On the web it searches,
-reads pages and downloads files: audio, pictures, PDF and zip of at most 25 MB (200 MB a conversation), from public
-servers only, into the conversation's own folder in `~/.local/state/nightdrive/ask/`, kept for 7 days after its last
-turn. It never opens or reads them back, so a file can't tell it what to do. What it found comes under its answer as
-cards: a sound plays there, a picture opens wider on a click, a page has Open, and each says its source and licence
-("Licence unknown" when the page doesn't say). Save copies a download into Downloads, beside what is there. A short card comes into
-the conversation (Enter allows, Esc denies), a long one on its own, and after 15 minutes a request is stopped. What the tools read (a mail, a note) comes along, so look at
-what it asks then as in any session. Without the tools on, or without Claude Code, Ask Claude says so; ⌘⌃Enter opens a
-terminal.
-
-To ask by voice, hold ⌘⌥ with the [dictation](dictation.md) key (⌘⌥F5 or ⌘⌥Fn on a Mac, ⌘⌥Insert on a PC), speak, and
-let go: what you said is sent at once, as a new request, and you can go on with your work. Ask Claude's speech bubble
-shows Claude working, then red once it has answered; a click on it opens the conversation. When the request
-changed something (a task added, the volume set), its notification has **Undo**, which takes back all of that request's changes
-at once. With Ask Claude's
-toast open, what you dictate goes into its field instead, to check before Enter sends it. While Claude is still busy with
-an earlier request, the toast opens with what you said in the field. Without the tools on, it goes to Claude Code in a
-terminal. A request sent this way tells Claude it was dictated: Claude reads past the dictation's usual mistakes
-(product names spelled the Finnish way, words split wrong), makes "remind me …" (muistuta) a reminder and "idea …" a
-task in the Tasks list Ideas (Ideat in Finnish), and when it can't tell what you meant, or a tool refused, it doesn't
-guess but asks: its answer then begins with `[?]` (defined in `quickshell/AskClaudeUnsure.js`). Such an answer, or an
-error, opens the toast large with the keys, showing what was heard and Claude's question: write or dictate your answer
-there. If you are dictating into a window just then, it waits until you're done.
-
 The tools come from `nightdrive mcp`, an MCP server on your own computer. Each tool runs a command an app already has
 (`nightmail`, `contacts`, `deck`, `tasks`…), so nothing is there only for Claude, and everything works without Claude too.
 Claude writes (⌘⇧C) and Mail's replies don't get the tools: what they read can't make them do anything.
+
+Your Claude Code sessions, their place in the bottom bar and a second account are in [Claude sessions](sessions.md).
+
+## Ask Claude
+
+The quick way: type a request in the Launcher ("Open three Finnish news sites") and press ⌘Enter, or Enter on the **Ask
+Claude** row. ⌘⌥Space opens it anywhere to write in. A toast shows each step Claude takes, then its answer as it is
+written, and the field to write back. It is above the bottom bar's speech bubble, or at the bottom centre when the bar
+is off.
+
+| Keys in the toast | |
+|---|---|
+| Enter, Shift+Enter | Send; a new line |
+| ⌃C | Stop Claude |
+| ⌘N | A new chat; a request from the search starts one too, and so does one after 15 minutes |
+| ⌘Enter | Go on in Claude Code in a terminal |
+| ⌘O | Move the conversation into a window of its own |
+| ⌘H | The conversations of the last 7 days |
+| PgUp, PgDn | Scroll a long answer; text dragged over with the mouse is copied with ⌘C |
+| Esc, or a click beside it | Close the toast, without stopping Claude |
+
+- **With the toast closed**, the speech bubble says Claude is working, and turns red once it has answered. A click on it
+  opens the toast again. A notification says so too, and its Open brings the conversation back. Without the bottom bar
+  the bubble is in the top bar.
+- **A request runs on its own**, so it carries on through a restart of the desktop. After 15 minutes it is stopped.
+- **In a terminal** (⌘Enter) Claude has its usual tools again, in manual mode: what the tools read came along, so each
+  tool asks first until you change the mode (⇧Tab).
+- **The history** (⌘H) lists the newest first: ↑↓ or J K move, Enter (or L) brings one back with its cards, and Esc (or H)
+  goes back. **Ask Claude History** in the Launcher is the same list, where typing searches the requests.
+- **On a phone or an iPad**, [Companion](companion.md)'s Ask Claude card shows the same conversation and goes on with it.
+- Each turn's end sends `askclaude.answered` on the [signal bus](signals.md): how it ended, never the words.
+
+Without the tools on, or without Claude Code, Ask Claude says so; ⌘⌃Enter opens a terminal.
+
+### What it can use
+
+Claude Code works there with Nightdrive's tools and nothing else: no shell, files, hooks or plugins of its own. The card
+and Access below decide as always. A short card comes into the conversation (Enter allows, Esc denies), a long one on its
+own. What the tools read (a mail, a note) comes along, so look at what it asks then as in any session.
+
+**The web** is there only when Access › Web allows it, as Normal does. Claude searches, reads pages and downloads files:
+audio, pictures, PDF and zip of at most 25 MB (200 MB a conversation), from public servers only.
+
+- Downloads go into the conversation's own folder in `~/.local/state/nightdrive/ask/`, kept for 7 days after its last turn.
+  Claude never opens or reads them back, so a file can't tell it what to do.
+- What it found comes under its answer as cards: a sound plays there, a picture opens wider on a click, a page has Open.
+  Each says its source and licence ("Licence unknown" when the page doesn't say).
+- Save copies a download into Downloads, beside what is there.
+
+### A window of its own
+
+⌘O moves the toast's conversation into a window, even mid-answer. The same Claude session goes on there, and the toast is
+empty for a new one, so several can run side by side. The windows open again after a restart of the desktop.
+
+- ⏎ sends, ⌃C stops, ⌃? (or F1) shows its keys and ⌘W closes it.
+- Claude names the conversation in a few words once it has an answer: one small call to the Haiku model, without tools.
+- Claude's card for a short request shows in the window while it is in focus, else as the full card.
+- In the history it says "in window", and Enter brings its window forward. Once closed, it opens in the toast again.
+
+### Ask about a window, a picture or a file
+
+⌘⌃C (or Launcher › Tools › Ask Claude about this window) opens Ask Claude with what you're looking at attached above its
+field: the files selected in Files, else the text you just selected, else the picture or text on the clipboard. Write your
+question, and Enter sends both.
+
+- **The piece's ▾** (or a right click) offers the rest instead: a screenshot of the window, an older selection. With
+  nothing selected, that list opens by itself.
+- **A picture pasted** into the field (⌘V) and **files dropped** on it go with the next request too, each with its ×.
+- **Claude reads only those**, through its `ask_attachment` tool. For a Claude Code session, copy the piece and paste it
+  there.
+- **Nothing is read** from the windows Claude never sees ([below](#what-claude-never-gets)), nor a password manager's copy
+  on the clipboard. Clipboard text that looks like a password, a code or a card number goes only when you choose it.
+
+### By voice
+
+Hold ⌘⌥ with the [dictation](dictation.md) key (⌘⌥F5 or ⌘⌥Fn on a Mac, ⌘⌥Insert on a PC), speak, and let go: what you said
+is sent at once, as a new request, and you can go on with your work. The speech bubble shows Claude working, then red once
+it has answered.
+
+- **Undo** on the notification of a request that changed something (a task added, the volume set) takes back all of that
+  request's changes at once.
+- **With the toast open**, what you dictate goes into its field instead, to check before Enter sends it. While Claude is
+  busy with an earlier request, the toast opens with what you said in the field.
+- **Claude knows it was dictated.** It reads past the dictation's usual mistakes, makes "remind me …" (muistuta) a reminder
+  and "idea …" a task in the Tasks list Ideas (Ideat in Finnish).
+- **When it can't tell** what you meant, or a tool refused, it asks instead of guessing. The toast opens large with what
+  was heard and Claude's question: write or dictate your answer there. If you are dictating into a window just then, it
+  waits until you're done. Such an answer begins with `[?]` (defined in `quickshell/AskClaudeUnsure.js`).
+- **Without the tools on**, it goes to Claude Code in a terminal.
+
+## Claude writes
+
+Select a rough draft or your notes in any app and press ⌘⇧C. Claude writes it out in a tone that fits the place, in the
+same language. Enter puts it in place of the selection, ⌘⇧C again writes another version, Esc cancels. With nothing
+selected, it asks what to write.
+
+- **In a Claude Code session** it writes your prompt.
+- **In a terminal** (turn it on in its settings) it writes the command, with a warning if it deletes, overwrites or needs
+  root, and runs it only on Enter.
+- **Settings**: Launcher › Settings › Claude writes has the model, instructions of your own and the apps it stays out of.
+- **What it sends**: the selected text (or what you type in its card) and the window's class and title go to Anthropic
+  through Claude Code, only when you press the key. Claude has no tools there, not even your MCP servers or claude.ai
+  connectors, and nothing is saved as a session.
+- **The clipboard** gets its own content back, and Claude's text isn't kept in the clipboard history.
+
+## Signing in again
+
+Claude Code's sign-in ends after a while. In its last days Claude writes, Ask Claude, Mail and Translate give a
+notification with the dates, once a day per account: **Sign in** opens a terminal with `claude auth login` on that account.
+After the dates, they stop working until you sign in.
 
 ## What reaches Anthropic
 

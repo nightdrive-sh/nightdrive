@@ -1,0 +1,119 @@
+# The desktop, day to day
+
+Small things about windows, apps and the computer that are worth knowing. The top bar's menus, displays and notifications
+are in [The top bar](top-bar.md).
+
+## Windows
+
+- **Closed by mistake?** ⌘⇧U opens the window you closed with ⌘W again, in the same place. A terminal comes back in the
+  same folder, with Claude Code in the same conversation. Press again for the one before it.
+- **Background apps**: ⌘W only hides chat apps and the music player, so they keep running. Their shortcut brings them
+  straight back, and ⌘Q quits them.
+- **A fullscreen window** (a game) isn't closed by a stray key: ⌘W or ⌘Q asks you to press it again within 2 seconds.
+- **Tabs**: ⌘⇧G makes a window a group. Hiding, closing or moving a tab takes only that tab; the rest stay.
+- **The drawer**: ⌘⇧D puts the window in it, and in the drawer sends it back to the workspace and place it came from. A
+  tab goes alone, and back on its workspace it joins its group again.
+
+## Default apps
+
+Launcher › Settings › Apps › Default apps (or `nightdrive defaults`) picks what opens links, mail, folders, text, code,
+images, video, music, PDFs and calendar files, and which terminal ⌘Enter opens: kitty, Ghostty, foot, Alacritty or
+WezTerm. Hyper B, F and E open the browser, Files and Email you chose.
+
+- **Text files** (.txt, .csv, .json) open in Nightdrive's Text until you choose another editor, and so does code until
+  you choose a code editor.
+- **A link from another app** opens in a new window, not as a tab. Settings › Apps › Firefox changes it for Firefox;
+  Brave, Chromium and Chrome always do it.
+- **A document no installed app opens** (an .xlsx, an .epub) says so, with an app to install where one is known.
+- **The terminal** opens in `~/Projects`. Ctrl+click there opens a link, or a path in the output: a file in the
+  code editor at its line.
+
+## App shortcuts
+
+Launcher › Settings › Apps › App shortcuts picks which app Hyper + a letter or digit opens. Your choice replaces a
+default, Nightdrive's or a plugin's. The other shortcuts are in the config files ([Make it yours](make-it-yours.md)).
+
+## Web apps
+
+Launcher › System › Install › Webapp makes any site an app window. System › Remove › Webapps removes one, with its logins.
+
+- Its notifications have the web app's own name and icon.
+- A link to another site opens in your default browser. A window of the app's own site (Slack's sign-in to another
+  workspace) stays an app window.
+- A page that tries to open Slack's, Zoom's or Teams' desktop app, which have no Linux version here, gets a notification
+  instead: use the page's link to the web version.
+
+## Login apps
+
+Launcher › Settings › Apps › Startup (or ⌥Enter on an app in the Launcher) picks what starts at login. Background apps
+start hidden. Only 1Password, if installed, is on by default: its SSH agent and the Passwords level need it.
+
+## Mouse
+
+Launcher › Settings › Mouse sets the wheel's scroll speed, from 0.5× to 3×. The trackpad keeps its own.
+
+The keyboard goes to the window the mouse moves into. A drag let go over another window (text selected past a window's
+edge) leaves the keyboard where it was, until the mouse moves on into a window or you click.
+
+## Text in a picture
+
+⌘⌃S copies the text in a region of the screen (OCR). It reads English. For other languages, install their
+`tesseract-langpack-<lang>` and list them in `~/.config/nightdrive/ocr-languages`, e.g. `eng+fin`.
+
+## Games
+
+The controller's Xbox button opens [Games](../plugins/games/README.md) (without that app, Launcher › Games), and the
+d-pad, A and B work there. While a Steam game runs, the button is Steam's. Launcher › Games lists the same games.
+
+**Game Mode** (Launcher › Settings › Game Mode, or `nightdrive game-mode on`) keeps the CPU at full speed. Without it the
+CPU slows down between frames to save power, and a game stutters. Off goes back to the profile from before. It is
+power-profiles-daemon's performance profile (tuned's throughput-performance).
+
+## Region
+
+Launcher › Settings › Region (or `nightdrive region set fi`) is how dates and times are written, apart from the language:
+Finland 3.11.2026, the US 11/3/2026 and 2:30 PM with weeks from Sunday, ISO 2026-11-03 and a few more. Not chosen, the
+apps write ISO dates and 24 h.
+
+Nightdrive's apps follow at once. It is `LC_TIME` in `~/.config/locale.conf`, so other programs started after follow it
+too, and write month and day names in the region's language.
+
+## Cleaning the keyboard
+
+Search "clean keyboard" in the Launcher (or `nightdrive clean`): the keyboard and touchpad stop working for 15 seconds,
+with a countdown, and come back by themselves, also if you close the lid. A mouse still works: click the countdown to end
+it sooner.
+
+## Remote login
+
+Launcher › Settings › Remote login lets you SSH into this computer from another one. It is off by default.
+
+- It works over Tailscale from anywhere, and on the networks you allow. Each network asks with a notification the first
+  time (safe at home or work, not at a café), a cable again behind another router.
+- Limiting it to those networks takes firewalld, which the installer turns on where there is no firewall. With a firewall
+  of your own (ufw, nftables) the networks are yours to limit.
+- Root can't log in. Once `~/.ssh/authorized_keys` has a key, neither can a password (from the next `nightdrive update`).
+
+## The login and lock screen
+
+It asks only the password, for the user who installed Nightdrive, and is the lock screen too (⌘⌃L). Another user logs in
+from the text console: Ctrl+Alt+F3, with Fn on a Mac keyboard.
+
+If the lock screen dies, it comes back by itself, still locked. If it keeps dying, a plainer lock (hyprlock) takes over.
+If a screen stays blank or on Hyprland's "lockscreen app died" screen, ⌃⌥F3 replaces it with a new one.
+
+Which login screen starts, and how to go back to the one you had: [The login screen](install.md#the-login-screen).
+
+## The screensaver
+
+It starts after 10 minutes (a synthwave sunset, falling characters or a big clock) on the main display, the others black,
+and the screen locks after 30. Launcher › Settings › Screensaver changes both. While locked, it starts again after the
+same time, and a key or the mouse brings the password back. `nightdrive preview lock-saver` shows it.
+
+## A service that keeps failing
+
+Mail's, Calendar's and Contacts' syncs, the reminders, due tasks and the update check run on timers, out of sight. When
+one fails 3 times in a row, a notification says which, with its last error and **Show the log** (`journalctl --user -u
+UNIT`), at most once a day per service.
+
+A sync doesn't count a failure while you're offline, and waits until it has failed for 2 hours.

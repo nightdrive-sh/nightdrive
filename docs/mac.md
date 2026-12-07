@@ -2,7 +2,7 @@
 
 Nightdrive runs on an Apple Silicon Mac (M1 or M2 series) with **[Fedora Asahi Remix](https://asahilinux.org/fedora/) 44**,
 next to macOS. It's used every day on a MacBook Pro 14″ with an M2 Max; other models may need a few values adjusted
-([Make it yours](../README.md#make-it-yours)).
+([Make it yours](make-it-yours.md#this-machines-settings)).
 
 1. In macOS's Terminal, run Asahi's installer and pick **Fedora Asahi Remix 44 Minimal**. It resizes macOS's partition
    and leaves macOS as it was.

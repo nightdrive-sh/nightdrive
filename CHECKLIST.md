@@ -59,4 +59,4 @@ no (nothing to set)". Each line links to how it is done; this file only asks.
 - Dates, times and numbers the user's way (`Regional`, `region.py`)? ([kit/README.md](config/quickshell/kit/README.md))
 - An app reloads once its files have settled (`AppReload {}`) and keeps its place over the reload (`AppKeep`)? ([kit/README.md](config/quickshell/kit/README.md))
 - `nightdrive plugin check` and `nightdrive sandbox check` clean, and tried in the sandbox or a test window? ([plugins/README.md › Trying it out](plugins/README.md#trying-it-out), [docs/sandbox.md](docs/sandbox.md))
-- Nothing personal in the repo, machine-specific values as named constants, private parts in the local slots? (AGENTS.md › Conventions, [README › Make it yours](README.md#make-it-yours))
+- Nothing personal in the repo, machine-specific values as named constants, private parts in the local slots? (AGENTS.md › Conventions, [docs/make-it-yours.md](docs/make-it-yours.md#private-additions))

@@ -92,7 +92,7 @@ command, and ends with `--name ID down`. `nightdrive sandbox list` shows them al
   line in the commit message; exceptions are its `EXEMPT` list.
 - Colours come from `Theme.*` in QML, and the bar's from `TopBar.c()` (bar-style; source: `THEMES` in `hypr/scripts/theme`).
 - Machine-specific values are named constants at the top of each file.
-- Nothing personal goes in the repo. Private additions use the git-ignored *local* slots (README › Make it yours).
+- Nothing personal goes in the repo. Private additions use the git-ignored *local* slots (docs/make-it-yours.md).
 
 **Documentation**
 - The README, `docs/*.md`, each plugin's `README.md` and the `SHORTCUTS.md` files are the documentation, and the website
@@ -100,6 +100,9 @@ command, and ends with `--name ID down`. `nightdrive sandbox list` shows them al
   them in the same commit: a new feature, key, command or option gets its line there.
 - Keep it short: its readers know computers, and a long README goes unread. Say what isn't self-evident (keys, commands,
   limits, what the user must do) and leave out what the UI already shows, but never what matters.
+- The README is the introduction a new reader gets through in a few minutes: an item there is at most ~60 words (what it
+  gives the user, and a link), and the details go to the topic's page in `docs/` or the plugin's README, under headings of
+  their own and in short items. A new command goes in `docs/commands.md`, a change to the bottom bar in `docs/sessions.md`.
 - A new `##` / `###` section in the README or a new file in `docs/` also needs a place in the website's contents
   (`data/docs.json` in the nightdrive-website repo). Its build (`tools/build.sh`) lists what has none and stops.
 - A push to `main` rebuilds the website's pages by itself (`.github/workflows/website.yml`; the site's README explains

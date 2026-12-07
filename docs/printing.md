@@ -32,8 +32,8 @@ USB printer that does IPP over USB works the same way.
 - **Printers that need a driver** (older ones, and models that only take their maker's own format) aren't set up by
   Nightdrive, and the makers' drivers (HPLIP, Brother's) are often for x86 only.
 - `nightdrive printers` lists the printers found, with their state and toner or ink, `printers jobs` the jobs
-  waiting and `printers cancel --all` cancels them; `printers print FILE` prints from the terminal (README › The
-  nightdrive command). A printer it doesn't list on its own network doesn't print without a driver.
+  waiting and `printers cancel --all` cancels them; `printers print FILE` prints from the terminal ([The
+  nightdrive command](commands.md#network-and-printers)). A printer it doesn't list on its own network doesn't print without a driver.
 - **Claude** sees the printers here, their toner and paper and the jobs, and prints a file or cancels a job, but
   only after you allow it on the card, which names the printer and the file's pages (Settings › Claude › Access ›
   Printers). It prints only from the folders it can use (Access › Apps and files), one file at a time.
