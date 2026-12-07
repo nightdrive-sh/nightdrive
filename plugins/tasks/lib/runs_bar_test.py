@@ -126,5 +126,56 @@ print(json.dumps(runs_bar.put_off(t, st, date(2026, 11, 30))))
         self.assertFalse(self.put_off("date(2026, 12, 6)", waiting="a commit to approve"))
 
 
+class RunsBarParents(unittest.TestCase):
+    """A task's idle row is hidden while a task inside it, at any depth, runs (#4499, runs_bar.hide_parents): the
+    running one names it instead, and once nothing inside runs the row is back"""
+
+    def shown(self, states):
+        """The rows hide_parents keeps, as {title: parentTask or 0}, for Ferry (1) ⊃ Dock (2) ⊃ Icon (3), and Other (4)
+        alone; states: {title: "busy" | "waiting" | "idle"} of the ones with a row. Dock is saved in the store, so a
+        row of Icon finds Ferry through it though Dock has none."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "NIGHTDRIVE_", "CLAUDE"))}
+        env.update(HOME=tmp.name, NIGHTDRIVE_TASKS_DIR=str(Path(tmp.name) / "tasks"),
+                   XDG_STATE_HOME=str(Path(tmp.name) / "state"), XDG_CONFIG_HOME=str(Path(tmp.name) / "config"))
+        code = f"""
+import json, sys
+sys.path.insert(0, {str(HERE)!r})
+import ics, runs_bar, store, work
+lst = store.find_list("Ferry", make=True)
+made = {{}}
+for n, (title, inside) in enumerate([("Ferry", None), ("Dock", "Ferry"), ("Icon", "Dock"), ("Other", None)], 1):
+    t = ics.Task.new(title)
+    if inside:
+        work.set_parent(t, made[inside][1].get("UID"))
+    store.save(store.path_for(lst, t), t)
+    made[title] = (n, t)
+shown = [({{"status": st, "task": made[k][0], "title": k}}, made[k][1]) for k, st in {states!r}.items()]
+print(json.dumps({{r["title"]: r.get("parentTask", 0) for r in runs_bar.hide_parents(shown, store.lists())}}))
+"""
+        p = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, env=env, timeout=30)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return json.loads(p.stdout)
+
+    def test_running_inside_hides_its_parent(self):
+        self.assertEqual(self.shown({"Ferry": "idle", "Dock": "busy", "Other": "idle"}),
+                         {"Dock": 1, "Other": 0})
+
+    def test_any_depth_through_a_task_without_a_row(self):
+        self.assertEqual(self.shown({"Ferry": "idle", "Icon": "busy"}), {"Icon": 1})
+
+    def test_nearest_is_named_and_both_hidden(self):
+        self.assertEqual(self.shown({"Ferry": "idle", "Dock": "idle", "Icon": "waiting"}), {"Icon": 2})
+
+    def test_back_once_nothing_inside_runs(self):
+        self.assertEqual(self.shown({"Ferry": "idle", "Dock": "idle"}), {"Ferry": 0, "Dock": 0})
+
+    def test_a_parent_running_or_asking_stays(self):
+        # Its own turn going on, or its question, is never hidden
+        self.assertEqual(self.shown({"Ferry": "waiting", "Dock": "busy"}), {"Ferry": 0, "Dock": 0})
+        self.assertEqual(self.shown({"Ferry": "busy", "Dock": "busy"}), {"Ferry": 0, "Dock": 0})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -180,7 +180,8 @@ Singleton {
                  name: f.name || "", status: f.status || "", waitingFor: f.waitingFor || "", last: last,
                  ws: 2000, x: 0, y: 0, since: f.since || 0, pid: f.pid || 0, openerPid: 0, openerName: f.openerName || "",
                  pmName: f.pmName || "", projectIcon: f.projectIcon || "", projectColor: f.projectColor || "", account: f.account || "", accountDefault: f.accountDefault !== false, asking: f.status === "waiting",
-                 done: f.status !== "busy" && f.status !== "waiting" && /^✅/.test(last) }
+                 done: f.status !== "busy" && f.status !== "waiting" && /^✅/.test(last),
+                 parentTask: f.parentTask || 0, parentTitle: f.parentTitle || "" }   // the task it is inside, hidden while it runs (#4499)
     }
     // The same with wants, the ones that want you first, then the newest. since: when it started working or waiting
     // (the bar's time), as Claude Code's record says (claude-sessions). But that is read every few seconds and the title

@@ -23,6 +23,11 @@ An idle run whose task is due after today (snoozed or put off, #3950) is left ou
 you, until its task is due again or you write to it (a turn runs). One that asks, or whose task waits for you, stays.
 So is one whose plan you have accepted (plan.py, #4121): the effort waits for its tasks inside, not for you.
 
+A task inside another whose run is running (busy or asking) hides that other's idle row, at any depth (#4499): its
+finished turn's ✓ beside the run still going on inside it read as if the whole were done. The running row carries
+the nearest hidden one's number and title (parentTask, parentTitle), which its chip names; once nothing inside runs,
+the row is back as it was. Only the bar's and Companion's rows: Tasks' Needs you and its count read the tasks.
+
 Companion shows them as tiles of their own (config/companion/lib/taskruns.py, #3919), so a row also has `title` (the
 task's whole title: the name is cut), `list` (its list's name) and `ask` (what the turn waits to be allowed or asks
 with choices, runs.asking's {id, tool, input, at}; its input dropped, `big`, past MAX_ASK characters), which the bar
@@ -47,6 +52,7 @@ import store
 import track
 import work
 
+DEPTH = 20              # levels looked up from a running task: a loop of parents must not hang the bar
 RECENT = 8 * 3600       # s a finished turn stays in the bar, on a task still open
 MAX_ASK = 200_000       # characters of an ask's input carried in a row: the bar reads every row often (claude-notify's limit)
 
@@ -123,6 +129,40 @@ def pm_names(heads, lists, every):
     return out
 
 
+def hide_parents(shown, lists):
+    """shown: [(row, task)] of the rows with a task. The rows to show: an idle row whose task has a running one inside
+    it (any depth) left out, and that running one's row given the nearest such parent's number and title (#4499). A
+    parent with no row of its own is looked up by its file's name (store.file_for) to go on upward."""
+    by_uid = {t.get("UID"): (r, t) for r, t in shown if t.get("UID")}
+
+    def task_of(uid):
+        if uid in by_uid:
+            return by_uid[uid][1]
+        for lst in lists:
+            t = heads.task(store.file_for(lst, uid))
+            if t is not None:
+                return t
+        return None
+
+    hidden = set()
+    for r, t in shown:
+        if r["status"] == "idle":
+            continue
+        uid, seen = work.parent(t), {t.get("UID")}
+        for _ in range(DEPTH):
+            if not uid or uid in seen:
+                break
+            seen.add(uid)
+            above = by_uid.get(uid)
+            if above and above[0]["status"] == "idle":
+                hidden.add(uid)
+                if "parentTask" not in r:
+                    r["parentTask"], r["parentTitle"] = above[0]["task"], above[0]["title"]
+            parent = task_of(uid)
+            uid = work.parent(parent) if parent is not None else ""
+    return [r for r, t in shown if t.get("UID") not in hidden]
+
+
 def sessions(with_pms=False):
     """The rows; with_pms: {rows, pms} with pm_names, read from the same load"""
     # Each task's session and number from heads' cache, and only the tasks shown parsed whole (#4003): a full
@@ -136,7 +176,7 @@ def sessions(with_pms=False):
     by_id = {l["id"]: l for l in lists}
     looks = {sid: look.of(by_id[lid]) for lid, sid in every.items() if lid in by_id}
     led = pm_names(every_head, lists, every)
-    out, now = [], time.time()
+    out, shown, now = [], [], time.time()
     for sid, st in runs.every().items():
         lst, path = tasks.get(sid, (None, None))
         if path is None and sid not in pms:
@@ -154,6 +194,11 @@ def sessions(with_pms=False):
             spec = json.loads(runs.files(sid)["spec"].read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        out.append(row(sid, st, spec, task, pms.get(sid, ""), (lst or {}).get("name", ""),
-                       led.get(sid, "") if task is not None else "", looks.get(sid) if task is None else None))
+        r = row(sid, st, spec, task, pms.get(sid, ""), (lst or {}).get("name", ""),
+                led.get(sid, "") if task is not None else "", looks.get(sid) if task is None else None)
+        out.append(r)
+        if task is not None:
+            shown.append((r, task))
+    hidden = {id(r) for r, _ in shown} - {id(r) for r in hide_parents(shown, lists)}
+    out = [r for r in out if id(r) not in hidden]
     return {"rows": out, "pms": led, "looks": looks} if with_pms else out

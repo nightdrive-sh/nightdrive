@@ -42,8 +42,12 @@ Rectangle {
     readonly property bool hovered: area.containsMouse
     // The tag only while the whole name fits beside it (and the time, when that shows): crowded, the number goes and
     // the name keeps its room (#2443). Measured on implicit widths, so it doesn't loop through nm's width.
+    // tagKept (a run's "in #N", the task it is inside, #4499): the tag stays and the name is shortened instead, while
+    // at least minName of it shows
+    property bool tagKept: false
+    property int minName: 48
     readonly property bool tagShown: showTag && !iconOnly && tag !== ""
-        && nm.implicitWidth + timeGap + tg.implicitWidth + (tm.visible ? tagGap + bracketed.width : 0)
+        && (tagKept ? minName : nm.implicitWidth) + timeGap + tg.implicitWidth + (tm.visible ? tagGap + bracketed.width : 0)
            <= width - nm.x - padding
     // What follows the name; the name's width takes the same measures as tagShown, or a name that just fits is elided
     readonly property real afterName: tagShown ? timeGap + tg.implicitWidth + (tm.visible ? tagGap + bracketed.width : 0)

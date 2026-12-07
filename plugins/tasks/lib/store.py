@@ -117,7 +117,12 @@ def find(uid):
 
 
 def path_for(lst, task):
-    name = re.sub(r"[^A-Za-z0-9@._-]", "_", task.get("UID")) or "task"
+    return file_for(lst, task.get("UID"))
+
+
+def file_for(lst, uid):
+    """Where a task of that UID is kept in lst, as Tasks names its files (one another app wrote may be named otherwise)"""
+    name = re.sub(r"[^A-Za-z0-9@._-]", "_", uid or "") or "task"
     return lst["path"] / f"{name}.ics"
 
 

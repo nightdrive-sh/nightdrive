@@ -18,7 +18,8 @@ import "SessionGroups.js" as Groups
 // how long ago it finished took the room from its name (#2443). A session named "#N topic" (the PM's) shows the
 // number small before its time instead of in its name, which starts with a capital (#2427), and the time in brackets
 // ("#2427 8 min" read as one number); the number goes before the name is shortened (SessionChip.tagShown). The number
-// is hidden for now (showTaskTag; #3043).
+// is hidden for now (showTaskTag; #3043). A run inside a task shows "in #N" there instead while that task's own
+// finished run is left out of the bar (runs_bar.py, #4499).
 // At its right end, Inbox's button (SessionsInbox.qml, #3179): the unread messages, as the top bar's mailbox. Left of
 // it Ask Claude's (SessionsAsk.qml, #3704), which opens its conversation floating above it. After the last chip a +
 // (SessionsNew.qml, #3792): today's tasks to start one, or a new session.
@@ -96,11 +97,16 @@ PanelWindow {
     }
     // "#2427 topic": the task number, shown apart (the Claude menu keeps the full name). A session on another Claude
     // Code account shows only in that account's Claude menu: on the chip it took room for little (#3043)
+    // A run inside a task whose own (idle) run runs_bar.py hides meanwhile names that task: "in #N", as small as a tag
+    // and dropped first when crowded (#4499)
     function tag(it) {
+        const p = it.session && it.session.parentTask
+        if (p) return "in #" + p
         if (!showTaskTag) return ""
         const m = /^(#\d+)\s+\S/.exec(it.session && it.session.name || "")
         return m ? m[1] : ""
     }
+    function tagKept(it) { return !!(it.session && it.session.parentTask) }
     function untagged(name) {
         const m = /^#\d+\s+(\S.*)$/.exec(name)
         return m ? m[1].charAt(0).toUpperCase() + m[1].slice(1) : name
@@ -153,6 +159,8 @@ PanelWindow {
             const tagged = Math.ceil(base + g + (t ? (g ? tagGap + tfm.advanceWidth("(" + t + ")")
                                                         : timeGap + tfm.advanceWidth(t)) : 0))
             if (!g || tagged <= maxChip) return Math.min(maxChip, tagged)
+            // A parent's "in #N" is kept (SessionChip.tagKept): the name takes what maxChip leaves, the tag comes on top
+            if (tagKept(it)) return Math.ceil(Math.min(maxChip, base) + tagged - base)
             return Math.min(maxChip, Math.ceil(base + (t ? timeGap + tfm.advanceWidth(t) : 0)))
         }
         const widths = items.map(it => it.kind === "dot" ? dotW + dotPad + dotPadR : it.lead ? leadW(it) : ownW(it))
@@ -207,6 +215,7 @@ PanelWindow {
                     showTime: !!sb.layout.times[cell.index]
                     tag: visible ? sb.tag(cell.it) : ""
                     showTag: true   // the chip shows it only while its name fits beside it
+                    tagKept: sb.tagKept(cell.it)   // but "in #N" before the name's end (#4499)
                     tagGap: sb.tagGap
                     time: visible ? sb.chipTime(chip.session) : ""
                     stuck: chip.working && !chip.asking && chip.session.since > 0 && sb.now - chip.session.since >= sb.stuckAfter
