@@ -242,15 +242,36 @@ def put_queue(sid, texts):
             pass
 
 
+def was_stopped(sid):
+    """Whether the last turn that ended here was stopped (turn.py's end line), not failed or finished"""
+    try:
+        with open(path(sid, ".jsonl"), encoding="utf-8", errors="replace") as f:
+            ends = [line for line in f if '"nightdrive_end"' in line]
+    except OSError:
+        return False
+    for line in reversed(ends):         # Claude's own events may hold the word too
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(e, dict) and e.get("type") == "nightdrive_end":
+            return e.get("status") == "cancelled"
+    return False
+
+
 def sync_queue(sid, texts, seen):
     """Tasks' queue here, when Tasks has seen all that was taken; a message new here with no turn to take it starts
-    one. Returns whether it was written"""
+    one, but not one a stopped turn gave back: it waits, as on Tasks' own computer, or the Stop would start Claude
+    again (#4540). Returns whether it was written"""
     with locked(sid):
         if len(taken(sid)) != seen:
             return False
         before = queued(sid)
         put_queue(sid, texts)
     new = [t for t in texts if t not in before]
+    if new and was_stopped(sid):
+        back = taken(sid, ".returned")
+        new = [t for t in new if t not in back]
     if new and not alive(path(sid, ".pid")) and not alive(path(sid, ".hold")):
         kick(sid)
     return True

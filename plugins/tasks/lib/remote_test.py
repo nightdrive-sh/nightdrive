@@ -18,6 +18,7 @@ import unittest
 import zlib
 import base64
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -88,6 +89,20 @@ class Queue(unittest.TestCase):
             self.assertEqual(remote_agent.queued("s"), ["second"])
             self.assertTrue(remote_agent.sync_queue("s", [], 1))
             self.assertFalse((Path(d) / "s.queue").exists())
+
+    def test_a_stopped_turns_message_waits(self):
+        """What a stopped turn gave back starts no turn there (#4540); a new message does, and so does what a turn that
+        failed gave back"""
+        import remote_agent
+        for status, texts, kicks in (("cancelled", ["back"], 0), ("cancelled", ["back", "new"], 1), ("error", ["back"], 1)):
+            with self.subTest(status, texts=texts), tempfile.TemporaryDirectory() as d, \
+                    mock.patch.object(remote_agent, "RUNS", Path(d)), mock.patch.object(remote_agent, "kick") as kick:
+                (Path(d) / "s.taken").write_text('"back"\n')
+                (Path(d) / "s.returned").write_text('"back"\n')
+                (Path(d) / "s.jsonl").write_text(json.dumps({"type": "nightdrive_end", "status": status}) + "\n")
+                self.assertTrue(remote_agent.sync_queue("s", texts, 1))
+                self.assertEqual(remote_agent.queued("s"), texts)
+                self.assertEqual(kick.call_count, kicks)
 
 
 class Remote(unittest.TestCase):
