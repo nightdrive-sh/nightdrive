@@ -18,8 +18,8 @@ Column {
     readonly property string mediaClass: kind === "source" ? "Audio/Source" : "Audio/Sink"
     readonly property string defaultKey: kind === "source" ? "default.audio.source" : "default.audio.sink"
     property var sinkList: []
-    // AirPlay speakers that refuse audio (Apple TV / HomePod OS 27 bug, docs/known-issues.md): checked live every 30 s,
-    // so the error disappears by itself once Apple fixes it
+    // AirPlay speakers that refuse audio (Apple TV / HomePod OS 27 bug, docs/known-issues.md): asked every 30 s, and
+    // airplay-check asks the device itself every 10 min, so the error disappears by itself once Apple fixes it
     readonly property string airplayCheck: Quickshell.env("HOME") + "/.config/hypr/scripts/airplay-check"
     property var refused: []
     property real probedAt: 0

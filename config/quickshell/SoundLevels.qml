@@ -104,7 +104,7 @@ Item {
     property string btMicBusy: ""    // switching this card to headset mode
     property string btMicFailed: ""  // the last switch of this card gave no microphone (it stays in music mode)
     // AirPlay speakers that refuse PipeWire's AirPlay 1 (RTSP 403): Apple TV / HomePod since OS 27 (Apple bug FB24452968).
-    // Probed live, so the warning disappears by itself once Apple fixes it. See docs/known-issues.md.
+    // Probed (airplay-check remembers an answer for 10 min), so the warning disappears by itself once Apple fixes it. See docs/known-issues.md.
     property var airplayRefused: []  // [node.name]
     readonly property string airplayCheck: Quickshell.env("HOME") + "/.config/hypr/scripts/airplay-check"
     property real airplayProbedAt: 0

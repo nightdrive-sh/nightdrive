@@ -4,16 +4,35 @@
 #   airplay-check refused <node.name>…   prints the node names that refuse (Settings › Sound marks them)
 #   airplay-check notify <node.name>     a notification if it refuses (when it's chosen in a Sound menu)
 # Non-AirPlay node names are skipped, so callers can pass any sink.
-refuses() {   # raop_sink.<host>.<ip>.<port> → RTSP OPTIONS like an AirPlay 1 sender
+#
+# Only port 7000 is asked, where Apple TV and HomePod listen (other AirPlay 2 speakers too, which don't mind). Another
+# Nightdrive computer's AirPlay Receiver (UxPlay, port 50001: plugins/airplay-receiver) must not be: it can't tell this
+# connection from an iPhone asking for the code, and opened its code window each time a sound menu opened here (#2529).
+# An answer is remembered for all the menus, so opening them again doesn't ask the device again.
+PORT=7000
+KEEP=600   # seconds an answer holds: the mark still goes by itself once Apple fixes it
+CACHE=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/nightdrive/airplay-check}   # none without a runtime dir: asked each time
+
+refuses() {   # raop_sink.<host>.<ip>.<port> [fresh] → RTSP OPTIONS like an AirPlay 1 sender; fresh: not from memory
   [[ $1 =~ ^raop_sink\..*\.([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)$ ]] || return 1
-  timeout 2 bash -c 'exec 3<>"/dev/tcp/$0/$1"; printf "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\n\r\n" >&3; head -1 <&3' \
-    "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" 2>/dev/null | grep -q " 403 "
+  local ip=${BASH_REMATCH[1]} port=${BASH_REMATCH[2]} file answer="" at
+  [[ $port == "$PORT" ]] || return 1
+  file=${CACHE:+$CACHE/$ip}
+  if [[ -n $file && ${2:-} != fresh ]] && at=$(stat -c %Y "$file" 2>/dev/null) && (( $(date +%s) - at < KEEP )); then
+    answer=$(<"$file")
+  else
+    answer=$(timeout 2 bash -c 'exec 3<>"/dev/tcp/$0/$1"; printf "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\n\r\n" >&3; head -1 <&3' \
+      "$ip" "$port" 2>/dev/null)
+    # No answer (asleep, just gone) isn't remembered: it may refuse once it's back
+    [[ -n $file && -n $answer ]] && mkdir -p "$CACHE" && printf '%s\n' "$answer" >"$file"
+  fi
+  [[ $answer == *" 403 "* ]]
 }
 
 case ${1:-} in
   refused) shift; for n in "$@"; do refuses "$n" && echo "$n"; done; exit 0 ;;
   notify)
-    refuses "$2" || exit 0
+    refuses "$2" fresh || exit 0
     name=$(pw-dump | python3 -I -c 'import json,sys
 for o in json.load(sys.stdin):
     p = (o.get("info") or {}).get("props") or {}
