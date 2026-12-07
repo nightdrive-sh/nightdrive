@@ -125,6 +125,19 @@ QtObject {
             app.manager.placesChanged()
         })
     }
+    // Folders dragged into the sidebar from the list or another app: kept there, and as they are on the disk. Undo puts the
+    // sidebar back as it was, one it had already to its old place
+    function keepPlaces(paths, group, before) {
+        app.ops.run(["place-move"].concat(paths, ["--to", group, "--before", before]), (d, why) => {
+            app.manager.placesChanged()
+            if (!d) { app.say(why, true); return }
+            if (!d.undo) return               // they were there already
+            const what = app.ops.count(paths.length, Format.base(paths[0]))
+            app.offer(d.added.length === 0 ? "Moved " + what + " in the sidebar"
+                      : group === "bookmarks" ? "Bookmarked " + what : "Added " + what + " to the sidebar",
+                      () => app.ops.run(d.undo, (u, no) => { if (!u) app.say(no, true); app.manager.placesChanged() }))
+        })
+    }
     function unmount(entry) {
         app.ops.run(["unmount", entry.path], (d, why) => {
             app.say(d ? (d.said || entry.name + " can be taken out") : why, !d)   // a network drive says its own

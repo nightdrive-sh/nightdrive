@@ -4,16 +4,18 @@ import QtQuick.Layouts
 import qs.kit
 
 // One row of Files' sidebar (Sidebar): a place, a bookmark, a disk or the trash, as the kit's AppNavRow.
-// - Files dropped on a folder's row are moved or copied there, as onto a folder in the list; on Trash, trashed.
+// - Files dropped on a folder's row are moved or copied there, as onto a folder in the list; on Trash, trashed; a folder
+//   dropped between two rows is kept there. The drops are the whole sidebar's (SidebarDrop).
 // - Under the pointer, a disk that can be unmounted has an eject button, and a place or a bookmark a ✕ that takes it
 //   out of the sidebar (Undo puts it back). No right-click menu: Files has none.
 // - A place or a bookmark drags (a copy of the row follows the pointer) onto another one: dropped on its upper half it
-//   goes before it, on the lower half after it, in that one's group. A line shows where.
+//   goes before it, on the lower half after it, in that one's group. A line shows where (SidebarDrop).
 AppNavRow {
     id: row
     required property var modelData
     required property int globalIndex     // in Places.entries, which the keys walk through
     required property var app
+    required property var drop            // SidebarDrop: what is dragged over the sidebar, and where it would land
     readonly property bool movable: modelData.kind === "place" || modelData.kind === "bookmark"
     Layout.topMargin: modelData.gap ? 14 : 0
     z: moving.active ? 5 : 0
@@ -23,42 +25,8 @@ AppNavRow {
     selected: app.pane === "side" ? globalIndex === app.sideIndex
             : modelData.kind === "trash" ? app.trashShown : !app.trashShown && modelData.path === app.path
     active: app.pane === "side"
-    dropTarget: files.containsDrag
+    dropTarget: drop.into(modelData)
     onClicked: { app.sideIndex = globalIndex; app.goEntry(modelData); app.toList() }
-
-    DropArea {
-        id: files
-        anchors.fill: parent
-        enabled: row.modelData.path !== "" || row.modelData.kind === "trash"
-        keys: ["text/uri-list"]
-        onDropped: e => { row.app.acts.dropped(e, row.modelData.kind === "trash" ? "" : row.modelData.path, row.modelData.kind === "trash") }
-    }
-
-    // A sidebar folder dropped here: before this row (upper half) or after it
-    DropArea {
-        id: places
-        anchors.fill: parent
-        enabled: row.movable
-        keys: ["files-place"]
-        readonly property bool upper: drag.y < height / 2
-        onDropped: e => row.placeHere(e.y < height / 2)
-    }
-    Rectangle {
-        visible: places.containsDrag && row.app.placeDrag !== row.modelData.path
-        x: 8; width: parent.width - 16; height: 2; radius: 1
-        y: places.upper ? -2 : parent.height
-        color: row.c.accent
-    }
-    function placeHere(upper) {
-        const moved = app.placeDrag
-        if (!moved || moved === modelData.path) return
-        const own = modelData.kind === "place"
-        const group = own ? app.places.pinnedRows : app.places.bookmarkRows
-        const next = group[group.findIndex(e => e.path === modelData.path) + 1]
-        const before = upper ? modelData.path : next ? next.path : ""
-        if (before === moved) return             // already there
-        app.acts.movePlace(moved, own ? "places" : "bookmarks", before)
-    }
 
     // What follows the pointer while the row is dragged; the row itself stays
     Rectangle {

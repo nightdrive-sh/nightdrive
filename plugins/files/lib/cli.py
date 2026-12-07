@@ -23,7 +23,8 @@ done exits 1 with the reason on stderr, in words for the toast.
   places                       the sidebar's rows
   bookmark PATH | unbookmark PATH
   unpin PATH                   out of the sidebar's first group (pinned.py)
-  place-move PATH --to places|bookmarks [--before PATH]   a folder to a group, before another of it or at its end
+  place-move PATH… --to places|bookmarks [--before PATH]  folders to a group, before another of it or at its end
+  place-back STEP                                         that undone (its result's "undo")
   mount DEVICE | unmount PATH
   info PATH                    owner, permissions, size, times and type (info.py)
   executable PATH on|off       the execute bit (x wherever r is; off: for no one)   undo: set-mode
@@ -123,7 +124,9 @@ def run(a):
     if v == "unpin":
         return pinned.remove(a.path)
     if v == "place-move":
-        return pinned.move(a.path, a.to, a.before)
+        return pinned.move(a.paths, a.to, a.before)
+    if v == "place-back":
+        return pinned.back(a.step)
     if v in ("bookmark", "unbookmark"):
         return places.bookmark(a.path, v == "bookmark")
     if v == "mount":
@@ -166,8 +169,9 @@ def parser():
     for verb in ("bookmark", "unbookmark", "unmount"):
         sub.add_parser(verb).add_argument("path")
     sub.add_parser("unpin").add_argument("path")
-    s = sub.add_parser("place-move"); s.add_argument("path"); s.add_argument("--to", choices=("places", "bookmarks"), required=True)
+    s = sub.add_parser("place-move"); s.add_argument("paths", nargs="+"); s.add_argument("--to", choices=("places", "bookmarks"), required=True)
     s.add_argument("--before", default="")
+    sub.add_parser("place-back").add_argument("step")
     s = sub.add_parser("peek"); s.add_argument("path"); s.add_argument("--long", action="store_true")
     sub.add_parser("mount").add_argument("device")
     sub.add_parser("info").add_argument("path")

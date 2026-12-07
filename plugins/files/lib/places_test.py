@@ -76,6 +76,39 @@ class Places(unittest.TestCase):
         places.bookmark_at(work, pics)
         self.assertEqual(f.read_text(), f"file://{self.home}/Work%20dir Work\nfile://{pics}\n")
 
+    def test_several_dragged_in_and_undone(self):
+        """Folders dropped between the sidebar's rows (#4569): all of them there in their order, one it had already moved
+        and not doubled, the folders themselves left alone, and Undo putting the sidebar back as it was, names too"""
+        import pinned
+        f = self.home / ".config/gtk-3.0/bookmarks"
+        for d in "ABCD":
+            (self.home / d).mkdir()
+        a, b, c, d = (str(self.home / n) for n in "ABCD")
+        before = f"file://{a} Alpha\nsftp://server/x Server\nfile://{b}\nfile://{c}\n"
+        f.write_text(before)
+        order = lambda: [r["path"] for r in places.bookmarks()]
+        r = pinned.move([d + "/", a], "bookmarks", c)
+        self.assertEqual(order(), [b, d, a, c])
+        self.assertEqual(r["added"], [d])
+        self.assertIn(f"file://{a} Alpha\n", f.read_text())
+        self.assertFalse(pinned.places_file().exists())      # the first group wasn't touched: still home's own folders
+        self.assertEqual(r["undo"][0], "place-back")
+        pinned.back(r["undo"][1])
+        self.assertEqual(order(), [a, b, c])
+        self.assertIn(f"file://{a} Alpha\n", f.read_text())
+        # Two neighbours up into the first group, and back with the name
+        own = pinned.paths()
+        r = pinned.move([a, b], "places", own[0])
+        self.assertEqual(pinned.paths(), [a, b] + own)
+        self.assertEqual((order(), r["added"]), ([c], []))
+        pinned.back(r["undo"][1])
+        self.assertEqual((pinned.paths(), order()), (own, [a, b, c]))
+        self.assertIn(f"file://{a} Alpha\n", f.read_text())
+        # Beside itself: nothing changes, so there is nothing to undo
+        self.assertNotIn("undo", pinned.move(b, "bookmarks", b))
+        self.assertNotIn("undo", pinned.move([b], "bookmarks", c))
+        self.assertTrue(all((self.home / n).is_dir() for n in "ABCD"))
+
     def test_known_folders_glyphs(self):
         import pinned
         for d in ("Projects", "Jotta", "Projects/Jotta"):

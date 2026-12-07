@@ -3,10 +3,10 @@ import qs
 import QtQuick.Layouts
 import qs.kit
 
-// Files' sidebar: Places' three parts as PlaceRows (drops, ✕, eject and dragging are theirs): Files' own group, a gap,
-// the bookmarks, the disks and the trash. While a folder is dragged, a group with nothing in it shows a slot to drop it
-// in, so a folder can always go to the other group. The keys reach it with Tab (↑ ↓ j k move, ⏎ l → go there), and the
-// row the window is in shows picked.
+// Files' sidebar: Places' three parts as PlaceRows (✕, eject and dragging are theirs, the drops SidebarDrop's): Files' own
+// group, a gap, the bookmarks, the disks and the trash. While a folder is dragged, a group with nothing in it shows a slot
+// to drop it in, so a folder can always go to the other group, and one from the list has a slot under the bookmarks
+// always. The keys reach it with Tab (↑ ↓ j k move, ⏎ l → go there), and the row the window is in shows picked.
 AppSidebar {
     id: root
     required property var app             // the window: places, path, trashShown, sideIndex, pane, placeDrag…
@@ -43,35 +43,58 @@ AppSidebar {
         Layout.fillWidth: true
         Layout.leftMargin: 12; Layout.rightMargin: 12
         Layout.topMargin: gap ? 14 : 0
-        implicitHeight: 34; radius: 8
-        color: drop.containsDrag ? root.c.hover : "transparent"
-        border.color: drop.containsDrag ? root.c.accent : root.c.divider
+        implicitHeight: dropper.slotHeight; radius: 8
+        readonly property bool lit: dropper.target !== null && dropper.target.slot === true && dropper.target.group === group
+        color: lit ? root.c.hover : "transparent"
+        border.color: lit ? root.c.accent : Qt.alpha(root.c.faint, 0.5)
         Text {
             anchors.centerIn: parent
+            width: parent.width - 16; horizontalAlignment: Text.AlignHCenter
+            fontSizeMode: Text.HorizontalFit; minimumPixelSize: 9       // a narrow window's sidebar
             text: slot.group === "places" ? "Drop here to keep it at the top" : "Drop here to bookmark it"
-            color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
-        }
-        DropArea {
-            id: drop
-            anchors.fill: parent
-            keys: ["files-place"]
-            onDropped: root.app.acts.movePlace(root.app.placeDrag, slot.group, "")
+            color: slot.lit ? root.c.text : root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
         }
     }
 
     Repeater {
+        id: pinnedItems
         model: root.places.pinnedRows
-        delegate: PlaceRow { required property int index; globalIndex: index; c: root.c; app: root.app }
+        delegate: PlaceRow { required property int index; globalIndex: index; c: root.c; app: root.app; drop: dropper }
     }
-    Slot { group: "places"; visible: root.app.placeDrag !== "" && root.places.pinnedRows.length === 0 }
+    Slot { id: placesSlot; group: "places"; visible: dropper.placesSlot }
     Repeater {
+        id: bookmarkItems
         model: root.places.bookmarkRows
-        delegate: PlaceRow { required property int index; globalIndex: root.bookmarksAt + index; c: root.c; app: root.app }
+        delegate: PlaceRow { required property int index; globalIndex: root.bookmarksAt + index; c: root.c; app: root.app; drop: dropper }
     }
-    Slot { group: "bookmarks"; gap: true; visible: root.app.placeDrag !== "" && root.places.bookmarkRows.length === 0 }
+    Slot { id: bookmarksSlot; group: "bookmarks"; gap: root.places.bookmarkRows.length === 0; visible: dropper.bookmarksSlot }
     Repeater {
+        id: otherItems
         model: root.places.otherRows
-        delegate: PlaceRow { required property int index; globalIndex: root.othersAt + index; c: root.c; app: root.app }
+        delegate: PlaceRow { required property int index; globalIndex: root.othersAt + index; c: root.c; app: root.app; drop: dropper }
     }
     Item { Layout.fillHeight: true }
+
+    // Over the rows, the gaps between them and the free space under them, but not the title
+    SidebarDrop {
+        id: dropper
+        parent: root                      // not the column's, which would lay it out as a row
+        y: root.contentTop - 8; width: root.width; height: root.height - y
+        c: root.c; app: root.app
+        rows: () => {
+            const out = []
+            const add = (item, row) => {
+                if (!item || !item.visible) return
+                const top = item.mapToItem(dropper, 0, 0).y
+                out.push(Object.assign({ top: top, bottom: top + item.height }, row))
+            }
+            const all = (items, rows) => rows.forEach((r, i) => add(items.itemAt(i), { kind: r.kind, path: r.path }))
+            all(pinnedItems, root.places.pinnedRows)
+            add(placesSlot, { kind: "slot", group: "places", path: "" })
+            all(bookmarkItems, root.places.bookmarkRows)
+            add(bookmarksSlot, { kind: "slot", group: "bookmarks", path: "" })
+            all(otherItems, root.places.otherRows)
+            return out
+        }
+    }
 }

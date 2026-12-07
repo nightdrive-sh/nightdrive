@@ -56,18 +56,63 @@ def remove(path):
     return {"removed": path}
 
 
-def move(path, to, before=""):
-    """Puts path in group to ("places" or "bookmarks") before before (a folder of that group), or at its end, and out of
-    the other group; {placed: path, to, before}. A bookmark keeps the name GTK's line gave it."""
-    path = str(Path(path))
-    before = str(Path(before)) if before else ""
-    own = [p for p in paths() if p != path]
+def _spots():
+    """[{path, group, next, line}]: every folder of the two groups, the one after it and a bookmark's line in GTK's file"""
+    out = []
+    marks = [(places._path_of(line), line) for line in places._lines()]
+    for group, rows in (("places", [(p, "") for p in paths()]), ("bookmarks", [m for m in marks if m[0]])):
+        for i, (path, line) in enumerate(rows):
+            out.append({"path": path, "group": group, "next": rows[i + 1][0] if i + 1 < len(rows) else "", "line": line})
+    return out
+
+
+def _put(path, to, before):
+    had = paths()
+    own = [p for p in had if p != path]
     if to == "places":
         places.bookmark(path, False)
         own.insert(own.index(before) if before in own else len(own), path)
-    elif to == "bookmarks":
-        places.bookmark_at(path, before)
     else:
+        places.bookmark_at(path, before)
+    if own != had:              # until it differs, the group stays home's own folders (paths)
+        _save(own)
+
+
+def move(moved, to, before=""):
+    """Puts the folders moved (a path or several, in their order) in group to ("places" or "bookmarks") before before (a
+    folder of that group), or at its end, and out of the other group; {placed, to, before, added: those the sidebar
+    didn't have, undo: the command that puts it back, when anything changed}. A bookmark keeps the name GTK's line gave it."""
+    if to not in ("places", "bookmarks"):
         raise places.trash.Refused(f"No group {to}.")
-    _save(own)
-    return {"placed": path, "to": to, "before": before}
+    moved = list(dict.fromkeys(str(Path(p)) for p in ([moved] if isinstance(moved, (str, Path)) else moved)))
+    before = str(Path(before)) if before else ""
+    was = _spots()
+    nexts = {s["path"]: s["next"] for s in was if s["group"] == to}
+    while before in moved:      # dropped beside one of themselves: before the first one that stays
+        before = nexts.pop(before, "")
+    for path in moved:
+        _put(path, to, before)
+    had = {s["path"] for s in was}
+    result = {"placed": moved, "to": to, "before": before, "added": [p for p in moved if p not in had]}
+    if _spots() != was:
+        spots = [s for s in was if s["path"] in moved]
+        result["undo"] = ["place-back", json.dumps({"paths": moved, "spots": spots})]
+    return result
+
+
+def back(step):
+    """A move's undo: each folder to the place it had, or out of the sidebar; {back: paths}. The others stay as they are
+    now, so a change made since is kept."""
+    step = json.loads(step)
+    for path in step["paths"]:
+        places.bookmark(path, False)
+    own = [p for p in paths() if p not in step["paths"]]
+    if own != paths():
+        _save(own)
+    for s in reversed(step["spots"]):       # the last first: the one after it is then in its place already
+        if s["group"] == "places":
+            own.insert(own.index(s["next"]) if s["next"] in own else len(own), s["path"])
+            _save(own)
+        else:
+            places.bookmark_at(s["path"], s["next"], s["line"])
+    return {"back": step["paths"]}

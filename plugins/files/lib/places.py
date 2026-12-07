@@ -114,12 +114,12 @@ def _path_of(line):
     return unquote(u.path) if u.scheme == "file" else None
 
 
-def bookmark_at(path, before=""):
+def bookmark_at(path, before="", line=""):
     """Puts path among the bookmarks before before (one of them) or at the end; a line it had already moves there with
-    its name. Lines for anything but a local folder stay where they are."""
+    its name, and a new one is line when given (an undo's). Lines for anything but a local folder stay where they are."""
     path = str(Path(path))
     lines = _lines()
-    entry = next((line for line in lines if _path_of(line) == path), _uri(path))
+    entry = next((had for had in lines if _path_of(had) == path), line or _uri(path))
     lines = [line for line in lines if _path_of(line) != path]
     at = next((i for i, line in enumerate(lines) if before and _path_of(line) == before), len(lines))
     lines.insert(at, entry)
