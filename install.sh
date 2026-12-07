@@ -511,7 +511,7 @@ if (( greeter )); then
     echo "start-hyprland starts the desktop. Until it's fixed, the login screen you had can take its place:"
     echo "  $switch off"
   else
-    echo "start-hyprland starts the desktop. Until it's fixed, the text login can take its place (the desktop starts after it):"
+    echo "start-hyprland starts the desktop. Until it's fixed, the text login can take its place:"
     echo "  $switch text"
   fi
 fi

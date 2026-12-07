@@ -26,11 +26,12 @@ apply() {
   for p in "${profiles[@]}"; do
     [[ -d $p ]] || continue
     [[ -L $p/user.js ]] && rm "$p/user.js"   # the link of earlier versions
-    # One of the user's own, from before Nightdrive: kept, as link.sh keeps what it replaces
+    # One of the user's own, from before Nightdrive: kept, as link.sh keeps what it replaces (their prefs
+    # can go in user.local.js, below)
     if [[ -f $p/user.js ]] && ! grep -q 'written by hypr/scripts/firefox-prefs' "$p/user.js"; then
       local bak; bak=$p/user.js.bak-$(date +%s)
       mv "$p/user.js" "$bak"
-      echo "moved aside $p/user.js -> ${bak##*/} (your own prefs go in config/firefox/user.local.js)"
+      echo "moved aside ${p/#$HOME/\~}/user.js -> ${bak##*/}"
       [[ -z ${NIGHTDRIVE_KEPT:-} ]] || echo "$bak" >> "$NIGHTDRIVE_KEPT"
     fi
     { cat "$repo/config/firefox/user.js"

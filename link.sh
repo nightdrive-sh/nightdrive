@@ -13,7 +13,7 @@ link() {
     # ~/.bashrc sources every file in ~/.bashrc.d but hidden ones: yours would still run, after Nightdrive's
     [[ $dst != */.bashrc.d/* ]] || bak=${bak%/*}/.${bak##*/}
     mv "$dst" "$bak"
-    echo "moved aside $dst -> ${bak##*/}"
+    echo "moved aside ${dst/#$HOME/\~} -> ${bak##*/}"
     [[ -z ${NIGHTDRIVE_KEPT:-} ]] || echo "$bak" >> "$NIGHTDRIVE_KEPT"
   fi
   mkdir -p "$(dirname "$dst")"
@@ -57,7 +57,7 @@ done
 [[ -L $HOME/.config/mako && ! -e $HOME/.config/mako ]] && rm "$HOME/.config/mako" && echo "removed     $HOME/.config/mako (old link)"
 mako=$(systemctl --user list-unit-files --no-legend mako.service 2>/dev/null | awk '{ print $2 }' || true)
 systemctl --user mask --now mako.service >/dev/null 2>&1 || true
-[[ -z $mako || $mako == masked ]] || echo "turned off  mako.service: Nightdrive shows the notifications (back: systemctl --user unmask mako.service)"
+[[ -z $mako || $mako == masked ]] || echo "turned off  mako.service (systemctl --user unmask mako.service turns it on)"
 # The share window (Screen Mirroring, Cast, video calls): xdg-desktop-portal-hyprland runs our picker (hypr/scripts/share-picker,
 # quickshell/SharePicker.qml). Written here: the path must be absolute, and the file is git-ignored. Read when xdph starts.
 xdph="$repo/config/hypr/xdph.conf"

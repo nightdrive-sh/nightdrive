@@ -30,7 +30,8 @@ if ! ls "$fonts"/SixCaps.ttf >/dev/null 2>&1; then
   cp "$tmp/SixCaps.ttf" "$fonts"/ && fc-cache -f "$fonts"
 fi
 
-echo "==> ble.sh (bash: history suggestions while typing, syntax colours; config/bash/00-blesh.sh loads it)"
+# config/bash/00-blesh.sh loads it
+echo "==> ble.sh (bash: history suggestions while typing, syntax colours)"
 blesh_src=$HOME/.local/src/ble.sh
 # Built again when the commit above changes (an install from before 28.10.2026 has master of its day: it moves to it)
 if [[ $(git -C "$blesh_src" rev-parse HEAD 2>/dev/null) != "$BLESH_REF" || ! -e $HOME/.local/share/blesh/ble.sh ]]; then
@@ -41,7 +42,8 @@ if [[ $(git -C "$blesh_src" rev-parse HEAD 2>/dev/null) != "$BLESH_REF" || ! -e 
   make -C "$blesh_src" -s install PREFIX="$HOME/.local"
 fi
 
-echo "==> GTK: no KDE 1.7x text scaling, Inter, Papirus icons, the freedesktop sounds (Plasma's ocean is gone with it), no Print to LPR"
+# No KDE 1.7x text scaling, the freedesktop sounds (Plasma's ocean is gone with it), no Print to LPR
+echo "==> GTK apps: Inter, Papirus icons, dark colours"
 # The text font is Inter, as in the shell (Theme.font), and the monospace JetBrains Mono, as in the terminals (#3867). Both
 # are set, as GTK 4 takes the font from GSettings (through the portal) over settings.ini, and GTK 3 apps read the file.
 GTK_FONT='Inter Variable 10'
@@ -70,7 +72,8 @@ gsettings set org.gnome.desktop.sound theme-name 'freedesktop' 2>/dev/null || tr
 # No "Connection established" from nm-applet each time Wi-Fi connects (a Mac doesn't say either); losing it still shows
 gsettings set org.gnome.nm-applet disable-connected-notifications true 2>/dev/null || true
 
-echo "==> Default apps: images open in Loupe (instead of the browser); Markdown in Apostrophe, if chosen (its installer)"
+# Images in Loupe instead of the browser; Markdown in Apostrophe is its installer's
+echo "==> Default apps, where you haven't chosen one"
 # Only while images are unchosen: this runs at every update, and would undo a choice in Settings › Apps › Default apps (the same
 # script, which writes ~/.config/mimeapps.list itself: no xdg-mime, which from Plasma (install.sh) went to Qt5's qtpaths)
 "$repo/config/hypr/scripts/default-apps" set images org.gnome.Loupe.desktop --if-unset
@@ -89,7 +92,8 @@ echo "==> Default apps: images open in Loupe (instead of the browser); Markdown 
 # does, not opened in Nautilus; a default the user chose stays (#3719)
 "$repo/plugins/files/lib/archive_default.py" sync || true
 
-echo "==> Webapps: the window class Chromium gives them (their notifications, the launcher and Share find the window)"
+# The window class Chromium gives them, by which their notifications, the launcher and Share find the window
+echo "==> Web apps"
 "$repo/config/hypr/scripts/webapp-add" --fix-classes
 # and their links to other sites to the default browser
 "$repo/config/hypr/scripts/webapp-links" setup

@@ -29,7 +29,7 @@ row() {
   done
 }
 # The scripts install.sh runs (setup-user.sh) have "==>" headings of their own: here they are steps of a phase
-as_steps() { sed -u "s/^==> \(.*\)/$c_head  ->$c_0 $c_bold\1$c_0/"; }
+as_steps() { sed -u "s/^==> \(.*\)/$c_head  ->$c_0 $c_bold\1$c_0/; t; s/^/     /"; }
 
 # die MESSAGE [WHAT TO DO...]: nothing has been changed yet
 die() {
