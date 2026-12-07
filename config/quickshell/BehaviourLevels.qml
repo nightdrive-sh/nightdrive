@@ -32,6 +32,7 @@ Item {
     // ({uuid, name, allowed: yes | no | ""}), empty off Wi-Fi and cable or without firewalld
     property string remoteLogin: ""
     property var remoteNet: ({})
+    property bool remoteOpen: false           // no firewalld: SSH isn't kept to the networks trusted
     // From the change until the state is read again (the password prompt open meanwhile), its switches wait in place:
     // setting the new state at once showed it on before the password, and back off a while after a cancel
     property bool remoteBusy: false
@@ -45,6 +46,7 @@ Item {
             const f = text.replace(/\n$/, "").split("\n")
             b.remoteLogin = f[0] || ""
             b.remoteNet = f[1] ? { uuid: f[1], name: f[2] || "", allowed: f[3] || "" } : {}
+            b.remoteOpen = f[4] === "open"
             if (b.remoteRecheck) { b.remoteRecheck = false; b.remoteBusy = false }
         }
     }
@@ -290,6 +292,7 @@ Item {
                       switchOn: remoteNet.allowed === "yes", switchBusy: remoteBusy, sub: "Safe at home or work, not on a café’s or hotel’s network" }] : [])
                 .concat(remoteBusy ? [{ kind: "note", name: "Asking for your password…" }]
                         : on ? [] : [{ kind: "note", name: "Off by default. Turning it on asks for your password" }])
+                .concat(remoteOpen ? [{ kind: "note", name: "No firewalld here: SSH is let in on every network, unless a firewall of your own stops it" }] : [])
         }
         if (level === "crashreports") {
             return [{ kind: "crashreports", name: "Crash reports to Claude", glyph: "bug", switchOn: crashReports === "on",

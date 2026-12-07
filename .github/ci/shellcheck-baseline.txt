@@ -27,7 +27,7 @@
 1 config/sandbox/inside SC2174
 2 config/welcome/welcome SC2034
 1 install.sh SC1010
-8 install.sh SC2046
+5 install.sh SC2046
 1 link.sh SC2088
 1 plugins/apostrophe/install.sh SC1007
 2 plugins/calendar/bin/calendar SC2034

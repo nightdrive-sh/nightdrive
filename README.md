@@ -315,7 +315,8 @@ a to-do list or a chat you want one keystroke away without giving them a workspa
   it too, and write their month and day names in the region's language. Not chosen, the apps write ISO dates and 24 h.
 - **Remote login**: SSH into this computer from another one, off by default. Turn it on in Launcher › Settings › Remote
   login. It works over Tailscale from anywhere, and on the networks you allow: each one asks with a notification the
-  first time (safe at home or work, not at a café), a cable again behind another router. Root can't log in, and once
+  first time (safe at home or work, not at a café), a cable again behind another router. That takes firewalld, which the
+  installer turns on where there is no firewall; with one of your own (ufw, nftables) the networks are yours to limit. Root can't log in, and once
   `~/.ssh/authorized_keys` has a key, neither can a password (from the next `nightdrive update`).
 - **Login apps**: what starts at login, in Launcher › Settings › Apps › Startup (or ⌥Enter on an app). Background apps
   start hidden. Only 1Password (if installed) is on by default, as its SSH agent and the Passwords level need it.
@@ -408,8 +409,8 @@ the rest runs unattended: the system update takes a while. If it stops (a lost c
 On a Mac it first asks for the keyboard layout, if it's still the Minimal image's `us`, as the
 login screen's password is typed with it (`--keyboard "fi mac"` answers in advance).
 
-A minimal Fedora gets what a desktop edition would have: it boots to the login screen, the firewall lets LocalSend and
-AirPlay in as on Fedora KDE, and SSH goes off until you turn on Remote login (Launcher › Settings), unless you use it: you
+A minimal Fedora gets what a desktop edition would have: it boots to the login screen, the firewall is on and lets
+LocalSend and AirPlay in as on Fedora KDE, and SSH goes off until you turn on Remote login (Launcher › Settings), unless you use it: you
 install over ssh, someone is logged in with it, or you have a key in `~/.ssh/authorized_keys`.
 
 Claude Code, Tailscale and Nightdrive's apps (Files, Mail, Contacts, Calendar, Notes, Text, Tasks, Deck, Ferry, Recorder, Disk Usage, Inbox) come with every
@@ -428,7 +429,8 @@ changes, and the way back; the installer lists what it did on your computer at i
 | The boot splash, and the GRUB menu is hidden | `config/splash/install.sh off`; `--no-splash` keeps them |
 | GTK apps' fonts, icons and colours, in your other desktops too | `~/.local/state/nightdrive/gtk-before-install.sh` |
 | SSH, if it stays on: only over Tailscale and on the networks you were on, no root login, and no passwords once you have a key | Launcher › Settings › Remote login |
-| A server's firewall gets a desktop's zone (a zone you chose stays) | `sudo firewall-cmd --set-default-zone=public` |
+| A server's firewall gets a desktop's zone (a zone you chose, or changed, stays) | `sudo firewall-cmd --set-default-zone=public` |
+| A computer with no firewall gets firewalld, turned on: SSH, ports above 1024 and the ports in use stay open. Another firewall (ufw, nftables) isn't touched | `sudo systemctl disable --now firewalld` |
 | mako is turned off, as Nightdrive shows the notifications | `systemctl --user unmask mako.service` |
 
 Then **reboot**.

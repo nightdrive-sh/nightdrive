@@ -1,0 +1,92 @@
+#!/bin/bash
+# The computer's firewall: Nightdrive's is firewalld with Fedora KDE's settings (the FedoraWorkstation zone: ports above
+# 1024 open for LocalSend and AirPlay, below them only SSH and Samba's client), which Remote login's zone is a copy of.
+# Fedora 44 Minimal's disk image has none at all, and SSH was then open on every network (#4543). install.sh turns it on
+# where there is none. One of the user's own (ufw, nftables rules) is never touched, nor a firewalld they turned off.
+#   firewall status   firewalld | off (installed, turned off) | other NAME | none. No root
+#   firewall in-use   the ports below 1025 something here listens on for others: "80/tcp 443/tcp"
+#   firewall on       installs firewalld, sets it up and starts it. The ports in use stay open: a web server, or the sshd
+#                     on port 222 this is run over, goes on as it did. Asks for sudo. Exit 3 when there is another
+#                     firewall, or rules of someone's in the kernel (only root sees them): nothing is changed then
+#   firewall desktop  an installed firewalld from a server's settings to the desktop's; a zone the user chose, or has
+#                     changed something in, stays
+# Run by install.sh; by hand on an install from before (nightdrive update says so, and turns nothing on by itself).
+set -euo pipefail
+ETC=/etc/firewalld
+ZONE=FedoraWorkstation
+OTHERS=(ufw nftables iptables ip6tables shorewall)
+on() { systemctl -q is-active "$1.service" 2>/dev/null || systemctl -q is-enabled "$1.service" 2>/dev/null; }
+
+status() {
+  local o
+  if on firewalld; then echo firewalld; return; fi
+  for o in "${OTHERS[@]}"; do if on "$o"; then echo "other $o"; return; fi; done
+  if [[ -n $(systemctl list-unit-files --no-legend firewalld.service 2>/dev/null) ]]; then echo off; else echo none; fi
+}
+
+in_use() {
+  # Not loopback's; 22 is the zone's own, 68 and 546 are DHCP's clients, answered as related traffic
+  ss -Hlntu 2>/dev/null | awk '{ p = $5; sub(/.*:/, "", p); p += 0; a = $5; sub(/:[^:]*$/, "", a)
+    if (a ~ /^127\./ || a == "[::1]" || a ~ /%lo$/ || p > 1024 || p == 22 || p == 68 || p == 546) next
+    print p "/" $1 }' | sort -t/ -k1,1n -k2,2 -u | tr '\n' ' ' | sed 's/ $//'
+}
+
+# Rules of someone's in the kernel: an input hook that drops, or jumps anywhere but to the chains Tailscale, libvirt and
+# containers make (those aren't a firewall for this computer)
+own_rules() {
+  command -v nft >/dev/null || return 1
+  sudo nft list ruleset 2>/dev/null | awk '
+    /^\tchain / { hook = 0 }
+    /hook input/ { hook = 1; if (/policy drop/) own = 1 }
+    hook && /(^|[ \t])(drop|reject)([ \t]|$)/ { own = 1 }
+    hook && /(jump|goto) / && !/(jump|goto) (ts-|LIBVIRT_|DOCKER|NETAVARK|KUBE-)/ { own = 1 }
+    END { exit !own }'
+}
+
+desktop() {
+  local conf=$ETC/firewalld.conf zone pol=/usr/share/polkit-1
+  zone=$(sudo sed -n 's/^DefaultZone=//p' "$conf" 2>/dev/null | tail -1 || true)
+  if [[ $zone == "$ZONE" ]]; then :
+  elif [[ $zone != @(|public|FedoraServer) ]]; then echo "     the default zone stays $zone: you chose it"
+  elif [[ -n $zone ]] && sudo test -e "$ETC/zones/$zone.xml"; then
+    # firewalld writes it there when something in the zone is changed: another zone would close what it lets in
+    echo "     the default zone stays $zone: you have settings of your own in it"
+  elif sudo test -e $ETC/firewalld-workstation.conf; then
+    # A link until something was changed in it (firewall-cmd writes a file in its place): then it is the user's own
+    if sudo test -e "$conf" && ! sudo test -L "$conf"; then
+      local bak; bak=$conf.bak-$(date +%s)
+      sudo cp -a "$conf" "$bak"; echo "     yours is kept: $bak"
+      [[ -z ${NIGHTDRIVE_KEPT:-} ]] || echo "$bak" >> "$NIGHTDRIVE_KEPT"
+    fi
+    sudo ln -sf firewalld-workstation.conf "$conf"
+    if systemctl -q is-active firewalld.service; then
+      sudo firewall-cmd -q --set-default-zone=$ZONE || echo "     the zone switches at the next boot"
+    fi
+  fi
+  # polkit's desktop rule, so an admin in the session changes it without a password. Linked the way firewalld's own
+  # install does it, which leaves links that are there alone, so updates keep them
+  sudo ln -sf org.fedoraproject.FirewallD1.desktop.policy.choice $pol/actions/org.fedoraproject.FirewallD1.policy
+  sudo ln -sf org.fedoraproject.FirewallD1.desktop.rules.choice $pol/rules.d/org.fedoraproject.FirewallD1.rules
+}
+
+turn_on() {
+  local p ports; ports=$(in_use)
+  case $(status) in
+    firewalld) echo "     firewalld is on already"; return ;;
+    other*) echo "     there is another firewall ($(status | cut -d' ' -f2)): left as it is"; return 3 ;;
+  esac
+  if own_rules; then echo "     the kernel has firewall rules of yours (sudo nft list ruleset): left as they are"; return 3; fi
+  rpm -q firewalld >/dev/null 2>&1 || sudo dnf install -y firewalld
+  desktop
+  # Before it starts, so nothing is closed even for a moment. Remote login's zone is copied from this one later
+  for p in $ports; do sudo firewall-offline-cmd -q --zone=$ZONE --add-port="$p"; done
+  sudo systemctl enable --now firewalld.service
+}
+
+case ${1:-} in
+  status) status ;;
+  in-use) in_use ;;
+  desktop) desktop ;;
+  on) turn_on ;;
+  *) sed -n '/^#   firewall status/,/^#   firewall desktop/p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+esac

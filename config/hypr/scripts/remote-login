@@ -6,7 +6,8 @@
 # connection is put in $ZONE. A connection's zone is also the answer to "allow it?": $ZONE yes, the default zone's
 # name no, empty never asked. A wired connection's profile matches any cable ("Wired connection 1"), so its yes holds only
 # behind the router it was given at: the gateway's MAC is kept in $GATEWAYS, and another one makes it ask again (#1741).
-#   status            on|off|none, then the primary connection's uuid, name and yes|no|"" (its answer)
+#   status            on|off|none, then the primary connection's uuid, name and yes|no|"" (its answer); without
+#                     firewalld three empty lines and "open": no network is kept out here
 #   on | off          sshd on (after setup; trusting no network by itself: those never answered ask at once) or off
 #   allow|deny [UUID] trust a connection or not (the primary one without UUID)
 #   setup             the zone and the default zone without ssh, once; sshd already on (an install from before,
@@ -217,7 +218,8 @@ case ${1:-} in
   status)
     systemctl list-unit-files -q sshd.service | grep -q . || { echo none; exit 0; }
     sshd_on && echo on || echo off
-    if has_firewalld && IFS=$'\t' read -r uuid name < <(primary); then printf '%s\n%s\n%s\n' "$uuid" "$name" "$(answer "$uuid")"; fi ;;
+    if ! has_firewalld; then printf '\n\n\nopen\n'
+    elif IFS=$'\t' read -r uuid name < <(primary); then printf '%s\n%s\n%s\n' "$uuid" "$name" "$(answer "$uuid")"; fi ;;
   on)
     # setup's steps, then sshd, then the networks it is on that were never answered ask (#1741: none is trusted by
     # itself, not even the one it is turned on at). Only errors are printed, for the notification

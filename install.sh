@@ -174,20 +174,25 @@ to_graphical=0; [[ $(systemctl get-default 2>/dev/null) == graphical.target ]] |
 # firewalld picks its settings by the edition when it's installed (its posttrans, by VARIANT_ID): a server's
 # FedoraServer zone, which lets in little more than ssh, and polkit's server rule, which asks the password for every
 # change. The polkit link tells which, without root
-fw_policy=/usr/share/polkit-1/actions/org.fedoraproject.FirewallD1.policy
-fw_desktop=0; [[ $(readlink "$fw_policy" 2>/dev/null) == *.server.policy.choice ]] && fw_desktop=1
+fw_desktop=0
+[[ $(readlink /usr/share/polkit-1/actions/org.fedoraproject.FirewallD1.policy 2>/dev/null) == *.server.policy.choice ]] && fw_desktop=1
+# fw: firewalld | off | other NAME | none. firewall: whether Remote login's rules will hold
+fw=$("$repo/config/system/firewall" status); fw_ports=$("$repo/config/system/firewall" in-use)
+firewall=0; [[ $fw == @(firewalld|none) ]] && firewall=1
 # SSH: off | on (stays, with Nightdrive's rules) | "" (not on, or Remote login looks after it already: a second run).
 # Off only when it is on by the preset (Minimal's 90-default; KDE's 81-desktop turns it off), not by the user, and
 # nobody uses it: not over ssh itself, which would cut the install's own connection, nor with a session open (the one a
 # tmux or su without SSH_CONNECTION is in) or a key to log in with
+# A second run: Remote login's, or the user's own, whatever there is of a firewall (#4543: its zone, looked for below,
+# isn't there without firewalld, and SSH went off)
+before=0; { [[ -e /etc/nightdrive/sshd.conf ]] || grep -qs '"welcome"' "$state/setup.json"; } && before=1
 ssh=""; ssh_keys=0
 grep -qsE '^[[:space:]]*[^#[:space:]]' "$HOME/.ssh/authorized_keys" "$HOME/.ssh/authorized_keys2" && ssh_keys=1
-if [[ ! -e /etc/nightdrive/sshd.conf ]] && { systemctl -q is-active sshd.service || systemctl -q is-enabled sshd.service; } 2>/dev/null; then
+if (( !before )) && { systemctl -q is-active sshd.service || systemctl -q is-enabled sshd.service; } 2>/dev/null; then
   ssh=on
   [[ -z ${SSH_CONNECTION:-} && $ssh_keys == 0 && -z $(ss -Htn state established '( sport = :22 )' 2>/dev/null) \
      && $(systemctl list-unit-files --no-legend sshd.service 2>/dev/null | awk '{ print $2, $3 }') == "enabled enabled" ]] && ssh=off
 fi
-firewall=0; systemctl -q is-active firewalld.service 2>/dev/null && firewall=1
 # mako shows the notifications on another Wayland desktop: link.sh masks it, as only one program can
 mako=0; [[ $(systemctl --user list-unit-files --no-legend mako.service 2>/dev/null | awk '{ print $2 }') == @(|masked) ]] || mako=1
 
@@ -371,28 +376,24 @@ if [[ $machine == asahi ]]; then
   step "Trackpad: palm rejection (from the next login)"
   "$repo/config/system/libinput-quirks"
 fi
-# Fedora Minimal's firewall is a server's (see fw_desktop above). The desktop's, as on Fedora KDE: the FedoraWorkstation
-# zone, which lets in ports 1025–65535 (LocalSend, AirPlay, mDNS; Remote login's zone copies it), and polkit's desktop
-# rule, so an admin in the session changes it without a password. Linked the way firewalld's own install does it, which
-# leaves links that are there alone, so updates keep them. Before Remote login: its zone is a copy of the default one
-if (( fw_desktop )); then
-  step "Firewall: a desktop's settings, as on Fedora KDE (the FedoraWorkstation zone)"
-  fw_conf=/etc/firewalld/firewalld.conf
-  zone=$(sudo sed -n 's/^DefaultZone=//p' "$fw_conf" 2>/dev/null | tail -1 || true)
-  if [[ $zone != @(|public|FedoraServer) ]]; then
-    info "the default zone stays $zone: you chose it"
-  elif sudo test -e /etc/firewalld/firewalld-workstation.conf; then
-    # A link until something was changed in it (firewall-cmd writes a file in its place): then it is the user's own
-    sudo test -L "$fw_conf" || ! sudo test -e "$fw_conf" || keep_root "$fw_conf"
-    sudo ln -sf firewalld-workstation.conf "$fw_conf"
-    if (( firewall )); then
-      sudo firewall-cmd -q --set-default-zone=FedoraWorkstation || info "the zone switches at the next boot"
-    fi
-    changed "Firewall" "the FedoraWorkstation zone, in place of ${zone:-public}: ports above 1024 are open" \
-      "sudo firewall-cmd --set-default-zone=${zone:-public}"
+# The firewall before Remote login: its zone is a copy of the default one (config/system/firewall: a computer without one
+# gets firewalld, a server's settings become the desktop's, and one of the user's own is left as it is)
+fw_zone() { sudo sed -n 's/^DefaultZone=//p' /etc/firewalld/firewalld.conf 2>/dev/null | tail -1 || true; }
+if [[ $fw == none ]]; then
+  step "Firewall: firewalld, as this computer has none"
+  if "$repo/config/system/firewall" on; then
+    changed "Firewall" "firewalld, turned on. Open: SSH, ports above 1024${fw_ports:+, and what you had in use: $fw_ports}" \
+      "sudo systemctl disable --now firewalld"
+  else
+    (( $? == 3 )) || look+=("The firewall wasn't turned on. Run again: ${repo/#$HOME/\~}/config/system/firewall on")
+    firewall=0
   fi
-  sudo ln -sf org.fedoraproject.FirewallD1.desktop.policy.choice "$fw_policy"
-  sudo ln -sf org.fedoraproject.FirewallD1.desktop.rules.choice /usr/share/polkit-1/rules.d/org.fedoraproject.FirewallD1.rules
+elif (( fw_desktop )); then
+  step "Firewall: a desktop's settings, as on Fedora KDE (the FedoraWorkstation zone)"
+  was=$(fw_zone)
+  "$repo/config/system/firewall" desktop
+  [[ $(fw_zone) == "$was" ]] || changed "Firewall" "the FedoraWorkstation zone, in place of ${was:-public}: ports above 1024 are open" \
+    "sudo firewall-cmd --set-default-zone=${was:-public}"
 fi
 # sshd on by Fedora Minimal's preset (ssh above) and not yet looked after by Remote login (its zone): its setup below
 # would take it for the user's choice and trust the networks it's on now. Off, until Settings › Remote login

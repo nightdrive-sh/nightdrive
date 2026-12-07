@@ -44,7 +44,12 @@ show_plan() {
     off) row "SSH" "turned off: Fedora Minimal has it on, and nobody is using it here. Settings > Remote login turns it on" ;;
     on) row "SSH" "$(ssh_rules)" ;;
   esac
-  (( fw_desktop )) && row "Firewall" "a desktop's settings, as on Fedora KDE: ports above 1024 open (LocalSend, AirPlay)"
+  case $fw in
+    none) row "Firewall" "turned on (firewalld), as this computer has none. Open: SSH, ports above 1024 (LocalSend, AirPlay)${fw_ports:+ and those in use now ($fw_ports)}" ;;
+    other*) row "Firewall" "${fw#other } stays as it is: what LocalSend, AirPlay and SSH need is for you to open" ;;
+    off) row "Firewall" "firewalld is turned off here, and stays off" ;;
+    *) (( !fw_desktop )) || row "Firewall" "a desktop's settings, as on Fedora KDE: ports above 1024 open (LocalSend, AirPlay)" ;;
+  esac
   [[ -z $power ]] || row "Power" "$power stays, in place of the tuned-ppd Nightdrive would install"
   (( mako )) && row "mako" "turned off: Nightdrive shows the notifications itself"
   (( other_dm )) && row "GTK apps" "get Nightdrive's fonts, icons and dark colours, in your other desktop too"

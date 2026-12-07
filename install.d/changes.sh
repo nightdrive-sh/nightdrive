@@ -13,10 +13,6 @@ changed() {  # changed LABEL WHAT UNDO (a label's newest line counts)
   { grep -v "^$1"$'\t' "$CHANGES" 2>/dev/null || true; printf '%s\t%s\t%s\n' "$1" "$2" "$3"; } > "$CHANGES.tmp"
   mv "$CHANGES.tmp" "$CHANGES"
 }
-keep_root() {  # keep_root FILE: a system file of the user's own, copied aside before it is replaced
-  local bak; bak=$1.bak-$(date +%s)
-  sudo cp -a "$1" "$bak"; mkdir -p "$state"; echo "$bak" >> "$NIGHTDRIVE_KEPT"; info "yours is kept: $bak"
-}
 # The ones still there (one under /etc may be in a folder only root reads: listed as it is)
 kept_list() {
   local f

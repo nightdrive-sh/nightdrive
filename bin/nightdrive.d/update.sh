@@ -239,6 +239,16 @@ update() {
     return 1
   fi
   echo "Nightdrive is up to date."
+  # An install from before #4543 on Fedora Minimal has no firewall. A new one gets it with the installer's word; here
+  # nobody asked, so it is only told, once
+  local told=$HOME/.local/state/nightdrive/firewall-told
+  if [[ ! -e $told && $("$repo/config/system/firewall" status) == none ]]; then
+    echo
+    echo "This computer has no firewall: with Remote login on, SSH is open on every network. To turn one on (firewalld,"
+    echo "with LocalSend, AirPlay and the ports in use open):"
+    echo "  ${repo/#$HOME/\~}/config/system/firewall on && sudo ${repo/#$HOME/\~}/config/hypr/scripts/remote-login setup"
+    mkdir -p "${told%/*}" && : > "$told"
+  fi
 }
 
 # Nightdrive's own apps (group app in plugin.conf: Mail, Deck, Contacts, Ferry) come with every install. An install that has
