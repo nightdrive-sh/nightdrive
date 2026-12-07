@@ -205,7 +205,16 @@ Column {
                         keys: rowItem.selected ? "⇧⏎" : ""
                         onClicked: box.doTask(rowItem.modelData)
                     }
-                    TapHandler { onTapped: box.openTask(rowItem.modelData) }
+                    // A tap on Do task is the button's alone (#4485): the kit button's TapHandler only watches the
+                    // press, so this one saw the same click and opened the task inside, as TaskLine's did (#4065).
+                    // Whether it was on the button is taken at the press: by the release the button has started the
+                    // run and hidden itself (the row is starting), so it would no longer be there to hit
+                    TapHandler {
+                        id: rowTap
+                        property bool onGo: false
+                        onPressedChanged: if (pressed) onGo = go.visible && go.contains(go.mapFromItem(rowTap.parent, point.pressPosition))
+                        onTapped: if (!onGo) box.openTask(rowItem.modelData)
+                    }
                     // With the mouse or touchpad, as the list's rows (TaskLine): a touch screen's drag scrolls the page.
                     // The page (a Flickable) mustn't take the drag over once it has started
                     DragHandler {
