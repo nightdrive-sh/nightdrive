@@ -76,7 +76,8 @@ the shared file.
 | Companion's buttons | `~/.config/nightdrive/companion.json` | `companion.json` | – |
 | Claude's access | `~/.config/nightdrive/claude-access.json`, `claude-allowed.json` | `claude/` | – |
 | Claude writes | `claude-write.json`, `~/.config/nightdrive/claude-write.txt` | `claude/` | – |
-| Claude in the bar | `claude-bar-mode*`, `claude-sessions-bar` | `claude/bar.json` | – (watched) |
+| Claude in the bar | `claude-bar-mode*` | `claude/bar.json` | – (watched) |
+| Bottom bar | `claude-sessions-bar` (on or off), `bottom-bar.json` (its parts) | `bar.json` | – (watched) |
 | Home | `home.json`, `home-favorites`, `~/.config/nightdrive/home-assistant-networks` | `home.json` | – (watched) |
 | Mail | `~/.config/nightmail/` | `mail/` | – (when it starts) |
 | Contacts | `~/.config/contacts/accounts.conf` | `contacts/` | – |

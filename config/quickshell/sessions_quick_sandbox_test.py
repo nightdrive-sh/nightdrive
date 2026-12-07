@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A click on a quick task's icon in the sessions bar opens its task in Tasks (#4513), in the sandbox only:
+"""A click on a quick task's icon in the bottom bar opens its task in Tasks (#4513), in the sandbox only:
 
     nightdrive sandbox exec python3 nightdrive/config/quickshell/sessions_quick_sandbox_test.py
 
@@ -26,6 +26,8 @@ HOME = os.path.expanduser("~")
 TASKS = os.path.join(HOME, ".local/bin/tasks")
 SHELL = os.path.join(HOME, ".config/hypr/scripts/desktop-shell")
 BAR_FILE = os.path.join(HOME, ".local/state/nightdrive/claude-sessions-bar")
+CLAUDE = os.path.join(HOME, ".local/bin/claude")   # a stub: the bar's Ask Claude shows only with Claude Code
+TASKS_UNIT = os.path.join(HOME, "nightdrive/plugins/tasks/systemd/nightdrive-tasks-due.timer")   # Tasks counts as installed
 VNC_PORT = 5998          # a wayvnc of the test's own, beside the sandbox's (and test_layers' 5999)
 NARROW_PATH = "/usr/local/bin:/usr/bin"   # Hyprland's, as the user's qs had it
 # The icon's centre from the screen's right edge, in logical px: SessionsBar's pad 8, SessionsAsk's 9 + 18 + 9,
@@ -80,6 +82,13 @@ class QuickClick(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         with open(BAR_FILE, "w") as f:
             f.write("on\n")
+        if not os.path.exists(CLAUDE):
+            with open(CLAUDE, "w") as f:
+                f.write("#!/bin/sh\n")
+            os.chmod(CLAUDE, 0o755)
+            self.addCleanup(os.remove, CLAUDE)
+        run("systemctl", "--user", "enable", TASKS_UNIT)
+        run(os.path.join(HOME, ".local/bin/nightdrive"), "plugins", "installed")
         self.n = str(json.loads(run(TASKS, "add", "Send the build", "--json").stdout)["number"])
         run(TASKS, "edit", "--step", "Send it to TestFlight", self.n)
         for c in tasks_windows():           # a Tasks window from before would pass the test by itself

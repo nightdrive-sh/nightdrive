@@ -17,7 +17,7 @@
 -- window, mostly outside it (#4545). A guest that came with another local.lua (a converted desktop's "auto" gives 1) gets
 -- them too.
 local VM_SCALES = { 2.0, 1.5, 1.0 }
-local ROOM = { 1000, 660 }     -- in layout pixels: Welcome (960x600, welcome.lua) under the top bar, with some margin
+local ROOM = { 1000, 680 }     -- in layout pixels: Welcome (960x600, welcome.lua) between the top bar and the bottom bar
 local HOST_SCALE_FILE = "/run/nightdrive-host-scale"
 
 -- The host's scale, or nil: anyone in the guest may write the file, so only a plausible number counts

@@ -2,7 +2,7 @@
 
 The day's review in one window, to get going in the morning: today's events, the tasks due or overdue, what needs you
 in Tasks, your quick tasks, unread mail, Inbox and the Claude sessions waiting for you. It gathers what Calendar, Tasks, Mail, Inbox and
-the sessions bar already have, so it opens at once and costs no tokens. On a light day Claude suggests what to do from
+the bottom bar already have, so it opens at once and costs no tokens. On a light day Claude suggests what to do from
 your open tasks, and on the day's first unlock a notification invites you to the review. It never opens by itself.
 
 ## Using it

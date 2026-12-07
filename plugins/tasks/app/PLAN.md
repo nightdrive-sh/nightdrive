@@ -47,7 +47,7 @@ Kit-based, but a look of its own: the desktop's font (Inter suits it), light wei
   (`lib/permit.py`, the turn's `--permission-prompt-tool`). A question with choices (AskUserQuestion) comes there too and
   shows its options; the answers go back in its input, as the Agent SDK's hosts answer it (#3868). Its state shows in
   the task's row and view.
-- **Sessions bar**: shows the runs run in Tasks (`tasks runs --sessions`, which claude-sessions adds to the
+- **Bottom bar**: shows the runs run in Tasks (`tasks runs --sessions`, which claude-sessions adds to the
   terminals' sessions), and a click opens the task, not a terminal.
 
 ## Sessions talking to each other
@@ -61,7 +61,7 @@ A session knows its task (`NIGHTDRIVE_TASK=N` in its environment, and the prompt
   (Opus at medium unless given, as `nightdrive ask`), a folder other than the project's (a worktree), and `terminal`:
   the same session in a terminal, without the keyboard. A session keeps its folder, model and effort
   (`runs/SID.settings.json`): Claude Code finds a conversation only from the folder it began in, so Continue and a
-  message resume it there. The run's opener (the caller's session name) groups it beside the caller in the sessions bar.
+  message resume it there. The run's opener (the caller's session name) groups it beside the caller in the bottom bar.
 - `tasks_message N TEXT`: to task N's session, a line before it saying who wrote and how to answer (the caller's task,
   else its Claude Code session's name, found up the process tree), so it isn't taken for the user's. Kept for the next
   turn while one runs, typed into its terminal when one shows it (schedule_claude's way, not while it waits for an
@@ -97,7 +97,7 @@ named `NAME PM` (claude-sessions takes it for a PM's), shown on the right of the
 conversation is on its page; narrow, in the list's place when asked for (`⇧M`). It is this computer's
 (`pm.json` beside `folders.json`) and works in the project's folder, whose `CLAUDE.md` adds the project's own rules
 (ndpm's and cspm's stay as commands beside it). A task with tasks in it is a piece of work the PM split up, not a
-project of its own. The runs it opens group beside it in the sessions bar; a task's session reports to it with
+project of its own. The runs it opens group beside it in the bottom bar; a task's session reports to it with
 `tasks_pm_message` (Do task's prompt asks so once the project has a PM). The rules, from the Dashboard's project
 skill but shorter (lib/pm.py's PROMPT, added to its system prompt on every turn):
 
@@ -116,7 +116,7 @@ with `--note-append`), the log (Jari 29.11., #3878: none; the why and the decisi
 commit message, and the PM reads Tasks' done tasks and the git log), a stage other than waiting (a session that works
 shows itself), dues on every task (the Dashboard wanted one),
 attachments, people and sharing (the Lab projects are yours only), runs on another computer, `startAt` (use
-`nightdrive schedule`), push to the phone (Companion and the sessions bar cover it).
+`nightdrive schedule`), push to the phone (Companion and the bottom bar cover it).
 
 ## Steps
 

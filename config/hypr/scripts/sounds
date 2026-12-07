@@ -13,9 +13,9 @@
 #                                      battery-low, error, device-in, device-out, lock, logout, shutdown), unless turned off;
 #                                      it returns when the sound has played (session-end waits for it)
 #   sounds system|volume [on|off]      prints / sets whether the desktop's sounds play at all, and the volume keys' tick
-#   sounds session asking|done         plays the sessions bar's sound (sessions/NAME.wav: a Claude session asks you, or
+#   sounds session asking|done         plays the bottom bar's sound (sessions/NAME.wav: a Claude session asks you, or
 #                                      has finished), unless turned off; quickshell/SessionsSound.qml checks the rest
-#   sounds sessions [on|off]           prints / sets whether the sessions bar plays them
+#   sounds sessions [on|off]           prints / sets whether the bottom bar plays them
 #   sounds level [PERCENT]             prints / sets how loud the sounds play, 1-100 % of the output's own volume; an
 #                                      alarm always plays at 100
 # Do not disturb silences only the sounds of things that happen by themselves (charger, battery, devices): their callers

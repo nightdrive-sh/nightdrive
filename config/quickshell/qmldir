@@ -56,6 +56,7 @@ Divider 1.0 Divider.qml
 OutputList 1.0 OutputList.qml
 singleton LastState 1.0 LastState.qml
 singleton TopBar 1.0 TopBar.qml
+singleton BottomBar 1.0 BottomBar.qml
 singleton Notifs 1.0 Notifs.qml
 singleton RemindOpen 1.0 RemindOpen.qml
 singleton Claude 1.0 Claude.qml
@@ -98,7 +99,6 @@ SharePicker 1.0 SharePicker.qml
 ClaudeWrite 1.0 ClaudeWrite.qml
 ClaudeUsage 1.0 ClaudeUsage.qml
 ClaudeMenu 1.0 ClaudeMenu.qml
-ClaudeBarToggle 1.0 ClaudeBarToggle.qml
 ClaudeWriteButton 1.0 ClaudeWriteButton.qml
 ClaudeWritePlace 1.0 ClaudeWritePlace.qml
 LevelRing 1.0 LevelRing.qml
@@ -129,6 +129,7 @@ SwipeOff 1.0 SwipeOff.qml
 SessionsLevels 1.0 SessionsLevels.qml
 ClipPicker 1.0 ClipPicker.qml
 AppearanceLevels 1.0 AppearanceLevels.qml
+BottomBarLevels 1.0 BottomBarLevels.qml
 DisplayLevels 1.0 DisplayLevels.qml
 RemoveLevels 1.0 RemoveLevels.qml
 PasswordLevels 1.0 PasswordLevels.qml

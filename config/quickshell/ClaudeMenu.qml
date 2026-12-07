@@ -73,7 +73,6 @@ Column {
         label: "New session"
         onClicked: { Claude.newSession(m.account.default ? "" : m.account.name); m.close() }
     }
-    ClaudeBarToggle {}
 
     ClaudeUsage {
         width: m.width

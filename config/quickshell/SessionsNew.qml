@@ -1,9 +1,9 @@
 import QtQuick
 import Quickshell.Io
 
-// The sessions bar's + (#3792), after its last chip: a click opens today's tasks above it (SessionsNewPanel.qml), to
-// start one, or a new session. With no sessions the bar is still there (while Claude menu › Sessions bar is on) and
-// this is all it has on the left, so it says what it is: "New session". Quiet (Theme.dim) as Inbox's empty mailbox,
+// The bottom bar's + (#3792), after its last chip: a click opens today's tasks above it (SessionsNewPanel.qml), to
+// start one, or a new session. It is part of the bar's sessions (Settings › Bottom bar › Claude sessions). With no
+// sessions this is all they have on the left, so it says what it is: "New session". Quiet (Theme.dim) as Inbox's empty mailbox,
 // in the accent colour while its panel is open. `qs ipc call sessionsbar newMenu` opens or closes it, as a click does.
 Rectangle {
     id: btn
@@ -45,7 +45,7 @@ Rectangle {
     }
     function toggle() {
         if (panel.visible) panel.close()
-        else if (btn.bar.visible) panel.show(btn.mapToItem(btn.bar.contentItem, btn.width / 2, 0).x)
+        else if (btn.bar.visible && BottomBar.sessions) panel.show(btn.mapToItem(btn.bar.contentItem, btn.width / 2, 0).x)
     }
     IpcHandler {
         target: "sessionsbar"

@@ -152,23 +152,24 @@ Click an icon and a small menu opens under it:
   With Tasks on, **Later** on a notification (popup or list) keeps it as a quick task (Tasks › Quick tasks) and closes
   it: it opens the very mail, task or event again later, and a mail's goes by itself once you reply in its thread.
 - **Music**: what Deck is playing, with the cover, the progress and the controls
-- **Claude**: your Claude Code sessions and usage limits, under a robot (the sessions bar's too). A red dot on it tells a
+- **Claude**: your Claude Code sessions and usage limits, under a robot (the bottom bar's too). A red dot on it tells a
   session is asking you something or finished while you were elsewhere, and a click goes to its window. A right click
   changes what it shows beside it: 5-hour or weekly usage as a number or a thin bar under the robot (orange past 90 %,
   red past 95 %), the number of sessions, or nothing. **runs out Tue** after Weekly's reset says the week's limit would
   end before it at your pace, judged by your earlier weeks once there are some (it needs half a day of use first;
-  the history is in `~/.local/state/nightdrive/claude-usage`). Its **Sessions bar** switch puts every session in a row at the bottom of the main screen
-  (windows make room): one asking you something gets a red question mark and one waiting for your permission an
-  orange shield (red after 3 minutes, hopping faster), which hop until you go to its window, one whose last reply
-  ends on a ✅ line gets a green check, and a click goes to its window.
-  The bar stays while the switch is on, with no sessions too. The **+** after the last session lists today's tasks in
+  the history is in `~/.local/state/nightdrive/claude-usage`). The **bottom bar** has every session in a row at the bottom of the main screen
+  (windows make room), with your quick tasks and Ask Claude at its right end. Launcher › Settings › Bottom bar turns it,
+  each of these parts and its sound on or off; a part whose program isn't installed (Claude Code, Tasks) doesn't show.
+  A session asking you something gets a red question mark and one waiting for your permission an orange shield
+  (red after 3 minutes, hopping faster), which hop until you go to its window, one whose last reply ends on a ✅ line gets a green check, and a click goes to its window.
+  The bar stays with no sessions too. The **+** after the last session lists today's tasks in
   Tasks (a click starts one, as its Do task; one already in the bar opens its page) and **New session**
   (`qs ipc call sessionsbar newMenu` opens it).
   Left of Ask Claude at its right end, an icon for each quick task (Tasks › Quick tasks: a notification you put off
   with Later, a step of yours on a task), five and then **+N**: hover shows its line, a click opens it, a right click
   clears it.
   As one starts to ask or gets its check, a soft sound (rising for a question, falling when done), never for the window
-  you're in nor in Do Not Disturb; Launcher › Settings › Notifications › Sessions bar sound turns it off. A
+  you're in nor in Do Not Disturb; Launcher › Settings › Bottom bar › Bottom bar sound turns it off. A
   session that opened others with `nightdrive ask` (a project manager, say) gets a bot and a bold name, the ones it
   opened following it; a project manager whose project has an icon in Tasks shows that icon in its colour instead.
   A session of a project's task follows its project manager also when nobody opened it (Do
@@ -198,7 +199,7 @@ Click an icon and a small menu opens under it:
   **Two Claude accounts** (a Claude Code config dir each, `CLAUDE_CONFIG_DIR`): `~/.claude` and every `~/.claude-*`
   you have signed in to are found by themselves. The second account then gets a Claude icon of its own beside the
   first, each with its own menu (its sessions, **New session** on it and its usage), right-click setting and dot,
-  and a session on another account than `~/.claude` has the account's name small beside its name in the sessions bar. To name them, or add a config dir kept elsewhere, list them in
+  and a session on another account than `~/.claude` has the account's name small beside its name in the bottom bar. To name them, or add a config dir kept elsewhere, list them in
   `~/.config/nightdrive/claude-accounts`, a line each: `~/.claude-work work` (the dir, then the name; without one, a
   dir's name is its own: `~/.claude-work` is *work*). `nightdrive claude accounts` shows what it found.
 
@@ -266,8 +267,8 @@ a to-do list or a chat you want one keystroke away without giving them a workspa
 - **Background apps**: ⌘W only hides chat apps and the music player, so they keep running (a tab alone: the rest of its group stays). Their shortcut brings them straight back.
 - **Claude Code waits for you?** Its notification says which session and what it wants, and a permission request can
   be answered right there (Allow, Deny) when the notification shows all it allows: a long command, one run outside the
-  sandbox, a file edit or an MCP tool gets Review instead, which goes to its session. While the sessions
-  bar is there to see (on, not under a fullscreen window or the drawer, you at the computer), it does the telling: a
+  sandbox, a file edit or an MCP tool gets Review instead, which goes to its session. While the bottom
+  bar is there to see (on with its sessions, not under a fullscreen window or the drawer, you at the computer), it does the telling: a
   session that finishes, waits, asks you something or wants your permission gets its chip's mark and no notification
   (none in the history either; Companion still gets the question or request), and one opened in the background says
   nothing. Nor does one opened from the window you're in, as you asked for it.
@@ -348,7 +349,7 @@ a to-do list or a chat you want one keystroke away without giving them a workspa
 | Network | NetworkManager, BlueZ, [Tailscale](plugins/tailscale/README.md) | Wi-Fi, Bluetooth and Tailscale menus |
 | Audio | PipeWire, [EasyEffects](https://github.com/wwmm/easyeffects) | output switching (AirPlay speakers too, starting at most at 30 % and forgotten at the next login, as on a Mac), EQ presets for headphones, AirPods battery and settings, the headphone jack asks what went in |
 | Notifications | Quickshell | the app's icon and buttons, history and Do Not Disturb in the bar, a low battery warning, the internet dropping; a crashed app's notification can Ask Claude why or Copy a short report (program, version, signal, the first frames) to paste into a session |
-| Sounds | Nightdrive's own, made from scratch | notification sounds to choose from, and the desktop's own (volume, screenshot, charger, devices, lock) and the sessions bar's; Launcher › Settings › Notifications turns them off and sets how loud they are (Sound volume; a mixer's “System Sounds” doesn't change them) |
+| Sounds | Nightdrive's own, made from scratch | notification sounds to choose from, and the desktop's own (volume, screenshot, charger, devices, lock) and the bottom bar's; Launcher › Settings › Notifications (the bottom bar's: Settings › Bottom bar) turns them off and sets how loud they are (Sound volume; a mixer's “System Sounds” doesn't change them) |
 | Fonts | [Inter](https://rsms.me/inter/), [JetBrains Mono](https://www.jetbrains.com/lp/mono/) | Inter in the menus, the Launcher and the apps, in GTK apps, Firefox's and Thunderbird's own UI, and wherever an app asks for sans-serif; JetBrains Mono in the terminals, for code and paths, and wherever monospace is asked for |
 | Files and images | [Files](plugins/files/README.md) (Nightdrive's own), Loupe | yazi's keys, a preview, Quick Look on Space; opens every folder. Nautilus stays installed as Files (Nautilus), found by search |
 | Markdown | [Apostrophe](https://apps.gnome.org/Apostrophe/) | `.md` files open in it, themed |
@@ -599,7 +600,7 @@ The same `nightdrive` command reaches the settings from a terminal (`nightdrive`
 | `nightdrive plugins off ferry` | Hides an installed part from the desktop and stops its services, for one that misbehaves (`on` brings it back; also the switch on its page in the Launcher) |
 | `nightdrive software search gimp` | Fedora's packages and Flathub's apps, as System › Install › Software finds them; `info dnf ID` (or `flatpak`, `plugin`), `installed` and `plugins` tell more (`--json`). `install dnf ID` or `install flatpak ID` installs one, `remove` removes it, `preview install …` shows first what would change; dnf asks for the password in the system's own dialog |
 | `nightdrive plugins add <git-url>` | Adds a plugin from someone else's repo, marked external in the Launcher; `nightdrive update` keeps it up to date, `nightdrive plugins remove ID` deletes it |
-| `nightdrive ask "Fix the clock"` | Opens Claude Code in a new terminal with that as its first message, as ⌘⌃Enter does from the Launcher; `--dir DIR`, `--name NAME`, `--model MODEL` (opus unless given), `--effort LEVEL` (medium unless given), `--background` (without taking the keyboard), `--workspace WS` and `--account NAME` (one of `nightdrive claude accounts`; without it, the account of the session it's run from); `--session-id ID` (a new conversation with that id), `--plan` (in plan mode) and `--task N` (it works on task #N of Tasks). Run from a Claude Code session, the new one is grouped beside it in the sessions bar |
+| `nightdrive ask "Fix the clock"` | Opens Claude Code in a new terminal with that as its first message, as ⌘⌃Enter does from the Launcher; `--dir DIR`, `--name NAME`, `--model MODEL` (opus unless given), `--effort LEVEL` (medium unless given), `--background` (without taking the keyboard), `--workspace WS` and `--account NAME` (one of `nightdrive claude accounts`; without it, the account of the session it's run from); `--session-id ID` (a new conversation with that id), `--plan` (in plan mode) and `--task N` (it works on task #N of Tasks). Run from a Claude Code session, the new one is grouped beside it in the bottom bar |
 | `nightdrive sessions` | Your Claude Code sessions, running and closed, the newest first, as Launcher › Sessions lists them (`--query TEXT`, `--limit N`, `--json`); `sessions resume ID` goes on with one: its window, or a terminal in its folder |
 | `nightdrive claude accounts` | Your Claude Code accounts, each a config dir (`--json`); `nightdrive claude usage` the usage limits as JSON (`--account NAME`, `--all`), as the Claude menu shows them |
 | `nightdrive mcp access open` | Claude's access, the window of Launcher › Settings › Claude › *Access*: each area's Read, Modify and Delete, `Allow`, `Ask` or `No`. `level strict` (`normal`, `open`) sets them all, `set mail read allow` one, and `nightdrive mcp access` alone shows what applies. `nightdrive mcp install` gives Claude Code the tools, `remove` takes them away |

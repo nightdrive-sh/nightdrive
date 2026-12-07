@@ -49,7 +49,7 @@ usage() {
 Usage: tasks [command]
 
   (none), open   open Tasks, or bring it forward if it is open
-  task N         open Tasks at task #N (the sessions bar's click on a run)
+  task N         open Tasks at task #N (the bottom bar's click on a run)
   window N       task #N in a window of its own (as a double click on its row); Tasks starts if it isn't running
   new [LIST]     open Tasks with a new task, in that list when one is named (--inbox ID: from an Inbox message, its
                  title, its text for the note and its pictures to attach; the project picked first unless named)
@@ -96,7 +96,7 @@ Usage: tasks [command]
   ask ID...      a question about tasks to Claude, a read-only turn of each one's session (--question KEY,
                  --questions lists them; or --text T): Still relevant?, Next step? … Your own in Settings, or
                  --set-questions FILE|- (a JSON list of {title, prompt}), --reset-questions
-  runs           the sessions run inside Tasks (--sessions: as the sessions bar's rows; --pms with each
+  runs           the sessions run inside Tasks (--sessions: as the bottom bar's rows; --pms with each
                  task session's project manager)
   thread ID      the task's session's conversation
   pm ACTION LIST [TEXT]   a project's project manager: show, start [TEXT], say TEXT, stop, permit allow|deny,
@@ -131,7 +131,7 @@ USAGE
 # The commands that open, move or show the user's Tasks window. From an agent's shell (Claude Code sets CLAUDECODE=1)
 # they leave it alone (#4445): a run's `tasks search WORD`, meant as a lookup, took the user's window to its search.
 # There search prints what it finds instead and the others say what to use; --window opens it all the same (Try, or
-# when the user asks). The desktop's own callers (notifications, Inbox, the sessions bar) have no terminal either, so
+# when the user asks). The desktop's own callers (notifications, Inbox, the bottom bar) have no terminal either, so
 # only CLAUDECODE tells an agent apart.
 WINDOW_COMMANDS=" task window new project search settings open do done-here "
 if [[ $WINDOW_COMMANDS == *" ${1:-open} "* ]]; then
@@ -158,7 +158,7 @@ if [[ $WINDOW_COMMANDS == *" ${1:-open} "* ]]; then
 fi
 
 case ${1:-open} in
-  # The page first, then the window forward (open_ipc): the sessions bar's click shows it drawn (#3956)
+  # The page first, then the window forward (open_ipc): the bottom bar's click shows it drawn (#3956)
   task)       [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }; open_ipc open "${2#\#}" ;;
   # Running, even hidden: only the task's window comes; else Tasks starts, its main window with it
   window)     [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }

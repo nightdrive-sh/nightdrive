@@ -1,12 +1,12 @@
 import QtQuick
 import Quickshell
 
-// The sessions bar's sounds (#3743): a soft rising fourth when a Claude Code session starts to ask you something, a
+// The bottom bar's sounds (#3743): a soft rising fourth when a Claude Code session starts to ask you something, a
 // falling one when it has finished its task (its last line "✅ …"), the moment its chip changes (Claude.seen). Only
 // while the bar is there for you to see (Claude.barShown): otherwise claude-notify's notification carries the news,
 // with its own sound. Never for the session whose window you're in, nor with do not disturb on. Several at once (a
 // shell reload aside: a session seen for the first time plays nothing) gather into one sound, the question's if any.
-// hypr/scripts/sounds plays it, unless Settings › Notifications › Sessions bar sound is off.
+// hypr/scripts/sounds plays it, unless Settings › Bottom bar › Bottom bar sound is off.
 QtObject {
     id: snd
     required property var claude

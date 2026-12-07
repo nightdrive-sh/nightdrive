@@ -218,7 +218,7 @@ ShellRoot {
         onMenuClicked: (name, x, screen) => root.clickMenu(name, x, screen)
         onMoveStarted: root.current = ""
     }
-    // Every Claude session in a row at the bottom of the main screen, while it's on (Claude menu › Sessions bar)
+    // Every Claude session in a row at the bottom of the main screen, with quick tasks and Ask Claude: the bottom bar (Settings › Bottom bar)
     SessionsBar {}
     // The "…" menu lists the modules that didn't fit on its screen's bar
     Binding { target: TopBar; property: "overflow"; value: bar.tuckedOf(root.menuScreen) }

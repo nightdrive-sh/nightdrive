@@ -1,6 +1,4 @@
 import QtQuick
-import Quickshell
-import Quickshell.Io
 
 // The launcher's footer hint that ⌘Enter (or ⌘⌥Enter) sends what was typed to Claude Code (askClaude in Launcher.qml's
 // IpcHandler): with only Nightdrive's tools, its steps and answer in Ask Claude's toast (AskClaudeToast.qml; a terminal
@@ -14,19 +12,12 @@ Item {
     property var launcher: null
 
     readonly property string text: "Cmd+Enter: Ask Claude  ·  Cmd+Ctrl+Enter: in terminal"
-    readonly property string claudeBin: Quickshell.env("HOME") + "/.local/bin/claude"
-    property bool installed: false
+    readonly property bool installed: Claude.installed
 
-    // Checked at start and on each opening: installing Claude Code (Welcome) shouldn't need a restart
-    Process {
-        id: check
-        command: ["test", "-x", h.claudeBin]
-        onExited: code => h.installed = code === 0
-    }
-    Component.onCompleted: check.running = true
+    // Checked on each opening: installing Claude Code (Welcome) shouldn't need a restart
     Connections {
         target: h.launcher
-        function onOpenChanged() { if (h.launcher.open && !check.running) check.running = true }
+        function onOpenChanged() { if (h.launcher.open) Claude.checkInstalled() }
     }
 
     function shows(level, query, results) {

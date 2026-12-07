@@ -47,7 +47,7 @@ when it hears nothing for 40 s (iOS can leave a dropped connection silent).
     "name": "Companion proto",   // its own name (/rename), else the topic: the tile's title, the project under it
     "state": "permission",       // permission | waiting | working
     "wants": true,               // finished or stopped to ask while you were elsewhere
-    "done": false,               // its last reply signs off with ✅, as the sessions bar's green check (never a PM's)
+    "done": false,               // its last reply signs off with ✅, as the bottom bar's green check (never a PM's)
     "pm": false,                 // a project manager's session ("Project Manager", "PM"): first, with the robot
     "started": 1794868000,       // epoch seconds
     "since": 1794869200,         // when its status last changed: how long it has worked on this turn, or waited
@@ -65,7 +65,7 @@ when it hears nothing for 40 s (iOS can leave a dropped connection silent).
   }],
   // A Tasks run (Do task, tasks_run, a project's PM in Tasks) has no window: its id is "run-<session id>", with
   // "run": true and "task": its number (0 for a PM, which is pm, its project the list's name). Below. A run inside a
-  // task whose own finished run is hidden meanwhile (as in the sessions bar) has "parentTask" and "parentTitle": that
+  // task whose own finished run is hidden meanwhile (as in the bottom bar) has "parentTask" and "parentTitle": that
   // task, which its tile names "in #N" after its name.
   "active": { "session": "0x5d1f2a40", "name": "nightdrive", "detail": "Companion proto" },  // the window with the keyboard
   "presence": { "away": false, "why": "", "set": false },  // below
@@ -133,7 +133,7 @@ tool's `text` is named to read: `Dashboard: log add` for `mcp__claude_ai_Dashboa
 
 `ID` must be a session's window from the state: no other window is typed into.
 
-A Tasks run (`"run": true`, `lib/taskruns.py`, #3919) comes from the same list as the sessions bar's (claude-sessions,
+A Tasks run (`"run": true`, `lib/taskruns.py`, #3919) comes from the same list as the bottom bar's (claude-sessions,
 which adds `tasks runs --sessions --json`), and every request on it goes through the `tasks` command: `send` is `tasks
 say N` (the next turn, kept while one runs; `submit` doesn't matter), `stop` `tasks stop N`, Allow, Deny and a
 question's answers `tasks permit N allow|deny [--answer …]`, its log `tasks thread N` (the whole conversation), and

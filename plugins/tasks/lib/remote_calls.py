@@ -168,7 +168,7 @@ def run_args(args, host):
     path there); ValueError for a terminal, a dir on another computer, or one that isn't there"""
     if args.get("terminal"):
         raise ValueError("terminal opens a window on Tasks' computer, which a session on another computer can't ask "
-                         "for: leave it out (the run works inside Tasks, in the sessions bar).")
+                         "for: leave it out (the run works inside Tasks, in the bottom bar).")
     given = str(args.get("dir") or "").strip()
     if not given:
         return args

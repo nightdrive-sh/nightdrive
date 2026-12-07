@@ -2,7 +2,7 @@
 
 Hold **F5** or **Fn** on a Mac, **Insert** on a PC (or another key: below), speak, and let go: the text is typed into the active window.
 With **⌘⌥** held too, it goes to [Ask Claude](claude.md) instead and is sent when you let go: Ask Claude's speech bubble
-(sessions bar or top bar) shows it listening, Claude working and then that it has answered.
+(bottom bar or top bar) shows it listening, Claude working and then that it has answered.
 
 In one of Nightdrive's apps with no text field in use, the words go to the app's own field and wait there for Enter:
 in Tasks, the open task's Claude (when it has a session), else the project's Project Manager on show. The same goes

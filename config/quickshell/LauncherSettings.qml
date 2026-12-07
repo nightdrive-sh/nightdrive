@@ -44,6 +44,7 @@ Item {
             { kind: "header", name: "Appearance" },
             { kind: "nav", name: "Theme", glyph: "palette", target: "theme" },
             { kind: "nav", name: "Top bar", glyph: "panel-top", target: "topbar" },   // its look and what it shows
+            { kind: "nav", name: "Bottom bar", glyph: "panel-bottom", target: "bottombar", summary: lv.bottomBar.summary },   // on or off, its parts, its sound
             { kind: "nav", name: "Screensaver", glyph: "monitor-pause", target: "screensaver" },
             { kind: "nav", name: "Notifications", glyph: "bell-ring", target: "sounds" },
             { kind: "header", name: "Apps" },
@@ -85,6 +86,7 @@ Item {
                                               "Background": "wallpaper desktop image picture",
                                               "Theme Editor…": "window background terminal kitty opacity transparency border frame shadow inactive",
                                               "Top bar": "waybar panel menu bar",
+                                              "Bottom bar": "sessions bar claude sessions quick tasks ask claude panel dock taskbar",
                                               "Firefox": "browser tabs tab bar links new window",
                                               "Launcher": "search fuzzy typos shortcuts hints spotlight",
                                               "Region": "date format time clock 24 hour 12 hour am pm week starts monday sunday locale lc_time country",

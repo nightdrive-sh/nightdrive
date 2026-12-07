@@ -12,7 +12,7 @@ import "SessionGroups.js" as Groups
 // gone once you go to its window.
 // claude-sessions also reads Claude Code's own record of each session: its name, whether it asks you something
 // (status "waiting") and its last reply's last line; one ending "✅ …" (the sign-off of a finished task) is done. The
-// sessions bar (SessionsBar.qml) shows them all, while barOn: Claude menu › Sessions bar, kept in barFile.
+// bottom bar (SessionsBar.qml) shows them all, while its sessions are on (BottomBar.qml, Settings › Bottom bar).
 Singleton {
     id: c
 
@@ -54,25 +54,25 @@ Singleton {
                                 .concat(leadNames))
     }
 
-    // The sessions bar at the bottom of the main screen: off unless the file says "on" (a new user has none)
-    readonly property string barFile: Quickshell.env("HOME") + "/.local/state/nightdrive/claude-sessions-bar"
-    property bool barOn: false
-    function setBar(on) {
-        barOn = on
-        Quickshell.execDetached(["bash", "-c", 'mkdir -p "${1%/*}" && echo "$2" > "$1"', "_", barFile, on ? "on" : "off"])
+    // Claude Code at the path terminal-or-claude runs. Looked at on start, when the launcher opens and, while it's missing,
+    // twice a minute: installing it (Welcome) brings the bottom bar without a restart
+    property bool installed: false
+    function checkInstalled() { installCheck.running = true }
+    Process {
+        id: installCheck
+        running: true
+        command: ["test", "-x", Quickshell.env("HOME") + "/.local/bin/claude"]
+        onExited: code => c.installed = code === 0
     }
-    FileView {
-        path: c.barFile; watchChanges: true; onFileChanged: reload(); printErrors: false
-        onLoaded: c.barOn = text().trim() === "on"
-        onLoadFailed: c.barOn = false
-    }
+    Timer { interval: 30000; repeat: true; running: !c.installed; onTriggered: c.checkInstalled() }
 
-    // Whether the bar is there for you to see (#3126): on the main screen, not under its drawer (SessionsBar sets
-    // barVisible), nor under a fullscreen window there, and you at the computer: not locked, nor away (no input for
+    // Whether the bar is there for you to see with its sessions (#3126): on the main screen, not under its drawer
+    // (SessionsBar sets barVisible), nor under a fullscreen window there, and you at the computer: not locked, nor away (no input for
     // awayAfter, logind's idle hint, as Companion's presence.py reads it). While it is, it carries a session's news:
     // claude-notify sends no "done" or "waiting" notification (qs ipc call claude barShown). The lock and the idle time
     // are looked at every few seconds, only while the bar shows.
     property bool barVisible: false        // SessionsBar.visible
+    property bool barSessions: false       // and its sessions are on (BottomBar.sessions, which reads this file: set, not read)
     property string barScreen: ""          // its screen's name
     property bool away: false
     readonly property int awayAfter: 300   // seconds without input
@@ -80,7 +80,7 @@ Singleton {
         const m = Hyprland.monitors.values.find(m => m.name === barScreen)
         return !!(m && m.activeWorkspace && m.activeWorkspace.hasFullscreen)
     }
-    readonly property bool barShown: barVisible && !barCovered && !away && !Notifs.locked
+    readonly property bool barShown: barVisible && barSessions && !barCovered && !away && !Notifs.locked
     Sh {
         id: presence
         // Only this session's lock (a sandbox container's runs as the same user): hypr/scripts/lock's own match.
@@ -92,7 +92,7 @@ Singleton {
                  [ "${IdleHint:-}" = yes ] && [ $(( $(date +%s) - ${IdleSinceHint:-0} / 1000000 + 60 )) -ge ' + c.awayAfter + ' ] && echo away'
         onResult: text => c.away = text.trim() === "away"
     }
-    Timer { interval: 5000; repeat: true; running: c.barVisible; triggeredOnStart: true; onTriggered: presence.running = true }
+    Timer { interval: 5000; repeat: true; running: c.barVisible && c.barSessions; triggeredOnStart: true; onTriggered: presence.running = true }
 
     // Project managers (claude-sessions' pm: a name ending "… Project Manager" or "… PM") get a workspace of their own,
     // their sessions as tabs beside them: Hyprland does it (hypr/pm-space.lua), told here which windows are PMs, as only
@@ -268,7 +268,7 @@ Singleton {
             const p = kind === "task" || kind === "project" ? { kind: kind, value: value } : { kind: "", value: "" }
             if (p.kind !== c.tasksPage.kind || p.value !== c.tasksPage.value) c.tasksPage = p
         }
-        // "true" while the sessions bar is there for you to see (barShown): claude-notify stays quiet then
+        // "true" while the bottom bar is there for you to see, its sessions on (barShown): claude-notify stays quiet then
         function barShown(): string { return c.barShown ? "true" : "false" }
     }
 

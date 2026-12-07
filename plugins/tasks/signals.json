@@ -142,7 +142,7 @@
       "kind": "event",
       "area": "tasks",
       "key": "id",
-      "summary": "A notification was put off with its Later: it is a quick task now, beside Ask Claude in the sessions bar.",
+      "summary": "A notification was put off with its Later: it is a quick task now, beside Ask Claude in the bottom bar.",
       "data": {
         "id": "the quick task's id (tasks quick done ID)",
         "kind": "later",

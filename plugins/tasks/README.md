@@ -56,7 +56,7 @@ session or, without one, a new one in the project's folder (no worktree); the an
 it proposes (done, split, a note) waits there with Allow and Deny. Do task later begins the work in its worktree,
 told the answer. Claude works inside the window, turn by turn, without a terminal, in the folder you give the project (asked the
 first time, in Files' Open window when Files is installed, else typed; `tasks folder LIST PATH`), and goes on when the window closes. Closing only hides the window: Tasks stays running (~300 MB, its polling resting), so a
-sessions bar chip opens its page at once; `tasks quit` ends it. A change to its files (a task landed in dev) reloads the window where it was: the same view, task and unsent text, the field you were typing in, a task's own windows, still hidden if it was. With more than one Claude account, the
+bottom bar chip opens its page at once; `tasks quit` ends it. A change to its files (a task landed in dev) reloads the window where it was: the same view, task and unsent text, the field you were typing in, a task's own windows, still hidden if it was. With more than one Claude account, the
 project's ⋯ menu (or a right click on it in the sidebar) › **Claude account** picks the one its new sessions run on (`tasks folder LIST --account NAME`; synced
 by the Hub, by name), and Do task and Create plan can pick another for a task (`tasks start --account NAME ID`); a
 session stays on the account it began on. Runs and the project manager start without the account's claude.ai
@@ -82,7 +82,7 @@ didn't go stays red with Retry. ↑ in the empty field brings your last queued m
 before): ⏎ puts the changed words in its place in the queue, emptied it goes, Esc leaves it as it was. Esc, or ← in the empty field, takes the keys back to the page. Writing to a done task opens it again and gives the session your message as its next
 turn; what waited when a turn was stopped goes with your next message, or with Continue. A command Claude leaves running in the background (a local server) doesn't hold the
 turn: the session takes your next line at once, its state says *1 command in the background*, and Stop (the project
-manager's ■, `tasks stop`) ends it. The sessions bar lists the runs (an idle one whose task's due is ahead (a later day, or a time later today, even while it waits for you) stays out until then or until you write to it, and an idle one whose task has a run going on inside it stays out until that one stops, the running one saying *in #N*; Companion's tiles the same); a click opens the task, and while Tasks is in front its open task's run (or project's manager) shows as the active one. Its **+** lists today's tasks: a click starts one as Do task does.
+manager's ■, `tasks stop`) ends it. The bottom bar lists the runs (an idle one whose task's due is ahead (a later day, or a time later today, even while it waits for you) stays out until then or until you write to it, and an idle one whose task has a run going on inside it stays out until that one stops, the running one saying *in #N*; Companion's tiles the same); a click opens the task, and while Tasks is in front its open task's run (or project's manager) shows as the active one. Its **+** lists today's tasks: a click starts one as Do task does.
 Pictures a question or a reply names by its path (a screenshot in `/tmp`, say) show as thumbnails under it; a click
 shows one big over the screen (← → through the others, Esc closes).
 **Attachments** stay with a task: drop files from Files on its page, add pictures to a new task in [Companion](../../docs/companion.md) or Claude adds them with `tasks_attach` (its before
@@ -157,7 +157,7 @@ the link is down waits and is made once it is back.
 
 Claude's sessions hand work on the same way: `tasks_run` starts one on a task (a first message, plan mode, effort,
 model, another folder such as a worktree, a Claude account; Opus at medium unless given, kept for the turns after; `terminal` opens it in
-a terminal instead), shown beside the session that started it in the sessions bar, and `tasks_message` writes to a
+a terminal instead), shown beside the session that started it in the bottom bar, and `tasks_message` writes to a
 task's session, a line before it saying who wrote. Access asks the first time per project. In a thread (and Companion's)
 such a message is a card of its own, *Message from session* and its task's #N, which a click opens, not your bubble.
 It is one line, who sent it and the task's title, without its text: a click (or Enter, Tab taking you there) opens it whole, a click on its head
@@ -177,7 +177,7 @@ rules come with it; the project's own (a `CLAUDE.md` in the folder) are read too
 picked by its heading before the first line (`tasks pm --account NAME say|start`), and stays on it. To move it to
 another account (when one's limit is reached), **⋯ › New session** ends its session and empties the pane: pick the account
 there, and your next line starts a new one, told where the project stands (what runs, what waits for you, what is due)
-and where the last one's transcript is. **⋯ › End session** closes it: its tile leaves the sessions bar and the pane
+and where the last one's transcript is. **⋯ › End session** closes it: its tile leaves the bottom bar and the pane
 shows Start again (a running turn is stopped, once you say so; `tasks pm [--stop] end LIST`). **⋯ › Earlier sessions**
 takes an ended one up again (`tasks pm new|earlier|back`).
 Its conversation is compacted as it nears 200k tokens (Claude Code's auto-compact): it goes on with a summary of what was

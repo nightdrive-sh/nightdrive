@@ -4,9 +4,10 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import "SessionGroups.js" as Groups
 
-// The sessions bar: every Claude Code session (Claude.qml, the Claude menu's own list) in a row at the bottom of the main
-// screen, edge to edge like the top bar, with its exclusive zone so tiled windows make room. On from Claude menu ›
-// Sessions bar (Claude.barOn), off by default; there while it's on, sessions or none (#3792).
+// The bottom bar (called the sessions bar before #4548): every Claude Code session (Claude.qml, the Claude menu's own
+// list) in a row at the bottom of the main screen, edge to edge like the top bar, with its exclusive zone so tiled windows
+// make room. On by default, and each of its parts apart (the sessions with their +, the quick tasks, Ask Claude):
+// Settings › Bottom bar (BottomBar.qml). There while any part shows, sessions or none (#3792).
 // A chip (SessionChip.qml) per session; a click goes to its window. No card on hover: the window shows it all (#4006).
 // A session that opened others (nightdrive ask from it: a project manager) leads a group of them, first and
 // in bold (no lines between them: the bar reads quieter). Groups and lone sessions follow each other, a dot between
@@ -81,10 +82,12 @@ PanelWindow {
 
     // Claude.barShown starts from these (and claude-notify asks it)
     Binding { target: Claude; property: "barVisible"; value: sb.visible }
+    Binding { target: Claude; property: "barSessions"; value: BottomBar.sessions }
     Binding { target: Claude; property: "barScreen"; value: sb.mainScreen ? sb.mainScreen.name : "" }
 
     screen: mainScreen
-    visible: Claude.barOn && mainScreen !== null && !drawerOpen
+    // The quick tasks alone are nothing to show while there are none: no empty strip
+    visible: (BottomBar.sessions || BottomBar.ask || quick.shows) && mainScreen !== null && !drawerOpen
     anchors { bottom: true; left: true; right: true }
     implicitHeight: barH
     color: TopBar.windowBg
@@ -167,7 +170,7 @@ PanelWindow {
         const widths = items.map(it => it.kind === "dot" ? dotW + dotPad + dotPadR : it.lead ? leadW(it) : ownW(it))
         const own = widths.slice()   // each chip's room for its whole name, before any sharing
         const others = items.map((it, i) => i).filter(i => items[i].kind === "chip" && !items[i].lead)
-        let room = width - 2 * pad - gap * n - newBtn.width - (quick.visible ? quick.width + gap : 0) - ask.width - gap
+        let room = width - 2 * pad - gap * n - newBtn.width - (quick.shows ? quick.width + gap : 0) - (ask.shows ? ask.width + gap : 0)
         items.forEach((it, i) => { if (it.kind === "dot" || it.lead) room -= widths[i] })
         const fits = others.reduce((a, i) => a + widths[i], 0) <= room
         const share = others.length ? Math.max(minChip, Math.floor(room / others.length)) : 0
@@ -186,6 +189,7 @@ PanelWindow {
 
     Row {
         id: row
+        visible: BottomBar.sessions
         x: sb.pad
         anchors.verticalCenter: parent.verticalCenter
         spacing: sb.gap
@@ -238,13 +242,15 @@ PanelWindow {
     SessionsAsk {
         id: ask
         bar: sb
+        shows: BottomBar.ask
+        visible: shows
         anchors { right: parent.right; rightMargin: sb.pad; verticalCenter: parent.verticalCenter }
         height: sb.chipH
     }
     SessionsQuick {
         id: quick
         bar: sb
-        anchors { right: ask.left; rightMargin: sb.gap; verticalCenter: parent.verticalCenter }
+        anchors { right: parent.right; rightMargin: sb.pad + (ask.shows ? ask.width + sb.gap : 0); verticalCenter: parent.verticalCenter }
         height: sb.chipH
     }
 }

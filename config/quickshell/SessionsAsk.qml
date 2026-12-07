@@ -1,6 +1,6 @@
 import QtQuick
 
-// The sessions bar's Ask Claude button (#3704), at its right end: Ask Claude's bubble (AskClaudeGlyph). With the bar
+// The bottom bar's Ask Claude button (#3704), at its right end: Ask Claude's bubble (AskClaudeGlyph). With the bar
 // showing it is where Ask Claude's state is (#3428):
 //   idle       the bubble dim, as Inbox's mailbox is with nothing unread (#3790); in the accent colour, as the mailbox
 //              with mail, while its conversation is open or anything below goes on
@@ -16,6 +16,7 @@ import QtQuick
 Rectangle {
     id: btn
     required property var bar             // SessionsBar: its screen and whether it shows
+    required property bool shows          // Settings › Bottom bar › Ask Claude; off, the top bar's bubble has it all
 
     // --- Tunables ---
     readonly property int pad: 9
@@ -94,10 +95,10 @@ Rectangle {
 
     // The bubble's centre in screen coordinates (it sits right in the bar, which spans its screen): the arrow points
     // at the bubble, which stays put at the button's left as the button widens
-    readonly property real centreX: bar.visible ? x + pad + iconW / 2 : -1
+    readonly property real centreX: bar.visible && shows ? x + pad + iconW / 2 : -1
     Binding { target: AskClaudeSession; property: "barButtonX"; value: btn.centreX }
     Binding {
         target: AskClaudeSession; property: "barButtonScreen"
-        value: btn.bar.visible && btn.bar.screen ? btn.bar.screen.name : ""
+        value: btn.bar.visible && btn.shows && btn.bar.screen ? btn.bar.screen.name : ""
     }
 }

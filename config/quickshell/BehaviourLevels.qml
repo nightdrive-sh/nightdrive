@@ -138,7 +138,6 @@ Item {
     // tick: on | off, "" = not read yet (shown on)
     property string systemSounds: ""
     property string volumeTick: ""
-    property string sessionsSound: ""         // the sessions bar's (SessionsSound.qml): on | off, "" = not read yet (shown on)
     property string soundLevel: ""            // how loud they all play, % of the output's volume; "" = not read yet
     readonly property var soundLevelChoices: ["100", "80", "60", "40"]
     property string netWatch: ""              // "No internet" / "Back online" (hypr/scripts/net-watch): on | off, "" = not read yet (shown on)
@@ -161,8 +160,6 @@ Item {
               sub: "Screenshot, charger, battery, devices, lock, log out, errors" },
             { kind: "syssound", key: "volume", name: "Volume key tick", glyph: "volume-1", switchOn: volumeTick !== "off",
               sub: systemSounds === "off" ? "Off with the system sounds" : "A tick at the new level on each step" },
-            { kind: "syssound", key: "sessions", name: "Sessions bar sound", glyph: "bot", switchOn: sessionsSound !== "off",
-              sub: "A Claude session asks you something, or has finished" },
             { kind: "netwatch", name: "Internet connection", glyph: "globe", switchOn: netWatch !== "off",
               sub: "“No internet”, “Back online” and sign-in pages" }
         ].concat(fumon === "on" || fumon === "off" ? [   // only where uwsm has fumon (up to 0.26)
@@ -177,15 +174,14 @@ Item {
     // Settings › Notifications: the current sounds; select the current one
     Sh {
         id: soundsProc
-        script: 's="$HOME/.config/hypr/scripts/sounds"; "$s" regular; "$s" urgent; "$s" system; "$s" volume; "$s" sessions; "$s" level'
+        script: 's="$HOME/.config/hypr/scripts/sounds"; "$s" regular; "$s" urgent; "$s" system; "$s" volume; "$s" level'
         onResult: text => {
             const f = text.trim().split("\n")
             b.soundRegular = f[0] || ""
             b.soundUrgent = f[1] || ""
             b.systemSounds = f[2] || ""
             b.volumeTick = f[3] || ""
-            b.sessionsSound = f[4] || ""
-            b.soundLevel = f[5] || ""
+            b.soundLevel = f[4] || ""
             const l = b.launcher
             if (l.level === "soundlevel" && l.query === "") l.selectWhere(r => r.value === b.soundLevel)
             if ((l.level === "soundregular" || l.level === "soundurgent") && l.query === "")
@@ -239,7 +235,7 @@ Item {
         if (level === "notiftime") Qt.callLater(() => launcher.selectWhere(r => r.summary === "current"))   // the cursor on the current time
     }
     // What each switch's row plays on Shift+Enter
-    readonly property var syssoundFile: ({ system: "system/screenshot", volume: "system/volume", sessions: "sessions/done" })
+    readonly property var syssoundFile: ({ system: "system/screenshot", volume: "system/volume" })
     function shiftActivate(it) {
         if (it.kind === "sound") listenSound(it)
         if (it.kind === "syssound") Quickshell.execDetached([scripts + "/sounds", "file", Quickshell.env("HOME") + "/.local/share/nightdrive/sounds/" + syssoundFile[it.key] + ".wav"])
@@ -360,11 +356,9 @@ Item {
             l.keepSelection()
             const on = !it.switchOn
             if (it.key === "system") systemSounds = on ? "on" : "off"
-            else if (it.key === "sessions") sessionsSound = on ? "on" : "off"
             else volumeTick = on ? "on" : "off"
-            const hear = it.key === "sessions" ? ["session", "done"] : ["event", it.key === "volume" ? "volume" : "screenshot"]
-            Quickshell.execDetached(["bash", "-c", '"$1" "$2" "$3" && [ "$3" = on ] && "$1" "$4" "$5"', "_", scripts + "/sounds",
-                                     it.key, on ? "on" : "off"].concat(hear))
+            Quickshell.execDetached(["bash", "-c", '"$1" "$2" "$3" && [ "$3" = on ] && "$1" event "$4"', "_", scripts + "/sounds",
+                                     it.key, on ? "on" : "off", it.key === "volume" ? "volume" : "screenshot"])
             return true
         }
         if (it.kind === "soundlevel") {  // stays open and plays one, as the sounds below do

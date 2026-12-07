@@ -45,7 +45,7 @@
   ⌘ arrows           Move focus between windows; a group of tabs (a project manager's sessions) is one window; at a screen's edge, on to the nearest window of the display beside it, if it has one (else nothing moves)
   ⌃ ⌥ ⌘ ← / →       Previous / next tab of a group of tabs
   ⌥ Tab / ⌥ ⇧ Tab    Next / previous window of the same app (on any workspace)
-  Hyper ← / →        Previous / next Claude Code session, in the sessions bar's order (on any workspace; the bar may be off)
+  Hyper ← / →        Previous / next Claude Code session, in the bottom bar's order (on any workspace; the bar may be off)
   Hyper ↑ / ↓        Previous / next lead in that order: a session that opened others (a project manager, say)
   Hyper 1 … 9        The first … ninth Claude Code session in that order (a session's card in the bar shows its key)
   ⌘ ⇧ arrows         Move window, within the space (to another display: ⌘ ⇧ § or ⌘ ⇧ 1 … 0)

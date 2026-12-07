@@ -145,7 +145,7 @@ comes as a reminder banner after waking, once you have unlocked. With the top ba
 request goes and the text comes as a reminder. A rule on `sleep.before` (the computer is about to sleep, for whatever
 reason) gets a moment, under a second, to start before the sleep; with none the sleep waits for nothing.
 
-Claude Code sessions pass as the sessions bar sees them (whether it shows or not): `session.started`,
+Claude Code sessions pass as the bottom bar sees them (whether it shows or not): `session.started`,
 `session.waiting` (`reason` question or permission), `session.done` (its last line signs off with ✅), `session.ended`,
 and the state `session.status` per session; each carries `name`, `dir` and `task`, the Dashboard number in its name.
 "Alarm me when #3747's session is done" is `nightdrive rules add session.done --if 'task eq 3747' --alarm 'Done'`.

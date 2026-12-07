@@ -71,6 +71,8 @@ Item {
                 }),
                 themes.themeItems().map(t => ({ item: Object.assign({}, t, { from: "Theme", summary: undefined }), text: t.name, extra: "theme " + (settingsAliases[t.name] || "") })),
                 look.topbarItems().map(t => ({ item: Object.assign({}, t, { from: "Top bar", summary: undefined }), text: t.name, extra: settingsAliases[t.name] || "" })),
+                // Bottom bar's own switches; not its parts', whose names are other things' ("ask claude" would turn it off)
+                lv.bottomBar.rows().filter(t => t.kind !== "bottompart").map(t => ({ item: Object.assign({}, t, { from: "Bottom bar" }), text: t.name, extra: "bottom bar " + t.extra })),
                 // Display and Screensaver sub-items ("night" → Night light, "dim" → Brightness, "saver" → Start after)
                 L.settingsRows.displayItems().map(t => ({ item: Object.assign({}, t, { from: "Display" }), text: t.name, extra: "display " + (settingsAliases[t.name] || "") })),
                 // Screen Mirroring's receivers ("mirror", "airplay", "olohuone"): Enter starts mirroring right from the search

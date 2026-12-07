@@ -7,14 +7,14 @@ in the Launcher, `nightdrive ask`, a terminal), and you decide in Settings how f
 **Ask Claude** is the quick way: type a request in the Launcher ("Open three Finnish news sites") and press ⌘Enter, or
 Enter on the **Ask Claude** row (the first, and after the hits when what you typed looks like a request; with nothing
 typed it opens the toast to write in, Shift+Enter for a new line). The Launcher closes, and a toast shows the conversation (above
-the sessions bar's speech bubble at its right end, while the bar shows; else at the bottom centre): each step Claude takes, then its answer as it is written (formatted: bold, lists, code, links that open
+the bottom bar's speech bubble at its right end, while the bar shows; else at the bottom centre): each step Claude takes, then its answer as it is written (formatted: bold, lists, code, links that open
 in the browser), and the field to write back. ⌃C stops it,
 ⌘N starts a new chat (so does a request from the search, or one after 15 minutes), PgUp and PgDn scroll a long answer,
 text dragged over with the mouse is copied with ⌘C,
 and ⌘Enter goes on with it in Claude Code in a terminal, where it has its usual tools again, in manual mode: what the
 tools read came along, so each tool asks first until you change the mode (⇧Tab). Esc, or a click beside the
 toast, closes it without stopping Claude. The speech bubble then says Claude is working (its dots hop) and turns red
-once it has answered, until you look (the row says so too); without the sessions bar the bubble is in the top bar. A
+once it has answered, until you look (the row says so too); without the bottom bar the bubble is in the top bar. A
 click on it opens the toast again, as ⌘⌥Space does (⌘⌥Space anywhere opens it to write in). When Claude finishes with the toast closed, a notification says so, and its Open brings the conversation back. Each turn's end sends `askclaude.answered` on the [signal bus](signals.md) (how it ended, never the words). A
 request runs on its own, so it carries on through a restart of the desktop, which picks it up again.
 ⌘H in the toast lists the conversations of the last 7 days in it, newest first: ↑↓ or J K move, Enter (or L) brings one back with

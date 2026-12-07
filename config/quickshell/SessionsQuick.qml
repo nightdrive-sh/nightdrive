@@ -2,12 +2,12 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// The sessions bar's quick tasks (#4491), left of Ask Claude: a small icon for each, the Lucide one of what it came
+// The bottom bar's quick tasks (#4491), left of Ask Claude: a small icon for each, the Lucide one of what it came
 // from (#4518), else its app's (Tasks' quick.py: a notification put off with Later, a step of your own on a task), the newest first, at most `shown`, then +N. Hover
 // shows its line above it, a click opens the very thing (it stays: opening alone doesn't clear it), a right click
 // clears it; +N opens Tasks' Quick tasks. Read from quick.json with a watch (every change rewrites it), never by
 // running the list, which reads every task. A step of a task due later stays out until its until passes, as Tasks'
-// own view (QuickData.qml). Nothing without Tasks, or with none.
+// own view (QuickData.qml). Nothing without Tasks, with none, or turned off (Settings › Bottom bar).
 Row {
     id: q
     required property var bar             // SessionsBar: whether it shows
@@ -27,11 +27,14 @@ Row {
     readonly property int more: Math.max(0, rows.length - shown)
 
     spacing: 0
-    visible: rows.length > 0
+    // Apart from visible, which is false with the bar's window hidden: the bar shows by this (SessionsBar)
+    readonly property bool shows: BottomBar.quick && rows.length > 0
+    visible: shows
 
-    // The clock for held steps: their until is "YYYY-MM-DD" or "YYYY-MM-DDTHH:MM", local
+    // The clock for held steps: their until is "YYYY-MM-DD" or "YYYY-MM-DDTHH:MM", local. Not only while the bar shows: a held step may be what
+    // brings it
     function tick() { now = Qt.formatDateTime(new Date(), "yyyy-MM-ddTHH:mm") }
-    Timer { interval: 30000; repeat: true; running: q.bar.visible; triggeredOnStart: true; onTriggered: q.tick() }
+    Timer { interval: 30000; repeat: true; running: BottomBar.quick && q.all.length > 0; triggeredOnStart: true; onTriggered: q.tick() }
 
     FileView {
         id: file

@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.kit as Kit
 
-// What the sessions bar's + (SessionsNew.qml, #3792) opens above it: today's tasks in Tasks (due today and late, as its
+// What the bottom bar's + (SessionsNew.qml, #3792) opens above it: today's tasks in Tasks (due today and late, as its
 // Today), a click starting one as its Do task does (`tasks do N`: the task's page instead when it can't start, say with no
 // folder yet), and at the bottom a new session in ~/Projects (Claude.newSession, as the Claude menu's New session).
 // A task already in the bar (its run: Claude.sessions' task) opens its page instead, as its chip does: Do task there
@@ -63,7 +63,8 @@ PanelWindow {
     // While open: a task started elsewhere or done shows here too
     Timer { interval: 5000; repeat: true; running: p.visible; onTriggered: p.refresh() }
 
-    // Gone with the bar (a fullscreen drawer, Sessions bar switched off)
+    // Gone with the bar (a fullscreen drawer, the bar turned off) and with its sessions
+    Connections { target: BottomBar; function onSessionsChanged() { if (!BottomBar.sessions) p.close() } }
     Connections { target: p.bar; function onVisibleChanged() { if (!p.bar.visible) p.close() } }
 
     visible: false
