@@ -105,10 +105,15 @@ def inbox_data(msgid, h, thread=""):
             "subject": signal_emit.clean(h.get("Subject", "") or "(no subject)"), "id": msgid, "thread": thread}
 
 
+def thread_of(msgid):
+    """Its thread's id (thread:…), as mail.sent has it; "" when notmuch knows none"""
+    thread = notmuch("search", "--output=threads", "--query=sexp", ids.message(msgid)).split()
+    return thread[0] if thread else ""
+
+
 def tell(msgid):
     """The message as mail.inbox, for the bus to show its notification; False when no bus took it"""
-    thread = notmuch("search", "--output=threads", "--query=sexp", ids.message(msgid)).split()
-    return signal_emit.send("mail.inbox", inbox_data(msgid, headers(msgid), thread[0] if thread else ""), key=msgid)
+    return signal_emit.send("mail.inbox", inbox_data(msgid, headers(msgid), thread_of(msgid)), key=msgid)
 
 
 def wait(msgid):
@@ -117,6 +122,11 @@ def wait(msgid):
     body = h.get("Subject", "") or "(no subject)"
     # What the card's Later keeps (#4490), as the bus's notification has it (config/signals/actions.py)
     later = ["--hint=string:x-nightdrive-open:" + json.dumps(["nightmail", "show", msgid]), GLYPH]
+    # and what clears it: your reply in its thread (#4492), the template's "clear" in ../signals.json
+    thread = thread_of(msgid)
+    if thread:
+        later.append("--hint=string:x-nightdrive-clear:"
+                     + json.dumps({"topic": "mail.sent", "match": {"thread": thread}}))
     out = subprocess.run(["notify-send", "--app-name=" + APP, "--icon=" + ICON, "--hint=string:desktop-entry:nightmail",
                           *later,
                           "--action=default=Open", "--action=reply=Reply", "--action=claude=Reply with Claude",

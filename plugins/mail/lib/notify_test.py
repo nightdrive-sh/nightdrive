@@ -14,7 +14,13 @@ from unittest import mock
 # CI runs the tests with python3 -I, which leaves the script's own folder off the path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+# The bus's own code fills the template and makes the notification
+SIGNALS = Path(__file__).resolve().parents[3] / "config" / "signals"
+sys.path.append(str(SIGNALS))
+
+import actions  # noqa: E402
 import notify  # noqa: E402
+import rules_defaults  # noqa: E402
 
 
 class Detached(unittest.TestCase):
@@ -89,6 +95,38 @@ class OnTheBus(unittest.TestCase):
     def test_many_unless_muted(self):
         self.assertEqual(self.announce(4)[1], ["many"])
         self.assertEqual(self.announce(4, muted=True)[1], [])
+
+
+class ClearedByAReply(unittest.TestCase):
+    """A message put off with the card's Later leaves the quick tasks when you reply in its thread: its notification
+    says so in x-nightdrive-clear. Mail's real template is read, as the hint once sat in mail.send.failed's (#4519)."""
+    CLEAR = {"topic": "mail.sent", "match": {"thread": "thread:t0"}}
+    HINT = "string:x-nightdrive-clear:"
+
+    def clear_of(self, argv):
+        hints = [a.removeprefix("--hint=") for a in argv]
+        return [json.loads(h.removeprefix(self.HINT)) for h in hints if h.startswith(self.HINT)]
+
+    def template_argv(self, topic, data):
+        entries = json.loads((Path(__file__).resolve().parent.parent / "signals.json").read_text())["signals"]
+        rule = rules_defaults.rule_of(next(e for e in entries if e["name"] == topic))
+        return actions.notify_of(actions.filled(rule["do"][0], {"t": topic, "data": data}))
+
+    def test_the_bus_notification(self):
+        data = notify.inbox_data("m1@x", {"From": "Matti <matti@example.com>", "Subject": "Lunch?"}, "thread:t0")
+        self.assertEqual(self.clear_of(self.template_argv("mail.inbox", data)), [self.CLEAR])
+
+    def wait_argv(self, thread):
+        def notmuch(*args):
+            return thread if args[0] == "search" else json.dumps([[{"headers": {"From": "Matti <m@x>", "Subject": "Hi"}}]])
+        run = mock.Mock(return_value=subprocess.CompletedProcess([], 0, stdout=""))
+        with mock.patch.object(notify, "notmuch", notmuch), mock.patch.object(notify.subprocess, "run", run):
+            notify.wait("m1@x")
+        return run.call_args.args[0]
+
+    def test_mails_own_notification(self):
+        self.assertEqual(self.clear_of(self.wait_argv("thread:t0\n")), [self.CLEAR])
+        self.assertEqual(self.clear_of(self.wait_argv("")), [])     # no thread to match: no hint
 
 
 if __name__ == "__main__":
