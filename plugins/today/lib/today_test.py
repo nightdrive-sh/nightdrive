@@ -31,7 +31,10 @@ OPEN_TASKS = {"tasks": [
     {"number": 3, "id": "3", "title": "Answer the question", "waiting": "Which colour?", "list": "Work"},
     {"number": 4, "id": "4", "title": "Write the docs", "list": "Work", "priority": "high", "note": "a\n  long   note"},
     {"number": 5, "id": "5", "title": "Paint the fence", "list": "Home", "due": "2026-12-20"},
-    {"number": 6, "id": "6", "title": "Due today", "list": "Home", "due": DAY}]}
+    {"number": 6, "id": "6", "title": "Due today", "list": "Home", "due": DAY},
+    # Ready, but it needs you only tonight (#4487): out of Needs you till then
+    {"number": 7, "id": "7", "title": "Print the cube", "list": "Home", "due": "2999-01-01T18:00",
+     "ready": "2026-12-07T08:00"}]}
 MAIL = {"total": 12, "threads": [{"id": "thread:1", "date": DAY + "T07:00+02:00", "authors": "Matti", "subject": "Hi",
                                   "messages": 1, "tags": ["unread"]}]}
 INBOX = {"messages": [{"id": "m1", "title": "Build done", "at": DAY + "T06:00", "from": {"name": "#9 Build"},
@@ -88,6 +91,14 @@ class GatherTest(Base):
         self.assertEqual([s["id"] for s in g["sessions"]], ["s1", "s3"])   # working left out, asking first
         self.assertEqual(self.gather.summary(g),
                          "2 events · 1 task · 2 need you · 12 unread · 1 in Inbox · 1 session waiting")
+
+    def test_needs_you_waits_for_its_due(self):
+        # #4487: Ready with a due later today is out of Needs you, and comes as its time does; a day's due doesn't hide
+        t = {"ready": "x", "due": DAY + "T18:00"}
+        self.assertEqual(self.gather.needs_now(t, DAY + "T16:00"), "")
+        self.assertEqual(self.gather.needs_now(t, DAY + "T18:00"), "ready")
+        self.assertEqual(self.gather.needs_now({"waiting": "Why", "due": DAY}, DAY + "T08:00"), "waiting")
+        self.assertEqual(self.gather.needs_now({"waiting": "Why", "due": "2026-12-08"}, DAY + "T08:00"), "")
 
     def test_missing_and_failing(self):
         os.remove(os.path.join(self.bin, "nightmail"))

@@ -68,9 +68,10 @@ export function model() {
   // The count of a task's tasks inside, done ones of any age too (the answer's inner): Status.state reads {done, total}
   const counts = {};
   for (const t of data.tasks) if (t.inner && t.inner.open + t.inner.done) counts[t.uid] = { done: t.inner.done, total: t.inner.open + t.inner.done };
-  const states = {};
-  for (const r of rows) states[r.id] = Status.state(r, live.sessions, live.runs, counts);
-  return { rows, states, lists: lists(rows), today: today(), now: nowText() };
+  // now: a task whose due is ahead waits out of Needs you, its label "Needs you at 18:00" (#4487)
+  const states = {}, now = nowText();
+  for (const r of rows) states[r.id] = Status.state(r, live.sessions, live.runs, counts, now);
+  return { rows, states, lists: lists(rows), today: today(), now };
 }
 
 // The sidebar's rows (Status.sources): Needs you, Running, Today, Upcoming, the projects (More folds the rest), Done

@@ -18,7 +18,9 @@
 // innerCounts(), st.inner its own {done, total}; a ready one whose tasks inside are all done says All 8 done.
 // waits (#4369, lib/waits_for.py): ready, but its check needs other tasks done first (task.waits_for, the open ones):
 // "Waiting for #N" where Review was, out of Needs you; Ready again once they are done (the row's list empties)
-function state(task, sessions, runs, counts) {
+// now (cli.py's "YYYY-MM-DDTHH:MM", optional): a task whose due is ahead and that would wait for the user gets
+// st.heldUntil, its due's words ("at 18:00", "tomorrow"), which its label says in place of its state (#4487)
+function state(task, sessions, runs, counts, now) {
     const st = sessionState(task, sessions, runs)
     const idle = !task.done && !st.running && ["working", "asking", "permission"].indexOf(st.kind) < 0
     if (counts && counts[task.id]) st.inner = counts[task.id]
@@ -29,7 +31,26 @@ function state(task, sessions, runs, counts) {
     else if (idle && task.plan_ready) st.kind = "plan"
     // Only what said its piece (Finished, a closed session, none): a reply or a broken turn still shows as such
     else if (idle && task.accepted && ["done", "closed", ""].indexOf(st.kind) >= 0) st.kind = "effort"
+    if (held(task, st, now)) st.heldUntil = dueWords(task)
     return st
+}
+
+// Waits for the user, but not yet (#4487: #4466 waited in Needs you all day for a print at home at 18): Ready, a
+// branch to land, a plan, uncommitted files or a session's waiting, with a due ahead (Later, or a time set). It comes
+// to Needs you as its due does, with the due's notification (due.py). A question is never held: a run waits on it
+function held(task, st, now) {
+    if (task.done || st.kind === "asking" || st.kind === "permission") return false
+    const waits = !!task.waiting || HELD.indexOf(st.kind) >= 0
+    return waits && later(task, now)
+}
+const HELD = ["ready", "land", "plan", "uncommitted"]
+
+// The due as "Needs you …" ends: "at 18:00" today, else its label ("tomorrow 18:00", "Fri 11.12.")
+function dueWords(task) {
+    const label = task.due_label || ""
+    if (/^Today \d/.test(label)) return "at " + label.slice(6)
+    if (/^Today$/.test(label)) return "today"
+    return /^Tomorrow/.test(label) ? "t" + label.slice(1) : label
 }
 
 // A task whose start was just pressed (TaskRuns.pending, #4356): working at once, until the runs' read says so itself
@@ -101,6 +122,7 @@ function label(kind) { return LABELS[kind] || "" }
 // inside are all done says so (#4121)
 function stateLabel(st, kind) {
     const n = st.inner
+    if (st.heldUntil) return "Needs you " + st.heldUntil
     if (kind === "effort" && n) return n.done + "/" + n.total
     if (kind === "waits" && st.waitsFor) return "Waiting for " + st.waitsFor.map(x => "#" + x).join(", ")
     if (kind === "ready" && n && n.done === n.total) return n.total === 1 ? "Its task done" : "All " + n.total + " done"
@@ -120,13 +142,14 @@ function labelWith(st, kind) {
 // Needs you is what needs the user now (#3920): a question (asking, permission) always; a task a session said waits for
 // them (task.waiting, track.py: a session in a terminal, which Tasks doesn't see otherwise); and a session that ended
 // its turn (replied, done) or broke off (failed), until its reply is read (seen). A task moved later (Later, or a due
-// ahead) stays out until then, unless it waits or asks. A plan ready (#4121) stays until Accept plan, and an effort
+// ahead) stays out until then, unless it asks; one that waits or is ready too (held, #4487), till its due comes. A plan ready (#4121) stays until Accept plan, and an effort
 // (accepted) is out, as it waits for its tasks inside. A ready one (Claude said it's done, #4054) stays, read or not,
-// later or not, until your Done, and one whose branch waits to land (#4066) until it has landed: only you mark a task done. A done task's session that still asks too (#3904: done before
+// until your Done, and one whose branch waits to land (#4066) until it has landed: only you mark a task done. A done task's session that still asks too (#3904: done before
 // its run asked about another task's commit): its question waits all the same. now: cli.py's "YYYY-MM-DDTHH:MM"
 function needsYou(task, st, now) {
     if (st.kind === "asking" || st.kind === "permission") return true
     if (task.done) return false
+    if (held(task, st, now)) return false
     if (task.waiting || st.kind === "ready" || st.kind === "land" || st.kind === "plan" || st.kind === "uncommitted") return true
     if (later(task, now)) return false
     if (st.kind === "replied" || st.kind === "done") return !seen(task, st)
@@ -140,8 +163,8 @@ function needsYou(task, st, now) {
 // Only what holds counts: a reply read, or one of a task moved later, isn't a reason any more. Every one is kept on
 // disk, so the order stays across a restart; 0 when none is known (a closed terminal's reply)
 function entered(task, st, now) {
-    const at = []
-    if (st.kind === "asking" || st.kind === "permission") at.push(st.ask && st.ask.at || st.ended || st.since)
+    const at = [], asked = []
+    if (st.kind === "asking" || st.kind === "permission") asked.push(st.ask && st.ask.at || st.ended || st.since)
     if (!task.done) {
         if (task.waiting) at.push(stampMs(task.waiting_at))
         // A branch waiting to land is Ready too (Claude's done): it has been on the list since the earlier
@@ -153,8 +176,16 @@ function entered(task, st, now) {
         if (st.kind === "failed" || ((st.kind === "replied" || st.kind === "done") && !seen(task, st)))
             if (!later(task, now)) at.push(st.ended)
     }
-    const known = at.filter(t => t > 0)
+    // What waited out its due ahead (held, #4487) came as the due did: a reason older than its due arrived then
+    const due = dueMs(task)
+    const known = at.filter(t => t > 0).map(t => Math.max(t, due)).concat(asked.filter(t => t > 0))
     return known.length ? Math.min.apply(null, known) : 0
+}
+
+// The due in ms (local time; a day without a time from its start), 0 for none
+function dueMs(task) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(task.due || "")
+    return m ? new Date(+m[1], m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)).getTime() : 0
 }
 
 // ics.stamp()'s "20261201T093000Z" (UTC) in ms; 0 for none
@@ -221,6 +252,7 @@ function duration(since, now) {
 function kindLabel(task, st) {
     if (st.kind && st.kind !== "closed") return stateLabel(st, st.kind)
     if (!task.waiting || task.done) return ""
+    if (st.heldUntil) return "Needs you " + st.heldUntil
     return task.waiting_by ? "Asks in #" + task.waiting_by : "Waits for you"
 }
 

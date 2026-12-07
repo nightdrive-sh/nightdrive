@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Needs you is what needs the user now (#3920): `.github/ci/check.py --test plugins/tasks/lib/needs_you_test.py`.
 A question always shows; a reply leaves once read (`tasks seen`, seen.py) and comes back with the next turn; a task
-moved later (Later, a due ahead) stays out until then unless it waits or asks. The window's rules are app/Status.js,
+moved later (Later, a due ahead) stays out until then unless it asks, a Ready or waiting one too (#4487). The window's rules are app/Status.js,
 run here under Node; `tasks seen` and the rows' seen are cli.py's."""
 
 import json
@@ -57,8 +57,8 @@ class Rules(unittest.TestCase):
         self.assertFalse(self.needs(task(seen={"last": "", "at": 1000}), st))
 
     def test_ready_until_the_users_done(self):
-        # Claude said it is done (#4054): in Needs you read or not, later or not, as Review (#4067), until the user's Done
-        t = task(ready=True, seen={"last": "Done.", "at": 9e15}, due="2026-12-06")
+        # Claude said it is done (#4054): in Needs you read or not, as Review (#4067), until the user's Done
+        t = task(ready=True, seen={"last": "Done.", "at": 9e15}, due="2026-11-30")
         st = status([["state", t, [], {"s1": {"running": False, "status": "done", "at": 1234}}]])[0]
         self.assertEqual(st["kind"], "ready")
         self.assertTrue(self.needs(t, st))
@@ -72,8 +72,8 @@ class Rules(unittest.TestCase):
         self.assertEqual(st["kind"], "working")
 
     def test_a_branch_waiting_to_land_until_it_has(self):
-        # #4066: the run ended without asking; Needs you has it, read or not, later or not, by its button's word
-        t = task(to_land=2, land_word="Vie deviin", ready=True, seen={"last": "Done.", "at": 9e15}, due="2026-12-06")
+        # #4066: the run ended without asking; Needs you has it, read or not, by its button's word
+        t = task(to_land=2, land_word="Vie deviin", ready=True, seen={"last": "Done.", "at": 9e15}, due="2026-11-30")
         st = status([["state", t, [], {"s1": {"running": False, "status": "done", "at": 1234}}]])[0]
         self.assertEqual((st["kind"], st["landWord"]), ("land", "Vie deviin"))
         self.assertTrue(self.needs(t, st))
@@ -93,10 +93,48 @@ class Rules(unittest.TestCase):
         self.assertFalse(self.needs(task(seen={"last": "✅ Valmis: #1", "at": 5}), st))
         self.assertTrue(self.needs(task(seen={"last": "Something else", "at": 5}), st))
 
-    def test_waiting_shows_even_read_or_later(self):
-        t = task(waiting="A yes to land", due="2026-12-06", seen={"last": "Done.", "at": 9e15})
+    def test_waiting_shows_even_read(self):
+        t = task(waiting="A yes to land", due="2026-11-30", seen={"last": "Done.", "at": 9e15})
         self.assertTrue(self.needs(t, {"kind": "replied", "last": "Done.", "ended": 1}))
         self.assertTrue(self.needs(dict(t, session=""), {"kind": ""}))
+
+    def test_ready_waits_for_its_due(self):
+        # #4487: #4466 was Ready in the morning but needed Jari at home at 18. Due two hours on, it is out of Needs you
+        # and its count, its label says when; as the clock passes the due it comes, Review again, and a day's due
+        # today hides nothing
+        t = task(ready=True, due="2026-11-30T11:30", due_label="Today 11:30", seen={"last": "Done.", "at": 9e15})
+        runs = {"s1": {"running": False, "status": "done", "at": 1234}}
+        st, = status([["state", t, [], runs, None, NOW]])
+        self.assertEqual(st["heldUntil"], "at 11:30")
+        self.assertFalse(self.needs(t, st))
+        self.assertEqual(status([["kindLabel", t, st], ["labelWith", st]]), ["Needs you at 11:30"] * 2)
+        count, = status([["sources", [t], [], {"u1": st}, NOW[:10], NOW]])
+        self.assertEqual(count[0]["count"], 0)
+        later = "2026-11-30T11:30"
+        st, = status([["state", t, [], runs, None, later]])
+        self.assertNotIn("heldUntil", st)
+        self.assertTrue(self.needs(t, st, later))
+        self.assertEqual(status([["kindLabel", t, st]])[0], "Review")
+        count, = status([["sources", [t], [], {"u1": st}, later[:10], later]])
+        self.assertEqual(count[0]["count"], 1)
+        self.assertTrue(self.needs(dict(t, due="2026-11-30"), status([["state", dict(t, due="2026-11-30"), [], runs]])[0]))
+        # Waiting, a branch to land, a plan and uncommitted files wait the same; another day's due by its label
+        w = task(waiting="Print the cube", session="", due="2026-12-01", due_label="Tomorrow")
+        st, = status([["state", w, [], {}, None, NOW]])
+        self.assertFalse(self.needs(w, st))
+        self.assertEqual(status([["kindLabel", w, st]])[0], "Needs you tomorrow")
+        for kind in ("land", "plan", "uncommitted"):
+            self.assertFalse(self.needs(task(due="2026-11-30T10:30"), {"kind": kind}))
+        # A question never waits: the run is held up on it
+        self.assertTrue(self.needs(task(ready=True, due="2026-11-30T11:30"), {"kind": "asking"}))
+
+    def test_held_arrives_as_its_due(self):
+        # Ready since the morning, held till 11:30: it comes after one Ready at 10:00, not before it (#4487)
+        a = task(id="a", number=1, ready=True, ready_at="20261130T060000Z", due="2026-11-30T11:30")
+        b = task(id="b", number=2, ready=True, ready_at="20261130T080000Z")
+        later = "2026-11-30T12:00"
+        ids = status([["(ts, n) => byArrival(ts, {a: {kind: 'ready'}, b: {kind: 'ready'}}, n).map(t => t.id)", [a, b], later]])[0]
+        self.assertEqual(ids, ["b", "a"])
 
     def test_moved_later(self):
         st = {"kind": "replied", "last": "Done.", "ended": 1000}

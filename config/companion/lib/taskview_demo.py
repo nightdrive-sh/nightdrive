@@ -24,7 +24,7 @@ def sample(today):
     d = lambda n: (today + timedelta(days=n)).strftime("%Y%m%d")
     # Needs you's reasons (Status.js): a reply not read (4101), a turn working (4102), a plan accepted (4103), a branch
     # to land (4104), a permission asked (4105), Ready (4111, with a step of the user's own), a plan ready (4107), and one
-    # a terminal's session said waits for you (4108)
+    # a terminal's session said waits for you (4108). Not one of them due ahead: that waits out of Needs you (#4487)
     return [
         ("nightdrive", 4101, "Release notes for 0.7", f"DUE;VALUE=DATE:{d(0)}", ["CATEGORIES:feature", session(4101)]),
         ("nightdrive", 4102, "Mail: threads lose their order after a sync", f"DUE:{d(0)}T140000",
@@ -42,12 +42,12 @@ def sample(today):
           'X-NIGHTDRIVE-STEPS:[{"text": "Rebuild the website"\\, "cmd": "tools/build.sh"\\, "done": ""}]']),
         ("nightdrive", 4106, "Swift port of merge.py", "", ["RELATED-TO;RELTYPE=PARENT:demo-effort",
                                                            "STATUS:COMPLETED", "COMPLETED:" + d(0) + "T080000Z"]),
-        ("nightdrive", 4107, "Idea: a widget for Today", f"DUE;VALUE=DATE:{d(5)}",
+        ("nightdrive", 4107, "Idea: a widget for Today", "",
          ["CATEGORIES:idea", "X-NIGHTDRIVE-PLAN:20261202T081000Z"]),
         # A bug and an idea with no session: their rows show the type's glyph where a ring was (#4236)
         ("nightdrive", 4112, "Deck: the queue skips a song after a seek", f"DUE;VALUE=DATE:{d(0)}", ["CATEGORIES:bug"]),
         ("nightdrive", 4113, "Idea: Tasks on the watch", f"DUE;VALUE=DATE:{d(0)}", ["CATEGORIES:idea"]),
-        ("home", 4108, "Book the car's service", f"DUE;VALUE=DATE:{d(1)}",
+        ("home", 4108, "Book the car's service", f"DUE;VALUE=DATE:{d(0)}",
          ["DESCRIPTION:Winter tyres too\\, before the snow.",
           "X-NIGHTDRIVE-WAITING:Which garage: the one in town or by the highway?",
           "X-NIGHTDRIVE-WAITING-AT:20261201T080000Z"]),

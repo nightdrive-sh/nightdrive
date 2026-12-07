@@ -65,7 +65,26 @@ def task_row(t):
 
 def tasks(out):
     # Needs you's own go there, not twice (needs)
-    return [task_row(t) for t in (out or {}).get("tasks", []) if not needs_state(t)]
+    return [task_row(t) for t in (out or {}).get("tasks", []) if not needs_now(t)]
+
+
+def now_text():
+    """cli.py's now, "YYYY-MM-DDTHH:MM", local"""
+    return datetime.datetime.now().strftime("%Y-%m-%dT%H:%M")
+
+
+def later(t, now):
+    """Its due is ahead (Tasks' Status.js later): a day after today's, or a time after now's"""
+    due = t.get("due") or ""
+    if not due:
+        return False
+    return due > now[:10] if len(due) <= 10 else due[:16] > now[:16]
+
+
+def needs_now(t, now=None):
+    """Its Needs you state now: one whose due is ahead waits out of Needs you till then, as Tasks' own (Status.js
+    held, #4487), and today's tasks show it instead when that is today"""
+    return "" if later(t, now or now_text()) else needs_state(t)
 
 
 def needs_state(t):
@@ -81,7 +100,7 @@ def needs_state(t):
 def needs(out):
     rows = []
     for t in (out or {}).get("tasks", []):
-        s = needs_state(t)
+        s = needs_now(t)
         if s:
             rows.append({**task_row(t), "state": s, "why": t.get("waiting") or ""})
     # What waits for an answer first, then what is ready to look at
