@@ -21,7 +21,9 @@ refuses() {   # raop_sink.<host>.<ip>.<port> [fresh] → RTSP OPTIONS like an Ai
   if [[ -n $file && ${2:-} != fresh ]] && at=$(stat -c %Y "$file" 2>/dev/null) && (( $(date +%s) - at < KEEP )); then
     answer=$(<"$file")
   else
-    answer=$(timeout 2 bash -c 'exec 3<>"/dev/tcp/$0/$1"; printf "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\n\r\n" >&3; head -1 <&3' \
+    # env printf, not bash's own: that writes a line at a time, and a device that answers the first line and closes
+    # kills the next write (SIGPIPE) before its answer is read (#4582). This one sends the request in one write.
+    answer=$(timeout 2 bash -c 'exec 3<>"/dev/tcp/$0/$1"; env printf "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\n\r\n" >&3; head -1 <&3' \
       "$ip" "$port" 2>/dev/null)
     # No answer (asleep, just gone) isn't remembered: it may refuse once it's back
     [[ -n $file && -n $answer ]] && mkdir -p "$CACHE" && printf '%s\n' "$answer" >"$file"
