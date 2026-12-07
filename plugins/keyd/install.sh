@@ -14,8 +14,7 @@ sudo dnf install -y keyd nautilus-python
 sudo install -Dm644 "$here/default.conf" /etc/keyd/default.conf
 # keyd's virtual keyboard counts as the internal one: the trackpad's disable-while-typing keeps working. Added after
 # install.sh's own libinput tweaks: the file is shared.
-cat "$repo/config/system/libinput-apple-mtp.quirks" "$here/local-overrides.quirks" |
-  sudo install -Dm644 /dev/stdin /etc/libinput/local-overrides.quirks
+"$repo/config/system/libinput-quirks"
 sudo usermod -aG keyd "$USER"   # keyd-application-mapper talks to keyd's socket
 # Started again, not `keyd reload`: keyd 2.6.0 segfaulted on the next key event after a reload (the Enter that ran this,
 # still held) and stayed down (config/system/sync)

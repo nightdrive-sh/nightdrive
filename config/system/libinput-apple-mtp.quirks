@@ -1,5 +1,5 @@
 # libinput tweaks for the MacBook's (Asahi) internal keyboard and trackpad, in /etc/libinput/local-overrides.quirks.
-# Installed by install.sh (the keyd plugin's install.sh adds its own section to the same file). Takes effect after
+# Installed by config/system/libinput-quirks (with the keyd plugin's section, where it is). Takes effect after
 # logging out and back in (Hyprland reads the quirks at startup).
 
 # The Apple MTP keyboard may not be detected as internal, so libinput's disable-while-typing (palm rejection while

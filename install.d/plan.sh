@@ -46,6 +46,7 @@ show_plan() {
   esac
   (( fw_desktop )) && row "Firewall" "a desktop's settings, as on Fedora KDE: ports above 1024 open (LocalSend, AirPlay)"
   (( mako )) && row "mako" "turned off: Nightdrive shows the notifications itself"
+  (( other_dm )) && row "GTK apps" "get Nightdrive's fonts, icons and dark colours, in your other desktop too"
   if (( remove && ${#removable[@]} )); then row "Removes" "${removable[*]}" "and what needs them"
   else row "Removes" "nothing: your packages, apps and files stay"; fi
   row "Yours" "settings Nightdrive has its own for (~/.config/hypr, kitty…) move to NAME.bak-TIME. The end lists them"

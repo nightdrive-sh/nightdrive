@@ -71,6 +71,20 @@ class Install(unittest.TestCase):
         self.assertNotIn("gone", r.stdout)            # put back or deleted since
         with open(f"{self.home}/.local/state/nightdrive/install.txt") as f: self.assertIn("ssh back", f.read())
 
+    def test_gtk_before_is_put_back(self):
+        ini = f"{self.home}/.config/gtk-3.0/settings.ini"
+        os.makedirs(os.path.dirname(ini))
+        with open(ini, "w") as f: f.write("[Settings]\ngtk-font-name=Cantarell 12\n")
+        # A stand-in gsettings: no schemas, as in CI
+        r = self.sh('gsettings() { return 1; }; save_gtk; cat "$CHANGES"')
+        self.assertIn("GTK apps", r.stdout, r.stderr)
+        with open(ini, "w") as f: f.write("Nightdrive's")
+        back = f"{self.home}/.local/state/nightdrive/gtk-before-install.sh"
+        subprocess.run(["bash", back], env=self.env, check=True)
+        with open(ini) as f: self.assertEqual(f.read(), "[Settings]\ngtk-font-name=Cantarell 12\n")
+        self.sh('gsettings() { return 1; }; save_gtk')   # a second run doesn't write Nightdrive's over it
+        with open(back) as f: self.assertIn("base64 -d", f.read())
+
     def test_firefox_user_js_of_ones_own_is_kept(self):
         p = f"{self.home}/.config/mozilla/firefox/a.default-release"
         os.makedirs(p)

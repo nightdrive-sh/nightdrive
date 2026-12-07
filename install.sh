@@ -352,6 +352,7 @@ step "Flathub (Flatpak apps, for your user only)"
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 [[ -z $(pkgs "$repo/flatpaks.txt") ]] || flatpak install --user -y --noninteractive flathub $(pkgs "$repo/flatpaks.txt")
 # Fonts, ble.sh, GTK settings, default apps: also run by `nightdrive update`
+save_gtk
 "$repo/setup-user.sh" | as_steps
 # Part of the desktop (⌘⌥Enter, the launcher's questions, the usage limits in the top bar), so not asked. setup-claude.sh
 # checks the release's signature and puts it in ~/.local/bin, where it keeps itself up to date.
@@ -364,8 +365,7 @@ if [[ $machine == asahi ]]; then
   step "Notch: the display uses the full top edge (appledrm.show_notch=1, from the next boot)"
   sudo grubby --update-kernel=ALL --args="appledrm.show_notch=1"
   step "Trackpad: palm rejection (from the next login)"
-  { cat "$repo/config/system/libinput-apple-mtp.quirks"; ! command -v keyd >/dev/null || cat "$repo/plugins/keyd/local-overrides.quirks"; } |
-    sudo install -Dm644 /dev/stdin /etc/libinput/local-overrides.quirks
+  "$repo/config/system/libinput-quirks"
 fi
 # Fedora Minimal's firewall is a server's (see fw_desktop above). The desktop's, as on Fedora KDE: the FedoraWorkstation
 # zone, which lets in ports 1025–65535 (LocalSend, AirPlay, mDNS; Remote login's zone copies it), and polkit's desktop

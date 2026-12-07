@@ -426,6 +426,7 @@ changes, and the way back; the installer lists what it did on your computer at i
 | Your settings and commands that Nightdrive has its own for (`~/.config/hypr`, `kitty`, Firefox's `user.js`…) are moved to `<name>.bak-<time>` | Move them back |
 | The login screen, and the desktop starts at boot, locked | `config/greeter/switch.sh off` (below); `--no-greeter` keeps yours |
 | The boot splash, and the GRUB menu is hidden | `config/splash/install.sh off`; `--no-splash` keeps them |
+| GTK apps' fonts, icons and colours, in your other desktops too | `~/.local/state/nightdrive/gtk-before-install.sh` |
 | SSH, if it stays on: only over Tailscale and on the networks you were on, no root login, and no passwords once you have a key | Launcher › Settings › Remote login |
 | A server's firewall gets a desktop's zone (a zone you chose stays) | `sudo firewall-cmd --set-default-zone=public` |
 | mako is turned off, as Nightdrive shows the notifications | `systemctl --user unmask mako.service` |

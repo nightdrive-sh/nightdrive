@@ -5,7 +5,7 @@
 state=$HOME/.local/state/nightdrive
 CHANGES=$state/install-changes     # LABEL<TAB>what<TAB>the command that takes it back
 REPORT=$state/install.txt
-# What was moved aside, a path a line: link.sh and firefox-prefs add theirs when this is set
+# What was moved aside, a path a line: link.sh, firefox-prefs and libinput-quirks add theirs when this is set
 export NIGHTDRIVE_KEPT=$state/install-kept
 
 changed() {  # changed LABEL WHAT UNDO (a label's newest line counts)
@@ -24,6 +24,39 @@ kept_list() {
     [[ $f != "$HOME"/* || -e $f || -L $f ]] && echo "${f/#$HOME/\~}"
   done
   return 0
+}
+
+# GTK's fonts, icons and window buttons are set for every desktop (setup-user.sh), GNOME's and KDE's sessions too: what
+# they were is written down before the first time, as a script that puts them back.
+GTK_BACK=$state/gtk-before-install.sh
+save_gtk() {
+  [[ ! -e $GTK_BACK ]] && ! grep -qs '"welcome"' "$state/setup.json" || return 0
+  local v f s k val had=$other_dm
+  mkdir -p "$state"
+  compgen -G "$HOME/.config/gtk-[34].0/settings.ini" >/dev/null && had=1
+  {
+    echo "#!/bin/bash"
+    echo "# GTK's settings as they were before Nightdrive: run this to put them back"
+    for v in 3.0 4.0; do
+      f=$HOME/.config/gtk-$v/settings.ini
+      if [[ -f $f ]]; then printf 'base64 -d > %q <<<%s\n' "$f" "$(base64 -w0 "$f")"; else printf 'rm -f %q\n' "$f"; fi
+    done
+    while read -r s k; do
+      val=$(gsettings get "$s" "$k" 2>/dev/null) && printf 'gsettings set %s %s %q\n' "$s" "$k" "$val"
+    done <<'KEYS'
+org.gnome.desktop.interface icon-theme
+org.gnome.desktop.interface gtk-theme
+org.gnome.desktop.interface color-scheme
+org.gnome.desktop.interface font-name
+org.gnome.desktop.interface document-font-name
+org.gnome.desktop.interface monospace-font-name
+org.gnome.desktop.wm.preferences button-layout
+org.gnome.desktop.sound theme-name
+KEYS
+  } > "$GTK_BACK" || true
+  chmod +x "$GTK_BACK"
+  # A Minimal Fedora had no GTK apps to look different
+  (( !had )) || changed "GTK apps" "Nightdrive's fonts, icons and dark colours" "${GTK_BACK/#$HOME/\~}"
 }
 
 show_changes() {
