@@ -28,7 +28,8 @@ ListView {
         readonly property var r: modelData
         readonly property string icon: r.app ? (r.app.icon || r.app.entry || "") : ""
         width: list.width
-        height: list.c.compact ? 58 : 66
+        // A title on two lines makes the row taller by its second line (#4511)
+        height: Math.max(list.c.compact ? 58 : 66, texts.height + (list.c.compact ? 18 : 26))
 
         AppRow {
             anchors.fill: parent
@@ -39,11 +40,12 @@ ListView {
             marked: line.index === list.quick.current && !list.active
             TapHandler { onTapped: { list.quick.current = line.index; list.quick.open(line.r, n => list.openNumber(n)) } }
         }
-        // The app's own icon where its theme has one; else a glyph: a step's list check, another's bell
+        // The app's own icon where its theme has one; else a glyph: a step's list check, another's bell. It sits level
+        // with the title's first line, as the other lists' marks do, not between the title and its source (#4511)
         Image {
             id: appIcon
             x: 40; width: 22; height: 22
-            anchors.verticalCenter: parent.verticalCenter
+            y: texts.y + Math.round((titleText.lineH - height) / 2)
             sourceSize.width: 44; sourceSize.height: 44
             source: line.icon.startsWith("/") ? "file://" + line.icon : line.icon ? Quickshell.iconPath(line.icon, true) : ""
             visible: status === Image.Ready
@@ -57,14 +59,17 @@ ListView {
             color: list.c.dim
         }
         Column {
+            id: texts
             anchors.left: appIcon.right; anchors.leftMargin: 14
             anchors.right: buttons.left; anchors.rightMargin: 16
             anchors.verticalCenter: parent.verticalCenter
             spacing: 3
             Text {
+                id: titleText
+                readonly property real lineH: lineCount > 0 ? height / lineCount : height
                 width: parent.width
                 text: line.r.title
-                elide: Text.ElideRight
+                wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                 font.family: list.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium
                 color: list.c.title
             }
