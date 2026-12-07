@@ -56,7 +56,7 @@ it proposes (done, split, a note) waits there with Allow and Deny. Do task later
 told the answer. Claude works inside the window, turn by turn, without a terminal, in the folder you give the project (asked the
 first time, in Files' Open window when Files is installed, else typed; `tasks folder LIST PATH`), and goes on when the window closes. Closing only hides the window: Tasks stays running (~300 MB, its polling resting), so a
 sessions bar chip opens its page at once; `tasks quit` ends it. A change to its files (a task landed in dev) reloads the window where it was: the same view, task and unsent text, the field you were typing in, a task's own windows, still hidden if it was. With more than one Claude account, the
-project's ⋯ menu › **Claude account** picks the one its new sessions run on (`tasks folder LIST --account NAME`; synced
+project's ⋯ menu (or a right click on it in the sidebar) › **Claude account** picks the one its new sessions run on (`tasks folder LIST --account NAME`; synced
 by the Hub, by name), and Do task and Create plan can pick another for a task (`tasks start --account NAME ID`); a
 session stays on the account it began on. Runs and the project manager start without the account's claude.ai
 connectors (Gmail, Drive, Slack…), whose tools and instructions cost tokens on nearly every turn; Nightdrive's own

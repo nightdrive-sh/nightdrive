@@ -25,6 +25,10 @@ Item {
     property string account: ""
     property Item menuAnchor: null
     readonly property bool shown: menu.shown
+    // Every row in sight, as Files' menu: at the kit's 9 rows a project with a build and worktrees ended evenly at "Land
+    // button's word…", with Claude account and the rest scrolled out of sight and nothing to tell of them (#4516). The
+    // window's height, less the card's title, search, padding and the room AppMenu adds for a heading
+    readonly property int fitRows: Math.max(6, Math.floor((app.height - 124) / menu.rowHeight))
 
     function readFolder() {
         const view = app.view
@@ -202,6 +206,7 @@ Item {
         id: menu
         c: root.c
         title: root.menuList ? root.menuList.name : ""
+        maxRows: root.fitRows
         onPicked: item => {
             const l = root.menuList
             if (item.act === "build") root.builds.start(item.build)
@@ -235,6 +240,7 @@ Item {
         c: root.c
         title: root.menuList ? root.menuList.name + "'s MCP servers" : ""
         hint: "Its sessions get those on, from their next turn"
+        maxRows: root.fitRows - 1       // the hint's line
         onPicked: item => root.toggleMcp(root.menuList, item)
     }
 }

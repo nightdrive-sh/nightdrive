@@ -125,6 +125,12 @@ Item {
         }
         // f's filter (#3898): only bug, feature or idea tasks; "" shows every type again
         function filter(kind: string): void { root.app.setKindFilter(kind) }
+        // A project's menu at its sidebar row, as a right click there (#4516). For tests and
+        // screenshots, as remote() below
+        function projectMenu(name: string): void {
+            root.app.whenRead(() => root.app.sideMenu(root.app.sources.findIndex(
+                s => s.kind === "list" && s.name.toLowerCase() === name.toLowerCase())))
+        }
         // A project's "Folder on another computer…" question, as its menu's row (#4232): for tests and screenshots,
         // which can't right-click in a test window
         function remote(name: string): void {

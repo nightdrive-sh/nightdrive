@@ -49,6 +49,8 @@ AppSidebar {
     signal picked(int index)
     signal newList()
     signal menu(int index, Item anchor)
+    // Row i's menu, as a right click on it (TasksIpc projectMenu)
+    function openMenu(i) { const e = repeater.itemAt(i); if (e) menu(i, e.box) }
     signal settings()
     // Narrow, in the list's place (shell.qml sideOnly, #4191): a button at the title's right takes it away again
     property bool alone: false

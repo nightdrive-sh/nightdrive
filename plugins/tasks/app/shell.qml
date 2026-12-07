@@ -262,6 +262,7 @@ ShellRoot {
             if (t) open(t); else toast.show("No task #" + n + " here.")
         }
 
+        function sideMenu(i) { side.openMenu(i) }       // TasksIpc projectMenu
         function askFolder(listId, name, then, why) { projectMenu.askFolder(listId, name, then, why) }
         // The keys' work (TaskKeys.qml): the picked row, moving in the list and the sidebar, the menus a key opens
         // (ListKeys, #4159)
