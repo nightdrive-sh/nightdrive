@@ -4,7 +4,7 @@ import qs
 import qs.kit
 
 // The review: the day's name and what it has over the list (AppPageHeader), Ask Claude and Settings at its right, then
-// the whole day as a grid of cards (SectionCard), or one part's rows in a list (ItemRow).
+// Overview as a grid of cards (SectionCard), or one part's rows in a list (ItemRow).
 Item {
     id: root
     required property QtObject c
@@ -82,7 +82,7 @@ Item {
             footer: Item { width: 1; height: 18 }
         }
 
-        // The whole day: a card per part, two columns where there is room, the cards of a row as high as each other
+        // Overview: a card per part, two columns where there is room, the cards of a row as high as each other
         Flickable {
             id: flick
             visible: root.store.view === "all"
@@ -125,7 +125,7 @@ Item {
         for (const ch of grid.children) if (ch.itemAt) { const it = ch.itemAt(i); if (it) return it }
         return null
     }
-    // The whole day's cards are a grid, as Calendar's days and Claude access's areas (#4458): ↑ ↓ go row by row in a
+    // Overview's cards are a grid, as Calendar's days and Claude access's areas (#4458): ↑ ↓ go row by row in a
     // card and on from its end to the card below, ← → to the card beside. Store's cards are in the grid's order, row by
     // row, so the card below card n is n + columns.
     readonly property bool gridShown: store.view === "all"

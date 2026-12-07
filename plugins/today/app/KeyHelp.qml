@@ -6,8 +6,8 @@ import "kit/SharedKeys.js" as Shared
 QtObject {
     readonly property var groups: [
         { title: "The day", keys: [
-            Shared.line("move", "Previous, next: in the whole day, on to the card below"),
-            ["← →  h l", "In the whole day: the card beside (left of the left ones: the sidebar)"],
+            Shared.line("move", "Previous, next: in Overview, on to the card below"),
+            ["← →  h l", "In Overview: the card beside (left of the left ones: the sidebar)"],
             Shared.line("ends"),
             Shared.like("open", "⏎  o", "Open it in its app (an event in Calendar, a task in Tasks…; Show all: the part whole; N more in Mail: Mail); in one part l → too"),
             ["Ctrl D", "Mark the task done"],
@@ -17,7 +17,7 @@ QtObject {
             ["⇧C", "Ask Claude for a review of the day"],
             ["⌘R", "Read the day again"]] },
         { title: "Views", keys: [
-            Shared.line("views", "The whole day, then each part"),
+            Shared.line("views", "Overview, then each part"),
             Shared.like("back", "h ←  Tab", "To the sidebar (j k pick; l ⏎ → back)"),
             ["⌘B", "Show or hide the sidebar"],
             ["⌘,", "Settings"]] },

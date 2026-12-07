@@ -2,7 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 
-// One part of the whole day as a card in ReviewList's grid (Jari 5.12.): its heading, its first few rows (Store's
+// One part of Overview as a card in ReviewList's grid (Jari 5.12.): its heading, its first few rows (Store's
 // overviewMax) and Show all, or the line saying there is nothing; a click on the heading or Show all shows the part
 // whole. Its rows are Store's rows card.first … card.last, so j k and the pick are the list's.
 Rectangle {

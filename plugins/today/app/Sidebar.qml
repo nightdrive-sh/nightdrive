@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs
 import qs.kit
 
-// The review's views: the whole day first, then each section there is (Store.shown), with how many each has; 1–9 pick
+// The review's views: Overview first, then each section there is (Store.shown), with how many each has; 1–9 pick
 // them by place. From the keyboard (Tab, h or ←: shell.qml) j k pick, l ⏎ → Esc or Tab go back to the list.
 AppSidebar {
     id: root
@@ -13,7 +13,7 @@ AppSidebar {
     signal chosen()                              // a click picked a view: a narrow window shows the list again
     title: "Today"
 
-    readonly property var views: [{ key: "all", name: "The whole day", glyph: "sunrise" }].concat(store.shown)
+    readonly property var views: [{ key: "all", name: "Overview", glyph: "sunrise" }].concat(store.shown)
     readonly property int current: views.findIndex(v => v.key === store.view)
     function openAt(i) { if (i >= 0 && i < views.length) store.view = views[i].key }
     function step(d) { openAt(Math.max(0, Math.min(views.length - 1, (current < 0 ? 0 : current) + d))) }

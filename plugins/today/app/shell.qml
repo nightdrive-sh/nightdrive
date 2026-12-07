@@ -130,7 +130,7 @@ ShellRoot {
             if (e.accepted || cmd) return
             const gg = win.gPending && e.text === "g"
             win.gPending = false
-            // The whole day's cards are a grid (ReviewList, #4458): hjkl and the arrows move in it, only ⏎ and o open;
+            // Overview's cards are a grid (ReviewList, #4458): hjkl and the arrows move in it, only ⏎ and o open;
             // one part's view is a list as before, where l and → open too
             const grid = list.gridShown
             const right = e.text === "l" || k === Qt.Key_Right

@@ -6,7 +6,7 @@ import qs.kit
 // count, no glyph: Jari 5.12.; a click shows the part whole), an item (its title with when at its right, a quieter line
 // under it: the calendar and place, the list and #N, why; Mail's and Inbox's sizes), a card's Show all or a part's "N more in Mail" (opens the app), or a note
 // (nothing there, Claude at work, an error). An event's calendar colour is a dot after its title; one already over is
-// dimmed. Used by the section's list and the whole day's cards alike.
+// dimmed. Used by the section's list and Overview's cards alike.
 AppRow {
     id: row
     property var r: ({})

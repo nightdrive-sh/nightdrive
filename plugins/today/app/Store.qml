@@ -11,7 +11,7 @@ Item {
     id: root
     readonly property string today: Quickshell.shellDir + "/../bin/today"
     readonly property int refreshMs: 3 * 60 * 1000
-    readonly property int overviewMax: 5        // items a card shows in the whole day's grid; its own view has all
+    readonly property int overviewMax: 5        // items a card shows in Overview's grid; its own view has all
     // The apps' commands by their full path: the compositor that started us may not have ~/.local/bin in its PATH
     // (TODAY_APPS_BIN: a test's stand-ins instead, so opening an app in a test window opens nothing on the desktop)
     function bin(name) { return (Quickshell.env("TODAY_APPS_BIN") || Quickshell.env("HOME") + "/.local/bin") + "/" + name }
@@ -34,7 +34,7 @@ Item {
     property string view: "all"                  // "all", or a section's key
     property int index: -1                       // the picked row in rows (never a heading)
     readonly property ListModel rows: ListModel {}
-    // The whole day's cards (ReviewList's grid): one per section, its heading, items and last line as a range of rows
+    // Overview's cards (ReviewList's grid): one per section, its heading, items and last line as a range of rows
     property var cards: []
     // The same rows as plain objects, which the rows' items read: a ListModel row's object dies with rows.clear(),
     // while a delegate on its way out still reads it
@@ -147,7 +147,7 @@ Item {
         for (const s of shown) {
             if (view !== "all" && view !== s.key) continue
             const all = items(s.key)
-            // The whole day shows each part as a card of the same few rows (Jari 5.12.); its heading or Show all, all
+            // Overview shows each part as a card of the same few rows (Jari 5.12.); its heading or Show all, all
             const cut = view === "all" && all.length > overviewMax
             const list = cut ? all.slice(0, overviewMax) : all
             const first = rows.count
