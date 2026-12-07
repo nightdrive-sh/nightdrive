@@ -12,7 +12,7 @@ Two kinds, one list:
   time, so a step ticked in Tasks is gone here, and one ticked here (`tasks quick done step:UID:SID`) is ticked there.
   A task whose due is ahead keeps its steps out until then, as Needs you does (#4487): `until` says when.
 
-`tasks quick list|add|done|run --json`; run opens its command in a terminal, and exit 0 clears it. Every change rewrites CACHE, which the sessions bar and Today read with a file
+`tasks quick list|add|done|run|open --json`; run opens its command in a terminal, and exit 0 clears it. Every change rewrites CACHE, which the sessions bar and Today read with a file
 watch instead of running this (a list reads every task for the steps). cli.changed rewrites it when a task with steps
 changes. Signals quick.added and quick.done (signals.json).
 """
@@ -42,6 +42,7 @@ BODY_MAX = 2000                 # a notification's text, not a note
 ARGV_MAX = 20
 # The terminal Run opens (hypr/scripts/terminal: the user's default); a test gives a stand-in
 TERMINAL = os.environ.get("NIGHTDRIVE_QUICK_TERMINAL") or str(Path.home() / ".config/hypr/scripts/terminal")
+FOCUS_APP = str(Path.home() / ".config/hypr/scripts/focus-app")   # as the notifications' menu opens a row's app
 # Run's wrapper: the command as the user would type it ($1), then its quick task cleared on exit 0 only ($2: the id,
 # $3 $4: this cli.py), the outcome said in the window, which stays (--hold) for the user to read and close
 WRAP = ('sh -c "$1"; s=$?; echo; if [ "$s" -eq 0 ]; then "$3" "$4" quick done --by auto -- "$2" >/dev/null '
@@ -104,8 +105,9 @@ def every(held=True):
     out = []
     q = folder()
     if q:
-        out = [later_row(t) for _, _, t in store.load(q) if not store.is_done(t)]
-    out.sort(key=lambda r: r["created"], reverse=True)
+        # The newest first, by CREATED to the second (the row's created is to the minute)
+        out = [later_row(t) for _, _, t in sorted(store.load(q), key=lambda x: x[2].get("CREATED"), reverse=True)
+               if not store.is_done(t)]
     for _, _, task in store.load():
         if not store.is_done(task) and task.get(steps.STEPS):
             rows = step_rows(task, numbering.number(task))
@@ -212,7 +214,7 @@ def signal(topic, r, how):
 
 
 def cmd_quick(a):
-    return {"list": q_list, "add": q_add, "done": q_done, "run": q_run}[a.action](a)
+    return {"list": q_list, "add": q_add, "done": q_done, "run": q_run, "open": q_open}[a.action](a)
 
 
 def q_list(a):
@@ -267,6 +269,32 @@ def q_done(a):
     return r if a.json else f"Done: {r['title']}"
 
 
+def opener(r):
+    """The argv that opens a row: its own (a deep link), else its app's window or its launch (focus-app)"""
+    if r["open"]:
+        return r["open"]
+    app = r.get("app") or {}
+    if app.get("name") or app.get("entry"):
+        return [FOCUS_APP, app.get("name") or app.get("entry"), app.get("entry", ""), app.get("wmclass", "")]
+    return []
+
+
+def q_open(a):
+    """Opens the thing (opening alone doesn't clear it: Jari, decision 4)"""
+    if not a.words:
+        raise ValueError("Which one: tasks quick open ID.")
+    kind, _, _, task, i = find(a.words[0])
+    r = later_row(task) if kind == "later" else \
+        next(x for x in step_rows(task, _number(task)) if x["id"] == step_id(task, i, steps.of(task)[i]))
+    argv = opener(r)
+    if not argv:
+        raise ValueError("Nothing to open it with.")
+    subprocess.Popen(argv, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, cwd=str(Path.home()))
+    out = {"id": r["id"], "title": r["title"], "opened": argv}
+    return out if a.json else f"Opened: {r['title']}"
+
+
 def q_run(a):
     """Its command in a terminal; exit 0 clears it (a step: ticked), anything else keeps it (#4492)"""
     if not a.words:
@@ -314,7 +342,7 @@ def restored(paths):
 
 def add_commands(command):
     c = command("quick", cmd_quick)
-    c.add_argument("action", choices=("list", "add", "done", "run"))
+    c.add_argument("action", choices=("list", "add", "done", "run", "open"))
     c.add_argument("--all", action="store_true", help="list: the steps of tasks due later too (their until says when)")
     c.add_argument("--body", default="")
     c.add_argument("--app", default="", help="the app it came from, by name")

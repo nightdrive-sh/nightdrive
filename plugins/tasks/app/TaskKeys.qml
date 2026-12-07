@@ -47,6 +47,7 @@ QtObject {
             else if (k === Qt.Key_D) {
                 if (a.openTask) a.edits.finish(task, () => { if (!task.done) a.openId = "" })
                 else if (a.pane === "side") return false
+                else if (a.view.kind === "quick") { const q = a.quick.picked(); if (q) a.quick.clear(q) }    // cleared (#4489)
                 else if (a.marks.count) a.edits.toggleDoneAll(a.marks.tasks)
                 else a.edits.finish(task)
             }
@@ -90,7 +91,7 @@ QtObject {
 
         if (gPending) {
             gPending = false; gTimer.stop()
-            if (t === "g") { a.moveTo(0); return true }
+            if (t === "g") { if (a.view.kind === "quick") a.quick.current = 0; else a.moveTo(0); return true }
         }
         if (k === Qt.Key_Tab || k === Qt.Key_Backtab) { a.switchPane(); return true }
         if (t === "/") { a.openSearch(""); return true }
@@ -110,6 +111,22 @@ QtObject {
             else if (t === "a") a.listOps.create()
             else if (k === Qt.Key_Space) a.pinner.toggle()        // More, open or closed (#3908)
             else if (pick(k)) {}                                  // 1–9 as in the list; → l then go into it (#4434)
+            else return false
+            return true
+        }
+
+        // Quick tasks (#4489): its rows are no tasks, so only moving, opening and running; Ctrl+D clears (above)
+        if (a.view.kind === "quick") {
+            const q = a.quick.picked()
+            if (k === Qt.Key_Down || t === "j") a.quick.move(1)
+            else if (k === Qt.Key_Up || t === "k") a.quick.move(-1)
+            else if (t === "g") { gPending = true; gTimer.restart() }
+            else if (t === "G" || k === Qt.Key_End) a.quick.current = a.quick.rows.length - 1
+            else if (k === Qt.Key_Home) a.quick.current = 0
+            else if (enter || k === Qt.Key_Right || t === "l" || t === "o") { if (q) a.quick.open(q, n => a.openNumber(n)) }
+            else if (t === "r") { if (q && q.cmd) a.quick.run(q) }
+            else if (k === Qt.Key_Left || t === "h") a.switchPane()
+            else if (pick(k)) {}
             else return false
             return true
         }
@@ -203,7 +220,7 @@ QtObject {
     readonly property var groups: [
         { title: "Moving", keys: [Shared.line("move", "Previous, next task"), Shared.line("ends"),
                                   Shared.like("open", "→ ⏎  l  o", "Open the task's page"), Shared.like("move", "↓ ↑  j k {on a page}", "The tasks inside it: ⏎ → l o open one, Esc lets go"), ["⇧O  double click", "The task in a window of its own"], Shared.like(["back", "close"], "← ⌫  h  Esc", "Back to the list"),
-                                  Shared.like("back", "Tab  ←  h", "Sidebar, tasks (j k pick a view there)"), Shared.line("views", "Needs you, Running, Today, Upcoming, the projects, Done (on a page too)"),
+                                  Shared.like("back", "Tab  ←  h", "Sidebar, tasks (j k pick a view there)"), Shared.line("views", "Needs you, Quick tasks, Running, Today, Upcoming, the projects, Done (on a page too)"),
                                   ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], ["⌘K", "Go to a project (type to find it), or a task by its number"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings"]] },
         { title: "Several at once", keys: [Shared.like("select", "s", "Mark the task, or let it go (then the next)"), Shared.like("select", "⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"),
                                            ["Ctrl-click", "Mark one"], ["⇧-click", "Mark from the picked row to it"], Shared.like("select", "⌘A", "Mark every task shown"),
@@ -234,6 +251,8 @@ QtObject {
         { title: "Note, due", keys: [["e", "Write the note (Markdown; ⌘S saves, Esc leaves)"], ["Space {on a page}", "A long note whole, or its first lines again"],
                                      ["w", "Due: Tomorrow, Next week… or Pick a day (← → ↑ ↓, Tab: time)"], ["⇧W", "Due and priority in one panel (fri, +3d)"],
                                      ["!", "High priority, or back to normal"], ["b", "Type: bug, feature or idea"],
-                                     ["z", "Later: an hour on, or tomorrow"]] }
+                                     ["z", "Later: an hour on, or tomorrow"]] },
+        { title: "Quick tasks", keys: [Shared.like("open", "⏎  l  o", "Open the thing it came from (it stays)"), ["r", "Run its command: success clears it"],
+                                       ["Ctrl D", "Clear it: dealt with"]] }
     ]
 }

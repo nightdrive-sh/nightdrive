@@ -13,6 +13,8 @@ Item {
     required property var c
     property var view: ({})
     property var tasks: []            // the view's (Status.shown)
+    property var quick: null          // QuickData: Quick tasks' rows, shown by QuickList in this view (#4489)
+    readonly property bool quickView: view.kind === "quick" && quick !== null
     property var every: []            // all of them, for the counts of tasks inside a task
     property var states: ({})
     property var looks: ({})          // {list id: {icon, color}} (#3882)
@@ -107,6 +109,7 @@ Item {
         // A long folder is cut in its middle, so the count and the folder's own name stay in sight (Jari, #3881)
         subtitle: {
             if (page.loading) return ""
+            if (page.quickView) { const q = page.quick.rows.length; return q ? q + (q === 1 ? " quick task" : " quick tasks") : "" }
             // The rows of their own: inner tasks open under their task aren't counted (#4120)
             const n = page.tasks.filter(t => !t.depth).length
             const m = page.marks ? page.marks.count : 0
@@ -154,7 +157,7 @@ Item {
             large: true
             c: page.c
             anchors.verticalCenter: parent.verticalCenter
-            visible: !page.filterInHeading
+            visible: !page.filterInHeading && !page.quickView     // quick tasks have no type (#4489)
             quiet: page.kindFilter === ""
             on: page.kindFilter !== ""
             glyph: (Kinds.of(page.kindFilter) || {}).icon || "list-filter"
@@ -207,9 +210,17 @@ Item {
         onClosed: page.searchClosed()
     }
 
+    QuickList {
+        visible: page.quickView && !page.headOnly
+        anchors.fill: list
+        c: page.c
+        quick: page.quick || ({ rows: [], current: -1 })
+        active: page.active
+        onOpenNumber: n => page.openNumber(n)
+    }
     ListView {
         id: list
-        visible: !page.headOnly
+        visible: !page.headOnly && !page.quickView
         anchors.top: header.bottom; anchors.topMargin: page.c.compact ? 14 : 22
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         // Out to the left by the row's inset: the status ring lines up with the heading's letters, and the row's
@@ -317,9 +328,9 @@ Item {
     // "[n] New task", a type filter's "[f] Every type", as the key sheet shows keys, instead of a sentence about the key
     Column {
         readonly property bool filtered: page.kindFilter !== "" && (!page.searching || page.query.trim() !== "")
-        readonly property bool plain: !filtered && !page.searching && ["needs", "running", "today", "upcoming", "done"].indexOf(page.view.kind) < 0
+        readonly property bool plain: !filtered && !page.searching && ["needs", "quick", "running", "today", "upcoming", "done"].indexOf(page.view.kind) < 0
         anchors.centerIn: list
-        visible: page.tasks.length === 0 && !page.loading && !page.headOnly
+        visible: (page.quickView ? page.quick.rows.length === 0 : page.tasks.length === 0) && !page.loading && !page.headOnly
         spacing: 14
 
         AppEmpty {
@@ -330,6 +341,7 @@ Item {
             text: parent.filtered ? "No " + Kinds.of(page.kindFilter).plural.toLowerCase() + " here."
                 : page.searching ? (page.query.trim() ? "Nothing found for “" + page.query.trim() + "”." : "Words in a task's title or note, or its number.")
                 : page.view.kind === "needs" ? "Nothing waits for you. Claude's questions, its finished work and what a session waits on come here."
+                : page.view.kind === "quick" ? "Nothing to come back to. A notification's Later and the steps Claude leaves you come here."
                 : page.view.kind === "running" ? "No session runs now. A task whose session works or asks you something comes here, from every project."
                 : page.view.kind === "today" ? "Nothing due today."
                 : page.view.kind === "upcoming" ? "Nothing has a due. w on a task gives it one."

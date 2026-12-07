@@ -1,0 +1,52 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// Quick tasks (lib/quick.py, #4488): notifications put off with Later, and the open steps of the user's own. Read from
+// the file every change rewrites (quick.json in Tasks' state folder) with a watch, not by running the list: a list
+// reads every task for the steps. The first read runs it once, which writes the file. A step of a task due later has
+// its until, and stays out until the clock passes it, as in Needs you (#4487).
+Item {
+    id: root
+    required property var cli
+    required property var undos         // UndoSteps: a clear goes in ⌘Z and its toast says Undo
+    property string now: ""             // the window's "YYYY-MM-DDTHH:MM"
+    property var all: []
+    readonly property var rows: all.filter(r => !r.until || r.until <= now)
+    property int current: -1            // the keys' row in the view, -1 for none (as the list's, #4156)
+    function picked() { return rows[current] || null }
+    function move(n) { current = Math.max(0, Math.min(rows.length - 1, current + n)) }
+    readonly property string path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state")
+                                   + "/nightdrive/tasks/quick.json"
+
+    function take(text) {
+        try {
+            const d = JSON.parse(text)
+            all = Array.isArray(d.rows) ? d.rows : []
+        } catch (e) {}
+    }
+    Component.onCompleted: cli.run(["quick", "list", "--json", "--all"], d => { if (d) all = d.rows || [] })
+
+    FileView {
+        path: root.path
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: root.take(text())
+    }
+
+    // Opening alone doesn't clear it (decision 4): a step opens its task here, the rest through `tasks quick open`
+    function open(r, openNumber) {
+        if (r.kind === "step" && r.task && r.task.number) { openNumber(r.task.number); return }
+        cli.run(["quick", "open", "--json", r.id], (d, err) => { if (!d) undos.toast.show(err, { danger: true }) })
+    }
+    function run(r) {
+        cli.run(["quick", "run", "--json", r.id], (d, err) => {
+            if (!d) undos.toast.show(err, { danger: true })
+            else undos.toast.show("Running in a terminal: success clears it")
+        })
+    }
+    function clear(r) {
+        all = all.filter(x => x.id !== r.id)        // gone at once; the file's next read says the same
+        cli.run(["quick", "done", "--json", r.id], (d, err) => undos.took(d, err, x => "Cleared " + (x.title || "it")))
+    }
+}

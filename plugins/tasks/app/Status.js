@@ -368,7 +368,7 @@ function current(tasks, lists) {
     return tasks.filter(t => !t.done && !gone[t.list_id])
 }
 
-function sources(tasks, lists, states, today, now, fold) {
+function sources(tasks, lists, states, today, now, fold, quickCount) {
     const open = current(tasks, lists)
     // Needs you and Running count done tasks too: their sessions may still work or ask (#3904)
     const rows = [
@@ -377,6 +377,9 @@ function sources(tasks, lists, states, today, now, fold) {
         { kind: "today", name: "Today", glyph: "sun", count: ownRows(open.filter(t => t.due && t.due.slice(0, 10) <= today)) },
         { kind: "upcoming", name: "Upcoming", glyph: "calendar", count: ownRows(open.filter(t => t.due)) }
     ]
+    // Quick tasks (#4489) under Needs you: a notification's Later and the steps of the user's own, from QuickData. Only
+    // where the window gives their count: Companion's view has none yet (#4493)
+    if (quickCount !== undefined) rows.splice(1, 0, { kind: "quick", name: "Quick tasks", glyph: "zap", count: quickCount })
     for (const r of projectRows(lists, fold)) rows.push(r)
     rows.push({ kind: "done", name: "Done", glyph: "circle-check", count: "" })
     return rows
@@ -389,7 +392,7 @@ const UPCOMING_DAYS = 7
 // task that belongs, inner ones too. Upcoming's rows are copies with their heading in `section` (Overdue, a day by
 // dayLabel(day), Later), which the list's sections need side by side
 function shown(view, tasks, states, today, dayLabel, now, lists) {
-    if (!view) return []
+    if (!view || view.kind === "quick") return []        // QuickList's rows, not tasks
     if (view.kind === "done")
         return tasks.filter(t => t.done).sort((a, b) => (b.completed || "").localeCompare(a.completed || "")).slice(0, 100)
     const open = tasks.filter(t => !t.done)

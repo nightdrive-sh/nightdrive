@@ -64,6 +64,7 @@ const DATA = (
     { "app": "calendar", "key": "⏎",  "what": "On an event: close it; in a new or edited one: save it", "why": "the card is open already: ⏎ is its strong button" },
     { "app": "calendar", "key": "↓",  "what": "In a form's date: a month to pick from", "why": "a form's field opens its list downwards, as anywhere" },
     { "app": "today",    "key": "r",  "what": "Claude suggests again",   "why": "a review of the day renames nothing" },
+    { "app": "tasks",    "key": "r",  "what": "Run a quick task's command", "why": "only in Quick tasks, whose rows have no name to rename (#4489)" },
     { "app": "today",    "key": "h",  "what": "In Overview: the card at the left (from the left ones, the sidebar)", "why": "the cards are a grid: hjkl, as Calendar's" },
     { "app": "today",    "key": "l",  "what": "In Overview: the card at the right", "why": "the cards are a grid: hjkl, as Calendar's; ⏎ and o open" },
     { "app": "today",    "key": "←",  "what": "In Overview: the card at the left (→ the right)", "why": "the cards are a grid: two directions, as Calendar's" },

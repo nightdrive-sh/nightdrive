@@ -88,7 +88,9 @@ ShellRoot {
             for (const t of tasks) out[t.id] = Status.pending(Status.state(t, sessions, runs, counts, now), held[t.id])
             return out
         }
-        readonly property var sources: Status.sources(tasks, lists, states, today, now, projectPins.fold)
+        readonly property var sources: Status.sources(tasks, lists, states, today, now, projectPins.fold, quickData.rows.length)
+        QuickData { id: quickData; cli: cli; undos: undoSteps; now: win.now }
+        readonly property var quick: quickData
         // Each project's icon and colour by its id, for the rows and a task's page (#3882)
         readonly property var looks: { const m = {}; for (const l of lists) m[l.id] = { icon: l.icon, color: l.color }; return m }
         property int source: 2                  // Today (Status.sources) until the first read picks
@@ -136,7 +138,7 @@ ShellRoot {
         CutTasks { id: cutTasks; app: win; edits: taskEdits; toast: toast }
         readonly property var clip: cutTasks
         readonly property string viewKey: (view.kind || "") + ":" + (view.id || "")
-        onViewKeyChanged: { markSet.clear(); Qt.callLater(history.note) }
+        onViewKeyChanged: { markSet.clear(); quickData.current = -1; Qt.callLater(history.note) }
         onQueryChanged: Qt.callLater(history.note)
         // The mouse's back and forward buttons (#3976): the places the window has been, as a browser's
         History { id: history; app: win; onMoved: viewKeep.savePlaces() }
@@ -385,6 +387,7 @@ ShellRoot {
                 builds: win.view.kind === "list" ? builds.forList(win.view.id) : []
                 onTogglePm: win.togglePm()
                 tasks: win.shown
+                quick: quickData
                 every: win.tasks
                 states: win.states
                 looks: win.looks

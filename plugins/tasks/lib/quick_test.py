@@ -158,6 +158,17 @@ class Quick(unittest.TestCase):
         r = self.later()
         self.assertNotEqual(self.run_cli("quick", "run", r["id"]).returncode, 0)
 
+    def test_open_runs_its_link_and_keeps_it(self):
+        # Opening alone doesn't clear it (decision 4)
+        r = self.ok("quick", "add", "--open", json.dumps(["sh", "-c", 'echo opened > "$HOME/opened"']), "Look at it")
+        self.ok("quick", "open", r["id"])
+        for _ in range(100):
+            if (self.home / "opened").is_file():
+                break
+            time.sleep(0.1)
+        self.assertEqual((self.home / "opened").read_text(), "opened\n")
+        self.assertEqual([x["id"] for x in self.rows()], [r["id"]])
+
     def test_its_flags_too(self):
         r = self.ok("quick", "add", "--app", "Slack", "--wmclass", "chrome-app.slack.com", "--body", "@jari", "Reply to Mikko")
         self.assertEqual((r["title"], r["app"]["wmclass"], r["open"]), ("Reply to Mikko", "chrome-app.slack.com", []))
