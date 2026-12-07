@@ -11,7 +11,8 @@ save valid, then check:
   `--no-tests`, `--test FILE…`). A test that needs a missing tool skips itself with the reason (`skipUnless`); one that can't pass in
   CI goes in `SKIP` in `.github/ci/tests.py` with its reason. A new test's packages go in ci.yml's install line.
   A shellcheck warning not in its baseline fails it: fix it, or add a `# shellcheck disable=SCxxxx` with the reason. A
-  made-up key in a test goes in a `_test.py` or `.gitleaks.toml`; a harmless finding's fingerprint in `.gitleaksignore`.
+  made-up key in a test goes in a `_test.py` or `.gitleaks.toml`; another harmless line ends in `gitleaks:allow (why)`,
+  before it is pushed; one already pushed has its fingerprint in `.gitleaksignore` (landing changes a commit's id).
 - No test reaches the user's signal bus, where a signal sets off their rules (#3816). Run a test only through
   `check.py --test FILE`, never as `python3 FILE`: by hand it has the desktop's `XDG_RUNTIME_DIR`, and so the bus. A
   sender finds the bus only through `$XDG_RUNTIME_DIR` (or `signals emit`), never a `/run/user/UID` fallback, and
@@ -21,9 +22,10 @@ A Tasks run works in a worktree of its own instead (`plugins/tasks/README.md`), 
 with Try on the task's page (an app's second window, a terminal, the sandbox), and run nothing from it that acts on the
 live desktop (`link.sh`, `nightdrive restart`).
 
-To check a change, run `bin/nightdrive verify` from its checkout first: the size guard, syntax and shellcheck, the tests of
-the changed files, the plugin and sandbox checks where they apply, and the shots asked for (`--shot NAME[=IPC…]`,
-`--win NAME=CMD`), printing only the findings and the pictures' paths (`--help`). The commands below are for what it doesn't do.
+To check a change, run `bin/nightdrive verify` from its checkout first: the size guard, syntax and shellcheck, secrets in
+the branch's commits, the tests of the changed files, the plugin and sandbox checks where they apply, and the shots asked
+for (`--shot NAME[=IPC…]`, `--win NAME=CMD`), printing only the findings and the pictures' paths (`--help`). The commands
+below are for what it doesn't do.
 
 Test over IPC (`qs ipc show`, e.g. `qs ipc call launcher openLevel settings`) and take screenshots with `grim`. `launcher rows`
 returns the open level's title, footer and rows as JSON: compare it before and after a change to the launcher.

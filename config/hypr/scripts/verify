@@ -6,11 +6,12 @@ check, shots, testwin) and read docs/sandbox.md again to find them. This runs th
 
   1. size guard: each commit since the base (as its commit-msg hook would, Size-guard: trailers pass) and the working tree
   2. syntax: bash -n, ast.parse and JSON for the changed scripts and data; shellcheck against check.py's baseline
-  3. tests: the changed *_test.py and the tests of the changed files (X_test.py beside X, or a test naming the file),
+  3. secrets: gitleaks over the commits since the base, as CI has it over the whole history (#4572)
+  4. tests: the changed *_test.py and the tests of the changed files (X_test.py beside X, or a test naming the file),
      each as check.py runs it (python3 -I, a throwaway home, no desktop variables, no signal bus)
-  4. plugin check, when a plugin changed (in a throwaway home, as CI)
-  5. sandbox check, when the desktop's config changed (QML, Lua, the bar) or a shot is asked for
-  6. the shots asked for: --shot in the sandbox, --win of an app's window through testwin
+  5. plugin check, when a plugin changed (in a throwaway home, as CI)
+  6. sandbox check, when the desktop's config changed (QML, Lua, the bar) or a shot is asked for
+  7. the shots asked for: --shot in the sandbox, --win of an app's window through testwin
 
   nightdrive verify [--base REV] [--sandbox | --no-sandbox] [--name ID] [--shot NAME[=IPC…]]… [--win NAME=CMD]…
                     [--win-size W[xH]] [--all-tests] [--json]
@@ -145,6 +146,19 @@ def syntax(root, files, check):
     elif sh:
         out.append("shellcheck: not installed (sudo dnf install ShellCheck)")
     return out
+
+
+def secrets(root, base):
+    """gitleaks over the commits since base. A secret taken out by a later commit still counts: it is in the history."""
+    # 3 for findings, as gitleaks' own errors exit 1
+    r = subprocess.run(["gitleaks", "git", "--redact", "--no-banner", "--no-color", "--log-level", "error", "--exit-code", "3",
+                        "--report-format", "json", "--report-path", "-", "--log-opts", f"{base}..HEAD", "."],
+                       cwd=root, capture_output=True, text=True)
+    # when git fails gitleaks says so and exits 0 with no findings, so an error logged counts as well
+    if r.returncode not in (0, 3) or r.stderr.strip():
+        return ["secrets: gitleaks failed", *("  " + line for line in r.stderr.strip().splitlines()[-5:])]
+    return [f"secrets: {f['File']}:{f['StartLine']}: {f['RuleID']} (commit {f['Commit'][:8]}): take it out of that commit, "
+            "or if harmless end its line there in gitleaks:allow (why)" for f in json.loads(r.stdout or "[]")]
 
 
 def area(f):
@@ -296,6 +310,9 @@ def main():
     files, commits = changed(root, base)
     problems = size_guard(root, commits)
     problems += syntax(root, files, check)
+    scan = bool(commits) and bool(shutil.which("gitleaks"))
+    if scan:
+        problems += secrets(root, base)
     # new tests count before they are added to git, which discover() goes by
     all_tests = sorted(set(tests.discover(root)) | {f for f in files if f.endswith("_test.py")})
     todo = all_tests if args.all_tests else related_tests(root, files, all_tests)
@@ -318,9 +335,11 @@ def main():
     findings = [line for line in problems if not line.startswith("  ")]
     summary = (f"{len(files)} files, {len(commits)} commits since {base[:8]}, {ran} test files, "
                f"sandbox {'checked' if use_sandbox else 'not needed'}")
+    if commits and not scan:   # said, not a problem: CI scans them all the same
+        summary += ", secrets not checked: gitleaks is not installed (sudo dnf install gitleaks)"
     if args.json:
         print(json.dumps({"ok": not findings, "problems": problems, "shots": paths, "files": files,
-                          "commits": commits, "base": base, "tests": todo, "sandbox": bool(use_sandbox)}, indent=1))
+                          "commits": commits, "base": base, "tests": todo, "sandbox": bool(use_sandbox), "secrets": scan}, indent=1))
     else:
         for line in problems:
             print(line)

@@ -1,12 +1,13 @@
 """Tests for nightdrive verify's choice of tests (#3964): a change runs its own tests, not half the suite.
 
-The script is loaded as a module (it has no .py). Only related_tests and area are tested: the checks it runs are
-check.py's and the sandbox's own, tested there.
+The script is loaded as a module (it has no .py). Only related_tests, area and the secret scan of a branch's
+commits (#4572) are tested: the other checks it runs are check.py's and the sandbox's own, tested there.
 """
 import importlib.machinery
 import importlib.util
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -62,6 +63,47 @@ class RelatedTestsTest(unittest.TestCase):
         self.assertEqual(verify.area("plugins/tasks/lib/cli.py"), "plugins/tasks")
         self.assertEqual(verify.area("config/inbox/store.py"), "config/inbox")
         self.assertEqual(verify.area("bin/nightdrive"), "bin")
+
+
+@unittest.skipUnless(shutil.which("gitleaks"), "gitleaks is not installed")
+class SecretsTest(unittest.TestCase):
+    KEY = "api_key=q7Zt2LxV9bNc4KwR8mYp3HsD6fJg1TaE"   # made up
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root)
+        self.git("init", "-q")
+        self.commit("old.sh", self.KEY)   # before the base: not this branch's
+        self.base = self.git("rev-parse", "HEAD")
+
+    def git(self, *args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+                               *args], cwd=self.root, check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit(self, name, text):
+        with open(os.path.join(self.root, name), "w") as f:
+            f.write(text + "\n")
+        self.git("add", name)
+        self.git("commit", "-qm", name)
+
+    def test_only_the_branchs_commits(self):
+        self.commit("a.sh", "echo hi")
+        self.assertEqual(verify.secrets(self.root, self.base), [])
+
+    def test_a_secret_is_found_but_not_printed_even_when_taken_out_later(self):
+        self.commit("a.sh", self.KEY)
+        self.commit("a.sh", "echo hi")
+        found = verify.secrets(self.root, self.base)
+        self.assertEqual(len(found), 1, found)
+        self.assertTrue(found[0].startswith("secrets: a.sh:1: generic-api-key"), found)
+        self.assertNotIn(self.KEY[8:], found[0])
+
+    def test_an_allowed_line(self):
+        self.commit("a.sh", self.KEY + "  # gitleaks:allow (made up)")
+        self.assertEqual(verify.secrets(self.root, self.base), [])
+
+    def test_a_failed_scan_is_a_finding(self):
+        self.assertEqual(verify.secrets(self.root, "nosuchrev")[0], "secrets: gitleaks failed")
 
 
 if __name__ == "__main__":

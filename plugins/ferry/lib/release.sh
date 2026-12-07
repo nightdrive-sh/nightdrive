@@ -6,7 +6,7 @@ repo=nightdrive-sh/ferry
 # The public half of Ferry's release key (Ed25519, base64): RELEASE_KEY in linux/install.sh of the release that is pinned.
 # When Ferry changes its key, the release that moves to the new one is still signed with the old: this changes only with
 # the pin to the release after it (Ferry's docs/releasing.md › The Linux release key).
-RELEASE_KEY=MCowBQYDK2VwAyEAYT1xzgtMmr5MqCTXrcXGjtVau/Btkf4rFi0GBWtG1LQ=
+RELEASE_KEY=MCowBQYDK2VwAyEAYT1xzgtMmr5MqCTXrcXGjtVau/Btkf4rFi0GBWtG1LQ=  # gitleaks:allow (a public key)
 
 # release_fetch TAG DIR OUTCOME: the release's install.sh and ferry-linux.tar.gz into DIR, or one line that ends in
 # OUTCOME ("not installed") and exit 1. Both must be the files SHA256SUMS names, and SHA256SUMS signed with RELEASE_KEY.

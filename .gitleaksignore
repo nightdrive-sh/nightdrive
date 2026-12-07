@@ -12,3 +12,5 @@ f21126c55b5915ddcd0c01cf9c5b339532968cfc:config/quickshell/LauncherSearch.qml:ge
 108a983d11efd33ddbb26cc748fe77d35d76d096:config/hypr/webapp-links/manifest.json:generic-api-key:6
 # an MD5 of a launcher easter egg's command, not a key
 49fef005b6507a9f93817ea833fda4b225ddf355:config/quickshell/Launcher.qml:generic-api-key:384
+# the public half of Ferry's release key (its line has gitleaks:allow since)
+27cdb8836673c303d71269226a40e6cf3bf1e4fa:plugins/ferry/lib/release.sh:generic-api-key:9
