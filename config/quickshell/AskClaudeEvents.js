@@ -8,6 +8,7 @@
 //                                                     the turn runs
 //   nightdrive_end {status, message, at}              how it ended: done, error, timeout, cancelled; the turn's result
 //                                                     cards (#2245) under its answer
+//   nightdrive_title {title, at}                      Claude's name for the conversation (ask-claude title, #4502)
 
 var NOTOOLS = "Claude Code or Nightdrive's tools aren't set up here: Cmd+Enter opens a terminal"
 
@@ -24,6 +25,7 @@ function read(s, line) {
         s.unsure = false
         s.newTurn()                         // the last turn's changes, and its card's Undo, go
     } else if (ev.type === "nightdrive_end") end(s, ev)
+    else if (ev.type === "nightdrive_title") s.title = String(ev.title || "")   // Claude's name for it (#4502)
     else if (ev.type === "stream_event") {
         var e = ev.event || {}
         var b = e.content_block || {}

@@ -22,7 +22,8 @@ its cards, and what you write there goes on with it; Esc (or H) goes back. **Ask
 same list, where typing searches the requests.
 ⌘O in the toast moves its conversation into a window of its own: the same Claude session goes on there (Claude remembers
 what was asked), even mid-answer, and the toast is empty for a new one. Each conversation gets its own window, with only the
-conversation and the field, so several can run side by side; ⏎ sends, ⌃C stops, ⌃? (or F1) shows its keys and ⌘W closes
+conversation and the field under its name, so several can run side by side. Claude names it in a few words once it
+has an answer (one small call to the Haiku model, without tools; the history shows that name too); ⏎ sends, ⌃C stops, ⌃? (or F1) shows its keys and ⌘W closes
 it. Claude's card for a short request shows in the window while it is in focus, else as the full card. In the history a
 conversation in a window says "in window", and Enter brings its window forward; once closed, it opens in the toast again.
 The windows open again after a restart of the desktop. [Companion](companion.md)'s Ask Claude card shows the same conversation

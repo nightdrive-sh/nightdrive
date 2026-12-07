@@ -17,7 +17,9 @@
 #                                     unit of their own, beside the toast's and other windows', and it isn't `current`
 #   ask-claude --cancel [ID]          stops the running turn (the toast's ⌃C and small card, the working notification),
 #                                     or conversation ID's (a window's ⌃C)
-#   ask-claude --detach ID            ID moved to a window of its own: no longer the toast's current (#4502)
+#   ask-claude --detach ID            ID moved to a window of its own: no longer the toast's current (#4502); Claude
+#                                     names it (title) in the background
+#   ask-claude title ID               Claude names conversation ID in a few words, once (ask-claude.d/title.sh)
 #   ask-claude --current              the latest conversation: {id, running, last (ms)}, or {}
 #   ask-claude list [--json]          the conversations kept (7 days after their last turn), newest first
 #   ask-claude --attach FILE …        (repeated, with a PROMPT) files for this question (#4439): copied into the
@@ -34,7 +36,7 @@
 # claude_bin, icon (setup.sh) and the flags here (dictated) are shared with the sourced parts
 # shellcheck disable=SC2034,SC2154
 scripts=$(dirname "$(readlink -f "$0")")
-for part in setup unit run notify history; do
+for part in setup unit run notify history title; do
   # shellcheck source=/dev/null
   source "$scripts/ask-claude.d/$part.sh" || exit 1
 done
@@ -57,7 +59,9 @@ while (( $# )); do
               cancel_turn "${2:-}"; exit 0 ;;
     --current) current_turn; exit 0 ;;
     --detach) [[ ${2:-} =~ ^[0-9a-f-]{36}$ ]] || { echo "--detach ID" >&2; exit 2; }
-              detach_turn "$2"; exit 0 ;;
+              detach_turn "$2"; detach "$scripts/ask-claude" title "$2"; exit 0 ;;
+    title) [[ ${2:-} =~ ^[0-9a-f-]{36}$ ]] || { echo "title ID" >&2; exit 2; }
+           title_turn "$2"; exit 0 ;;
     save) exec "$scripts/ask-claude.d/save.py" "${@:2}" ;;
     draft) exec "$scripts/ask-claude.d/draft.py" "${@:2}" ;;
     undo) exec python3 "$scripts/../../mcp/undo_turn.py" "${@:2}" ;;

@@ -9,6 +9,7 @@
 #     {"type":"nightdrive_turn","prompt":…,"at":ms[,"dictated":true][,"attachments":[{name,size,type}]]}   written
 #       here, before the unit starts; prompt is what the user asked, run.sh adds the attachments' block for Claude
 #     {"type":"nightdrive_end","status":done|error|timeout|cancelled,"message":…,"at":ms}   run.sh, or seal() here
+#     {"type":"nightdrive_title","title":…,"at":ms}   Claude's name for it (title.sh, #4502), once, after a turn
 # shellcheck shell=bash
 # The parts share their globals with ask-claude, which sources them all (shellcheck can't follow its loop)
 # shellcheck disable=SC2034,SC2154
@@ -53,7 +54,8 @@ end_line() {   # status message
 seal() {   # id status message
   local ev; ev="$(conv_dir "$1")/events.jsonl"
   [[ -s $ev ]] || return 0
-  [[ $(tail -n1 "$ev" | jq -r '.type? // empty' 2>/dev/null) == nightdrive_end ]] && return 0
+  # Its last line but a title (title.sh), which may come after the end
+  [[ $(grep -vF '"type":"nightdrive_title"' "$ev" | tail -n1 | jq -r '.type? // empty' 2>/dev/null) == nightdrive_end ]] && return 0
   end_line "$2" "$3" >>"$ev"
 }
 

@@ -76,5 +76,7 @@ run_turn() {   # id mode name resumed prompt
   answered_signal "$id" "$mode" "$name" "$status" "${#answer}"
   touch "$dir"   # kept KEEP_DAYS from its last turn
   end_notice "$id" "$mode" "$status" "$message" "$answer" "$prompt"
+  # A window's conversation gets its title once it has an answer (title.sh: nothing when it has one)
+  [[ $mode == window ]] && detach "$scripts/ask-claude" title "$id"
   return 0
 }

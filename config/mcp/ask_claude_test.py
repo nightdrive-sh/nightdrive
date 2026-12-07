@@ -32,7 +32,10 @@ import json, os, sys, time
 with open(os.environ["LOG"], "a") as f:
     f.write(json.dumps([os.path.basename(sys.argv[0])] + sys.argv[1:]) + "\\n")
 name = os.path.basename(sys.argv[0])
-if name == "claude":
+if name == "claude" and "--mcp-config" not in sys.argv:   # ask-claude title: a few words, from stdin
+    sys.stdin.read()
+    print(os.environ.get("TITLE", "A short title") + ".")
+elif name == "claude":
     with open(os.environ["LOG"] + ".mcp", "w") as f:   # the server config, gone with the run's folder after
         f.write(open(sys.argv[sys.argv.index("--mcp-config") + 1]).read())
     print(json.dumps({"type": "system", "subtype": "init", "session_id": "x"}), flush=True)
@@ -312,8 +315,10 @@ class AskClaude(unittest.TestCase):
         self.assertEqual((w, rc), ({"id": r["id"]}, 0))                   # another one running doesn't hold it
         self.assertEqual((self.state / "current").read_text().strip(), a["id"])   # the toast's stays current
         claude, _ = self.calls()
-        self.assertEqual(claude[-1][claude[-1].index("--resume") + 1], r["id"])
-        self.assertIn("a window of its own", self.system(claude[-1]))
+        turn = [c for c in claude if "--resume" in c][-1]
+        self.assertEqual(turn[turn.index("--resume") + 1], r["id"])
+        self.assertIn("a window of its own", self.system(turn))
+        self.assertEqual(claude[-1][claude[-1].index("--model") + 1], "haiku")   # then it is named (title.sh)
 
     def test_window_turn_has_a_unit_of_its_own(self):
         (self.run_dir / "systemd").mkdir()
@@ -339,6 +344,22 @@ class AskClaude(unittest.TestCase):
         self.assertEqual((self.state / "current").read_text().strip(), a["id"])
         self.script("--detach", r["id"])                                    # not the current one: nothing changes
         self.assertEqual((self.state / "current").read_text().strip(), a["id"])
+
+    def test_title_once_after_an_answer(self):
+        r, _ = self.start("--", "what runs here?", answer="Fedora.")
+        self.extra = {"TITLE": "The base system"}
+        self.script("title", r["id"])
+        titles = [e for e in self.events(r["id"]) if e["type"] == "nightdrive_title"]
+        self.assertEqual([t["title"] for t in titles], ["The base system"])   # its full stop left out
+        claude, _ = self.calls()
+        self.assertEqual(claude[-1][claude[-1].index("--model") + 1], "haiku")
+        self.assertEqual(claude[-1][claude[-1].index("--tools") + 1], "")
+        self.extra = {"TITLE": "Another"}
+        self.script("title", r["id"])                                       # named once
+        rows = json.loads(self.script("list", "--json").stdout)
+        self.assertEqual([(x["title"], x["status"]) for x in rows], [("The base system", "done")])
+        self.assertEqual(self.script("--current").stdout.count('"running":false'), 1)
+        self.assertEqual(self.events(r["id"])[-1]["type"], "nightdrive_title")   # --current sealed nothing after it
 
     def test_cancel_a_window_turn_by_its_id(self):
         self.extra = {"SETSID_BG": "1", "SLEEP": "20"}

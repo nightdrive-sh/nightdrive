@@ -43,6 +43,7 @@ Scope {
     // In a window of its own (AskClaudeWindow, #4502): its turns run beside the toast's (ask-claude --window), it never
     // goes stale, and nothing else opens another conversation in it
     property bool windowed: false
+    property string title: ""            // Claude's name for it, once given (ask-claude title, #4502): a window's header
     property double lastAt: 0
     // Claude's confirmation card (ClaudeConfirm.qml, given by the owner) while it is shown in this conversation: the
     // card picks the one in view whose turn asked (AskClaudeSession.inlineTarget). viewing: this one is in view now
@@ -149,7 +150,7 @@ Scope {
     function reset(keepRunning) {
         if (busy && !keepRunning) stop()
         tail.running = false
-        entries = []; live = ""; sessionId = ""; unseen = false; busy = false; unsure = false; reopened = false
+        entries = []; live = ""; sessionId = ""; unseen = false; busy = false; unsure = false; reopened = false; title = ""
         cards = []; saved = ({}); cardsText = ""
         newTurn()
     }
@@ -223,7 +224,7 @@ Scope {
     function watch(id) {
         if (sessionId === id && tail.running) return
         tail.running = false
-        entries = []; live = ""; cards = []; saved = ({}); cardsText = ""; reopened = false
+        entries = []; live = ""; cards = []; saved = ({}); cardsText = ""; reopened = false; title = ""
         newTurn()
         sessionId = id
         watchedFrom = Date.now() - 2000   // a turn that ends as this starts still counts as news
