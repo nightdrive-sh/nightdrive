@@ -5,7 +5,7 @@
 // ⌘Enter is Hyprland's key, not the field's (so it never sends or adds a line): over the toast it comes over IPC
 // (askClaude key in Launcher.qml) and goes on with the conversation in a terminal (AskClaudeLevels.terminal), as ⌘Enter
 // on the launcher's Ask Claude row does (#1980); without one yet, what was written is a new session's prompt. A window
-// has neither it nor the history, nor a new chat: it is one conversation; its own keys are on ⌃? (AskClaudeWindow).
+// has neither it nor the history, nor a new chat: it is one conversation; its own keys are on ⌃? (AskClaudeWindow), unlisted.
 
 var TERMINAL = "Cmd+Enter: open in terminal"
 var HISTORY = "Cmd+H: history"                 // earlier conversations, in the card (#3713): first in the row
@@ -17,7 +17,8 @@ var BROWSE = "Enter: open  ·  Up+Down: move  ·  Esc: back"
 function footer(p) {
     if (p.listenOnly) return ""
     if (p.browsing) return BROWSE
-    if (p.windowed) return [p.busy && !p.card ? "Ctrl+C: stop" : "", p.copy, "Ctrl+?: keys"].filter(k => k !== "").join("  ·  ")
+    // A window lists only what is at hand now: its ⌃? sheet is there all the same (a line of its own was too much, Jari)
+    if (p.windowed) return [p.busy && !p.card ? "Ctrl+C: stop" : "", p.copy].filter(k => k !== "").join("  ·  ")
     var main = p.card ? "" : p.busy ? "Ctrl+C: stop  ·  " + WINDOW + "  ·  " + TERMINAL
              : p.talked ? WINDOW + "  ·  " + TERMINAL + "  ·  Cmd+N: new chat" : TERMINAL
     return [HISTORY, main, p.copy].filter(k => k !== "").join("  ·  ")
