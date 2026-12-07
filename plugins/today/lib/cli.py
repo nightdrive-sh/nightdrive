@@ -42,6 +42,9 @@ def text(g):
     if g.get("needs"):
         out.append("\nNeeds you")
         out += [f"  #{t['number']}  {t['title']}  [{t['state']}]" for t in g["needs"]]
+    if g.get("quick"):
+        out.append("\nQuick tasks")
+        out += [f"  {q['title']}  · {q['source']}" for q in g["quick"]]
     if "mail" in g:
         m = g["mail"]
         out.append(f"\nMail: {m['total']} unread")

@@ -45,6 +45,11 @@ SESSIONS = {"signals": [
     {"ts": 1, "data": {"id": "s3", "name": "#8 Done", "task": 8, "status": "done"}}]}
 
 
+QUICK = {"rows": [{"id": "q1", "kind": "later", "title": "Anna: the offer", "app": {"name": "Mail"}, "cmd": ""},
+                  {"id": "step:u:s1", "kind": "step", "title": "Update the Hub", "app": {"name": "Tasks"},
+                   "task": {"number": 7, "title": "Ship it"}, "cmd": "nightdrive hub update"}]}
+
+
 def stand_in(bindir, name, cases):
     """A command printing a fixture by its arguments: cases [(word in the arguments, JSON)], the first that matches."""
     lines = ["#!/bin/sh", 'args="$*"']
@@ -68,7 +73,7 @@ class Base(unittest.TestCase):
                            "XDG_CACHE_HOME": self.home + "/.cache"})
         self.addCleanup(lambda: (os.environ.clear(), os.environ.update(self.env)))
         stand_in(self.bin, "calendar", [("events", EVENTS)])
-        stand_in(self.bin, "tasks", [("today", TODAY_TASKS), ("open", OPEN_TASKS)])
+        stand_in(self.bin, "tasks", [("today", TODAY_TASKS), ("open", OPEN_TASKS), ("quick", QUICK)])
         stand_in(self.bin, "nightmail", [("unread", MAIL)])
         stand_in(self.bin, "inbox", [])
         stand_in(self.bin, "nightdrive", [("inbox", INBOX), ("session.status", SESSIONS)])
@@ -80,7 +85,7 @@ class GatherTest(Base):
     def test_every_source(self):
         g = self.gather.gather(DAY)
         self.assertEqual(g["errors"], {})
-        self.assertEqual(g["sources"], ["events", "inbox", "mail", "needs", "sessions", "tasks"])
+        self.assertEqual(g["sources"], ["events", "inbox", "mail", "needs", "quick", "sessions", "tasks"])
         self.assertEqual([e["title"] for e in g["events"]], ["Bin day", "Standup"])   # all-day first
         self.assertEqual(g["events"][1]["meeting"], "https://meet.example/x")
         self.assertEqual([t["number"] for t in g["tasks"]], [1])        # the ready one is Needs you's
@@ -90,7 +95,10 @@ class GatherTest(Base):
         self.assertEqual((g["inbox"]["unread"], g["inbox"]["messages"][0]["from"]), (1, "#9 Build"))
         self.assertEqual([s["id"] for s in g["sessions"]], ["s1", "s3"])   # working left out, asking first
         self.assertEqual(self.gather.summary(g),
-                         "2 events · 1 task · 2 need you · 12 unread · 1 in Inbox · 1 session waiting")
+                         "2 events · 1 task · 2 need you · 2 quick tasks · 12 unread · 1 in Inbox · 1 session waiting")
+        # Quick tasks (#4493): a Later one by its app, a step by its task
+        self.assertEqual([(q["title"], q["source"]) for q in g["quick"]],
+                         [("Anna: the offer", "Mail"), ("Update the Hub", "#7 Ship it")])
 
     def test_needs_you_waits_for_its_due(self):
         # #4487: Ready with a due later today is out of Needs you, and comes as its time does; a day's due doesn't hide

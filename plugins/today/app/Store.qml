@@ -21,6 +21,7 @@ Item {
         { key: "events", name: "Calendar", glyph: "calendar", none: "No events today" },
         { key: "tasks", name: "Tasks", glyph: "list-checks", none: "Nothing due today" },
         { key: "needs", name: "Needs you", glyph: "hand", none: "Nothing waits for you" },
+        { key: "quick", name: "Quick tasks", glyph: "zap", none: "Nothing to come back to" },
         { key: "suggest", name: "Claude suggests", glyph: "sparkles", none: "" },
         { key: "mail", name: "Mail", glyph: "mail", none: "No unread mail" },
         { key: "inbox", name: "Inbox", glyph: "mailbox", none: "Nothing new in Inbox" },
@@ -104,6 +105,9 @@ Item {
             detail: (t.state === "waiting" ? "Waits for you: " + t.why : t.state === "plan" ? "A plan to accept" : "Ready to look at")
                     + " · #" + t.number,
             act: { kind: "task", task: t.number } }))
+        // Quick tasks (#4493): ⏎ opens the very thing (tasks quick open), which leaves it there
+        if (key === "quick") return (d.quick || []).map(x => ({
+            title: x.title, detail: x.source, act: { kind: "quick", id: x.id } }))
         if (key === "suggest") return ((suggestions || {}).suggestions || []).map(x => ({
             title: x.title, detail: x.why + " · #" + x.task, act: { kind: "suggest", task: x.task, due: x.due } }))
         if (key === "mail") return ((d.mail || {}).threads || []).map(m => ({
@@ -204,6 +208,7 @@ Item {
         if (a.kind === "view") view = a.key
         else if (a.kind === "event") Quickshell.execDetached([bin("calendar"), "open-event", a.cal, a.uid, a.day])
         else if (a.kind === "task" || a.kind === "suggest") Quickshell.execDetached([bin("tasks"), "task", String(a.task)])
+        else if (a.kind === "quick") Quickshell.execDetached([bin("tasks"), "quick", "open", a.id])
         else if (a.kind === "mail") Quickshell.execDetached(a.id ? [bin("nightmail"), "show", a.id] : [bin("nightmail")])
         else if (a.kind === "inbox") Quickshell.execDetached(a.id ? [bin("inbox"), "show", a.id] : [bin("inbox")])
         else if (a.kind === "session") {

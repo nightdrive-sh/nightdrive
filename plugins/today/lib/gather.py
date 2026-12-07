@@ -109,6 +109,19 @@ def needs(out):
     return rows
 
 
+def quick(out):
+    """Quick tasks (Tasks' quick.py, #4493): a notification put off with Later, a step of the user's own; the held
+    ones (a task due later) are already left out by the list"""
+    rows = []
+    for r in (out or {}).get("rows", []):
+        task = r.get("task") or {}
+        source = f"#{task.get('number')} {task.get('title', '')}" if r.get("kind") == "step" else \
+            (r.get("app") or {}).get("name", "")
+        rows.append({"id": r["id"], "kind": r.get("kind", ""), "title": r.get("title", ""), "source": source,
+                     "cmd": r.get("cmd", "")})
+    return rows
+
+
 def mail(out):
     out = out or {}
     keep = ("id", "date", "authors", "subject", "messages")
@@ -161,6 +174,7 @@ def sources(day):
         "events": ("calendar", ["calendar", "events", day, tomorrow, "--json"], events),
         "tasks": ("tasks", ["tasks", "list", "--view", "today", "--json", "--note-chars", str(NOTE_MAX)], tasks),
         "needs": ("tasks", ["tasks", "list", "--view", "open", "--json", "--note-chars", str(NOTE_MAX)], needs),
+        "quick": ("tasks", ["tasks", "quick", "list", "--json"], quick),
         "mail": ("nightmail", ["nightmail", "unread", str(MAIL_MAX)], mail),
         "inbox": ("inbox", ["nightdrive", "inbox", "list", "--json", "--unread", "--limit", "0"], inbox),
         "sessions": ("nightdrive", ["nightdrive", "signals", "state", "session.status", "--json"], sessions),
@@ -188,7 +202,8 @@ def gather(day=None, only=None):
 def counts(g):
     """How much the day has, for the invitation's line and the sidebar's counts."""
     return {"events": len(g.get("events") or []), "tasks": len(g.get("tasks") or []),
-            "needs": len(g.get("needs") or []), "mail": (g.get("mail") or {}).get("total", 0),
+            "needs": len(g.get("needs") or []), "quick": len(g.get("quick") or []),
+            "mail": (g.get("mail") or {}).get("total", 0),
             "inbox": (g.get("inbox") or {}).get("unread", 0),
             "sessions": len([s for s in g.get("sessions") or [] if s["status"] != "done"])}
 
@@ -198,7 +213,8 @@ def summary(g):
     c = counts(g)
     parts = []
     for key, one, many in (("events", "event", "events"), ("tasks", "task", "tasks"),
-                           ("needs", "needs you", "need you"), ("mail", "unread", "unread"),
+                           ("needs", "needs you", "need you"), ("quick", "quick task", "quick tasks"),
+                           ("mail", "unread", "unread"),
                            ("inbox", "in Inbox", "in Inbox"), ("sessions", "session waiting", "sessions waiting")):
         n = c[key]
         if n:

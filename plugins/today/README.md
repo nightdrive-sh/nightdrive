@@ -1,7 +1,7 @@
 # Today
 
 The day's review in one window, to get going in the morning: today's events, the tasks due or overdue, what needs you
-in Tasks, unread mail, Inbox and the Claude sessions waiting for you. It gathers what Calendar, Tasks, Mail, Inbox and
+in Tasks, your quick tasks, unread mail, Inbox and the Claude sessions waiting for you. It gathers what Calendar, Tasks, Mail, Inbox and
 the sessions bar already have, so it opens at once and costs no tokens. On a light day Claude suggests what to do from
 your open tasks, and on the day's first unlock a notification invites you to the review. It never opens by itself.
 
@@ -10,7 +10,8 @@ your open tasks, and on the day's first unlock a notification invites you to the
 Open it from the launcher, or the morning notification's Open. Overview shows each part as a card of its first
 five rows, two cards side by side where there is room; a card's heading, its Show all or the sidebar's rows (`1`–`9`)
 show one part whole. A row opens in its own app: an event in Calendar, a task in Tasks, a
-mail in Mail, a message in Inbox, a session in Tasks or its window. Mail and Inbox bring their newest eight: the
+mail in Mail, a message in Inbox, a session in Tasks or its window, a quick task the very thing it came from (it stays
+in Tasks' Quick tasks until cleared). Mail and Inbox bring their newest eight: the
 row under them, *N more in Mail* (or *Inbox*), opens the app.
 
 | Keys | |
