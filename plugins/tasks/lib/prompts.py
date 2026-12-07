@@ -8,15 +8,17 @@ import steps
 
 NOTE_CHARS = 6000   # of the note in the first prompt: a longer one is read with `tasks show`
 
+# Inbox only with something to see (#4494): every run posting flooded it, its Ready already says it is done
 DO = """Do task #{n}: {title}
 
 {note}
 This is task #{n} of Nightdrive Tasks (`tasks show {n}` gives it again, with the tasks inside it), kept there and
 nowhere else: don't look for its number in another tracker or log it there. Commit the way this project does, with
 (#{n}) at the end of the message. {waits} I mark the task done.
-With Nightdrive Inbox (inbox_post), a finished run also leaves one message there, to look at when I have time: what was
-done, screenshots before and after where something can be seen, the commits, and buttons (the task, and try and land
-with its number while it waits to land); add to it later with inbox_update rather than posting again."""
+With Nightdrive Inbox (inbox_post), a finished run leaves a message there only when there is something to see (pictures
+before and after), to look at when I have time: a line or two of what changed, the pictures, the commits and buttons
+(the task, and try and land with its number while it waits to land); none for a small change or for what its Ready
+already says. Add to it later with inbox_update rather than posting again."""
 
 # The ✅ is Tasks' Ready (Status.js): a run that wrote it with a commit or a release still waiting showed Ready (#4303,
 # Ilmoituspalvelu's #4302 "✅ … odottaa committia ja julkaisua"), so what waits is asked and set as waiting first.
