@@ -24,6 +24,7 @@ sys.path.insert(0, str(TASKS_LIB))
 import ics  # noqa: E402
 import merge as task_merge  # noqa: E402
 import numbering  # noqa: E402
+import quick  # noqa: E402
 import store  # noqa: E402
 
 
@@ -63,6 +64,11 @@ class TasksRule(apps.Rule):
     def after_pull(self, paths):
         root = Path(self.root())
         full = [root / p for p in paths if p.endswith(".ics") and p.count("/") == 1]
+        if full:
+            try:
+                quick.write_cache()     # a step added or ticked on another computer is a quick task here (#4488)
+            except (OSError, ValueError):
+                pass
         return [str(Path(p).relative_to(root)) for p in numbering.after_pull(full)] if full else []
 
     def keep_both(self, path, data):

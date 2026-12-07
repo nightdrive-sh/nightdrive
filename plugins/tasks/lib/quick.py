@@ -12,13 +12,17 @@ Two kinds, one list:
   time, so a step ticked in Tasks is gone here, and one ticked here (`tasks quick done step:UID:SID`) is ticked there.
   A task whose due is ahead keeps its steps out until then, as Needs you does (#4487): `until` says when.
 
-`tasks quick list|add|done --json`. Every change rewrites CACHE, which the sessions bar and Today read with a file
+`tasks quick list|add|done|run --json`; run opens its command in a terminal, and exit 0 clears it. Every change rewrites CACHE, which the sessions bar and Today read with a file
 watch instead of running this (a list reads every task for the steps). cli.changed rewrites it when a task with steps
 changes. Signals quick.added and quick.done (signals.json).
 """
 
 import json
+import os
+import subprocess
+import sys
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import ics
 import signal_emit
@@ -36,6 +40,12 @@ KEEP_DONE = timedelta(days=7)   # a done one stays this long for its undo, then 
 TITLE_MAX = 200
 BODY_MAX = 2000                 # a notification's text, not a note
 ARGV_MAX = 20
+# The terminal Run opens (hypr/scripts/terminal: the user's default); a test gives a stand-in
+TERMINAL = os.environ.get("NIGHTDRIVE_QUICK_TERMINAL") or str(Path.home() / ".config/hypr/scripts/terminal")
+# Run's wrapper: the command as the user would type it ($1), then its quick task cleared on exit 0 only ($2: the id,
+# $3 $4: this cli.py), the outcome said in the window, which stays (--hold) for the user to read and close
+WRAP = ('sh -c "$1"; s=$?; echo; if [ "$s" -eq 0 ]; then "$3" "$4" quick done --by auto -- "$2" >/dev/null '
+        '&& echo "Done: cleared from Quick tasks."; else echo "Exit $s: kept in Quick tasks."; fi; exit $s')
 # Where a step's row opens: its task in Tasks, with Tasks' icon
 TASKS_APP = {"name": "Tasks", "entry": "tasks", "icon": "nightdrive-tasks", "wmclass": ""}
 
@@ -202,7 +212,7 @@ def signal(topic, r, how):
 
 
 def cmd_quick(a):
-    return {"list": q_list, "add": q_add, "done": q_done}[a.action](a)
+    return {"list": q_list, "add": q_add, "done": q_done, "run": q_run}[a.action](a)
 
 
 def q_list(a):
@@ -257,6 +267,26 @@ def q_done(a):
     return r if a.json else f"Done: {r['title']}"
 
 
+def q_run(a):
+    """Its command in a terminal; exit 0 clears it (a step: ticked), anything else keeps it (#4492)"""
+    if not a.words:
+        raise ValueError("Which one: tasks quick run ID.")
+    kind, _, _, task, i = find(a.words[0])
+    if kind == "step":
+        s = steps.of(task)[i]
+        qid, cmd, title = step_id(task, i, s), s["cmd"], s["text"]
+    else:
+        qid, cmd, title = task.get("UID"), task.get(CMD), task.get("SUMMARY")
+    if not cmd:
+        raise ValueError("It has no command to run: its Open opens it.")
+    argv = [TERMINAL, "--hold", "--", "sh", "-c", WRAP, "quick-run", cmd, qid, sys.executable,
+            str(Path(__file__).resolve().parent / "cli.py")]
+    subprocess.Popen(argv, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, cwd=str(Path.home()))
+    r = {"id": qid, "title": title, "cmd": cmd, "run": True}
+    return r if a.json else f"Running: {cmd}"
+
+
 def _number(task):
     import numbering
     return numbering.number(task)
@@ -284,7 +314,7 @@ def restored(paths):
 
 def add_commands(command):
     c = command("quick", cmd_quick)
-    c.add_argument("action", choices=("list", "add", "done"))
+    c.add_argument("action", choices=("list", "add", "done", "run"))
     c.add_argument("--all", action="store_true", help="list: the steps of tasks due later too (their until says when)")
     c.add_argument("--body", default="")
     c.add_argument("--app", default="", help="the app it came from, by name")

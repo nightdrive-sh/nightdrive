@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -126,6 +127,36 @@ class Quick(unittest.TestCase):
             self.assertNotEqual(self.run_cli("quick", "add", "--json", "--stdin", stdin=json.dumps(d)).returncode, 0, d)
         self.assertNotEqual(self.run_cli("quick", "done", "nope").returncode, 0)
         self.assertEqual(self.rows(), [])
+
+    def run_and_wait(self, qid):
+        # A stand-in terminal: runs what comes after its --, then leaves a mark, as the real one's window would close
+        term = self.home / "term"
+        term.write_text('#!/bin/sh\nwhile [ "$1" != "--" ]; do shift; done; shift\n"$@"\necho $? > "$HOME/ran"\n')
+        term.chmod(0o755)
+        self.env["NIGHTDRIVE_QUICK_TERMINAL"] = str(term)
+        self.ok("quick", "run", qid)
+        for _ in range(100):
+            if (self.home / "ran").is_file():
+                break
+            time.sleep(0.1)
+        code = (self.home / "ran").read_text().strip()
+        (self.home / "ran").unlink()
+        return code
+
+    def test_run_clears_only_on_success(self):
+        # A command's quick task (#4492): exit 0 clears it, a failure keeps it
+        n = str(self.ok("add", "Ship it")["number"])
+        self.ok("edit", "--step", "Fails", "--cmd", "exit 3", n)
+        self.ok("edit", "--step", "Works", "--cmd", "echo 'it, works' > \"$HOME/out\"", n)
+        fails, works = self.rows()
+        self.assertEqual(self.run_and_wait(fails["id"]), "3")
+        self.assertEqual(self.run_and_wait(works["id"]), "0")
+        self.assertEqual((self.home / "out").read_text(), "it, works\n")
+        self.assertEqual([x["title"] for x in self.rows()], ["Fails"])
+        self.assertEqual([bool(st["done"]) for st in self.ok("show", n)["steps"]], [False, True])
+        # Nothing to run: refused
+        r = self.later()
+        self.assertNotEqual(self.run_cli("quick", "run", r["id"]).returncode, 0)
 
     def test_its_flags_too(self):
         r = self.ok("quick", "add", "--app", "Slack", "--wmclass", "chrome-app.slack.com", "--body", "@jari", "Reply to Mikko")
