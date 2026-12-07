@@ -14,12 +14,17 @@ function source(r) {
   return [r.app, r.body].filter(x => x).join("  ·  ");
 }
 
+// The icon of what it came from, kept as it was made (#4518), as the desktop's; one without, its kind's
+function icon(r) {
+  return (r.icon && glyph(r.icon, "dim")) || glyph(r.kind === "step" ? "list-checks" : "bell", "dim");
+}
+
 export function quickHtml(rows) {
   if (!rows.length) return `<div class="tk-empty">Nothing put off. Later on a notification puts it here, and so do the steps a task leaves you.</div>`;
   return rows.map(r => {
     const sub = source(r);
     return `<div class="tk-row tk-quick${sub ? "" : " one"}" style="--depth:0" data-quick="${esc(r.id)}">
-      <span class="tk-mark" aria-hidden="true">${glyph(r.kind === "step" ? "list-checks" : "bell", "dim")}</span>
+      <span class="tk-mark" aria-hidden="true">${icon(r)}</span>
       <div class="tk-body">
         <div class="tk-top"><span class="tk-title">${esc(r.title)}</span></div>
         ${sub ? `<div class="tk-meta"><span class="tk-sub">${esc(sub)}</span></div>` : ""}

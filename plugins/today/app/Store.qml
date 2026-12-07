@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs
 import qs.kit
 
 // What Today shows: the day's review from `today show --json` (lib/gather.py), read on opening, on ⌘R, every few
@@ -105,9 +106,10 @@ Item {
             detail: (t.state === "waiting" ? "Waits for you: " + t.why : t.state === "plan" ? "A plan to accept" : "Ready to look at")
                     + " · #" + t.number,
             act: { kind: "task", task: t.number } }))
-        // Quick tasks (#4493): ⏎ opens the very thing (tasks quick open), which leaves it there
+        // Quick tasks (#4493): ⏎ opens the very thing (tasks quick open), which leaves it there. Its icon is the one the sessions bar shows (#4518)
         if (key === "quick") return (d.quick || []).map(x => ({
-            title: x.title, detail: x.source, act: { kind: "quick", id: x.id } }))
+            title: x.title, detail: x.source, glyph: Icons.map[x.icon] !== undefined ? x.icon : x.kind === "step" ? "list-checks" : "bell",
+            act: { kind: "quick", id: x.id } }))
         if (key === "suggest") return ((suggestions || {}).suggestions || []).map(x => ({
             title: x.title, detail: x.why + " · #" + x.task, act: { kind: "suggest", task: x.task, due: x.due } }))
         if (key === "mail") return ((d.mail || {}).threads || []).map(m => ({
@@ -179,7 +181,7 @@ Item {
     // One row of the model, its roles all there (a ListModel takes its roles from the first row)
     function row(kind, section, it) {
         return { kind: kind, section: section, title: it.title || "", when: it.when || "", detail: it.detail || "",
-                 count: it.count || 0, dot: it.dot || "", tone: it.tone || "", dim: !!it.dim,
+                 count: it.count || 0, dot: it.dot || "", glyph: it.glyph || "", tone: it.tone || "", dim: !!it.dim,
                  act: it.act ? JSON.stringify(it.act) : "" }
     }
     // Items, a card's Show all and a part's "N more in …" are picked; headings and notes aren't

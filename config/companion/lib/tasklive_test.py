@@ -51,7 +51,7 @@ class Live(unittest.TestCase):
     def test_quick_tasks_without_what_opens_them(self):
         rows = [{"id": "u1", "kind": "later", "title": "Anna: the offer", "body": "Can you\nlook at it",
                  "app": {"name": "Mail", "entry": "nightmail"}, "open": ["nightmail", "show", "x"],
-                 "clear": {"topic": "mail.sent"}},
+                 "clear": {"topic": "mail.sent"}, "icon": "mail"},
                 {"id": "step:u2:s1", "kind": "step", "title": "Restart", "cmd": "nightdrive restart",
                  "task": {"number": 12, "title": "Ship it", "uid": "u2"}, "until": "2026-12-08T18:00"}]
         with tempfile.TemporaryDirectory() as d:
@@ -62,7 +62,8 @@ class Live(unittest.TestCase):
             with mock.patch.object(tasklive.quick, "CACHE", Path(d) / "none.json"):
                 self.assertEqual(tasklive._quick(), [])
         self.assertEqual(got[0], {"id": "u1", "kind": "later", "title": "Anna: the offer", "body": "Can you",
-                                  "app": "Mail", "task": None, "until": ""})
+                                  "app": "Mail", "task": None, "until": "", "icon": "mail"})
+        self.assertEqual(got[1]["icon"], "")        # one from before the icons (#4518)
         self.assertEqual((got[1]["task"], got[1]["until"]), ({"number": 12, "title": "Ship it"}, "2026-12-08T18:00"))
         self.assertNotIn("nightdrive restart", json.dumps(got))     # a command and an argv are the desktop's
 

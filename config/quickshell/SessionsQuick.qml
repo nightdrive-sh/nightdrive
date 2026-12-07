@@ -2,8 +2,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// The sessions bar's quick tasks (#4491), left of Ask Claude: a small icon of its app for each (Tasks' quick.py: a
-// notification put off with Later, a step of your own on a task), the newest first, at most `shown`, then +N. Hover
+// The sessions bar's quick tasks (#4491), left of Ask Claude: a small icon for each, the Lucide one of what it came
+// from (#4518), else its app's (Tasks' quick.py: a notification put off with Later, a step of your own on a task), the newest first, at most `shown`, then +N. Hover
 // shows its line above it, a click opens the very thing (it stays: opening alone doesn't clear it), a right click
 // clears it; +N opens Tasks' Quick tasks. Read from quick.json with a watch (every change rewrites it), never by
 // running the list, which reads every task. A step of a task due later stays out until its until passes, as Tasks'
@@ -65,6 +65,7 @@ Row {
             id: cell
             required property var modelData
             readonly property string icon: modelData.app ? (modelData.app.icon || modelData.app.entry || "") : ""
+            readonly property string glyph: Icons.map[modelData.icon] !== undefined ? modelData.icon : ""
             width: q.pad + q.iconW + q.pad
             height: q.height
             radius: 6
@@ -74,14 +75,14 @@ Row {
                 anchors.centerIn: parent
                 width: q.iconW; height: q.iconW
                 sourceSize.width: 2 * q.iconW; sourceSize.height: 2 * q.iconW
-                name: cell.icon
+                name: cell.glyph ? "" : cell.icon
                 visible: status === Image.Ready
             }
-            // No icon of its own: a step's checklist, another's bell, in the bar's quiet colour
+            // Its Lucide icon; with neither that nor an app's: a step's checklist, another's bell, in the bar's quiet colour
             Text {
                 visible: !img.visible
                 anchors.centerIn: parent
-                text: Icons.g(cell.modelData.kind === "step" ? "list-checks" : "bell")
+                text: Icons.g(cell.glyph || (cell.modelData.kind === "step" ? "list-checks" : "bell"))
                 color: area.containsMouse ? Theme.text : Theme.dim
                 font { family: Icons.family; pixelSize: q.iconW }
             }

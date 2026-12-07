@@ -360,6 +360,7 @@ Singleton {
                 // its own (Tasks' due: an hour on) gets none from here
                 open: s.hinted(hints["x-nightdrive-open"], []),
                 clear: s.hinted(hints["x-nightdrive-clear"], {}),
+                glyph: String(hints["x-nightdrive-glyph"] || ""),    // its quick task's icon when the card shows the app's (#4518)
                 ownLater: (n.actions || []).some(a => a.text === "Later")
             }
             s.relabel(row, n)
@@ -421,8 +422,11 @@ Singleton {
             && ((row.open || []).length > 0 || !!row.entry || !!row.wmclass)
     }
     function later(row) {
-        const icon = row.icon && !row.icon.startsWith("lucide:") && !row.icon.startsWith("image:") ? row.icon : ""
-        const argv = [tasksCmd, "quick", "add", "--app", row.app, "--entry", row.entry || "", "--icon", icon,
+        const lucide = (row.icon || "").startsWith("lucide:")
+        const icon = row.icon && !lucide && !row.icon.startsWith("image:") ? row.icon : ""
+        // The card's own Lucide icon, else the one its sender named (Mail): kept with the quick task (#4518)
+        const glyph = lucide ? row.icon.slice(7) : row.glyph || ""
+        const argv = [tasksCmd, "quick", "add", "--app", row.app, "--entry", row.entry || "", "--icon", icon, "--glyph", glyph,
                       "--wmclass", row.wmclass || "", "--body", row.body || ""]
             .concat((row.open || []).length ? ["--open", JSON.stringify(row.open)] : [])
             .concat(row.clear && row.clear.topic ? ["--clear", JSON.stringify(row.clear)] : [])

@@ -123,7 +123,7 @@ def _quick():
                     "body": str(r.get("body") or "").split("\n")[0][:200],
                     "app": str((r.get("app") or {}).get("name") or "") if isinstance(r.get("app"), dict) else "",
                     "task": {"number": task.get("number"), "title": str(task.get("title") or "")} if task else None,
-                    "until": r.get("until") or ""})
+                    "until": r.get("until") or "", "icon": str(r.get("icon") or "")[:60]})
     return out
 
 
@@ -191,7 +191,7 @@ class Demo:
         sid = lambda n: (by.get(n) or {}).get("session") or ""
         got = {"sessions": [], "runs": {}, "seen": {}, "last": {}, "last_before": {}, "lands": {},
                "quick": [{"id": "demo-q1", "kind": "later", "title": "Anna: the offer", "app": "Mail",
-                          "body": "Can you look at it today?", "task": None, "until": ""}]}
+                          "body": "Can you look at it today?", "task": None, "until": "", "icon": "mail"}]}
         for n, run, last in ((4102, {"running": True, "started": now - 340_000}, "Reading Mail's sync code"),
                              (4105, {"running": True, "ask": {"tool": "Bash", "at": now - 60_000}}, ""),
                              (4101, {"running": False, "status": "done", "at": now - 900_000},
@@ -202,7 +202,7 @@ class Demo:
                     got["last"][by[n]["uid"]] = last
         if 4104 in by:
             got["quick"].append({"id": "demo-q2", "kind": "step", "title": "Restart Quickshell", "app": "", "body": "",
-                                 "task": {"number": 4104, "title": by[4104]["title"]}, "until": ""})
+                                 "task": {"number": 4104, "title": by[4104]["title"]}, "until": "", "icon": "terminal"})
             got["lands"]["4104"] = {"to_land": 2, "land_word": "Land", "land_at": now - 1_800_000, "to_try": True}
         got["quick"] = [q for q in got["quick"] if q["id"] not in self.cleared]
         return got

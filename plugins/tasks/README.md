@@ -30,14 +30,15 @@ puts on the task (`tasks edit ID --step TEXT --cmd CMD`, Claude's `tasks_edit`),
 ticked: … Done?*) and ticks them with the Done (`tasks done --steps-done ID`); one Undo puts it all back.
 
 **Quick tasks.** Small things to come back to that are no task of their own: a notification you put off with its
-*Later*, and every open step of yours on an open task. Each opens the very thing it came from (the mail, the task, its
+*Later*, and every open step of yours on an open task. Each has the icon of what it came from (the notification's, or a
+terminal for a command, an upload for TestFlight, a package for a build). Each opens the very thing it came from (the mail, the task, its
 command) and goes once it is cleared, or by itself once it is dealt with (a mail when you reply in its thread: a
 one-shot rule, *Quick task: …* in `nightdrive rules list`); a step cleared here is ticked on its task, and one ticked there is gone here. A
 task due later keeps its steps out until then, as Needs you does. They are under Needs you in the sidebar, *Quick
 tasks*: a click or ⏎ opens one (it stays), *Run* (`r`) runs its command in a terminal and clears it once it succeeds, ✓
 or Ctrl+D clears it (Undo in the message). `tasks quick list` (`--all`: the held ones too), `tasks quick open|run|done
 ID`, `tasks quick add TITLE --open '["nightmail","show","ID"]'` (`--app`, `--entry`, `--wmclass`, `--body`, `--cmd`,
-`--clear`; `--stdin` takes them as JSON); Claude's `tasks_quick_list` and `tasks_quick_done`.
+`--clear`, `--glyph`: its Lucide icon; `--stdin` takes them as JSON); Claude's `tasks_quick_list` and `tasks_quick_done`.
 
 **A new task from anywhere**: Hyper Space in any window, Add task in the launcher, or Add task in the menu of the top
 bar's checklist opens New task, a small floating window, only for that: ⏎ adds the task and closes it, ⇧⏎ adds it and

@@ -104,7 +104,7 @@ class Cli(unittest.TestCase):
         r = self.ok("edit", "--step", "Restart Quickshell", n)
         first = self.ok("show", n)["steps"][0]
         self.assertRegex(first.pop("id"), r"^s[0-9a-f]{7}$")
-        self.assertEqual(first, {"text": "Update the Hub", "cmd": "nightdrive hub update", "done": ""})
+        self.assertEqual(first, {"text": "Update the Hub", "cmd": "nightdrive hub update", "done": "", "icon": "terminal"})
         self.assertEqual(len(self.ok("show", n)["steps"]), 2)
         # The step's undo takes it away again
         self.ok("restore", r["undo"])

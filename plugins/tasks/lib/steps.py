@@ -3,8 +3,9 @@
 build to send (TestFlight). A session said them only in its report, and the user's Done in Needs you (after Land) went
 past them unseen.
 
-- Kept in the VTODO as X-NIGHTDRIVE-STEPS, a JSON list of {text, cmd, done}: cmd the command to run ("" when there is
-  none), done when the user ticked it (an ics.stamp(), "" while open).
+- Kept in the VTODO as X-NIGHTDRIVE-STEPS, a JSON list of {text, cmd, done, id, icon}: cmd the command to run ("" when
+  there is none), done when the user ticked it (an ics.stamp(), "" while open), icon the Lucide name of its sort, set
+  when it is added (icon_for, #4518) and shown by Quick tasks; a step from before has none.
 - A session adds one with `tasks edit ID --step TEXT [--cmd CMD]` (its tool: tasks_edit's step and step_command), not
   only in its report. The row shows how many are open, the page each with its command as a block to copy and a tick.
 - The user's Done doesn't stop at them but asks first ("1 step not ticked: … Done?"): yes ticks them and marks the
@@ -16,6 +17,7 @@ past them unseen.
 """
 
 import json
+import re
 import uuid
 
 import ics
@@ -38,13 +40,22 @@ def of(task):
     if not isinstance(v, list):
         return []
     return [{"text": str(s.get("text") or ""), "cmd": str(s.get("cmd") or ""), "done": str(s.get("done") or ""),
-             **({"id": str(s["id"])} if s.get("id") else {})}
+             **{k: str(s[k]) for k in ("id", "icon") if s.get(k)}}
             for s in v if isinstance(s, dict) and s.get("text")]
 
 
 def new_id():
     # A letter first, so an id is never read as a step's place
     return "s" + uuid.uuid4().hex[:7]
+
+
+def icon_for(text, cmd=""):
+    """A new step's Lucide icon by its sort: a command to run, a build to send to TestFlight, a build, else a step"""
+    if cmd:
+        return "terminal"
+    if re.search(r"testflight|app store", text, re.I):
+        return "upload"
+    return "package" if re.search(r"\bbuild", text, re.I) else "list-checks"
 
 
 def open_steps(task):
@@ -66,7 +77,8 @@ def add(task, text, cmd=""):
         raise ValueError(f"A step is at most {TEXT_MAX} characters; the command goes in --cmd.")
     if len(cmd) > CMD_MAX:
         raise ValueError(f"A step's command is at most {CMD_MAX} characters.")
-    put(task, of(task) + [{"text": text, "cmd": cmd, "done": "", "id": new_id()}])
+    put(task, of(task) + [{"text": text, "cmd": cmd, "done": "", "id": new_id(),
+                          "icon": icon_for(text, cmd)}])
 
 
 def which(task, k):

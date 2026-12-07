@@ -3,7 +3,7 @@ import Quickshell
 import qs
 import qs.kit
 
-// Quick tasks, the sidebar's view below Needs you (#4489): a row each, its app's icon, its title, and where it came
+// Quick tasks, the sidebar's view below Needs you (#4489): a row each, its icon, its title, and where it came
 // from under it (the notification's app and text, or a step's task), Open or Run and a tick at the right. A click opens
 // it, ⏎ too; r runs its command; Ctrl+D or the tick clears it (TaskKeys). Opening alone doesn't clear it.
 ListView {
@@ -27,6 +27,7 @@ ListView {
         required property int index
         readonly property var r: modelData
         readonly property string icon: r.app ? (r.app.icon || r.app.entry || "") : ""
+        readonly property string glyph: Icons.map[r.icon] !== undefined ? r.icon : ""
         width: list.width
         // A title on two lines makes the row taller by its second line (#4511)
         height: Math.max(list.c.compact ? 58 : 66, texts.height + (list.c.compact ? 18 : 26))
@@ -40,21 +41,22 @@ ListView {
             marked: line.index === list.quick.current && !list.active
             TapHandler { onTapped: { list.quick.current = line.index; list.quick.open(line.r, n => list.openNumber(n)) } }
         }
-        // The app's own icon where its theme has one; else a glyph: a step's list check, another's bell. It sits level
+        // The Lucide icon of what it came from (#4518), else the app's own where its theme has one, else a glyph: a
+        // step's list check, another's bell. It sits level
         // with the title's first line, as the other lists' marks do, not between the title and its source (#4511)
         Image {
             id: appIcon
             x: 40; width: 22; height: 22
             y: texts.y + Math.round((titleText.lineH - height) / 2)
             sourceSize.width: 44; sourceSize.height: 44
-            source: line.icon.startsWith("/") ? "file://" + line.icon : line.icon ? Quickshell.iconPath(line.icon, true) : ""
+            source: line.glyph ? "" : line.icon.startsWith("/") ? "file://" + line.icon : line.icon ? Quickshell.iconPath(line.icon, true) : ""
             visible: status === Image.Ready
             fillMode: Image.PreserveAspectFit
         }
         Text {
             visible: !appIcon.visible
             anchors.centerIn: appIcon
-            text: Icons.g(line.r.kind === "step" ? "list-checks" : "bell")
+            text: Icons.g(line.glyph || (line.r.kind === "step" ? "list-checks" : "bell"))
             font.family: Icons.familyLight; font.pixelSize: 17
             color: list.c.dim
         }

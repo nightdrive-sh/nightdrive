@@ -118,7 +118,7 @@ def quick(out):
         source = f"#{task.get('number')} {task.get('title', '')}" if r.get("kind") == "step" else \
             (r.get("app") or {}).get("name", "")
         rows.append({"id": r["id"], "kind": r.get("kind", ""), "title": r.get("title", ""), "source": source,
-                     "cmd": r.get("cmd", "")})
+                     "cmd": r.get("cmd", ""), "icon": r.get("icon", "")})
     return rows
 
 

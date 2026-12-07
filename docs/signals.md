@@ -242,7 +242,8 @@ Assistant's presence). `"notify": {"title": "{name} is done", "body":
 …, "icon": "lucide:check", "urgency": "normal", "actions": [{"label": "Open", "run": ["xdg-open", "{path}"]}]}` is the
 notification Nightdrive shows for it, as a default rule the user can mute or replace: send the signal with `signals
 emit … --or-notify` (or `rules_defaults.emit_or_notify` from Python) instead of calling `notify-send`, and with no
-bus running the same notification shows anyway. A notification that lives on after it shows (taken back, updated, its
+bus running the same notification shows anyway. With an app's own icon as `icon`, `"glyph": "mail"` names the
+Lucide icon its quick task (the card's *Later*) shows. A notification that lives on after it shows (taken back, updated, its
 button answering the source) names its source, `"shown_by": "my-watcher"`: the bus leaves it to the source, which shows
 its own only when `signals shows TOPIC [--json DATA]` exits 0 (not muted, not replaced). A field more private than its signal names its
 own area, `"title": {"desc": "the window's title", "area": "screen"}`, and Claude sees it only when that area may be

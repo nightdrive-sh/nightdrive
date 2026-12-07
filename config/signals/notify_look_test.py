@@ -71,11 +71,12 @@ class Template(unittest.TestCase):
         # The card's Later (#4490): the click's command and the clearing signal ride along as hints, filled
         entry = {**ENTRY, "notify": {**TEMPLATE, "actions": [{"label": "Open", "run": ["nightmail", "show", "{id}"],
                                                               "click": True}],
-                                     "clear": {"topic": "mail.sent", "match": {"thread": "{id}"}}}}
+                                     "clear": {"topic": "mail.sent", "match": {"thread": "{id}"}}, "glyph": "mail"}}
         self.assertEqual(catalog.notify_problems(entry["notify"], "event", False), [])
         r = rules_defaults.rule_of(entry)
         self.assertEqual(actions.problems(r["do"][0]), [])
         argv = actions.notify_of(actions.filled(r["do"][0], {"t": "fake.due", "data": {"id": "t:1", "batch": 1}}))
+        self.assertIn("string:x-nightdrive-glyph:mail", argv)       # its quick task's icon (#4518)
         self.assertIn('string:x-nightdrive-open:["nightmail", "show", "t:1"]', argv)
         self.assertIn('string:x-nightdrive-clear:{"topic": "mail.sent", "match": {"thread": "t:1"}}', argv)
         # A clear that isn't one is refused

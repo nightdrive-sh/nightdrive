@@ -6,7 +6,8 @@ Two kinds, one list:
 - later: a notification the user put off with its Later (#4490). A VTODO in the quick tasks' folder (store.is_quick:
   a vdir like a list's, so undo, the Hub and the merge take it as one, but no list: no project in the sidebar, Today or
   Companion), with what opens it: X-NIGHTDRIVE-QUICK-APP {name, entry, icon, wmclass}, -OPEN an argv, -CMD a command to
-  run, -CLEAR the signal that says it was dealt with {topic, match} (#4492). Done is STATUS:COMPLETED, so undo is a
+  run, -CLEAR the signal that says it was dealt with {topic, match} (#4492), -ICON the Lucide name of what it came
+  from (#4518: the card's own, kept as it is made; none for an app with only its own icon, app.icon). Done is STATUS:COMPLETED, so undo is a
   restore like a task's; done ones go after KEEP_DONE.
 - step: an open step of the user's own on an open task (Yours to do, steps.py). Not copied: read from the task each
   time, so a step ticked in Tasks is gone here, and one ticked here (`tasks quick done step:UID:SID`) is ticked there.
@@ -19,6 +20,7 @@ changes. Signals quick.added and quick.done (signals.json).
 
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime, timedelta
@@ -36,6 +38,7 @@ APP = "X-NIGHTDRIVE-QUICK-APP"
 OPEN = "X-NIGHTDRIVE-QUICK-OPEN"
 CMD = "X-NIGHTDRIVE-QUICK-CMD"
 CLEAR = "X-NIGHTDRIVE-QUICK-CLEAR"
+ICON = "X-NIGHTDRIVE-QUICK-ICON"
 CACHE = store.STATE / "quick.json"
 KEEP_DONE = timedelta(days=7)   # a done one stays this long for its undo, then goes
 TITLE_MAX = 200
@@ -78,7 +81,7 @@ def _json(task, name, default):
 
 def later_row(task):
     return {"id": task.get("UID"), "kind": "later", "title": task.get("SUMMARY"), "body": task.get("DESCRIPTION"),
-            "app": _json(task, APP, {}), "open": _json(task, OPEN, []), "cmd": task.get(CMD),
+            "icon": task.get(ICON) or "", "app": _json(task, APP, {}), "open": _json(task, OPEN, []), "cmd": task.get(CMD),
             "clear": _json(task, CLEAR, {}), "task": None, "until": "",
             "created": ics.as_text(task.time("CREATED")), "done": store.is_done(task)}
 
@@ -92,7 +95,8 @@ def step_rows(task, number):
     due = task.time("DUE")
     now = datetime.now()
     ahead = due is not None and (due > now.date() if ics.is_date(due) else due > now)
-    return [{"id": step_id(task, i, s), "kind": "step", "title": s["text"], "body": "", "app": TASKS_APP,
+    return [{"id": step_id(task, i, s), "kind": "step", "title": s["text"], "body": "",
+             "icon": s.get("icon", ""), "app": TASKS_APP,
              "open": ["tasks", "task", str(number)] if number else ["tasks", "open"], "cmd": s["cmd"], "clear": {},
              "task": {"id": task.get("UID"), "number": number or 0, "title": task.get("SUMMARY")},
              "until": ics.as_text(due) if ahead else "", "created": ics.as_text(task.time("CREATED")), "done": False}
@@ -179,7 +183,14 @@ def _clear(v):
     return {"topic": v["topic"], "match": dict(v.get("match") or {})}
 
 
-def add(title, body="", app=None, open_argv=None, cmd="", clear=None):
+def _icon(v):
+    """A Lucide name ("mail", "lucide:mail"), or "" for what isn't one: the notification is gone by now, so a wrong
+    icon mustn't refuse its quick task"""
+    v = str(v or "").removeprefix("lucide:")
+    return v if re.fullmatch(r"[a-z0-9-]{1,60}", v) else ""
+
+
+def add(title, body="", app=None, open_argv=None, cmd="", clear=None, icon=""):
     """A later one: (folder, path, task); nothing is written yet"""
     title = " ".join((title or "").split())
     if not title:
@@ -197,6 +208,7 @@ def add(title, body="", app=None, open_argv=None, cmd="", clear=None):
     task.set(OPEN, json.dumps(open_argv, ensure_ascii=False) if open_argv else "")
     task.set(CMD, cmd)
     task.set(CLEAR, json.dumps(clear, ensure_ascii=False) if clear else "")
+    task.set(ICON, _icon(icon))
     q = folder(make=True)
     return q, store.path_for(q, task), task
 
@@ -236,11 +248,13 @@ def q_add(a):
         except ValueError:
             raise ValueError("The quick task wasn't readable JSON.") from None
         if not isinstance(d, dict):
-            raise ValueError("The quick task is a JSON object: {title, body, app, open, cmd, clear}.")
+            raise ValueError("The quick task is a JSON object: {title, body, icon, app, open, cmd, clear}.")
     else:
         d = {"title": " ".join(a.words), "body": a.body, "open": a.open, "cmd": a.cmd, "clear": a.clear,
+             "icon": a.glyph,
              "app": {"name": a.app, "entry": a.entry, "icon": a.icon, "wmclass": a.wmclass}}
-    q, path, task = add(d.get("title"), d.get("body"), d.get("app"), d.get("open"), d.get("cmd"), d.get("clear"))
+    q, path, task = add(d.get("title"), d.get("body"), d.get("app"), d.get("open"), d.get("cmd"), d.get("clear"),
+                        d.get("icon"))
     sid = store.snapshot([path])
     store.save(path, task)
     store.settle(sid)
@@ -390,11 +404,12 @@ def add_commands(command):
     c.add_argument("--body", default="")
     c.add_argument("--app", default="", help="the app it came from, by name")
     c.add_argument("--entry", default="", help="its desktop entry (tasks, org.gnome.Nautilus)")
-    c.add_argument("--icon", default="")
+    c.add_argument("--icon", default="", help="its app's own icon, shown without --glyph")
+    c.add_argument("--glyph", default="", help="the Lucide icon of what it came from (mail, alarm-clock): the row's icon")
     c.add_argument("--wmclass", default="")
     c.add_argument("--open", help='what opens it, a JSON argv: ["nightmail", "show", "ID"]')
     c.add_argument("--cmd", default="", help="a command to run, with Run")
     c.add_argument("--clear", help='the signal that says it was dealt with: {"topic": …, "match": {…}}')
     c.add_argument("--by", choices=("user", "claude", "auto"), help="done: who; auto for a rule's (#4492)")
-    c.add_argument("--stdin", action="store_true", help="add: {title, body, app, open, cmd, clear} as JSON")
+    c.add_argument("--stdin", action="store_true", help="add: {title, body, icon, app, open, cmd, clear} as JSON")
     c.add_argument("words", nargs="*", help="add: the title; done: the id")

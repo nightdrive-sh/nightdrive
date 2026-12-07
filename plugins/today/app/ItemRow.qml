@@ -6,7 +6,7 @@ import qs.kit
 // count, no glyph: Jari 5.12.; a click shows the part whole), an item (its title with when at its right, a quieter line
 // under it: the calendar and place, the list and #N, why; Mail's and Inbox's sizes), a card's Show all or a part's "N more in Mail" (opens the app), or a note
 // (nothing there, Claude at work, an error). An event's calendar colour is a dot after its title; one already over is
-// dimmed. Used by the section's list and Overview's cards alike.
+// dimmed. A quick task has its icon before its title (glyph, #4518). Used by the section's list and Overview's cards alike.
 AppRow {
     id: row
     property var r: ({})
@@ -54,10 +54,19 @@ AppRow {
         }
     }
 
+    Text {
+        id: mark
+        visible: row.item && !!row.d.glyph
+        anchors.left: parent.left; anchors.leftMargin: row.c.rowPad
+        y: body.y + (titleText.lineH - height) / 2
+        text: visible ? Icons.g(row.d.glyph) : ""
+        color: row.selected ? row.c.title : row.c.dim
+        font.family: Icons.familyLight; font.pixelSize: 16
+    }
     Item {
         id: body
         visible: !row.head
-        anchors.left: parent.left; anchors.leftMargin: row.c.rowPad
+        anchors.left: parent.left; anchors.leftMargin: row.c.rowPad + (mark.visible ? 26 : 0)
         anchors.right: parent.right; anchors.rightMargin: row.c.rowPad
         anchors.verticalCenter: parent.verticalCenter
         implicitHeight: !row.item ? lineText.implicitHeight

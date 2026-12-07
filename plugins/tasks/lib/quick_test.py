@@ -61,6 +61,31 @@ class Quick(unittest.TestCase):
         self.assertEqual(self.ok("lists"), [])
         self.assertEqual(self.ok("list", "--view", "all")["tasks"], [])
 
+    def test_the_icon_is_kept_as_it_is_made(self):
+        # The Lucide icon of what it came from (#4518): the card's (Notifs.qml's --glyph), as a name
+        self.ok("quick", "add", "--app", "Remind", "--entry", "x", "--glyph", "lucide:alarm-clock", "Laundry")
+        self.ok("quick", "add", "--stdin", stdin=json.dumps(dict(MAIL, icon="mail")))
+        self.ok("quick", "add", "--app", "Slack", "--entry", "slack", "--icon", "slack", "Mikko")     # only its own
+        self.ok("quick", "add", "--app", "Odd", "--entry", "odd", "--glyph", "/no/../name", "Kept without it")
+        got = {r["title"]: r["icon"] for r in self.rows()}
+        self.assertEqual(got, {"Laundry": "alarm-clock", "Anna: the offer": "mail", "Mikko": "", "Kept without it": ""})
+        self.assertEqual({r["title"]: r["icon"] for r in self.cache()}, got)
+
+    def test_a_steps_icon_is_its_sort(self):
+        n = str(self.ok("add", "Ship it")["number"])
+        self.ok("edit", "--step", "Update the Hub", "--cmd", "nightdrive hub update", n)
+        for text in ("Send it to TestFlight", "Make the build", "Look at the lamp"):
+            self.ok("edit", "--step", text, n)
+        self.assertEqual([r["icon"] for r in self.rows()], ["terminal", "upload", "package", "list-checks"])
+        self.ok("step", "--tick", "1", n)           # a rewrite keeps the others'
+        self.assertEqual([r["icon"] for r in self.rows()], ["upload", "package", "list-checks"])
+        # One from before has none, and isn't given one afterwards
+        f = next(p for p in (self.home / "tasks").rglob("*.ics") if "STEPS" in p.read_text())
+        raw = f.read_text().replace("\r\n ", "").replace("\n ", "")
+        f.write_bytes(raw.replace('\\, "icon": "upload"', "").replace("\r\n", "\n").replace("\n", "\r\n").encode())
+        self.ok("step", "--tick", "3", n)
+        self.assertEqual([r["icon"] for r in self.rows()], ["", "list-checks"])
+
     def test_done_and_its_undo(self):
         r = self.later()
         d = self.ok("quick", "done", r["id"][:8])

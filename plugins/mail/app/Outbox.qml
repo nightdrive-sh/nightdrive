@@ -67,6 +67,7 @@ QtObject {
             property var job
             running: true
             command: ["notify-send", "--app-name=Mail", "--icon=nightmail", "--hint=string:desktop-entry:nightmail", "--urgency=critical",
+                      "--hint=string:x-nightdrive-glyph:mail",
                       "--action=default=Open", "--action=retry=Retry", "--wait",
                       "Not sent: " + (job.f.subject || "(no subject)"), job.error + "\nIt is kept in Drafts."]
             stdout: StdioCollector {

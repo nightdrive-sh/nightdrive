@@ -39,7 +39,7 @@ SCRIPTS = os.path.join(REPO, "config/hypr/scripts")
 MCP = os.path.join(REPO, "config/mcp")
 sys.path.insert(0, HERE)
 
-NOTIFY_LOOK = ("app", "tag", "desktop_entry")    # how a source's notification looked before the bus (catalog.py)
+NOTIFY_LOOK = ("app", "tag", "desktop_entry", "glyph")    # how a source's notification looked before the bus (catalog.py)
 TYPES = {"notify": ({"title"}, {"body", "icon", "urgency", "actions", "clear", *NOTIFY_LOOK}), "remind": ({"text"}, {"note"}),
          "claude": ({"text"}, {"to"}), "run": ({"argv"}, set()), "tool": ({"tool"}, {"args"}),
          "hold": ({"text"}, set()), "alarm": ({"text"}, {"title"})}
@@ -140,7 +140,8 @@ def notify_argv(title, body="", icon=None, urgency="normal", pinned=False, butto
     so a source's notification keeps its app's name and replaces its own as before. A button with click is the
     click on the card (the action "default"), the others are numbered. x-nightdrive-open is what that click (or Open)
     runs, and x-nightdrive-clear the signal that says it was dealt with: the card's Later keeps both in a quick task,
-    which opens the very thing later, as only this runner knew the command (#4490)."""
+    which opens the very thing later, as only this runner knew the command (#4490). x-nightdrive-glyph is the Lucide
+    icon that quick task gets when the card shows the app's own icon (Mail's, #4518)."""
     look = look or {}
     argv = [NOTIFY_SEND, "-a", look.get("app") or APP, "-i", icon or ICON, "-u", urgency,
             "-h", "string:x-nightdrive-src:signals"]
@@ -148,6 +149,8 @@ def notify_argv(title, body="", icon=None, urgency="normal", pinned=False, butto
         argv += ["-h", f"string:x-dunst-stack-tag:{look['tag']}"]
     if look.get("desktop_entry"):
         argv += ["-h", f"string:desktop-entry:{look['desktop_entry']}"]
+    if look.get("glyph"):
+        argv += ["-h", f"string:x-nightdrive-glyph:{look['glyph']}"]
     if pinned:
         argv += ["-h", "boolean:x-nightdrive-pin:true"]
     opens = [b["run"] for b in buttons if b.get("click")] or [b["run"] for b in buttons if b.get("label") == "Open"]

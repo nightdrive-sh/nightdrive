@@ -200,7 +200,8 @@ its own). The JSON is the same both ways.
   background }`, as `tasks runs --json` without what it asks), `seen` the replies read (`{ uid: { last, at } }`),
   `last` Claude's last line by uid, `lands` the branches waiting to land by number (`{ to_land, land_word, land_at,
   to_try }`), `quick` Tasks' quick tasks (#4493: a notification put off with Later, a step of the user's own; Tasks'
-  `quick.json`) as `[{ id, kind, title, body, app, task: { number, title } | null, until }]`: `kind` later or step,
+  `quick.json`) as `[{ id, kind, title, body, app, task: { number, title } | null, until, icon }]`: `kind` later or step,
+  `icon` its Lucide name ("" for an older one: its kind's),
   `body` the notification's first line, `app` its app's name, `until` a held step's (shown once it passes), no argv or
   command. The page has the Quick tasks view only while it comes: they aren't in the Hub. The page goes on without it
   when it fails.

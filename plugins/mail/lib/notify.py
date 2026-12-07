@@ -36,6 +36,7 @@ RECENT = "date:2d.."
 MAX_EACH = 3
 APP = "Mail"
 ICON = "nightmail"
+GLYPH = "--hint=string:x-nightdrive-glyph:mail"     # what a quick task made with the card's Later shows (#4518)
 NIGHTMAIL = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin", "nightmail")
 
 
@@ -115,7 +116,7 @@ def wait(msgid):
     summary = name(h.get("From", ""))
     body = h.get("Subject", "") or "(no subject)"
     # What the card's Later keeps (#4490), as the bus's notification has it (config/signals/actions.py)
-    later = ["--hint=string:x-nightdrive-open:" + json.dumps(["nightmail", "show", msgid])]
+    later = ["--hint=string:x-nightdrive-open:" + json.dumps(["nightmail", "show", msgid]), GLYPH]
     out = subprocess.run(["notify-send", "--app-name=" + APP, "--icon=" + ICON, "--hint=string:desktop-entry:nightmail",
                           *later,
                           "--action=default=Open", "--action=reply=Reply", "--action=claude=Reply with Claude",
@@ -133,7 +134,7 @@ def wait(msgid):
 
 def many(n):
     out = subprocess.run(["notify-send", "--app-name=" + APP, "--icon=" + ICON, "--hint=string:desktop-entry:nightmail",
-                          "--action=default=Open", f"{n} new messages", "In the inbox"],
+                          GLYPH, "--action=default=Open", f"{n} new messages", "In the inbox"],
                          capture_output=True, text=True).stdout.strip()
     if out == "default":
         subprocess.run([NIGHTMAIL])

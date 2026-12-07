@@ -11,7 +11,8 @@ the latest once a period, never dropping the last; #3767), and "notify": {"title
 "{thread}"]}]}: the notification Nightdrive shows for it, as a default rule the user may mute or replace
 (rules_defaults.py, #3776). {field}s are the signal's. So that a source's notification looks as it did before it moved
 onto the bus (#3777): "app" is the name it shows under (Mail, not Nightdrive), "tag" its stack tag (the next one with
-the same tag takes its place), "desktop_entry" the app's .desktop entry; a button with "click": true is the click on
+the same tag takes its place), "desktop_entry" the app's .desktop entry, "glyph" the Lucide
+name its quick task shows when "icon" is the app's own (#4518); a button with "click": true is the click on
 the card rather than a button, one with "if": "field" shows only when that field is there and not empty or false; and
 "when": [{field, op, value}] (rules_match's conditions) says when it shows at all ("batch le 3"). "clear": {"topic":
 "mail.sent", "match": {"thread": "{thread}"}} is the signal that says it was dealt with: put off with the card's Later,
@@ -39,7 +40,8 @@ REPO = os.path.realpath(os.path.join(HERE, "../.."))
 EXTERNAL = os.path.expanduser("~/.local/share/nightdrive/plugins")
 KEYS = {"name", "kind", "area", "summary", "data", "examples", "source", "key", "coalesce_ms", "notify", "hide_unless",
         "sent_on"}
-NOTIFY_KEYS = {"title", "body", "icon", "urgency", "actions", "app", "tag", "desktop_entry", "when", "shown_by", "clear"}
+NOTIFY_KEYS = {"title", "body", "icon", "urgency", "actions", "app", "tag", "desktop_entry", "glyph", "when", "shown_by",
+               "clear"}
 BUTTON_KEYS = {"label", "run", "click", "if"}
 MAX_BUTTONS = 4     # Mail's Reply, Reply with Claude, Archive and Delete; the click on the card isn't one
 MAX_COALESCE_MS = 60000
@@ -144,7 +146,7 @@ def notify_problems(n, kind, family):
     out = [f"notify: unknown key {k!r}" for k in sorted(set(n) - NOTIFY_KEYS)]
     if kind == "request" or family:
         out.append("notify: only for one event or state, not a request or a family")
-    for k in ("body", "icon", "app", "tag", "desktop_entry", "shown_by"):
+    for k in ("body", "icon", "app", "tag", "desktop_entry", "glyph", "shown_by"):
         if k in n and not isinstance(n[k], str):
             out.append(f"notify: {k} is text")
     if n.get("urgency", "normal") not in ("low", "normal", "critical"):
