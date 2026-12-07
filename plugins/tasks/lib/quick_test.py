@@ -183,6 +183,28 @@ class Quick(unittest.TestCase):
         self.assertEqual((self.home / "opened").read_text(), "opened\n")
         self.assertEqual([x["id"] for x in self.rows()], [r["id"]])
 
+    def test_open_finds_tasks_in_local_bin(self):
+        # A step opens its task with a bare `tasks`, in ~/.local/bin, which the sessions bar's PATH (Quickshell's)
+        # may lack: its click did nothing (#4513). A stand-in tasks says what it was asked
+        local = self.home / ".local/bin"
+        local.mkdir(parents=True)
+        (local / "tasks").write_text('#!/bin/sh\necho "$@" > "$HOME/stand-in"\n')
+        (local / "tasks").chmod(0o755)
+        n = str(self.ok("add", "Send the build")["number"])
+        self.ok("edit", "--step", "Send it to TestFlight", n)
+        self.env["PATH"] = "/usr/bin:/bin"
+        self.ok("quick", "open", self.rows()[0]["id"])
+        for _ in range(100):
+            if (self.home / "stand-in").is_file() and (self.home / "stand-in").read_text():
+                break
+            time.sleep(0.1)
+        self.assertEqual((self.home / "stand-in").read_text(), f"task {n}\n")
+        # One it can't start says so, where it said nothing
+        r = self.ok("quick", "add", "--open", json.dumps(["no-such-opener"]), "Nowhere")
+        p = self.run_cli("quick", "open", r["id"])
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("no-such-opener", p.stderr)
+
     def rules(self):
         f = self.home / ".local/state/nightdrive/rules.json"
         return json.loads(f.read_text())["rules"] if f.is_file() else []

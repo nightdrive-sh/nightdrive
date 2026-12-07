@@ -30,7 +30,7 @@ Item {
     readonly property bool stacked: rows.length > 1
     readonly property bool open: expanded && stacked
     readonly property var shown: open ? rows : rows.slice(0, 1)
-    readonly property int behind: open ? 0 : Math.min(peek, rows.length - 1)
+    readonly property int behind: open ? 0 : Math.max(0, Math.min(peek, rows.length - 1))   // none: 0, not -1 ("Model size of -1", #4513)
     // A preview dragged out of its cards (DragOut.qml: still so when the card goes mid-drag)
     readonly property int drags: DragOut.active && DragOut.from(st) ? 1 : 0
     readonly property bool hovered: hover.hovered || drags > 0

@@ -294,8 +294,13 @@ def q_open(a):
     argv = opener(r)
     if not argv:
         raise ValueError("Nothing to open it with.")
-    subprocess.Popen(argv, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, cwd=str(Path.home()))
+    # run_env: a step opens with a bare `tasks`, a later one often with its app's command (nightmail), both in
+    # ~/.local/bin, which the sessions bar's and Today's PATH (Quickshell's) may lack: the click did nothing (#4513)
+    try:
+        subprocess.Popen(argv, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, cwd=str(Path.home()), env=run_env())
+    except OSError as e:
+        raise ValueError(f"Couldn't open it with {argv[0]}: {e.strerror}.") from e
     out = {"id": r["id"], "title": r["title"], "opened": argv}
     return out if a.json else f"Opened: {r['title']}"
 
