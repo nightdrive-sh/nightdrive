@@ -21,7 +21,8 @@ FloatingWindow {
     readonly property int startHeight: 760
     readonly property int nameLength: 48 // of the first request, in the title
     readonly property int edge: 8        // the panel from the window's sides
-    readonly property int headH: 52      // the header's height
+    readonly property int headH: 76      // the header's height: room above the name, as the field has below (Jari, #4502)
+    readonly property int foot: 14       // below the panel, beyond its own pad: the field off the window's edge
     readonly property int headPad: 26    // the mark from the window's left edge, as the conversation's text
 
     implicitWidth: startWidth
@@ -84,9 +85,9 @@ FloatingWindow {
             id: panel
             session: conv
             windowed: true
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: w.edge; rightMargin: w.edge }
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: w.edge; rightMargin: w.edge; bottomMargin: w.foot }
             height: implicitHeight
-            maxHeight: w.height - w.headH
+            maxHeight: w.height - w.headH - w.foot
             background: w.color
             onClose: sheet.shown = false    // Esc in the field: the window stays, as its own ⌘W closes it
         }
