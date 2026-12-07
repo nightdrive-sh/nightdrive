@@ -348,9 +348,9 @@ def changed(task):
             pass
 
 
-def restored(paths):
-    """cli's restore: an undo of a quick task's change, or of a task's with steps, changes the list too. A later one
-    back open gets its rule again, one taken away (its add undone) loses it"""
+def follow(paths):
+    """The rules of later ones changed some other way than by add and done here (an undo, a sync): an open one has its
+    rule, one cleared or taken away has none"""
     q = folder()
     for p in paths:
         if q and p.parent == q["path"] and p.suffix == ".ics":
@@ -362,6 +362,19 @@ def restored(paths):
                 quick_clear.disarm(p.stem)
             elif task.get(CLEAR) and not quick_clear.armed(task.get("UID")):
                 quick_clear.arm(task.get("UID"), task.get("SUMMARY"), _json(task, CLEAR, {}))
+
+
+def pulled(paths):
+    """The Hub's sync fetched these (tasks_rule.after_pull). Each computer has a rule of its own for a later one, as a
+    signal stays on the computer it happens on: a reply sent on any of them clears it on all"""
+    follow(paths)
+    write_cache()
+
+
+def restored(paths):
+    """cli's restore: an undo of a quick task's change, or of a task's with steps, changes the list too"""
+    follow(paths)
+    q = folder()
     if any((q and p.parent == q["path"]) or (p.is_file() and steps.STEPS in p.read_text(encoding="utf-8", errors="replace"))
            for p in paths):
         try:

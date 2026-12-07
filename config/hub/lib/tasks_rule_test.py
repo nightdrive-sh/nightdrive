@@ -46,14 +46,12 @@ class TasksRuleTest(unittest.TestCase):
         self.assertTrue(self.rule.accept("home/abc.files/shot.png"))
         self.assertFalse(self.rule.accept("home/abc.files/more/shot.png"))
 
-    def test_quick_tasks_stay_here_for_now(self):
-        # Quick tasks' folder (#4488) isn't synced until Companion's copy knows it is no list (#4493)
+    def test_quick_tasks_sync_but_are_no_list(self):
+        # The quick tasks' folder (#4488) with its marker, which keeps it out of the lists on every computer (#4509)
         put("quick-tasks/quick", "")
         put("quick-tasks/q.ics", devices.vtodo("q", "Answer Anna"))
-        self.assertFalse(self.rule.accept("quick-tasks/q.ics"))
-        self.assertFalse(self.rule.accept("quick-tasks/displayname"))
-        self.assertFalse(self.rule.accept("other/quick"))     # its marker alone, coming before the rest
-        self.assertTrue(self.rule.accept("home/x.ics"))
+        for name in ("q.ics", "displayname", "quick"):
+            self.assertTrue(self.rule.accept("quick-tasks/" + name), name)
         self.assertNotIn("quick-tasks", [l["id"] for l in store.lists()])
 
     def test_keep_both_makes_a_task_tasks_reads(self):

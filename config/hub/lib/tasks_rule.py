@@ -41,15 +41,12 @@ class TasksRule(apps.Rule):
 
     def accept(self, path):
         # A list's folder and a file in it (task.ics, displayname, color): what a vdir holds, and a task's attachments
-        # in its folder beside it (list/task.files/name, #3894). Anything else deeper or at the top is no list's, so
+        # in its folder beside it (list/task.files/name, #3894). The quick tasks' folder too, with the marker that keeps
+        # it out of the lists (store.is_quick, #4509). Anything else deeper or at the top is no list's, so
         # not Tasks' to send.
         parts = path.split("/")
         if not apps.safe_path(path):
             return False        # "../x", ".hidden": no list's (#4347)
-        if store.is_quick(Path(self.root()) / parts[0]) or parts[-1] == store.QUICK_MARK:
-            # Quick tasks (#4488) stay on this computer until Companion's own copy (TasksCopy.swift) knows their
-            # folder is no list: it would show it as a project. #4493 lets them through.
-            return False
         return len(parts) == 2 or (len(parts) == 3 and parts[1].endswith(".files"))
 
     def keeps_base(self, path):
@@ -66,7 +63,8 @@ class TasksRule(apps.Rule):
         full = [root / p for p in paths if p.endswith(".ics") and p.count("/") == 1]
         if full:
             try:
-                quick.write_cache()     # a step added or ticked on another computer is a quick task here (#4488)
+                # A quick task put off or cleared on another computer (#4509), and a step added or ticked there (#4488)
+                quick.pulled(full)
             except (OSError, ValueError):
                 pass
         return [str(Path(p).relative_to(root)) for p in numbering.after_pull(full)] if full else []
@@ -108,5 +106,11 @@ class TasksRule(apps.Rule):
         if not path.endswith(".ics"):
             return super().put_away(path)
         # store.trash keeps the list/file layout under Tasks' trash and clears trash older than 30 days
-        store.trash(Path(self.full(path)))
+        full = Path(self.full(path))
+        store.trash(full)
+        if store.is_quick(full.parent):
+            try:
+                quick.pulled([full])        # its add undone on another computer: off the bar here too (#4509)
+            except (OSError, ValueError):
+                pass
         self.tidy(path)

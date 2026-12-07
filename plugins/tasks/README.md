@@ -288,7 +288,7 @@ Tasks sends `task.added`, `task.done` (yours), `task.ready` (Claude says it is d
 ## Where they are
 
 - Each task is a VTODO file (iCalendar, the standard), a folder per list (its name, colour, icon, place among the pinned and archive mark in its `displayname`, `color`, `icon`, `pinned` and `archived` files), in `~/.local/share/nightdrive/tasks`: the layout vdirsyncer keeps a CalDAV calendar in, so syncing them with iCloud or another server can come later without a conversion. [Hub](../../docs/hub.md) syncs them between your computers now, a task edited on two of them merged field by field. What another app wrote in a file (alarms, repeats, its own fields) is kept when Tasks changes it. A list's order is each task's `X-APPLE-SORT-ORDER`, which Nextcloud Tasks, tasks.org and Apple's CalDAV Reminders read too; a task moved on two computers before they synced keeps the newer move.
-- Quick tasks put off from a notification are VTODOs too, in a folder of their own there (`quick-tasks`, marked by its `quick` file, so no list shows it); for now they stay on this computer. A cleared one stays a week for its Undo.
+- Quick tasks put off from a notification are VTODOs too, in a folder of their own there (`quick-tasks`, marked by its `quick` file, so no list shows it), and Hub syncs them too: one cleared on one computer is gone on the others. A cleared one stays a week for its Undo.
 - A task moved to the trash stays in `~/.local/state/nightdrive/tasks/trash` for 30 days.
 - `tasks disable` stops the notifications and takes Tasks out of the apps; your tasks stay.
 
