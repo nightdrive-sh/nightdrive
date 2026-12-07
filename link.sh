@@ -1,13 +1,21 @@
 #!/bin/bash
 # Symlinks the config/ directories into ~/.config and copies the fonts.
-# An existing directory is moved to <name>.bak-<timestamp>. Safe to re-run.
+# An existing file or directory is moved to <name>.bak-<timestamp>, which is said and, for install.sh's list at its end,
+# added to the file $NIGHTDRIVE_KEPT names. Safe to re-run.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")" && pwd)
 
 link() {
   local src=$1 dst=$2
   if [[ -L $dst && $(readlink -f "$dst") == $(readlink -f "$src") ]]; then echo "ok          $dst"; return; fi
-  if [[ -e $dst || -L $dst ]]; then mv "$dst" "$dst.bak-$(date +%s)"; fi
+  if [[ -e $dst || -L $dst ]]; then
+    local bak; bak=$dst.bak-$(date +%s)
+    # ~/.bashrc sources every file in ~/.bashrc.d but hidden ones: yours would still run, after Nightdrive's
+    [[ $dst != */.bashrc.d/* ]] || bak=${bak%/*}/.${bak##*/}
+    mv "$dst" "$bak"
+    echo "moved aside $dst -> ${bak##*/}"
+    [[ -z ${NIGHTDRIVE_KEPT:-} ]] || echo "$bak" >> "$NIGHTDRIVE_KEPT"
+  fi
   mkdir -p "$(dirname "$dst")"
   ln -s "$src" "$dst"
   echo "linked      $dst -> $src"
@@ -47,7 +55,9 @@ done
 # Mako showed the notifications until 14.10.2026; Quickshell does now (quickshell/Notifs.qml). Its old link goes, and the
 # unit is masked: D-Bus activation would start mako for the first notification and take the name from Quickshell.
 [[ -L $HOME/.config/mako && ! -e $HOME/.config/mako ]] && rm "$HOME/.config/mako" && echo "removed     $HOME/.config/mako (old link)"
+mako=$(systemctl --user list-unit-files --no-legend mako.service 2>/dev/null | awk '{ print $2 }' || true)
 systemctl --user mask --now mako.service >/dev/null 2>&1 || true
+[[ -z $mako || $mako == masked ]] || echo "turned off  mako.service: Nightdrive shows the notifications (back: systemctl --user unmask mako.service)"
 # The share window (Screen Mirroring, Cast, video calls): xdg-desktop-portal-hyprland runs our picker (hypr/scripts/share-picker,
 # quickshell/SharePicker.qml). Written here: the path must be absolute, and the file is git-ignored. Read when xdph starts.
 xdph="$repo/config/hypr/xdph.conf"

@@ -74,7 +74,7 @@ body:
     attributes:
       label: The installer's output
       description: |
-        At least from the last `==>` line to the end. If it scrolled away, run the step again with its output saved:
+        At least from the last `->` line to the end. If it scrolled away, run the step again with its output saved:
         `./install.sh … 2>&1 | tee ~/install.log`
       render: text
     validations:

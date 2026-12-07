@@ -1,6 +1,6 @@
 # Fedora Minimal on an Apple Silicon Mac: Fedora Asahi Remix's Minimal image, as its kiwi description builds it
 # (pagure.io/fedora-asahi/kiwi-descriptions: platforms/minimal.xml, components/base.xml and boot.xml), less what
-# install.sh removes from it (packages-remove-asahi.txt, read by `nightdrive minimal` too). Kept as for base-pc.txt.
+# a Mac seldom uses (packages-remove-asahi.txt, read by `nightdrive minimal` too). Kept as for base-pc.txt.
 @core
 @standard
 @hardware-support

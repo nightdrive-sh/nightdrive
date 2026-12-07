@@ -10,7 +10,7 @@ plugin_install() {
   [[ -n ${id:-} ]] || { echo "Unknown plugin: ${1:-} (see: nightdrive plugins)" >&2; exit 1; }
   [[ $dir == - ]] && dir=$repo
   [[ -e $off/$id ]] && plugin_switch on "$id" >/dev/null
-  echo "==> $name"
+  [[ ${NIGHTDRIVE_INSTALL:-} == install.sh ]] || echo "==> $name"   # install.sh has a heading of its own for each
   # Its commands first, as link.sh links them: an installer that puts the app among the desktop's apps (Recorder's) would
   # otherwise leave an entry whose Exec isn't there yet after a pull without link.sh (9.11.2026)
   [[ -f $repo/plugins/$id/plugin.conf ]] && plugin_link "$repo/plugins/$id"

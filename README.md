@@ -403,22 +403,32 @@ cd ~/dotfiles
 ./install.sh
 ```
 
-It tells which machine it's on and then runs unattended: sudo asks for the password once at the start, and the system
-update takes a while. On a Mac it first asks for the keyboard layout, if it's still the Minimal image's `us`, as the
+It tells which machine it's on and what it is about to do, and waits for Enter. Then sudo asks for the password once and
+the rest runs unattended: the system update takes a while. If it stops (a lost connection), it says where: run it again.
+On a Mac it first asks for the keyboard layout, if it's still the Minimal image's `us`, as the
 login screen's password is typed with it (`--keyboard "fi mac"` answers in advance).
 
 A minimal Fedora gets what a desktop edition would have: it boots to the login screen, the firewall lets LocalSend and
-AirPlay in as on Fedora KDE, and SSH stays off until you turn on Remote login (Launcher › Settings), unless you install
-over ssh.
+AirPlay in as on Fedora KDE, and SSH goes off until you turn on Remote login (Launcher › Settings), unless you use it: you
+install over ssh, someone is logged in with it, or you have a key in `~/.ssh/authorized_keys`.
 
 Claude Code, Tailscale and Nightdrive's apps (Files, Mail, Contacts, Calendar, Notes, Text, Tasks, Deck, Ferry, Recorder, Disk Usage, Inbox) come with every
 install and stay quiet until you set them up. The optional parts that are on by default (Apostrophe, YouTube) come too;
 the rest can be added later from the Launcher (System › Install) or with `nightdrive plugins install ID`
 (`nightdrive apps install garage` for an app).
 
-**Trying it on the system you already use?** Nightdrive doesn't remove your apps: on a Mac only the services listed
-under [Installer options](#installer-options) go (`--choose` unticks them). Your configs in `~/.config` are moved aside to
-`<name>.bak-<time>`, and `switch.sh off` (below) brings back KDE's login screen.
+**Trying it on the system you already use?** Nightdrive removes none of your packages, apps or files. This is what it
+changes, and the way back; the installer lists what it did on your computer at its end, and keeps the list in
+`~/.local/state/nightdrive/install.txt`:
+
+| Changes | Back |
+|---|---|
+| Your settings and commands that Nightdrive has its own for (`~/.config/hypr`, `kitty`, Firefox's `user.js`…) are moved to `<name>.bak-<time>` | Move them back |
+| The login screen, and the desktop starts at boot, locked | `config/greeter/switch.sh off` (below); `--no-greeter` keeps yours |
+| The boot splash, and the GRUB menu is hidden | `config/splash/install.sh off`; `--no-splash` keeps them |
+| SSH, if it stays on: only over Tailscale and on the networks you were on, no root login, and no passwords once you have a key | Launcher › Settings › Remote login |
+| A server's firewall gets a desktop's zone (a zone you chose stays) | `sudo firewall-cmd --set-default-zone=public` |
+| mako is turned off, as Nightdrive shows the notifications | `systemctl --user unmask mako.service` |
 
 Then **reboot**.
 
@@ -442,21 +452,21 @@ Give them to `./install.sh`, or after `--` in the curl line (`bash -s -- --choos
 | `--no-greeter` | No Nightdrive login screen. On Fedora KDE, keeps KDE's; pick **Hyprland** there (not *Hyprland (uwsm-managed)*). On Fedora Minimal, which has none, a text login (greetd's agreety) that starts the desktop after the password |
 | `--no-autologin` | The Nightdrive login screen starts the desktop after the password, instead of being its lock (black flashes at boot) |
 | `--no-splash` | Keeps Fedora's boot splash and the GRUB menu (`config/splash/install.sh off` later) |
+| `--yes` | Starts without waiting for Enter (without a terminal, as in a script, it never waits) |
 | `--choose` | Lists the optional parts (and on a Mac the removals) first, to tick or untick |
+| `--remove-unused` | On a Mac, also removes what one seldom uses: the Minimal image's server services (network logins and shares, smart cards, system logs, crash reports) and other Wi-Fi chips' firmware (`packages-remove-asahi.txt`). dnf shows everything that goes and asks |
 | `--keyboard "fi mac"` | The keyboard layout and variant for the login screen, the desktop and the text console, without asking (xkb names: `localectl list-x11-keymap-layouts`) |
 | `--vm` | The virtual machine settings, if the VM isn't detected as one ([docs/vm.md](docs/vm.md)) |
 | `--no-nvidia` | On a PC, leaves an NVIDIA card's driver alone instead of installing RPM Fusion's ([docs/pc.md](docs/pc.md)) |
 | `--with 1password,slack` | These optional parts on top of the defaults (`--dry-run` lists the ids) |
 | `--without youtube` | The defaults without these; combines with `--with`, and leaves out Tailscale or one of Nightdrive's apps (`mail`, `tasks`…) too |
 | `--all` / `--none` / `--defaults` | Every optional part / none / the defaults (Apostrophe, YouTube); Tailscale and Nightdrive's apps come with each |
-| `--dry-run` | Shows the optional parts, the packages and system settings it would add and what it would remove, then stops |
+| `--dry-run` | Says what it would do, with the optional parts' ids and the packages' names, then stops |
 
 To pick the optional parts yourself, run `./install.sh --choose`: it lists them first (a number toggles one, Enter
 continues):
 
 ```
-Machine: Apple Silicon Mac (Fedora Asahi Remix, keyboard: fi mac)
-
   Nightdrive apps
    1 [x] Contacts          Your iCloud and Google contacts in a window of their own, kept in sync
    2 [x] Deck              Spotify player (needs Premium), Launcher and top bar
@@ -479,11 +489,10 @@ Machine: Apple Silicon Mac (Fedora Asahi Remix, keyboard: fi mac)
 
   22 [ ] Install all       every optional part above
 
-  23 [x] Remove services   28 installed packages a Mac doesn't use: realmd sssd-common sssd-kcm nfs-utils …
+  23 [ ] Remove unused     28 packages a Mac seldom uses: realmd sssd-common sssd-kcm nfs-utils …
 ```
 
-The last row is a Mac's only: the Minimal image's server services (network logins and shares, system logs, crash
-reports) and other Wi-Fi chips' firmware, listed in `packages-remove-asahi.txt`.
+The last row is a Mac's only, the same as `--remove-unused`.
 
 ### First login
 

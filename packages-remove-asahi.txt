@@ -1,7 +1,8 @@
-# Removed by install.sh on an Apple Silicon Mac: what Fedora Asahi Remix's Minimal image has (its @standard group,
-# other hardware's firmware) that a Mac laptop doesn't use. A stable list: it follows the image's groups, not a
-# desktop's apps.
-# --choose unticks the removal; comment a line out (#) to keep just that package.
+# Removed on an Apple Silicon Mac by `install.sh --remove-unused` (or ticked in --choose), never by itself: what Fedora
+# Asahi Remix's Minimal image has (its @standard group, other hardware's firmware) that a Mac laptop seldom uses. Seldom,
+# not never: network disks need nfs-utils or cifs-utils, a work account sssd and realmd, a smart card opensc, and a USB
+# Wi-Fi adapter its firmware. A stable list: it follows the image's groups, not a desktop's apps.
+# Comment a line out (#) to keep just that package. `nightdrive minimal` reads it too, and asks with its whole list.
 
 # Network logins and shares, server and system services
 realmd
