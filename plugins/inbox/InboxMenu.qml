@@ -5,7 +5,7 @@ import qs
 // Inbox's menu, from the top bar's mailbox (#3215): the newest messages, each with its title, sender, time and an unread
 // mark; a click opens Inbox on that message (`inbox show ID`, which also turns a window that is already open to it), and
 // Open Inbox at the bottom the whole window. The list is `nightdrive inbox list --json` as it is, newest first like the
-// window's: nothing is worked out here. The sessions bar's mailbox still opens the window straight away.
+// window's: nothing is worked out here.
 Column {
     id: m
     width: parent ? parent.width : 360

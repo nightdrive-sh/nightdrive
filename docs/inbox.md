@@ -29,8 +29,7 @@ archived too unless you turn off *Archive the message* there.
 
 The top bar shows a mailbox: its flag up and how many while some are unread, its flag down once all are read (Settings › Top bar › Items
 hides it). A click opens its menu: the newest messages, unread ones marked; a click on one opens Inbox on it, and Open
-Inbox the whole window. The sessions bar
-ends with the same mailbox, which opens Inbox. Nothing more: no sound, no pop-up.
+Inbox the whole window. Nothing more: no sound, no pop-up.
 
 ## The command
 

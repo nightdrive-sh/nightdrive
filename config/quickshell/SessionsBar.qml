@@ -20,8 +20,9 @@ import "SessionGroups.js" as Groups
 // ("#2427 8 min" read as one number); the number goes before the name is shortened (SessionChip.tagShown). The number
 // is hidden for now (showTaskTag; #3043). A run inside a task shows "in #N" there instead while that task's own
 // finished run is left out of the bar (runs_bar.py, #4499).
-// At its right end, Inbox's button (SessionsInbox.qml, #3179): the unread messages, as the top bar's mailbox. Left of
-// it Ask Claude's (SessionsAsk.qml, #3704), which opens its conversation floating above it. After the last chip a +
+// At its right end Ask Claude's button (SessionsAsk.qml, #3704), which opens its conversation floating above it, and
+// left of it the quick tasks' icons (SessionsQuick.qml, #4491): notifications put off with Later and steps of your own,
+// each opening its thing. Inbox's mailbox was here too; it is the top bar's alone now (#4486). After the last chip a +
 // (SessionsNew.qml, #3792): today's tasks to start one, or a new session.
 PanelWindow {
     id: sb
@@ -32,8 +33,8 @@ PanelWindow {
     readonly property int dotW: 8         // the dot between groups, with a gap on each side
     readonly property int dotPad: 10      // more room on the dot's left: a chip with no box ends close to it otherwise
     readonly property int dotPadR: 11     // and on its right, so it sits midway (the next icon has its padding too)
-    readonly property int maxLead: 220    // a lead's name, at most
-    readonly property int maxChip: 320    // another chip's name and time, at most
+    readonly property int maxLead: 180    // a lead's name, at most
+    readonly property int maxChip: 240    // another chip's name and time, at most: shorter for the quick tasks (#4491)
     readonly property int timeGap: 10     // between a name and its time (or its tag)
     readonly property int tagGap: 5       // between a tag and its time
     readonly property int minChip: 34     // the icon alone
@@ -166,7 +167,7 @@ PanelWindow {
         const widths = items.map(it => it.kind === "dot" ? dotW + dotPad + dotPadR : it.lead ? leadW(it) : ownW(it))
         const own = widths.slice()   // each chip's room for its whole name, before any sharing
         const others = items.map((it, i) => i).filter(i => items[i].kind === "chip" && !items[i].lead)
-        let room = width - 2 * pad - gap * n - newBtn.width - (inbox.width ? inbox.width + gap : 0) - ask.width - gap
+        let room = width - 2 * pad - gap * n - newBtn.width - (quick.visible ? quick.width + gap : 0) - ask.width - gap
         items.forEach((it, i) => { if (it.kind === "dot" || it.lead) room -= widths[i] })
         const fits = others.reduce((a, i) => a + widths[i], 0) <= room
         const share = others.length ? Math.max(minChip, Math.floor(room / others.length)) : 0
@@ -234,16 +235,16 @@ PanelWindow {
         }
     }
 
-    SessionsInbox {
-        id: inbox
-        running: sb.visible
-        anchors { right: parent.right; rightMargin: sb.pad; verticalCenter: parent.verticalCenter }
-        height: sb.chipH
-    }
     SessionsAsk {
         id: ask
         bar: sb
-        anchors { right: inbox.left; rightMargin: sb.gap; verticalCenter: parent.verticalCenter }
+        anchors { right: parent.right; rightMargin: sb.pad; verticalCenter: parent.verticalCenter }
+        height: sb.chipH
+    }
+    SessionsQuick {
+        id: quick
+        bar: sb
+        anchors { right: ask.left; rightMargin: sb.gap; verticalCenter: parent.verticalCenter }
         height: sb.chipH
     }
 }

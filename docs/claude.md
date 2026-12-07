@@ -7,7 +7,7 @@ in the Launcher, `nightdrive ask`, a terminal), and you decide in Settings how f
 **Ask Claude** is the quick way: type a request in the Launcher ("Open three Finnish news sites") and press ⌘Enter, or
 Enter on the **Ask Claude** row (the first, and after the hits when what you typed looks like a request; with nothing
 typed it opens the toast to write in, Shift+Enter for a new line). The Launcher closes, and a toast shows the conversation (above
-the sessions bar's speech bubble, left of its Inbox button, while the bar shows; else at the bottom centre): each step Claude takes, then its answer as it is written (formatted: bold, lists, code, links that open
+the sessions bar's speech bubble at its right end, while the bar shows; else at the bottom centre): each step Claude takes, then its answer as it is written (formatted: bold, lists, code, links that open
 in the browser), and the field to write back. ⌃C stops it,
 ⌘N starts a new chat (so does a request from the search, or one after 15 minutes), PgUp and PgDn scroll a long answer,
 text dragged over with the mouse is copied with ⌘C,

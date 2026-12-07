@@ -1,6 +1,6 @@
 import QtQuick
 
-// The sessions bar's Ask Claude button (#3704), left of Inbox's: Ask Claude's bubble (AskClaudeGlyph). With the bar
+// The sessions bar's Ask Claude button (#3704), at its right end: Ask Claude's bubble (AskClaudeGlyph). With the bar
 // showing it is where Ask Claude's state is (#3428):
 //   idle       the bubble dim, as Inbox's mailbox is with nothing unread (#3790); in the accent colour, as the mailbox
 //              with mail, while its conversation is open or anything below goes on

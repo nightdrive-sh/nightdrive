@@ -164,6 +164,9 @@ Click an icon and a small menu opens under it:
   The bar stays while the switch is on, with no sessions too. The **+** after the last session lists today's tasks in
   Tasks (a click starts one, as its Do task; one already in the bar opens its page) and **New session**
   (`qs ipc call sessionsbar newMenu` opens it).
+  Left of Ask Claude at its right end, an icon for each quick task (Tasks › Quick tasks: a notification you put off
+  with Later, a step of yours on a task), five and then **+N**: hover shows its line, a click opens it, a right click
+  clears it.
   As one starts to ask or gets its check, a soft sound (rising for a question, falling when done), never for the window
   you're in nor in Do Not Disturb; Launcher › Settings › Notifications › Sessions bar sound turns it off. A
   session that opened others with `nightdrive ask` (a project manager, say) gets a bot and a bold name, the ones it
