@@ -157,6 +157,8 @@ AskClaudeConversation 1.0 AskClaudeConversation.qml
 AskClaudeWindows 1.0 AskClaudeWindows.qml
 AskClaudeWindow 1.0 AskClaudeWindow.qml
 singleton AskClaudeSession 1.0 AskClaudeSession.qml
+singleton AskClaudeReady 1.0 AskClaudeReady.qml
+AskClaudeSetup 1.0 AskClaudeSetup.qml
 PolkitWatch 1.0 PolkitWatch.qml
 ClaudeConfirm 1.0 ClaudeConfirm.qml
 ClaudeConfirmField 1.0 ClaudeConfirmField.qml

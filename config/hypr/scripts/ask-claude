@@ -7,9 +7,11 @@
 # ⌘⌃Enter (terminal-or-claude) sends the text to Claude Code in a terminal instead, as ⌘⌥Enter did before.
 #   ask-claude                        the key: the launcher's text (askClaude in Launcher.qml), else as ⌘⌃Enter
 #   ask-claude --toggle               ⌘⌥Space: opens or closes Ask Claude's toast (quickshell/AskClaudeToast.qml,
-#                                     Dashboard #1895); Claude Code in a terminal when the tools aren't there
+#                                     Dashboard #1895), which says so itself when the tools aren't there (#4568);
+#                                     Claude Code in a terminal only when Quickshell isn't running to show it
 #   ask-claude [--name NAME] [--] PROMPT   ask in the background: "Claude is working…" with Cancel, then the answer as
-#                                     a notification; in a terminal when Claude Code or the server is missing
+#                                     a notification; in the toast, waiting in its field, when Claude Code or the
+#                                     server is missing
 #   ask-claude --start [--resume ID] [--name NAME] [--] PROMPT
 #       for Ask Claude's toast: starts a turn and prints {"id"} (the conversation's), or {"error": "busy" | "notools" | …}
 #       with exit 4 while one runs, 3 without the tools. --resume ID goes on with that conversation.
@@ -27,8 +29,8 @@
 #                                     with ask_attachment (mcp/attachments.py); Ask Claude must be ready for them
 #   ask-claude --dictated …           the request was dictated (Ask Claude's "say and forget", #3154): the dictation's
 #                                     prompt too (ask-claude-dictated.txt), with its unsure mark (AskClaudeUnsure.js)
-#   ask-claude --ready                exit 0 when Ask Claude's toast can run: Claude Code and the tools are there
-#                                     (hypr/scripts/dictate, which otherwise takes a dictated question to a terminal)
+#   ask-claude --missing              what Ask Claude still needs, for its toast (quickshell/AskClaudeReady.qml): claude
+#                                     (Claude Code isn't installed), signin, tools, or nothing
 #   ask-claude draft paste|capture|unpaste …   the field's pieces before they are sent (#4440, ask-claude.d/draft.py)
 #   ask-claude save ID FILE           a result card's Save: the conversation's download into Downloads (ask-claude.d/save.py)
 #   ask-claude undo CHANGE…           the small card's Undo (#3157): the turn's changes, by their ids (mcp/undo_turn.py)
@@ -41,8 +43,19 @@ for part in setup unit run notify history title; do
   source "$scripts/ask-claude.d/$part.sh" || exit 1
 done
 
+# qs's answers below are read from their end: it prints its own warnings (a locale that isn't UTF-8) on stdout before
+# them, and the keys then opened a terminal over the toast (#4568). Its exit is 0 even when there is no such target
 new_id() { cat /proc/sys/kernel/random/uuid; }
 ready() { [[ -x $claude_bin && -n $(server) ]]; }
+missing() {
+  [[ -x $claude_bin ]] || { echo claude; return; }
+  # Only a clear no counts: one that can't tell (an older Claude Code, a slow start) mustn't close Ask Claude. Without
+  # the variables run.sh clears too, so it is asked as a turn will run
+  local v; for v in $(compgen -e | grep '^CLAUDE'); do unset "$v"; done
+  [[ $(timeout 10 "$claude_bin" auth status --json 2>/dev/null </dev/null | jq -r .loggedIn 2>/dev/null) == false ]] \
+    && { echo signin; return; }
+  [[ -n $(server) ]] || echo tools
+}
 
 name=; mode=notify; resume=; dictated=0   # dictated: read by start_turn and claude_flags
 attach=()   # --attach's files: start_turn copies them
@@ -54,7 +67,7 @@ while (( $# )); do
     --dictated) dictated=1; shift ;;
     --attach) [[ -n ${2:-} ]] || { echo "--attach needs a file" >&2; exit 2; }
               attach+=("$2"); shift 2 ;;
-    --ready) ready; exit ;;
+    --missing) missing; exit 0 ;;
     --cancel) [[ -z ${2:-} || $2 =~ ^[0-9a-f-]{36}$ ]] || { echo "--cancel [ID]" >&2; exit 2; }
               cancel_turn "${2:-}"; exit 0 ;;
     --current) current_turn; exit 0 ;;
@@ -66,7 +79,7 @@ while (( $# )); do
     draft) exec "$scripts/ask-claude.d/draft.py" "${@:2}" ;;
     undo) exec python3 "$scripts/../../mcp/undo_turn.py" "${@:2}" ;;
     list) [[ ${2:-} == --json ]]; list_turns $(( ! $? )); exit 0 ;;
-    --toggle) ready && [[ "$(qs ipc call askClaude toggle 2>/dev/null)" = "ok" ]] && exit 0
+    --toggle) [[ $(qs ipc call askClaude toggle 2>/dev/null) == *ok ]] && exit 0
               exec "$scripts/terminal-or-claude" ;;
     --resume) resume=${2:-}; shift 2
               [[ $resume =~ ^[0-9a-f-]{36}$ ]] || { echo "--resume needs a session id" >&2; exit 2; } ;;
@@ -85,7 +98,7 @@ while (( $# )); do
 done
 if (( ! $# )); then
   [[ $mode == notify ]] || { jq -cn '{ error: "Nothing to ask" }'; exit 2; }
-  [ "$(qs ipc call launcher askClaude background 2>/dev/null)" = "ok" ] && exit 0
+  [[ $(qs ipc call launcher askClaude background 2>/dev/null) == *ok ]] && exit 0
   exec "$scripts/terminal-or-claude"
 fi
 prompt=$*
@@ -94,6 +107,8 @@ if ! ready; then
   [[ $mode == notify ]] || { jq -cn '{ error: "notools" }'; exit 3; }
   # A terminal's Claude Code would get only the question: the files go nowhere without Ask Claude
   (( ${#attach[@]} )) && { echo "Attachments need Ask Claude: Claude Code and Nightdrive's tools" >&2; exit 3; }
+  # Ask Claude's toast says what is missing, with the question in its field; a terminal only without Quickshell
+  [[ $(qs ipc call askClaude ask "$prompt" 2>/dev/null) =~ (ok|busy)$ ]] && exit 0
   exec "$scripts/terminal-or-claude" ${name:+--name "$name"} -- "$prompt"
 fi
 [[ $mode == notify && -n $resume ]] && { echo "--resume is the toast's (--start)" >&2; exit 2; }

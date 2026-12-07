@@ -170,7 +170,10 @@ Scope {
     // A turn's end (AskClaudeEvents.js): an earlier one read again after a restart isn't news
     function ended(at) {
         lastAt = at
-        if (at >= watchedFrom) answered()
+        if (at < watchedFrom) return
+        // It may be the sign-in that ended, or the tools taken away: the panel then offers them (AskClaudeReady)
+        if (entries.length && entries[entries.length - 1].kind === "error") AskClaudeReady.check()
+        answered()
     }
 
     // results.json again: after a tool's result (results_add's among them) and at a turn's end (AskClaudeEvents.js), as
@@ -236,6 +239,7 @@ Scope {
     property string pending: ""          // the request being started, shown with the error when it can't start
     property var pendingFiles: []        // its pieces
     signal piecesReturned(var files)     // the start failed: back into the field, to send again
+    signal notReady(string text)         // no Claude Code or no tools: the request back into the field, until they're on (#4568)
 
     // --start: {"id"} once the turn runs, or {"error"}
     Process {
@@ -253,9 +257,9 @@ Scope {
                 }
                 if (files.length) s.piecesReturned(files)
                 s.busy = false
+                if (r.error === "notools") { AskClaudeReady.check(); s.notReady(s.pending); return }
                 s.add({ kind: "you", text: s.pending })
-                s.add({ kind: "error", text: r.error === "notools" ? Events.NOTOOLS
-                                           : r.error === "busy" ? "Claude is still working on another request"
+                s.add({ kind: "error", text: r.error === "busy" ? "Claude is still working on another request"
                                            : r.error || "Claude couldn't start" })
                 s.answered()
             }

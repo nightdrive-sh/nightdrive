@@ -60,13 +60,13 @@ lid_pick() {
   return 1
 }
 
-# Ask Claude gets the text (⌘⇧): in its toast when that is ready, else a terminal's Claude Code
+# Ask Claude gets the text (⌘⌥), and says itself when Claude Code or the tools are missing (#4568). A terminal's Claude
+# Code only when Quickshell isn't there to take it, so the words aren't lost
 to_claude() {
   local text=$1
   text=${text#"${text%%[![:space:]]*}"}; text=${text%"${text##*[![:space:]]}"}
   [[ -n $text ]] || { qs ipc call askClaude cancel >/dev/null 2>&1; exit 0; }
-  if "$scripts/ask-claude" --ready; then qs ipc call askClaude draft "$text"
-  else exec "$scripts/terminal-or-claude" -- "$text"; fi
+  qs ipc call askClaude draft "$text" || exec "$scripts/terminal-or-claude" -- "$text"
 }
 
 # Your own cleanup (POST_PROCESS) of a dictation's text, on stdout; the text as it came when there is none or it fails

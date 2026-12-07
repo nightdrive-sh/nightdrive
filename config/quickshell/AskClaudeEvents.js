@@ -10,7 +10,7 @@
 //                                                     cards (#2245) under its answer
 //   nightdrive_title {title, at}                      Claude's name for the conversation (ask-claude title, #4502)
 
-var NOTOOLS = "Claude Code or Nightdrive's tools aren't set up here: Cmd+Enter opens a terminal"
+var NOTOOLS = "Claude Code or Nightdrive's tools aren't set up here"
 
 function read(s, line) {
     var ev

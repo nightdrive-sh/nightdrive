@@ -13,6 +13,8 @@ import "AskClaudeKeys.js" as Keys
 // with its ×; the capture's has a ▾ too, its other parts.
 // A window's whole content too (AskClaudeWindow, #4502): windowed, its own session, no history or new chat.
 // They wait there while Claude is busy, and go with Enter (ask-claude --attach; ask-claude.d/draft.py keeps them till then).
+// While Claude Code, its sign-in or Nightdrive's tools are missing, AskClaudeSetup is in the field's place (needs, #4568);
+// what was written waits in the field behind it.
 Item {
     id: p
     property int maxHeight: 600
@@ -27,9 +29,17 @@ Item {
     signal close()
 
     function showHistory() { if (!windowed) { browsing = true; history.start() } }
-    function hideHistory() { browsing = false; field.edit.forceActiveFocus() }
+    function hideHistory() { browsing = false; takeKeys() }
     // The keys back, to the list or the field (from a card or prompt that had them)
-    function takeKeys() { if (browsing) history.forceActiveFocus(); else field.edit.forceActiveFocus() }
+    function takeKeys() { if (browsing) history.forceActiveFocus(); else if (needs) setup.forceActiveFocus(); else field.edit.forceActiveFocus() }
+    // Something Ask Claude needs is missing. Not over a running turn, nor a card of another Claude's, which Enter answers
+    readonly property bool needs: AskClaudeReady.missing !== "" && !session.busy && !session.pendingCard
+    onNeedsChanged: takeKeys()
+    // Whatever gives the field the keys (an opening, a dictation's text) gives them to what is in its place
+    Connections {
+        target: field.edit
+        function onActiveFocusChanged() { if (field.edit.activeFocus && p.needs) Qt.callLater(p.takeKeys) }
+    }
 
     function refuse() { Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/sounds", "event", "error"]) }
 
@@ -55,7 +65,7 @@ Item {
     readonly property bool hasThread: session.entries.length > 0 || session.busy || session.pendingCard
     // The field and its pieces above it
     readonly property real piecesH: pieces.visible ? pieces.height + gap + 2 : 0
-    readonly property real fieldH: field.height + piecesH
+    readonly property real fieldH: needs ? setup.height : field.height + piecesH
     readonly property real threadH: hasThread ? thread.height + gap + fieldAbove : 0
     // The other keys under the field, which keeps the whole width (#3704)
     readonly property real footerH: footer.visible ? footer.height + footerGap : 0
@@ -67,13 +77,13 @@ Item {
     Timer { id: copiedTimer; interval: 1500; onTriggered: p.copied = false }
     readonly property string copyKey: copied ? "Cmd+C: copied" : thread.selectedText !== "" ? "Cmd+C: copy" : ""
     // Enter's action is a small tile inside the field, at its right end (#3704); the other keys stay beside it, quiet
-    readonly property string sendKey: listenOnly || session.pendingCard || session.busy ? "" : "Enter: send"
+    readonly property string sendKey: listenOnly || session.pendingCard || session.busy || needs ? "" : "Enter: send"
     readonly property string keys: Keys.footer({ listenOnly: listenOnly, browsing: browsing, windowed: windowed, card: session.pendingCard,
-                                                 busy: session.busy, talked: session.entries.length > 0, copy: copyKey })
+                                                 busy: session.busy, needs: needs ? AskClaudeReady.missing : "", talked: session.entries.length > 0, copy: copyKey })
 
     Item {
         id: fieldRow
-        visible: !p.browsing
+        visible: !p.browsing && !p.needs
         x: p.pad + p.fieldSide
         y: (p.fieldOnTop ? p.topPad : p.topPad + p.threadH) + p.piecesH
         width: p.width - 2 * (p.pad + p.fieldSide)
@@ -137,6 +147,17 @@ Item {
         }
     }
 
+    AskClaudeSetup {
+        id: setup
+        visible: p.needs && !p.browsing
+        x: p.pad + p.fieldSide
+        y: p.fieldOnTop ? p.topPad : p.topPad + p.threadH
+        width: p.width - 2 * x
+        height: implicitHeight
+        look: look
+        onLeaving: p.close()
+    }
+
     // The pieces: the kit's ClaudePaste, with Ask Claude's draft folder (ask-claude draft) for Tasks' paste
     Kit.AppLook { id: look }
     Kit.AppCli {
@@ -153,7 +174,7 @@ Item {
     }
     Kit.ClaudePaste {
         id: pieces
-        visible: files.length > 0 && !p.browsing
+        visible: files.length > 0 && !p.browsing && !p.needs
         x: p.pad + p.fieldSide
         y: fieldRow.y - p.piecesH
         width: fieldRow.width
@@ -167,6 +188,11 @@ Item {
         target: p.session
         // The turn didn't start (an attachment too big, too many): they wait in the field again, before any added since
         function onPiecesReturned(files) { pieces.files = files.concat(pieces.files) }
+        // Nor did it without Claude Code or the tools: the words wait too, after any written there, until they're on
+        function onNotReady(text) {
+            const before = field.text.trim()
+            field.begin(before !== "" ? before + " " + text : text)
+        }
     }
     // One still running, or nothing written: the text and the pieces wait in the field
     function send(text) {

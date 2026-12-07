@@ -12,11 +12,13 @@ var HISTORY = "Cmd+H: history"                 // earlier conversations, in the 
 var WINDOW = "Cmd+O: open in window"           // the conversation into a window of its own (#4502)
 var BROWSE = "Enter: open  ·  Up+Down: move  ·  Esc: back"
 
-// p: { listenOnly, browsing, windowed, card (a confirmation in the conversation), busy, talked (it has entries),
+// p: { listenOnly, browsing, needs (what is missing, AskClaudeReady: its keys are on its buttons), windowed, card (a confirmation in the conversation), busy, talked (it has entries),
 // copy (the copy key's text, or "") }. The copy key last, so the main key stays at the right edge
 function footer(p) {
     if (p.listenOnly) return ""
     if (p.browsing) return BROWSE
+    // Claude Code in a terminal does without the tools
+    if (p.needs) return p.needs === "tools" && !p.windowed ? TERMINAL : ""
     // A window lists only what is at hand now: its ⌃? sheet is there all the same (a line of its own was too much, Jari)
     if (p.windowed) return [p.busy && !p.card ? "Ctrl+C: stop" : "", p.copy].filter(k => k !== "").join("  ·  ")
     var main = p.card ? "" : p.busy ? "Ctrl+C: stop  ·  " + WINDOW + "  ·  " + TERMINAL

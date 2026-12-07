@@ -32,7 +32,9 @@ import json, os, sys, time
 with open(os.environ["LOG"], "a") as f:
     f.write(json.dumps([os.path.basename(sys.argv[0])] + sys.argv[1:]) + "\\n")
 name = os.path.basename(sys.argv[0])
-if name == "claude" and "--mcp-config" not in sys.argv:   # ask-claude title: a few words, from stdin
+if name == "claude" and sys.argv[1:2] == ["auth"]:
+    print(os.environ.get("AUTH", '{"loggedIn": true}'))
+elif name == "claude" and "--mcp-config" not in sys.argv:   # ask-claude title: a few words, from stdin
     sys.stdin.read()
     print(os.environ.get("TITLE", "A short title") + ".")
 elif name == "claude":
@@ -45,6 +47,8 @@ elif name == "notify-send" and "-p" in sys.argv:
     print(7)
 elif name == "qs" and sys.argv[-1] == "shown":
     print(os.environ.get("QS_SHOWN", ""), end="")
+elif name == "qs":
+    print(os.environ.get("QS", ""))
 """
 # setsid -f and systemd-run return at once whatever their command does; these wait for it, so the log is complete
 SETSID = '#!/bin/bash\n[[ $1 == -f ]] && shift\nif [[ $SETSID_BG == 1 ]]; then "$@" & else "$@"; fi\nexit 0\n'
@@ -250,6 +254,53 @@ class AskClaude(unittest.TestCase):
     def test_no_tools_says_so(self):
         (self.home / ".claude.json").write_text("{}")
         self.assertEqual(self.start("--", "hello"), ({"error": "notools"}, 3))
+
+    # --- what is missing is said in the toast, never by a terminal opening instead (#4568) ---
+
+    def missing(self):
+        return self.script("--missing").stdout.strip()
+
+    def test_missing_names_the_first_thing_needed(self):
+        self.assertEqual(self.missing(), "")
+        (self.home / ".claude.json").write_text("{}")
+        self.assertEqual(self.missing(), "tools")
+        self.extra = {"AUTH": '{"loggedIn": false}'}
+        self.assertEqual(self.missing(), "signin")
+        (self.home / ".local/bin/claude").unlink()
+        self.assertEqual(self.missing(), "claude")
+
+    def test_a_sign_in_that_cannot_be_told_is_not_missing(self):
+        for said in ("", "error: unknown command 'auth'", "{}"):
+            self.extra = {"AUTH": said}
+            self.assertEqual(self.missing(), "", said)
+
+    def qs_without_tools(self, *args, qs="ok"):
+        """What the script asked of Quickshell, and whether it opened a terminal (terminal-or-claude's stand-in)"""
+        (self.home / ".claude.json").write_text("{}")
+        scripts = self.tmp / "scripts"
+        scripts.mkdir(exist_ok=True)
+        for f in ("ask-claude", "ask-claude.d"):   # a copy, as the script finds terminal-or-claude beside itself
+            subprocess.run(["cp", "-r", str(SCRIPT.parent / f), str(scripts)], check=True)
+        (scripts / "terminal-or-claude").write_text(STUB)
+        (scripts / "terminal-or-claude").chmod(0o755)
+        self.log.unlink(missing_ok=True)
+        self.extra = {"QS": qs}
+        subprocess.run([str(scripts / "ask-claude"), *args], env=self.env(), check=True, timeout=30, capture_output=True)
+        calls = [json.loads(line) for line in self.log.read_text().splitlines()]
+        return [c[1:] for c in calls if c[0] == "qs"], any(c[0] == "terminal-or-claude" for c in calls)
+
+    def test_toggle_without_tools_opens_the_toast(self):
+        for said in ("ok", "  WARN: Detected locale \"C\"\nok"):   # qs's own warnings come on stdout too
+            self.assertEqual(self.qs_without_tools("--toggle", qs=said), ([["ipc", "call", "askClaude", "toggle"]], False))
+
+    def test_question_without_tools_waits_in_the_toast(self):
+        for said in ("ok", "busy"):
+            self.assertEqual(self.qs_without_tools("--", "what now", qs=said),
+                             ([["ipc", "call", "askClaude", "ask", "what now"]], False))
+
+    def test_terminal_only_without_quickshell(self):
+        self.assertTrue(self.qs_without_tools("--toggle", qs="Target not found.")[1])
+        self.assertTrue(self.qs_without_tools("--", "what now", qs="")[1])
 
     def test_cancel_stops_the_turn(self):
         self.extra = {"SETSID_BG": "1", "SLEEP": "20"}

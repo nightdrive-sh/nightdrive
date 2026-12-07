@@ -38,11 +38,13 @@ Singleton {
     signal answered()
     signal undoFinished()
     signal piecesReturned(var files)
+    signal notReady(string text)
     Connections {
         target: conv
         function onAnswered() { s.answered() }
         function onUndoFinished() { s.undoFinished() }
         function onPiecesReturned(files) { s.piecesReturned(files) }
+        function onNotReady(text) { s.notReady(text) }
     }
     function ask(text, dictated, files) { return conv.ask(text, dictated, files) }
     function stale() { return conv.stale() }

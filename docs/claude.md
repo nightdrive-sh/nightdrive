@@ -39,7 +39,13 @@ is off.
 - **On a phone or an iPad**, [Companion](companion.md)'s Ask Claude card shows the same conversation and goes on with it.
 - Each turn's end sends `askclaude.answered` on the [signal bus](signals.md): how it ended, never the words.
 
-Without the tools on, or without Claude Code, Ask Claude says so; ⌘⌃Enter opens a terminal.
+**When something is missing**, Ask Claude says what in its field's place, and nothing is turned on before you press Enter:
+
+- **Nightdrive's tools are off** (as after an update from a version without them, or `nightdrive mcp remove`): *Turn on*
+  does what the switch in Settings › Claude › Access does, and the field is there at once.
+- **Claude Code isn't signed in, or isn't installed**: *Sign in* or *Install* opens a terminal for it. Open Ask Claude again after.
+
+What you had written or dictated waits in the field. ⌘⌃Enter opens Claude Code in a terminal, with or without the tools.
 
 ### What it can use
 
@@ -95,7 +101,7 @@ it has answered.
 - **When it can't tell** what you meant, or a tool refused, it asks instead of guessing. The toast opens large with what
   was heard and Claude's question: write or dictate your answer there. If you are dictating into a window just then, it
   waits until you're done. Such an answer begins with `[?]` (defined in `quickshell/AskClaudeUnsure.js`).
-- **Without the tools on**, it goes to Claude Code in a terminal.
+- **Without the tools on**, Ask Claude opens to offer them, with what you said waiting in its field.
 
 ## Claude writes
 

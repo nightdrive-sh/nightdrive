@@ -98,6 +98,9 @@ Toast {
             if (toast.asking) return
             if (AskClaudeSession.look !== "") toast.lookPending = true
         }
+        // Sent without the toast (a dictation) and Claude Code or the tools are missing: it opens to say so, the words in
+        // its field (the panel puts them there, so after it)
+        function onNotReady(text) { Qt.callLater(() => { if (!toast.asking) toast.open(panel.field.text) }) }
         function onShowRequested(text, send) { toast.request(text, send) }
         function onHideRequested() { toast.close() }
         function onDeleteBackRequested(word) { if (toast.takesKeys) Words.deleteBack(panel.field.edit, word) }
@@ -111,6 +114,7 @@ Toast {
         asking = true
         lookPending = false                 // opened anyway: it needn't open again once closed
         AskClaudeSession.unseen = false
+        AskClaudeReady.check()              // what it needs may have come or gone since
         panel.field.begin(text)
         grown = true
         settle.restart()                    // the conversation's own growth animates once it has laid itself out
