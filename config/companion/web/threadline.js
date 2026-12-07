@@ -7,7 +7,8 @@ import { markdown } from "./markdown.js";
 // Another session's message (transcript.said_line's "from", #3938) came in your turn but isn't yours: a card with who
 // sent it, written by a Claude so Markdown too. Its #N is a chip as in Tasks, which isn't here to open it.
 // Folded to one line by default, as in Tasks (SessionMessage.qml, #4415): a run's report is there to say it was sent,
-// the reply after it says what matters. A tap opens it whole, a tap on its head folds it again. The views draw their
+// the reply after it says what matters. Folded, its head is who sent it and the task's title, without the text's first
+// line, which made it too full (#4495). A tap opens it whole, a tap on its head folds it again. The views draw their
 // lines anew as they change, so which ones are open is kept here, by who sent it and how it begins.
 const opened = new Set();
 
@@ -27,14 +28,8 @@ function fromHTML(e) {
   const key = keyOf(e), open = opened.has(key);
   return `<div class="msg from${open ? " open" : ""}" data-from="${key}" role="button" tabindex="0" aria-expanded="${open}">`
     + `<div class="from-head">${icon("bot", 15)}<b>${esc(who)}</b>${chip}${title}`
-    + `<span class="first">${esc(firstLine(e.text))}</span><span class="fold">${icon("chevron-down", 14)}</span></div>`
+    + `<span class="fold">${icon("chevron-down", 14)}</span></div>`
     + `<div class="md">${markdown(e.text)}</div></div>`;
-}
-
-// The text's first line as plain words: the Markdown marks it may start with or hold left out
-function firstLine(text) {
-  const l = (String(text || "").split("\n").find(x => x.trim()) || "").trim();
-  return l.replace(/^(#{1,6}\s+|[-*+>]\s+|\d+[.)]\s+)/, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "");
 }
 
 // A short hash of who sent it and how it begins: an attribute's value, whatever the text holds

@@ -227,15 +227,13 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 .msg.from .chip { flex: none; font-family: var(--mono); font-size: var(--fs-caption); color: var(--accent); border-radius: 10px;
                   padding: 1px 8px; background: color-mix(in srgb, var(--primary) 14%, transparent); }
 .msg.from .title { overflow: hidden; text-overflow: ellipsis; color: var(--muted); opacity: 0.7; }
-/* Folded to its head line by default (threadline.js, #4415): the title gives the text's first line most of the room */
+/* Folded to its head line by default (threadline.js, #4415): who sent it and the task's title, no text (#4495) */
 .msg.from { cursor: pointer; }
 .msg.from.open { cursor: auto; }
 .msg.from.open .from-head { cursor: pointer; }
 .msg.from:not(.open) .from-head { margin-bottom: 0; }
 .msg.from:not(.open) b { flex: 0 3 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.msg.from:not(.open) .title { flex: 0 1 auto; max-width: 40%; }
-.msg.from .first { flex: 1 1 0; min-width: 40%; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-size: var(--fs-body); }
-.msg.from.open .first { display: none; }
+.msg.from:not(.open) .title { flex: 0 1 auto; min-width: 0; }
 .msg.from .fold { margin-left: auto; flex: none; display: flex; color: var(--muted); transition: transform 0.15s; }
 .msg.from.open .fold { transform: rotate(180deg); }
 .msg.from:not(.open) > .md { display: none; }

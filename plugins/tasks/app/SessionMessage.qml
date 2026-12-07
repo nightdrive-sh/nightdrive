@@ -9,8 +9,8 @@ import qs.kit
 // (transcript.said_line): Claude still has it.
 // Folded to one line by default (#4415): with many runs reporting, their whole reports (often 10+ lines) filled the
 // thread, though they are there only to say "this was sent" and the reply after one says what matters. Folded, the
-// head line carries the text's first line, cut; a click (or Return/Space with the keys on it) opens it whole, a click
-// on its head folds it again.
+// head line is only who sent it and the task's title: the text's first line beside them made it too full (#4495).
+// A click (or Return/Space with the keys on it) opens it whole, a click on its head folds it again.
 Rectangle {
     id: card
     required property var c
@@ -35,14 +35,6 @@ Rectangle {
     readonly property bool open: keep ? !!keep.fromOpen[key] : ownOpen
     function toggle() { if (keep) keep.toggleFrom(key); else ownOpen = !ownOpen }
 
-    // The text's first line as plain words: the Markdown marks a line may start with or hold are left out
-    readonly property string firstLine: {
-        const line = (text.split("\n").find(l => l.trim()) || "").trim()
-        return line.replace(/^(#{1,6}\s+|[-*+>]\s+|\d+[.)]\s+)/, "")
-                   .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-                   .replace(/(\*\*|__|`)/g, "")
-    }
-
     implicitHeight: open ? body.y + body.implicitHeight + 14 : head.y + head.height + 11
     radius: 10
     color: Qt.rgba(c.primary.r, c.primary.g, c.primary.b, hover.hovered && !open ? 0.1 : 0.06)
@@ -66,7 +58,7 @@ Rectangle {
         x: 16; y: 11
         width: parent.width - 30 - fold.width - 8
         spacing: 8
-        // What the glyph, who and the chip leave for the title and, folded, the first line
+        // What the glyph, who and the chip leave for the title
         readonly property real rest: Math.max(0, width - title.x)
         Text {
             anchors.verticalCenter: parent.verticalCenter
@@ -89,28 +81,16 @@ Rectangle {
             opens: true
             onOpen: card.openNumber(number)
         }
-        // The task's title, short: the chip says which, this what it is about. Folded, it leaves the first line at
-        // least half of the room
+        // The task's title: the chip says which, this what it is about
         Text {
             id: title
             anchors.verticalCenter: parent.verticalCenter
-            width: card.open ? head.rest : Math.min(implicitWidth, head.rest * 0.4)
+            width: Math.min(implicitWidth, head.rest)
             visible: !!card.from.title
             text: card.from.title || ""
             elide: Text.ElideRight
             font.family: card.c.font; font.pixelSize: Theme.size.body
             color: card.c.faint
-        }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: !card.open && text !== ""
-            width: Math.max(0, head.rest - (title.visible ? title.width + head.spacing : 0))
-            text: card.firstLine
-            elide: Text.ElideRight
-            maximumLineCount: 1
-            textFormat: Text.PlainText
-            font.family: card.c.font; font.pixelSize: Theme.size.body
-            color: card.c.text
         }
     }
     // Which way a click goes: down to open, up to fold

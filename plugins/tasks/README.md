@@ -148,7 +148,7 @@ model, another folder such as a worktree, a Claude account; Opus at medium unles
 a terminal instead), shown beside the session that started it in the sessions bar, and `tasks_message` writes to a
 task's session, a line before it saying who wrote. Access asks the first time per project. In a thread (and Companion's)
 such a message is a card of its own, *Message from session* and its task's #N, which a click opens, not your bubble.
-It is one line, its text's first line cut: a click (or Enter, Tab taking you there) opens it whole, a click on its head
+It is one line, who sent it and the task's title, without its text: a click (or Enter, Tab taking you there) opens it whole, a click on its head
 folds it again.
 
 Each project can have a **Project Manager**: a Claude session beside the project's tasks (on the right; in a narrow
