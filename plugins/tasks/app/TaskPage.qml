@@ -41,6 +41,7 @@ Item {
     signal toggleDone()
     signal toggleBox(int k)
     signal tickStep(int k, bool on)    // a step of the user's own ticked or opened again (UserSteps, #4205)
+    signal runStep(int k)              // its command run, ticked on success (UserSteps, #4492)
     signal openNumber(int n)
     signal stopWaiting()           // Waiting for #N's Don't wait: Ready now, or as its session says (#4369)
     signal openTask(var task)
@@ -480,6 +481,7 @@ Item {
             steps: page.task.steps || []
             done: !!page.task.done
             onTick: (k, on) => page.tickStep(k, on)
+            onRun: k => page.runStep(k)
         }
     }
 

@@ -25,13 +25,14 @@ task with one still open inside it isn't struck through and shows its own count 
 
 **Your own steps.** What only you can do before a task is done (a command to run, a restart, a build to send) a session
 puts on the task (`tasks edit ID --step TEXT --cmd CMD`, Claude's `tasks_edit`), not only in its report: its row says
-*1 step*, its page lists them under *Yours to do*, each command in a block with a copy button and a box to tick
+*1 step*, its page lists them under *Yours to do*, each command in a block with a copy button and *Run* (in a terminal: success ticks it), and a box to tick
 (`tasks step ID --tick K|all`, `--untick K`, `--remove K`). Your Done with one not ticked asks first (*1 step not
 ticked: … Done?*) and ticks them with the Done (`tasks done --steps-done ID`); one Undo puts it all back.
 
 **Quick tasks.** Small things to come back to that are no task of their own: a notification you put off with its
 *Later*, and every open step of yours on an open task. Each opens the very thing it came from (the mail, the task, its
-command) and goes once it is cleared; a step cleared here is ticked on its task, and one ticked there is gone here. A
+command) and goes once it is cleared, or by itself once it is dealt with (a mail when you reply in its thread: a
+one-shot rule, *Quick task: …* in `nightdrive rules list`); a step cleared here is ticked on its task, and one ticked there is gone here. A
 task due later keeps its steps out until then, as Needs you does. They are under Needs you in the sidebar, *Quick
 tasks*: a click or ⏎ opens one (it stays), *Run* (`r`) runs its command in a terminal and clears it once it succeeds, ✓
 or Ctrl+D clears it (Undo in the message). `tasks quick list` (`--all`: the held ones too), `tasks quick open|run|done

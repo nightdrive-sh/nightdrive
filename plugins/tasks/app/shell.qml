@@ -484,6 +484,10 @@ ShellRoot {
                 onToggleDone: { const t = win.openTask; taskEdits.finish(t, () => { if (t && !t.done) win.openId = "" }) }
                 onToggleBox: k => taskEdits.toggleBox(win.openTask, k)
                 onTickStep: (k, on) => taskEdits.tickStep(win.openTask, k, on)
+                onRunStep: k => {
+                    const st = ((win.openTask || {}).steps || [])[k]
+                    if (st) quickData.run({ id: "step:" + win.openTask.id + ":" + (st.id || k + 1) })
+                }
                 onOpenNumber: n => win.openNumber(n)
                 onStopWaiting: taskEdits.stopWaiting(win.openTask)
                 onOpenTask: t => win.open(t)

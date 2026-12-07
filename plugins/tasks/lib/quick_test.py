@@ -169,6 +169,36 @@ class Quick(unittest.TestCase):
         self.assertEqual((self.home / "opened").read_text(), "opened\n")
         self.assertEqual([x["id"] for x in self.rows()], [r["id"]])
 
+    def rules(self):
+        f = self.home / ".local/state/nightdrive/rules.json"
+        return json.loads(f.read_text())["rules"] if f.is_file() else []
+
+    def test_a_mail_clears_itself_on_the_reply(self):
+        # Its clear becomes a one-shot rule (#4492): on mail.sent in its thread, `tasks quick done --by auto`
+        r = self.later()
+        self.assertTrue(r["armed"])
+        rule, = self.rules()
+        self.assertEqual((rule["id"], rule["on"], rule["once"]), ("quick-" + r["id"], "mail.sent", True))
+        self.assertEqual(rule["if"], [{"field": "thread", "op": "eq", "value": "t1"}])
+        sys.path.insert(0, str(HERE.parents[2] / "config/signals"))
+        import rules_match
+        self.assertTrue(rules_match.matches(rule, {"t": "mail.sent", "data": {"thread": "t1"}}, {}))
+        self.assertFalse(rules_match.matches(rule, {"t": "mail.sent", "data": {"thread": "t2"}}, {}))
+        # The runner runs its argv: cleared, by auto
+        argv = rule["do"][0]["argv"]
+        p = subprocess.run(argv, env=self.env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(self.rows(), [])
+
+    def test_clearing_by_hand_takes_its_rule(self):
+        r = self.later()
+        d = self.ok("quick", "done", r["id"])
+        self.assertEqual(self.rules(), [])
+        self.ok("restore", d["undo"])                  # back open: its rule again
+        self.assertEqual([x["id"] for x in self.rules()], ["quick-" + r["id"]])
+        self.ok("restore", r["undo"])                  # its add undone: no rule left behind
+        self.assertEqual(self.rules(), [])
+
     def test_its_flags_too(self):
         r = self.ok("quick", "add", "--app", "Slack", "--wmclass", "chrome-app.slack.com", "--body", "@jari", "Reply to Mikko")
         self.assertEqual((r["title"], r["app"]["wmclass"], r["open"]), ("Reply to Mikko", "chrome-app.slack.com", []))

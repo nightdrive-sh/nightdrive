@@ -13,6 +13,7 @@ Column {
     property var steps: []
     property bool done: false            // a done task's steps: shown, but its boxes stay as they are
     signal tick(int k, bool on)
+    signal run(int k)                    // its command in a terminal: success ticks it (tasks quick run, #4492)
     readonly property real lineHeight: 1.35      // the note's (NoteView)
     // The middle of the first line's capitals, to set the box on (Jari, #4455): Qt shares the line height's extra
     // above and below each line, the first too (measured), so the font's own middle is half of it down
@@ -81,6 +82,16 @@ Column {
                 textSize: root.c.textSize
                 codeWrap: TextEdit.WrapAtWordBoundaryOrAnywhere
                 text: step.modelData.cmd ? "```\n" + step.modelData.cmd + "\n```" : ""
+            }
+            AppButton {
+                visible: !!step.modelData.cmd && !step.modelData.done && !root.done
+                x: box.width + 10
+                c: root.c
+                quiet: true
+                glyph: "terminal"
+                label: "Run"
+                tip: "In a terminal: success ticks it"
+                onClicked: root.run(step.index)
             }
         }
     }

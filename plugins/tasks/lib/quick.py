@@ -25,6 +25,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import ics
+import quick_clear
 import signal_emit
 import steps
 import store
@@ -244,6 +245,8 @@ def q_add(a):
     store.save(path, task)
     store.settle(sid)
     r = dict(later_row(task), undo=sid)
+    if r["clear"]:
+        r["armed"] = quick_clear.arm(r["id"], r["title"], r["clear"])      # clears itself when that comes (#4492)
     write_cache()
     signal("quick.added", r, signal_emit.by())
     return r if a.json else f"Quick task added: {r['title']}"
@@ -261,6 +264,8 @@ def q_done(a):
         task.set("STATUS", "COMPLETED")
         task.put(ics.Line("COMPLETED", {}, ics.stamp()))      # UTC, as inner_done's
         r = later_row(task)
+        if a.by != "auto":
+            quick_clear.disarm(r["id"])     # cleared another way: its rule has nothing left to do
     store.save(path, task)
     store.settle(sid)
     r = dict(r, done=True, undo=sid)
@@ -330,8 +335,19 @@ def changed(task):
 
 
 def restored(paths):
-    """cli's restore: an undo of a quick task's change, or of a task's with steps, changes the list too"""
+    """cli's restore: an undo of a quick task's change, or of a task's with steps, changes the list too. A later one
+    back open gets its rule again, one taken away (its add undone) loses it"""
     q = folder()
+    for p in paths:
+        if q and p.parent == q["path"] and p.suffix == ".ics":
+            try:
+                task = ics.Task(p.read_text(encoding="utf-8")) if p.is_file() else None
+            except (OSError, ValueError):
+                task = None
+            if task is None or store.is_done(task):
+                quick_clear.disarm(p.stem)
+            elif task.get(CLEAR) and not quick_clear.armed(task.get("UID")):
+                quick_clear.arm(task.get("UID"), task.get("SUMMARY"), _json(task, CLEAR, {}))
     if any((q and p.parent == q["path"]) or (p.is_file() and steps.STEPS in p.read_text(encoding="utf-8", errors="replace"))
            for p in paths):
         try:
