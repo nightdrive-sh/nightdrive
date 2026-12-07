@@ -159,7 +159,8 @@ Item {
             const first = rows.count
             add(row("head", s.key, { title: s.name, count: count(s.key) }))
             for (const it of list) add(row("item", s.key, it))
-            const total = s.key === "mail" ? data.mail.total : s.key === "inbox" ? data.inbox.unread : all.length
+            // A source that failed has no part in data, only its error: note() says it in the card (#4520)
+            const total = s.key === "mail" ? (data.mail || {}).total : s.key === "inbox" ? (data.inbox || {}).unread : all.length
             const n = cut ? null : note(s, list.length)
             if (cut) add(row("more", s.key, { title: "Show all " + total, act: { kind: "view", key: s.key } }))
             else if (n) add(row(n.act ? "more" : "note", s.key, { title: n.text, tone: n.tone, act: n.act }))
