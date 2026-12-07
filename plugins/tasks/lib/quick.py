@@ -300,6 +300,15 @@ def q_open(a):
     return out if a.json else f"Opened: {r['title']}"
 
 
+def run_env():
+    """Run's environment: ~/.local/bin and ~/bin first, as the user's login shell has them. Quickshell's, and so
+    Tasks' and Today's, PATH may lack them, and a step's `nightdrive restart` then failed with 127 (#4510)"""
+    home = Path.home()
+    first = [str(home / ".local/bin"), str(home / "bin")]
+    kept = [d for d in os.environ.get("PATH", "").split(":") if d and d not in first]
+    return {**os.environ, "PATH": ":".join(first + kept)}
+
+
 def q_run(a):
     """Its command in a terminal; exit 0 clears it (a step: ticked), anything else keeps it (#4492)"""
     if not a.words:
@@ -315,7 +324,7 @@ def q_run(a):
     argv = [TERMINAL, "--hold", "--", "sh", "-c", WRAP, "quick-run", cmd, qid, sys.executable,
             str(Path(__file__).resolve().parent / "cli.py")]
     subprocess.Popen(argv, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, cwd=str(Path.home()))
+                     stderr=subprocess.DEVNULL, cwd=str(Path.home()), env=run_env())
     r = {"id": qid, "title": title, "cmd": cmd, "run": True}
     return r if a.json else f"Running: {cmd}"
 

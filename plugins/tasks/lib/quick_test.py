@@ -158,6 +158,20 @@ class Quick(unittest.TestCase):
         r = self.later()
         self.assertNotEqual(self.run_cli("quick", "run", r["id"]).returncode, 0)
 
+    def test_run_finds_commands_in_local_bin(self):
+        # Quickshell's PATH may lack ~/.local/bin, where `nightdrive` is: Run puts it first, as a login shell does
+        # (#4510). A stand-in, never the real nightdrive restart
+        local = self.home / ".local/bin"
+        local.mkdir(parents=True)
+        (local / "nightdrive").write_text('#!/bin/sh\necho "$@" > "$HOME/stand-in"\n')
+        (local / "nightdrive").chmod(0o755)
+        self.env["PATH"] = "/usr/bin:/bin"
+        n = str(self.ok("add", "Land it")["number"])
+        self.ok("edit", "--step", "Restart", "--cmd", "nightdrive restart", n)
+        self.assertEqual(self.run_and_wait(self.rows()[0]["id"]), "0")
+        self.assertEqual((self.home / "stand-in").read_text(), "restart\n")
+        self.assertEqual(self.rows(), [])
+
     def test_open_runs_its_link_and_keeps_it(self):
         # Opening alone doesn't clear it (decision 4)
         r = self.ok("quick", "add", "--open", json.dumps(["sh", "-c", 'echo opened > "$HOME/opened"']), "Look at it")
