@@ -19,7 +19,13 @@ click on it opens the toast again, as ⌘⌥Space does (⌘⌥Space anywhere ope
 request runs on its own, so it carries on through a restart of the desktop, which picks it up again.
 ⌘H in the toast lists the conversations of the last 7 days in it, newest first: ↑↓ or J K move, Enter (or L) brings one back with
 its cards, and what you write there goes on with it; Esc (or H) goes back. **Ask Claude History** in the Launcher (search for it) is the
-same list, where typing searches the requests. [Companion](companion.md)'s Ask Claude card shows the same conversation
+same list, where typing searches the requests.
+⌘O in the toast moves its conversation into a window of its own: the same Claude session goes on there (Claude remembers
+what was asked), even mid-answer, and the toast is empty for a new one. Each conversation gets its own window, with only the
+conversation and the field, so several can run side by side; ⏎ sends, ⌃C stops, ⌃? (or F1) shows its keys and ⌘W closes
+it. Claude's card for a short request shows in the window while it is in focus, else as the full card. In the history a
+conversation in a window says "in window", and Enter brings its window forward; once closed, it opens in the toast again.
+The windows open again after a restart of the desktop. [Companion](companion.md)'s Ask Claude card shows the same conversation
 on a phone or an iPad, and a request there goes on with it.
 Claude Code works with Nightdrive's tools and nothing else (no shell, files, hooks or plugins of its own; the web only
 when Access › Web allows it, as Normal does), so the card and Access below decide as always. On the web it searches,

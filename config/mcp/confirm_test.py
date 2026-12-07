@@ -8,6 +8,7 @@ asked says and offers (#3224). And the card on the phone while you are away (pho
 
 import hashlib
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -240,6 +241,26 @@ class Phone(unittest.TestCase):
         confirm.qs = self.qs
         self.phone = ["allow"]
         self.assertIs(self.ask(), True)
+
+
+
+class Conversation(unittest.TestCase):
+    """The card names the Ask Claude conversation whose turn asks, so it shows in that one's window (#4502)"""
+    def card(self, env):
+        old = os.environ.pop("NIGHTDRIVE_ASK_ID", None)
+        try:
+            os.environ.update(env)
+            return confirm.card(Tool(), {})
+        finally:
+            os.environ.pop("NIGHTDRIVE_ASK_ID", None)
+            if old is not None:
+                os.environ["NIGHTDRIVE_ASK_ID"] = old
+
+    def test_named_when_asked_from_ask_claude(self):
+        self.assertEqual(self.card({"NIGHTDRIVE_ASK_ID": "abc"})["conversation"], "abc")
+
+    def test_none_from_a_terminal(self):
+        self.assertNotIn("conversation", self.card({}))
 
 
 if __name__ == "__main__":

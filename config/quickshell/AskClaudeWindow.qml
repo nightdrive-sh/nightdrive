@@ -1,0 +1,89 @@
+import QtQuick
+import Quickshell
+import qs.kit as Kit
+import "kit/SharedKeys.js" as Shared
+
+// An Ask Claude conversation in a window of its own (#4502, AskClaudeWindows opens it): the toast's panel
+// (AskClaudePanel) with a conversation of its own, the same Claude session the toast had, so Claude remembers what was
+// asked there. Only the conversation and the field: no sidebar, no history, no new chat. Its turns run beside the
+// toast's and other windows' (ask-claude --window), with the same tools, Access and cards; a short card of Claude's
+// shows in it while the window is in focus (ClaudeConfirm, AskClaudeSession.inlineTarget), else as the full card.
+// ⌃? shows its keys. Closing it leaves the conversation in the history, which opens it in the toast again.
+FloatingWindow {
+    id: w
+    property string conversationId: ""
+    property string draft: ""            // what was written in the toast's field, to go on here
+    signal ending()                      // closed by the user (not a reload): AskClaudeWindows forgets it
+
+    // --- Tunables ---
+    readonly property int startWidth: 640
+    readonly property int startHeight: 760
+    readonly property int nameLength: 48 // of the first request, in the title
+    readonly property int edge: 8        // the panel from the window's sides
+
+    implicitWidth: startWidth
+    implicitHeight: startHeight
+    color: Theme.bg
+    // The first request names it, as the history does: the title is how AskClaudeWindows.raise finds it
+    readonly property string name: {
+        const first = conv.entries.find(e => e.kind === "you")
+        const line = first ? first.text.split("\n")[0].trim() : ""
+        return line.length > nameLength ? line.slice(0, nameLength).replace(/\s+\S*$/, "") + "…" : line
+    }
+    title: name !== "" ? "Ask Claude · " + name : "Ask Claude"
+    onClosed: { ending(); destroy() }
+
+    readonly property alias conversation: conv
+    AskClaudeConversation {
+        id: conv
+        windowed: true
+        card: AskClaudeSession.card
+        viewing: panel.Window.active
+    }
+    Component.onCompleted: {
+        conv.watch(conversationId)
+        panel.field.begin(draft)
+    }
+
+    function send(text) { panel.send(text) }
+
+    Kit.AppLook { id: look }
+    Item {
+        anchors.fill: parent
+        // What the field leaves alone comes here: ⌃? (and F1) for the keys
+        Keys.onPressed: e => {
+            if (e.key === Qt.Key_F1 || ((e.modifiers & Qt.ControlModifier) && (e.key === Qt.Key_Question || e.key === Qt.Key_Slash))) {
+                sheet.shown = !sheet.shown; e.accepted = true
+            } else if (sheet.shown) sheet.pressed(e)
+        }
+        AskClaudePanel {
+            id: panel
+            session: conv
+            windowed: true
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: w.edge; rightMargin: w.edge }
+            height: implicitHeight
+            maxHeight: w.height
+            background: w.color
+            onClose: sheet.shown = false    // Esc in the field: the window stays, as its own ⌘W closes it
+        }
+    }
+    Kit.KeySheet {
+        id: sheet
+        c: look
+        groups: [
+            { title: "Conversation", keys: [
+                ["⏎", "Send"],
+                ["⇧⏎", "A new line"],
+                ["⌃C", "Stop Claude"],
+                ["PgUp  PgDn", "Scroll the conversation"],
+                Shared.like("copy", "⌘C", "Copy what is selected in the conversation"),
+                Shared.like("paste", "⌘V", "Paste: a picture goes with the next request (files: drop them on the window)")] },
+            { title: "Claude's card", keys: [
+                ["⏎", "Allow"],
+                ["Esc", "Deny"]] },
+            { title: "Window", keys: [
+                ["⌃?  F1", "These keys (? alone is typed into the field)"],
+                ["⌘W", "Close: the conversation stays in Ask Claude's history"]] }
+        ]
+    }
+}

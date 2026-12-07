@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.kit as Kit
+import "AskClaudeKeys.js" as Keys
 
 // Ask Claude's toast once it is written in (AskClaudeToast.qml, Dashboard #1895): the field (AskClaudeField), the conversation (AskClaudeThread, from AskClaudeSession) and its keys (KeyFooter). As in a chat,
 // the field is under the conversation, so the newest message is always just above it, where you wrote (the user's
@@ -10,6 +11,7 @@ import qs.kit as Kit
 // Above the field are the pieces that go with the next request (#4440, the kit's ClaudePaste): a picture pasted (⌘V),
 // files dropped anywhere on the card, and what ⌘⌃C gathered (attach: send-capture's folder, AskClaudeCapture), each
 // with its ×; the capture's has a ▾ too, its other parts.
+// A window's whole content too (AskClaudeWindow, #4502): windowed, its own session, no history or new chat.
 // They wait there while Claude is busy, and go with Enter (ask-claude --attach; ask-claude.d/draft.py keeps them till then).
 Item {
     id: p
@@ -21,9 +23,10 @@ Item {
     readonly property alias field: field
     // ⌘H: the earlier conversations in the card, where the conversation and the field were (AskClaudeHistory, #3713)
     property bool browsing: false
+    property bool windowed: false
     signal close()
 
-    function showHistory() { browsing = true; history.start() }
+    function showHistory() { if (!windowed) { browsing = true; history.start() } }
     function hideHistory() { browsing = false; field.edit.forceActiveFocus() }
     // The keys back, to the list or the field (from a card or prompt that had them)
     function takeKeys() { if (browsing) history.forceActiveFocus(); else field.edit.forceActiveFocus() }
@@ -46,7 +49,7 @@ Item {
     readonly property int fieldSide: 6      // and on its left and right, inside the card's pad (the keys keep in line)
     property color background: "transparent"   // the card's, for the conversation's fade
 
-    readonly property var session: AskClaudeSession
+    property var session: AskClaudeSession
     // A card from another Claude (a terminal's) can come with no conversation here: it is shown all the same, as Enter in
     // the field answers it (Dashboard #1921)
     readonly property bool hasThread: session.entries.length > 0 || session.busy || session.pendingCard
@@ -59,25 +62,14 @@ Item {
     readonly property int topPad: pad + fieldSide   // above the first thing: as the field's sides, so they line up
     implicitHeight: topPad + pad + (browsing ? history.implicitHeight : fieldH + threadH) + footerH
 
-    // Shift+Enter (a new line) and Esc (close) aren't listed: what text fields and toasts do. Claude's card has its keys on
-    // its buttons. ⌘Enter is Hyprland's key, not the field's (so it never sends or adds a line): over the toast it comes
-    // over IPC (askClaude key in Launcher.qml) and goes on with the conversation in a terminal (AskClaudeLevels.terminal),
-    // as ⌘Enter on the launcher's Ask Claude row does (#1980); without one yet, what was written is a new session's prompt.
-    readonly property string terminalKey: "Cmd+Enter: open in terminal"
-    // Earlier conversations, in the card (#3713): first in the row, at its right end
-    readonly property string historyKey: "Cmd+H: history"
-    // A selection in the conversation (#1904): ⌘C copies it, and the footer says so for a moment once it has. Last in the
-    // footer, so the main key stays at its right edge
+    // A selection in the conversation (#1904): ⌘C copies it, and the footer says so for a moment once it has
     property bool copied: false
     Timer { id: copiedTimer; interval: 1500; onTriggered: p.copied = false }
     readonly property string copyKey: copied ? "Cmd+C: copied" : thread.selectedText !== "" ? "Cmd+C: copy" : ""
     // Enter's action is a small tile inside the field, at its right end (#3704); the other keys stay beside it, quiet
     readonly property string sendKey: listenOnly || session.pendingCard || session.busy ? "" : "Enter: send"
-    readonly property string browseKeys: "Enter: open  ·  Up+Down: move  ·  Esc: back"
-    readonly property string keys: listenOnly ? "" : browsing ? browseKeys : [historyKey, session.pendingCard ? ""
-        : session.busy ? "Ctrl+C: stop  ·  " + terminalKey
-        : session.entries.length ? terminalKey + "  ·  Cmd+N: new chat"
-        : terminalKey, copyKey].filter(k => k !== "").join("  ·  ")
+    readonly property string keys: Keys.footer({ listenOnly: listenOnly, browsing: browsing, windowed: windowed, card: session.pendingCard,
+                                                 busy: session.busy, talked: session.entries.length > 0, copy: copyKey })
 
     Item {
         id: fieldRow
@@ -122,8 +114,15 @@ Item {
             // One still running: the text waits in the field
             onSent: text => p.send(text)
             pastes: pieces
-            onNewChat: { p.session.reset(); field.begin("") }
+            session: p.session
+            onNewChat: if (!p.windowed) { p.session.reset(); field.begin("") }
             onHistory: p.showHistory()
+            // Into a window of its own (#4502), with what was written; the toast is empty again for a new one
+            onDetach: text => {
+                if (p.windowed || !AskClaudeSession.detach(text)) { p.refuse(); return }
+                field.begin("")
+                p.close()
+            }
             onLeaving: p.close()
             onRefused: p.refuse()
             onPaged: dir => thread.page(dir)
@@ -207,6 +206,7 @@ Item {
         fadeColor: p.background
         youColor: p.fieldColor
         youInset: p.fieldSide   // the bubbles end where the line and the field do
+        session: p.session
     }
 
     // No line between the conversation and the field (#3977): the field's own box sets it apart, as in Tasks

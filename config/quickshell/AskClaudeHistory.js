@@ -20,8 +20,9 @@ function failure(c) {
     return ""
 }
 
-// Its right-hand word: running, the one open in the card now, or its age
-function when(c, openId) {
+// Its right-hand word: running, the one open in the card now, or its age. One in a window of its own (#4502) says so
+function when(c, openId, windowed) {
+    if (windowed) return (c.status === "running" ? "working… · " : "") + "in window"
     if (c.status === "running") return "working…"
     return c.id === openId ? "open" : ago(c.last)
 }

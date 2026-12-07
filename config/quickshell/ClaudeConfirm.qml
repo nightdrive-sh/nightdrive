@@ -45,18 +45,22 @@ PanelWindow {
     // everything on it is on screen there at once, and its keys are Enter and Esc in Ask Claude's field. A long one
     // (a mail's text) gets this card, to be read to the end; so does a short one if the conversation goes out of view
     property bool inlined: false
+    // Which conversation shows it (AskClaudeSession.inlineTarget): the toast's, or a window's whose turn asked (#4502)
+    property var inlineTo: null
     readonly property int inlineFields: 6
     Component.onCompleted: AskClaudeSession.card = win
     // A Quickshell reload destroys this card; a reference left behind is truthy but its properties read undefined,
     // which made AskClaudeSession.pendingCard's binding warn "Unable to assign [undefined] to bool" (#3204)
     Component.onDestruction: if (AskClaudeSession.card === win) AskClaudeSession.card = null
     Connections {
-        target: AskClaudeSession
-        function onViewingChanged() {
-            if (AskClaudeSession.viewing || !win.inlined || !win.open) return
-            win.inlined = false; win.keyArmed = false; win.armed = false
-            armTimer.restart()
-        }
+        target: win.inlineTo
+        function onViewingChanged() { if (!win.inlineTo.viewing) win.uninline() }
+    }
+    // Out of the conversation (out of view, or moved to a window): the full card, armed afresh
+    function uninline() {
+        if (!inlined || !open) return
+        inlined = false; inlineTo = null; keyArmed = false; armed = false
+        armTimer.restart()
     }
 
     function show(path) {
@@ -74,7 +78,9 @@ PanelWindow {
         flick.contentY = 0
         scrolledToEnd = false
         // Not one with Allow all: Ask Claude's toast has only Allow and Deny
-        inlined = AskClaudeSession.viewing && !r.rest && r.fields.length <= inlineFields && r.fields.every(f => !f.long)
+        const to = AskClaudeSession.inlineTarget(r)
+        inlined = !!to && !r.rest && r.fields.length <= inlineFields && r.fields.every(f => !f.long)
+        inlineTo = inlined ? to : null
         open = true
         armTimer.restart()
         return "shown " + Qt.md5(text)
@@ -82,7 +88,7 @@ PanelWindow {
     function decide(v) {
         if (!open) return
         verdicts[req.id] = v
-        open = false; grabbed = false; armed = false; keyArmed = false; inlined = false
+        open = false; grabbed = false; armed = false; keyArmed = false; inlined = false; inlineTo = null
         armTimer.stop(); keyTimer.stop()
     }
     // A key in Ask Claude's field while the card is shown there: typing, so Enter waits for the next quiet second

@@ -33,6 +33,7 @@ import "kit/Words.js" as Words
 //   qs ipc call askClaude attach DIR    opens it with what hypr/scripts/send-capture gathered in DIR (⌘⌃C) as a piece
 //                                       above the field (#4440, AskClaudeCapture.qml): "ok", or "nothing" when it
 //                                       gathered nothing at all
+//   qs ipc call askClaude detach        its conversation into a window of its own (AskClaudeWindows, #4502), as ⌘O in it does
 Toast {
     id: toast
     property bool stepAside: false        // a password prompt or Claude's full card is up: they get the keys
@@ -218,6 +219,13 @@ Toast {
             return panel.attach(dir)
         }
         function history(): string { if (!toast.asking) toast.reopen(); panel.showHistory(); return "ok" }
+        // ⌘O in the field (#4502): the conversation into a window of its own, the toast empty again. "nothing" without one
+        function detach(): string {
+            if (!AskClaudeSession.detach(panel.field.text)) return "nothing"
+            panel.field.begin("")
+            toast.close()
+            return "ok"
+        }
         // For the top bar's bubble (topbar/scripts/status askclaude): "bar" while the sessions bar's button has it
         // (SessionsAsk.qml), else open, busy, unseen (an answer not looked at) or idle
         function state(): string {

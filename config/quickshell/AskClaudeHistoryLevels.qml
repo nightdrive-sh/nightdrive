@@ -55,7 +55,7 @@ Item {
         const words = q.toLowerCase().split(/\s+/).filter(w => w)
         const rows = convs.filter(c => words.every(w => c.title.toLowerCase().indexOf(w) >= 0)).map(c => ({
             kind: "askhist", id: c.id, name: c.title || "(no text)", glyph: glyph(c), sub: sub(c) || undefined,
-            summary: Hist.when(c, session.sessionId) }))
+            summary: Hist.when(c, session.sessionId, session.windows.kept(c.id)) }))
         if (rows.length) return rows
         if (!loaded) return launcher.hint("Reading the conversations…")
         return launcher.hint(words.length ? "No request with those words" : "No Ask Claude conversations in the last 7 days")
@@ -66,12 +66,15 @@ Item {
         const cur = launcher.results[launcher.selIndex] || {}
         if (cur.kind !== "askhist") return ""
         if (refused === cur.id) return "Claude is working on another request: open this when it's done"
+        if (session.windows.kept(cur.id)) return "Enter: show its window"
         return cur.id === session.sessionId ? "Enter: open" : "Enter: open, and go on with it"
     }
 
     // Enter: the toast shows it (the launcher closes under it as for Ask Claude's own row, AskClaudeLevels.activate)
     function activate(it) {
         if (it.kind !== "askhist") return false
+        // One in a window of its own (#4502): its window comes forward, and the launcher closes as for any window
+        if (session.windows.raise(it.id)) { refused = ""; launcher.open = false; return true }
         if (!session.open(it.id)) { refused = it.id; return true }
         refused = ""
         session.showRequested("", false)

@@ -6,9 +6,10 @@ import QtQuick
 // keeps DictationIndicator.qml. Its state comes from Dictation.qml.
 Item {
     id: l
-    required property Dictation dictation
+    // null in a window of Ask Claude's own (#4502), which isn't dictated to: nothing is drawn from it then
+    property var dictation: null
     property bool running: false     // the wave animates only while it's seen
-    readonly property var vt: dictation
+    readonly property var vt: dictation || ({})
 
     // --- Tunables ---
     readonly property int inset: 14          // as the field's text (AskClaudeField's view margins)
@@ -27,7 +28,7 @@ Item {
         color: l.vt.waiting || l.vt.transcribing ? Theme.dim : Theme.accent
         // Breathes while it listens; back to full when it stops, so the next dictation doesn't start dimmed
         SequentialAnimation on opacity {
-            running: l.vt.listening && !l.vt.waiting; loops: Animation.Infinite
+            running: !!l.vt.listening && !l.vt.waiting; loops: Animation.Infinite
             onRunningChanged: if (!running) ico.opacity = 1
             NumberAnimation { to: 0.45; duration: 700 }
             NumberAnimation { to: 1.0; duration: 700 }
@@ -39,16 +40,19 @@ Item {
         id: room
         anchors { left: ico.right; leftMargin: 18; right: label.left; rightMargin: 18; verticalCenter: parent.verticalCenter }
         height: l.waveHeight
-        DictationMeter {
+        Loader {
             anchors.centerIn: parent
-            dictation: l.vt
-            running: l.running
-            cols: Math.max(8, Math.floor((room.width + l.barGap) / (l.barWidth + l.barGap)))
-            barWidth: l.barWidth
-            barHeight: l.waveHeight
-            barRadius: l.barWidth / 2
-            spacing: l.barGap
-            fadeEdges: true
+            active: l.dictation !== null
+            sourceComponent: DictationMeter {
+                dictation: l.dictation
+                running: l.running
+                cols: Math.max(8, Math.floor((room.width + l.barGap) / (l.barWidth + l.barGap)))
+                barWidth: l.barWidth
+                barHeight: l.waveHeight
+                barRadius: l.barWidth / 2
+                spacing: l.barGap
+                fadeEdges: true
+            }
         }
     }
 

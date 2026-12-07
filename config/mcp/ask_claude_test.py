@@ -292,7 +292,7 @@ class AskClaude(unittest.TestCase):
         self.assertEqual(rc, 0)
         unit = [json.loads(line) for line in self.log.read_text().splitlines() if line.startswith('["systemd-run", "--user", "--unit"')]
         args = unit[0]
-        self.assertEqual(args[args.index("--unit") + 1], "nightdrive-ask")
+        self.assertEqual(args[args.index("--unit") + 1], "nightdrive-ask-" + r["id"])
         self.assertIn("RuntimeMaxSec=960", args)
         self.assertIn("KillMode=mixed", args)
         self.assertEqual(args[args.index("--") + 1:args.index("--") + 4], [str(SCRIPT), "--run", r["id"]])
@@ -327,6 +327,18 @@ class AskClaude(unittest.TestCase):
         unit = [json.loads(line) for line in self.log.read_text().splitlines() if line.startswith('["systemd-run", "--user", "--unit"')]
         self.assertEqual(unit[0][unit[0].index("--unit") + 1], "nightdrive-ask-" + r["id"])
         self.assertFalse((self.state / "current").exists())
+
+    def test_detached_turn_lets_the_toast_start_another(self):
+        r, _ = self.start("--", "first")
+        (self.state / r["id"] / "pid").write_text(f"{os.getpid()}\n")   # still running, as it moves to a window
+        self.script("--detach", r["id"])
+        self.assertFalse((self.state / "current").exists())
+        self.assertEqual(self.script("--current").stdout.strip(), "{}")
+        a, rc = self.start("--", "the toast's next")
+        self.assertEqual(rc, 0)
+        self.assertEqual((self.state / "current").read_text().strip(), a["id"])
+        self.script("--detach", r["id"])                                    # not the current one: nothing changes
+        self.assertEqual((self.state / "current").read_text().strip(), a["id"])
 
     def test_cancel_a_window_turn_by_its_id(self):
         self.extra = {"SETSID_BG": "1", "SLEEP": "20"}

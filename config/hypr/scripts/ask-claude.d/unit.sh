@@ -1,9 +1,10 @@
 # Sourced by ask-claude: a turn as a transient systemd user unit (log 4039, Dashboard #2244), so it outlives
 # Quickshell's restart and the launcher that started it. The unit runs `ask-claude --run` (run.sh), which appends
 # Claude's events to the conversation's events.jsonl; whoever shows the conversation reads that file, not the process.
-# One turn at a time: systemd holds the unit's name. A conversation in a window of its own (--window, #4502) runs in a
-# unit of its own instead ($UNIT-ID), so windows go on side by side and beside the toast. Without a user manager (the
-# sandbox) the turn runs under setsid, and its pid file says whether it still runs.
+# Each conversation's turn runs in a unit of its own ($UNIT-ID, #4502), so one moved to a window goes on beside the
+# toast's next and other windows'. The toast still has one turn at a time: its `current` conversation's (active), which
+# a conversation moved to a window stops being (--detach). Without a user manager (the sandbox) the turn runs under
+# setsid instead, and its pid file says whether it still runs.
 #   events.jsonl: Claude Code's stream-json, one object a line, and Nightdrive's own around each turn:
 #     {"type":"nightdrive_turn","prompt":…,"at":ms[,"dictated":true][,"attachments":[{name,size,type}]]}   written
 #       here, before the unit starts; prompt is what the user asked, run.sh adds the attachments' block for Claude
@@ -16,15 +17,10 @@ systemd_here() { [[ -S ${XDG_RUNTIME_DIR:-/run/user/$UID}/systemd/private ]] && 
 
 current_id() { local id; read -r id 2>/dev/null <"$ask_state/current" && [[ $id =~ ^[0-9a-f-]{36}$ ]] && echo "$id"; }
 
-# Whether a turn runs now (any conversation's: they share the unit)
-active() {
-  if systemd_here; then systemctl --user is-active -q "$UNIT"; return; fi
-  local id pid; id=$(current_id) || return 1
-  read -r pid 2>/dev/null <"$(conv_dir "$id")/pid" && kill -0 "$pid" 2>/dev/null
-}
+# Whether the toast's current conversation's turn runs now
+active() { local id; id=$(current_id) && running_id "$id"; }
 
-# Whether conversation $1's turn runs: its window's unit, or the shared one while it is the current conversation (one
-# detached from the toast mid-turn goes on there)
+# Whether conversation $1's turn runs (the shared $UNIT: a turn started before each had its own)
 running_id() {
   local id=$1 pid
   if systemd_here; then
@@ -71,9 +67,8 @@ detach() {
 # Starts a turn: prints {"id"} or {"error"}. mode: toast | window | notify (run.sh). resume: an existing conversation's
 # id. A window's turn waits only on its own conversation, and isn't the toast's `current`
 start_turn() {   # id mode name resume prompt
-  local id=$1 mode=$2 name=$3 resume=$4 prompt=$5 dir unit=$UNIT
+  local id=$1 mode=$2 name=$3 resume=$4 prompt=$5 dir unit="$UNIT-$1"
   if [[ $mode == window ]]; then
-    unit="$UNIT-$id"
     running_id "$id" && { jq -cn '{ error: "busy" }'; return 4; }
   elif active || { [[ -n $resume ]] && running_id "$id"; }; then
     jq -cn '{ error: "busy" }'; return 4
@@ -128,6 +123,10 @@ cancel_turn() {   # [id]
   fi
   seal "$id" cancelled ""
 }
+
+# Conversation $1 moved to a window of its own (#4502): no longer the toast's, which may start another at once, and
+# doesn't take it back after a restart
+detach_turn() { [[ $(current_id) == "$1" ]] && rm -f "$ask_state/current"; return 0; }
 
 # The latest conversation, for the toast after Quickshell's restart: {id, running, last (ms)}, or {} when none
 current_turn() {

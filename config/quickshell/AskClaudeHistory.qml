@@ -5,7 +5,8 @@ import "AskClaudeHistory.js" as Hist
 // Ask Claude's earlier conversations in its own card (Dashboard #3713): ⌘H in the field puts this list where the
 // conversation and the field were (the user's pick over a list with the field as its search), one line a conversation,
 // the newest first: its first request, and on the right its age, "open" or "working…" (and how it ended when not well).
-// ↑↓ or j k move, Enter or l brings one back into the card as it was (AskClaudeSession.open), Esc, h or ⌘H go back to
+// ↑↓ or j k move, Enter or l brings one back into the card as it was (AskClaudeSession.openAnywhere: one in a window
+// of its own, #4502, brings the window forward instead), Esc, h or ⌘H go back to
 // the conversation. Searching the requests is the launcher's Ask Claude › History (AskClaudeHistoryLevels.qml), which
 // reads the same `ask-claude list --json`.
 FocusScope {
@@ -47,7 +48,7 @@ FocusScope {
     function openCurrent() {
         const c = convs[list.currentIndex]
         if (!c) return
-        if (!session.open(c.id)) {
+        if (!session.openAnywhere(c.id)) {
             note = "Claude is working on another request: open this when it's done"
             refused()
             return
@@ -124,7 +125,7 @@ FocusScope {
                 id: age
                 anchors { right: parent.right; rightMargin: h.rowPad; verticalCenter: parent.verticalCenter }
                 readonly property string failed: Hist.failure(row.modelData)
-                text: (failed !== "" ? failed + " · " : "") + Hist.when(row.modelData, h.session.sessionId)
+                text: (failed !== "" ? failed + " · " : "") + Hist.when(row.modelData, h.session.sessionId, h.session.windows.kept(row.modelData.id))
                 // Red only when it went wrong: stopped was your own doing
                 color: failed !== "" && row.modelData.status !== "cancelled" ? Theme.danger : Theme.dim
                 font { family: Theme.font; pixelSize: h.fontSize - 3 }

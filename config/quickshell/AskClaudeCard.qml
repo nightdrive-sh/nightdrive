@@ -21,7 +21,7 @@ Rectangle {
 
     readonly property string domain: Cards.domain(card.url)
     readonly property string tone: Cards.licenceTone(card.licence)
-    readonly property var session: AskClaudeSession
+    property var session: AskClaudeSession   // whose files and saves (a window's own, #4502)
     readonly property var saved: card.file ? session.saved[card.file] : undefined   // {name} or {error}; undefined before
     readonly property string path: card.file ? session.filesDir + "/" + card.file : ""
 

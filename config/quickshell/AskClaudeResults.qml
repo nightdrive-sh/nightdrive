@@ -13,8 +13,10 @@ Column {
     property var player: null            // the conversation's one player (kit's AppAudio, in AskClaudeThread)
     property int fontSize: 17
     property bool active: true           // false: an entry that isn't a turn's results, which shows none
+    property var session: AskClaudeSession   // the toast's conversation, or a window's (#4502)
 
-    readonly property var cards: active ? Cards.during(AskClaudeSession.cards, from, to) : []
+    // A window's conversation (#4502) may be gone first as the window closes
+    readonly property var cards: active && session && session.cards ? Cards.during(session.cards, from, to) : []
     spacing: 8
     visible: cards.length > 0
 
@@ -27,10 +29,10 @@ Column {
             sourceComponent: modelData.type === "sound" ? sound : modelData.type === "image" ? image
                            : modelData.type === "page" ? page : file
 
-            Component { id: sound; AskClaudeCardSound { card: slot.modelData; player: r.player; fontSize: r.fontSize } }
-            Component { id: image; AskClaudeCardImage { card: slot.modelData; fontSize: r.fontSize } }
-            Component { id: page; AskClaudeCardPage { card: slot.modelData; fontSize: r.fontSize } }
-            Component { id: file; AskClaudeCardFile { card: slot.modelData; fontSize: r.fontSize } }
+            Component { id: sound; AskClaudeCardSound { card: slot.modelData; player: r.player; fontSize: r.fontSize; session: r.session } }
+            Component { id: image; AskClaudeCardImage { card: slot.modelData; fontSize: r.fontSize; session: r.session } }
+            Component { id: page; AskClaudeCardPage { card: slot.modelData; fontSize: r.fontSize; session: r.session } }
+            Component { id: file; AskClaudeCardFile { card: slot.modelData; fontSize: r.fontSize; session: r.session } }
         }
     }
 }

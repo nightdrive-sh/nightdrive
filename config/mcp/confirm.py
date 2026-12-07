@@ -187,6 +187,9 @@ def card(tool, arguments, timeout=TIMEOUT):
         "timeout": timeout,
         **({"rest": True} if paced else {}),
         **({} if ask else {"unasked": True}),
+        # The Ask Claude conversation whose turn asks (ask-claude's server env): the card shows in its window when that
+        # is in view (#4502), not in the toast's conversation
+        **({"conversation": conv} if (conv := os.environ.get("NIGHTDRIVE_ASK_ID", "")) else {}),
     }
 
 

@@ -44,6 +44,8 @@ const DATA = (
     { "app": "files",    "key": "p",  "what": "In the big preview: play", "why": "nothing is pasted into a preview" },
     { "app": "files",    "key": "←",  "what": "In the big preview: a sound 5 s back (→ on)", "why": "a player's keys there, where nothing goes back" },
     { "app": "notes",    "key": "⏎",  "what": "While writing: a new line, a list's next item", "why": "the keyboard is in the text then" },
+    { "app": "ask-claude", "key": "⏎", "what": "Send; on Claude's card in the conversation: Allow", "why": "the window is a chat: the keyboard is in its field" },
+    { "app": "ask-claude", "key": "Esc", "what": "On Claude's card in the conversation: Deny", "why": "the card's own keys, as on its full card" },
     { "app": "deck",     "key": "p",  "what": "Play the album, song or radio", "why": "a player has nothing to paste" },
     { "app": "deck",     "key": "n",  "what": "What plays: its album or radio", "why": "a player makes nothing new (Now playing)" },
     { "app": "deck",     "key": "r",  "what": "Pick for me: an album",   "why": "a player renames nothing (Random)" },

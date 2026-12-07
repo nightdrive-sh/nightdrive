@@ -50,7 +50,7 @@ Nightdrive puts all of that together into one opinionated desktop.
 
 Type a request and press ⌘Enter, or Enter on the **Ask Claude** row: Claude does it with [Nightdrive's
 tools](docs/claude.md) in a toast at the bottom centre, showing each step and its answer, and you can write back (⌘⌃Enter sends
-it to Claude Code in a terminal instead). A picture pasted into its field (⌘V) or files dropped on it go with the
+it to Claude Code in a terminal instead; ⌘O moves the conversation into a window of its own, see [Claude](docs/claude.md)). A picture pasted into its field (⌘V) or files dropped on it go with the
 next request, shown above the field with a × each; Claude reads only those, through its `ask_attachment` tool. The tools are experimental: what Claude reads with them (a mail, a file) goes to
 Anthropic as part of the conversation ([What reaches Anthropic](docs/claude.md#what-reaches-anthropic)). When nothing
 matches, **Open in Browser** under it opens what you typed in the default browser: an address as it is, anything else
@@ -672,7 +672,8 @@ page in Tasks, saves in Recorder while it records, closes or saves an event in C
 in Deck `n` goes to what plays, `r` picks an album and `o` where the sound plays; Calendar's `h` `j` `k` `l` and ← → move
 in its grid (on an event `j` joins its meeting), ← → ↑ ↓ move a screen in Displays, and ← → `h` `l` go between Read,
 Modify and Delete in Claude access; in Garage `s` starts or stops a machine; in Story `s` opens the story's menu, `c` goes
-to Claude and Esc from the tree into the text; in Today `r` asks Claude's suggestions again, and ← → `h` `l` go between Overview's cards (⏎ `o` open). Where
+to Claude and Esc from the tree into the text; in Ask Claude's own window ⏎ sends and, on Claude's card in it, allows,
+and Esc denies; in Today `r` asks Claude's suggestions again, and ← → `h` `l` go between Overview's cards (⏎ `o` open). Where
 `s` selects, what it did moved to `S`: Files sorts, Tasks starts a Project Manager, Inbox goes to a message's session.
 
 ## Make it yours

@@ -21,6 +21,8 @@ Item {
     signal leaving(string text)
     signal refused()                            // Enter with nothing to send
     signal paged(int dir)                       // PgUp (-1) / PgDn (1): the conversation's, not the field's
+    signal detach(string text)                  // ⌘O: the conversation into a window of its own (#4502)
+    property var session: AskClaudeSession      // whose busy, stop and card the keys act on (a window's own, #4502)
     // ⌘C / ⌃C with nothing selected here: the view copies what is selected in the conversation (#1904); true = it did
     property var copyElsewhere: () => false
     // ⌘V with a picture on the clipboard: it goes there as a piece (the kit's ClaudePaste, #4440); text pastes as ever
@@ -82,12 +84,12 @@ Item {
             font { family: Theme.font; pixelSize: Math.round(f.size); weight: f.fontWeight }
             onCursorRectangleChanged: view.follow(cursorRectangle)
             // Text changed by other means than a key here (⌘⌫ over IPC, a paste with the mouse) is typing too
-            onTextChanged: if (AskClaudeSession.pendingCard) AskClaudeSession.card.disarm()
+            onTextChanged: if (f.session.pendingCard) f.session.card.disarm()
             Keys.onPressed: event => {
                 const shift = event.modifiers & Qt.ShiftModifier
                 // ⌘N arrives as Ctrl+N or as Meta+N, depending on what's between (keyd)
                 const cmd = event.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
-                const card = AskClaudeSession.pendingCard ? AskClaudeSession.card : null
+                const card = f.session.pendingCard ? f.session.card : null
                 // Claude's card in the conversation: Enter allows (not a held key, and only after a quiet second and a
                 // moment, as the card's own rule), Esc denies; the rest still edits the text. Any other key, and an
                 // Enter too early, is typing: it disarms the card, so an Enter meant to send the text never allows it
@@ -110,10 +112,12 @@ Item {
                     // The conversation's selection: a copy wins over stopping Claude. ⌘C comes as Ctrl+Insert
                     // (Hyprland's send_shortcut, hypr/bindings.lua), ⌃C as itself
                     event.accepted = true
-                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C && selectedText === "" && AskClaudeSession.busy) {
-                    AskClaudeSession.stop(); event.accepted = true   // ⌃C as in a terminal; with a selection it copies
+                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C && selectedText === "" && f.session.busy) {
+                    f.session.stop(); event.accepted = true   // ⌃C as in a terminal; with a selection it copies
                 } else if (cmd && event.key === Qt.Key_N) {
                     f.newChat(); event.accepted = true
+                } else if (cmd && event.key === Qt.Key_O) {
+                    f.detach(text); event.accepted = true
                 } else if (cmd && event.key === Qt.Key_H) {
                     f.history(); event.accepted = true
                 } else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {

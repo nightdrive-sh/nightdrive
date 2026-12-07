@@ -153,6 +153,9 @@ AskClaudeCardImage 1.0 AskClaudeCardImage.qml
 AskClaudeCardPage 1.0 AskClaudeCardPage.qml
 AskClaudeCardFile 1.0 AskClaudeCardFile.qml
 AskClaudeCapture 1.0 AskClaudeCapture.qml
+AskClaudeConversation 1.0 AskClaudeConversation.qml
+AskClaudeWindows 1.0 AskClaudeWindows.qml
+AskClaudeWindow 1.0 AskClaudeWindow.qml
 singleton AskClaudeSession 1.0 AskClaudeSession.qml
 PolkitWatch 1.0 PolkitWatch.qml
 ClaudeConfirm 1.0 ClaudeConfirm.qml

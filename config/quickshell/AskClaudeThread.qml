@@ -29,7 +29,7 @@ Item {
     readonly property int cardX: width < narrowCards ? 0 : textX
     readonly property int cardW: width < narrowCards ? width : width - textX - inset
 
-    readonly property var session: AskClaudeSession
+    property var session: AskClaudeSession   // the toast's, or a window's own (#4502)
     // The message whose text is selected: selecting in another clears it, so there is one selection to copy
     property var selection: null
     readonly property string selectedText: selection ? selection.selectedText : ""
@@ -259,11 +259,12 @@ Item {
                         to: active ? entry.modelData.to : 0
                         player: player
                         fontSize: t.fontSize
+                        session: t.session
                     }
                     Answer {
                         id: said
                         visible: entry.kind === "text" || entry.kind === "error"
-                        text: visible ? entry.modelData.text : ""
+                        text: visible ? entry.modelData.text || "" : ""   // || "": a window's, as it closes (#4502)
                         markdown: entry.kind === "text"
                         color: entry.kind === "error" ? Theme.warning : Theme.text
                     }
@@ -296,6 +297,7 @@ Item {
                     from: t.session.turnAt
                     player: player
                     fontSize: t.fontSize
+                    session: t.session
                 }
             }
             // Claude's card for a short request (Enter and Esc in the field answer it): a little inside your request's
