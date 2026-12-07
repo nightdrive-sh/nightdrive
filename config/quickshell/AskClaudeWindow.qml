@@ -23,7 +23,7 @@ FloatingWindow {
 
     implicitWidth: startWidth
     implicitHeight: startHeight
-    color: Theme.bg
+    color: look.bg     // the apps' glass (Tasks', the kit's AppLook), not a solid black
     // The first request names it, as the history does: the title is how AskClaudeWindows.raise finds it
     readonly property string name: {
         const first = conv.entries.find(e => e.kind === "you")
