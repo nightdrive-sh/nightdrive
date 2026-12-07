@@ -103,14 +103,14 @@ hl.window_rule({
     float = true,
     size  = "900 750",
 })
--- Polkit password prompt (hyprpolkitagent; its size: hyprpolkitagent/hyprpolkitagent.conf): centred over everything,
--- on whatever workspace is shown, with the keyboard, since a prompt left unseen times out. Over the launcher and the
--- bar's menus too: those are overlay layers no window gets above, so they hide while it is open (quickshell/PolkitWatch.qml).
+-- Polkit password prompt (hyprpolkitagent): centred over everything, on whatever workspace is shown, with the keyboard,
+-- since a prompt left unseen times out. Over the launcher and the bar's menus too: those are overlay layers no window gets
+-- above, so they hide while it is open (quickshell/PolkitWatch.qml). Its size is its own (hyprpolkitagent/hyprpolkitagent.conf):
+-- the agent sets it as its minimum, which a floating window opens at (#2522).
 hl.window_rule({
     name  = "polkit-prompt",
     match = { class = "^hyprpolkitagent$" },
     float = true,
-    size  = "600 window_h",   -- its own width (window_width) is only a preference: floating, it opened at its minimum, 460
     center = true,
     pin = true,
     stay_focused = true,
