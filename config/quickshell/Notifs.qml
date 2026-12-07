@@ -354,7 +354,13 @@ Singleton {
                 // A level to show as a meter under the text, 0–100 (hint value: `-h int:value:N`; -1 = none)
                 value: typeof hints.value === "number" ? Math.max(0, Math.min(100, hints.value)) : -1,
                 tag: "",
-                expires: hints["x-nightdrive-expires"] > 0 ? Date.now() + hints["x-nightdrive-expires"] * 1000 : 0
+                expires: hints["x-nightdrive-expires"] > 0 ? Date.now() + hints["x-nightdrive-expires"] * 1000 : 0,
+                // What the card's Later keeps in a quick task (#4490): the click's command and the signal that says it
+                // was dealt with, which only the sender knew (config/signals/actions.py's hints). One with a Later of
+                // its own (Tasks' due: an hour on) gets none from here
+                open: s.hinted(hints["x-nightdrive-open"], []),
+                clear: s.hinted(hints["x-nightdrive-clear"], {}),
+                ownLater: (n.actions || []).some(a => a.text === "Later")
             }
             s.relabel(row, n)
             row.group = Groups.key(row.app, String(hints["x-nightdrive-group"] || ""))
@@ -398,6 +404,33 @@ Singleton {
     function openApp(row) {
         Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/focus-app", row.app, row.entry, row.wmclass || ""])
     }
+    // A JSON hint, or its default when it is none or not of that shape
+    function hinted(v, empty) {
+        try {
+            const d = JSON.parse(String(v || ""))
+            return Array.isArray(empty) === Array.isArray(d) && typeof d === "object" && d !== null ? d : empty
+        } catch (e) { return empty }
+    }
+    // Later on the card (#4490): the notification becomes a quick task in Tasks (tasks quick add) and goes, popup and
+    // row. Only where Tasks is installed, the row has something to open (its link, else its app's window) and the
+    // notification has no Later of its own
+    readonly property string tasksCmd: Quickshell.env("HOME") + "/.local/bin/tasks"
+    FileView { id: tasksThere; path: s.tasksCmd; printErrors: false }     // only whether Tasks is there
+    function canLater(row) {
+        return tasksThere.loaded && !!row.app && !row.ownLater
+            && ((row.open || []).length > 0 || !!row.entry || !!row.wmclass)
+    }
+    function later(row) {
+        const icon = row.icon && !row.icon.startsWith("lucide:") && !row.icon.startsWith("image:") ? row.icon : ""
+        const argv = [tasksCmd, "quick", "add", "--app", row.app, "--entry", row.entry || "", "--icon", icon,
+                      "--wmclass", row.wmclass || "", "--body", row.body || ""]
+            .concat((row.open || []).length ? ["--open", JSON.stringify(row.open)] : [])
+            .concat(row.clear && row.clear.topic ? ["--clear", JSON.stringify(row.clear)] : [])
+            .concat(["--", row.summary || row.app])
+        Quickshell.execDetached(argv)
+        remove(row.uid)
+        forget(row.uid)
+    }
     function forget(uid) {
         if (live[uid]) live[uid].dismiss()
         history = history.filter(h => h.uid !== uid)
@@ -414,6 +447,14 @@ Singleton {
         function dismissAll(): void { s.dismissAll() }
         function clear(): void { s.history = [] }
         function count(): int { return s.history.length }
+        // The card's Later on the newest notification that has one (#4490): its title, "" for none. Tests, and the
+        // keys of a script
+        function later(): string {
+            const row = s.history.find(h => s.canLater(h))
+            if (!row) return ""
+            s.later(row)
+            return row.summary || row.app
+        }
         // The rows as JSON (app, summary, body, time, tag, expires): tests, and `nightdrive notifications list`
         function rows(): string { return JSON.stringify(s.history.map(h => ({ app: h.app, summary: h.summary, body: h.body, time: h.time, tag: h.tag, expires: h.expires, group: h.group, pinned: h.pinned }))) }
         // Takes away what an app sent with this stack tag, popup and row; how many (`nightdrive notifications remove`:

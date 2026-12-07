@@ -73,6 +73,9 @@ Usage: tasks [command]
   undone ID      back among the open ones (a task done)
   accept ID      accept the plan Claude said is ready: the task stays open, waiting for its tasks inside
   snooze ID      move a task on: an hour, or a day without a time (--until WHEN for another time)
+  quick ACTION   quick tasks: notifications put off with Later and your open steps: list (--all: those held
+                 till their task's due too), open ID, run ID (its command; success clears it), done ID, add TITLE
+                 (--open ARGV-JSON, --app, --entry, --wmclass, --body, --cmd, --clear; --stdin: them as JSON)
   move ID        another place in its list (--to up|down|top|bottom, or --before ID, --after ID)
                  (--inside, or before or after a task inside the same task: among the tasks inside it)
   trash ID       move a task to the trash
@@ -173,7 +176,7 @@ case ${1:-open} in
               change start "${2#\#}" >/dev/null 2>&1 || { open_ipc open "${2#\#}"; } ;;
   search)     open_ready; shift; ipc search "$*" ;;
   lists|list|when|show|thread|runs|asks|try|attachments) cli "$@" ;;
-  add|edit|done|step|undone|accept|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|list-pin|start|say|run|message|ask|stop|permit|terminal|folder|mcp|pm|land|worktrees|attach|detach|build) change "$@" ;;
+  add|edit|done|step|quick|undone|accept|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|list-pin|start|say|run|message|ask|stop|permit|terminal|folder|mcp|pm|land|worktrees|attach|detach|build) change "$@" ;;
   due)        python3 "$APP_DIR/lib/due.py" check ;;
   enable)     enable ;;
   disable)    disable ;;

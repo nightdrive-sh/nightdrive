@@ -85,7 +85,8 @@
       ],
       "source": "Mail's sending, compose.send (#3799)",
       "notify": {"title": "Not sent: {subject}", "body": "{error}\nIt is kept in Drafts.", "app": "Mail", "icon": "nightmail",
-                 "desktop_entry": "nightmail", "urgency": "critical",
+                 "desktop_entry": "nightmail",
+      "clear": {"topic": "mail.sent", "match": {"thread": "{thread}"}}, "urgency": "critical",
                  "shown_by": "Mail's sending (app/Outbox.qml), with only the writing window open: its Retry and Open answer the message waiting there"}
     },
     {

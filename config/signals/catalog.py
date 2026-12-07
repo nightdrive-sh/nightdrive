@@ -13,7 +13,9 @@ the latest once a period, never dropping the last; #3767), and "notify": {"title
 onto the bus (#3777): "app" is the name it shows under (Mail, not Nightdrive), "tag" its stack tag (the next one with
 the same tag takes its place), "desktop_entry" the app's .desktop entry; a button with "click": true is the click on
 the card rather than a button, one with "if": "field" shows only when that field is there and not empty or false; and
-"when": [{field, op, value}] (rules_match's conditions) says when it shows at all ("batch le 3"). "shown_by": "…"
+"when": [{field, op, value}] (rules_match's conditions) says when it shows at all ("batch le 3"). "clear": {"topic":
+"mail.sent", "match": {"thread": "{thread}"}} is the signal that says it was dealt with: put off with the card's Later,
+its quick task clears itself when that comes (Tasks' quick.py, #4490, #4492). "shown_by": "…"
 names a source that shows the notification itself, as it lives on after it shows (Bluetooth's gains the battery, "No
 internet" is taken back): still a default rule to mute or replace, but the bus doesn't show it (rules_shown.py, #3778).
 "sent_on": {"on": "day.first_unlock", "run": ["today", "invite"]} is the default rule that sends it: on that other
@@ -37,7 +39,7 @@ REPO = os.path.realpath(os.path.join(HERE, "../.."))
 EXTERNAL = os.path.expanduser("~/.local/share/nightdrive/plugins")
 KEYS = {"name", "kind", "area", "summary", "data", "examples", "source", "key", "coalesce_ms", "notify", "hide_unless",
         "sent_on"}
-NOTIFY_KEYS = {"title", "body", "icon", "urgency", "actions", "app", "tag", "desktop_entry", "when", "shown_by"}
+NOTIFY_KEYS = {"title", "body", "icon", "urgency", "actions", "app", "tag", "desktop_entry", "when", "shown_by", "clear"}
 BUTTON_KEYS = {"label", "run", "click", "if"}
 MAX_BUTTONS = 4     # Mail's Reply, Reply with Claude, Archive and Delete; the click on the card isn't one
 MAX_COALESCE_MS = 60000
@@ -152,6 +154,8 @@ def notify_problems(n, kind, family):
             [b for b in buttons if not b.get("click")]) > MAX_BUTTONS or len([b for b in buttons if b.get("click")]) > 1:
         out.append(f'notify: actions are at most {MAX_BUTTONS} {{"label": …, "run": [command, args…]}} (and "if": '
                    '"field"), and one with "click": true')
+    if "clear" in n and not clear_ok(n["clear"]):
+        out.append('notify: clear is {"topic": "…", "match": {"field": "text"}}')
     if "when" in n:
         import rules_match
         if not isinstance(n["when"], list):
@@ -159,6 +163,11 @@ def notify_problems(n, kind, family):
         else:
             out += [f"notify: {p}" for c in n["when"] for p in rules_match.condition_problems(c, "when")]
     return out
+
+
+def clear_ok(c):
+    return (isinstance(c, dict) and set(c) <= {"topic", "match"} and isinstance(c.get("topic"), str) and c["topic"]
+            and isinstance(c.get("match", {}), dict) and all(isinstance(v, str) for v in c.get("match", {}).values()))
 
 
 def button_ok(b):

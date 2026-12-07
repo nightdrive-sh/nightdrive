@@ -40,7 +40,7 @@ MCP = os.path.join(REPO, "config/mcp")
 sys.path.insert(0, HERE)
 
 NOTIFY_LOOK = ("app", "tag", "desktop_entry")    # how a source's notification looked before the bus (catalog.py)
-TYPES = {"notify": ({"title"}, {"body", "icon", "urgency", "actions", *NOTIFY_LOOK}), "remind": ({"text"}, {"note"}),
+TYPES = {"notify": ({"title"}, {"body", "icon", "urgency", "actions", "clear", *NOTIFY_LOOK}), "remind": ({"text"}, {"note"}),
          "claude": ({"text"}, {"to"}), "run": ({"argv"}, set()), "tool": ({"tool"}, {"args"}),
          "hold": ({"text"}, set()), "alarm": ({"text"}, {"title"})}
 WAITS_FOR_UNLOCK = ("remind", "claude", "run")
@@ -68,9 +68,9 @@ def problems(a, tools=None):
             out.append(f"{t}: {k} is text, at most {TEXT_MAX} characters")
     if a.get("urgency", "normal") not in URGENCY:
         out.append(f"notify: urgency {' / '.join(URGENCY)}")
-    if t == "notify" and "actions" in a:
+    if t == "notify" and ("actions" in a or "clear" in a):
         import catalog
-        out += catalog.notify_problems({"title": "-", "actions": a["actions"]}, "event", False)
+        out += catalog.notify_problems({"title": "-", **{k: a[k] for k in ("actions", "clear") if k in a}}, "event", False)
     if t == "run" and not (isinstance(a.get("argv"), list) and a["argv"]
                            and all(isinstance(x, str) and x for x in a["argv"])):
         out.append("run: argv is a list of words, the command first (no shell)")
@@ -127,16 +127,20 @@ def filled(a, msg):
         # A button with "if": "field" only when the signal has that field, not empty (Calendar's Join, with a link)
         out["actions"] = [{k: v for k, v in b.items() if k != "if"} | {"run": [fill(x, msg) for x in b["run"]]}
                           for b in out["actions"] if "if" not in b or present(msg, b["if"])]
+    if isinstance(out.get("clear"), dict):
+        out["clear"] = {**out["clear"], "match": {k: fill(v, msg) for k, v in (out["clear"].get("match") or {}).items()}}
     if isinstance(out.get("args"), dict):
         out["args"] = {k: fill(v, msg) if isinstance(v, str) else v for k, v in out["args"].items()}
     return out
 
 
-def notify_argv(title, body="", icon=None, urgency="normal", pinned=False, buttons=(), look=None):
+def notify_argv(title, body="", icon=None, urgency="normal", pinned=False, buttons=(), look=None, clear=None):
     """notify-send for a rule's notification. x-nightdrive-src marks it as the bus's own, so it never comes back
     as a notification.received signal (#3769): no loop. look: a template's app, tag and desktop_entry (catalog.py),
     so a source's notification keeps its app's name and replaces its own as before. A button with click is the
-    click on the card (the action "default"), the others are numbered."""
+    click on the card (the action "default"), the others are numbered. x-nightdrive-open is what that click (or Open)
+    runs, and x-nightdrive-clear the signal that says it was dealt with: the card's Later keeps both in a quick task,
+    which opens the very thing later, as only this runner knew the command (#4490)."""
     look = look or {}
     argv = [NOTIFY_SEND, "-a", look.get("app") or APP, "-i", icon or ICON, "-u", urgency,
             "-h", "string:x-nightdrive-src:signals"]
@@ -146,6 +150,11 @@ def notify_argv(title, body="", icon=None, urgency="normal", pinned=False, butto
         argv += ["-h", f"string:desktop-entry:{look['desktop_entry']}"]
     if pinned:
         argv += ["-h", "boolean:x-nightdrive-pin:true"]
+    opens = [b["run"] for b in buttons if b.get("click")] or [b["run"] for b in buttons if b.get("label") == "Open"]
+    if opens:
+        argv += ["-h", "string:x-nightdrive-open:" + json.dumps(opens[0], ensure_ascii=False)]
+    if clear:
+        argv += ["-h", "string:x-nightdrive-clear:" + json.dumps(clear, ensure_ascii=False)]
     if buttons:      # waits for the click: only the runner sends these, never the broker
         argv += ["-w", *[f"--action={button_key(i, b)}={b['label']}" for i, b in enumerate(buttons)]]
     return argv + ["--", title, body]
@@ -158,7 +167,8 @@ def button_key(i, b):
 def notify_of(a):
     """notify_argv for a filled notify action."""
     return notify_argv(a["title"], a.get("body", ""), a.get("icon"), a.get("urgency", "normal"),
-                       buttons=a.get("actions", ()), look={k: a[k] for k in NOTIFY_LOOK if a.get(k)})
+                       buttons=a.get("actions", ()), look={k: a[k] for k in NOTIFY_LOOK if a.get(k)},
+                       clear=a.get("clear"))
 
 
 def broker_may_send(rule):

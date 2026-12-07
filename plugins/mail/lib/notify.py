@@ -114,7 +114,10 @@ def wait(msgid):
     h = headers(msgid)
     summary = name(h.get("From", ""))
     body = h.get("Subject", "") or "(no subject)"
+    # What the card's Later keeps (#4490), as the bus's notification has it (config/signals/actions.py)
+    later = ["--hint=string:x-nightdrive-open:" + json.dumps(["nightmail", "show", msgid])]
     out = subprocess.run(["notify-send", "--app-name=" + APP, "--icon=" + ICON, "--hint=string:desktop-entry:nightmail",
+                          *later,
                           "--action=default=Open", "--action=reply=Reply", "--action=claude=Reply with Claude",
                           "--action=archive=Archive", "--action=delete=Delete",
                           summary, body], capture_output=True, text=True).stdout.strip()

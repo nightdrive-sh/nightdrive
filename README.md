@@ -149,6 +149,8 @@ Click an icon and a small menu opens under it:
   each with its own buttons. A critical one, or one that waits for your answer (Claude's permission requests), stays on
   screen until you answer or dismiss it, and gets through Do Not Disturb without a sound; a low one goes straight to
   this list, without a popup. The list stacks them the same way, under **Needs you** what still waits for an answer.
+  With Tasks on, **Later** on a notification (popup or list) keeps it as a quick task (Tasks › Quick tasks) and closes
+  it: it opens the very mail, task or event again later.
 - **Music**: what Deck is playing, with the cover, the progress and the controls
 - **Claude**: your Claude Code sessions and usage limits, under a robot (the sessions bar's too). A red dot on it tells a
   session is asking you something or finished while you were elsewhere, and a click goes to its window. A right click

@@ -39,9 +39,12 @@ Rectangle {
     // at logout: Save keeps a copy in Downloads
     readonly property bool temporary: filePath !== "" && filePath.startsWith(Quickshell.env("XDG_RUNTIME_DIR") + "/")
     // The buttons: the preview's own first (Save, the copies), then the app's actions
+    // Later last (#4490): the notification kept as a quick task, to open the very thing again from the sessions bar or
+    // Tasks' Quick tasks; in the menu too, for one already gone by
     readonly property var buttons: (temporary ? [{ text: "Save", done: "Saved", save: true }] : [])
         .concat(filePath ? [{ text: "Copy image", copy: "image" }, { text: "Copy path", copy: "path" }] : [])
         .concat(actions.map(a => ({ text: a.text, action: a })))
+        .concat(Notifs.canLater(row) ? [{ text: "Later", later: true }] : [])
     readonly property bool hovered: hover.hovered || shotDrag.active || dragging   // a drag of the preview keeps a popup up too
     readonly property bool dragging: DragOut.active && DragOut.from(shot)   // the preview is being dragged out (the menu lets the drop through)
     signal activated()                         // click: open
@@ -384,6 +387,7 @@ Rectangle {
                         // (Delete, Archive, Allow) finishes the notification, unlike a click on the card, which keeps
                         // the row to come back to (a screenshot). A resident one stays: the app closes it when it's done.
                         onClicked: {
+                            if (btn.modelData.later) { Notifs.later(card.row); return }     // the card goes with it
                             if (btn.modelData.action) {
                                 const uid = card.row.uid
                                 const resident = card.n && card.n.resident
