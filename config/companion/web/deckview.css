@@ -1,7 +1,7 @@
 /* The Deck view (deck.js, #3186): over the whole screen (a .detail, as Notes). The sidebar, the head and the list are
    the apps' frame (appframe.css, #4367); here only Deck's own: the shelf's switch in the head, the covers, an album's
    page, Now playing's player (deckplayer.js) and the bar under the pages (not under Now playing, which has it whole). */
-.dk-acts { display: flex; flex: none; }
+.dk-acts { display: flex; flex: none; gap: 8px; align-items: center; }
 .dk-acts:empty { display: none; }
 .dk-switch { display: flex; padding: 3px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); flex: none; }
 .dk-switch button { padding: 6px 12px; border-radius: 7px; font-size: var(--fs-small); color: var(--muted); }
@@ -9,6 +9,8 @@
 .dk-findbox:empty { display: none; }
 .af-find .pill { width: 52px; padding: 0; flex: none; }
 .dk-rows { display: flex; flex-direction: column; }
+/* each row its own height: a scrolled column would shrink them to min-height, a reason drawn over the next row (#4507) */
+.dk-rows > * { flex: none; }
 .dk-sech .dk-link { margin-left: auto; margin-right: 8px; letter-spacing: 0; font-weight: 400; }
 
 /* Deck's rows in the frame's look: the cover first, the title over its line, the time or the count, then › */

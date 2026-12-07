@@ -13,9 +13,11 @@ SHELF = [
 ]
 CURATED = [
     ("Salt & Cedar", "Hanne Vik", 1998, ["Salt & Cedar", "Ferry Song", "Weather Vane"],
-     "Hushed Nordic folk with the same unhurried warmth as The Night Ferries on your shelf."),
+     "Hushed Nordic folk with the same unhurried warmth as The Night Ferries on your shelf: fiddle, harmonium and "
+     "a voice recorded in a wooden church, songs about the coast that take their time and never raise their voice."),
     ("Midnight Arcade", "Neon Harbour", 1986, ["Midnight Arcade", "High Score", "Coin Slot"],
-     "Analogue synths and drum machines: where Kilometre's night drives began."),
+     "Analogue synths and drum machines: where Kilometre's night drives began. A Japanese city-pop session band's "
+     "only record under its own name, glossy and melancholy, made for the motorway after midnight."),
     ("The Long Afternoon", "Clara Moss Trio", 1972, ["The Long Afternoon", "Shade", "Iced Tea"],
      "A warm, brushed-drums jazz record for the calm hours, after Otto Lind's quiet electronics."),
 ]

@@ -136,12 +136,15 @@ function sideHtml() {
     <b>${s.id === "queue" && data.playing?.queue?.length ? data.playing.queue.length : ""}</b></button>`).join("");
 }
 
-// The head's name and the line under it, the actions at its end (the shelf's Artists | Albums), and Search's field
-// under it
+// The head's name and the line under it, the actions at its end (the shelf's Artists | Albums, then Pick for me on
+// every page, as the desktop window's title bar: from Curated on Curated, from the shelf on the shelf, else either),
+// and Search's field under it
 function pageHead(p) {
   const [title, sub] = p.kind === "now" ? ["Now playing", "Plays on the computer"] : heading(p);
-  const acts = p.kind === "shelf" ? `<div class="dk-switch"><button data-shelf-by="artists" class="${p.albums ? "" : "on"}">Artists</button>
-    <button data-shelf-by="albums" class="${p.albums ? "on" : ""}">Albums</button></div>` : "";
+  const from = p.kind === "curated" || p.kind === "shelf" ? p.kind : "any";
+  const acts = (p.kind === "shelf" ? `<div class="dk-switch"><button data-shelf-by="artists" class="${p.albums ? "" : "on"}">Artists</button>
+    <button data-shelf-by="albums" class="${p.albums ? "on" : ""}">Albums</button></div>` : "")
+    + `<button class="pill main af-add" data-pick="${from}" aria-label="Pick for me">${glyph("dices")}<span>Pick for me</span></button>`;
   const find = p.kind === "search" ? `<form class="af-find"><input type="search" enterkeyhint="search" placeholder="Artists, albums and songs"
     aria-label="Search Spotify" autocomplete="off" value="${esc(view.query)}"><button class="pill" type="submit">${glyph("search")}</button></form>` : "";
   return { title, sub, acts, find };
