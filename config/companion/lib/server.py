@@ -292,6 +292,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"error": str(e)})
             except (OSError, subprocess.SubprocessError) as e:
                 return self._send(500, {"error": f"It didn't work: {e}"})
+        if len(parts) == 4 and parts[:2] == ["tasks", "quick"] and parts[3] == "done" and self.state.tasklive:
+            # a quick task's ✓ in the Tasks view (#4493): `tasks quick done`
+            try:
+                return self._send(200, self.state.tasklive.quick_done(parts[2]))
+            except ValueError as e:
+                return self._send(400, {"error": str(e)})
+            except (OSError, subprocess.SubprocessError) as e:
+                return self._send(500, {"error": f"It didn't work: {e}"})
         if len(parts) == 2 and parts[0] == "notes":
             return self._send(*noteview.post(self.state.noteview, parts[1], body))
         if parts == ["push", "subscribe"]:

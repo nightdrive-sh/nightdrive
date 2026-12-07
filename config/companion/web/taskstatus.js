@@ -9,7 +9,8 @@ import { data, dayLabel, dueLabel, isoDay, overdue, ticked } from "./taskdata.js
 export const Status = await import("./shared/Status.js").catch(() => null);
 export const Kinds = await import("./shared/Kinds.js").catch(() => null);
 
-// The computer's part, kept from its last answer while it answers; empty when it doesn't (off, or a copy without it)
+// The computer's part, kept from its last answer while it answers; empty when it doesn't (off, or a copy without it).
+// No quick: Quick tasks (taskquick.js) is the computer's alone, a view only while it answers
 const NONE = { sessions: [], runs: {}, seen: {}, last: {}, last_before: {}, lands: {}, uncommitted: {} };
 export let live = NONE;
 export let liveAt = 0;
@@ -75,7 +76,18 @@ export function model() {
 }
 
 // The sidebar's rows (Status.sources): Needs you, Running, Today, Upcoming, the projects (More folds the rest), Done
-export function sources(m, fold) { return Status.sources(m.rows, m.lists, m.states, m.today, m.now, fold); }
+// Quick tasks among them only while the computer says its quick tasks (quickRows, #4493)
+export function sources(m, fold) {
+  return Status.sources(m.rows, m.lists, m.states, m.today, m.now, fold, quickRows()?.length);
+}
+
+// The open ones, a step of a task due later held until its until passes (QuickData.qml's rows); null when the
+// computer didn't say (off, or a Tasks without them): the sidebar then has no Quick tasks
+export function quickRows() {
+  if (!Array.isArray(live.quick)) return null;
+  const now = nowText();
+  return live.quick.filter(r => !r.until || r.until <= now);
+}
 
 // A view's rows, in its order and with its headings (section); a task's open tasks inside under it when opened
 // (open: {id: true}). Needs you's keep their places while the view stays open (Status.keepPlaces, order: the ids)

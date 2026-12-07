@@ -11,7 +11,8 @@ import { ask, esc, toast } from "./api.js";
 import { glyph } from "./glyph.js";
 import { clock } from "./region.js";
 import { data, edit, inside, load, onTasks, ticked } from "./taskdata.js";
-import { live, loadLive, model, shown, sources, Status } from "./taskstatus.js";
+import { live, loadLive, model, quickRows, shown, sources, Status } from "./taskstatus.js";
+import { clearQuick, quickHtml, quickTask } from "./taskquick.js";
 import { taskRow, projectTag } from "./taskrow.js";
 import { sideHtml } from "./taskside.js";
 import { frame, frameHtml } from "./appframe.js";
@@ -26,7 +27,7 @@ const LOOK_MS = 3000;           // how often the open view asks again: a change 
 const LOOK_HOME_MS = 5000;      // on the home: its Tasks tile has Needs you's rows, the computer's part too (#4283)
 const LOOK_HIDDEN_MS = 60000;   // with another view in front
 const NARROW_PX = 720;          // under this the sidebar is a drawer over the list
-const VIEWS = ["needs", "running", "today", "upcoming", "done"];
+const VIEWS = ["needs", "quick", "running", "today", "upcoming", "done"];
 const NewTask = await import("./shared/NewTask.js").catch(() => null);
 
 const box = document.querySelector("section.tasks");
@@ -114,11 +115,16 @@ function render() {
   const srcs = sources(m, fold);
   const here = srcs.find(s => s.kind === view.kind && (s.kind !== "list" || s.id === view.id));
   const theList = view.kind === "list" ? m.lists.find(l => l.id === view.id) : null;
-  const rows = shown(m, { ...view, name: here?.name || theList?.name || "" }, opened, places);
+  // Quick tasks (taskquick.js) are the computer's rows, not tasks; with the computer off it says so
+  const quick = view.kind === "quick" ? quickRows() : null;
+  const rows = quick ? [] : shown(m, { ...view, name: here?.name || theList?.name || "" }, opened, places);
   if (view.kind === "needs") places = rows.map(r => r.id);
-  const n = rows.filter(r => !r.depth).length;
-  const head = (theList ? projectTag(theList) : esc(here?.name || "")) + `|${n ? n + (n === 1 ? " task" : " tasks") : ""}`;
-  const s = sideHtml(srcs, view), l = listHtml(m, rows), y = syncLine();
+  const n = quick ? quick.length : rows.filter(r => !r.depth).length;
+  const noun = quick ? " quick task" : " task";
+  const head = (theList ? projectTag(theList) : esc(here?.name || (view.kind === "quick" ? "Quick tasks" : ""))) + `|${n ? n + noun + (n === 1 ? "" : "s") : ""}`;
+  const l = view.kind !== "quick" ? listHtml(m, rows) : quick ? quickHtml(quick)
+          : `<div class="tk-empty">Quick tasks are the computer's: they show while it answers.</div>`;
+  const s = sideHtml(srcs, view), y = syncLine();
   if (s !== shownHtml.side) rowsBox.innerHTML = s;
   if (head !== shownHtml.head) { const [a, b] = head.split("|"); nameBox.innerHTML = a; countBox.textContent = b; }
   if (l !== shownHtml.list) list.innerHTML = l;
@@ -168,6 +174,8 @@ box.addEventListener("click", e => {
   if (e.target.closest(".af-menu, .af-scrim")) return;     // appframe.js's
   if (e.target.closest(".tk-add")) return openAdd({ list: view.kind === "list" ? view.id : null, due: newDue() });
   if (e.target.closest(".tk-sync.tappable")) return window.nightdrive.settings();
+  const q = e.target.closest(".tk-quick");
+  if (q) return quickTap(q.dataset.quick, !!e.target.closest(".tk-quick-done"));
   const r = e.target.closest(".tk-row");
   const t = r && data.tasks.find(x => x.uid === r.dataset.uid);
   if (!t) return;
@@ -178,6 +186,19 @@ box.addEventListener("click", e => {
   }
   openPage(t);
 });
+
+// A quick task's ✓ clears it; a tap on a step's row opens its task (a notification's thing is the computer's to open)
+async function quickTap(id, done) {
+  if (done) {
+    const p = clearQuick(id);       // takes it from the rows before it asks: drawn without it at once
+    render();
+    if (!await p) look();
+    return;
+  }
+  const n = quickTask(id);
+  const t = n && data.tasks.find(x => Number(x.number) === n);
+  if (t) openPage(t);
+}
 
 // The view's name for the page's Back (the desktop's backTo): a project's, or Needs you, Today …
 function openPage(t) {

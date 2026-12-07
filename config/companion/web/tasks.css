@@ -69,6 +69,8 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .pill.tint { height: 36px; padding: 0 14px; gap: 6px; border: none; color: var(--accent); background: color-mix(in srgb, var(--primary) 18%, transparent);
              font-size: var(--fs-body); flex: none; }
 .tk-done { align-self: center; }
+/* A quick task's ✓ (taskquick.js, #4493): the tick alone */
+.tk-quick-done { align-self: center; width: 40px; padding: 0; justify-content: center; }
 
 /* The theme's roles as a tint (Status.js's, Kinds.tint's) */
 /* The rows of the home's Tasks tile too (tiletasks.js, #4283): the same rows */

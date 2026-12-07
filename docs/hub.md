@@ -228,4 +228,5 @@ newer (EL9 is fine) and Claude Code installed for your user (`curl -fsSL https:/
 ## Limits
 
 - Only your own Tailscale user gets in. The traffic is encrypted; the files on the Hub's disk are not.
+- Tasks' quick tasks (a notification put off with *Later*) stay on the computer that made them, for now: they don't sync.
 - How the client works and what it keeps where: [config/hub/README.md](../config/hub/README.md).
