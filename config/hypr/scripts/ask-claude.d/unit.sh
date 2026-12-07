@@ -1,8 +1,9 @@
 # Sourced by ask-claude: a turn as a transient systemd user unit (log 4039, Dashboard #2244), so it outlives
 # Quickshell's restart and the launcher that started it. The unit runs `ask-claude --run` (run.sh), which appends
 # Claude's events to the conversation's events.jsonl; whoever shows the conversation reads that file, not the process.
-# One turn at a time: systemd holds the unit's name. Without a user manager (the sandbox) the turn runs under setsid
-# instead, and its pid file says whether it still runs.
+# One turn at a time: systemd holds the unit's name. A conversation in a window of its own (--window, #4502) runs in a
+# unit of its own instead ($UNIT-ID), so windows go on side by side and beside the toast. Without a user manager (the
+# sandbox) the turn runs under setsid, and its pid file says whether it still runs.
 #   events.jsonl: Claude Code's stream-json, one object a line, and Nightdrive's own around each turn:
 #     {"type":"nightdrive_turn","prompt":…,"at":ms[,"dictated":true][,"attachments":[{name,size,type}]]}   written
 #       here, before the unit starts; prompt is what the user asked, run.sh adds the attachments' block for Claude
@@ -20,6 +21,32 @@ active() {
   if systemd_here; then systemctl --user is-active -q "$UNIT"; return; fi
   local id pid; id=$(current_id) || return 1
   read -r pid 2>/dev/null <"$(conv_dir "$id")/pid" && kill -0 "$pid" 2>/dev/null
+}
+
+# Whether conversation $1's turn runs: its window's unit, or the shared one while it is the current conversation (one
+# detached from the toast mid-turn goes on there)
+running_id() {
+  local id=$1 pid
+  if systemd_here; then
+    systemctl --user is-active -q "$UNIT-$id" && return 0
+    [[ $(current_id) == "$id" ]] && systemctl --user is-active -q "$UNIT"; return
+  fi
+  read -r pid 2>/dev/null <"$(conv_dir "$id")/pid" && kill -0 "$pid" 2>/dev/null
+}
+
+# The ids of the conversations whose turns run now, one a line (ask-claude list)
+running_ids() {
+  if systemd_here; then
+    active && current_id
+    systemctl --user list-units --state=active --plain --no-legend "$UNIT-*" 2>/dev/null \
+      | sed -n "s/^$UNIT-\([0-9a-f-]\{36\}\)\.service.*/\1/p"
+    return 0
+  fi
+  local d pid
+  for d in "$ask_state"/*/pid; do
+    read -r pid 2>/dev/null <"$d" && kill -0 "$pid" 2>/dev/null && basename "${d%/pid}"
+  done
+  return 0
 }
 
 end_line() {   # status message
@@ -41,10 +68,16 @@ detach() {
   else setsid -f "$@" >/dev/null 2>&1 </dev/null; fi
 }
 
-# Starts a turn: prints {"id"} or {"error"}. mode: toast | notify (run.sh). resume: an existing conversation's id
+# Starts a turn: prints {"id"} or {"error"}. mode: toast | window | notify (run.sh). resume: an existing conversation's
+# id. A window's turn waits only on its own conversation, and isn't the toast's `current`
 start_turn() {   # id mode name resume prompt
-  local id=$1 mode=$2 name=$3 resume=$4 prompt=$5 dir
-  if active; then jq -cn '{ error: "busy" }'; return 4; fi
+  local id=$1 mode=$2 name=$3 resume=$4 prompt=$5 dir unit=$UNIT
+  if [[ $mode == window ]]; then
+    unit="$UNIT-$id"
+    running_id "$id" && { jq -cn '{ error: "busy" }'; return 4; }
+  elif active || { [[ -n $resume ]] && running_id "$id"; }; then
+    jq -cn '{ error: "busy" }'; return 4
+  fi
   dir=$(conv_dir "$id")
   # shellcheck disable=SC2174   # 700 matters on these two, ask's own; their parents are the usual state folders
   mkdir -p -m 700 "$ask_state" "$dir" && touch "$dir" || { jq -cn '{ error: "Ask Claude has no folder" }'; return 1; }
@@ -60,7 +93,7 @@ start_turn() {   # id mode name resume prompt
     fi
     rm -f "$dir/attach.err"
   fi
-  printf '%s\n' "$id" >"$ask_state/current"
+  [[ $mode == window ]] || printf '%s\n' "$id" >"$ask_state/current"
   # dictated (ask-claude's global): the toast strips the unsure mark from this turn's answer, after a restart too
   jq -cn --arg p "$prompt" --argjson at "$(now_ms)" --argjson d "$(( ${dictated:-0} ? 1 : 0 ))" --argjson a "$attached" \
     '{ type: "nightdrive_turn", prompt: $p, at: $at } + (if $d == 1 then { dictated: true } else {} end)
@@ -71,7 +104,7 @@ start_turn() {   # id mode name resume prompt
   if systemd_here; then
     # RuntimeMaxSec only backs up run.sh's own limit, which can say the turn ran out of time. KillMode=mixed: Cancel's
     # SIGTERM goes to run.sh alone, which stops Claude and writes the end before the rest is killed
-    if ! systemd-run --user --unit "$UNIT" --collect --quiet -E PATH -p RuntimeMaxSec=$(( LIMIT + 60 )) \
+    if ! systemd-run --user --unit "$unit" --collect --quiet -E PATH -p RuntimeMaxSec=$(( LIMIT + 60 )) \
            -p KillMode=mixed --description "Ask Claude" -- "${cmd[@]}" >/dev/null 2>"$dir/start.err"; then
       seal "$id" error "$(tail -n1 "$dir/start.err")"
       jq -cn '{ error: "busy" }'; return 4
@@ -82,11 +115,14 @@ start_turn() {   # id mode name resume prompt
   jq -cn --arg id "$id" '{ id: $id }'
 }
 
-# Cancel (the toast's ⌃C and its small card, the working notification): run.sh writes "cancelled" as it stops
-cancel_turn() {
-  local id pid i; id=$(current_id) || return 0
+# Cancel (the toast's ⌃C and its small card, the working notification): run.sh writes "cancelled" as it stops. With an
+# id (a window's ⌃C), that conversation's turn, wherever it runs
+cancel_turn() {   # [id]
+  local id=${1:-} pid i
+  if [[ -z $id ]]; then id=$(current_id) || return 0; fi
   if systemd_here; then
-    systemctl --user stop "$UNIT" 2>/dev/null
+    systemctl --user stop "$UNIT-$id" 2>/dev/null
+    [[ $(current_id) == "$id" ]] && systemctl --user stop "$UNIT" 2>/dev/null
   elif read -r pid 2>/dev/null <"$(conv_dir "$id")/pid" && kill -TERM "$pid" 2>/dev/null; then
     for (( i = 0; i < 50; i++ )); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
   fi

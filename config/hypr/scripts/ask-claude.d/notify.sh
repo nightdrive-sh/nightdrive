@@ -1,7 +1,7 @@
 # Sourced by ask-claude --run: the notifications around a turn (Dashboard #1886, #2244).
 # - notify mode (`ask-claude PROMPT`, no toast): "Claude is working…" with Cancel while it runs, then the answer, whose
 #   click (or Open in terminal) goes on with the session in a terminal.
-# - toast mode: the toast shows the turn; when it's closed as the turn ends, a notification says how it ended, with
+# - toast mode (and a window's, #4502): the toast shows the turn; when it's closed as the turn ends, a notification says how it ended, with
 #   Open (the toast again). Without Quickshell there to answer, Open goes to the terminal instead.
 # Every notify-send has -- before its texts: GLib reads options after them too, so an answer (or a request) that
 # begins with --app-name= or --icon= would change who the notification says it is from.
@@ -54,13 +54,16 @@ end_notice() {   # id mode status message answer prompt
   esac
   [[ $mode == notify ]] && { terminal_notice "$id" "$title" "$body"; return 0; }
 
-  # The toast: open (it shows the end itself) or closed; nothing back means Quickshell isn't there to show it
-  shown=$(timeout 3 qs ipc call askClaude shown 2>/dev/null)
+  # The toast: open (it shows the end itself) or closed; nothing back means Quickshell isn't there to show it. A
+  # window's conversation (#4502) asks about its window instead, and Open brings it back
+  local target=askClaude; local ids=()
+  [[ $mode == window ]] && { target=askClaudeWindows; ids=("$id"); }
+  shown=$(timeout 3 qs ipc call "$target" shown "${ids[@]}" 2>/dev/null)
   [[ $shown == open ]] && return 0
   [[ $shown == closed ]] || { terminal_notice "$id" "$title" "$body"; return 0; }
   [[ $status == "done" ]] && title="Claude answered"
   detach bash -c '
     action=$(timeout "$1" notify-send -a Claude -i "$2" -A default=Open -A open=Open -w -- "$3" "$4")
-    [[ $action == default || $action == open ]] && exec qs ipc call askClaude open
-  ' _ "$OPEN_WAIT" "$icon" "$title" "$body"
+    [[ $action == default || $action == open ]] && exec qs ipc call "$5" open "${@:6}"
+  ' _ "$OPEN_WAIT" "$icon" "$title" "$body" "$target" "${ids[@]}"
 }

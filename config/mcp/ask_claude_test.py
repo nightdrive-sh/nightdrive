@@ -298,6 +298,49 @@ class AskClaude(unittest.TestCase):
         self.assertEqual(args[args.index("--") + 1:args.index("--") + 4], [str(SCRIPT), "--run", r["id"]])
         self.assertEqual(self.events(r["id"])[-1]["status"], "done")
 
+    # --- a conversation in a window of its own (#4502) ---
+
+    def test_window_turn_goes_on_beside_the_toast(self):
+        r, _ = self.start("--", "first")
+        (self.state / r["id"] / "pid").write_text(f"{os.getpid()}\n")   # the toast's, as if it still ran
+        w, rc = self.start("--window", "--resume", r["id"], "--", "again")
+        self.assertEqual((w, rc), ({"error": "busy"}, 4))                 # its own conversation still runs
+        (self.state / r["id"] / "pid").unlink()
+        a, _ = self.start("--", "the toast's next")
+        (self.state / a["id"] / "pid").write_text(f"{os.getpid()}\n")
+        w, rc = self.start("--window", "--resume", r["id"], "--", "again", answer="Again.")
+        self.assertEqual((w, rc), ({"id": r["id"]}, 0))                   # another one running doesn't hold it
+        self.assertEqual((self.state / "current").read_text().strip(), a["id"])   # the toast's stays current
+        claude, _ = self.calls()
+        self.assertEqual(claude[-1][claude[-1].index("--resume") + 1], r["id"])
+        self.assertIn("a window of its own", self.system(claude[-1]))
+
+    def test_window_turn_has_a_unit_of_its_own(self):
+        (self.run_dir / "systemd").mkdir()
+        sock = socket.socket(socket.AF_UNIX)
+        sock.bind(str(self.run_dir / "systemd/private"))
+        try:
+            r, rc = self.start("--window", "--", "hello")
+        finally:
+            sock.close()
+        self.assertEqual(rc, 0)
+        unit = [json.loads(line) for line in self.log.read_text().splitlines() if line.startswith('["systemd-run", "--user", "--unit"')]
+        self.assertEqual(unit[0][unit[0].index("--unit") + 1], "nightdrive-ask-" + r["id"])
+        self.assertFalse((self.state / "current").exists())
+
+    def test_cancel_a_window_turn_by_its_id(self):
+        self.extra = {"SETSID_BG": "1", "SLEEP": "20"}
+        r, _ = self.start("--window", "--", "take long")
+        pid = self.state / r["id"] / "pid"
+        for _ in range(50):
+            if pid.exists():
+                break
+            time.sleep(0.1)
+        rows = json.loads(self.script("list", "--json").stdout)
+        self.assertEqual([x["status"] for x in rows], ["running"])
+        self.script("--cancel", r["id"])
+        self.assertEqual(self.events(r["id"])[-1]["status"], "cancelled")
+
     # --- dictated requests (#3154) ---
 
     def system(self, args):

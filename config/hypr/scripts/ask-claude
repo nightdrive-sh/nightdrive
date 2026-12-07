@@ -13,7 +13,10 @@
 #   ask-claude --start [--resume ID] [--name NAME] [--] PROMPT
 #       for Ask Claude's toast: starts a turn and prints {"id"} (the conversation's), or {"error": "busy" | "notools" | …}
 #       with exit 4 while one runs, 3 without the tools. --resume ID goes on with that conversation.
-#   ask-claude --cancel               stops the running turn (the toast's ⌃C and small card, the working notification)
+#   ask-claude --start --window …    the same for a conversation in a window of its own (#4502): its turns run in a
+#                                     unit of their own, beside the toast's and other windows', and it isn't `current`
+#   ask-claude --cancel [ID]          stops the running turn (the toast's ⌃C and small card, the working notification),
+#                                     or conversation ID's (a window's ⌃C)
 #   ask-claude --current              the latest conversation: {id, running, last (ms)}, or {}
 #   ask-claude list [--json]          the conversations kept (7 days after their last turn), newest first
 #   ask-claude --attach FILE …        (repeated, with a PROMPT) files for this question (#4439): copied into the
@@ -43,12 +46,14 @@ attach=()   # --attach's files: start_turn copies them
 while (( $# )); do
   case $1 in
     --name) name=${2:-}; shift 2 ;;
-    --start) mode=toast; shift ;;
+    --start) [[ $mode == window ]] || mode=toast; shift ;;
+    --window) mode=window; shift ;;
     --dictated) dictated=1; shift ;;
     --attach) [[ -n ${2:-} ]] || { echo "--attach needs a file" >&2; exit 2; }
               attach+=("$2"); shift 2 ;;
     --ready) ready; exit ;;
-    --cancel) cancel_turn; exit 0 ;;
+    --cancel) [[ -z ${2:-} || $2 =~ ^[0-9a-f-]{36}$ ]] || { echo "--cancel [ID]" >&2; exit 2; }
+              cancel_turn "${2:-}"; exit 0 ;;
     --current) current_turn; exit 0 ;;
     save) exec "$scripts/ask-claude.d/save.py" "${@:2}" ;;
     draft) exec "$scripts/ask-claude.d/draft.py" "${@:2}" ;;
@@ -59,7 +64,7 @@ while (( $# )); do
     --resume) resume=${2:-}; shift 2
               [[ $resume =~ ^[0-9a-f-]{36}$ ]] || { echo "--resume needs a session id" >&2; exit 2; } ;;
     --run) id=${2:-}; mode=${3:-}; shift 3; resumed=0
-           [[ $id =~ ^[0-9a-f-]{36}$ && $mode =~ ^(toast|notify)$ ]] || { echo "--run ID toast|notify" >&2; exit 2; }
+           [[ $id =~ ^[0-9a-f-]{36}$ && $mode =~ ^(toast|window|notify)$ ]] || { echo "--run ID toast|window|notify" >&2; exit 2; }
            while (( $# )); do
              case $1 in
                --name) name=${2:-}; shift 2 ;; --resume) resumed=1; shift ;; --dictated) dictated=1; shift ;;
@@ -72,20 +77,20 @@ while (( $# )); do
   esac
 done
 if (( ! $# )); then
-  [[ $mode == toast ]] && { jq -cn '{ error: "Nothing to ask" }'; exit 2; }
+  [[ $mode == notify ]] || { jq -cn '{ error: "Nothing to ask" }'; exit 2; }
   [ "$(qs ipc call launcher askClaude background 2>/dev/null)" = "ok" ] && exit 0
   exec "$scripts/terminal-or-claude"
 fi
 prompt=$*
 
 if ! ready; then
-  [[ $mode == toast ]] && { jq -cn '{ error: "notools" }'; exit 3; }
+  [[ $mode == notify ]] || { jq -cn '{ error: "notools" }'; exit 3; }
   # A terminal's Claude Code would get only the question: the files go nowhere without Ask Claude
   (( ${#attach[@]} )) && { echo "Attachments need Ask Claude: Claude Code and Nightdrive's tools" >&2; exit 3; }
   exec "$scripts/terminal-or-claude" ${name:+--name "$name"} -- "$prompt"
 fi
 [[ $mode == notify && -n $resume ]] && { echo "--resume is the toast's (--start)" >&2; exit 2; }
-if [[ $mode == toast ]]; then start_turn "${resume:-$(new_id)}" toast "$name" "$resume" "$prompt"; exit; fi
+if [[ $mode != notify ]]; then start_turn "${resume:-$(new_id)}" "$mode" "$name" "$resume" "$prompt"; exit; fi
 start_turn "$(new_id)" notify "$name" "" "$prompt" >/dev/null
 rc=$?
 # One turn at a time: a request from a shell or a key while one runs says so where it was asked

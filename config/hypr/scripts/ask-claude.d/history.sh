@@ -7,7 +7,7 @@
 
 list_turns() {   # json: 1 for JSON, else one tab-separated line each
   local json=$1 running ev dir out=()
-  running=$(active && current_id)
+  running=$(running_ids)
   for ev in "$ask_state"/*/events.jsonl; do
     [[ -s $ev ]] || continue
     dir=${ev%/events.jsonl}
@@ -17,7 +17,7 @@ list_turns() {   # json: 1 for JSON, else one tab-separated line each
         (map(select(.type == "nightdrive_turn"))) as $t | select($t | length > 0)
         | { id: $id, title: ($t[0].prompt | split("\n")[0] | .[0:120]), started: $t[0].at, last: (last.at),
             turns: ($t | length),
-            status: (if $id == $run then "running" elif last.type == "nightdrive_end" then last.status else "error" end),
+            status: (if ($run | split("\n") | index($id)) then "running" elif last.type == "nightdrive_end" then last.status else "error" end),
             results: $results }' 2>/dev/null)")
   done
   printf '%s\n' "${out[@]}" | jq -cs 'map(select(. != null)) | sort_by(-.last)' | {
