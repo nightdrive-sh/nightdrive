@@ -25,6 +25,7 @@ Flickable {
     signal openTask(var task)
     signal copyNumber(var task)
     signal addInside()
+    signal doInner(var task)        // a task inside's Do task (InnerList, #4461)
     signal moveInside(var task, var where)
     signal editNote()
 
@@ -177,6 +178,7 @@ Flickable {
             onCopyNumber: t => view.copyNumber(t)
             onOpenNumber: n => view.openNumber(n)
             onAddInside: view.addInside()
+            onDoTask: t => view.doInner(t)
             onMove: (t, where) => view.moveInside(t, where)
         }
 

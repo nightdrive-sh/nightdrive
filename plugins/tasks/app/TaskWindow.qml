@@ -254,6 +254,7 @@ FloatingWindow {
             onStopWaiting: taskEdits.stopWaiting(tw.openTask)
             onOpenTask: t => tw.open(t)
             onCopyInner: t => taskEdits.copyNumber(t)
+            onDoInner: t => taskRuns.start("do", t)
             onAddInside: taskEdits.add(tw.openTask.id, "", "")
             onMoveInside: (t, where) => taskEdits.moveInside(t, where)
             onSend: text => talk.send(text)
@@ -292,7 +293,7 @@ FloatingWindow {
             c: tw.look
             groups: [
                 { title: "This window", keys: [Shared.line("close", "Close it (or back to the task before)"), ["⌘W", "Close it"], ["⌘R", "Read the tasks again"]] },
-                { title: "Claude", keys: [["⏎", "Do task, Continue, or Stop while it works (not while Claude asks)"], ["⇧P", "Create plan"], ["a", "Ask"],
+                { title: "Claude", keys: [["⏎", "Do task, Continue, or Stop while it works (not while Claude asks)"], ["⇧⏎", "Do task of the task inside picked (j k)"], ["⇧P", "Create plan"], ["a", "Ask"],
                                           ["m  i", "Write to the session (Esc: back to the keys)"], Shared.like("open", "→  l", "To Claude's question, else the field"),
                                           ["t", "Try its change"], ["⇧T", "The session in a terminal of its own"]] },
                 { title: "Changing", keys: [["Ctrl D", "Done (closes the window), or open again"], ["⇧N", "A task inside it"],

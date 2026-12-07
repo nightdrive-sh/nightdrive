@@ -45,6 +45,7 @@ Item {
     signal stopWaiting()           // Waiting for #N's Don't wait: Ready now, or as its session says (#4369)
     signal openTask(var task)
     signal copyInner(var task)     // a task inside's number chip (InnerList, #4335)
+    signal doInner(var task)       // a task inside's Do task, without opening it (InnerList, #4461)
     signal addInside()
     signal moveInside(var task, var where)   // a task inside dragged to another place (InnerList)
     signal send(string text)
@@ -511,6 +512,7 @@ Item {
         onOpenTask: t => page.openTask(t)
         onCopyNumber: t => page.copyInner(t)
         onAddInside: page.addInside()
+        onDoInner: t => page.doInner(t)
         onMoveInside: (t, where) => page.moveInside(t, where)
         onEditNote: page.editNote()
     }

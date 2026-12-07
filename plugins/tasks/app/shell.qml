@@ -484,6 +484,7 @@ ShellRoot {
                 onStopWaiting: taskEdits.stopWaiting(win.openTask)
                 onOpenTask: t => win.open(t)
                 onCopyInner: t => taskEdits.copyNumber(t)
+                onDoInner: t => taskRuns.start("do", t)
                 onAddInside: taskEdits.add(win.openTask.id, "", "")
                 onMoveInside: (t, where) => taskEdits.moveInside(t, where)
                 onSend: text => talk.send(text)

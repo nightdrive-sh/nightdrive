@@ -17,6 +17,7 @@ Column {
     signal copyNumber(var task)             // a row's number chip: copied, the row stays shut (#4335)
     signal openNumber(int n)                // a row's Waiting for #N (#4369)
     signal addInside()
+    signal doTask(var task)                 // a row's Do task (#4461)
     signal move(var task, var where)        // ["--before", id] or ["--after", id]
     property string owner: ""                // the page's task: each keeps its own pick, so back from one inside finds it
     property Flickable scroller: null       // the page, scrolled to show the picked row
@@ -33,6 +34,11 @@ Column {
     }
     // The page's keys that move among the rows (TaskKeys, TaskWindow ask first); false when e isn't one of them
     function key(e) {
+        // ⇧⏎ on a picked row: its Do task, as ⇧⏎ in the list (#4461)
+        if (picked >= 0 && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && e.modifiers === Qt.ShiftModifier) {
+            if (canStart(rows[picked])) doTask(rows[picked])
+            return true
+        }
         if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier | Qt.ShiftModifier)) return false
         const k = e.key, t = e.text
         if (k === Qt.Key_Down || t === "j") {
@@ -46,6 +52,12 @@ Column {
         else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || t === "l" || t === "o") openTask(rows[picked])
         else return false
         return true
+    }
+    // Whether a row's Do task may show: open, nothing at work or starting, no session window, no run waiting for the user
+    function canStart(t) {
+        const st = states[t.id] || {}
+        return !t.done && !st.running && !st.pending && !st.address
+               && ["", "effort", "closed", "stopped", "failed", "replied", "done"].indexOf(st.kind || "") >= 0
     }
     function reveal() {
         const row = rowsRepeater.itemAt(picked)
@@ -148,7 +160,8 @@ Column {
                     }
                     Text {
                         anchors.left: chip.visible ? chip.right : mark.right; anchors.leftMargin: 10
-                        anchors.right: count.visible ? count.left : waits.visible ? waits.left : parent.right; anchors.rightMargin: 12
+                        anchors.right: go.visible ? go.left : count.visible ? count.left : waits.visible ? waits.left : parent.right
+                        anchors.rightMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
                         text: rowItem.modelData.title
                         elide: Text.ElideRight
@@ -174,6 +187,23 @@ Column {
                         anchors.verticalCenter: parent.verticalCenter
                         numbers: rowItem.st.kind === "waits" ? rowItem.st.waitsFor : []
                         onOpen: n => box.openNumber(n)
+                    }
+                    // Do task (Continue with a session) at the row's end, while the pointer is on the row or it is picked;
+                    // the row's own HoverHandler, as their ancestor, stays hovered over the button (#4401)
+                    HoverHandler { id: rowHover }
+                    alsoHovered: rowHover.hovered
+                    AppButton {
+                        id: go
+                        visible: (rowItem.hovered || rowItem.selected) && !box.dragging && box.canStart(rowItem.modelData)
+                        c: box.c
+                        quiet: true
+                        anchors.right: parent.right; anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        glyph: "play"
+                        label: rowItem.modelData.session ? "Continue" : "Do task"
+                        tip: (rowItem.modelData.session ? "Continue its session" : "Start its run") + ", without opening it"
+                        keys: rowItem.selected ? "⇧⏎" : ""
+                        onClicked: box.doTask(rowItem.modelData)
                     }
                     TapHandler { onTapped: box.openTask(rowItem.modelData) }
                     // With the mouse or touchpad, as the list's rows (TaskLine): a touch screen's drag scrolls the page.

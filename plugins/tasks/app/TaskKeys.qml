@@ -218,7 +218,7 @@ QtObject {
                                     Shared.like("delete", "d  Del {sidebar}", "Delete it, with its tasks (Undo)"), ["⋯  right click", "Rename, pin, folder, delete"],
                                     ["⌥↑  ⌥↓ {sidebar}", "Move a pinned project (or drag it)"],
                                     ["Space {sidebar}", "Open or close More: the projects not pinned"]] },
-        { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works (not while Claude asks)"], ["⇧⏎", "Do task (or Continue) from the list, which stays"],
+        { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works (not while Claude asks)"], ["⇧⏎", "Do task (or Continue) from the list, which stays, or of a task inside picked on a page"],
                                   ["⇧P", "Create plan: Claude asks first"],
                                   ["a", "Ask: Create plan, or a question (Still relevant?, Next step? …); Edit… at its foot"],
                                   ["m  i", "Write to the session (Esc, or ← in an empty field: back to the keys)"],
