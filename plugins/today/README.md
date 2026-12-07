@@ -10,14 +10,15 @@ your open tasks, and on the day's first unlock a notification invites you to the
 Open it from the launcher, or the morning notification's Open. The whole day shows each part as a card of its first
 five rows, two cards side by side where there is room; a card's heading, its Show all or the sidebar's rows (`1`–`9`)
 show one part whole. A row opens in its own app: an event in Calendar, a task in Tasks, a
-mail in Mail, a message in Inbox, a session in Tasks or its window.
+mail in Mail, a message in Inbox, a session in Tasks or its window. Mail and Inbox bring their newest eight: the
+row under them, *N more in Mail* (or *Inbox*), opens the app.
 
 | Keys | |
 | --- | --- |
 | `?` | Today's keys |
 | ↑ ↓ or `j` `k` | Pick a row; in the whole day, on from a card's end to the card below. `gg` `Home` the first, ⇧G `End` the last |
 | ← → or `h` `l` | In the whole day: the card beside, at the same height (← from the left ones: the sidebar) |
-| ⏎ `o` | Open it in its app (on Show all: the part whole); in one part's view `l` → too |
+| ⏎ `o` | Open it in its app (on Show all: the part whole; on *N more in Mail* or *Inbox*: the app); in one part's view `l` → too |
 | Ctrl D | Mark the task done |
 | `t` | Put the task on today (a suggestion's, or one due later) |
 | `w` | Move the task off today: tomorrow, next Monday, in a week or no date |

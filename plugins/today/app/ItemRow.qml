@@ -4,7 +4,7 @@ import qs.kit
 
 // One row of the review, from Store's rows (r: the row's roles, rowIndex its place): a section's heading (its name and
 // count, no glyph: Jari 5.12.; a click shows the part whole), an item (its title with when at its right, a quieter line
-// under it: the calendar and place, the list and #N, why; Mail's and Inbox's sizes), a card's Show all, or a note
+// under it: the calendar and place, the list and #N, why; Mail's and Inbox's sizes), a card's Show all or a part's "N more in Mail" (opens the app), or a note
 // (nothing there, Claude at work, an error). An event's calendar colour is a dot after its title; one already over is
 // dimmed. Used by the section's list and the whole day's cards alike.
 AppRow {
@@ -23,7 +23,7 @@ AppRow {
     readonly property color toneColor: d.tone === "danger" ? c.danger : d.tone === "warning" ? c.warning
         : d.tone === "ok" ? c.ok : d.tone === "accent" ? c.accent : c.dim
     implicitHeight: head ? headText.implicitHeight + 14 : body.implicitHeight + (kind === "note" ? 14 : kind === "more" ? 16 : 20)
-    // Items and Show all are picked: a heading and a note have no ground
+    // Items, Show all and N more are picked: a heading and a note have no ground
     color: (item || kind === "more") ? (selected ? c.sel : hovered ? c.hover : "transparent") : "transparent"
     border.color: (item || kind === "more") && selected && active ? c.frame : "transparent"
 
@@ -32,7 +32,7 @@ AppRow {
         onTapped: row.head ? row.headClicked() : row.kind === "more" ? row.opened() : row.picked()
         onDoubleTapped: if (row.item) row.opened()
     }
-    HoverHandler { enabled: row.head; cursorShape: Qt.PointingHandCursor }
+    HoverHandler { enabled: row.head || row.kind === "more"; cursorShape: Qt.PointingHandCursor }
 
     // A heading: name and count
     Row {
@@ -63,7 +63,7 @@ AppRow {
         implicitHeight: !row.item ? lineText.implicitHeight
             : titleText.implicitHeight + (row.d.detail ? 3 + detailText.implicitHeight : 0)
 
-        // A note, or Show all
+        // A note, Show all or N more
         Text {
             id: lineText
             visible: !row.item

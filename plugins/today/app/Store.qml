@@ -13,7 +13,8 @@ Item {
     readonly property int refreshMs: 3 * 60 * 1000
     readonly property int overviewMax: 5        // items a card shows in the whole day's grid; its own view has all
     // The apps' commands by their full path: the compositor that started us may not have ~/.local/bin in its PATH
-    function bin(name) { return Quickshell.env("HOME") + "/.local/bin/" + name }
+    // (TODAY_APPS_BIN: a test's stand-ins instead, so opening an app in a test window opens nothing on the desktop)
+    function bin(name) { return (Quickshell.env("TODAY_APPS_BIN") || Quickshell.env("HOME") + "/.local/bin") + "/" + name }
 
     // The sections in the order of the review: the day's fixed points, what to do, then what came in
     readonly property var sections: [
@@ -129,8 +130,12 @@ Item {
             if (!n && g.state === "ready") return { text: "Nothing to suggest from your open tasks", tone: "" }
             return null
         }
-        if (s.key === "mail" && data.mail && data.mail.total > n && n) return { text: (data.mail.total - n) + " more in Mail", tone: "" }
-        if (s.key === "inbox" && data.inbox && data.inbox.unread > n && n) return { text: (data.inbox.unread - n) + " more in Inbox", tone: "" }
+        // Mail and Inbox bring only their newest few (gather.py's MAIL_MAX, INBOX_MAX): the rest is a row that opens
+        // the app, picked and opened as Show all is (#4459)
+        if (s.key === "mail" && data.mail && data.mail.total > n && n)
+            return { text: (data.mail.total - n) + " more in Mail", tone: "", act: { kind: "mail" } }
+        if (s.key === "inbox" && data.inbox && data.inbox.unread > n && n)
+            return { text: (data.inbox.unread - n) + " more in Inbox", tone: "", act: { kind: "inbox" } }
         return n ? null : { text: s.none, tone: "" }
     }
     function build() {
@@ -151,7 +156,7 @@ Item {
             const total = s.key === "mail" ? data.mail.total : s.key === "inbox" ? data.inbox.unread : all.length
             const n = cut ? null : note(s, list.length)
             if (cut) add(row("more", s.key, { title: "Show all " + total, act: { kind: "view", key: s.key } }))
-            else if (n) add(row("note", s.key, { title: n.text, tone: n.tone }))
+            else if (n) add(row(n.act ? "more" : "note", s.key, { title: n.text, tone: n.tone, act: n.act }))
             made.push({ key: s.key, name: s.name, count: count(s.key), first: first, last: rows.count - 1 })
         }
         rowData = plain
@@ -173,7 +178,7 @@ Item {
                  count: it.count || 0, dot: it.dot || "", tone: it.tone || "", dim: !!it.dim,
                  act: it.act ? JSON.stringify(it.act) : "" }
     }
-    // Items and a card's Show all are picked; headings and notes aren't
+    // Items, a card's Show all and a part's "N more in …" are picked; headings and notes aren't
     function selectable(i) { return i >= 0 && i < rows.count && (rows.get(i).kind === "item" || rows.get(i).kind === "more") }
     function pick(i) { if (selectable(i)) index = i }
     // j k: the next item past headings and notes
@@ -200,7 +205,7 @@ Item {
         else if (a.kind === "event") Quickshell.execDetached([bin("calendar"), "open-event", a.cal, a.uid, a.day])
         else if (a.kind === "task" || a.kind === "suggest") Quickshell.execDetached([bin("tasks"), "task", String(a.task)])
         else if (a.kind === "mail") Quickshell.execDetached(a.id ? [bin("nightmail"), "show", a.id] : [bin("nightmail")])
-        else if (a.kind === "inbox") Quickshell.execDetached([bin("inbox"), "show", a.id])
+        else if (a.kind === "inbox") Quickshell.execDetached(a.id ? [bin("inbox"), "show", a.id] : [bin("inbox")])
         else if (a.kind === "session") {
             if (a.task) Quickshell.execDetached([bin("tasks"), "task", String(a.task)])
             else if (/^0x/.test(a.window)) Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.focus({ window = "address:' + a.window + '" })'])
