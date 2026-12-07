@@ -4,6 +4,7 @@ is seen to go, and neither the log nor the unit holds the token.
 
     .github/ci/check.py --test config/hub/ask/install_test.py
 """
+import faulthandler
 import json
 import os
 import shutil
@@ -21,6 +22,11 @@ TOKEN = "sk-ant-oat01-" + "x" * 40
 STATUS = {"BackendState": "Running", "Self": {"DNSName": "hub.tail1.ts.net.", "UserID": 1, "Tags": None},
           "User": {"1": {"LoginName": "owner@example.com"}}, "CurrentTailnet": {"MagicDNSEnabled": True},
           "CertDomains": ["hub.tail1.ts.net"]}
+
+# Seconds for one command on the fake machine, and for a whole test: both well under CI's 120 for the file, so a hang
+# names its command, or the line that waits, instead of only the test (#4555)
+COMMAND_LIMIT = 30
+TEST_LIMIT = 90
 
 LOGGER = """#!/bin/sh
 echo "%s $*" >> "$FAKE_LOG"
@@ -46,11 +52,13 @@ class FakeMachine:
             facts = "os=Linux\nuid=1000\nuser=jari\nsystemd=yes\npython=/usr/bin/python3\ntar=yes\ntailscale=yes\n"
             return 0, facts + "---\n" + json.dumps(STATUS), ""
         r = subprocess.run(["sh", "-c", command] if command != "sh -s" else ["sh", "-s"], input=input,
-                           capture_output=True, text=True, cwd=str(self.home), env=self.env())
+                           capture_output=True, text=True, cwd=str(self.home), env=self.env(),
+                           timeout=COMMAND_LIMIT)
         return r.returncode, r.stdout, r.stderr
 
     def cmd(self, command, tty=False):
-        return ["env", "-i"] + ["%s=%s" % kv for kv in self.env().items()] + ["sh", "-c", command]
+        env = ["%s=%s" % kv for kv in self.env().items()]
+        return ["timeout", "-v", str(COMMAND_LIMIT), "env", "-i"] + env + ["sh", "-c", command]
 
     def close(self):
         pass
@@ -58,6 +66,8 @@ class FakeMachine:
 
 class InstallTest(unittest.TestCase):
     def setUp(self):
+        faulthandler.dump_traceback_later(TEST_LIMIT, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
         self.home = root / "there"

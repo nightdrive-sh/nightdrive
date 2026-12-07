@@ -6,6 +6,7 @@ until the sudo'd serve has run.
     .github/ci/check.py --test config/hub/lib/remote_test.py
 """
 import json
+import multiprocessing
 import os
 import shutil
 import subprocess
@@ -15,6 +16,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import devices  # noqa: E402
+import remote  # noqa: E402
 import testhub  # noqa: E402
 from setup_test import FAKE_TAILSCALE, status  # noqa: E402
 
@@ -268,6 +270,33 @@ class RemoteTest(unittest.TestCase):
         self.assertIn("Waiting for http://127.0.0.1:9 to answer", out)
         self.assertIn("doesn't answer at http://127.0.0.1:9 yet", out)
         self.assertFalse(self.d.status()["joined"])
+
+
+class SendTest(unittest.TestCase):
+    def test_more_names_than_a_pipe_holds(self):
+        """Over 256 KB of names, the biggest default pipe (16 KB pages): written to tar's pipe, they hung (#4555)."""
+        class Here:
+            def cmd(self, command):
+                return ["sh", "-c", command]
+
+        # In a process of its own with a time limit: the fault is a wait without an end
+        with tempfile.TemporaryDirectory() as d:
+            src, dest = os.path.join(d, "src"), os.path.join(d, "dest")
+            os.mkdir(src)
+            os.mkdir(dest)
+            files = ["%04d-%s" % (i, "n" * 195) for i in range(2000)]
+            for f in files:
+                open(os.path.join(src, f), "w").close()
+            p = multiprocessing.get_context("fork").Process(
+                target=lambda: sys.exit(remote.send(Here(), src, files, "tar -xf - -C '%s'" % dest)))
+            p.start()
+            p.join(30)
+            hung = p.is_alive()
+            p.kill()
+            p.join()
+            self.assertFalse(hung, "send() waits for tar, which waits for a reader")
+            self.assertEqual(p.exitcode, 0)
+            self.assertEqual(sorted(os.listdir(dest)), files)
 
 
 if __name__ == "__main__":

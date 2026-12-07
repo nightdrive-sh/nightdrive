@@ -182,14 +182,9 @@ def copy(ssh):
     dest = BASE + "/src"
     unpack = ('umask 077; d="$HOME/%s"; mkdir -p "$HOME/%s/home" && rm -rf "$d.new" && mkdir -p "$d.new" && '
               'tar -xf - -C "$d.new" && rm -rf "$d" && mv "$d.new" "$d"' % (dest, BASE))
-    tar = subprocess.Popen(["tar", "-C", str(REPO), "-cf", "-", "--no-recursion", "--null", "-T", "-"],
-                           stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-    tar.stdin.write(b"".join(os.fsencode(f) + b"\0" for f in files))
-    tar.stdin.close()
-    r = subprocess.run(ssh.cmd(remote.sh(unpack)), stdin=tar.stdout, capture_output=True, text=True, timeout=300)
-    tar.stdout.close()
-    if tar.wait() or r.returncode:
-        print("Couldn't copy Nightdrive's code: %s" % remote.clean((r.stderr or r.stdout).strip()), file=sys.stderr)
+    error = remote.send(ssh, REPO, files, unpack)
+    if error is not None:
+        print("Couldn't copy Nightdrive's code: %s" % error, file=sys.stderr)
         return False
     print("Nightdrive's code (%d files): copied to ~/%s there" % (len(files), dest))
     return True

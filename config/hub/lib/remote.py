@@ -178,6 +178,23 @@ def tracked(src):
     return [f for f in r.stdout.split("\0") if f and os.path.lexists(os.path.join(src, f))]
 
 
+def send(ssh, src, files, unpack):
+    """src's files as a tar to unpack's stdin there (an sh script). None when it went, else what it said."""
+    with tempfile.TemporaryFile() as names:
+        # The names from a file, not a pipe: tar stops reading them while nothing takes its output, so a list longer
+        # than a pipe holds (64 KB on x86_64, 256 KB with 16 KB pages) hung here before ssh was started (#4555)
+        names.write(b"".join(os.fsencode(f) + b"\0" for f in files))
+        names.seek(0)
+        tar = subprocess.Popen(["tar", "-C", str(src), "-cf", "-", "--no-recursion", "--null", "-T", "-"],
+                               stdin=names, stdout=subprocess.PIPE)
+    try:
+        r = subprocess.run(ssh.cmd(sh(unpack)), stdin=tar.stdout, capture_output=True, text=True, timeout=300)
+    finally:
+        tar.stdout.close()
+        code = tar.wait()
+    return clean((r.stderr or r.stdout).strip()) if code or r.returncode else None
+
+
 def copy(ssh, src):
     """The checkout's tracked files (`git ls-files`: no .git, nothing left over or hidden that isn't the Hub's) to
     DEST there, swapped in whole. True when it went."""
@@ -188,15 +205,9 @@ def copy(ssh, src):
         return False
     unpack = ('d=%s; rm -rf "$d.new" && mkdir -p "$d.new" && tar -xf - -C "$d.new" && rm -rf "$d" && '
               'mv "$d.new" "$d"' % DEST)
-    tar = subprocess.Popen(["tar", "-C", str(src), "-cf", "-", "--no-recursion", "--null", "-T", "-"],
-                           stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-    tar.stdin.write(b"".join(os.fsencode(f) + b"\0" for f in files))
-    tar.stdin.close()
-    r = subprocess.run(ssh.cmd(sh(unpack)), stdin=tar.stdout, capture_output=True, text=True, timeout=300)
-    tar.stdout.close()
-    if tar.wait() or r.returncode:
-        print("Couldn't copy the Hub's code to %s: %s" % (ssh.target, clean((r.stderr or r.stdout).strip())),
-              file=sys.stderr)
+    error = send(ssh, src, files, unpack)
+    if error is not None:
+        print("Couldn't copy the Hub's code to %s: %s" % (ssh.target, error), file=sys.stderr)
         return False
     print("The Hub's code: copied to ~/%s there" % DEST)
     return True
