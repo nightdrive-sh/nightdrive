@@ -437,7 +437,7 @@ class Registry:
             except Exception as e:  # the change is made: a notice that fails mustn't turn it into an error
                 self.log(f"{name}: undo notice failed: {e!r}")
         # Only now: undo and the notice above read the whole output
-        return run.brief(answer, tool.spec["reply"]) if tool.spec.get("reply") else answer
+        return run.finish(answer, tool.spec.get("reply"))
 
 
 def main():

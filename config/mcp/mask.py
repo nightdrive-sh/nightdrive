@@ -493,7 +493,9 @@ def answer(result, paths):
     data = result.get("structuredContent")
     if isinstance(data, dict):
         apply(data, paths)
-        return {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}], "structuredContent": data}
+        # dict(result, …): run.CUT stays, so run.finish still cuts an output past OUTPUT_MAX (#4462)
+        return dict(result, content=[{"type": "text", "text": json.dumps(data, ensure_ascii=False)}],
+                    structuredContent=data)
     content = [dict(c, text=mask(c["text"])) if c.get("type") == "text" else c for c in result.get("content", [])]
     return dict(result, content=content)
 

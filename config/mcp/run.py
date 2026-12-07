@@ -19,6 +19,7 @@ REPO = Path(__file__).resolve().parents[2]
 TIMEOUT = 30          # seconds, when a tool doesn't say
 TIMEOUT_MAX = 300     # a tool can't ask for more: Claude Code waits on the call
 OUTPUT_MAX = 100_000  # characters of stdout Claude gets; a long listing would only fill its context
+CUT = "_cut"  # an answer's key, never sent: its JSON is past OUTPUT_MAX (finish)
 MESSAGE_MAX = 4_000   # characters of stderr in an error
 # What a command's output may take in memory (#1882): stdout up to this, then the rest is read and dropped, so a command
 # that prints without end can't fill the server's memory. A picture (a tool's `image`, a screenshot in base64) is the
@@ -379,16 +380,39 @@ def result(out, image=None):
             answer = result(body)
             answer["content"] += pictures
             return answer
-    if len(body) > OUTPUT_MAX:
-        cut = len(body) - OUTPUT_MAX
-        return {"content": [{"type": "text", "text": body[:OUTPUT_MAX] + f"\n… ({cut} more characters left out)"}]}
-    answer = {"content": [{"type": "text", "text": body}]}
+    answer = {"content": [{"type": "text", "text": cut_text(body)}]}
     try:
         data = json.loads(body)
     except ValueError:
         return answer
     if isinstance(data, dict):
         answer["structuredContent"] = data
+        if len(body) > OUTPUT_MAX:
+            # Still parsed whole (#4462): undo and the notice read its fields, and a `reply` cuts it to a few. A
+            # release task's note_append printed ~100k characters, past the cut, so Claude got all of it as text.
+            # finish() takes the whole object out again before Claude gets it.
+            answer[CUT] = True
+    return answer
+
+
+def cut_text(body):
+    """stdout's text, at most OUTPUT_MAX characters of it, saying how much was left out."""
+    if len(body) <= OUTPUT_MAX:
+        return body
+    return body[:OUTPUT_MAX] + f"\n… ({len(body) - OUTPUT_MAX} more characters left out)"
+
+
+def finish(answer, reply=None):
+    """The answer Claude gets, once undo and the notice have read the whole one: cut to the fields of the tool's
+    `reply`, or, when its JSON was past OUTPUT_MAX, the cut text alone (a structuredContent would carry it whole)."""
+    cut = CUT in answer
+    answer = {k: v for k, v in answer.items() if k != CUT}
+    if reply:
+        return brief(answer, reply)
+    if cut:
+        first = answer["content"][0]
+        answer = {k: v for k, v in answer.items() if k != "structuredContent"}
+        answer["content"] = [dict(first, text=cut_text(first["text"])), *answer["content"][1:]]
     return answer
 
 
