@@ -573,8 +573,9 @@ A reminder's notification has the desktop banner's buttons (#4498): Done, and La
 | `POST /api/remind/ID/later` | `{ "choice": "15" }`, `"60"` or `"tomorrow"` | `remind later ID CHOICE` |
 
 with `X-Companion: 1`, as the app's own request (lib/remindapi.py). The reminder's banner leaves the desktop too. →
-`{ ok: true, reminder: { id, message, at } }` (`at` Later's time); 404 when it isn't open any more (done on the desktop,
-or another device's press came first), 400 for a bad id or choice, 500 when remind failed (a Later whose timer didn't
+`{ ok: true, reminder: { id, message, at } }` (`at` Later's time); 404 `No open reminder …` when it isn't open any more
+(done on the desktop, or another device's press came first: the app says nothing; a computer without the request
+answers 404 `No such request`), 400 for a bad id or choice, 500 when remind failed (a Later whose timer didn't
 start: it stays open). The app says a failure in a notification of its own. The demo answers any id.
 
 ## The app's copy
