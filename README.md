@@ -341,4 +341,4 @@ The wallpapers were made with ChatGPT image generation for now (artists welcome,
 
 ## License
 
-[MIT](LICENSE). The bundled Lucide icon font and icons are ISC-licensed. Forge's printing profiles (`plugins/forge/profiles`) are made from PrusaSlicer's and OrcaSlicer's, which are AGPL-3.0-licensed, and stay under that license.
+[MIT](LICENSE). The bundled Lucide icon font and icons are ISC-licensed. Forge's printing profiles (`plugins/forge/profiles`) are made from PrusaSlicer's and OrcaSlicer's, and stay under their license, [AGPL-3.0](plugins/forge/profiles/LICENSE).
