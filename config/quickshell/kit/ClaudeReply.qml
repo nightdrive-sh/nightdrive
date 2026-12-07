@@ -19,6 +19,9 @@ Column {
     property var linkMenu: null        // the thread's AppLinkMenu: a right click on a link opens it (#4085)
     property var refs: null
     property var refTip: null
+    // How a code block's lines wrap: anywhere by default, as code has long words; a command (Tasks' Yours to do,
+    // #4463) wraps at a space where one is near, so "systemctl" isn't cut in two
+    property int codeWrap: TextEdit.WrapAnywhere
     signal openRef(string id)
     spacing: 12
 
@@ -85,7 +88,7 @@ Column {
                     width: parent.width - 24 - copy.width - 8    // clear of the copy button
                     c: root.c
                     content: part.modelData.code ? part.modelData.text : ""
-                    wrapMode: TextEdit.WrapAnywhere
+                    wrapMode: root.codeWrap
                     lineHeight: 1.3
                     font.family: root.c.mono; font.pixelSize: root.textSize - 2
                     color: root.c.accent

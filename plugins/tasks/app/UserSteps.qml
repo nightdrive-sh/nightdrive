@@ -19,6 +19,10 @@ Column {
     FontMetrics { id: metrics; font.family: root.c.font; font.pixelSize: root.c.textSize }
     readonly property real capMiddle: metrics.height * (lineHeight - 1) / 2 + metrics.ascent
                                       - metrics.tightBoundingRect("H").height / 2
+    // A text's line box ends below its baseline by the font's descent and half the line height's extra: a step that
+    // ends in its text has that much air under its words, one that ends in its command block none (#4463). The block
+    // gets it below it, so the next step is as far whichever it follows, and the block as far from both.
+    readonly property real textTail: metrics.descent + metrics.height * (lineHeight - 1) / 2
     visible: steps.length > 0
     spacing: 4                           // between steps, as between the note's list items
 
@@ -39,6 +43,7 @@ Column {
             required property int index
             width: root.width
             spacing: 4
+            bottomPadding: step.modelData.cmd ? Math.round(root.textTail) : 0
             Row {
                 width: parent.width
                 spacing: 10
@@ -74,6 +79,7 @@ Column {
                 width: parent.width - x
                 c: root.c
                 textSize: root.c.textSize
+                codeWrap: TextEdit.WrapAtWordBoundaryOrAnywhere
                 text: step.modelData.cmd ? "```\n" + step.modelData.cmd + "\n```" : ""
             }
         }
