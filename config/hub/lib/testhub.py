@@ -10,6 +10,7 @@ import hashlib
 import json
 import threading
 import time
+import unicodedata
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -130,7 +131,7 @@ class Handler(BaseHTTPRequestHandler):
         path = unquote(rest[len("files/"):])
         base = int(parse_qs(u.query)["base"][0])
         body = b"" if delete else self.rfile.read(int(self.headers["Content-Length"]))
-        if path in self.mem.refuse:
+        if path in self.mem.refuse or unicodedata.normalize("NFC", path) != path:
             return self.send(400, {"error": "bad_name", "message": "refused"})
         with self.mem.lock:
             key = (coll, path)
@@ -165,6 +166,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.commit(u.path.split("/")[3], int(parse_qs(u.query)["base"][0]))
         coll, _, rest = u.path[len("/v1/c/"):].partition("/")
         path = unquote(rest[len("uploads/"):])
+        if unicodedata.normalize("NFC", path) != path:
+            return self.send(400, {"error": "bad_name", "message": "refused"})
         h, size = self.headers["Hub-Hash"], int(self.headers["Hub-Size"])
         with self.mem.lock:
             up = next((k for k, x in self.mem.uploads.items()

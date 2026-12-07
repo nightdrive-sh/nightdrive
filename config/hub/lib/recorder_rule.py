@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 
 import apps
+import nfc
 import settings
 import tree_watch
 
@@ -88,6 +89,21 @@ class RecorderRule(apps.Rule):
             # Its transcript goes with it, unless it came from the Hub (the Hub's recording's own)
             os.rename(txt, folder / (new + ".txt"))
         return new + ".wav"
+
+    def nfc_names(self, paths):
+        # A recording's files are one by their name: the WAV, its transcript and its exports get the same new one
+        folder, out = Path(self.root()), {}
+        for stem in dict.fromkeys(os.path.splitext(p)[0] for p in paths if nfc.nfc(p) != p):
+            exts = [e for e in KINDS + recordings.EXPORTS if (folder / (stem + e)).is_file()]
+            # A transcript alone may go to the recording that has the NFC name already
+            avoid = KINDS + recordings.EXPORTS if ".wav" in exts else exts
+            base = new = nfc.nfc(stem)
+            n = 1
+            while any((folder / (new + e)).exists() or new + e in out.values() for e in avoid):
+                n += 1
+                new = "%s (%d)" % (base, n)
+            out.update({stem + e: new + e for e in exts})
+        return out
 
     def put_away(self, path):
         try:

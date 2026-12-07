@@ -10,11 +10,13 @@ message.json and its files, every computer's messages on every computer (each sa
 - Archiving was a move to archive/<id>/ before; the store's migrate() brings an old inbox to the folder-per-message
   shape before the first scan, so an archive is a field and sends nothing but message.json again.
 """
+import json
 import os
 import shutil
 from pathlib import Path
 
 import apps
+import nfc
 import tree_watch
 
 REPO = Path(__file__).resolve().parents[3]       # resolve(): ~/.config/hub is a link
@@ -33,6 +35,17 @@ def wanted():
         return "inbox" in PLUGINS_ON.read_text().split()
     except OSError:
         return store.root().is_dir()
+
+
+def in_strings(value, change):
+    """A JSON value with change() made to every string in it, the keys aside."""
+    if isinstance(value, str):
+        return change(value)
+    if isinstance(value, list):
+        return [in_strings(v, change) for v in value]
+    if isinstance(value, dict):
+        return {k: in_strings(v, change) for k, v in value.items()}
+    return value
 
 
 class InboxRule(apps.Rule):
@@ -57,6 +70,25 @@ class InboxRule(apps.Rule):
 
     def watcher(self):
         return tree_watch.Watcher(self.root())
+
+    def relink(self, moves):
+        # The message names its files (attachments, buttons), and so do its versions kept for an undo of an update,
+        # which deletes every file the older version doesn't name (store.revert)
+        by_message = {}
+        for old, new in moves.items():
+            mid, name = old.split("/")
+            by_message.setdefault(mid, {})[name] = new.split("/")[1]
+        with store.locked() as base:
+            for mid, names in by_message.items():
+                swap = nfc.swapper(names)
+                for f in [base / mid / store.MESSAGE, *(base / mid / store.HISTORY).glob("*.json")]:
+                    try:
+                        was = json.loads(f.read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        continue
+                    now = in_strings(was, swap)
+                    if now != was:
+                        store.write_json(f, now)
 
     def put_away(self, path):
         full = self.full(path)

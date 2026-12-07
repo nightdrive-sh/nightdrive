@@ -100,14 +100,44 @@ def carry(old, new, text):
 
     changed = IMAGE.sub(relink, text)
     if changed != text:
-        st = new.stat()
-        tmp = new.with_name(f".{new.name}.pictures.tmp")
-        with open(tmp, "w", encoding="utf-8", newline="") as f:
-            f.write(changed)
-        os.chmod(tmp, st.st_mode & 0o7777)
-        os.utime(tmp, ns=(st.st_atime_ns, st.st_mtime_ns))
-        os.replace(tmp, new)
+        rewrite(new, changed)
     return moved
+
+
+def rewrite(note, text):
+    """The note's text with only its links changed, its time kept."""
+    st = note.stat()
+    tmp = note.with_name(f".{note.name}.pictures.tmp")
+    with open(tmp, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+    os.chmod(tmp, st.st_mode & 0o7777)
+    os.utime(tmp, ns=(st.st_atime_ns, st.st_mtime_ns))
+    os.replace(tmp, note)
+
+
+def relink(moves):
+    """After files were renamed ({old: new}, paths in the notes' folder; the Hub's sync, #4566): every note's links to
+    them written anew. A note may have moved itself (its folder's name changed): its links are read from where it was."""
+    where = {store.ROOT / old: store.ROOT / new for old, new in moves.items()}
+    was = {new: old for old, new in where.items()}
+    for note in store.all_paths():
+        if note.is_symlink():
+            continue
+        before = was.get(note, note).parent
+
+        def fresh(m, note=note, before=before):
+            p = local(m.group(2), before)
+            if p is None or (p not in where and before == note.parent):
+                return m.group(0)
+            return f"![{m.group(1)}]({link(where.get(p, p), note.parent)}{m.group(3)})"
+
+        try:
+            text = note.read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue        # not a text to write back whole
+        changed = IMAGE.sub(fresh, text)
+        if changed != text:
+            rewrite(note, changed)
 
 
 def text_of(path):

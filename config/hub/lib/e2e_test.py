@@ -16,6 +16,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import live_test  # noqa: E402
 import inbox_sync_test  # noqa: E402
+import nfc_sync_test  # noqa: E402
 import notes_sync_test  # noqa: E402
 import recorder_sync_test  # noqa: E402
 import sync_test  # noqa: E402
@@ -63,6 +64,14 @@ class RealHubLiveTest(live_test.Scenarios, unittest.TestCase):
 @unittest.skipUnless(HAVE, "needs the Hub's checkout (%s or NIGHTDRIVE_HUB_SRC)" % SRC)
 class RealHubNotesTest(notes_sync_test.Scenarios, unittest.TestCase):
     """Notes: renames and conflicts' copies (#3399)."""
+
+    def start_hub(self):
+        return start()
+
+
+@unittest.skipUnless(HAVE, "needs the Hub's checkout (%s or NIGHTDRIVE_HUB_SRC)" % SRC)
+class RealHubNfcTest(nfc_sync_test.Scenarios, unittest.TestCase):
+    """Names from a Mac, which the real Hub refuses as they are (#4566)."""
 
     def start_hub(self):
         return start()

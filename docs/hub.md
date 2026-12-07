@@ -66,6 +66,9 @@ nightdrive hub leave             # stop syncing; every file stays on this comput
 A Hub out of reach (a laptop away from home) isn't an error: the changes wait on the computer and go as soon as it is
 in reach again.
 
+A file named on a Mac may spell "ä" in a way the Hub doesn't take. The sync gives it the usual spelling, and what names
+it (a task's note, a note's picture) follows; when a file of that name is there already, both stay, this one as *Name 2*.
+
 ## The same task edited on two computers
 
 When both computers changed a task before they synced, the two are merged field by field: a new title on one and a

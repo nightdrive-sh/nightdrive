@@ -18,6 +18,8 @@ is the app's to say, because only the app knows its files (#3391 › Ristiriidat
   the old name go once its content is in the new one. The default knows no renames (a task's name never changes);
 - after_pull(paths): what to change in the files a sync just fetched before it sends this computer's changes (Tasks:
   a task's number, #4072); returns the paths it changed. The default changes nothing;
+- nfc_names(paths), relink(moves): files whose names the Hub refuses for their spelling (macOS's NFD) get their NFC names
+  before they are sent (nfc.py): what each is called then, and the new names written where the app names its files;
 - watcher(): an inotify watch on the app's folder for `nightdrive hub live` (live.py), or None: then its changes go
   with the timer's sync.
 
@@ -32,6 +34,7 @@ import sys
 import time
 
 import client as hubclient
+import nfc
 import settings
 
 
@@ -95,6 +98,13 @@ class Rule:
     def moved_away(self, path, to):
         """path, its content in `to` now (moved there), goes here. The default puts it away as a deletion."""
         self.put_away(path)
+
+    def nfc_names(self, paths):
+        """{path: new path} for those of paths whose names aren't NFC; no new path is one that is there."""
+        return nfc.names(self.root(), paths)
+
+    def relink(self, moves):
+        """The files were renamed ({old path: new path}): the app's own mentions of them follow. The default has none."""
 
     def full(self, path):
         """The file's place here. Every path the sync touches comes through this, so a name from the Hub that would leave

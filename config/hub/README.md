@@ -56,6 +56,10 @@ and on waking) stays as the fallback. The service and the timer go on and off to
   joined) or exports. Two different recordings of one name: the Hub's keeps it, this one and its own transcript become
   `NAME (host)` (`Rule.keep_file`; a transcript that came first waits under that name). A deleted one goes to the
   freedesktop trash.
+- A name in macOS's spelling (Unicode NFD: "ä" as two characters), which the Hub refuses, is made NFC before the send
+  (`lib/nfc.py`), in every collection; a taken name gets ` 2`, a recording's files one new name together. The rule then
+  writes the new name where the old one was (`Rule.relink`: a task's texts, a note's picture links, `message.json` and
+  its history). The apps' own copies (an attachment, a picture put in a note) are NFC from the start.
 - Deck (`lib/deck_rule.py`): its seven data files in `~/.local/share/deck`, by name; not its keys, settings or
   per-computer state, which live elsewhere. Deck is a player of its own that knows nothing of the Hub, so it merges its
   own files: the rule runs `deck merge NAME BASE MINE THEIRS` (none, a failure or 10 s: both kept). Its rule merges

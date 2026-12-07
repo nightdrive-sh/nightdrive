@@ -129,6 +129,8 @@ def summary(rep):
         parts.append("%d renamed on one device: kept under the new name" % len(rep["renamed"]))
     if rep.get("adjusted"):
         parts.append("%d given a task number" % len(rep["adjusted"]))
+    if rep.get("respelled"):
+        parts.append("%d renamed from macOS's spelling to the Hub's" % len(rep["respelled"]))
     if rep["skipped"]:
         parts.append("%d the Hub refused (%s)" % (len(rep["skipped"]), ", ".join(sorted(rep["skipped"]))))
     if rep["held_deletes"]:

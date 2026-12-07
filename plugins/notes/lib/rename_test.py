@@ -156,6 +156,13 @@ class Refile(Notes):
         self.assertEqual(r["id"], "Shopping 2.md")
         self.assertEqual((self.notes / "Shopping.md").read_text(), "# Shopping\nold\n")
 
+    def test_a_title_from_a_mac_names_the_file_nfc(self):
+        # NFD ("a" + U+0308) as macOS writes it: the Hub renames such a file, and refile mustn't rename it back (#4566)
+        self.note("Kes\u00e4.md", "# Kesa\u0308\n")
+        self.assertFalse(self.ok("refile", "--json", "Kes\u00e4.md", "Kesa\u0308")["renamed"])
+        self.note("Untitled.md", "# Yo\u0308\n")
+        self.assertEqual(self.ok("refile", "--json", "Untitled.md", "Untitled")["id"], "Y\u00f6.md")
+
 
 if __name__ == "__main__":
     unittest.main()

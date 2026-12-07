@@ -80,6 +80,9 @@ class NotesRule(apps.Rule):
         # Its content is in `to`: nothing to keep in the trash
         hub_rules.remove(self.root(), path)
 
+    def relink(self, moves):
+        hub_rules.pictures.relink(moves)
+
     def put_away(self, path):
         try:
             trash.trash_one(self.full(path))

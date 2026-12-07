@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import time
+import unicodedata
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
@@ -72,7 +73,8 @@ def add(files, folder, base):
             links.append(link(src.resolve(), base.resolve()))
             continue
         folder.mkdir(parents=True, exist_ok=True)
-        dst = free(folder, src.name, src)
+        # NFC: the Hub refuses macOS's NFD names (#4566)
+        dst = free(folder, unicodedata.normalize("NFC", src.name), src)
         if not dst.exists():
             shutil.copy2(src, dst)
         links.append(link(dst.resolve(), base.resolve()))

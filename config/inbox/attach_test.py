@@ -66,6 +66,7 @@ class AttachTest(unittest.TestCase):
         dest.mkdir()
         self.assertEqual(attach.free_name(dest, "message.json", set()), "message-2.json")
         self.assertEqual(attach.free_name(dest, ".hidden", set()), "hidden")
+        self.assertEqual(attach.free_name(dest, "a\u0308.png", set()), "\u00e4.png")     # macOS's NFD (#4566)
 
 
 if __name__ == "__main__":

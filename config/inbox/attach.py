@@ -9,6 +9,7 @@ FILES_MAX of them and SIZE_MAX each. Every one is checked before any is copied, 
 import mimetypes
 import os
 import shutil
+import unicodedata
 from pathlib import Path
 
 from store import InboxError
@@ -45,7 +46,8 @@ def checked(paths, base, already=0):
 
 def free_name(dest, name, taken):
     """name, or name-2.ext, name-3.ext… when the message already has a file of that name."""
-    name = name[-NAME_MAX:].lstrip(".") or "file"
+    # NFC: the Hub refuses macOS's NFD names (#4566)
+    name = unicodedata.normalize("NFC", name)[-NAME_MAX:].lstrip(".") or "file"
     stem, ext = os.path.splitext(name)
     candidate, n = name, 2
     while candidate in taken or candidate in ("message.json", "history") or (dest / candidate).exists():

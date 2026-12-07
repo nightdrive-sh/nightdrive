@@ -16,6 +16,7 @@ import uuid
 from pathlib import Path
 
 import apps
+import nfc
 
 # The Tasks plugin's library, from the repo this file is in (config/hub/lib -> plugins/tasks/lib): the same code that
 # writes the files reads them here, so a copy is a task Tasks reads as its own. resolve(): ~/.config/hub is a link.
@@ -68,6 +69,34 @@ class TasksRule(apps.Rule):
             except (OSError, ValueError):
                 pass
         return [str(Path(p).relative_to(root)) for p in numbering.after_pull(full)] if full else []
+
+    def relink(self, moves):
+        # An attachment's name in its own task's texts, and its path (<task>.files/<name>) in any other task's
+        own, paths = {}, {}
+        for old, new in moves.items():
+            folder, _, name = old.rpartition("/")
+            if folder.endswith(".files"):
+                own.setdefault(nfc.nfc(folder)[:-len(".files")] + ".ics", {})[name] = new.rpartition("/")[2]
+                paths["/".join(old.split("/")[-2:])] = "/".join(new.split("/")[-2:])
+        if not paths:
+            return
+        anywhere, root = nfc.swapper(paths), Path(self.root())
+        for full in sorted(root.glob("*/*.ics")):
+            names = own.get(full.relative_to(root).as_posix())
+            swap = nfc.swapper({**paths, **names}) if names else anywhere
+            try:
+                task = ics.Task(full.read_bytes().decode("utf-8"))
+            except (OSError, ValueError):
+                continue
+            changed = False
+            for i in task.own():
+                line = task.lines[i]
+                was = ics.unescape(line.value)
+                now = swap(was)
+                if now != was:
+                    line.value, changed = ics.escape(now), True
+            if changed:
+                store.save(full, task)
 
     def keep_both(self, path, data):
         if not path.endswith(".ics"):

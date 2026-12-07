@@ -10,6 +10,7 @@ id can't lead out of the folder.
 import hashlib
 import os
 import re
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
@@ -131,8 +132,9 @@ def brief(path, text=None):
 
 
 def file_name(title):
-    """A title as a file name, without .md: what new_path names a note titled so, before any number."""
-    name = re.sub(r"[/\\\x00-\x1f]", " ", title)
+    """A title as a file name, without .md: what new_path names a note titled so, before any number.
+    NFC whatever the title is (one copied from a Mac may be NFD): the Hub takes no other (#4566)."""
+    name = re.sub(r"[/\\\x00-\x1f]", " ", unicodedata.normalize("NFC", title))
     # No leading dot once the spaces are squeezed: "../.bashrc" would be a hidden ".bashrc.md" that Notes doesn't list
     # and its undo can't trash (#1863)
     return re.sub(r"^[\s.]+", "", re.sub(r"\s+", " ", name))[:NAME_MAX].strip() or "Note"
@@ -140,7 +142,7 @@ def file_name(title):
 
 def named_after(path, title):
     """Whether the file has the name new_path gives a note titled so: "Plan.md" or a numbered "Plan 2.md"."""
-    return re.fullmatch(re.escape(file_name(title)) + r"( \d+)?", path.stem) is not None
+    return re.fullmatch(re.escape(file_name(title)) + r"( \d+)?", unicodedata.normalize("NFC", path.stem)) is not None
 
 
 def new_path(title, folder=None, keep=None):

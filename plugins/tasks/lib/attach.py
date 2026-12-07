@@ -13,6 +13,7 @@ sync (vdirsyncer reads only `*.ics` in a list's folder) don't take it for a task
 """
 
 import shutil
+import unicodedata
 from pathlib import Path
 
 import store
@@ -53,7 +54,9 @@ def free_name(d, name):
 
 
 def clean_name(name):
-    """A file name the Hub takes (protocol.md: no leading dot, no control characters, ≤255 bytes)"""
+    """A file name the Hub takes (protocol.md: NFC, no leading dot, no control characters, ≤255 bytes). macOS writes
+    "ä" in a screenshot's name as two characters (NFD), which the Hub refuses (#4566)."""
+    name = unicodedata.normalize("NFC", name)
     name = "".join(ch for ch in name if ch >= " " and ch not in "/\\").strip().lstrip(".") or "file"
     while len(name.encode("utf-8")) > 200:
         stem, ext = Path(name).stem, Path(name).suffix

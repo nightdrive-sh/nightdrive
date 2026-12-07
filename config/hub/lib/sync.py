@@ -19,6 +19,7 @@ last agreed on, manifest.py). The rules, in short:
   says (Rule.moved_away: Notes without a copy in the trash, its content being in the new name).
 - After the fetch and before the send, the app's rule may change what came in (after_pull: Tasks gives a task from
   Companion its number, #4072); those changes go to the Hub in the same sync.
+- A name the Hub refuses for its spelling alone (macOS's NFD) is made NFC before the send (nfc.py, #4566).
 - A big file (a recording) goes in pieces and is fetched as it comes, both going on after a break; it is never
   merged (sync_big.py, transfer.py).
 - Many files gone here at once (emptied by mistake) aren't sent as deletions unless asked: `--allow-deletes`. A folder
@@ -34,6 +35,7 @@ import bases as hubbases
 import client as hubclient
 import fresh
 import manifest as mf
+import nfc
 import settings
 import sync_big
 
@@ -52,6 +54,7 @@ class Report:
         self.revived = []           # paths deleted elsewhere but edited here: brought back
         self.adjusted = []          # paths the app's rule changed after the fetch (after_pull): sent with the rest
         self.renamed = []           # [old, new]: renamed on one side, the old name's edit or deletion followed it
+        self.respelled = {}         # old: new path of files whose names weren't NFC (nfc.py)
         self.skipped = {}           # path: why the Hub refused it
         self.held_deletes = 0       # deletions held back by the guard
         self.fresh = False
@@ -61,7 +64,7 @@ class Report:
         return {"collection": self.collection, "fetched": self.fetched, "sent": self.sent,
                 "deleted_here": self.deleted_here, "deleted_there": self.deleted_there,
                 "kept_both": self.kept_both, "merged": self.merged, "revived": self.revived, "adjusted": self.adjusted, "renamed": self.renamed,
-                "skipped": self.skipped,
+                "respelled": self.respelled, "skipped": self.skipped,
                 "held_deletes": self.held_deletes, "fresh": self.fresh, "missing": self.missing}
 
     def changed_here(self):
@@ -223,6 +226,10 @@ class Sync(sync_big.BigFiles):
 
     def push(self):
         local = mf.scan(self.rule.root(), self.rule.accept, self.name)
+        self.report.respelled = nfc.settle(self.rule, list(local))
+        if self.report.respelled:
+            # The files' names changed, and the texts that name them
+            local, self._made_here = mf.scan(self.rule.root(), self.rule.accept, self.name), None
         if self._made_here is None:
             self._made_here = [p for p, h in local.items() if not (self.man.get(p) or {}).get("h")]
         self.bases.fill(self.man, local, self.read)
