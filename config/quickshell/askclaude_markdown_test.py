@@ -104,6 +104,14 @@ class AskClaudeMarkdown(unittest.TestCase):
         self.assertIn("white-space:pre-wrap", html["fence"])   # a long line wraps in the card (#3274)
         self.assertNotIn("tag:", html["tag"])
 
+    def test_line_height(self):
+        # A little air between a paragraph's lines (#4503), as Tasks' thread has: on each paragraph and item, not on
+        # a code block's lines
+        html = self.out["html"]
+        self.assertIn('<p style="line-height:130%;">text</p>', html["heading"])
+        self.assertRegex(html["list_star"], r'<li style="line-height:130%;')
+        self.assertNotRegex(html["fence"], r'<pre style="[^"]*line-height')
+
 
 if __name__ == "__main__":
     unittest.main()

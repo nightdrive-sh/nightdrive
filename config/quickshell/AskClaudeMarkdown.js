@@ -1,5 +1,6 @@
 .pragma library
 .import "kit/Markdown.js" as Markdown
+.import "kit/LineHeight.js" as LineHeight
 
 // Claude's answer in Ask Claude's conversation (AskClaudeThread.qml) as formatted text, by the kit's Markdown.js (as Notes
 // and Inbox show theirs) rather than Qt's MarkdownText, which colours links its own blue and passes HTML through.
@@ -44,8 +45,14 @@ function ready(md) {
     return lines.join("\n")
 }
 
+// The lines' height of Claude's words: a little air between a paragraph's lines (#4503), as Tasks' thread has (kit's
+// ClaudeReply); the gaps between paragraphs grow a little with it.
+var LINE_HEIGHT = 1.3
+
 // The HTML for a TextEdit's RichText; live: the answer is still coming. A code block's long line wraps (pre-wrap) rather
 // than running out of the card, which is as narrow as the screen on a small one (#3274); a note's blocks stay as they are.
+// TextEdit has no lineHeight: it goes into each paragraph's, item's and cell's style (LineHeight.js, as AppText's).
 function html(md, c, size, live) {
-    return Markdown.html(live ? ready(md) : md, look(c, size)).replace(/<pre style="/g, '<pre style="white-space:pre-wrap; ')
+    const out = Markdown.html(live ? ready(md) : md, look(c, size)).replace(/<pre style="/g, '<pre style="white-space:pre-wrap; ')
+    return LineHeight.styled(out, LINE_HEIGHT)
 }
