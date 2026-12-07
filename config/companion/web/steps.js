@@ -27,7 +27,9 @@ export function logHTML(log, { live, open, text }) {
   return out.join("");
 }
 
-const isPrompt = e => e.role === "user" && e.kind !== "tool";
+// An added card (addedcard.js, #4484) stands between turns as another session's message does, not folded into one: the
+// steps that added its tasks stay a run above it, as in Tasks' thread on the desktop
+const isPrompt = e => (e.role === "user" && e.kind !== "tool") || e.kind === "added";
 
 // log[i..j): one turn. Everything before its newest text is folded; that text shows, and the steps after it as a run.
 function turn(log, i, j, { live, open, text }) {

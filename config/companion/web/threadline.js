@@ -1,5 +1,6 @@
 // A line of a Claude conversation as HTML (steps.js's text), for a session's own view (detail.js) and a task's page
 // (taskthread.js, #4199): Claude's texts are Markdown; your prompts are shown as they are, the steps by steps.js.
+import { addedHTML } from "./addedcard.js";
 import { esc } from "./api.js";
 import { icon } from "./icons.js";
 import { markdown } from "./markdown.js";
@@ -13,6 +14,7 @@ import { markdown } from "./markdown.js";
 const opened = new Set();
 
 export function line(e) {
+  if (e.kind === "added" && e.from?.kind === "added") return addedHTML(e);
   if (e.role === "user" && e.from) return fromHTML(e);
   if (e.role === "user") return `<div class="msg you">${esc(e.text)}</div>`;
   return `<div class="msg claude md">${markdown(e.text)}</div>`;

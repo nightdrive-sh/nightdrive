@@ -374,3 +374,22 @@ html.kb .detail { padding-bottom: 8px; }
 }
 .toast.with-act { display: flex; align-items: center; gap: 14px; padding-right: 8px; }
 .toast-act { color: var(--title); font-weight: 600; padding: 4px 10px; border-radius: 14px; }
+/* The tasks a run or a project manager added (addedcard.js, #4484): another session's card, with its buttons on its
+   head line as Tasks' AddedCard has them; their labels go where the card is too narrow for them beside the title */
+.msg.added { container-type: inline-size; padding: 6px 8px 6px 16px; }
+.msg.added:not(.many) { cursor: default; }
+.msg.added .from-head { margin-bottom: 0; min-height: 32px; }
+.msg.added .ad-mark { color: var(--accent); font-size: 15px; flex: none; }
+.msg.added .ad-fold { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 0 1 auto; }
+.msg.added .ad-range { font-family: var(--mono); font-size: var(--fs-caption); color: var(--muted); opacity: 0.7; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.msg.added .ad-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-size: var(--fs-body); }
+.msg.added .gone .ad-title, .msg.added .ad-title.gone { text-decoration: line-through; color: var(--dim); }
+.msg.added .ad-acts { display: flex; gap: 2px; margin-left: auto; flex: none; }
+.msg.added .ad-btn { height: 32px; padding: 0 10px; gap: 6px; font-size: var(--fs-body); border: none; color: var(--text); }
+.msg.added .ad-btn .g { font-size: 15px; color: var(--dim); }
+.msg.added .fold { margin-left: 4px; }
+.msg.added .ad-list { margin: 4px 0 4px -6px; display: flex; flex-direction: column; }
+.msg.added .ad-row { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 2px 0 6px; border-radius: 6px; cursor: pointer; }
+.msg.added .ad-row.gone { cursor: default; }
+.msg.added .ad-row .ad-btn { flex: none; }
+@container (max-width: 520px) { .msg.added .ad-btn span { display: none; } .msg.added .ad-btn { width: 36px; padding: 0; } }

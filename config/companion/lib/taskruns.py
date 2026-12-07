@@ -26,6 +26,7 @@ KEYS = ("command", "file_path", "notebook_path", "url", "pattern", "query", "des
 QUICK = {"command", "description", "timeout"}   # a Bash request with no more than these shows all it allows
 ASK = "AskUserQuestion"
 LONG = 6000                        # characters of one text in its view, as transcript.LONG
+UNDO_MAX = 100                     # undos in one added card's Undo (a run adds a few dozen at most)
 MAX_INPUT = 200_000                # characters of an input shown for Review: past it, Deny alone (runs_bar.MAX_ASK)
 
 
@@ -212,6 +213,31 @@ def task_act(n, what):
     return got if isinstance(got, dict) else {}
 
 
+def task_do(n):
+    """An added card's Do task (#4484, Tasks' AddedCard): `tasks start`, a new session's first turn, only for an open
+    task with no session yet, as the desktop's card offers it: a running one's would stop it"""
+    if not TASKS:
+        raise ValueError("Tasks isn't installed")
+    got = _call([TASKS, "show", "--json", str(_number(n))], timeout=10)
+    if got.get("done") or got.get("session"):
+        raise ValueError(f"#{n} has a session already: open it" if got.get("session") else f"#{n} is done")
+    got = _call([TASKS, "start", "--json", str(_number(n))], timeout=60)
+    return {"number": int(got.get("number") or n)}
+
+
+def undo_added(sids):
+    """An added card's Undo (#4484): each task's own undo (`tasks restore`, the snapshot its add left), newest first as
+    the page sends them, as the desktop's Undo takes them back. Stops at the first refused: what it says"""
+    sids = [s for s in sids if isinstance(s, str)][:UNDO_MAX] if isinstance(sids, list) else []
+    if not sids or not all(re.fullmatch(r"[0-9a-f]{1,64}", s) for s in sids):
+        raise ValueError("Nothing to undo")
+    if not TASKS:
+        raise ValueError("Tasks isn't installed")
+    for s in sids:
+        _call([TASKS, "restore", "--json", s])
+    return {"undone": len(sids)}
+
+
 def _number(n):
     """A task's number, only digits: nothing else reaches the command line"""
     if not re.fullmatch(r"[0-9]{1,9}", str(n)) or int(n) <= 0:
@@ -222,9 +248,10 @@ def _number(n):
 class Demo:
     """The demo's tasks: ticked here only, the computer's Tasks untouched"""
 
-    def __init__(self):
+    def __init__(self, view=None):
         self.done = set()
         self.said = {}          # number: its thread, with what was said here
+        self.view = view        # the demo's Tasks view (taskview_demo), which an added card's Do task and Undo change
 
     def task(self, n):
         return {"number": _number(n), "title": f"Demo task #{_number(n)}", "done": _number(n) in self.done, "waits": []}
@@ -247,12 +274,32 @@ class Demo:
             return {"number": n}
         raise ValueError("No such request")
 
+    def task_do(self, n):
+        if self.view:
+            self.view.start(_number(n))
+        return {"number": _number(n)}
+
+    def undo_added(self, sids):
+        # The demo's undos are the tasks' numbers (DEMO_THREADS' added cards): each such task goes from the demo's view
+        for s in sids or []:
+            if self.view and re.fullmatch(r"[0-9]{1,9}", str(s)):
+                self.view.forget(int(s))
+        return {"undone": len(sids or [])}
+
     def task_say(self, n, text):
         text = str(text or "").strip()
         if not text:
             raise ValueError("Nothing to say")
         self.task_thread(n)["thread"].append({"role": "user", "kind": "text", "text": text})
         return {"queued": False, "reopened": False}
+
+
+def _added(*tasks):
+    """An added card's line as Tasks' added_card.card makes it (#4481), its undos the tasks' numbers (Demo.undo_added)"""
+    items = [{"id": f"demo-{n}", "number": n, "title": t, "undo": str(n)} for n, t in tasks]
+    text = (f"Task added: #{tasks[0][0]} {tasks[0][1]}" if len(tasks) == 1
+            else f"{len(tasks)} tasks added: " + ", ".join(f"#{n}" for n, _ in tasks))
+    return {"role": "assistant", "kind": "added", "text": text, "from": {"kind": "added", "tasks": items}}
 
 
 # The demo's conversations (taskview_demo's tasks with a session), as `tasks thread --json` has them
@@ -262,6 +309,12 @@ DEMO_THREADS = {
         {"role": "assistant", "kind": "text", "text": "I'll gather the release lines from the task first."},
         {"role": "assistant", "kind": "tool", "text": "Bash: tasks show 3706", "status": "ok"},
         {"role": "assistant", "kind": "tool", "text": "Read: RELEASING.md", "status": "ok"},
+        {"role": "assistant", "kind": "tool", "text": "Bash: tasks add --kind bug \"Deck: the queue skips…\"", "status": "ok"},
+        {"role": "assistant", "kind": "tool", "text": "Bash: tasks add --kind idea \"Idea: Tasks on the watch\"", "status": "ok"},
+        _added((4112, "Deck: the queue skips a song after a seek"), (4113, "Idea: Tasks on the watch")),
+        {"role": "assistant", "kind": "text", "text": "Two things the notes brought up are tasks of their own now."},
+        {"role": "assistant", "kind": "tool", "text": "Bash: tasks add --list home \"Pay the electricity bill\"", "status": "ok"},
+        _added((4109, "Pay the electricity bill")),
         {"role": "assistant", "kind": "text", "text": "The notes are drafted in **docs/releases/0.7.0.md**:\n\n"
          "- Tasks in Companion, with the computer off\n- Mail's threads keep their order\n\n"
          "Do you want the picture from the last release reused, or a new one?"},

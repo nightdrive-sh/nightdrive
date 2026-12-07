@@ -170,9 +170,11 @@ its own). The JSON is the same both ways.
 | `POST /api/tasks/edit` | `{ uid, title?, due?, note?, done?, steps_done?, anyway? }` | `{ task }`; only the keys given change, `due` `""`/null takes it away; `steps_done` ticks the steps the page asked about with the Done; `anyway`: Done though its run's files are uncommitted or it waits, which the page asked about (#4303) |
 | `POST /api/tasks/attach` | `{ uid, name, data }` | `{ task, name }`: a picture (`data` its bytes in base64, at most 8 MB; `name`'s suffix a picture's, Tasks' `attach.IMAGES`) into the task's attachments, `<list>/<task>.files/` beside its file, which the Hub carries with it; `name` what it was given there (" 2" before the suffix when taken). The page's New task sheet sends each picture once the task is added, a photo scaled to 2560 px as JPEG first (`web/taskpics.js`, #4416); the computer through `tasks attach`, the app into its copy |
 | `GET /api/tasks/live` | | `{ sessions, runs, seen, last, last_before, lands, uncommitted }` (`uncommitted`: by uid, a run's files waiting for a commit, #4303): the computer's alone (the app never answers it) |
-| `GET /api/tasks/N/thread` | | `{ number, session, thread }`, `tasks thread N` (the lines as a session's log has them); the computer's alone |
+| `GET /api/tasks/N/thread` | | `{ number, session, thread }`, `tasks thread N` (the lines as a session's log has them; the tasks its session added are lines `{ kind: "added", from: { kind: "added", tasks: [{ id, number, title, undo }] } }`, a card each, #4484); the computer's alone |
 | `POST /api/tasks/N/accept`, `land`, `later` | | the page's buttons (#4199): `tasks accept N`, `tasks land --ready N` (Land's own: Ready after), `tasks snooze N`; what it answered. The computer's alone |
 | `POST /api/tasks/N/say` | `{ text }` | `{ queued, reopened }`, `tasks say N`: the next turn (kept while one runs), a session started with none; the computer's alone |
+| `POST /api/tasks/N/do` | | `{ number }`, an added card's Do task (#4484): `tasks start N`, refused (400) for a task done or with a session already; the computer's alone |
+| `POST /api/tasks/undo` | `{ sids }` | `{ undone }`, an added card's Undo: `tasks restore SID` for each (the cards' `undo`, newest first), stopping at the first refused; the computer's alone |
 
 - `lists`: `[{ id, name, icon, color, pinned, archived }]` by name (a list's folder and its `displayname`, `icon`,
   `color`, `pinned` and `archived` files: Tasks' look.py, pin.py, archive.py; `""`, 0 and false when it has none).

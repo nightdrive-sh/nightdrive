@@ -57,9 +57,10 @@ class State:
         self.presence = presence.Demo() if demo else presence.Presence()
         self.presence_file = None if demo else presence.StateFile()   # for claude-notify (#3065); not the demo's
         self.inbox = inbox.Demo() if demo else inbox.Inbox()
-        self.tasks = taskruns.Demo() if demo else taskruns     # task(n), mark(n, done): a task's Done from the page
         # The Tasks view's (web/tasks.js), from Tasks' files or the demo's own
         self.taskview = None if taskview is None else taskview_demo.Demo() if demo else taskview.Computer()
+        # task(n), mark(n, done): a task's Done from the page; the demo's changes its view (an added card's, #4484)
+        self.tasks = taskruns.Demo(self.taskview) if demo else taskruns
         # and what only this computer knows of them: sessions, runs, branches to land (tasklive.py, #4198)
         self.tasklive = None if taskview is None else (tasklive.Demo if demo else tasklive.Live)(self.taskview)
         # The Notes view's (web/notes.js, #4074), from ~/Notes or the demo's own, through the `notes` command

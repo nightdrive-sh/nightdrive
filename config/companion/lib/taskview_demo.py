@@ -145,6 +145,29 @@ class Demo(Files):
         (d / name).write_bytes(data)
         return {"task": self.one(uid), "name": name}
 
+    def numbered(self, n):
+        """The file of the task numbered n, None when there is none"""
+        for f in self.root.glob("*/*.ics"):
+            if ics.Task(f.read_text(encoding="utf-8")).get("X-NIGHTDRIVE-NUMBER") == str(n):
+                return f
+        return None
+
+    def start(self, n):
+        """An added card's Do task (taskruns.Demo, #4484): the task gets a session, as `tasks start` gives it"""
+        f = self.numbered(n)
+        if not f:
+            raise ValueError("No such task")
+        task = ics.Task(f.read_text(encoding="utf-8"))
+        task.set("X-NIGHTDRIVE-SESSION", f"demo-session-{n}")
+        task.touch()
+        store.write(f, str(task))
+
+    def forget(self, n):
+        """An added card's Undo: the task gone, as `tasks restore` takes an added one away"""
+        f = self.numbered(n)
+        if f:
+            f.unlink()
+
     def close_inside(self, uid):
         """Done with the tasks inside it, as the page asked (the computer's `tasks done --with-inner`)"""
         for f in self.root.glob("*/*.ics"):

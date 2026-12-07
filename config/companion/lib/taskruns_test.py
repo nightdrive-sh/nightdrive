@@ -224,5 +224,51 @@ class PageTest(unittest.TestCase):
         self.assertEqual(d.task_thread("4110")["thread"][-1]["text"], "Hello")
 
 
+class AddedTest(unittest.TestCase):
+    """An added card's Do task and Undo (#4484): `tasks start N` only for an open task with no session, and each
+    task's `tasks restore SID` in the order the page gives"""
+
+    def test_do_only_without_a_session(self):
+        seen, shown = [], {"4112": {"number": 4112, "session": "", "done": False},
+                           "4101": {"number": 4101, "session": "abc", "done": False},
+                           "4106": {"number": 4106, "session": "", "done": True}}
+
+        def call(argv, timeout=20):
+            seen.append(argv[1:])
+            return shown[argv[-1]] if argv[1] == "show" else {"number": int(argv[-1]), "resumed": False}
+        with mock.patch.object(taskruns, "TASKS", "/bin/tasks"), mock.patch.object(taskruns, "_call", call):
+            self.assertEqual(taskruns.task_do("4112"), {"number": 4112})
+            for n in ("4101", "4106", "-h"):
+                with self.assertRaises(ValueError):
+                    taskruns.task_do(n)
+        self.assertEqual(seen, [["show", "--json", "4112"], ["start", "--json", "4112"],
+                                ["show", "--json", "4101"], ["show", "--json", "4106"]])
+
+    def test_undo_each_and_only_undo_ids(self):
+        seen = []
+
+        def call(argv, timeout=20):
+            seen.append(argv[1:])
+            return {"restored": []}
+        with mock.patch.object(taskruns, "TASKS", "/bin/tasks"), mock.patch.object(taskruns, "_call", call):
+            self.assertEqual(taskruns.undo_added(["b2", "a1"]), {"undone": 2})
+            for bad in ([], None, ["--all"], ["a1", "../x"], "a1"):
+                with self.assertRaises(ValueError):
+                    taskruns.undo_added(bad)
+        self.assertEqual(seen, [["restore", "--json", "b2"], ["restore", "--json", "a1"]])
+
+    def test_demo_changes_its_view(self):
+        import taskview_demo
+        view = taskview_demo.Demo()
+        d = taskruns.Demo(view)
+        cards = [l for l in d.task_thread(4101)["thread"] if l["kind"] == "added"]
+        self.assertEqual([[t["number"] for t in c["from"]["tasks"]] for c in cards], [[4112, 4113], [4109]])
+        d.task_do(4112)
+        d.undo_added(["4113"])
+        tasks = {t["number"]: t for t in view.read()["tasks"]}
+        self.assertEqual(tasks[4112]["session"], "demo-session-4112")
+        self.assertNotIn(4113, tasks)
+
+
 if __name__ == "__main__":
     unittest.main()

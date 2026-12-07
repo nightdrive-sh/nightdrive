@@ -274,9 +274,16 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self._send(400, {"error": "The body isn't JSON"})
         parts = self.path.split("?")[0].strip("/").split("/")[1:]   # after "api"
-        if len(parts) == 3 and parts[0] == "tasks" and parts[2] in ("say", "accept", "land", "later"):
-            # a task page's message to its session and its buttons that are the computer's (#4199): `tasks`'s answer
+        if (len(parts) == 3 and parts[0] == "tasks" and parts[2] in ("say", "accept", "land", "later", "do")
+                or parts == ["tasks", "undo"]):
+            # a task page's message to its session and its buttons that are the computer's (#4199), an added card's
+            # Do task and Undo (#4484): `tasks`'s answer
             try:
+                if parts[1] == "undo":
+                    return self._send(200, self.state.tasks.undo_added((body or {}).get("sids")
+                                                                       if isinstance(body, dict) else None))
+                if parts[2] == "do":
+                    return self._send(200, self.state.tasks.task_do(parts[1]))
                 if parts[2] != "say":
                     return self._send(200, self.state.tasks.task_act(parts[1], parts[2]))
                 return self._send(200, self.state.tasks.task_say(parts[1], (body or {}).get("text", "")
