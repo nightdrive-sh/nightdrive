@@ -16,6 +16,7 @@ import threading
 import time
 
 import presence
+import remindapi
 import webpush
 
 APPS = ("tasks", "claude", "remind")       # the plaintext's `app`: whose notifications may go to the phone at all
@@ -126,13 +127,15 @@ def away():
 
 
 def content(p):
-    """The plaintext (protocol.md › Push): {title, body, app, task?, open?}, cut to what the relay carries"""
+    """The plaintext (protocol.md › Push): {title, body, app, task?, open?, remind?}, cut to what the relay carries"""
     out = {"title": str(p.get("title") or "Nightdrive")[:TITLE], "body": str(p.get("body") or "")[:BODY],
            "app": p["app"]}
     if isinstance(p.get("task"), int) and p["task"] > 0:
         out["task"] = p["task"]
     if isinstance(p.get("open"), str) and p["open"]:
         out["open"] = p["open"]
+    if p["app"] == "remind" and isinstance(p.get("remind"), str) and remindapi.ID.match(p["remind"]):
+        out["remind"] = p["remind"]     # the reminder's id, for the notification's Done and Later (#4498)
     return json.dumps(out, ensure_ascii=False).encode()
 
 

@@ -296,9 +296,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(*noteview.post(self.state.noteview, parts[1], body))
         if parts == ["push", "subscribe"]:
             return self._send(*push.api(self.state.push, self.command, body))
-        if parts[:1] in (["deck"], ["vnc"], ["ask"], ["cards"]):
+        if parts[:1] in (["deck"], ["vnc"], ["ask"], ["cards"], ["remind"]):
             # Deck's controls, the Deck view's play, queue, seek, speaker and volume (deckapi.py); vncshare.py's screen;
-            # a request to Ask Claude, its Stop (ask.py); a confirmation card's Allow or Deny (cards.py)
+            # a request to Ask Claude, its Stop (ask.py); a confirmation card's Allow or Deny (cards.py); a reminder's
+            # Done or Later from the phone's notification (remindapi.py)
             code, answer = getattr(self.state, parts[0]).post(parts[1:], body)
             self.state.wake.set()
             return self._send(code, answer)

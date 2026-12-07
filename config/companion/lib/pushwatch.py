@@ -7,7 +7,7 @@ Do not disturb is off: a reminder always, the rest only while nobody is at the c
   session.waiting      a Claude session in a window asks (the sessions bar)                     → claude, its session
   session.done         a Claude session finished with ✅                                         → claude, its session
   askclaude.answered   an Ask Claude turn ended with its answer                                 → claude
-  remind.came          a reminder came (remind_open.py; under the lock as it starts to wait)    → remind
+  remind.came          a reminder came (remind_open.py; under the lock as it starts to wait)    → remind, its id
 
 Nothing else: no other topic is watched, and `payload` answers None for anything else. A permission's notification
 names the tool only, never its command: the phone's lock screen shows it. Do not disturb is the bus's `dnd` state,
@@ -32,7 +32,7 @@ def _name(d, fallback):
 
 
 def payload(msg):
-    """A signal ({t, data}) as the push's plaintext {title, body, app, task?, open?}, or None when it isn't one"""
+    """A signal ({t, data}) as the push's plaintext {title, body, app, task?, open?, remind?}, or None when it isn't one"""
     t, d = msg.get("t"), msg.get("data")
     if not isinstance(d, dict):
         return None
@@ -63,7 +63,8 @@ def payload(msg):
         # its tap opens Ask Claude's view (web/ask.js), the conversation it answered in (#4397)
         return {"title": "Ask Claude", "body": _name(d, "The answer is ready"), "app": "claude", "open": "ask"}
     if t == "remind.came":
-        return {"title": "Reminder", "body": str(d.get("text") or ""), "app": "remind"}
+        # its id: the notification's Done and Later answer it (remindapi.py, #4498)
+        return {"title": "Reminder", "body": str(d.get("text") or ""), "app": "remind", "remind": str(d.get("id") or "")}
     return None
 
 

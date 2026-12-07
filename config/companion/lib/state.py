@@ -26,6 +26,7 @@ import noteview_demo
 import presence
 import push
 import regional
+import remindapi
 import sessions
 import snapshot
 import taskruns
@@ -80,6 +81,7 @@ class State:
         # and today's events, for the app's Today tile with the computer off (calendarcopy.py, #4285)
         self.calendarcopy = None if demo else calendarcopy.Copy(self.calendarview)
         self.push = None if demo else push.Store()     # the phone's push subscriptions (push.py, #4361)
+        self.remind = remindapi.Demo() if demo else remindapi.Remind()  # a reminder's Done and Later from the phone (#4498)
         self.vnc = vncshare.Demo() if demo else vncshare.Share()    # the screen for the app's Desktop view (#4362)
         self.ask = ask_demo.Demo() if demo else ask.Ask()     # Ask Claude, the desktop's conversation (ask.py, #4397)
         # Nightdrive's confirmation cards on the phone while you are away (cards.py, #4398); server.py gives it the

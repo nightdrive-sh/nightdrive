@@ -237,7 +237,7 @@ class OnTheBus(unittest.TestCase):
         got = self.relay.wait(1)
         time.sleep(0.1)
         self.assertEqual(len(got), 1)
-        self.assertEqual(self.plain(0), {"title": "Reminder", "body": "Bins out", "app": "remind"})
+        self.assertEqual(self.plain(0), {"title": "Reminder", "body": "Bins out", "app": "remind", "remind": "r1"})
 
     def test_a_reminder_reaches_every_device(self):
         other = Phone()
@@ -351,8 +351,17 @@ class Plaintext(unittest.TestCase):
         self.assertIsNone(self.p("askclaude.answered", status="cancelled"))
 
     def test_remind(self):
+        # its id goes along, for the notification's Done and Later (#4498)
         self.assertEqual(self.p("remind.came", id="r1", text="Bins out"),
-                         {"title": "Reminder", "body": "Bins out", "app": "remind"})
+                         {"title": "Reminder", "body": "Bins out", "app": "remind", "remind": "r1"})
+
+    def test_remind_id_only_when_it_is_one(self):
+        def plain(**p):
+            return json.loads(push.content({"title": "Reminder", "body": "x", **p}))
+        self.assertEqual(plain(app="remind", remind="r-1_a")["remind"], "r-1_a")
+        self.assertNotIn("remind", plain(app="remind", remind=""))
+        self.assertNotIn("remind", plain(app="remind", remind="a b/../c"))
+        self.assertNotIn("remind", plain(app="tasks", remind="r1"))     # only a reminder has buttons
 
     def test_others_are_none(self):
         for t in ("mail.inbox", "notification.received", "calendar.reminder", "task.due", "task.added"):
