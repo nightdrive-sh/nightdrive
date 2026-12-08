@@ -4,14 +4,19 @@ Plain Python (zipfile, tarfile), as fsops.py is; cli.py's `extract` runs it, and
 - An archive may come from anywhere, so nothing in it reaches outside the folder it unpacks into: a member whose path
   is absolute, has a "..", or a drive letter is left out (named in the result's "skipped"). A symlink is made only when
   its target stays inside too, and links are made last, after every file and folder, under folders that are real ones:
-  no file is ever written through a link. Hard links, devices and fifos are left out; set-uid bits are dropped.
+  no file is ever written through a link. Once all are made, each is followed on disk (realpath) and goes unless it
+  ends inside what lands (the one folder at the top, when it is one; a lone link may point beside itself): a target read as text may still lead out
+  through another of the archive's links ("out -> p/up/../x" with "p/up -> ../.."), or reach the top's siblings in
+  the folder it lands in. Hard links, devices and fifos are left out; set-uid bits are dropped.
 - Nothing is overwritten: it all unpacks first into a hidden folder of its own beside where it goes, then is renamed
   into place under a free name (fsops.free_name: " (2)"). Stopped (SIGTERM) or failed, the hidden folder goes.
 - One thing at the archive's top (a folder or a file) lands as itself; several land in a folder named after the archive,
   so they don't scatter among the folder's own files.
+- A compressed tar is read to its end, where gzip keeps its checksum (xz and bzip2 check theirs as they go): a damaged
+  one is refused ("is damaged") and leaves nothing. A zip's members are checked as each is read.
 - An archive that would need more room than the disk has free is refused before anything is written.
 """
-import os, posixpath, re, shutil, stat, tarfile, tempfile, time, zipfile
+import lzma, os, posixpath, re, shutil, stat, tarfile, tempfile, time, zipfile, zlib
 from pathlib import Path
 
 import fsops
@@ -19,6 +24,12 @@ from fsops import CHUNK, Progress, Refused, Stopped
 
 SUFFIXES = (".tar.gz", ".tar.bz2", ".tar.xz", ".tgz", ".tbz2", ".tbz", ".txz", ".tar", ".zip")
 DRIVE = re.compile(r"^[A-Za-z]:")
+# What a damaged archive raises as it is read; gzip's BadGzipFile and bz2's "Invalid data stream" are OSErrors.
+DAMAGED = (zipfile.BadZipFile, tarfile.TarError, EOFError, zlib.error, lzma.LZMAError, OSError)
+
+
+class Damaged(Exception):
+    """The archive's bytes couldn't be read back whole (a bad checksum, cut short): never a write's error."""
 
 
 def kind(path):
@@ -104,12 +115,32 @@ def _real_dir(root, parts):
     return d
 
 
+def _read(f):
+    """f.read(CHUNK), a damaged archive's error as Damaged, so a full disk while writing isn't taken for one."""
+    try:
+        return f.read(CHUNK)
+    except DAMAGED as e:
+        raise Damaged(e) from e
+
+
+def drain(arc):
+    """A tar's stream read on to its end: gzip's checksum is only checked there, after the last member's bytes, so
+    without it a tar.gz changed in the middle unpacks without a word (#4719). A zip checks each member as it ends."""
+    if not isinstance(arc, tarfile.TarFile) or arc.fileobj is None:
+        return
+    while True:
+        if fsops._stop:
+            raise Stopped()
+        if not _read(arc.fileobj):
+            return
+
+
 def _write(m, dst, prog):
     with m.open() as fi, open(dst, "xb") as fo:
         while True:
             if fsops._stop:
                 raise Stopped()
-            buf = fi.read(CHUNK)
+            buf = _read(fi)
             if not buf:
                 break
             fo.write(buf)
@@ -120,7 +151,8 @@ def _write(m, dst, prog):
 
 
 def _unpack_into(members, root, prog, backslash):
-    """Every safe member under root; the names left out."""
+    """Every safe member under root; the names left out, and {link's path: member's name} of the links made, for
+    drop_links_out once the tree is whole."""
     skipped, links = [], []
     for m in members:
         parts = safe_parts(m.name, backslash)
@@ -140,13 +172,47 @@ def _unpack_into(members, root, prog, backslash):
                 _write(m, parent / parts[-1], prog)
             except FileExistsError:      # the same name twice in the archive: the first one stays
                 skipped.append(m.name)
+    made = {}
     for parts, m in links:
         parent = _real_dir(root, parts[:-1])
         if parent is None or not link_inside(parts, m.target) or os.path.lexists(parent / parts[-1]):
             skipped.append(m.name)
             continue
         os.symlink(m.target, parent / parts[-1])
-    return skipped
+        made[str(parent / parts[-1])] = m.name
+    return skipped, made
+
+
+def landing(folder, top):
+    """What a link may lead into: top when it is a real folder (it lands alone, so "top/x -> ../y" would be a file
+    beside it in the folder unpacked into), folder itself otherwise."""
+    return top if top is not None and top.is_dir() and not top.is_symlink() else folder
+
+
+def _within(path, top):
+    return path == top or path.startswith(top + "/")
+
+
+def drop_links_out(made, tops):
+    """The links made (as _unpack_into gives them) that lead out of the folder (of tops) they are under, followed on disk with
+    every other link in place, removed; their names. Text alone can't tell: "e/out -> p/q/up/../x" reads as inside,
+    but the kernel goes through the link p/q/up first. Again until none goes, as one removed changes where others lead."""
+    tops = [os.path.realpath(t) for t in tops]
+    made = {os.path.realpath(os.path.dirname(p)) + "/" + os.path.basename(p): n for p, n in made.items()}
+    dropped = []
+    while True:
+        out = []
+        for p, n in made.items():
+            top = next((t for t in tops if p.startswith(t + "/")), None)
+            real = os.path.realpath(p)
+            # A loop leaves the rest of the path unresolved, ".." and all: not trusted either.
+            if top is None or not _within(real, top) or ".." in real.split("/"):
+                out.append(p)
+        if not out:
+            return dropped
+        for p in out:
+            os.unlink(p)
+            dropped.append(made.pop(p))
 
 
 def _open(path):
@@ -178,7 +244,10 @@ def extract(path, into=None, report=None):
             raise Refused(f"{path.name} needs {need // 2**20} MB unpacked: there isn't room for it here.")
         tmp = Path(tempfile.mkdtemp(dir=into, prefix=f".{stem(path.name)}.unpacking-"))
         try:
-            skipped = _unpack_into(members, tmp, Progress(need, report), is_zip)
+            skipped, links = _unpack_into(members, tmp, Progress(need, report), is_zip)
+            drain(arc)
+            top = sorted(tmp.iterdir())
+            skipped += drop_links_out(links, [landing(tmp, top[0] if len(top) == 1 else None)])
             top = sorted(tmp.iterdir())
             if not top:
                 raise Refused(f"There was nothing in {path.name} to unpack." if not skipped
@@ -195,7 +264,7 @@ def extract(path, into=None, report=None):
         except Stopped:
             shutil.rmtree(tmp, ignore_errors=True)
             return {"made": [], "stopped": True}
-        except zipfile.BadZipFile as e:
+        except (zipfile.BadZipFile, Damaged) as e:
             shutil.rmtree(tmp, ignore_errors=True)
             raise Refused(f"{path.name} is damaged ({e}).")
         except RuntimeError as e:        # zipfile: a password is needed

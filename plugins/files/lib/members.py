@@ -13,7 +13,10 @@ rules. cli.py's archive-list, member-peek, member-clean and extract-members run 
   without its execute bit. A slot's members not looked at for a while go as the next one is taken out, and the whole
   slot goes when the window leaves the archive or closes (member-clean); the runtime dir itself is gone at logout.
 - Members picked are unpacked by unpack.py's own code, so its rules hold: nothing outside the folder, links only when
-  they stay inside what was picked, nothing written over (" (2)"), stopped or failed leaves nothing.
+  they stay inside what was picked (followed on disk too, through the archive's other links), nothing written over
+  (" (2)"), stopped or failed leaves nothing.
+- A listing reads a tar to its end, so a tar.gz whose checksum fails is refused there ("is damaged"); unpacking members
+  stops once it has them, and relies on the listing it asks first having read the whole.
 """
 import hashlib, json, lzma, mimetypes, os, re, shutil, tarfile, tempfile, time, zipfile, zlib
 from pathlib import Path
@@ -79,6 +82,10 @@ class _Reader:
             raise Refused(f"{Path(self.path).name} couldn't be read as an archive ({e}).")
         return self
 
+    def finish(self):
+        """The rest of the stream read, where gzip checks its checksum (unpack.drain)."""
+        unpack.drain(self.arc)
+
     def pos(self):
         return self.raw.tell() if self.raw else 0
 
@@ -122,7 +129,8 @@ def _read(path, size, report):
                     old["modified"] = e["modified"]     # the folder's own entry, after a path that implied it
                 else:
                     skipped += 1         # the same name twice: unpacking keeps the first
-        except READ_ERRORS as e:
+            r.finish()
+        except (unpack.Damaged, *READ_ERRORS) as e:
             raise Refused(f"{Path(path).name} is damaged ({e}).")
     return [dict(name=n, **e) for n, e in entries.items()], skipped
 
@@ -222,7 +230,7 @@ def member_file(path, name, slot):
         except RuntimeError as e:        # zipfile: a password is needed
             part.unlink(missing_ok=True)
             raise Refused(f"{name} couldn't be taken out ({e}).")
-        except READ_ERRORS as e:
+        except (unpack.Damaged, *READ_ERRORS) as e:
             part.unlink(missing_ok=True)
             raise Refused(f"{Path(path).name} is damaged ({e}).")
     raise Refused(f"{name} isn't in {path.name} any more.")
@@ -312,8 +320,10 @@ def extract(path, names, into, report=None):
     try:
         with _Reader(path) as r:
             dropped = []
-            skipped = unpack._unpack_into(_picked(r, sel, dirs, dropped), tmp, Progress(need, report), False)
-            skipped = dropped + skipped
+            skipped, links = unpack._unpack_into(_picked(r, sel, dirs, dropped), tmp, Progress(need, report), False)
+            # Each picked one lands alone: a link may lead only within it (its number's folder for a lone link).
+            tops = [unpack.landing(tmp / str(i), tmp / str(i) / s[-1]) for i, s in enumerate(sel)]
+            skipped = dropped + skipped + unpack.drop_links_out(links, tops)
         for i, s in enumerate(sel):      # in the order picked, those that came
             top = tmp / str(i) / s[-1]
             if top.exists() or top.is_symlink():
@@ -329,7 +339,7 @@ def extract(path, names, into, report=None):
     except RuntimeError as e:            # zipfile: a password is needed
         shutil.rmtree(tmp, ignore_errors=True)
         raise Refused(f"{path.name} couldn't be unpacked ({e}).")
-    except READ_ERRORS as e:
+    except (unpack.Damaged, *READ_ERRORS) as e:
         shutil.rmtree(tmp, ignore_errors=True)
         raise Refused(f"{path.name} is damaged ({e}).")
     except BaseException:

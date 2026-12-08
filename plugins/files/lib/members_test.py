@@ -219,6 +219,28 @@ class Extract(Base):
         self.assertEqual(sorted(os.listdir(self.out / "c")), ["f", "side"])
         self.assertEqual(sorted(r["skipped"]), ["a/b/c/far", "a/b/c/up"])
 
+    def test_a_chain_of_links_cannot_lead_out(self):
+        """Each reads as inside picked "e", but the kernel follows "up" first (#4719)."""
+        arc = self.root / "chain.tar"
+        evil_tar(arc, [("e/p/q/f", "file", b"f"), ("e/p/q/up", "sym", "../.."), ("e/out", "sym", "p/q/up/../secret"),
+                       ("e/fine", "sym", "p/q/up/p/q/f"), ("e/q/far", "sym", "../p/q/up/../../../../etc")])
+        r = members.extract(arc, ["e"], self.out)
+        self.assertEqual(sorted(r["skipped"]), ["0/e/out", "0/e/q/far"])
+        self.assertEqual((self.out / "e" / "fine").read_bytes(), b"f")
+
+    def test_damaged_tar_gz_is_refused_and_leaves_nothing(self):
+        arc = self.root / "bad.tar.gz"
+        with tarfile.open(arc, "w:gz", compresslevel=0) as tf:     # stored: only gzip's CRC at the end sees a change
+            info = tarfile.TarInfo("r"); info.size = 300 * 1024
+            tf.addfile(info, io.BytesIO(os.urandom(info.size)))
+        raw = bytearray(arc.read_bytes())
+        raw[len(raw) // 2] ^= 0xFF
+        arc.write_bytes(raw)
+        for call in (lambda: members.listing(arc), lambda: members.extract(arc, ["r"], self.out)):
+            with self.assertRaisesRegex(Refused, "is damaged"):
+                call()
+        self.assertEqual(os.listdir(self.out), [])
+
     def test_unsafe_or_missing_names_refused(self):
         arc = self.packed("zip")
         for bad in ("../x", "/etc/passwd", "docs/../note.md", "nope.txt", ""):

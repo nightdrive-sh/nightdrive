@@ -170,6 +170,47 @@ class Unsafe(Base):
         self.assertEqual(sorted(os.listdir(d)), ["a.txt", "in", "up"])
         self.assertEqual(sorted(got["skipped"]), ["d/abs", "d/hard", "d/out"])
 
+    def test_a_chain_of_links_cannot_lead_out(self):
+        """Each link reads as inside on its own, but the kernel follows "up" first: out climbs past the folder (#4719)."""
+        (self.root / "secret.txt").write_text("secret")
+        arc = self.src / "chain.tar"
+        evil_tar(arc, [("e/p/q/f", "file", b"f"), ("e/p/q/up", "sym", "../.."), ("e/out", "sym", "p/q/up/../secret.txt"),
+                       ("e/deep", "sym", "p/q/up/up/../../../secret.txt"), ("e/fine", "sym", "p/q/up/p/q/f")])
+        got = unpack.extract(arc, self.dest)
+        e = self.dest / "e"
+        self.assertEqual(sorted(got["skipped"]), ["e/deep", "e/out"])
+        self.assertEqual(os.readlink(e / "fine"), "p/q/up/p/q/f")
+        self.assertEqual((e / "fine").read_bytes(), b"f")
+        for p in e.rglob("*"):
+            if p.is_symlink():
+                real = os.path.realpath(p)
+                self.assertTrue(real == str(e) or real.startswith(str(e) + "/"), f"{p} -> {real}")
+
+    def test_a_link_beside_the_single_top_goes(self):
+        """One folder at the top lands alone, so "a/side -> ../x" would point beside it, into the folder unpacked into."""
+        arc = self.src / "side.tar"
+        evil_tar(arc, [("a/f", "file", b"f"), ("a/side", "sym", "../x"), ("a/self", "sym", ".."), ("a/ok", "sym", "f")])
+        got = unpack.extract(arc, self.dest)
+        self.assertEqual(sorted(os.listdir(self.dest / "a")), ["f", "ok"])
+        self.assertEqual(sorted(got["skipped"]), ["a/self", "a/side"])
+
+    def test_damaged_tar_gz_is_refused_and_leaves_nothing(self):
+        """gzip checks its CRC only at the stream's end, after the last member's bytes (#4719)."""
+        data = os.urandom(300 * 1024)
+        for how in ("trailer", "middle"):
+            with self.subTest(how=how):
+                arc = self.src / f"{how}.tar.gz"
+                with tarfile.open(arc, "w:gz", compresslevel=0) as tf:     # stored: zlib can't see a change
+                    info = tarfile.TarInfo("r"); info.size = len(data)
+                    tf.addfile(info, io.BytesIO(data))
+                raw = bytearray(arc.read_bytes())
+                at = len(raw) - 8 if how == "trailer" else len(raw) // 2
+                raw[at:at + 4] = bytes(b ^ 0xFF for b in raw[at:at + 4])
+                arc.write_bytes(raw)
+                with self.assertRaisesRegex(fsops.Refused, "is damaged"):
+                    unpack.extract(arc, self.dest)
+                self.assertEqual(os.listdir(self.dest), [])
+
     def test_no_file_written_through_a_link(self):
         """A link to a folder outside, then a file "through" it: the classic way out of a naive unpacker."""
         victim = self.root / "victim"
