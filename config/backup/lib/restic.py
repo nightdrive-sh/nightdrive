@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """restic, run for `nightdrive backup` (docs/backup.md): the repository and its password from backup.conf, and the
 answer to "is the repository there at all?" before a run, so a laptop away from the network isn't an error."""
+import hashlib
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -14,6 +16,10 @@ CONNECT_TIMEOUT = 10
 # Not ours to back up, whatever the excludes file says: restic's own lock-free cache, other disks and network mounts
 # (--one-file-system: a mounted Storage Box would otherwise go into its own backup), and folders marked CACHEDIR.TAG
 BACKUP_FLAGS = ["--one-file-system", "--exclude-caches"]
+# This machine's own id: two fresh installs are both "fedora", and may share a repository
+MACHINE_ID = "/etc/machine-id"
+# restic's line for a source path that isn't there (it backs up the rest and exits 3)
+MISSING = re.compile(r"^(.+) does not exist, skipping$")
 
 
 class Missing(RuntimeError):
@@ -48,11 +54,41 @@ def run(cfg, args, capture=True, check=True):
 
 
 def last_error(stderr):
-    lines = [ln.strip() for ln in stderr.splitlines() if ln.strip()]
+    """restic's own last error line. With --json, restic writes its errors to stderr as JSON lines: their message is
+    taken, so the status, the notification and backup.failed get a sentence rather than the JSON."""
+    lines = [error_text(ln.strip()) for ln in stderr.splitlines() if ln.strip()]
     for ln in reversed(lines):
         if ln.startswith(("Fatal:", "error:", "Error:")) or "unable to" in ln:
             return ln
     return lines[-1] if lines else ""
+
+
+def error_text(line):
+    try:
+        msg = json.loads(line)
+    except ValueError:
+        return line
+    if not isinstance(msg, dict):
+        return line
+    err = msg.get("error")
+    text = msg.get("message") or (err.get("message") if isinstance(err, dict) else err)
+    return str(text) if text else line
+
+
+def machine_tag():
+    """A tag of this machine's own on each snapshot, so prune tells two machines of the same host name apart. A hash
+    of /etc/machine-id (which isn't to be shown as it is), or None where there is none (a container)."""
+    try:
+        mid = open(MACHINE_ID).read().strip()
+    except OSError:
+        return None
+    return "machine-" + hashlib.sha256(("nightdrive-backup:" + mid).encode()).hexdigest()[:12] if mid else None
+
+
+def tags(tag):
+    """The tags a backup gets: Nightdrive's and this machine's."""
+    mt = machine_tag()
+    return [tag, mt] if mt else [tag]
 
 
 def exists(cfg):
@@ -67,14 +103,22 @@ def init(cfg):
 def backup(cfg, excludes, tag):
     """One backup of the configured paths. Returns restic's summary: files_new, files_changed, data_added,
     total_files_processed, total_bytes_processed, total_duration, snapshot_id. Exit 3 (some files couldn't be read,
-    a socket or a file removed mid-run) still made a snapshot, so it isn't a failure; the count is in "unreadable"."""
-    args = ["backup", "--json", "--tag", tag, "--exclude-file", str(excludes)] + BACKUP_FLAGS + cfg["path"]
-    r = run(cfg, args, check=False)
-    summary, unreadable = None, 0
-    for line in (r.stdout or "").splitlines():
+    a socket or a file removed mid-run, a path that isn't there) still made a snapshot, so it isn't a failure here:
+    the files not read are counted in "unreadable", and the paths not there listed in "missing" (cli.py makes those
+    an error). restic 0.19 writes the errors to stderr, the summary to stdout: both are read."""
+    args = ["backup", "--json", "--tag", ",".join(tags(tag)), "--exclude-file", str(excludes)] + BACKUP_FLAGS
+    r = run(cfg, args + cfg["path"], check=False)
+    summary, unreadable, missing = None, 0, []
+    for line in (r.stdout or "").splitlines() + (r.stderr or "").splitlines():
+        gone = MISSING.match(line.strip())
+        if gone:
+            missing.append(gone.group(1))
+            continue
         try:
             msg = json.loads(line)
         except ValueError:
+            continue
+        if not isinstance(msg, dict):
             continue
         if msg.get("message_type") == "summary":
             summary = msg
@@ -82,7 +126,7 @@ def backup(cfg, excludes, tag):
             unreadable += 1
     if r.returncode not in (0, 3) or not summary:
         raise RuntimeError("restic backup: %s" % (last_error(r.stderr or "") or "exit %d" % r.returncode))
-    summary["unreadable"] = unreadable
+    summary.update(unreadable=unreadable, missing=missing)
     return summary
 
 
@@ -95,14 +139,17 @@ def unlock_stale(cfg):
 
 
 def forget(cfg, tag):
-    """Lets go of the snapshots the keep-* settings don't keep, and frees their space. Only this machine's (its host
-    name, as restic records it) and only Nightdrive's (the tag), so two machines sharing a repository, or snapshots
-    made by hand, are never pruned by it."""
+    """Lets go of the snapshots the keep-* settings don't keep, and frees their space. Only this machine's host name's
+    and only Nightdrive's (the tag), so snapshots made by hand are never pruned by it. The keep-* rules apply to each
+    group of host, paths and tags apart: two machines of the same name (two fresh installs are both "fedora") differ
+    in their machine tag, and a path added or removed starts a group of its own, so neither the other machine's
+    snapshots nor the last ones with a folder since dropped are let go for the newer ones."""
     unlock_stale(cfg)
     keep = []
     for key in ("keep-daily", "keep-weekly", "keep-monthly", "keep-yearly"):
         keep += ["--" + key, str(cfg[key])]
-    run(cfg, ["forget", "--host", socket.gethostname(), "--tag", tag, "--group-by", "host,tags", "--prune"] + keep)
+    run(cfg, ["forget", "--host", socket.gethostname(), "--tag", tag, "--group-by", "host,paths,tags",
+              "--prune"] + keep)
 
 
 def check(cfg, subset):
@@ -111,13 +158,24 @@ def check(cfg, subset):
     run(cfg, ["check", "--read-data-subset", subset])
 
 
-def snapshots(cfg):
-    return json.loads(run(cfg, ["snapshots", "--json"]).stdout or "[]")
+def snapshots(cfg, *filters):
+    return json.loads(run(cfg, ["snapshots", "--json"] + list(filters)).stdout or "[]")
 
 
-def reachable(cfg, timeout=CONNECT_TIMEOUT):
+def latest_own(cfg, tag):
+    """The id of this machine's latest Nightdrive snapshot, or None. Those with its machine tag first; without any (a
+    reinstall has a new machine id, snapshots from before the tag), its host name's."""
+    snaps = snapshots(cfg, "--host", socket.gethostname(), "--tag", tag)
+    mt = machine_tag()
+    own = [s for s in snaps if mt and mt in (s.get("tags") or [])] or snaps
+    return max(own, key=lambda s: s["time"])["id"] if own else None
+
+
+def reachable(cfg, timeout=CONNECT_TIMEOUT, setup=False):
     """Raises Offline when the repository can't be reached now: its host doesn't answer, or its folder's disk isn't
-    there. Backends this can't tell about (rclone:) are left for restic to find out."""
+    there. Backends this can't tell about (rclone:) are left for restic to find out. A local repository is out of
+    reach when its own folder has no config file (a disk mounted at /run/media/USER/Disk leaves that folder behind
+    when it is unplugged); only for setup, which makes it, its parent folder is enough."""
     repo = cfg["repository"]
     kind, _, rest = repo.partition(":")
     if kind == "sftp":
@@ -130,10 +188,12 @@ def reachable(cfg, timeout=CONNECT_TIMEOUT):
     elif kind == "rclone":
         return
     else:
-        # A local repository: its parent folder is there unless the disk holding it isn't mounted
-        parent = Path(repo).expanduser().parent
-        if not parent.is_dir():
-            raise Offline("%s isn't there (a disk not mounted?)" % parent)
+        path = Path(repo[len("local:"):] if kind == "local" else repo).expanduser()
+        if setup:
+            if not path.parent.is_dir():
+                raise Offline("%s isn't there (a disk not mounted?)" % path.parent)
+        elif not (path / "config").is_file():
+            raise Offline("%s isn't there (a disk not mounted?)" % path)
 
 
 def ssh_target(rest):

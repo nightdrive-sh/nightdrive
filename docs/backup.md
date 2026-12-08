@@ -35,11 +35,14 @@ an agent's approval (1Password's): give the host a key of its own without one (`
 - **Once a day.** The timer looks every hour and backs up when the last good backup is 20 hours old, so a laptop asleep
   at night or away from home is backed up at its next chance.
 - **Out of reach isn't an error** (a laptop on a train, a disk not plugged in) until no backup has gone through in 3
-  days: then you get a notification.
+  days: then you get a notification. A folder to back up that isn't there (a typo in `path =`, a disk unplugged) is:
+  the rest is backed up, and the notification names it, once a day until it is back.
 - **What it leaves out** is in `~/.config/nightdrive/backup-excludes.txt` (caches, the trash, Flatpak and Steam,
-  Garage's VMs, downloaded speech and language models; yours to edit), and other disks and network mounts always.
+  Garage's VMs, Podman's images but not its volumes, downloaded speech and language models; yours to edit), and other
+  disks and network mounts always. The file is written once: a later default doesn't change yours.
 - **What it keeps**: 7 daily, 8 weekly, 24 monthly and 10 yearly snapshots, pruned weekly (`keep-daily =` … in the
-  settings). Monthly, 5 % of the data is read back to check it.
+  settings). Each computer's own, and each set of paths apart, so computers sharing a repository (even of the same
+  name) never prune each other's. Monthly, 5 % of the data is read back to check it.
 - **The Hub's machine** backs up `~/nightdrive-hub-backup`, the Hub's own nightly copy, rather than its live data
   ([Hub](hub.md) › Backup and restore).
 - **On the signal bus**: `backup.done` and `backup.failed` ([Signals](signals.md)), so a rule can act on them ("after the
@@ -51,7 +54,7 @@ an agent's approval (1Password's): give the host a key of its own without one (`
 nightdrive backup status [--json]           # the last backup, and the last try's state
 nightdrive backup run                       # now (--json for the result)
 nightdrive backup snapshots [--json]        # the backups kept
-nightdrive backup restore TARGET            # the latest backup into an empty folder (SNAPSHOT TARGET for another)
+nightdrive backup restore TARGET            # this computer's latest backup into an empty folder (SNAPSHOT TARGET for another)
 nightdrive backup restore TARGET --include ~/Documents/Taxes
 nightdrive backup check [--read-data 100%]  # read back and verify the data
 nightdrive backup timer on|off

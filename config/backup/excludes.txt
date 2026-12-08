@@ -8,11 +8,15 @@ $HOME/.local/share/Trash
 $HOME/.var/app/*/cache
 node_modules
 
-# Programs, not your files: installed again from Flathub, Steam or the container registry
+# Programs, not your files: installed again from Flathub, Steam or the container registry. Podman's images and
+# containers' layers only: its named volumes (containers/storage/volumes) are data, and are backed up
 $HOME/.local/share/flatpak
-$HOME/.local/share/containers
+$HOME/.local/share/containers/storage/overlay*
+$HOME/.local/share/containers/cache
 $HOME/.local/share/Steam
 $HOME/.steam
+$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam
+$HOME/.var/app/com.valvesoftware.Steam/.steam
 
 # Downloaded speech and language models: many GB, fetched again as docs/dictation.md and Ollama do
 $HOME/.local/share/voxtype/models

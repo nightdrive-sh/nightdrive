@@ -12,13 +12,10 @@ import tempfile
 import time
 import unittest
 
-# A home of its own before conf.py reads it, so a run by hand never touches the person's real backup
-TMP = tempfile.mkdtemp(prefix="backup-test-")
-os.environ["HOME"] = os.path.join(TMP, "home")
-for var in ("XDG_CONFIG_HOME", "XDG_STATE_HOME"):
-    os.environ.pop(var, None)
-os.environ["NIGHTDRIVE_BACKUP_NO_TIMER"] = "1"
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import testenv  # noqa: E402
+# A home of its own before conf.py reads it, so a run by hand never touches the person's real backup, keyring or bus
+TMP = testenv.isolate("backup-test-")
 import cli  # noqa: E402
 import conf  # noqa: E402
 import restic  # noqa: E402
@@ -99,7 +96,18 @@ class Reachable(unittest.TestCase):
     def test_local_disk_not_mounted(self):
         with self.assertRaises(restic.Offline):
             restic.reachable({"repository": os.path.join(TMP, "no-disk", "repo")})
-        restic.reachable({"repository": os.path.join(TMP, "repo-here")})
+        restic.reachable({"repository": os.path.join(TMP, "repo-here")}, setup=True)
+
+    def test_repository_at_a_disks_root(self):
+        # /run/media/USER/Disk unplugged: its parent stays, and only the repository's own config file tells (#4725)
+        disk = os.path.join(TMP, "media", "Disk")
+        os.makedirs(disk)
+        for repo in (disk, "local:" + disk):
+            with self.assertRaises(restic.Offline):
+                restic.reachable({"repository": repo})
+        with open(os.path.join(disk, "config"), "w") as f:
+            f.write("x")
+        restic.reachable({"repository": "local:" + disk})
 
     def test_host_out_of_reach(self):
         s = socket.socket()
@@ -111,6 +119,37 @@ class Reachable(unittest.TestCase):
 
     def test_rclone_left_to_restic(self):
         restic.reachable({"repository": "rclone:jotta:backup"})
+
+
+class Errors(unittest.TestCase):
+    def test_json_error_gives_its_message(self):
+        # restic --json writes its errors as JSON lines on stderr: the status and backup.failed had the JSON itself
+        err = ('/x does not exist, skipping\n{"message_type":"exit_error","code":1,'
+               '"message":"Fatal: all source directories/files do not exist"}\n')
+        self.assertEqual(restic.last_error(err), "Fatal: all source directories/files do not exist")
+        err = '{"message_type":"error","error":{"message":"open /x: permission denied"},"item":"/x"}\n'
+        self.assertEqual(restic.last_error(err), "open /x: permission denied")
+        self.assertEqual(restic.last_error("Fatal: wrong password\n"), "Fatal: wrong password")
+
+
+class HandWritten(unittest.TestCase):
+    def test_offline_becomes_stale_without_a_setup_stamp(self):
+        # A backup.conf written by hand, or a status lost: offline had nothing to count from and stayed quiet for good
+        conf.save("repository = %s\npassword-cmd = echo x\n" % os.path.join(TMP, "gone-disk", "repo"))
+        try:
+            if os.path.exists(conf.STATUS):
+                os.remove(conf.STATUS)
+            self.assertEqual(quiet(cli.main, ["run", "--quiet"]), (0, ""))
+            st = conf.read_status()
+            self.assertEqual(st["state"], "offline")
+            self.assertTrue(st["setup"])
+            st["setup"] = stamp(cli.STALE_DAYS * 24 + 1)
+            conf.write_status(st)
+            code, out = quiet(cli.main, ["run", "--quiet"])
+            self.assertEqual(code, 1, out)
+        finally:
+            os.remove(conf.CONF)
+            os.remove(conf.STATUS)
 
 
 @unittest.skipUnless(shutil.which("restic"), "restic isn't installed")

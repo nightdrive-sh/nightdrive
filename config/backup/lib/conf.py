@@ -64,6 +64,14 @@ def parse(text):
     return out
 
 
+def raw(path=None):
+    """backup.conf's settings as written (~ unexpanded, no defaults), or None without one."""
+    try:
+        return parse(Path(path or CONF).read_text())
+    except FileNotFoundError:
+        return None
+
+
 def load(path=None):
     """The settings, defaults filled in, or None without a backup.conf (backup not set up)."""
     path = Path(path or CONF)
@@ -80,13 +88,13 @@ def load(path=None):
     return cfg
 
 
-def render(repository, paths, password_cmd=None):
-    """backup.conf's text for a new setup."""
+def render(repository, paths, password_cmd=None, keep=None):
+    """backup.conf's text for a setup. keep: keep-* values to write instead of the defaults."""
     lines = ["# nightdrive backup (docs/backup.md). This machine's own: it isn't synced.",
              "repository = " + repository,
              "password-cmd = " + (password_cmd or keyring_cmd(repository))]
     lines += ["path = " + p for p in paths or ["~"]]
-    lines += ["%s = %d" % kv for kv in KEEP.items()]
+    lines += ["%s = %d" % kv for kv in dict(KEEP, **(keep or {})).items()]
     return "\n".join(lines) + "\n"
 
 

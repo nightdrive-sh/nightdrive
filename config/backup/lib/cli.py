@@ -105,6 +105,10 @@ def run_backup(only_if_due=False):
     if not cfg:
         raise LookupError("Backup isn't set up: nightdrive backup setup REPOSITORY")
     st = conf.read_status()
+    if not st.get("setup") and not st.get("last_ok"):
+        # A backup.conf written by hand, or a status lost: without a start to count from, a repository out of reach
+        # would stay "offline" for good and never become stale
+        st["setup"] = conf.now()
     if only_if_due and not due(st):
         return dict(st, skipped="not due")
     st.update(repository=cfg["repository"], last_try=conf.now(), error=None)
@@ -123,6 +127,11 @@ def run_backup(only_if_due=False):
                 if due(dict(last_ok=st.get("last_check")), CHECK_DAYS * 24):
                     restic.check(cfg, CHECK_SUBSET)
                     st["last_check"] = conf.now()
+                if summary.get("missing"):
+                    # The rest went into the snapshot, but a folder left out without a word (a typo, a disk not
+                    # plugged in) would be missing from every backup: an error once a day, until it is there again
+                    st.update(state="error", error="%s isn't there, so it was left out (a path in %s)"
+                              % (", ".join(summary["missing"]), conf.CONF))
     except restic.Offline as e:
         st.update(state="offline", error=str(e))
     except RuntimeError as e:        # restic missing or failing; Busy is raised to the caller
@@ -153,6 +162,8 @@ def line(st):
                                                  s.get("total_duration", 0))
         if s.get("unreadable"):
             text += "; %d files couldn't be read" % s["unreadable"]
+        if s.get("missing"):
+            text += "; %d path%s not there" % (len(s["missing"]), "" if len(s["missing"]) == 1 else "s")
     if st.get("state") not in (None, "ok"):
         text += ". Then %s: %s" % (st["state"], st.get("error"))
     if stale(st):
@@ -231,18 +242,24 @@ def cmd_setup(a):
         print("Backup is set up for %s already: --force sets it up for %s instead." % (old["repository"], a.repository),
               file=sys.stderr)
         return 1
-    text = conf.render(a.repository, a.path, a.password_cmd)
+    # Setup again keeps what the settings had: the keep-* values, the paths unless --path is given, and for the same
+    # repository its password command (a password manager's would otherwise give way to a new keyring password)
+    before = conf.raw() or {}
+    same = bool(old) and old["repository"] == a.repository
+    password_cmd = a.password_cmd or (same and before.get("password-cmd")) or None
+    keep = {k: before[k] for k in conf.KEEP if k in before}
+    text = conf.render(a.repository, a.path or before.get("path"), password_cmd, keep)
     cfg = conf.parse(text)
-    cfg.update(repository=a.repository, **{"password-cmd": a.password_cmd or conf.keyring_cmd(a.repository)})
+    cfg.update(repository=a.repository, **{"password-cmd": password_cmd or conf.keyring_cmd(a.repository)})
     try:
-        restic.reachable(cfg)
+        restic.reachable(cfg, setup=True)
     except restic.Offline as e:
         print("Can't reach the repository: %s" % e, file=sys.stderr)
         return 1
     # A password made or typed here goes into the keyring first, as restic reads it through password-cmd; a setup
     # that fails takes it out again, and one that was there before is left as it was
     generated, stored = None, False
-    if not a.password_cmd and not keyring_has(a.repository):
+    if not password_cmd and not keyring_has(a.repository):
         password = getpass.getpass("The repository's password: ") if a.existing else new_password()
         keyring_store(a.repository, password)
         generated, stored = (None if a.existing else password), True
@@ -313,10 +330,18 @@ def cmd_restore(a):
     if os.path.exists(target) and (not os.path.isdir(target) or os.listdir(target)):
         print("%s isn't an empty folder: restore into a new one, then move what you need." % target, file=sys.stderr)
         return 1
-    args = ["restore", a.snapshot, "--target", target]
+    restic.reachable(cfg)
+    snapshot = a.snapshot
+    if snapshot == "latest":
+        # restic's own latest is the repository's, whichever machine made it: this machine's is meant
+        snapshot = restic.latest_own(cfg, TAG)
+        if not snapshot:
+            print("No backup of this computer (%s) in the repository: nightdrive backup snapshots lists them all, "
+                  "and restore SNAPSHOT TARGET takes one." % socket.gethostname(), file=sys.stderr)
+            return 1
+    args = ["restore", snapshot, "--target", target]
     for p in a.include or []:
         args += ["--include", os.path.abspath(os.path.expanduser(p))]
-    restic.reachable(cfg)
     restic.run(cfg, args, capture=False)
     print("Restored into %s (the files under their full path, e.g. %s%s)." % (target, target, os.path.expanduser("~")))
     return 0
@@ -366,7 +391,7 @@ def main(argv=None):
     c.add_argument("--read-data", default=CHECK_SUBSET, help="how much to read back (default %(default)s)")
     c.set_defaults(fn=cmd_check)
     rs = sub.add_parser("restore", help="a snapshot's files into an empty folder")
-    rs.add_argument("snapshot", nargs="?", default="latest")
+    rs.add_argument("snapshot", nargs="?", default="latest", help="its id; this computer's latest if none")
     rs.add_argument("target")
     rs.add_argument("--include", action="append", help="only this path (again for more)")
     rs.set_defaults(fn=cmd_restore)
