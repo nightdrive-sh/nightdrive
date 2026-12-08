@@ -69,7 +69,8 @@
         "text": "its text",
         "rule": "the rule that raised it, if one did",
         "label": "that rule's label",
-        "at": "when (Unix time)"
+        "at": "when (Unix time)",
+        "signal": "the signal that fired the rule, whole ({} for none); Claude gets neither it nor, when it may not read it, the text"
       },
       "examples": [
         "when an alarm goes off"

@@ -221,8 +221,9 @@ downloads, open it" is `nightdrive rules add download.done --if 'mime eq applica
 Claude has tools for all of this (Settings › Claude › Access › Signals and rules): it reads the catalogue and makes
 the rule from your sentence, "when I get home, play Foo Fighters quietly and dim the living room lights" is one rule,
 and Nightdrive's card shows it whole, in words, before it is made. Then it runs without Claude. Claude sees the
-latest signals only of the areas it may read without asking, can remove rules and acknowledge alarms; a rule that
-runs a command asks each time.
+latest signals only of the areas it may read without asking, and so too what a rule made of one: an alarm's
+text ("Matti: {subject}") or a wait for a reply is hidden from it when Mail is. It can remove rules and acknowledge
+alarms; a rule that runs a command asks each time.
 
 ## Limits and privacy
 

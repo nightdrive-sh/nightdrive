@@ -51,7 +51,7 @@ class Rate:
 class Engine:
     def __init__(self, deliver, current, log, path=None, alarm=None):
         self.deliver = deliver        # the broker's: a signal to the history, the watchers and the rules
-        self.alarm = alarm            # alarm(action, rule): the broker's Alarms (alarms.py); None: the runner's
+        self.alarm = alarm            # alarm(action, rule, signal): the broker's Alarms (alarms.py); None: the runner's
         self.current = current        # History.current(topic, key): what while reads
         self.log = log
         self.path = path or rules_store.path()
@@ -215,7 +215,7 @@ class Engine:
                 for a in mine:
                     if a["type"] == "alarm":
                         try:
-                            self.alarm(actions.named(actions.filled(a, msg), rule), rule)
+                            self.alarm(actions.named(actions.filled(a, msg), rule), rule, rules_wait.kept_signal(msg))
                         except Exception as e:      # as below: its other actions, and other rules, still run
                             self.log(f"rules: {rule.get('id')}: couldn't raise its alarm: {e!r}")
             else:

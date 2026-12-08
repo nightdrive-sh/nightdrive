@@ -23,6 +23,8 @@ Dashboard #3752). hypr/scripts/rules runs it.
   rules list [--removed] [--json]          the rules, then the default ones: the notifications the catalogue gives
                                            (--removed: the last removed ones, for restore). --json: {rules, defaults:
                                            [rule + muted], left_out: [why a rule in the file isn't used]}
+        --for-claude: without what Access doesn't let Claude read: a wait's signal and what was filled
+        from it, another tool's rows (claude_view.py)
   rules mute|unmute default:TOPIC [--json] a default notification off, or back on (rules_defaults.py)
   rules show ID [--json]
   rules remove ID|all [--json]             kept for restore; all: your own, not schedule's, remind's or Mail's
@@ -321,13 +323,20 @@ def find(rid):
     return r or fail(f"rules: no rule {rid} (rules list)")
 
 
+def seen(a, rows):
+    if not a.for_claude:
+        return rows
+    import claude_view
+    return claude_view.View().rules(rows)
+
+
 def cmd_list(a):
     if a.removed:
-        rows = rules_store.removed()
+        rows = seen(a, rules_store.removed())
         return out({"rules": rows}, a.json, "\n".join(f"{describe(r)}\n    removed: {r.get('why', '')}"
                                                       for r in rows) or "No removed rules.")
     left_out = []
-    rows, (_, defs) = rules_store.read(left_out=left_out), defaults()
+    rows, (_, defs) = seen(a, rules_store.read(left_out=left_out)), defaults()
     if a.json:
         return out({"rules": rows, "defaults": defs, "left_out": left_out}, True, "")
     print("\n".join(describe(r) for r in rows) or "No rules of your own.")
@@ -420,6 +429,7 @@ def run():
     p = sub.add_parser("list", help="the rules")
     p.add_argument("--removed", action="store_true")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--for-claude", action="store_true")
     for name in ("show", "remove", "restore", "mute", "unmute"):
         p = sub.add_parser(name)
         p.add_argument("id")

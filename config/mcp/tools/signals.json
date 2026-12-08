@@ -64,11 +64,13 @@
     {
       "name": "rules_list",
       "title": "Rules",
-      "description": "The rules on the signal bus, the user's and yours (by: claude), then the default ones: Nightdrive's own notifications for its signals, each muted or not. {rules: [{id, on, if, while, at, days, for, unless, do, once, expires, on_expire, instead, label, by, created}], defaults: [… muted], left_out: [a line for each rule in the file that can't be used, and why]}. An unless rule's waits are rules too (app wait, wait-ID; row.rule is the rule): removing one cancels that wait.",
+      "description": "The rules on the signal bus, the user's and yours (by: claude), then the default ones: Nightdrive's own notifications for its signals, each muted or not. {rules: [{id, on, if, while, at, days, for, unless, do, once, expires, on_expire, instead, label, by, created}], defaults: [… muted], left_out: [a line for each rule in the file that can't be used, and why]}. An unless rule's waits are rules too (app wait, wait-ID; row.rule is the rule): removing one cancels that wait. hidden: true: its texts and conditions are left out, as they hold what Access doesn't let you read without asking (the mail a wait began with; a reminder, whose own tool is remind_list; a quick task's title).",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
-      "command": ["nightdrive", "rules", "list", "--json"],
+      "command": ["nightdrive", "rules", "list", "--for-claude", "--json"],
+      "mask": ["rules.row.signal.data.subject", "rules.row.signal.data.body", "rules.row.signal.data.text", "rules.row.signal.data.title", "rules.row.signal.data.summary", "rules.on_expire.title", "rules.on_expire.body", "rules.on_expire.text"],
       "class": "read",
-      "area": "signals"
+      "area": "signals",
+      "options_from": ["mail", "notifications"]
     },
     {
       "name": "rules_add",
@@ -273,12 +275,13 @@
     {
       "name": "alarm_list",
       "title": "Alarms up",
-      "description": "The alarms up now, oldest first, each waiting for the user to acknowledge it (its card on the main display, its sound every 20 s): {alarms: [{id, title, text, rule, label, at}]}.",
+      "description": "The alarms up now, oldest first, each waiting for the user to acknowledge it (its card on the main display, its sound every 20 s): {alarms: [{id, title, text, rule, label, at}]}. hidden: true: its text is left out, as it came from a signal Access doesn't let you read without asking (a mail).",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
-      "command": ["nightdrive", "alarm", "list", "--json"],
-      "mask": ["alarms.text"],
+      "command": ["nightdrive", "alarm", "list", "--for-claude", "--json"],
+      "mask": ["alarms.title", "alarms.text"],
       "class": "read",
-      "area": "signals"
+      "area": "signals",
+      "options_from": ["mail", "notifications"]
     },
     {
       "name": "alarm_ack",
@@ -297,11 +300,12 @@
         "required": ["id"],
         "additionalProperties": false
       },
-      "command": ["nightdrive", "alarm", "ack", "{id}", "--json"],
+      "command": ["nightdrive", "alarm", "ack", "{id}", "--for-claude", "--json"],
       "undo": ["nightdrive", "alarm", "unack", "{ids}", "--json"],
       "notice": "Alarm acknowledged: {titles}",
       "class": "change",
-      "area": "signals"
+      "area": "signals",
+      "options_from": ["mail", "notifications"]
     }
   ]
 }
