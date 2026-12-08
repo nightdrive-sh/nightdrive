@@ -52,6 +52,10 @@ class RecorderRule(apps.Rule):
     def watcher(self):
         return tree_watch.Watcher(self.root())
 
+    def item(self, path):
+        # A recording and its transcript are one: deleting the last recording isn't a folder emptied (root_check.py)
+        return os.path.splitext(path)[0]
+
     def keep_both(self, path, data):
         folder = Path(self.root())
         if path.endswith(".wav"):

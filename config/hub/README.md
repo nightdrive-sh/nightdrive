@@ -85,7 +85,12 @@ and on waking) stays as the fallback. The service and the timer go on and off to
   of each file), so an older copy on the Hub doesn't roll an edit back and a newer one is taken. Only two that both
   changed are merged or kept both.
 - Many files gone at once (over 20 and over half) are held back: `sync --allow-deletes` sends them. A folder gone
-  altogether (a disk not mounted) stops its sync until it is back.
+  altogether, or with none of its files where it had more than one (a disk not mounted, its mount point an empty
+  folder), stops its sync until it is back (`missing`, `emptied`); `--allow-deletes` sends an emptied one's deletions.
+  Tasks and Inbox empty their own folders (`Rule.holds_emptied` False): only a mount point that changed holds theirs.
+  The manifest keeps the folder's real path and the mount point under it (`place`, `lib/root_check.py`): another
+  folder (Recorder's changed in its settings) or another disk with files is a fresh start (`moved`), which deletes
+  nothing and fills the new folder from the Hub.
 - One file's trouble (`lib/trouble.py`: no permission, a name that isn't UTF-8 or doesn't fit, a folder in its place, a
   link out, a merge that fails) skips that file: its path and reason are in the report's `skipped`. What the scan can't
   read (`manifest.Files`: `blocked`, and links in `aside`) is never taken for deleted, nor anything under it. A change
@@ -108,6 +113,7 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 | `lib/live.py` | the service that starts a sync on a change here or on the Hub |
 | `lib/manifest.py` | what this computer and the Hub last agreed on (`~/.local/state/nightdrive/hub/<collection>.json`) |
 | `lib/fresh.py` | a fresh start's choice: which side of a difference is newer |
+| `lib/root_check.py` | a collection's folder gone, emptied or another one: held, or a fresh start (`root_check_test.py`) |
 | `lib/bases.py` | the content of that agreement, kept for a merge (`…/hub/base/<collection>/`) |
 | `lib/client.py` | the Hub's requests |
 | `lib/sync_big.py`, `lib/transfer.py` | big files: in pieces, read as they come, going on after a break |

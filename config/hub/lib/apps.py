@@ -20,6 +20,10 @@ is the app's to say, because only the app knows its files (#3391 › Ristiriidat
   a task's number, #4072); returns the paths it changed. The default changes nothing;
 - nfc_names(paths), relink(moves): files whose names the Hub refuses for their spelling (macOS's NFD) get their NFC names
   before they are sent (nfc.py): what each is called then, and the new names written where the app names its files;
+- holds_emptied: whether the sync holds the deletions of a folder left with none of its files (root_check.py): True
+  for a folder the person chooses (a disk not mounted leaves an empty mount point), False for an app's own folder that
+  the app itself empties (Tasks' last list deleted); item(path): what the person sees as one, for that count (the
+  last one deleted is never held): a file by default, a recording with its transcript in Recorder;
 - watcher(): an inotify watch on the app's folder for `nightdrive hub live` (live.py), or None: then its changes go
   with the timer's sync.
 
@@ -67,6 +71,7 @@ def free_path(path):
 class Rule:
     name = None
     merges_without_base = False
+    holds_emptied = True
 
     def root(self):
         raise NotImplementedError
@@ -79,6 +84,9 @@ class Rule:
 
     def watcher(self):
         return None
+
+    def item(self, path):
+        return path
 
     def merge(self, path, base, mine, theirs):
         """bytes with both sides' changes, or None: then keep_both. The default merges nothing."""

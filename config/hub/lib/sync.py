@@ -23,7 +23,8 @@ last agreed on, manifest.py). The rules, in short:
 - A big file (a recording) goes in pieces and is fetched as it comes, both going on after a break; it is never
   merged (sync_big.py, transfer.py).
 - Many files gone here at once (emptied by mistake) aren't sent as deletions unless asked: `--allow-deletes`. A folder
-  gone altogether (a disk not mounted) stops the collection's sync until it is back.
+  gone altogether, or with none of its files left (a disk not mounted, its mount point empty), stops the collection's
+  sync until it is back; another folder (Recorder's changed in its settings) is a fresh start (root_check.py, #4674).
 - A file that can't be read, written or merged is skipped with its reason (trouble.py), and the rest goes on. One that
   can't be read is never taken for deleted; a change from the Hub that couldn't be taken in is tried again each time.
 
@@ -39,6 +40,7 @@ import client as hubclient
 import fresh
 import manifest as mf
 import nfc
+import root_check
 import settings
 import sync_big
 import trouble
@@ -63,6 +65,8 @@ class Report:
         self.held_deletes = 0       # deletions held back by the guard
         self.fresh = False
         self.missing = False        # the collection's folder is gone: nothing synced (Sync.run)
+        self.emptied = False        # its folder has none of its files: nothing synced (root_check.EMPTY)
+        self.moved = None           # the folder it synced in before, when it is another now: a fresh start
         self.error = None           # what ended this collection's sync half way (cli.run_sync)
 
     def skip(self, path, why):
@@ -77,6 +81,7 @@ class Report:
                 "kept_both": self.kept_both, "merged": self.merged, "revived": self.revived, "adjusted": self.adjusted, "renamed": self.renamed,
                 "respelled": self.respelled, "skipped": self.skipped,
                 "held_deletes": self.held_deletes, "fresh": self.fresh, "missing": self.missing,
+                "emptied": self.emptied, "moved": self.moved,
                 "error": self.error}
 
     def changed_here(self):
@@ -391,19 +396,32 @@ class Sync(sync_big.BigFiles):
         """One sync. `newest` is the Hub's newest version in the collection (protocol.md › Collections): one older
         than a version this computer has seen means the Hub went back (put back from a copy), and it starts fresh."""
         self.report.fresh = self.man.start(server, newest)
-        live = self.man.live() or self.man.before
-        if live and not os.path.isdir(self.rule.root()):
-            # The folder is gone while this computer has synced files in it: a disk not mounted, a folder moved or
-            # deleted by mistake. Its deletions aren't sent, and nothing is fetched either, which would make the folder
-            # again with a few files and turn the rest into deletions next time. The status says so; a person decides.
-            self.report.missing = True
+        live = self.man.live() or {p: e["h"] for p, e in self.man.before.items() if e.get("h")}
+        root = self.rule.root()
+        items = len({self.rule.item(p) for p in live})      # Recorder's last recording is two files, one item
+        found = root_check.check(root, self.rule.accept, self.man.place, items, self.rule.holds_emptied)
+        if found == root_check.MISSING or (found == root_check.EMPTY and not self.allow_deletes):
+            # The folder is gone, or has none of the files this computer synced in it: a disk not mounted (its mount
+            # point an empty folder), a folder moved or emptied by mistake. Its deletions aren't sent, and nothing is
+            # fetched either, which would make the folder again with a few files (on the wrong disk) and turn the rest
+            # into deletions next time. The status says so; a person decides (--allow-deletes sends an emptied one's).
+            self.report.missing = found == root_check.MISSING
+            self.report.emptied = found == root_check.EMPTY
             self.report.held_deletes = len(live)
             return self.report
+        if found == root_check.MOVED:
+            # Another folder (Recorder's changed in its settings) or another disk under it: the manifest's files aren't
+            # deleted, they are elsewhere. A fresh start adds and merges only, so the new folder fills from the Hub.
+            self.report.moved = self.man.place["path"]
+            self.report.fresh = True
+            self.man.restart(server)
+        place = root_check.place(root)      # kept once the sync went through: where its files are now
         try:
             self.pull()
             if self.pulled:
                 self.report.adjusted = self.rule.after_pull(self.pulled)
             self.push()
+            self.man.place = place
             self.man.finish()
             self.tidy_partials()
         finally:

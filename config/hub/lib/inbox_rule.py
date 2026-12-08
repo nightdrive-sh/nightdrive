@@ -50,6 +50,8 @@ def in_strings(value, change):
 
 class InboxRule(apps.Rule):
     name = "inbox"
+    # Inbox's own folder, emptied by Inbox when its last message is undone: only a disk gone from under it is held
+    holds_emptied = False
 
     def root(self):
         store.migrate()     # once: an inbox from before #3513 has its archive in a folder of its own

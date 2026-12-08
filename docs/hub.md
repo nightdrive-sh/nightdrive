@@ -124,7 +124,8 @@ there reach the computers when it syncs, and a message's buttons that act on a c
 ## Recorder
 
 Recorder syncs its recordings (`~/Recordings`, or the folder its settings name): each one's WAV and its transcript.
-A recording being made, and its exports (MP3 and the rest), stay on their computer.
+A recording being made, and its exports (MP3 and the rest), stay on their computer. When its folder is changed, the
+new one fills from the Hub, and nothing is deleted ([Deletions](#deletions)).
 
 - A recording goes in pieces, and one that was cut off (a laptop's lid closed, the network gone) goes on from where it
   was at the next sync, sending and fetching alike. A big one takes a while the first time; the Hub's other apps wait
@@ -163,8 +164,14 @@ computers number one task at once, the number that reached the Hub first stays.
 - A task deleted on another computer goes to Tasks' trash here (30 days), its attachments with it.
 - An edit beats a deletion: a task edited on one computer and deleted on the other comes back.
 - Nothing is deleted because it is missing somewhere. Many tasks gone at once (over 20, and over half) are held back:
-  `nightdrive hub sync --allow-deletes` sends them. A tasks folder gone altogether (a disk not mounted) stops its sync
-  until it is back.
+  `nightdrive hub sync --allow-deletes` sends them.
+- An app's folder gone altogether, or empty where it had more than one file (a disk not mounted, its mount point
+  left as an empty folder), stops that app's sync until it is back: nothing is fetched into it and nothing deleted.
+  Tasks and Inbox keep their folders themselves, so for them only a folder gone or a disk missing under it stops it.
+  `nightdrive hub status` says so; if you emptied it on purpose, `nightdrive hub sync --allow-deletes` deletes the files
+  on the Hub and the other computers too.
+- Another folder for an app (Recorder's changed in its settings) is synced afresh: the new folder gets everything from
+  the Hub, and nothing is deleted anywhere. The old folder keeps its files.
 
 ## When the Hub is lost
 

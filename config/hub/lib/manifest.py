@@ -12,6 +12,9 @@ copy by hand: its newest version is older than one this computer has seen), is n
 "fresh" sync, which only adds and merges and deletes nothing (sync.py, fresh.py; protocol.md › Info). The entries it
 had are kept as `before` until that sync is done, to tell which side of a difference is the newer one.
 
+The folder it was made with is kept as `place` (root_check.py): in another folder, or on another disk, the files it
+lists aren't missing but elsewhere, and the collection starts afresh there (restart, #4674).
+
 A change on the Hub that couldn't be taken in here (trouble.py) is kept as `held` and tried again on every sync, as the
 cursor goes past it and the Hub wouldn't tell of it again (#4676).
 """
@@ -159,6 +162,7 @@ class Manifest:
         self.entries = data.get("files") or {}
         self.before = data.get("before") or {}      # the entries of the Hub before a fresh start (fresh.py)
         self.held = data.get("held") or {}          # {path: the Hub's change} not taken in yet (hold)
+        self.place = data.get("place")              # the folder's root_check.place when it last synced
 
     def start(self, server, newest=None):
         """Make this manifest the one for `server`, whose newest version in the collection is `newest` (None: not
@@ -171,10 +175,14 @@ class Manifest:
         went_back = newest is not None and seen > newest
         if self.server == server and not went_back:
             return False
+        self.restart(server)
+        return True
+
+    def restart(self, server):
+        """Starts over with `server`, empty and from cursor 0: a fresh start. The entries it had stay as `before`."""
         # A fresh start broken off and started again keeps the entries of the one before it too
         self.before.update(self.entries)
         self.server, self.cursor, self.entries, self.held = server, 0, {}, {}
-        return True
 
     def ancestor(self, path):
         """The content this computer last agreed on for `path` before a fresh start (a hash), or None."""
@@ -217,6 +225,8 @@ class Manifest:
             data["before"] = self.before
         if self.held:
             data["held"] = self.held
+        if self.place:
+            data["place"] = self.place
         settings.write_json(self.path, data)
 
     def pending(self, local):

@@ -31,6 +31,8 @@ import store  # noqa: E402
 
 class TasksRule(apps.Rule):
     name = "tasks"
+    # Tasks' own folder, emptied by Tasks when its last list is deleted: only a disk gone from under it is held
+    holds_emptied = False
 
     def root(self):
         return str(store.DATA)

@@ -151,7 +151,12 @@ def pending():
 def summary(rep):
     if rep.get("missing"):
         return "its folder is gone, so nothing was synced (and nothing deleted on the Hub) until it is back"
+    if rep.get("emptied"):
+        return ("its folder has none of its %d files (a disk not mounted?), so nothing was synced and nothing deleted "
+                "on the Hub: nightdrive hub sync --allow-deletes deletes them there" % rep["held_deletes"])
     parts = ["failed: %s" % rep["error"]] if rep.get("error") else []
+    if rep.get("moved"):
+        parts.append("its folder changed (was %s): synced afresh, nothing deleted" % rep["moved"])
     for key, word in (("fetched", "fetched"), ("sent", "sent"), ("deleted_here", "deleted here"),
                       ("deleted_there", "deleted on the Hub")):
         if rep[key]:
