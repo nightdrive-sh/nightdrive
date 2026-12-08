@@ -54,14 +54,15 @@ PanelWindow {
 
     // The password on the shell's stdin, kept in its variable, not in its arguments: a command line is readable by every
     // user in /proc/PID/cmdline, for the 45 s it waits (#1926). printf and [ are builtins, so it's in no other's either.
-    // One per copy, gone once it has cleared (or found the clipboard changed)
+    // The 45 s clear runs in a background subshell, detached: destroying the Process kills its bash, and the card or a
+    // Quickshell reload within the 45 s left the password in the clipboard (#4759). One per copy, gone once wl-copy has it
     Component {
         id: clipper
         Process {
             property string input
             running: true
             stdinEnabled: true
-            command: ["bash", "-c", 'IFS= read -r -d "" p; printf %s "$p" | wl-copy --sensitive; sleep 45; [ "$(wl-paste -n 2>/dev/null)" = "$p" ] && wl-copy --clear']
+            command: ["bash", "-c", 'IFS= read -r -d "" p; printf %s "$p" | wl-copy --sensitive; { sleep 45; [ "$(wl-paste -n 2>/dev/null)" = "$p" ] && wl-copy --clear; } </dev/null >/dev/null 2>&1 & disown']
             onStarted: { write(input); input = ""; stdinEnabled = false }   // the end of stdin ends the read
             onExited: destroy()
         }
