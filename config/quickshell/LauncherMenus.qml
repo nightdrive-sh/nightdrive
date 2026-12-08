@@ -15,8 +15,9 @@ Item {
 
     function shot(mode) { return ["bash", "-c", "sleep 0.4; \"$HOME/.config/hypr/scripts/screenshot\" \"$1\" --by launcher", "_", mode] }
     function power(action) { return [Quickshell.env("HOME") + "/.config/hypr/scripts/power", action, "--by", "launcher"] }
-    // Passwords only with 1Password; the plugins' level files add their own (rootItems: Deck's Music)
-    readonly property var rootItems: lv.ask.rootRows().concat([
+    // Passwords only with 1Password; the plugins' level files add their own (rootItems: Deck's Music;
+    // firstItems, right under Ask Claude: Tasks' Add task, which does a thing at once as Ask Claude does, not a page)
+    readonly property var rootItems: lv.ask.rootRows().concat(...launcher.pluginExts.map(e => e.firstItems || []), [
         { kind: "nav", name: "Apps", glyph: "layout-grid", target: "apps" },
     ], Plugins.has("1password") ? [{ kind: "nav", name: "Passwords", glyph: "key-round", target: "passwords" }] : [], [
         { kind: "nav", name: "Clipboard", glyph: "clipboard-list", target: "clipboard" },
