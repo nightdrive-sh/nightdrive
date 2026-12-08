@@ -69,6 +69,7 @@ Usage: tasks [command]
                  (--with-inner: they are done too), as one with your steps not ticked (--steps-done: they are ticked);
                  Claude's done leaves it in Review, or Plan ready when tasks inside are open
   step ID        your steps on it: --tick K, --untick K, --remove K (K: its number from 1, or all)
+  box ID         a checkbox of its note: --tick K, --untick K (K: its number in the note, from 1)
   done-here N    the window's Done on #N, which asks there when tasks inside it are open
   undone ID      back among the open ones (a task done)
   accept ID      accept the plan Claude said is ready: the task stays open, waiting for its tasks inside
@@ -176,7 +177,7 @@ case ${1:-open} in
               change start "${2#\#}" >/dev/null 2>&1 || { open_ipc open "${2#\#}"; } ;;
   search)     open_ready; shift; ipc search "$*" ;;
   lists|list|when|show|thread|runs|asks|try|attachments) cli "$@" ;;
-  add|edit|done|step|quick|undone|accept|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|list-pin|start|say|run|message|ask|stop|permit|terminal|folder|mcp|pm|land|worktrees|attach|detach|build) change "$@" ;;
+  add|edit|done|step|box|quick|undone|accept|snooze|move|trash|restore|list-new|list-rename|list-remove|list-look|list-pin|start|say|run|message|ask|stop|permit|terminal|folder|mcp|pm|land|worktrees|attach|detach|build) change "$@" ;;
   due)        python3 "$APP_DIR/lib/due.py" check ;;
   enable)     enable ;;
   disable)    disable ;;

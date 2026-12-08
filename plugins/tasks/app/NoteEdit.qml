@@ -11,14 +11,16 @@ Item {
     property string original: ""
     property bool busy: false
     property bool warned: false
+    property bool clash: false          // not saved: both versions of some lines are in the text (clashed)
     readonly property bool dirty: edit.text !== original
     signal save(string text)
     signal cancel()
 
     function start(text) {
-        original = text || ""
+        original = (text || "").replace(/\r\n?/g, "\n")      // as TextEdit gives it back, else it is changed from the start
         edit.text = original
         warned = false
+        clash = false
         busy = false
         edit.cursorPosition = edit.length
         edit.forceActiveFocus()
@@ -31,6 +33,13 @@ Item {
         edit.text = text
         edit.cursorPosition = Math.max(0, Math.min(cursor, edit.length))
         if (!typing) edit.focus = false
+    }
+    // The note changed meanwhile in lines changed here too (#4765): its text with both, and the next save starts from
+    // the note as it is now
+    function clashed(note, merged) {
+        original = note
+        edit.text = merged
+        clash = true
     }
     function leave() {
         if (dirty && !warned) { warned = true; warnTimer.restart(); return }
@@ -62,6 +71,7 @@ Item {
                 id: edit
                 width: flick.width
                 textFormat: TextEdit.PlainText
+                readOnly: ed.busy           // what is typed while it saves would go with the editor
                 wrapMode: TextEdit.Wrap
                 font.family: ed.c.font; font.pixelSize: ed.c.textSize
                 color: ed.c.text
@@ -92,9 +102,11 @@ Item {
             anchors.left: parent.left; anchors.right: buttons.left; anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             elide: Text.ElideRight
-            text: ed.warned ? "Esc again throws the changes away." : "Markdown: # heading, - list, - [ ] checkbox, **bold**, `code`"
+            text: ed.warned ? "Esc again throws the changes away."
+                  : ed.clash ? "Changed meanwhile: both versions are here. Tidy up and save."
+                  : "Markdown: # heading, - list, - [ ] checkbox, **bold**, `code`"
             font.family: ed.c.font; font.pixelSize: Theme.size.small
-            color: ed.warned ? ed.c.danger : ed.c.faint
+            color: ed.warned || ed.clash ? ed.c.danger : ed.c.faint
         }
         Row {
             id: buttons

@@ -270,7 +270,7 @@ or `+30m`, `+2h`. `tasks when "fri 930"` shows how one reads. `--json` gives wha
 
 Every command takes a task's number in place of its ID (`tasks show 42`). `tasks add --parent 42 TITLE` puts a task
 inside another (`tasks edit ID --parent ""` takes it out); `tasks edit ID --note-file FILE` (`-` for stdin) writes a
-long note, `--note-append TEXT` adds to its end. `--kind bug|feature|idea` (add or edit; `none` takes it away) gives its type, and
+long note, `--note-append TEXT` adds to its end, `tasks box ID --tick K` (`--untick K`) ticks its K-th checkbox. `--kind bug|feature|idea` (add or edit; `none` takes it away) gives its type, and
 `tasks list --kind bug` lists only that type's (`none`: those without one). `--repeat monthly:1` (add or edit; `weekly:mon`, `yearly:12-24`, or `weekly`, `monthly`, `yearly` for the due's day; `""` stops it) makes it repeat, `repeat` in `--json`. `--waiting WHY` (add or edit; `""` clears it, done too) says why a task
 waits for you: Claude's sessions set it, and it shows in Needs you; set by another task's session, its page says
 *Asks in #N* and takes you to that one's thread, where the question is. Your answer in that thread (a message, Allow or Deny, a choice) clears it. A Claude session in a terminal that adds a task, sets its waiting, writes its note or marks it done is kept on it (a line added to its note only when it names the task, as a commit's `(#N)`: a release line doesn't): the page's Claude pane names it with its state (working, waits for you, ended) and *Show terminal*, and Do task asks to be pressed again before starting a second session beside it (`outside` in `--json`). `tasks seen ID` marks its reply read, as opening

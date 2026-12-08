@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.kit
 import "NewTask.js" as NewTask
+import "kit/ListEdit.js" as ListEdit
 import "Status.js" as Status
 
 // The changes to a task that aren't Claude's (#3874): its title, note, checkboxes, due and priority (DuePanel), Later,
@@ -67,12 +68,14 @@ QtObject {
                     + (todo.length === 1 ? "it" : "them") + " with the Done, and Undo puts it all back.",
                     then, todo.length === 1 ? "Done it" : "Done them")
     }
-    // A step ticked or opened again on the task's page (UserSteps); k from 0
+    // A step ticked or opened again on the task's page (UserSteps); k from 0. Named by its id, as a session may have
+    // removed one before it since the read (#4765); one from before ids by its place
     function tickStep(t, k, on) {
-        if (!t) return
+        const step = ((t || {}).steps || [])[k]
+        if (!step) return
         const when = on ? (app.now || new Date().toISOString().slice(0, 16)) : ""
         const shown = app.patchTasks({ [t.id]: { steps: (t.steps || []).map((s, i) => i === k ? Object.assign({}, s, { done: when }) : s) } })
-        cli.run(["step", "--json", on ? "--tick" : "--untick", String(k + 1), t.id],
+        cli.run(["step", "--json", on ? "--tick" : "--untick", step.id || String(k + 1), t.id],
                 (d, err) => settled(shown, d) && done(d, err, () => (on ? "Ticked a step of " : "Unticked a step of ") + num(t)))
     }
     // The command of a change shown before it (app.patchTasks, #4219) has returned; a failure reads the tasks as they
@@ -235,27 +238,35 @@ QtObject {
         toast.show("Copied the note of " + num(t))
     }
 
-    // The note, whole (Markdown as typed); then(ok) lets the editor close only once it is saved
-    function saveNote(t, text, then) {
-        cli.run(["edit", "--json", "--note-file", "-", t.id], (d, err) => {
-            const ok = done(d, err, () => "Saved the note of " + num(t))
-            if (then) then(ok)
-        }, text)
+    // The note, whole (Markdown as typed), with base, the note it was started from: what a session added meanwhile is
+    // merged in (lib/note_edit.py, #4765). then(ok, clash) lets the editor close only once it is saved; clash: lines both
+    // changed, nothing saved, { note: as it is now, merged: with both versions } for the editor to go on from
+    function saveNote(t, text, base, then) {
+        if (!t) return
+        cli.run(["edit", "--json", "--stdin"], (d, err) => {
+            if (d && d.clash) {
+                toast.show("Not saved yet: the note of " + num(t) + " changed meanwhile, in lines you changed too", { danger: true })
+                app.load()
+                if (then) then(false, d)
+                return
+            }
+            // Until the next read, the page and an editor opened again have the note as saved
+            if (d) app.settled(app.patchTasks({ [t.id]: { note: d.note } }), true)
+            const ok = done(d, err, r => "Saved the note of " + num(t) + (r.merged ? ", with what changed in it meanwhile" : ""))
+            if (then) then(ok, null)
+        }, JSON.stringify({ id: t.id, note: text, note_base: base }))
     }
 
-    // The K-th checkbox of the note, as Markdown.js counts them (list items, not inside code)
+    // The K-th checkbox of the note, as Markdown.js counts them (list items, not inside code). Shown at once, so a second
+    // tick before the next read starts from the first; the file's own note gets only the box (`tasks box`, #4765)
     function toggleBox(t, k) {
-        let n = -1, code = false, ticked = false
-        const note = t.note.split("\n").map(l => {
-            if (/^\s*```/.test(l)) code = !code
-            if (code) return l
-            const m = l.match(/^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\](\s+.*)$/)
-            if (!m || ++n !== k) return l
-            ticked = m[2] === " "
-            return m[1] + (ticked ? "[x]" : "[ ]") + m[3]
-        }).join("\n")
-        cli.run(["edit", "--json", "--note-file", "-", t.id],
-                (d, err) => done(d, err, () => (ticked ? "Ticked a box in " : "Unticked a box in ") + num(t)), note)
+        if (!t) return
+        const was = (t.note || "").replace(/\r\n?/g, "\n"), at = ListEdit.boxes(was)[k]
+        if (at === undefined) return
+        const on = was[at] === " "
+        const shown = app.patchTasks({ [t.id]: { note: ListEdit.toggle(was, k) } })
+        cli.run(["box", "--json", on ? "--tick" : "--untick", String(k + 1), "--line=" + ListEdit.lineAt(was, at).text, t.id],
+                (d, err) => settled(shown, d) && done(d, err, () => (on ? "Ticked a box in " : "Unticked a box in ") + num(t)))
     }
 
     // DuePanel's fields that were changed, as the old window's editor sent them (cli.py edit --stdin): day and time as

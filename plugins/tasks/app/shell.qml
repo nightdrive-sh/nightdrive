@@ -520,7 +520,7 @@ ShellRoot {
                 }
                 onPickKind: anchor => kindMenu.pick(anchor, win.openTask ? [win.openTask] : [])
                 onLater: taskEdits.later(win.openTask)
-                onSaveNote: text => { const id = win.openId; taskEdits.saveNote(win.openTask, text, ok => taskPage.noteSaved(ok, id)) }
+                onSaveNote: (text, base) => { const id = win.openId; taskEdits.saveNote(win.openTask, text, base, (ok, clash) => taskPage.noteSaved(ok, id, clash)) }
             }
             DuePanel { id: duePanel; c: win.look; app: win; edits: taskEdits; onVisibleChanged: if (!visible) win.keysBack() }
             // The due and the priority from their own places on a task's page (#3881)

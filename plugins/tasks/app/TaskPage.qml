@@ -61,7 +61,7 @@ Item {
     signal pickPriority(Item anchor)   // the priority's menu under it
     signal pickKind(Item anchor)       // the type's (KindMenu, #3898)
     signal later()                 // as the notification's Later
-    signal saveNote(string text)
+    signal saveNote(string text, string base)      // base: the note it was started from
 
     // The note being written (NoteEdit, #3874) in the place of NoteView; shell.qml's save answers with noteSaved
     property bool editing: false
@@ -72,13 +72,16 @@ Item {
         noteEdit.start(task.note || "")
     }
     // id: the task whose note was saved. Another task's answer (its save came back after the page moved on) closes
-    // nothing here: its kept draft goes once saved, and stays to be saved again when not (#4764)
-    function noteSaved(ok, id) {
+    // nothing here: its kept draft goes once saved, and stays to be saved again when not (#4764).
+    // clash: not saved, as the note changed in the same lines; the editor goes on from both versions (#4765)
+    function noteSaved(ok, id, clash) {
         if (id && id !== shownId) {
+            if (clash && noteDrafts[id]) noteDrafts = Object.assign({}, noteDrafts, { [id]: { text: clash.merged, original: clash.note } })
             if (ok && noteDrafts[id]) { const d = Object.assign({}, noteDrafts); delete d[id]; noteDrafts = d }
             return
         }
         noteEdit.busy = false
+        if (clash && editing) noteEdit.clashed(clash.note, clash.merged)
         if (ok) { editing = false; leaveField() }
     }
 
@@ -407,7 +410,7 @@ Item {
         visible: page.editing && (page.wide || page.pane === 0)
         x: note.x; y: note.y
         width: note.width; height: note.height
-        onSave: text => page.saveNote(text)
+        onSave: text => page.saveNote(text, noteEdit.original)
         onCancel: { page.editing = false; page.leaveField() }
     }
     Thread {

@@ -284,7 +284,7 @@ FloatingWindow {
             }
             onPickKind: anchor => kindMenu.pick(anchor, tw.openTask ? [tw.openTask] : [])
             onLater: taskEdits.later(tw.openTask)
-            onSaveNote: text => { const id = tw.openId; taskEdits.saveNote(tw.openTask, text, ok => taskPage.noteSaved(ok, id)) }
+            onSaveNote: (text, base) => { const id = tw.openId; taskEdits.saveNote(tw.openTask, text, base, (ok, clash) => taskPage.noteSaved(ok, id, clash)) }
         }
         TaskRuns { id: taskRuns; c: tw.look; app: tw; cli: cli; toast: toast; page: taskPage }
         DuePanel { id: duePanel; c: tw.look; app: tw; edits: taskEdits; onVisibleChanged: if (!visible) tw.keysBack() }

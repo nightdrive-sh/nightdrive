@@ -69,6 +69,7 @@ import kind
 import landing
 import lists
 import look
+import note_edit
 import numbering
 import pin
 import plan
@@ -293,6 +294,7 @@ def edit_stdin(a):
     a.id = str(d.get("id") or "")
     a.title = d.get("title")
     a.note = d.get("note")
+    a.note_base = d.get("note_base")    # the note it was started from (note_edit.py, #4765)
     a.list = d.get("list")
     a.priority = d.get("priority")
     a.waiting = d.get("waiting")    # "" when the user says it no longer waits
@@ -304,7 +306,7 @@ def edit_stdin(a):
 
 
 def cmd_edit(a):
-    a.due_set = False
+    a.due_set, a.note_base = False, None
     if a.stdin:
         edit_stdin(a)
     elif a.no_due or a.due:
@@ -326,6 +328,13 @@ def cmd_edit(a):
         raise ValueError("Give the whole note (--note) or what to add to it (--note-append), not both.")
     lst, path, task = store.find(a.id)
     before = f"{task.get('SUMMARY')}\n{task.get('DESCRIPTION')}"
+    merged = False      # the note changed while it was being written, and both are in it
+    if a.note is not None and a.note_base is not None:
+        mine = note_edit.plain(a.note).strip()
+        a.note, clash = note_edit.merge(a.note_base, mine, task.get("DESCRIPTION"))
+        if clash:
+            return {"clash": True, "note": note_edit.plain(task.get("DESCRIPTION")), "merged": a.note}
+        merged = a.note != mine
     if a.parent is not None:
         up = store.find(a.parent)[2] if a.parent else None
         if up is not None and up.get("UID") == task.get("UID"):
@@ -380,7 +389,7 @@ def cmd_edit(a):
         attach.move(path, dest)     # its attachments go with it (#3894)
     if a.title is not None or a.note is not None or a.note_append is not None:
         given_mail.note(given_mail.of_task(task), "\n".join(x for x in (a.title, a.note, a.note_append) if x), before)
-    return changed(dest_list, task, sid, a, "Changed", carried=len(moved))
+    return changed(dest_list, task, sid, a, "Changed", carried=len(moved), **({"merged": True} if merged else {}))
 
 
 def cmd_done(a):
@@ -605,6 +614,7 @@ def parser():
     attach.add_commands(command)
     paste.add_commands(command)
     steps.add_commands(command)
+    note_edit.add_commands(command)
     quick.add_commands(command)
     build.add_commands(command)
     return p
