@@ -36,6 +36,7 @@ ShellRoot {
         // The open task's conversation is read apart from the rest: a page opened from the sessions bar shouldn't wait
         // behind a read of every list (~0.4 s) or a change on its way (#3956)
         Cli { id: threadCli }
+        Cli { id: listCli }                 // and so are the lists (Reads, #4642)
         readonly property string helper: cli.helper
         // A task's changes (title, note, due, priority, Later, done, trash) and their ⌘Z, as the old window's (#3874)
         UndoSteps { id: undoSteps; app: win; cli: cli; toast: toast }
@@ -213,12 +214,12 @@ ShellRoot {
         // What is read and when: every list, the open task's conversation, the sessions and the runs (Reads, #4197)
         Reads {
             id: reads
-            app: win; cli: cli; threadCli: threadCli; toast: toast; viewKeep: viewKeep; threads: threads; talk: talk
+            app: win; listCli: listCli; threadCli: threadCli; toast: toast; viewKeep: viewKeep; threads: threads; talk: talk
             reorder: reorder; runs: taskRuns
         }
         function load() { reads.load(); builds.load() }
-        function patchTasks(f) { reads.patch(f) }            // shown before its command returns (#4219)
-        function settled(ok) { reads.settle(ok) }
+        function patchTasks(to) { return reads.patch(to) }   // shown before its command returns (#4219)
+        function settled(shown, ok) { reads.settle(shown, ok) }
         function readThread() { reads.readThread() }
         function keepList(id) { reads.keptList = id }
         function pickSource(i) {

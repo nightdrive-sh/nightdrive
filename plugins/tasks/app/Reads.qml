@@ -8,7 +8,7 @@ import Quickshell.Io
 Item {
     id: reads
     required property var app           // shell.qml: tasks, lists, sessions, runs, opened, arranged, the view's picks
-    required property var cli
+    required property var listCli       // load()'s own: a change that takes long, or never returns, doesn't hold it (#4642)
     required property var threadCli     // the conversation's own, not behind a read of every list (#3956)
     required property var toast
     required property var viewKeep
@@ -24,17 +24,28 @@ Item {
     property string loadedText: ""      // load()'s last output, as it came
     // A list made, renamed or brought back (ListEdits, UndoSteps) is picked once the window has read again
     property string keptList: ""
-    // Changes shown before their command returns (TaskEdits' Done and a step's box, #4219): a read that comes meanwhile
-    // would show the old state for a moment, so it is let go; the change's own read after its command brings it all
-    property int held: 0
+    // Changes shown before their command returns (TaskEdits' Done and a step's box, #4219): [{ to, at, written }]. A read
+    // that comes meanwhile has the old state, so they are made on it too, until a read begun after the command returned
+    // has come. Reads aren't let go for them: one whose command's return was lost stopped every later read (#4642)
+    property var patches: []
+    property int patience: 30000        // ms; a change not written by then shows as the files have it
+    property bool listing: false        // a read of every list is on its way; again: one asked for meanwhile follows it
+    property bool again: false
 
-    // f(task) gives the task as it will be, or null to leave it; the rows and the page show it at once
-    function patch(f) { held++; app.tasks = app.tasks.map(t => f(t) || t) }
-    // Its command returned: ok, the read it starts shows the change; failed, the tasks are read again as they are
-    function settle(ok) {
-        held = Math.max(0, held - 1)
-        if (ok) return
-        loadedText = ""
+    function patched(tasks, ps) { return ps.reduce((ts, p) => ts.map(t => p.to[t.id] ? Object.assign({}, t, p.to[t.id]) : t), tasks) }
+    // to: the tasks' new fields by their id; the rows and the page show them at once. Not a function: it would be of the
+    // window the change was made in (TaskWindow), which may be gone by the next read. Answers the change, for settle()
+    function patch(to) {
+        const p = { to: to, at: Date.now(), written: false }
+        app.tasks = patched(app.tasks, [p])
+        patches = patches.concat([p])
+        loadedText = ""                 // the window no longer shows that read as it came
+        return p
+    }
+    // Its command returned: ok, the read its caller starts shows the change; failed, the tasks are read again as they are
+    function settle(p, ok) {
+        if (ok) { p.written = true; return }
+        patches = patches.filter(x => x !== p)
         load()
     }
 
@@ -43,20 +54,26 @@ Item {
 
     function load() {
         if (reorder.busy) return            // its last move reads again
-        cli.run(["list", "--json", "--view", "all"], (d, err, text) => {
+        if (listing) { again = true; return }
+        listing = true
+        const written = patches.filter(p => p.written), moves = reorder.returned, keep = keptList    // what was so as it began
+        listCli.run(["list", "--json", "--view", "all"], (d, err, text) => {
+            listing = false
+            if (again) { again = false; load() }
             if (!d) { toast.show(err, { danger: true }); app.loadFailed = true; return }
             app.loadFailed = false
-            if (reorder.busy || held) return
+            if (reorder.busy || reorder.returned !== moves) return      // a move was written meanwhile: its own read has it
+            patches = patches.filter(p => written.indexOf(p) < 0 && Date.now() - p.at < patience)
             // The same as the last read (a run's end, a file written back as it was): nothing to redo. A read
             // set anew works out every task's state and the rows again, 10–60 ms the window can't draw in: a
             // hitch in what is being typed (#3957)
-            if (text === loadedText && app.opened && !app.arranged && !keptList) return
-            loadedText = text
+            if (text === loadedText && app.opened && !app.arranged && !keep) return
+            loadedText = patches.length ? "" : text
             // The view on show stays when the rows above it change (a project pinned, made or gone, here or on
             // another computer): its row is found again by what it is
             // Not on the first read: the view then is source's placeholder, which the first read picks itself
             const was = app.searching || !app.opened ? null : app.view
-            app.tasks = d.tasks
+            app.tasks = patched(d.tasks, patches)
             app.lists = d.lists
             app.today = d.now.slice(0, 10)
             app.now = d.now
@@ -72,9 +89,9 @@ Item {
                 const todayRow = sources.findIndex(x => x.kind === "today")
                 if (todayRow >= 0) app.source = todayRow
             }
-            if (keptList) {
-                const i = app.sources.findIndex(x => x.kind === "list" && x.id === keptList)
-                keptList = ""
+            if (keep) {
+                const i = app.sources.findIndex(x => x.kind === "list" && x.id === keep)
+                if (keptList === keep) keptList = ""
                 if (i >= 0) { app.pickSource(i); return }
             }
             if (was && was.kind) app.refind(was)

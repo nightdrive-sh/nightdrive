@@ -144,6 +144,7 @@ Item {
     // Half and half, the 36 px between them taken out first (Jari, #3885; the note's side was 52 %)
     readonly property real leftWidth: (width - 2 * side - 36) / 2
     property int pane: 0                    // narrow: 0 the note, 1 Claude
+    readonly property bool attaching: note.attachments.busy
     property alias draft: thread.draft      // ViewKeep (#4011)
     // Which field has the keys (the message's, the note's or none), its cursor, and the note being written: a reload
     // put the page back without them, and what was typed next went to the list's keys (#4176)
@@ -209,7 +210,7 @@ Item {
             glyph: page.turning === "do" ? "loader-circle" : page.st.running ? "square" : page.st.address ? "square-arrow-out-up-right" : "play"
             glyphRotation: page.turning === "do" ? Spin.angle : 0
             label: page.workLabel
-            enabled: !page.task.done || page.st.running
+            enabled: !page.task.done || !!page.st.running
             onClicked: page.work()
         }
         // What the window doesn't do: the session in a terminal (T), once it has one and no turn runs here

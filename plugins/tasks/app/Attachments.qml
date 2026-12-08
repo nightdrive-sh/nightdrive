@@ -20,6 +20,7 @@ Column {
     spacing: 12
 
     Cli { id: cli }
+    readonly property bool busy: cli.busy       // TaskWindow closes after it
     onTaskChanged: read()
     onTaskIdChanged: { files = []; read() }
     function read() {

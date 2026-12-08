@@ -20,6 +20,10 @@ Item {
     required property var c
     property int pending: 0
     readonly property bool busy: pending > 0
+    property int returned: 0            // moves whose command has returned: a read begun before one has the old order (Reads)
+    property int patience: 30000
+    // A move that never returns would hold the window's reads for good (#4642): given up, the rows show as the files are
+    Timer { id: giveUp; interval: root.patience; onTriggered: if (root.busy) { root.pending = 0; root.app.load() } }
 
     parent: view.contentItem
     width: view.width
@@ -75,8 +79,10 @@ Item {
         rows.splice.apply(rows, [at, 0].concat(moved))
         app.arrange(rows, at)
         pending++
+        giveUp.restart()
         cli.run(["move", "--json"].concat(where).concat(["--", id]), (d, err) => {
-            pending--
+            pending = Math.max(0, pending - 1)
+            returned++
             if (d) undos.push({ sid: d.undo, id: d.id, list: "" }, "")
             else toast.show(err, { danger: true })
             if (!pending) app.load()

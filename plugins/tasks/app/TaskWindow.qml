@@ -28,8 +28,15 @@ FloatingWindow {
     Timer { running: true; interval: 400; onTriggered: tw.opening = false }
     color: c.bg
     visible: true
-    onClosed: destroy()
-    onVisibleChanged: if (!visible) destroy()
+    onClosed: end()
+    onVisibleChanged: if (!visible) end()
+    // Closed, it stays out of sight until its commands have returned (#4642): destroyed at once, a Done that closes the
+    // window, or a Land, was killed on its way, and the main window never heard of it
+    property bool ended: false
+    readonly property bool busy: cli.busy || taskPage.attaching
+    function end() { if (!ended) { ended = true; visible = false; ending() } leave() }
+    function leave() { if (ended && !busy) destroy() }
+    onBusyChanged: Qt.callLater(leave)      // after the command's own then(), which may start another
     signal ending()                         // TaskWindows lets go of it
     // Kept over a reload, which closes it (ViewKeep via TaskWindows, #4176): its task, the ones before it, what is
     // written and where the keys are; resume() puts them back in the window opened again
@@ -42,7 +49,7 @@ FloatingWindow {
         taskPage.draft = k.draft || ""
         Qt.callLater(() => taskPage.resumeField(k.field))
     }
-    Component.onDestruction: ending()
+    Component.onDestruction: if (!ended) ending()
 
     Look { id: c; compact: tw.width < 900 }
     // Dictation with no field in use (#4221): its task's Claude, when it has a session. The main window's AppDictation
@@ -74,8 +81,8 @@ FloatingWindow {
     readonly property var inbox: main.inbox
     readonly property var work: taskRuns
     function load() { main.load() }
-    function patchTasks(f) { main.patchTasks(f) }
-    function settled(ok) { main.settled(ok) }
+    function patchTasks(to) { return main.patchTasks(to) }
+    function settled(shown, ok) { main.settled(shown, ok) }
     function started() { main.started(); readThread() }
     function pollRuns() { main.pollRuns() }
     function keepList(id) { main.keepList(id) }
@@ -116,9 +123,9 @@ FloatingWindow {
             if (d && openTask && openTask.id === t.id && JSON.stringify(d.thread) !== JSON.stringify(lines)) lines = d.thread
         })
     }
-    Timer { interval: 3000; repeat: true; running: tw.openTask !== null && !!tw.openTask.session; onTriggered: tw.readThread() }
+    Timer { interval: 3000; repeat: true; running: !tw.ended && tw.openTask !== null && !!tw.openTask.session; onTriggered: tw.readThread() }
     // A turn's end, read by the main window: the conversation and what there is to try, read here too
-    Connections { target: tw.main; function onRunsChanged() { tw.readThread(); taskRuns.readTrial() } }
+    Connections { target: tw.main; enabled: !tw.ended; function onRunsChanged() { tw.readThread(); taskRuns.readTrial() } }
 
     // A reply read in front marks it, as on the main window's page (#3920)
     readonly property bool unreadOpen: openTask !== null && keyRoot.Window.active && Status.unread(openTask, states[openTask.id] || {})

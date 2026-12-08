@@ -13,6 +13,7 @@ Item {
     property string failure: "That didn't work."   // when a failed command said nothing
     property var queue: []
     property var job: null
+    readonly property bool busy: job !== null || queue.length > 0      // destroyed while busy, its command is killed and then() never called (#4642)
 
     function run(args, then, input) {
         queue = queue.concat([{ args: args, then: then || (() => {}), input: input === undefined ? null : input }])
@@ -38,7 +39,9 @@ Item {
             cli.job = null
             let d = null
             if (code === 0) try { d = JSON.parse(out.text) } catch (e) {}
-            done.then(d, code === 0 ? "" : (err.text.trim().split("\n").pop() || cli.failure), out.text)
+            // An error in one caller's then() leaves the rest of the queue running (#4642)
+            try { done.then(d, code === 0 ? "" : (err.text.trim().split("\n").pop() || cli.failure), out.text) }
+            catch (e) { console.warn("AppCli: after " + done.args[0] + ": " + e + "\n" + e.stack) }
             cli.next()
         }
     }
