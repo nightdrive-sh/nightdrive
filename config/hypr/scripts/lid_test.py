@@ -19,6 +19,14 @@ FAKES = {
 }
 
 
+
+def fake_environ(fake, pid, preview=False):
+    """The lock's environment as hypr/scripts/lock starts it (locks.sh tells a lock from a preview by it)"""
+    d = os.path.join(fake, "proc", str(pid))
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "environ"), "wb") as f:
+        f.write(b"NIGHTDRIVE_LOCK_PREVIEW=1\0" if preview else b"NIGHTDRIVE_LOCK_PAM=login\0NIGHTDRIVE_LOCK_QUICK=1\0")
+
 class LidGuardTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
@@ -34,7 +42,7 @@ class LidGuardTest(unittest.TestCase):
                 f.write(body)
             os.chmod(path, 0o755)
         self.env = dict(os.environ, PATH=bindir + ":" + os.environ.get("PATH", "/usr/bin:/bin"), FAKE=self.fake,
-                        XDG_RUNTIME_DIR=self.run_dir)
+                        XDG_RUNTIME_DIR=self.run_dir, NIGHTDRIVE_LOCK_PROC=os.path.join(self.fake, "proc"))
         self.note = os.path.join(self.run_dir, "nightdrive-relock")
 
     def lock(self, pid, secure=True):
@@ -44,6 +52,7 @@ class LidGuardTest(unittest.TestCase):
         os.makedirs(d)
         with open(os.path.join(d, "log.log"), "w") as f:
             f.write("INFO qml: nightdrive-lock: secure\n" if secure else "INFO: Configuration Loaded\n")
+        fake_environ(self.fake, pid)
 
     def relock_due(self):
         with open(self.note, "w") as f:
@@ -79,6 +88,37 @@ class LidGuardTest(unittest.TestCase):
         self.lock(100)
         self.lock(200)
         self.assertNotEqual(self.call("settled"), 0)
+
+    def test_a_preview_beside_a_secure_lock_is_no_second_lock(self):
+        # nightdrive preview login: the same argv as a lock, never secure (#4743)
+        self.lock(100)
+        self.lock(200, secure=False)
+        fake_environ(self.fake, 200, preview=True)
+        self.assertEqual(self.call("settled"), 0)
+        self.assertEqual(self.call('[[ $(locks_up) == 100 ]]'), 0)
+
+    def test_a_process_whose_environment_cant_be_read_is_no_lock(self):
+        self.lock(100, secure=False)
+        os.remove(os.path.join(self.fake, "proc", "100", "environ"))
+        self.assertEqual(self.call("settled"), 0)
+
+    def test_a_lock_that_has_unlocked_is_none(self):
+        self.lock(100)
+        with open(os.path.join(self.run_dir, "quickshell", "by-pid", "100", "log.log"), "a") as f:
+            f.write("INFO qml: nightdrive-lock: unlocked\n")
+        self.assertEqual(self.call('[[ -z $(locks_up) ]]'), 0)
+
+    def test_reload_waits_for_the_lock_then_reloads(self):
+        hyprctl = os.path.join(self.dir, "bin", "hyprctl")
+        with open(hyprctl, "w") as f:
+            f.write('#!/bin/sh\necho "$*" >> "$FAKE/hyprctl"\n')
+        os.chmod(hyprctl, 0o755)
+        self.lock(100)
+        self.relock_due()
+        subprocess.run([SCRIPT, "reload"], env=self.env, check=True, timeout=30)
+        with open(os.path.join(self.fake, "hyprctl")) as f:
+            self.assertEqual(f.read(), "reload\n")
+        self.assertIn("waiting for it", self.log())
 
     def test_a_relock_due_is_not_even_with_a_secure_lock(self):
         # The case of #3363: after a resume the old lock is the only one and secure, but relock may replace it

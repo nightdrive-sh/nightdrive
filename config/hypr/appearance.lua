@@ -79,6 +79,14 @@ hl.config({
     },
 })
 
+-- Brightness 0 % with the panel the only lit screen: any key or the mouse wakes it (hypr/scripts/brightness sets it at
+-- runtime and leaves this flag for as long as it does, as a reload would turn it off again)
+local dark_wake = io.open((os.getenv("XDG_RUNTIME_DIR") or "/nonexistent") .. "/nightdrive-dark-wake")
+if dark_wake then
+    dark_wake:close()
+    hl.config({ misc = { key_press_enables_dpms = true, mouse_move_enables_dpms = true } })
+end
+
 hl.config({
     dwindle = {
         preserve_split = true,

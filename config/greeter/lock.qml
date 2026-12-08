@@ -129,6 +129,8 @@ ShellRoot {
     }
     function unlock() {
         if (preview) { root.endPreview(); return }
+        // From here this process is no lock (hypr/scripts/locks.sh): a lock asked for before it quits locks again
+        console.info("nightdrive-lock: unlocked")
         lock.locked = false
         pointer(false)
         Quickshell.execDetached([root.saverStop])

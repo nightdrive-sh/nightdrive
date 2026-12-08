@@ -107,8 +107,9 @@ Which login screen starts, and how to go back to the one you had: [The login scr
 ## The screensaver
 
 It starts after 10 minutes (a synthwave sunset, falling characters or a big clock) on the main display, the others black,
-and the screen locks after 30. Launcher › Settings › Screensaver changes both. While locked, it starts again after the
-same time, and a key or the mouse brings the password back. `nightdrive preview lock-saver` shows it.
+and the screen locks after 30, turning off half a minute later. Launcher › Settings › Screensaver changes both: the
+lock comes at **Screen off after** (with Never, the screen stays on and still locks after 30). While locked, it starts
+again after the same time, and a key or the mouse brings the password back. `nightdrive preview lock-saver` shows it.
 
 ## A service that keeps failing
 

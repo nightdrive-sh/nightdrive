@@ -207,8 +207,9 @@ update() {
     # plain qs gets one), which stops it on any display: over SSH a plain `qs kill` missed the bar and left two
     "$repo/config/hypr/scripts/desktop-shell" restart {update_lockfd}>&-   # its qs outlives the update (update_lock)
     # hypridle reads its config only at start: restarted through hypr/scripts/idle, which writes it from the current
-    # template (before 14.10.2026 Hyprland ran plain hypridle, whose screensaver closed right away)
-    pkill -x hypridle || true; hyprctl dispatch "hl.dsp.exec_cmd(\"$HOME/.config/hypr/scripts/idle start\")" >/dev/null
+    # template. Its supervisor starts a new one; a session from before it gets one, which stops the old hypridle only
+    # once it runs: it is the only lock handler (#4743)
+    "$repo/config/hypr/scripts/idle" restart || missed+=("hypridle's new config: $repo/config/hypr/scripts/idle restart")
   fi
   # The old top bar (before Quickshell drew it, 13.10.2026), also when updating over SSH. Quickshell reloads its own files.
   pkill -x waybar || true

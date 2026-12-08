@@ -27,7 +27,8 @@ FAKES = {
 echo "$*" >> "$FAKE/setsid"
 [ -e "$XDG_RUNTIME_DIR/nightdrive-relock" ] && echo note >> "$FAKE/setsid"
 case $(cat "$FAKE/swap" 2>/dev/null) in
-  takes-over) echo 200 > "$FAKE/locks"; d="$XDG_RUNTIME_DIR/quickshell/by-pid/200"; mkdir -p "$d"
+  takes-over) echo 200 > "$FAKE/locks"; d="$XDG_RUNTIME_DIR/quickshell/by-pid/200"; mkdir -p "$d" "$FAKE/proc/200"
+              printf 'NIGHTDRIVE_LOCK_PAM=login\0' > "$FAKE/proc/200/environ"
               echo "INFO qml: nightdrive-lock: secure" > "$d/log.log" ;;
   both-up) printf '100\n200\n' > "$FAKE/locks" ;;
 esac
@@ -37,6 +38,14 @@ esac
 KEYBOARD = {"address": "0xaaab45df3240", "name": "apple-mtp-keyboard"}
 USB = {"address": "0xaaab4e000010", "name": "usb-keyboard"}
 
+
+
+def fake_environ(fake, pid, preview=False):
+    """The lock's environment as hypr/scripts/lock starts it (locks.sh tells a lock from a preview by it)"""
+    d = os.path.join(fake, "proc", str(pid))
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "environ"), "wb") as f:
+        f.write(b"NIGHTDRIVE_LOCK_PREVIEW=1\0" if preview else b"NIGHTDRIVE_LOCK_PAM=login\0NIGHTDRIVE_LOCK_QUICK=1\0")
 
 class RelockTest(unittest.TestCase):
     def setUp(self):
@@ -53,7 +62,7 @@ class RelockTest(unittest.TestCase):
                 f.write(body)
             os.chmod(path, 0o755)
         self.env = dict(os.environ, PATH=bindir + ":" + os.environ.get("PATH", "/usr/bin:/bin"), FAKE=self.fake,
-                        XDG_RUNTIME_DIR=self.run_dir, HOME=self.dir)
+                        XDG_RUNTIME_DIR=self.run_dir, NIGHTDRIVE_LOCK_PROC=os.path.join(self.fake, "proc"), HOME=self.dir)
         self.note = os.path.join(self.run_dir, "nightdrive-relock")
         self.keyboards([KEYBOARD])
 
@@ -69,6 +78,7 @@ class RelockTest(unittest.TestCase):
         os.makedirs(d)
         with open(os.path.join(d, "log.log"), "w") as f:
             f.write("INFO: Configuration Loaded\n" + ("INFO qml: nightdrive-lock: secure\n" if secure else ""))
+        fake_environ(self.fake, pid)
 
     def swap(self, how):
         with open(os.path.join(self.fake, "swap"), "w") as f:

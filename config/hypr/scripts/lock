@@ -25,22 +25,24 @@
 # first start: after a restart or a relock the prompt shows.
 RESTARTS=5        # at most this many restarts within WINDOW seconds; then the "lock died" screen stays (still locked)
 WINDOW=60
-lock='[q]s -p .*/greeter/lock\.qml'
+SLOW_POLL_AFTER=100   # tenths of a second: a new lock not secure by then is looked at every SLOW_POLL seconds instead
+SLOW_POLL=2
+. "${BASH_SOURCE[0]%/*}/locks.sh"   # locks_up: a preview or a lock that is unlocking isn't one (#4743)
+lock=$LOCK_PATTERN
 mine=(--ns $$ --nslist pid -u "$UID")
 pgrep "${mine[@]}" -x hyprlock >/dev/null && exit 0                # the fallback is up (below)
-[[ $1 == --replace ]] || ! pgrep "${mine[@]}" -f "$lock" >/dev/null || exit 0
-runtime=${XDG_RUNTIME_DIR:-/run/user/$UID}
+[[ $1 == --replace || -z $(locks_up) ]] || exit 0
 replaced=()
-[[ $1 == --replace ]] && mapfile -t replaced < <(pgrep "${mine[@]}" -f "$lock")
+[[ $1 == --replace ]] && mapfile -t replaced < <(locks_up)
 # Locks up now that this one isn't replacing (another --replace started after it)
-others() { pgrep "${mine[@]}" -f "$lock" | grep -vxF -f <(printf '%s\n' "${replaced[@]}"); }
+others() { locks_up | grep -vxF -f <(printf '%s\n' "${replaced[@]}"); }
 # Their scripts first, or they would start them again
 close_replaced() {
   local p parent
   for p in "${replaced[@]}"; do
     pgrep "${mine[@]}" -f "$lock" | grep -qxF "$p" || continue   # gone already, or the pid is another process's now
     parent=$(ps -o ppid= -p "$p" | tr -d ' ')
-    [[ $(ps -o args= -p "$parent") == *hypr/scripts/lock* ]] && kill "$parent" 2>/dev/null
+    [[ -n $parent && $(ps -o args= -p "$parent") == *hypr/scripts/lock* ]] && kill "$parent" 2>/dev/null
     kill -9 "$p" 2>/dev/null
   done
 }
@@ -49,11 +51,12 @@ close_once_secure() {
   local p waited=0
   while kill -0 $$ 2>/dev/null; do
     p=$(pgrep -P $$ -f "$lock" | head -1)
-    if [[ -n $p ]] && grep -q 'nightdrive-lock: secure' "$runtime/quickshell/by-pid/$p/log.log" 2>/dev/null; then
+    if [[ -n $p ]] && lock_secure "$p"; then
       close_replaced; logger -t lock "the new lock is secure, the old one closed"; return
     fi
-    (( ++waited == 100 )) && logger -t lock "the new lock isn't secure after 10 s, the old one stays until it is"
-    sleep 0.1
+    (( ++waited == SLOW_POLL_AFTER )) && logger -t lock "the new lock isn't secure after 10 s, the old one stays until it is"
+    # It may never get there and this runs for as long as the session is locked: no longer ten times a second
+    if (( waited < SLOW_POLL_AFTER )); then sleep 0.1; else sleep "$SLOW_POLL"; fi
   done
 }
 (( ${#replaced[@]} )) && close_once_secure &

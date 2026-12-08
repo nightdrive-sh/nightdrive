@@ -49,6 +49,7 @@ Item {
     function footer(level, query) {
         if (level === "baritems") return "Enter: show / hide  ·  Ctrl+Up+Down: reorder"
         if (level === "screensaver" || level === "saverstyle") return "Shows on the lock too, after the same time"
+        if (level === "screenoff") return "The session locks then too (with Never, after 30 min)"   // hypr/scripts/idle
         return ""
     }
     function opened() {}

@@ -76,7 +76,13 @@ fi
 lowest=$(curve raw 1)
 dark=0
 [[ -n $panel && $panel_on == false ]] && (( cur <= lowest )) && dark=1
-wake() { hyprctl eval "hl.config({misc = {key_press_enables_dpms = $1, mouse_move_enables_dpms = $1}})" >/dev/null 2>&1; }
+# The key wake is set at runtime, which the next `hyprctl reload` (the lid, a screen plugged, night light) put back to
+# the config's off: then no key woke a panel left dark. appearance.lua sets it again from WAKE_FLAG on every reload (#4743).
+WAKE_FLAG=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/nightdrive-dark-wake}
+wake() {
+  if [[ -n $WAKE_FLAG ]]; then if [[ $1 == true ]]; then : > "$WAKE_FLAG"; else rm -f "$WAKE_FLAG"; fi; fi
+  hyprctl eval "hl.config({misc = {key_press_enables_dpms = $1, mouse_move_enables_dpms = $1}})" >/dev/null 2>&1
+}
 go_dark() {
   if [[ -z $panel ]]; then set_pct 0; return; fi
   if (( others == 0 )); then wake true; else wake false; fi

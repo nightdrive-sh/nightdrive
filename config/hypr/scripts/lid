@@ -2,6 +2,7 @@
 # The lid with an external display (display.lua turns the built-in screen off while it's closed and docked).
 #   lid watch            follows logind's LidClosed (started with the session); applies each change
 #   lid closed | open    applies one by hand (testing)
+#   lid reload           `hyprctl reload` once the lock has settled (below): display.lua's, as a screen comes or goes
 # logind, not Hyprland's switch binds: Hyprland sent a "lid open" ~3 s after every close, with the lid still closed.
 # Each step goes to the journal (journalctl -t nightdrive-lid).
 # Not while the lock is being replaced (relock after sleep, ⌃⌥F3): a reload then left the new lock with no surface on
@@ -13,16 +14,17 @@
 # built-in screen back to type the password on, as the external display may not have woken (#2341).
 SETTLE_WAIT=15
 log() { logger -t nightdrive-lid "$*"; }
-LOCK='[q]s -p .*/greeter/lock\.qml'
-RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$UID}
+# locks_up: this session's locks, not a container's, a preview or one that is unlocking (#4743)
+. "${BASH_SOURCE[0]%/*}/locks.sh"
+RUNTIME=$LOCK_RUNTIME
 RELOCK_NOTE=$RUNTIME/nightdrive-relock   # scripts/relock's: a relock is due or under way
-# No relock due, and no lock or one that is secure: not one starting or being replaced. Only this session's, not a sandbox's.
+# No relock due, and no lock or one that is secure: not one starting or being replaced
 settled() {
   local locks
   [[ -e $RELOCK_NOTE ]] && return 1
-  mapfile -t locks < <(pgrep --ns $$ --nslist pid -u "$UID" -f "$LOCK")
+  mapfile -t locks < <(locks_up)
   (( ${#locks[@]} == 0 )) && return 0
-  (( ${#locks[@]} == 1 )) && grep -q 'nightdrive-lock: secure' "$RUNTIME/quickshell/by-pid/${locks[0]}/log.log" 2>/dev/null
+  (( ${#locks[@]} == 1 )) && lock_secure "${locks[0]}"
 }
 wait_settled() {
   local i
@@ -67,6 +69,8 @@ apply() {
 [[ ${BASH_SOURCE[0]} == "$0" ]] || return 0   # sourced by lid_test.py for its functions
 case $1 in
   closed|open) apply "$1" ;;
+  # A screen re-plugging at resume came during the relock as well, and reloaded at once (#4743)
+  reload) wait_settled; hyprctl reload >/dev/null ;;
   watch)
     exec 9>"$XDG_RUNTIME_DIR/nightdrive-lid.lock"
     flock -n 9 || exit 0   # one watcher per session
@@ -78,5 +82,5 @@ case $1 in
           wait_settled
           apply_current
         done ;;
-  *) echo "usage: lid watch | closed | open" >&2; exit 1 ;;
+  *) echo "usage: lid watch | closed | open | reload" >&2; exit 1 ;;
 esac

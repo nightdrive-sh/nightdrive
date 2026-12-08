@@ -76,7 +76,7 @@ class BrightnessTest(unittest.TestCase):
         self.state = os.path.join(self.dir, "state")
         self.sysfs = os.path.join(self.dir, "sysfs")
         self.env = dict(os.environ, PATH=bindir + ":" + os.environ.get("PATH", "/usr/bin:/bin"),
-                        FAKE_STATE=self.state, BRIGHTNESS_SYSFS=self.sysfs)
+                        FAKE_STATE=self.state, BRIGHTNESS_SYSFS=self.sysfs, XDG_RUNTIME_DIR=self.dir)
         self.panel(400, 500, "linear")
 
     def panel(self, cur, maximum, scale, name="apple-panel-bl"):
@@ -149,6 +149,18 @@ class BrightnessTest(unittest.TestCase):
         self.outputs(eDP_1=True, HEADLESS_AGENT_X100=True)   # testwin's screen is out of sight
         self.run_("0")
         self.assertIn("key_press_enables_dpms = true, mouse_move_enables_dpms = true", self.evals()[-1])
+
+    def test_the_key_wake_outlasts_a_reload(self):
+        # A reload (the lid, a screen plugged) put the runtime setting back to off: appearance.lua reads this flag (#4743)
+        flag = os.path.join(self.dir, "nightdrive-dark-wake")
+        self.outputs(eDP_1=True)
+        self.run_("0")
+        self.assertTrue(os.path.exists(flag))
+        self.run_("up", "--quiet")
+        self.assertFalse(os.path.exists(flag))
+        self.outputs(eDP_1=True, DP_1=True)
+        self.run_("0")
+        self.assertFalse(os.path.exists(flag))   # another screen in use: no key wake
 
     def test_every_way_back_lights_it(self):
         for back in (("up", "--quiet"), ("40",), ("1",)):

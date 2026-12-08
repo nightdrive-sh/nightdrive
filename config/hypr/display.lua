@@ -254,13 +254,14 @@ return function(machine)
     local TestDisplay = require("test-display")
     TestDisplay.apply()
     -- A screen that comes or goes: the rules again (reload), then the workspaces. Not for a test screen: it has its
-    -- rules before it comes, and the reload and the arranging moved the desk's focus
+    -- rules before it comes, and the reload and the arranging moved the desk's focus. The reload waits while the lock is
+    -- being replaced (scripts/lid reload): one then left a screen on "lockscreen app died" (#2342, #3363)
     hl.on("monitor.added",   function (m)
         if TestDisplay.is(m and m.name) then return end
-        hl.exec_cmd("hyprctl reload && hyprctl eval 'NightdriveArrangeWorkspaces(); NightdriveArrangeVirtual()'")
+        hl.exec_cmd(HOME .. "/.config/hypr/scripts/lid reload && hyprctl eval 'NightdriveArrangeWorkspaces(); NightdriveArrangeVirtual()'")
     end)
     hl.on("monitor.removed", function (m)
         if TestDisplay.is(m and m.name) then return end
-        hl.exec_cmd("hyprctl reload")
+        hl.exec_cmd(HOME .. "/.config/hypr/scripts/lid reload")
     end)
 end

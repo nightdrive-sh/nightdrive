@@ -15,9 +15,9 @@
 # The note doubles as the sign for scripts/lid that a relock is due: a reload or a screen capture of its own in the
 # middle of a replacement draws that screen too, so it waits until this is done (the file is gone).
 # Steps go to the journal (journalctl -t relock).
-lock='[q]s -p .*/greeter/lock\.qml'
-mine=(--ns $$ --nslist pid -u "$UID")   # not a container's lock (nightdrive sandbox): same user, other PID namespace
-runtime=${XDG_RUNTIME_DIR:-/run/user/$UID}
+# locks_up: this session's locks, not a container's (nightdrive sandbox), a preview or one that is unlocking (#4743)
+. "${BASH_SOURCE[0]%/*}/locks.sh"
+runtime=$LOCK_RUNTIME
 NOTE=$runtime/nightdrive-relock
 SWAP_WAIT=15   # seconds the new lock may take to take over before scripts/lid goes ahead
 
@@ -28,7 +28,6 @@ try: kbs = json.load(sys.stdin).get("keyboards", [])
 except ValueError: kbs = []
 for line in sorted("%s %s" % (k.get("address"), k.get("name")) for k in kbs): print(line)'
 }
-secure() { grep -q 'nightdrive-lock: secure' "$runtime/quickshell/by-pid/$1/log.log" 2>/dev/null; }
 
 if [[ $1 == prepare ]]; then
   keyboards > "$NOTE.new" && mv -f "$NOTE.new" "$NOTE"
@@ -36,13 +35,13 @@ if [[ $1 == prepare ]]; then
 fi
 
 trap 'rm -f "$NOTE"' EXIT
-pgrep "${mine[@]}" -f "$lock" >/dev/null || exit 0
+[[ -n $(locks_up) ]] || exit 0
 sleep 1   # the keyboards come back a moment after the resume
-mapfile -t old < <(pgrep "${mine[@]}" -f "$lock")
+mapfile -t old < <(locks_up)
 (( ${#old[@]} )) || { logger -t relock "unlocked meanwhile"; exit 0; }
 why=""
 if (( ${#old[@]} > 1 )); then why="${#old[@]} locks up"
-elif ! secure "${old[0]}"; then why="the lock isn't secure"
+elif ! lock_secure "${old[0]}"; then why="the lock isn't secure"
 elif [[ ! -f $NOTE ]]; then why="no note of the keyboards before the sleep"
 else
   added=$(LC_ALL=C comm -13 "$NOTE" <(keyboards) | cut -d' ' -f2- | paste -sd, -)
@@ -53,8 +52,8 @@ logger -t relock "starting a new lock ($why)"
 setsid -f "$HOME/.config/hypr/scripts/lock" --replace >/dev/null 2>&1
 # Done once one lock is up, not one of the old ones, and it is secure
 for (( i = 0; i < SWAP_WAIT * 10; i++ )); do
-  mapfile -t now < <(pgrep "${mine[@]}" -f "$lock")
-  if (( ${#now[@]} == 1 )) && ! printf '%s\n' "${old[@]}" | grep -qxF "${now[0]}" && secure "${now[0]}"; then exit 0; fi
+  mapfile -t now < <(locks_up)
+  if (( ${#now[@]} == 1 )) && ! printf '%s\n' "${old[@]}" | grep -qxF "${now[0]}" && lock_secure "${now[0]}"; then exit 0; fi
   (( ${#now[@]} )) || exit 0   # unlocked meanwhile
   sleep 0.1
 done
