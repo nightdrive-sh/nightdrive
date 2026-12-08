@@ -58,13 +58,18 @@ app's last sync did, and *Sync now*. In a terminal:
 
 ```sh
 nightdrive hub sync              # now (--json for the result)
-nightdrive hub status [--json]   # the last sync, and what waits to be sent
+nightdrive hub status [--json]   # the last sync, what waits to be sent, and what was skipped
 nightdrive hub timer on|off      # the sync on every change and every few minutes
 nightdrive hub leave             # stop syncing; every file stays on this computer
 ```
 
 A Hub out of reach (a laptop away from home) isn't an error: the changes wait on the computer and go as soon as it is
 in reach again.
+
+A file that can't be synced (no permission to read it, a name that isn't UTF-8, a folder where the Hub has a file) is
+skipped, and the rest goes on: `nightdrive hub status` and Settings › Hub name it with the reason. It isn't deleted
+anywhere, and it syncs by itself once what was in the way is gone. A link in an app's folder isn't synced, nor what is
+behind it.
 
 A file named on a Mac may spell "ä" in a way the Hub doesn't take. The sync gives it the usual spelling, and what names
 it (a task's note, a note's picture) follows; when a file of that name is there already, both stay, this one as *Name 2*.
@@ -130,7 +135,7 @@ A recording being made, and its exports (MP3 and the rest), stay on their comput
 - A recording deleted on another computer goes to the trash here, where Files restores it. A renamed one is a new
   recording on the Hub and a deletion of the old name.
 - A Hub from before pieces (its `docs/protocol.md` › Big files) takes recordings up to 64 MiB (about eleven minutes) whole
-  and keeps a longer one back until it is updated: `nightdrive hub status` shows it as refused (`too_large`).
+  and keeps a longer one back until it is updated: `nightdrive hub status` shows it as skipped (`too_large`).
 
 ## Deck
 

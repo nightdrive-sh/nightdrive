@@ -36,6 +36,7 @@ import time
 import client as hubclient
 import nfc
 import settings
+import trouble
 
 
 def host():
@@ -108,12 +109,14 @@ class Rule:
 
     def full(self, path):
         """The file's place here. Every path the sync touches comes through this, so a name from the Hub that would leave
-        the folder (safe_path, or a link inside it pointing out) stops the sync instead of writing there (#4347)."""
+        the folder is never written there (#4347): a bad one (safe_path) stops the sync, and one that a link inside the
+        folder leads out is skipped (trouble.Outside)."""
         root = self.root()
-        full = os.path.join(root, *path.split("/")) if safe_path(path) else None
-        real = os.path.realpath(root)
-        if full is None or os.path.commonpath([real, os.path.realpath(full)]) != real:
+        if not safe_path(path):
             raise hubclient.protocol_error("%.80r isn't a path inside %s" % (path, self.name))
+        full, real = os.path.join(root, *path.split("/")), os.path.realpath(root)
+        if os.path.commonpath([real, os.path.realpath(full)]) != real:
+            raise trouble.Outside("a link here leads it out of the folder")
         return full
 
     def keep_both(self, path, data):

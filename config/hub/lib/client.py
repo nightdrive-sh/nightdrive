@@ -44,6 +44,17 @@ def protocol_error(message):
     return HubError(200, "protocol", message)
 
 
+def answer(data):
+    """An answer's JSON object. Anything else (a proxy's page, half an answer) is an error like the Hub's others."""
+    try:
+        d = json.loads(data or b"{}")
+    except ValueError:
+        d = None
+    if not isinstance(d, dict):
+        raise protocol_error("Not a Hub's answer")
+    return d
+
+
 def checked_hash(h):
     if not isinstance(h, str) or not HASH.fullmatch(h):
         raise protocol_error("The Hub sent %.80r as a hash" % (h,))
@@ -168,7 +179,7 @@ class Client:
     def _json(self, method, url, body=None, headers=None, ok=(200,)):
         status, hdrs, data = self.request(method, url, body, headers)
         if status in ok:
-            return json.loads(data or b"{}")
+            return answer(data)
         raise self._error(status, data)
 
     @staticmethod
@@ -176,7 +187,7 @@ class Client:
         try:
             d = json.loads(data)
             return HubError(status, d.get("error", "?"), d.get("message", ""))
-        except ValueError:
+        except (ValueError, AttributeError):        # no JSON, or no object
             return HubError(status, "?", "Not a Hub's answer")
 
     # The requests
@@ -226,7 +237,7 @@ class Client:
             raise Conflict(State.from_answer(hdrs, data).verified())
         if status != 200:
             raise self._error(status, data)
-        return json.loads(data)
+        return answer(data)
 
     def delete(self, collection, path, base):
         """{"version", "changed"}; Conflict on 409; None when the Hub has no such file (404)."""
@@ -237,7 +248,7 @@ class Client:
             return None
         if status != 200:
             raise self._error(status, data)
-        return json.loads(data)
+        return answer(data)
 
     # Big files in pieces (protocol.md › Big files); transfer.py puts them together
 
@@ -255,7 +266,7 @@ class Client:
                                           io.BytesIO(data), {"Content-Length": str(len(data)),
                                                              "Content-Type": "application/octet-stream"})
         if status in (200, 409):
-            d = json.loads(data or b"{}")
+            d = answer(data)
             if "received" in d:
                 return d["received"]
         if status == 404:
@@ -272,7 +283,7 @@ class Client:
             raise UploadGone(upload)
         if status != 200:
             raise self._error(status, data)
-        return json.loads(data)
+        return answer(data)
 
     def open_read(self, collection, path, offset=0):
         """(status, headers, response) of a read from byte `offset` on (Range), its body to read as it comes."""

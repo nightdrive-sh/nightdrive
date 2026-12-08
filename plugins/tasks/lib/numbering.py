@@ -35,7 +35,10 @@ def highest():
     for _, _, task in store.load():
         best = max(best, number(task) or 0)
     for f in store.TRASH.glob("*/*.ics") if store.TRASH.is_dir() else ():
-        m = re.search(rf"^{NUMBER}:(\d+)", f.read_text(encoding="utf-8", errors="replace"), re.M)
+        try:
+            m = re.search(rf"^{NUMBER}:(\d+)", f.read_text(encoding="utf-8", errors="replace"), re.M)
+        except OSError:
+            continue
         if m:
             best = max(best, int(m.group(1)))
     return best

@@ -206,7 +206,7 @@ class MemoryHubTest(Scenarios, unittest.TestCase):
         self.hub.mem.refuse.add("home/odd.ics")
         self.a.run("join", self.url)
         rep = self.a.status()["collections"]["tasks"]
-        self.assertEqual(rep["skipped"], {"home/odd.ics": "bad_name"})
+        self.assertEqual(rep["skipped"], {"home/odd.ics": "the Hub refused it: bad_name"})
         self.assertIsNotNone(self.a.read("home/odd.ics"))
 
     def test_changes_in_pages(self):

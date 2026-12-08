@@ -86,6 +86,6 @@ class NotesRule(apps.Rule):
     def put_away(self, path):
         try:
             trash.trash_one(self.full(path))
-        except trash.Refused:
+        except (trash.Refused, OSError):        # OSError: a name too long for the trash's own file of it
             return super().put_away(path)       # the hub's own trash folder, as any app's
         self.tidy(path)

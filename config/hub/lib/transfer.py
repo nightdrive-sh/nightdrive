@@ -103,7 +103,8 @@ def download(hub, collection, path, expect):
         _receive(hub, resp, part, append=status == 206)
         if mf.file_hash(part) != st.hash:
             part.unlink(missing_ok=True)
-            raise hubclient.Offline("%s came in damaged: it is fetched again next time" % path)
+            # This file's trouble, not the Hub's being away: it waits and the rest goes on (trouble.py)
+            raise OSError("came in damaged: it is fetched again next time")
         return st, part
     raise hubclient.HubError(416, "range", "The Hub refused the rest of %s twice" % path)
 

@@ -26,6 +26,7 @@ import os
 import subprocess
 import sys
 import time
+import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apps  # noqa: E402
@@ -33,10 +34,12 @@ import client as hubclient  # noqa: E402
 import manifest as mf  # noqa: E402
 import settings  # noqa: E402
 import sync  # noqa: E402
+import trouble  # noqa: E402
 
 TIMER = "nightdrive-hub-sync.timer"
 LIVE = "nightdrive-hub-live.service"
 UNITS = (TIMER, LIVE)
+NAMED = 5       # skipped files named in a collection's line; --json has them all
 # The units' files in this repo. link.sh links them into ~/.config/systemd/user, and `systemctl disable` removes such a
 # link along with the enablement, so "on" after "off" enables them by this path, which links them again (as
 # bin/companion).
@@ -60,8 +63,31 @@ def timer(on):
     return "on" if on else "off"
 
 
+def unexpected(e):
+    """A bug's traceback to the journal; the status has only its line."""
+    if not isinstance(e, (hubclient.HubError, hubclient.ServerChanged, OSError)):
+        traceback.print_exception(type(e), e, e.__traceback__)
+
+
+def sync_one(hub, name, rule, server, newest, allow_deletes):
+    """One collection's report. What ends its sync is in the report's error, so the other apps go on; only the Hub out of
+    reach or another Hub ends them all."""
+    report = sync.Report(name)
+    try:
+        s = sync.Sync(hub, rule, allow_deletes)
+        report = s.report
+        s.run(server, newest)
+    except (hubclient.Offline, hubclient.ServerChanged):
+        raise
+    except Exception as e:
+        unexpected(e)
+        report.error = trouble.why(e)
+    return report.as_json()
+
+
 def run_sync(allow_deletes=False):
-    """Syncs every collection once and writes the status. Returns the status."""
+    """Syncs every collection once and writes the status, whatever happened: an error that left the last "ok" in place
+    would hide that nothing syncs (#4676). Returns the status."""
     cfg = settings.load_config()
     if not cfg:
         raise LookupError("Not joined to a Hub: nightdrive hub join URL")
@@ -90,12 +116,20 @@ def run_sync(allow_deletes=False):
             reports = {}
             for name, rule in apps.rules().items():
                 # A collection the Hub hasn't got is at version 0: a cursor past that is a Hub restored from a backup
-                reports[name] = sync.Sync(hub, rule, allow_deletes).run(info["server"], newest.get(name, 0)).as_json()
-            status.update(state="ok", server=info["server"], last_ok=now(), collections=reports)
+                reports[name] = sync_one(hub, name, rule, info["server"], newest.get(name, 0), allow_deletes)
+            status.update(server=info["server"], collections=reports)
+            failed = ["%s: %s" % (n.capitalize(), r["error"]) for n, r in reports.items() if r["error"]]
+            if failed:
+                status.update(state="error", error="; ".join(failed))
+            else:
+                status.update(state="ok", last_ok=now())
     except hubclient.Offline as e:
         status.update(state="offline", error=str(e))
-    except (hubclient.HubError, hubclient.ServerChanged, OSError) as e:
-        status.update(state="error", error=str(e))
+    except settings.Busy:
+        raise       # the sync that holds the lock writes the status
+    except Exception as e:
+        unexpected(e)
+        status.update(state="error", error=trouble.why(e))
     finally:
         hub.close()
     settings.write_json(settings.status_file(), status)
@@ -106,7 +140,10 @@ def pending():
     """{collection: {"changed": n, "deleted": n}}: what this computer has to send, read from the files now."""
     out = {}
     for name, rule in apps.rules().items():
-        changed, gone = mf.Manifest(name).pending(mf.scan(rule.root(), rule.accept, name))
+        try:
+            changed, gone = mf.Manifest(name).pending(mf.scan(rule.root(), rule.accept, name))
+        except OSError:
+            changed, gone = [], []      # the sync meets the same and says why
         out[name] = {"changed": len(changed), "deleted": len(gone)}
     return out
 
@@ -114,7 +151,7 @@ def pending():
 def summary(rep):
     if rep.get("missing"):
         return "its folder is gone, so nothing was synced (and nothing deleted on the Hub) until it is back"
-    parts = []
+    parts = ["failed: %s" % rep["error"]] if rep.get("error") else []
     for key, word in (("fetched", "fetched"), ("sent", "sent"), ("deleted_here", "deleted here"),
                       ("deleted_there", "deleted on the Hub")):
         if rep[key]:
@@ -132,7 +169,9 @@ def summary(rep):
     if rep.get("respelled"):
         parts.append("%d renamed from macOS's spelling to the Hub's" % len(rep["respelled"]))
     if rep["skipped"]:
-        parts.append("%d the Hub refused (%s)" % (len(rep["skipped"]), ", ".join(sorted(rep["skipped"]))))
+        named = ["%s (%s)" % x for x in sorted(rep["skipped"].items())]
+        more = ["%d more" % (len(named) - NAMED)] if len(named) > NAMED else []
+        parts.append("%d skipped: %s" % (len(named), ", ".join(named[:NAMED] + more)))
     if rep["held_deletes"]:
         parts.append("%d deletions held back: nightdrive hub sync --allow-deletes sends them" % rep["held_deletes"])
     return ", ".join(parts) or "up to date"

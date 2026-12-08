@@ -35,6 +35,14 @@ PR_SET_PDEATHSIG = 1
 libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
 
 
+def names(folder):
+    """What is in a folder; nothing in one that can't be read or went meanwhile, so the others are still watched."""
+    try:
+        return os.listdir(folder)
+    except OSError:
+        return []
+
+
 class Watcher:
     def __init__(self, root):
         self.root = str(root)
@@ -61,12 +69,12 @@ class Watcher:
                     libc.inotify_rm_watch(self.fd, wd)      # the folder above, watched while there was no root
                     del self.dirs[wd]
             self.add(self.root)
-            for name in os.listdir(self.root):
+            for name in names(self.root):
                 p = os.path.join(self.root, name)
                 if os.path.isdir(p) and not name.startswith("."):
                     self.add(p)
                     # A task's attachments (attach.py, #3894): one added by Claude or a sync shows on its page
-                    for sub in os.listdir(p):
+                    for sub in names(p):
                         if sub.endswith(".files") and os.path.isdir(os.path.join(p, sub)):
                             self.add(os.path.join(p, sub))
             return True

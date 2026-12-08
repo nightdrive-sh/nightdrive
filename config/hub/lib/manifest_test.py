@@ -72,7 +72,7 @@ class ManifestTest(unittest.TestCase):
         m.set("l/edited.ics", 2, "old")
         m.set("l/gone.ics", 3, "g")
         m.set("l/deleted-before.ics", 4, None)      # a tombstone both agree on: not a deletion to send again
-        local = {"l/same.ics": "s", "l/edited.ics": "new", "l/new.ics": "n"}
+        local = mf.Files({"l/same.ics": "s", "l/edited.ics": "new", "l/new.ics": "n"})
         self.assertEqual(m.pending(local), (["l/edited.ics", "l/new.ics"], ["l/gone.ics"]))
 
     def test_broken_file_starts_fresh(self):

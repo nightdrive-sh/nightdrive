@@ -33,18 +33,21 @@ class Bases:
             return None
         try:
             data = self.file(path).read_bytes()
-        except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
+        except OSError:
             return None
         return data if mf.data_hash(data) == h else None
 
     def put(self, path, data):
         if self.wanted(path):
-            settings.write_atomic(self.file(path), data)
+            try:
+                settings.write_atomic(self.file(path), data)
+            except OSError:
+                pass        # a folder of the name from before, a full disk: no base, so a conflict keeps both sides
 
     def drop(self, path):
         try:
             os.unlink(self.file(path))
-        except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
+        except OSError:
             pass
 
     def fill(self, man, local, read):

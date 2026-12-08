@@ -101,6 +101,29 @@ class Scenarios:
         self.assertEqual(self.last_try(), first)
         self.assertIsNone(self.proc.poll(), self.proc.stderr.read() if self.proc.poll() is not None else "")
 
+    @unittest.skipIf(os.geteuid() == 0, "root reads every file, whatever its permissions")
+    def test_files_it_cant_read_dont_end_it(self):
+        # Permission to a task and to a whole list taken away while it runs: each change was a crash (#4676)
+        shut = [os.path.join(self.home.tasks, self.seed), os.path.join(self.home.tasks, "closed")]
+        self.home.add("closed", "In a list that can't be read")
+        for p in shut:
+            os.chmod(p, 0)
+        try:
+            t = self.home.add("other", "Goes all the same")
+
+            def there():
+                self.work.sync()
+                return self.work.read(t) is not None
+            self.assertIsNotNone(until(there), "not on the Hub within %d s" % SOON)
+            self.assertIsNotNone(self.work.read(self.seed))     # unread here isn't deleted
+            back = self.work.add("work", "And back")
+            self.work.sync()
+            self.assertIsNotNone(until(lambda: self.home.read(back) is not None))
+            self.assertIsNone(self.proc.poll(), "the service ended")
+        finally:
+            for p in shut:
+                os.chmod(p, 0o700)
+
     def test_the_hub_away_and_back(self):
         # Nothing breaks while the Hub is down, and once it is back what changed meanwhile goes both ways
         if not hasattr(self, "restart_hub"):

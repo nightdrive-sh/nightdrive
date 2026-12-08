@@ -31,6 +31,7 @@ class Memory:
         self.reads = []         # (path, offset) of every read of a file
         self.cut_pieces = None  # a number: after that many more pieces, every next one's connection breaks unanswered
         self.cut_read = None    # bytes: a read of a file sends this many of its body and breaks off
+        self.garbage = set()    # collections whose changes are answered with a page that isn't JSON (a proxy's)
         self.read_hash = {}     # path: the Hub-Hash a read of it sends instead of its own (a hostile Hub, #4347)
 
 
@@ -80,6 +81,8 @@ class Handler(BaseHTTPRequestHandler):
         coll, _, rest = u.path[len("/v1/c/"):].partition("/")
         with self.mem.lock:
             if rest == "changes":
+                if coll in self.mem.garbage:
+                    return self.send(200, b"<html>Sign in</html>", ctype="text/html")
                 since = int(q.get("since", ["0"])[0])
                 deadline = time.monotonic() + int(q.get("wait", ["0"])[0])
                 while True:

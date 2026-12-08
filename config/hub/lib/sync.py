@@ -24,10 +24,13 @@ last agreed on, manifest.py). The rules, in short:
   merged (sync_big.py, transfer.py).
 - Many files gone here at once (emptied by mistake) aren't sent as deletions unless asked: `--allow-deletes`. A folder
   gone altogether (a disk not mounted) stops the collection's sync until it is back.
+- A file that can't be read, written or merged is skipped with its reason (trouble.py), and the rest goes on. One that
+  can't be read is never taken for deleted; a change from the Hub that couldn't be taken in is tried again each time.
 
 A crash at any point is safe to sync again: a write the Hub already has answers "changed: false", and a file fetched
 but not yet in the manifest matches by hash next time.
 """
+import contextlib
 import os
 
 import apps
@@ -38,6 +41,7 @@ import manifest as mf
 import nfc
 import settings
 import sync_big
+import trouble
 
 # Deletions made here past this many, and past half the files, are held back (a guard, not a rule for daily use)
 DELETE_GUARD = 20
@@ -55,17 +59,25 @@ class Report:
         self.adjusted = []          # paths the app's rule changed after the fetch (after_pull): sent with the rest
         self.renamed = []           # [old, new]: renamed on one side, the old name's edit or deletion followed it
         self.respelled = {}         # old: new path of files whose names weren't NFC (nfc.py)
-        self.skipped = {}           # path: why the Hub refused it
+        self.skipped = {}           # path: why it wasn't synced (refused by the Hub, or a trouble here)
         self.held_deletes = 0       # deletions held back by the guard
         self.fresh = False
         self.missing = False        # the collection's folder is gone: nothing synced (Sync.run)
+        self.error = None           # what ended this collection's sync half way (cli.run_sync)
+
+    def skip(self, path, why):
+        self.skipped.setdefault(trouble.show(path), why)
+
+    def refused(self, path, e):
+        self.skip(path, "the Hub refused it: %s" % e.code)
 
     def as_json(self):
         return {"collection": self.collection, "fetched": self.fetched, "sent": self.sent,
                 "deleted_here": self.deleted_here, "deleted_there": self.deleted_there,
                 "kept_both": self.kept_both, "merged": self.merged, "revived": self.revived, "adjusted": self.adjusted, "renamed": self.renamed,
                 "respelled": self.respelled, "skipped": self.skipped,
-                "held_deletes": self.held_deletes, "fresh": self.fresh, "missing": self.missing}
+                "held_deletes": self.held_deletes, "fresh": self.fresh, "missing": self.missing,
+                "error": self.error}
 
     def changed_here(self):
         return self.fetched + self.deleted_here + len(self.kept_both)
@@ -81,6 +93,7 @@ class Sync(sync_big.BigFiles):
         self.pulled = []            # paths written from the Hub in this sync's pull, for the rule's after_pull
         self.made_there = []        # of those, the ones new to this computer: where a rename on the Hub may have gone
         self._made_here = None      # paths new here since the last sync (made_here)
+        self.kept = {}              # path: hash of this side as last put aside (keep_both)
         rule.ours = self.ours       # the rule asks which files here aren't agreed yet (sync_big.py)
 
     # Files here
@@ -102,7 +115,11 @@ class Sync(sync_big.BigFiles):
         self.report.fetched += 1
 
     def keep_both(self, path, mine):
+        h = mf.data_hash(mine)
+        if self.kept.get(path) == h:
+            return None     # kept already, by a try that then couldn't write the Hub's: not a copy more each sync
         new = self.rule.keep_both(path, mine)
+        self.kept[path] = h
         self.report.kept_both.append(path)
         return new
 
@@ -152,11 +169,36 @@ class Sync(sync_big.BigFiles):
     # From the Hub
 
     def pull(self):
+        tried = set()
         for changes, cursor in self.hub.changes(self.name, self.man.cursor):
             for c in changes:
-                self.pull_one(c)
+                self.take(c)
+                tried.add(c["path"])
             self.man.cursor = cursor
             self.man.save()     # page by page: a long first sync that breaks off goes on from here
+        # What an earlier sync couldn't take in, unless a newer change of it just came
+        for c in sorted(self.man.held.values(), key=lambda c: c["version"]):
+            if c["path"] not in tried:
+                self.take(c)
+
+    def take(self, c):
+        """pull_one, the change held for the next sync when the file here won't have it."""
+        path = c["path"]
+        kept = (self.man.held.get(path) or {}).get("kept")
+        if kept:
+            self.kept[path] = kept
+        try:
+            try:
+                self.pull_one(c)
+            except FileNotFoundError:
+                self.pull_one(c)        # deleted here between the look at it and the read: as it is now
+        except Exception as e:
+            if not trouble.of_a_file(e):
+                raise
+            self.man.hold(c, self.kept.get(path))
+            self.report.skip(path, trouble.why(e))
+        else:
+            self.man.held.pop(path, None)
 
     def pull_one(self, c):
         path = c["path"]
@@ -224,6 +266,18 @@ class Sync(sync_big.BigFiles):
 
     # To the Hub
 
+    @contextlib.contextmanager
+    def one_file(self, path):
+        """Around the sending of one file: its own trouble is said in the status, and the next file goes."""
+        try:
+            yield
+        except Exception as e:
+            if not trouble.of_a_file(e):
+                raise
+            if isinstance(e, FileNotFoundError) and not os.path.lexists(os.path.join(self.rule.root(), path)):
+                return      # deleted since the scan: the next sync sends that
+            self.report.skip(path, trouble.why(e))
+
     def push(self):
         local = mf.scan(self.rule.root(), self.rule.accept, self.name)
         self.report.respelled = nfc.settle(self.rule, list(local))
@@ -233,19 +287,27 @@ class Sync(sync_big.BigFiles):
         if self._made_here is None:
             self._made_here = [p for p, h in local.items() if not (self.man.get(p) or {}).get("h")]
         self.bases.fill(self.man, local, self.read)
+        for path, why in local.blocked.items():
+            self.report.skip(path, why)
+        for path in self.man.live():
+            if path not in local and (by := local.hidden_by(path)):
+                self.report.skip(*by)       # a link where the Hub has files: neither synced nor deleted there
         changed, gone = self.man.pending(local)
         for path in changed:
-            for new in self.push_one(path, local[path]):
-                # The other side of a conflict, kept as a file of its own (a task with a new UID): send it too
-                h = self.local_hash(new)
-                if h:
-                    list(self.push_one(new, h))
+            with self.one_file(path):
+                for new in self.push_one(path, local[path]):
+                    # The other side of a conflict, kept as a file of its own (a task with a new UID): send it too
+                    with self.one_file(new):
+                        h = self.local_hash(new)
+                        if h:
+                            list(self.push_one(new, h))
         many = len(gone) > DELETE_GUARD and len(gone) * 2 > len(self.man.live())
         if many and not self.allow_deletes:
             self.report.held_deletes = len(gone)
             return
         for path in gone:
-            self.delete_one(path)
+            with self.one_file(path):
+                self.delete_one(path)
 
     def push_one(self, path, h):
         """Sends one file; yields the paths of any copies a conflict made."""
@@ -284,7 +346,7 @@ class Sync(sync_big.BigFiles):
             except hubclient.HubError as e:
                 if e.status in (400, 413):
                     # A name the Hub refuses, a path that clashes, a file too large: kept here, said in the status
-                    self.report.skipped[path] = e.code
+                    self.report.refused(path, e)
                     return
                 raise
             self.agreed(path, r["version"], h, data)

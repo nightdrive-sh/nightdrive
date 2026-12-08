@@ -40,14 +40,13 @@ class Deck:
     def __init__(self, device, merge=True):
         self.root = os.path.join(device.home, ".local/share/deck")
         os.makedirs(self.root)      # Deck has made its folder: this computer syncs Deck (deck_rule.wanted)
-        if merge:
-            bin_dir = os.path.join(device.home, "bin")
-            os.makedirs(bin_dir)
-            deck = os.path.join(bin_dir, "deck")
-            with open(deck, "w") as f:
-                f.write(FAKE)
-            os.chmod(deck, os.stat(deck).st_mode | stat.S_IXUSR)
-            device.env["PATH"] = bin_dir + os.pathsep + device.env["PATH"]
+        bin_dir = os.path.join(device.home, "bin")
+        os.makedirs(bin_dir)
+        deck = os.path.join(bin_dir, "deck")
+        with open(deck, "w") as f:
+            f.write(FAKE if merge else "#!/bin/sh\nexit 2\n")     # before the computer's own Deck, which can merge
+        os.chmod(deck, os.stat(deck).st_mode | stat.S_IXUSR)
+        device.env["PATH"] = bin_dir + os.pathsep + device.env["PATH"]
         self.state = os.path.join(device.home, ".local/state/nightdrive/hub")
 
     def write(self, name, value):

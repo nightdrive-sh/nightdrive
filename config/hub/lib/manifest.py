@@ -11,12 +11,17 @@ A manifest made with another Hub (another server id), or with this Hub before it
 copy by hand: its newest version is older than one this computer has seen), is no guide to it, so it starts empty: a
 "fresh" sync, which only adds and merges and deletes nothing (sync.py, fresh.py; protocol.md › Info). The entries it
 had are kept as `before` until that sync is done, to tell which side of a difference is the newer one.
+
+A change on the Hub that couldn't be taken in here (trouble.py) is kept as `held` and tried again on every sync, as the
+cursor goes past it and the Hub wouldn't tell of it again (#4676).
 """
 import hashlib
 import os
+import stat
 from pathlib import Path
 
 import settings
+import trouble
 
 CHUNK = 1 << 20
 PAST = 8        # earlier contents remembered per file: enough to know an old copy, small for thousands of files
@@ -57,7 +62,7 @@ class Hashes:
     def get(self, rel, full):
         try:
             st = os.stat(full)
-        except OSError:
+        except (FileNotFoundError, NotADirectoryError):
             return None
         if st.st_size < CACHED:
             return file_hash(full)
@@ -73,23 +78,68 @@ class Hashes:
             settings.write_json(self.path, self.new)
 
 
+class Files(dict):
+    """A scan's {path: hash}, and what is there but couldn't be read or isn't a file. A path in or under one of those
+    isn't here, but it isn't deleted either: taken for that, a folder without permission would go from every computer.
+
+    blocked: {path: why}, a file or folder the collection wants; the status tells of it.
+    aside: {path: why}, a link and the like, left out on purpose: told of only where the Hub has a file of the name."""
+
+    def __init__(self, files=()):
+        super().__init__(files)
+        self.blocked, self.aside = {}, {}
+
+    def hidden_by(self, path):
+        """(the path in or under which `path` is out of the scan's sight, why), or None."""
+        while True:
+            for found in (self.blocked, self.aside):
+                if path in found:
+                    return path, found[path]
+            if not path:
+                return None
+            path = path.rpartition("/")[0]
+
+
 def scan(root, accept, collection=None):
-    """{path: hash} of the files under root that the collection's rule accepts. Hidden files and folders are left out:
+    """Files ({path: hash}) of the files under root that the collection's rule accepts. Hidden files and folders are left out:
     an app's half-written temporary (`.x.tmp`), an editor's swap file, `.DS_Store`; the protocol refuses such names
     anyway. Links are left out too: a link to a file outside the folder would send that file. With `collection`, big
-    files' hashes come from its Hashes when they haven't changed."""
+    files' hashes come from its Hashes when they haven't changed. One that can't be read is in the answer's `blocked`."""
     root = Path(root)
     cache = Hashes(collection) if collection else None
-    out = {}
-    for d, dirs, files in os.walk(root):
-        dirs[:] = sorted(x for x in dirs if not x.startswith(".") and not os.path.islink(os.path.join(d, x)))
+    out = Files()
+
+    def rel_of(full):
+        rel = os.path.relpath(full, root).replace(os.sep, "/")
+        return "" if rel == "." else rel
+
+    def unlisted(e):
+        if not isinstance(e, (FileNotFoundError, NotADirectoryError)):      # gone since its name was read
+            out.blocked[rel_of(e.filename)] = trouble.why(e)
+
+    for d, dirs, files in os.walk(root, onerror=unlisted):
+        seen = sorted(x for x in dirs if not x.startswith("."))
+        dirs[:] = [x for x in seen if not os.path.islink(os.path.join(d, x))]
+        out.aside.update((rel_of(os.path.join(d, x)), trouble.LINK) for x in seen if x not in dirs)
         for name in sorted(files):
             full = os.path.join(d, name)
-            if name.startswith(".") or os.path.islink(full):
+            rel = rel_of(full)
+            if name.startswith(".") or not accept(rel):
                 continue
-            rel = os.path.relpath(full, root).replace(os.sep, "/")
-            if accept(rel):
+            try:
+                rel.encode("utf-8")
+                mode = os.lstat(full).st_mode
+                if not stat.S_ISREG(mode):      # a pipe would be waited on without end
+                    out.aside[rel] = trouble.LINK if stat.S_ISLNK(mode) else trouble.NOT_A_FILE
+                    continue
                 h = cache.get(rel, full) if cache else file_hash(full)
+            except UnicodeEncodeError:
+                out.blocked[rel] = trouble.NOT_UTF8     # the Hub's names are UTF-8: there is no way to send this one
+            except (FileNotFoundError, NotADirectoryError):
+                pass
+            except OSError as e:
+                out.blocked[rel] = trouble.why(e)
+            else:
                 if h is not None:       # gone between the listing and the read: the next sync sees it
                     out[rel] = h
     if cache:
@@ -108,6 +158,7 @@ class Manifest:
         self.cursor = int(data.get("cursor") or 0)
         self.entries = data.get("files") or {}
         self.before = data.get("before") or {}      # the entries of the Hub before a fresh start (fresh.py)
+        self.held = data.get("held") or {}          # {path: the Hub's change} not taken in yet (hold)
 
     def start(self, server, newest=None):
         """Make this manifest the one for `server`, whose newest version in the collection is `newest` (None: not
@@ -122,7 +173,7 @@ class Manifest:
             return False
         # A fresh start broken off and started again keeps the entries of the one before it too
         self.before.update(self.entries)
-        self.server, self.cursor, self.entries = server, 0, {}
+        self.server, self.cursor, self.entries, self.held = server, 0, {}, {}
         return True
 
     def ancestor(self, path):
@@ -130,8 +181,15 @@ class Manifest:
         return (self.before.get(path) or {}).get("h")
 
     def finish(self):
-        """A sync went through: the fresh start, if there was one, is done and `before` is no longer needed."""
-        self.before = {}
+        """A sync went through: the fresh start, if there was one, is done and `before` is no longer needed, but for the
+        files still held, whose two sides are yet to be compared."""
+        self.before = {p: e for p, e in self.before.items() if p in self.held}
+
+    def hold(self, change, kept=None):
+        """The Hub's change (a row of its changes) couldn't be taken in: the next sync tries it again. kept: the hash of
+        this side when it was put aside already (Sync.keep_both)."""
+        c = {k: change.get(k) for k in ("path", "version", "hash", "size", "deleted")}
+        self.held[change["path"]] = dict(c, kept=kept) if kept else c
 
     def get(self, path):
         return self.entries.get(path)
@@ -157,11 +215,15 @@ class Manifest:
         data = {"server": self.server, "cursor": self.cursor, "files": self.entries}
         if self.before:
             data["before"] = self.before
+        if self.held:
+            data["held"] = self.held
         settings.write_json(self.path, data)
 
     def pending(self, local):
-        """(edited or new here, deleted here) against `local` ({path: hash} from scan): what the next sync sends."""
+        """(edited or new here, deleted here) against `local` (scan's Files): what the next sync sends. Not a path the scan
+        couldn't see, which may well be there, nor a held one, whose change from the Hub comes first."""
         live = self.live()
-        changed = sorted(p for p, h in local.items() if (self.entries.get(p) or {}).get("h") != h)
-        gone = sorted(p for p in live if p not in local)
+        changed = sorted(p for p, h in local.items()
+                         if (self.entries.get(p) or {}).get("h") != h and p not in self.held)
+        gone = sorted(p for p in live if p not in local and p not in self.held and not local.hidden_by(p))
         return changed, gone

@@ -64,7 +64,10 @@ def lists():
     for d in DATA.iterdir():
         if d.is_dir() and not d.name.startswith(".") and not is_quick(d):
             named = d / "displayname"
-            name = named.read_text(encoding="utf-8").strip() if named.is_file() else ""
+            try:
+                name = named.read_text(encoding="utf-8").strip() if named.is_file() else ""
+            except (OSError, ValueError):
+                name = ""       # a name that can't be read leaves the folder's, not every list unread (#4676)
             out.append({"id": d.name, "name": name or d.name, "path": d})
     return sorted(out, key=lambda l: l["name"].lower())
 

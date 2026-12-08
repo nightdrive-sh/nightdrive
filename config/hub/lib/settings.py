@@ -9,6 +9,7 @@
 The XDG variables move them all, which the tests use for a throwaway home.
 """
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -35,17 +36,29 @@ def kept_dir(kind, collection):
     return state_dir() / kind / collection
 
 
+def temp_beside(path):
+    """A hidden name in path's folder for writing it. Short whatever path's own name is: that may be 255 bytes, the most
+    a name can have, and a longer one made from it never fits (#4676). Its own for each file and process."""
+    path = Path(path)
+    mark = hashlib.sha256(os.fsencode(path.name)).hexdigest()[:16]
+    return path.with_name(".%s-%d.hub-tmp" % (mark, os.getpid()))
+
+
 def write_atomic(path, data):
     """Write bytes or text through a hidden temporary file and a rename, so a reader (the Tasks window, a sync on
     another device reading this one's files) never sees half a file, and the sync's own scan skips the temporary."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(".%s.hub-tmp" % path.name)
-    with open(tmp, "wb") as f:
-        f.write(data.encode("utf-8") if isinstance(data, str) else data)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, path)
+    tmp = temp_beside(path)
+    try:
+        with open(tmp, "wb") as f:
+            f.write(data.encode("utf-8") if isinstance(data, str) else data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)     # the place is taken by a folder, the disk is full: no half file left behind
+        raise
 
 
 def read_json(path, default=None):
@@ -61,7 +74,9 @@ def read_json(path, default=None):
 
 
 def write_json(path, data):
-    write_atomic(path, json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True) + "\n")
+    text = json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
+    # A lone surrogate (a name that isn't UTF-8) has no bytes: as \\udce9, which is JSON's own way to write it
+    write_atomic(path, text.encode("utf-8", "backslashreplace"))
 
 
 def load_config():

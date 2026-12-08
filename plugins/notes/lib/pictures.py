@@ -137,7 +137,10 @@ def relink(moves):
             continue        # not a text to write back whole
         changed = IMAGE.sub(fresh, text)
         if changed != text:
-            rewrite(note, changed)
+            try:
+                rewrite(note, changed)
+            except OSError:
+                continue        # this note keeps its old links; the others follow
 
 
 def text_of(path):

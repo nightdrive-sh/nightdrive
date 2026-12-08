@@ -25,7 +25,8 @@ nightdrive hub leave                             # stop syncing; the files stay
 watch on each app's folder (a burst of writes is one look, and only files that differ from the manifest start a sync,
 so a sync's own writes don't), and one waiting `changes?wait=50` request per collection to the Hub, which answers as
 soon as another device writes. Its own writes coming back from the Hub start nothing. A Hub out of reach is tried
-again after 2, 5, 15, 30 and then 60 s, and the first answer starts a sync. `nightdrive-hub-sync.timer` (5 minutes,
+again after 2, 5, 15, 30 and then 60 s, and the first answer starts a sync. An error in one app's folder or an answer
+that isn't the Hub's is logged, and the service goes on. `nightdrive-hub-sync.timer` (5 minutes,
 and on waking) stays as the fallback. The service and the timer go on and off together.
 
 ## What it does with your files
@@ -85,6 +86,13 @@ and on waking) stays as the fallback. The service and the timer go on and off to
   changed are merged or kept both.
 - Many files gone at once (over 20 and over half) are held back: `sync --allow-deletes` sends them. A folder gone
   altogether (a disk not mounted) stops its sync until it is back.
+- One file's trouble (`lib/trouble.py`: no permission, a name that isn't UTF-8 or doesn't fit, a folder in its place, a
+  link out, a merge that fails) skips that file: its path and reason are in the report's `skipped`. What the scan can't
+  read (`manifest.Files`: `blocked`, and links in `aside`) is never taken for deleted, nor anything under it. A change
+  from the Hub that couldn't be taken in waits in the manifest's `held` and is tried again on every sync, as the cursor
+  goes past it; until then the path isn't sent either.
+- What ends one collection's sync (an error of the Hub's, a full disk) is its report's `error` and the state `error`; the
+  other collections go on. Only a Hub out of reach or another Hub ends them all.
 - A Hub out of reach isn't an error: the changes wait and go with the next sync.
 
 ## The files
@@ -96,6 +104,7 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 | `lib/setup.py` | `hub setup`: Tailscale's checks, the Hub's code fetched and `install-server.sh` run, joining (`setup_test.py`: a fake tailscale and installer) |
 | `lib/remote.py` | `hub setup USER@HOST`: the same on another machine over one shared ssh connection, its checks before a yes, sudo steps with `ssh -t` (`remote_test.py`: a fake ssh into a second throwaway home) |
 | `lib/sync.py` | one sync of one collection: first from the Hub, then to it |
+| `lib/trouble.py` | an error: one file's or everyone's, and its words (`trouble_test.py`, and between two devices `trouble_sync_test.py`) |
 | `lib/live.py` | the service that starts a sync on a change here or on the Hub |
 | `lib/manifest.py` | what this computer and the Hub last agreed on (`~/.local/state/nightdrive/hub/<collection>.json`) |
 | `lib/fresh.py` | a fresh start's choice: which side of a difference is newer |

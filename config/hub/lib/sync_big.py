@@ -14,6 +14,7 @@ import shutil
 
 import client as hubclient
 import fresh
+import settings
 import transfer
 
 
@@ -87,7 +88,7 @@ class BigFiles:
                 return
             except hubclient.HubError as e:
                 if e.status in (400, 413):
-                    self.report.skipped[path] = e.code
+                    self.report.refused(path, e)
                     return
                 raise
             self.agreed(path, r["version"], h)
@@ -99,7 +100,6 @@ class BigFiles:
         transfer.tidy(self.name)
 
 
-
 def move_into(src, dest):
     """src to dest whole at once: the partial file is in the state folder, which may be another disk than the app's
     (Recorder's folder is a setting); then copied beside dest under a hidden name first, which the scan skips."""
@@ -108,7 +108,11 @@ def move_into(src, dest):
     except OSError as e:
         if e.errno != errno.EXDEV:
             raise
-        tmp = os.path.join(os.path.dirname(dest), ".%s.hub-tmp" % os.path.basename(dest))
-        shutil.copyfile(src, tmp)
-        os.replace(tmp, dest)
+        tmp = settings.temp_beside(dest)
+        try:
+            shutil.copyfile(src, tmp)
+            os.replace(tmp, dest)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
         os.unlink(src)
