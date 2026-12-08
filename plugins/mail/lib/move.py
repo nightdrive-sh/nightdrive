@@ -34,10 +34,19 @@ import compose
 import ids
 
 ARCHIVE = "Archive"
+EX_TEMPFAIL = 75
 
 
 def notmuch(*args):
     return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
+
+
+def index():
+    """notmuch new, whose 75 (a sync renamed a file while it scanned, compose.notmuch_new) is no failure: the rest is
+    indexed, and a move happens just while mbsync syncs."""
+    done = subprocess.run(["notmuch", "new", "--quiet", "--no-hooks"], capture_output=True, text=True)
+    if done.returncode not in (0, EX_TEMPFAIL):
+        raise subprocess.CalledProcessError(done.returncode, done.args, done.stdout, done.stderr)
 
 
 def all_mail_dirs():
@@ -117,7 +126,7 @@ def main():
         if not rescanned and any(source(f) and not os.path.exists(f) for f in files):
             # A file mbsync renamed (a flag changed by a sync, or on a phone) and notmuch hasn't seen yet: read the
             # folders again once, so the message moves by its new name instead of being passed by (#4713)
-            notmuch("new", "--quiet", "--no-hooks")
+            index()
             rescanned = True
             files = files_of(mid)
         n = move_one([f for f in files if os.path.exists(f)], dest, unread, source, kept)
@@ -125,7 +134,7 @@ def main():
             moved += n
             done.append(mid.removeprefix("id:"))
     if moved:
-        notmuch("new", "--quiet", "--no-hooks")
+        index()
     # Only the messages that did move: a caller tags (and undoes) those, not what the query asked for
     print(json.dumps({"moved": moved, "ids": done}))
 
