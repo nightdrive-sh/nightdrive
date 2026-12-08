@@ -15,6 +15,7 @@ import catalog  # noqa: E402
 import fake_octoprint as fake  # noqa: E402
 import library  # noqa: E402
 import octoprint  # noqa: E402
+import printer  # noqa: E402
 import shapes  # noqa: E402
 import tell  # noqa: E402
 import testbus  # noqa: E402
@@ -90,6 +91,19 @@ class Watch(Base):
     def result(self):
         last = self.p.history()[-1]
         return last["result"], last["seconds"]
+
+    def test_a_locked_keyring_is_left_alone(self):
+        self.begin()
+        w = watch.Watch(self.p, self.p.history()[-1], tell=self.told)
+        with mock.patch.object(printer, "address", return_value=self.url), \
+                mock.patch.object(printer, "secret", return_value=shapes.KEY) as secret, \
+                mock.patch.object(printer, "keyring_early", return_value=True) as early:
+            self.assertFalse(w.step())
+            secret.assert_not_called()              # it would open gnome-keyring's prompt (#4590)
+            early.return_value = False              # the password at the login screen
+            self.assertFalse(w.step())
+            secret.assert_called_once()
+        self.assertEqual(self.names(), ["started"])
 
     def test_from_start_to_end(self):
         self.begin()

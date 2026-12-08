@@ -16,6 +16,9 @@ busy() { jq -e .busy "$1" >/dev/null 2>&1; }
 
 class=
 if ! busy "$kept" && (($(age) < IDLE)); then emit "" ""; exit; fi
+# At an autologin start the bar runs under the login screen, before the password that opens the keyring: reading the key
+# then would open gnome-keyring's own password prompt (#4590). Nothing is kept, so the next round looks again.
+[[ -z ${FORGE_OCTOPRINT_KEY:-} ]] && python3 -I app/kit/keyring.py --early 2>/dev/null && { emit "" ""; exit; }
 new=$(mktemp "$kept.XXXXXX") || { emit "" ""; exit; }
 trap 'rm -f "$new"' EXIT
 bin/nightforge status --json > "$new" 2>/dev/null

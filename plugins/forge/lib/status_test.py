@@ -27,6 +27,10 @@ class Status(unittest.TestCase):
         with open(self.path("bin/nightforge"), "w") as f:
             f.write('#!/bin/bash\necho >> asked\ncat answer\n')
         os.chmod(self.path("bin/nightforge"), 0o755)
+        # The kit's keyring check: locked while there is a file of that name
+        os.makedirs(self.path("app/kit"))
+        with open(self.path("app/kit/keyring.py"), "w") as f:
+            f.write('import os, sys\nsys.exit(0 if "--early" in sys.argv and os.path.exists("locked") else 1)\n')
         self.env = {"HOME": self.dir, "XDG_RUNTIME_DIR": self.path("run"), "PATH": os.environ["PATH"],
                     "FORGE_OCTOPRINT_URL": "http://127.0.0.1:1"}
 
@@ -103,6 +107,15 @@ class Status(unittest.TestCase):
         with open(self.path("answer"), "w"):
             pass
         self.assertEqual(self.bar(), HIDDEN)
+
+    def test_a_locked_keyring_is_left_alone(self):
+        self.answer("printing", 50, 600)
+        with open(self.path("locked"), "w"):
+            pass
+        self.assertEqual(self.bar(), HIDDEN)
+        self.assertEqual(self.asked(), 0)
+        os.unlink(self.path("locked"))              # the password at the login screen: the next round asks
+        self.assertEqual(self.bar()["text"], "50% · 10 min")
 
     def test_no_printer_set_up(self):
         del self.env["FORGE_OCTOPRINT_URL"]

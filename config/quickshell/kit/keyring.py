@@ -3,7 +3,9 @@
 their ExecCondition) and Mail's push.py. In the kit, as each app reaches it through its own `app/kit` link and none can
 count on another being installed.
 
-    keyring.py    exit 0 if the login collection is locked, 1 if it is open or there is no keyring to ask
+    keyring.py            exit 0 if the login collection is locked, 1 if it is open or there is no keyring to ask
+    keyring.py --early    exit 0 also while no keyring is on the bus yet: for what starts with the session, beside the
+                          keyring itself, where a secret-tool would have D-Bus start a locked one that prompts
 
 gnome-keyring registers a caller in an idle callback queued by each incoming message, and a property read that arrives
 before that has run aborts the daemon (GLib's "invoke_get_property_in_idle_cb: assertion failed": its getter returns
@@ -41,5 +43,16 @@ def is_locked():
     return reply.unpack()[0]
 
 
+def is_early():
+    """True while the login collection is locked or no keyring is on the bus yet. Asked of the bus, not of the keyring."""
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        owned = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
+                              GLib.Variant("(s)", (BUS_NAME,)), None, Gio.DBusCallFlags.NONE, TIMEOUT_MS, None).unpack()[0]
+    except GLib.Error:
+        return False
+    return not owned or is_locked()
+
+
 if __name__ == "__main__":
-    sys.exit(0 if is_locked() else 1)
+    sys.exit(0 if (is_early() if "--early" in sys.argv[1:] else is_locked()) else 1)

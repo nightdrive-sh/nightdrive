@@ -30,7 +30,7 @@ FRESH_PICTURE = 120         # a picture later than this after the end may be of 
 class Watch:
     """One print: step() looks once and returns whether it is over. `at` is its line in the history."""
 
-    def __init__(self, project, entry, driver=printer.driver, tell=tell, wall=time.time, awake=time.monotonic):
+    def __init__(self, project, entry, driver=printer.quiet_driver, tell=tell, wall=time.time, awake=time.monotonic):
         self.project, self.at = project, entry["at"]
         self.make_driver, self.driver, self.tell, self.wall, self.awake = driver, None, tell, wall, awake
         self.about = {"id": project.id, "name": project.data["name"], "copies": entry.get("copies"),
@@ -58,7 +58,7 @@ class Watch:
     def look(self):
         """The printer's status, None when it can't be asked."""
         try:
-            self.driver = self.driver or self.make_driver()     # the keyring may be locked still, after a login
+            self.driver = self.driver or self.make_driver()     # not while the keyring is locked, after a login
             s = self.driver.look()
         except printer.PrinterError:
             return None

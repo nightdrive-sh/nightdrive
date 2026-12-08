@@ -14,9 +14,11 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 
 KEYRING_SERVICE = "nightdrive-forge"
+KEYRING_CHECK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "kit", "keyring.py")
 DEADLINE = 3.0              # seconds for a status, whatever the network does
 
 # `state`: "unset" no printer in the settings · "offline" its server doesn't answer · "off" the server is up, the printer
@@ -71,11 +73,13 @@ def secret(*args, text=None):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
+def given_key():
+    """FORGE_OCTOPRINT_KEY, which goes only with FORGE_OCTOPRINT_URL: the tests' printer, without the keyring."""
+    return os.environ.get("FORGE_OCTOPRINT_URL") and os.environ.get("FORGE_OCTOPRINT_KEY")
+
+
 def key_for(url):
-    """FORGE_OCTOPRINT_KEY goes only with FORGE_OCTOPRINT_URL (the tests' printer), else the keyring's."""
-    if os.environ.get("FORGE_OCTOPRINT_URL") and os.environ.get("FORGE_OCTOPRINT_KEY"):
-        return os.environ["FORGE_OCTOPRINT_KEY"]
-    return secret("lookup", "service", KEYRING_SERVICE, "octoprint", url)
+    return given_key() or secret("lookup", "service", KEYRING_SERVICE, "octoprint", url)
 
 
 def store_key(url, key):
@@ -92,6 +96,20 @@ def driver():
     if not key:
         raise PrinterError("no API key for %s in the keyring: nightforge printer %s" % (url, url))
     return octoprint.OctoPrint(url, key)
+
+
+def quiet_driver():
+    """driver() for what runs by itself (the watch): PrinterError while the keyring is locked, as at an autologin start
+    before the password, where reading the key would open gnome-keyring's own password prompt (#4590). What the user
+    starts may ask."""
+    if not given_key() and keyring_early():
+        raise PrinterError("the login keyring is locked")
+    return driver()
+
+
+def keyring_early():
+    """The kit's check in a process of its own, as it needs gi: without it (exit 1) the key is simply read."""
+    return subprocess.run([sys.executable, "-I", KEYRING_CHECK, "--early"], stderr=subprocess.DEVNULL).returncode == 0
 
 
 def status():
