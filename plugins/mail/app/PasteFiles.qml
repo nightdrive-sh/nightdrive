@@ -11,6 +11,7 @@ QtObject {
     required property var composer          // Compose.qml: attach(), status, failed
 
     property var target: null               // the field the paste goes into, should it be text
+    property int message: 0                 // the message it was asked for: another may be open once it is read
     readonly property Process reader: Process {
         command: ["python3", Quickshell.shellDir + "/../lib/clipfiles.py"]
         stdout: StdioCollector { onStreamFinished: root.read(text) }
@@ -26,15 +27,43 @@ QtObject {
         if (!isPaste(e)) return false
         e.accepted = true
         if (reader.running) return true
-        target = field
+        target = field; message = composer.message
         reader.running = true
         return true
     }
+    // A drop on the window: its uri-list
+    readonly property Component dropper: Component {
+        Process {
+            id: d
+            property string uris
+            property int message
+            command: ["python3", Quickshell.shellDir + "/../lib/clipfiles.py", "drop"]
+            running: true
+            stdinEnabled: true
+            onStarted: { write(uris); stdinEnabled = false }
+            stdout: StdioCollector { onStreamFinished: { if (d.message === root.composer.message) root.dropped(text); d.destroy() } }
+        }
+    }
+    function drop(uris) { dropper.createObject(root, { uris: uris, message: composer.message }) }
+    function dropped(text) {
+        let r = null
+        try { r = JSON.parse(text) } catch (err) { r = { files: [], folders: [], others: 1 } }
+        if (r.others) {
+            composer.failed = true
+            composer.status = r.others === 1 ? "Not attached: not a file on this computer that can be read"
+                            : r.others + " not attached: not files on this computer that can be read"
+        }
+        take(r.files, r.folders)
+    }
     function read(text) {
+        if (message !== composer.message) return
         let r = null
         try { r = JSON.parse(text) } catch (err) {}
         const files = r ? r.files : [], folders = r ? r.folders : []
         if (!files.length && !folders.length) { if (target) target.paste(); return }
+        take(files, folders)
+    }
+    function take(files, folders) {
         if (files.length) composer.attach(files)
         if (folders.length) {
             composer.failed = true

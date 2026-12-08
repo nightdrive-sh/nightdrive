@@ -7,7 +7,10 @@ x-special/gnome-copied-files and text/uri-list, beside the paths as text. A past
 the files (PasteFiles.qml, as `nightmail new FILE…` does), and pastes the text as before when there are none. Only
 local files that can be read: a folder is listed apart (a mail can't carry one: compress it first, as `nightmail new`
 says), and a link to a web page (a browser's uri-list) or a file that is gone is left out, so a browser's copied link
-still pastes as text."""
+still pastes as text.
+
+`clipfiles.py drop` sorts a drop on the writing window the same way: its uri-list comes on stdin, and "others" counts
+what was neither (a web link, a file that can't be read), as a drop has no text to fall back on."""
 
 import json
 import os
@@ -56,6 +59,12 @@ def read(paste=wl_paste):
         return sorted_out([])
 
 
+def dropped(text):
+    out = sorted_out(paths_of(text))
+    links = {line.strip() for line in text.splitlines() if line.strip() and not line.startswith("#")}
+    return dict(out, others=max(0, len(links) - len(out["files"]) - len(out["folders"])))
+
+
 if __name__ == "__main__":
-    json.dump(read(), sys.stdout)
+    json.dump(dropped(sys.stdin.read()) if sys.argv[1:] == ["drop"] else read(), sys.stdout)
     print()

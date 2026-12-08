@@ -19,6 +19,17 @@ APP_TITLE=Mail
 APP_IPC=mail
 . "$QS_DIR/kit/app.sh"
 
+# restart and quit: Mail closes its windows itself first, so what is being written is saved (Writing.qml, quit); the
+# kit's stop only when it hasn't in 5 s. What it is sending goes on without it (lib/outgoing.py).
+eval "kit_$(declare -f stop)"
+stop() {
+  running || return 0
+  if ipc quit 2>/dev/null; then
+    for _ in $(seq 50); do running || return 0; sleep 0.1; done
+  fi
+  kit_stop
+}
+
 # Puts Mail among the desktop's apps (share/nightmail.desktop); link.sh has put `nightmail` in ~/.local/bin.
 install_app() {
   local data=${XDG_DATA_HOME:-$HOME/.local/share}
@@ -190,7 +201,7 @@ reveal() { running && [[ $(qs ipc -p "$QS_DIR" call "$APP_IPC" reveal 2>/dev/nul
 # can't carry one (Files says to compress it first). A message already being written takes them (Writing.qml,
 # composeFiles), and its window comes forward.
 new_message() {
-  local f files=() title addr
+  local f files=()
   for f in "$@"; do
     [[ $f == -- ]] && continue
     if [[ -d $f ]]; then echo "nightmail: $f is a folder: only files can be attached (compress it first)." >&2; return 2; fi
@@ -200,8 +211,13 @@ new_message() {
     files+=("$(realpath -- "$f")")
   done
   running || { compose_only; ready; }
-  if ((${#files[@]} == 0)); then ipc compose; return; fi
-  title=$(qs ipc -p "$QS_DIR" call "$APP_IPC" composeFiles "$(printf '%s\n' "${files[@]}")") || return 1
+  if ((${#files[@]} == 0)); then writing compose
+  else writing composeFiles "$(printf '%s\n' "${files[@]}")"; fi
+}
+# An IPC call that opens the writing window and answers its title; a message already open there comes forward
+writing() {
+  local title addr
+  title=$(qs ipc -p "$QS_DIR" call "$APP_IPC" "$@") || return 1
   command -v hyprctl >/dev/null || return 0
   addr=$(hyprctl -j clients | jq -r --argjson pid "$(pid)" --arg t "$title" \
            '[.[] | select(.pid == $pid and .title == $t)] | first | .address // empty')
@@ -273,7 +289,7 @@ USAGE
 
 case ${1:-open} in
   new)     new_message "${@:2}" ;;
-  mailto:*) running || { compose_only; ready; }; ipc mailto "$1" ;;
+  mailto:*) running || { compose_only; ready; }; writing mailto "$1" ;;
   open)     reveal || open_window ;;
   settings) reveal || open_ready; ipc openSettings ;;
   sync)

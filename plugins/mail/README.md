@@ -63,9 +63,12 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 | `Esc` | Close: saved again if it was saved before, a new one thrown away on the second `Esc` |
 
 - `nightmail new FILE…` writes a new message with the files attached, as Files' `m` does; a message being written takes them instead.
-- What you write is saved in Drafts as you go (a few seconds after you stop typing, and every half minute), over the same draft, so a crash or a restart loses little: the message is in Drafts. Thrown away with `Esc`, it leaves Drafts too. If its draft was sent or changed elsewhere meanwhile (Claude wrote a new version of it), saving stops and says so: ⌘S saves it again.
+- What you write is saved in Drafts as you go (a few seconds after you stop typing, and every half minute), over the same draft, so a crash loses little. Closing the window, Ctrl+Q and `nightmail restart` save it first; a draft you didn't change stays as it was. Thrown away with `Esc`, it leaves Drafts too. If its draft was sent or changed elsewhere meanwhile (Claude wrote a new version of it), saving stops and says so: ⌘S saves it again.
 - A reply has one draft. When a message has two drafts answering it, or a draft and a reply you already sent, the thread says so in red under the draft, with Move to Trash (⌘Z brings it back), and so does the writing window before it goes. Continue writing opens the draft it is under.
-- Sending goes on in the background. A message that can't be sent stays in Drafts, and "Not sent" in the sidebar tells why.
+- Sending goes on in the background, also when you quit Mail meanwhile. A message that can't be sent stays in Drafts, and "Not sent" in the sidebar tells why. If it can't be saved there either, Mail keeps it (`~/.local/state/nightdrive/mail-outbox`) and shows it until it goes or you open it. One cut off in the middle (the computer went down) isn't sent again by itself: look in Sent first.
+- An attached file that has been moved or deleted stops the sending; the draft is saved without it, and says so.
+- Mail has no Bcc of its own, but a draft from another app keeps its Bcc: it shows under Cc, and the message goes to them too.
+- One message is written at a time: a mailto: link or `n` meanwhile says so in the writing window.
 - A reply goes from the account the message came to; a click on From changes it. Your signature (Settings, ⌘,) goes above the quote, after a `-- ` line Mail adds, so mail programs know it for one.
 - To and Cc suggest addresses from your mail, and from Nightdrive Contacts.
 - Picked as the email app (Launcher › Settings › Apps › Default apps), Mail opens mailto: links, and Hyper E opens it.
@@ -243,7 +246,7 @@ An iCloud account (with an app-specific password) is `imap.mail.me.com` and `smt
 | `nightmail unsubscribe MSGID…` | The messages' unsubscribe links as JSON (`links`: url, kind web or mail, from header or body); only reads |
 | `nightmail save-attachments [--into FOLDER] -- ID [NAME…]`, `save-pdf [--into FOLDER] -- ID` | Copies a message's attachments (all, or those named), or the message as a PDF, into a folder (Downloads by default), never over a file that is there; the PDF loads no remote images or anything else from the network |
 | `nightmail enable`, `disable` | Mail among the apps, its notifications and the sync, on or off (your mail and settings stay). Run `enable` again after changing `isyncrc`. |
-| `nightmail restart`, `quit`, `log` | After a change to Mail, and its QML errors |
+| `nightmail restart`, `quit`, `log` | After a change to Mail (what you are writing is saved in Drafts first), and its QML errors |
 
 Claude Code uses these too, with Nightdrive's tools for Claude (Settings › Claude › Access › Mail): it reads and searches your mail and the invitations in it (and answers one when you allow it on the card), writes drafts (with files attached from the folders Access › Apps and files lets it use, or /tmp; asked again, it writes a new version of the reply's draft, keeping your changes to it, never a second draft), archives and saves attachments or a message as PDF (in those folders), sets an account's signature, makes and renames your own folders and sorts senders into them, or stops sorting one, which you can undo, and sends, deletes, empties Spam or deletes one of your folders only after you allow it on Nightdrive's card, which shows exactly what goes out: a message Claude reads can't send or delete anything. Access › Mail › *Mail Claude never gets* keeps senders, domains and tags from it whole (`maija@example.com`, `bank.fi`, `tag:health`): that mail, and mail you sent them, isn't in its unread, searches or threads, nor its notifications in the latest notifications. Empty at first. These commands in a terminal give everything.
 

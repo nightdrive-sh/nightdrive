@@ -21,7 +21,7 @@ class Autosave(unittest.TestCase):
         with mock.patch.object(compose, "files_of", lambda mid: list(files)), \
                 mock.patch.object(compose, "reindexed", lambda mid: list(after_sync)), \
                 mock.patch.object(compose, "account", lambda aid: {"drafts": "a/Drafts"}), \
-                mock.patch.object(compose, "build", lambda acc, f: {"Message-ID": "<new@x.y>"}), \
+                mock.patch.object(compose, "build", lambda acc, f, lost: {"Message-ID": "<new@x.y>"}), \
                 mock.patch.object(compose, "file_in", lambda folder, msg, tags: filed.append(folder)), \
                 mock.patch.object(compose, "drop", lambda mid: dropped.append(mid)):
             return compose.draft(f), filed, dropped

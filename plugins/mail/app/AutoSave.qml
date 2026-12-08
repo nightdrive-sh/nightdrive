@@ -26,6 +26,8 @@ Item {
     property bool lastAuto: false
     signal first()                      // a message's first copy: the main window's list shows it
     signal failed(string error)
+    signal settled()                    // no save under way or waiting: Mail without its windows may quit
+    readonly property bool idle: !busy && waiting.length === 0
 
     function snap() { const f = composer.fields(); delete f.draft_id; return JSON.stringify(f) }
     // The window opens on a message (Writing.qml has filled it): what it holds now is nothing new.
@@ -49,15 +51,16 @@ Item {
         if (snap() === saved || composer.draftId === "" && composer.untouched()) return
         const f = composer.fields(); f.autosave = true
         const firstCopy = composer.draftId === ""
-        write(f, r => {
-            if (r.gone) { gone = true; failed(r.error); return }
-            if (r.error) { failed(r.error); return }
-            if (firstCopy) first()
+        write(f, (r, here) => {
+            if (here && r.gone) gone = true
+            if (here && (r.error || r.warning)) failed(r.error || r.warning)
+            if (!r.error && firstCopy) first()
         })
     }
 
-    // A save of f, replacing the copy it names (or the newest, when one was under way). done(r) gets compose.py's
-    // answer, after the window's fields know the new copy.
+    // A save of f, replacing the copy it names (or the newest, when one was under way). done(r, here) gets compose.py's
+    // answer, after the window's fields know the new copy. here: the window is still on this message; when not, the
+    // answer is nothing to do with what it shows (a draft_id taken from it had the next message replace this one, #4711).
     function write(f, done) {
         const s = session
         after(id => {
@@ -73,8 +76,9 @@ Item {
                     // A copy only this file saved is still the writer's to throw away; one they saved is kept.
                     composer.autoSaved = mine && (composer.autoSaved || before === "")
                 }
-                done(r)
+                done(r, s === session)
                 flush()
+                if (idle) settled()
             }, JSON.stringify(f))
         })
     }
@@ -96,6 +100,7 @@ Item {
 
     Connections { target: auto.composer.to; function onTextChanged() { auto.edited() } }
     Connections { target: auto.composer.cc; function onTextChanged() { auto.edited() } }
+    Connections { target: auto.composer.bcc; function onTextChanged() { auto.edited() } }
     Connections { target: auto.composer.subject; function onTextChanged() { auto.edited() } }
     Connections { target: auto.composer.bodyEdit; function onTextChanged() { auto.edited() } }
     Connections {

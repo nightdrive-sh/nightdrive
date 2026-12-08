@@ -18,9 +18,11 @@ QtObject {
         function search(text: string): void { root.win.search.text = text; root.win.reload(false) }
         // A fetch has started (`nightmail fetching`, from its fetch())
         function fetching(): void { root.fetchWatch.check() }
-        function compose(): void { root.win.compose("new") }
-        // `nightmail new FILE…`: the files' absolute paths, one a line (qs ipc takes a JSON list's brackets for its own);
-        // answers the writing window's title
+        // Answers the writing window's title, for the command to bring it forward (composeFiles and mailto too)
+        function compose(): string { return root.writer.composeNew({}) }
+        // `nightmail restart` and `quit`: what is being written is saved first, as when its window is closed
+        function quit(): void { root.writer.quit(true) }
+        // `nightmail new FILE…`: the files' absolute paths, one a line (qs ipc takes a JSON list's brackets for its own)
         function composeFiles(paths: string): string { return root.writer.composeFiles(paths.split("\n").filter(p => p)) }
         // Settings › Apps › Mail (`nightmail settings`)
         function openSettings(): void { root.win.showSettings = true }
@@ -28,7 +30,7 @@ QtObject {
         // would start Mail again, losing the message being written.
         function reveal(): string { if (root.win.visible) return ""; root.win.visible = true; return "shown" }
         // A mailto: link (`nightmail mailto:…`, when Mail is the email app: launcher › Settings › Apps › Default apps)
-        function mailto(url: string): void { root.win.compose("new", null, root.win.mailtoFields(url)) }
+        function mailto(url: string): string { return root.writer.composeNew(root.win.mailtoFields(url)) }
         // A notification's click and Reply button (lib/notify.py, through `nightmail show` and `reply`).
         // (Not "show": `qs ipc call` takes that word for its own command.)
         function openMessage(id: string): void { root.win.openMessage(id, null) }

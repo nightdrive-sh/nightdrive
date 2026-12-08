@@ -12,23 +12,45 @@ QtObject {
     readonly property var autosave: composeWin.autosave
     readonly property var nm: win.mailer
 
+    // An account is needed to write from, with its signature: what is asked before they are read (`nightmail new` and a
+    // mailto: link start Mail) waits for them (shell.qml's loadAccounts calls ready)
+    property bool known: false
+    property var queue: []
+    function ready() {
+        known = true
+        const q = queue; queue = []
+        for (const fn of q) fn()
+    }
+    // One per message asked for: a reply's or a draft's text comes from compose.py a moment later, and is no longer
+    // wanted if something else has been opened meanwhile, or asked for after it
+    property int asked: 0
+    function fetch(args, then) {
+        const mine = ++asked
+        nm.compose(args, r => {
+            if (mine !== asked || composeWin.visible) return
+            if (r.error) { win.say(r.error); return }
+            then(r)
+        })
+    }
+    function oneAtATime() { composer.failed = true; composer.status = "Mail writes one message at a time: send or close this one first" }
+
     // Writing: mode "new", "reply" (to the sender), "all", "claude" (a reply Claude drafts) or "forward", all on the
     // thread's last message, or "resume" to write on the thread's draft. The thread is the open one, or msgs (a
     // message window's).
     function compose(mode, msgs, fields) {
+        if (!known) { queue = queue.concat([() => compose(mode, msgs, fields)]); return }
         const all = msgs || win.messages
-        if (composeWin.visible) return
+        if (composeWin.visible) { oneAtATime(); return }
         if (mode === "new") {
             // From the account shown, with its signature under the text
             const f = Object.assign({}, fields || {}, { account: win.account.id })
             if (win.account.signature) f.body = (f.body || "") + "\n\n" + win.account.signature
-            composer.start("New message", f); showCompose(); return
+            composer.start(newTitle, f); showCompose(); return
         }
         if (mode === "resume") {
             const d = draft(all, fields && fields.id)
             if (!d) return
-            nm.compose(["resume", d.id], r => {
-                if (r.error) { win.say(r.error); return }
+            fetch(["resume", d.id], r => {
                 composer.start("Draft", r)
                 // A reply's draft keeps ⌘⇧C, when the message it answers is here.
                 const answers = r.in_reply_to.replace(/[<>\s]/g, "")
@@ -41,16 +63,14 @@ QtObject {
         const last = all.filter(m => !m.draft).pop()
         if (!last) return
         if (mode === "forward") {
-            nm.compose(["forward", last.id], r => {
-                if (r.error) { win.say(r.error); return }
+            fetch(["forward", last.id], r => {
                 composer.start("Forward", r)
                 composer.forwardId = last.id
                 showCompose()
             })
             return
         }
-        nm.compose(["reply", last.id].concat(mode === "reply" ? [] : ["all"]), r => {
-            if (r.error) { win.say(r.error); return }
+        fetch(["reply", last.id].concat(mode === "reply" ? [] : ["all"]), r => {
             composer.start(mode === "reply" ? "Reply to sender" : "Reply", r)
             composer.replyId = last.id
             showCompose()
@@ -68,25 +88,17 @@ QtObject {
     // written takes them instead, as a drop on its window would: the writing window holds one message, and dropping the
     // files would lose them without a word. Answers the writing window's title, for the command to bring it forward.
     function composeFiles(paths) {
-        if (composeWin.visible) composer.attach(paths)
-        else compose("new", null, { attachments: paths })
+        if (!known) { queue = queue.concat([() => composeFiles(paths)]); return newTitle }
+        if (!composeWin.visible) return composeNew({ attachments: paths })
+        composer.attach(paths)
         return composer.heading
     }
-    // mailto:a@b?cc=…&subject=…&body=… as the writing window's fields (RFC 6068)
-    function mailtoFields(url) {
-        const m = url.replace(/^mailto:/i, "").split("?")
-        const f = { to: decodeURIComponent(m[0] || "") }
-        for (const kv of (m[1] || "").split("&")) {
-            const i = kv.indexOf("="), k = kv.slice(0, i).toLowerCase()
-            if (i > 0 && ["to", "cc", "subject", "body"].indexOf(k) >= 0) {
-                const v = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, " "))
-                f[k] = k === "to" && f.to ? f.to + ", " + v : v
-            }
-        }
-        return f
-    }
+    // `nightmail new` and mailto: links, also answering the title
+    readonly property string newTitle: "New message"
+    function composeNew(fields) { compose("new", null, fields); return composeWin.visible ? composer.heading : newTitle }
     // The addresses to complete from are read again each time, so the newest are there.
     function showCompose() {
+        asked++; used = true
         composeWin.opening = true; composeWin.visible = true
         win.book.load()
         nm.addresses(list => composer.book = win.book.merge(list.filter(a => !win.accounts.some(x => x.address === a.address))))
@@ -102,29 +114,54 @@ QtObject {
     // window and runs compose.py through `nightmail claude-draft`: the thread up to the message answered with the
     // draft, or the selected text alone. Its Enter comes back through claudeAnswer().
     function suggest(request) {
+        const m = composer.message
         nm.nightmail(["ask-claude", composeWin.title, JSON.stringify(request)],
-                     t => { if (t.trim()) { try { composer.failed = true; composer.status = JSON.parse(t).error } catch (e) {} } })
+                     t => { if (t.trim() && m === composer.message) { try { composer.failed = true; composer.status = JSON.parse(t).error } catch (e) {} } })
     }
 
-    // Send closes the writing window at once; the message goes in the background (Outbox.qml), once a save under way
-    // has answered: sending drops the newest copy in Drafts, not the one before it.
-    function sendMail(f) {
-        const heading = composer.heading, replyId = composer.replyId, forwardId = composer.forwardId
+    // Send closes the writing window at once; the message goes in the background (Outbox.qml).
+    function sendMail(f) { leave("send", f) }
+    // The outbox has the message on disk before its window is gone, and starts on it once a save under way has answered:
+    // it replaces the newest copy in Drafts, not the one before it.
+    function leave(what, f) {
+        const id = outbox.add(what, f, composer.heading, composer.replyId, composer.forwardId)
         composeWin.done = true; composeWin.visible = false
-        autosave.after(id => { if (id) f.draft_id = id; outbox.send(f, heading, replyId, forwardId) })
+        autosave.after(copy => outbox.start(id, copy))
     }
 
     // ⌘S, or closing a message saved before: the copy in Drafts is replaced with this one (AutoSave.qml keeps the
-    // saves in order, so it is the newest copy).
+    // saves in order, so it is the newest copy). One closed as it was saved or opened isn't written again: a draft made
+    // in another app stays as that app wrote it (#4711).
     function saveDraft(f, close) {
-        if (close) { composeWin.done = true; composeWin.visible = false }
-        autosave.write(f, r => {
-            if (r.error) { composer.failed = true; composer.status = r.error; if (close) composeWin.visible = true; return }
-            if (!close) { composer.draftId = r.id; composer.failed = false; composer.status = "Saved in Drafts" }
-            win.reload(true)
-            if (close) composeEnded()
+        if (close) {
+            if (!f.draft_id || autosave.gone || autosave.busy || autosave.snap() !== autosave.saved) { leave("save", f); return }
+            composeWin.done = true; composeWin.visible = false
+            composeEnded()
+            return
+        }
+        autosave.write(f, (r, here) => {
+            if (!here) { if (r.error) win.say("Not saved in Drafts: " + r.error, { danger: true }) }
+            else {
+                composer.failed = !!(r.error || r.warning)
+                composer.status = r.error || r.warning || "Saved in Drafts"
+            }
+            if (!r.error) win.reload(true)
         })
     }
+    // A failed job of the outbox back into the writing window; false when it can't be taken, and stays where it is.
+    // byItself: a message that couldn't be saved as it closed, which nobody asked for
+    function take(job, byItself) {
+        if (leaving) return false
+        if (composeWin.visible) { if (!byItself) oneAtATime(); return false }
+        composer.start(job.heading, job.f)
+        composer.replyId = job.replyId; composer.forwardId = job.forwardId
+        composer.failed = true; composer.status = job.error
+        showCompose()
+        // Not in Drafts: nothing of it counts as saved, so closing saves it, and so does AutoSave in a moment
+        if (!job.kept) { autosave.saved = ""; autosave.edited() }
+        return true
+    }
+
     // Esc twice, or closing with nothing written: what was written goes, with its copy saved while writing.
     function dismissCompose() {
         const d = composer.autoSaved ? composer.draftId : ""
@@ -134,10 +171,34 @@ QtObject {
             // A save under way answers with the copy to take away: this message's first, or a newer one of it.
             const gone = id && auto && (first || d) ? id : d
             if (!gone) { composeEnded(); return }
-            nm.nightmail(["discard", gone], () => { win.reload(true); composeEnded() })
+            discarding++
+            nm.nightmail(["discard", gone], () => { discarding--; win.reload(true); composeEnded() })
         })
     }
-    // The writing window is closed, and its draft saved: Mail started for it alone quits with it, once what it
-    // sends has gone (or failed and waits in Drafts).
-    function composeEnded() { if (!win.visible && !composeWin.visible && !outbox.jobs.length) Qt.quit() }
+    property int discarding: 0
+
+    // Ctrl+Q, and `nightmail restart` and `quit` (now): the windows close as they do one by one, so what is written is
+    // saved, and Mail quits once nothing is under way. now: a message that can't be saved stays in the outbox for the
+    // next Mail, as the window wouldn't be there for long.
+    property bool leaving: false
+    function quit(now) {
+        leaving = now
+        composeWin.visible = false      // ComposeWindow saves it, as on ⌘W
+        win.visible = false
+        if (!now) outbox.leave()
+        used = true
+        composeEnded()
+    }
+    // Without its windows Mail quits, once what it saves, sends and throws away is done (or failed, and waits in Drafts
+    // or the outbox). Not before a window has been in use: started for a message alone, it has none until it is asked.
+    property bool used: false
+    function composeEnded() {
+        if (used && !win.visible && !composeWin.visible && autosave.idle && !discarding && !outbox.busy && !queue.length) Qt.quit()
+    }
+    // Asked for nothing (a reload while the last message went): no process is left without a window
+    readonly property Timer unused: Timer {
+        interval: 10000
+        running: !used && !win.visible
+        onTriggered: { used = true; composeEnded() }
+    }
 }

@@ -226,6 +226,29 @@ class Drafts(Base):
         self.assertGreater(self.in_folder("Drafts")[0].stat().st_size, 600_000)
 
 
+class Unreadable(Base):
+    """An attached file deleted since, or a folder (#4711): the message is saved all the same, and says what it lacks."""
+
+    def test_saved_without_it(self):
+        r = compose.draft({"account": "acc", "to": "a@example.com", "body": "Text", "attachments": [str(self.dir)]})
+        self.assertTrue(r.get("ok"), r)
+        self.assertIn(self.dir.name, r["warning"])
+
+    def test_taken_from_the_earlier_copy(self):
+        f = self.dir / "notes.txt"
+        f.write_text("KEEP")
+        first = self.saved(attachments=[str(f)])
+        f.unlink()
+        r = compose.draft({"account": "acc", "to": "a@example.com", "body": "More", "attachments": [str(f)], "draft_id": first})
+        self.assertNotIn("warning", r)
+        self.assertEqual([Path(p).read_text() for p in compose.resume(r["id"])["attachments"]], ["KEEP"])
+
+    def test_not_sent(self):
+        r = self.send(attachments=[str(self.dir / "gone.txt")])
+        self.assertIn("gone.txt", r["error"])
+        self.assertEqual(FakeSMTP.got, [])
+
+
 class Attachments(Base):
     def insert(self, msg):
         REAL_RUN(["notmuch", "insert", "--folder=acc/INBOX"], input=msg.as_bytes(), check=True)

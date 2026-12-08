@@ -64,6 +64,10 @@ class ClipFiles(unittest.TestCase):
         self.b.chmod(0)
         self.assertEqual(clipfiles.sorted_out([str(self.b)]), {"files": [], "folders": []})
 
+    def test_drop_counts_the_rest(self):
+        text = "\r\n".join([self.uri(self.a), self.uri(self.folder), "https://example.org/", self.uri(self.dir / "gone.txt"), ""])
+        self.assertEqual(clipfiles.dropped(text), {"files": [str(self.a)], "folders": [str(self.folder)], "others": 2})
+
     def test_no_wl_paste(self):
         def broken(*args):
             raise FileNotFoundError("wl-paste")

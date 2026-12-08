@@ -31,7 +31,7 @@ FloatingWindow {
     color: win.look.bg
     onVisibleChanged: {
         if (visible) { done = false; release.restart(); autosave.begin() }
-        else autosave.end()
+        else { autosave.end(); composer.message++ }      // files still being picked aren't for the next one
         // Closed by the compositor (⌘W): nothing written is lost, so anything written goes to Drafts. Emptied of all
         // that was written, its copy saved while writing goes too.
         if (visible || done) return
@@ -45,6 +45,7 @@ FloatingWindow {
         mailer: composeWin.win.mailer
         onFirst: composeWin.win.reload(true)
         onFailed: error => { composer.failed = true; composer.status = error }
+        onSettled: writer.composeEnded()
     }
     Compose {
         id: composer
@@ -57,6 +58,12 @@ FloatingWindow {
         onChooseReads: v => win.setting("claudeReads", v)
         onSave: (f, close) => writer.saveDraft(f, close)
         onDismiss: writer.dismissCompose()
-        onPickFiles: win.mailer.pick(paths => composer.attach(paths))
+        onPickFiles: {
+            const m = composer.message
+            win.mailer.pick(paths => {
+                if (m === composer.message) composer.attach(paths)
+                else if (paths.length) win.say("Not attached: the message the files were for is closed")
+            })
+        }
     }
 }

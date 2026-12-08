@@ -11,7 +11,7 @@
     compose.py write TEXT [ACCOUNT]    Claude writes out TEXT (the selection) as a reply, reading nothing else: {"text"}
 
 reply, forward and resume say which account the message came to ("account": the one whose folder under ~/Mail it is
-in), and send and draft use the account the JSON names. JSON holds account, to, cc, subject, body, attachments (file
+in), and send and draft use the account the JSON names. JSON holds account, to, cc, bcc, subject, body, attachments (file
 paths) and, for a reply, in_reply_to and references (calendar: an invitation's answer, an iTIP REPLY); draft_id is
 the copy saved in Drafts before, which a new save or sending removes. A forward's or a draft's attachments are copied
 out of the message into ~/.cache/nightmail/parts/ first, so a message is always built from files. Every command prints one JSON object;
@@ -251,6 +251,7 @@ def resume(msgid, msg=None):
     return {
         "to": str(msg.get("To", "")),
         "cc": str(msg.get("Cc", "")),
+        "bcc": str(msg.get("Bcc", "")),     # another app's draft may have it: the window shows it then (#4711)
         "subject": str(msg.get("Subject", "")),
         "in_reply_to": str(msg.get("In-Reply-To", "")),
         "references": str(msg.get("References", "")),
@@ -267,12 +268,33 @@ def one_line(value):
     return re.sub(r"\s*[\r\n]+\s*", " ", str(value or "")).strip()
 
 
-def build(acc, f):
+def readable(path):
+    return os.path.isfile(path) and os.access(path, os.R_OK)
+
+
+def name_of(path):
+    return os.path.basename(path.rstrip("/")) or path
+
+
+def earlier(msgid):
+    """The attachments in the draft's earlier copy, as {name: bytes}: none when it is gone."""
+    try:
+        return {p.get_filename(): part_bytes(p) for p in parsed(msgid).iter_attachments()} if msgid else {}
+    except (StopIteration, OSError, subprocess.CalledProcessError):
+        return {}
+
+
+def build(acc, f, lost=None):
+    """The message. lost: a list for a draft, which is saved even when an attached file can't be read (deleted since,
+    a folder): it is taken from the draft's earlier copy, or else left out and its name put in lost. Without the list
+    (sending) such a file is an error."""
     msg = EmailMessage()
     msg["From"] = formataddr((one_line(acc.get("name", "")), acc["address"]))
     msg["To"] = one_line(f.get("to"))
     if one_line(f.get("cc")):
         msg["Cc"] = one_line(f["cc"])
+    if one_line(f.get("bcc")):      # for the copies in Drafts and Sent: smtplib leaves it out of what it sends
+        msg["Bcc"] = one_line(f["bcc"])
     msg["Subject"] = one_line(f.get("subject"))
     msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain=acc["address"].split("@")[-1])
@@ -284,10 +306,19 @@ def build(acc, f):
     if f.get("calendar"):
         # An invitation's answer (invitation_reply.py): the iTIP REPLY beside the text, as calendars look for it
         msg.add_alternative(f["calendar"], subtype="calendar", params={"method": "REPLY"})
+    before = None
     for path in f.get("attachments") or []:
+        if lost is not None and not readable(path):
+            before = earlier(f.get("draft_id")) if before is None else before
+            data = before.get(name_of(path))
+            if data is None:
+                lost.append(name_of(path))
+                continue
+        else:
+            with open(path, "rb") as fh:
+                data = fh.read()
         kind = mimetypes.guess_type(path)[0] or "application/octet-stream"
-        with open(path, "rb") as fh:
-            msg.add_attachment(fh.read(), *kind.split("/", 1), filename=os.path.basename(path))
+        msg.add_attachment(data, *kind.split("/", 1), filename=name_of(path))
     return msg
 
 
@@ -342,9 +373,12 @@ def closed(server):
 
 def sending(f, gone):
     acc = account(f.get("account"))
+    bad = [name_of(p) for p in f.get("attachments") or [] if not readable(p)]
+    if bad:
+        return {"error": f"Can't attach {', '.join(bad)}: not a file that can be read (moved or deleted?)"}
     msg = build(acc, f)
     try:
-        rcpts = recipients.checked([f.get("to", ""), f.get("cc", "")])
+        rcpts = recipients.checked([f.get("to", ""), f.get("cc", ""), f.get("bcc", "")])
     except ValueError as e:
         return {"error": str(e)}
     if not rcpts:
@@ -447,15 +481,19 @@ def draft(f):
         return {"error": "Not saved: its draft was sent or changed elsewhere. ⌘S saves it again",
                 "gone": True}
     acc = account(f.get("account"))
-    msg = build(acc, f)
+    lost = []
+    msg = build(acc, f, lost)
     file_in(acc["drafts"], msg, ["+draft"])
     out = {"ok": True, "id": msg["Message-ID"].strip("<>")}
+    if lost:
+        out["warning"] = f"Saved in Drafts without {', '.join(lost)}: not a file that can be read (moved or deleted?)"
     # The new copy is kept: an error removing the old one is no failed save, which would leave the window writing on
     # a copy that is gone (and stop its autosave)
     try:
         drop(f.get("draft_id"))
     except Exception as e:
-        out["warning"] = f"Saved, but the earlier copy is still in Drafts ({failure(e) or e})"
+        out["warning"] = "; ".join(filter(None, [out.get("warning"),
+                                   f"Saved, but the earlier copy is still in Drafts ({failure(e) or e})"]))
     return out
 
 
@@ -465,40 +503,42 @@ def fields(args):
     return json.loads(sys.stdin.read() if not args or args[0] == "-" else args[0])
 
 
-def main():
-    cmd, args = sys.argv[1], sys.argv[2:]
+def answered(fn):
+    """fn's answer, or what went wrong as {"error": …}: the window shows it (main), and outgoing.py keeps it."""
     try:
-        if cmd == "accounts":
-            result = {"accounts": [{"id": k, "name": a.get("name", ""), "address": a["address"], "maildir": a["maildir"],
-                                    "signature": signature(a)} for k, a in accounts().items()]}
-        elif cmd == "reply":
-            result = reply(args[0], len(args) > 1 and args[1] == "all")
-        elif cmd == "forward":
-            result = forward(args[0])
-        elif cmd == "resume":
-            result = resume(args[0])
-        elif cmd == "send":
-            result = send(fields(args))
-        elif cmd == "suggest":
-            import suggest   # Claude's side, only for these two
-            result = suggest.suggest(args[0], " ".join(args[1:]))
-        elif cmd == "write":
-            import suggest
-            result = suggest.write(args[0], args[1] if len(args) > 1 else None)
-        elif cmd == "draft":
-            result = draft(fields(args))
-        else:
-            result = {"error": "Unknown command " + cmd}
+        return fn()
+    except SystemExit as e:     # accounts(): {"error": …} as JSON
+        return json.loads(e.code)
     except StopIteration:
-        result = {"error": "The message's file is missing: sync, then try again"}
+        return {"error": "The message's file is missing: sync, then try again"}
     except subprocess.TimeoutExpired:
-        result = {"error": "Claude took too long"}
+        return {"error": "Claude took too long"}
     except (subprocess.CalledProcessError, smtplib.SMTPException, OSError) as e:
-        result = {"error": failure(e)}
+        return {"error": failure(e)}
     except Exception as e:   # anything else said in the window, not lost in a traceback ("No answer from compose.py")
-        result = {"error": f"{type(e).__name__}: {e}"}
-    print(json.dumps(result))
+        return {"error": f"{type(e).__name__}: {e}"}
+
+
+def command(cmd, args):
+    if cmd == "accounts":
+        return {"accounts": [{"id": k, "name": a.get("name", ""), "address": a["address"], "maildir": a["maildir"],
+                              "signature": signature(a)} for k, a in accounts().items()]}
+    if cmd == "reply":
+        return reply(args[0], len(args) > 1 and args[1] == "all")
+    if cmd == "forward":
+        return forward(args[0])
+    if cmd == "resume":
+        return resume(args[0])
+    if cmd == "send":
+        return send(fields(args))
+    if cmd == "draft":
+        return draft(fields(args))
+    if cmd in ("suggest", "write"):
+        import suggest   # Claude's side, only for these two
+        return suggest.suggest(args[0], " ".join(args[1:])) if cmd == "suggest" \
+            else suggest.write(args[0], args[1] if len(args) > 1 else None)
+    return {"error": "Unknown command " + cmd}
 
 
 if __name__ == "__main__":
-    main()
+    print(json.dumps(answered(lambda: command(sys.argv[1], sys.argv[2:]))))

@@ -39,6 +39,10 @@ Scope {
         function onActiveFocusChanged() { if (root.composer.cc.activeFocus) root.composeField = "cc" }
     }
     Connections {
+        target: root.composer.bcc
+        function onActiveFocusChanged() { if (root.composer.bcc.activeFocus) root.composeField = "bcc" }
+    }
+    Connections {
         target: root.composer.subject
         function onActiveFocusChanged() { if (root.composer.subject.activeFocus) root.composeField = "subject" }
     }
@@ -46,7 +50,7 @@ Scope {
         target: root.composer.bodyEdit
         function onActiveFocusChanged() { if (root.composer.bodyEdit.activeFocus) root.composeField = "body" }
     }
-    function fieldItem(name) { return { to: composer.to, cc: composer.cc, subject: composer.subject }[name] || composer.bodyEdit }
+    function fieldItem(name) { return { to: composer.to, cc: composer.cc, bcc: composer.bcc, subject: composer.subject }[name] || composer.bodyEdit }
 
     AppKeep {
         id: keep

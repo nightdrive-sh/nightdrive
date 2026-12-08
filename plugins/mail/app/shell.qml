@@ -7,6 +7,7 @@ import qs.kit
 import "sender.js" as Sender
 import "links.js" as Links
 import "fresh.js" as Fresh
+import "mailto.js" as Mailto
 import "kit/SharedKeys.js" as Shared
 
 // Nightdrive Mail: folders, thread list and the open thread, over notmuch.
@@ -27,7 +28,7 @@ ShellRoot {
         color: c.bg
         // Closing the window (⌘W) quits Mail: a process left without its window would only look open to `nightmail`.
         // A message still going is let finish first, and one that failed waits in Drafts.
-        onClosed: { outbox.jobs = outbox.jobs.filter(j => j.state === "sending"); writer.composeEnded() }
+        onClosed: { outbox.leave(); writer.used = true; writer.composeEnded() }
         // Started for a new message alone (`nightmail new` or a mailto: link with Mail closed), only the writing window
         // shows, and Mail quits when it closes (composeEnded); `nightmail open` shows this one over IPC (reveal).
         visible: Quickshell.env("NIGHTMAIL_COMPOSE_ONLY") !== "1"
@@ -50,14 +51,8 @@ ShellRoot {
                 win.reload(true)
             }
             onWarned: text => win.say(text, { danger: true })
-            onReopen: job => {
-                if (composeWin.visible) { win.say("Not sent: it is in Drafts"); return }
-                const composer = writer.composer
-                composer.start(job.heading, job.f)
-                composer.replyId = job.replyId; composer.forwardId = job.forwardId
-                composer.failed = true; composer.status = job.error
-                writer.showCompose()
-            }
+            onSaved: win.reload(true)
+            take: (job, byItself) => writer.take(job, byItself)
             onIdle: writer.composeEnded()
         }
         // Nightdrive Contacts' people, when it is installed: addresses to complete, a sender's card (ContactBook.qml)
@@ -287,7 +282,7 @@ ShellRoot {
         // keys, IPC and Thread.qml's links (app.compose) ask for them on the window.
         Writing { id: writer; win: win; composeWin: composeWin; outbox: outbox }
         function compose(mode, msgs, fields) { writer.compose(mode, msgs, fields) }
-        function mailtoFields(url) { return writer.mailtoFields(url) }
+        function mailtoFields(url) { return Mailto.fields(url) }
 
         // A thread in a window of its own (a double click or Enter in the list): it floats or tiles like the writing
         // window, and keeps its own keys.
@@ -466,6 +461,7 @@ ShellRoot {
                 if (old.length) nm.tag(old.map(x => "-" + x), old.map(x => "tag:" + x).join(" or "))
             })
             loadAccounts()
+            outbox.load()
             fetchWatch.check()
             book.load()
             list.forceActiveFocus()
@@ -475,11 +471,12 @@ ShellRoot {
         property bool needsAccount: false
         function loadAccounts() {
             nm.compose(["accounts"], r => {
-                if (r.error) { needsAccount = true; reload(false); return }
+                if (r.error) { needsAccount = true; writer.ready(); reload(false); return }
                 needsAccount = false
                 accounts = r.accounts
                 sorter.load()
                 acct = Math.max(0, accounts.findIndex(a => a.id === (mailKeep.account || settings.account)))
+                writer.ready()
                 reload(false)
             })
         }
@@ -508,7 +505,7 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl+N", "Meta+N"]; onActivated: win.compose("new") }
         // ⌘⇧N: a new folder of your own, as in Files and every app whose sidebar has folders (#4248)
         Shortcut { sequences: ["Ctrl+Shift+N", "Meta+Shift+N"]; enabled: !win.needsAccount; onActivated: win.menus.newFolder() }
-        Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
+        Shortcut { sequence: "Ctrl+Q"; onActivated: writer.quit(false) }
         Shortcut { sequences: ["Meta+,", "Ctrl+,"]; onActivated: win.showSettings = !win.showSettings }
         Shortcut { sequence: "Ctrl+Z"; onActivated: ops.undo() }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.foldersChoice = !win.showFolders }

@@ -136,10 +136,11 @@ QtObject {
     // lib/ is beside Mail's config (app/), where Qt.resolvedUrl doesn't reach: Quickshell keeps URLs inside the config
     readonly property string composer: Quickshell.shellDir + "/../lib/compose.py"
     // input: text for its stdin (send's and draft's JSON: `compose.py send` with none on the command line)
-    function compose(args, done, input) {
-        proc.createObject(nm, { command: ["python3", composer].concat(args), input: input ?? null, done: t => {
+    function compose(args, done, input) { python(composer, args, done, input) }
+    function python(script, args, done, input) {
+        proc.createObject(nm, { command: ["python3", script].concat(args), input: input ?? null, done: t => {
             let r
-            try { r = JSON.parse(t) } catch (e) { r = { error: t.trim() || "No answer from compose.py" } }
+            try { r = JSON.parse(t) } catch (e) { r = { error: t.trim() || "No answer from " + script.replace(/^.*\//, "") } }
             done(r)
         } })
     }

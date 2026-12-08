@@ -195,11 +195,11 @@ def differences(have, shown):
 
 def send(msgid, shown=None):
     have, msg = read(msgid)
-    # A draft from another app may have Bcc, which Nightdrive Mail doesn't keep (compose.resume, build): it would go
-    # out without them, and the card wouldn't show that either (#1866)
+    # A draft from another app may have Bcc. Mail's window shows it and sends to it (#4711), but show and the card
+    # don't have it: nothing goes to someone the user wasn't shown (#1866)
     if str(msg.get("Bcc", "")).strip():
-        raise LookupError("Not sent: the draft has Bcc recipients, which Nightdrive Mail doesn't send (they would be "
-                          "left out without a word). Send it from the app it was written in.")
+        raise LookupError("Not sent: the draft has Bcc recipients, which aren't shown here. Send it from Mail's window, "
+                          "which shows them.")
     if shown is not None:
         unseen.check(have, msg)   # what Claude saw hidden doesn't go to someone the mail it quotes wasn't for
         wrong = differences(have, shown)

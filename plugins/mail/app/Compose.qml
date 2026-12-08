@@ -14,6 +14,7 @@ Item {
     property bool busy: false
     property string inReplyTo: ""
     property string references: ""
+    property int message: 0             // one per message: an answer that comes late (files picked, pasted) knows its own
     property string replyId: ""         // the message a reply answers: Claude reads the thread up to it
     property string forwardId: ""       // the message a forward passes on
     property var attachments: []        // file paths
@@ -132,28 +133,30 @@ Item {
     }
 
     function fields() {
-        return { account: from.id || "", to: to.text, cc: cc.text, subject: subject.text, body: body.text,
+        // account itself while the accounts are still being read (a reload)
+        return { account: from.id || account, to: to.text, cc: cc.text, bcc: bcc.text, subject: subject.text, body: body.text,
                  in_reply_to: inReplyTo, references: references, draft_id: draftId, attachments: attachments }
     }
 
     // Fills the form; a reply starts in the text, above the quote, a new message in To.
     function start(h, f) {
-        heading = h
+        heading = h; message++
         account = f.account || ""
-        to.text = f.to || ""; cc.text = f.cc || ""; subject.text = f.subject || ""; body.text = f.body || ""
+        to.text = f.to || ""; cc.text = f.cc || ""; bcc.text = f.bcc || ""; subject.text = f.subject || ""; body.text = f.body || ""
         inReplyTo = f.in_reply_to || ""; references = f.references || ""; replyId = ""; gen++
         draftId = f.draft_id || ""; forwardId = ""; attachments = f.attachments || []
         status = ""; failed = false; busy = false; armed = false
-        showCc = cc.text !== ""
+        showCc = cc.text !== ""; showBcc = bcc.text !== ""
         // Set text leaves the cursor at its end, which scrolls a long To or Cc to its last address and hides the
         // first ones, as if a name had lost its start (#3593): each shows from the start.
-        to.cursorPosition = 0; cc.cursorPosition = 0; subject.cursorPosition = 0
+        to.cursorPosition = 0; cc.cursorPosition = 0; bcc.cursorPosition = 0; subject.cursorPosition = 0
         if (to.text === "") to.forceActiveFocus()
         else { body.cursorPosition = 0; body.forceActiveFocus() }
         scroller.contentY = 0
     }
 
     property bool showCc: false
+    property bool showBcc: false        // only for a draft that came with them, from another app (#4711)
 
     Shortcut { sequences: ["Ctrl+Return", "Ctrl+Enter"]; enabled: root.visible && !root.busy; onActivated: root.send(root.fields()) }
     // ⌘⇧C again on the card writes another version of the same request.
@@ -323,6 +326,7 @@ Item {
                 }
             }
             Field { id: ccRow; label: "Cc"; visible: root.showCc; completes: true }
+            Field { id: bccRow; label: "Bcc"; visible: root.showBcc; completes: true }
             Field { id: subjectRow; label: "Subject" }
             // Attachments: a file's name and ×, which takes it off.
             Flow {
@@ -421,12 +425,12 @@ Item {
     // Files pasted are attached too (Files' ⌘C), and text pastes as text.
     readonly property PasteFiles pasteFiles: PasteFiles { composer: root }
 
-    // Files dropped from a file manager are attached.
+    // Files dropped from a file manager are attached, sorted as a paste's: a folder or a web link isn't one.
     DropArea {
         anchors.fill: parent
         keys: ["text/uri-list"]
         onDropped: drop => {
-            root.attach(drop.urls.map(u => decodeURIComponent(u.toString().replace(/^file:\/\//, ""))))
+            root.pasteFiles.drop(drop.getDataAsString("text/uri-list"))
             drop.accept()
         }
     }
@@ -567,6 +571,7 @@ Item {
     readonly property alias toInput: toRow.input
     property alias to: toRow.input
     property alias cc: ccRow.input
+    property alias bcc: bccRow.input
     property alias subject: subjectRow.input
     property alias bodyEdit: body
 }
