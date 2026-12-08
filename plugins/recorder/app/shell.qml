@@ -92,6 +92,9 @@ ShellRoot {
 
             Keys.onPressed: e => {
                 const k = e.key
+                // A held key does one thing, only the moves repeat: d would trash the next ones too, n save a recording
+                // on each repeat (#4785, as #4599)
+                if (e.isAutoRepeat && [Qt.Key_Down, Qt.Key_Up, Qt.Key_J, Qt.Key_K, Qt.Key_Left, Qt.Key_Right].indexOf(k) < 0) { e.accepted = true; return }
                 win.look.moved(e)                  // Tab and the arrows show the keys' frame (AppPointer)
                 sheet.pressed(e)
                 if (e.accepted) return

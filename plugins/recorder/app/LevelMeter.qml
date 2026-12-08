@@ -10,7 +10,7 @@ Item {
     id: m
     required property QtObject c
     property var node: null                    // the PwNode to listen to (null: nothing)
-    property bool active: true                 // listening at all (the window shown)
+    property bool active: false                // listening at all: RecordPane says when
     property bool live: false                  // recording: the bars in the accent colour
     // -34 … 0 dBFS: a humming room heard by a MacBook's mic (a fan, ventilation) stays empty, at -50 it filled half and
     // at -40 a fifth; speech (peaks -4 … -20) fills a half to most of it. The top is 0, where it clips, so typing beside

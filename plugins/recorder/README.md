@@ -6,7 +6,7 @@ Record from a microphone into `~/Recordings`: pause and go on as often as you li
 
 ## The window
 
-Hyper R opens it: the recordings, newest first, under the microphone's level and Record. While it records, the window is a low strip (the time, the level, the microphone, Pause, Save, New) and grows back once saved; `Tab` shows the recordings meanwhile.
+Hyper R opens it: the recordings, newest first, under the microphone's level and Record. While it records, the window is a low strip (the time, the level, the microphone, Pause, Save, New) and grows back once saved; `Tab` shows the recordings meanwhile. When it isn't recording, the level listens to the microphone only while the window has the keyboard.
 
 | Key | What it does |
 | --- | --- |

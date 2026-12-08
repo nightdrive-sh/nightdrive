@@ -30,7 +30,9 @@ Item {
                          : Math.floor(s / 60) + ":" + two(s % 60)
     }
     function applyStatus(st) {
-        if (!st || !st.state) return
+        // Only a recording's state: a transcription's reply has one too (queued, running, cancelled), and taken as the
+        // recording's it made the window the strip (#4785)
+        if (!st || ["idle", "recording", "paused"].indexOf(st.state) < 0) return
         state = st.state
         name = st.name || ""
         recMic = st.mic || ""
@@ -172,11 +174,11 @@ Item {
                 try {
                     const st = JSON.parse(out.text)
                     if (store.reply) store.reply(st)
-                    if (st.state) store.applyStatus(st)
+                    store.applyStatus(st)
                     // saved: the recording save wrote ({ name, … }), null when nothing was heard
                     if (st.saved) { store.picked = st.saved.name; store.saved(st.saved.name) }
-                    if (st.transcribing) transcriber.again()
                     else if ("saved" in st) store.failed("Nothing was heard, so nothing was saved.")
+                    if (st.transcribing) transcriber.again()      // not there when transcribing is off or not installed
                 } catch (e) {}
                 lister.again()
             }

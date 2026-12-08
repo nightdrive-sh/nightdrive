@@ -69,6 +69,10 @@ Item {
                 c: pane.c
                 node: pane.mics.nodeOf(pane.micShown)
                 live: pane.store.recording
+                // The mic is open only while it is recorded from, or while the window has the keyboard (a check of the
+                // mic before recording): an idle window left open doesn't listen (#4785). Focus, as QML isn't told when a
+                // window is covered or on another workspace: its visible stays true there.
+                active: pane.store.recording || pane.Window.active
             }
             Text {
                 anchors.left: parent.left; anchors.right: meter.right
