@@ -4,6 +4,11 @@ Content-Range. And Safari plays no Ogg/Opus: the page asks for such audio as AAC
 and keeps in a cache, keyed by the file's path, size and time, so a ranged request reads a finished file.
 
 Video isn't converted (a long encode on a request): one Safari can't play stays a link on the page.
+
+A file's type comes from whoever left it (an Inbox message, a card's results.json), and it is served from the page's
+own origin: an HTML file opened there, with a script beside it in the same message, would run as the page and could
+press its buttons (#4776). So only pictures, sound, video and PDF are shown inline, every other type is a download
+(attachment), and each one gets a CSP sandbox: a document opened from it has an origin of its own and runs no script.
 """
 import hashlib
 import os
@@ -12,6 +17,7 @@ import shutil
 import subprocess
 import threading
 import time
+import urllib.parse
 
 RANGE = re.compile(r"^bytes=(\d*)-(\d*)$")
 CHUNK = 256 * 1024          # bytes written at a time: a long file isn't read into memory
@@ -19,6 +25,10 @@ CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.
                      "media")
 CONVERT_TIMEOUT = 180       # seconds ffmpeg may take: a voice note takes a second, an hour of audio about a minute
 KEEP_DAYS = 30              # a converted file not asked for in this long is removed
+# Types shown in the browser; SVG is a document that runs script, so it isn't a picture here
+INLINE = re.compile(r"^(image/(png|jpeg|gif|webp|avif|heic|heif|bmp)|audio/[\w.+-]+|video/[\w.+-]+|application/pdf)$")
+MIME = re.compile(r"^[\w.+-]+/[\w.+-]+$")
+SANDBOX = "sandbox; default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'"
 _lock = threading.Lock()    # iOS sends several ranged requests at once: one conversion, the others wait for it
 
 
@@ -45,8 +55,24 @@ def byte_range(header, size):
     return start, end
 
 
+def headers(ctype, name):
+    """(Content-Type, Content-Disposition, CSP) for a file whose type its sender gave: a type that isn't one is
+    application/octet-stream, one INLINE doesn't list a download. CSP is None for a PDF."""
+    ctype = str(ctype or "").split(";")[0].strip().lower()
+    if not MIME.match(ctype):
+        ctype = "application/octet-stream"
+    kind = "inline" if INLINE.match(ctype) else "attachment"
+    # RFC 6266: an ASCII fallback for old clients, the whole name as filename*
+    plain = re.sub(r'[^\x20-\x7e]|["\\]', "_", name) or "file"
+    disposition = f'{kind}; filename="{plain}"; filename*=UTF-8\'\'{urllib.parse.quote(name, safe="")}'
+    # A PDF isn't sandboxed: browsers' PDF viewers refuse a sandboxed document (Chrome blocks it), and with nosniff
+    # it is only ever shown as a PDF, whose viewer runs no script on the page's origin
+    return ctype, disposition, None if ctype == "application/pdf" else SANDBOX
+
+
 def send(handler, path, ctype):
     """The file to the request: 200 whole, 206 a range, 416 a range past its end."""
+    ctype, disposition, csp = headers(ctype, os.path.basename(path))
     size = os.path.getsize(path)
     try:
         span = byte_range(handler.headers.get("Range"), size)
@@ -59,6 +85,9 @@ def send(handler, path, ctype):
     start, end = span or (0, size - 1)
     handler.send_response(206 if span else 200)
     handler.send_header("Content-Type", ctype)
+    handler.send_header("Content-Disposition", disposition)
+    if csp:
+        handler.send_header("Content-Security-Policy", csp)  # with the page's own (end_headers): both hold
     handler.send_header("Accept-Ranges", "bytes")
     handler.send_header("Content-Length", str(max(0, end - start + 1)))
     if span:
