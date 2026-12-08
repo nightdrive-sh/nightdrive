@@ -24,6 +24,11 @@ class Trash(unittest.TestCase):
 
     def tearDown(self):
         del os.environ["XDG_DATA_HOME"]
+        for root, dirs, _ in os.walk(self.home):     # a read-only folder a test left must not stop the cleanup
+            for d in dirs:
+                p = os.path.join(root, d)
+                if not os.path.islink(p):
+                    os.chmod(p, 0o700)
         self.tmp.cleanup()
 
     def test_home_and_the_trash_are_kept(self):
@@ -94,6 +99,89 @@ class Trash(unittest.TestCase):
         info.write_text("[Trash Info]\nPath=photos/x\nDeletionDate=2026-11-20T10:00:00\n")
         self.assertEqual(trash.read_info(info), (str(top / "photos/x"), "2026-11-20T10:00:00"))
 
+    def test_read_only_folder_doesnt_stop_emptying(self):
+        # A Go module cache: a read-only folder inside the trashed one (#4720). It goes, and so does the rest
+        (self.docs / "m/ro").mkdir(parents=True)
+        (self.docs / "m/ro/f").write_text("f")
+        (self.docs / "older").write_text("o")
+        trash.trash([self.docs / "older", self.docs / "m"])
+        os.chmod(self.trash_files() / "m/ro", 0o555)
+        self.assertEqual(trash.empty(), {"deleted": 2})
+        self.assertEqual(trash.count(), 0)
+
+    def test_one_that_cant_go_doesnt_stop_the_rest(self):
+        (self.docs / "a").write_text("a")
+        (self.docs / "b").write_text("b")
+        d = trash.trash([self.docs / "a", self.docs / "b"])
+        bogus = str(self.home / "data/Trash/nope.txt")         # not an info file: refused
+        out = trash.delete([bogus] + d["trashed"])
+        self.assertEqual(out["deleted"], 2)
+        self.assertEqual(out["left"], ["nope.txt"])
+        self.assertIn("nope.txt", out["error"])
+        self.assertEqual(trash.count(), 0)
+
+    def test_disk_mounted_in_home_is_listed(self):
+        # trash_for puts a file on a network drive under home into the drive's own .Trash-UID: the listing and Empty
+        # must see it there (#4720). A folder stands in for the mount point
+        home, uid = os.environ.get("HOME"), os.getuid()
+        os.environ["HOME"] = str(self.home)
+        try:
+            drive = self.home / "Work"
+            (drive / f".Trash-{uid}/info").mkdir(parents=True)
+            (drive / f".Trash-{uid}/files").mkdir()
+            (drive / f".Trash-{uid}/files/x").write_text("x")
+            (drive / f".Trash-{uid}/info/x.trashinfo").write_text("[Trash Info]\nPath=x\nDeletionDate=2026-12-01T10:00:00\n")
+            found = trash.trashes(["/", "/proc", str(drive)])
+            self.assertIn(drive / f".Trash-{uid}", found)
+            self.assertNotIn(Path("/proc") / f".Trash-{uid}", found)
+            orig = trash.trashes
+            trash.trashes = lambda: orig(["/", str(drive)])
+            try:
+                self.assertEqual([r["origin"] for r in trash.listing()], [str(drive / "x")])
+                self.assertEqual(trash.empty(), {"deleted": 1})
+            finally:
+                trash.trashes = orig
+            self.assertFalse((drive / f".Trash-{uid}/files/x").exists())
+        finally:
+            os.environ["HOME"] = home
+
+    def test_long_name(self):
+        # 250 bytes: NAME.trashinfo wouldn't fit a file name. The trash's name is cut, the info keeps the whole one
+        long = "a" * 246 + ".txt"
+        (self.docs / long).write_text("l")
+        (self.docs / "first").write_text("f")
+        d = trash.trash([self.docs / "first", self.docs / long])
+        self.assertNotIn("error", d)
+        self.assertEqual(sorted(r["name"] for r in trash.listing()), sorted(["first", long]))
+        self.assertTrue(all(len(Path(i).name.encode()) <= 255 for i in d["trashed"]))
+        (self.docs / long).write_text("again")                # a second of the same name gets its " (2)"
+        trash.trash([self.docs / long])
+        self.assertEqual(trash.count(), 3)
+        self.assertEqual(trash.restore(d["trashed"])["left"], [])
+        self.assertEqual((self.docs / long).name, long)
+
+    def test_error_after_one_went_keeps_its_undo(self):
+        # An OSError that isn't a Refused (here a name the trash can't take) after one went: that one's id comes back
+        (self.docs / "first").write_text("f")
+        (self.docs / "second").write_text("s")
+        real = trash.trash_one
+        calls = []
+
+        def flaky(p):
+            calls.append(p)
+            if len(calls) == 2:
+                raise OSError(36, "File name too long")
+            return real(p)
+        trash.trash_one = flaky
+        try:
+            d = trash.trash([self.docs / "first", self.docs / "second"])
+        finally:
+            trash.trash_one = real
+        self.assertEqual(len(d["trashed"]), 1)
+        self.assertIn("File name too long", d["error"])
+
+    def trash_files(self):
+        return self.home / "data/Trash/files"
 
 if __name__ == "__main__":
     unittest.main()

@@ -164,7 +164,9 @@ QtObject {
         const ids = app.selectionIds()
         if (!ids.length) return
         pending = () => app.ops.remove(ids)
-        confirm.question = ids.length === 1 ? "Delete “" + app.picked.name + "” for good?" : "Delete " + ids.length + " items for good?"
+        // The name is the row's ids come from: a marked one, not the picked one beside it (#4720)
+        const row = app.marked.length ? app.marked[0] : app.picked
+        confirm.question = ids.length === 1 ? "Delete “" + row.name + "” for good?" : "Delete " + ids.length + " items for good?"
         confirm.detail = "It can't be put back."
         confirm.action = "Delete"
         confirm.visible = true

@@ -112,10 +112,22 @@ QtObject {
             app.changed(d)
         })
     }
+    // One that couldn't be deleted doesn't stop the rest: the message says how many stayed and the first's reason
+    function deleted(d, done) {
+        if (!d.left || !d.left.length) return done
+        return (d.deleted ? "Deleted " + count(d.deleted, "1 item") + "; " : "") + count(d.left.length, "1 item")
+            + (d.left.length === 1 ? " stays" : " stay") + " in the trash (" + d.error + ")"
+    }
     function remove(ids) {
-        run(["delete", "--"].concat(ids), (d, why) => { app.say(d ? "Deleted " + count(d.deleted, "1 item") : why, !d); app.changed(d) })
+        run(["delete", "--"].concat(ids), (d, why) => {
+            app.say(d ? deleted(d, "Deleted " + count(d.deleted, "1 item")) : why, !d || !!(d.left && d.left.length))
+            app.changed(d)
+        })
     }
     function empty() {
-        run(["trash-empty"], (d, why) => { app.say(d ? "Trash emptied" : why, !d); app.changed(d) })
+        run(["trash-empty"], (d, why) => {
+            app.say(d ? deleted(d, "Trash emptied") : why, !d || !!(d.left && d.left.length))
+            app.changed(d)
+        })
     }
 }

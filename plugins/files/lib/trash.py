@@ -46,6 +46,21 @@ def trash_for(path):
     return top / f".Trash-{uid}", top
 
 
+# A name in the trash with ".trashinfo" after it must fit a file name (255 bytes); " (999)" may come on it too
+NAME_ROOM = 255 - len(".trashinfo") - len(" (999)")
+
+
+def _fit(name, is_dir):
+    """name cut to fit NAME_ROOM, its suffix kept: the info file's Path= keeps the whole one, so restore and the
+    listing still have it."""
+    if len(name.encode()) <= NAME_ROOM:
+        return name
+    p = Path(name)
+    stem, suffix = (name, "") if is_dir or len(p.suffix.encode()) > 16 else (p.stem, p.suffix)
+    stem = stem.encode()[:NAME_ROOM - len(suffix.encode())].decode(errors="ignore")
+    return stem + suffix
+
+
 def _write_info(info_dir, name, origin):
     """Claims name in the trash with its info file (O_EXCL, so two at once never take the same); False if taken."""
     when = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
@@ -90,8 +105,9 @@ def trash_one(path):
         raise Refused(f"{path.name} can't go to the trash on that disk ({e.strerror}).")
     origin = str(path) if top is None else str(path.relative_to(top))
     is_dir = path.is_dir() and not path.is_symlink()
+    base = _fit(path.name, is_dir)
     for n in range(1, 1000):
-        name = numbered(path.name, n, is_dir)
+        name = numbered(base, n, is_dir)
         if not os.path.lexists(files / name) and _write_info(info, name, origin):
             break
     else:
@@ -105,11 +121,15 @@ def trash_one(path):
 
 
 def trash(paths):
-    """{trashed: [ids], names: [their names]}: stops at the first that can't go, keeping those that went."""
+    """{trashed: [ids], names: [their names]}: stops at the first that can't go, keeping those that went (and their
+    Undo). An OSError that isn't a Refused (a full disk, a name the trash can't take) stops it the same way."""
     ids = []
     try:
         for p in paths:
-            ids.append(trash_one(p))
+            try:
+                ids.append(trash_one(p))
+            except OSError as e:
+                raise Refused(f"{Path(p).name} couldn't go to the trash ({e.strerror or e}).")
     except Refused as e:
         if not ids:
             raise
@@ -161,21 +181,36 @@ def restore(ids):
     return {"restored": restored, "left": left}
 
 
-def trashes():
+def _ours(mount, home, uid):
+    """A disk whose trash we look into: where removable disks mount, anything under home (a network drive, #4720:
+    trash_for puts a file trashed there in that disk's own trash), and a mount point the user owns. Not every mount:
+    /proc, /sys and an autofs one would only cost a look, or wake up."""
+    if mount.startswith(("/run/media/", "/media/", "/mnt/")):
+        return True
+    if mount == home or mount.startswith(home.rstrip("/") + "/"):
+        return True
+    try:
+        return os.stat(mount).st_uid == uid
+    except OSError:
+        return False
+
+
+def trashes(mounts=None):
     """Home's trash and those of the disks mounted now that have one of this user's."""
     out = [home_trash()]
     uid = os.getuid()
-    try:
-        with open("/proc/self/mounts") as f:
-            mounts = [line.split()[1] for line in f]
-    except OSError:
-        mounts = []
+    if mounts is None:
+        try:
+            with open("/proc/self/mounts") as f:
+                mounts = [line.split()[1].replace("\\040", " ") for line in f]
+        except OSError:
+            mounts = []
+    home = os.path.realpath(Path.home())
     for m in mounts:
-        m = m.replace("\\040", " ")
-        if not m.startswith(("/run/media/", "/media/", "/mnt/")):
+        if not _ours(m, home, uid):
             continue
         for t in (Path(m) / f".Trash-{uid}", Path(m) / ".Trash" / str(uid)):
-            if t.is_dir():
+            if t not in out and t.is_dir():
                 out.append(t)
     return out
 
@@ -207,19 +242,59 @@ def count():
     return len(listing())
 
 
+def _writable(folder):
+    """u+rwx on every folder of folder the user owns, so rmtree can empty it: a Go module cache is read-only (555).
+    Its links are left as they are (chmod would change where they point)."""
+    uid = os.getuid()
+
+    def own(p):
+        st = os.lstat(p)
+        if st.st_uid == uid and (st.st_mode & 0o700) != 0o700:
+            os.chmod(p, st.st_mode | 0o700)
+    own(folder)
+    for root, dirs, _ in os.walk(folder):
+        for d in dirs:
+            p = os.path.join(root, d)
+            if not os.path.islink(p):
+                try:
+                    own(p)
+                except OSError:
+                    pass
+
+
+def _remove(files):
+    if not os.path.lexists(files):
+        return
+    if files.is_dir() and not files.is_symlink():
+        try:
+            shutil.rmtree(files)
+        except PermissionError:
+            _writable(files)
+            shutil.rmtree(files)
+    else:
+        files.unlink()
+
+
 def delete(ids):
-    """For good, from the trash: {deleted: n}."""
-    n = 0
+    """For good, from the trash: {deleted: n}, and left (names) and error (the first's reason) when some couldn't
+    be: one that can't doesn't stop the rest, so Empty empties what it can."""
+    n, left, error = 0, [], ""
     for item_id in ids:
-        info, files = _parts(item_id)
-        if os.path.lexists(files):
-            if files.is_dir() and not files.is_symlink():
-                shutil.rmtree(files)
-            else:
-                files.unlink()
-        info.unlink(missing_ok=True)
-        n += 1
-    return {"deleted": n}
+        try:
+            info, files = _parts(item_id)
+            _remove(files)
+            info.unlink(missing_ok=True)
+            n += 1
+        except (OSError, Refused) as e:
+            name = Path(item_id).name.removesuffix(".trashinfo")
+            left.append(name)
+            if not error:
+                why = e.strerror if isinstance(e, OSError) and e.strerror else str(e)
+                error = f"{name}: {why}"
+    out = {"deleted": n}
+    if left:
+        out["left"], out["error"] = left, error
+    return out
 
 
 def empty():
