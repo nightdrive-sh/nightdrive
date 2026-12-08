@@ -29,6 +29,7 @@ from datetime import datetime
 from pathlib import Path
 
 import account
+import one_run
 import pending
 import pm
 import runs
@@ -53,13 +54,19 @@ def entry(key):
     return every().get(key) or {}
 
 
+def starting(key):
+    """Its start lock, as a task's and a project manager's (one_run, #4703)"""
+    return one_run.locked(f"chat-{key}")
+
+
 def put(key, row):
-    kept = every()
-    if row.get("session") or row.get("earlier"):
-        kept[key] = row
-    else:
-        kept.pop(key, None)
-    store.write(CHATS, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+    with one_run.locked(CHATS.name):        # every conversation is in the one file
+        kept = every()
+        if row.get("session") or row.get("earlier"):
+            kept[key] = row
+        else:
+            kept.pop(key, None)
+        store.write(CHATS, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
 
 
 def session(key):
@@ -99,21 +106,29 @@ def config(sid):
 
 
 def start(key, text, folder, name, system=""):
+    """A turn with text; while one runs, text goes to it (already, delivered: runs.say)"""
+    with starting(key):
+        return _start(key, text, folder, name, system)
+
+
+def _start(key, text, folder, name, system):
     row = entry(key)
     sid = row.get("session", "")
+    if one_run.alive(sid):
+        return {"key": key, "session": sid, "resumed": True, "dir": runs.settings(sid).get("dir", ""), "already": True,
+                "delivered": runs.say(sid, text)}
     where = place(sid, folder)           # before a session is given: a wrong folder gets none
     name = (name or "").strip() or "Claude"
     if not sid:
         sid = str(uuid.uuid4())
         put(key, dict(row, session=sid))
-    if runs.running(sid):
-        raise ValueError(f"{name} has a turn running: what you write waits for it, or Stop ends it.")
     conf = config(sid)
     kept = runs.remember(sid, dir=where, name=name, config=conf or "")
     resumed = bool(work.transcript(sid))
-    runs.launch(sid, 0, kept.get("name") or name, where, "do", text, kept.get("model", ""), kept.get("effort", ""),
-                system=system, config=conf, env={pm.COMPACT_VAR: pm.COMPACT_WINDOW})
-    return {"key": key, "session": sid, "resumed": resumed, "dir": where}
+    how = runs.launch(sid, 0, kept.get("name") or name, where, "do", text, kept.get("model", ""),
+                      kept.get("effort", ""), system=system, config=conf, env={pm.COMPACT_VAR: pm.COMPACT_WINDOW})
+    out = {"key": key, "session": sid, "resumed": resumed, "dir": where}
+    return out if how == "turn" else dict(out, already=True, delivered=how)
 
 
 def say(key, text, folder="", name="", system="", address="", replace=""):
@@ -135,7 +150,8 @@ def say(key, text, folder="", name="", system="", address="", replace=""):
         import control
         control.type_text(address, text, True)
         return dict(out, session=sid, typed=True, queued=False)
-    return dict(start(key, text, folder, name, system), typed=False, queued=False, replaced=False)
+    out = start(key, text, folder, name, system)
+    return dict(out, typed=False, replaced=False, **runs.went(out))
 
 
 def own(key):
@@ -160,9 +176,14 @@ def permit(key, allow, chosen=(), said=""):
 
 def new(key):
     """Ends its session, kept among its earlier ones; the next line written starts another. Not while a turn runs."""
+    with starting(key):
+        return _new(key)
+
+
+def _new(key):
     row = entry(key)
     sid = own(key)
-    if runs.running(sid):
+    if one_run.alive(sid):
         raise ValueError("Claude has a turn running: Stop it first, then start a new conversation.")
     ended = datetime.now().strftime("%Y-%m-%dT%H:%M")
     earlier = [{"session": sid, "ended": ended}] + [r for r in row.get("earlier", []) if r.get("session") != sid]

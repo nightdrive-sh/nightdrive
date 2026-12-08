@@ -103,22 +103,24 @@ class Unit(unittest.TestCase):
             self.assertEqual(sent.texts(path), ["one", "two"])
             replay = {"type": "user", "isReplay": True, "message": {"content": [{"type": "text", "text": "two"}]}}
             s.seen(replay)
-            self.assertEqual(sent.texts(path), ["one", "two"], "kept until the transcript surely has it")
+            # Both kept until the transcript surely has it, the one read in first, as it is there
+            self.assertEqual(sent.texts(path), ["two", "one"])
             s.seen({"type": "assistant"})
             self.assertEqual(sent.texts(path), ["one"])
             s.seen({"type": "user", "isReplay": True, "message": {"content": "the turn's own prompt"}})
-            self.assertEqual(s.left(), ["one"])
+            self.assertEqual(s.unread(), ["one"])
+            s.clear()
             self.assertFalse(path.exists())
 
     def test_requeue_goes_first(self):
-        import sent
+        import message_queue
         with tempfile.TemporaryDirectory() as d:
             q = Path(d) / "s.queue"
             q.write_text(json.dumps("written later") + "\n")
-            sent.requeue(q, ["given", "and this"])
+            message_queue.requeue(q, ["given", "and this"])
             self.assertEqual([json.loads(l) for l in q.read_text().splitlines()], ["given", "and this", "written later"])
             os.remove(q)
-            sent.requeue(q, ["alone"])
+            message_queue.requeue(q, ["alone"])
             self.assertEqual(q.read_text(), '"alone"\n')
 
 

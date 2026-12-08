@@ -27,6 +27,7 @@ import sys
 import threading
 import time
 
+import message_queue
 import remote
 import remote_calls
 import remote_files
@@ -141,26 +142,12 @@ class Mirror:
 
     def drop_taken(self, texts):
         """What the host's turn took, out of the queue here (the first of each: the older ones went first)"""
-        path = self.f["queue"]
-        try:
-            f = open(path, "r+", encoding="utf-8")
-        except OSError:
-            return
-        with f:
-            fcntl.flock(f, fcntl.LOCK_EX)       # as runs.say and replace_queued lock it
-            lines = f.read().splitlines()
+        def left(was):
             for t in texts:
-                for i, line in enumerate(lines):
-                    try:
-                        same = json.loads(line) == t
-                    except ValueError:
-                        same = False
-                    if same:
-                        del lines[i]
-                        break
-            f.seek(0)
-            f.truncate()
-            f.write("".join(line + "\n" for line in lines if line.strip()))
+                if t in was:
+                    was.remove(t)
+            return was
+        message_queue.change(self.f["queue"], left)
 
     def apply(self, st):
         """The host's state, as Tasks reads a run here"""
@@ -223,9 +210,8 @@ class Mirror:
             self.save()
         elif op == "returned":
             # Given to a turn there that was stopped before Claude read it in: waiting here again, first
-            import sent
-            sent.requeue(self.f["queue"], [remote_files.back(self.sid, t) for t in msg.get("texts") or []
-                                           if isinstance(t, str)])
+            message_queue.requeue(self.f["queue"], [remote_files.back(self.sid, t) for t in msg.get("texts") or []
+                                                    if isinstance(t, str)])
             self.at["returned"] = int(msg.get("count") or 0)
             self.save()
         elif op == "state":

@@ -12,7 +12,7 @@ Per session, in Tasks' state folder (runs/):
 - SID.hold     {pid, tasks} while no turn runs but Claude is kept for the commands it left in the background (#4009):
                the next message goes to it (launch), and the page shows what still runs
 - SID.queue    what was written, one JSON string a line, until turn.py takes it: at once while a turn runs here
-               (#4308, Claude reads it in at its next step), else as the next turn's prompt
+               (#4308, Claude reads it in at its next step), else as the next turn's prompt (message_queue.py)
 - SID.live     while a turn runs here and takes what is written at once (turn.feed): say() tells "sent", not "queued"
 - SID.sent     what was given to the running turn and Claude hasn't read in yet (sent.py): shown as sent
 - SID.added.jsonl  the tasks the session added (added.py, #4481): its thread shows them as a card, not a notification
@@ -27,7 +27,6 @@ Per session, in Tasks' state folder (runs/):
 The conversation itself is read from Claude Code's transcript, as before (work.thread).
 """
 
-import fcntl
 import json
 import os
 import shutil
@@ -37,6 +36,8 @@ import sys
 import time
 from pathlib import Path
 
+import message_queue
+import sent
 import store
 
 HERE = Path(__file__).resolve().parent
@@ -134,7 +135,10 @@ def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener=
     prompt on every turn (the PM's rules, so they aren't a message in its conversation); config: the Claude account's
     CLAUDE_CONFIG_DIR (account.env_value: "" for the default), None for the caller's; env: more for its environment
     (connectors.env: the claude.ai connectors or not); mcp: the MCP servers it gets, {name: config}, or None for
-    Claude Code's own (mcp_servers.servers)"""
+    Claude Code's own (mcp_servers.servers).
+    Returns "turn", or "sent" or "queued" (say) when a turn had begun meanwhile and the prompt went to it. One that
+    can't start is a ValueError that says why, the spec as it was: a new one reads as a turn starting (one_run.alive),
+    and a Retry then went to the queue of a turn that never came (#4703)"""
     if running(sid):
         raise ValueError(f"#{number} has a turn running: what you write waits for it, or Stop ends it.")
     RUNS.mkdir(parents=True, exist_ok=True)
@@ -147,42 +151,106 @@ def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener=
         if config:
             spec["env"]["CLAUDE_CONFIG_DIR"] = config
     spec["env"].update(env or {})
+    was = _spec_now(f["spec"])
     store.write(f["spec"], json.dumps(spec, ensure_ascii=False, indent=1) + "\n")
+    try:
+        return _launch(sid, spec)
+    except BaseException:
+        if not running(sid):
+            _spec_back(f["spec"], was)
+        raise
+
+
+def _spec_now(path):
+    try:
+        return path.read_text(encoding="utf-8"), path.stat()
+    except OSError:
+        return None
+
+
+def _spec_back(path, was):
+    if was is None:
+        path.unlink(missing_ok=True)
+        return
+    store.write(path, was[0])
+    os.utime(path, ns=(was[1].st_atime_ns, was[1].st_mtime_ns))
+
+
+def _launch(sid, spec):
     import remote   # here: remote imports this file
-    if remote.parse(folder):
-        return remote.launch(sid, spec)     # on another computer, its files mirrored here (#4203)
+    if remote.parse(spec["dir"]):
+        remote.launch(sid, spec)            # on another computer, its files mirrored here (#4203)
+        return "turn"
     # Claude still runs, kept for a command it left in the background: only it can take the turn, so turn.py takes
     # it from the queue (its mode and model from the spec just written)
     if held(sid):
-        say(sid, prompt)
+        say(sid, spec["prompt"])
         for _ in range(30):
             if running(sid) or not held(sid):
-                return
+                break
             time.sleep(0.05)
-        return
+        return "turn"
+    at = int(time.time() * 1000)
     argv = [sys.executable, str(TURN), sid]
     env = {**os.environ, "NIGHTDRIVE_RUNS": str(RUNS)}
     if systemd_here():
-        subprocess.run(["systemd-run", "--user", "--quiet", "--collect", f"--unit={unit(sid)}",
-                        f"--setenv=NIGHTDRIVE_RUNS={RUNS}", "--property=KillMode=mixed", *argv],
-                       check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, timeout=20)
+        if not _start_unit(sid, argv):
+            return say(sid, spec["prompt"])
     else:
         subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)
     # The pid file says it runs: wait for it a moment, so the window's next read shows the turn
     for _ in range(30):
-        if running(sid) or ended_since(sid, 0):
+        if running(sid) or ended_since(sid, at):
             break
         time.sleep(0.05)
+    return "turn"
+
+
+UNIT_WAIT = 3       # s: for the last turn's unit to end, when its name is still taken
+
+
+def _start_unit(sid, argv):
+    """turn.py in the session's unit; False when the unit's last turn.py, about to end, took what waited as a new turn:
+    the session runs, with another prompt. A unit still ending holds its name for a moment after the pid file has
+    gone, and a message written then would fail to start: tried again until it has ended"""
+    end = time.monotonic() + UNIT_WAIT
+    while True:
+        try:
+            p = subprocess.run(["systemd-run", "--user", "--quiet", "--collect", f"--unit={unit(sid)}",
+                                f"--setenv=NIGHTDRIVE_RUNS={RUNS}", "--property=KillMode=mixed", *argv],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+                               timeout=20)
+        except subprocess.TimeoutExpired:
+            if running(sid):
+                return True
+            raise ValueError("Claude couldn't start: systemd didn't answer in 20 s. Try again.") from None
+        except OSError as e:
+            raise ValueError(f"Claude couldn't start: systemd-run: {e.strerror or e}") from None
+        if p.returncode == 0:
+            return True
+        if running(sid):
+            return False
+        said = (p.stderr.strip().splitlines() or [f"systemd-run ended with {p.returncode}"])[-1]
+        taken = "already" in said       # "Unit … was already loaded or has a fragment file."
+        if not taken or time.monotonic() > end:
+            raise ValueError("Claude couldn't start: " + ("its last turn is still ending. Try again in a moment."
+                                                          if taken else said))
+        time.sleep(0.2)
 
 
 def say(sid, text):
     """Written while a turn runs: "sent" when the turn takes it at once (turn.py gives it to Claude, who reads it in at
     its next step, #4308), "queued" when it waits for the next turn (a turn ending, a Stop)"""
     RUNS.mkdir(parents=True, exist_ok=True)
-    path = files(sid)["queue"]
-    _queue(path, text)
+    message_queue.add(files(sid)["queue"], text)
     return "sent" if taking(sid) else "queued"
+
+
+def went(out):
+    """{queued, sent} of a start's answer: both false for a turn of its own, else how the turn another had started a
+    moment before got it (delivered)"""
+    return {k: out.get("delivered") == k for k in ("queued", "sent")}
 
 
 def taking(sid):
@@ -193,26 +261,6 @@ def taking(sid):
         return False
 
 
-def _queue(path, text):
-    while True:
-        with open(path, "a", encoding="utf-8") as q:
-            # Locked as replace_queued and turn.take_queue lock it; a file taken meanwhile (renamed away) is the
-            # turn's, already read or being read: written to the new queue instead
-            fcntl.flock(q, fcntl.LOCK_EX)
-            if not _is_file(path, q):
-                continue
-            q.write(json.dumps(text, ensure_ascii=False) + "\n")
-            return
-
-
-def _is_file(path, f):
-    """Whether the open file f is still the one at path (turn.take_queue renames the queue away to take it)"""
-    try:
-        return os.stat(path).st_ino == os.fstat(f.fileno()).st_ino
-    except OSError:
-        return False
-
-
 def replace_queued(sid, old, new):
     """Your message still waiting in the queue, changed in its place (#4052: ↑ in an empty field edits it): the last
     one that is old (or begins with it: the thread shows a long one cut, transcript.LONG) becomes new, or goes when
@@ -220,50 +268,48 @@ def replace_queued(sid, old, new):
     the user did (pm_news, #4370) before it isn't what the thread shows: matched without it, and kept before the new
     one, or given back to be told on the next turn when the message goes"""
     import pm_news
-    old = (old or "").strip()
-    path = files(sid)["queue"]
-    try:
-        f = open(path, "r+", encoding="utf-8")
-    except OSError:
-        return False
-    with f:
-        fcntl.flock(f, fcntl.LOCK_EX)
-        if not old or not _is_file(path, f):
-            return False
-        lines = f.read().splitlines()
-        texts, heads = [], []
-        for line in lines:
-            try:
-                t = json.loads(line)
-            except ValueError:
-                t = None
-            head, t = pm_news.split(t) if isinstance(t, str) else ("", None)
-            texts.append(t.strip() if isinstance(t, str) else None)
-            heads.append(head)
-        at = next((i for i in reversed(range(len(texts))) if texts[i] == old), None)
+    old, new = (old or "").strip(), (new or "").strip()
+    gone, done = [], []
+
+    def edit(was):
+        split = [pm_news.split(t) for t in was]         # (the news before it, what was written)
+        said = [t.strip() for _, t in split]
+        at = next((i for i in reversed(range(len(said))) if said[i] == old), None)
+        if at is None and len(old) >= CUT:
+            at = next((i for i in reversed(range(len(said))) if said[i].startswith(old)), None)
         if at is None:
-            at = next((i for i in reversed(range(len(texts))) if len(old) >= CUT and (texts[i] or "").startswith(old)), None)
-        if at is None:
-            return False
-        if (new or "").strip():
-            lines[at] = json.dumps(f"{heads[at]}\n\n{new.strip()}" if heads[at] else new.strip(), ensure_ascii=False)
+            return None
+        done.append(at)
+        head = split[at][0]
+        if new:
+            was[at] = f"{head}\n\n{new}" if head else new
         else:
-            del lines[at]
-            if heads[at]:
-                pm_news.give_back_of(sid, heads[at])
-        f.seek(0)
-        f.truncate()
-        f.write("".join(line + "\n" for line in lines if line.strip()))
-    return True
+            del was[at]
+            gone.append(head)
+        return was
+
+    if old:
+        message_queue.change(files(sid)["queue"], edit)
+    for head in filter(None, gone):
+        pm_news.give_back_of(sid, head)
+    return bool(done)
 
 
 def take_left(sid):
-    """What waits in the queue with no turn to take it (a Stop, a turn that failed to start): one prompt, as turn.py
-    joins them, the queue emptied; "" when none. Only when no turn runs (it takes its own)"""
+    """What waits with no turn to take it (a Stop, a turn that failed to start), oldest first, and the queue empty;
+    [] when none, or while a turn runs (it takes its own). What a killed turn.py had given to Claude, unread, is first:
+    not of a run on another computer, whose turn.py gives its own back"""
     if running(sid):
-        return ""
-    from turn import take_queue     # here: turn.py is run as a script, and reads its RUNS from the environment
-    return take_queue(files(sid)["queue"])
+        return []
+    f = files(sid)
+    if not f["pid"].with_suffix(".remote").exists():
+        sent.recover(f["sent"], f["queue"])
+    return message_queue.take(f["queue"])
+
+
+def put_back(sid, texts):
+    """What take_left gave, when the turn it was for didn't start"""
+    message_queue.requeue(files(sid)["queue"], texts)
 
 
 def stop(sid):
@@ -399,10 +445,7 @@ def state(sid):
     """{running, queued, status (the last turn's: done, error, cancelled, "" before one ended), message, at, started
     (the running turn's start, ms), background (what a session between turns still runs, held())}"""
     last = last_end(sid)
-    try:
-        queued = sum(1 for l in files(sid)["queue"].read_text(encoding="utf-8").splitlines() if l.strip())
-    except OSError:
-        queued = 0
+    queued = len(message_queue.texts(files(sid)["queue"]))
     if queued and taking(sid):
         queued = 0          # the running turn takes it within a moment (#4308): sent, not waiting
     return {"running": running(sid), "queued": queued, "status": last.get("status", ""),

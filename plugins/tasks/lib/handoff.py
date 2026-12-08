@@ -162,8 +162,8 @@ def message(ref, text):
         type_in(row, said)
         began.began(ref)    # its turn in a terminal: no turn.py to say so (#4235)
         return dict(out, delivered="typed")
-    work.start(ref, work.last_mode(sid), said, opener=opener(who))
-    return dict(out, delivered="turn")
+    got = work.start(ref, work.last_mode(sid), said, opener=opener(who))
+    return dict(out, delivered=got.get("delivered", "turn"))     # a turn another started meanwhile got it
 
 
 def asks(ref):

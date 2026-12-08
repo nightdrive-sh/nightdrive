@@ -301,22 +301,28 @@ def _start(ref, kind, text, model, effort, given, opener, acct, extra):
     kept = runs.remember(sid, dir=where, model=model, effort=effort, opener=opener, config=conf)
     runs.forget(sid, "asked")   # work in the session Ask began, where the work goes too (no worktree)
     resumed = bool(transcript(sid))
-    if resumed:
-        said = text if text is not None else (extra or GO_ON.format(n=n)) if kind == "do" \
-            else prompt(kind, n, task, extra=extra)
-        # What waited for a turn that never took it (a Stop, a turn that failed to start, #4015) goes first, in its
-        # order, and in place of "go on": Continue then gives Claude what you wrote. A held process takes it itself
-        left = "" if runs.held(sid) else runs.take_left(sid)
-        if left:
-            said = left if text is None and kind == "do" and not extra else left + "\n\n" + said
-    else:
-        said = first(n, task, text, kind, where, lst, extra)
-    runs.launch(sid, n, f"#{n} {task.get('SUMMARY')}"[:NAME_CHARS], where, kind, said,
-                kept.get("model", ""), kept.get("effort", ""), kept.get("opener", ""),
-                config=account.env_value(conf) or "", env=connectors.env(lst),
-                mcp=mcp_servers.servers(lst, conf, folder(lst)))
-    return {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,
-            "model": kept.get("model", ""), "effort": kept.get("effort", ""), "account": account.name_of(conf)}
+    left = []
+    try:
+        if resumed:
+            said = text if text is not None else (extra or GO_ON.format(n=n)) if kind == "do" \
+                else prompt(kind, n, task, extra=extra)
+            # What waited for a turn that never took it (a Stop, a turn that failed to start, #4015) goes first, in its
+            # order, and in place of "go on": Continue then gives Claude what you wrote. A held process takes it itself
+            left = [] if runs.held(sid) else runs.take_left(sid)
+            if left:
+                said = "\n\n".join(left + ([] if text is None and kind == "do" and not extra else [said]))
+        else:
+            said = first(n, task, text, kind, where, lst, extra)
+        how = runs.launch(sid, n, f"#{n} {task.get('SUMMARY')}"[:NAME_CHARS], where, kind, said,
+                          kept.get("model", ""), kept.get("effort", ""), kept.get("opener", ""),
+                          config=account.env_value(conf) or "", env=connectors.env(lst),
+                          mcp=mcp_servers.servers(lst, conf, folder(lst)))
+    except BaseException:
+        runs.put_back(sid, left)        # its turn didn't come: they wait on (#4703). text is its sender's to try again
+        raise
+    out = {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,
+           "model": kept.get("model", ""), "effort": kept.get("effort", ""), "account": account.name_of(conf)}
+    return out if how == "turn" else dict(out, already=True, delivered=how)
 
 
 def terminal(ref, kind="do", text=None, model="", effort="", given="", background=False, acct=""):
@@ -386,7 +392,8 @@ def say(ref, text, address="", replace=""):
         import control
         control.type_text(address, text, True)
         return {"number": numbering.number(task), "typed": True, "replaced": False, "reopened": reopened}
-    return dict(start(ref, last_mode(sid), text), typed=False, queued=False, replaced=False, reopened=reopened)
+    out = start(ref, last_mode(sid), text)
+    return dict(out, typed=False, replaced=False, reopened=reopened, **runs.went(out))
 
 
 def last_mode(sid):

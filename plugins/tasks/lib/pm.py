@@ -48,6 +48,7 @@ import connectors
 import given_mail
 import handoff
 import mcp_servers
+import one_run
 import pending
 import pm_brief
 import pm_news
@@ -121,13 +122,20 @@ def session(lst):
     return every().get(lst["id"], "")
 
 
+def starting(lst):
+    """Its start lock, as a task's (one_run): held while its session is read, made or ended and its turn launched, so
+    of two messages at the same moment the second finds the first's turn and goes to it (#4703)"""
+    return one_run.locked(f"pm-{lst['id']}")
+
+
 def set_session(lst, sid):
-    kept = every()
-    if sid:
-        kept[lst["id"]] = sid
-    else:
-        kept.pop(lst["id"], None)
-    store.write(PMS, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+    with one_run.locked(PMS.name):      # every project's are in the one file
+        kept = every()
+        if sid:
+            kept[lst["id"]] = sid
+        else:
+            kept.pop(lst["id"], None)
+        store.write(PMS, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
     pm_news.drop(lst)       # kept for the session it had: another's brief tells where the project stands (#4370)
 
 
@@ -139,15 +147,16 @@ def earlier_of(lst):
 
 
 def set_earlier(lst, rows):
-    try:
-        kept = json.loads(EARLIER.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        kept = {}
-    if rows:
-        kept[lst["id"]] = rows[:EARLIER_MAX]
-    else:
-        kept.pop(lst["id"], None)
-    store.write(EARLIER, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+    with one_run.locked(EARLIER.name):
+        try:
+            kept = json.loads(EARLIER.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            kept = {}
+        if rows:
+            kept[lst["id"]] = rows[:EARLIER_MAX]
+        else:
+            kept.pop(lst["id"], None)
+        store.write(EARLIER, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
 
 
 def name(lst):
@@ -220,10 +229,22 @@ def show(ref, conversation=True):
 def start(ref, text=None, opener="", acct=""):
     """A turn of the project's PM: text, else OPENING the first time and "go on" after; PROMPT as its system prompt.
     In the project's folder (place: none asks for one, as Do task does). acct: the Claude account's name for a new
-    session; without it the project's default, as a task's run (account.choose)."""
+    session; without it the project's default, as a task's run (account.choose). While a turn of it runs, text goes to
+    that turn (already, delivered: runs.say), as a task's start does."""
     lst = store.find_list(ref)
+    with starting(lst):
+        return _start(lst, text, opener, acct)
+
+
+def _start(lst, text, opener, acct):
     given_mail.note(given_mail.of_pm(lst), text)        # before its turn, which may read it at once (#4624)
     sid = session(lst)
+    if one_run.alive(sid):
+        if text is None:
+            raise ValueError(f"{name(lst)} has a turn running: what you write waits for it, or Stop ends it.")
+        return {"list": lst["name"], "name": name(lst), "session": sid, "resumed": True, "already": True,
+                "dir": runs.settings(sid).get("dir", ""), "account": "",
+                "delivered": runs.say(sid, pm_news.before(lst, text))}
     where = place(lst, sid)                 # before a session is given: a project without a folder gets none
     conf = account.choose(lst, sid, acct, work.transcript(sid))     # a wrong name or account: before a session too
     brief = ""
@@ -232,8 +253,6 @@ def start(ref, text=None, opener="", acct=""):
         before = (earlier_of(lst) or [{}])[0]
         brief = pm_brief.brief(lst, before.get("session", ""), before.get("ended", "").replace("T", " "))
         set_session(lst, sid)
-    if runs.running(sid):
-        raise ValueError(f"{name(lst)} has a turn running: what you write waits for it, or Stop ends it.")
     kept = runs.remember(sid, dir=where, opener=opener, config=conf, brief=brief)
     resumed = bool(work.transcript(sid))
     said = text or (GO_ON if resumed else OPENING)
@@ -243,15 +262,17 @@ def start(ref, text=None, opener="", acct=""):
     # Where the project stood when it began (pm_brief), after its rules: the same on every turn, kept with the session
     system = prompt(lst) + ("\n\n" + kept["brief"] if kept.get("brief") else "")
     try:
-        runs.launch(sid, 0, name(lst), where, "do", said, kept.get("model", ""), kept.get("effort", ""),
-                    kept.get("opener", ""), project=lst["id"], system=system, config=account.env_value(conf) or "",
-                    env=dict(connectors.env(lst), **{COMPACT_VAR: COMPACT_WINDOW}),
-                    mcp=mcp_servers.servers(lst, conf, work.folder(lst)))
+        how = runs.launch(sid, 0, name(lst), where, "do", said, kept.get("model", ""), kept.get("effort", ""),
+                          kept.get("opener", ""), project=lst["id"], system=system,
+                          config=account.env_value(conf) or "",
+                          env=dict(connectors.env(lst), **{COMPACT_VAR: COMPACT_WINDOW}),
+                          mcp=mcp_servers.servers(lst, conf, work.folder(lst)))
     except BaseException:
         pm_news.give_back(lst, news)        # its turn didn't come: the next one tells it
         raise
-    return {"list": lst["name"], "name": name(lst), "session": sid, "resumed": resumed, "dir": where,
-            "account": account.name_of(conf)}
+    out = {"list": lst["name"], "name": name(lst), "session": sid, "resumed": resumed, "dir": where,
+           "account": account.name_of(conf)}
+    return out if how == "turn" else dict(out, already=True, delivered=how)
 
 
 def say(ref, text, address="", acct="", replace=""):
@@ -274,7 +295,8 @@ def say(ref, text, address="", acct="", replace=""):
         import control
         control.type_text(address, text, True)
         return dict(out, session=sid, typed=True, queued=False)
-    return dict(start(ref, text, acct=acct), typed=False, queued=False, replaced=False)
+    out = start(ref, text, acct=acct)
+    return dict(out, typed=False, replaced=False, **runs.went(out))
 
 
 def own(lst):
@@ -318,18 +340,18 @@ def message(ref, text):
         return dict(out, delivered="typed")
     # No opener: the PM leads its project's group in the sessions bar, and a task that reports to it would else be
     # kept as its opener, putting the PM under that task (#3981)
-    start(ref, said)
-    return dict(out, delivered="turn")
+    return dict(out, delivered=start(ref, said).get("delivered", "turn"))
 
 
 def new(ref):
     """Ends its session, kept among the earlier ones: the next line written starts another (start), on the account
     picked then. Not while a turn runs: Stop it first, so nothing more is written to the one ended."""
     lst = store.find_list(ref)
-    sid = own(lst)
-    if runs.running(sid):
-        raise ValueError(f"{name(lst)} has a turn running: Stop it first, then start a new session.")
-    return retire(lst, sid)
+    with starting(lst):
+        sid = own(lst)
+        if one_run.alive(sid):
+            raise ValueError(f"{name(lst)} has a turn running: Stop it first, then start a new session.")
+        return retire(lst, sid)
 
 
 def end(ref, stopping=False):
@@ -338,13 +360,15 @@ def end(ref, stopping=False):
     pm.json's); and what it still runs ends with it: a turn only when asked (stopping, the pane's question), a
     command left in the background always, as nothing would read its end."""
     lst = store.find_list(ref)
-    sid = own(lst)
-    if runs.running(sid) and not stopping:
-        raise ValueError(f"{name(lst)} has a turn running: Stop it first, or end it with --stop.")
-    stopped = runs.running(sid) or bool(runs.held(sid))
-    if stopped:
-        runs.stop(sid)
-    return dict(retire(lst, sid), stopped=stopped)
+    with starting(lst):
+        sid = own(lst)
+        stopped = one_run.alive(sid)
+        if stopped and not stopping:
+            raise ValueError(f"{name(lst)} has a turn running: Stop it first, or end it with --stop.")
+        stopped = stopped or bool(runs.held(sid))
+        if stopped:
+            runs.stop(sid)
+        return dict(retire(lst, sid), stopped=stopped)
 
 
 def retire(lst, sid):
@@ -370,11 +394,16 @@ def earlier(ref):
 def back(ref, sid):
     """An earlier session is its own again; the one it has, if any, goes among the earlier ones"""
     lst = store.find_list(ref)
+    with starting(lst):
+        return _back(lst, sid)
+
+
+def _back(lst, sid):
     rows = earlier_of(lst)
     if not any(r["session"] == sid for r in rows):
         raise ValueError(f"{sid} isn't an earlier session of {name(lst)}: `tasks pm earlier {lst['name']}` lists them.")
     now = session(lst)
-    if now and runs.running(now):
+    if one_run.alive(now):
         raise ValueError(f"{name(lst)} has a turn running: Stop it first.")
     rows = [r for r in rows if r["session"] != sid]
     if now:

@@ -39,6 +39,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import message_queue  # noqa: E402
 import sent  # noqa: E402  (beside it in the bundle, as turn.py)
 TURN = HERE / "turn.py"
 RUNS = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "nightdrive/remote-runs"
@@ -208,11 +209,11 @@ def taken(sid, suffix=".taken"):
     """What turn.py and permit.py took from the queue so far, in order; suffix ".returned": what turn.py gave back,
     never read in by a Claude that was stopped (turn.give_back, #4308)"""
     try:
-        lines = path(sid, suffix).read_text(encoding="utf-8").splitlines()
+        lines = path(sid, suffix).read_text(encoding="utf-8").split("\n")      # not splitlines: message_queue
     except OSError:
         return []
     out = []
-    for line in lines:
+    for line in filter(None, lines):
         try:
             out.append(json.loads(line))
         except ValueError:
@@ -221,25 +222,12 @@ def taken(sid, suffix=".taken"):
 
 
 def queued(sid):
-    try:
-        lines = path(sid, ".queue").read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return []
-    return [t for t in (json.loads(l) for l in lines if l.strip()) if isinstance(t, str)]
+    return message_queue.texts(path(sid, ".queue"))
 
 
 def put_queue(sid, texts):
     """The queue as texts, whole (under the lock)"""
-    q = path(sid, ".queue")
-    if texts:
-        tmp = q.with_suffix(".queue.tmp")
-        tmp.write_text("".join(json.dumps(t, ensure_ascii=False) + "\n" for t in texts), encoding="utf-8")
-        os.replace(tmp, q)
-    else:
-        try:
-            q.unlink()
-        except FileNotFoundError:
-            pass
+    message_queue.write(path(sid, ".queue"), texts)
 
 
 def was_stopped(sid):

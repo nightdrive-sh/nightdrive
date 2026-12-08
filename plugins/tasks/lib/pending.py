@@ -15,6 +15,7 @@ shows before the command returns too: that one is the window's own (the kit's Cl
 import json
 import os
 
+import message_queue
 import runs
 import sent
 
@@ -32,7 +33,7 @@ def last_turn(sid):
     if at < 0:
         return []
     out = []
-    for line in raw[at:].decode("utf-8", "replace").splitlines():
+    for line in raw[at:].decode("utf-8", "replace").split("\n"):    # not splitlines: message_queue
         try:
             out.append(json.loads(line))
         except ValueError:
@@ -41,19 +42,7 @@ def last_turn(sid):
 
 
 def queued(sid):
-    try:
-        lines = runs.files(sid)["queue"].read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return []
-    out = []
-    for line in lines:
-        try:
-            text = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(text, str) and text.strip():
-            out.append(text.strip())
-    return out
+    return [t.strip() for t in message_queue.texts(runs.files(sid)["queue"])]
 
 
 def changed_at(path):

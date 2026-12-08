@@ -8,6 +8,9 @@ saved last. Every start (the window's Do task and Create plan, `tasks do`/`start
 Ask) now holds the task's lock from reading its session to launching the turn (runs.launch waits until the pid file
 says it runs), so the second sees the first's session alive and refuses (`tasks do` then opens the task's page; the
 window shows it; tasks_run says tasks_message writes to it) or, given a message, gives it to the live turn.
+
+A project manager and an app's conversation start the same way (#4703): two runs that reported to their PM as they
+ended each saw no turn running, the second wrote SID.json over, and one report was gone though both were told "turn".
 """
 
 import contextlib
@@ -28,13 +31,19 @@ class AlreadyRunning(ValueError):
 
 
 def _key(task):
-    return re.sub(r"[^A-Za-z0-9@._-]", "_", task.get("UID") or "") or "task"
+    return task.get("UID") or "task"
+
+
+def starting(task):
+    """The task's start lock, held while its session is read or made and its turn launched"""
+    return locked(_key(task))
 
 
 @contextlib.contextmanager
-def starting(task):
-    """The task's start lock, held while its session is read or made and its turn launched"""
-    key = _key(task)
+def locked(name):
+    """A lock of this name, whoever holds it in whatever process: a task's start, a project manager's or an app's
+    conversation's (pm.py, chat.py, #4703), the file their sessions are kept in"""
+    key = re.sub(r"[^A-Za-z0-9@._-]", "_", name)
     if key in _held:
         _held[key][1] += 1
         try:

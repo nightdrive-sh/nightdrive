@@ -36,6 +36,7 @@ import time
 import zlib
 from pathlib import Path
 
+import message_queue
 import remote_calls
 import runs
 
@@ -44,7 +45,7 @@ REPO = HERE.parents[2]
 MIRROR = HERE / "mirror.py"
 # What runs on the host, as the repo has it (permit.py finds config/mcp two folders up): turn.py, permit.py and the
 # part of Nightdrive's MCP server permit.py is built on (modulefinder's list; remote_test checks it imports alone)
-BUNDLE = tuple(f"plugins/tasks/lib/{n}.py" for n in ("turn", "sent", "permit", "plan_mode", "claude_files", "signal_emit", "remote_agent", "remote_tools")) + tuple(
+BUNDLE = tuple(f"plugins/tasks/lib/{n}.py" for n in ("turn", "sent", "message_queue", "permit", "plan_mode", "claude_files", "signal_emit", "remote_agent", "remote_tools")) + tuple(
     f"config/mcp/{n}.py" for n in ("server", "confirm", "registry", "access", "allowed", "areas", "levels", "mask",
                                    "invisible", "pace", "phone", "hub_profile", "run"))
 # ssh itself; a test gives another command (one that runs it here), and an option or two can come with it
@@ -234,19 +235,7 @@ def remote_spec(spec):
 
 
 def queued_texts(sid):
-    try:
-        lines = runs.files(sid)["queue"].read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return []
-    out = []
-    for line in lines:
-        try:
-            t = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(t, str) and t.strip():
-            out.append(t)
-    return out
+    return message_queue.texts(runs.files(sid)["queue"])
 
 
 def launch(sid, spec):

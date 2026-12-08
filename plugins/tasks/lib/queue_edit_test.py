@@ -3,9 +3,7 @@
 keeps its order, a message the turn already took isn't there to change, and the lock keeps say, the edit and
 turn.take_queue from losing one another's lines."""
 
-import fcntl
 import json
-import os
 import sys
 import tempfile
 import threading
@@ -16,6 +14,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import message_queue  # noqa: E402
 import runs  # noqa: E402
 import turn  # noqa: E402
 import work_test  # noqa: E402
@@ -76,27 +75,22 @@ class QueueEdit(unittest.TestCase):
         self.assertEqual(self.queue(), ["Other"])
 
     def test_take_waits_for_an_edit(self):
-        # An edit holding the queue's lock: the turn renames the file away at once, but reads it only after the
-        # edit has written, so it gets the changed words, not half a file
+        # A change holding the queue's lock puts a new file in its place: the turn waits, then takes the changed words
+        # from the new file, not the old ones it had opened
         runs.say(SID, "Old words")
         path = runs.files(SID)["queue"]
         got = []
-        with open(path, "r+", encoding="utf-8") as f:
-            fcntl.flock(f, fcntl.LOCK_EX)
-            taker = threading.Thread(target=lambda: got.append(turn.take_queue(path)))
+        taker = threading.Thread(target=lambda: got.append(turn.take_queue(path)))
+
+        def edit(was):
             taker.start()
-            for _ in range(100):
-                if not path.exists():
-                    break
-                time.sleep(0.01)
-            self.assertFalse(path.exists())       # renamed away, waiting for the lock
-            f.seek(0)
-            f.truncate()
-            f.write(json.dumps("New words") + "\n")
-            f.flush()
-            os.fsync(f.fileno())
+            time.sleep(0.3)
+            self.assertEqual((was, got), (["Old words"], []))
+            return ["New words"]
+        message_queue.change(path, edit)
         taker.join(5)
         self.assertEqual(got, ["New words"])
+        self.assertFalse(path.exists())
 
     def test_say_after_a_take_goes_to_the_new_queue(self):
         runs.say(SID, "One")
