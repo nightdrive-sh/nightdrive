@@ -22,10 +22,10 @@ Item {
     property var toast: null
     property string startKind: ""        // "plan" or "do" while that run of this task starts (TaskRuns)
     property var trial: []             // what its worktree has to try (Try, #3913): [{id, kind, label, ready}]
-    readonly property Item tryAnchor: tryButton
+    readonly property Item tryAnchor: bar.tryItem
     property bool picksAccount: false   // several Claude accounts and no session yet (#3895)
     property string account: ""
-    readonly property Item accountAnchor: accountButton
+    readonly property Item accountAnchor: bar.accountItem
     signal pickAccount()
     signal back()
     signal copyNumber()            // the number chip (NumberChip)
@@ -97,20 +97,6 @@ Item {
         return true
     }
 
-    // Starting a run (#4004): the pressed button's own glyph becomes the list's working mark and turns in its place,
-    // on Spin's shared clock, until the button is Stop. Not a mark beside it (#3925): the row of buttons stayed
-    // put only if nothing came or went. Held at least 800 ms, so a quick start doesn't flicker.
-    property string shownStart: ""
-    onStartKindChanged: if (startKind) { shownStart = startKind; holdStart.restart() } else if (!holdStart.running) shownStart = ""
-    Timer { id: holdStart; interval: 800; onTriggered: if (!page.startKind) page.shownStart = "" }
-    readonly property string turning: st.running ? "" : shownStart
-    // Counted in Spin.users once at most, as StatusMark's marks are, so the clock runs only while it turns
-    property bool spinCounted: false
-    function countSpin(on) { if (on !== spinCounted) { spinCounted = on; Spin.users += on ? 1 : -1 } }
-    onTurningChanged: countSpin(turning !== "")
-    Component.onDestruction: countSpin(false)
-    // A turn running inside Tasks: Stop; a terminal showing the session: Go to session
-    readonly property string workLabel: st.running ? "Stop" : st.address ? "Go to session" : task.session ? "Continue" : "Do task"
     // A narrow page: Back, Ask and Done keep their glyphs alone, the heading is smaller, and the note and the
     // conversation take turns (a switch) instead of squeezing each other
     readonly property bool narrow: width < 620
@@ -118,28 +104,20 @@ Item {
     // Waiting for #N has a line of its own under the heading, with its chips (#4369)
     readonly property bool headStatus: st.kind !== "" && st.kind !== "working" && st.kind !== "waits"
     readonly property bool wide: width >= 980
-    // The bar's buttons with their labels don't fit beside Back (its chevron and a few letters, 160 px): they show
-    // their glyphs alone, the main one (Stop, Do task) excepted, rather than lying over Back (Jari, #4438). From each
-    // button's fullWidth, its width with the label, so dropping the labels doesn't undo the measure
-    readonly property bool crowded: {
-        if (narrow) return false
-        let sum = 0, n = 0
-        for (const b of barButtons.children)
-            if (b.visible && b.fullWidth !== undefined) { sum += b.fullWidth; n++ }
-        return sum + Math.max(0, n - 1) * barButtons.spacing > width - 2 * side - 160
-    }
     // Wide: the task's number, title, state and note in the left column, Claude's conversation in the right one
     // The page's sides as the list's (TaskList: its heading at pad + 16, New task as far from the right), so opening a
     // task doesn't shift the edges (Jari, #3881)
     readonly property int side: c.pad + 16
     readonly property Item dueItem: duePick     // where w's menu (DueMenu) hangs from
     readonly property Item kindItem: kindPick   // and b's (KindMenu)
-    readonly property Item askItem: askButton   // and a's (AskMenu)
-    // The number's line without the status, and the room it has (Note/Claude takes its right end when not wide): the
-    // status goes on that line only when it fits (the parts' own widths, not the line's, which the status would change)
+    readonly property Item askItem: bar.askItem   // and a's (AskMenu)
+    // The number's line without the status, from the parts' own widths, not the line's, which wraps and which the status
+    // would change. Note/Claude takes its right end when not wide and the parts leave it room there, else it has a line
+    // of its own under the heading (#4648); the status goes on the number's line only when it fits too
     readonly property real metaUsed: [numChip, projectText, duePick, priorityPick, kindPick].filter(i => i.visible)
                                          .reduce((w, i) => w + i.width + 12, 0)
-    readonly property real metaRoom: head.width - (panes.visible ? panes.width + 16 : 0)
+    readonly property bool panesBeside: metaUsed - 12 + 4 + panes.width <= head.width     // 4: a Pick has 8 more inside
+    readonly property real metaRoom: head.width - (panes.visible && panesBeside ? panes.width + 16 : 0)
     readonly property bool statusFits: metaUsed + statusInRow.implicitWidth <= metaRoom
     // Half and half, the 36 px between them taken out first (Jari, #3885; the note's side was 52 %)
     readonly property real leftWidth: (width - 2 * side - 36) / 2
@@ -168,163 +146,19 @@ Item {
     onTaskChanged: if (task.id !== shownId) { shownId = task.id || ""; pane = 0; editing = false }
     property string shownId: ""
 
-    // The bar: back on the left, the buttons on the right
-    AppButton {
-        large: true
-        id: backButton
-        visible: page.backShown
-        c: page.c
-        x: page.side - (label ? 15 : 10); y: page.c.top - 8      // its glyph over the title's first letter
-        quiet: true
-        glyph: "chevron-left"
-        glyphSize: label ? 15 : 22       // alone in a small window, the chevron is the whole button: bigger (Jari, #3881)
-        label: page.narrow ? "" : page.backTo
-        // Up to the buttons on the right, 12 px short of them: a long project name ends in an ellipsis rather than
-        // lying under Stop (#4438)
-        maxWidth: Math.max(implicitHeight, barButtons.x - x - 12)
-        onClicked: page.back()
-    }
-    // A task's own window has no sidebar to say whose it is: the logo in Back's place, as big as the sidebar's (#4636).
-    // Only where the buttons leave it room: it takes none from them
-    AppTitle {
-        visible: !page.backShown && x + width + 16 <= barButtons.x
-        c: page.c
-        text: "Tasks"; pixelSize: 19
-        x: page.side
-        anchors.verticalCenter: backButton.verticalCenter
-    }
-    Row {
-        id: barButtons
-        anchors.right: parent.right; anchors.rightMargin: page.side
-        anchors.verticalCenter: backButton.verticalCenter
-        spacing: 10
-        // The Claude account Do task and Ask's Create plan start the session on (#3895), with more than one
-        AppButton {
-            id: accountButton
-            large: true
-            compact: page.crowded
-            visible: page.picksAccount && !page.task.done
-            c: page.c
-            quiet: true
-            glyph: "bot"
-            label: page.narrow ? "" : page.account
-            tip: "Claude account: " + page.account
-            onClicked: page.pickAccount()
-        }
-        AppButton {
-            large: true
-            c: page.c
-            strong: page.st.kind !== "land" && page.st.kind !== "plan"     // then Land, or Accept plan, is what the page leads to (#4066, #4121)
-            quiet: !strong
-            glyph: page.turning === "do" ? "loader-circle" : page.st.running ? "square" : page.st.address ? "square-arrow-out-up-right" : "play"
-            glyphRotation: page.turning === "do" ? Spin.angle : 0
-            label: page.workLabel
-            enabled: !page.task.done || !!page.st.running
-            onClicked: page.work()
-        }
-        // What the window doesn't do: the session in a terminal (T), once it has one and no turn runs here
-        AppButton {
-            large: true
-            compact: page.crowded
-            visible: !!page.task.session && !page.st.address
-            c: page.c
-            quiet: true
-            glyph: "square-terminal"
-            label: page.narrow || !page.wide ? "" : "Terminal"
-            enabled: !page.st.running
-            onClicked: page.terminal()
-        }
-        // Ask (#3918): Create plan first (#3980: it was a button of its own here), then ready questions to Claude
-        // about it, answered in the thread without starting the work. A plan starting turns its glyph (#4004)
-        AppButton {
-            id: askButton
-            large: true
-            compact: page.crowded
-            visible: !page.task.done
-            c: page.c
-            quiet: true
-            glyph: page.turning === "plan" ? "loader-circle" : "message-circle-question"
-            glyphRotation: page.turning === "plan" ? Spin.angle : 0
-            label: page.narrow ? "" : "Ask"
-            enabled: !page.st.running && !page.st.address
-            onClicked: page.ask()
-        }
-        // Later, as the notification's: an hour on, or tomorrow for a day without a time (z). Before Try and Land, so the waiting task's Try, Land and Done sit together at the end (#4123)
-        AppButton {
-            large: true
-            compact: page.crowded
-            visible: !page.task.done
-            c: page.c
-            quiet: true
-            glyph: "alarm-clock"
-            label: page.wide ? "Later" : ""
-            onClicked: page.later()
-        }
-        // Try (#3913): the change in its worktree, before it lands: the app's second window, a terminal there
-        AppButton {
-            id: tryButton
-            large: true
-            compact: page.crowded
-            visible: page.trial.length > 0
-            c: page.c
-            quiet: true
-            glyph: "flask-conical"
-            label: page.narrow ? "" : "Try"
-            tip: "Try the change beside the live one"
-            keys: "t"
-            onClicked: page.tryIt()
-        }
-        // Land (#4066): while its worktree's branch has commits waiting to land, for as long as it takes (the run ends
-        // without asking). Strong once its session has ended: what the page leads to then. The word is the project's
-        // One per repo whose branch waits (#4212); Ctrl L is the first's. The word without its repo (" · dotfiles"), which
-        // took half the bar with two of them (Jari, #4438): the tip names it
-        Repeater {
-            model: page.task.done ? [] : Status.lands(page.task)
-            AppButton {
-                required property var modelData
-                required property int index
-                large: true
-                compact: page.crowded
-                c: page.c
-                strong: page.st.kind === "land"
-                quiet: !strong
-                busy: page.landing
-                glyph: page.landing ? "loader-circle" : "git-merge"
-                readonly property string word: {
-                    const w = modelData.land_word || "Land", tail = " · " + (modelData.repo || "")
-                    return modelData.repo && w.endsWith(tail) ? w.slice(0, -tail.length) : w
-                }
-                label: page.narrow ? "" : word
-                tip: (page.narrow || page.crowded ? word + (modelData.repo ? " · " + modelData.repo : "") + ": "
-                                  : modelData.repo ? modelData.repo + ": " : "") + (modelData.to_land || 0)
-                     + ((modelData.to_land || 0) === 1 ? " commit" : " commits") + " to land; then it is in Review"
-                keys: index === 0 ? "Ctrl L" : ""
-                enabled: !page.st.running
-                onClicked: page.land(modelData.repo || "")
-            }
-        }
-        AppButton {
-            large: true
-            compact: page.crowded
-            c: page.c
-            // Claude said it is done (#4054): Done is what the page leads to, your check's tick. A plan ready (#4121)
-            // has Accept plan in its place: the task stays open as an effort, whose Done comes back here
-            readonly property bool plan: page.st.kind === "plan" && !page.task.done
-            strong: page.st.kind === "ready" || plan
-            quiet: !strong
-            glyph: page.task.done ? "rotate-ccw" : plan ? "list-checks" : "check"
-            label: page.narrow ? "" : page.task.done ? "Open again" : plan ? "Accept plan" : "Done"
-            tip: plan ? "Keep it open until its tasks inside are done" : page.task.done ? "Open it again" : "Mark it done"
-            keys: "Ctrl D"
-            onClicked: page.toggleDone()
-        }
+    // Back (or the logo) and the buttons
+    TaskPageBar {
+        id: bar
+        page: page
+        anchors.left: parent.left; anchors.right: parent.right
+        y: page.c.top - 8
     }
 
     // The heading
     Column {
         id: head
         x: page.side
-        anchors.top: backButton.bottom; anchors.topMargin: page.narrow ? 18 : 26
+        anchors.top: bar.bottom; anchors.topMargin: page.narrow ? 18 : 26
         width: page.wide ? page.leftWidth : parent.width - 2 * page.side
         spacing: 12
         Text {
@@ -341,8 +175,11 @@ Item {
             color: page.c.title
         }
         // The number, project and due under the title (#3875; was over it)
-        Row {
+        // What doesn't fit goes on the next line (#4648). A Flow puts its parts at their line's top, so they are all as
+        // high as the number's chip, their words in the middle
+        Flow {
             id: metaRow
+            width: parent.width
             spacing: 12
             NumberChip {
                 id: numChip
@@ -350,7 +187,6 @@ Item {
                 big: true
                 number: page.task.number || 0
                 onCopy: page.copyNumber()
-                anchors.verticalCenter: parent.verticalCenter
             }
             // The project, then the due and the priority, each a target of its own (Jari, #3881): the due opens a
             // compact month with the time under it (DuePopup), the priority a menu of three; w is still the whole panel
@@ -359,7 +195,7 @@ Item {
                 id: projectText
                 c: page.c
                 visible: page.task.list !== page.backTo && name !== ""
-                anchors.verticalCenter: parent.verticalCenter
+                height: numChip.implicitHeight
                 name: page.task.list || ""
                 look: page.look
             }
@@ -392,7 +228,7 @@ Item {
             Row {
                 id: statusInRow
                 visible: page.headStatus && page.statusFits
-                anchors.verticalCenter: parent.verticalCenter
+                height: numChip.implicitHeight
                 spacing: 8
                 StatusMark { c: page.c; kind: page.st.kind; anchors.verticalCenter: parent.verticalCenter }
                 Text {
@@ -423,8 +259,8 @@ Item {
             property string label
             property color tint
             signal picked()
-            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-            width: pickText.implicitWidth + 16; height: pickText.implicitHeight + 8
+            width: pickText.implicitWidth + 16; height: numChip.implicitHeight
+            transform: Translate { x: pick.x === 0 ? -8 : 0 }      // first on a wrapped line: its words at the page's edge
             radius: 6
             color: pickHover.hovered ? page.c.hover : "transparent"
             Text {
@@ -493,15 +329,22 @@ Item {
             onTick: (k, on) => page.tickStep(k, on)
             onRun: k => page.runStep(k)
         }
+        // Note/Claude's line when the number's has no room for it (panes, below)
+        Item {
+            id: panesLine
+            visible: panes.visible && !page.panesBeside
+            width: parent.width; height: panes.height
+        }
     }
 
-    // Not wide: the note and the conversation take turns, the switch at the right of the number's line (Jari, #3881)
+    // Not wide: the note and the conversation take turns, the switch at the right of the number's line (Jari, #3881),
+    // or under the heading, from its left edge, when the line is full (#4648)
     AppSegments {
         id: panes
         visible: !page.wide
         c: page.c
-        anchors.right: parent.right; anchors.rightMargin: page.side
-        y: head.y + metaRow.y + (metaRow.height - height) / 2
+        x: page.panesBeside ? parent.width - page.side - width : page.side
+        y: head.y + (page.panesBeside ? metaRow.y + (metaRow.height - height) / 2 : panesLine.y)
         options: [{ label: "Note", glyph: "notebook-text" }, { label: "Claude", glyph: "message-circle" }]
         current: page.pane
         onPicked: i => page.pane = i
