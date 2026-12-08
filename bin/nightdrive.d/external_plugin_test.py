@@ -3,9 +3,9 @@
 can't pass for something else (#4726): `add` asks first and links and runs nothing; a tab or \\x1f in a value doesn't
 shift the fields (update's offer_apps ran such a plugin's installer as one of Nightdrive's apps); packages= reaches
 rpm and dnf only as package names after --; bin/sudo isn't linked over the real one; and the sudo timestamp is dropped
-before an external plugin's installed test. In a throwaway HOME, with sudo, rpm, dnf and systemctl as stubs that log.
+before an external plugin's installed test, in plugins and plugin-info alike (#4744). In a throwaway HOME, with sudo, rpm, dnf and systemctl as stubs that log.
 Run through .github/ci/check.py --test bin/nightdrive.d/external_plugin_test.py."""
-import os, re, subprocess, tempfile, unittest
+import json, os, re, subprocess, tempfile, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -146,6 +146,30 @@ class ExternalPlugin(unittest.TestCase):
         self.nd("plugins", "install", "evil")
         open(self.log, "w").close()
         self.nd("plugins", "list")
+        calls = self.logged().splitlines()
+        self.assertIn("sudo -k", calls)
+        self.assertIn("test", calls)
+        self.assertLess(calls.index("sudo -k"), calls.index("test"))
+
+    def info(self):
+        """plugin-info, as the launcher's card and Claude's software_info run it"""
+        r = subprocess.run(["python3", "-I", os.path.join(REPO, "config/hypr/scripts/plugin-info"), "evil"],
+                           env=self.env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_info_runs_nothing_before_install(self):
+        # Its card is one click away once added: plugin-info ran its installed= test regardless (#4744)
+        self.add()
+        self.assertFalse(self.info()["installed"])
+        self.assertFalse(self.ran("TESTED"))
+        self.assertNotIn("test", self.logged())
+
+    def test_info_drops_sudo_before_an_external_test(self):
+        self.add()
+        self.nd("plugins", "install", "evil")
+        open(self.log, "w").close()
+        self.info()
         calls = self.logged().splitlines()
         self.assertIn("sudo -k", calls)
         self.assertIn("test", calls)
