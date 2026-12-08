@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.kit
+import "FileUrl.js" as FileUrl
 
 // The message's files: its pictures large, as wide as the text, two side by side where there is room (a before and an
 // after, a few screenshots), each with its name under it, and a click shows one over the whole window (ImageViewer).
@@ -47,7 +48,7 @@ Column {
                         id: pic
                         autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
                         anchors.fill: parent; anchors.margins: 1
-                        source: modelData.path ? "file://" + modelData.path : ""
+                        source: modelData.path ? FileUrl.of(modelData.path) : ""
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         smooth: true; mipmap: true
@@ -98,7 +99,7 @@ Column {
                 radius: 8
                 color: fileHover.hovered ? root.c.hover : "transparent"
                 HoverHandler { id: fileHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: Qt.openUrlExternally("file://" + fileRow.modelData.path) }
+                TapHandler { onTapped: Qt.openUrlExternally(FileUrl.of(fileRow.modelData.path)) }
                 Text {
                     id: glyph
                     anchors.left: parent.left; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter

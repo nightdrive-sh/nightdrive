@@ -17,9 +17,10 @@ Item {
     // which: the button's place (0 the first), or "session" / "task" for the sender's own. A run or land button only
     // after the user confirmed it on its card (RunPanel, TaskButtons): yes is that confirmation, and nothing else passes
     // it. target: a try button's pick of several (TaskButtons).
-    function press(id, which, yes, then, failed, target) {
-        run(["press", "--json", id, String(which)].concat(yes ? ["--yes"] : [], target ? ["--target", target] : []),
-            then, failed)
+    // seen: the button as the user saw it (of the message's actions); refused if another has taken its place since
+    function press(id, which, yes, then, failed, target, seen) {
+        run(["press", "--json", id, String(which)].concat(yes ? ["--yes"] : [], target ? ["--target", target] : [],
+                                                          seen ? ["--seen", JSON.stringify(seen)] : []), then, failed)
     }
 
     function run(args, then, failed) {

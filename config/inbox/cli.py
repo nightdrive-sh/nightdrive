@@ -9,9 +9,9 @@ buttons actions.py, attachments attach.py, the sender sender.py.
   post TITLE [--body TEXT|-] [--attach PATH]… [--action KIND LABEL VALUE]… [--task N] [--app NAME] [--dir DIR]
   update ID [--title T] [--body TEXT|-] [--append TEXT|-] [--attach PATH]… [--action …]…   the sender's own only
   revert ID REV            undoes update REV (inbox_update's undo)
-  list [--unread|--archived|--all] [--mine] [--search WORDS] [--limit N]
+  list [--unread [--keep ID]|--archived|--all] [--mine] [--search WORDS] [--limit N]
   show ID [--mark-read]    the whole message, with its files' paths
-  press ID N|session|task|make|made [--yes] [--target T]   a button (press.py; run and land only with --yes)
+  press ID N|session|task|make|made [--yes] [--target T] [--seen JSON]   a button (press.py; run and land only with --yes)
   made ID N [--archive]    the task #N made from it (Tasks' New task from a message, #3955): its chip; archived too
   read ID…|--all [--unread]     archive ID… [--undo]     delete ID     count
 Every command takes --json. post and update take --stdin-json: {title, body, append, attachments, actions, task}.
@@ -169,7 +169,7 @@ def cmd_list(a):
     archived = None if a.all else a.archived
     msgs = store.messages(archived)
     if a.unread:
-        msgs = [m for m in msgs if not m.get("read")]
+        msgs = [m for m in msgs if not m.get("read") or m["id"] == a.keep]
     if a.mine:
         me = who.detect()
         msgs = [m for m in msgs if who.same(m.get("from") or {}, me)]
@@ -238,7 +238,7 @@ def cmd_delete(a):
 
 def cmd_press(a):
     mid = store.resolve(a.id)
-    done = button.press(store.load(store.folder(mid)), a.which, a.yes, a.target or "")
+    done = button.press(store.load(store.folder(mid)), a.which, a.yes, a.target or "", a.seen or "")
     what = done.get("opened") or done.get("tried") or done.get("copied") or done.get("session") or " ".join(done.get("ran") or []) or (
         f"landed in {done.get('base')} already" if done.get("already") else
         f"{len(done.get('commits') or [])} commits into {done.get('base')}" if done.get("landed") else
@@ -301,6 +301,7 @@ def parser():
     g.add_argument("--archived", action="store_true")
     g.add_argument("--all", action="store_true")
     p.add_argument("--unread", action="store_true")
+    p.add_argument("--keep", metavar="ID", help="with --unread: this one too, though read (the window's open message)")
     p.add_argument("--mine", action="store_true", help="only this session's (or --app's) own")
     p.add_argument("--search", metavar="WORDS", help="those with every word in the title, text or sender")
     p.add_argument("--limit", type=int, default=LIST_LIMIT, help=f"at most N (default {LIST_LIMIT}, 0 for all)")
@@ -321,6 +322,7 @@ def parser():
     p.add_argument("which", metavar="N|session|task|make|made")
     p.add_argument("--yes", action="store_true", help="a run or land button: what it does has been seen, do it")
     p.add_argument("--target", help="a try button: which of the task's things to try (app:NAME, terminal, sandbox)")
+    p.add_argument("--seen", metavar="JSON", help="the button as show --json gave it: refused if it is another by now")
     p = add("made", cmd_made, "the task made from a message (its #N chip)")
     p.add_argument("id")
     p.add_argument("number")

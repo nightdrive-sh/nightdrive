@@ -53,19 +53,24 @@ Item {
     function listArgs() {
         const a = ["list", "--json", "--limit", "0"]
         if (view === "archive") a.push("--archived")
-        if (view === "unread") a.push("--unread")
+        // The open one stays though it is marked read, until another is picked: without it the next one opened by
+        // itself, was marked read in turn, and so on to the last (#4798)
+        if (view === "unread") a.push("--unread", ...(picked ? ["--keep", picked] : []))
         if (search.trim()) a.push("--search", search.trim())
         return a
     }
     property bool again: false
     property string raw: ""
-    function refresh() { if (!lister.running) { lister.command = command.concat(listArgs()); lister.running = true } else again = true }
+    function refresh() { if (!lister.running) { lister.kept = picked; lister.command = command.concat(listArgs()); lister.running = true } else again = true }
 
     Process {
         id: lister
+        property string kept: ""               // the open one when it was asked
         stdout: StdioCollector {
             onStreamFinished: {
                 if (store.again || text === store.raw) return
+                // Another was picked meanwhile, and may be read since: asked again with that one kept
+                if (store.view === "unread" && store.picked !== lister.kept) { store.again = true; return }
                 store.raw = text
                 try {
                     const r = JSON.parse(text)
@@ -85,7 +90,8 @@ Item {
     }
 
     // The picked message, whole; read after it has been open a moment, so stepping past one leaves it unread
-    onPickedChanged: { message = null; readTimer.stop(); load() }
+    property string leftUnread: ""            // marked unread by the user (u) while open: stays so until another is picked
+    onPickedChanged: { leftUnread = ""; message = null; readTimer.stop(); load() }
     function load() {
         if (!picked || selection.any) return
         shower.command = command.concat(["show", "--json", picked])
@@ -101,7 +107,7 @@ Item {
                 // The same message as shown (a list read again): left alone, so its images don't load again
                 if (store.message && JSON.stringify(store.message) === JSON.stringify(m)) return
                 store.message = m
-                if (!m.read && !m.archived) readTimer.restart()
+                if (!m.read && !m.archived && m.id !== store.leftUnread) readTimer.restart()
             }
         }
     }

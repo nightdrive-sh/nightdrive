@@ -95,23 +95,22 @@ ShellRoot {
         property var deleting: []
         function askDelete() { deleting = sel.targets(); if (deleting.length) confirm.visible = true }
         function remove() { if (deleting.length) ops.remove(deleting); deleting = [] }
-        // A button, or the sender's session or task; a run one only by way of its card (ask)
-        function press(which, yes) {
-            const m = store.message
-            if (!m) return
-            actions.press(m.id, which, !!yes, r => toast.show(
+        // The open message's session, task or Make a task
+        function press(which) { if (store.message) pressOn(store.message.id, which, false) }
+        // A button of the message it was seen on (seen: the button); a run one only by way of its card (ask)
+        function pressOn(id, which, yes, seen) {
+            actions.press(id, which, yes, r => toast.show(
                 r.kind === "make" ? "New task in Tasks: pick its project"
                 : r.copied ? "Copied " + r.copied + ": no task address set (docs/inbox.md)"
-                : r.ran ? "Started " + r.label : r.session ? "Going to the session" : "Opened " + r.label), failed)
+                : r.ran ? "Started " + r.label : r.session ? "Going to the session" : "Opened " + r.label), failed, "", seen)
         }
         function ask(i) {
             const m = store.message
             const a = m && m.actions ? m.actions[i] : null
             if (!a) return
             if (a.kind === "try" || a.kind === "land") return taskButtons.press(i)
-            if (a.kind !== "run") return press(String(i))
-            runPanel.index = i
-            runPanel.ask(a, m.sender.label, m.sender.kind === "other")
+            if (a.kind !== "run") return pressOn(m.id, String(i), false, a)
+            runPanel.ask(m.id, i, a, m.sender.label, m.sender.kind === "other")
         }
         function firstImage() {
             const imgs = store.message ? (store.message.attachments || []).filter(f => (f.type || "").startsWith("image/")) : []
@@ -282,12 +281,11 @@ ShellRoot {
         }
         RunPanel {
             id: runPanel
-            property int index: -1
             visible: false
             behind: content
             c: win.look
             cardWidth: Math.min(560, win.width - 32)
-            onAnswered: ok => { visible = false; if (ok) win.press(String(index), true); view.forceActiveFocus() }
+            onAnswered: ok => { visible = false; if (ok) win.pressOn(messageId, String(index), true, action); view.forceActiveFocus() }
         }
         // A run's Try and Land (#3971): Land's card, Try's menu of several
         TaskButtons {

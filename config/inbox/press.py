@@ -19,6 +19,8 @@ for Make a task and the task made with it (#3955).
               (`made`), archiving it too when asked
     made      the task made from it opened, as task does
 
+The window also passes --seen, the button as it showed it: one that is another by now is refused (check_seen).
+
 Each starts its program apart from this one (a session of its own), so the window doesn't wait for it, nor does
 closing the window end it.
 """
@@ -39,6 +41,7 @@ HISTORY = REPO / "config/topbar/scripts/claude-history"
 # worktrees. On another computer (the Hub brings every one's messages, #3513) they only say where they work; a task's
 # number and an address work anywhere, Tasks syncs too.
 LOCAL = ("open", "run", "session", "try", "land")
+SHOWN = ("line", "state")      # what cli.full adds to a button for the window, not the message's own
 
 
 def settings():
@@ -57,12 +60,15 @@ def log_dir():
 
 def spawn(argv, cwd=None, log=None):
     """Started on its own, not waited for. False when there is no such program."""
-    if not shutil.which(argv[0]) and not os.path.isfile(argv[0]):
+    # A path (./run.sh) is taken from cwd, as exec does after Popen's chdir, not from where the window runs (#4798)
+    if not (os.path.isfile(os.path.join(cwd or "", argv[0])) if "/" in argv[0] else shutil.which(argv[0])):
         return False
     out = open(log, "ab") if log else subprocess.DEVNULL
     try:
         subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT if log else out,
                          start_new_session=True)
+    except OSError as e:        # there, but not a program: no x bit, no #! line
+        raise InboxError(f"{argv[0]} can't be run: {e.strerror}")
     finally:
         if log:
             out.close()
@@ -104,9 +110,25 @@ def target(msg, which):
     return actions[int(which)]
 
 
-def press(msg, which, yes=False, pick=""):
+def check_seen(action, seen):
+    """Refuses a button that isn't the one the user saw (--seen: it as show gave it). An update taken back and made
+    again puts another in its place while a card is open, and its command must not run on that card's yes (#4798)."""
+    try:
+        was = json.loads(seen)
+    except ValueError:
+        was = None
+    if not isinstance(was, dict):
+        raise InboxError("--seen takes the button as JSON, as show --json gives it")
+    # show adds to it (line, state): what is kept is what counts. A field it has since lost (repo) counts too
+    if {k: v for k, v in was.items() if k not in SHOWN} != {k: v for k, v in action.items() if k not in SHOWN}:
+        raise InboxError(f"the {was.get('label') or 'pressed'} button has changed since you saw it: nothing was done")
+
+
+def press(msg, which, yes=False, pick="", seen=""):
     """Does what the button says; returns what happened, for --json."""
     action = target(msg, which)
+    if seen:
+        check_seen(action, seen)
     kind = action["kind"]
     away = query.elsewhere(msg)
     if away and kind in LOCAL:

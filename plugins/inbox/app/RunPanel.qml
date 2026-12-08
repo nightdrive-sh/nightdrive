@@ -7,6 +7,9 @@ import qs.kit
 // cancels. Everything on it is plain text: the command is the sender's, and nothing in it may style or hide itself.
 AppPanel {
     id: root
+    // What it shows is what runs, whatever message is open by the time of the answer (the list may change under it)
+    property string messageId: ""
+    property int index: -1               // the button's place among the message's
     property var action: null            // the run button: { label, argv, dir, line }
     property string sender: ""           // the message's sender line
     property bool unknown: false         // not from a Claude session or an app
@@ -17,7 +20,8 @@ AppPanel {
     Keys.onReturnPressed: answered(true)
     Keys.onEnterPressed: answered(true)
     Keys.onEscapePressed: answered(false)
-    function ask(action, sender, unknown) {
+    function ask(messageId, index, action, sender, unknown) {
+        root.messageId = messageId; root.index = index
         root.action = action; root.sender = sender; root.unknown = unknown
         visible = true
     }

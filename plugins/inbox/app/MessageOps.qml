@@ -40,6 +40,7 @@ QtObject {
         if (!ms.length) return
         const read = ms.some(m => !m.read)
         actions.read(ids(ms), read, () => {
+            store.leftUnread = !read && ms.some(m => m.id === store.picked) ? store.picked : ""
             if (!sel.any) store.message = null
             store.raw = ""
             store.refresh()

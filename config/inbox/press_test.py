@@ -73,6 +73,39 @@ class PressTest(unittest.TestCase):
         self.assertEqual(self.wait_for(self.project / "where.txt"), str(self.project))
         self.assertTrue(Path(done["log"]).parent.is_dir())
 
+    def test_a_relative_command_is_its_folders(self):
+        script = self.project / "game" / "run.sh"
+        script.parent.mkdir()
+        script.write_text("#!/bin/sh\npwd > where.txt\n")
+        script.chmod(0o755)
+        mid = self.jcli("post", "Game", "--dir", str(script.parent), "--action", "run", "Go", "./run.sh",
+                        "--action", "run", "Gone", "./gone.sh")["id"]
+        self.jcli("press", mid, "0", "--yes")      # from the project's folder, which has no run.sh
+        self.assertEqual(self.wait_for(script.parent / "where.txt"), str(script.parent))
+        self.assertIn("./gone.sh: no such command", self.jcli("press", mid, "1", "--yes", ok=False))
+        script.chmod(0o644)
+        self.assertIn("./run.sh can't be run", self.jcli("press", mid, "0", "--yes", ok=False))
+
+    def test_a_button_that_changed_since_it_was_seen(self):
+        mid = self.jcli("post", "Build")["id"]
+        rev = self.jcli("update", mid, "--action", "run", "Go", "touch first")["rev"]
+        seen = json.dumps(self.jcli("show", mid)["actions"][0])
+        self.jcli("revert", mid, str(rev))
+        self.jcli("update", mid, "--action", "run", "Go", "touch second")
+        self.assertIn("has changed", self.jcli("press", mid, "0", "--yes", "--seen", seen, ok=False))
+        self.assertIn("as JSON", self.jcli("press", mid, "0", "--yes", "--seen", "Go", ok=False))
+        now = self.jcli("show", mid)["actions"][0]
+        self.assertIn("has changed", self.jcli("press", mid, "0", "--yes", "--seen",
+                                               json.dumps({**now, "dir": "/tmp"}), ok=False))
+        self.assertEqual(self.jcli("press", mid, "0", "--yes", "--seen", json.dumps(now))["ran"], ["touch", "second"])
+
+    def test_unread_keeps_the_open_one(self):
+        a, b, c = (self.jcli("post", t)["id"] for t in ("One", "Two", "Three"))
+        self.jcli("read", a, b)
+        self.assertEqual({m["id"] for m in self.jcli("list", "--unread", "--keep", a)["messages"]}, {a, c})
+        self.jcli("archive", a)
+        self.assertEqual([m["id"] for m in self.jcli("list", "--unread", "--keep", a)["messages"]], [c])
+
     def test_a_message_left_on_another_computer(self):
         # The Hub brings every computer's messages (#3513): its own buttons work there, a task and an address anywhere
         mid = self.jcli("post", "Build", "--action", "run", "Again", "true",
