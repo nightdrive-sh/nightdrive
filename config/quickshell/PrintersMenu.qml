@@ -99,7 +99,6 @@ Column {
               ? m.printer.message || "The printer has stopped" : ""
     }
 
-    MenuSection { visible: m.jobs.length > 0; title: "Jobs"; subtitle: m.jobs.length > 1 ? m.jobs.length + " in the queue" : "" }
     Column {
         width: parent.width
         spacing: 2
@@ -117,7 +116,6 @@ Column {
             }
         }
     }
-    MenuNote { width: parent.width; visible: m.jobs.length > 0; text: "Click a job to cancel it." }
 
     MenuNote { width: parent.width; variant: "danger"; text: m.cancelError }
     // The service couldn't read CUPS, or isn't running: then the menu may be out of date
