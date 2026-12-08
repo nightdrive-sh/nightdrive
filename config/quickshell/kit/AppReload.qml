@@ -15,6 +15,9 @@ import Quickshell.Io
 Scope {
     id: reload
 
+    // Right before the reload: an app that doesn't write its AppKeep on each key (Text) does it now
+    signal reloading()
+
     Component.onCompleted: Quickshell.watchFiles = false
 
     // When the reload was asked for, kept into the reloaded code: a file written after it, while Quickshell was
@@ -36,6 +39,7 @@ Scope {
             onRead: line => {
                 if (line !== "changed") return
                 console.info("AppReload: the app's files changed and settled, reloading")
+                reload.reloading()
                 store.asked = Date.now() / 1000
                 Quickshell.reload(false)
             }

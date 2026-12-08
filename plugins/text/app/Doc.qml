@@ -29,10 +29,17 @@ Item {
     property bool gone: false                   // the file was removed or renamed elsewhere: ⌘S writes it again
     property bool untitled: false               // no file behind it yet (⌘N)
     property var choosePath: null               // function(doc, then(path)): the window's Save picker; "" cancelled
-    readonly property bool busy: io.busy
+    property bool saving: false                 // from ⌘S, an untitled one's picker too, to its answer
+    property var again: []                      // the then of each save asked for meanwhile
+    property int writes: 0
+    // The picker's suggestion: an untitled doc that has a file's name (shell.qml: rescue) keeps it
+    readonly property string saveName: /^Untitled( \d+)?$/.test(name) ? name + ".txt" : name
     readonly property alias area: area
     signal message(string text, bool danger)
     signal saved()
+    signal edited()                             // the text, the cursor or what is saved: TextKeep keeps it
+    onBaseChanged: edited()
+    onGoneChanged: edited()
 
     readonly property string status: untitled ? "Not saved yet" : gone ? "Removed elsewhere" : conflicted ? "Changed elsewhere"
         : !writable ? "Read only" : io.busy ? "Saving…" : dirty ? "Edited" : ""
@@ -54,16 +61,22 @@ Item {
         dirty = false
     }
 
-    // The unsaved text kept when the window closed (shell.qml): over the file, still unsaved; a conflict if the file
-    // has changed since that text started from it
-    function restore(text, baseMd5) {
-        area.text = text
-        dirty = text !== base
-        conflicted = dirty && Qt.md5(base) !== baseMd5
+    // As it was before a reload or when the window closed (TextKeep.place): its unsaved text over the file, still
+    // unsaved; a conflict if the file has changed since that text started from it
+    function restore(kept) {
+        if (typeof kept.text === "string") {
+            area.text = kept.text
+            dirty = kept.text !== base
+            conflicted = dirty && Qt.md5(base) !== kept.base
+        }
+        area.cursorPosition = Math.min(kept.cursor || 0, area.length)
     }
 
     // then(ok): after the save, ok when it was written (quitting and closing wait for it)
+    // One at a time: asked for again while one runs (⌘S held, then the button, quit's Save), it waits for that one and
+    // writes what was typed since
     function save(then, force) {
+        if (saving) { again = again.concat([then || null]); return }
         if (untitled) { saveAs(then); return }
         if (!dirty && !gone) { if (then) then(true); return }
         if (conflicted && !force) {
@@ -71,6 +84,7 @@ Item {
             if (then) then(false)
             return
         }
+        saving = true
         const text = area.text
         const argv = ["python3", script, "write", path, "--md5", Qt.md5(text)]
             .concat(force || gone ? [] : ["--expect", Qt.md5(base)], crlf ? ["--crlf"] : [])
@@ -82,15 +96,28 @@ Item {
                 saved()
             } else if (code === 3) conflicted = true
             else message(err || name + " wasn't saved", true)
-            if (then) then(code === 0)
+            finished(code === 0, then)
         })
+    }
+    // The save's answer; those who asked meanwhile get a save of what was typed since, or the same failure
+    function finished(ok, then) {
+        const more = again
+        again = []
+        saving = false
+        if (ok) writes++
+        const tell = done => more.forEach(m => { if (m) m(done) })
+        if (then) then(ok)
+        if (!more.length) return
+        if (ok) save(tell)
+        else tell(false)
     }
     // The first save of an untitled doc: where it goes is asked (the picker asks before replacing a file that is
     // there, so it is written without --expect); written, the doc is that file
     function saveAs(then) {
         if (!choosePath) { if (then) then(false); return }
+        saving = true
         choosePath(root, picked => {
-            if (!picked) { if (then) then(false); return }
+            if (!picked) { finished(false, then); return }
             const text = area.text
             io.run(["python3", script, "write", picked, "--md5", Qt.md5(text)], text, (code, out, err) => {
                 let info = null
@@ -102,7 +129,7 @@ Item {
                     dirty = area.text !== base
                     saved()
                 } else message(err || name + " wasn't saved", true)
-                if (then) then(!!info)
+                finished(!!info, then)
             })
         })
     }
@@ -112,7 +139,10 @@ Item {
     // The file changed on disk: read again, and taken in if nothing here is unsaved
     function reread(take) {
         if (io.busy) return                      // our own save: its answer says what the file has
+        const at = writes
         reader.run(["python3", script, "read", path], null, (code, out, err) => {
+            // Saved here since it was read: what it read may be older than base
+            if (io.busy || at !== writes) { if (!io.busy) reread(take); return }
             if (code !== 0) {
                 if (/isn't there/.test(err)) gone = true
                 return
@@ -203,7 +233,8 @@ Item {
             selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText
             cursorDelegate: Rectangle { width: 2; color: root.c.primary; visible: area.cursorVisible }
             onCursorRectangleChanged: flick.follow(cursorRectangle)
-            onTextChanged: root.dirty = text !== root.base
+            onTextChanged: { root.dirty = text !== root.base; root.edited() }
+            onCursorPositionChanged: root.edited()
             Keys.onPressed: e => TextKeys.key(e, area)
             FontMetrics { id: fm; font: area.font }
         }

@@ -8,7 +8,8 @@ import qs.kit
 // Text, Nightdrive's editor for plain text: what opens a .txt, .csv, .json, a config file or a script that no code
 // editor was chosen for (Settings › Apps › Default apps). The files open beside each other, listed in the sidebar once
 // there are two; each keeps its own text, undo and place (Doc.qml). Saved on ⌘S only, never by itself (Doc.qml says why),
-// and nothing unsaved is lost: closing a file or quitting asks first, and a closed window keeps it for the next time.
+// and nothing unsaved is lost: closing a file or quitting asks first, and a closed window keeps it for the next time, a
+// reload over itself (TextKeep.qml).
 ShellRoot {
     FloatingWindow {
         id: win
@@ -20,21 +21,8 @@ ShellRoot {
         implicitHeight: 640
         color: c.bg
         // ⌘W closes the window before anything can ask (Quickshell can't refuse a close, nor show the window again):
-        // what isn't saved is kept (lib/kept.py) and comes back, still unsaved, when Text opens next
-        onClosed: {
-            const left = win.unsaved()
-            if (!left.length) { Qt.quit(); return }
-            keeper.run(["python3", lib + "/kept.py", "keep"],
-                       JSON.stringify(left.map(d => d.untitled
-                           ? { untitled: d.name, dir: d.dir, text: d.area.text, base: Qt.md5(d.base) }
-                           : { path: d.path, text: d.area.text, base: Qt.md5(d.base) })),
-                       () => Qt.quit())
-        }
-        Component.onCompleted: keeper.run(["python3", lib + "/kept.py", "take"], null, (code, out) => {
-            let kept = []
-            try { kept = JSON.parse(out) } catch (e) {}
-            kept.forEach(k => k.untitled ? win.newDoc(k) : win.open(k.path, k))
-        })
+        // what isn't saved is kept (TextKeep, lib/kept.py) and comes back, still unsaved, when Text opens next
+        onClosed: keep.leave(true)
 
         AppLook { id: c }
         KeyHelp { id: keyHelp }
@@ -59,37 +47,72 @@ ShellRoot {
 
         // Open: each path in turn (one read at a time); one open already is shown instead
         property var queue: []
-        // kept: the unsaved text the window had when it was closed (onClosed), put back over the file's
-        function open(path, kept) { queue.push({ path: path, kept: kept || null }); next() }
+        property var reading: null                 // the job whose file is being read
+        function waiting() { return (reading ? [reading] : []).concat(queue) }
+        function open(path) { queue.push({ path: path, kept: null }); next() }
+        // kept: one a reload or the closed window left (TextKeep.place; with an id it came from disk), its unsaved text
+        // put back over the file's
+        function openKept(kept) { queue.push({ path: kept.path || "", kept: kept }); next() }
         function next() {
-            if (opener.busy || !queue.length) return
-            const job = queue.shift()
-            const i = docs.findIndex(d => d.path === job.path)
-            if (i >= 0) { show(i); next(); return }
-            opener.run(["python3", script, "read", job.path], null, (code, out, err) => {
-                if (code === 0) add(JSON.parse(out), job.kept)
-                else failed(job.kept ? err + ": what you wrote in it was lost" : err)
-                next()
-            })
+            while (!reading && queue.length) {
+                const job = queue.shift(), kept = job.kept
+                if (!job.path) { newDoc(kept); continue }
+                const i = docs.findIndex(d => d.path === job.path)
+                if (i >= 0) { openAlready(i, kept); continue }
+                reading = job
+                opener.run(["python3", script, "read", job.path], null, (code, out, err) => {
+                    reading = null
+                    let info = null
+                    if (code === 0) try { info = JSON.parse(out) } catch (e) {}
+                    if (info) add(info, kept)
+                    else if (kept && typeof kept.text === "string") rescue(kept, err)
+                    else failed(err)
+                    next()
+                })
+            }
+            // The one shown before a reload may not have opened
+            if (!reading && current < 0 && docs.length) show(0)
         }
         function add(info, kept) {
             const d = docComp.createObject(stack, { c: c, script: script })
             d.load(info)
-            if (kept) {
-                d.restore(kept.text, kept.base)
-                toast.show("Not saved when the window closed: " + info.name + " is as you left it")
-            }
-            put(d)
+            if (kept) d.restore(kept)
+            put(d, kept)
+            if (kept) came(d, kept)
         }
-        function put(d) {
+        // The file opened before its kept text came (`text FILE` right at the start): the text goes over it, unless
+        // something was typed there already, when each stays, the kept one as an untitled doc
+        function openAlready(i, kept) {
+            const d = docs[i]
+            if (!kept || typeof kept.text !== "string") { show(i); return }
+            if (d.dirty && d.area.text !== kept.text) { rescue(kept, d.name + " has other changes"); return }
+            d.restore(kept)
+            show(i)
+            came(d, kept)
+        }
+        // Kept text whose file can't take it (moved, deleted, on a drive that is away): an untitled doc with its name
+        function rescue(kept, why) {
+            const cut = kept.path.lastIndexOf("/")
+            newDoc(Object.assign({}, kept, { path: "", untitled: kept.path.slice(cut + 1), dir: kept.path.slice(0, cut) || "/",
+                                             base: Qt.md5(""), rescued: true }))
+            failed(why + ": what you wrote is in an untitled file")
+        }
+        function came(d, kept) {
+            keep.opened(kept)
+            if (kept.id && !kept.rescued) toast.show("Not saved when the window closed: " + d.name + " is as you left it")
+        }
+        function put(d, kept) {
             d.choosePath = win.choosePath
             d.message.connect((t, danger) => toast.show(t, { danger: danger }))
+            d.edited.connect(keep.changed)
             docs = docs.concat([d])
-            show(docs.length - 1)
+            // After a reload the one shown before it is shown again (shown: false for the others)
+            if (!kept || kept.shown !== false) show(docs.length - 1)
         }
 
         // ⌘O asks the desktop's Open window (lib/pick.py: Files' picker when it is on), from the open file's folder
         function pickOpen() {
+            if (picker.busy) return                // one is open already
             picker.run(["python3", lib + "/pick.py", "open", doc ? doc.dir : home], null, (code, out) => {
                 if (code === 0) out.split("\n").filter(p => p).forEach(p => win.open(p))
             })
@@ -99,19 +122,17 @@ ShellRoot {
         // folder of the file open before. kept: an untitled one the closed window kept ({untitled, dir, text}).
         function newDoc(kept) {
             const d = docComp.createObject(stack, { c: c, script: script })
-            d.startUntitled(kept ? kept.untitled : untitledName(), kept ? kept.dir || home : doc ? doc.dir : home)
-            if (kept) {
-                d.restore(kept.text, kept.base)
-                toast.show("Not saved when the window closed: " + d.name + " is as you left it")
-            }
-            put(d)
+            d.startUntitled(untitledName(kept ? kept.untitled : "Untitled"), kept ? kept.dir || home : doc ? doc.dir : home)
+            if (kept) d.restore(kept)
+            put(d, kept)
+            if (kept) came(d, kept)
         }
-        // "Untitled", then "Untitled 2" … : the first name no open untitled doc has
-        function untitledName() {
+        // "Untitled", then "Untitled 2" … : the first name no open untitled doc has (kept.py knows them by it)
+        function untitledName(name) {
             const taken = docs.filter(d => d.untitled).map(d => d.name)
             let n = 1
-            while (taken.includes(n === 1 ? "Untitled" : "Untitled " + n)) n++
-            return n === 1 ? "Untitled" : "Untitled " + n
+            while (taken.includes(n === 1 ? name : name + " " + n)) n++
+            return n === 1 ? name : name + " " + n
         }
         // An untitled doc's Save picker (Doc.saveAs): one at a time, so quitting with several asks for each in turn,
         // the doc shown while its picker is up. then(path), "" when cancelled.
@@ -123,7 +144,7 @@ ShellRoot {
             const i = docs.indexOf(job.doc)
             if (i < 0) { job.then(""); nextPick(); return }
             show(i)
-            saver.run(["python3", lib + "/pick.py", "save", job.doc.name + ".txt", job.doc.dir || home], null,
+            saver.run(["python3", lib + "/pick.py", "save", job.doc.saveName, job.doc.dir || home], null,
                       (code, out) => job.then(code === 0 ? out.split("\n")[0] : ""))
         }
 
@@ -131,7 +152,7 @@ ShellRoot {
         function close(d) {
             if (!d) return
             if (d.dirty || d.gone) ask("Save the changes to " + d.name + "?", "", ok => {
-                if (ok) d.save(saved => { if (saved) win.drop(d) })
+                if (ok) d.save(saved => { if (saved && !d.dirty) win.drop(d) })      // typed in meanwhile: stays
                 else win.drop(d)
             })
             else drop(d)
@@ -148,12 +169,12 @@ ShellRoot {
         // each file and quits once all are written (one that can't be stays open, saying why)
         function quit() {
             const left = unsaved()
-            if (!left.length) { Qt.quit(); return }
+            if (!left.length) { keep.leave(false); return }
             ask(left.length === 1 ? "Save the changes to " + left[0].name + "?" : "Save the changes to " + left.length + " files?",
                 left.length === 1 ? "" : left.map(d => d.name).join(", "), ok => {
-                if (!ok) { Qt.quit(); return }
+                if (!ok) { keep.leave(false); return }
                 let waiting = left.length, all = true
-                left.forEach(d => d.save(saved => { all = all && saved; if (--waiting === 0 && all) Qt.quit() }))
+                left.forEach(d => d.save(saved => { all = all && saved; if (--waiting === 0 && all && !unsaved().length) keep.leave(false) }))
             })
         }
 
@@ -173,10 +194,9 @@ ShellRoot {
 
         function find(back) { if (finder.open) finder.next(back); else finder.show() }
 
-        Run { id: opener; onBusyChanged: win.next() }
+        Run { id: opener }
         Run { id: picker }
         Run { id: saver; onBusyChanged: win.nextPick() }
-        Run { id: keeper }
         Component { id: docComp; Doc {} }
 
         IpcHandler {
@@ -300,5 +320,6 @@ ShellRoot {
     }
 
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
-    AppReload {}
+    AppReload { onReloading: keep.now() }
+    TextKeep { id: keep; win: win }
 }
