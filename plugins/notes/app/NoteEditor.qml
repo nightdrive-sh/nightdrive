@@ -81,6 +81,17 @@ Item {
         if (!open) return
         ed.flush(); ed.clear(); fresh = ""
     }
+    // The note renamed or moved while it is open (Store.moved): written on in under its new name
+    function follow(id, text, title) {
+        const typed = ed.dirty
+        ed.follow(id, text, t => {
+            const m = t.match(/^\s*#{1,6}[ \t]+[^\n]*(\n|$)/)
+            return m ? m[0].length + t.slice(m[0].length).match(/^(?:[ \t\r]*\n)*/)[0].length : 0
+        })
+        was = title                            // its file is named after this one now
+        if (!typed) started = text             // nothing written since: leaving it needn't look at its name
+        fresh = ""                             // a note named or put somewhere is kept, written in or not
+    }
     // Out of the list at once (which shows another note), the list read again once the file is gone, or kept (saved
     // elsewhere meanwhile). The editor is emptied first: nothing of it is saved after.
     function discard() {
@@ -116,6 +127,8 @@ Item {
             const m = text.trim().split("\n")[0].match(/^#{1,6}\s+(.+?)\s*#*\s*$/)
             return m ? m[1] : id.replace(/^.*\//, "").replace(/\.md$/, "")
         }
+        // In the note's own folder
+        asideArgs: id => id.includes("/") ? ["--folder", id.slice(0, id.lastIndexOf("/"))] : []
         onDone: root.done()
         onMessage: (text, danger) => root.message(text, danger)
         onTagClicked: tag => root.tagClicked(tag)

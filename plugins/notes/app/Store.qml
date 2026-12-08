@@ -108,24 +108,49 @@ Item {
         raw = ""
         refresh()
     }
-    // Renamed or put back here: shown as soon as the list has it (the next read, at once)
-    function follow(id) { picked = id; raw = ""; refresh() }
+    // Renamed, moved or put back here: shown as soon as the list has it (the next read, at once). from: the name the same
+    // note had, for the editor to go on in it (moved)
+    function follow(id, from) {
+        moved = from && from !== id && from === picked ? { from: from, to: id, elsewhere: false } : null
+        picked = id; raw = ""; refresh()
+    }
+    // The open note under its new name, { from, to, elsewhere }, until the editor has gone over to it (NoteView.sync)
+    property var moved: null
+    // The open note is gone from the list just read: where it went (Claude's rename or move, Files, the Hub), or "". It
+    // is the one note that wasn't there before and has the same text under its heading. Not any note with that text: a
+    // copy of one trashed would get what was being written.
+    function heir(now) {
+        if (!note || !note.body || now.some(n => n.id === picked)) return ""
+        const same = now.filter(n => n.body === note.body && !notes.some(o => o.id === n.id))
+        return same.length === 1 ? same[0].id : ""
+    }
+    // A change of the window's own is running (NoteActions): a list read meanwhile may have it half done, and the
+    // change's answer says where the note went. Read again after it.
+    property bool held: false
+    property bool late: false
+    onHeldChanged: if (!held && late) { late = false; refresh() }
 
     function step(d) { const n = shown.length; if (n) picked = shown[Math.max(0, Math.min(n - 1, index + d))].id }
 
     Process {
         id: lister
-        command: [store.command, "list", "--json", "--limit", "0"]
+        command: [store.command, "list", "--json", "--limit", "0", "--bodies"]
         stdout: StdioCollector {
             onStreamFinished: {
                 // A read begun before a change here (a note made or dropped) is out of date: the next one is coming
                 if (store.again) return
+                if (store.held) { store.late = true; return }
                 // The same list again (the window's timer) changes nothing, so the rows and their scroll stay
                 if (text === store.raw) return
                 store.raw = text
                 try {
                     const r = JSON.parse(text)
+                    // Before the list changes: NoteView leaves a note that is gone as soon as it has
+                    const to = store.heir(r.notes)
+                    if (to) store.moved = { from: store.picked, to: to, elsewhere: true }
                     store.notes = r.notes
+                    if (to) store.picked = to
+                    else if (store.moved && !store.note) store.moved = null      // gone from there too
                     store.folders = r.folders
                     store.tags = r.tags
                     store.folder = r.folder

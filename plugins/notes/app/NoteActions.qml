@@ -3,8 +3,8 @@ import Quickshell.Io
 
 // The window's changes to a note as a whole, each through the notes command as Claude's tools make them, so the window,
 // a terminal and Claude rename, move and trash a note the same way (lib/rename.py, folders.py, notes.py trash) and undo
-// it the same way: rename and its undo unrename, move and a move back, trash and its undo restore. One at a time: a key
-// pressed again while one runs does nothing. then gets the command's JSON answer, failed its words for the window's toast.
+// it the same way: rename and its undo unrename, move and a move back, trash and its undo restore. One at a time, and one
+// asked for while another runs is dropped: the window asks through its queue (shell.qml's whenSaved), never directly. then gets the command's JSON answer, failed its words for the window's toast.
 Item {
     id: root
     required property string command          // the plugin's bin/notes, by its path

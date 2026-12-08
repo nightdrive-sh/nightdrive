@@ -43,7 +43,7 @@ QtObject {
             if (!moved.length) return      // all of them there already, as a drop on their own folder
             const mine = moved.find(r => r.old_id === picked)
             const gone = moved.filter(r => !store.under(store.scopeFolder, r.folder)).map(r => r.old_id)
-            if (mine && gone.indexOf(mine.old_id) < 0) store.follow(mine.id)
+            if (mine && gone.indexOf(mine.old_id) < 0) store.follow(mine.id, mine.old_id)
             else if (gone.length) store.forgetAll(gone)
             else { store.raw = ""; store.refresh() }
             toast.show("Moved " + (moved.length === 1 ? moved[0].title : moved.length + " notes") + " to " + place(folder),
@@ -53,7 +53,7 @@ QtObject {
     function unmove(moved, mine) {
         each(moved.map(r => r.id), (id, then, failed) => actions.unmove(moved.find(r => r.id === id), then, failed), back => {
             const shown = back.find(b => mine && b.id === mine.old_id) || (back.length === 1 ? back[0] : null)
-            if (shown) store.follow(shown.id)
+            if (shown) store.follow(shown.id, shown.old_id)
             else { store.raw = ""; store.refresh() }
         })
     }

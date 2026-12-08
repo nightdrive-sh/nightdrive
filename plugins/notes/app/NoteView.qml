@@ -36,6 +36,18 @@ Item {
     function sync() {
         const n = note
         if (editor.open && n && editor.noteId === n.id) return
+        // The same note under another name: the editor goes on in it once its file there has been read, and a save
+        // still running under the old name has answered. Leaving it would save into a file that is gone (#4782).
+        const m = store.moved
+        if (m && editor.open && editor.noteId === m.from && (!n || n.id === m.to)) {
+            if (!n || store.textId !== n.id || editor.busy) return
+            const unsaved = editor.markdown.dirty
+            editor.follow(n.id, store.text, n.title)
+            store.moved = null                 // last: it calls this again, the editor in the new name by then
+            if (m.elsewhere && unsaved) message("Renamed or moved elsewhere: you are writing in " + n.id, false)
+            return
+        }
+        if (m) store.moved = null
         if (editor.open) { if (!editor.conflicted) editor.end(); editor.close() }
         if (n && store.textId === n.id && !editor.open) editor.begin(n.id, store.text, false, n.title)
     }
@@ -43,7 +55,9 @@ Item {
         target: root.store
         function onNoteChanged() { root.sync() }
         function onTextIdChanged() { root.sync() }
+        function onMovedChanged() { root.sync() }
     }
+    onBusyChanged: if (!busy && store.moved) sync()
     Component.onCompleted: sync()
 
     // Enter: the keyboard into the text

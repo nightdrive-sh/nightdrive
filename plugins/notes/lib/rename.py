@@ -34,6 +34,12 @@ def split_head(text):
     return "", "", False, text
 
 
+def body_md5(text):
+    """The MD5 of what is under the heading, the same before and after a rename; "" for a note with nothing there."""
+    body = split_head(text)[3].strip()
+    return store.digest(body) if body else ""
+
+
 def with_head(text, head):
     """The text with head as its heading line ("" takes off the heading titled() added, and the blank line under it)."""
     lead, old, cr, rest = split_head(text)

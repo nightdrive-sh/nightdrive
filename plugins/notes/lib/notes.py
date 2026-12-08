@@ -2,15 +2,17 @@
 """The `notes` command's work on the notes (bin/notes runs it): listing, finding and reading them for the window, a
 terminal and Claude's tools (mcp.json), and the three changes Claude can make, each one the user can undo.
 
-    notes.py list [--json] [--limit N] [--folder F] [--tag T]
+    notes.py list [--json] [--limit N] [--folder F] [--tag T] [--bodies]
                                                  newest first (N: 50 by default, 0 for all); only those in folder F
                                                  and under it, those with #T (or a tag nested in it); with --json also
-                                                 every folder and tag and their counts (folders.py)
+                                                 every folder and tag and their counts (folders.py); --bodies: each
+                                                 note's body, the MD5 of its text under the heading (the window's)
     notes.py search [--json] [--limit N] WORDS…  the notes that have every word, in the title or the text
     notes.py read [--json] NOTE                  one note's whole text: NOTE is an id, or a title
     notes.py create [--json] [--folder F] [--md5 MD5] TITLE
                                                  a new note: "# TITLE", then the text on stdin (in folder F, made
-                                                 if it isn't there; with --md5 only if stdin is that text, all of it)
+                                                 if it isn't there; with --md5 stdin is a whole note, kept only if it is
+                                                 that text, all of it, with # TITLE in place of its own heading)
     notes.py create [--json] [--folder F] --untitled
                                                  a new note to write its title in: "Untitled.md", its text "# "
     notes.py append [--json] NOTE                the text on stdin added to the end of the note
@@ -62,10 +64,14 @@ MATCH_LINES = 3       # lines of a found note that show where the words are
 NIGHTDRIVE = Path(__file__).resolve().parents[3] / "bin/nightdrive"   # this checkout's, for its files trash
 
 
-def list_notes(limit, folder="", tag=""):
+def list_notes(limit, folder="", tag="", bodies=False):
     """Every note's brief is read, for the folders' and tags' counts (the window's sidebar, Claude's overview); the
-    list itself is those in folder (and under it) with tag, at most limit of them."""
-    notes = [store.brief(p) for p in store.all_paths()]
+    list itself is those in folder (and under it) with tag, at most limit of them.
+    bodies: the window knows by it an open note renamed or moved elsewhere, as a rename changes only the heading."""
+    notes = []
+    for p in store.all_paths():
+        text = store.read_text(p)
+        notes.append(dict(store.brief(p, text), **({"body": renaming.body_md5(text)} if bodies else {})))
     result = folders.overview(notes)
     folder = folders.checked(folder) if folder else ""
     picked = [n for n in notes if folders.under(folder, n["folder"]) and (not tag or tagging.has_tag(n["tags"], tag))]
@@ -325,9 +331,12 @@ def main(argv):
     rest = list(rest)
     folder, tag = (valued(rest, "--folder"), valued(rest, "--tag")) if command in ("list", "create") else ("", "")
     md5 = valued(rest, "--md5") if command == "create" else ""
+    bodies = command == "list" and "--bodies" in rest
+    if bodies:
+        rest.remove("--bodies")
     as_json, limit, arg = options(rest, SEARCH_LIMIT if command == "search" else LIST_LIMIT)
     if command == "list":
-        out(list_notes(limit, folder, tag), as_json, text_list)
+        out(list_notes(limit, folder, tag, bodies), as_json, text_list)
     elif command == "search":
         if not arg:
             raise NoteError("Usage: notes search WORDS…")
@@ -344,6 +353,8 @@ def main(argv):
         text = stdin_text(exact=bool(md5))
         if md5 and digest(text) != md5:
             raise NoteError(f"{arg} wasn't made: its text didn't arrive whole.")
+        if md5:         # the window's note kept aside: create's heading is instead of its own, not above it (#4782)
+            text = renaming.split_head(text)[3].lstrip("\r\n")
         out(create(arg, text, folder=folder), as_json, lambda n: f"Created {n['path']}")
     elif command == "append":
         out(append(arg, stdin_text()), as_json, lambda n: f"Added to {n['id']}")

@@ -152,6 +152,23 @@ class Discard(unittest.TestCase):
         self.assertNotEqual(self.run_notes("create", "--md5", md5, "Cut", text=b"what I").returncode, 0)
         self.assertFalse((self.notes / "Cut.md").exists())
 
+    def test_a_whole_note_kept_aside_has_one_heading_in_its_folder(self):
+        text = b"# Plan\n\nmine\n\n## Later\n"
+        out = self.run_notes("create", "--json", "--md5", hashlib.md5(text).hexdigest(), "--folder", "Work",
+                             "Plan (not saved)", text=text)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual((self.notes / "Work/Plan (not saved).md").read_text(), "# Plan (not saved)\n\nmine\n\n## Later\n")
+
+    def test_bodies_are_the_same_after_a_rename(self):
+        (self.notes / "Plan.md").write_text("# Plan\n\nmine\n")
+        def bodies():
+            return [n["body"] for n in json.loads(self.run_notes("list", "--json", "--bodies").stdout)["notes"]]
+        before = bodies()
+        self.assertEqual(self.run_notes("rename", "Plan.md", "Project").returncode, 0)
+        self.assertTrue(before[0])
+        self.assertEqual(bodies(), before)
+        self.assertNotIn("body", json.loads(self.run_notes("list", "--json").stdout)["notes"][0])
+
     def test_create_gives_its_text(self):
         note = self.created()
         self.assertEqual(note["text"], (self.notes / "Idea.md").read_text())

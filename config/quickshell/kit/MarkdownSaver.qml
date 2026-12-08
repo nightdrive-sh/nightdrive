@@ -7,7 +7,7 @@ import Quickshell.Io
 // from: a save elsewhere meanwhile (Apostrophe, Claude) is reported as a conflict (exit status 3), never written over
 // unasked. The answer is JSON with the file's new md5. What is asked for while one runs waits in the queue, a file's
 // latest text alone: saving often stays one write at a time, and no file's save takes another's place (#4772).
-// keepAside runs `COMMAND create --json --md5 MD5 TITLE`, the text on stdin, discard `COMMAND discard --json --expect MD5
+// keepAside runs `COMMAND create --json --md5 MD5 [ARGS] TITLE`, the text on stdin, discard `COMMAND discard --json --expect MD5
 // ID`: an app that uses neither needn't have them.
 Item {
     id: root
@@ -33,8 +33,10 @@ Item {
     function save(id, text, base) { ask({ kind: "save", id: id, text: text, base: base, expect: base === null ? null : Qt.md5(base) }) }
 
     // Text that can't go into its file (changed elsewhere, and the window is closing or shows another file): a new file
-    // of its own, so nothing written is lost. create names it after the title and puts the title on top.
-    function keepAside(id, title, text) { ask({ kind: "aside", id: id, text: text, title: title + " (not saved)" }) }
+    // of its own, so nothing written is lost. create names it after the title and puts the title on top. args: the app's own for create (Notes: the note's folder).
+    function keepAside(id, title, text, args) {
+        ask({ kind: "aside", id: id, text: text, title: title + " (not saved)", args: args || [] })
+    }
 
     // A new note left empty (Notes' NoteEditor): deleted, only while the file still has base, the text last read or written
     function discard(id, base) { ask({ kind: "discard", id: id, text: "", expect: Qt.md5(base) }) }
@@ -70,7 +72,7 @@ Item {
         if (!job) { current = null; writing = false; return }
         // --md5: the command writes only this text, whole; a stdin cut short is refused, not written
         const args = job.kind === "discard" ? ["discard", "--json", "--expect", job.expect, job.id]
-            : job.kind === "aside" ? ["create", "--json", "--md5", Qt.md5(job.text), job.title]
+            : job.kind === "aside" ? ["create", "--json", "--md5", Qt.md5(job.text)].concat(job.args, [job.title])
             : ["write", "--json", "--md5", Qt.md5(job.text)]
                 .concat(job.expect === null ? [] : ["--expect", job.expect], [job.id])
         current = runner.createObject(root, { job: job, command: job.command.concat(args) })

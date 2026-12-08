@@ -35,7 +35,7 @@ Your notes as Markdown files in `~/Notes`, in a window to read and write them: y
 - A note's file is named after its title (`~/Notes/Title.md`). A new one is `Untitled.md` until you leave it; then, and whenever you change the heading of a note whose file name was its title, the file follows the heading. A file you named otherwise keeps its name. A new note left with nothing written in it is deleted.
 - The Launcher's search (⌘Space) finds your notes by title, folder or #tag, and `Enter` opens one here; its New note row starts one. Settings › Launcher › Include notes leaves the notes out.
 - Apostrophe is optional: ⇧Enter opens the note in it when it's installed (Install › Recommended), else in what opens Markdown here.
-- What another app saves meanwhile (Apostrophe, Claude) shows at once. If it changes the note while you have unsaved text in it, Notes doesn't write over it: Keep mine (⌘S) or Keep theirs. Closed before you pick, what you wrote goes into a new note, "Title (not saved)".
+- What another app saves meanwhile (Apostrophe, Claude) shows at once. If it changes the note while you have unsaved text in it, Notes doesn't write over it: Keep mine (⌘S) or Keep theirs. Closed before you pick, what you wrote goes into a new note in the same folder, "Title (not saved)". A note renamed or moved elsewhere while you write stays open under its new name; one trashed leaves what you hadn't saved in such a note.
 
 ## With Claude
 

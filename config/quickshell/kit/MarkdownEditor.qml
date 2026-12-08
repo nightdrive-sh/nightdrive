@@ -45,6 +45,7 @@ Item {
     // What the file a conflicted text is kept in is named after: a function (id, text), as the file may no longer be the
     // one open, nor the app's own idea of it be about this one
     property var asideTitle: (id, text) => id.replace(/^.*\//, "").replace(/\.md$/, "")
+    property var asideArgs: id => []            // create's own arguments for that file (Notes: the folder the note is in)
     property var words: []                      // a search's words, lower case, marked in the text (Notes' search)
     // A line that is only an HTML comment shown as an empty line but with the cursor on it (Story's draft markers,
     // which its overlay marks instead, #4208)
@@ -168,7 +169,7 @@ Item {
     }
     function stopSaving() { autosave.stop() }
     function aside() { keepAside(fileId, text) }
-    function keepAside(id, text) { saver.keepAside(id, asideTitle(id, text), text) }
+    function keepAside(id, text) { saver.keepAside(id, asideTitle(id, text), text, asideArgs(id)) }
 
     // The conflict's two ways out: theirs is the file's text as it is now
     function keepMine() { conflicted = false; saver.save(fileId, text, null) }
@@ -193,6 +194,29 @@ Item {
         // Only the part the app shows changed (Notes' title, renamed): what is written here stays, to be saved under it
         else if (text.slice(cut(text)) === base.slice(cut(base))) { head = text.slice(0, cut(text)); base = text }
         else conflicted = true
+    }
+
+    // The open file has another name now (renamed or moved, here or elsewhere): id, and its text there. What is written
+    // goes on in it, the cursor and ⌘Z as they were. headed(text) says how long the heading at a text's start is: a
+    // rename changes that alone, so what is unsaved goes under the new one; any other change is a conflict. Not while
+    // a save runs: its answer is about the old name (#4782).
+    function follow(id, text, headed) {
+        autosave.stop()
+        const was = base, h = headed(was)
+        let mine = root.text, differ = conflicted
+        if (mine === was && !conflicted) mine = text
+        else if (text !== was && !conflicted) {
+            if (text.slice(headed(text)) === was.slice(h) && mine.slice(0, h) === was.slice(0, h))
+                mine = text.slice(0, headed(text)) + mine.slice(h)
+            else differ = true
+        }
+        const at = area.cursorPosition, n = cut(mine), body = mine.slice(n)
+        fileId = id
+        base = text
+        conflicted = differ && mine !== text
+        head = mine.slice(0, n)
+        if (body !== doc.text) doc.reset(body, Math.min(at, body.length))
+        if (mine !== text && !conflicted) autosave.restart()
     }
 
     MarkdownSaver {

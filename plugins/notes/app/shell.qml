@@ -35,6 +35,7 @@ ShellRoot {
         // The notes changed (a save, Claude, another app): the search's answer may have too
         Connections { target: store; function onRawChanged() { if (search.active && store.raw) search.run() } }
         NoteActions { id: actions; command: store.command }
+        Binding { target: store; property: "held"; value: actions.running }
         // A marked note dragged takes the other marked ones with it
         NoteDrag { id: drag; c: win.look; sidebar: nav
                    onDropped: (id, folder) => batch.move(marks.ids[id] ? batch.targets() : [id], folder) }
@@ -112,7 +113,7 @@ ShellRoot {
             store.create(title.trim(), note => { win.listOpen = false; view.home(); view.editNew(note) }, win.failed)
         }
 
-        // Rename (F2, r), Trash (Delete, ⌘⌫) and refile act on the file, so they wait for what was written to be saved:
+        // Rename (F2, r), Trash (Delete, ⌘⌫), refile, the folders and every Undo act on the files, so they wait for what was written to be saved:
         // the editor is left first (with a conflict unsettled, not at all), and whenSaved runs them in turn, each once
         // no save and no change before it is running
         property var queue: []
@@ -125,13 +126,14 @@ ShellRoot {
         }
         function failed(message) { toast.show(message, { danger: true }) }
         // A note left in the editor: its file named after its title now, if it was named after the one it had
-        // (a new note's "Untitled.md" too). Shown under its new id if it is still the one shown.
+        // (a new note's "Untitled.md" too). Shown under its new id if it is still the one shown. One gone meanwhile
+        // (trashed elsewhere) says nothing: the editor has said where what was written went.
         function refile(id, was) {
             whenSaved(() => actions.refile(id, was, r => {
                 if (!r.renamed) return
-                if (store.picked === r.old_id) store.follow(r.id)
+                if (store.picked === r.old_id) store.follow(r.id, r.old_id)
                 else store.refresh()
-            }, win.failed))
+            }, () => store.refresh()))
         }
         // Rename and Trash leave the editor without refile: the file is renamed or gone next anyway. The title is
         // written in where it is, in the note's header (#4094); the panel asks only while the list has the whole window.
@@ -146,7 +148,7 @@ ShellRoot {
         function renameTo(id, title) {
             view.release()
             win.whenSaved(() => actions.rename(id, title, r => {
-                if (store.picked === id) store.follow(r.id)
+                if (store.picked === id) store.follow(r.id, id)
                 else store.refresh()
                 if (r.renamed) toast.show("Renamed to " + r.title, { action: "Undo", run: () => win.unrename(r) })
             }, win.failed))
@@ -156,23 +158,23 @@ ShellRoot {
         function newFolder() {
             const inside = store.scopeTag ? "" : store.scopeFolder
             namePanel.ask(inside ? "New folder in " + inside : "New folder", "", name => {
-                if (name) actions.mkdir(inside ? inside + "/" + name : name, r => {
-                    store.pickFolder(r.path); store.raw = ""; store.refresh()
-                }, win.failed)
+                if (name) win.makeFolder(inside ? inside + "/" + name : name)
             })
+        }
+        function makeFolder(path) {
+            whenSaved(() => actions.mkdir(path, r => { store.pickFolder(r.path); store.raw = ""; store.refresh() }, win.failed))
         }
         // An empty one only (notes rmdir refuses the rest); Undo makes it again
         function removeFolder(path) {
-            actions.rmdir(path, r => {
+            whenSaved(() => actions.rmdir(path, r => {
                 store.pickFolder(path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "")
                 store.raw = ""; store.refresh()
-                toast.show("Removed the folder " + path, { action: "Undo", run: () =>
-                    actions.mkdir(path, () => { store.pickFolder(path); store.raw = ""; store.refresh() }, win.failed) })
-            }, win.failed)
+                toast.show("Removed the folder " + path, { action: "Undo", run: () => win.makeFolder(path) })
+            }, win.failed))
         }
         function pickTag(tag) { store.pickTag(tag); if (onePane) { listOpen = true; navOpen = false } }
 
-        function unrename(r) { actions.unrename(r, back => store.follow(back.id), win.failed) }
+        function unrename(r) { whenSaved(() => actions.unrename(r, back => store.follow(back.id, r.id), win.failed)) }
 
         // What was written is saved before Notes goes: the note left as Esc leaves it (saved, refiled, or gone if
         // a new one is empty), or with a conflict unsettled, its text kept aside (NoteEditor.flush); then what is
