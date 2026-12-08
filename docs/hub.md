@@ -198,6 +198,10 @@ so each computer is joined to it again (above) and syncs with it as with a new H
 back to the copy's older version. Restore into a new folder, then stop the Hub (`systemctl --user stop
 nightdrive-hub`), put the folder in place of `~/nightdrive-hub`, and start it again.
 
+A new Hub, or one restored from an older copy, doesn't add to the copy an earlier Hub left in `~/nightdrive-hub-backup`:
+the first night it moves that copy whole into `~/nightdrive-hub-backup/_earlier/<date>-<id>` and starts a new one
+beside it. Restore from that folder like from any copy; nothing in it is pruned. Delete it once you no longer need it.
+
 `doctor --fix` (with the Hub stopped: `systemctl --user stop nightdrive-hub`) puts right what it can and moves any
 file edited by hand under `~/nightdrive-hub/.doctor/`. Damaged content it can't put right; the computers have it, and
 restoring a copy or a new Hub has them send it again.
