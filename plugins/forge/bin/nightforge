@@ -1,5 +1,5 @@
 #!/bin/bash
-# nightforge [open [FILE…] | view NAME | again NAME | add FILE | plate NAME… | templates | make TEMPLATE | change NAME | list | show | rename | trash | restore | materials | slice | print NAME | status | pause | resume | stop | camera FILE | result NAME |
+# nightforge [open [FILE…] | view NAME | again NAME | add FILE | plate NAME… | templates | make TEMPLATE | change NAME | list | show | rename | trash | restore | materials | slice | print NAME | cancel | quiet [HOURS] | status | pause | resume | stop | camera FILE | result NAME |
 # rate NAME ANSWER | watch | keep-awake | printer [ADDRESS] | library [FOLDER] | config |
 # install | uninstall | restart | quit | log | settings]: Forge, 3D printing. The library, the slicer
 # and the printer are lib/cli.py's, with --json for the window (app/, a Quickshell config of its own), the top bar and
@@ -43,8 +43,10 @@ install_app() {
 # Out of them again. A print under way goes on at the printer; the prints and the printer's settings stay
 uninstall_app() {
   app_command quit >/dev/null 2>&1 || true
+  python3 -I "$APP_DIR/lib/cli.py" cancel >/dev/null 2>&1      # a print that waits would begin with nobody to tell of it
   systemctl --user disable --now "$UNIT" "$AWAKE_UNIT" 2>/dev/null
   "$APP_DIR/../keep-awake/bin/keep-awake" release forge
+  "$APP_DIR/../keep-awake/bin/keep-awake" release forge-wait
   rm -f "$DATA/applications/nightforge.desktop" "$DATA/icons/hicolor/scalable/apps/nightforge.svg" \
         "$DATA/mime/packages/nightforge-mime.xml" "${XDG_RUNTIME_DIR:-$HOME/.cache}/nightforge-bar.json"
   rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/forge"
@@ -90,7 +92,10 @@ nightforge rename NAME NEW               another name for it
 nightforge trash NAME                    the print and its files to the trash, where Files puts them back
 nightforge materials                     what it can be printed with
 nightforge slice NAME [--material pla|petg] [--copies N] [--model FILE]    the time and filament it takes
-nightforge print NAME [the same] [--yes]    print it; --yes: the bed is empty, don't ask
+nightforge print NAME [the same] [--yes] [--ready TIME]    print it; --yes: the bed is empty, don't ask;
+                                         --ready 7: begin it later, so that it is ready at 7
+nightforge cancel                        don't print the one that waits for its time
+nightforge quiet [23-7|off]              the hours in which no print finishes without asking
 nightforge status                        what the printer does
 nightforge pause|resume|stop             the print on the printer
 nightforge result NAME                   open Forge on how it came out
@@ -100,16 +105,16 @@ nightforge keep-awake                    keep this computer from sleeping while 
 nightforge camera FILE                   the printer's camera, into a file
 nightforge printer [ADDRESS]             the printer (OctoPrint's address), and its key into the keyring
 nightforge library [FOLDER]              the library's folder (~/Prints)
-nightforge config                        the printer's address, whether its key is in the keyring, and the library
+nightforge config                        the printer's address, whether its key is in the keyring, the library and the quiet hours
 nightforge install|uninstall             Forge among your apps, or out of them (your prints stay)
 nightforge restart|quit|log|settings     the window
 
-add, plate, templates, make, change, list … rate, printer, library and config take --json. NAME: its folder, or enough of it.
+add, plate, templates, make, change, list … rate, quiet, printer, library and config take --json. NAME: its folder, or enough of it.
 EOF2
 }
 
 case ${1:-open} in
-  add|plate|templates|make|change|list|show|rename|trash|restore|materials|slice|print|rate|watch|keep-awake|status|pause|resume|stop|camera|printer|library|config)
+  add|plate|templates|make|change|list|show|rename|trash|restore|materials|slice|print|cancel|quiet|rate|watch|keep-awake|status|pause|resume|stop|camera|printer|library|config)
     exec python3 -I "$APP_DIR/lib/cli.py" "$@" ;;
   view)   open_print open "${2:-}" ;;
   again)  open_print again "${2:-}" ;;

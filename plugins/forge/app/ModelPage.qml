@@ -174,8 +174,8 @@ Item {
             AppButton {
                 width: parent.width
                 c: page.c; large: true; strong: true
-                glyph: "printer"; label: page.actions.sending ? "Sending…" : page.store.printing ? "The printer is busy" : "Print"; cap: enabled ? "⏎" : ""
-                enabled: !page.store.printing && !page.actions.sending && page.item !== null
+                glyph: "printer"; label: page.actions.sending ? "Sending…" : page.store.printing ? "The printer is busy" : page.store.waiting ? "A print waits" : "Print"; cap: enabled ? "⏎" : ""
+                enabled: !page.store.printing && !page.store.waiting && !page.actions.sending && page.item !== null
                 onClicked: page.actions.printIt(page.row, page.draft)
             }
         }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A stand-in for OctoPrint's REST API, as much of it as Forge uses (#4466, #4468), for the tests and for trying Forge
-without a printer: upload with print, /api/job with pause, resume and cancel, a file's last print, /api/printer,
+without a printer: upload with print, /api/job with pause, resume and cancel, a file's last print, files listed, moved, deleted and printed later, /api/printer,
 /api/connection, /api/settings' webcam and a snapshot. The printer is on, or switched on and not yet connected (--off). A job runs for JOB_SECONDS (env
 FAKE_OCTOPRINT_SECONDS) and then is done. Answers follow OctoPrint 1.10's docs (docs.octoprint.org, REST API).
 
@@ -25,6 +25,7 @@ class Printer:
     def __init__(self):
         self.lock = threading.Lock()
         self.files = {}
+        self.folders = set()        # a folder stays when its last file goes
         self.selected = None
         self.started = None
         self.paused_at = None
@@ -53,6 +54,34 @@ class Printer:
             if self.started:
                 self.remember(False, self.elapsed())
             self.state, self.started, self.paused_at, self.finished = state, None, None, None
+
+    def entry(self, name):
+        return {"name": name.rsplit("/", 1)[-1], "path": name, "prints": {"last": self.prints[name]} if name in self.prints else {}}
+
+    def forget(self, name):
+        """A file gone from its path; a job that was selected goes with it. Returns its bytes."""
+        self.prints.pop(name, None)
+        if self.selected == name:
+            self.selected = self.finished = None
+        return self.files.pop(name)
+
+    def file_command(self, name, cmd):
+        """Move, and select with print: as OctoPrint's server/api/files.py answers them."""
+        if name not in self.files:
+            return 404, {"error": "Not found"}
+        if cmd["command"] == "move":
+            to = cmd["destination"]
+            if to in self.files:
+                return 409, {"error": "File or folder does already exist"}
+            if "/" in to and to.rsplit("/", 1)[0] not in self.folders:
+                return 500, {"error": "Unknown error"}          # it makes no folder for a move
+            self.files[to] = self.forget(name)
+            return 201, {"name": to}
+        if self.state != "Operational":
+            return 409, {"error": "Printer is not operational, cannot directly start printing"}
+        self.selected, self.finished = name, None
+        self.state, self.started, self.paused_total, self.paused_at = "Printing", time.time(), 0.0, None
+        return 204, None
 
     def job(self):
         with self.lock:
@@ -111,12 +140,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"state": {"text": p.state, "flags": flags},
                                         "temperature": {"tool0": {"actual": 209.8, "target": 210.0},
                                                         "bed": {"actual": 60.1, "target": 60.0}}})
-        if self.path.startswith("/api/files/local/"):
-            name = self.path.rsplit("/", 1)[1]
+        path = self.path.split("?")[0]
+        if path.startswith("/api/files/local"):
+            name = path.removeprefix("/api/files/local").strip("/")
             with p.lock:
                 p.tick()
                 if name in p.files:
-                    return self.reply(200, {"name": name, "prints": {"last": p.prints[name]} if name in p.prints else {}})
+                    return self.reply(200, p.entry(name))
+                below = sorted(n for n in p.files if n.startswith(name + "/"))
+                if not name:
+                    return self.reply(200, {"files": [p.entry(n) for n in sorted(p.files)]})
+                if name in p.folders:
+                    return self.reply(200, {"name": name, "type": "folder", "children": [p.entry(n) for n in below]})
         if self.path == "/api/settings":
             return self.reply(200, {"webcam": {"webcamEnabled": self.snapshot is not None, "webcams": [
                 {"name": "classic", "snapshot": "/webcam/?action=snapshot"}]}})
@@ -153,7 +188,11 @@ class Handler(BaseHTTPRequestHandler):
                 if p.state == "Offline":
                     # OctoPrint takes the file and prints nothing, without an error
                     fields = {}
+                upload = ("/".join(filter(None, (fields.get("path"), upload[0]))), upload[1])
                 p.files[upload[0]] = upload[1]
+                if fields.get("path"):
+                    p.folders.add(fields["path"])
+                p.prints.pop(upload[0], None)
                 if fields.get("select") == "true" or fields.get("print") == "true":
                     p.selected = upload[0]
                 if fields.get("print") == "true":
@@ -161,6 +200,10 @@ class Handler(BaseHTTPRequestHandler):
                     p.finished = None
             return self.reply(201, {"done": True, "files": {"local": {"name": upload[0], "origin": "local",
                                     "refs": {"resource": "/api/files/local/" + upload[0]}}}})
+        if self.path.startswith("/api/files/local/"):
+            with p.lock:
+                p.tick()
+                return self.reply(*p.file_command(self.path.removeprefix("/api/files/local/"), json.loads(body or b"{}")))
         if self.path == "/api/job":
             cmd = json.loads(body or b"{}")
             with p.lock:
@@ -179,6 +222,21 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(204)
             return self.reply(409, {"error": "Printer is not printing"})
         self.reply(404, {"error": "Not found"})
+
+
+    def do_DELETE(self):
+        p = self.printer
+        if not self.authorised():
+            return
+        name = self.path.removeprefix("/api/files/local/")
+        with p.lock:
+            p.tick()
+            if name not in p.files:
+                return self.reply(404, {"error": "Not found"})
+            if p.started and name == p.selected:
+                return self.reply(409, {"error": "Trying to delete a file that is currently in use"})
+            p.forget(name)
+            self.reply(204)
 
 
 def serve(port, key, snapshot=b"\xff\xd8\xff\xd9"):

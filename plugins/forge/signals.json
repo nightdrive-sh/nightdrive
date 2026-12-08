@@ -84,6 +84,31 @@
       }
     },
     {
+      "name": "forge.print.missed",
+      "kind": "event",
+      "area": "forge",
+      "summary": "A 3D print that was to begin later, so as to be ready at a time, didn't begin. Told by the computer it was set on, on waking if it slept.",
+      "data": {
+        "id": "its folder in the library",
+        "name": "its name",
+        "copies": "how many were to be printed",
+        "material": "pla, petg …",
+        "reason": "off, used (something else was printed meanwhile), error, late, silent or gone",
+        "message": "the same in a line"
+      },
+      "examples": ["alarm me if the print doesn't start in the night"],
+      "source": "plugins/forge/lib/wait.py (#4584)",
+      "notify": {
+        "title": "{name} didn't start",
+        "body": "It was to begin by itself, but {message}.",
+        "app": "Forge",
+        "icon": "lucide:triangle-alert",
+        "glyph": "box",
+        "urgency": "critical",
+        "actions": [{"label": "Print it now", "run": ["nightforge", "again", "{id}"], "click": true}]
+      }
+    },
+    {
       "name": "forge.printer.state",
       "kind": "state",
       "area": "forge",

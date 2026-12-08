@@ -37,8 +37,9 @@ Item {
     // --- The printer ---
     property var printer: ({ state: "", busy: false, printer: "" })
     readonly property bool printing: printer.busy
+    readonly property var waiting: printer.waiting || null      // the print that begins later: { id, name, start, ready, by … }
     // The bar's and the sidebar's word for it
-    readonly property string printerWord: ({ unset: "not set up", offline: "offline", off: "off", idle: "idle", error: "error",
+    readonly property string printerWord: waiting && !printing ? "waits" : ({ unset: "not set up", offline: "offline", off: "off", idle: "idle", error: "error",
         paused: "paused", printing: Math.round(printer.progress || 0) + " %" })[printer.state] || ""
 
     // What the user said of a print that didn't come out right (`nightforge rate`)
@@ -58,7 +59,12 @@ Item {
     function copies(n) { return n === 1 ? "1 copy" : n + " copies" }
     // A print's copies, or how many models a plate has (#4585)
     function amount(p, n) { const m = p && p.parts ? p.parts.length : 0; return m ? m + (m === 1 ? " model" : " models") : copies(n) }
-    function ready(s) { return Regional.format(new Date(Regional.now.getTime() + s * 1000), "time") }    // follows the clock
+    function ready(s) { return when(Regional.now.getTime() + s * 1000) }    // follows the clock
+    // A time ahead, in milliseconds: "07:00", with the weekday when it is a day or more away
+    function when(ms) {
+        const d = new Date(ms), time = Regional.format(d, "time")
+        return ms - Regional.now.getTime() < 86400000 ? time : Regional.dayName(d.getDay(), true) + " " + time
+    }
 
     // --- Reading: the same answer as the last one changes nothing, so a list being scrolled isn't made again ---
     property string listText: ""

@@ -36,7 +36,11 @@ QtObject {
         { title: "Before it prints", keys: [
             Shared.like("open", "⏎", "The bed is empty, the filament is right: print"),
             ["f", "Print with another filament"],
+            ["t", "Choose when it is ready: it starts by itself in time"],
+            ["n", "Print now, when it offers to start later"],
             Shared.line("close", "Not now")] },
+        { title: "While a print waits for its time", keys: [
+            ["⇧S", "Cancel it"]] },
         { title: "While it prints", keys: [
             ["Space", "Pause, or go on"],
             ["⇧S", "Stop it for good (asks first)"],
@@ -44,7 +48,7 @@ QtObject {
         { title: "Window", keys: [
             Shared.line("views", "Library, Templates, Printing"),
             ["⌘B", "Show or hide the sidebar"],
-            ["⌘,", "Settings: the printer and the library's folder"],
+            ["⌘,", "Settings: the printer, the library's folder and the quiet hours"],
             Shared.line("help"),
             Shared.line("quit", "Quit (a print goes on)")] }
     ]

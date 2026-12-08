@@ -2,7 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 
-// Forge's settings (⌘, or `nightforge settings`): OctoPrint's address and its key, and the library's folder. ⏎ saves what
+// Forge's settings (⌘, or `nightforge settings`): OctoPrint's address and its key, the library's folder and the quiet hours. ⏎ saves what
 // was changed and asks the printer at once, so a wrong address or key is told here, with the panel still open. The key
 // goes to the keyring through nightforge's stdin; it is never read back, the field only says whether there is one.
 AppPanel {
@@ -26,17 +26,21 @@ AppPanel {
         address.input.forceActiveFocus()
         store.act(["config"], d => { if (p.visible && !p.saving) { p.fill(d); address.input.selectAll() } })
     }
-    function fill(d) { conf = d; address.text = d.address; folder.text = d.library }
+    function fill(d) { conf = d; address.text = d.address; folder.text = d.library; quiet.text = hours(d) }
+    // As they are typed: "23:00-07:00", empty when there are none
+    function hours(d) { return (d.quiet || []).map(t => Regional.time(t)).join(" – ") }
     function close() { visible = false; key.text = "" }
 
     function save() {
         if (saving || !conf.library) return                 // not read yet
         const url = address.text.trim().replace(/\/+$/, ""), where = folder.text.trim()
         const toPrinter = url !== "" && (url !== conf.address || key.text !== ""), toFolder = where !== "" && where !== conf.library
+        const toQuiet = quiet.text.trim() !== hours(conf)
         problem = ""
         // What is under way is followed by its address and its folder in the library
         if (store.printing && (toFolder || (toPrinter && url !== conf.address))) { problem = "Wait until the print is ready to change these."; return }
-        if (!toPrinter && !toFolder) { close(); return }
+        if (store.waiting && (toFolder || (toPrinter && url !== conf.address))) { problem = "A print waits for its time: cancel it first to change these."; return }
+        if (!toPrinter && !toFolder && !toQuiet) { close(); return }
         saving = true
         const failed = () => { saving = false }
         const saved = s => {
@@ -49,7 +53,8 @@ AppPanel {
             toast.show(s ? "Saved: the printer answers" : "Saved")
         }
         const printer = () => toPrinter ? store.act(["printer", url], saved, failed, key.text) : saved(null)
-        if (toFolder) store.act(["library", where], printer, failed); else printer()
+        const library = () => toFolder ? store.act(["library", where], printer, failed) : printer()
+        if (toQuiet) store.act(["quiet", quiet.text.trim() || "off"], library, failed); else library()
     }
     // The command's own words, here rather than in a toast under the panel
     Connections { target: p.store; enabled: p.saving; function onFailed(text) { p.problem = text } }
@@ -73,6 +78,12 @@ AppPanel {
         id: folder
         width: parent.width; c: p.c
         label: "Library"; hint: "new prints go here, the old ones stay where they are"
+        onAccepted: p.save(); onEscaped: p.close()
+    }
+    AppField {
+        id: quiet
+        width: parent.width; c: p.c
+        label: "Quiet hours"; hint: "a print that would finish then is offered for after them; empty: none"
         onAccepted: p.save(); onEscaped: p.close()
     }
     Text {

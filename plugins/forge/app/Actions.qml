@@ -74,16 +74,26 @@ Item {
     property var pending: null              // { p, draft, material }: material is p's own or f's, without a draft
     readonly property string material: !pending ? "" : pending.draft ? pending.draft.material : pending.material
     readonly property int copies: !pending ? 1 : pending.draft ? pending.draft.copies : pending.p.copies
+    // What it takes, or took with the last choices while these are worked out: close enough to say when it is ready
+    readonly property var row: pending ? store.find(pending.p.id) || pending.p : null
+    readonly property var roughly: !pending ? null : pending.draft && pending.draft.item ? pending.draft.item.estimate : row.estimate
+    property bool noEstimate: false         // it can't be worked out: what is wrong is told when it is printed
     readonly property var estimate: !pending ? null : pending.draft ? (pending.draft.fresh ? pending.draft.item.estimate : null)
-                                  : pending.material === pending.p.material ? pending.p.estimate : null
+                                  : pending.material === row.material ? row.estimate : null
     function printIt(p, draft) {
         if (!p || sending) return
         const s = store.printer
         const no = s.state === "unset" ? "No printer yet: ⌘, sets it up"
                  : s.state === "offline" ? "The printer's server doesn't answer"
-                 : s.busy ? "The printer is busy with " + s.name : ""
+                 : s.busy ? "The printer is busy with " + s.name
+                 : store.waiting ? store.waiting.name + " waits to be printed at " + store.when(store.waiting.start * 1000) + ": ⇧S cancels it" : ""
         if (no) { toast.show(no, { danger: true }); return }
+        noEstimate = false
         pending = { p: p, draft: draft, material: p.material }
+        if (!draft && !p.estimate) store.act(["slice", p.id], d => store.keepRow(d), () => noEstimate = true)
+    }
+    function cancelWaiting() {
+        if (store.waiting && !store.busy) store.act(["cancel"], d => { toast.show(d.name + " won't be printed"); store.readStatus() }, () => store.readStatus())
     }
     // One asked for by its id (the launcher's Print again), once the library and the printer have been read: a window just
     // opened has neither
@@ -110,7 +120,8 @@ Item {
         if (pending.draft) pending.draft.setMaterial(next)
         else pending = { p: pending.p, draft: null, material: next }
     }
-    function answered(ok) {
+    // ready: when it is to be ready (ms), begun later by itself; 0 begins it now
+    function answered(ok, ready) {
         const it = pending
         if (!it) return
         const args = it.draft ? it.draft.args : ["--material", it.material]
@@ -118,9 +129,10 @@ Item {
         if (!ok) return
         sending = true
         toast.show("Sending " + it.p.name + " to the printer…", { sticky: true })
-        store.act(["print", it.p.id].concat(args, ["--yes"]), () => {
+        store.act(["print", it.p.id].concat(args, ["--yes"], ready ? ["--ready", String(Math.round(ready / 1000))] : []), d => {
             sending = false
-            toast.show("Printing " + it.p.name)
+            toast.show(d.waiting ? it.p.name + " starts at " + store.when(d.waiting.start * 1000) + " and is ready " + store.when(d.waiting.ready * 1000)
+                     : "Printing " + it.p.name)
             store.readStatus()
         }, () => sending = false)
     }

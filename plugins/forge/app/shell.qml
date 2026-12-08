@@ -187,11 +187,20 @@ ShellRoot {
                     actions: actions
                     camera: camera
                 }
+                WaitingBar {
+                    id: waitingBar
+                    visible: store.waiting !== null && !store.printing
+                    height: visible ? implicitHeight : 0
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                    c: win.look
+                    store: store
+                    onCancelled: actions.cancelWaiting()
+                }
                 PrintBar {
                     id: bar
                     visible: store.printing && win.view !== "printing"
                     height: visible ? implicitHeight : 0
-                    anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: waitingBar.top
                     c: win.look
                     store: store
                     onClicked: win.show("printing")

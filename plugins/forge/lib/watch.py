@@ -18,6 +18,7 @@ import time
 import library
 import printer
 import tell
+import wait
 from words import duration
 
 POLL, POLL_LOST = 5, 60     # seconds between two looks, and when the server has been silent for long
@@ -153,7 +154,7 @@ def follow(watch, sleep=time.sleep):
 
 
 def run():
-    """Each print in turn until none is open. A second watch leaves it to the first."""
+    """Each print in turn until none waits or is open. A second watch leaves it to the first."""
     signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
     if not os.path.isdir(library.root()):
         return
@@ -163,6 +164,7 @@ def run():
         except BlockingIOError:
             return
         while True:
+            wait.until_begun()                      # one that begins later (#4584) has no line in the history before it does
             project, entry = library.latest()       # an older one left open was never seen to end: nothing to ask about
             if not project or entry.get("result"):
                 return

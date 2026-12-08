@@ -14,7 +14,7 @@ Forge prints through [OctoPrint](https://octoprint.org/download/), which runs on
 
 A camera in OctoPrint is optional: with one, Forge shows the bed before and during a print, and keeps a picture of what came out.
 
-If OctoPrint runs on a computer with Nightdrive, install Forge on that one too and give it the same address and a key: it then keeps the computer from sleeping while the printer prints, whoever began the print. The screen still turns off. [Keep Awake](../keep-awake/README.md)'s cup in the top bar tells why, if you have it.
+If OctoPrint runs on a computer with Nightdrive, install Forge on that one too and give it the same address and a key: it then keeps the computer from sleeping while the printer prints or a print waits for its time, whoever began it. The screen still turns off. [Keep Awake](../keep-awake/README.md)'s cup in the top bar tells why, if you have it.
 
 ## Using it
 
@@ -28,19 +28,31 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 | `p` | Print again with the same settings |
 | `s`, ⇧↑ ⇧↓, ⌘A, then `p` | Mark several and print them together |
 | `t` | The templates; `e` on a print made from one changes its text or sizes |
+| `t` before it prints | When it is to be ready: `7`, `7:30` |
+| ⇧S | Cancel the print that waits for its time |
 | `r`, `d` | Rename, or to the trash (⌘Z undoes) |
 | Space, ⇧S | While it prints: pause or go on, and stop for good |
-| ⌘, | The printer and the library's folder |
+| ⌘, | The printer, the library's folder and the quiet hours |
 
 - It takes STL, 3MF, OBJ and STEP files, and the zip they came in. Files' Open with has Forge for them too.
 - Forge turns a model the right way up, makes one that doesn't fit smaller, and adds a brim or supports where it needs them. The print's page says what was changed.
 - Without a model of your own, press `t`: a name tag, a box with a lid, a hook and a cable holder are made from a few fields, and the 3D view follows as you type. Enter prints it, ⌘Enter only puts it in the library. The models are made by [OpenSCAD](https://openscad.org), which Forge's installer puts in; if Forge was installed before it had templates: `sudo dnf install openscad`.
 - Marked models go on one plate, each with its own copies, brim and supports, in one material (Forge asks when theirs differ). One that has no room stays marked for the next plate. The plate is a print of its own in the library, so `p` prints it again, also when its models are gone.
 - Nothing is sent before Forge has asked whether the bed is empty and the filament the right one: only you can see it.
+- It says when the print finishes, and you can choose that instead of the start: see [Ready at a time](#ready-at-a-time).
 - The top bar shows how far the print is and the time left, only while there is one. Its menu has Pause and Stop. A print begun on OctoPrint's own page shows within a minute.
 - A print goes on with Forge closed, or with this computer asleep when the printer is on another one. When it is ready you get a notification that asks how it came out, and a message in Inbox if you were away.
 - Type a print's name in the Launcher to print it again or open it.
 - Your prints are in ~/Prints, a folder each: the model, the plate (`plate.3mf`, which any slicer opens) and the history. They stay there if you remove Forge, and so do the printer's address and key.
+
+### Ready at a time
+
+Press `t` in "Ready to print?" and type when you want the print, and Forge starts it by itself in time. A print that would finish in the quiet hours (23–7, ⌘, changes them) is offered for their end: "Finishes 3:10. Start at 5:00, so it is ready at 7:00?" Enter takes it, `n` prints now.
+
+- Leave the printer on and the bed empty. Forge doesn't start if something else was printed meanwhile, or the printer is off or has an error: you get a notification that says why.
+- With Forge on the printer's computer, that one starts the print and stays awake for it, and the computer you set it on may sleep. Without, the one you set it on does both: keep it on. The window's foot says which.
+- After a restart it goes on once you have logged in. A start missed by more than 15 minutes is left out, and you are told.
+- One print waits at a time. Until then its file is in OctoPrint's `forge` folder.
 
 ## In a terminal
 
@@ -53,6 +65,8 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 | `nightforge make name-tag text=Anna size=14` | A print from a template; `change NAME size=20` changes it later |
 | `nightforge list`, `show NAME` | The library, or one print with its history |
 | `nightforge print NAME [--copies N] [--material pla]` | Prints it; asks about the bed first (`--yes`: it is empty) |
+| `nightforge print NAME --ready 7` | The same, started later so that it is ready at 7; `cancel` cancels it |
+| `nightforge quiet 23-7`, `quiet off` | The hours in which no print finishes without asking |
 | `nightforge status`, `pause`, `resume`, `stop` | What the printer does, and the print on it |
 | `nightforge view NAME`, `again NAME` | Opens Forge on a print, or on printing it again |
 | `nightforge printer ADDRESS`, `library FOLDER` | The settings, without the window |
@@ -67,7 +81,7 @@ A template is an OpenSCAD file in Forge's `templates/`: its first lines are its 
 
 ## Signals
 
-On the signal bus ([docs/signals.md](../../docs/signals.md)): `forge.print.started`, `forge.print.paused`, `forge.print.done` and `forge.print.failed`, each with the print's `name`, and `forge.printer.state`, whose `busy` is true while something is on the printer. So a rule can act on them: `nightdrive rules add forge.print.done --notify '{name} is ready'`.
+On the signal bus ([docs/signals.md](../../docs/signals.md)): `forge.print.started`, `forge.print.paused`, `forge.print.done`, `forge.print.failed` and `forge.print.missed` (one that was to start by itself and didn't), each with the print's `name`, and `forge.printer.state`, whose `busy` is true while something is on the printer. So a rule can act on them: `nightdrive rules add forge.print.done --notify '{name} is ready'`.
 
 Homepage: https://octoprint.org
 Needs: a printer on OctoPrint; PrusaSlicer and OpenSCAD (its installer puts them in)

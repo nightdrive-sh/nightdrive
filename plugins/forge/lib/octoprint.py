@@ -153,14 +153,56 @@ class OctoPrint:
 
     def start(self, path, name):
         self.ready()
+        self.upload(path, name, {"select": "true", "print": "true"})
+
+    def upload(self, path, name, values):
         boundary = uuid.uuid4().hex
-        fields = "".join('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\ntrue\r\n' % (boundary, n)
-                         for n in ("select", "print"))
+        fields = "".join('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (boundary, n, v)
+                         for n, v in values.items())
         head = ('%s--%s\r\nContent-Disposition: form-data; name="file"; filename="%s"\r\n'
                 'Content-Type: application/octet-stream\r\n\r\n' % (fields, boundary, os.path.basename(name)))
         with open(path, "rb") as f:
             body = head.encode() + f.read() + ("\r\n--%s--\r\n" % boundary).encode()
         self.call("POST", "/api/files/local", body, "multipart/form-data; boundary=" + boundary, timeout=SLOW)
+
+    # --- A print that begins later (later.py) ---
+
+    def send(self, path, name):
+        self.upload(path, name, {"path": os.path.dirname(name)})        # OctoPrint makes the folder
+
+    def file_call(self, method, name, body=None, query="", timeout=10):
+        """False when there is no such file."""
+        try:
+            return self.call(method, "/api/files/local/" + urllib.parse.quote(name) + query, body, timeout=timeout) or True
+        except Refused as e:
+            if e.code == 404:
+                return False
+            raise
+
+    def files(self, folder):
+        found = self.file_call("GET", folder, query="?force=true")           # not a listing from before a rename
+        return [c["name"] for c in found.get("children") or []] if found not in (True, False) else []
+
+    def move(self, name, to):
+        return bool(self.file_call("POST", name, {"command": "move", "destination": to}))
+
+    def delete(self, name):
+        return bool(self.file_call("DELETE", name))
+
+    def run(self, name):
+        try:
+            return bool(self.file_call("POST", name, {"command": "select", "print": True}, timeout=SLOW))
+        except Refused as e:
+            if e.code == 409:
+                return False        # it went off, or began something else
+            raise
+
+    def printed_since(self, since):
+        def dates(entries):
+            for e in entries or []:
+                yield ((e.get("prints") or {}).get("last") or {}).get("date") or 0
+                yield from dates(e.get("children"))
+        return any(d >= since for d in dates(self.call("GET", "/api/files/local?recursive=true", timeout=SLOW).get("files")))
 
     def job_command(self, body, idle):
         try:

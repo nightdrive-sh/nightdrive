@@ -1,6 +1,9 @@
 """Keeps the computer the printer is on from sleeping while it prints (#4570), run by nightdrive-forge-awake.service: the
 printer takes its G-code line by line over USB, so a sleep stops the print in the middle.
 
+It also takes over a print that begins later (later.py, #4584), whichever computer it was set on: keeps this one awake for
+it and begins it.
+
 Apart from the watch (watch.py), which follows a print begun in Forge on this computer, wherever the printer is. This one
 is for the printer's server on this computer, whoever began the print: Forge on another one, or OctoPrint's own page.
 
@@ -16,6 +19,8 @@ import sys
 import time
 import urllib.parse
 
+import clock
+import later
 import library
 import printer
 
@@ -52,32 +57,40 @@ def keep_awake(*args):
         return False
 
 
+class Hold:
+    """One of Keep Awake's holds, asked for again as its lease runs."""
+
+    def __init__(self, name, keep, wall):
+        self.name, self.keep, self.wall = name, keep, wall
+        self.why = None             # what it is held for; "" when it isn't, None before the first look: one may be left
+        self.asked = 0
+
+    def ask(self, why):
+        # The wall clock: a sleep forced on it counts against the lease too
+        if why == self.why and 0 <= self.wall() - self.asked < RENEW:
+            return
+        if self.keep("hold", self.name, why, str(LEASE)):
+            self.why, self.asked = why, self.wall()
+
+    def release(self):
+        if self.why != "" and self.keep("release", self.name):
+            self.why = ""
+
+
 class Keeper:
     """step() looks once and returns the seconds to the next look."""
 
     def __init__(self, driver=printer.quiet_driver, here=is_here, keep=keep_awake, wall=time.time):
-        self.make_driver, self.here, self.keep, self.wall = driver, here, keep, wall
+        self.make_driver, self.here, self.wall = driver, here, wall
+        self.hold = Hold("forge", keep, wall)
         self.url = self.driver = None
-        self.why = None             # what it is held for; "" when it isn't, None before the first look: one may be left
-        self.asked = 0
-
-    def hold(self, why):
-        # The wall clock: a sleep forced on it counts against the lease too
-        if why == self.why and 0 <= self.wall() - self.asked < RENEW:
-            return
-        if self.keep("hold", "forge", why, str(LEASE)):
-            self.why, self.asked = why, self.wall()
-
-    def release(self):
-        if self.why != "" and self.keep("release", "forge"):
-            self.why = ""
 
     def step(self):
         url = printer.address()
         if url != self.url:
             self.url, self.driver = url, None
         if not url or not self.here(url):
-            self.release()
+            self.hold.release()
             return IDLE
         try:
             self.driver = self.driver or self.make_driver()     # not while the keyring is locked, after a login
@@ -85,12 +98,27 @@ class Keeper:
         except printer.PrinterError:
             # OctoPrint may be busy, or gone with the print: the lease decides
             self.driver = None                                  # the key may be another one by now
-            return POLL if self.why else IDLE
+            return POLL if self.hold.why else IDLE
         if s["busy"]:
-            self.hold("Forge prints " + name(s["file"]))
-        else:
-            self.release()
+            self.hold.ask("Forge prints " + name(s["file"]))
+        try:
+            now = self.wall()
+            job = later.claim(self.driver, now)
+            if job and not s["busy"]:
+                p = library.sent(job.id + ".gcode")             # not when it was set on another computer
+                self.hold.ask(waits(p.data["name"] if p else job.name, job.start))
+            if job:
+                later.attend(self.driver, job, s, now)      # held until the next look, which sees it print
+            elif not s["busy"]:
+                self.hold.release()
+        except printer.PrinterError as e:
+            print("forge: the print that waits: %s" % e, flush=True)
         return POLL
+
+
+def waits(name, start):
+    """Keep Awake's "On while …" before a print that begins later."""
+    return "Forge waits to print %s at %s" % (name, clock.text(start, start))
 
 
 def name(file):

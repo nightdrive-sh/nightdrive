@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -113,6 +114,7 @@ class Cli(unittest.TestCase):
         self.assertEqual(len(self.forge("list", "--json")), 1)
 
     def test_the_bed_is_asked_about(self):
+        self.forge("quiet", "off")                  # else it asks about the time too, when the test is run in the evening
         self.forge("add", self.hook)
         self.assertIn("--yes", self.forge("print", "hook", fails=True))
         self.assertEqual(self.machine.files, {})
@@ -130,6 +132,30 @@ class Cli(unittest.TestCase):
         finally:
             os.close(ours)
             os.close(theirs)
+
+    def test_ready_at_a_time(self):
+        self.forge("add", self.hook)
+        ready = int(time.time()) + 20 * 3600
+        w = self.forge("print", "hook", "--yes", "--ready", str(ready), "--json")["waiting"]
+        self.assertEqual((w["id"], w["ready"], w["by"]), ("pipe-hook", ready, "here"))
+        self.assertEqual(self.machine.state, "Operational")
+        self.assertEqual(self.forge("status", "--json")["waiting"], w)
+        self.assertIn("starts by itself", self.forge("status"))
+        for args in (("print", "hook", "--yes"), ("trash", "hook"), ("library", "~/Models"), ("printer", "http://192.0.2.1")):
+            self.assertIn("nightforge cancel", self.forge(*args, fails=True))
+        self.forge("cancel")
+        self.assertEqual((self.forge("status", "--json")["waiting"], self.machine.files), (None, {}))
+        self.assertIn("nothing waits", self.forge("cancel", fails=True))
+        self.assertIn("not a time", self.forge("print", "hook", "--yes", "--ready", "soon", fails=True))
+        self.forge("print", "hook", "--yes", "--ready", str(int(time.time())))      # no time to wait: now
+        self.assertEqual(self.machine.state, "Printing")
+
+    def test_the_quiet_hours(self):
+        self.assertEqual(self.forge("status", "--json")["quiet"], ["23:00", "07:00"])
+        self.assertEqual(self.forge("quiet", "22-6:30", "--json"), {"quiet": ["22:00", "06:30"]})
+        self.assertEqual(self.forge("config", "--json")["quiet"], ["22:00", "06:30"])
+        self.assertIn("two times", self.forge("quiet", "late", fails=True))
+        self.assertIsNone(self.forge("quiet", "off", "--json")["quiet"])
 
     def test_what_the_window_draws(self):
         self.assertEqual([(m["id"], m["nozzle"]) for m in self.forge("materials", "--json")], [("petg", 240), ("pla", 205)])

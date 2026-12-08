@@ -12,6 +12,8 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))          # python3 -I leaves it out
 
+import clock  # noqa: E402
+import later  # noqa: E402
 import library  # noqa: E402
 import printer  # noqa: E402
 from words import and_text, copies_text, duration  # noqa: E402
@@ -19,6 +21,7 @@ from words import and_text, copies_text, duration  # noqa: E402
 
 WATCH_UNIT = "nightdrive-forge-watch.service"
 LAYER = b";LAYER_CHANGE"
+SOON = 60                   # seconds: a print that would begin this soon begins now
 
 
 class Stop(Exception):
@@ -198,8 +201,9 @@ def slice_(args):
 
 def print_(args):
     """Slices if needed and prints. Nobody but the user knows whether the last print is still on the bed, so it is
-    asked; --yes says it was."""
+    asked; --yes says it was. With --ready it begins later (later.py)."""
     p = library.find(args.print)
+    nothing_waits()
     if not args.yes and not sys.stdin.isatty():
         raise Stop("is the bed empty and the filament the right one? Then add --yes")
     s = printer.status()
@@ -215,12 +219,54 @@ def print_(args):
         print("\n".join(about(p)))
         if input("Is the bed empty and %s loaded? Print it? [y/N] " % d["material"].upper()).strip().lower() not in ("y", "yes"):
             raise Stop("not printed")
+    now = time.time()
+    ready = ready_time(args, now, now + d["slice"]["seconds"])
+    if ready and ready - d["slice"]["seconds"] - now >= SOON:
+        w = later.schedule(p, ready, driver, now)
+        watch_service()
+        return out(args, {**public(p, prepare.ensure_picture(p)), "waiting": w}, [waiting_line(w, now)])
     driver.start(p.path("plate.gcode"), p.id + ".gcode")
     p.started({"material": d["material"], "copies": d["copies"], "model": d["model"],
                "estimate": d["slice"]["seconds"], "grams": d["slice"]["grams"]})
     watch_service()
     tell_bar()
     out(args, public(p, prepare.ensure_picture(p)), ["Printing %s: %s" % (d["name"], estimate_line(p))])
+
+
+def ready_time(args, now, finish):
+    """When it is to be ready; None: begin it now. In a terminal a finish in the quiet hours is asked about."""
+    if args.ready:
+        return clock.wanted(args.ready, finish)
+    morning = clock.morning(finish, clock.quiet())
+    if not morning or args.yes:
+        return None
+    answer = input("It would be ready %s. Start at %s instead, so it is ready %s? [Y/n] " % (
+        clock.text(finish, now), clock.text(now + morning - finish, now), clock.text(morning, now)))
+    return None if answer.strip().lower() in ("n", "no") else morning
+
+
+def waiting_line(w, now):
+    return "%s starts by itself at %s and is ready %s%s" % (
+        w["name"], clock.text(w["start"], now), clock.text(w["ready"], now),
+        ": keep this computer on" if w["by"] == "here" else "")
+
+
+def nothing_waits():
+    w = later.load()
+    if w:
+        raise Stop("%s waits to be printed at %s: nightforge cancel" % (w["name"], clock.text(w["start"], time.time())))
+
+
+def cancel(args):
+    w = later.cancel(printer.driver)
+    out(args, {"id": w["id"], "name": w["name"]}, ["%s won't be printed" % w["name"]])
+
+
+def quiet(args):
+    if args.hours is not None:
+        printer.save_settings(quiet=clock.parse_quiet(args.hours))
+    hours = clock.quiet()
+    out(args, {"quiet": hours}, ["no print finishes between %s and %s without asking" % tuple(hours) if hours else "no quiet hours"])
 
 
 def watch_service():
@@ -270,6 +316,8 @@ def rename(args):
 
 def trash(args):
     p = library.find(args.print)
+    if (later.load() or {}).get("id") == p.id:
+        nothing_waits()
     # Its history is written there when it ends. The printer is asked only when a print of it may be under way
     if any(not h.get("result") for h in p.history()[-1:]):
         s = named(printer.status())
@@ -325,7 +373,8 @@ STATES = {"unset": "No printer yet: nightforge printer http://ADDRESS", "offline
 
 def status(args):
     import slicer
-    s = {**named(printer.status()), "printer": slicer.printer_name()}
+    s = {**named(printer.status()), "printer": slicer.printer_name(), "waiting": later.load(),
+         "quiet": clock.quiet()}
     if s["busy"]:
         line = "%s %s: %g %%, %s left" % ("Paused:" if s["state"] == "paused" else "Printing", s["name"], s["progress"],
                                           duration(s["left"]))
@@ -333,6 +382,8 @@ def status(args):
         line = STATES[s["state"]] + (": " + s["message"] if s["message"] else "")
         if s["done"]:
             line += "; %s is done" % s["name"]
+    if s["waiting"]:
+        line += "; " + waiting_line(s["waiting"], time.time())
     heat = ["%s %d °C" % (n, s[k]["actual"]) + (" → %d" % s[k]["target"] if s[k]["target"] else "")
             for n, k in (("nozzle", "nozzle"), ("bed", "bed")) if s[k]]
     out(args, s, [" · ".join([line] + heat)])
@@ -359,6 +410,8 @@ def printer_(args):
             url = "http://" + url
         if not url.startswith(("http://", "https://")):
             raise Stop("not an address: %s" % args.address)
+        if url != printer.address():
+            nothing_waits()             # its G-code is on that server
         have = printer.secret("lookup", "service", printer.KEYRING_SERVICE, "octoprint", url)
         ask = "OctoPrint's API key (its Settings › Application Keys)%s: " % (", empty to keep the one there is" if have else "")
         key = (getpass.getpass(ask) if sys.stdin.isatty() else sys.stdin.read()).strip()
@@ -375,6 +428,7 @@ def printer_(args):
 
 def library_(args):
     if args.folder:
+        nothing_waits()
         folder = os.path.abspath(os.path.expanduser(args.folder))
         os.makedirs(folder, exist_ok=True)
         printer.save_settings(library=folder)
@@ -384,8 +438,9 @@ def library_(args):
 def config(args):
     """For the window's settings. Whether there is a key, never the key."""
     url = printer.address()
-    d = {"address": url, "key": bool(url and printer.key_for(url)), "library": library.root()}
-    out(args, d, ["printer: " + (url or "none yet") + ("" if d["key"] or not url else ", without its key"), "library: " + d["library"]])
+    d = {"address": url, "key": bool(url and printer.key_for(url)), "library": library.root(), "quiet": clock.quiet()}
+    out(args, d, ["printer: " + (url or "none yet") + ("" if d["key"] or not url else ", without its key"), "library: " + d["library"],
+                  "quiet hours: " + ("-".join(d["quiet"]) if d["quiet"] else "off")])
 
 
 def parser():
@@ -428,6 +483,9 @@ def parser():
         c.add_argument("--copies", type=int)
         c.add_argument("--model")
     c.add_argument("--yes", action="store_true", help="the bed is empty and the filament the right one: don't ask")
+    c.add_argument("--ready", metavar="TIME", help="begin it later, so that it is ready at TIME: 7, 7:30")
+    command("cancel", cancel, "don't print the one that waits for its time")
+    command("quiet", quiet, "the hours in which no print should finish, as 23-7, or off").add_argument("hours", nargs="?")
     command("status", status, "what the printer does")
     command("pause", control, "pause the print")
     command("resume", control, "go on with it")
@@ -441,13 +499,13 @@ def parser():
     command("camera", camera, "the camera's picture into a file", "file", as_json=False)
     command("printer", printer_, "the printer's address, or set it and its key").add_argument("address", nargs="?")
     command("library", library_, "the library's folder, or another one").add_argument("folder", nargs="?")
-    command("config", config, "the settings: the printer's address, whether its key is there, the library")
+    command("config", config, "the settings: the printer's address, whether its key is there, the library, the quiet hours")
     return ap
 
 
 def errors():
     """What is told in a line, not as a traceback. mesh's only when it is loaded: see engine()."""
-    kinds = [Stop, library.LibraryError, printer.PrinterError, OSError]
+    kinds = [Stop, library.LibraryError, printer.PrinterError, later.LaterError, clock.TimeError, OSError]
     for module, names in (("mesh", ["ModelError"]), ("slicer", ["SliceError"]), ("prepare", ["PlateError"]),
                           ("together", ["TogetherError"]), ("templates", ["TemplateError"])):
         if module in sys.modules:

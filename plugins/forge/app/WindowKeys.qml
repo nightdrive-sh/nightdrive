@@ -44,6 +44,7 @@ QtObject {
         else if (t === "n") actions.choose()
         else if (t === "/") app.toSearch()
         else if (t === "t") app.show("templates")
+        else if (t === "S" && store.waiting && !store.printing) { if (!e.isAutoRepeat) actions.cancelWaiting() }
         else if (app.inSidebar) sidebar(d, on, back)
         else if (app.view === "printing") onPrinting(e, back)
         else if (app.view === "templates") onTemplates(e, d, gg, enter, on, back)

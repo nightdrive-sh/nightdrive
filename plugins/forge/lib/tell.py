@@ -42,6 +42,20 @@ def away():
     return bool(presence.detect())
 
 
+def missed(data):
+    """A print that waited for its time and didn't begin (wait.py)."""
+    signal("forge.print.missed", data)
+    if away():
+        post([title(data) + " didn't start", "--body", "It was to begin by itself, but %s." % data["message"], "--app", "Forge",
+              "--action", "run", "Print it now", "nightforge again " + data["id"]])
+
+
+def post(args):
+    r = run([NIGHTDRIVE, "inbox", "post", *args])
+    if r and r.returncode:
+        print("forge: inbox: " + r.stderr.strip(), flush=True)
+
+
 def title(data):
     return data["name"] + (" × %d" % data["copies"] if (data["copies"] or 1) > 1 else "")
 
@@ -50,14 +64,12 @@ def inbox(data, picture):
     """"Pipe hook is ready", its picture and the question, to find on coming back."""
     body = "Printed in %s: %s, %s. Did it come out right?" % (
         duration(data["seconds"]), copies_text(data["copies"] or 1), (data["material"] or "?").upper())
-    argv = [NIGHTDRIVE, "inbox", "post", title(data) + " is ready", "--body", body, "--app", "Forge",
+    args = [title(data) + " is ready", "--body", body, "--app", "Forge",
             "--action", "run", "Say how it came out", "nightforge result " + data["id"]]
     # Inbox takes no file of a hidden folder, and the model's picture is in ~/.cache
     with tempfile.TemporaryDirectory(prefix="forge-", dir="/tmp") as tmp:
         if picture and os.path.exists(picture):
             copy = os.path.join(tmp, data["id"] + os.path.splitext(picture)[1])
             shutil.copyfile(picture, copy)
-            argv += ["--attach", copy]
-        r = run(argv)
-    if r and r.returncode:
-        print("forge: inbox: " + r.stderr.strip(), flush=True)
+            args += ["--attach", copy]
+        post(args)

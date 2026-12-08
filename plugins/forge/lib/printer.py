@@ -9,6 +9,15 @@
                      out of reach, or a locked keyring, for a print that failed
   outcome(name, since)   how the server remembers the print of `name` that ended after `since` (Unix time): {"done": bool,
                      "seconds": n or None}, None when it doesn't
+
+and for a print that begins later (later.py), with the files on the server by their paths there:
+  ready()            connects the printer if needed; PrinterError when it can't print now
+  connect()
+  send(path, name)   the G-code as `name`, without printing it
+  files(folder)      the names in it, none when there is no such folder
+  move(name, to), delete(name)   False when there is no such file
+  run(name)          prints it; False when the printer isn't ready
+  printed_since(t)   whether anything on the server has been printed since
 """
 import json
 import os
@@ -38,7 +47,7 @@ def config_path():
 
 
 def settings():
-    """This machine's: {"octoprint": address, "library": folder}. Both may be missing."""
+    """This machine's: {"octoprint": address, "library": folder, "quiet": "23:00-07:00" or "off"}. Each may be missing."""
     try:
         with open(config_path(), encoding="utf-8") as f:
             data = json.load(f)
