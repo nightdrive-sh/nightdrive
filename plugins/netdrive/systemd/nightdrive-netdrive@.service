@@ -16,6 +16,8 @@ ExecStart=%h/.local/bin/netdrive run %i
 ExecStartPost=-%h/.local/bin/netdrive mounted %i
 # rclone unmounts on SIGTERM; a program still in the folder can keep it from that, so the release takes it lazily
 ExecStopPost=-%h/.local/bin/netdrive release %i
+# rclone exits with 143 on the SIGTERM of a plain stop: not a failure, which would be told (OnFailure, netdrive.failed)
+SuccessExitStatus=143
 TimeoutStartSec=infinity
 TimeoutStopSec=20
 Restart=on-failure

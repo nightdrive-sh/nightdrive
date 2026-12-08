@@ -6,11 +6,13 @@ network, and the top bar asks every few seconds.
 """
 import http.client
 import json
+import os
 import socket
 import subprocess
 
 import drives
 import mountcmd
+import uploads
 
 UNIT = "nightdrive-netdrive@{}.service"
 RC_TIMEOUT = 1   # s: rclone answers its socket at once; one that doesn't is reported, not waited for
@@ -30,16 +32,27 @@ def unescape(field):
 
 
 def mounts(text=None):
-    """{mountpoint: fstype} of what is mounted now"""
+    """[(device, mountpoint, options)] of the FUSE mounts there are now"""
     if text is None:
         with open("/proc/self/mounts") as f:
             text = f.read()
-    out = {}
+    out = []
     for line in text.splitlines():
         parts = line.split()
-        if len(parts) >= 3:
-            out[unescape(parts[1])] = parts[2]
+        if len(parts) >= 4 and parts[2].startswith("fuse"):
+            out.append((unescape(parts[0]), unescape(parts[1]), parts[3].split(",")))
     return out
+
+
+def mounted_at(d, table=None):
+    """Where the drive is mounted, "" when it isn't: its folder, or wherever its device is (this user's: another's drive
+    may have the same name) when the folder is a link itself"""
+    table = mounts() if table is None else table
+    path = drives.mountpoint(d)
+    if any(p == path for _, p, _ in table):
+        return path
+    mine = f"user_id={os.getuid()}"
+    return next((p for dev, p, options in table if dev == f"netdrive:{d['name']}" and mine in options), "")
 
 
 def units(names):
@@ -82,29 +95,36 @@ def rc(d, method, params=None):
         return None
 
 
-def describe(d, unit, mounted):
+def retrying(unit):
+    """Between two tries after one that failed (Restart=on-failure): systemd calls it activating, and it never gets to
+    failed, as the tries don't end. A plain wait for the host is the try itself, not this."""
+    return unit.get("SubState", "").startswith("auto-restart") and unit.get("Result", "success") != "success"
+
+
+def describe(d, unit, table):
     """The drive's row: {name, source, key, path, read_only, enabled, state, detail, uploads, failed_uploads}.
     state: mounted, connecting (waiting for the host, or rclone starting), failed, off, or stale (the folder still
     mounted while the service isn't running: `netdrive start NAME` mounts it again)."""
-    path = drives.mountpoint(d)
+    at = mounted_at(d, table)
     active = unit.get("ActiveState", "")
     row = {"name": d["name"], "source": f"ssh {d['ssh']}" if d.get("ssh") else d.get("remote", ""),
-           "key": bool(d.get("key")), "path": path,
+           "key": bool(d.get("key")), "path": at or drives.mountpoint(d),
            "read_only": bool(d.get("read_only")), "enabled": unit.get("UnitFileState") == "enabled",
            "detail": unit.get("StatusText", ""), "uploads": 0, "failed_uploads": 0}
-    is_mounted = mounted.get(path, "").startswith("fuse")
-    if active == "active" and is_mounted:
+    if active == "active" and at:
         row["state"] = "mounted"
         stats = rc(d, "vfs/stats") or {}
         cache = stats.get("diskCache") or {}
         row["uploads"] = int(cache.get("uploadsQueued", 0)) + int(cache.get("uploadsInProgress", 0))
         row["failed_uploads"] = int(cache.get("erroredFiles", 0))
-    elif active in ("activating", "active", "reloading"):
-        row["state"] = "connecting"
-    elif active == "failed":
+        if row["uploads"]:
+            row["failed_uploads"] += uploads.refused(d, (rc(d, "vfs/queue") or {}).get("queue") or [])
+    elif active == "failed" or retrying(unit):
         row["state"] = "failed"
         row["detail"] = row["detail"] or f"stopped: {unit.get('Result', 'failed')}"
-    elif is_mounted:
+    elif active in ("activating", "active", "reloading"):
+        row["state"] = "connecting"
+    elif at:
         row["state"] = "stale"
     else:
         row["state"] = "off"

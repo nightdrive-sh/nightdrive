@@ -7,13 +7,13 @@ A Storage Box, an SFTP server or any rclone remote as a folder in your home, the
 - Every drive connects at login. With 1Password's agent each one asks 1Password to unlock, all at once: `netdrive key NAME|all` gives the drives a key of their own instead (below).
 - Any other remote (S3, WebDAV, Jottacloud, Google Drive …) is first made with `rclone config`, which keeps what it needs to log in.
 - `--read-only` mounts a drive that nothing can change through, e.g. a photo library.
-- The top bar shows an icon only when a drive needs a look: orange while one waits for its host (offline), red when one failed, and a count while files upload. Its menu lists the drives and has Connect again.
+- The top bar shows an icon only when a drive needs a look: orange while one waits for its host (offline), red when one failed or its server refuses a saved file, and a count while files upload. Its menu lists the drives and has Connect again.
 - Files connects a drive only when you open it, so with 1Password locked it asks to unlock then, not when Files opens. Nautilus and GTK apps' own Open dialogs start GNOME's disk monitor, which connects every drive at once.
 - While a drive isn't mounted, its folder is an empty local folder. Something saved there keeps the drive from mounting, and the menu says so, rather than vanishing under the drive: move it away and Connect again.
 
 ## Without a network
 
-Folders opened in the last minute, the files in the cache, free space and saving all work offline. A folder not opened in the last minute, or a new folder, gives an error after a few seconds. Opening a file that isn't in the cache yet gives an error after 25–40 seconds (rclone tries to fetch it several times). Files saved offline are uploaded once the network is back, within a few minutes. A computer started without a network mounts its drives once their hosts answer.
+Folders opened in the last minute, the files in the cache, free space and saving all work offline. A folder not opened in the last minute, or a new folder, gives an error after a few seconds. Opening a file that isn't in the cache yet gives an error after 25–40 seconds (rclone tries to fetch it several times). Files saved offline are uploaded once the network is back, within a few minutes. They wait through a restart, `netdrive stop` and a change of key too, and `netdrive remove` refuses while there are any (`--force` throws them away). A computer started without a network mounts its drives once their hosts answer.
 
 ## In a terminal
 
@@ -24,7 +24,7 @@ Folders opened in the last minute, the files in the cache, free space and saving
     netdrive stop Photos                                      # unmount, and not at login (start mounts it again)
     netdrive restart all                                      # connect again now
     netdrive refresh Files                                    # show changes made elsewhere now, not in a minute
-    netdrive remove Photos                                    # forget it; the files on the server stay
+    netdrive remove Photos                                    # forget it and its cache; the files on the server stay
     netdrive key all                                          # log in with the drives' own key, not 1Password (--off: back)
 
 A Hetzner Storage Box's sub-account as an ssh Host (port 23, then `ssh-copy-id -p 23 -s storage-files` once for the key):

@@ -2,7 +2,8 @@
 
     netdrive list|status [--json]          the drives and their state
     netdrive add NAME --ssh HOST [--root DIR] | --remote NAME:PATH  [--path DIR] [--read-only] [--no-start]
-    netdrive remove NAME                   stops it and forgets it (the files on the server stay)
+    netdrive remove NAME [--force]         stops it and forgets it (the files on the server stay); refused while files
+                                           saved in it aren't uploaded yet, unless --force throws them away
     netdrive start|stop|restart NAME|all   mount (and at every login), unmount (and not at login), connect again
                                            (restart all: the drives that are on)
     netdrive refresh NAME                  read its folders again now, not in a minute
@@ -16,9 +17,11 @@ import argparse
 import json
 import os
 import socket
+import stat
 import subprocess
 import sys
 
+import cache
 import drive_signal
 import drives
 import mountcmd
@@ -46,9 +49,10 @@ def notify(text):
         pass
 
 
-def unmount(path):
+def unmount(d):
     """Lazy: it goes at once, and a program still in the folder keeps its open files until it lets go"""
-    if state.mounts().get(path, "").startswith("fuse"):
+    path = state.mounted_at(d)
+    if path:
         subprocess.run(["fusermount3", "-uz", path], capture_output=True)
 
 
@@ -56,18 +60,26 @@ def prepare(d):
     """The folder before the mount: made if missing, and a leftover mount taken away (a crashed rclone leaves one that
     answers every call with an error). Something saved into the folder while it wasn't mounted is refused, said in the
     service's status and the menu, rather than hidden under the drive (rclone won't mount over it anyway). The folder
-    can't simply be read-only meanwhile: fusermount3 mounts only on a folder the user can write to."""
+    can't simply be read-only meanwhile: fusermount3 mounts only on a folder the user can write to. What others may do
+    in it stays as it was: it may be a private folder given by mistake."""
     path = drives.mountpoint(d)
-    unmount(path)
-    os.makedirs(path, exist_ok=True)
-    os.chmod(path, 0o755)
+    unmount(d)
+    try:
+        os.makedirs(path, exist_ok=True)
+    except FileExistsError:
+        raise drives.Refused(f"{path} is a file, or a link that leads nowhere: move it away, then netdrive start "
+                             f"{d['name']}.")
+    mode = stat.S_IMODE(os.stat(path).st_mode)
+    if mode & 0o700 != 0o700:
+        os.chmod(path, mode | 0o700)
     if os.listdir(path):
         raise drives.Refused(f"{path} has files of its own: move them away, then netdrive start {d['name']}.")
     os.makedirs(mountcmd.runtime_dir(), mode=0o700, exist_ok=True)
-    try:
-        os.unlink(mountcmd.rc_socket(d))
-    except FileNotFoundError:
-        pass
+    for f in (mountcmd.rc_socket(d), mountcmd.tries_file(d)):
+        try:
+            os.unlink(f)
+        except FileNotFoundError:
+            pass
 
 
 def run(name):
@@ -77,6 +89,10 @@ def run(name):
     except drives.Refused as e:
         notify(str(e))                        # the service's status line, which the menu shows
         raise
+    try:
+        cache.adopt(d)
+    except OSError as e:                      # nothing is lost, only not taken along yet: the next start tries again
+        print(f"netdrive: an older cache of {name} couldn't be taken along: {e}", file=sys.stderr)
     if d.get("ssh"):
         target = mountcmd.ssh_target(d["ssh"])
         if target:
@@ -88,12 +104,14 @@ def run(name):
             notify(str(e))
             raise
     notify("Mounting")
+    mountcmd.write_config(d)
     cmd = mountcmd.argv(d)
     os.execvp(cmd[0], cmd)
 
 
 def check(d):
     """Lists the drive's top folder once with the mount's own settings, so a wrong host or remote is said at once"""
+    mountcmd.write_config(d)
     lsf = ["rclone", "lsf", "--max-depth", "1", mountcmd.remote(d), *mountcmd.connection_flags(d)]
     try:
         r = subprocess.run(lsf, capture_output=True, text=True, timeout=60)
@@ -124,13 +142,18 @@ def start(name):
 
 
 def cmd_add(a):
-    d = drives.add(a.name, ssh=a.ssh or "", remote=a.remote or "", path=a.path or "", root=a.root or "",
-                   read_only=a.read_only)
-    try:
-        check(d)
-    except drives.Refused:
-        drives.remove(d["name"])
-        raise
+    options = {"ssh": a.ssh or "", "remote": a.remote or "", "path": a.path or "", "root": a.root or "",
+               "read_only": a.read_only}
+    d = drives.new(a.name, **options)
+    # A drive of this name removed before (by a version that left its cache): what waits there was meant for that
+    # drive's server, and this one's rclone would upload it here
+    left = cache.pending(d)
+    if left:
+        raise drives.Refused(f"An earlier drive named {a.name} left {cache.some(left)} that were never uploaded, in "
+                             f"{mountcmd.cache_dir(d)}: move that folder away first, or use another name.")
+    check(d)                                  # before it is in the list: cut short here, it leaves nothing behind
+    cache.delete(d)
+    d = drives.add(a.name, **options)
     if not a.no_start:
         start(d["name"])
     return d
@@ -138,16 +161,41 @@ def cmd_add(a):
 
 def cmd_remove(a):
     d = drives.get(a.name)
-    systemctl("disable", "--now", UNIT.format(a.name))
-    path = drives.mountpoint(d)
-    unmount(path)
+    was_on = not systemctl("is-enabled", "-q", UNIT.format(a.name)).returncode
+    if not a.force:
+        keep_pending(d)
+    off(d)
+    if not a.force:
+        try:                                   # again: something may have been saved while it was stopping
+            keep_pending(d)
+        except drives.Refused:
+            if was_on:
+                start(a.name)
+            raise
     out = drives.remove(a.name)
+    cache.delete(d)
     try:                                       # the empty folder goes too; one with files of its own stays
-        os.chmod(path, 0o755)
-        os.rmdir(path)
+        os.rmdir(drives.mountpoint(d))
     except OSError:
         pass
     return out
+
+
+def keep_pending(d):
+    """Refused while something saved in the drive is only in its cache, which remove deletes"""
+    left = cache.pending(d)
+    if left:
+        raise drives.Refused(f"{d['name']} has {cache.some(left)} not uploaded yet, only in this computer's cache. Once "
+                             f"it is connected (netdrive start {d['name']}) they are uploaded; netdrive remove "
+                             f"{d['name']} --force throws them away.")
+
+
+def off(d):
+    """Stopped, and not at login. reset-failed: a drive that had failed is off too now, not still failed."""
+    unit = UNIT.format(d["name"])
+    systemctl("disable", "--now", unit)
+    systemctl("reset-failed", unit)
+    unmount(d)
 
 
 def cmd_switch(a):
@@ -156,8 +204,7 @@ def cmd_switch(a):
         if a.cmd == "start":
             start(n)
         elif a.cmd == "stop":
-            systemctl("disable", "--now", UNIT.format(n))
-            unmount(drives.mountpoint(drives.get(n)))
+            off(drives.get(n))
         else:
             systemctl("restart", "--no-block", UNIT.format(n))
         done.append(n)
@@ -166,11 +213,15 @@ def cmd_switch(a):
 
 def cmd_key(a):
     """The drives' own key for each drive (made the first time), put on its host if it doesn't log in yet, then the
-    drive connected again with it. --off: back to the Host's own key (the key stays on the host until removed there)."""
+    drive connected again with it, if it is on. --off: back to the Host's own key (the key stays on the host until removed
+    there). Files waiting to upload don't hold it up: they stay in the same cache (mountcmd.REMOTE) and go with the new
+    login, which may be just what they waited for."""
     done = []
     for n in names(a.name):
         d = drives.get(n)
         if not d.get("ssh"):
+            if a.name == "all":
+                continue
             raise drives.Refused(f"{n} isn't an ssh drive: its login is rclone's (rclone config).")
         if a.off:
             drives.set_key(n, "")
@@ -188,7 +239,7 @@ def cmd_key(a):
                     pass
                 check(keyed)
             drives.set_key(n, sshkey.KEY)
-        systemctl("restart", "--no-block", UNIT.format(n))
+        systemctl("try-restart", "--no-block", UNIT.format(n))
         done.append(n)
     return {"key": "off" if a.off else sshkey.path(), "drives": done}
 
@@ -213,7 +264,9 @@ def main(argv=None):
     s.add_argument("--path", help=f"the folder (default {drives.DEFAULT_PARENT}/NAME)")
     s.add_argument("--read-only", action="store_true", help="nothing can be changed through it")
     s.add_argument("--no-start", action="store_true", help="add it without mounting it")
-    sub.add_parser("remove", help="stop a drive and forget it").add_argument("name")
+    s = sub.add_parser("remove", help="stop a drive and forget it")
+    s.add_argument("name")
+    s.add_argument("--force", action="store_true", help="even if files saved in it aren't uploaded: they are lost")
     for c in ("start", "stop", "restart"):
         sub.add_parser(c, help=f"{c} a drive (or all)").add_argument("name")
     sub.add_parser("refresh", help="read its folders again now").add_argument("name")
@@ -245,7 +298,7 @@ def main(argv=None):
             # The status line still holds what the run said last: the failure's reason, if it was one
             status = systemctl("show", "-p", "StatusText", "--value", UNIT.format(a.name)).stdout.strip()
             drive_signal.stopped(a.name, status_text=status)
-            unmount(drives.mountpoint(drives.get(a.name)))
+            unmount(drives.get(a.name))
             return 0
         if a.cmd == "mounted":
             drive_signal.mounted(a.name, str(drives.mountpoint(drives.get(a.name))))

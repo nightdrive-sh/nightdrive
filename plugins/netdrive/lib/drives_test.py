@@ -3,9 +3,10 @@
 mounted safely (a drive inside another, outside home, both or neither kind), the mount command keeps every timeout
 and the circuit breaker, an ssh drive hides its keys and a read-only one says so; the state comes from systemd and
 /proc/self/mounts (never the folder), and the top bar speaks only of trouble. No rclone, FUSE or network needed."""
+import configparser
+import csv
 import json
 import os
-import csv
 import sys
 import tempfile
 import unittest
@@ -73,7 +74,7 @@ class Command(Home):
     def test_ssh_drive(self):
         d = {"name": "Files", "ssh": "storage-files", "path": "~/Storage/Files"}
         cmd = mountcmd.argv(d)
-        self.assertEqual(cmd[:4], ["rclone", "mount", ":sftp:", str(self.home / "Storage/Files")])
+        self.assertEqual(cmd[:4], ["rclone", "mount", "netdrive:", str(self.home / "Storage/Files")])
         flag = lambda name: cmd[cmd.index(name) + 1]  # noqa: E731
         self.assertEqual(flag("--vfs-cache-mode"), "full")
         self.assertEqual(flag("--low-level-retries"), "1")
@@ -84,9 +85,14 @@ class Command(Home):
         self.assertEqual(flag("--cache-dir"), str(self.home / ".cache/netdrive/Files"))
         self.assertEqual(flag("--rc-addr"), "unix://" + str(self.home / "run/netdrive/Files.sock"))
         self.assertNotIn("--read-only", cmd)
-        ssh = next(csv.reader([flag("--sftp-ssh")], delimiter=" "))
-        self.assertEqual(ssh[:2], [mountcmd.BREAKER, str(self.home / "run/netdrive/Files.down")])
-        self.assertEqual(ssh[2], "ssh")
+        # Its remote is in a config of its own: an --sftp flag would change the cache's name with its value (#4811)
+        self.assertEqual([a for a in cmd if a.startswith("--sftp")], [])
+        mountcmd.write_config(d)
+        conf = configparser.RawConfigParser()
+        conf.read(flag("--config"))
+        ssh = next(csv.reader([conf["netdrive"]["ssh"]], delimiter=" "))
+        self.assertEqual(ssh[:3], ["bash", mountcmd.BREAKER, str(self.home / "run/netdrive/Files.down")])
+        self.assertEqual(ssh[3], "ssh")
         self.assertEqual(ssh[-1], "storage-files")
         for o in ("BatchMode=yes", f"ConnectTimeout={mountcmd.CONNECT_TIMEOUT}",
                   f"ServerAliveInterval={mountcmd.ALIVE_INTERVAL}", f"ServerAliveCountMax={mountcmd.ALIVE_COUNT}"):
@@ -98,16 +104,16 @@ class Command(Home):
         cmd = mountcmd.argv(d)
         self.assertEqual(cmd[2:4], ["jotta:Sync", str(self.home / "Storage/Jotta")])
         self.assertIn("--read-only", cmd)
-        self.assertNotIn("--sftp-ssh", cmd)
+        self.assertNotIn("--config", cmd)
         self.assertNotIn("--exclude", cmd)
 
     def test_space_list(self):
-        """rclone reads --sftp-ssh like a CSV line split on spaces: a home with a space in it must survive"""
+        """rclone reads its ssh option like a CSV line split on spaces: a home with a space in it must survive"""
         args = ["/home/my name/x", 'say "hi"', "-o", "HostKeyAlias=[h]:23", ""]
         self.assertEqual(next(csv.reader([mountcmd.space_list(args)], delimiter=" ")), args)
 
     def test_ssh_root(self):
-        self.assertEqual(mountcmd.remote({"name": "X", "ssh": "h", "root": "photos"}), ":sftp:photos")
+        self.assertEqual(mountcmd.remote({"name": "X", "ssh": "h", "root": "photos"}), "netdrive:photos")
 
     def test_wait_for_backs_off(self):
         pauses, answers = [], iter([False, False, False, False, False, False, True])
@@ -118,13 +124,26 @@ class Command(Home):
 
 class State(Home):
     MOUNTS = ("sysfs /sys sysfs rw 0 0\n"
-              ":sftp: {home}/Storage/Files fuse.rclone rw,nosuid,nodev 0 0\n"
+              ":sftp: {home}/Storage/Files fuse.rclone rw,nosuid,nodev,user_id=1 0 0\n"
               "netdrive:Photos {home}/Storage/My\\040Photos fuse.rclone ro 0 0\n")
 
     def test_mounts(self):
         m = state.mounts(self.MOUNTS.format(home=self.home))
-        self.assertEqual(m[f"{self.home}/Storage/Files"], "fuse.rclone")
-        self.assertEqual(m[f"{self.home}/Storage/My Photos"], "fuse.rclone")
+        self.assertEqual([p for _, p, _ in m], [f"{self.home}/Storage/Files", f"{self.home}/Storage/My Photos"])
+
+    def test_behind_a_link(self):
+        """~/Storage on another disk: /proc/self/mounts has the real path; a folder that is a link itself is known by
+        its device, of this user only"""
+        (self.home / "disk").mkdir()
+        (self.home / "Storage").symlink_to(self.home / "disk")
+        d = {"name": "Files", "ssh": "a"}
+        line = "netdrive:Files {} fuse.rclone rw,user_id={} 0 0\n"
+        self.assertEqual(drives.mountpoint(d), f"{self.home}/disk/Files")
+        self.assertEqual(state.mounted_at(d, state.mounts(line.format(f"{self.home}/disk/Files", 1))),
+                         f"{self.home}/disk/Files")
+        self.assertEqual(state.mounted_at(d, state.mounts(line.format("/data/f", os.getuid()))), "/data/f")
+        self.assertEqual(state.mounted_at(d, state.mounts(line.format("/data/f", os.getuid() + 1))), "")
+        self.assertEqual(drives.add("X", ssh="h")["path"], "~/Storage/X")      # still under home
 
     def rows(self, units, uploads=None):
         ds = [{"name": "Files", "ssh": "a"}, {"name": "Photos", "ssh": "b", "path": "~/Storage/My Photos",
@@ -150,8 +169,12 @@ class State(Home):
         self.assertEqual(rows[0]["state"], "connecting")
         self.assertEqual(rows[0]["detail"], "Waiting for h")
         self.assertEqual(state.summary(rows), ("cloud-off", "", "warning"))
-        failed = {"ActiveState": "failed", "Result": "exit-code", "UnitFileState": "enabled"}
-        self.assertEqual(state.summary(self.rows({"Files": failed, "Photos": on})), ("cloud-off", "", "critical"))
+        # What a drive that can't mount is between its tries: the unit never gets to failed by itself
+        failed = {"ActiveState": "activating", "SubState": "auto-restart", "Result": "exit-code",
+                  "UnitFileState": "enabled", "StatusText": "It has files of its own"}
+        rows = self.rows({"Files": failed, "Photos": on})
+        self.assertEqual((rows[0]["state"], rows[0]["detail"]), ("failed", "It has files of its own"))
+        self.assertEqual(state.summary(rows), ("cloud-off", "", "critical"))
 
     def test_turned_off_is_fine(self):
         on = {"ActiveState": "active", "UnitFileState": "enabled"}

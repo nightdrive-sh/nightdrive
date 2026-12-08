@@ -126,13 +126,11 @@ class Options(unittest.TestCase):
     def test_a_keyed_drive_uses_only_its_key_and_agent(self):
         with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": "/run/user/1000"}):
             d = {"name": "Files", "ssh": "storage-files", "path": "~/Storage/Files", "key": "~/.ssh/netdrive"}
-            flags = mountcmd.connection_flags(d)
-            ssh = flags[flags.index("--sftp-ssh") + 1]
+            ssh = mountcmd.space_list(mountcmd.ssh_command("storage-files", mountcmd.key_options(d)))
             self.assertIn(f"-i {os.path.expanduser('~/.ssh/netdrive')}", ssh)
             self.assertIn("IdentitiesOnly=yes", ssh)
             self.assertIn("IdentityAgent=/run/user/1000/netdrive/agent.sock", ssh)
-            plain = mountcmd.connection_flags({**d, "key": ""})
-            self.assertNotIn("IdentityAgent", plain[plain.index("--sftp-ssh") + 1])
+            self.assertEqual(mountcmd.key_options({**d, "key": ""}), [])
 
 
 if __name__ == "__main__":

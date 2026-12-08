@@ -66,11 +66,18 @@ def get(name):
 
 
 def mountpoint(d):
-    """The drive's folder, absolute"""
+    """The drive's folder, absolute and as /proc/self/mounts has it: its parent may be a link (~/Storage on another
+    disk). The folder itself isn't resolved, as that would ask the mounted drive."""
+    parent, name = os.path.split(_path(d))
+    return os.path.join(os.path.realpath(parent), name)
+
+
+def _path(d):
     return os.path.abspath(os.path.expanduser(d.get("path") or f"{DEFAULT_PARENT}/{d['name']}"))
 
 
-def add(name, ssh="", remote="", path="", root="", read_only=False):
+def new(name, ssh="", remote="", path="", root="", read_only=False):
+    """The drive as add would save it, or Refused"""
     if not NAME.match(name):
         raise Refused(f"{name!r}: a drive's name is letters, digits, - and _ (it names its service).")
     if bool(ssh) == bool(remote):
@@ -93,7 +100,7 @@ def add(name, ssh="", remote="", path="", root="", read_only=False):
     d["path"] = path
     home = os.path.expanduser("~")
     where = mountpoint(d)
-    if not where.startswith(home + os.sep):
+    if not _path(d).startswith(home + os.sep):
         raise Refused(f"{path}: the folder goes under your home folder.")
     for o in drives:
         mine, theirs = where + os.sep, mountpoint(o) + os.sep
@@ -101,8 +108,12 @@ def add(name, ssh="", remote="", path="", root="", read_only=False):
             raise Refused(f"{path} is inside {o['name']}'s folder or holds it: one drive can't be inside another.")
     if read_only:
         d["read_only"] = True
-    drives.append(d)
-    save(drives)
+    return d
+
+
+def add(name, **options):
+    d = new(name, **options)
+    save([*load(), d])
     return d
 
 

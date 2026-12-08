@@ -13,6 +13,9 @@ long is cut short.
 - Listings: a folder read in the last DIR_CACHE opens without asking the server, so does a file in the cache
   (--vfs-cache-mode full: what was opened stays for CACHE_MAX_AGE), and a write goes to the cache and is uploaded when
   it can be, so saving works offline too. --vfs-fast-fingerprint keeps rclone from hashing files over the network.
+- The cache's name: rclone names it by the remote, and a remote with options from flags or the environment gets a hash
+  of them in its name. A changed ssh option then started an empty cache, and what waited in the old one was never
+  uploaded (#4811). So an ssh drive is a remote in a config file of its own (write_config), always named REMOTE.
 lib/offline_test.py holds this to account: a mount whose connection stops answering must fail fast on every call.
 """
 import os
@@ -35,6 +38,7 @@ WRITE_BACK = "5s"          # a saved file is uploaded this long after it was clo
 SSH_HIDDEN = ["/.ssh/**"]
 # ssh behind a circuit breaker: after a failed try, the next ones fail at once for a while (its header says why)
 BREAKER = os.path.join(os.path.dirname(os.path.realpath(__file__)), "ssh-breaker")
+REMOTE = "netdrive"        # an ssh drive's remote, and so its cache's name: never change it (the docstring says why)
 WAIT_MAX = 60              # s: the longest pause between tries while the host doesn't answer
 
 
@@ -45,6 +49,16 @@ def runtime_dir():
 def breaker_flag(d):
     """Set while the drive's host doesn't answer (lib/ssh-breaker)"""
     return os.path.join(runtime_dir(), f"{d['name']}.down")
+
+
+def tries_file(d):
+    """How many times each upload had been tried when its host last didn't answer (lib/uploads.py)"""
+    return os.path.join(runtime_dir(), f"{d['name']}.tries")
+
+
+def config_file(d):
+    """The rclone config of an ssh drive (write_config)"""
+    return os.path.join(runtime_dir(), f"{d['name']}.conf")
 
 
 def rc_socket(d):
@@ -65,7 +79,7 @@ def key_options(d):
 
 
 def cache_dir(d):
-    """One cache per drive: rclone names its cache by the remote, and two ssh drives would both be ":sftp" """
+    """One cache per drive: rclone names its cache by the remote, and every ssh drive's is REMOTE"""
     base = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
     return os.path.join(base, "netdrive", d["name"])
 
@@ -79,7 +93,7 @@ def ssh_command(host, extra=()):
 
 def remote(d):
     if d.get("ssh"):
-        return ":sftp:" + d.get("root", "")
+        return f"{REMOTE}:" + d.get("root", "")
     return d["remote"]
 
 
@@ -89,23 +103,36 @@ def space_list(args):
     return " ".join('"' + a.replace('"', '""') + '"' if not a or any(c in a for c in ' "') else a for a in args)
 
 
-def connection_flags(d, ssh=None):
-    """How rclone connects and gives up (the module's docstring): the mount's and netdrive add's check alike. ssh: the
-    ssh argv in place of ssh_command's (the tests' own key and port)."""
+def write_config(d, ssh=None):
+    """An ssh drive's remote for rclone, before the mount or a check: how to run ssh, nothing secret. ssh: the ssh argv in
+    place of ssh_command's (the tests' own key and port). bash comes first as rclone's config reader would take a value
+    that starts with a quote (a home with a space in it) as a quoted whole."""
+    if not d.get("ssh"):
+        return
+    guarded = ["bash", BREAKER, breaker_flag(d), *(ssh or ssh_command(d["ssh"], key_options(d)))]
+    os.makedirs(runtime_dir(), mode=0o700, exist_ok=True)
+    tmp = f"{config_file(d)}.{os.getpid()}"
+    with open(tmp, "w") as f:
+        f.write(f"[{REMOTE}]\ntype = sftp\nssh = {space_list(guarded)}\nshell_type = none\n"
+                "disable_hashcheck = true\nknown_hosts_file = none\n")
+    os.replace(tmp, config_file(d))
+
+
+def connection_flags(d):
+    """How rclone connects and gives up (the module's docstring): the mount's and netdrive add's check alike. No --sftp
+    flag here: one would change the cache's name."""
     flags = ["--contimeout", f"{CONNECT_TIMEOUT}s", "--timeout", IO_TIMEOUT, "--low-level-retries", "1"]
     if d.get("ssh"):
-        guarded = [BREAKER, breaker_flag(d), *(ssh or ssh_command(d["ssh"], key_options(d)))]
-        flags += ["--sftp-ssh", space_list(guarded),
-                  "--sftp-shell-type", "none", "--sftp-disable-hashcheck", "--sftp-known-hosts-file", "none"]
+        flags += ["--config", config_file(d)]
     return flags
 
 
-def argv(d, ssh=None):
-    """rclone mount's argv for the drive"""
+def argv(d):
+    """rclone mount's argv for the drive (write_config first)"""
     cmd = ["rclone", "mount", remote(d), drives.mountpoint(d),
            "--vfs-cache-mode", "full", "--vfs-cache-max-age", CACHE_MAX_AGE, "--vfs-cache-max-size", CACHE_MAX_SIZE,
            "--vfs-write-back", WRITE_BACK, "--vfs-fast-fingerprint", "--dir-cache-time", DIR_CACHE,
-           *connection_flags(d, ssh), "--disable", "About", "--cache-dir", cache_dir(d),
+           *connection_flags(d), "--disable", "About", "--cache-dir", cache_dir(d),
            "--rc", "--rc-addr", "unix://" + rc_socket(d), "--rc-no-auth",
            "--devname", f"netdrive:{d['name']}", "--log-level", "NOTICE"]
     if d.get("read_only"):

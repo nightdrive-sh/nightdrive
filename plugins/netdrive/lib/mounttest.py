@@ -145,7 +145,7 @@ class Mounted(unittest.TestCase):
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.wait(lambda: self.listening(port), 15, "rclone serve sftp didn't start")
         self.relay = Relay(("127.0.0.1", port))
-        ssh = mountcmd.ssh_command("test@127.0.0.1", extra=[
+        self.ssh = mountcmd.ssh_command("test@127.0.0.1", extra=[
             "-F", "/dev/null", "-i", str(key), "-p", str(self.relay.port), "-o", "IdentitiesOnly=yes",
             "-o", "IdentityAgent=none", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
             "-o", "LogLevel=ERROR"])
@@ -154,23 +154,34 @@ class Mounted(unittest.TestCase):
         os.environ["XDG_RUNTIME_DIR"] = str(self.tmp)
         os.environ["XDG_CACHE_HOME"] = str(self.tmp / "cache")
         os.makedirs(mountcmd.runtime_dir())
-        drive = {"name": "Test", "ssh": "unused", "path": str(self.mnt)}
-        cmd = mountcmd.argv(drive, ssh=ssh)
+        self.drive = {"name": "Test", "ssh": "unused", "path": str(self.mnt)}
+        self.log = open(self.tmp / "rclone.log", "w")
+        self.start()
+
+    def start(self, *options):
+        """The drive mounted, as its service does it. options: more for ssh than before, as another key has."""
+        mountcmd.write_config(self.drive, ssh=[*self.ssh[:-1], *options, self.ssh[-1]])
+        cmd = mountcmd.argv(self.drive)
         cmd[cmd.index("--dir-cache-time") + 1] = DIR_CACHE
         # A queued upload, as the drives have: with 0 s a file is uploaded as it closes, and a failure is never tried again
         cmd[cmd.index("--vfs-write-back") + 1] = "1s"
         cmd[cmd.index("--log-level") + 1] = os.environ.get("NETDRIVE_TEST_LOG", "INFO")   # DEBUG to see each call
-        self.log = open(self.tmp / "rclone.log", "w")
-        self.mount = subprocess.Popen(cmd + ["--config", "/dev/null"], stdout=self.log, stderr=self.log)
+        self.mount = subprocess.Popen(cmd, stdout=self.log, stderr=self.log)
         self.wait(lambda: self.mounted(), 20, "the drive didn't mount")
 
-    def tearDown(self):
+    def stop(self):
+        """rclone's exit status on a plain stop's SIGTERM"""
         self.mount.terminate()
         try:
-            self.mount.wait(15)
+            status = self.mount.wait(15)
         except subprocess.TimeoutExpired:
             self.mount.kill()
+            status = self.mount.wait()
         subprocess.run(["fusermount3", "-uz", str(self.mnt)], capture_output=True)
+        return status
+
+    def tearDown(self):
+        self.stop()
         self.relay.close()
         self.server.terminate()
         self.server.wait(10)

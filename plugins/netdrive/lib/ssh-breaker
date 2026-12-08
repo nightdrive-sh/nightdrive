@@ -5,6 +5,8 @@
 # opening a file would hang for a minute. So once ssh fails (exit 255: it couldn't connect, or the link died), the
 # tries for the next HOLD seconds fail at once without touching the network, and the program gets its error after one
 # timeout instead of ten. The next try after that reaches for the network again.
+# The flag goes as soon as ssh has logged in (its LocalCommand), not when the link ends: lib/uploads.py reads it as "the
+# host doesn't answer" while the link is in use.
 HOLD=10
 
 flag=$1
@@ -16,7 +18,10 @@ if [[ -f $flag ]]; then
     exit 255
   fi
 fi
-"$@"
+ssh=$1
+shift
+printf -v clear 'rm -f %q' "$flag"
+"$ssh" -o PermitLocalCommand=yes -o "LocalCommand=${clear//%/%%}" "$@"
 rc=$?
 if (( rc == 255 )); then touch "$flag"; else rm -f "$flag"; fi
 exit "$rc"
