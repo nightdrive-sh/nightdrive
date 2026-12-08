@@ -9,15 +9,17 @@
 #   names.json   the snapshots' names, by tag ({ "s1761400000": "Before KDE update" }), as qemu-img can't rename one
 #   snapsizes.json  what each snapshot keeps on its own, in bytes, as of the disk's mtime (lib/snapsize.py)
 #   qmp.sock, qga.sock, pid, serial.log while it runs (qemu's monitor, the guest agent's channel)
+#   copying      while a snapshot is copied: how to take the disk back, if that is cut short (lib/snapshots.sh)
 #   state, state.lock  booting, stopping or paused, since when (lib/state.sh)
 #   firstboot/   a disk image's first boot: its user, until it has run (lib/firstboot.sh)
 # What differs between an Asahi Mac and a PC is lib/arch.sh's; qemu itself, its command line and its sockets, are
-# lib/qemu.sh's; the ready-made images are lib/images.sh's.
-#
+# lib/qemu.sh's; the ready-made images are lib/images.sh's, making and deleting a VM lib/newvm.sh's.
+# Beside the VMs, hidden: .locks/NAME (one command at a time on a VM: lib/lock.sh), and .new-NAME and .gone-NAME, one being
+# made or deleted (lib/newvm.sh).
 #
 # The commands, which `garage-ctl help` prints (and `garage help`, as garage passes them on): from the first
 # "garage-ctl" line below to `set`, so the folder's layout above stays the code's
-#   garage-ctl list                          JSON: the VMs, their state and snapshots (the fields: list, below)
+#   garage-ctl list                          JSON: the VMs, their state and snapshots (the fields: lib/list.sh)
 #   garage-ctl states                        NAME STATE a line, cheaply (the top bar's icon)
 #   garage-ctl create NAME ISO MEM_GB DISK_GB [CPUS]
 #   garage-ctl images                        JSON: the ready-made disk images for this host, and how far each has come
@@ -63,34 +65,21 @@ signal() {
   [[ -x $cmd ]] && "$cmd" emit "$@" --src garage -q >/dev/null 2>&1 < /dev/null
   return 0
 }
-# Run CMD in the background, in a systemd scope of its own when the user's manager is there: setsid -f alone leaves it
-# in the caller's cgroup, so a caller that is a unit (a Tasks run's nightdrive-task-N.service, #4339) took the VM down
-# with it when it ended. Without the manager (a test's throwaway home), plain setsid -f
-detach() {
-  if [[ -n ${XDG_RUNTIME_DIR:-} && -S $XDG_RUNTIME_DIR/bus ]] && command -v systemd-run >/dev/null; then
-    systemd-run --user --scope --quiet --collect -- setsid -f "$@" && return 0
-  fi
-  setsid -f "$@"
-}
 # A VM's name is its folder's: not . or .. (nor a hidden one), not an option (-x), and not images/, the images' folder
 good_name() { [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && $1 != images ]]; }
 dir() { good_name "$1" || die "Bad name: $1 (letters, digits, - . _, starting with a letter or digit)"; echo "$ROOT/$1"; }
-need() { local d; d=$(dir "$1"); [[ -f $d/vm.conf ]] || die "No VM called $1"; }
-running() { local p; p=$(cat "$(dir "$1")/pid" 2>/dev/null) && kill -0 "$p" 2>/dev/null; }
-stopped() { running "$1" && die "$1 is running: shut it down first"; return 0; }
-# A snapshot command's checks: the VM, stopped (qemu-img writes the disk), and its tag. A new one is as the window makes
-# them (s and the time) or as plain as a VM's name; one there already only has to be on the disk, as snapshots taken
-# before that rule have spaces in theirs ("Clean Fedora"). Neither passes for one of qemu-img's options.
-good_tag() { [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "Bad snapshot tag: $1"; }
-has_snap() {
-  [[ $2 != -* ]] && qemu-img info -U --output=json "$(dir "$1")/disk.qcow2" \
-    | jq -e --arg tag "$2" 'any(.snapshots[]?; .name == $tag)' >/dev/null || die "$1 has no snapshot $2"
+# What is a VM's folder, whole or not: one without its vm.conf (an older Garage's create, cut short) is shown as broken,
+# and can be deleted
+is_vm() { [[ -e $1/vm.conf || -e $1/disk.qcow2 || -e $1/disk.qcow2.raw || -e $1/vars.raw ]]; }
+need() {
+  local d; d=$(dir "$1")
+  [[ -f $d/vm.conf ]] && return 0
+  is_vm "$d" && die "$1 is broken, its vm.conf is missing: it can only be deleted"
+  die "No VM called $1"
 }
-snap() {
-  [[ -n ${3:-} ]] || die "$1 NAME TAG"; need "$2"
-  if [[ $1 == snapshot ]]; then good_tag "$3"; else has_snap "$2" "$3"; fi
-  stopped "$2"
-}
+running() { vm_pid "$(dir "$1")" >/dev/null; }     # lib/vmpid.sh
+# Stopped, and its disk its own: a snapshot's copy cut short is taken back first (lib/snapshots.sh). Under its lock
+stopped() { running "$1" && die "$1 is running: shut it down first"; copy_back "$1"; }
 # A new VM's memory, disk and CPUs: whole numbers, the memory what the host can spare
 max_mem() { echo $(( $(awk '/^MemTotal/ { print int($2 / 1048576) }' /proc/meminfo) - HOST_SPARE_GB )); }
 sizes() {
@@ -103,20 +92,29 @@ sizes() {
 # read_conf NAME: its vm.conf into MEM, CPUS, ISO, SSH_PORT and SSH_USER (the caller's locals; USER's not $USER, the
 # session's). Read a line at a time, not sourced: the file is data, and a line that isn't (a command) mustn't run. ISO
 # is the path as such, "" while there is none; SSH_PORT is "" in a VM made before each had its own (lib/ssh.sh)
+# shellcheck disable=SC2034  # the caller's locals, read in lib/
 read_conf() {
   local f k v; f=$(dir "$1")/vm.conf
+  [[ -f $f && -r $f ]] || die "$f can't be read"
   MEM=0; CPUS=0; ISO=""; SSH_PORT=""; SSH_USER=""
   while IFS= read -r v || [[ -n $v ]]; do
     k=${v%%=*}; v=${v#*=}
     case $k in
-      MEM|CPUS) [[ $v =~ ^[0-9]+$ ]] || die "$f: $k isn't a number"; printf -v "$k" %s "$v" ;;
+      MEM|CPUS) [[ $v =~ ^(0|[1-9][0-9]{0,8})$ ]] || die "$f: $k isn't a number"; printf -v "$k" %s "$v" ;;
       ISO)      [[ $v == '""' ]] && v=""; ISO=$v ;;
       SSH_PORT) good_port "$v" || die "$f: SSH_PORT isn't a port"; SSH_PORT=$v ;;
       USER)     [[ -z $v ]] || good_user "$v" || die "$f: USER isn't a user name"; SSH_USER=$v ;;
     esac
   done < "$f"
 }
+# What is wrong in a VM's vm.conf, nothing when it is fine: read_conf ends the command, and one VM's mustn't end what goes
+# through them all (list, ssh_sync)
+conf_error() { ( read_conf "$1" ) 2>&1 || true; }
 
+# shellcheck source=../lib/vmpid.sh
+. "$(dirname "$(readlink -f "$0")")/../lib/vmpid.sh"
+# shellcheck source=../lib/lock.sh
+. "$(dirname "$(readlink -f "$0")")/../lib/lock.sh"
 # shellcheck source=../lib/arch.sh
 . "$(dirname "$(readlink -f "$0")")/../lib/arch.sh"
 # shellcheck source=../lib/state.sh
@@ -131,96 +129,12 @@ read_conf() {
 . "$(dirname "$(readlink -f "$0")")/../lib/ssh.sh"
 # shellcheck source=../lib/clip.sh
 . "$(dirname "$(readlink -f "$0")")/../lib/clip.sh"
-
-# A snapshot's name in names.json (LABEL empty: its entry goes). Written to a new file, then renamed over the old one
-label() {
-  local f; f=$(dir "$1")/names.json
-  jq --arg tag "$2" --arg label "$3" 'if $label == "" then del(.[$tag]) else .[$tag] = $label end' \
-     <(cat "$f" 2>/dev/null || echo '{}') > "$f.new" && mv "$f.new" "$f"
-}
-rename() {
-  [[ -n ${3:-} && -n ${4:-} ]] || die "rename NAME TAG LABEL"; need "$2"; has_snap "$2" "$3"
-  label "$2" "$3" "$4"
-}
-
-# What each snapshot keeps on its own (lib/snapsize.py), cached in snapsizes.json by the disk's mtime: read again only
-# while the VM is stopped, as qemu changes the disk's tables under it, and the cache stands for it meanwhile
-snap_sizes() {
-  local d=$1 f=$1/snapsizes.json mtime sizes LIB; LIB=$(dirname "$(readlink -f "$0")")/../lib
-  mtime=$(stat -c %Y "$d/disk.qcow2")
-  if ! running "$(basename "$d")" && [[ $(jq -r .mtime "$f" 2>/dev/null) != "$mtime" ]] \
-     && sizes=$(python3 -I "$LIB/snapsize.py" "$d/disk.qcow2" 2>/dev/null); then
-    jq -nc --argjson mtime "$mtime" --argjson sizes "$sizes" '{ mtime: $mtime, sizes: $sizes }' > "$f.new" && mv "$f.new" "$f"
-  fi
-  jq -c '.sizes' "$f" 2>/dev/null || echo '{}'
-}
-
-# A copy of snapshot TAG as NEWTAG. qemu-img can't copy one, but a snapshot only counts references to the disk's
-# clusters, so the disk's state now is kept as a snapshot of its own, TAG's is applied and taken again as NEWTAG, and
-# the state now comes back: no data is copied, it takes a moment and no space. If going back fails, the state now
-# stays in that snapshot, under its name, for a restore by hand
-duplicate() {
-  [[ -n ${4:-} ]] || die "duplicate NAME TAG NEWTAG [LABEL]"
-  snap "$@"; good_tag "$4"
-  local f now; f=$(dir "$2")/disk.qcow2; now="garage-now-$(date +%s)"
-  qemu-img info -U --output=json "$f" | jq -e --arg tag "$4" 'any(.snapshots[]?; .name == $tag)' >/dev/null \
-    && die "$2 has a snapshot $4 already"
-  qemu-img snapshot -c "$now" "$f"
-  local ok=1
-  qemu-img snapshot -a "$3" "$f" && qemu-img snapshot -c "$4" "$f" || ok=0
-  qemu-img snapshot -a "$now" "$f" || die "$2's disk is as $3 left it: its state before is the snapshot $now"
-  qemu-img snapshot -d "$now" "$f"
-  ((ok)) || die "Couldn't copy the snapshot $3"
-  [[ -z ${5:-} ]] || label "$2" "$4" "$5"
-}
-
-# JSON: [{ name, mem, cpus, disk, used, iso, running (qemu is), state (lib/state.sh: stopped, booting, running,
-# stopping, paused), slow (stopping for long), acpi (stopping by the power button), shown (its window on a workspace
-# that shows), ssh (its port), user, clip (the clipboard goes to it on focus: lib/clip.sh), snapshots: [{ tag, name, date (local YYYY-MM-DDTHH:MM: the app writes it the region's way), size }], newest first }]
-list() {
-  local first=1 shown='{}'
-  # One look at Hyprland for all the VMs, and none while none runs
-  for d in "$ROOT"/*/; do [[ -f $d/pid ]] && { shown=$(shown_windows); break; }; done
-  echo -n "["
-  for d in "$ROOT"/*/; do
-    [[ -f $d/vm.conf ]] || continue
-    local name MEM CPUS ISO SSH_PORT SSH_USER run=false pid="" st slow acpi
-    name=$(basename "$d")
-    # A folder made by hand with a name garage-ctl wouldn't take: the window and the menu would pass it back to it
-    good_name "$name" || continue
-    read_conf "$name"
-    running "$name" && { run=true; pid=$(cat "$d/pid"); }
-    read -r st slow acpi < <(vm_state "$name")
-    # -U reads the disk while qemu holds its lock
-    local info; info=$(qemu-img info -U --output=json "$d/disk.qcow2")
-    ((first)) || echo -n ","; first=0
-    jq -nc --arg name "$name" --argjson mem "$MEM" --argjson cpus "$CPUS" --arg iso "$ISO" --argjson run "$run" \
-       --argjson shown "$shown" --arg pid "$pid" --argjson info "$info" --arg ssh "$SSH_PORT" --arg user "$SSH_USER" --argjson names "$(cat "$d/names.json" 2>/dev/null || echo '{}')" \
-       --argjson sizes "$(snap_sizes "${d%/}")" --arg state "$st" --argjson slow "$slow" --argjson acpi "$acpi" \
-       --argjson clip "$(clip_on "$name" && echo true || echo false)" \
-       '{ name: $name, mem: $mem, cpus: $cpus, iso: $iso, running: $run, state: $state, slow: $slow, acpi: $acpi, shown: ($run and ($shown[$pid] // false)),
-         ssh: (if $ssh == "" then null else ($ssh | tonumber) end), user: $user, clip: $clip,
-         disk: ($info["virtual-size"] / 1073741824 | floor),
-         used: ((($info["actual-size"] // 0) / 1073741824 * 10 | floor) / 10),
-         snapshots: [($info.snapshots // []) | sort_by(-.["date-sec"])[] | { tag: .name, name: ($names[.name] // .name), date: (.["date-sec"] | strflocaltime("%Y-%m-%dT%H:%M")), size: $sizes[.name] }] }'
-  done
-  echo "]"
-}
-
-create() {
-  local name=$1 iso=$2 mem=$3 disk=$4 cpus=${5:-4} d; d=$(dir "$1")
-  [[ -e $d ]] && die "$name exists already"
-  [[ -f $iso ]] || die "No such ISO: $iso"
-  iso_check "$iso"
-  sizes "$mem" "$disk" "$cpus"
-  need_qemu
-  mkdir -p "$d"
-  cp "$FW_VARS" "$d/vars.raw"
-  qemu-img create -q -f qcow2 "$d/disk.qcow2" "${disk}G"
-  iso=$(iso_path "$iso")
-  printf 'MEM=%s\nCPUS=%s\nISO=%s\nSSH_PORT=%s\n' $((mem * 1024)) "$cpus" "$iso" "$(free_port)" > "$d/vm.conf"
-  ssh_sync
-}
+# shellcheck source=../lib/snapshots.sh
+. "$(dirname "$(readlink -f "$0")")/../lib/snapshots.sh"
+# shellcheck source=../lib/newvm.sh
+. "$(dirname "$(readlink -f "$0")")/../lib/newvm.sh"
+# shellcheck source=../lib/list.sh
+. "$(dirname "$(readlink -f "$0")")/../lib/list.sh"
 
 # An ISO's full path, as vm.conf keeps it: on one line
 iso_path() {
@@ -239,7 +153,7 @@ conf() {
 # shrink one without losing what is past its new end); the guest then sees the new space unpartitioned
 settings() {
   [[ $# -ge 3 ]] || die "set NAME mem GB | cpus N | disk GB | iso PATH | port N | user USER | clip on|off"
-  need "$1"
+  lock_vm "$1"
   [[ $2 == clip ]] && { clip_set "$1" "$3"; return; }
   # Only ssh's config reads the user: it changes while the VM runs too
   if [[ $2 == user ]]; then
@@ -277,10 +191,11 @@ settings() {
 # come, becomes the new name too (lib/firstboot.sh); one that has run is the guest's own, and stays
 rename_vm() {
   [[ -n ${2:-} ]] || die "rename-vm NAME NEWNAME"
-  need "$1"; stopped "$1"
   local old new; old=$(dir "$1"); new=$(dir "$2")
+  [[ $1 != "$2" ]] || die "$2 exists already"
+  lock_vm "$1"; lock_name "$2"; stopped "$1"
   [[ -e $new ]] && die "$2 exists already"
-  mv "$old" "$new"
+  mv -T "$old" "$new"
   firstboot_rename "$2"
   ssh_forget "$1"
   ssh_sync
@@ -298,11 +213,12 @@ case ${1:-} in
   list)     list ;;
   states)   states ;;
   isos)     isos ;;
-  create)   (($# >= 5)) || die "create NAME ISO MEM_GB DISK_GB [CPUS]"; create "${@:2}" ;;
+  create)   (($# >= 5)) || die "create NAME ISO MEM_GB DISK_GB [CPUS]"; apart "$@"; create "${@:2}" ;;
   images)   images ;;
   fetch)    fetch "$2" ;;
   fetch-run) fetch_run "$2" ;;   # fetch's own, in the background
-  create-image) create_image "${@:2}" ;;
+  create-image) (($# >= 7)) || die "create-image NAME ID MEM_GB DISK_GB CPUS USER (the password on stdin)"
+            apart "$@"; create_image "${@:2}" ;;
   start)    start "$2" ;;
   stop)     stop "$2" ;;
   kill)     force_off "$2" ;;
@@ -318,15 +234,14 @@ case ${1:-} in
   cmdline)  cmdline "$2" ;;
   eject)    settings "$2" iso "" ;;
   set)      settings "${@:2}" ;;
-  delete)   need "$2"; stopped "$2"; rm -rf "$(dir "$2")"; ssh_forget "$2"; ssh_sync ;;
+  delete)   delete_vm "$2" ;;
   rename-vm) rename_vm "$2" "${3:-}" ;;
   ssh-sync) ssh_sync ;;
   ssh-key)  ssh_key ;;
-  snapshot) snap "$@"; qemu-img snapshot -c "$3" "$(dir "$2")/disk.qcow2"; [[ -z ${4:-} ]] || label "$2" "$3" "$4"
-            signal garage.snapshot.done name="$2" snapshot="${4:-$3}" tag="$3" ;;
-  restore)  snap "$@"; qemu-img snapshot -a "$3" "$(dir "$2")/disk.qcow2" ;;
-  unsnap)   snap "$@"; qemu-img snapshot -d "$3" "$(dir "$2")/disk.qcow2"; label "$2" "$3" "" ;;
-  duplicate) duplicate "$@" ;;
+  snapshot) snapshot "$@" ;;
+  restore)  restore "$@" ;;
+  unsnap)   unsnap "$@" ;;
+  duplicate) apart "$@"; duplicate "$@" ;;
   rename)   rename "$@" ;;
   help|-h|--help) usage ;;
   *)        { [[ -z ${1:-} ]] || echo "No command $1"; usage; } >&2; exit 2 ;;

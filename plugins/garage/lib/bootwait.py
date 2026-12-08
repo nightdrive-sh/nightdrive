@@ -22,19 +22,11 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # -I leaves the script's folder out
 import sigemit  # noqa: E402
+import vmpid  # noqa: E402
 
 ROUND = 2           # seconds between looks
 AGENT_EVERY = 2     # rounds between looks at the guest agent
 PROBE_TIMEOUT = 0.8
-
-
-def alive(vmdir):
-    try:
-        with open(os.path.join(vmdir, "pid")) as f:
-            os.kill(int(f.read().strip()), 0)
-        return True
-    except (OSError, ValueError):
-        return False
 
 
 def booting(vmdir):
@@ -96,7 +88,7 @@ def main():
     vmdir, port, limit = sys.argv[1], int(sys.argv[2]), float(sys.argv[3])
     end = time.monotonic() + limit
     n = 0
-    while time.monotonic() < end and alive(vmdir) and booting(vmdir):
+    while time.monotonic() < end and vmpid.vm_pid(vmdir) and booting(vmdir):
         via = "ssh" if ssh_up(port) else "agent" if n % AGENT_EVERY == 0 and agent_up(vmdir) else None
         if via:
             if clear(vmdir):
@@ -105,7 +97,7 @@ def main():
         n += 1
         time.sleep(ROUND)
     # Past LIMIT and still booting: up as far as state.sh is concerned (a guest with neither, an installer)
-    if alive(vmdir) and booting(vmdir):
+    if vmpid.vm_pid(vmdir) and booting(vmdir):
         ready(vmdir, "wait")
 
 

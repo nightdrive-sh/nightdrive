@@ -193,15 +193,25 @@ Item {
                 }
             }
 
-            // What it has, a label and its value a line each
+            // What is broken in it (garage-ctl list's error): the other VMs are as they were
+            Text {
+                Layout.fillWidth: true
+                visible: !!root.vm && !!root.vm.error
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: visible ? root.vm.name + " is broken: " + root.vm.error : ""
+                color: root.c.danger; font.family: root.c.font; font.pixelSize: Theme.size.body
+            }
+
+            // What it has, a label and its value a line each (what a broken one can't tell is left out)
             Column {
                 Layout.fillWidth: true
                 spacing: 8
                 Repeater {
                     model: !root.vm ? [] : [
-                        { k: "Memory", v: (root.vm.mem / 1024) + " GB" },
-                        { k: "CPUs", v: String(root.vm.cpus) },
-                        { k: "Disk", v: root.vm.disk + " GB" + (root.vm.used !== undefined ? "  ·  " + root.vm.used + " GB in use" : "") },
+                        { k: "Memory", v: root.vm.mem ? (root.vm.mem / 1024) + " GB" : "" },
+                        { k: "CPUs", v: root.vm.cpus ? String(root.vm.cpus) : "" },
+                        { k: "Disk", v: root.vm.disk || !root.vm.error ? root.vm.disk + " GB" + (root.vm.used !== undefined ? "  ·  " + root.vm.used + " GB in use" : "") : "" },
                         { k: "ISO", v: root.vm.iso ? root.vm.iso.split("/").pop() : "", eject: true },
                         { k: "SSH", v: root.vm.ssh ? "ssh " + root.vm.name : "", copy: true,
                           note: "port " + root.vm.ssh + (root.vm.user ? "  ·  user " + root.vm.user : "") }

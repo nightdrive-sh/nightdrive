@@ -132,7 +132,7 @@ Column {
                     width: parent.width
                     icon: vm.paused ? "monitor-pause" : vm.st !== "stopped" ? "monitor-play" : "monitor"
                     label: vm.modelData.name
-                    detail: vm.st === "stopped" ? "Stopped" : ""
+                    detail: vm.st !== "stopped" ? "" : vm.modelData.error ? "Broken" : "Stopped"
                     active: vm.st !== "stopped"
                     // what a click does: start it; a running or booting one's is its display to the front
                     hoverCheckIcon: vm.st === "stopped" ? "play" : ""

@@ -3,7 +3,7 @@
     {
       "name": "garage_list",
       "title": "Garage's virtual machines",
-      "description": "The user's virtual machines in Garage, as a JSON list: name, mem (MB), cpus, disk and used (GB), iso, state (stopped, booting, running, stopping, paused), ssh (its port on this computer: ssh NAME reaches it) and user, and snapshots (tag, name, date, size), newest first. Use it for a VM's name before garage_power or garage_snapshot.",
+      "description": "The user's virtual machines in Garage, as a JSON list: name, mem (MB), cpus, disk and used (GB), iso, state (stopped, booting, running, stopping, paused), error (what is broken in it, else empty), ssh (its port on this computer: ssh NAME reaches it) and user, and snapshots (tag, name, date, size), newest first. Use it for a VM's name before garage_power or garage_snapshot.",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
       "command": ["garage-ctl", "list"],
       "class": "read",

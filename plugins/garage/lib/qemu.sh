@@ -101,7 +101,8 @@ cmdline() {
 }
 
 start() {
-  need "$1"; running "$1" && return 0
+  lock_vm "$1"; running "$1" && return 0
+  stopped "$1"      # a snapshot's copy cut short: not from the wrong disk
   need_qemu
   ensure_port "$1"
   local name=$1 d; d=$(dir "$1")
@@ -143,10 +144,12 @@ stop() {
   echo acpi
 }
 
-# Pulling the plug works without QMP too: qemu's own process, if its socket doesn't answer
+# Pulling the plug works without QMP too: qemu's own process, if its socket doesn't answer. Asked for again then: only
+# what is this VM's qemu now gets the signal
 force_off() {
   need "$1"; running "$1" || return 0
-  qmp "$1" quit >/dev/null 2>&1 || kill "$(cat "$(dir "$1")/pid")"
+  local pid
+  qmp "$1" quit >/dev/null 2>&1 || { pid=$(vm_pid "$(dir "$1")") && kill "$pid"; } || ! running "$1" || die "$1 couldn't be stopped"
   state_set "$1" ""
 }
 
@@ -198,9 +201,9 @@ guest_scale() {
   [[ $pid =~ ^[0-9]+$ ]] || die "guest-scale PID SCALE: qemu's pid"
   [[ $scale =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "Bad scale: $scale"
   for d in "$ROOT"/*/; do
-    [[ $(cat "$d/pid" 2>/dev/null) == "$pid" ]] && { name=$(basename "$d"); break; }
+    [[ $(vm_pid "${d%/}") == "$pid" ]] && { name=$(basename "$d"); break; }
   done
-  [[ -n $name ]] && running "$name" || die "No running VM with pid $pid"
+  [[ -n $name ]] || die "No running VM with pid $pid"
   [[ $(vm_state "$name") == paused* ]] && exit 3
   h=$(qga "$name" guest-file-open "{\"path\": \"$GUEST_SCALE_FILE\", \"mode\": \"w\"}") || exit $?
   qga "$name" guest-file-write "{\"handle\": $h, \"buf-b64\": \"$(printf '%s\n' "$scale" | base64 -w0)\"}" >/dev/null

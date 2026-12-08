@@ -1,7 +1,7 @@
 # A VM's state, for bin/garage-ctl (sourced after its helpers: dir, running) and lib/qemu.sh: one state machine that
 # the window, the top bar's menu and its icon all read (garage-ctl list, garage-ctl states), so each says the same.
 #
-#   stopped   no qemu (its pid file's process is gone)
+#   stopped   no qemu (its pid file's process is gone, or isn't its qemu: lib/vmpid.sh)
 #   booting   qemu runs, the guest isn't up yet: from start until its guest agent or its sshd answers (lib/bootwait.py),
 #             or BOOT_WAIT has passed (a guest with neither, an installer: it counts as up then)
 #   running   qemu runs and nothing else is going on
@@ -33,7 +33,7 @@ vm_state() {
   running "$1" || { echo "stopped false false"; return; }
   local what="" since=0 extra="" age
   read -r what since extra 2>/dev/null < "$(dir "$1")/state" || true
-  [[ $since =~ ^[0-9]+$ ]] || since=0
+  [[ $since =~ ^[1-9][0-9]{0,11}$ ]] || since=0
   age=$(( $(date +%s) - since ))
   case $what in
     # A boot past its wait is up, if bootwait.py has gone (killed) without saying so

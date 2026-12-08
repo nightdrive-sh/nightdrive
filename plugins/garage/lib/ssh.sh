@@ -9,7 +9,7 @@ SSH_CONF=$SSH_DIR/config.d/garage
 FIRST_PORT=2222
 
 good_user() { [[ $1 =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; }
-good_port() { [[ $1 =~ ^[0-9]+$ ]] && (($1 >= 1024 && $1 <= 65535)); }
+good_port() { [[ $1 =~ ^[1-9][0-9]{3,4}$ ]] && (($1 >= 1024 && $1 <= 65535)); }
 
 # The host's ssh key for a new VM's first boot (lib/firstboot.sh), as "FROM<tab>KEY": ~/.ssh/id_*.pub, else what ssh's
 # agent holds (ssh's IdentityAgent, as 1Password's sets it, else SSH_AUTH_SOCK): its first ed25519 key, else its first.
@@ -42,13 +42,15 @@ ssh_key() {
     '{ from: $from, type: ($type | sub("^ssh-"; "") | sub("-.*"; "") | ascii_upcase), name: $name }'
 }
 
-# The ports the VMs have, one a line (NAME's left out: its own doesn't count against it)
+# The ports the VMs have, one a line (NAME's left out: its own doesn't count against it). Only that line is read: a VM
+# whose vm.conf is otherwise broken keeps its port
 vm_ports() {
-  local d n SSH_PORT MEM CPUS ISO SSH_USER
+  local d n p
   for d in "$ROOT"/*/; do
     n=$(basename "$d")
     [[ -f $d/vm.conf && $n != "${1:-}" ]] && good_name "$n" || continue
-    read_conf "$n"; [[ -n $SSH_PORT ]] && echo "$SSH_PORT"
+    p=$(sed -n 's/^SSH_PORT=//p' "$d/vm.conf" 2>/dev/null | tail -1) || p=""
+    good_port "$p" && echo "$p"
   done
   return 0
 }
@@ -69,13 +71,15 @@ ensure_port() {
 }
 
 # ~/.ssh/config.d/garage from the VMs' vm.conf, written whole each time (create, rename, delete, a user or port
-# changed), so it can't drift from them. Written to a new file, then renamed over the old one; 600 by garage-ctl's umask
+# changed), so it can't drift from them. One whose
+# vm.conf is broken is left out: it can't start either. Written to a new file, then renamed over the old one; 600 by garage-ctl's umask
 ssh_sync() {
   local d n out SSH_PORT MEM CPUS ISO SSH_USER
   out="# Garage's VMs, so that \`ssh NAME\` reaches one. Garage writes this file: a change made here goes."$'\n'
   for d in "$ROOT"/*/; do
     n=$(basename "$d")
     [[ -f $d/vm.conf ]] && good_name "$n" || continue
+    [[ -z $(conf_error "$n") ]] || continue
     read_conf "$n"
     [[ -n $SSH_PORT ]] || continue
     out+=$'\n'"Host $n"$'\n'"    HostName 127.0.0.1"$'\n'"    Port $SSH_PORT"$'\n'

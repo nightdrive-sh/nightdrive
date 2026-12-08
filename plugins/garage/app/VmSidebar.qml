@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs.kit
 
 // The sidebar: the VMs, a running one with a dot in the theme's colour (fading in and out while it boots or shuts
-// down; a paused one says so instead), then a disk image on its way ("Fedora 44 Minimal 43 %") and the new VMs waiting for it, and New machine at
+// down; a paused one says so instead, and one whose files are broken too), then a disk image on its way ("Fedora 44 Minimal 43 %") and the new VMs waiting for it, and New machine at
 // the foot. In a narrow window it takes the whole width while it shows (shell.qml's onePane), and picking a VM shows
 // its page.
 AppSidebar {
@@ -32,8 +32,10 @@ AppSidebar {
             c: root.c
             glyph: "monitor"
             label: modelData.name
-            count: vmState === "paused" ? "paused" : vmState !== "stopped" ? "●" : ""
-            countColor: vmState === "paused" ? root.c.faint : root.c.primary
+            count: vmState === "stopped" && modelData.error ? "broken" : vmState === "paused" ? "paused" : vmState !== "stopped" ? "●" : ""
+            countColor: idleColor
+            readonly property color idleColor: vmState === "stopped" && modelData.error ? root.c.danger
+                                             : vmState === "paused" ? root.c.faint : root.c.primary
             selected: root.current === modelData.name
             active: root.active
             onClicked: root.picked(modelData.name)
@@ -43,7 +45,7 @@ AppSidebar {
                 loops: Animation.Infinite
                 ColorAnimation { to: root.c.faint; duration: 600; easing.type: Easing.InOutQuad }
                 ColorAnimation { to: root.c.primary; duration: 600; easing.type: Easing.InOutQuad }
-                onRunningChanged: if (!running) vmRow.countColor = Qt.binding(() => vmRow.vmState === "paused" ? root.c.faint : root.c.primary)
+                onRunningChanged: if (!running) vmRow.countColor = Qt.binding(() => vmRow.idleColor)
             }
         }
     }

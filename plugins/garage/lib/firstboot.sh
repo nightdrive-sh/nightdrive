@@ -32,9 +32,9 @@ host_keymap() {
   printf '%s' "$k"
 }
 
-# firstboot_creds NAME USER PASSWORD: firstboot/ in its folder
+# firstboot_creds NAME USER PASSWORD DIR: firstboot/ in DIR, where the new VM is being made (lib/newvm.sh)
 firstboot_creds() {
-  local name=$1 user=$2 pass=$3 d; d=$(dir "$1")
+  local name=$1 user=$2 pass=$3 d=$4
   good_user "$user" || die "User: lower-case letters, digits, - and _, starting with a letter"
   [[ -n $pass ]] || die "A password for $user"
   local hash keymap tz key

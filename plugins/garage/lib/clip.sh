@@ -51,9 +51,9 @@ clip_auto() {
   local pid=${1:-} d name=""
   [[ $pid =~ ^[0-9]+$ ]] || die "clip-auto PID: qemu's pid"
   for d in "$ROOT"/*/; do
-    [[ $(cat "$d/pid" 2>/dev/null) == "$pid" ]] && { name=$(basename "$d"); break; }
+    [[ $(vm_pid "${d%/}") == "$pid" ]] && { name=$(basename "$d"); break; }
   done
-  [[ -n $name ]] && running "$name" && clip_on "$name" || return 0
+  [[ -n $name ]] && clip_on "$name" || return 0
   [[ $(vm_state "$name") == paused* ]] && return 0
   guestclip "$name" --clipboard --if-changed >/dev/null 2>&1 || true
 }

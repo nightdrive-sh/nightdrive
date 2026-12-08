@@ -26,8 +26,11 @@ class Signals(unittest.TestCase):
         self.env = {**os.environ, "NIGHTDRIVE_SIGNALS": self.cmd}
         self.vmdir = os.path.join(self.tmp, "Fedora")
         os.mkdir(self.vmdir)
-        self.qemu = subprocess.Popen(["sleep", "60"])     # stands in for qemu
-        with open(os.path.join(self.vmdir, "pid"), "w") as f:
+        pidfile = os.path.join(self.vmdir, "pid")
+        # Stands in for qemu, by its name and arguments (vmpid.sh)
+        self.qemu = subprocess.Popen(["qemu-system-test", "-c", "import time; time.sleep(60)", "-pidfile", pidfile],
+                                     executable=sys.executable)
+        with open(pidfile, "w") as f:
             f.write(str(self.qemu.pid))
 
     def tearDown(self):
