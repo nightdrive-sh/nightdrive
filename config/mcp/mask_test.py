@@ -3,7 +3,9 @@
 must stay (order and phone numbers, dates, prices, plain links); the rest is how a tool's answer is masked."""
 
 import json
+import os
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -46,6 +48,49 @@ class Samples(unittest.TestCase):
         """Text that has the marks' own characters can't make one: they come through as they were."""
         text = "\U000f0000 4242 4242 4242 4242"
         self.assertEqual(mask.mask(text), "\U000f0000 •••• 4242")
+
+
+class Speed(unittest.TestCase):
+    """The server masks in its one thread what anyone may have written: a text made to be slow would stop every tool
+    (#4730). The time of each of these once grew with the square of its length or worse: 40 000 dashes took 17 s."""
+    SIZE = 1_000_000
+    LIMIT = 4.0 if os.environ.get("CI") else 1.0   # seconds of the processor's time; CI's machines are slower
+
+    def quick(self, text):
+        took = []
+        for _ in range(3):   # a busy machine's slow moment isn't the text's
+            start = time.process_time()
+            out = mask.mask(text)
+            took.append(time.process_time() - start)
+            if took[-1] < self.LIMIT:
+                return out
+        self.fail(f"{len(text)} characters of {text[:20]!a} took {min(took):.1f} s")
+
+    def test_megabyte(self):
+        for unit in ("-", "code-", "code 1234 "):
+            with self.subTest(unit=unit):
+                out = self.quick(unit * (self.SIZE // len(unit)))
+                self.assertNotIn("1234", out)
+
+    def test_runs(self):
+        """One long run where a pattern has two parts that could share it, or starts again inside it."""
+        n = self.SIZE // 4
+        for text in ("password:" + " " * n + "\n\n", "use 1234" + " " * n + "x", "https://" + "." * n + "x",
+                     "password is " + "a" * n, "pass:" + "." * n + "x", "://a:b" * (n // 6), "\ufe0f" * n):
+            with self.subTest(text=ascii(text[:20])):
+                self.quick(text)
+
+    def test_many(self):
+        """Many finds in one line, each of which once copied or read the rest of the text."""
+        n = self.SIZE // 4
+        for unit in ("pass:a\ue000", "https://a.fi ", "4242424242424242 ", "voimassa 12/27 "):
+            with self.subTest(unit=ascii(unit)):
+                self.quick(unit * (n // len(unit)))
+
+    def test_more_marks_than_characters(self):
+        """The marks' numbers go past one private-use character: each still finds its own text."""
+        text = " ".join(f"https://a.fi/{i}" for i in range(140_000))
+        self.assertEqual(mask.mask(text), text)
 
 
 class Invisible(unittest.TestCase):

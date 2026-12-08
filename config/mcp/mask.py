@@ -11,12 +11,17 @@ numbers, passwords. They are replaced before the answer leaves the computer:
     sk-ant-api03-…, ghp_…, a JWT, a private key  ->  [key hidden]
     Your verification code is 482913          ->  Your verification code is [code hidden]
     https://app.example.com/magic?token=…     ->  [login link hidden]
+    postgres://app:hunter2@db/prod            ->  postgres://app:[password hidden]@db/prod
     Passcode: 8xYz42, …zoom.us/j/123?pwd=…    ->  Passcode: [code hidden], …zoom.us/j/123?pwd=[hidden]
 
 The rest stays as it is: order and phone numbers, dates, prices and plain links aren't secrets, and the user often asks
 about them. So each rule wants proof: a card number passes Luhn and looks like one, an IBAN its mod-97 check, an identity
 code its check character, a code needs a word that says it is one ("code", "koodi", "PIN") next to it.
 Invisible characters go first, and digits of other forms become 0-9 (visible()): "48<zero-width space>2913" is a code.
+
+Anyone can write the text, and the server masks it in its one thread, so every rule takes time in proportion to it
+(#4730; mask_test.Speed): a pattern's runs don't start again inside themselves or meet a like run, and nothing is cut or
+joined whole for each match.
 
 The registry applies it (registry.call) to the fields a tool's mcp.json names in `mask`, unless the user turned the area's
 choice `secrets` on in Access (areas.py). `python3 mask.py` masks stdin, for trying a text; mask_test.py has the samples.
@@ -44,28 +49,44 @@ NEAR_CARD = 120      # characters after a card number in which a bare expiry or 
 CODE_REACH = 80      # characters between a code word and the code, after it
 CODE_BEFORE = 60     # … and before it ("482913 is your code")
 YEAR_REACH = 20      # a 4-digit year (1900–2099) is a code only this close after the word: "Code 2024", not "© 2024"
+LINE_AFTER = 200     # characters after a labelled word in which more words make it a sentence, not a password
 LINK_CONTEXT = 200   # characters before a link in which "sign in" or "reset your password" makes it a login link
 
 # --- Keeping what is found ------------------------------------------------------------------------------------------
 # What a rule found is swapped for a mark that no later rule matches (private-use characters, no digits or letters), so
 # "•••• 4242" isn't read as a code, nor a link's digits as a card. The marks become their text at the end.
-MARK = re.compile("\ue000(.)\ue001")
+MARK = re.compile("\ue000([^\ue000\ue001]+)\ue001")
+MARK_BASE = 0xFF00   # a mark's number in the private-use plane 15, in as many characters as it takes
 
 
 class Found:
     def __init__(self):
         self.texts = []
+        self.marks = {}
 
     def mark(self, text, kind=""):
-        self.texts.append((text, kind))
-        return "\ue000" + chr(0xF0000 + len(self.texts) - 1) + "\ue001"
+        """The mark for text, the same one each time: most are [code hidden] and the like."""
+        if (text, kind) not in self.marks:
+            n, name = len(self.texts), ""
+            self.texts.append((text, kind))
+            while n or not name:
+                n, digit = divmod(n, MARK_BASE)
+                name = chr(0xF0000 + digit) + name
+            self.marks[text, kind] = "\ue000" + name + "\ue001"
+        return self.marks[text, kind]
+
+    def of(self, m):
+        n = 0
+        for c in m.group(1):
+            n = n * MARK_BASE + ord(c) - 0xF0000
+        return self.texts[n]
 
     def kinds(self, text, kind):
         """The spans of the marks of one kind in text."""
-        return [m.span() for m in MARK.finditer(text) if self.texts[ord(m.group(1)) - 0xF0000][1] == kind]
+        return [m.span() for m in MARK.finditer(text) if self.of(m)[1] == kind]
 
     def restore(self, text):
-        return MARK.sub(lambda m: self.texts[ord(m.group(1)) - 0xF0000][0], text)
+        return MARK.sub(lambda m: self.of(m)[0], text)
 
 
 # --- Links ----------------------------------------------------------------------------------------------------------
@@ -78,6 +99,10 @@ LOGIN_CONTEXT = re.compile(r"sign(?:ing)? in|log(?:ging)? in|login link|magic li
 TOKEN_KEYS = re.compile(r"(?:^|[?&;])(?:token|code|key|otp|sig|signature|hash|auth|ticket|nonce|jwt|login|t|k)=([^&#;]{6,})",
                         re.I)
 OPAQUE = re.compile(r"[A-Za-z0-9_~%=.-]{16,}")
+# The password in scheme://user:password@host: up to the last @ of the host part, or, with a / ? or # written in it as
+# such, up to the first @ (but a number before one of those is a port: http://host:8080/@name)
+# (?=(…))\2 is {1,200}+, which takes its run once and doesn't try it shorter, for Pythons before 3.11
+URL_PASSWORD = re.compile(r"(://[^\s/?#@:\[\"<>]*:)(?:[^\s/?#\"<>]+|(?!\d{1,5}[/?#])(?=([^\s@\"<>]{1,200}))\2)(?=@)")
 MEETING_PASSWORD = re.compile(r"([?&](?:pwd|pass|password|passcode)=)[^&#\s]+", re.I)
 
 
@@ -88,23 +113,22 @@ def opaque(part):
 
 def login_link(url, before):
     """A link that signs in or resets a password by itself: a word that says so and a token, in the link or just
-    before it in the text. A link without a token (https://example.com/login) is only a page, and stays."""
+    before it in the text (before). A link without a token (https://example.com/login) is only a page, and stays."""
     plain = unquote(unquote(url))
     path_and_query = plain.split("://", 1)[-1].partition("/")[2]
     has_token = bool(TOKEN_KEYS.search(path_and_query)) or opaque(path_and_query)
-    return has_token and bool(LOGIN_WORDS.search(path_and_query) or LOGIN_CONTEXT.search(before[-LINK_CONTEXT:]))
+    return has_token and bool(LOGIN_WORDS.search(path_and_query) or LOGIN_CONTEXT.search(before))
 
 
 def links(text, found):
     def one(m):
-        url = m.group(0)
-        tail = re.search(r"[.,;:!?]+$", url)   # the sentence's own punctuation after a link
-        if tail:
-            url = url[:tail.start()]
+        url = m.group(0).rstrip(".,;:!?")   # without the sentence's own punctuation after a link
         rest = m.group(0)[len(url):]
-        if login_link(url, text[:m.start()]):
+        if login_link(url, text[max(0, m.start() - LINK_CONTEXT):m.start()]):
             return found.mark(LINK) + rest
+        url = found.restore(url)   # its password's mark: one inside another wouldn't be restored
         return found.mark(MEETING_PASSWORD.sub(lambda p: p.group(1) + "[hidden]", url)) + rest
+    text = URL_PASSWORD.sub(lambda m: m.group(1) + found.mark(PASSWORD), text)
     return URL.sub(one, text)
 
 
@@ -120,49 +144,65 @@ KEYS = re.compile(r"(?<![\w-])(?:"
                   r")(?![\w-])")
 BEARER = re.compile(r"(?<!\w)(Bearer\s+)[A-Za-z0-9._~+/=-]{16,}")
 
-# A label, its separator (":" or "=", or " is "), its value. The kind decides the placeholder
+# A label, its separator (":", "=", "=>", " is: ", or " is "), its value. The kind decides the placeholder.
+# STEMS are labels whatever is before them (PGPASSWORD, dbPassword, x-api-key); the rest only as a word of their own or
+# after a _ or a dot (DB_PASS, db.pass), as "bypass" isn't one
+STEMS = {PASSWORD: r"passwords?|passwd|passphrase|salasana(?:si|nsa|n)?",
+         KEY: r"api[_-]?key|(?:secret|access)[_-]?key|client[_-]?secret|(?:access|auth|refresh)[_-]?token"}
 LABELS = [
-    (PASSWORD, r"passwords?|passwd|pwd|(?<!boarding )(?<!season )(?<!bus )pass|passphrase|app password|wi-?fi password|wlan key|network key|wpa key|"
-               r"salasana(?:si|nsa|n)?|sovellussalasana|tunnussana|verkkoavain"),
-    (KEY, r"api[ _-]?key|api[ _-]?token|secret[ _-]?key|client[ _-]?secret|secret|access[ _-]?key|access[ _-]?token|"
-          r"auth[ _-]?token|refresh[ _-]?token|token|private[ _-]?key|recovery (?:key|codes?)|backup codes?|"
-          r"palautusavain|varmuuskoodit"),
+    (PASSWORD, r"pwd|(?<!boarding )(?<!season )(?<!bus )pass|wlan key|network key|wpa key|tunnussana|verkkoavain"),
+    (KEY, r"api[ _-]?key|api[ _-]?token|secret[ _-]?key(?:_base)?|client[ _-]?secret|secret|access[ _-]?key|"
+          r"access[ _-]?token|auth[ _-]?token|refresh[ _-]?token|token|private[ _-]?key|recovery (?:key|codes?)|"
+          r"backup codes?|palautusavain|varmuuskoodit"),
     (CODE, r"passcode|pin(?: code)?|puk|access code|meeting password|door code|gate code|alarm code|pääsykoodi|"
            r"ovikoodi|porttikoodi|hälytyskoodi|tunnusluku|verification code|security code|login code|"
            r"(?:vahvistus|kirjautumis)koodi"),
 ]
-LABELLED = [(kind, re.compile(r"(?<![\w-])(" + words + r")((?:(?:\*\*|__)?[ \t]*[:=：][ \t]*(?:\*\*|__)?[ \t]*\n?[ \t]*)|[ \t]+(?:is|on|was)[ \t]+)"
-                                    r"(\"[^\"\n]{1,200}\"|'[^'\n]{1,200}'|\d+(?:[ -]\d+)+#?(?=[.,;:)]*(?!\S))|[a-z]{4}(?: [a-z]{4}){3}(?!\S)|[^\s\ue000\ue001]+)", re.I))
-            for kind, words in LABELS]
+# What closes the name before the separator: "password": in JSON (\"password\": in JSON inside JSON), ["password"] =,
+# **Password**:. Each space belongs to one part only: a long run of them isn't tried in every split
+SEPARATOR = (r"(?:(?:\\?[\"'`]\]?|\*\*|__)?(?:[ \t]+(?:is|on|was))?[ \t]*[:=：]{1,3}>?[ \t]*(?:(?:\*\*|__)[ \t]*)?"
+             r"(?:\r?\n[ \t]*)?|[ \t]+(?:is|on|was)[ \t]+)")
+VALUE = (r"\"(?:[^\"\\\n]|\\.){1,200}\"|'(?:[^'\\\n]|\\.){1,200}'|\d+(?:[ -]\d+)+#?(?=[.,;:)]*(?!\S))|"
+         r"[a-z]{4}(?: [a-z]{4}){3}(?!\S)|[^\s\ue000\ue001]+")
+# The lookahead is only for speed: the letters a label starts with
+LABELLED = [(kind, re.compile("(?=[abcdghklmnoprstvw])((?<![^\\W_])(?<!-)(?:" + words + ")" +
+                              ("|" + STEMS[kind] if kind in STEMS else "") + ")(" + SEPARATOR + ")(" + VALUE + ")", re.I)) for kind, words in LABELS]
 
 
 def strong(token):
     """A value that looks made, not written: a digit, a symbol, or capitals inside."""
-    return bool(re.search(r"\d|[^\w\s]", token) or re.search(r"[a-z].*[A-Z]", token))
+    small = re.search(r"[a-z]", token)
+    return bool(re.search(r"\d|[^\w\s]", token) or (small and re.search(r"[A-Z]", token[small.end():])))
 
 
 def labelled(text, found):
     for kind, pattern in LABELLED:
         def one(m, kind=kind, text=text):
             label, sep, value = m.groups()
-            end = text.find("\n", m.end())
-            after = text[m.end():end if end >= 0 else len(text)]
             if MARK.search(value):
                 return m.group(0)
             # The sentence's full stop after it isn't the password's: "Your PIN is 1234."
-            tail = "" if value[0] in "\"'" else re.search(r"[.,;:)]*$", value).group(0)
-            value = value[:len(value) - len(tail)] or value
+            if value[0] not in "\"'":
+                value = value.rstrip(".,;:)") or value
             spoken = sep.strip().lower() in ("is", "on", "was")
-            # "Password: must be 8 characters" and "Your password is incorrect" are about one, not one
-            if (spoken and not strong(value)) or (value.isalpha() and len(after.split()) >= 2):
+            # "Password: must be 8 characters" and "Your password is incorrect" are about one, not one. PGPASSWORD=word
+            # with a command after it is
+            if (spoken and not strong(value)) or (value.isalpha() and sep[-1] != "=" and
+                                                  len(line_after(text, m.end()).split()) >= 2):
                 return m.group(0)
-            return label + sep + found.mark(kind) + (tail if value != m.group(3) else "")
+            return label + sep + found.mark(kind) + m.group(3)[len(value):]
         text = pattern.sub(one, text)
     return text
 
 
+def line_after(text, at):
+    """The line's next words from at, LINE_AFTER characters at most."""
+    return text[at:at + LINE_AFTER].partition("\n")[0]
+
+
 # --- Card numbers ---------------------------------------------------------------------------------------------------
-CARD = re.compile(r"(?<![\w+.,/#-])[2-6](?:[ ._-]?\d){12,18}(?![\w])(?![.,/-]\d)")   # 4111.1111…, 4111_1111… too
+CARD = re.compile(r"(?<![\w+.,/#-])[2-6](?:[ ._-]{0,2}\d){12,18}(?![\w])(?![.,/-]\d)")   # 4111.1111…, 4111_1111… too
+CARD_GAP = re.compile(r"[ ._-]{1,2}")   # two: a page's text has "4242  4242" where the digits were in cells
 CARD_GROUPS = ([4, 6, 5], [4, 6, 4])   # American Express, Diners; the rest are fours
 LABELLED_CVV = re.compile(r"(?<![\w-])(CVV2?|CVC2?|CID|CSC|security code|card code|turvakoodi|tarkistusnumero|"
                           r"varmistusnumero)(\W{0,3})(\d{3,4})(?!\d)", re.I)
@@ -186,7 +226,7 @@ def card_number(text):
     digits = re.sub(r"\D", "", text)
     if not 13 <= len(digits) <= 19 or not luhn(digits) or len(set(digits)) < 2:
         return None
-    groups = [len(g) for g in re.split(r"[ ._-]", text)]
+    groups = [len(g) for g in CARD_GAP.split(text)]
     if len(groups) == 1:
         return digits if len(digits) in (15, 16) else None
     fours = all(g == 4 for g in groups[:-1]) and 1 <= groups[-1] <= 4
@@ -197,7 +237,7 @@ def cards(text, found):
     def one(m):
         # The longest start of it that is a card: "4242 4242 4242 4242 2027" is a card and then a year
         s = m.group(0)
-        for end in [len(s)] + [i for i in range(len(s) - 1, 0, -1) if s[i] in " ._-"]:
+        for end in [len(s)] + [i for i in range(len(s) - 1, 0, -1) if s[i] in " ._-" and s[i - 1].isdigit()]:
             digits = card_number(s[:end])
             if digits:
                 return found.mark("•••• " + digits[-4:], "card") + s[end:]
@@ -205,20 +245,27 @@ def cards(text, found):
     text = CARD.sub(one, text)
     text = LABELLED_CVV.sub(lambda m: m.group(1) + m.group(2) + found.mark(CVV), text)
     # Only the labels that are a card's on their own: "Voimassa 12/26" is as often an offer's last month
+    ends = [end for _, end in found.kinds(text, "card")]
     text = LABELLED_EXPIRY.sub(lambda m: m.group(0) if m.group(1).lower().startswith(("voimassa", "vanhenee"))
-                               and not near_card(text, m.start(), found)
+                               and not near_card(m.start(), ends)
                                else m.group(1) + m.group(2) + found.mark(EXPIRY), text)
-    # A bare 12/27 and 123 right after a card number are its expiry and CVV (a note: "Visa 4242… 12/27 123")
-    for start, end in reversed(found.kinds(text, "card")):
-        tail = text[end:end + NEAR_CARD]
-        tail = BARE_EXPIRY.sub(lambda m: found.mark(EXPIRY), tail, count=1)
+    # A bare 12/27 and 123 right after a card number are its expiry and CVV (a note: "Visa 4242… 12/27 123"). From the
+    # last card to the first: near is the start of what follows the card, as later ones left it, done the rest of it
+    near, done, until = "", [], len(text)
+    for _, end in reversed(found.kinds(text, "card")):
+        after = text[end:until] + near
+        tail = BARE_EXPIRY.sub(lambda m: found.mark(EXPIRY), after[:NEAR_CARD], count=1)
         tail = BARE_CVV.sub(lambda m: found.mark(CVV), tail, count=1)
-        text = text[:end] + tail + text[end + NEAR_CARD:]
-    return text
+        after = tail + after[NEAR_CARD:]
+        near, until = after[:NEAR_CARD], end
+        done.append(after[NEAR_CARD:])
+    return text[:until] + near + "".join(reversed(done))
 
 
-def near_card(text, at, found):
-    return any(0 <= at - end <= NEAR_CARD for _, end in found.kinds(text, "card"))
+def near_card(at, ends):
+    """Whether a card number ends (ends, in order) at most NEAR_CARD characters before at."""
+    i = bisect.bisect_right(ends, at)
+    return i > 0 and at - ends[i - 1] <= NEAR_CARD
 
 
 # --- IBAN and the Finnish identity code -----------------------------------------------------------------------------
@@ -255,7 +302,9 @@ def identity_codes(text, found):
 
 
 # --- One-time codes -------------------------------------------------------------------------------------------------
-CODE_WORD = re.compile(r"(?<!\w)(?:[\w-]*(?:code|koodi)\w*|passcodes?|otp|2fa|mfa|one[- ]time|kertakäyttö\w*|"
+# The first kind starts only where its run of letters and dashes does: from every dash of a long line of them it would
+# read the rest of the line again
+CODE_WORD = re.compile(r"(?<!\w)(?=[\w-])(?:(?<!-)[\w-]*(?:code|koodi)\w*|passcodes?|otp|2fa|mfa|one[- ]time|kertakäyttö\w*|"
                        r"two[- ](?:factor|step)|kaksivaihe\w*|verification|verify|varmennus\w*|vahvistus\w*|"
                        r"tunnusluku\w*|PIN|PUK)(?!\w)", re.I)
 # A code word that names another kind of code: these stay ("postal code 00100", "alennuskoodi KESÄ24")
@@ -274,6 +323,7 @@ DIGITS = re.compile(r"(?<![\w.,:/+#€$£-])(?<!\d[ -])(?:G-)?(\d{4,8}|\d{3}[ _-
                     r"(?![\w%€$£]|[.,:/-]\d|[ -]\d)")
 LETTERS_AND_DIGITS = re.compile(r"(?<![\w-])(?=[A-Z0-9-]*\d)(?=[A-Z0-9-]*[A-Z])[A-Z0-9]{2,8}(?:-[A-Z0-9]{2,8}){0,2}"
                                 r"(?![\w-])")
+YEAR = re.compile(r"(?:19|20)\d\d")
 NOT_A_CODE_TOKEN = {"2FA", "MFA", "OTP", "PIN", "PUK", "SMS", "G-", "4G", "5G", "3G", "MP3", "MP4", "A4", "USB-C"}
 SENTENCE = re.compile(r"(?<=[.!?])(?=\s)|(?<=\n)")   # where re.split cuts a text into sentences and lines
 LONE_CODE = re.compile(r"\s*(?:G-)?(?:\d{4,8}|\d{3}[ -]\d{3}|\d(?:[ -]\d){3,7}|\d\d(?:[ -]\d\d){1,3}|"
@@ -284,7 +334,7 @@ LONE_CODE = re.compile(r"\s*(?:G-)?(?:\d{4,8}|\d{3}[ -]\d{3}|\d(?:[ -]\d){3,7}|\
 SIGN_IN = r"(?:log(?:ging)?|sign(?:ing)?)[- ]?in|kirjaudu\w*|kirjautu\w*"
 LOGIN_NUMBER = r"(?:G-)?(?:\d{4,8}|\d{3}[ -]\d{3})(?![\w.,/-]\d|\w)"
 LOGIN_CODE = [re.compile(r"(?<!\w)(?:use|enter|type|input|käytä|syötä)\s+(?:the\s+)?(" + LOGIN_NUMBER +
-                         r")(?=[ \t]*,?[ \t]*(?:(?:to|for|when|while|as|and|kun|ja)[ \t]+){0,2}(?:" + SIGN_IN +
+                         r")(?=[ \t]*(?:,[ \t]*)?(?:(?:to|for|when|while|as|and|kun|ja)[ \t]+){0,2}(?:" + SIGN_IN +
                          r")(?!\w))", re.I),
               re.compile(r"(?<!\w)(?:" + SIGN_IN + r")\s+(?:with|using|by entering|by typing)\s+(" + LOGIN_NUMBER + ")",
                          re.I)]
@@ -293,15 +343,20 @@ DIAL_PASSCODE = re.compile(r"(,,\d{6,12}#(?:,,+)?\*?)(\d{4,10})(#)")   # a dial-
 
 def code_words(sentence):
     """The words in a sentence that say a code is near: not "postal code", "code review" nor "pin it"."""
+    known = {}   # each word with its neighbours is judged once: a log or a list has the same ones over and over
     for m in CODE_WORD.finditer(sentence):
         before = sentence[max(0, m.start() - 20):m.start()].split()
         after = sentence[m.end():m.end() + 20].split()
-        if m.group(0).lower() == "pin" and m.group(0) != "PIN":
-            continue
-        if NOT_CODE.search(m.group(0)) or (before and NOT_CODE.fullmatch(before[-1].strip(":,").lower())) or \
-                (after and NOT_CODE_AFTER.fullmatch(after[0].strip(":,.").lower())):
-            continue
-        yield m
+        near = (m.group(0), before[-1] if before else "", after[0] if after else "")
+        if near not in known:
+            known[near] = says_code(*near)
+        if known[near]:
+            yield m
+
+
+def says_code(word, before, after):
+    return not ((word.lower() == "pin" and word != "PIN") or NOT_CODE.search(word) or
+                NOT_CODE.fullmatch(before.strip(":,").lower()) or NOT_CODE_AFTER.fullmatch(after.strip(":,.").lower()))
 
 
 def codes_in(sentence, words, found):
@@ -319,7 +374,7 @@ def codes_in(sentence, words, found):
 
     spans = []
     for m in DIGITS.finditer(sentence):
-        year = re.fullmatch(r"(?:19|20)\d\d", m.group(1))
+        year = YEAR.fullmatch(m.group(1))
         if word_before(m.start(), YEAR_REACH if year else CODE_REACH) or (not year and word_after(m.end(), CODE_BEFORE)):
             spans.append(m.span())
     numbers = list(spans)   # in order, apart: the last that starts before a token is the only one it can overlap
@@ -329,9 +384,11 @@ def codes_in(sentence, words, found):
             continue
         if word_before(m.start(), 40):
             spans.append(m.span())
-    for s, e in sorted(spans, reverse=True):
-        sentence = sentence[:s] + found.mark(CODE) + sentence[e:]
-    return sentence
+    out, at = [], 0
+    for s, e in sorted(spans):
+        out += [sentence[at:s], found.mark(CODE)]
+        at = e
+    return "".join(out) + sentence[at:]
 
 
 def one_time_codes(text, found):
@@ -400,15 +457,23 @@ invisible = _sibling("invisible")
 LINE_BREAKS = "\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029"
 # Joiners and style selectors, the ones that stay or go by their neighbours
 NEIGHBOURLY = re.compile("[" + invisible.NEIGHBOURLY + "]+")
+SELECTORS = re.compile("[" + invisible.PRESENTATION + "]+")
 # 4 + FE0F + 20E3 (a keycap), and a joiner after a digit with whatever marks follow
 DIGIT_MARK = re.compile("(?<=[0-9])[\u0300-\u036f\u20d0-\u20ff\ufe00-\ufe0f" + invisible.JOINERS + "]+")
 
 
-def plain(text, i):
-    c = text[i]
+class Plain(dict):
+    """str.translate's table: what each character becomes, worked out once for each."""
+
+    def __missing__(self, n):
+        self[n] = plain(chr(n))
+        return self[n]
+
+
+def plain(c):
+    if c == "\r":
+        return c   # a CRLF line end stays as it was; visible() has taken the lone ones
     if invisible.always(c):
-        if c == "\r" and text[i + 1:i + 2] == "\n":
-            return c   # a CRLF line end stays as it was
         return "\n" if c in LINE_BREAKS else ""
     if not c.isascii() and unicodedata.digit(c, None) is not None:
         return str(unicodedata.digit(c))
@@ -417,25 +482,26 @@ def plain(text, i):
     return c
 
 
+PLAIN = Plain()
+
+
 def neighbourly(text, m):
     """A run of joiners and style selectors, less those out of place. A joiner is judged by the characters around the
     whole run, not by its neighbour in it: 4 ZWJ ZWJ 8 is no more a word's than 4 ZWJ 8, nor 4 ZWJ <filler> ZWJ 8
-    once plain() has taken the filler out."""
+    once plain() has taken the filler out. A selector is judged by its own neighbours, so only the run's first can
+    stay: none styles a joiner or another selector."""
     before, after = text[m.start() - 1:m.start()] or "a", text[m.end():m.end() + 1] or "a"
     run = m.group(0)
-    kept = []
-    for i, c in enumerate(run, 1):
-        if c in invisible.JOINERS:
-            gone = invisible.hidden(before + c + after, 1)
-        else:
-            gone = invisible.hidden(before + run + after, i)   # a selector by its own neighbours
-        if not gone:
-            kept.append(c)
-    return "".join(kept)
+    first = ""
+    if run[0] in invisible.PRESENTATION:
+        first = "" if invisible.hidden(before + run[:2] + after, 1) else run[0]
+    if invisible.hidden(before + invisible.JOINERS[0] + after, 1):
+        return first
+    return first + SELECTORS.sub("", run)
 
 
 def visible(text):
-    text = "".join(plain(text, i) for i in range(len(text)))
+    text = re.sub(r"\r(?!\n)", "\n", text).translate(PLAIN)
     text = NEIGHBOURLY.sub(lambda m: neighbourly(text, m), text)
     return DIGIT_MARK.sub("", text)
 
@@ -447,7 +513,7 @@ def mask(text):
         return text
     found = Found()
     text = visible(text)
-    text = re.sub("[\ue000\ue001]", lambda m: found.mark(m.group(0)), text)   # the text's own, kept as they are
+    text = re.sub("[\ue000\ue001]+", lambda m: found.mark(m.group(0)), text)   # the text's own, kept as they are
     text = PRIVATE_KEY.sub(lambda m: found.mark(KEY), text)
     text = links(text, found)
     text = KEYS.sub(lambda m: found.mark(KEY), text)

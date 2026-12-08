@@ -128,7 +128,29 @@
     ["Sign in with 482-913", "Sign in with [code hidden]"],
     ["Käytä 482913 kirjautuessasi", "Käytä [code hidden] kirjautuessasi"],
     ["4111.1111.1111.1111", "•••• 1111"],
-    ["Card 4111_1111_1111_1111", "Card •••• 1111"]
+    ["Card 4111_1111_1111_1111", "Card •••• 1111"],
+
+    ["Your password is: Summer2024!", "Your password is: [password hidden]"],
+    ["Salasanasi on: Kesa2024!", "Salasanasi on: [password hidden]"],
+    ["{\"password\": \"Tr0ub4dor&3\", \"api_key\": \"3f9a8b7c6d5e\", \"user\": \"jari\"}", "{\"password\": [password hidden], \"api_key\": [key hidden], \"user\": \"jari\"}"],
+    ["{\"password\":\"a\\\"b c\",\"user\":\"jari\"}", "{\"password\":[password hidden],\"user\":\"jari\"}"],
+    ["{\\\"password\\\": \\\"hunter2\\\"}", "{\\\"password\\\": [password hidden]"],
+    ["export AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCY # prod", "export AWS_SECRET_ACCESS_KEY=[key hidden] # prod"],
+    ["DB_PASSWORD=hunter2 # prod", "DB_PASSWORD=[password hidden] # prod"],
+    ["DB_PASS=hunter2 and db.pass = hunter2", "DB_PASS=[password hidden] and db.pass = [password hidden]"],
+    ["PGPASSWORD=hunter psql -h db prod", "PGPASSWORD=[password hidden] psql -h db prod"],
+    ["curl -H 'X-Api-Key: 3f9a8b7c6d5e' example.com", "curl -H 'X-Api-Key: [key hidden] example.com"],
+    ["password => 'hunter2'", "password => [password hidden]"],
+    ["password := 'hunter2'", "password := [password hidden]"],
+    ["config['db_password'] = 'hunter2'", "config['db_password'] = [password hidden]"],
+    ["Password:\r\n  p4ss\r\n", "Password:\r\n  [password hidden]\r\n"],
+    ["Kirjautumiskoodi: aBcdEf", "Kirjautumiskoodi: [code hidden]"],
+    ["https://user:hunter2@example.com/", "https://user:[password hidden]@example.com/"],
+    ["postgres://user:pass@db/prod is the database", "postgres://user:[password hidden]@db/prod is the database"],
+    ["redis://:p@ss@db:6379/0", "redis://:[password hidden]@db:6379/0"],
+    ["postgres://user:a/b#c@db/prod", "postgres://user:[password hidden]@db/prod"],
+    ["Card 4242  4242  4242  4242", "Card •••• 4242"],
+    ["Visa 4242  4242  4242  4242  12/27  123", "Visa •••• 4242  [expiry hidden]  [CVV hidden]"]
   ],
   "kept": [
     "Tilausnumero 1234567890123 on lähetetty.",
@@ -193,6 +215,12 @@
     "Use 2024 budget, then log in",
     "Code expires 12.10.26",
     "Use 50 GB, log in",
-    "Release 1.2.3.4 of the code"
+    "Release 1.2.3.4 of the code",
+    "http://localhost:8080/@name?mail=a@example.com",
+    "http://[::1]:8080/a@b",
+    "The bypass: 12 km",
+    "Your password is: incorrect, try it again",
+    "\"Password\": must be at least 8 characters",
+    "db_password: str = None"
   ]
 }

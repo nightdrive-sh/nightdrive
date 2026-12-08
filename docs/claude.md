@@ -236,7 +236,8 @@ Launcher › Settings › Claude › *Access*, much like the privacy settings of
   Mail, Calendar, Notes, Recorder, Tasks, Ferry and Notifications have *Codes, card numbers and passwords*, off on
   every level: what Claude reads there comes with them hidden, before it leaves your computer. One-time codes and
   meeting passcodes (`[code hidden]`), login and password reset links (`[login link hidden]`), card numbers with their
-  expiry and CVV (`•••• 4242`), IBANs (`FI •••• 0785`), Finnish identity codes, passwords and API keys; a Ferry text
+  expiry and CVV (`•••• 4242`), IBANs (`FI •••• 0785`), Finnish identity codes, passwords and API keys after
+  their name (`Password: …`, `DB_PASSWORD=…`, JSON) and a password in an address (`https://user:…@host`); a Ferry text
   that is a code or a password is hidden whole. Order and phone numbers, dates, prices and other links stay as they are. Invisible
   characters are taken out first and digits of other forms (`４`, `⁴`) read as 0–9, so a code split by them or spaced
   out (`4 8 2 9 1 3`, `4.8.2.9.1.3`, a thin space) is hidden too, as is a number to sign in with ("Use 482913 to log
