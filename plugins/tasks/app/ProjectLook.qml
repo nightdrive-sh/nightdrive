@@ -59,7 +59,7 @@ AppPanel {
     Keys.onPressed: e => {
         const k = e.key
         if (k === Qt.Key_Escape) close()
-        else if (k === Qt.Key_Return || k === Qt.Key_Enter) save()
+        else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (!e.isAutoRepeat) save() }     // not the ⏎ still held from the menu (#4599)
         else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) inIcons = !inIcons
         else if (!inIcons) {
             if (k === Qt.Key_Left || k === Qt.Key_H) colorAt = Math.max(0, colorAt - 1)

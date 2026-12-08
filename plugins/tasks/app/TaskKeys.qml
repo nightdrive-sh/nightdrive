@@ -24,6 +24,10 @@ QtObject {
         const enter = k === Qt.Key_Return || k === Qt.Key_Enter
         const task = a.openTask || a.picked()
 
+        // A held ⏎ does one thing: its repeats after a field, a menu or the list's row closed under it would go on to
+        // the page's strong button and start the session (#4599)
+        if (enter && e.isAutoRepeat) return true
+
         // ⌥← ⌥→: back and forward through the places the window has been, as the mouse's buttons and a browser (#3976)
         if (alt && !ctrl && (k === Qt.Key_Left || k === Qt.Key_Right)) { a.stepHistory(k === Qt.Key_Left ? -1 : 1); return true }
 

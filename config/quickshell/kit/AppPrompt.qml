@@ -92,6 +92,8 @@ AppPanel {
                 if (root.paste && root.paste(field, e)) { e.accepted = true; return }
                 if (e.key === Qt.Key_Escape) root.answer(false)
                 else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
+                    // Held since before the question came: the press that opened it doesn't answer it too (#4599)
+                    if (e.isAutoRepeat) { e.accepted = true; return }
                     const shift = (e.modifiers & Qt.ShiftModifier) !== 0
                     root.answer(true, shift, shift && (e.modifiers & Qt.ControlModifier) ? "third" : "")
                 }

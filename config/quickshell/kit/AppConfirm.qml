@@ -19,6 +19,7 @@ AppPanel {
     onOutsideTapped: answered(false)
     onVisibleChanged: if (visible) forceActiveFocus()
     function yes(e) {
+        if (e.isAutoRepeat) return      // held since before the question came: not an answer to it (#4599)
         if (other !== "" && (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) otherChosen()
         else answered(true)
     }

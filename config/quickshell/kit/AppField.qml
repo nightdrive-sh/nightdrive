@@ -2,7 +2,7 @@ import QtQuick
 import qs
 
 // A labelled one-line text field in a frame, for the panels (Garage: a new VM's name, its ISO, a snapshot's name).
-// Return comes out as accepted, Esc as escaped (the panel closes). Typing into one that is read-only comes out as
+// Return comes out as accepted and goes no further, Esc as escaped (the panel closes). Typing into one that is read-only comes out as
 // refused, so the panel can say why rather than the keys doing nothing. A part built on it (AppDatePicker) sees each key
 // first through keyFilter, a function(event) that accepts what it takes, and keeps endRoom free at the frame's right.
 Column {
@@ -46,6 +46,16 @@ Column {
             Keys.onPressed: e => {
                 if (root.keyFilter) { e.accepted = false; root.keyFilter(e); if (e.accepted) return }
                 if (e.key === Qt.Key_Escape) { root.escaped(); e.accepted = true; return }
+                // Qt's TextInput leaves Return unaccepted after its signals, so it went on to the window: a panel that closed
+                // on accepted no longer stood in the way, and the same press did what ⏎ does there (Tasks' time started
+                // Do task, #4599). Its signals are sent from here instead, and a held key's repeats do nothing.
+                if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
+                    e.accepted = true
+                    if (e.isAutoRepeat) return
+                    Qt.inputMethod.commit()
+                    if (input.acceptableInput) { input.accepted(); input.editingFinished() }
+                    return
+                }
                 if (TextKeys.key(e, input)) return
                 if (readOnly && (e.key === Qt.Key_Backspace || e.key === Qt.Key_Delete || (e.text.length && e.text.charCodeAt(0) >= 32)))
                     root.refused()

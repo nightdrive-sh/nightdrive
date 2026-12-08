@@ -104,7 +104,7 @@ Item {
                 else if (k === Qt.Key_Down) root.step(7)
                 else if (k === Qt.Key_PageUp) root.month(-1)
                 else if (k === Qt.Key_PageDown) root.month(1)
-                else if (k === Qt.Key_Return || k === Qt.Key_Enter) root.save("")
+                else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (!e.isAutoRepeat) root.save("") }     // not the ⏎ still held from Pick a day… (#4599)
                 else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) time.input.forceActiveFocus()
                 else if (k === Qt.Key_Escape) root.close()
                 else return

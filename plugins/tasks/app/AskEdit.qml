@@ -97,7 +97,7 @@ AppPanel {
         else if (alt && k === Qt.Key_Down) move(current, 1)
         else if (k === Qt.Key_Up || t === "k") current = Math.max(0, current - 1)
         else if (k === Qt.Key_Down || t === "j") current = Math.min(questions.length - 1, current + 1)
-        else if (k === Qt.Key_Return || k === Qt.Key_Enter || t === "e") edit(current)
+        else if (k === Qt.Key_Return || k === Qt.Key_Enter || t === "e") { if (!e.isAutoRepeat) edit(current) }     // nor the ⏎ still held from saving a row (#4599)
         else if (t === "n") add()
         else if (t === "d" || k === Qt.Key_Delete) remove(current)
         else return

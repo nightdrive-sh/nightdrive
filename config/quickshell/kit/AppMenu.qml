@@ -187,7 +187,7 @@ Item {
                             else if (k === Qt.Key_Up || k === Qt.Key_Backtab) root.move(-1)
                             else if (k === Qt.Key_PageDown) root.move(root.maxRows - 1)
                             else if (k === Qt.Key_PageUp) root.move(1 - root.maxRows)
-                            else if (k === Qt.Key_Return || k === Qt.Key_Enter) root.pick(root.current, e.modifiers)
+                            else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (!e.isAutoRepeat) root.pick(root.current, e.modifiers) }   // a held ⏎ picks once (#4599)
                             else if (k === Qt.Key_Escape) root.close()
                             else return
                             e.accepted = true
