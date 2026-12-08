@@ -6,6 +6,7 @@ import Quickshell.Services.Notifications
 import Quickshell.Wayland
 import qs.kit
 import "NotifGroups.js" as Groups
+import "NotifSame.js" as Same
 
 // Notification server (org.freedesktop.Notifications; replaced mako on 14.10.2026). NotificationPopups.qml draws the popups,
 // NotificationsMenu.qml the history. The app's icon comes from its .desktop file, so every notification shows one.
@@ -61,12 +62,35 @@ Singleton {
     property var live: ({})                   // uid → its Notification, while it's open (popup shown or not); replaced, not
                                               // changed in place, so the menu sees a pinned one close
     property var shownAtReload: []            // uids that had a popup when Quickshell reloaded
-    property alias dnd: persist.dnd
+    // Do not disturb outlives a restart (every nightdrive update restarts the desktop, #4758): kept in a file of its own,
+    // not notifications.json, which Settings sync carries to the other computers (docs/sync.md). Read before the bus
+    // connects (blockLoading), so the first word to it is the kept state, never an "off" from the default.
+    readonly property string dndFile: Quickshell.env("HOME") + "/.local/state/nightdrive/dnd"
+    property bool dnd: false
+    FileView { id: dndView; path: s.dndFile; blockLoading: true; printErrors: false; atomicWrites: true }
+    // The kept state isn't news: the bus hears it only if it says otherwise (bus.onMessage), else a rule "when Do Not
+    // Disturb turns on" would fire at every restart
+    property bool dndKnown: false
+    Component.onCompleted: { dnd = dndView.text().trim() === "on"; dndKnown = true }
     property double now: Date.now()           // for "2 min ago": updated every 30 s
     // The notification menu is open (NotificationsMenu.qml): the popups go (the menu lists them) and new ones skip the
     // popup, they show up in the menu's list
+    // A pinned one (critical, a permission request) stays until answered or dismissed (#4758): the menu hides it only
+    // while it is open, and one arriving meanwhile waits too; both pop up again when it closes
     property bool menuOpen: false
-    onMenuOpenChanged: if (menuOpen) dismissAll()
+    property var menuHid: []                  // uids of pinned popups the menu hid
+    onMenuOpenChanged: {
+        if (menuOpen) {
+            menuHid = menuHid.concat(popups.filter(p => p.entry.pinned).map(p => p.uid))
+            dismissAll()
+            return
+        }
+        const back = menuHid
+        menuHid = []
+        // oldest first, so the newest ends on top; one answered or forgotten meanwhile isn't open or has no row
+        for (const h of history.slice().reverse())
+            if (back.indexOf(h.uid) >= 0 && live[h.uid]) pop({ uid: h.uid, n: live[h.uid], entry: h })
+    }
 
     // The session is under the login screen: hyprland.lua has started it (nightdrive-session-started) but not yet the
     // login apps (nightdrive-apps-started, after the password). Checked again every half second while it lasts; true
@@ -92,7 +116,6 @@ Singleton {
         id: persist
         reloadableId: "notifs"
         property string historyJson: "[]"
-        property bool dnd: false
         property int uid: 0
         // The server hands the open notifications over again after a reload: only these get their popup back
         property string shownJson: "[]"
@@ -169,6 +192,7 @@ Singleton {
     // A popup on top (or, under the login screen, after the password)
     function pop(p) {
         if (locked) { held = held.filter(h => h.uid !== p.uid).concat([p]); return }
+        if (menuOpen && p.entry.pinned && !p.entry.low) { menuHid = menuHid.filter(u => u !== p.uid).concat([p.uid]); return }
         if ((dnd && !p.entry.pinned) || menuOpen || p.entry.low) { if (p.n.transient) p.n.expire(); return }
         const all = [p].concat(popups.filter(q => q.uid !== p.uid))
         // Too many: the oldest go (into the history only), never a pinned one
@@ -245,7 +269,7 @@ Singleton {
             row.icon = web.icon || row.icon
             row.entry = web.id
             row.wmclass = web.startupClass
-            row.body = bodyOf(n)
+            row.body = bodyOf(n)      // rawBody keeps the whole: Same.same compares that
             return
         }
         if (!/^(networkmanager applet|nm-applet)$/i.test(n.appName || "")) return
@@ -283,7 +307,11 @@ Singleton {
             if (!had || !had.data || had.data.on !== s.dnd) s.tellDnd()
         }
     }
-    onDndChanged: tellDnd()
+    onDndChanged: {
+        if (!dndKnown) return
+        if ((dndView.text().trim() === "on") !== dnd) dndView.setText(dnd ? "on\n" : "off\n")
+        tellDnd()
+    }
     function tellDnd() { bus.send({ op: "emit", msg: { t: "dnd", kind: "state", src: "notifications", data: { on: s.dnd } } }) }
     readonly property int signalText: 2000    // characters of a body on the bus: a signal is a small fact
     function announce(row, n, hints) {
@@ -327,12 +355,12 @@ Singleton {
             // The same notification again: a replacement, or one still shown when Quickshell reloaded (the server keeps
             // it and hands it over again). Its history row is updated, not added twice.
             const prev = s.history.find(h => h.nid === n.id)
-            const same = prev && prev.summary === n.summary && prev.body === n.body
+            const same = Same.same(prev, n, s.bodyOf(n))
             const row = {
                 uid: old ? Number(oldUid) : prev ? prev.uid : ++persist.uid,
                 nid: n.id,
                 app: n.appName || (e ? e.name : ""),
-                summary: n.summary, body: n.body,
+                summary: n.summary, body: n.body, rawBody: n.body,
                 // The app's icon; the notification's own picture (an avatar, a cover) goes to the right, and so does
                 // a device icon (blueman's headphones). Any other app_icon is the app's own icon again: shown once.
                 // A Lucide glyph asked for by name (lucide:<name>) wins over an icon named like the app ("Battery")
@@ -367,25 +395,22 @@ Singleton {
             row.group = Groups.key(row.app, String(hints["x-nightdrive-group"] || ""))
             const stack = hints["x-dunst-stack-tag"] || hints["x-canonical-private-synchronous"] || ""
             if (stack) row.tag = row.app + "\n" + stack
-            // The earlier one this replaces: the same stack tag, or else the same text and picture (in the history, or a
-            // transient popup). The picture counts: each screenshot says the same words but is a different picture of its own.
-            const twin = s.history.concat(s.popups.map(p => p.entry)).find(h => h.uid !== row.uid && h.app === row.app
-                && (row.tag ? h.tag === row.tag
-                            : h.summary === row.summary && h.body === row.body && (h.image || "") === row.image))
+            // The earlier one this replaces (Same.twin), and what this one sets off (Same.decide)
+            const twin = Same.twin(s.history.concat(s.popups.map(p => p.entry)), row)
+            const does = Same.decide(old, prev, same, twin, row, s.shownAtReload)
             const others = s.history.filter(h => h.uid !== row.uid && (!twin || h.uid !== twin.uid))
             // (twin's notification closes as its row goes: onHistoryChanged)
             s.history = n.transient ? others : [row].concat(others).slice(0, s.maxHistory)
             if (twin && s.live[twin.uid] && s.live[twin.uid].transient) s.live[twin.uid].expire()
-            if (!same) s.announce(row, n, hints)
-            if (!s.dnd && !s.locked && !old && !prev && !(twin && row.tag)) s.chime(row, n)
+            if (does.announce) s.announce(row, n, hints)
+            if (!s.dnd && !s.locked && does.chime) s.chime(row, n)
             n.tracked = true
             if (!old) {
                 s.live = Object.assign({}, s.live, { [row.uid]: n })
                 n.closed.connect(reason => s.closed(row.uid, reason))
             }
             // Handed over again after a reload: its popup comes back only if it was showing
-            const reloaded = !old && prev && same
-            if (reloaded && s.shownAtReload.indexOf(row.uid) < 0) {
+            if (!does.popup) {
                 if (n.transient) n.expire()
                 return
             }
@@ -421,19 +446,40 @@ Singleton {
         return tasksThere.loaded && !!row.app && !row.ownLater
             && ((row.open || []).length > 0 || !!row.entry || !!row.wmclass)
     }
+    // The quick task goes to tasks as JSON on stdin (--stdin), never as options: a body or app name starting with "-"
+    // read as one made tasks exit 2 (#4758). The popup goes at once; the row and the app's notification only once the
+    // quick task is kept (exit 0). Otherwise the row stays and a notification says why.
     function later(row) {
         const lucide = (row.icon || "").startsWith("lucide:")
         const icon = row.icon && !lucide && !row.icon.startsWith("image:") ? row.icon : ""
         // The card's own Lucide icon, else the one its sender named (Mail): kept with the quick task (#4518)
         const glyph = lucide ? row.icon.slice(7) : row.glyph || ""
-        const argv = [tasksCmd, "quick", "add", "--app", row.app, "--entry", row.entry || "", "--icon", icon, "--glyph", glyph,
-                      "--wmclass", row.wmclass || "", "--body", row.body || ""]
-            .concat((row.open || []).length ? ["--open", JSON.stringify(row.open)] : [])
-            .concat(row.clear && row.clear.topic ? ["--clear", JSON.stringify(row.clear)] : [])
-            .concat(["--", row.summary || row.app])
-        Quickshell.execDetached(argv)
+        const d = { title: row.summary || row.app, body: row.body || "", icon: glyph,
+                    app: { name: row.app, entry: row.entry || "", icon: icon, wmclass: row.wmclass || "" } }
+        if ((row.open || []).length) d.open = row.open
+        if (row.clear && row.clear.topic) d.clear = row.clear
         remove(row.uid)
-        forget(row.uid)
+        laterJob.createObject(s, { uid: row.uid, input: JSON.stringify(d) })
+    }
+    Component {
+        id: laterJob
+        Process {
+            id: job
+            property int uid
+            property string input
+            running: true
+            stdinEnabled: true
+            command: [s.tasksCmd, "quick", "add", "--stdin"]
+            stderr: StdioCollector { id: laterErr }
+            onStarted: { write(input); stdinEnabled = false }   // the end of stdin ends the read
+            onExited: code => {
+                if (code === 0) s.forget(job.uid)
+                else Quickshell.execDetached(["notify-send", "-a", "Tasks", "-h", "string:x-nightdrive-src:notifications",
+                    "-h", "string:x-nightdrive-glyph:list-todo", "Couldn't keep it for later",
+                    laterErr.text.trim().split("\n").pop() || ("tasks quick add exited with " + code)])
+                job.destroy()
+            }
+        }
     }
     function forget(uid) {
         if (live[uid]) live[uid].dismiss()

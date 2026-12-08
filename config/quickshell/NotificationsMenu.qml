@@ -149,7 +149,7 @@ Column {
                     Rectangle {
                         readonly property string text: unitItem.unit.pinned ? "NEEDS YOU" : "EARLIER"
                         visible: (m.anyPinned || RemindOpen.count > 0) && (unitItem.index === 0
-                                 || (!unitItem.unit.pinned && m.units[unitItem.index - 1] && m.units[unitItem.index - 1].pinned))
+                                 || (!unitItem.unit.pinned && !!m.units[unitItem.index - 1] && !!m.units[unitItem.index - 1].pinned))
                         width: sectionText.implicitWidth + 16; height: 18; radius: 9
                         color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, m.bgOpacity)
                         Text {

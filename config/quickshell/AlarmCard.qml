@@ -97,6 +97,7 @@ Toast {
                     Text {
                         width: parent.width
                         text: row.modelData.title
+                        textFormat: Text.PlainText   // outside data: an <img> would be fetched (#4758)
                         color: Theme.title
                         elide: Text.ElideRight
                         font { family: Theme.font; pixelSize: Theme.px(18) }
@@ -105,6 +106,7 @@ Toast {
                         width: parent.width
                         visible: text !== ""
                         text: row.modelData.text
+                        textFormat: Text.PlainText   // outside data: an <img> would be fetched (#4758)
                         color: Theme.text
                         wrapMode: Text.Wrap
                         maximumLineCount: 2

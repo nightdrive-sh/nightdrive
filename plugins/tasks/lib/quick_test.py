@@ -71,6 +71,15 @@ class Quick(unittest.TestCase):
         self.assertEqual(got, {"Laundry": "alarm-clock", "Anna: the offer": "mail", "Mikko": "", "Kept without it": ""})
         self.assertEqual({r["title"]: r["icon"] for r in self.cache()}, got)
 
+    def test_a_notification_starting_with_a_dash_is_kept(self):
+        # Notifs.qml's Later sends this shape on stdin (#4758): as --body -x / --app -foo argparse took them for
+        # options and exited 2, and the notification was gone with no quick task
+        d = {"title": "--force", "body": "-x", "icon": "",
+             "app": {"name": "-foo", "entry": "", "icon": "", "wmclass": "-w"}}
+        r = self.ok("quick", "add", "--stdin", stdin=json.dumps(d))
+        self.assertEqual((r["title"], r["body"], r["app"]["name"]), ("--force", "-x", "-foo"))
+        self.assertEqual([x["title"] for x in self.rows()], ["--force"])
+
     def test_a_steps_icon_is_its_sort(self):
         n = str(self.ok("add", "Ship it")["number"])
         self.ok("edit", "--step", "Update the Hub", "--cmd", "nightdrive hub update", n)

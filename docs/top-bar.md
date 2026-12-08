@@ -68,12 +68,15 @@ the Bluetooth menu and its Connected notification too say its battery only then.
 
 ≡ at the right end, or ⌘Esc. A click opens the app, a right click removes one, Clear removes all.
 
+- **Do Not Disturb** (the switch at the top, F6) hides the popups and their sounds; the list keeps them. It stays on over
+  a restart and an update until you turn it off.
 - **Stacks**: popups from one app stack up, newest on top, and **+N more** opens the stack. The list stacks them too.
 - **Needs you**, in the list: what still waits for an answer.
 - **A critical one**, or one that waits for your answer (Claude's permission requests), stays on screen until you answer
   or dismiss it. It gets through Do Not Disturb, without a sound. A low one goes straight to the list, without a popup.
 - **Later** (with Tasks on) keeps it as a quick task in Tasks › Quick tasks and closes it. It opens the very mail, task
-  or event later. A mail's goes by itself once you reply in its thread.
+  or event later. A mail's goes by itself once you reply in its thread. If Tasks can't keep it, the notification stays
+  and another says why.
 - **A crashed app's** can **Ask Claude** why, or **Copy** a short report to paste into a session.
 - **Sounds**: Launcher › Settings › Notifications picks them, turns the desktop's own off and sets how loud they are. A
   mixer's "System Sounds" doesn't change them.

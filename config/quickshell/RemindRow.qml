@@ -33,6 +33,7 @@ Item {
         Text {
             width: parent.width
             text: row.modelData.message
+            textFormat: Text.PlainText   // outside data: an <img> would be fetched (#4758)
             color: Theme.text
             elide: Text.ElideRight
             font { family: Theme.font; pixelSize: Theme.size.text }
@@ -41,6 +42,7 @@ Item {
             width: parent.width
             visible: text !== ""
             text: row.modelData.note || ""
+            textFormat: Text.PlainText   // outside data: an <img> would be fetched (#4758)
             color: Theme.dim
             elide: Text.ElideRight
             font { family: Theme.font; pixelSize: Theme.size.caption }

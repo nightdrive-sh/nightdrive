@@ -91,6 +91,7 @@ Toast {
         Text {
             width: parent.width
             text: card.hold ? card.hold.text : ""
+            textFormat: Text.PlainText   // outside data: an <img> would be fetched (#4758)
             color: Theme.text
             wrapMode: Text.Wrap
             maximumLineCount: 8
