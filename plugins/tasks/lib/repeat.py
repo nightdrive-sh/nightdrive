@@ -7,7 +7,7 @@ A rule is one of
     yearly:MM-DD                every year on that date (yearly:02-29 is 28.2. in a year without the 29th)
 and weekly, monthly or yearly alone take the day from the task's due (today's when it has none).
 
-Only one time of a task is open at once. Done (the user's, cli.py cmd_done) leaves the done one in Done as it is, its
+Only one time of a task is open at once. Done (the user's, done.py) leaves the done one in Done as it is, its
 rule taken away, and adds the next time as a task of its own: the same title, note, list, type, priority and the task
 it is in, a number of its own and no session, due on the rule's next day after the done one's due, not after the day
 it was done (Jari, #4181: December's invoices done on 3.1. still make January's due on 1.1.). A time not done stays
@@ -134,9 +134,9 @@ def set_rule(task, rule):
         task.set_time("DUE", first_due(rule))
 
 
-def copy(task):
+def copy(task, n=None):
     """The next time of a done task with a rule: a new task, not saved, or None when the task has no rule. The done
-    one loses its rule, so its Undone (a mistaken Done) doesn't make a second next time later"""
+    one loses its rule, so its Undone (a mistaken Done) doesn't make a second next time later. n: its number, the next free one without"""
     rule = of(task)
     if not rule:
         return None
@@ -150,7 +150,7 @@ def copy(task):
         inside.put_last(new, up)
     new.set(NAME, rule)
     new.set_time("DUE", next_due(rule, task.time("DUE")))
-    numbering.give(new)
+    numbering.give(new, n)
     task.remove(NAME)
     return new
 
@@ -161,18 +161,11 @@ def follow(closed):
     import store    # here: only Done needs the files
     out = []
     for lst, _, task in closed:
-        new = copy(task)
+        # Two at once (one inside the other): the first isn't on disk yet for highest() to count
+        new = copy(task, numbering.number(out[-1][2]) + 1 if out else None)
         if new is not None:
             out.append((lst, store.path_for(lst, new), new))
     return out
-
-
-def save(nexts, told):
-    """follow()'s next times written, and each told (its task.added signal)"""
-    import store
-    for lst, path, task in nexts:
-        store.save(path, task)
-        told(lst, task)
 
 
 def said(nexts):

@@ -40,6 +40,7 @@ def plan(lst, on):
     return files
 
 
+@store.locked()
 def cmd_archive(a):
     lst = store.find_list(a.list)
     files = plan(lst, not a.off)

@@ -48,19 +48,21 @@ def cmd_accept(a):
     import pm_news
     import signal_emit
     import track
-    lst, path, task = store.find(a.id)
-    if store.is_done(task):
-        raise ValueError(f"{task.get('SUMMARY')!r} is done already.")
-    if not ready(task) and not accepted(task):
-        raise ValueError(f"{task.get('SUMMARY')!r} has no plan waiting: Claude's done on a task with open tasks "
-                         "inside makes one.")
-    sid = store.snapshot([path])
-    accept(task)
-    track.set_waiting(task, "", by=0)
-    # Its tasks all done meanwhile: Review at once, for the user's Done
-    if not inner_done.open_inside(task, store.load()):
-        track.set_ready(task, True)
-    store.save(path, task)
+    with store.locked():
+        lst, path, task = store.find(a.id)
+        if store.is_done(task):
+            raise ValueError(f"{task.get('SUMMARY')!r} is done already.")
+        if not ready(task) and not accepted(task):
+            raise ValueError(f"{task.get('SUMMARY')!r} has no plan waiting: Claude's done on a task with open tasks "
+                             "inside makes one.")
+        sid = store.snapshot([path])
+        accept(task)
+        track.set_waiting(task, "", by=0)
+        # Its tasks all done meanwhile: Review at once, for the user's Done
+        if not inner_done.open_inside(task, store.load()):
+            track.set_ready(task, True)
+        store.save(path, task)
+        store.settle(sid)
     # For the project's PM (#4423): accepted, it may start the tasks inside, and it didn't know until told
     if signal_emit.by() != "claude":
         pm_news.add(lst, pm_news.plan_accepted(numbering.number(task)))

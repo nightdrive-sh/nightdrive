@@ -20,6 +20,7 @@ import store
 import track
 
 
+@store.locked()
 def began(ref):
     """Neither ready nor done: returns whether it was done (opened again)"""
     track.unready(ref)

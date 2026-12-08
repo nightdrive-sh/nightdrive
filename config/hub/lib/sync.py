@@ -113,10 +113,11 @@ class Sync(sync_big.BigFiles):
     def write(self, path, data, expect):
         """Writes the Hub's content over the file here, only while the file is still as `expect` (its hash, None for
         none): an edit made since the decision (the person typing in Tasks) is kept as the other side instead."""
-        now = self.local_hash(path)
-        if now is not None and now != expect and now != mf.data_hash(data):
-            data, _ = self.settle(path, self.read(path), data)
-        settings.write_atomic(self.rule.full(path), data)
+        with self.rule.locked():
+            now = self.local_hash(path)
+            if now is not None and now != expect and now != mf.data_hash(data):
+                data, _ = self.settle(path, self.read(path), data)
+            settings.write_atomic(self.rule.full(path), data)
         self.report.fetched += 1
 
     def keep_both(self, path, mine):
@@ -214,29 +215,10 @@ class Sync(sync_big.BigFiles):
         m = self.man.get(path)
         if m and m["v"] >= c["version"]:
             return      # this computer's own write coming back: nothing new from elsewhere
-        here = self.local_hash(path)
         if c["deleted"]:
-            if here is None:
-                self.agreed(path, c["version"], None)
-            elif m and m["h"] == here:
-                to = self.rule.moved(path, self.read(path), self.made_there)
-                if to:
-                    self.rule.moved_away(path, to)
-                    self.report.renamed.append([path, to])
-                else:
-                    self.rule.put_away(path)
-                    self.report.deleted_here += 1
-                self.agreed(path, c["version"], None)
-            elif (to := self.follow(path, m, self.read(path), self.made_there)):
-                # Renamed on another device, edited here: the edit is in the new name, which the push sends
-                self.rule.moved_away(path, to)
-                self.agreed(path, c["version"], None)
-            else:
-                # Edited here (or never agreed on): the edit wins. Recorded as the tombstone with no content, so the
-                # push sees a difference and writes it back with the tombstone's version as base.
-                self.report.revived.append(path)
-                self.agreed(path, c["version"], None)
-            return
+            with self.rule.locked():
+                return self.pull_deletion(path, c["version"], m)
+        here = self.local_hash(path)
         if here == c["hash"]:
             self.man.set(path, c["version"], here)      # its base is kept by bases.fill, in the push
             return
@@ -268,6 +250,27 @@ class Sync(sync_big.BigFiles):
         self.pulled.append(path)
         if here is None and not m:
             self.made_there.append(path)
+
+    def pull_deletion(self, path, version, m):
+        here = self.local_hash(path)
+        if here is None:
+            pass
+        elif m and m["h"] == here:
+            to = self.rule.moved(path, self.read(path), self.made_there)
+            if to:
+                self.rule.moved_away(path, to)
+                self.report.renamed.append([path, to])
+            else:
+                self.rule.put_away(path)
+                self.report.deleted_here += 1
+        elif (to := self.follow(path, m, self.read(path), self.made_there)):
+            # Renamed on another device, edited here: the edit is in the new name, which the push sends
+            self.rule.moved_away(path, to)
+        else:
+            # Edited here (or never agreed on): the edit wins. Recorded as the tombstone with no content, so the
+            # push sees a difference and writes it back with the tombstone's version as base.
+            self.report.revived.append(path)
+        self.agreed(path, version, None)
 
     # To the Hub
 

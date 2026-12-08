@@ -78,18 +78,27 @@ def attach(path, files):
         srcs.append(src)
     if not srcs:
         raise ValueError("No file to attach.")
-    d = folder(path)
-    d.mkdir(parents=True, exist_ok=True)
-    names = []
-    for src in srcs:
-        name = free_name(d, clean_name(src.name))
-        tmp = d / f".{name}.tmp"           # hidden while it is copied: the Hub and the window skip it
-        shutil.copyfile(src, tmp)
-        tmp.replace(d / name)
-        names.append(name)
+    copies, names = [], []
+    try:
+        # Copied before the lock, as a big file from a slow disk takes its time; hidden, so the Hub and the window skip it
+        for src in srcs:
+            copies.append(store.temporary(path.parent))
+            shutil.copyfile(src, copies[-1])
+        with store.locked():
+            if not path.is_file():
+                raise ValueError("The task was moved or trashed meanwhile: nothing was attached. Try again.")
+            d = folder(path)
+            d.mkdir(parents=True, exist_ok=True)
+            for src, tmp in zip(srcs, copies):
+                names.append(free_name(d, clean_name(src.name)))
+                tmp.replace(d / names[-1])
+    finally:
+        for tmp in copies:
+            tmp.unlink(missing_ok=True)
     return names
 
 
+@store.locked()
 def detach(path, names):
     """Moves the named attachments to Tasks' trash (store.TRASH, kept 30 days); the folder goes when it is empty"""
     d = folder(path)

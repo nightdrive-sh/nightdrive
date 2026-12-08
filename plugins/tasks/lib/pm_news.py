@@ -115,7 +115,7 @@ def split(text):
 
 
 def user_done(closed, freed, waited):
-    """The user's Done (cli.cmd_done) for the PM of each task's list: the tasks done (closed: their (list, path,
+    """The user's Done (done.cmd_done) for the PM of each task's list: the tasks done (closed: their (list, path,
     task)), and those it let go (freed) that are back in Needs you; waited: each one's waits_for before it was let go"""
     import numbering    # here: numbering reads the store
     import track

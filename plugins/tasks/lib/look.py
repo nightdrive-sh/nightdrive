@@ -76,6 +76,7 @@ def parse_icon(text):
     return text
 
 
+@store.locked()
 def cmd_look(a):
     if a.palette:
         out = {"colors": [{"name": n, "color": c} for n, c in PALETTE], "icons": ICONS}

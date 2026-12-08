@@ -81,6 +81,7 @@ def project(lst):
         return ""
 
 
+@store.locked()
 def set_project(lst, name):
     """Sets the project's default ("" takes it away); a snapshot, so ⌘Z takes it back as a rename's"""
     name = (name or "").strip()

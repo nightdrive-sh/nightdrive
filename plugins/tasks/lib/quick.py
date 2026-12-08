@@ -120,6 +120,7 @@ def every(held=True):
     return out
 
 
+@store.locked()
 def write_cache(rows=None):
     """CACHE: {rows, at}, every open one with its until; the sessions bar and Today watch it (#4491, #4493)"""
     prune()
@@ -253,11 +254,12 @@ def q_add(a):
         d = {"title": " ".join(a.words), "body": a.body, "open": a.open, "cmd": a.cmd, "clear": a.clear,
              "icon": a.glyph,
              "app": {"name": a.app, "entry": a.entry, "icon": a.icon, "wmclass": a.wmclass}}
-    q, path, task = add(d.get("title"), d.get("body"), d.get("app"), d.get("open"), d.get("cmd"), d.get("clear"),
-                        d.get("icon"))
-    sid = store.snapshot([path])
-    store.save(path, task)
-    store.settle(sid)
+    with store.locked():
+        q, path, task = add(d.get("title"), d.get("body"), d.get("app"), d.get("open"), d.get("cmd"), d.get("clear"),
+                            d.get("icon"))
+        sid = store.snapshot([path])
+        store.save(path, task)
+        store.settle(sid)
     r = dict(later_row(task), undo=sid)
     if r["clear"]:
         r["armed"] = quick_clear.arm(r["id"], r["title"], r["clear"])      # clears itself when that comes (#4492)
@@ -269,19 +271,20 @@ def q_add(a):
 def q_done(a):
     if not a.words:
         raise ValueError("Which one: tasks quick done ID (tasks quick list gives the ids).")
-    kind, lst, path, task, i = find(a.words[0])
-    sid = store.snapshot([path])
-    if kind == "step":
-        r = next(x for x in step_rows(task, _number(task)) if x["id"] == step_id(task, i, steps.of(task)[i]))
-        steps.tick(task, str(i + 1))
-    else:
-        task.set("STATUS", "COMPLETED")
-        task.put(ics.Line("COMPLETED", {}, ics.stamp()))      # UTC, as inner_done's
-        r = later_row(task)
-        if a.by != "auto":
-            quick_clear.disarm(r["id"])     # cleared another way: its rule has nothing left to do
-    store.save(path, task)
-    store.settle(sid)
+    with store.locked():
+        kind, lst, path, task, i = find(a.words[0])
+        sid = store.snapshot([path])
+        if kind == "step":
+            r = next(x for x in step_rows(task, _number(task)) if x["id"] == step_id(task, i, steps.of(task)[i]))
+            steps.tick(task, str(i + 1))
+        else:
+            task.set("STATUS", "COMPLETED")
+            task.put(ics.Line("COMPLETED", {}, ics.stamp()))      # UTC, as inner_done's
+            r = later_row(task)
+        store.save(path, task)
+        store.settle(sid)
+    if kind != "step" and a.by != "auto":
+        quick_clear.disarm(r["id"])     # cleared another way: its rule has nothing left to do
     r = dict(r, done=True, undo=sid)
     write_cache()
     signal("quick.done", r, a.by or signal_emit.by())

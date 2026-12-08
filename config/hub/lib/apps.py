@@ -16,6 +16,9 @@ is the app's to say, because only the app knows its files (#3391 › Ristiriidat
   new file and a deletion (Notes: a note's file follows its title). moved finds the file whose content was `old` among
   the paths one side made since the last sync; carry puts the other side's edit of the old name there; moved_away lets
   the old name go once its content is in the new one. The default knows no renames (a task's name never changes);
+- locked(): held while the sync looks at a file here and writes over it, so an app that reads a file, changes it and
+  writes it back under the same lock (Tasks, #4691) neither loses the Hub's version nor has its own lost. Never held
+  while the Hub is asked. Taken again inside it (the rule's own methods), it must not wait for itself. The default is none;
 - after_pull(paths): what to change in the files a sync just fetched before it sends this computer's changes (Tasks:
   a task's number, #4072); returns the paths it changed. The default changes nothing;
 - nfc_names(paths), relink(moves): files whose names the Hub refuses for their spelling (macOS's NFD) get their NFC names
@@ -30,6 +33,7 @@ is the app's to say, because only the app knows its files (#3391 › Ristiriidat
 Rule is the cautious default every app starts from: the other side of a conflict and a deleted file go to the state
 folder (settings.kept_dir), where they wait for a person. An app with a better answer overrides it (tasks_rule.py).
 """
+import contextlib
 import importlib
 import os
 import shutil
@@ -91,6 +95,9 @@ class Rule:
     def merge(self, path, base, mine, theirs):
         """bytes with both sides' changes, or None: then keep_both. The default merges nothing."""
         return None
+
+    def locked(self):
+        return contextlib.nullcontext()
 
     def after_pull(self, paths):
         return []

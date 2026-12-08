@@ -158,10 +158,7 @@ def save(items):
     if out == defaults():
         reset()
         return out
-    FILE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n")
-    tmp.replace(FILE)
+    store.write(FILE, json.dumps(out, indent=2, ensure_ascii=False) + "\n")
     return out
 
 

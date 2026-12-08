@@ -45,7 +45,8 @@ def highest():
 
 
 def give(task, n=None):
-    """Sets the task's number (the next free one without n) and returns it; one that has a number keeps it"""
+    """Sets the task's number (the next free one without n) and returns it; one that has a number keeps it.
+    Under store.locked() until the task is saved, or another gets the same"""
     have = number(task)
     if have is not None:
         return have
@@ -73,6 +74,7 @@ RENUMBERED = "Renumbered: #%d was another task's too, given on another computer 
 COPY = "Renumbered: #%d stays with the task this is a copy of."     # the Hub's rule's keep_both
 
 
+@store.locked()
 def after_pull(fetched):
     """Numbers for the tasks a sync fetched (paths, see the module's docstring); returns the paths it rewrote. A
     number given here isn't an edit (LAST-MODIFIED stays), so a change made elsewhere meanwhile wins any merge."""

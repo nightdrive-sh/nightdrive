@@ -26,6 +26,7 @@ def replace(text, rewritten):
     return HEX.sub(new, text)
 
 
+@store.locked()
 def notes(rewritten):
     """Every task's note told the new hashes; the numbers of the tasks changed"""
     if not rewritten:

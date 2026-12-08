@@ -132,15 +132,17 @@ def cmd_step(a):
     import store
     if sum(x is not None for x in (a.tick, a.untick, a.remove)) != 1:
         raise ValueError("Give one of --tick K, --untick K or --remove K (K: a step's number from 1, or all).")
-    lst, path, task = store.find(a.id)
-    sid = store.snapshot([path])
-    if a.remove is not None:
-        remove(task, a.remove)
-        verb = "Step removed"
-    else:
-        tick(task, a.tick if a.tick is not None else a.untick, on=a.tick is not None)
-        verb = "Ticked" if a.tick is not None else "Unticked"
-    store.save(path, task)
+    with store.locked():
+        lst, path, task = store.find(a.id)
+        sid = store.snapshot([path])
+        if a.remove is not None:
+            remove(task, a.remove)
+            verb = "Step removed"
+        else:
+            tick(task, a.tick if a.tick is not None else a.untick, on=a.tick is not None)
+            verb = "Ticked" if a.tick is not None else "Unticked"
+        store.save(path, task)
+        store.settle(sid)
     return cli.changed(lst, task, sid, a, verb)
 
 

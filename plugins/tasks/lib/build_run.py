@@ -49,17 +49,18 @@ def sends(step, name, command):
 def note_tasks(numbers, name, command, line):
     """Each task the build took in: the line added to its note, its steps for this build ticked"""
     for n in numbers:
-        try:
-            _, path, task = store.find(str(n))
-        except (store.NotFound, ValueError):
-            continue            # trashed since it landed
-        track.append_note(task, line)
-        kept = steps.of(task)
-        for s in kept:
-            if not s["done"] and sends(s, name, command):
-                s["done"] = ics.stamp()
-        steps.put(task, kept)
-        store.save(path, task)
+        with store.locked():
+            try:
+                _, path, task = store.find(str(n))
+            except (store.NotFound, ValueError):
+                continue            # trashed since it landed
+            track.append_note(task, line)
+            kept = steps.of(task)
+            for s in kept:
+                if not s["done"] and sends(s, name, command):
+                    s["done"] = ics.stamp()
+            steps.put(task, kept)
+            store.save(path, task)
 
 
 def notify(summary, body):
@@ -76,11 +77,12 @@ def run(top):
     cfg = build.configs().get(top)
     if not cfg:
         sys.exit(f"No build for {top}.")
-    state = build.states().get(top, {})
-    running = state.get("running") or {"at": build.now(), "commit": "", "tasks": []}
-    running["pid"] = os.getpid()
-    state["running"] = running
-    build.save_state(top, state)
+    with store.locked():
+        state = build.states().get(top, {})
+        running = state.get("running") or {"at": build.now(), "commit": "", "tasks": []}
+        running["pid"] = os.getpid()
+        state["running"] = running
+        build.save_state(top, state)
     log = build.log_path(top, cfg)
     log.parent.mkdir(parents=True, exist_ok=True)
     with open(log, "w", encoding="utf-8") as f:
@@ -93,21 +95,23 @@ def run(top):
             f.write(f"{e}\n")
             code = 127
     out = log.read_text(encoding="utf-8", errors="replace")
-    state = build.states().get(top, {})
-    state.pop("running", None)
     name, tasks, commit = cfg["name"], running.get("tasks", []), running.get("commit", "")
-    if code == 0:
-        n = number_in(out)
-        state["last"] = {"at": running["at"], "commit": commit, "number": n, "tasks": tasks}
-        state.pop("failed", None)
+    n = number_in(out) if code == 0 else ""
+    with store.locked():        # as it is now: --mark-built may have come while it ran
+        state = build.states().get(top, {})
+        state.pop("running", None)
+        if code == 0:
+            state["last"] = {"at": running["at"], "commit": commit, "number": n, "tasks": tasks}
+            state.pop("failed", None)
+        else:
+            state["failed"] = {"at": running["at"], "code": code, "tail": tail(out)}
         build.save_state(top, state)
+    if code == 0:
         line = f"{name} build {n}, {commit[:9]}" if n else f"{name} build, {commit[:9]}"
         note_tasks(tasks, name, cfg["command"], line)
         notify(f"{name} {n} done" if n else f"{name} done",
                (", ".join(f"#{x}" for x in tasks) or "No new tasks") + f" · {build.repo_name(top)}")
     else:
-        state["failed"] = {"at": running["at"], "code": code, "tail": tail(out)}
-        build.save_state(top, state)
         notify(f"{name} failed", tail(out) or f"exit {code}: {log}")
     return code
 

@@ -24,6 +24,7 @@ def every():
     return data if isinstance(data, dict) else {}
 
 
+@store.locked()
 def mark(uid, last, at=None):
     """The task's reply, read now (or at `at`, ms): returns its mark"""
     data = every()

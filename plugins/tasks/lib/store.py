@@ -2,18 +2,25 @@
 """The tasks on disk: a vdir (a folder per list, an .ics file per task, the list's name in its `displayname` file), the
 layout vdirsyncer keeps a CalDAV calendar in, so a sync can be pointed at it later as it is.
 
+Whatever reads a task to write it back holds locked() from the read to the write (#4691): the runs, the PMs, the window,
+the timer and the Hub's sync change the tasks at once, and each write is of the whole file. Reading alone needs no lock,
+as a write replaces the file. settle() belongs under it too: a change made in between would pass for this one's.
+
 Every change keeps what it changed first (snapshot()) and what it left (settle()), and restore() puts the first back,
 only while the files are still as the change left them: the undo of Claude's changes (mcp.json) and of the command's. A task moved to the trash goes to the state folder, out of the vdir, where a sync
 wouldn't see it as a task any more.
 """
 
+import contextlib
 import json
 import os
 import re
+import secrets
 import shutil
 import time
 from pathlib import Path
 
+import file_lock
 from ics import Task
 
 DATA = Path(os.environ.get("NIGHTDRIVE_TASKS_DIR")
@@ -37,6 +44,15 @@ class NotFound(Exception):
     pass
 
 
+@contextlib.contextmanager
+def locked():
+    """The tasks and Tasks' own settings and state files, one change at a time: `with store.locked():`, or
+    `@store.locked()` on a function that is one. Held for the files only, never over ssh, git, a question, a
+    notification or a command: everyone else waits (file_lock.py). one_run.starting is taken before it, never inside."""
+    with file_lock.hold(STATE / "store.lock"):
+        yield
+
+
 def slug(name):
     s = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
     return s or "list"
@@ -45,9 +61,18 @@ def slug(name):
 def write(path, text):
     """Atomically, with a hidden temporary name a sync skips"""
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.tmp")
-    tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, path)
+    tmp = temporary(path.parent)
+    try:
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def temporary(folder):
+    """A hidden name of this write's own: one for the file was shared by two writes at once, and the second failed"""
+    return folder / f".{secrets.token_hex(8)}.tmp"
 
 
 def is_quick(d):
@@ -180,6 +205,7 @@ def inside(rel, root=None):
     return p
 
 
+@locked()
 def restore(sid):
     """Puts the files of a snapshot back as they were: a task added goes away, one done or moved is as before, one
     trashed comes back. Returns the paths. Refuses, changing nothing, when a file isn't as the change left it: an undo

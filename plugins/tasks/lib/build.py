@@ -71,12 +71,14 @@ def set_config(path, name, command, log=""):
         raise ValueError(f"A build needs a name, at most {NAME_MAX} characters (--name TestFlight).")
     if not command:
         raise ValueError("A build needs its command (--cmd 'tools/mac.sh ./build.sh'), run in the checkout.")
-    every = configs()
-    every[top] = {"name": name, "command": command, "log": os.path.expanduser(log) if log else ""}
-    store.write(CONFIG, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
+    with store.locked():
+        every = configs()
+        every[top] = {"name": name, "command": command, "log": os.path.expanduser(log) if log else ""}
+        store.write(CONFIG, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
     return top
 
 
+@store.locked()
 def remove_config(top):
     every = configs()
     every.pop(top, None)
@@ -98,6 +100,7 @@ def states():
         return {}
 
 
+@store.locked()
 def save_state(top, state):
     every = states()
     every[top] = state
@@ -209,13 +212,14 @@ def start(top):
     cfg = configs().get(top)
     if not cfg:
         raise ValueError(f"No build for {top}.")
-    state = states().get(top, {})
-    if alive(state.get("running")):
-        raise ValueError(f"{cfg['name']} is already running for {repo_name(top)}.")
     commit = worktree.git(top, "rev-parse", "HEAD", check=False).stdout.strip()
-    tasks = [n for n, _ in landings(top, since(state))]
-    state["running"] = {"at": now(), "pid": 0, "commit": commit, "tasks": tasks}
-    save_state(top, state)
+    with store.locked():        # two presses at once: the second finds the first's
+        state = states().get(top, {})
+        if alive(state.get("running")):
+            raise ValueError(f"{cfg['name']} is already running for {repo_name(top)}.")
+        tasks = [n for n, _ in landings(top, since(state))]
+        state["running"] = {"at": now(), "pid": 0, "commit": commit, "tasks": tasks}
+        save_state(top, state)
     spawn(top)
     return status(top, cfg)
 
@@ -278,11 +282,12 @@ def cmd_build(a):
             remove_config(top)
             return {"removed": repo_name(top)} if a.json else f"No build for {repo_name(top)} any more."
         if a.mark_built:
-            state = states().get(top, {})
-            state["since"] = now()
-            state.pop("last", None)
-            state.pop("failed", None)
-            save_state(top, state)
+            with store.locked():
+                state = states().get(top, {})
+                state["since"] = now()
+                state.pop("last", None)
+                state.pop("failed", None)
+                save_state(top, state)
         out = start(top) if a.start else status(top)
     return out if a.json else text(out)
 

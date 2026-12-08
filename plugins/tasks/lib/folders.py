@@ -36,19 +36,21 @@ def folder(lst):
 def set_folder(lst, path):
     """Sets (or with "" clears) the project's folder. HOST:PATH is looked at over ssh first; returns what the host
     said ({dir, claude, linger, …}, remote.check), {} for a folder here"""
-    every = folders()
-    found = {}
+    found, full = {}, ""
     if remote.parse(path):
         found = remote.check(path)
-        every[lst["id"]] = remote.join(remote.parse(path)[0], found["dir"])
+        full = remote.join(remote.parse(path)[0], found["dir"])
     elif path:
         full = os.path.abspath(os.path.expanduser(path))
         if not os.path.isdir(full):
             raise ValueError(f"No such folder: {path}")
-        every[lst["id"]] = full
-    else:
-        every.pop(lst["id"], None)
-    store.write(FOLDERS, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
+    with store.locked():
+        every = folders()
+        if full:
+            every[lst["id"]] = full
+        else:
+            every.pop(lst["id"], None)
+        store.write(FOLDERS, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
     return found
 
 
@@ -67,6 +69,7 @@ def worktree_settings():
         return {}
 
 
+@store.locked()
 def set_worktree(lst, on):
     every = worktree_settings()
     if on:

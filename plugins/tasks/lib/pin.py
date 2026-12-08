@@ -119,6 +119,7 @@ def apply(files):
             p.unlink()
 
 
+@store.locked()
 def cmd_pin(a):
     lst = store.find_list(a.list)
     if a.to and (a.before or a.after) or a.before and a.after:

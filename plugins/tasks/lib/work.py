@@ -228,20 +228,25 @@ def session_of(ref, given="", kind="do"):
     """The task, its number, its session id (given now if it has none), the folder it works in and its list. Work
     (do, plan) on a task whose session only answered Ask's questions, somewhere else than the work goes, sets that
     one aside (set_aside) and begins a new one."""
-    lst, path, task = store.find(ref)
-    sid = task.get(SESSION)
-    n = numbering.give(task)
+    with store.locked():
+        lst, path, task = store.find(ref)
+        if numbering.number(task) is None:
+            numbering.give(task)
+            store.save(path, task)
+    sid, n, aside = task.get(SESSION), numbering.number(task), ""
     if sid and kind != "ask" and runs.settings(sid).get("asked"):
         fresh = place(lst, "", given, n)
         if fresh != runs.settings(sid).get("dir") and not runs.running(sid):
-            set_aside(task, sid)
-            sid = ""
-    where = place(lst, sid, given, n, kind == "ask")
-    if not sid:
-        sid = str(uuid.uuid4())
-        task.put(Line(SESSION, {}, sid))
-    if path.read_text(encoding="utf-8") != str(task):   # a number or a session given now
-        store.save(path, task)
+            sid, aside = "", sid
+    where = place(lst, sid, given, n, kind == "ask")        # git's time, a new worktree: not under the lock
+    with store.locked():
+        lst, path, task = store.find(ref)
+        if aside:
+            set_aside(task, aside)
+        if not sid:
+            sid = str(uuid.uuid4())
+            task.put(Line(SESSION, {}, sid))
+            store.save(path, task)
     return task, n, sid, where, lst
 
 
@@ -367,21 +372,23 @@ def say(ref, text, address="", replace=""):
     task is opened again first (#4015): a message to it is more work, and its turn is that message, not "go on".
     replace: your queued message this one takes the place of (↑ in the field, #4052); when the turn has taken it
     already, this goes as a new message (replaced false)."""
-    _, path, task = store.find(ref)
+    _, _, task = store.find(ref)
     given_mail.note(given_mail.of_task(task), text)
     if text.strip():
-        track.answered(path, task)
+        track.answered(task)
         track.unready(ref)      # your message is its next turn, typed or queued too (#4054)
-        _, path, task = store.find(ref)
+        _, _, task = store.find(ref)
     sid = task.get(SESSION)
     if replace and sid and runs.replace_queued(sid, replace, text):
         return {"number": numbering.number(task), "typed": False, "queued": True, "replaced": True, "reopened": False}
     if not text.strip():
         raise ValueError("The session has taken it already: it can't be taken back.")
-    reopened = store.is_done(task)
-    if reopened:
-        store.reopen(task)
-        store.save(path, task)
+    with store.locked():
+        _, path, task = store.find(ref)
+        reopened = store.is_done(task)
+        if reopened:
+            store.reopen(task)
+            store.save(path, task)
     sid = task.get(SESSION)
     if sid and runs.running(sid):
         q = runs.say(sid, text) == "queued"
@@ -410,13 +417,13 @@ def last_mode(sid):
 def permit(ref, allow, chosen=(), said="", request=None):
     """Allow or Deny what the task's turn waits for (permit.py's question); chosen: a question's answers; said: the
     user's words in their place (with deny); request: the ask they answer, no other (runs.answer)"""
-    _, path, task = store.find(ref)
+    _, _, task = store.find(ref)
     sid = task.get(SESSION)
     if not sid:
         raise ValueError(f"#{numbering.number(task)} has no session.")
     ask = runs.answer(sid, allow, chosen, said, request)
     given_mail.answered(given_mail.of_task(task), ask, chosen, said)
-    track.answered(path, task)
+    track.answered(task)
     return {"number": numbering.number(task), "tool": ask["tool"], "allowed": allow}
 
 

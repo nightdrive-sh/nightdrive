@@ -115,11 +115,13 @@ def cmd_box(a):
     if (a.tick is None) == (a.untick is None):
         raise ValueError("Give --tick K or --untick K (K: the box's number in the note, from 1).")
     on = a.tick is not None
-    lst, path, task = store.find(a.id)
-    note = tick(task.get("DESCRIPTION"), a.tick if on else a.untick, on, a.line)
-    sid = store.snapshot([path])
-    task.set("DESCRIPTION", note)
-    store.save(path, task)
+    with store.locked():
+        lst, path, task = store.find(a.id)
+        note = tick(task.get("DESCRIPTION"), a.tick if on else a.untick, on, a.line)
+        sid = store.snapshot([path])
+        task.set("DESCRIPTION", note)
+        store.save(path, task)
+        store.settle(sid)
     return cli.changed(lst, task, sid, a, "Ticked a box" if on else "Unticked a box")
 
 

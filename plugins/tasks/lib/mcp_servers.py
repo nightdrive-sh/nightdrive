@@ -131,6 +131,7 @@ def state(lst):
     return json.dumps(out, sort_keys=True, separators=(",", ":"))
 
 
+@store.locked()
 def put(lst, value):
     """The project's choices set to value ({name: bool}, or its JSON): {} is Claude Code's own again"""
     if isinstance(value, str):
@@ -160,13 +161,14 @@ def set_on(lst, names, on, conf, folder):
             raise ValueError("Tasks' own server (tasks) is always there.")
         if name not in known:
             raise ValueError(f"No MCP server named {name!r} here: {', '.join(known) or 'none'}.")
-    picked = choices(lst)
-    if not picked:
-        picked = {n: r["on"] for n, r in known.items() if r["scope"] in SCOPES}
-    picked[CLAUDEAI] = connectors.on(lst)
-    for name in names:
-        picked[name] = on
-    put(lst, picked)
+    with store.locked():
+        picked = choices(lst)
+        if not picked:
+            picked = {n: r["on"] for n, r in known.items() if r["scope"] in SCOPES}
+        picked[CLAUDEAI] = connectors.on(lst)
+        for name in names:
+            picked[name] = on
+        put(lst, picked)
 
 
 def env(lst, conf, folder):

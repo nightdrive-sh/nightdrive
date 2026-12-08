@@ -28,6 +28,7 @@ def on(lst):
     return bool(lst) and settings().get(lst["id"]) is True
 
 
+@store.locked()
 def set_on(lst, value):
     every = settings()
     if value:

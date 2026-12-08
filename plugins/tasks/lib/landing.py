@@ -55,6 +55,7 @@ def mode(lst):
     return AUTO if modes().get(lst["id"]) == AUTO else ASK
 
 
+@store.locked()
 def set_mode(lst, value):
     if value not in (ASK, AUTO):
         raise ValueError(f"Land is {ASK} or {AUTO}, not {value!r}.")
@@ -80,6 +81,7 @@ def own_word(lst):
     return str(words().get(lst["id"], "")).strip()
 
 
+@store.locked()
 def set_word(lst, text):
     """text "" goes back to the word made from the branch"""
     text = " ".join(text.split())
@@ -186,6 +188,7 @@ def every():
         return {}
 
 
+@store.locked()
 def record(n, out):
     """A landing worktree.land made: what unland reverts"""
     kept = every()
@@ -246,12 +249,13 @@ def unland(ref, head=""):
     p = worktree.git(top, "merge", "--ff-only", cur, check=False)
     if p.returncode:
         raise ValueError(f"{top} didn't take the revert: " + (p.stderr or p.stdout).strip())
-    kept = every()
-    for r in kept.get(str(n), []):
-        for done, sha in zip(rows, made):
-            if r["head"] == done["head"]:
-                r["unlanded"] = sha
-    store.write(LANDED, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+    with store.locked():
+        kept = every()
+        for r in kept.get(str(n), []):
+            for done, sha in zip(rows, made):
+                if r["head"] == done["head"]:
+                    r["unlanded"] = sha
+        store.write(LANDED, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
     log = worktree.git(top, "log", "--format=%h %s", f"{start}..HEAD")
     return {"number": n, "checkout": top, "base": base, "commits": log.splitlines(),
             "reverted": [c for r in rows for c in r["commits"]],

@@ -122,6 +122,15 @@ def cmd_move(a):
     import cli          # cli imports this module: its change answer is read when the command runs
     import inside
     import store
+    with store.locked():
+        lst, task, sid = moved(a, inside, store)
+    if sid is None:
+        return cli.changed(lst, task, store.snapshot([]), a, "Stays")
+    return cli.changed(lst, task, sid, a, "Moved")
+
+
+def moved(a, inside, store):
+    """(its list, the task, the undo's id, None when it stays where it is)"""
     lst, path, task = store.find(a.id)
     if store.is_done(task):
         raise ValueError(f"{task.get('SUMMARY')!r} is done: only open tasks have a place in the list.")
@@ -140,7 +149,7 @@ def cmd_move(a):
     at = target(rows, uid, **{a.to: True} if a.to else {},
                       before=a.before and near[2].get("UID"), after=a.after and near[2].get("UID"))
     if at is None:
-        return cli.changed(lst, task, store.snapshot([]), a, "Stays")
+        return lst, task, None
     others = [t for t in rows if t.get("UID") != uid]
     values = place(others, at)
     files = {t.get("UID"): p for _, p, t in loaded}
@@ -149,7 +158,8 @@ def cmd_move(a):
     for p, t, v in writes:
         write(t, v)
         store.save(p, t)
-    return cli.changed(lst, task, sid, a, "Moved")
+    store.settle(sid)
+    return lst, task, sid
 
 
 def add_commands(command):

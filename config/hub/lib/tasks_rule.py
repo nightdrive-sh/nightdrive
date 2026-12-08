@@ -61,6 +61,9 @@ class TasksRule(apps.Rule):
         m = task_merge.merge(base, mine, theirs, apps.host())
         return m.text.encode("utf-8") if m else None
 
+    def locked(self):
+        return store.locked()
+
     def after_pull(self, paths):
         root = Path(self.root())
         full = [root / p for p in paths if p.endswith(".ics") and p.count("/") == 1]
@@ -72,6 +75,7 @@ class TasksRule(apps.Rule):
                 pass
         return [str(Path(p).relative_to(root)) for p in numbering.after_pull(full)] if full else []
 
+    @store.locked()
     def relink(self, moves):
         # An attachment's name in its own task's texts, and its path (<task>.files/<name>) in any other task's
         own, paths = {}, {}
@@ -100,6 +104,7 @@ class TasksRule(apps.Rule):
             if changed:
                 store.save(full, task)
 
+    @store.locked()     # the copy's number is the next free one until it is written
     def keep_both(self, path, data):
         if not path.endswith(".ics"):
             # A list's name renamed on two devices: the Hub's name stays, this one waits in the state folder

@@ -46,6 +46,7 @@ def out(lst, sid, a, said, **more):
     return r if a.json else said
 
 
+@store.locked()
 def cmd_new(a):
     name = clean(a.name)
     if taken(name):
@@ -61,6 +62,7 @@ def cmd_new(a):
     return out(lst, sid, a, f"Made the list {name}.")
 
 
+@store.locked()
 def cmd_rename(a):
     lst = store.find_list(a.list)
     name = clean(a.name)
@@ -76,6 +78,7 @@ def cmd_rename(a):
     return out(dict(lst, name=name), sid, a, f"Renamed the list {old} to {name}.", old=old)
 
 
+@store.locked()
 def cmd_remove(a):
     """Refuses a list with tasks in it unless --with-tasks says they go too: a removal Claude asks for by a list's name
     mustn't take tasks the user didn't know were in it"""

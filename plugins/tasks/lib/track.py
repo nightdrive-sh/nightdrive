@@ -80,20 +80,18 @@ def set_waiting(task, text, by=None):
         task.remove(WAITING_BY)
 
 
-def answered(path, task):
+def answered(task):
     """The user has answered the task's session (#4053): a message to it, or Allow, Deny or a question's choice.
     What the session said the task waits for is answered then, and so is another task's waiting whose
     question this session asked (waiting_by): left, it stayed in Needs you as "Waits for you" until the session
     cleared it itself, often only at its end. A session that still waits says so again, and its reply shows in
     Needs you until read anyway."""
-    if waiting(task):
-        set_waiting(task, "", by=0)
-        store.save(path, task)
-    n = numbering.number(task)
-    for _, p, t in store.load() if n else ():
-        if waiting(t) and waiting_by(t) == n and t.get("UID") != task.get("UID"):
-            set_waiting(t, "", by=0)
-            store.save(p, t)
+    uid, n = task.get("UID"), numbering.number(task)
+    with store.locked():
+        for _, p, t in store.load():
+            if waiting(t) and (t.get("UID") == uid or (n and waiting_by(t) == n)):
+                set_waiting(t, "", by=0)
+                store.save(p, t)
 
 
 def ready(task):
@@ -111,6 +109,7 @@ def set_ready(task, on, since=""):
         task.remove(READY)
 
 
+@store.locked()
 def unready(ref):
     """The task's next turn begins (work.start): more work, so it isn't ready any more"""
     import plan     # plan.py reads track only inside its command
