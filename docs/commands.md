@@ -45,7 +45,7 @@ Font page only with `font` in the local slot `trials` ([Private additions](make-
 | `nightdrive brightness 60` | The screen's brightness in percent; without a number, prints it |
 | `nightdrive nightlight on` | Night light's warm tint: `on`, `off` or `toggle` |
 | `nightdrive sound` | Volume and outputs as JSON; `sound volume 40` sets the volume (`--mute on`), `sound output NAME` the output |
-| `nightdrive battery`, `nightdrive bluetooth` | The battery's charge, time left and health; the Bluetooth devices (JSON) |
+| `nightdrive battery`, `nightdrive bluetooth` | The battery's charge, time left and health; the Bluetooth devices, with their battery in percent or, for one that knows only steps, `battery_step` (JSON) |
 | `nightdrive low-power on` | Low Power Mode: `on`, `off`, `toggle` or `status`; `suggest off` stops the 10 % warning offering it |
 | `nightdrive game-mode on` | [Game Mode](desktop.md#games): `on`, `off`, `toggle` or `status` |
 | `nightdrive power sleep` | `sleep`, `lock`, `logout`, `restart` or `shutdown`, asking your rules first ([Signals](signals.md)) |

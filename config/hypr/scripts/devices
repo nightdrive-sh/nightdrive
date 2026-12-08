@@ -1,8 +1,10 @@
 #!/bin/bash
 # Bluetooth and the battery as JSON, for scripts and Claude's tools (config/mcp/tools/sound-display.json); the top bar's
 # icons (topbar/scripts/status) show the same. Read only.
-#   devices bluetooth   {available, powered, connected: [{name, mac, battery}], paired: [{name, mac, bonded}]}
+#   devices bluetooth   {available, powered, connected: [{name, mac, battery, battery_step}], paired: [{name, mac, bonded}]}
 #                       battery is the device's own percentage when it reports one (headphones, a mouse), else null;
+#                       battery_step critical, low, normal, high or full for one that knows only steps (battery-steps:
+#                       many Logitech mice), whose battery is then null, else null;
 #                       bonded false: paired without its key kept, so it can't connect again (pair it anew, #3629)
 #   devices battery     {present, percent, state, time_left, power_w, health}: state charging, discharging,
 #                       fully-charged or pending-charge; time_left as UPower says it ("2.9 hours"), to empty or to full;
@@ -29,9 +31,13 @@ case ${1:-} in
       echo '{"available": false, "powered": false, "connected": [], "paired": []}'; exit 0
     fi
     powered=$(grep -q 'Powered: yes' <<<"$show" && echo true || echo false)
+    steps=$("${0%/*}/battery-steps")
     connected=$(bt_list Connected | while read -r mac name; do
       pct=$(timeout 2 bluetoothctl info "$mac" 2>/dev/null | sed -nE 's/.*Battery Percentage: .*\(([0-9]+)\).*/\1/p' | head -n1)
-      jq -nc --arg n "$name" --arg m "$mac" --arg p "$pct" '{name: $n, mac: $m, battery: ($p | tonumber? // null)}'
+      step=$(awk -v m="$mac" '$1 == m { print tolower($2); exit }' <<<"$steps")
+      jq -nc --arg n "$name" --arg m "$mac" --arg p "$pct" --arg s "$step" \
+        '{name: $n, mac: $m, battery: (if $s != "" then null else ($p | tonumber? // null) end),
+          battery_step: (if $s == "" or $s == "unknown" then null else $s end)}'
     done | jq -sc .)
     # BlueZ without a Bonded property (before 5.7x) bonded every pairing
     paired=$(bt_list Paired | while read -r mac name; do
@@ -57,5 +63,5 @@ case ${1:-} in
         printf "{\"present\": true, \"percent\": %d, \"state\": \"%s\", \"time_left\": %s, \"power_w\": %.1f, \"health\": %d, \"low_power\": %s}\n",
           pct, st, left == "" ? "null" : "\"" left "\"", rate, cap + 0.5, low
       }' <<<"$info" ;;
-  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

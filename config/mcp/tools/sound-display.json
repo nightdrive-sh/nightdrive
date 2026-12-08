@@ -182,7 +182,7 @@
     {
       "name": "bluetooth_status",
       "title": "Bluetooth",
-      "description": "Whether Bluetooth is available and on, the devices connected now (name, mac, battery % when the device reports it: headphones, a mouse) and the paired ones (bonded false: paired without its key kept, so it can't connect: the user pairs it again from the Bluetooth menu, with the device in pairing mode).",
+      "description": "Whether Bluetooth is available and on, the devices connected now (name, mac, battery % when the device reports it: headphones, a mouse; battery_step critical, low, normal, high or full, with battery null, for one that knows only steps) and the paired ones (bonded false: paired without its key kept, so it can't connect: the user pairs it again from the Bluetooth menu, with the device in pairing mode).",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
       "command": ["nightdrive", "bluetooth"],
       "class": "read",

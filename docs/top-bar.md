@@ -60,7 +60,8 @@ When the battery is low (under 20 % as the laptop goes to sleep, and each minute
 it runs out, the next login asks whether to open them again, each on its workspace.
 
 **A mouse, keyboard, headphones** or another wireless device warns at 20 % and again at 10 %, once each until it has
-charged. One that tells no percentages (many Logitech mice) warns when it says low and critical.
+charged. One that tells no percentages (many Logitech mice) warns when it says low and critical;
+the Bluetooth menu and its Connected notification too say its battery only then.
 `nightdrive rules mute default:device.battery_low` turns the warnings off.
 
 ## Notifications
