@@ -61,7 +61,8 @@ They work with the bar off too.
 - **+** after the last session lists today's tasks in Tasks and **New session**. A click on a task starts it, as its Do
   task does; one already in the bar opens its page. `qs ipc call sessionsbar newMenu` opens the list.
 - **Quick tasks** (Tasks › Quick tasks: a notification you put off with Later, a step of yours on a task) have an icon
-  each left of Ask Claude, five and then **+N**. Hover shows its line, a click opens it, a right click clears it.
+  each left of Ask Claude, five and then **+N**. Hover shows its whole text, a click opens it, a right
+  click clears it.
 
 ## Launcher › Sessions
 

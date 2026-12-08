@@ -3,7 +3,6 @@ import QtQuick.Window
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
-import QtQuick.Shapes
 import QtQuick.Effects
 
 // The toasts' place: one surface at the top centre, just below the bar, on the focused screen or the main one (onMain), with the shown cards (Toast.qml) stacked
@@ -98,8 +97,6 @@ PanelWindow {
     // As Hyprland's gaps_out (hypr/appearance.lua), so the card's edges line up with the windows' behind it
     readonly property int floatGap: 10     // between the bar and the card, where the arrow is
     readonly property int floatEdge: 10    // the card from the screen's right edge
-    readonly property int arrowW: 18
-    readonly property int arrowH: 9
     readonly property var bottomCard: Array.from(bottom.children).find(c => c.shown) || null
 
     // A very soft, faint shadow under the bottom card (#3428), lifting it off the windows
@@ -119,40 +116,13 @@ PanelWindow {
         x: stack.floating ? Math.max(stack.floatEdge, parent.width - width - stack.floatEdge) : (parent.width - width) / 2
         y: parent.height - height - (stack.overBar ? Theme.barHeight + (stack.floating ? stack.floatGap : 0) : 0)
     }
-    // The arrow under a floating card, at the button: two filled triangles, no strokes, so there are no line ends to
-    // meet the card's edge badly. The outer one in the border's colour starts on the card's bottom border (as thick as
-    // it) and runs on from it; the inner one, the card's shade made opaque, covers that border between the slanted
-    // sides, so the edge opens where the arrow comes out
-    readonly property real cardBorder: bottomCard ? bottomCard.border.width : 0
-    Shape {
-        id: arrow
+    // The arrow under a floating card, at the button
+    CardArrow {
         visible: stack.floating && stack.bottomCard !== null
-        readonly property real h: stack.arrowH + stack.cardBorder
-        readonly property real half: stack.arrowW / 2
-        // How much higher the inner tip is: the border's thickness across the slanted side
-        readonly property real inset: stack.cardBorder * Math.sqrt(1 + (half / h) * (half / h))
-        readonly property real innerHalf: half * (h - inset) / h
+        border: stack.bottomCard ? stack.bottomCard.border.width : 0
+        borderColor: stack.bottomCard ? stack.bottomCard.border.color : "transparent"
+        color: stack.bottomCard ? stack.bottomCard.color : "transparent"
         x: Math.max(bottom.x + 16, Math.min(bottom.x + bottom.width - 16 - width, stack.buttonX - width / 2))
-        y: bottom.y + bottom.height - stack.cardBorder
-        width: stack.arrowW
-        height: h
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            strokeWidth: -1
-            fillColor: stack.bottomCard ? stack.bottomCard.border.color : "transparent"
-            startX: 0; startY: 0
-            PathLine { x: stack.arrowW; y: 0 }
-            PathLine { x: arrow.half; y: arrow.h }
-            PathLine { x: 0; y: 0 }
-        }
-        ShapePath {
-            strokeWidth: -1
-            fillColor: stack.bottomCard ? Qt.rgba(stack.bottomCard.color.r, stack.bottomCard.color.g, stack.bottomCard.color.b, 1)
-                                        : "transparent"
-            startX: arrow.half - arrow.innerHalf; startY: 0
-            PathLine { x: arrow.half + arrow.innerHalf; y: 0 }
-            PathLine { x: arrow.half; y: arrow.h - arrow.inset }
-            PathLine { x: arrow.half - arrow.innerHalf; y: 0 }
-        }
+        y: bottom.y + bottom.height - border
     }
 }

@@ -38,6 +38,9 @@ AskClaudeToast 1.0 AskClaudeToast.qml
 SessionsBar 1.0 SessionsBar.qml
 SessionChip 1.0 SessionChip.qml
 SessionsQuick 1.0 SessionsQuick.qml
+SessionsQuickIcon 1.0 SessionsQuickIcon.qml
+SessionsQuickTip 1.0 SessionsQuickTip.qml
+CardArrow 1.0 CardArrow.qml
 AskClaudePanel 1.0 AskClaudePanel.qml
 DictationToast 1.0 DictationToast.qml
 AskClaudeGlyph 1.0 AskClaudeGlyph.qml
