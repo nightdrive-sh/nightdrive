@@ -1,5 +1,7 @@
 """A template's model (templates.py) for the window to show, and as a print in the library, whose fields can be changed
-later (#4586)."""
+later (#4586). A print made from one of the user's own templates keeps a copy of it (#4626): the template goes on changing
+with Claude, or to the trash, and the print stays what it is, its fields as they were."""
+import hashlib
 import os
 import shutil
 
@@ -26,10 +28,17 @@ def model(template, vals):
     return stl, m if angle == 0 else m.turned(rules.spin(angle)).on_bed()
 
 
-def preview(name, given):
+def mark(template, vals):
+    """What the print remembers of it. One of the user's own also by what is in it: it changes, and the same fields are
+    then another model."""
+    text = templates.source(template).encode()
+    return {"id": template["id"], "values": vals, **({"own": True, "sha256": hashlib.sha256(text).hexdigest()} if template["own"] else {})}
+
+
+def preview(template, given, before=None):
     """What the window draws as the user types: the model, its size and its place on the bed. Nothing in the library."""
-    template = templates.find(name)
-    vals = templates.values(template, given)
+    name = template["id"]
+    vals = templates.values(template, given, before)
     stl, m = model(template, vals)
     path = stl[:-4] + ".glb"
     if not os.path.exists(path):
@@ -46,7 +55,9 @@ def fill(project, template, vals):
     tmp = project.path("source", ".tmp")
     shutil.copyfile(stl, tmp)
     os.replace(tmp, project.path("source", name))
-    project.data.update(sha256=library.digest(stl), models=[name], template={"id": template["id"], "values": vals})
+    if template["own"] and template["path"] != project.path("source", templates.FILE):
+        shutil.copyfile(template["path"], project.path("source", templates.FILE))
+    project.data.update(sha256=library.digest(stl), models=[name], template=mark(template, vals))
     prepare.make_printable(project, name, template["brim"])
 
 
@@ -54,8 +65,8 @@ def make(name, given, title=None):
     """(print, whether it is new): the same fields again are the print that is there already."""
     template = templates.find(name)
     vals = templates.values(template, given)
-    own = {"id": name, "values": vals}
-    there = next((p for p in library.all_projects() if p.data.get("template") == own), None)
+    same = mark(template, vals)
+    there = next((p for p in library.all_projects() if p.data.get("template") == same), None)
     if there and not title:
         return there, False
     with library.new(title or templates.title(template, vals)) as p:
@@ -69,9 +80,7 @@ def change(project, given):
     copies and history stay. Returns whether anything changed."""
     with project.locked():
         d = project.data
-        if not d.get("template"):
-            raise TemplateError("%s isn't made from a template" % d["name"])
-        template = templates.find(d["template"]["id"])
+        template = templates.used(project)
         was = d["template"]["values"]
         vals = templates.values(template, given, was)
         if vals == was:

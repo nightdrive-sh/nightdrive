@@ -25,9 +25,10 @@ Item {
             if (then) then()
         })
     }
-    // p: a print of it, whose fields they are from here on. The same template again keeps what was typed
+    // p: a print of it, whose fields they are from here on; one made from a template of the user's own has its own copy of
+    // it (its form). The same template again keeps what was typed
     function open(id, p) {
-        const t = templates.find(x => x.id === id)
+        const t = p && p.template.form || templates.find(x => x.id === id)
         if (!t) return false
         const of = p ? p.id : ""
         if (!template || template.id !== id || printId !== of || p) {
@@ -57,14 +58,15 @@ Item {
         rest.stop()
         if (!template) return
         if (maker.job) { again = true; return }
-        const id = template.id, asked = fields.join("\n")
-        maker.run(["make", id].concat(fields, ["--preview", "--json"]), (d, e) => {
+        const id = template.id, of = printId, asked = fields.join("\n")
+        maker.run((of ? ["change", of] : ["make", id]).concat(fields, ["--preview", "--json"]), (d, e) => {
             const more = again
             again = false
-            if (template && template.id === id && fields.join("\n") === asked) {
+            const still = template && template.id === id && printId === of
+            if (still && fields.join("\n") === asked) {
                 error = d ? "" : store.clean(e)
                 if (d) made = d
-            } else if (template && template.id === id && d) made = d       // on the way there: a moving model, not a still one
+            } else if (still && d) made = d       // on the way there: a moving model, not a still one
             if (more) make()
         })
     }

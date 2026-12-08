@@ -59,6 +59,19 @@ def times(name, copies):
     return name if copies == 1 else "%s × %d" % (name, copies)
 
 
+def made_from(p):
+    """{ id, values } when it is made from a template (templates.py); one of the user's own also with its `form`, the print's
+    own copy of the template, which the window fills in."""
+    t = p.data.get("template")
+    if not t or not t.get("own"):
+        return t
+    import templates
+    form = None
+    with contextlib.suppress(templates.TemplateError, OSError):
+        form = templates.used(p)
+    return {**t, "form": form}
+
+
 def public(p, drawn=None):
     """A print as --json gives it."""
     d, history = p.data, p.history()
@@ -67,7 +80,7 @@ def public(p, drawn=None):
             "model": d["model"], "models": d["models"], "material": d["material"], "copies": d["copies"],
             "max_copies": d["max_copies"], "size": d["size"], "settings": d["settings"], "changes": d["changes"],
             "parts": [{k: part[k] for k in ("id", "name", "copies")} for part in d.get("parts", [])],
-            "template": d.get("template"),          # { id, values } when it is made from one (templates.py)
+            "template": made_from(p),
             "estimate": {k: s[k] for k in ("seconds", "grams", "layers", "warnings")} if s else None,
             "plate": p.path("plate.3mf"), "picture": picture(p) or drawn,
             "prints": len(history), "last": history[-1] if history else None}
@@ -127,13 +140,16 @@ def templates_(args):
                                           *(field_line(f, f["default"]) for f in t["fields"])]])
 
 
+def shown(args, d):
+    out(args, d, ["%s: %g × %g × %g mm" % (d["name"], *d["size"]), "  " + d["mesh"]])
+
+
 def make(args):
     prepare = engine()
     import making
     given = making.templates.pairs(args.fields)
     if args.preview:
-        d = making.preview(args.template, given)
-        return out(args, d, ["%s: %g × %g × %g mm" % (d["name"], *d["size"]), "  " + d["mesh"]])
+        return shown(args, making.preview(making.templates.find(args.template), given))
     p, new = making.make(args.template, given, args.name)
     out(args, {**drawn(prepare, p), "new": new}, about(p) + ([] if new else ["  It was in the library already."]))
 
@@ -142,6 +158,9 @@ def change(args):
     prepare = engine()
     import making
     p = library.find(args.print)
+    if args.preview:
+        template = making.templates.used(p)
+        return shown(args, making.preview(template, making.templates.pairs(args.fields), p.data["template"]["values"]))
     changed = making.change(p, making.templates.pairs(args.fields))
     out(args, {**drawn(prepare, p), "changed": changed}, about(p) + ([] if changed else ["  It had these already."]))
 
@@ -470,6 +489,7 @@ def parser():
     c.add_argument("--preview", action="store_true", help="only the model, for the window: nothing in the library")
     c = command("change", change, "other fields for a print made from a template", "print")
     c.add_argument("fields", nargs="+", metavar="FIELD=VALUE")
+    c.add_argument("--preview", action="store_true", help="only the model, for the window: the print stays as it is")
     command("list", list_, "the library, the latest added first")
     c = command("show", show, "one print: its size, what was changed, its history", "print")
     c.add_argument("--copies", type=int, help="with --json: where this many would lie, without choosing them")

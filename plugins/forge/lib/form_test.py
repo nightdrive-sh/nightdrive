@@ -94,8 +94,14 @@ class Form(unittest.TestCase):
         self.assertEqual(self.run_steps(("f.open('tag', null)", 1), up, up, up, up)[0]["values"]["size"], "14")
 
     def test_a_prints_own_fields(self):
-        d, _ = self.run_steps(("f.open('tag', { id: 'x', template: { values: { text: 'Eva', size: 9 } } })", 1))
-        self.assertEqual(d["mesh"], "tag text=Eva size=9")
+        d, calls = self.run_steps(("f.open('tag', { id: 'x', template: { values: { text: 'Eva', size: 9 } } })", 1))
+        self.assertEqual(d["mesh"], "text=Eva size=9")
+        self.assertIn("change x text=Eva size=9 --preview", "\n".join(calls))
+
+    def test_a_prints_own_template(self):
+        """One made from a template since trashed: its own copy is what is filled in."""
+        d, _ = self.run_steps(("f.open('gone', { id: 'x', template: { values: { width: 9 }, form: { id: 'gone', fields: [{ id: 'width', kind: 'number', default: 5 }] } } })", 1))
+        self.assertEqual((d["mesh"], d["values"]), ("width=9", {"width": "9"}))
 
 
 if __name__ == "__main__":

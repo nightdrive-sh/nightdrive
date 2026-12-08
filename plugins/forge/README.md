@@ -77,7 +77,9 @@ Press `t` in "Ready to print?" and type when you want the print, and Forge start
 
 ## A template of your own
 
-A template is an OpenSCAD file in Forge's `templates/`: its first lines are its name, what it is, its icon (a [Lucide](https://lucide.dev/icons) name) and what a print of it is called, and its fields are the variables before `/* [Hidden] */`, written as for OpenSCAD's Customizer. Copy `hook.scad` and change it; the window shows the new one by itself. Forge prints it the way up it is drawn.
+A template is an OpenSCAD file. Yours are in the library, each in a folder of its own: `~/Prints/Templates/shelf-hook/template.scad`. Its first lines are its name, what it is, its icon (a [Lucide](https://lucide.dev/icons) name) and what a print of it is called. Its fields are the variables before `/* [Hidden] */`, written as for OpenSCAD's Customizer. Copy one of [Forge's own](templates) and change it. Forge prints it the way up it is drawn.
+
+Your own run apart from the rest of the computer ([bubblewrap](https://github.com/containers/bubblewrap)): they see no files of yours and no network, so one you got from somebody else can't either. `include`, `use` and `import` of other files don't work in them. A print keeps a copy of the template it was made from, so it stays the same when you change the template or delete it.
 
 ## Signals
 

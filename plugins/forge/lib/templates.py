@@ -4,6 +4,9 @@ A template tells its own fields, so a new one is a new file and nothing else. It
 then "Icon:" (a Lucide name) and "Print:" (what a print of it is called, {field} being its value), and "Brim:" (mm) when it always needs one. The fields are the
 assignments up to "/* [Hidden] */", as OpenSCAD's own Customizer has them: the line before is the label, with what is said
 of it in brackets, and the line's end its limits: "// 24" for a text's longest, "// [from:step:to]" for a number.
+
+The user's own (#4626, design.py) are in the library's Templates folder, a folder each with its template.scad. One that
+can't be read is listed with its error, and the others are there all the same.
 """
 import contextlib
 import hashlib
@@ -17,21 +20,16 @@ import tempfile
 import unicodedata
 
 import library
+import scad
+from scad import TemplateError, command, literal  # noqa: F401  (the commands and the tests take them from here)
 
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "templates")
-TIMEOUT = 60                # seconds; the slowest of them takes one
+OWN = "Templates"           # in the library. A print's folder is in small letters (library.slug), so none can be this one
+FILE = "template.scad"
+HIDDEN = "/* [Hidden] */"
 KEPT = 24                   # models in the cache: one is made for every pause in the typing
 FIELD = re.compile(r'(\w+) = ("[^"\\]*"|-?[\d.]+);\s*//\s*(?:\[([\d.]+):([\d.]+):([\d.]+)\]|(\d+))\s*$')
 FONT = re.compile(r'font = "([^":]+):style=(\w+)"')
-
-
-class TemplateError(Exception):
-    """Its text is for the user."""
-
-
-def command():
-    """openscad's path, or None. FORGE_OPENSCAD: one that isn't installed."""
-    return os.environ.get("FORGE_OPENSCAD") or shutil.which("openscad")
 
 
 def number(text):
@@ -39,42 +37,123 @@ def number(text):
     return int(n) if n == int(n) else n
 
 
-def read(path):
-    """A template as --json gives it: id, name, about, icon, print and its fields."""
-    with open(path, encoding="utf-8") as f:
-        lines = [line.rstrip("\n") for line in f]
-    head = [line[3:] for line in lines[:4]]
-    if not (head[2].startswith("Icon: ") and head[3].startswith("Print: ")):
-        raise ValueError("%s: its first lines are its name, what it is, Icon: and Print:" % path)
-    brim = int(lines[4][9:]) if lines[4].startswith("// Brim: ") else 0
-    fields = []
-    for before, line in zip(lines, lines[1:], strict=False):
-        if line.startswith("/* [Hidden] */"):
-            break
-        m = FIELD.match(line)
-        if not m:
-            continue
-        label, hint = re.match(r"// ([^(]+?)(?: \((.*)\))?$", before).groups()
-        field = {"id": m[1], "label": label, "hint": hint or ""}
-        if m[2].startswith('"'):
-            field.update(kind="text", default=m[2][1:-1], most=int(m[6]))
+def wrong(n, text):
+    return TemplateError("line %d: %s" % (n, text))
+
+
+def field(n, line, before):
+    """Line n's field. `before`: the line over it, its label."""
+    m = FIELD.match(line)
+    if not m or m[2].startswith('"') != (m[6] is not None):
+        raise wrong(n, 'a field is written  name = 5; // [from:step:to]  or  name = "text"; // 24  (its longest), and what isn\'t one goes after ' + HIDDEN)
+    label = re.match(r"// ([^(]+?)(?: \((.*)\))?$", before)
+    if not label:
+        raise wrong(n, "the line before a field is its label: // Width (mm)")
+    f = {"id": m[1], "label": label[1], "hint": label[2] or ""}
+    try:
+        if m[6] is not None:
+            f.update(kind="text", default=m[2][1:-1], most=int(m[6]))
         else:
-            field.update(kind="number", default=number(m[2]), min=number(m[3]), step=number(m[4]), max=number(m[5]))
-        fields.append(field)
-    return {"id": os.path.basename(path)[:-5], "name": head[0], "about": head[1], "icon": head[2][6:], "print": head[3][7:], "brim": brim,
-            "fields": fields}
+            f.update(kind="number", default=number(m[2]), min=number(m[3]), step=number(m[4]), max=number(m[5]))
+            if not f["min"] < f["max"] or not f["step"] > 0:
+                raise wrong(n, "its limits are [from:step:to]")
+        check(f, f["default"])
+    except ValueError:
+        raise wrong(n, "a number in it isn't one") from None
+    except TemplateError as e:
+        raise e if str(e).startswith("line ") else wrong(n, "its own value isn't within its limits: %s" % e) from None
+    return f
+
+
+def read(path, name=None):
+    """A template as --json gives it: id, name, about, icon, print, brim, its fields and its file. `name`: the id of one of
+    the user's own."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = [line.rstrip() for line in f]
+    except UnicodeDecodeError:
+        raise TemplateError("it isn't a text file") from None
+    for n, start in enumerate(("// ", "// ", "// Icon: ", "// Print: ")):
+        if len(lines) <= n or not lines[n].startswith(start) or not lines[n][len(start):].strip():
+            raise wrong(n + 1, "the first lines are // its name, // what it is, // Icon: a Lucide name and // Print: what a print is called")
+    if HIDDEN not in lines:
+        raise TemplateError("the fields end with a line " + HIDDEN)
+    fields = []
+    for i, line in enumerate(lines[:lines.index(HIDDEN)]):
+        if line.strip() and not line.startswith("//"):
+            fields.append(field(i + 1, line, lines[i - 1]))
+    ids = [f["id"] for f in fields]
+    if len(set(ids)) < len(ids):
+        raise TemplateError("two of its fields have the same name")
+    odd = [x for x in re.findall(r"\{(\w+)\}", lines[3]) if x not in ids]
+    if odd:
+        raise wrong(4, "there is no field %s" % odd[0])
+    brim = re.fullmatch(r"// Brim: (\d+)", lines[4]) if len(lines) > 4 else None
+    return {"id": name or os.path.basename(path)[:-5], "name": lines[0][3:], "about": lines[1][3:], "icon": lines[2][9:],
+            "print": lines[3][10:], "brim": int(brim[1]) if brim else 0, "fields": fields, "own": name is not None,
+            "path": path}
+
+
+def own_folder():
+    return os.path.join(library.root(), OWN)
+
+
+def own_templates():
+    """The user's. One being designed has no template.scad yet, and one changed by hand may be broken: both are listed, as
+    they are opened to go on with them, with no fields and an `error` of what is wrong."""
+    found = []
+    with contextlib.suppress(FileNotFoundError, NotADirectoryError):
+        for name in os.listdir(own_folder()):
+            path = os.path.join(own_folder(), name, FILE)
+            if name.startswith(".") or not os.path.isdir(os.path.dirname(path)):
+                continue
+            blank = {"id": name, "name": name.replace("-", " ").capitalize(), "about": "", "icon": "shapes", "print": "", "brim": 0,
+                     "fields": [], "own": True, "path": path}
+            try:
+                found.append(read(path, name))
+            except FileNotFoundError:
+                found.append({**blank, "about": "Not designed yet", "error": "it has no model yet"})
+            except (TemplateError, OSError) as e:
+                found.append({**blank, "about": "It can't be read: %s" % e, "error": "%s can't be read: %s" % (path, e)})
+    return found
 
 
 def all_templates():
-    """By their names."""
-    return sorted((read(os.path.join(FOLDER, n)) for n in os.listdir(FOLDER) if n.endswith(".scad")), key=lambda t: t["name"])
+    """The user's own, then Forge's, each by their names. One of the user's with a Forge one's name is the one meant."""
+    own = own_templates()
+    taken = {t["id"] for t in own}
+    forge = [t for t in (read(os.path.join(FOLDER, n)) for n in os.listdir(FOLDER) if n.endswith(".scad")) if t["id"] not in taken]
+    return [t for group in (own, forge) for t in sorted(group, key=lambda t: t["name"].casefold())]
 
 
 def find(name):
     found = {t["id"]: t for t in all_templates()}
     if name not in found:
         raise TemplateError("no such template: %s (there are %s)" % (name, ", ".join(sorted(found))))
+    if found[name].get("error"):
+        raise TemplateError("%s: %s" % (found[name]["name"], found[name]["error"]))
     return found[name]
+
+
+def forge(name):
+    """Forge's own of that name, whatever the user's are called."""
+    path = os.path.join(FOLDER, os.path.basename(name) + ".scad")
+    if not os.path.exists(path):
+        raise TemplateError("Forge no longer has the template %s" % name)
+    return read(path)
+
+
+def used(project):
+    """The template a print was made from: Forge's, or the print's own copy of one of the user's."""
+    t = project.data.get("template")
+    if not t:
+        raise TemplateError("%s isn't made from a template" % project.data["name"])
+    if not t.get("own"):
+        return forge(t["id"])
+    try:
+        return read(project.path("source", FILE), t["id"])
+    except FileNotFoundError:
+        raise TemplateError("%s has lost the template it was made from" % project.data["name"]) from None
 
 
 def pairs(words):
@@ -131,14 +210,6 @@ def title(template, vals):
     return re.sub(r"\{(\w+)\}", lambda m: str(vals[m[1]]), template["print"])
 
 
-def literal(value):
-    """A value in OpenSCAD's language. -D takes code, so what the user typed must not be able to end the string: every
-    letter but the plainest is written as its number."""
-    if isinstance(value, str):
-        return '"%s"' % "".join(c if c.isascii() and c.isalnum() else "\\U%06x" % ord(c) for c in value)
-    return "%g" % value
-
-
 def missing(source, vals):
     """The letters the template's font doesn't have, which would come out as empty boxes (an emoji). [] when unknown."""
     font, odd = FONT.search(source), sorted({c for v in vals.values() if isinstance(v, str) for c in v if ord(c) > 0xff})
@@ -164,38 +235,26 @@ def prune():
             os.unlink(e.path)
 
 
+def source(template):
+    with open(template["path"], encoding="utf-8") as f:
+        return f.read()
+
+
 def build(template, vals):
     """The model as an STL in the cache: the same fields again are the same file."""
-    path = os.path.join(FOLDER, template["id"] + ".scad")
-    with open(path, encoding="utf-8") as f:
-        source = f.read()
-    key = hashlib.sha256(json.dumps([source, vals], sort_keys=True).encode()).hexdigest()[:24]
+    text = source(template)
+    key = hashlib.sha256(json.dumps([text, vals], sort_keys=True).encode()).hexdigest()[:24]
     out = os.path.join(cache(), key + ".stl")
     if os.path.exists(out):
         os.utime(out)
         return out
-    odd = missing(source, vals)
+    odd = missing(text, vals)
     if odd:
         raise TemplateError("the letters have no %s" % " ".join(odd))
-    exe = command()
-    if not exe:
-        raise TemplateError("OpenSCAD, which makes the models, isn't installed: sudo dnf install openscad")
     os.makedirs(cache(), exist_ok=True)
     prune()
     with tempfile.TemporaryDirectory(prefix=".make-", dir=cache()) as tmp:
         stl = os.path.join(tmp, "model.stl")
-        args = [x for name, v in vals.items() for x in ("-D", "%s=%s" % (name, literal(v)))]
-        try:
-            # No window of its own, whatever the session: it only writes the file
-            r = subprocess.run([exe, "-q", "--export-format", "binstl", "-o", stl, *args, path], capture_output=True, text=True,
-                               errors="replace", stdin=subprocess.DEVNULL, timeout=TIMEOUT,
-                               env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
-        except subprocess.TimeoutExpired:
-            raise TemplateError("making the model took over a minute and was stopped") from None
-        except OSError as e:
-            raise TemplateError("OpenSCAD didn't start: %s" % e.strerror) from None
-        if r.returncode or not os.path.exists(stl) or not os.path.getsize(stl):
-            said = (r.stderr.strip().splitlines() or ["OpenSCAD gave no reason"])[0]
-            raise TemplateError("the model can't be made with these: %s" % said)
+        scad.make(template["path"], vals, stl, template["own"])
         os.replace(stl, out)
     return out
