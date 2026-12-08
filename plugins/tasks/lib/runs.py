@@ -364,13 +364,16 @@ def questions(ask):
     return [q.get("question", "") for q in (ask.get("input") or {}).get("questions") or []]
 
 
-def answer(sid, allow, chosen=(), said=""):
+def answer(sid, allow, chosen=(), said="", request=None):
     """Allow or Deny what the turn waits for; chosen: an AskUserQuestion's answers, one per question in order (a
     label, or the user's own words), which allow it. said: the user's words in place of the choices (a card of
-    several questions answered from the message field, #3929), which go with deny: Claude reads them (permit.py)"""
+    several questions answered from the message field, #3929), which go with deny: Claude reads them (permit.py).
+    request: the id of the ask the user was shown; refused when the turn asks something else by now (#4777)"""
     ask = asking(sid)
     if not ask:
         raise ValueError("Claude isn't asking anything now.")
+    if request is not None and ask.get("id") != request:
+        raise ValueError("It asks something else now: read it again")
     asked = questions(ask)
     if chosen and not allow:
         raise ValueError("Answers go with allow.")

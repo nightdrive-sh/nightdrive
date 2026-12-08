@@ -139,9 +139,9 @@ function buttons(s) {
     // Review: the request whole before its Allow (permission.js); none: too long to show here
     return `<div class="code">${esc(p.tool)}${p.what ? ": " + esc(p.what) : ""}</div>${CLOSE}
       ${p.allow ? "" : '<span class="meta">[Too long to show here whole: answer it at the computer]</span>'}<span class="spacer"></span>
-      <button class="pill" data-act="deny">Deny</button>
+      <button class="pill" data-act="deny" data-request="${esc(p.request)}">Deny</button>
       ${p.review ? `<button class="pill main" data-act="review">${icon("shield", 16)}Review</button>`
-        : p.allow ? `<button class="pill main" data-act="allow">${icon("check", 16, 2.2)}Allow</button>` : ""}`;
+        : p.allow ? `<button class="pill main" data-act="allow" data-request="${esc(p.request)}">${icon("check", 16, 2.2)}Allow</button>` : ""}`;
   }
   if (s.question) return `${questionHTML(s)}${CLOSE}`;    // its own answers in place of Answer: the terminal waits on it
   // At work it still takes words, as its terminal does mid-turn: Stop beside Write and Answer. Four on a phone's row:

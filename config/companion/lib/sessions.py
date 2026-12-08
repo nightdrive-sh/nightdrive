@@ -248,7 +248,7 @@ class Sessions:
 
     def answer(self, addr, decision, request):
         if self.run(addr):
-            return taskruns.permit(self.runs[addr], decision == "allow")
+            return taskruns.permit(self.runs[addr], decision == "allow", request)
         if not REQUEST.fullmatch(request):
             raise ValueError("Answer it in its terminal")
         tmp = os.path.join(STATE, f".{addr}.answer")
@@ -266,7 +266,8 @@ class Sessions:
         if self.run(addr):
             question = self.question(addr)
             answers = check_answers(question, request, answers)
-            return taskruns.permit(self.runs[addr], True, [answers[q["question"]] for q in question["questions"]])
+            return taskruns.permit(self.runs[addr], True, request,
+                                   [answers[q["question"]] for q in question["questions"]])
         answers = check_answers(_question(addr), request, answers)
         tmp = os.path.join(STATE, f".{addr}.answer")
         with open(tmp, "w") as f:

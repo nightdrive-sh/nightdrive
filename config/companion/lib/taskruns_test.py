@@ -89,12 +89,27 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(self.calls(taskruns.say, pm, "hi"),
                          [["/bin/tasks", "pm", "say", "--json", "Nightdrive", "--", "hi"]])
         self.assertEqual(self.calls(taskruns.stop, task), [["/bin/tasks", "stop", "--json", "3929"]])
-        self.assertEqual(self.calls(taskruns.permit, task, True, ["Land", "-x"]),
-                         [["/bin/tasks", "permit", "--json", "--answer=Land", "--answer=-x", "3929", "allow"]])
-        self.assertEqual(self.calls(taskruns.permit, pm, False),
-                         [["/bin/tasks", "pm", "permit", "--json", "Nightdrive", "deny"]])
+        self.assertEqual(self.calls(taskruns.permit, task, True, "22ba95276a81", ["Land", "-x"]),
+                         [["/bin/tasks", "permit", "--json", "--request=22ba95276a81", "--answer=Land", "--answer=-x", "3929",
+                           "allow"]])
+        self.assertEqual(self.calls(taskruns.permit, pm, False, "a1b2c3d4e5f6"),
+                         [["/bin/tasks", "pm", "permit", "--json", "--request=a1b2c3d4e5f6", "Nightdrive", "deny"]])
+        for none in (None, "", "a b"):              # an answer that names no request answers nothing
+            with self.assertRaises(ValueError):
+                self.calls(taskruns.permit, task, True, none)
         with self.assertRaises(ValueError):
             self.calls(taskruns.say, task, "  ")
+
+    def test_an_answer_names_the_request_shown(self):
+        """Allow, Deny and a question's answers reach Tasks with the id the page showed (#4777)"""
+        s, addr = sessions.Sessions(), "run-" + SID
+        s.runs[addr] = taskruns.Run(row())
+        self.assertEqual(self.calls(s.answer, addr, "allow", EDIT["id"]),
+                         [["/bin/tasks", "permit", "--json", "--request=a1b2c3d4e5f6", "3929", "allow"]])
+        with mock.patch.object(taskruns, "fresh_ask", return_value=QUESTION):
+            self.assertEqual(self.calls(s.reply, addr, QUESTION["id"], {"Land it?": "Try", "Tell the PM?": "Yes"}),
+                             [["/bin/tasks", "permit", "--json", "--request=22ba95276a81", "--answer=Try",
+                               "--answer=Yes", "3929", "allow"]])
 
     def test_thread_read_again_only_when_changed(self):
         with tempfile.NamedTemporaryFile("w", suffix=".jsonl") as t:

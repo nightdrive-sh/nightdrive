@@ -63,9 +63,9 @@ function permission(s) {
     <div class="fill"></div>
     <div class="row">
       ${SHOW(s)}
-      <button class="pill" data-act="deny" data-id="${esc(s.id)}">Deny</button>
+      <button class="pill" data-act="deny" data-id="${esc(s.id)}" data-request="${esc(p.request)}">Deny</button>
       ${p.review ? `<button class="pill main" data-act="review" data-id="${esc(s.id)}">${icon("shield", 16)}Review</button>`
-        : p.allow ? `<button class="pill main" data-act="allow" data-id="${esc(s.id)}">${icon("check", 16, 2.2)}Allow</button>` : ""}
+        : p.allow ? `<button class="pill main" data-act="allow" data-id="${esc(s.id)}" data-request="${esc(p.request)}">${icon("check", 16, 2.2)}Allow</button>` : ""}
     </div></article>`;
 }
 

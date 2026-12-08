@@ -11,7 +11,7 @@ import { icon } from "./icons.js";
 
 const ARM_MS = 700;       // after it appears, before Allow counts (as the screen's armDelay)
 const END_PX = 4;         // this close to the end counts as scrolled to it
-let open = null;          // { id, el, timer, armed, shownAt }
+let open = null;          // { id, el, until, timer, shownAt, sending }; sending: your answer is on its way
 let loading = "";
 
 function fieldHtml(f) {
@@ -67,7 +67,7 @@ function arm() {
 
 function tick() {
   if (!open) return;
-  if (Date.now() > open.until) { close(); return toast("No answer in time: Claude was refused"); }
+  if (Date.now() > open.until && !open.sending) { close(); return toast("No answer in time: Claude was refused"); }
   open.el.querySelector(".cleft").textContent = `${left(open.until)} left`;
 }
 
@@ -75,11 +75,13 @@ async function answer(e) {
   const b = e.target.closest("button[data-answer]");
   if (!b || b.disabled || !open) return;
   const id = open.id, what = b.dataset.answer;
+  open.sending = true;
   for (const x of open.el.querySelectorAll("button")) x.disabled = true;
   if (await post(`/api/cards/${encodeURIComponent(id)}/${what}`, {})) {
-    close();
+    if (open?.id === id) close();      // the state may have closed it already and the next card be up (#4777)
     toast(what === "deny" ? "Denied" : "Allowed");
   } else if (open?.id === id) {
+    open.sending = false;
     for (const x of open.el.querySelectorAll("button")) x.disabled = false;
     arm();
   }
@@ -96,11 +98,12 @@ const waiting = () => (store.state?.cards || []).filter(c => c.until > Date.now(
 
 subscribe(() => {
   const list = waiting();
-  // answered at the computer, or gone with its time
+  // answered at the computer, or gone with its time; or by you here, the state come before the POST's own answer,
+  // which then says how it went
   if (open && !list.some(c => c.id === open.id)) {
-    const late = Date.now() > open.until;
+    const late = Date.now() > open.until, mine = open.sending;
     close();
-    toast(late ? "No answer in time: Claude was refused" : "The card was answered at the computer");
+    if (!mine) toast(late ? "No answer in time: Claude was refused" : "The card was answered at the computer");
   }
   if (!open && !loading && list.length) show(list[0].id);
 });

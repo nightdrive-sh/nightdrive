@@ -112,6 +112,25 @@ class CardGoes(unittest.TestCase):
         self.assertEqual(reply["id"], 3)                  # nothing was written for the cancelled one
         self.assertEqual(json.loads(reply["result"]["content"][0]["text"])["behavior"], "allow")
 
+    def test_answer_for_the_ask_before(self):
+        """An Allow sent for one ask never allows the next one (#4777): Companion's comes a moment late"""
+        self.start()
+        self.ask(2)
+        shown = self.until(self.card)["id"]
+        self.tasks("permit", "--request", shown, "1", "deny")           # answered at the desktop
+        self.assertEqual(json.loads(self.mcp.stdout.readline())["id"], 2)
+        self.ask(3, given={"file_path": "/etc/y"})
+        now = self.until(self.card)["id"]
+        self.assertNotEqual(now, shown)
+        for old in (shown, ""):
+            self.assertIn("something else", self.tasks("permit", f"--request={old}", "1", "allow", ok=False).stderr)
+        self.assertFalse((self.runs / f"{self.sid}.answer.json").exists())
+        self.assertEqual(self.card()["id"], now)                        # still waits
+        self.tasks("permit", f"--request={now}", "1", "allow")
+        reply = json.loads(self.mcp.stdout.readline())
+        self.assertEqual(reply["id"], 3)
+        self.assertEqual(json.loads(reply["result"]["content"][0]["text"])["behavior"], "allow")
+
     def test_stopped(self):
         self.start()
         self.ask(2)

@@ -4,7 +4,7 @@ turns, with no terminal window. claude-sessions lists them after the windows' se
 turn waits to be allowed, or asks with choices: plugins/tasks/lib/runs_bar.py).
 
 Everything done to one goes through the `tasks` command, never Tasks' files: a message is `tasks say N` (the next
-turn, or the running one's next step), Stop `tasks stop N`, an answer `tasks permit N allow|deny [--answer …]`, its conversation
+turn, or the running one's next step), Stop `tasks stop N`, an answer `tasks permit --request ASK N allow|deny [--answer …]`, its conversation
 `tasks thread N` (the whole transcript, #3917); a PM's the same through `tasks pm ACTION LIST`. Its tile's tap opens
 the task (or the project) in Tasks on the desktop, as the sessions bar's click does.
 """
@@ -144,9 +144,12 @@ def stop(run):
     _call(run.argv("stop"))
 
 
-def permit(run, allow, chosen=()):
-    """Allow or Deny; chosen: a question's answers, one per question in order"""
-    extra = [f"--answer={c}" for c in chosen]      # =: an answer that begins with a dash stays an answer
+def permit(run, allow, request, chosen=()):
+    """Allow or Deny the request the page showed; chosen: a question's answers, one per question in order. Tasks refuses
+    it when the run asks another by now: it may have gone on since fresh_ask (#4777)"""
+    if not SID.fullmatch(str(request or "")):
+        raise ValueError("It no longer asks")
+    extra = [f"--request={request}"] + [f"--answer={c}" for c in chosen]      # =: an answer that begins with a dash stays an answer
     if run.task:
         _call([TASKS, "permit", "--json", *extra, str(run.task), "allow" if allow else "deny"])
     else:

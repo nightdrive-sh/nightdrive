@@ -10,9 +10,10 @@ conversation, a project's folder, its worktree and what it lands.
     cli.py say [--json] [--address A] ID TEXT    to its session: the running turn's next step, a turn, or typed into
                                              the terminal that shows it (A)
     cli.py stop [--json] ID                  ends the turn running
-    cli.py permit [--json] [--answer TEXT]... [--say TEXT] ID allow|deny     answers what the turn waits to be
+    cli.py permit [--json] [--answer TEXT]... [--say TEXT] [--request ASK] ID allow|deny     answers what the turn waits to be
                                              allowed; a question with choices (AskUserQuestion): --answer for each,
-                                             in order, or deny --say: your own words in their place, which Claude reads
+                                             in order, or deny --say: your own words in their place, which Claude reads;
+                                             --request: only the ask with that id (runs --json), no newer one
     cli.py terminal [--json] ID              its session in a terminal of its own
     cli.py run [--json] [--message TEXT] [--plan] [--effort L] [--model M] [--dir D] [--account NAME] [--terminal] ID
                                              Claude's tasks_run (handoff.py): another session starts work on it
@@ -126,7 +127,7 @@ def cmd_stop(a):
 
 def cmd_permit(a):
     chosen = a.chosen or []
-    out = work.permit(a.id, a.answer == "allow", chosen, a.said or "")
+    out = work.permit(a.id, a.answer == "allow", chosen, a.said or "", a.request)
     return out if a.json else f"#{out['number']}: {out['tool']} " + ("allowed." if out["allowed"] else "denied.")
 
 
@@ -370,6 +371,7 @@ def add_commands(command):
     c = command("permit", cmd_permit)
     c.add_argument("--answer", dest="chosen", action="append")
     c.add_argument("--say", dest="said")
+    c.add_argument("--request", help="the id of the ask answered, refused when it asks another (#4777)")
     c.add_argument("id")
     c.add_argument("answer", choices=["allow", "deny"])
     command("terminal", cmd_terminal).add_argument("id")

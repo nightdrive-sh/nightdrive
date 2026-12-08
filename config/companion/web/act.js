@@ -20,8 +20,9 @@ export async function act(id, what, button = null) {
   // Ending a finished session (signed off with ✅) asks nothing: its work is done; one still going asks first
   if (what === "close" && !s?.done && !await ask("End", `End ${name}? Its window closes on the computer.`, "End", true)) return;
   if (button) button.disabled = true;
-  // An answer names the request it was shown, so it can't answer a newer one
-  const body = what === "allow" || what === "deny" ? { request: s?.permission?.request } : undefined;
+  // An answer names the request its button was drawn with, not the state's: a tile isn't redrawn while an Answer is
+  // held, and the newer request may be one that needs Review (#4777)
+  const body = what === "allow" || what === "deny" ? { request: button?.dataset.request } : undefined;
   const ok = await post(`/api/sessions/${encodeURIComponent(id)}/${what}`, body);
   if (button) button.disabled = false;
   return ok;

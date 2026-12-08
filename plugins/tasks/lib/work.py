@@ -407,14 +407,14 @@ def last_mode(sid):
         return "do"
 
 
-def permit(ref, allow, chosen=(), said=""):
+def permit(ref, allow, chosen=(), said="", request=None):
     """Allow or Deny what the task's turn waits for (permit.py's question); chosen: a question's answers; said: the
-    user's words in their place (with deny)"""
+    user's words in their place (with deny); request: the ask they answer, no other (runs.answer)"""
     _, path, task = store.find(ref)
     sid = task.get(SESSION)
     if not sid:
         raise ValueError(f"#{numbering.number(task)} has no session.")
-    ask = runs.answer(sid, allow, chosen, said)
+    ask = runs.answer(sid, allow, chosen, said, request)
     given_mail.answered(given_mail.of_task(task), ask, chosen, said)
     track.answered(path, task)
     return {"number": numbering.number(task), "tool": ask["tool"], "allowed": allow}

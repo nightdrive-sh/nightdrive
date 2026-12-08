@@ -27,7 +27,7 @@ shown beside the project's tasks in the window, which steers the work and starts
     cli.py pm [--json] [--account NAME] start LIST [TEXT]   a turn with TEXT (else OPENING the first time, "go on"
                                               after); a new session on the account given (account.py)
     cli.py pm [--json] [--address A] [--account NAME] say LIST TEXT    the user's, as `say` (kept, typed, or a turn)
-    cli.py pm [--json] stop LIST              cli.py pm [--json] [--answer T]... [--say T] permit LIST allow|deny
+    cli.py pm [--json] stop LIST              cli.py pm [--json] [--answer T]... [--say T] [--request ID] permit LIST allow|deny
     cli.py pm [--json] message LIST TEXT      another session's, with who wrote it
     cli.py pm [--json] new LIST               ends its session (kept among the earlier ones): the next line starts one
     cli.py pm [--json] [--stop] end LIST      ends its session as new does, and the pane shows Start (#4041); --stop:
@@ -315,9 +315,9 @@ def stop(ref):
     return {"list": lst["name"], "stopped": True}
 
 
-def permit(ref, allow, chosen=(), said=""):
+def permit(ref, allow, chosen=(), said="", request=None):
     lst = store.find_list(ref)
-    ask = runs.answer(own(lst), allow, chosen, said)
+    ask = runs.answer(own(lst), allow, chosen, said, request)
     given_mail.answered(given_mail.of_pm(lst), ask, chosen, said)
     return {"list": lst["name"], "tool": ask["tool"], "allowed": allow}
 
@@ -450,7 +450,7 @@ def cmd_pm(a):
     if a.action == "permit":
         if text not in ("allow", "deny"):
             raise ValueError("permit takes allow or deny.")
-        out = permit(a.list, text == "allow", a.chosen or [], a.said or "")
+        out = permit(a.list, text == "allow", a.chosen or [], a.said or "", a.request)
         return out if a.json else f"{out['tool']} " + ("allowed." if out["allowed"] else "denied.")
     if not text and not (a.action == "say" and a.replace):     # with --replace, none takes it away (#4052)
         raise ValueError("Nothing to say.")
@@ -470,6 +470,7 @@ def add_commands(command):
     c.add_argument("--replace", help="say: your queued message to change into this one (#4052)")
     c.add_argument("--answer", dest="chosen", action="append")
     c.add_argument("--say", dest="said")
+    c.add_argument("--request", help="permit: the id of the ask answered, refused when it asks another (#4777)")
     c.add_argument("--stop", action="store_true")     # end: a running turn too
     c.add_argument("action", choices=("show", "start", "say", "stop", "permit", "message", "asks", "new", "end",
                                       "earlier", "back"))
