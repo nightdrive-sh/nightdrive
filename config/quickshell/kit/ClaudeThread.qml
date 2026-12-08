@@ -185,7 +185,9 @@ Rectangle {
         // No dragging with the mouse: a press and drag selects text (in a message, or from its blank side) instead of
         // moving the thread. The wheel, the touchpad (TouchScroll) and a finger on a touch screen still scroll (#3998).
         acceptedButtons: Qt.NoButton
-        TouchScroll { view: list; enabled: list.contentHeight > list.height }
+        TouchScroll { id: touch; view: list; enabled: list.contentHeight > list.height }
+        // At the newest until you scroll away from it, whatever changes: the field, a row, a new line (#4637)
+        readonly property ClaudeFollow follow: ClaudeFollow { view: list; touch: touch }
 
         // A new line is a row inserted, never a new model: a new model (a JS array, as it was) put the view back at
         // the newest, so while a session worked and you read back (to copy a block, #4150) each line it wrote threw
@@ -199,19 +201,19 @@ Rectangle {
         function relist() {
             const next = thread.grouped(thread.lines)
             const was = keys.count
-            const follow = atYEnd
+            follow.before()
             if (shownWhere !== thread.where) {
                 shownWhere = thread.where
                 keys.clear()
                 rows = next
                 keys.append(next.map((_, i) => ({ n: next.length - 1 - i })))
-                positionViewAtBeginning()
+                follow.toNewest()
                 return
             }
             if (next.length < was) keys.remove(0, was - next.length)     // gone from the newest end first
             rows = next
             for (let n = was; n < next.length; n++) keys.insert(0, { n: n })
-            if (follow && next.length !== was) positionViewAtBeginning()
+            follow.hold()
         }
         Component.onCompleted: relist()
         Connections {
@@ -238,6 +240,7 @@ Rectangle {
             // lines, which reach up into the gap (Jari, #3885); indented, as they belong to that message
             height: tool ? steps.implicitHeight - 7 : from ? note.implicitHeight
                  : bubble.height + (mark.visible ? mark.height + 6 : 0)
+            onHeightChanged: list.follow.hold()
             Column {
                 id: steps
                 visible: said.tool
@@ -439,7 +442,7 @@ Rectangle {
         id: box
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         anchors.margins: 14
-        height: Math.max(46, field.contentHeight + 26) + (pastes.visible ? pastes.height + 10 : 0) + editNote.room
+        height: Math.max(46, fieldView.height + 26) + (pastes.visible ? pastes.height + 10 : 0) + editNote.room
         radius: 12
         color: thread.c.solid
         border.width: fileDrop.containsDrag ? 2 : 1
@@ -504,82 +507,66 @@ Rectangle {
             font.family: thread.c.font; font.pixelSize: Theme.size.small
             color: thread.editGone ? thread.c.dim : thread.c.accent
         }
-        TextEdit {
-            id: field
+        ClaudeFieldScroll {
+            id: fieldView
+            field: field
+            maxHeight: Math.max(60, thread.height * 0.4)      // the conversation keeps the larger part of the pane
             anchors.left: parent.left; anchors.right: sendGlyph.left
             anchors.top: parent.top; anchors.topMargin: 13 + editNote.room
             anchors.leftMargin: 16; anchors.rightMargin: 10
-            wrapMode: TextEdit.Wrap
-            font.family: thread.c.font; font.pixelSize: Theme.size.text
-            color: thread.c.title
-            selectionColor: thread.c.textSel; selectedTextColor: thread.c.textSelText
-            Text {
-                visible: !field.text && !field.activeFocus
-                // A question waiting: what is written answers it (the app's send)
-                text: thread.ask && thread.ask.tool === "AskUserQuestion" ? "Or write your answer…" : thread.hint
-                font: field.font
-                color: thread.c.faint
-            }
-            // ⏎ sends, ⇧⏎ a new line
-            Keys.onPressed: e => {
-                if (TextKeys.key(e, field)) return
-                // ⌘C with nothing selected here copies what is selected in the thread (AppSelection, #3936)
-                if (field.selectedText === "" && AppSelection.isCopy(e) && AppSelection.copy()) { e.accepted = true; return }
-                if (e.key === Qt.Key_Escape && thread.editing) { thread.stopEditing(); field.text = ""; e.accepted = true; return }
-                // ← in an empty field leaves it as Esc does (#4355): there is no cursor to move, and h or ← is how
-                // the keys go back everywhere else. With text, or while editing a queued line, ← only moves the cursor
-                const bare = !(e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
-                if (e.key === Qt.Key_Escape || (e.key === Qt.Key_Left && bare && field.length === 0 && !thread.editing)) {
-                    field.focus = false; thread.leave(); e.accepted = true; return
+            TextEdit {
+                id: field
+                width: fieldView.width
+                wrapMode: TextEdit.Wrap
+                font.family: thread.c.font; font.pixelSize: Theme.size.text
+                color: thread.c.title
+                selectionColor: thread.c.textSel; selectedTextColor: thread.c.textSelText
+                Text {
+                    visible: !field.text && !field.activeFocus
+                    // A question waiting: what is written answers it (the app's send)
+                    text: thread.ask && thread.ask.tool === "AskUserQuestion" ? "Or write your answer…" : thread.hint
+                    font: field.font
+                    color: thread.c.faint
                 }
-                if (e.key === Qt.Key_Up && !(e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
-                        && thread.editQueued()) { e.accepted = true; return }
-                // ⌘V: the clipboard's picture under the field, or its text as before
-                // (none to keep it with, a task page being left: only text)
-                if (pastes.isPaste(e) && thread.pasteWhere.length && thread.pasteCli) { pastes.paste(field); e.accepted = true; return }
-                if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && !(e.modifiers & Qt.ShiftModifier)) {
-                    // Not while Allow / Deny waits (#4056): nothing is sent, what is written stays. A question's
-                    // card is answered by what is written (the app's send), so ⏎ sends then
-                    if (thread.ask && thread.ask.tool !== "AskUserQuestion") {
-                        if (thread.toast) thread.toast.show("Allow or Deny first: ⏎ sends once Claude's card is answered")
+                // ⏎ sends, ⇧⏎ a new line
+                Keys.onPressed: e => {
+                    if (TextKeys.key(e, field)) return
+                    // ⌘C with nothing selected here copies what is selected in the thread (AppSelection, #3936)
+                    if (field.selectedText === "" && AppSelection.isCopy(e) && AppSelection.copy()) { e.accepted = true; return }
+                    if (e.key === Qt.Key_Escape && thread.editing) { thread.stopEditing(); field.text = ""; e.accepted = true; return }
+                    // ← in an empty field leaves it as Esc does (#4355): there is no cursor to move, and h or ← is how
+                    // the keys go back everywhere else. With text, or while editing a queued line, ← only moves the cursor
+                    const bare = !(e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+                    if (e.key === Qt.Key_Escape || (e.key === Qt.Key_Left && bare && field.length === 0 && !thread.editing)) {
+                        field.focus = false; thread.leave(); e.accepted = true; return
                     }
-                    else thread.submit()
-                    e.accepted = true
+                    if (e.key === Qt.Key_Up && !(e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+                            && thread.editQueued()) { e.accepted = true; return }
+                    // ⌘V: the clipboard's picture under the field, or its text as before
+                    // (none to keep it with, a task page being left: only text)
+                    if (pastes.isPaste(e) && thread.pasteWhere.length && thread.pasteCli) { pastes.paste(field); e.accepted = true; return }
+                    if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && !(e.modifiers & Qt.ShiftModifier)) {
+                        // Not while Allow / Deny waits (#4056): nothing is sent, what is written stays. A question's
+                        // card is answered by what is written (the app's send), so ⏎ sends then
+                        if (thread.ask && thread.ask.tool !== "AskUserQuestion") {
+                            if (thread.toast) thread.toast.show("Allow or Deny first: ⏎ sends once Claude's card is answered")
+                        }
+                        else thread.submit()
+                        e.accepted = true
+                    }
                 }
             }
         }
         Text {
             id: sendGlyph
             anchors.right: parent.right; anchors.rightMargin: 14
-            anchors.verticalCenter: field.verticalCenter
+            anchors.verticalCenter: fieldView.verticalCenter
             text: Icons.g("arrow-up")
             font.family: Icons.familyMedium; font.pixelSize: 16
             color: field.text.trim() || pastes.files.length || thread.editing ? thread.c.primary : thread.c.faint
             TapHandler { onTapped: thread.submit() }
         }
-        // While files are dragged over the field: what a drop here does, apart from the page's own drop (attach)
-        Rectangle {
-            visible: fileDrop.containsDrag
-            anchors.fill: parent; anchors.margins: 2
-            radius: 10
-            color: Qt.rgba(thread.c.solid.r, thread.c.solid.g, thread.c.solid.b, 0.92)
-            Row {
-                anchors.centerIn: parent
-                spacing: 8
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: Icons.g("paperclip")
-                    font.family: Icons.familyMedium; font.pixelSize: 15
-                    color: thread.c.primary
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Drop to send with your message"
-                    font.family: thread.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
-                    color: thread.c.primary
-                }
-            }
-        }
+        ClaudeDropHint { anchors.fill: parent; anchors.margins: 2; c: thread.c; visible: fileDrop.containsDrag }
     }
     // A right click on a link: Open Link, Copy URL (#4085); on an app's own ref, a copy of it (#4148)
     AppLinkMenu { id: linkMenu; c: thread.c; onCopied: what => { if (thread.toast) thread.toast.show(what ? "Copied " + what : "Copied") } }

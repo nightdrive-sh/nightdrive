@@ -17,6 +17,7 @@ WheelHandler {
     property real carry: 0          // the glide's speed when this swipe started (px/s, + = content moves down)
     property real speed: 0          // the glide's current speed
     property real setY: 0           // the contentY we set last: anything else (keys, hover) stops the glide
+    signal scrolled()               // the fingers or their glide moved the view (ClaudeFollow: the user, not the layout)
     target: null
     acceptedDevices: PointerDevice.TouchPad
 
@@ -29,6 +30,7 @@ WheelHandler {
         const y = Math.max(min, Math.min(max, want))
         view.contentY = y
         setY = y
+        scrolled()
         return y === want
     }
 
