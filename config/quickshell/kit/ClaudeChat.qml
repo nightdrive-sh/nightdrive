@@ -13,6 +13,7 @@ FocusScope {
     property string failure: "That didn't work."
     property var chat: []                 // its arguments before show, say, stop, permit and new; [] when nothing is open
     property string where: ""             // the conversation's key in the outbox: the folder it works in
+    property var sayWith: []              // options for say: what the app's command adds to the turn (Forge: its fields)
     property var toast: null
     property string emptyTitle: ""
     property string emptyText: ""
@@ -25,6 +26,7 @@ FocusScope {
     readonly property var ask: info.running ? info.ask || null : null
     readonly property bool working: !!info.running && !ask
     property bool busy: false
+    property alias draft: thread.draft    // what is written and not sent
 
     function focusField() { thread.focusField() }
     // The keys to the question card when one waits, else the field
@@ -64,7 +66,7 @@ FocusScope {
         }
         busy = true
         const sent = outbox.add(key, text, info.thread || [])
-        cli.run(chat.concat(["say", "--json", "--", text]), (d, err) => {
+        cli.run(chat.concat(["say", "--json"], sayWith, ["--", text]), (d, err) => {
             busy = false
             outbox.set(key, sent, d ? (d.queued ? "queued" : "sent") : "failed", err)
             read()

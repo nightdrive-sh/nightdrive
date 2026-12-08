@@ -14,7 +14,8 @@ import templates  # noqa: E402
 
 
 def new(args):
-    name = design.new(" ".join(args.asked), args.source)
+    asked = sys.stdin.read() if args.asked == ["-"] else " ".join(args.asked)
+    name = design.new(asked, args.source)
     cli.out(args, {"id": name, "folder": design.folder(name)}, ["%s  %s" % (name, design.folder(name))])
 
 
@@ -64,7 +65,7 @@ def parser():
         c.set_defaults(run=run)
         return c
     c = command("new", new, "a folder for a new one, named for what is asked for")
-    c.add_argument("asked", nargs="*")
+    c.add_argument("asked", nargs="*", help="- reads it from the input")
     c.add_argument("--from", dest="source", metavar="TEMPLATE", help="a copy of this one to begin with")
     command("check", check, "try its draft.scad: the model, its limits, the printer. One that passes is the template", "id")
     command("versions", versions, "what it has been", "id")

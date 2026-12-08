@@ -49,7 +49,7 @@ Change nothing outside {folder}, and template.scad and versions/ there only thro
 
 How a template is written. Line 1 `// its name`, 2 `// what it is, in a sentence`, 3 `// Icon: a Lucide icon's name`, 4 \
 `// Print: what a print of it is called`, where {{field}} is a field's value. Optionally line 5 `// Brim: 5` (mm) when it always \
-needs one. Then the fields, at most {fields}, most important first: a line `// Label (mm)` or `// Label (a short hint)`, and \
+needs one. Then the fields, at most {fields}, most important first: a line `// Label (mm)` or `// Label (a hint)`, together at most {label} letters, and \
 under it `name = 5; // [from:step:to]` for a number (limits 0 or more; a whole step means whole numbers) or `name = "text"; // 24` \
 for a text, with its longest. No other code among them. Then a line `/* [Hidden] */`, and the rest. Limits are such that every \
 value gives a sound model that fits the printer: work out sizes from the fields, and hold them with min() and max().
@@ -88,7 +88,7 @@ def system(name, fields=()):
         example = f.read()
     import design_check
     text = SYSTEM.format(folder=folder, check="%s design check %s" % (run, name), back="%s design back %s" % (run, name),
-                         versions="%s design versions %s" % (run, name), fields=design_check.FIELDS, printer=slicer.printer_name(), x=x, y=y, z=z,
+                         versions="%s design versions %s" % (run, name), fields=design_check.FIELDS, label=design_check.LABEL, printer=slicer.printer_name(), x=x, y=y, z=z,
                          materials=" or ".join(m.upper() for m in slicer.materials()), example=example)
     # Said, so it doesn't look around first
     text += "\n\nThe folder has %s." % ("draft.scad, the template as it is now: read it before you change it" if design.text(os.path.join(folder, design.DRAFT)) is not None

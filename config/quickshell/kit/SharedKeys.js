@@ -72,6 +72,7 @@ const DATA = (
     { "app": "garage",   "key": "⏎",  "what": "In the snapshots: restore one", "why": "a snapshot has nothing to open: restoring is what it is for" },
     { "app": "forge",    "key": "p",  "what": "Print again, with the same settings", "why": "nothing is pasted in a library of prints" },
     { "app": "forge",    "key": "⏎",  "what": "On a print's page: print it", "why": "the page is open already: ⏎ is its strong button" },
+    { "app": "forge",    "key": "n",  "what": "Before it prints, when it offers to start later: print now", "why": "a question is up, where nothing new is made: n for now" },
     { "app": "forge",    "key": "↑",  "what": "In a template's number: a step up", "why": "the keyboard is in the field then; Tab goes to the next" },
     { "app": "forge",    "key": "↓",  "what": "In a template's number: a step down", "why": "the keyboard is in the field then; Tab goes to the next" },
     { "app": "story",    "key": "s",  "what": "The story's menu",        "why": "nothing is selected there" },

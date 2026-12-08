@@ -47,6 +47,7 @@ def write(path, content):
 def short(asked):
     """What was asked as a name: its first line, cut between words."""
     line = " ".join((asked.strip().splitlines() or [""])[0].split())
+    line = line[:1].upper() + line[1:]
     if len(line) <= NAME_MOST:
         return line.rstrip(".,:;")
     return line[:NAME_MOST + 1].rsplit(" ", 1)[0][:NAME_MOST].rstrip(".,:;") + "…"

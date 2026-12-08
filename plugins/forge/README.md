@@ -28,6 +28,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 | `p` | Print again with the same settings |
 | `s`, ⇧↑ ⇧↓, ⌘A, then `p` | Mark several and print them together |
 | `t` | The templates; `e` on a print made from one changes its text or sizes |
+| `n` in the templates, ⌘J in one | Design your own with Claude, or have it change one |
 | `t` before it prints | When it is to be ready: `7`, `7:30` |
 | ⇧S | Cancel the print that waits for its time |
 | `r`, `d` | Rename, or to the trash (⌘Z undoes) |
@@ -37,6 +38,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 - It takes STL, 3MF, OBJ and STEP files, and the zip they came in. Files' Open with has Forge for them too.
 - Forge turns a model the right way up, makes one that doesn't fit smaller, and adds a brim or supports where it needs them. The print's page says what was changed.
 - Without a model of your own, press `t`: a name tag, a box with a lid, a hook and a cable holder are made from a few fields, and the 3D view follows as you type. Enter prints it, ⌘Enter only puts it in the library. The models are made by [OpenSCAD](https://openscad.org), which Forge's installer puts in; if Forge was installed before it had templates: `sudo dnf install openscad`.
+- For what no template is, say it to Claude: see [Your own model with Claude](#your-own-model-with-claude).
 - Marked models go on one plate, each with its own copies, brim and supports, in one material (Forge asks when theirs differ). One that has no room stays marked for the next plate. The plate is a print of its own in the library, so `p` prints it again, also when its models are gone.
 - Nothing is sent before Forge has asked whether the bed is empty and the filament the right one: only you can see it.
 - It says when the print finishes, and you can choose that instead of the start: see [Ready at a time](#ready-at-a-time).
@@ -54,6 +56,17 @@ Press `t` in "Ready to print?" and type when you want the print, and Forge start
 - After a restart it goes on once you have logged in. A start missed by more than 15 minutes is left out, and you are told.
 - One print waits at a time. Until then its file is in OctoPrint's `forge` folder.
 
+## Your own model with Claude
+
+Press `t`, then `n`, and write what you need: "a headphone hook for the edge of my desk, which is 28 mm thick". Claude designs it, and it comes on the bed with its sizes as fields, usually in one to four minutes. Change the fields by hand, or say what should be different ("a thicker arm", "back to the one before") and Claude changes it. Then Enter prints it, as any template.
+
+- Claude asks first only for a measure without which it wouldn't fit. The rest it assumes, tells you, and makes a field of.
+- It tries every model before you see it: at each field's limits, on your printer's bed, through the slicer, and by looking at it. It can't try a fit or how much it holds: the first print does.
+- Good for holders, boxes, adapters and spare parts. Figures and other sculpted shapes don't come out well this way: add a ready model of those.
+- ⌘J on one of Forge's templates changes a copy of it, which is yours.
+- They are under Yours in the templates, each with its conversation. `r` renames one, and `d` puts it in the trash.
+- It needs [Claude Code](../../docs/claude.md), signed in, and uses your Claude plan. Claude never starts a print.
+
 ## In a terminal
 
 | Command | What it does |
@@ -62,6 +75,7 @@ Press `t` in "Ready to print?" and type when you want the print, and Forge start
 | `nightforge add FILE` | A model into the library |
 | `nightforge plate NAME NAME… [--material pla]` | Several on one plate, as a print of its own; `print` prints it |
 | `nightforge templates` | The templates and their fields |
+| `nightforge design` | What the window does with Claude: `new`, `check`, `versions`, `back`, `rename`, `trash`, `chat` |
 | `nightforge make name-tag text=Anna size=14` | A print from a template; `change NAME size=20` changes it later |
 | `nightforge list`, `show NAME` | The library, or one print with its history |
 | `nightforge print NAME [--copies N] [--material pla]` | Prints it; asks about the bed first (`--yes`: it is empty) |
@@ -73,7 +87,7 @@ Press `t` in "Ready to print?" and type when you want the print, and Forge start
 | `nightforge install`, `uninstall` | Forge among your apps, or out of them (your prints stay) |
 | `nightforge help` | Everything else |
 
-`status`, `list`, `show`, `plate`, `templates`, `make` and `change` take `--json`.
+`status`, `list`, `show`, `plate`, `templates`, `design`, `make` and `change` take `--json`.
 
 ## A template of your own
 
@@ -86,5 +100,5 @@ Your own run apart from the rest of the computer ([bubblewrap](https://github.co
 On the signal bus ([docs/signals.md](../../docs/signals.md)): `forge.print.started`, `forge.print.paused`, `forge.print.done`, `forge.print.failed` and `forge.print.missed` (one that was to start by itself and didn't), each with the print's `name`, and `forge.printer.state`, whose `busy` is true while something is on the printer. So a rule can act on them: `nightdrive rules add forge.print.done --notify '{name} is ready'`.
 
 Homepage: https://octoprint.org
-Needs: a printer on OctoPrint; PrusaSlicer and OpenSCAD (its installer puts them in)
+Needs: a printer on OctoPrint; PrusaSlicer and OpenSCAD (its installer puts them in); Claude Code for designing your own models
 Keys: Hyper D

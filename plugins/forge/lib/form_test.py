@@ -53,6 +53,19 @@ ShellRoot {
 
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
 class Form(unittest.TestCase):
+    def test_claude_changes_the_open_one(self):
+        """What was typed stays, and a field whose own value is another one now is that."""
+        field = "{ id: '%s', kind: 'number', default: %d }"
+        one, two = ("[{ id: 'mine', own: true, sha256: '%d', fields: [%s] }]" % (n, ", ".join(field % f for f in fs))
+                    for n, fs in ((1, (("a", 1), ("b", 2), ("gone", 3))), (2, (("a", 1), ("b", 5), ("new", 6)))))
+        d, calls = self.run_steps(("f.templates = " + one, 1), ("f.open('mine', null)", 1), ("f.set('a', '7')", 1), ("f.set('b', '8')", 700),
+                                  ("f.templates = " + two, 1), ("f.follow()", 1))
+        self.assertEqual((d["values"], d["mesh"]), ({"a": "7", "b": "5", "new": "6"}, "a=7 b=5 new=6"))
+
+    def test_one_not_designed_yet(self):
+        d, calls = self.run_steps(("f.open('tag', null)", 600), ("f.templates = [{ id: 'mine', own: true, empty: true, error: 'it has no model yet', fields: [] }]", 1), ("f.open('mine', null)", 300))
+        self.assertEqual((d["mesh"], d["error"], [c for c in calls if "mine" in c]), ("", "", []))
+
     def run_steps(self, *steps):
         """(the form in the end, the models made): each step is JavaScript on the form f, and the ms to wait after it."""
         with tempfile.TemporaryDirectory() as tmp:

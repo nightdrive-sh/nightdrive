@@ -27,7 +27,13 @@ QtObject {
             ["e", "Change the text or sizes of one made from a template"],
             ["0", "Look at the whole bed again"],
             Shared.like(["back", "close"], "h  ←  Esc", "Back to the library")] },
+        { title: "Templates", keys: [
+            Shared.line("new", "Design your own with Claude"),
+            Shared.line("rename", "Rename one of yours"),
+            Shared.line("delete", "One of yours to the trash"),
+            Shared.line("undo")] },
         { title: "A template's page", keys: [
+            ["⌘J", "To Claude, who changes it; in its field, hide Claude"],
             ["Tab", "The next field"],
             ["↑ ↓", "In a number: a step up or down"],
             ["⏎", "Print it, or save its fields when it is in the library already"],

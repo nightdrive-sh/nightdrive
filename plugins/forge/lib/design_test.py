@@ -99,7 +99,7 @@ class Folder(Library):
 
     def test_rename(self):
         name = design.new("clip")
-        self.assertEqual(design.rename(name, "Cable clip"), "clip")
+        self.assertEqual(design.rename(name, "Cable clip"), "Clip")
         self.put(name, CLIP)
         design.accept(name)
         self.assertEqual(design.rename(name, " Big  clip "), "Clip")
@@ -114,7 +114,7 @@ class Chat(Library):
         a = design_chat.argv(name, "say", ["--json", "--field=width=30", "--", "Wider", "please"])
         folder = design.folder(name)
         self.assertEqual(a[-4:], ["forge:" + os.path.realpath(folder), "--", "Wider", "please"])
-        self.assertEqual((a[a.index("--dir") + 1], a[a.index("--name") + 1]), (folder, "clip · Forge"))
+        self.assertEqual((a[a.index("--dir") + 1], a[a.index("--name") + 1]), (folder, "Clip · Forge"))
         self.assertNotIn("--field=width=30", a)
         rules = a[a.index("--system") + 1]
         for said in (folder + "/draft.scad", "design check clip", "FORGE_LIBRARY='%s'" % self.root, "220 × 220", "{field}", '{"width": "30"}',
@@ -162,6 +162,7 @@ class Check(Library):
         for said, text in (("line 3", good.replace("// Icon", "// Ikon")),
                            ("no icon paperklip", good.replace("paperclip", "paperklip")),
                            ("Width at 400: 400 × 10 × 5 mm is too big", CLIP),
+                           ("too long over its field", good.replace("(mm)", "(mm, the room there is for it inside)")),
                            ("is too big", good.replace("10, 5]", "10, 900]")),
                            ("1 piece floats in the air, from 20.0 mm up", good + "translate([0, 0, 20]) cube(5);\ncube([5, 5, 5]);\n"),
                            ("Width at 5", good.replace("cube([width, 10, 5])", "if (width > 5) cube([width, 10, 5])")),
@@ -199,6 +200,15 @@ class Cli(cli_test.Cli):
         copy = self.design("new", "--from", "box", "--json")["id"]
         self.assertEqual([v["now"] for v in self.design("versions", copy, "--json")], [True])
         self.assertEqual(self.design("rename", copy, "Crate", "--json")["was"], "Box with a lid")
+
+    def test_trash_and_back(self):
+        copy = self.design("new", "--from", "box", "--json")["id"]
+        d = self.design("trash", copy, "--json")
+        self.assertEqual(d["name"], "Box with a lid")
+        self.assertNotIn(copy, [t["id"] for t in self.forge("templates", "--json")["templates"]])
+        self.forge("restore", d["trashed"])
+        self.assertIn(copy, [t["id"] for t in self.forge("templates", "--json")["templates"]])
+        self.assertIn("no such template of your own", self.design("trash", "box", fails=True))
 
     def test_its_conversation_is_tasks(self):
         d = self.design("new", "Clip", "--json")

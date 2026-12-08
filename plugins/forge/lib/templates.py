@@ -92,7 +92,7 @@ def read(path, name=None):
     brim = re.fullmatch(r"// Brim: (\d+)", lines[4]) if len(lines) > 4 else None
     return {"id": name or os.path.basename(path)[:-5], "name": lines[0][3:], "about": lines[1][3:], "icon": lines[2][9:],
             "print": lines[3][10:], "brim": int(brim[1]) if brim else 0, "fields": fields, "own": name is not None,
-            "path": path}
+            "path": path, "sha256": hashlib.sha256("\n".join(lines).encode()).hexdigest()}
 
 
 def own_folder():
@@ -120,7 +120,7 @@ def own_templates():
             try:
                 found.append(read(path, name))
             except FileNotFoundError:
-                found.append({**blank, "about": "Not designed yet", "error": "it has no model yet"})
+                found.append({**blank, "about": "Not designed yet", "empty": True, "error": "it has no model yet"})
             except (TemplateError, OSError) as e:
                 found.append({**blank, "about": "It can't be read: %s" % e, "error": "%s can't be read: %s" % (path, e)})
     return found

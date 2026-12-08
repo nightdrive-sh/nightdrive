@@ -13,6 +13,7 @@ QtObject {
     required property var page              // ModelPage
     required property var templates         // TemplatesView
     required property var templatePage      // TemplatePage
+    required property var designs           // Designs
 
     property bool gPending: false           // g starts a pair, as in every app: gg the first
     property Timer gTimer: Timer { interval: 800; onTriggered: keys.gPending = false }
@@ -34,14 +35,15 @@ QtObject {
         e.accepted = true
         // ⌘⌫ and ⌘A come as Ctrl or Meta; every other key with them is a Shortcut's or nobody's
         if (ctrl) {
-            if (k === Qt.Key_Backspace && marked) actions.trashAll(marks.prints)
+            if (k === Qt.Key_Backspace && app.view === "templates" && !app.templateOpen && !app.inSidebar) designs.trash(templates.picked)
+            else if (k === Qt.Key_Backspace && marked) actions.trashAll(marks.prints)
             else if (k === Qt.Key_Backspace && p && !app.inSidebar) actions.trash(p)
             else if (k === Qt.Key_A && inList) marks.all()
             else e.accepted = false
             return
         }
         if (t.length === 1 && t >= "1" && t <= "9") { const v = app.views[Number(t) - 1]; if (v) app.show(v.id) }
-        else if (t === "n") actions.choose()
+        else if (t === "n") app.makeNew()
         else if (t === "/") app.toSearch()
         else if (t === "t") app.show("templates")
         else if (t === "S" && store.waiting && !store.printing) { if (!e.isAutoRepeat) actions.cancelWaiting() }
@@ -92,6 +94,8 @@ QtObject {
         else if (e.text === "g") { gPending = true; gTimer.restart() }
         else if (e.text === "G" || e.key === Qt.Key_End) templates.pickAt(templates.list.count - 1)
         else if (on) { if (!e.isAutoRepeat) templates.openPicked() }
+        else if (e.text === "r" || e.key === Qt.Key_F2) designs.rename(templates.picked)
+        else if (e.text === "d" || e.key === Qt.Key_Delete) designs.trash(templates.picked)
         else if (e.key === Qt.Key_Escape) app.show("library")
         else if (back) app.toSidebar()
         else e.accepted = false

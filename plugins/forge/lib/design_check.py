@@ -25,6 +25,7 @@ from words import duration
 
 ICONS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "Icons.qml")
 FIELDS = 8                  # more than this is a form, not a template
+LABEL = 36                  # letters of a label and its hint: more don't fit over the field
 LIMIT = 30                  # seconds one model may take here
 SLOW = 4                    # and what the window, which makes it again at every pause in the typing, is slow with
 AT_ONCE = 4                 # models made at the same time
@@ -137,6 +138,8 @@ def check(name):
             r["problems"].append("it has no fields: the sizes the user may want to change are fields")
         if len(t["fields"]) > FIELDS:
             r["problems"].append("%d fields are too many: at most %d, the ones that matter" % (len(t["fields"]), FIELDS))
+        r["problems"] += ["%s (%s) is too long over its field: at most %d letters, the hint with it" % (f["label"], f["hint"], LABEL)
+                          for f in t["fields"] if len(f["label"] + f["hint"]) > LABEL]
         if took > SLOW:
             r["notes"].append("it takes %d s to make, at every change of a field: a lower $fn, fewer minkowski and hull" % took)
         solid = sum(volume > 0 for _, volume in pieces(m))

@@ -21,10 +21,11 @@ Column {
     spacing: 6
     Row {
         spacing: 8
-        Text { id: title; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
+        Text { id: title; textFormat: Text.PlainText; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
         Text {
             visible: root.hint !== ""
             anchors.baseline: title.baseline
+            textFormat: Text.PlainText      // a template's own words, in Forge: no tags of somebody else's
             text: root.hint; color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.caption
         }
     }

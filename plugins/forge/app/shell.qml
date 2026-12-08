@@ -25,6 +25,7 @@ ShellRoot {
         Draft { id: draft; store: store }
         Form { id: form; store: store }
         Actions { id: actions; app: win; store: store; toast: toast; prompt: namePanel; stopper: stopPanel }
+        Designs { id: designs; app: win; store: store; form: form; toast: toast; prompt: namePanel }
         LibraryMarks { id: marks; store: store }
         Together { id: together; c: win.look; app: win; store: store; marks: marks; actions: actions; toast: toast }
         Camera { id: camera; store: store; wanted: readyPanel.visible || printingView.visible }
@@ -33,7 +34,7 @@ ShellRoot {
         readonly property bool atEase: content.activeFocus
         onAtEaseChanged: Qt.callLater(actions.lookForFinished)
         KeyHelp { id: keyHelp }
-        WindowKeys { id: keys; app: win; store: store; draft: draft; actions: actions; marks: marks; library: library; page: page; templates: templates; templatePage: templatePage }
+        WindowKeys { id: keys; app: win; store: store; draft: draft; actions: actions; marks: marks; library: library; page: page; templates: templates; templatePage: desk.page; designs: designs }
 
         // --- What shows: a view of the sidebar, and over the library one print's page ---
         readonly property var views: [{ id: "library", label: "Library", glyph: "library" }, { id: "templates", label: "Templates", glyph: "shapes" }]
@@ -49,9 +50,14 @@ ShellRoot {
         function openTemplate(id, p) {
             if (!form.open(id, p)) return
             view = "templates"; pageOpen = false; templateOpen = true
+            // Beside the user's own, where both have room; at Forge's it comes with ⌘J
+            designs.shown = form.template.own && !p && desk.both
             toList()
-            templatePage.focusFirst()
+            if (form.template.fields.length) desk.page.focusFirst(); else desk.show(true)
         }
+        // A new one with Claude: the empty bed, and what is written makes it
+        function beginDesign() { form.blank(); view = "templates"; pageOpen = false; templateOpen = true; toList(); desk.show(true) }
+        function makeNew() { if (view === "templates" && !form.printId) beginDesign(); else actions.choose() }
         function changeFields(p) {
             if (p && p.template) form.read(() => { if (pageOpen && draft.printId === p.id) openTemplate(p.template.id, p) })
         }
@@ -107,10 +113,11 @@ ShellRoot {
         }
 
         Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
-        Shortcut { sequences: ["Ctrl+N", "Meta+N"]; onActivated: actions.choose() }
+        Shortcut { sequences: ["Ctrl+N", "Meta+N"]; onActivated: win.makeNew() }
         Shortcut { sequences: ["Ctrl+F", "Meta+F"]; onActivated: win.toSearch() }
         Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: win.openSettings() }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.toggleSidebar() }
+        Shortcut { sequences: ["Ctrl+J", "Meta+J"]; onActivated: desk.turn() }
         Shortcut { sequences: ["Ctrl+Z", "Meta+Z"]; onActivated: toast.act() }      // the toast's Undo
 
         RowLayout {
@@ -168,13 +175,16 @@ ShellRoot {
                     app: win
                     form: form
                 }
-                TemplatePage {
-                    id: templatePage
+                TemplateDesk {
+                    id: desk
                     visible: win.view === "templates" && win.templateOpen
                     anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: bar.top
                     c: win.look
                     store: store
                     form: form
+                    designs: designs
+                    toast: toast
+                    onLeave: win.toList()
                     onBack: win.closeTemplate()
                     onDone: (p, printIt) => win.templateDone(p, printIt)
                 }
@@ -251,7 +261,7 @@ ShellRoot {
     // Where the window is, kept over a reload on save: the print picked, its page, the search
     AppKeep {
         name: "forge"
-        state: ({ picked: store.picked, page: win.pageOpen, view: win.view, query: store.query, marks: Object.keys(marks.ids), sidebar: win.sidebarChoice })
+        state: ({ picked: store.picked, page: win.pageOpen, view: win.view, template: win.templateOpen ? designs.id : "", query: store.query, marks: Object.keys(marks.ids), sidebar: win.sidebarChoice })
         onLoaded: k => {
             if (!k) return
             store.query = k.query || ""
@@ -260,6 +270,7 @@ ShellRoot {
             win.sidebarChoice = k.sidebar === undefined ? null : k.sidebar
             if (k.page && k.picked) win.openPrint(k.picked)
             win.view = k.view || "library"
+            if (k.template) form.read(() => win.openTemplate(k.template, null))
         }
     }
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
