@@ -74,6 +74,9 @@ def check(tool, arguments):
         if extra:
             raise ToolError(f"{tool.name} has no argument {', '.join(extra)} (it takes: {', '.join(props) or 'none'}).")
     for name, value in arguments.items():
+        bad = unencodable(value)
+        if bad:
+            raise ToolError(f"{tool.name}: {name} has text that isn't valid Unicode ({bad}).")
         prop = props.get(name)
         if not isinstance(prop, dict):
             continue
@@ -164,6 +167,22 @@ def beyond(prop, value):
     return None
 
 
+def unencodable(value):
+    """A lone surrogate ("\\ud800", which json.loads takes) anywhere in a value, as words; None when there's none.
+    It can't be UTF-8: encoding it for stdin failed after the command had started, which then waited on an open
+    stdin and ran with an empty one when the server closed (#4731)."""
+    if isinstance(value, str):
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError as e:
+            return f"a lone surrogate at {e.start}"
+    elif isinstance(value, list):
+        return next((w for w in map(unencodable, value) if w), None)
+    elif isinstance(value, dict):
+        return next((w for w in map(unencodable, [*value, *value.values()]) if w), None)
+    return None
+
+
 def is_type(value, wanted):
     if wanted is None:
         return True
@@ -186,7 +205,8 @@ def text(value):
 
 
 def given(value):
-    return value is not None and value is not False
+    # An empty list gives nothing: ["--in", "{folders}"] with [] left a lone --in that took the next word (#4731)
+    return value is not None and value is not False and value != []
 
 
 def expand(template, values):
@@ -239,6 +259,15 @@ def _expand(template, values, group, ended):
     return out, ended
 
 
+def fill(template, values):
+    """One string with its {name}s filled in, for stdin: no dash check, as stdin is never read as an option, and a
+    note's "- milk" is just what notes_append asks for (#4731)."""
+    for name in placeholders(template):
+        if name not in values:
+            raise ToolError(f"needs {name}.")
+    return PLACEHOLDER.sub(lambda m: text(values[m.group(1)]), template)
+
+
 def is_option(word):
     return isinstance(word, str) and word.startswith("-") and word != "--" and not PLACEHOLDER.search(word)
 
@@ -277,6 +306,11 @@ def execute(tool, argv, stdin, timeout):
     """Runs argv; (stdout, stderr, exit status). Its own session, so a timeout stops what it started too, and stdin
     never the server's: that is the protocol. Its output is read a chunk at a time and kept up to READ_MAX (stderr:
     its last ERR_MAX), the rest read and dropped, so the command isn't stopped halfway for printing (#1882)."""
+    # Encoded before the command starts: a failure after Popen left it waiting on an open stdin (#4731)
+    try:
+        data = stdin.encode("utf-8") if stdin is not None else None
+    except UnicodeEncodeError:
+        raise ToolError(f"{tool.name}: its text isn't valid Unicode (a lone surrogate).")
     try:
         proc = subprocess.Popen(argv, cwd=tool.dir, env=environment(tool), start_new_session=True,
                                 stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
@@ -289,7 +323,7 @@ def execute(tool, argv, stdin, timeout):
     threads = [threading.Thread(target=drain, args=(proc.stdout, out, READ_MAX, False), daemon=True),
                threading.Thread(target=drain, args=(proc.stderr, err, ERR_MAX, True), daemon=True)]
     if stdin is not None:
-        threads.append(threading.Thread(target=feed, args=(proc.stdin, stdin.encode("utf-8")), daemon=True))
+        threads.append(threading.Thread(target=feed, args=(proc.stdin, data), daemon=True))
     for t in threads:
         t.start()
     try:
@@ -437,7 +471,7 @@ def prepare(tool, arguments):
         if stdin == "json":
             stdin = json.dumps(arguments, ensure_ascii=False)
         elif stdin is not None:
-            stdin = "".join(expand([stdin], arguments))
+            stdin = fill(stdin, arguments)
     except ToolError as e:
         raise ToolError(f"{tool.name} {e}")
     return argv, stdin

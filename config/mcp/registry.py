@@ -156,7 +156,8 @@ def problem(spec, plugin, external=False):
     if spec.get("class") not in CLASSES:
         return f"{name}: class must be read, change or act"
     area = spec.get("area")
-    if area not in access.AREAS and area != plugin:
+    # A string first: a list or object as the area raised TypeError in `in` and took every tool down (#4731)
+    if not isinstance(area, str) or area not in access.AREAS and area != plugin:
         return f"{name}: unknown area {area!r} (Access's rows, or the plugin's id)"
     # Not Nightdrive's own row (read even on Strict) nor Mail's: Access would show its tools there, under rules the
     # user set for another's (#1865). Its own id only, and not one that is a row of Access already
@@ -251,12 +252,19 @@ def read_file(path, folder, plugin):
     if not isinstance(data, dict) or not isinstance(data.get("tools"), list):
         return [], [f"{path}: must be an object with a list \"tools\""]
     tools, problems = [], []
+    external = plugin is not None and Path(folder).resolve().parent != REPO / "plugins"
     for spec in data["tools"]:
-        why = problem(spec, plugin, external=plugin is not None and Path(folder).resolve().parent != REPO / "plugins")
+        # Whatever a broken definition trips in the checks leaves that tool out with a line, never tools/list and
+        # every call with it (#4731)
+        try:
+            why = problem(spec, plugin, external=external)
+            tool = None if why else Tool(spec, folder, path)
+        except Exception as e:   # noqa: BLE001
+            why = f"can't be checked ({type(e).__name__}: {e})"
         if why:
             problems.append(f"{path}: {why}: left out")
         else:
-            tools.append(Tool(spec, folder, path))
+            tools.append(tool)
     return tools, problems
 
 

@@ -62,12 +62,14 @@ def displays():
         monitors = json.loads(out) if out else None
     except json.JSONDecodeError:
         return None
-    # Not the test screen Claude's own test windows open on, far off (nightdrive testwin, kept once made: #4213)
-    monitors = [m for m in monitors or [] if not m.get("name", "").startswith("HEADLESS-AGENT-")]
-    if not monitors:
+    # A field missing or of another kind leaves Displays out with a note, not the whole tool (#4731)
+    try:
+        # Not the test screen Claude's own test windows open on, far off (nightdrive testwin, kept once made: #4213)
+        monitors = [m for m in monitors or [] if not str(m.get("name", "")).startswith("HEADLESS-AGENT-")]
+        return [f"{m['name']}: {m['width']}×{m['height']} @ {round(m['refreshRate'])} Hz, scale {m['scale']:g}"
+                + (", focused" if m.get("focused") else "") for m in monitors] or None
+    except (KeyError, TypeError, ValueError, AttributeError):
         return None
-    return [f"{m['name']}: {m['width']}×{m['height']} @ {round(m['refreshRate'])} Hz, scale {m['scale']:g}"
-            + (", focused" if m.get("focused") else "") for m in monitors]
 
 
 def region():
@@ -78,9 +80,12 @@ def region():
         r = json.loads(out)
     except (TypeError, ValueError):
         return None
-    note = "" if r.get("set") else "; not chosen, the default"
-    return (f"{r['name']} ({r['locale']}): dates {r['short']}, times {r['time']}, weeks from "
-            f"{'Sunday' if r['weekStart'] == 0 else 'Monday'}{note}")
+    try:
+        note = "" if r.get("set") else "; not chosen, the default"
+        return (f"{r['name']} ({r['locale']}): dates {r['short']}, times {r['time']}, weeks from "
+                f"{'Sunday' if r['weekStart'] == 0 else 'Monday'}{note}")
+    except (KeyError, TypeError, AttributeError):   # a field missing: Region left out with a note (#4731)
+        return None
 
 
 def nightdrive_status(args):
