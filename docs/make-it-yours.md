@@ -24,8 +24,14 @@ the next login. `STEAM_SCALE = 1.5` in `local.lua` picks another, `STEAM_SCALE =
 ## Keybindings
 
 They are in [`config/hypr/bindings.lua`](../config/hypr/bindings.lua), a plugin's in its own folder. Apps open with Hyper
-(Caps Lock, `MOD3`) + a letter, chosen in Launcher › Settings › Apps › App shortcuts. A Hyper key bound in `local.lua`
-(`hl.bind("MOD3 + D", …)`) is a default that a choice there replaces.
+(Caps Lock, `MOD3`) + a letter or digit, and each opens one app. The first of these that has the key wins:
+
+1. your choice in Launcher › Settings › Apps › App shortcuts
+2. your own `local.lua` or `local.d/*.lua`: `hl.bind("MOD3 + D", …, { description = "Dashboard" })`
+3. the default, Nightdrive's or a plugin's
+
+App shortcuts and the key list (⌘⇧K) call your own key by its line in `SHORTCUTS.local.md` (`  Hyper D            Dashboard`),
+or else by its `description`. `hl.unbind("MOD3 + D")` in your own file only takes the default away.
 
 ## Lists
 

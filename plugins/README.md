@@ -282,7 +282,7 @@ feature, such as a menu, is ⌘⇧ or ⌘⌥ + a letter. ⌘ + a letter alone be
 In SHORTCUTS.md Hyper is written `Hyper M`.
 
 A plugin's Hyper key is a default: when the user picks an app for the same key (Launcher › Settings › Apps ›
-App shortcuts), the core leaves the plugin's binding out and its line out of the key list. Settings › Apps › App shortcuts names
+App shortcuts) or binds it in their own `local.lua` or `local.d`, the core leaves the plugin's binding out and its line out of the key list. Settings › Apps › App shortcuts names
 the plugin by its SHORTCUTS.md section, so give the key's line the app's name (`Hyper M  Music (Deck, …)`).
 
 ```lua

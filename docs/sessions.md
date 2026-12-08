@@ -54,7 +54,7 @@ They work with the bar off too.
 |---|---|
 | Hyper ← / → | the previous / next session |
 | Hyper ↑ / ↓ | the previous / next lead |
-| Hyper 1 … 9 | the first … ninth session; a digit you gave an app in App shortcuts stays the app's |
+| Hyper 1 … 9 | the first … ninth session; a digit you gave an app in App shortcuts or your own config stays the app's |
 
 ### New sessions and quick tasks
 

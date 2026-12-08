@@ -129,10 +129,13 @@ do
     end
 end
 
--- Per-machine overrides: ~/.config/hypr/local.lua (not in the repo, see .gitignore). `./install.sh --vm` creates it for a virtual machine.
-pcall(require, "local")
--- Personal additions from a private overlay: every ~/.config/hypr/local.d/*.lua, in name order (not in the repo, see README)
-local extras = io.popen('ls "' .. HOME .. '/.config/hypr/local.d/"*.lua 2>/dev/null')
-for f in extras:lines() do dofile(f) end
-extras:close()
+-- Your own files, whose Hyper keys replace the defaults above (hyper-keys.lua)
+require("hyper-keys").own(function ()
+    -- Per-machine overrides: ~/.config/hypr/local.lua (not in the repo, see .gitignore). `./install.sh --vm` creates it for a virtual machine.
+    pcall(require, "local")
+    -- Personal additions from a private overlay: every ~/.config/hypr/local.d/*.lua, in name order (not in the repo, see README)
+    local extras = io.popen('ls "' .. HOME .. '/.config/hypr/local.d/"*.lua 2>/dev/null')
+    for f in extras:lines() do dofile(f) end
+    extras:close()
+end)
 update_corners()

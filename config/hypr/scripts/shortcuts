@@ -2,8 +2,8 @@
 # Prints SHORTCUTS.md (+ the installed plugin folders' SHORTCUTS.md, + SHORTCUTS.local.md) for the installed optional
 # parts: a line ending in {id} only shows when that part (plugins.txt, a plugin folder) is installed, one ending in {!id}
 # only when it isn't; the tag itself isn't shown. The launcher's Keybindings level and the ⌘⇧K help read this.
-# Your own Hyper keys (launcher › Settings › Keyboard Shortcuts) go in by app-keys filter; --defaults leaves them out
-# (app-keys reads the defaults from that).
+# Your own Hyper keys (launcher › Settings › Apps › App shortcuts, local.lua's) go in by app-keys filter; --defaults is
+# the list before that, for app-keys itself.
 d=$HOME/.config/hypr
 list=$HOME/.cache/nightdrive/plugins
 active=$HOME/.local/state/nightdrive/plugins.d/active   # id<TAB>folder of the installed plugin folders (nightdrive plugins installed)
@@ -13,6 +13,7 @@ active=$HOME/.local/state/nightdrive/plugins.d/active   # id<TAB>folder of the i
   while IFS=$'\t' read -r _ dir; do
     [[ -f $dir/SHORTCUTS.md ]] && { echo; cat "$dir/SHORTCUTS.md"; }
   done < <(cat "$active" 2>/dev/null)
+  echo; echo '<!-- own -->'   # app-keys' OWN_MARK: your own lines follow (it takes the mark out)
   cat "$d/SHORTCUTS.local.md" 2>/dev/null
 } | awk -v list="$list" '
   BEGIN { while ((getline id < list) > 0) if (id != "") have[id] = 1 }

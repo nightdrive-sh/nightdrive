@@ -31,7 +31,7 @@ WezTerm. Hyper B, F and E open the browser, Files and Email you chose.
 ## App shortcuts
 
 Launcher › Settings › Apps › App shortcuts picks which app Hyper + a letter or digit opens. Your choice replaces a
-default, Nightdrive's or a plugin's. The other shortcuts are in the config files ([Make it yours](make-it-yours.md)).
+default, Nightdrive's or a plugin's, and a key in your own config ([the order](make-it-yours.md#keybindings)). The other shortcuts are in the config files ([Make it yours](make-it-yours.md)).
 
 ## Web apps
 

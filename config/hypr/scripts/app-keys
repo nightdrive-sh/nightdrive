@@ -13,7 +13,9 @@
 
 The choices are in ~/.local/state/nightdrive/app-keys, a KEY<TAB>APP.desktop (or -) line each. bindings.lua reads it
 and leaves out every other Hyper + KEY binding, so a plugin's key is only a default: yours wins. The defaults are read
-from the key list (SHORTCUTS.md, the plugins' and SHORTCUTS.local.md), where every Hyper key has its line.
+from the key list (SHORTCUTS.md, the plugins' and SHORTCUTS.local.md), where every Hyper key has its line. A key bound in
+your own config (local.lua, local.d) replaces Nightdrive's and the plugins': hyper-keys.lua writes those keys in
+~/.cache/nightdrive/own-keys, and such a key's name is its line in SHORTCUTS.local.md, else its binding's description.
 """
 import json, os, re, string, subprocess, sys
 from importlib.machinery import SourceFileLoader
@@ -21,9 +23,12 @@ from importlib.util import module_from_spec, spec_from_loader
 
 HOME = os.path.expanduser("~")
 STATE = os.environ.get("XDG_STATE_HOME", HOME + "/.local/state") + "/nightdrive/app-keys"
+OWN = HOME + "/.cache/nightdrive/own-keys"   # hyper-keys.lua: KEY<TAB>description, or - for a default you unbound
 SCRIPTS = os.path.dirname(os.path.realpath(__file__))
 KEYS = string.ascii_uppercase + string.digits
 CORE_SECTION = "Apps"   # the core SHORTCUTS.md's section of the app keys: its defaults are Nightdrive's
+OWN_SECTION = "Your config"      # where a key of your own without a section in SHORTCUTS.local.md is said to be from
+OWN_MARK = "<!-- own -->\n"      # scripts/shortcuts: SHORTCUTS.local.md's lines come after it
 
 # default-apps reads the desktop entries and starts an app the same way (no .py: loaded by its path, no __pycache__ in
 # the repo)
@@ -59,22 +64,57 @@ def hyper_key(alt):
     return m.group(1) if m else None
 
 
+def read_own():
+    """KEY -> its binding's description ("" without one), or - for a default unbound, in local.lua and local.d."""
+    try:
+        with open(OWN, encoding="utf-8", errors="replace") as f:
+            return dict(m.groups() for m in (re.match(r"^([A-Z0-9])\t(.*)$", line) for line in f) if m)
+    except FileNotFoundError:
+        return {}
+
+
+def without(line, keys):
+    """A key list's line without the Hyper keys in `keys`; None when it had no other key."""
+    m = LINE.match(line)
+    if not m: return line
+    every = m.group(1).split(" / ")
+    alts = [a for a in every if hyper_key(a) not in keys]
+    if len(alts) == len(every): return line
+    return f"  {' / '.join(alts):<19}{m.group(2)}" if alts else None
+
+
+def split_own(text):
+    """The key list in two, as your config leaves it: Nightdrive's and the plugins' lines without the keys you bound
+    yourself, and your own lines, with one for each such key that has none in SHORTCUTS.local.md."""
+    theirs, _, mine = text.partition(OWN_MARK)
+    own = read_own()
+    theirs = [ln for ln in (without(ln, own) for ln in theirs.splitlines()) if ln is not None]
+    while theirs and not theirs[-1].strip(): theirs.pop()
+    mine = ["", *mine.strip("\n").splitlines()]   # one empty line between the two
+    listed = {hyper_key(a) for ln in mine if (m := LINE.match(ln)) for a in m.group(1).split(" / ")}
+    rest = [f"  {'Hyper ' + k:<19}{name or 'Your own key'}" for k, name in sorted(own.items())
+            if name != "-" and k not in listed]
+    if rest: mine += [""] * (len(mine) > 1) + ["## " + OWN_SECTION] + rest
+    return theirs, mine
+
+
 def defaults():
     """KEY -> { name, from } from the key list as it is without your choices."""
     text = subprocess.run([SCRIPTS + "/shortcuts", "--defaults"], capture_output=True, text=True).stdout
-    out, section = {}, ""
-    for line in text.splitlines():
-        if line.startswith("## "):
-            section = line[3:].strip(); continue
-        m = LINE.match(line)
-        if not m: continue
-        # "Music (Deck, Spotify): floating window in the centre" -> Music
-        name = re.sub(r"\s*\([^()]*\)", "", m.group(2)).split(":")[0].strip()
-        for alt in m.group(1).split(" / "):
-            k = hyper_key(alt)
-            if k and k not in out:
-                out[k] = {"name": name, "from": "Nightdrive" if section == CORE_SECTION else section,
-                          "also": [n.strip() for p in re.findall(r"\(([^()]*)\)", m.group(2)) for n in p.split(",")]}
+    out = {}
+    for lines, section, core in zip(split_own(text), ("", OWN_SECTION), (CORE_SECTION, None)):
+        for line in lines:
+            if line.startswith("## "):
+                section = line[3:].strip(); continue
+            m = LINE.match(line)
+            if not m: continue
+            # "Music (Deck, Spotify): floating window in the centre" -> Music
+            name = re.sub(r"\s*\([^()]*\)", "", m.group(2)).split(":")[0].strip()
+            for alt in m.group(1).split(" / "):
+                k = hyper_key(alt)
+                if k and k not in out:
+                    out[k] = {"name": name, "from": "Nightdrive" if section == core else section,
+                              "also": [n.strip() for p in re.findall(r"\(([^()]*)\)", m.group(2)) for n in p.split(",")]}
     return out
 
 
@@ -163,24 +203,22 @@ def open_app(app_id):
 
 
 def filter_list(text):
-    """Your keys in the key list: a default you replaced loses its Hyper key (the line goes when that was its only one),
-    and your apps' lines come at the end of the core's app section."""
-    choices = read_choices()
-    if not choices: return text
+    """Your keys in the key list: your config's first (split_own), then your choices. A default you replaced loses its
+    Hyper key (the line goes when that was its only one), and your apps' lines come at the end of the core's app section."""
+    theirs, own = split_own(text)
+    lines, choices = theirs + own, read_choices()
+    if not choices: return "\n".join(lines) + "\n"
     apps = da.entries()
     mine = [f"  {'Hyper ' + k:<19}{apps[a].get('Name', a[:-8]) if a in apps else a[:-8]}"
             for k, a in sorted(choices.items()) if a != "-"]
     out, section, placed = [], "", False
-    for line in text.splitlines():
+    for line in lines:
         if line.startswith("## "):
             if section == CORE_SECTION and not placed: out += mine; placed = True
             section = line[3:].strip()
-        m = LINE.match(line)
-        if m:
-            alts = [a for a in m.group(1).split(" / ") if hyper_key(a) not in choices]
-            if not alts: continue
-            if len(alts) < len(m.group(1).split(" / ")):
-                line = f"  {' / '.join(alts):<19}{m.group(2)}"
+        if LINE.match(line):
+            line = without(line, choices)
+            if line is None: continue
         elif section == CORE_SECTION and not placed and line.strip() == "":
             out += mine; placed = True
         out.append(line)

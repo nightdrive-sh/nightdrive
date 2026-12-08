@@ -46,22 +46,10 @@ end
 ------------------------
 local mod = "SUPER"
 
--- Your own Hyper keys (launcher › Settings › Apps › App shortcuts, scripts/app-keys): KEY<TAB>app.desktop, or - for a key
--- that does nothing. They win over every other Hyper + KEY binding, Nightdrive's, a plugin's or local.lua's, which are
--- left out here: those are the defaults.
-local appKeys = {}
-do
-    local f = io.open(os.getenv("HOME") .. "/.local/state/nightdrive/app-keys")
-    if f then
-        for line in f:lines() do
-            local key, app = line:match("^(%w)\t([%w%._-]+)$")
-            if key then appKeys[key:upper()] = app end
-        end
-        f:close()
-    end
-end
+-- Hyper + a letter or digit opens one app: your choice in App shortcuts, else your own config's, else the default here
+-- or a plugin's (hyper-keys.lua)
+local hyperKeys = require("hyper-keys")
 local bind = hl.bind
-local ownKey = false
 -- ⌥ is Alt (Mod1) or, when it types characters like the right ⌥ on a Mac keyboard (or both, with a layout that makes the
 -- left one level 3 too), Mod5. An ⌥ binding works with either, unless it is ⌥ (+ ⇧) + a character key: AltGr types those.
 local function option_copy(keys)
@@ -72,11 +60,9 @@ local function option_copy(keys)
     return (keys:gsub("%f[%w]ALT%f[^%w]", "MOD5"))
 end
 hl.bind = function (keys, action, opts)
-    local hyper = keys:match("^%s*MOD3%s*%+%s*(%w)%s*$")
-    if hyper and appKeys[hyper:upper()] and not ownKey then return end
     local copy = option_copy(keys)
     if copy then bind(copy, action, opts) end
-    return bind(keys, action, opts)
+    return hyperKeys.bind(bind, keys, action, opts)
 end
 
 -- Programs
@@ -120,16 +106,14 @@ hl.bind("F19",    hl.dsp.exec_cmd(scripts .. "/dictate fn-down"), { locked = tru
 hl.bind("F19",    hl.dsp.exec_cmd(scripts .. "/dictate fn-up"),   { locked = true, release = true, transparent = true, ignore_mods = true })
 -- Apps open with Hyper (Caps Lock, Mod3: input.lua's kb_options) + a letter: the browser, Files, Email, and the optional
 -- parts' apps below and in the plugins' bindings.lua (Deck M, 1Password P). ⌘ stays for the desktop and the apps' own keys.
--- These are defaults: your own keys (appKeys, above) replace them.
+-- These are defaults: your own keys (hyper-keys.lua) replace them.
 hl.bind("MOD3 + B",              hl.dsp.exec_cmd(browser))
 hl.bind(mod .. " + SHIFT + RETURN", hl.dsp.exec_cmd(browser))   -- next to ⌘Enter (terminal) and ⌘⌥Enter (Ask Claude)
 hl.bind("MOD3 + F",              hl.dsp.exec_cmd(fileManager))
 hl.bind("MOD3 + E",              hl.dsp.exec_cmd(email))
-ownKey = true
-for key, app in pairs(appKeys) do
-    if app ~= "-" then hl.bind("MOD3 + " .. key, hl.dsp.exec_cmd(scripts .. "/app-keys open " .. app)) end
+for key, app in pairs(hyperKeys.chosen) do
+    if app ~= "-" then bind("MOD3 + " .. key, hl.dsp.exec_cmd(scripts .. "/app-keys open " .. app)) end
 end
-ownKey = false
 -- Optional parts' apps (plugins.txt ids; SHORTCUTS.md tags the same lines with {id}), Hyper + the letter
 local optional = {
     { "whatsapp",    "W", "'^chrome-web\\.whatsapp\\.com' gtk-launch webapp-whatsapp" },   -- WhatsApp webapp
@@ -339,8 +323,8 @@ hl.bind("MOD3 + right", hl.dsp.exec_cmd("qs ipc call claude next"))
 -- Hyper ↑ / ↓: the previous / next lead in the same order (a session that opened others, a project manager, say)
 hl.bind("MOD3 + up",    hl.dsp.exec_cmd("qs ipc call claude prevLead"))
 hl.bind("MOD3 + down",  hl.dsp.exec_cmd("qs ipc call claude nextLead"))
--- Hyper 1…9: the nth session in that order (its card in the bar says which). A digit chosen in App shortcuts wins (the
--- hl.bind wrapper above leaves this one out then).
+-- Hyper 1…9: the nth session in that order (its card in the bar says which). A digit chosen in App shortcuts or
+-- bound in your own config wins (hyper-keys.lua).
 for i = 1, 9 do
     hl.bind("MOD3 + " .. i, hl.dsp.exec_cmd("qs ipc call claude nth " .. i))
 end
