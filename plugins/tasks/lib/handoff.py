@@ -23,6 +23,7 @@ import sys
 from pathlib import Path
 
 import began
+import given_mail
 import numbering
 import one_run
 import outside
@@ -151,6 +152,7 @@ def message(ref, text):
     sid = task.get(work.SESSION)
     if not sid:
         raise ValueError(f"#{n} has no session: tasks_run starts one.")
+    given_mail.note(given_mail.of_task(task), text)     # a mail the caller was given, handed on (#4624)
     said = sender(who) + "\n\n" + text
     out = {"number": n, "session": sid, "title": task.get("SUMMARY")}
     if runs.running(sid):

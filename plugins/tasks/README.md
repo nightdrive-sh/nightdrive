@@ -155,6 +155,12 @@ its `dir` is a folder on that host, and it can't ask for a terminal. Files it at
 over from the host (20 MB a call); a button that opens a path or runs a command can't come from there. A call made while
 the link is down waits and is made once it is back.
 
+Of your mail a session there reads (`mail_thread`) only what you gave it: a mail dragged from Mail into a message to it
+(or to its Project Manager), or into its task's title or note. It can hand that mail on, with its line in a task it
+makes or a message it writes, so a run the Project Manager starts reads it too. Nothing else opens there, also not a
+mail whose line Claude wrote by itself, and it can't search. It gets the whole thread as text and the attachments'
+names, not the files; Access › Mail holds as here.
+
 Claude's sessions hand work on the same way: `tasks_run` starts one on a task (a first message, plan mode, effort,
 model, another folder such as a worktree, a Claude account; Opus at medium unless given, kept for the turns after; `terminal` opens it in
 a terminal instead), shown beside the session that started it in the bottom bar, and `tasks_message` writes to a

@@ -45,6 +45,7 @@ from datetime import datetime
 
 import account
 import connectors
+import given_mail
 import handoff
 import mcp_servers
 import pending
@@ -221,6 +222,7 @@ def start(ref, text=None, opener="", acct=""):
     In the project's folder (place: none asks for one, as Do task does). acct: the Claude account's name for a new
     session; without it the project's default, as a task's run (account.choose)."""
     lst = store.find_list(ref)
+    given_mail.note(given_mail.of_pm(lst), text)        # before its turn, which may read it at once (#4624)
     sid = session(lst)
     where = place(lst, sid)                 # before a session is given: a project without a folder gets none
     conf = account.choose(lst, sid, acct, work.transcript(sid))     # a wrong name or account: before a session too
@@ -256,6 +258,7 @@ def say(ref, text, address="", acct="", replace=""):
     """The user's, from the window: kept while a turn runs, typed into a terminal that shows it, else a turn.
     replace: your queued message this one takes the place of (work.say, #4052)"""
     lst = store.find_list(ref)
+    given_mail.note(given_mail.of_pm(lst), text)
     sid = session(lst)
     out = {"list": lst["name"], "name": name(lst), "replaced": False}
     if replace and sid and runs.replace_queued(sid, replace, text):
@@ -293,6 +296,7 @@ def stop(ref):
 def permit(ref, allow, chosen=(), said=""):
     lst = store.find_list(ref)
     ask = runs.answer(own(lst), allow, chosen, said)
+    given_mail.answered(given_mail.of_pm(lst), ask, chosen, said)
     return {"list": lst["name"], "tool": ask["tool"], "allowed": allow}
 
 
@@ -303,6 +307,7 @@ def message(ref, text):
     who = handoff.caller()
     if who.get("pm") == lst["id"]:
         raise ValueError(f"This is {name(lst)} itself.")
+    given_mail.note(given_mail.of_pm(lst), text)
     said = handoff.sender(who) + "\n\n" + text
     out = {"list": lst["name"], "name": name(lst), "session": sid}
     if runs.running(sid):

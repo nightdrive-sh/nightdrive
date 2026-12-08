@@ -58,6 +58,7 @@ import build
 import carry
 import chat
 import done_held
+import given_mail
 import ics
 import inner_done
 import inside
@@ -262,6 +263,7 @@ def cmd_add(a):
     store.save(path, task)
     if held:
         store.save(held[1], held[2])
+    given_mail.note(given_mail.of_task(task), f"{title}\n{a.note or ''}")    # for a run on another computer (#4624)
     return changed(lst, task, sid, a, "Added", "task.added")
 
 
@@ -315,6 +317,7 @@ def cmd_edit(a):
     if a.note is not None and a.note_append is not None:
         raise ValueError("Give the whole note (--note) or what to add to it (--note-append), not both.")
     lst, path, task = store.find(a.id)
+    before = f"{task.get('SUMMARY')}\n{task.get('DESCRIPTION')}"
     if a.parent is not None:
         up = store.find(a.parent)[2] if a.parent else None
         if up is not None and up.get("UID") == task.get("UID"):
@@ -367,6 +370,8 @@ def cmd_edit(a):
     if dest != path:
         path.unlink()
         attach.move(path, dest)     # its attachments go with it (#3894)
+    if a.title is not None or a.note is not None or a.note_append is not None:
+        given_mail.note(given_mail.of_task(task), "\n".join(x for x in (a.title, a.note, a.note_append) if x), before)
     return changed(dest_list, task, sid, a, "Changed", carried=len(moved))
 
 

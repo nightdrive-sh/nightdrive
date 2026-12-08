@@ -126,7 +126,8 @@ def handle(sid, msg):
                   "capabilities": {"tools": {"listChanged": False}},
                   "serverInfo": {"name": "nightdrive", "title": "Nightdrive (Tasks' computer)", "version": "remote"},
                   "instructions": "Nightdrive's tools for this session, made on the computer Nightdrive Tasks runs "
-                                  "on: the task's done, its waiting and note, Inbox and the project manager."}
+                                  "on: the task's done, its waiting and note, Inbox, the project manager and "
+                                  "the mails the user gave it."}
     elif method == "ping":
         result = {}
     elif method == "tools/list":

@@ -12,6 +12,8 @@ of their own here, and a button that opens a path or runs a command (its folder 
 mail_draft's attachments travel as Inbox's do: it puts them in the draft at once, from the folder under /tmp it allows.
 tasks_run (#4294) starts a run as a Do task would, in its project's folder (on its host, for one there): a `dir` it
 gives is a folder on its own host, made HOST:PATH here, and a terminal (this desktop's) can't be asked for.
+mail_thread (#4624) reads only the mails the user gave its task or project manager (given_mail.py): no other mail
+leaves this computer, whatever Access lets Claude read here. Text and the attachments' names, not the files.
 """
 
 import base64
@@ -24,16 +26,19 @@ import tempfile
 import threading
 from pathlib import Path
 
+import given_mail
 import runs
 
 HERE = Path(__file__).resolve().parent
 SERVER = HERE.parents[2] / "config/mcp/server.py"
 # The tools a remote session gets: its own task's (done, waiting, a note, a step), others' to read, to write to and
 # to start (a project manager there hands work on, #4294), Inbox, the project manager, and what it leaves the user
-# when it finishes: a draft in Mail, a reminder (#4294). Nothing else that acts on this desktop: tasks_run's terminal
-# and a dir here aren't taken (run_args)
+# when it finishes: a draft in Mail, a reminder (#4294); and a mail the user gave it (mail_refused, #4624), not the
+# tools that find others. Nothing else that acts on this desktop: tasks_run's terminal and a dir here aren't taken
+# (run_args)
 TOOLS = ("tasks_get", "tasks_list", "tasks_add", "tasks_edit", "tasks_done", "tasks_run", "tasks_message",
-         "tasks_pm_message", "inbox_post", "inbox_update", "mail_draft", "remind_add")
+         "tasks_pm_message", "inbox_post", "inbox_update", "mail_draft", "mail_thread",
+         "remind_add")
 FILE_ARGS = ("attachments",)
 HOST_ACTIONS = ("open", "run")      # buttons whose path or folder would be the host's
 LIST_TIMEOUT = 30       # s
@@ -48,7 +53,8 @@ def session_env(sid, spec=None):
     env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}
     env.update(CLAUDE_CODE_SESSION_ID=sid, NIGHTDRIVE_SESSION_NAME=spec.get("name") or "",
                NIGHTDRIVE_SESSION_DIR=spec.get("dir") or "")
-    for k in ("NIGHTDRIVE_TASK", "NIGHTDRIVE_PM"):
+    # Never the user's (signal_emit.by), whatever started the mirror: what it writes gives nobody a mail (given_mail)
+    for k in ("NIGHTDRIVE_TASK", "NIGHTDRIVE_PM", "NIGHTDRIVE_TASKS_BY"):
         env.pop(k, None)
     if spec.get("number"):
         env["NIGHTDRIVE_TASK"] = str(spec["number"])
@@ -124,6 +130,12 @@ def tools(host="", env=None):
             t = dict(t, description=t.get("description", "") + (
                 f" This session runs on {host or 'another computer'}: attachments are its files there, sent along "
                 "(20 MB a call)."))
+        if t["name"] == "mail_thread":
+            t = dict(t, description=t.get("description", "") + (
+                f" This session runs on {host or 'another computer'}: it reads only the mails the user gave it, by the "
+                "id in the mail's line (thread:…, or what follows message), and their attachments can't be fetched. A "
+                "task's run reads one too when its line is in the title or note you give the task, or in your message "
+                "to it."))
         if t["name"] in ("inbox_post", "inbox_update"):
             t = dict(t, description=t.get("description", "") + (
                 f" This session runs on {host or 'another computer'}: attachments are its files there, sent along; "
@@ -185,11 +197,25 @@ def run_args(args, host):
     return dict(args, dir=remote.join(host, there.get("dir") or path))
 
 
+def mail_refused(sid, args):
+    """Why the session can't read the mail it asks for, "" when the user gave it (given_mail.py)"""
+    spec = read_spec(sid)
+    if args.get("id") in given_mail.held(given_mail.holder(spec.get("number"), spec.get("project"))):
+        return ""
+    return ("A session on another computer reads only the mails the user gave it, and this isn't one of them. Use the "
+            "id in the mail's line as it is. If you need another mail, ask the user to drag it from Mail into a "
+            "message to you.")
+
+
 def apply(sid, call, host=""):
     """The MCP result of the call made here as the session (never raises: a failure is an error result)"""
     name = call.get("name")
     if name not in TOOLS:
         return error(f"{name} isn't one of the tools a session on another computer has.")
+    if name == "mail_thread":
+        why = mail_refused(sid, call.get("arguments") or {})
+        if why:
+            return error(why)
     for a in (call.get("arguments") or {}).get("actions") or []:
         if isinstance(a, dict) and a.get("kind") in HOST_ACTIONS:
             return error(f"The {a['kind']} button names {host or 'the host'}'s paths, which Tasks' computer can't "
