@@ -179,6 +179,17 @@ def latest():
     return max(begun, key=lambda b: b[1]["at"], default=(None, None))
 
 
+def last_on_plate(projects):
+    """{a model's id: the latest print of it on a plate with others}, so its own row knows it has been printed."""
+    found = {}
+    for plate in projects:
+        history = plate.history() if plate.data.get("parts") else []
+        for part in plate.data["parts"] if history else []:
+            if part["id"] not in found or found[part["id"]]["at"] < history[-1]["at"]:
+                found[part["id"]] = {**history[-1], "plate": plate.id, "name": plate.data["name"]}
+    return found
+
+
 def find(text):
     """A print by its folder, its name, or the beginning or a part of it when only one has that."""
     projects, want = all_projects(), slug(text)

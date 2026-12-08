@@ -37,7 +37,7 @@ AppPanel {
         }
         Text {
             width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
-            text: panel.it ? [panel.it.p.name, panel.store.copies(panel.actions.copies)]
+            text: panel.it ? [panel.it.p.name, panel.store.amount(panel.it.p, panel.actions.copies)]
                 .concat(panel.e ? [panel.store.duration(panel.e.seconds), panel.store.grams(panel.e.grams)] : []).join("  ·  ") : ""
             font.family: panel.c.font; font.pixelSize: Theme.size.body; color: panel.c.dim
         }

@@ -56,6 +56,8 @@ Item {
     }
     function grams(g) { return g === null || g === undefined ? "?" : g < 1 ? "under 1 g" : Math.round(g) + " g" }
     function copies(n) { return n === 1 ? "1 copy" : n + " copies" }
+    // A print's copies, or how many models a plate has (#4585)
+    function amount(p, n) { const m = p && p.parts ? p.parts.length : 0; return m ? m + (m === 1 ? " model" : " models") : copies(n) }
     function ready(s) { return Regional.format(new Date(Regional.now.getTime() + s * 1000), "time") }    // follows the clock
 
     // --- Reading: the same answer as the last one changes nothing, so a list being scrolled isn't made again ---

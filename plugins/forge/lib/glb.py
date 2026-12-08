@@ -66,6 +66,11 @@ def data(mesh):
             + text + struct.pack("<I4s", len(blob), b"BIN\0") + blob)
 
 
+def cached(folder, picture):
+    """Its path in the cache, beside the model's picture."""
+    return os.path.join(folder, "%s-%d.glb" % (os.path.splitext(os.path.basename(picture))[0], VERSION))
+
+
 def write(mesh, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".tmp-")

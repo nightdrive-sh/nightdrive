@@ -1,5 +1,5 @@
 #!/bin/bash
-# nightforge [open [FILE…] | view NAME | again NAME | add FILE | list | show | rename | trash | restore | materials | slice | print NAME | status | pause | resume | stop | camera FILE | result NAME |
+# nightforge [open [FILE…] | view NAME | again NAME | add FILE | plate NAME… | list | show | rename | trash | restore | materials | slice | print NAME | status | pause | resume | stop | camera FILE | result NAME |
 # rate NAME ANSWER | watch | keep-awake | printer [ADDRESS] | library [FOLDER] | config |
 # install | uninstall | restart | quit | log | settings]: Forge, 3D printing. The library, the slicer
 # and the printer are lib/cli.py's, with --json for the window (app/, a Quickshell config of its own), the top bar and
@@ -80,6 +80,7 @@ nightforge open FILE…                    the same, with the models added to th
 nightforge view NAME                     open Forge on a print
 nightforge again NAME                    open Forge to print it again with the same settings; it asks about the bed first
 nightforge add FILE [--name NAME] [--url URL] [--model FILE]    a model into the library: STL, 3MF, OBJ, STEP or a zip
+nightforge plate NAME NAME… [--material pla|petg] [--name NAME]    several on one plate, as a print of its own
 nightforge list                          the library
 nightforge show NAME                     one print: its size, what was changed to print it, its history
 nightforge rename NAME NEW               another name for it
@@ -100,12 +101,12 @@ nightforge config                        the printer's address, whether its key 
 nightforge install|uninstall             Forge among your apps, or out of them (your prints stay)
 nightforge restart|quit|log|settings     the window
 
-add, list … rate, printer, library and config take --json. NAME: its folder, or enough of it.
+add, plate, list … rate, printer, library and config take --json. NAME: its folder, or enough of it.
 EOF2
 }
 
 case ${1:-open} in
-  add|list|show|rename|trash|restore|materials|slice|print|rate|watch|keep-awake|status|pause|resume|stop|camera|printer|library|config)
+  add|plate|list|show|rename|trash|restore|materials|slice|print|rate|watch|keep-awake|status|pause|resume|stop|camera|printer|library|config)
     exec python3 -I "$APP_DIR/lib/cli.py" "$@" ;;
   view)   open_print open "${2:-}" ;;
   again)  open_print again "${2:-}" ;;

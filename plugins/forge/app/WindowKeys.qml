@@ -8,6 +8,7 @@ QtObject {
     required property var store
     required property var draft
     required property var actions
+    required property var marks             // LibraryMarks
     required property var library           // LibraryView
     required property var page              // ModelPage
 
@@ -25,14 +26,29 @@ QtObject {
         const on = t === "l" || k === Qt.Key_Right || t === "o" || enter
         // The print the letters are about: the page's, or the library's picked one
         const p = app.view !== "library" ? null : app.pageOpen ? store.find(draft.printId) : store.current
+        const shift = (e.modifiers & Qt.ShiftModifier) !== 0
+        const inList = app.view === "library" && !app.pageOpen && !app.inSidebar
+        const marked = inList && marks.count > 0            // the letters are about the marked ones
         e.accepted = true
-        // ⌘⌫ comes as Ctrl or Meta; every other key with them is a Shortcut's or nobody's
-        if (ctrl) { if (k === Qt.Key_Backspace && p && !app.inSidebar) actions.trash(p); else e.accepted = false; return }
+        // ⌘⌫ and ⌘A come as Ctrl or Meta; every other key with them is a Shortcut's or nobody's
+        if (ctrl) {
+            if (k === Qt.Key_Backspace && marked) actions.trashAll(marks.prints)
+            else if (k === Qt.Key_Backspace && p && !app.inSidebar) actions.trash(p)
+            else if (k === Qt.Key_A && inList) marks.all()
+            else e.accepted = false
+            return
+        }
         if (t.length === 1 && t >= "1" && t <= "9") { const v = app.views[Number(t) - 1]; if (v) app.show(v.id) }
         else if (t === "n") actions.choose()
         else if (t === "/") app.toSearch()
         else if (app.inSidebar) sidebar(d, on, back)
         else if (app.view === "printing") onPrinting(e, back)
+        else if (marked && (t === "d" || k === Qt.Key_Delete)) actions.trashAll(marks.prints)
+        else if (marked && t === "p") { if (!e.isAutoRepeat) library.printMarked() }
+        else if (marked && k === Qt.Key_Escape) marks.clear()
+        else if (inList && t === "s") marks.toggle()
+        else if (inList && (t === "J" || k === Qt.Key_Down && shift)) marks.markMove(1)
+        else if (inList && (t === "K" || k === Qt.Key_Up && shift)) marks.markMove(-1)
         else if (t === "r" || k === Qt.Key_F2) actions.rename(p)
         else if (t === "d" || k === Qt.Key_Delete) actions.trash(p)
         else if (app.pageOpen) onPage(e, d, enter, back)

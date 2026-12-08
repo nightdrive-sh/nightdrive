@@ -26,12 +26,14 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 | `Enter` | Open a print; on its page, print it |
 | `j` `k`, `+` `-` | On its page: the material, and how many |
 | `p` | Print again with the same settings |
+| `s`, ⇧↑ ⇧↓, ⌘A, then `p` | Mark several and print them together |
 | `r`, `d` | Rename, or to the trash (⌘Z undoes) |
 | Space, ⇧S | While it prints: pause or go on, and stop for good |
 | ⌘, | The printer and the library's folder |
 
 - It takes STL, 3MF, OBJ and STEP files, and the zip they came in. Files' Open with has Forge for them too.
 - Forge turns a model the right way up, makes one that doesn't fit smaller, and adds a brim or supports where it needs them. The print's page says what was changed.
+- Marked models go on one plate, each with its own copies, brim and supports, in one material (Forge asks when theirs differ). One that has no room stays marked for the next plate. The plate is a print of its own in the library, so `p` prints it again, also when its models are gone.
 - Nothing is sent before Forge has asked whether the bed is empty and the filament the right one: only you can see it.
 - The top bar shows how far the print is and the time left, only while there is one. Its menu has Pause and Stop. A print begun on OctoPrint's own page shows within a minute.
 - A print goes on with Forge closed, or with this computer asleep when the printer is on another one. When it is ready you get a notification that asks how it came out, and a message in Inbox if you were away.
@@ -44,6 +46,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 | --- | --- |
 | `nightforge`, `nightforge open FILE…` | Opens Forge, or adds models in it |
 | `nightforge add FILE` | A model into the library |
+| `nightforge plate NAME NAME… [--material pla]` | Several on one plate, as a print of its own; `print` prints it |
 | `nightforge list`, `show NAME` | The library, or one print with its history |
 | `nightforge print NAME [--copies N] [--material pla]` | Prints it; asks about the bed first (`--yes`: it is empty) |
 | `nightforge status`, `pause`, `resume`, `stop` | What the printer does, and the print on it |
@@ -52,7 +55,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 | `nightforge install`, `uninstall` | Forge among your apps, or out of them (your prints stay) |
 | `nightforge help` | Everything else |
 
-`status`, `list` and `show` take `--json`.
+`status`, `list`, `show` and `plate` take `--json`.
 
 ## Signals
 

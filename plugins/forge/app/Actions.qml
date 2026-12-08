@@ -57,6 +57,19 @@ Item {
         })
     }
 
+    // The marked ones (LibraryMarks), with one Undo for them all
+    function trashAll(ps) {
+        let left = ps.length
+        const gone = []
+        const settle = () => {
+            if (--left > 0 || !gone.length) return
+            toast.show("Moved " + (gone.length === 1 ? gone[0].name : gone.length + " prints") + " to the trash", { action: "Undo", run: () => {
+                for (const d of gone) store.act(["restore", d.trashed])
+            } })
+        }
+        for (const p of ps) store.act(["trash", p.id], d => { gone.push(d); settle() }, settle)
+    }
+
     // --- Printing: p's settings as they are, or the open page's choices (draft). ReadyPanel asks while there is a pending ---
     property var pending: null              // { p, draft, material }: material is p's own or f's, without a draft
     readonly property string material: !pending ? "" : pending.draft ? pending.draft.material : pending.material

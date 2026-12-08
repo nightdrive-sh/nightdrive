@@ -10,8 +10,11 @@ Item {
     required property var app
     required property var store
     required property var actions
+    required property var marks             // LibraryMarks
+    required property var together          // Together.qml
     readonly property alias search: field
     readonly property alias list: list
+    function printMarked() { together.start(printButton) }
     readonly property bool empty: store.loaded && store.prints.length === 0
 
     AppPageHeader {
@@ -19,9 +22,19 @@ Item {
         width: parent.width
         c: view.c
         title: "Library"
-        subtitle: !view.store.loaded ? "" : view.store.query ? view.store.shown.length + " of " + view.store.prints.length
+        subtitle: !view.store.loaded ? "" : view.marks.count ? view.marks.count + " of " + view.store.prints.length + " marked"
+                : view.store.query ? view.store.shown.length + " of " + view.store.prints.length
                 : view.store.prints.length === 1 ? "1 print" : view.store.prints.length + " prints"
         AppButton {
+            id: printButton
+            visible: view.marks.count > 0
+            c: view.c; large: true; strong: true
+            glyph: "printer"; label: view.marks.count < 2 ? "Print" : view.width < 520 ? "Print " + view.marks.count : "Print " + view.marks.count + " together"
+            tip: view.marks.count < 2 ? "With the same settings" : "On one plate: you see it first"; keys: "p"
+            onClicked: view.printMarked()
+        }
+        AppButton {
+            visible: !view.marks.count || view.width >= 520
             c: view.c; large: true; strong: view.empty
             glyph: "plus"; label: view.width < 420 ? "Add" : "Add a model"
             tip: "STL, 3MF, OBJ, STEP or a zip of them"; keys: "n"
@@ -59,7 +72,7 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         highlightMoveDuration: 0
         onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
-        delegate: LibraryRow { c: view.c; app: view.app; store: view.store }
+        delegate: LibraryRow { c: view.c; app: view.app; store: view.store; marks: view.marks }
     }
     AppEmpty {
         anchors.centerIn: parent

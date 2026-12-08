@@ -14,6 +14,7 @@ import render
 import rules
 import slicer
 import threemf
+import together
 
 MATERIAL = "pla"
 
@@ -75,16 +76,19 @@ def ensure_picture(project):
     path = os.path.join(library.cache(), os.path.basename(project.data["picture"]))
     if not os.path.exists(path):
         try:
-            render.picture(threemf.read_object(project.path("plate.3mf")), path)
+            render.picture(together.whole(project) if project.data.get("parts")
+                           else threemf.read_object(project.path("plate.3mf")), path)
         except (OSError, KeyError, mesh.ModelError, ValueError):
             return None
     return path
 
 
 def ensure_mesh(project):
-    """The model for the window's 3D view, in the cache beside its picture; None when it can't be made."""
-    name = "%s-%d.glb" % (os.path.splitext(os.path.basename(project.data["picture"]))[0], glb.VERSION)
-    path = os.path.join(library.cache(), name)
+    """The model for the window's 3D view, in the cache beside its picture; None when it can't be made, or
+    for a plate of several, whose models are in its layout."""
+    if project.data.get("parts"):
+        return None
+    path = glb.cached(library.cache(), project.data["picture"])
     if not os.path.exists(path):
         try:
             glb.write(threemf.read_object(project.path("plate.3mf")), path)
@@ -94,7 +98,10 @@ def ensure_mesh(project):
 
 
 def layout(project, copies=None):
-    """Where the copies lie, for the window to draw: the bed (mm), each copy's middle from the bed's corner, and the brim."""
+    """Where the copies lie, for the window to draw: the bed (mm), each copy's middle from the bed's corner, and the brim.
+    A plate of several models has its own (together.py)."""
+    if project.data.get("parts"):
+        return together.layout(project)
     d, b = project.data, slicer.bed(project.data["printer"])
     copies = min(copies or d["copies"], d["max_copies"])
     return {"copies": copies, "bed": list(b), "brim": brim(project), "places": plate.places(copies, d["size"], b, brim(project))}
@@ -142,6 +149,8 @@ def slice_project(project, material=None, copies=None, model=None):
             make_printable(project, model)
         d["material"] = material or d["material"]
         if copies is not None and copies != d["copies"]:
+            if d.get("parts"):
+                raise PlateError("a plate of several models has no copies: choose each model's own, and lay them out again")
             lay_out(project, threemf.read_object(project.path("plate.3mf")), copies)
             d["copies"] = copies
         key, gcode = slice_key(d), project.path("plate.gcode")

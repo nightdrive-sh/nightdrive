@@ -118,7 +118,7 @@ def slice_plate(plate, out, material, settings, printer=PRINTER, quality=QUALITY
         found = estimate(gcode)
         if not found["seconds"]:
             raise SliceError("slicing failed: the G-code has no print time in it")
-        # Its advice alone, without the heading and the object's name ("plate, plate" for two copies)
-        found["warnings"] = [w for w in said(output) if not re.match(r"print warning:|plate(, plate)*$", w)]
+        # Its advice alone, without the heading and the object's name ("plate, plate" for two copies, "plate_1, plate_2" for two models)
+        found["warnings"] = [w for w in said(output) if not re.match(r"print warning:|plate(_\d+)?(, plate(_\d+)?)*$", w)]
         os.replace(gcode, out)
     return found

@@ -10,13 +10,17 @@ AppRow {
     required property int index
     required property var app               // the window: where the keys are, openPrint()
     required property var store
+    required property var marks             // LibraryMarks
     readonly property var p: modelData
     readonly property bool narrow: width < 480
     readonly property bool onPrinter: store.printing && store.printer.project === p.id
     // The last print's: its end is written by the watch (lib/watch.py), so one without is only known begun; one that
     // didn't come out right says how
     readonly property var how: {
-        const last = p.last, when = last ? Regional.relative(new Date(last.at * 1000)) : ""
+        // Its own, or a later one on a plate with other models
+        const plate = p.on_plate && !(p.last && p.last.at > p.on_plate.at) ? p.on_plate : null
+        const last = plate || p.last
+        const when = last ? Regional.relative(new Date(last.at * 1000)) + (plate ? " with others" : "") : ""
         if (onPrinter) return { glyph: "", text: (store.printer.state === "paused" ? "paused, " : "printing, ") + Math.round(store.printer.progress || 0) + " %", color: c.primary }
         if (!last) return { glyph: "", text: "not printed yet", color: c.faint }
         if (last.result === "done" && store.flaws[last.rating]) return { glyph: "", text: store.flaws[last.rating] + " " + when, color: c.dim }
@@ -29,7 +33,24 @@ AppRow {
     implicitHeight: 64
     selected: p.id === store.picked
     active: !app.inSidebar
-    TapHandler { onTapped: { row.app.inSidebar = false; row.app.openPrint(row.p.id) } }
+    checked: marks.has(p)
+    TapHandler {
+        acceptedModifiers: Qt.NoModifier
+        onTapped: { row.app.inSidebar = false; row.app.openPrint(row.p.id) }
+    }
+    // Ctrl-click marks one, ⇧-click up to it (Ctrl+⇧: beside the marks before), as in Recorder and Files. Not ⌘-click,
+    // which is Hyprland's window drag
+    TapHandler {
+        acceptedModifiers: Qt.KeyboardModifierMask
+        onTapped: {
+            const m = point.modifiers
+            if (m & Qt.ShiftModifier) row.marks.markTo(row.index, (m & (Qt.ControlModifier | Qt.MetaModifier)) !== 0)
+            else if (m & Qt.ControlModifier) row.marks.toggleAt(row.index)
+            else return
+            row.app.inSidebar = false
+            row.store.picked = row.p.id
+        }
+    }
 
     Rectangle {
         id: picture
@@ -74,7 +95,7 @@ AppRow {
             visible: !row.narrow
             width: parent.width
             elide: Text.ElideRight
-            text: [row.store.copies(row.p.copies)].concat(row.p.estimate ? [row.store.duration(row.p.estimate.seconds)] : []).join("  ·  ")
+            text: [row.store.amount(row.p, row.p.copies)].concat(row.p.estimate ? [row.store.duration(row.p.estimate.seconds)] : []).join("  ·  ")
             font.family: row.c.font; font.pixelSize: Theme.size.body
             color: row.c.dim
         }

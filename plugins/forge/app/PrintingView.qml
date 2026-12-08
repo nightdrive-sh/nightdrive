@@ -22,7 +22,7 @@ Item {
         width: parent.width
         c: view.c
         title: view.s.name || "Printing"
-        subtitle: [view.paused ? "Paused" : "Printing"].concat(view.s.copies ? [view.store.copies(view.s.copies)] : [],
+        subtitle: [view.paused ? "Paused" : "Printing"].concat(view.s.models ? [view.s.models + " models"] : view.s.copies ? [view.store.copies(view.s.copies)] : [],
                   view.s.material ? [view.store.materialName(view.s.material)] : []).join("  ·  ")
         AppButton {
             c: view.c; large: true; strong: view.paused; compact: view.width < 460

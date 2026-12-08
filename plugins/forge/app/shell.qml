@@ -24,13 +24,15 @@ ShellRoot {
         Store { id: store; onFailed: text => { if (!settingsPanel.saving) toast.show(text, { danger: true }) } }    // the panel says its own
         Draft { id: draft; store: store }
         Actions { id: actions; app: win; store: store; toast: toast; prompt: namePanel; stopper: stopPanel }
+        LibraryMarks { id: marks; store: store }
+        Together { id: together; c: win.look; app: win; store: store; marks: marks; actions: actions; toast: toast }
         Camera { id: camera; store: store; wanted: readyPanel.visible || printingView.visible }
         Connections { target: store; function onPrintsChanged() { actions.lookForFinished() } function onLoadedChanged() { actions.lookForFinished() } }
         // No panel, menu or field has the keyboard: one that comes up by itself takes no letter meant for another
         readonly property bool atEase: content.activeFocus
         onAtEaseChanged: Qt.callLater(actions.lookForFinished)
         KeyHelp { id: keyHelp }
-        WindowKeys { id: keys; app: win; store: store; draft: draft; actions: actions; library: library; page: page }
+        WindowKeys { id: keys; app: win; store: store; draft: draft; actions: actions; marks: marks; library: library; page: page }
 
         // --- What shows: a view of the sidebar, and over the library one print's page ---
         readonly property var views: [{ id: "library", label: "Library", glyph: "library" }]
@@ -114,6 +116,8 @@ ShellRoot {
                     app: win
                     store: store
                     actions: actions
+                    marks: marks
+                    together: together
                 }
                 ModelPage {
                     id: page
@@ -123,6 +127,7 @@ ShellRoot {
                     store: store
                     draft: draft
                     actions: actions
+                    leftOver: together.leftOver && together.leftOver.id === draft.printId ? together.leftOver.text : ""
                     onBack: win.closePage()
                 }
                 PrintingView {
@@ -189,11 +194,12 @@ ShellRoot {
     // Where the window is, kept over a reload on save: the print picked, its page, the search
     AppKeep {
         name: "forge"
-        state: ({ picked: store.picked, page: win.pageOpen, view: win.view, query: store.query, sidebar: win.sidebarChoice })
+        state: ({ picked: store.picked, page: win.pageOpen, view: win.view, query: store.query, marks: Object.keys(marks.ids), sidebar: win.sidebarChoice })
         onLoaded: k => {
             if (!k) return
             store.query = k.query || ""
             store.picked = k.picked || ""
+            marks.only(k.marks || [])
             win.sidebarChoice = k.sidebar === undefined ? null : k.sidebar
             if (k.page && k.picked) win.openPrint(k.picked)
             win.view = k.view || "library"

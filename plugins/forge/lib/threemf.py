@@ -11,6 +11,7 @@ import re
 import xml.parsers.expat
 import zipfile
 from array import array
+from xml.sax.saxutils import quoteattr
 
 import numpy as np
 
@@ -213,24 +214,40 @@ RELS = ('<?xml version="1.0" encoding="UTF-8"?>\n'
 
 def write(path, mesh, places):
     """One object, and an item of it at each (x, y) in places: any slicer opens it."""
+    write_plate(path, [(mesh, places, {})])
+
+
+def write_plate(path, objects):
+    """Objects of (mesh, places, its own settings): an item at each (x, y) or (x, y, 90), turned a quarter. The settings
+    are where PrusaSlicer keeps an object's own."""
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=4) as z:
         z.writestr("[Content_Types].xml", TYPES)
         z.writestr("_rels/.rels", RELS)
         with z.open("3D/3dmodel.model", "w") as out:
             def put(s):
                 out.write(s.encode())
-            put('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xmlns="%s"><resources>'
-                '<object id="1" type="model"><mesh><vertices>' % CORE)
-            put("".join('<vertex x="%.5f" y="%.5f" z="%.5f"/>' % tuple(p) for p in mesh.v.tolist()))
-            put("</vertices><triangles>")
-            put("".join('<triangle v1="%d" v2="%d" v3="%d"/>' % tuple(t) for t in mesh.f.tolist()))
-            put("</triangles></mesh></object></resources><build>")
-            put("".join('<item objectid="1" transform="1 0 0 0 1 0 0 0 1 %.4f %.4f 0"/>' % tuple(p) for p in places))
+            put('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xmlns="%s"><resources>' % CORE)
+            for n, (mesh, _, _) in enumerate(objects, 1):
+                put('<object id="%d" type="model"><mesh><vertices>' % n)
+                put("".join('<vertex x="%.5f" y="%.5f" z="%.5f"/>' % tuple(p) for p in mesh.v.tolist()))
+                put("</vertices><triangles>")
+                put("".join('<triangle v1="%d" v2="%d" v3="%d"/>' % tuple(t) for t in mesh.f.tolist()))
+                put("</triangles></mesh></object>")
+            put("</resources><build>")
+            for n, (_, places, _) in enumerate(objects, 1):
+                put("".join('<item objectid="%d" transform="%s 0 0 1 %.4f %.4f 0"/>'
+                            % (n, "0 1 0 -1 0 0" if p[2:] == (90,) else "1 0 0 0 1 0", p[0], p[1]) for p in map(tuple, places)))
             put("</build></model>")
+        if any(settings for _, _, settings in objects):
+            z.writestr("Metadata/Slic3r_PE_model.config", '<?xml version="1.0" encoding="UTF-8"?>\n<config>%s</config>' % "".join(
+                '<object id="%d">%s<volume firstid="0" lastid="%d"><metadata type="volume" key="volume_type" value="ModelPart"/>'
+                "</volume></object>" % (n, "".join('<metadata type="object" key=%s value=%s/>' % (quoteattr(k), quoteattr(v))
+                                                   for k, v in sorted(settings.items())), len(mesh.f) - 1)
+                for n, (mesh, _, settings) in enumerate(objects, 1)))
 
 
-def read_object(path):
-    """The object of a plate written here, where it was before its items placed it."""
+def read_object(path, n=1):
+    """The nth object of a plate written here, where it was before its items placed it."""
     with zipfile.ZipFile(path) as z:
-        obj = Model(z.read("3D/3dmodel.model")).objects["1"]
+        obj = Model(z.read("3D/3dmodel.model")).objects[str(n)]
     return Mesh(np.frombuffer(obj["v"], dtype=np.float64), np.frombuffer(obj["f"], dtype=np.int64))

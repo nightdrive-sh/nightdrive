@@ -11,7 +11,9 @@ Item {
     required property var store
     required property var draft
     required property var actions
+    property string leftOver: ""                // of a plate just made: the models that had no room on it
     signal back()
+    readonly property bool several: item !== null && !!item.parts && item.parts.length > 0      // a plate of them (#4585)
     readonly property var item: draft.item
     readonly property var row: store.find(draft.printId)        // its name, which may change under the page
     readonly property bool stacked: width < 620
@@ -30,7 +32,7 @@ Item {
         width: parent.width
         c: page.c
         title: page.row ? page.row.name : ""
-        subtitle: page.item ? [page.draft.model, page.item.size.map(n => Math.round(n)).join(" × ") + " mm"].join("  ·  ") : ""
+        subtitle: page.item ? [page.several ? page.store.amount(page.item, 1) : page.draft.model, page.item.size.map(n => Math.round(n)).join(" × ") + " mm"].join("  ·  ") : ""
         AppIconButton { c: page.c; glyph: "pencil"; tip: "Rename"; keys: "r"; tipAlign: "right"; onClicked: page.actions.rename(page.row) }
         AppIconButton { c: page.c; glyph: "trash-2"; tip: "To the trash"; keys: "d"; tipAlign: "right"; onClicked: page.actions.trash(page.row) }
     }
@@ -69,7 +71,7 @@ Item {
             anchors.bottom: parent.bottom; anchors.bottomMargin: page.stacked ? 4 : 20
             width: parent.width - 2 * x
             elide: Text.ElideRight
-            text: page.draft.layout ? [page.store.copies(page.draft.copies) + " on the bed"]
+            text: page.draft.layout ? [page.store.amount(page.item, page.draft.copies) + " on the bed"]
                 .concat(page.stacked || view.status !== Loader.Ready ? [] : ["drag to turn, scroll to zoom"]).join("  ·  ") : ""
             font.family: page.c.font; font.pixelSize: Theme.size.small
             color: page.c.faint
@@ -109,8 +111,26 @@ Item {
                     onPicked: id => page.draft.setMaterial(id)
                 }
                 Item { width: 1; height: 4 }
-                Head { text: "Copies" }
+                Head { text: page.several ? "Models" : "Copies" }
+                Repeater {
+                    model: page.several ? page.item.parts : []
+                    Text {
+                        required property var modelData
+                        width: choices.width
+                        elide: Text.ElideRight; textFormat: Text.PlainText
+                        text: modelData.name + (modelData.copies > 1 ? " × " + modelData.copies : "")
+                        font.family: page.c.font; font.pixelSize: Theme.size.body; color: page.c.text
+                    }
+                }
+                Text {
+                    visible: page.several && page.leftOver !== ""
+                    width: choices.width
+                    wrapMode: Text.Wrap; textFormat: Text.PlainText
+                    text: "Left for the next plate: " + page.leftOver
+                    font.family: page.c.font; font.pixelSize: Theme.size.body; color: page.c.primary
+                }
                 Row {
+                    visible: !page.several
                     spacing: 12
                     Stepper { c: page.c; value: page.draft.copies; to: page.draft.most; onChanged: n => page.draft.setCopies(n) }
                     Text {

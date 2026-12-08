@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))          # python
 
 import library  # noqa: E402
 import printer  # noqa: E402
-from words import copies_text, duration  # noqa: E402
+from words import and_text, copies_text, duration  # noqa: E402
 
 
 WATCH_UNIT = "nightdrive-forge-watch.service"
@@ -46,6 +46,16 @@ def picture(p):
     return own if os.path.exists(own) else library.cached_picture(p)
 
 
+def amount(d):
+    """"3 copies", or of a plate of several, "3 models"."""
+    n = len(d.get("parts", []))
+    return "%d model%s" % (n, "" if n == 1 else "s") if n else copies_text(d["copies"])
+
+
+def times(name, copies):
+    return name if copies == 1 else "%s × %d" % (name, copies)
+
+
 def public(p, drawn=None):
     """A print as --json gives it."""
     d, history = p.data, p.history()
@@ -53,6 +63,7 @@ def public(p, drawn=None):
     return {"id": p.id, "name": d["name"], "folder": p.folder, "added": d["added"], "url": d.get("url"),
             "model": d["model"], "models": d["models"], "material": d["material"], "copies": d["copies"],
             "max_copies": d["max_copies"], "size": d["size"], "settings": d["settings"], "changes": d["changes"],
+            "parts": [{k: part[k] for k in ("id", "name", "copies")} for part in d.get("parts", [])],
             "estimate": {k: s[k] for k in ("seconds", "grams", "layers", "warnings")} if s else None,
             "plate": p.path("plate.3mf"), "picture": picture(p) or drawn,
             "prints": len(history), "last": history[-1] if history else None}
@@ -60,14 +71,15 @@ def public(p, drawn=None):
 
 def estimate_line(p):
     s = p.data["slice"]
-    return "%s · %s · %s · %g g · %d layers" % (p.data["material"].upper(), copies_text(p.data["copies"]),
+    return "%s · %s · %s · %g g · %d layers" % (p.data["material"].upper(), amount(p.data),
                                                 duration(s["seconds"]), round(s["grams"] or 0, 1), s["layers"])
 
 
 def about(p):
     d = p.data
-    lines = ["%s  (%s)" % (d["name"], p.id), "  %g × %g × %g mm, at most %s on the bed"
-             % (*d["size"], copies_text(d["max_copies"]))]
+    lines = ["%s  (%s)" % (d["name"], p.id), "  %g × %g × %g mm, " % tuple(d["size"])
+             + ("together: " + ", ".join(times(part["name"], part["copies"]) for part in d["parts"]) if d.get("parts")
+                else "at most %s on the bed" % copies_text(d["max_copies"]))]
     lines += ["  " + c for c in d["changes"]]
     if len(d["models"]) > 1:
         lines.append("  %s, of %d models in it (--model): %s" % (d["model"], len(d["models"]), ", ".join(d["models"])))
@@ -83,17 +95,33 @@ def add(args):
         about(p) + ([] if new else ["  It was in the library already."]))
 
 
+def plate(args):
+    """Several prints on one plate, a print of its own: `print` prints it."""
+    engine()
+    import together
+    projects = [library.find(name) for name in args.prints]
+    choices = together.materials(projects)
+    if len(choices) > 1 and not args.material and sys.stdin.isatty() and not args.json:
+        args.material = input("They have different materials. Which one for them all? [%s] " % "/".join(choices)).strip().lower()
+    p, new, left = together.make(projects, args.material, args.name)
+    rest = and_text([x["name"] if x["all"] else "%d of %s" % (x["copies"], x["name"]) for x in left]) if left else ""
+    out(args, {**drawn(engine(), p), "new": new, "left": left},
+        about(p) + ([] if new else ["  It was in the library already."])
+        + (["  Left for the next plate: " + rest] if left else []))
+
+
 def list_(args):
     projects = library.all_projects()
+    beside = library.last_on_plate(projects)
     if args.json:
         # The path alone, without loading numpy to draw a missing one: `show` draws it
-        return print(json.dumps([public(p) for p in projects], ensure_ascii=False))
+        return print(json.dumps([{**public(p), "on_plate": beside.get(p.id)} for p in projects], ensure_ascii=False))
     if not projects:
         print("Nothing in the library yet: nightforge add MODEL")
     for p in projects:
         d, s = p.data, p.data.get("slice")
-        print("%-32s %-5s %-10s %-11s %s" % (p.id, d["material"].upper(), copies_text(d["copies"]),
-                                             duration(s["seconds"]) if s else "not sliced", last_text(p)))
+        print("%-32s %-5s %-10s %-11s %s" % (p.id, d["material"].upper(), amount(d),
+                                             duration(s["seconds"]) if s else "not sliced", last_text(p, beside.get(p.id))))
 
 
 def result_text(h):
@@ -103,12 +131,13 @@ def result_text(h):
     return (h.get("result") or "started") + (": " + h["why"] if h.get("why") else "")
 
 
-def last_text(p):
-    history = p.history()
-    if not history:
+def last_text(p, beside=None):
+    """`beside`: its latest print on a plate with others, which counts when it is the later one."""
+    last = max([h for h in (*p.history()[-1:], beside) if h], key=lambda h: h["at"], default=None)
+    if not last:
         return "never printed"
-    last = history[-1]
-    return "%s %s" % (result_text(last), time.strftime("%Y-%m-%d %H:%M", time.localtime(last["at"])))
+    return "%s %s%s" % (result_text(last), time.strftime("%Y-%m-%d %H:%M", time.localtime(last["at"])),
+                        ", with others" if last is beside else "")
 
 
 def drawn(prepare, p, copies=None):
@@ -122,7 +151,7 @@ def show(args):
     if args.copies is not None and not 1 <= args.copies <= p.data["max_copies"]:
         raise Stop("from 1 to %d copies fit on the bed" % p.data["max_copies"])
     history = ["  %s  %s, %s" % (time.strftime("%Y-%m-%d %H:%M", time.localtime(h["at"])), result_text(h),
-                                 copies_text(h["copies"])) for h in p.history()]
+                                 amount({**p.data, "copies": h["copies"]})) for h in p.history()]
     out(args, {**drawn(prepare, p, args.copies), "history": p.history()}, about(p) + history + ["  " + p.folder])
 
 
@@ -230,7 +259,7 @@ def materials(args):
 
 def named(s):
     """A status with the print's name: the library's when Forge sent it (its file is named for its folder)."""
-    s = dict(s, name=None, project=None, material=None, copies=None, picture=None, layer=None, layers=None)
+    s = dict(s, name=None, project=None, material=None, copies=None, models=None, picture=None, layer=None, layers=None)
     f, position, size = (s.pop(k) for k in ("file", "position", "size"))
     if f:
         s["name"] = os.path.splitext(os.path.basename(f))[0]
@@ -238,7 +267,7 @@ def named(s):
         if p:
             last = (p.history() or [p.data])[-1]          # what was sent: the project may have other choices by now
             s.update(name=p.data["name"], project=p.id, material=last.get("material"), copies=last.get("copies"),
-                     picture=picture(p))
+                     models=len(p.data.get("parts", [])) or None, picture=picture(p))
             if s["busy"]:
                 s["layer"], s["layers"] = layer(p.path("plate.gcode"), position, size)
     return s
@@ -342,6 +371,10 @@ def parser():
     c.add_argument("--name")
     c.add_argument("--url", help="where it is from")
     c.add_argument("--model", help="which one of a zip's models")
+    c = command("plate", plate, "several prints on one plate, as a print of its own")
+    c.add_argument("prints", nargs="+", metavar="print")
+    c.add_argument("--material", type=str.lower, help="for them all, when they have different ones")
+    c.add_argument("--name")
     command("list", list_, "the library, the latest added first")
     c = command("show", show, "one print: its size, what was changed, its history", "print")
     c.add_argument("--copies", type=int, help="with --json: where this many would lie, without choosing them")
@@ -375,7 +408,8 @@ def parser():
 def errors():
     """What is told in a line, not as a traceback. mesh's only when it is loaded: see engine()."""
     kinds = [Stop, library.LibraryError, printer.PrinterError, OSError]
-    for module, names in (("mesh", ["ModelError"]), ("slicer", ["SliceError"]), ("prepare", ["PlateError"])):
+    for module, names in (("mesh", ["ModelError"]), ("slicer", ["SliceError"]), ("prepare", ["PlateError"]),
+                          ("together", ["TogetherError"])):
         if module in sys.modules:
             kinds += [getattr(sys.modules[module], n) for n in names if hasattr(sys.modules[module], n)]
     return tuple(kinds)

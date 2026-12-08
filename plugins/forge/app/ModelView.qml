@@ -3,7 +3,7 @@ import QtQuick3D
 import QtQuick3D.AssetUtils
 
 // The bed as it will be printed, in 3D: the model (a .glb of nightforge's, lib/glb.py) on each copy's place, its brim's
-// ground under it. A drag turns it, the wheel or two fingers zoom, a double click looks at it all again. It is drawn only
+// ground under it; of a plate of several, each of its models (layout.parts). A drag turns it, the wheel or two fingers zoom, a double click looks at it all again. It is drawn only
 // when something moves. In a file of its own that ModelPage loads, so a machine without QtQuick3D shows a picture instead.
 Item {
     id: root
@@ -12,7 +12,11 @@ Item {
     property var layout: null               // Draft.layout
     property var size: [0, 0, 0]            // one copy's, mm
     readonly property var bed: layout ? layout.bed : [220, 220, 250]
-    readonly property bool failed: loader.status === RuntimeLoader.Error
+    // What lies on it: { mesh, size, brim, places: [[x, y, turn]] }. A plate's size and place are the whole group's
+    readonly property var parts: layout && layout.parts ? layout.parts
+                               : [{ mesh: mesh, size: size, brim: layout ? layout.brim : 0, places: layout ? layout.places : [] }]
+    property bool failed: false
+    readonly property string meshes: parts.map(p => p.mesh || "").join("\n")
 
     // Near enough to see the copies, far enough to see they are on a bed: half of what is in sight, mm
     readonly property real reach: {
@@ -26,24 +30,17 @@ Item {
     property real pitch: 52
     function reset() { zoom = 1; yaw = -32; pitch = 52 }
     // Another print is looked at from the start; more copies of this one only move the camera back
-    onMeshChanged: reset()
+    onMeshesChanged: { failed = false; reset() }
 
     Component { id: entry; InstanceListEntry {} }
-    function fill(table, z, scale) {
+    function fill(table, places, z, scale) {
         const old = Array.from(table.instances), list = []      // a copy: the property itself would be the new list below
-        for (const p of layout ? layout.places : [])
-            list.push(entry.createObject(table, { position: Qt.vector3d(p[0] - bed[0] / 2, p[1] - bed[1] / 2, z), scale: scale }))
+        for (const p of places)
+            list.push(entry.createObject(table, { position: Qt.vector3d(p[0] - bed[0] / 2, p[1] - bed[1] / 2, z), scale: scale,
+                                                  eulerRotation: Qt.vector3d(0, 0, p[2] || 0) }))
         table.instances = list
         for (const o of old) o.destroy()
     }
-    function place() {
-        const b = layout ? 2 * Math.max(layout.brim, 1.5) : 0
-        fill(copies, 0, Qt.vector3d(1, 1, 1))
-        fill(grounds, 0.15, Qt.vector3d((size[0] + b) / 100, (size[1] + b) / 100, 0.001))
-    }
-    onLayoutChanged: place()
-    onSizeChanged: place()
-    Component.onCompleted: place()
 
     View3D {
         anchors.fill: parent
@@ -96,15 +93,31 @@ Item {
                 materials: Flat { baseColor: root.c.line }
             }
         }
-        Model {
-            source: "#Cube"
-            instancing: InstanceList { id: grounds }
-            materials: Flat { baseColor: Qt.tint(root.c.solid, Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.28)) }
-        }
-        RuntimeLoader {
-            id: loader
-            source: root.mesh ? "file://" + root.mesh.split("/").map(encodeURIComponent).join("/") : ""
-            instancing: InstanceList { id: copies }
+        // By their number, so more copies of one don't load it again
+        Repeater3D {
+            model: root.parts.length
+            Node {
+                id: one
+                required property int index
+                readonly property var part: root.parts[index] || { mesh: "", size: [0, 0, 0], brim: 0, places: [] }
+                function place() {
+                    const b = 2 * Math.max(part.brim, 1.5)
+                    root.fill(copies, part.places, 0, Qt.vector3d(1, 1, 1))
+                    root.fill(grounds, part.places, 0.15, Qt.vector3d((part.size[0] + b) / 100, (part.size[1] + b) / 100, 0.001))
+                }
+                onPartChanged: place()
+                Component.onCompleted: place()
+                Model {
+                    source: "#Cube"
+                    instancing: InstanceList { id: grounds }
+                    materials: Flat { baseColor: Qt.tint(root.c.solid, Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.28)) }
+                }
+                RuntimeLoader {
+                    source: one.part.mesh ? "file://" + one.part.mesh.split("/").map(encodeURIComponent).join("/") : ""
+                    instancing: InstanceList { id: copies }
+                    onStatusChanged: if (status === RuntimeLoader.Error) root.failed = true
+                }
+            }
         }
     }
 
