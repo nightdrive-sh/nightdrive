@@ -10,7 +10,8 @@ Item {
     id: t
     property var launcher: null               // Launcher.qml sets it once the file is loaded
 
-    readonly property var firstItems: [{ kind: "taskadd", name: "Add task", glyph: "plus",
+    // keyHint: its key on the row, found by the row's name in SHORTCUTS.md ("Add task: …")
+    readonly property var firstItems: [{ kind: "taskadd", name: "Add task", glyph: "plus", keyHint: true,
                                          extra: "tasks new task todo to-do reminder" }]
     readonly property var levels: []
     readonly property var titles: ({})
