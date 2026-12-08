@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Disk Usage's scans and places (bin/disk-usage, app/Scanner.qml).
 
-  scan.py scan PATH [N]   walk PATH: progress lines {"p": [files, bytes, folder]}, then the result into the cache and
-                          {"done": PATH}. N: the bytes it is expected to hold (the window knows a folder's size)
+  scan.py scan PATH [N]   walk PATH: progress lines {"p": [files, bytes, folder]}, then {"done": PATH} and the result
+                          on a line of its own, kept in the cache too if the disk has room for it. N: the bytes it is
+                          expected to hold (the window knows a folder's size)
   scan.py cached PATH     the last scan of PATH as JSON, or nothing
   scan.py places          the sidebar's places: Home, the system disk, mounted disks, the folders you chose
   scan.py remember PATH   a chosen folder into the places (forget PATH takes it out)
@@ -14,6 +15,7 @@ import hashlib
 import json
 import os
 import sys
+import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -27,11 +29,12 @@ MAX_FOLDERS = 6
 EARLY_FOLD = 20000     # while walking, an entry under 1/EARLY_FOLD of the expected total folds (memory stays small)
 ROWS = 4000            # the finished tree keeps entries of 1/ROWS of the total and up
 REMOVABLE = ("/run/media/", "/media/", "/mnt/")         # where other disks are mounted
+TMP_HOURS = 24         # a .tmp left by a scan stopped while it wrote goes after this
 CACHE_DAYS = 30        # a scan not opened again in this long goes (a closer look's, a folder no longer chosen)
 
 
 def cache_file(path):
-    return os.path.join(CACHE_DIR, hashlib.sha1(path.encode()).hexdigest() + ".json")
+    return os.path.join(CACHE_DIR, hashlib.sha1(os.fsencode(path)).hexdigest() + ".json")
 
 
 def read_cache(path):
@@ -46,11 +49,21 @@ def read_cache(path):
 
 
 def write_json(file, data):
+    """Whole or not at all. The .tmp has a name of its own, as the window and Claude may scan the same folder at once."""
     os.makedirs(os.path.dirname(file), exist_ok=True)
-    tmp = file + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(data, f, separators=(",", ":"))
-    os.replace(tmp, file)
+    fd, tmp = tempfile.mkstemp(".tmp", os.path.basename(file) + ".", os.path.dirname(file))
+    try:
+        with open(fd, "w") as f:
+            json.dump(data, f, separators=(",", ":"))
+        os.replace(tmp, file)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
+def printable(name):
+    """A name that isn't UTF-8 with a replacement mark for each bad byte: as it is, print() can't write it"""
+    return os.fsencode(name).decode("utf-8", "replace")
 
 
 def say(obj):
@@ -74,16 +87,21 @@ def scan(path, progress=True, expect=0):
     result = {"path": path, "scanned": int(time.time()), "took": round(time.monotonic() - started, 1),
               "total": tree["s"], "files": s.files, "unreadable": s.unreadable, "others": s.others[:20],
               "disk": d, "tree": tree}
-    write_json(cache_file(path), result)
     forget_old()
+    try:
+        write_json(cache_file(path), result)
+    except OSError:      # a full disk, when the result is needed most: the caller has it, only the next start doesn't
+        pass
     return result
 
 
 def forget_old():
-    old = time.time() - CACHE_DAYS * 86400
+    now = time.time()
+    ages = {".json": CACHE_DAYS * 86400, ".tmp": TMP_HOURS * 3600}
     try:
         for e in os.scandir(CACHE_DIR):
-            if e.name.endswith(".json") and e.stat().st_mtime < old:
+            age = ages.get(os.path.splitext(e.name)[1])
+            if age and e.stat().st_mtime < now - age:
                 os.unlink(e.path)
     except OSError:
         pass
@@ -132,9 +150,11 @@ def top(path, n):
     rows = r["tree"].get("c", [])[:n]
     total = max(1, r["total"])
     for k in rows:
-        name = f"{k['i']} smaller items" if k["k"] == walk.FOLD_KIND else k["n"] + ("/" if k["k"] == "d" else "")
+        name = printable(k["n"]) + ("/" if k["k"] == "d" else "")
+        if k["k"] == walk.FOLD_KIND:
+            name = f"{k['i']} smaller items"
         print(f"{human(k['s']):>9}  {100 * k['s'] / total:5.1f} %  {name}")
-    print(f"{human(r['total']):>9}  in {r['path']} ({r['files']} files, {r['took']} s)")
+    print(f"{human(r['total']):>9}  in {printable(r['path'])} ({r['files']} files, {r['took']} s)")
 
 
 def main(argv):
@@ -143,6 +163,7 @@ def main(argv):
     if cmd == "scan" and arg:
         r = scan(arg, expect=int(float(argv[3])) if len(argv) > 3 else 0)
         say({"done": r["path"]})
+        say(r)
     elif cmd == "cached" and arg:
         r = read_cache(os.path.realpath(arg))
         if r:

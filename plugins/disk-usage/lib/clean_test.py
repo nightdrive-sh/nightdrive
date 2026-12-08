@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 # A home of its own before clean.py reads it (CI gives one too; by hand the real one must stay out of reach)
 TMP = tempfile.TemporaryDirectory()
@@ -71,6 +72,38 @@ class Clean(unittest.TestCase):
         self.assertTrue(os.path.isfile(f"{CACHE}/nightdrive/theme.json"))
         self.assertGreater(r["freed"], 0)
         self.assertEqual(r["failed"], [])
+
+    def test_gone_already_is_no_failure(self):
+        """gvfs empties expunged in the background while Clean up does: here it gets to each first"""
+        trash = HOME + "/.local/share/Trash/expunged"
+        write(f"{trash}/1/a")
+        write(f"{trash}/2")
+        write(f"{trash}/3")
+        rmtree, unlink = clean.shutil.rmtree, os.unlink
+
+        def gone_tree(path, *args, **kw):
+            rmtree(path)
+            rmtree(path, *args, **kw)
+
+        def gone_file(path, *args, **kw):
+            unlink(path, *args, **kw)
+            if not kw:                              # rmtree's own has a dir_fd
+                unlink(path)
+        clean.KINDS = kinds(trash=[trash])
+        with mock.patch.object(clean.shutil, "rmtree", gone_tree), mock.patch.object(clean.os, "unlink", gone_file):
+            r = clean.run({"trash"})
+        self.assertEqual(r["failed"], [])
+        self.assertGreater(r["freed"], 0)
+        failed = []
+        clean.empty(HOME + "/.local/share/Trash/none", failed)
+        self.assertEqual(failed, [])
+
+    def test_what_cannot_go_is_still_told(self):
+        write(f"{CACHE}/pip/a")
+        clean.KINDS = kinds(packages=[CACHE + "/pip"])
+        with mock.patch.object(clean.os, "unlink", side_effect=PermissionError(13, "Permission denied")):
+            r = clean.run({"packages"})
+        self.assertEqual(r["failed"], [f"{CACHE}/pip/a: Permission denied"])
 
     def test_link_inside_goes_as_link(self):
         write(f"{HOME}/Documents/keep.txt")

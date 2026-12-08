@@ -79,9 +79,12 @@ def size(kind):
 
 
 def empty(path, failed):
-    """Everything inside path, not path itself; a link inside goes as a link"""
+    """Everything inside path, not path itself; a link inside goes as a link. What is gone already is no failure:
+    gvfs removes the emptied Trash (its expunged folder) in the background at the same time."""
     try:
         entries = list(os.scandir(path))
+    except FileNotFoundError:
+        return
     except OSError as e:
         failed.append(f"{path}: {e.strerror}")
         return
@@ -91,6 +94,8 @@ def empty(path, failed):
                 shutil.rmtree(e.path)
             else:
                 os.unlink(e.path)
+        except FileNotFoundError:
+            pass
         except OSError as err:
             failed.append(f"{e.path}: {err.strerror}")
 

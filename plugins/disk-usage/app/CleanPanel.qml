@@ -44,10 +44,14 @@ AppPanel {
     }
 
     onOutsideTapped: if (!working) close()
-    Keys.onPressed: e => {
+    Keys.onPressed: e => pressed(e)
+    function pressed(e) {
         const k = e.key
         if (k === Qt.Key_Escape && !working) close()
-        else if (k === Qt.Key_Return || k === Qt.Key_Enter) clean()
+        else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
+            // One held since it opened Clean up in the sidebar would empty everything ticked, the Trash too (#4802)
+            if (!e.isAutoRepeat) clean()
+        }
         else if (k === Qt.Key_Down || k === Qt.Key_J) row = Math.min(kinds.length - 1, row + 1)
         else if (k === Qt.Key_Up || k === Qt.Key_K) row = Math.max(0, row - 1)
         else if (k === Qt.Key_Space) toggle(row)

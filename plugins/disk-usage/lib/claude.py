@@ -73,7 +73,7 @@ def entries(tree, total, n):
         elif k["k"] == walk.FOLD_KIND:
             rows.append({"name": "", "kind": "smaller items", "size": k["s"], "count": k["i"]})
         else:
-            rows.append({"name": k["n"], "kind": "folder" if k["k"] == "d" else "file", "size": k["s"]})
+            rows.append({"name": scan.printable(k["n"]), "kind": "folder" if k["k"] == "d" else "file", "size": k["s"]})
     if hidden["count"]:
         rows.append(hidden)
     rows.sort(key=lambda r: -r["size"])
@@ -85,7 +85,7 @@ def entries(tree, total, n):
 def top(path, n):
     path = allowed(path)
     r = last_scan(path)
-    return {"path": r["path"], "total": r["total"], "files": r["files"], "scanned": r["scanned"],
+    return {"path": scan.printable(r["path"]), "total": r["total"], "files": r["files"], "scanned": r["scanned"],
             "disk": r["disk"], "entries": entries(r["tree"], r["total"], n)}
 
 

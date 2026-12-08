@@ -24,7 +24,7 @@ def mounts():
     """{mount point: (source, fstype)} from /proc/self/mountinfo"""
     found = {}
     try:
-        with open("/proc/self/mountinfo") as f:
+        with open("/proc/self/mountinfo", errors="surrogateescape") as f:
             for line in f:
                 left, _, right = line.partition(" - ")
                 fields, rest = left.split(), right.split()

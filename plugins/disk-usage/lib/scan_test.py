@@ -5,6 +5,8 @@ the folders Access lets it use)."""
 import io
 import json
 import os
+import resource
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -38,6 +40,66 @@ class Scan(unittest.TestCase):
         self.assertTrue(os.path.isfile(scan.cache_file(HOME + "/Pictures")))
         self.assertEqual(scan.read_cache(HOME + "/Pictures")["total"], r["total"])
         self.assertTrue(scan.cache_file(HOME + "/Pictures").startswith(HOME + "/.cache/nightdrive/disk-usage/"))
+
+    def run_scan(self, *args, **kw):
+        """scan.py as a command of its own, its output strict UTF-8 as in a terminal"""
+        env = {**os.environ, "PYTHONIOENCODING": "utf-8:strict"}
+        return subprocess.run([sys.executable, "-B", scan.__file__, *args], env=env, capture_output=True, timeout=60, **kw)
+
+    def test_full_disk_still_gives_the_result(self):
+        """No file may grow past 64 bytes: the cache's write fails midway, as on a full disk"""
+        write(f"{HOME}/Full/a.bin")
+
+        def full():
+            resource.setrlimit(resource.RLIMIT_FSIZE, (64, 64))
+        p = self.run_scan("scan", HOME + "/Full", preexec_fn=full)
+        self.assertEqual((p.returncode, p.stderr), (0, b""))
+        done, result = [json.loads(line) for line in p.stdout.splitlines()][-2:]
+        self.assertEqual(done, {"done": HOME + "/Full"})
+        self.assertEqual((result["path"], result["files"]), (HOME + "/Full", 1))
+        self.assertFalse(os.path.exists(scan.cache_file(HOME + "/Full")))
+        self.assertEqual([n for n in os.listdir(scan.CACHE_DIR) if n.endswith(".tmp")], [])
+        p = self.run_scan("top", HOME + "/Full", preexec_fn=full)
+        self.assertEqual((p.returncode, p.stderr), (0, b""))
+        self.assertIn(b"(1 files", p.stdout)
+
+    def test_two_writes_at_once_have_their_own_tmp(self):
+        file, dump, tmps = scan.CACHE_DIR + "/two.json", json.dump, []
+
+        def slow(data, f, **kw):
+            tmps.append([n for n in os.listdir(scan.CACHE_DIR) if n.startswith("two.json.")])
+            if data == "window":
+                scan.write_json(file, "claude")
+            dump(data, f, **kw)
+        with mock.patch.object(scan.json, "dump", slow):
+            scan.write_json(file, "window")
+        self.assertEqual([len(t) for t in tmps], [1, 2])
+        with open(file) as f:
+            self.assertEqual(json.load(f), "window")
+
+    def test_left_tmp_goes_once_old(self):
+        os.makedirs(scan.CACHE_DIR, exist_ok=True)
+        old, new = scan.CACHE_DIR + "/a.json.x.tmp", scan.CACHE_DIR + "/b.json.y.tmp"
+        for f in (old, new):
+            write(f, 10)
+        self.addCleanup(os.unlink, new)
+        os.utime(old, (0, 0))
+        scan.forget_old()
+        self.assertEqual((os.path.exists(old), os.path.exists(new)), (False, True))
+
+    def test_name_that_is_not_utf8(self):
+        folder = os.fsencode(HOME) + b"/caf\xe9"
+        os.makedirs(folder + b"/in\xe9")
+        with open(folder + b"/in\xe9/f", "wb") as f:
+            f.write(os.urandom(9_000_000))
+        p = self.run_scan("top", folder)
+        self.assertEqual((p.returncode, p.stderr), (0, b""))
+        self.assertIn("/caf\ufffd (1 files", p.stdout.decode())
+        p = self.run_scan("scan", folder, "9000000")
+        self.assertEqual((p.returncode, p.stderr), (0, b""))
+        self.assertEqual(scan.read_cache(os.fsdecode(folder))["tree"]["c"][0]["n"], "in\udce9")
+        p = self.run_scan("top", folder)            # the last scan's size now keeps its rows on any disk
+        self.assertIn("in\ufffd/", p.stdout.decode())
 
     def test_not_a_folder(self):
         with self.assertRaises(SystemExit):

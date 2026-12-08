@@ -10,9 +10,13 @@ Item {
     readonly property string helper: Quickshell.shellDir + "/../lib/scan.py"
 
     property var places: []                 // [{ name, path, glyph, disk: { size, free, used }, total?, scanned?, chosen? }]
-    property bool busy: scanProc.running
-    property string path: ""                // what is being scanned
-    property bool graft: false              // a closer look, not the place's own scan
+    // Each scan and each read of the cache is a process of its own that knows its path, and only the latest one's answer
+    // counts: a late one never passes for the place or folder asked for after it
+    property var job: null                  // the scan that runs
+    property var reading: null              // the read of the cache that load() waits for
+    readonly property bool busy: job !== null
+    readonly property string path: job ? job.path : ""          // what is being scanned
+    readonly property bool graft: job !== null && job.graft     // a closer look, not the place's own scan
     property real expect: 0                 // the bytes it may come to (the last scan's), 0 if unknown
     property real files: 0
     property real bytes: 0
@@ -28,21 +32,24 @@ Item {
     Timer { id: placesTimer; interval: 300; onTriggered: root.refreshPlaces() }
 
     function load(path) {
-        cachedProc.forScan = false
-        cachedProc.path = path
-        cachedProc.command = ["python3", helper, "cached", path]
-        cachedProc.running = true
+        reading = readJob.createObject(root, { path: path, command: ["python3", helper, "cached", path] })
+        reading.running = true
     }
 
     function scan(path, graft, expect) {
-        if (scanProc.running) { scanProc.stopping = true; scanProc.running = false }
-        root.path = path; root.graft = !!graft; root.expect = expect || 0
+        cancel()
+        reading = null                      // an older scan of it, if it still comes, isn't shown over the new one
+        root.expect = expect || 0
         files = 0; bytes = 0; folder = path; error = ""
-        scanProc.stopping = false
-        scanProc.command = ["python3", helper, "scan", path].concat(expect > 0 ? [String(Math.round(expect))] : [])
-        scanProc.running = true
+        job = scanJob.createObject(root, { path: path, graft: !!graft,
+            command: ["python3", helper, "scan", path].concat(expect > 0 ? [String(Math.round(expect))] : []) })
+        job.running = true
     }
-    function cancel() { if (scanProc.running) { scanProc.stopping = true; scanProc.running = false } }
+    function cancel() {
+        const j = job
+        job = null
+        if (j) j.running = false
+    }
 
     Component.onCompleted: refreshPlaces()
 
@@ -54,42 +61,49 @@ Item {
         }
     }
 
-    Process {
-        id: cachedProc
-        property string path: ""
-        property bool forScan: false        // read after a scan: its result
-        property string asked: ""           // the path the scan was asked for (the cache's is the real path)
-        property bool graft: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const d = text.trim()
-                if (cachedProc.forScan) {
-                    if (d) root.finished(cachedProc.asked, d, cachedProc.graft)
-                    else root.error = "The scan's result couldn't be read"
-                    if (!cachedProc.graft) root.refreshPlaces()     // the place's size in the sidebar
-                } else root.loaded(cachedProc.path, d)
+    Component {
+        id: readJob
+        Process {
+            id: read
+            property string path: ""
+            stdout: StdioCollector { id: cached }
+            onExited: {
+                if (root.reading === read) { root.reading = null; root.loaded(path, cached.text.trim()) }
+                destroy()
             }
         }
     }
 
-    Process {
-        id: scanProc
-        property bool stopping: false
-        stdout: SplitParser {
-            onRead: line => {
-                let m
-                try { m = JSON.parse(line) } catch (e) { return }
-                if (m.p) { root.files = m.p[0]; root.bytes = m.p[1]; root.folder = m.p[2] }
-                else if (m.done) {
-                    cachedProc.forScan = true; cachedProc.graft = root.graft; cachedProc.asked = root.path; cachedProc.path = m.done
-                    cachedProc.command = ["python3", root.helper, "cached", m.done]
-                    cachedProc.running = true
+    Component {
+        id: scanJob
+        Process {
+            id: proc
+            property string path: ""        // as asked; the result's own is the real path
+            property bool graft: false
+            property bool done: false       // the next line is the result
+            stdout: SplitParser {
+                onRead: line => {
+                    if (root.job !== proc) return
+                    if (proc.done) {
+                        root.job = null
+                        root.finished(proc.path, line, proc.graft)
+                        if (!proc.graft) root.refreshPlaces()       // the place's size in the sidebar
+                        return
+                    }
+                    let m
+                    try { m = JSON.parse(line) } catch (e) { return }
+                    if (m.p) { root.files = m.p[0]; root.bytes = m.p[1]; root.folder = m.p[2] }
+                    else if (m.done) proc.done = true
                 }
             }
-        }
-        stderr: StdioCollector { id: err }
-        onExited: code => {
-            if (code !== 0 && !stopping) root.error = err.text.trim().split("\n").pop() || "The scan stopped (" + code + ")"
+            stderr: StdioCollector { id: err }
+            onExited: code => {
+                if (root.job === proc) {
+                    root.job = null
+                    root.error = err.text.trim().split("\n").pop() || "The scan stopped (" + code + ")"
+                }
+                destroy()
+            }
         }
     }
 }
