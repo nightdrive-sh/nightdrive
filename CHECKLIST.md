@@ -19,6 +19,8 @@ no (nothing to set)". Each line links to how it is done; this file only asks.
 
 ## Claude
 
+- Claude in the app itself: does talking do a step better than a form, such as setting it up ("I like games" and it suggests what to follow) or changing something in your own words, and does the app work without Claude too? ([kit/README.md](config/quickshell/kit/README.md), `ClaudeChat`)
+- Ask Claude: what would the user ask or tell it about this app, do its tools cover that, and should they work on the Hub while the computer is off? ([docs/hub.md › Ask Claude on the Hub](docs/hub.md#ask-claude-on-the-hub), `TOOLS` in `config/mcp/hub_profile.py`)
 - Tools for Claude in `mcp.json` (or the core's `config/mcp/tools/`): their class (read, change with undo, act) and Access area, or `mcp=none` on purpose? ([plugins/README.md › Tools for Claude](plugins/README.md#tools-for-claude-mcpjson), [docs/claude.md › Access](docs/claude.md#settings--claude--access))
 - `--json` output wherever a script, a tool or the window reads it? ([plugins/README.md › Tools for Claude](plugins/README.md#tools-for-claude-mcpjson))
 - Signals for rules in `signals.json` (what happened, which area may see it), sent with `signals emit`? ([docs/signals.md › For plugins and scripts](docs/signals.md#for-plugins-and-scripts); a new sender: `.github/ci/bus_isolation_test.py`)
@@ -36,8 +38,8 @@ no (nothing to set)". Each line links to how it is done; this file only asks.
 
 - Its data synced through the Hub between computers, and its conflicts and deletions settled? ([docs/hub.md](docs/hub.md))
 - Its settings on several machines: which sync and which stay with each one? ([docs/sync.md](docs/sync.md))
-- On the phone or iPad through Companion: a card, a button, its messages? ([docs/companion.md](docs/companion.md))
-- While the computer is asleep, off or offline: does it wait and catch up, and what does the phone see then? ([docs/hub.md](docs/hub.md), [docs/companion.md › Away](docs/companion.md))
+- On the phone or iPad through Companion: the app itself to use there, or only a card, a button, its messages? ([docs/companion.md](docs/companion.md))
+- While the computer is asleep, off or offline: can it still be used in Companion (its own copy through the Hub, as Tasks, Notes and Inbox), or what does the phone see then, and does the computer catch up? ([docs/hub.md](docs/hub.md), [docs/companion.md › Away](docs/companion.md))
 - Its data in the backup, and its caches left out? ([docs/backup.md](docs/backup.md))
 
 ## Reaching users
