@@ -39,7 +39,7 @@ Your contacts from iCloud, Google or another CardDAV server, kept in sync both w
 - ⌘S (or ⌘⏎) saves, `Esc` leaves, asking first if something changed. A new contact goes in the account the sidebar is on; with several accounts, the editor's top line picks another.
 - A person whose cards in several accounts show as one is edited a card at a time; `Delete` deletes them all.
 - Saving writes only what you changed: whatever else the card holds (an iPhone's related names, Google's own fields) stays. Offline, the change goes at the next sync.
-- If the phone changed the same contact meanwhile, the two are merged a field at a time; a field both changed keeps this computer's.
+- If the phone changed the same contact meanwhile, the two are merged a field at a time; a field both changed keeps this computer's. That holds while the editor is open too: a change a sync brings in then stays, unless you changed the same field.
 
 ## Setting up an account
 

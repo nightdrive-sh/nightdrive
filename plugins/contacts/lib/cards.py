@@ -27,6 +27,7 @@ import vobject
 
 import photos as photos_lib
 import settings
+import vcard
 
 HOME = Path.home()
 DATA_DIR = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share")) / "contacts"
@@ -76,10 +77,26 @@ def label(item, grouped):
     return shown[0] if shown else ""
 
 
-def values(card, key, grouped):
-    """ref: the line's place among the card's lines of its kind, which edit.py finds it by"""
-    return [{"label": label(i, grouped), "value": i.value.strip(), "ref": n} for n, i in enumerate(card.contents.get(key, []))
-            if isinstance(i.value, str) and i.value.strip()]
+def raw_values(lines, kind):
+    """kind's lines (TEL, EMAIL, URL) as [{label, value, ref}], read from the card's own lines: vobject cuts a value at
+    an unescaped comma (TEL:+358 9 123 4567,,89, a map's URL with @60.17,24.94), and edit.py would write the cut one
+    back. ref counts the units vcard.units has of kind, as edit.py's Card.find does."""
+    out, n = [], 0
+    for main, unit in vcard.units(lines):
+        if main.name != kind:
+            continue
+        value = vcard.unescape(main.value).strip()
+        if value:
+            custom = next((x.value for x in unit if x.name == "X-ABLABEL"), None)
+            if custom is not None:
+                m = APPLE_LABEL.match(custom)
+                shown = (m.group(1) if m else vcard.unescape(custom)).lower()
+            else:
+                words = [LABELS.get(w, w) for w in main.type_words()]
+                shown = next((w for w in words if w), "")
+            out.append({"label": shown, "value": value, "ref": n})
+        n += 1
+    return out
 
 
 def addresses(card, grouped):
@@ -148,10 +165,12 @@ def initials(name):
 
 
 def read(path):
+    """(vobject's card, the card's own lines), or (None, None) for one vobject can't read: left out, not the whole list"""
     try:
-        return vobject.readOne(path.read_text(errors="replace"))
-    except Exception:       # a card vobject can't read is left out, not the whole list
-        return None
+        text = path.read_text(errors="replace")
+        return vobject.readOne(text), vcard.parse(text)
+    except Exception:
+        return None, None
 
 
 def load(photos=True, by="first"):
@@ -162,7 +181,7 @@ def load(photos=True, by="first"):
     for account, _ in found:
         counts[account] = 0
         for path in sorted((DATA_DIR / account).rglob("*.vcf")):
-            card = read(path)
+            card, lines = read(path)
             if card is None:
                 continue
             uid = text(card, "uid")
@@ -177,8 +196,8 @@ def load(photos=True, by="first"):
             org = " ".join(x for x in org[0].value if x) if org and isinstance(org[0].value, list) else ""
             name = text(card, "fn").strip() or " ".join(x for x in (given, family) if x) or org
             grouped = labels(card)
-            emails = values(card, "email", grouped)
-            phones = values(card, "tel", grouped)
+            emails = raw_values(lines, "EMAIL")
+            phones = raw_values(lines, "TEL")
             if not name:
                 name = emails[0]["value"] if emails else phones[0]["value"] if phones else ""
             if not name:
@@ -191,7 +210,7 @@ def load(photos=True, by="first"):
                 "org": org if org != name else "", "company": org, "title": text(card, "title"), "nickname": text(card, "nickname"),
                 "initials": initials(name), "photo": photo(card, path, photos),
                 "emails": emails, "phones": phones, "addresses": addresses(card, grouped),
-                "urls": values(card, "url", grouped), "birthday": birthday(card), "note": text(card, "note").strip(),
+                "urls": raw_values(lines, "URL"), "birthday": birthday(card), "note": text(card, "note").strip(),
                 "categories": [c for c in (categories[0].value if categories else []) if c],
             })
             contacts[-1]["sort"] = sort_key(contacts[-1], by)

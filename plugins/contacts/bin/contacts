@@ -7,7 +7,7 @@ CONFIG_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/contacts
 ACCOUNTS=$CONFIG_DIR/accounts.conf                      # the user's accounts (README.md › Setting up an account)
 VDIRSYNCER_CONFIG=$CONFIG_DIR/vdirsyncer                # written from accounts.conf by lib/config.py
 DATA_DIR=${XDG_DATA_HOME:-$HOME/.local/share}/contacts  # the vCards, a folder per account
-BASE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/contacts/base  # cards as they were before an edit (lib/edit.py, merge.py)
+BASE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/contacts/base  # cards as they were before an edit, by pair name (lib/edit.py, merge.py)
 SYNC_UNIT=nightdrive-contacts-sync.service              # systemd/, `contacts enable`
 SYNC_LOCK=${XDG_RUNTIME_DIR:-/run/user/$UID}/nightdrive/contacts-sync.lock
 QS_DIR=$APP_DIR/app                                     # Contacts' own Quickshell config, apart from the desktop's shell
@@ -43,13 +43,18 @@ sync_now() {
   yes | vds discover "${pairs[@]}" >/dev/null || return 1
   # What the server changed goes on the signal bus: the cards as they were before, compared after (lib/signal_emit.py)
   python3 "$APP_DIR/lib/signal_emit.py" before "${names[@]}"
-  vds sync "${force[@]}" "${pairs[@]}" || return 1
+  # The edits are on the server once the sync is through: what they were made over is no longer needed to merge. Only
+  # the bases older than the sync's start go: a save made while it ran (its edit may not have gone up) keeps its own.
+  local started pair
+  started=$(mktemp) || return 1
+  vds sync "${force[@]}" "${pairs[@]}" || { rm -f "$started"; return 1; }
+  for pair in "${pairs[@]}"; do
+    [[ -d $BASE_DIR/$pair ]] && find "$BASE_DIR/$pair" -name '*.vcf' ! -newer "$started" -delete
+  done
+  rm -f "$started"
   python3 "$APP_DIR/lib/signal_emit.py" after "${names[@]}"
   # iCloud's photos are apart from the cards, behind the sign-in: the new ones into the cache (a failure is only a photo)
   python3 "$APP_DIR/lib/photos.py" fetch "${names[@]}" || echo "Some photos didn't come: they show at the next sync." >&2
-  # The edits are on the server now: what they were made over is no longer needed to merge
-  local name
-  for name in "${names[@]}"; do rm -rf "${BASE_DIR:?}/$name"; done
 }
 
 # accounts: each one with its number of contacts here

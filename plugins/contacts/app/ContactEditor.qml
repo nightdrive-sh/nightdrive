@@ -131,6 +131,14 @@ FocusScope {
         error = ""
         const out = Object.assign({}, draft, { birthday: b })
         delete out.birthdayWas
+        // The card as it was loaded: edit.py writes only what changed since, over the file as it is now, which a sync
+        // may have changed meanwhile (the phone's edit, #4737)
+        if (!isNew) {
+            const loaded = JSON.parse(original)
+            loaded.birthday = (loaded.birthdayWas || ["", ""])[1]
+            for (const k of ["birthdayWas", "photo", "newPhoto", "id", "account"]) delete loaded[k]
+            out.loaded = loaded
+        }
         app.store.save(out)
     }
     function cancel() {
