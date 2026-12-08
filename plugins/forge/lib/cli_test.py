@@ -7,7 +7,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -86,11 +85,12 @@ class Cli(unittest.TestCase):
         self.forge("add", self.hook)
         self.assertIn("hasn't been printed", self.forge("rate", "hook", "yes", fails=True))
         self.forge("print", "hook", "--yes")
-        self.machine.started -= 59.9
+        # Its clock stands at the last layer while it is asked: one that ran would end the print before a slow start's question
+        self.machine.paused_at = self.machine.started + fake.JOB_SECONDS - 0.1
         s = self.forge("status", "--json")
         self.assertGreater(s["layers"], 0)
         self.assertEqual(s["layer"], s["layers"])
-        time.sleep(0.2)
+        self.machine.paused_at += 1                 # and now past its end
         path = self.file("Prints/pipe-hook/history.jsonl")
         with open(path, encoding="utf-8") as f:
             begun = json.loads(f.read())
