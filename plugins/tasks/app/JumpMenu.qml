@@ -1,5 +1,6 @@
 import QtQuick
 import qs.kit
+import "Status.js" as Status
 
 // ⌘K: a jump to another project (Jari, #3881), the kit's menu in the window's middle: typing narrows it, ⏎ goes.
 // The projects first, as that is what one jumps between, then the views. And New task's way to its project: n outside
@@ -39,9 +40,7 @@ Item {
     }
     // The projects not archived (#3945), or with archived those alone
     function projects(section, archived) {
-        const some = app.lists.filter(l => !!l.archived === !!archived)
-        const pinned = some.filter(l => l.pinned > 0).sort((a, b) => a.pinned - b.pinned)
-        return pinned.concat(some.filter(l => !(l.pinned > 0)))
+        return Status.ordered(app.lists.filter(l => !!l.archived === !!archived))
             .map(l => ({ text: l.name, detail: l.open ? String(l.open) : "", id: l.id, section: section,
                          glyph: l.icon || "folder", tint: l.color || "" }))
     }

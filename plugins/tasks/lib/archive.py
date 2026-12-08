@@ -2,7 +2,7 @@
 """A project (list) archived (#3945): out of the sidebar and More, and its tasks out of Today and Upcoming, but ⌘K
 finds it under Archived, and Needs you, Running, search and Done still show its tasks (a run may still ask).
 
-    tasks list-archive LIST            archive it (and unpin it)
+    tasks list-archive LIST            archive it (and unpin it, its place under More given up too)
     tasks list-archive LIST --off      bring it back
 
 The mark is a file `archived` in the list's folder beside `pinned` (pin.py), the day it was archived, so the Hub
@@ -35,6 +35,8 @@ def plan(lst, on):
         files[f] = None
     if on:
         files.update(pin.plan(lst, on=False))
+        if (lst["path"] / "place").is_file():
+            files[lst["path"] / "place"] = None     # the others are numbered without it meanwhile (pin.py, #4817)
     return files
 
 

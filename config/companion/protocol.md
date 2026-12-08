@@ -179,8 +179,9 @@ its own). The JSON is the same both ways.
 | `POST /api/tasks/N/do` | | `{ number }`, an added card's Do task (#4484): `tasks start N`, refused (400) for a task done or with a session already; the computer's alone |
 | `POST /api/tasks/undo` | `{ sids }` | `{ undone }`, an added card's Undo: `tasks restore SID` for each (the cards' `undo`, newest first), stopping at the first refused; the computer's alone |
 
-- `lists`: `[{ id, name, icon, color, pinned, archived }]` by name (a list's folder and its `displayname`, `icon`,
-  `color`, `pinned` and `archived` files: Tasks' look.py, pin.py, archive.py; `""`, 0 and false when it has none).
+- `lists`: `[{ id, name, icon, color, pinned, place, archived }]` by name (a list's folder and its `displayname`, `icon`,
+  `color`, `pinned`, `place` and `archived` files: Tasks' look.py, pin.py, archive.py; `""`, 0 and false when it has
+  none). `pinned` is its place among the pinned, `place` among the rest (0: by name, after those placed).
 - `tasks`: the open ones and those done in the last 2 days, each `{ uid, list, title, note, due, done, completed,
   kind, number, parent, priority, order, created, inner, session, waiting, waiting_at, waiting_by, ready_at, plan_at,
   accepted, steps, waits_for }`: `due` and `completed` local, `YYYY-MM-DD` or

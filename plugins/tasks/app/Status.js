@@ -340,8 +340,17 @@ function openInside(task, tasks) {
 // With more projects than this and one pinned at least, those not pinned fold under More (#3908)
 const FOLD_OVER = 5
 
-// The sidebar's projects (#3908): none pinned, or a few projects, all of them by name as before (the pinned first, in
-// their order); else the pinned, then More, under which the rest by name when it is open. fold: { open, keep }: keep is
+// Projects in the user's order (lib/pin.py): the pinned by their number, then the rest, those with a place of their own
+// first (#4817) and the others as they came, by name. A number two have is the name's to decide, so the index's: sort
+// needn't keep equal ones as they were
+function ordered(lists) {
+    const key = l => l.pinned > 0 ? [0, l.pinned] : l.place > 0 ? [1, l.place] : [2, 0]
+    return lists.map((l, i) => ({ l: l, k: key(l).concat(i) }))
+                .sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2]).map(x => x.l)
+}
+
+// The sidebar's projects (#3908): none pinned, or a few projects, all of them in their order (ordered: the pinned
+// first); else the pinned, then More, under which the rest when it is open. fold: { open, keep }: keep is
 // a project not pinned that shows under a closed More all the same, the one on show (⌘K went to it, or More closed
 // over it)
 // An archived project (#3945) is left out, but for the kept one (⌘K went to it), last
@@ -349,8 +358,8 @@ function projectRows(lists, fold) {
     const row = l => ({ kind: "list", id: l.id, name: l.name, glyph: l.icon || "folder", tint: l.color || "", count: l.open,
                         pinned: l.pinned || 0, archived: !!l.archived })
     const kept = fold && fold.keep ? lists.filter(l => l.archived && l.id === fold.keep).map(row) : []
-    lists = lists.filter(l => !l.archived)
-    const pinned = lists.filter(l => l.pinned > 0).sort((a, b) => a.pinned - b.pinned || a.name.localeCompare(b.name))
+    lists = ordered(lists.filter(l => !l.archived))
+    const pinned = lists.filter(l => l.pinned > 0)
     const rest = lists.filter(l => !(l.pinned > 0))
     if (!pinned.length || lists.length <= FOLD_OVER) return pinned.concat(rest).map(row).concat(kept)
     const open = !!(fold && fold.open)
@@ -358,6 +367,21 @@ function projectRows(lists, fold) {
     out.push({ kind: "more", name: "More", glyph: open ? "chevron-down" : "chevron-right", count: "", open: open })
     for (const l of rest) if (open || (fold && l.id === fold.keep)) out.push(row(l))
     return out.concat(kept)
+}
+
+// A project's row (from) dropped before the row `to`, or after it, among the sidebar's rows (#4817): { off, other,
+// after }, ProjectPins.moveTo's: not pinned or pinned, and the project it goes beside ("" under a closed More, which shows
+// none). null where it was already. The group is that of the rows it lands between: over More's heading it is
+// pinned, under it not. With few projects there is no heading, and between the two groups it stays in its own
+function dropPlace(rows, from, to, after) {
+    const d = rows[from], at = after ? to + 1 : to
+    const spot = r => r && (r.kind === "more" || r.kind === "list" && !r.archived) ? r : null
+    const above = spot(rows[at - 1]), below = spot(rows[at])
+    if (!d || !above && !below || above === d || below === d) return null
+    const by = (r, after) => ({ off: !(r.pinned > 0), other: r.id, after: after })
+    if (above && above.kind === "more") return below ? by(below, false) : { off: true, other: "", after: false }
+    if (!below || below.kind === "more") return above ? by(above, true) : null
+    return above && above.pinned > 0 && !(below.pinned > 0) && d.pinned > 0 ? by(above, true) : by(below, false)
 }
 
 // The open tasks Today and Upcoming show: not an archived project's (#3945). Needs you, Running, search and Done show

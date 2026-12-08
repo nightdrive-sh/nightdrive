@@ -114,7 +114,8 @@ Usage: tasks [command]
   list-rename LIST NAME  give a list another name (LIST: its name or id)
   list-remove LIST       remove a list (--with-tasks: its tasks go to the trash with it, else one with tasks stays)
   list-look LIST         its icon and colour (--icon NAME --color NAME; --palette: the choices)
-  list-pin LIST          pin it to the sidebar (--off; --to up|down|top|bottom, --before/--after LIST: its place)
+  list-pin LIST          pin it to the sidebar (--to up|down|top|bottom, --before/--after LIST: its place);
+                         --off unpins it, or with a place moves it among those not pinned
   due            notify the tasks that have come due (the timer runs it every minute)
   enable         Tasks among the desktop's apps, and its notifications on (the installer)
   disable        take them away again (your tasks stay)

@@ -2,10 +2,10 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Projects pinned to the sidebar (#3908, lib/pin.py): Pin / Unpin from a project's menu, a pinned one moved among the
-// pinned (⌥↑ ⌥↓ in the sidebar, or dragged there), and More, under which the rest fold once there are many
-// (Status.projectRows). Whether More is open is this computer's, kept in a file of the window's own; the pins are files
-// in the projects' folders, which the Hub syncs.
+// Projects pinned to the sidebar (#3908, lib/pin.py): Pin / Unpin from a project's menu, one moved among the pinned or
+// among the rest (#4817: ⌥↑ ⌥↓ in the sidebar, or a drag, which over More's heading pins or unpins it), and More, under
+// which the rest fold once there are many (Status.projectRows). Whether More is open is this computer's, kept in a file
+// of the window's own; the pins and places are files in the projects' folders, which the Hub syncs.
 // A project not pinned that is on show stays under a closed More (keep): ⌘K went to it, or More was closed over it.
 // It goes when another view is picked. An archived project (#3945) shows the same way when ⌘K goes to it.
 QtObject {
@@ -72,15 +72,19 @@ QtObject {
         run(on ? ["--", l.id] : ["--off", "--", l.id],
             d => d.name + (on ? " archived: ⌘K finds it under Archived" : " back from the archive"), "list-archive")
     }
-    // ⌥↑ (-1) ⌥↓ (+1) in the sidebar: the project on show, if it is pinned
+    // ⌥↑ (-1) ⌥↓ (+1) in the sidebar: the project on show, in its own group: the pinned or the rest
     function step(d) {
         const v = app.view
-        if (v.kind !== "list" || !v.pinned) { toast.show(v.kind === "list" ? "Pin a project to move it (its ⋯ menu)" : "Only pinned projects move"); return }
-        run(["--to", d < 0 ? "up" : "down", "--", v.id], null)
+        if (v.kind !== "list") { toast.show("Only projects move"); return }
+        if (v.archived) { toast.show("An archived project has no place in the sidebar"); return }
+        // Under a closed More it shows alone (keep): it would move among rows out of sight
+        if (!v.pinned && app.sources.some(s => s.kind === "more" && !s.open)) { toast.show("Open More to move it"); return }
+        run((v.pinned ? [] : ["--off"]).concat(["--to", d < 0 ? "up" : "down", "--", v.id]), null)
     }
-    // A pinned project dropped before or after another (Sidebar's drag)
-    function moveTo(id, otherId, after) {
-        if (id === otherId) return
-        run([after ? "--after" : "--before", otherId, "--", id], null)
+    // A project's row dropped in the sidebar: to is Status.dropPlace's. Said only when it was pinned or unpinned by it
+    function moveTo(row, to) {
+        const was = row.pinned > 0
+        run((to.off ? ["--off"] : []).concat(to.other ? [to.after ? "--after" : "--before", to.other] : [], ["--", row.id]),
+            was !== to.off ? null : d => d.name + (to.off ? " unpinned" : " pinned to the sidebar"))
     }
 }

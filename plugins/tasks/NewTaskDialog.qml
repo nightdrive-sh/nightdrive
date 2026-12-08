@@ -4,6 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import qs
 import qs.kit
+import "app/Status.js" as Status
 
 // Tasks' New task from anywhere (#4088): a window of its own in the shell (plugin-parts lists it as one of the plugin's
 // dialogs while Tasks is on), only for adding a task. Hyper Space (bindings.lua), the launcher's Add task
@@ -28,7 +29,7 @@ FloatingWindow {
                                        + "/nightdrive/tasks"
 
     property bool open: false
-    property var projects: []      // tasks lists --json: the pinned first, in their order, then the rest; no archived
+    property var projects: []      // tasks lists --json: in the sidebar's order (Status.ordered); no archived
     // The chips' picks, so a pick made with the keys or a click and one set here (the project kept) are the same value
     property alias listId: projectChips.picked
     property alias due: dueChips.picked
@@ -133,9 +134,7 @@ FloatingWindow {
             const last = text.slice(0, cut).trim()
             let all = []
             try { all = JSON.parse(text.slice(cut + 1)) } catch (e) { return }
-            const open = all.filter(l => !l.archived)
-            const pinned = open.filter(l => l.pinned > 0).sort((a, b) => a.pinned - b.pinned)
-            win.projects = pinned.concat(open.filter(l => !(l.pinned > 0)))
+            win.projects = Status.ordered(all.filter(l => !l.archived))
             if (!win.projects.find(p => p.id === win.listId))
                 win.listId = (win.projects.find(p => p.id === last) || win.projects[0] || { id: "" }).id
         }

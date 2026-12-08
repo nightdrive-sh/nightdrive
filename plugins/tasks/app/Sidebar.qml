@@ -2,13 +2,15 @@ import QtQuick
 import QtQuick.Layouts
 import qs
 import qs.kit
+import "Status.js" as Status
 
 // The sidebar: the app's name, Needs you, Running (#3899) and Today, the projects under their heading, and Done at the foot
 // (Status.sources). A click picks one; ⌃↑ ⌃↓ and 1–9 do it from the keys (shell.qml). The + by PROJECTS makes a new
 // one, a right click on a project offers its menu (ProjectMenu). The kit's sidebar, whose look came from
 // here (#3885): the name level with the page's heading (TaskList), the rows a little further under it.
-// With many projects the pinned ones come first, in the user's order, which a drag among them changes, and the rest
-// fold under More (#3908, Status.projectRows, ProjectPins), a heading of its own that a click opens or closes (#4135).
+// With many projects the pinned ones come first and the rest fold under More (#3908, Status.projectRows, ProjectPins), a
+// heading of its own that a click opens or closes (#4135). Both are in the user's order, which a drag changes; one dragged
+// over the heading is pinned or unpinned (#4817, Status.dropPlace).
 AppSidebar {
     id: side
     property var sources: []
@@ -16,7 +18,7 @@ AppSidebar {
     property bool active: false       // the keys are in the sidebar (Tab): the picked row has the kit's frame (AppNavRow)
     property int dropIndex: -1        // a project a dragged task would go to (TaskDrag): AppNavRow's dropTarget look
     property var pins: null           // ProjectPins: moveTo
-    // A pinned project dragged among the pinned: the row it goes before (or after, the last), where a line shows
+    // A project dragged to another place: the row it goes before (or after, the last), where a line shows
     property int pinFrom: -1
     property int pinTo: -1
     property var pinRows: null        // the rows it began in
@@ -29,7 +31,7 @@ AppSidebar {
         let last = -1
         for (let i = 0; i < repeater.count; i++) {
             const s = sources[i], box = repeater.itemAt(i) ? repeater.itemAt(i).box : null
-            if (!box || s.kind !== "list" || !(s.pinned > 0)) continue
+            if (!box || s.kind !== "more" && (s.kind !== "list" || s.archived)) continue
             const p = box.mapFromItem(null, scenePos.x, scenePos.y)
             if (p.y < box.height / 2) { pinTo = i; pinAfter = false; return }
             last = i
@@ -39,7 +41,9 @@ AppSidebar {
     function pinDrop() {
         const f = pinFrom, t = pinTo, same = sources === pinRows
         pinCancel()
-        if (f >= 0 && t >= 0 && same && pins) pins.moveTo(sources[f].id, sources[t].id, pinAfter)
+        if (f < 0 || t < 0 || !same || !pins) return
+        const to = Status.dropPlace(sources, f, t, pinAfter)
+        if (to) pins.moveTo(sources[f], to)
     }
     // The row under a point of the window, if take(index) says it would take the drop; else -1
     function dropAt(scenePos, take) {
@@ -151,10 +155,10 @@ AppSidebar {
                     enabled: entry.modelData.kind === "list"
                     onTapped: side.menu(entry.index, row)
                 }
-                // A pinned project dragged to another place among the pinned
+                // A project dragged to another place; an archived one (⌘K went to it) has none
                 DragHandler {
                     target: null
-                    enabled: entry.modelData.kind === "list" && entry.modelData.pinned > 0
+                    enabled: entry.modelData.kind === "list" && !entry.modelData.archived
                     xAxis.enabled: false
                     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                     cursorShape: Qt.ClosedHandCursor
@@ -165,6 +169,7 @@ AppSidebar {
                     onCentroidChanged: if (active) side.pinOver(centroid.scenePosition)
                 }
                 Rectangle {
+                    parent: entry.box       // More's heading too
                     visible: side.pinFrom >= 0 && side.pinTo === entry.index
                     x: 6; width: parent.width - 12; height: 2; radius: 1
                     y: side.pinAfter ? parent.height : -2

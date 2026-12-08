@@ -103,7 +103,7 @@ QtObject {
 
         // The sidebar: j k pick the view above or below at once, as its rows are few; ⏎ l or Esc go back to the tasks
         if (a.pane === "side") {
-            if (alt && (k === Qt.Key_Up || k === Qt.Key_Down)) a.pinner.step(k === Qt.Key_Up ? -1 : 1)     // a pinned project (#3908)
+            if (alt && (k === Qt.Key_Up || k === Qt.Key_Down)) a.pinner.step(k === Qt.Key_Up ? -1 : 1)     // a project (#3908, #4817)
             else if (k === Qt.Key_Down || t === "j") a.sideMove(1)
             else if (k === Qt.Key_Up || t === "k") a.sideMove(-1)
             else if (enter || k === Qt.Key_Right || k === Qt.Key_Escape || t === "l" || t === "h") a.toList()
@@ -237,7 +237,7 @@ QtObject {
                                          ["⌥↑  ⌥↓", "Move a task without a due (or drag it)"]] },
         { title: "Projects", keys: [Shared.like("newFolder", "⇧N {in the list}  ⌘⇧N", "New project"), Shared.like("rename", "r  F2 {sidebar}", "Rename the project"),
                                     Shared.like("delete", "d  Del {sidebar}", "Delete it, with its tasks (Undo)"), ["⋯  right click", "Rename, pin, folder, delete"],
-                                    ["⌥↑  ⌥↓ {sidebar}", "Move a pinned project (or drag it)"],
+                                    ["⌥↑  ⌥↓ {sidebar}", "Move a project (or drag it)"],
                                     ["Space {sidebar}", "Open or close More: the projects not pinned"]] },
         { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works (not while Claude asks)"], ["⇧⏎", "Do task (or Continue) from the list, which stays, or of a task inside picked on a page"],
                                   ["⇧P", "Create plan: Claude asks first"],

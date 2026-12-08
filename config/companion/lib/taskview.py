@@ -41,7 +41,7 @@ import waits_for  # noqa: E402
 
 SESSION = "X-NIGHTDRIVE-SESSION"    # work.SESSION: work.py itself reads Claude's files, which this doesn't need
 # A list's look and place, files in its folder beside displayname that the Hub syncs with it (look.py, pin.py, archive.py)
-LOOK_FILES = ("icon", "color", "pinned", "archived")
+LOOK_FILES = ("icon", "color", "pinned", "place", "archived")
 
 DONE_DAYS = 2           # a task done within this many days is still sent: ticked on the phone, it stays to be undone
 UID = re.compile(r"[A-Za-z0-9@._:-]{1,200}")
@@ -99,17 +99,18 @@ def needs(task):
 
 
 def look(folder):
-    """A list's icon, colour, place among the pinned and whether it is archived, from its folder's files: as Tasks'
+    """A list's icon, colour, place among the pinned or the rest and whether it is archived, from its folder's files: as Tasks'
     sidebar has them (look.py, pin.py, archive.py), checked as loosely as the page needs (it only draws them)"""
     def read(name):
         try:
             return (folder / name).read_text(encoding="utf-8").strip()[:40]
         except (OSError, UnicodeDecodeError):
             return ""
-    icon, color, pinned = read("icon"), read("color")[:7], read("pinned")
+    icon, color, pinned, place = read("icon"), read("color")[:7], read("pinned"), read("place")
     return {"icon": icon if re.fullmatch(r"[a-z0-9-]+", icon) else "",
             "color": color.lower() if re.fullmatch(r"#[0-9a-fA-F]{6}", color) else "",
-            "pinned": int(pinned) if pinned.isdigit() else 0, "archived": (folder / "archived").is_file()}
+            "pinned": int(pinned) if pinned.isdigit() else 0, "place": int(place) if place.isdigit() else 0,
+            "archived": (folder / "archived").is_file()}
 
 
 def unsettled(tasks):

@@ -58,7 +58,7 @@ class Read(unittest.TestCase):
     def test_fields_as_the_page_reads_them(self):
         got = self.files.read(now=self.now)
         self.assertEqual(got["lists"], [{"id": "home", "name": "Home", "icon": "", "color": "", "pinned": 0,
-                                          "archived": False}])
+                                          "place": 0, "archived": False}])
         self.assertEqual(got["today"], "2026-12-02")
         by = {t["uid"]: t for t in got["tasks"]}
         a = by["a"]
@@ -95,10 +95,12 @@ class Read(unittest.TestCase):
         self.assertEqual((by["f"]["waiting"], by["a"]["session"], by["a"]["accepted"]), ("", "", False))
 
     def test_a_lists_look(self):
-        for name, text in (("icon", "rocket\n"), ("color", "#C071EBFF\n"), ("pinned", "2\n"), ("archived", "2026-12-01\n")):
+        for name, text in (("icon", "rocket\n"), ("color", "#C071EBFF\n"), ("pinned", "2\n"), ("place", "3\n"),
+                           ("archived", "2026-12-01\n")):
             (self.root / "home" / name).write_text(text)
         self.assertEqual(self.files.read(now=self.now)["lists"],
-                         [{"id": "home", "name": "Home", "icon": "rocket", "color": "#c071eb", "pinned": 2, "archived": True}])
+                         [{"id": "home", "name": "Home", "icon": "rocket", "color": "#c071eb", "pinned": 2, "place": 3,
+                           "archived": True}])
         (self.root / "home/icon").write_text("<b>x</b>")
         self.assertEqual(self.files.read(now=self.now)["lists"][0]["icon"], "")
 
