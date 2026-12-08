@@ -23,6 +23,7 @@ MAX_TOPIC = 64
 MAX_SRC = 32
 MAX_KEY = 128
 MAX_DATAGRAM = 64 * 1024   # a signal is a small fact, not a payload; a path or a subject fits many times over
+MAX_DEPTH = 64             # lists and objects inside each other; past it json.dumps may fail on what json.loads took
 TOPIC_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_-")
 
 
@@ -113,6 +114,21 @@ def encode(topic, kind, data_json, src, ts, sid, key=None):
             % (VERSION, json_str(topic), json_str(kind), json_str(sid), ts, json_str(src), k, data_json))
 
 
+def clean(v, depth=MAX_DEPTH):
+    """v as it can be written in UTF-8: a lone surrogate (a file name that isn't UTF-8, read with surrogateescape)
+    becomes ?, as .encode(errors="replace") makes it in the senders. ValueError when it is nested too deep. What the
+    bus keeps goes through here, as one such text would fail every later save and `recent`, not only its own (#4684)."""
+    if isinstance(v, str):
+        return v if v.isascii() else v.encode(errors="replace").decode()
+    if not isinstance(v, (dict, list)):
+        return v
+    if depth <= 0:
+        raise ValueError(f"nested deeper than {MAX_DEPTH}")
+    if isinstance(v, list):
+        return [clean(x, depth - 1) for x in v]
+    return {clean(k): clean(x, depth - 1) for k, x in v.items()}
+
+
 def normalise(msg, now):
     """A signal as the broker accepts it, its missing fields filled, or (None, reason). The sender's id and ts are kept
     when sane, so a source that knows when a thing happened can say so; data must be an object."""
@@ -133,7 +149,7 @@ def normalise(msg, now):
     src = msg.get("src")
     src = src[:MAX_SRC] if isinstance(src, str) and src else "unknown"
     ts = msg.get("ts")
-    ts = float(ts) if isinstance(ts, (int, float)) and not isinstance(ts, bool) and abs(ts - now) < 86400 else now
+    ts = float(ts) if isinstance(ts, (int, float)) and not isinstance(ts, bool) and now - 86400 < ts < now + 86400 else now
     sid = msg.get("id")
     sid = sid if isinstance(sid, str) and 0 < len(sid) <= 32 else new_id()
     out = {"v": VERSION, "t": t, "kind": kind, "id": sid, "ts": round(ts, 3), "src": src, "data": data}
@@ -145,4 +161,7 @@ def normalise(msg, now):
             return None, f"bad key {key!r}: text, at most {MAX_KEY} characters"
         if key:
             out["key"] = key
-    return out, None
+    try:
+        return clean(out), None
+    except ValueError as e:
+        return None, f"data: {e}"

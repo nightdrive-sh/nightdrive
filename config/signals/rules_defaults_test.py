@@ -137,6 +137,18 @@ class OnTheBus(unittest.TestCase):
         line, = self.lines(1)
         self.assertIn("|Offline is done|from fake|", line)
 
+    def test_fallback_of_a_name_that_is_not_utf8(self):
+        """The command and emit_or_notify both show it, with ? for the bytes D-Bus would refuse (#4684)."""
+        subprocess.run([CLI, "emit", "fake.done", b"name=k\xe4ynti", "--src", "fake", "--or-notify"],
+                       env=self.bus.env, capture_output=True, timeout=10)
+        self.assertIn("|k?ynti is done|from fake|", self.lines(1)[0])
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import rules_defaults as r; "
+                "print(r.emit_or_notify('fake.done', {'name': 'p\\udce4iv\\udce4'}, 'fake'))")
+        r = subprocess.run([sys.executable, "-c", code, HERE], env=self.bus.env, capture_output=True, text=True,
+                           timeout=10)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "False"), r.stderr)
+        self.assertIn("|p?iv? is done|from fake|", self.lines(2)[1])
+
 
 if __name__ == "__main__":
     unittest.main()

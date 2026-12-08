@@ -44,7 +44,7 @@ def ask(topic, data_json="{}", src="cli", timeout=TIMEOUT, hold_max=HOLD_MAX, on
     try:
         s.connect(wire.stream_path())
         msg = wire.encode(topic, "request", data_json, src, time.time(), wire.new_id())
-        s.sendall(b'{"op":"request","msg":' + msg.encode() + b'}\n')
+        s.sendall(b'{"op":"request","msg":' + msg.encode(errors="replace") + b'}\n')
         buf = b""
         held = False
         deadline = time.monotonic() + timeout

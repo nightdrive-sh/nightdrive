@@ -1,9 +1,12 @@
-"""downloads.py: the folder it watches, and a real inotify watch on a folder of the test's own (--print)."""
+"""downloads.py: the folder it watches, and a real inotify watch on a folder of the test's own (--print, and a bus of
+the test's own for a name that isn't UTF-8)."""
 import json, os, shutil, subprocess, sys, tempfile, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.dirname(HERE))
 import downloads  # noqa: E402
+from testbus import Bus  # noqa: E402
 
 
 class FolderTest(unittest.TestCase):
@@ -68,6 +71,31 @@ class WatchTest(unittest.TestCase):
         got = self.lines(1)
         self.assertEqual([(g["t"], g["data"]["name"], g["data"]["size"]) for g in got],
                          [("download.done", "paper.pdf", 14)])
+
+
+class NotUtf8Test(unittest.TestCase):
+    """A name that isn't UTF-8 ended the sensor, its download.done lost (#4684)."""
+
+    def test_it_is_told_and_so_is_the_next(self):
+        bus = Bus().start()
+        self.addCleanup(bus.stop)
+        folder = os.path.join(bus.root, "dl")
+        os.mkdir(folder)
+        s, w = bus.watcher(["download.done"])
+        s.settimeout(10)
+        proc = subprocess.Popen([sys.executable, "-I", os.path.join(HERE, "downloads.py"), "--dir", bus.dir,
+                                 "--folder", folder], stdout=subprocess.DEVNULL, env=bus.env)
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        time.sleep(0.5)
+        for name, told in ((b"k\xe4ynti.pdf", "k?ynti.pdf"), (b"next.pdf", "next.pdf")):
+            path = os.path.join(os.fsencode(folder), name)
+            with open(path + b".part", "wb") as f:
+                f.write(b"%PDF-1.4 hello")
+            os.rename(path + b".part", path)
+            got = json.loads(w.readline())["data"]
+            self.assertEqual((got["name"], got["path"]), (told, os.path.join(folder, told)))
+        self.assertIsNone(proc.poll())
 
 
 if __name__ == "__main__":

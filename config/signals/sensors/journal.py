@@ -46,7 +46,7 @@ class Sender:
     def __call__(self, topic, data):
         msg = {"t": topic, "kind": "event", "src": "journal", "ts": round(time.time(), 3), "data": data}
         try:
-            self.sock.sendto(json.dumps(msg, ensure_ascii=False).encode(), self.path)
+            self.sock.sendto(json.dumps(msg, ensure_ascii=False).encode(errors="replace"), self.path)
         except OSError as e:
             print(f"journal: {topic} not sent ({e.strerror or e})", flush=True)
 

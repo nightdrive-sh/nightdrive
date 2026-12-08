@@ -37,7 +37,7 @@ def send(topic, data, kind="event", src="net-watch"):
     msg = {"t": topic, "kind": kind, "src": src, "ts": round(time.time(), 3), "data": data}
     s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     try:
-        s.sendto(json.dumps(msg, ensure_ascii=False).encode(), os.path.join(base, "nightdrive", "emit.sock"))
+        s.sendto(json.dumps(msg, ensure_ascii=False).encode(errors="replace"), os.path.join(base, "nightdrive", "emit.sock"))
     except OSError:
         pass
     finally:

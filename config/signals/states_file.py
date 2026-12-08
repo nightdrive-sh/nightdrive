@@ -31,7 +31,8 @@ def load(path, now=None):
     except (OSError, ValueError):
         return []
     out = []
-    for raw in saved.get("states", []) if isinstance(saved, dict) else []:
+    states = saved.get("states") if isinstance(saved, dict) else None
+    for raw in states if isinstance(states, list) else []:
         # A state's ts can be a day old or more (presence since the morning): normalise would put now in its place
         ts = raw.get("ts") if isinstance(raw, dict) else None
         msg, _ = wire.normalise(raw, now)
@@ -69,7 +70,7 @@ class Keeper:
             return
         try:
             save(self.path, states)
-        except OSError as e:          # a full runtime dir: the bus runs on, it only won't remember
+        except Exception as e:        # a full runtime dir, a value JSON can't take: the bus runs on, it only won't remember
             from limits import log
             log(f"signals: states not saved: {e}")
         self.dirty = False

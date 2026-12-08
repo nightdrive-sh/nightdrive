@@ -32,7 +32,7 @@ def read_muted(p=None):
             muted = json.load(f).get("muted", [])
     except (OSError, ValueError, AttributeError):
         return set()
-    return {m for m in muted if isinstance(m, str)}
+    return {m for m in muted if isinstance(m, str)} if isinstance(muted, list) else set()
 
 
 def muted(topic):
@@ -117,8 +117,9 @@ def fallback(topic, data, src="unknown", key=None):
     r = rules(entries).get(topic)
     if r is None or r.get("shown_by"):   # one a source shows itself (rules_shown.py) has no fallback here
         return False
-    msg = {"t": topic, "kind": "event", "src": src, "data": data, **({"key": key} if key else {})}
-    import rules_match
+    import rules_match, wire
+    # Cleaned as the bus would: notify-send (D-Bus) refuses text that isn't UTF-8, and nothing would show
+    msg = wire.clean({"t": topic, "kind": "event", "src": src, "data": data, **({"key": key} if key else {})})
     if not rules_match.matches(r, msg, lambda topic, key="": None):   # its when, as the bus would check it
         return True
     if actions.broker_may_send(r):
@@ -151,7 +152,7 @@ def emit_or_notify(topic, data, src="unknown", key=None):
     s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     s.setblocking(False)
     try:
-        s.sendto(line.encode(), wire.emit_path())
+        s.sendto(line.encode(errors="replace"), wire.emit_path())
         return True
     except OSError:
         fallback(topic, data, src, key)

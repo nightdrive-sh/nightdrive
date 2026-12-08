@@ -44,7 +44,7 @@ def send(topic, data):
     s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     s.setblocking(False)
     try:
-        s.sendto(json.dumps(msg, ensure_ascii=False).encode(), os.path.join(base, "emit.sock"))
+        s.sendto(json.dumps(msg, ensure_ascii=False).encode(errors="replace"), os.path.join(base, "emit.sock"))
         return True
     except OSError:
         return False

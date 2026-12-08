@@ -18,7 +18,9 @@ wait. The sockets (wire.py) and what goes over the stream, one JSON command per 
   {"op": "ack", "id": ID | "all"}             acknowledges; {"ok": true, "acked": […]}
   {"op": "unack", "ids": [ID, …]}             the undo of an ack: up again as they were
   {"op": "reload"}                            the catalogue and the rules read again; {"ok": true}
-A bad line gets {"ok": false, "error": …} and the connection stays.
+A bad line gets {"ok": false, "error": …} and the connection stays. So does one whose handling fails in a way nobody
+foresaw: each command, datagram and tick runs in guard(), which tells the journal and goes on, as the bus ending would
+lose its history and what is sent meanwhile for everyone (#4684).
 
 Limits, so a broken source can't slow the desktop (limits.py): an event topic passes at most FLOOD_RATE a second and
 the rest is dropped; a state is coalesced instead, never dropped, its latest value passing once a period; a watcher
@@ -41,7 +43,17 @@ MAX_OUT = 1024 * 1024    # bytes queued for one slow watcher before it is droppe
 
 
 def dumps(obj):
-    return (json.dumps(obj, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+    return (json.dumps(obj, ensure_ascii=False, separators=(",", ":")) + "\n").encode(errors="replace")
+
+
+def failure(e):
+    """An unforeseen error for the journal, in a line: what it was (short: a UnicodeEncodeError's repr has the whole
+    text) and where."""
+    tb = e.__traceback__
+    while tb is not None and tb.tb_next is not None:
+        tb = tb.tb_next
+    where = f" ({os.path.basename(tb.tb_frame.f_code.co_filename)}:{tb.tb_lineno})" if tb else ""
+    return repr(e)[:200] + where
 
 
 class Client:
@@ -93,7 +105,18 @@ class Broker:
     def notify(self, title, text):
         """An alarm with no card to show it: a critical notification, pinned, so it isn't lost (alarms.py)."""
         import actions
-        self.rules.spawn(actions.notify_argv(title, text, "lucide:siren", "critical", pinned=True), {})
+        self.guard("an alarm's notification", self.rules.spawn,
+                   actions.notify_argv(title, text, "lucide:siren", "critical", pinned=True), {})
+
+    def guard(self, what, f, *args):
+        """f(*args), an unforeseen error of it told in the journal instead of ending the bus → (its value, None) or
+        (None, the error). Only Exception: stop()'s SystemExit goes through (#4046). Not for the sockets' own steps
+        (accept): there an error that stays (no file descriptors left) would spin the loop, and a restart mends it."""
+        try:
+            return f(*args), None
+        except Exception as e:
+            log(f"signals: {what} failed: {failure(e)}")
+            return None, e
 
     # --- sockets -------------------------------------------------------------------------------------------------
 
@@ -151,9 +174,9 @@ class Broker:
                 key.data(key.fileobj, mask)
             if due is not None:
                 for msg in self.coalesce.due(time.monotonic()):
-                    self.deliver(msg)
-            self.rules.tick()
-            self.holds.tick()
+                    self.guard(msg["t"], self.deliver, msg)
+            self.guard("the rules' tick", self.rules.tick)
+            self.guard("the holds' tick", self.holds.tick)
             self.states.tick(self.history.state(), time.monotonic())
         self.close()
 
@@ -169,7 +192,7 @@ class Broker:
 
     def drop(self, c):
         if self.clients.pop(c.sock, None) is not None:
-            self.holds.gone(c)
+            self.guard("a caller's going", self.holds.gone, c)
         try:
             self.sel.unregister(c.sock)
         except (KeyError, ValueError):
@@ -182,10 +205,15 @@ class Broker:
                 data = sock.recv(wire.MAX_DATAGRAM + 1)
             except BlockingIOError:
                 return
-            try:
-                self.publish(json.loads(data))
-            except ValueError as e:
-                log(f"signals: a bad datagram: {e}")
+            self.guard("a datagram", self.datagram, data)
+
+    def datagram(self, data):
+        try:
+            msg = json.loads(data)
+        except (ValueError, RecursionError) as e:
+            log(f"signals: a bad datagram: {e}")
+            return
+        self.publish(msg)
 
     def on_client(self, sock, mask):
         c = self.clients.get(sock)
@@ -208,7 +236,10 @@ class Broker:
         while b"\n" in c.inbuf and c.sock in self.clients:
             line, c.inbuf = c.inbuf.split(b"\n", 1)
             if line.strip():
-                self.command(c, line)
+                _, e = self.guard("a command", self.command, c, line)
+                if e is not None and c.sock in self.clients:
+                    # "answer" too: a request's caller reads only that, and goes ahead instead of waiting (request.py)
+                    self.send(c, dumps({"ok": False, "answer": "go", "error": f"the bus failed on it: {failure(e)}"}))
         if len(c.inbuf) > wire.MAX_DATAGRAM:
             log("signals: a client's line is too long: dropped")
             self.drop(c)
@@ -243,7 +274,7 @@ class Broker:
         try:
             cmd = json.loads(line)
             op = cmd.get("op")
-        except (ValueError, AttributeError):
+        except (ValueError, AttributeError, RecursionError):
             self.send(c, dumps({"ok": False, "error": "not a JSON object"}))
             return
         pats = cmd.get("patterns") or ["*"]
@@ -273,8 +304,12 @@ class Broker:
         elif op == "alarms":
             self.send(c, dumps({"ok": True, "alarms": self.alarms.up}))
         elif op == "alarm":
-            a = self.alarms.raise_(cmd.get("title"), cmd.get("text"), label=cmd.get("label"))
-            self.send(c, dumps({"ok": True, "alarm": a} if a else {"ok": False, "error": "an alarm needs a text"}))
+            why = "an alarm needs a text"
+            try:
+                a = self.alarms.raise_(cmd.get("title"), cmd.get("text"), label=cmd.get("label"))
+            except ValueError as e:
+                a, why = None, str(e)
+            self.send(c, dumps({"ok": True, "alarm": a} if a else {"ok": False, "error": why}))
         elif op == "unack":
             ids = cmd.get("ids") if isinstance(cmd.get("ids"), list) else []
             back = self.alarms.unack(ids)
@@ -326,7 +361,10 @@ class Broker:
         """A signal accepted: to the history, the watchers and the rules → the rules it fired. The rules' own
         (rule.fired) and the holds' (request.held) come back here."""
         if "v" not in msg:
-            msg, _ = wire.normalise(msg, time.time())
+            msg, why = wire.normalise(msg, time.time())
+            if msg is None:
+                log(f"signals: one of the bus's own refused: {why}")
+                return []
         self.history.add(msg)
         if msg["kind"] == "state":
             self.states.changed()

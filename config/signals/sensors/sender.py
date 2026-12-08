@@ -29,7 +29,7 @@ class Sender:
 
     def __call__(self, topic, data, kind="event"):
         msg = {"t": topic, "kind": kind, "src": self.src, "ts": round(time.time(), 3), "data": data}
-        payload = json.dumps(msg, ensure_ascii=False).encode()
+        payload = json.dumps(msg, ensure_ascii=False).encode(errors="replace")     # a name that isn't UTF-8: wire.clean
         with self.lock:
             # The ones waiting go first: a state sent now must not be overtaken by an older one of the same topic
             if self.unsent and not self._flush():

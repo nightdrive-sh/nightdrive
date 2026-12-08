@@ -24,7 +24,7 @@ def send(rule_id):
     s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     s.setblocking(False)
     try:
-        s.sendto(line.encode(), wire.emit_path())
+        s.sendto(line.encode(errors="replace"), wire.emit_path())
         return True
     except OSError:
         return False

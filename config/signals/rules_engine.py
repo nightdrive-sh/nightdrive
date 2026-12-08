@@ -63,6 +63,7 @@ class Engine:
         self.rate = Rate()
         self.children = []
         self.mtime, self.looked = None, 0.0
+        self.left_out = []            # what the last read left out, so the journal has it once, not on every reload
         self.direct = os.environ.get("NIGHTDRIVE_RULES_DIRECT") == "1"
         self.reload()
 
@@ -88,7 +89,12 @@ class Engine:
             self.mtime = os.stat(self.path).st_mtime_ns
         except OSError:
             self.mtime = None
-        self.rules = rules_store.read(self.path)
+        left_out = []
+        self.rules = rules_store.read(self.path, left_out)
+        if left_out != self.left_out:
+            for line in left_out:
+                self.log(f"rules: {line}")
+            self.left_out = left_out
         self.spent &= {r["id"] for r in self.rules}
         self.live()
 
@@ -194,7 +200,7 @@ class Engine:
                     self.deliver({"t": "rule.wait.started", "kind": "event", "src": "signals",
                                   "data": {"rule": r["id"], "label": r.get("label", ""), "wait": w["id"],
                                            "until": w["expires"], "topic": msg["t"]}})
-        except OSError as e:
+        except Exception as e:      # a full disk, a broken row in the file: the signal's other rules still run
             self.log(f"rules: {r['id']}: couldn't keep its wait: {e!r}")
         self.reload()
 
@@ -208,7 +214,10 @@ class Engine:
             if self.alarm is not None:
                 for a in mine:
                     if a["type"] == "alarm":
-                        self.alarm(actions.filled(a, msg), rule)
+                        try:
+                            self.alarm(actions.filled(a, msg), rule)
+                        except Exception as e:      # as below: its other actions, and other rules, still run
+                            self.log(f"rules: {rule.get('id')}: couldn't raise its alarm: {e!r}")
             else:
                 mine = [a for a in mine if a["type"] == "hold"]   # no broker (a test): the runner tells of alarms
             rule = {**rule, key: [a for a in rule[key] if a not in mine]}

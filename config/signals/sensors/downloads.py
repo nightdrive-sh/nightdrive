@@ -8,7 +8,8 @@
 It follows the folder with inotify (through ctypes: Fedora has no inotify-tools by default), never polling, and only
 the folder itself, not what is inside its subfolders. What counts as done is dl_done.py's; downloads.json has the
 signal's data. A folder not there yet is waited for through its parent; one removed or moved away, the same.
-Sending never waits (a datagram), and a bus that isn't running loses the signal, nothing else.
+Sending never waits (a datagram), and a bus that isn't running loses the signal, nothing else. JSON has no way to say
+a name that isn't UTF-8 (an old archive's "käynti.pdf" in Latin-1): those bytes come as ? in name and path.
 """
 import argparse, ctypes, ctypes.util, json, os, re, select, socket, struct, sys, time
 
@@ -36,7 +37,7 @@ class Sender:
     def __call__(self, topic, data, kind="event"):
         msg = {"t": topic, "kind": kind, "src": "downloads", "ts": round(time.time(), 3), "data": data}
         try:
-            self.sock.sendto(json.dumps(msg, ensure_ascii=False).encode(), self.path)
+            self.sock.sendto(json.dumps(msg, ensure_ascii=False).encode(errors="replace"), self.path)
         except OSError as e:
             print(f"downloads: {topic} not sent ({e.strerror or e})", flush=True)
 
@@ -47,7 +48,7 @@ def download_dir(home=None, env=None):
     home = home or os.path.expanduser("~")
     conf = os.path.join(env.get("XDG_CONFIG_HOME") or os.path.join(home, ".config"), "user-dirs.dirs")
     try:
-        with open(conf, encoding="utf-8") as f:
+        with open(conf, encoding="utf-8", errors="surrogateescape") as f:
             for line in f:
                 m = re.match(r'\s*XDG_DOWNLOAD_DIR\s*=\s*"(.*)"\s*$', line)
                 if m:
@@ -135,6 +136,7 @@ def main():
     ap.add_argument("--folder", default=None)
     ap.add_argument("--print", action="store_true")
     args = ap.parse_args()
+    sys.stdout.reconfigure(errors="replace")      # a name that isn't UTF-8, here and with --print
     folder = os.path.abspath(os.path.expanduser(args.folder)) if args.folder else download_dir()
     if args.print:
         send = lambda t, d, kind="event": print(json.dumps({"t": t, "data": d}, ensure_ascii=False), flush=True)  # noqa: E731

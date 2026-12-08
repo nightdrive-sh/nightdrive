@@ -157,5 +157,5 @@ class Index:
     def fired(self, msg, current):
         """The rules msg fires, in the order they were added."""
         hits = [r for r in self.candidates(msg["t"]) if matches(r, msg, current)]
-        hits.sort(key=lambda r: r.get("created", 0))
+        hits.sort(key=lambda r: number(r.get("created")) or 0)     # a file edited by hand may have anything there
         return hits

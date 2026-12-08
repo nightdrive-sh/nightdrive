@@ -53,7 +53,7 @@ def send(topic, data, key=None):
     s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     s.setblocking(False)
     try:
-        s.sendto(json.dumps(msg, ensure_ascii=False).encode(), str(runtime_dir() / "emit.sock"))
+        s.sendto(json.dumps(msg, ensure_ascii=False).encode(errors="replace"), str(runtime_dir() / "emit.sock"))
         return True
     except OSError:
         return False

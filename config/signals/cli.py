@@ -109,7 +109,7 @@ def emit(argv):
             print(f"({why})", file=sys.stderr)
         sys.exit(0 if answer == "go" else 1)
     import _socket
-    line = wire.encode(topic, kind or "event", data, src, time.time(), wire.new_id(), key).encode()
+    line = wire.encode(topic, kind or "event", data, src, time.time(), wire.new_id(), key).encode(errors="replace")
     if len(line) > wire.MAX_DATAGRAM:
         fail(f"signals emit: {len(line)} bytes, at most {wire.MAX_DATAGRAM}: a signal is a fact, not a payload", 2)
     s = _socket.socket(_socket.AF_UNIX, _socket.SOCK_DGRAM)

@@ -57,7 +57,7 @@ FIELD = re.compile(r"\{(@?[A-Za-z0-9_][A-Za-z0-9_.-]*)\}")
 
 def problems(a, tools=None):
     """What is wrong with one action, as texts. tools (registry's, by name) checks a tool action's arguments."""
-    if not isinstance(a, dict) or a.get("type") not in TYPES:
+    if not isinstance(a, dict) or not isinstance(a.get("type"), str) or a["type"] not in TYPES:
         return [f"an action's type is one of {', '.join(TYPES)}"]
     t = a["type"]
     needed, optional = TYPES[t]

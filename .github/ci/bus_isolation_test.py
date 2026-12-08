@@ -12,6 +12,7 @@ import importlib.util
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 import tempfile
@@ -163,6 +164,22 @@ class BareEnvironment(unittest.TestCase):
         r = subprocess.run([sys.executable, "-I", CLI, "emit", "test.isolation", "-q"], capture_output=True, text=True,
                            env={"PATH": os.environ.get("PATH", "/usr/bin")}, timeout=10)
         self.assertEqual(r.returncode, 1, r.stderr)
+
+
+class NotUtf8(unittest.TestCase):
+    def test_senders(self):
+        """A name that isn't UTF-8 (read with surrogateescape) goes out as ?, never as an exception in the source
+        (#4684): the senders have their own copies of send(), so each is tried."""
+        with tempfile.TemporaryDirectory(dir="/tmp") as d, mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": d}):
+            os.mkdir(os.path.join(d, "nightdrive"))
+            with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as bus:
+                bus.bind(os.path.join(d, "nightdrive/emit.sock"))
+                bus.settimeout(2)
+                for path in SENDERS:
+                    with self.subTest(path):
+                        mod, data = load(path), {"name": "k\udce4ynti.pdf"}
+                        mod.send("test.utf8", *(("event", data, "k") if path.endswith("devices.py") else (data,)))
+                        self.assertEqual(json.loads(bus.recv(65536))["data"], {"name": "k?ynti.pdf"})
 
 
 class TestRun(unittest.TestCase):

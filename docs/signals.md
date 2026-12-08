@@ -114,6 +114,8 @@ and `rules test TOPIC key=value` (which rules would fire now) look after them; `
 Rules lists them too, with the alarms up (Enter acknowledges) and the default notifications (Enter mutes one);
 Enter twice on a rule removes it. The rules are kept
 in `~/.local/state/nightdrive/rules.json`; `rules add --rule JSON` takes one whole, in the form `list --json` shows.
+A rule edited there by hand into something the bus can't use (no `id`, a wrong type) is left out, and the journal says
+why (`journalctl --user -u nightdrive-signals`).
 
 `nightdrive schedule` and `nightdrive remind` keep theirs as rules too (`schedule-ID`, `remind-ID` in `rules list`,
 with the row in `row`): a time as `timer.fired` from the row's own timer, `wake`, `login`, `place.arrive` or

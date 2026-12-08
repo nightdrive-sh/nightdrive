@@ -24,6 +24,7 @@ import actions
 import rules_match
 import rules_time
 import rules_wait
+import wire
 
 KEEP_REMOVED = 20
 MAX_RULES = 500           # a person's own rules: far more than anyone writes; a runaway script stops here
@@ -48,14 +49,32 @@ def removed_path():
     return os.path.join(state_dir(), "rules-removed.json")
 
 
-def read(p=None):
-    """The rules as the file has them now, without the lock: the broker's read. Broken or missing: none."""
+def load(p):
+    """The file's list as it is, unchecked; [] when it is broken or missing."""
     try:
-        with open(p or path()) as f:
+        with open(p) as f:
             rules = json.load(f).get("rules", [])
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError, RecursionError):
         return []
-    return [r for r in rules if isinstance(r, dict) and not problems(r)]
+    return rules if isinstance(rules, list) else []
+
+
+def read(p=None, left_out=None):
+    """The rules as the file has them now, without the lock: the broker's read. Broken or missing: none. A rule that
+    can't be kept (the file edited by hand) is left out, and left_out (a list) gets a line that says why."""
+    out = []
+    for i, r in enumerate(load(p or path())):
+        try:
+            r = wire.clean(r)
+            bad = problems(r) if isinstance(r, dict) else ["not an object"]
+        except Exception as e:      # whatever a hand wrote there: one rule's fault never takes the rest, nor the bus
+            bad = [repr(e)]
+        if not bad:
+            out.append(r)
+        elif left_out is not None:
+            name = r.get("id") or r.get("label") if isinstance(r, dict) else None
+            left_out.append(f"rule {i + 1} ({str(name or 'no id')[:LABEL_MAX]}) left out: {'; '.join(bad)[:300]}")
+    return out
 
 
 @contextlib.contextmanager
@@ -64,12 +83,7 @@ def locked(p):
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p + ".lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            with open(p) as f:
-                rules = json.load(f).get("rules", [])
-        except (OSError, ValueError, AttributeError):
-            rules = []
-        rules = [r for r in rules if isinstance(r, dict) and r.get("id")]
+        rules = [r for r in load(p) if isinstance(r, dict) and r.get("id")]
         before = json.dumps(rules)
         yield rules
         if json.dumps(rules) != before:
@@ -79,7 +93,7 @@ def locked(p):
 def write(p, rules):
     """The file written whole, atomically: the caller holds its lock (locked)."""
     tmp = p + ".tmp"
-    with open(tmp, "w") as f:
+    with open(tmp, "w", errors="replace") as f:      # a lone surrogate in one rule mustn't stop every write (wire.clean)
         json.dump({"rules": rules}, f, ensure_ascii=False, indent=1)
     os.replace(tmp, p)
 
@@ -87,7 +101,7 @@ def write(p, rules):
 def tell_bus():
     """{"op": "reload"} to the broker, without waiting long: it reads the file itself within a second anyway, but a
     rule written just before its signal (a reminder on waking, set as the lid closes) must already count."""
-    import socket, wire
+    import socket
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(0.3)
     try:
@@ -104,6 +118,8 @@ def problems(rule, now=None, tools=None):
     """What is wrong with a rule, as texts: [] when it may be kept. tools: registry's tools, to check a tool action's
     name and arguments (only when adding: the broker doesn't load them)."""
     out = [f"unknown key {k!r}" for k in sorted(set(rule) - KEYS)]
+    if not isinstance(rule.get("id"), str) or not rule["id"]:
+        out.append("id: text (rules add makes one when it is left out)")
     out += rules_match.problems(rule)
     out += rules_time.problems(rule)
     out += rules_wait.problems(rule)

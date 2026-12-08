@@ -6,7 +6,7 @@
       "area": "apps-files",
       "summary": "A download in the Downloads folder is done: a browser renamed its temporary (.part, .crdownload) to the real name, or a file written straight there (wget, an app saving) was closed and stayed unchanged for 2 s. A file moved in from elsewhere counts too; one renamed inside the folder, an empty one, a hidden one and what goes into its subfolders don't.",
       "data": {
-        "path": "the file's whole path",
+        "path": "the file's whole path (bytes that aren't UTF-8 come as ?)",
         "name": "its name",
         "size": "bytes",
         "mime": "its type from the name (application/pdf, image/jpeg)"

@@ -39,7 +39,7 @@ class Alarms:
             with open(self.path) as f:
                 up = json.load(f)
             return [a for a in up if isinstance(a, dict) and isinstance(a.get("id"), str)][-MAX_ALARMS:]
-        except (OSError, ValueError):
+        except (OSError, ValueError, TypeError):
             return []
 
     def save(self):
@@ -56,7 +56,10 @@ class Alarms:
             self.log(f"signals: alarms not kept: {e}")
 
     def raise_(self, title, text, rule=None, label=None, now=None):
-        """A new alarm → it, or None when there is nothing to say."""
+        """A new alarm → it, or None when there is nothing to say. ValueError when one of them isn't text."""
+        if any(x is not None and not isinstance(x, str) for x in (title, text, label)):
+            raise ValueError("an alarm's title, text and label are text")
+        title, text, label = wire.clean(title), wire.clean(text), wire.clean(label)
         text = (text or "").strip()[:TEXT_MAX]
         title = (title or label or "Alarm").strip()[:TITLE_MAX]
         if not text and not title:
