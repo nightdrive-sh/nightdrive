@@ -184,6 +184,15 @@ Item {
         maxWidth: Math.max(implicitHeight, barButtons.x - x - 12)
         onClicked: page.back()
     }
+    // A task's own window has no sidebar to say whose it is: the logo in Back's place, as big as the sidebar's (#4636).
+    // Only where the buttons leave it room: it takes none from them
+    AppTitle {
+        visible: !page.backShown && x + width + 16 <= barButtons.x
+        c: page.c
+        text: "Tasks"; pixelSize: 19
+        x: page.side
+        anchors.verticalCenter: backButton.verticalCenter
+    }
     Row {
         id: barButtons
         anchors.right: parent.right; anchors.rightMargin: page.side
