@@ -101,7 +101,7 @@ class SignalToolsTest(unittest.TestCase):
 
     def test_catalog(self):
         got = self.call("signals_catalog", {"patterns": ["sleep.*"]})[1]["signals"]
-        self.assertEqual({e["name"] for e in got}, {"sleep.request", "sleep.before", "sleep.failed"})
+        self.assertEqual({e["name"] for e in got}, {"sleep.request", "sleep.before", "sleep.failed", "sleep.held"})
 
     def test_alarm_ack_and_undo(self):
         a = self.bus.ask({"op": "alarm", "title": "Matti", "text": "Matti replied"})["alarm"]

@@ -2,7 +2,7 @@
 """Requests a rule holds (holds.py, Dashboard #3753): held with a card, go or cancel from it, go after HOLD_MAX or
 when the card isn't up, instead cancels, a gone caller ends its hold; the lid's and idle's sleeps get the hold as a
 reminder after waking. Then the whole path over a bus of the tests' own, with nightdrive power --dry-run."""
-import json, os, subprocess, sys, time, unittest
+import json, os, subprocess, sys, tempfile, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -132,6 +132,38 @@ class PowerOverTheBusTest(unittest.TestCase):
     def test_no_rule_goes(self):
         self.assertEqual(self.answer(self.power("sleep")), (
             {"action": "sleep", "answer": "go", "why": "nothing held it", "dry_run": True}, 0))
+
+    def test_a_program_holds_the_computer_awake(self):
+        """keep-awake's hold (#4570): told as a signal, not asked of the rules, and only while its lease and unit are there."""
+        folder = os.path.join(self.bus.env["XDG_RUNTIME_DIR"], "nightdrive/keep-awake.d")
+        os.makedirs(folder)
+        with tempfile.TemporaryDirectory() as tmp:
+            active = os.path.join(tmp, "active")
+            # Also what would put the computer to sleep, as this one goes without --dry-run
+            with open(os.path.join(tmp, "systemctl"), "w") as f:
+                f.write('#!/bin/sh\n[ "$4" = nightdrive-keep-awake-hold-forge.service ] && [ -e %s ]\n' % active)
+            os.chmod(os.path.join(tmp, "systemctl"), 0o755)
+            self.bus.env = {**self.bus.env, "PATH": tmp + ":" + os.environ["PATH"]}
+
+            def hold(until):
+                with open(os.path.join(folder, "forge"), "w") as f:
+                    f.write("%d\nForge prints Pipe hook\n" % until)
+            hold(time.time() + 600)
+            self.assertEqual(self.answer(self.power("sleep"))[0]["answer"], "go")       # its unit was killed
+            with open(active, "w"):
+                pass
+            got, code = self.answer(self.power("sleep"))
+            self.assertEqual((got["answer"], got["why"], code), ("cancel", "Keep Awake is on while Forge prints Pipe hook", 1))
+            self.assertEqual(self.answer(self.power("lock"))[0]["answer"], "go")
+            s, f = self.bus.watcher(["sleep.*"])
+            with s, f:
+                s.settimeout(10)
+                r = subprocess.run([POWER, "sleep", "--by", "button"], env=self.bus.env, capture_output=True, text=True)
+                self.assertEqual(r.returncode, 1, r.stderr)
+                m = json.loads(f.readline())
+            self.assertEqual((m["t"], m["data"]), ("sleep.held", {"why": "Forge prints Pipe hook", "by": "button"}))
+            hold(time.time() - 1)
+            self.assertEqual(self.answer(self.power("sleep"))[0]["answer"], "go")
 
     def test_no_bus_goes(self):
         self.bus.stop()

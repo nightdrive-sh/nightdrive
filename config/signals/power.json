@@ -108,6 +108,27 @@
       }
     },
     {
+      "name": "sleep.held",
+      "kind": "event",
+      "area": "signals",
+      "summary": "Sleep was asked for, but a program keeps the computer awake: it stays on.",
+      "data": {
+        "why": "what it is awake for, as Forge prints Pipe hook",
+        "by": "what asked: button (the Power dialog), launcher, command, claude"
+      },
+      "examples": [
+        "when the computer doesn't go to sleep because of a print"
+      ],
+      "source": "nightdrive power (config/hypr/scripts/power), from the holds of keep-awake (#4570)",
+      "notify": {
+        "title": "The computer stays awake",
+        "body": "Keep Awake is on while {why}.",
+        "icon": "lucide:coffee",
+        "app": "Nightdrive",
+        "tag": "sleep-held"
+      }
+    },
+    {
       "name": "sleep.before",
       "kind": "event",
       "area": "signals",

@@ -188,6 +188,11 @@ def watch_(args):
     watch.run()
 
 
+def keep_awake(args):
+    import awake
+    awake.run()
+
+
 def rate(args):
     p = library.find(args.print)
     if not p.rate(args.rating, args.note, args.at):
@@ -229,10 +234,7 @@ def named(s):
     f, position, size = (s.pop(k) for k in ("file", "position", "size"))
     if f:
         s["name"] = os.path.splitext(os.path.basename(f))[0]
-        try:
-            p = library.load(os.path.join(library.root(), s["name"])) if "/" not in f else None
-        except library.LibraryError:
-            p = None
+        p = library.sent(f)
         if p:
             last = (p.history() or [p.data])[-1]          # what was sent: the project may have other choices by now
             s.update(name=p.data["name"], project=p.id, material=last.get("material"), copies=last.get("copies"),
@@ -362,6 +364,7 @@ def parser():
     c.add_argument("--note", help="in your own words")
     c.add_argument("--at", type=int, help="the one that began then (history's at), not the latest")
     command("watch", watch_, "follow the print under way to its end: its history, signals and picture", as_json=False)
+    command("keep-awake", keep_awake, "keep this computer from sleeping while the printer on it prints", as_json=False)
     command("camera", camera, "the camera's picture into a file", "file", as_json=False)
     command("printer", printer_, "the printer's address, or set it and its key").add_argument("address", nargs="?")
     command("library", library_, "the library's folder, or another one").add_argument("folder", nargs="?")

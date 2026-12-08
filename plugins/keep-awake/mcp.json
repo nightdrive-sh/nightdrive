@@ -3,7 +3,7 @@
     {
       "name": "keep_awake_status",
       "title": "Keep Awake's state",
-      "description": "Whether Keep Awake is on (no screensaver, lock, screen-off or sleep, closing the lid included): on, until (Unix time it turns off by itself, 0 = until turned off) and minutes (the time chosen).",
+      "description": "Whether Keep Awake is on (no screensaver, lock, screen-off or sleep, closing the lid included): on, until (Unix time it turns off by itself, 0 = until turned off) and minutes (the time chosen). holds: the programs that keep it from sleeping by themselves, on or off, each with why (Forge while its printer prints); the screen still turns off and locks then.",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
       "command": ["keep-awake", "status"],
       "class": "read",

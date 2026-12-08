@@ -224,6 +224,11 @@ systemctl --user enable --now nightdrive-signals.service nightdrive-signals-logi
 # the plugin is off. Idle while no rule names an entity.
 [[ -f $HOME/.config/nightdrive/home-assistant && ! -e $HOME/.local/state/nightdrive/plugins-off/home-assistant ]] &&
   { systemctl --user enable --now nightdrive-home-assistant-signals.service 2>/dev/null || true; }
+# Forge's printer keeping its computer awake (#4570) came after Forge: on where Forge is installed, unless it is off.
+# Restarted, as it runs all the time with the code it started with.
+[[ -f ${XDG_DATA_HOME:-$HOME/.local/share}/applications/nightforge.desktop && ! -e $HOME/.local/state/nightdrive/plugins-off/forge ]] &&
+  { systemctl --user enable nightdrive-forge-awake.service 2>/dev/null && systemctl --user restart nightdrive-forge-awake.service \
+    2>/dev/null || true; }
 for u in "${reenable[@]}"; do
   [[ -e $HOME/.config/systemd/user/$u ]] && systemctl --user enable "$u" 2>/dev/null && echo "enabled     $u (again)"
 done

@@ -165,6 +165,14 @@ def all_projects():
     return sorted(out, key=lambda p: (-p.data.get("added", 0), p.id))
 
 
+def sent(file):
+    """The print whose G-code `file` on the printer is, named for its folder; None when Forge here didn't send it."""
+    try:
+        return load(os.path.join(root(), os.path.splitext(file)[0])) if "/" not in file else None
+    except LibraryError:
+        return None
+
+
 def latest():
     """The print begun last and its line in the history; (None, None) when nothing has been printed."""
     begun = [(p, h[-1]) for p in all_projects() if (h := p.history())]

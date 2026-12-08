@@ -14,6 +14,8 @@ Forge prints through [OctoPrint](https://octoprint.org/download/), which runs on
 
 A camera in OctoPrint is optional: with one, Forge shows the bed before and during a print, and keeps a picture of what came out.
 
+If OctoPrint runs on a computer with Nightdrive, install Forge on that one too and give it the same address and a key: it then keeps the computer from sleeping while the printer prints, whoever began the print. The screen still turns off. [Keep Awake](../keep-awake/README.md)'s cup in the top bar tells why, if you have it.
+
 ## Using it
 
 | Keys | |
@@ -32,7 +34,7 @@ A camera in OctoPrint is optional: with one, Forge shows the bed before and duri
 - Forge turns a model the right way up, makes one that doesn't fit smaller, and adds a brim or supports where it needs them. The print's page says what was changed.
 - Nothing is sent before Forge has asked whether the bed is empty and the filament the right one: only you can see it.
 - The top bar shows how far the print is and the time left, only while there is one. Its menu has Pause and Stop. A print begun on OctoPrint's own page shows within a minute.
-- A print goes on with Forge closed or the computer asleep. When it is ready you get a notification that asks how it came out, and a message in Inbox if you were away.
+- A print goes on with Forge closed, or with this computer asleep when the printer is on another one. When it is ready you get a notification that asks how it came out, and a message in Inbox if you were away.
 - Type a print's name in the Launcher to print it again or open it.
 - Your prints are in ~/Prints, a folder each: the model, the plate (`plate.3mf`, which any slicer opens) and the history. They stay there if you remove Forge, and so do the printer's address and key.
 

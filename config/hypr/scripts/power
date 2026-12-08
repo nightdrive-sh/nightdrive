@@ -9,18 +9,21 @@ asks the signal bus first (ACTION.request, config/signals/request.py), then does
 A rule may hold the request (a card: Continue / Cancel, at most a minute) or do something else instead (cancel).
 With no rule it goes at once (~10 ms). With no bus, or no answer in 300 ms, it goes anyway: the bus can never keep
 the computer from sleeping or shutting down, as this script runs the default itself, not the bus.
+Sleep doesn't go while a program holds the computer awake (`keep-awake hold`, #4570: Forge's printer on this computer):
+logind would refuse it, which a button can't show, so it is a notification (sleep.held), and no rule is asked.
 
 The Power dialog and the launcher's Power rows (--by button), ⌘⌃L (--by key), the companion's Lock (--by companion)
 run it. WHO is what asked (button, key, command, companion, launcher, claude: command when not given); a rule can
 ask for it (--if 'by eq key'). --dry-run asks and prints the answer without doing it (exit 0 go, 1 cancel); --json
 prints {action, answer, why} first. -IS and no json or socket imports keep the start short (request.py says why).
 """
-import os, sys
+import os, sys, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../../signals"))
 import request, wire  # noqa: E402
 
+SIGNALS = os.path.join(HERE, "signals")
 SESSION_END = os.path.join(HERE, "session-end")
 DEFAULTS = {
     "sleep": ["systemctl", "suspend"],
@@ -36,6 +39,23 @@ USAGE = "usage: power sleep|lock|logout|restart|shutdown [--by WHO] [--dry-run] 
 def fail(text, code=2):
     print(text, file=sys.stderr)
     sys.exit(code)
+
+
+def held_awake():
+    """Why a program keeps the computer from sleeping, "" when none does. keep-awake's files, as its own start would be too
+    slow for every Sleep; systemctl is asked only when there is one, as a hold whose unit was killed holds nothing."""
+    folder = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/nonexistent", "nightdrive/keep-awake.d")
+    why = []
+    try:
+        for name in sorted(os.listdir(folder)):
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                until, text = f.read().splitlines()[:2]
+            if int(until) > time.time() and os.spawnlp(os.P_WAIT, "systemctl", "systemctl", "--user", "-q", "is-active",
+                                                       "nightdrive-keep-awake-hold-%s.service" % name) == 0:
+                why.append(text)
+    except (OSError, ValueError):
+        pass
+    return ", ".join(why)
 
 
 def main(argv):
@@ -61,7 +81,14 @@ def main(argv):
         fail(USAGE)
     topic = action + ".request"
     held = lambda line: print(f"power: {action} is held by a rule: Continue or Cancel on its card", file=sys.stderr)
-    answer, why = request.ask(topic, '{"by":%s}' % wire.json_str(by), "power", on_held=held)
+    awake = held_awake() if action == "sleep" else ""
+    if awake:
+        answer, why = "cancel", "Keep Awake is on while " + awake
+        if not dry:
+            os.spawnl(os.P_WAIT, SIGNALS, SIGNALS, "emit", "sleep.held", "--json", '{"why":%s,"by":%s}' % (
+                wire.json_str(awake), wire.json_str(by)), "--src", "power", "-q", "--or-notify")
+    else:
+        answer, why = request.ask(topic, '{"by":%s}' % wire.json_str(by), "power", on_held=held)
     if as_json:
         print('{"action":%s,"answer":%s,"why":%s,"dry_run":%s}' % (
             wire.json_str(action), wire.json_str(answer), wire.json_str(why), "true" if dry else "false"), flush=True)

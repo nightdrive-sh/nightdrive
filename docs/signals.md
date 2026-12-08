@@ -157,7 +157,8 @@ Nightdrive's own notifications about things that happen are rules too, the defau
 after yours, as `default:TOPIC`. `rules mute default:mail.inbox` turns one off (`unmute` back on), and a rule of your
 own with `--instead` replaces it, say with a louder one for one sender only. The desktop's are among them: Bluetooth
 (`bluetooth.connected`, `.disconnected`), the internet (`network.down`, `network.portal`), the battery (`battery.low`),
-a service that keeps failing (`unit.failed`), a sleep that failed (`sleep.failed`), a Nightdrive update
+a service that keeps failing (`unit.failed`), a sleep that failed (`sleep.failed`) or
+that a program holds off (`sleep.held`), a Nightdrive update
 (`update.available`) and, with crash reports on, a crash (`app.crashed`). What only answers something you just did (Copied, a setting that couldn't change) and a question
 waiting for your answer (Claude's permission requests, Bluetooth pairing) stay plain notifications.
 
@@ -199,7 +200,8 @@ critical at 5 %), `battery.full` (or at the charge limit), and the states `power
 iphone) and the state `companion.active` (`on`) per device; a device back within 2 minutes of a drop (a network change,
 the app in the background) was never away, and one never seen before (`new`) shows a notification. Places (`nightdrive places`): `place.arrive`, `place.leave` and the state `place.current` (`place`,
 empty at none), so "when the computer is unlocked at home" is `unlock` with `--while 'place.current place eq
-home'`. Keep Awake's state is `keep_awake` (`on`, `until`). `nightdrive signals list` has each one's data.
+home'`. Keep Awake's state is `keep_awake` (`on`, `until`, and `held`, why a program
+keeps the computer from sleeping). `nightdrive signals list` has each one's data.
 
 A download passes as `download.done` (`path`, `name`, `size`, `mime`) once it is whole in the Downloads folder (the
 one in `~/.config/user-dirs.dirs`): when the browser renames its `.part` or `.crdownload` to the real name, or, for a

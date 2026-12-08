@@ -7,7 +7,8 @@
       "summary": "Keep Awake on or off: while on, no screensaver, lock, screen-off or sleep, closing the lid included.",
       "data": {
         "on": "true while it keeps the computer awake",
-        "until": "Unix time it turns off by itself, 0 = until turned off"
+        "until": "Unix time it turns off by itself, 0 = until turned off",
+        "held": "why a program keeps the computer from sleeping beside it, as Forge prints Pipe hook (the screen still turns off); empty when none does"
       },
       "examples": [
         "when Keep Awake turns off",

@@ -4,7 +4,9 @@
 #   keep-awake on [MIN]  keep awake for MIN minutes, or until turned off
 #   keep-awake off       back to the usual idle times
 #   keep-awake toggle    on until turned off, or off (a right click on the top bar icon)
-#   keep-awake status    one line of JSON: {"on": true, "until": 1761397800, "minutes": 60} (until 0 = until turned off)
+#   keep-awake status    one line of JSON: {"on": true, "until": 1761397800, "minutes": 60, "holds": []} (until 0 = until turned off)
+#   keep-awake hold NAME WHY [MIN]   a program's own: no sleep for MIN minutes (15) unless it asks again or releases it
+#   keep-awake release NAME          lets go of it
 #   keep-awake restore ON UNTIL MIN   back to a state status printed (the undo of Claude's keep_awake_set, mcp.json)
 #
 # hypridle (hypr/scripts/idle) honours logind's idle inhibitors: it skips the screensaver, the lock and the screen-off
@@ -12,23 +14,32 @@
 # Quickshell restart, and logging out or a restart ends it. The lid lock keeps closing the lid from putting the computer
 # to sleep. A timed one also gets a transient timer at the wall-clock end time, so the time spent asleep (suspended
 # from the menu) counts too, which a `sleep` wouldn't.
+#
+# A hold (#4570) is a program's, beside the user's own on and off, and neither touches the other: Forge has one while the
+# printer on this computer prints. It blocks only sleep and the lid, so the screen still turns off and locks. WHY goes on
+# from "On while …" in the menu: "Forge prints Pipe hook". It is a lease: a program that crashed doesn't lose it at once,
+# as it is in a unit of its own, and can't leave it on for good. The program asks again well before MIN minutes are up.
 
 UNIT=nightdrive-keep-awake
 END=nightdrive-keep-awake-end
 WHAT=idle:handle-lid-switch
 # The end time and the minutes chosen (for the menu), in the runtime dir: gone at logout like the units
 STATE=${XDG_RUNTIME_DIR:-/run/user/$UID}/nightdrive/keep-awake
+HOLDS=$STATE.d           # a file for each hold: when its lease ends, and WHY
+HOLD_WHAT=sleep:handle-lid-switch
+HOLD_MIN=15
 SELF=$(realpath "$0")
 
 # --any-display: from the end timer's unit qs doesn't see the session's display, and finds no bar without it
-# and the state on the signal bus (docs/signals.md, ../signals.json): keep_awake {on, until}, after every change
+# and the state on the signal bus (docs/signals.md, ../signals.json): keep_awake {on, until, held}, after every change
 refresh() {
   qs ipc --any-display call bar refreshModule keep-awake >/dev/null 2>&1 || true
-  local st on end
+  local st on end held
   st=$("$SELF" status)
   [[ $st == *'"on": true'* ]] && on=true || on=false
   end=${st#*\"until\": }; end=${end%%,*}
-  "$HOME/.config/hypr/scripts/signals" emit keep_awake --state --src keep-awake -q on:="$on" until:="$end" \
+  held=$(jq -c '[.holds[].why] | join(", ")' <<<"$st" 2>/dev/null)
+  "$HOME/.config/hypr/scripts/signals" emit keep_awake --state --src keep-awake -q on:="$on" until:="$end" held:="${held:-\"\"}" \
     >/dev/null 2>&1 || true
 }
 
@@ -53,23 +64,73 @@ on() {
   echo "$until $min" >"$STATE"
 }
 
+hold_unit() { echo "nightdrive-keep-awake-hold-$1.service"; }
+
+# The holds as JSON. One whose unit is gone (killed) holds nothing, whatever its file says.
+holds() {
+  local f until why
+  for f in "$HOLDS"/*; do
+    [[ -f $f ]] || continue
+    { read -r until; read -r why; } <"$f"
+    (( until > $(date +%s) )) && systemctl --user -q is-active "$(hold_unit "${f##*/}")" || continue
+    printf '%s\t%s\t%s\n' "${f##*/}" "$until" "$why"
+  done | jq -Rnc '[inputs | split("\t") | {name: .[0], until: (.[1] | tonumber), why: .[2]}]'
+}
+
+hold() {
+  local name=$1 why=${2//[[:cntrl:]]/ } min=${3:-$HOLD_MIN} unit was=""
+  [[ -n $why && $min =~ ^[1-9][0-9]*$ ]] || { echo "keep-awake: hold NAME WHY [MIN]" >&2; exit 2; }
+  unit=$(hold_unit "$name")
+  systemctl --user -q is-active "$unit" && was=$(sed -n 2p "$HOLDS/$name" 2>/dev/null)
+  mkdir -p "$HOLDS"
+  # Whole at once, as the lease reads it. The temporary one is beside the folder, where nothing takes it for a hold
+  printf '%s\n' "$(( $(date +%s) + min * 60 ))" "$why" >"$HOLDS.$name.$$" && mv -f "$HOLDS.$name.$$" "$HOLDS/$name" || exit 1
+  [[ $was == "$why" ]] && return          # only longer: nothing to show
+  # Another WHY needs a new inhibitor, as `systemctl suspend` and systemd-inhibit --list tell it
+  systemctl --user stop "$unit" 2>/dev/null
+  systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --description="Keep Awake: held by $name" -- \
+    systemd-inhibit --what="$HOLD_WHAT" --who="Keep Awake" --why="$why" --mode=block "$SELF" lease "$name" \
+    || { rm -f "$HOLDS/$name"; refresh; exit 1; }
+  refresh
+}
+
+release() {
+  local unit; unit=$(hold_unit "$1")
+  [[ -e $HOLDS/$1 ]] || systemctl --user -q is-active "$unit" || return 0
+  systemctl --user stop "$unit" 2>/dev/null
+  rm -f "$HOLDS/$1"
+  refresh
+}
+
+# What a hold's inhibitor runs: it lasts as long as this does, until the time in its file, which hold moves on
+lease() {
+  local until left
+  while read -r until 2>/dev/null <"$HOLDS/$1" && left=$(( until - $(date +%s) )) && (( left > 0 )); do sleep "$left"; done
+  rm -f "$HOLDS/$1"
+  refresh
+}
+
 case $1 in
+  hold|release|lease)
+    [[ ${2:-} =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "keep-awake: $1 NAME: small letters, numbers and -" >&2; exit 2; }
+    "$@" ;;
   on) on "$2"; refresh ;;
   off) stop; refresh ;;
   toggle)
     if systemctl --user -q is-active "$UNIT.service"; then stop; else on 0; fi
     refresh ;;
   status)
+    held=$(holds 2>/dev/null)
     if systemctl --user -q is-active "$UNIT.service"; then
       read -r until min 2>/dev/null <"$STATE"
-      echo "{\"on\": true, \"until\": ${until:-0}, \"minutes\": ${min:-0}}"
+      echo "{\"on\": true, \"until\": ${until:-0}, \"minutes\": ${min:-0}, \"holds\": ${held:-[]}}"
     else
-      echo '{"on": false, "until": 0, "minutes": 0}'
+      echo "{\"on\": false, \"until\": 0, \"minutes\": 0, \"holds\": ${held:-[]}}"
     fi ;;
   # status's on, until and minutes: off, on until turned off, or on until that time (off once it has passed)
   restore)
     [[ ${3:-0} =~ ^[0-9]+$ && ${4:-0} =~ ^[0-9]+$ ]] || { echo "keep-awake: restore ON UNTIL MIN" >&2; exit 2; }
     if [[ $2 != true ]] || (( ${3:-0} > 0 && ${3:-0} <= $(date +%s) )); then stop; else on "${4:-0}" "${3:-0}"; fi
     refresh ;;
-  *) sed -n '4,8s/^# \?//p' "$0" >&2; exit 2 ;;
+  *) sed -n '4,10s/^# \?//p' "$0" >&2; exit 2 ;;
 esac
