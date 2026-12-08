@@ -6,7 +6,7 @@ kind: bluetooth (bluez_…), airplay (raop_…, or any output over the network),
 sink is the headphone jack), else speakers. Only a change of device or kind is sent: a volume change touches the
 sink too, and isn't one.
 """
-import json, subprocess
+import json, os, subprocess
 
 PACTL_TIMEOUT = 3     # s
 NETWORK = ("raop", "roc", "tunnel", "snapcast", "rtp", "pulse-tunnel")
@@ -48,6 +48,33 @@ def read():
 def relevant(line):
     """A line of `pactl subscribe` that may change the output: the server (its default) or a sink."""
     return "on server" in line or "on sink #" in line
+
+
+class Lines:
+    """`pactl subscribe`'s output, read straight from its fd (#4682). A buffered readline() per GLib wake-up left the
+    rest of a burst (pactl writes several lines at once) in Python's buffer, where GLib never woke for it: a change
+    then waited for the next event. read() takes all there is without blocking and returns the whole lines."""
+
+    def __init__(self, fd):
+        self.fd = fd
+        self.rest = b""
+        os.set_blocking(fd, False)
+
+    def read(self):
+        """The complete lines that came, [] when none yet, or None once pactl has closed its end."""
+        chunks = []
+        while True:
+            try:
+                b = os.read(self.fd, 65536)
+            except BlockingIOError:
+                break
+            if not b:
+                if not chunks:
+                    return None
+                break
+            chunks.append(b)
+        *lines, self.rest = (self.rest + b"".join(chunks)).split(b"\n")
+        return [line.decode("utf-8", "replace") for line in lines]
 
 
 class Audio:

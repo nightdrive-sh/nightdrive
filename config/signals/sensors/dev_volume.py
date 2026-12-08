@@ -6,7 +6,7 @@ for audio.output (dev_audio.py), so following them costs no process or read of i
 
 Each sink's first value is sent too (a state is how things stand), then only a change. A slider sends many: the
 catalogue's coalesce_ms lets the latest pass a few times a second. A sink that goes away (a speaker turned off)
-sends nothing; one that comes back is new again.
+sends nothing; one that comes back is new again. A read with no sinks at all changes nothing (a failed read).
 """
 
 
@@ -33,6 +33,10 @@ class Volume:
         self.last = {}            # sink name -> (percent, muted)
 
     def update(self, default, sinks):
+        if not sinks:
+            # A read that failed (pactl timed out, PipeWire restarting) gives no sinks: forgetting them all would send
+            # every one again as new on the next read and set off rules (#4682). Audio.update skips it too.
+            return
         seen = set()
         for s in sinks:
             name = s.get("name")

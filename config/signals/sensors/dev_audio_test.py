@@ -36,5 +36,24 @@ class AudioTest(unittest.TestCase):
         self.assertFalse(A.relevant("Event 'change' on source #3"))
 
 
+class LinesTest(unittest.TestCase):
+    """`pactl subscribe` writes a burst in one write: one wake-up must see all of it (#4682)."""
+
+    def test_burst_in_one_write(self):
+        r, w = os.pipe()
+        lines = A.Lines(r)
+        self.assertEqual(lines.read(), [])           # nothing yet: no blocking
+        os.write(w, b"Event 'change' on client #5\nEvent 'new' on sink-input #9\nEvent 'change' on sink #68\n"
+                    b"Event 'change' on ser")
+        got = lines.read()
+        self.assertEqual(len(got), 3)
+        self.assertTrue(any(A.relevant(x) for x in got))
+        os.write(w, b"ver #0\n")
+        self.assertEqual(lines.read(), ["Event 'change' on server #0"])
+        os.close(w)
+        self.assertIsNone(lines.read())               # pactl ended
+        os.close(r)
+
+
 if __name__ == "__main__":
     unittest.main()

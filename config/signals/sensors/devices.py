@@ -6,9 +6,9 @@
 What it follows, each by its own signals, never by polling but the disks (devices.json has each signal's data):
   UPower      battery.low, battery.full, battery.level, power.ac (state)            dev_power.py
               device.battery_low: a mouse's, a keyboard's, headphones'                 dev_battery.py
-  BlueZ       bluetooth.connected / disconnected                                    dev_links.py
+  BlueZ       bluetooth.connected / disconnected                                    dev_links.py, dev_bus.py
   udev        usb.added / removed                                                   dev_links.py
-  UDisks2     storage.mounted / unmounted                                           dev_links.py
+  UDisks2     storage.mounted / unmounted                                           dev_links.py, dev_bus.py
   pactl       audio.output (state), from `pactl subscribe`                          dev_audio.py
               audio.volume, audio.muted (state) per sink, from the same reads          dev_volume.py
   timedated   time.zone (state)
@@ -19,17 +19,16 @@ What it follows, each by its own signals, never by polling but the disks (device
 A service that isn't there (no Bluetooth, no UDisks2) is left out; the rest work. Sending never waits (a datagram),
 and a bus that isn't running loses an event; a state goes again once it is back (sender.py).
 """
-import argparse, functools, os, subprocess, sys, time
+import argparse, functools, os, subprocess, sys, time, types
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import wire  # noqa: E402
 import sender  # noqa: E402
-import dev_audio, dev_battery_watch, dev_disk, dev_links, dev_modes, dev_power, dev_sun, dev_volume  # noqa: E402
+import dev_audio, dev_battery_watch, dev_bus, dev_disk, dev_links, dev_modes, dev_power, dev_sun, dev_volume  # noqa: E402
 
 UPOWER, UPOWER_PATH = "org.freedesktop.UPower", "/org/freedesktop/UPower"
-BLUEZ, UDISKS = "org.bluez", "org.freedesktop.UDisks2"
 TIMEDATE = "org.freedesktop.timedate1"
 PPD, PPD_PATH = "org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles"
 PROPS, OBJMGR = "org.freedesktop.DBus.Properties", "org.freedesktop.DBus.ObjectManager"
@@ -123,57 +122,10 @@ def run(directory):
         battery_props(first=True)
     dev_battery_watch.Watch(send, call, get_all, subscribe)
 
-    # --- BlueZ ---
-    bt = dev_links.Bluetooth(send)
-    names = {}
-
-    def bt_device(path, props, first=False):
-        names.setdefault(path, {}).update(props)
-        p = names[path]
-        if "Connected" in props:
-            bt.device(p.get("Address", ""), p.get("Alias") or p.get("Name", ""), bool(props["Connected"]), first)
-
-    for path, ifaces in (managed(BLUEZ) or {}).items():
-        if BLUEZ + ".Device1" in ifaces:
-            bt_device(path, ifaces[BLUEZ + ".Device1"], first=True)
-    subscribe(BLUEZ, PROPS, "PropertiesChanged", None,
-              lambda path, args: bt_device(path, args[1]) if args[0] == BLUEZ + ".Device1" else None)
-
-    # --- UDisks2 ---
-    disks = dev_links.Storage(send)
-    blocks = {}
-
-    def fs(path, first=False):
-        b = blocks.get(path, {})
-        disks.filesystem(path, dev_links.mount_paths(b.get("MountPoints")), b.get("IdLabel", ""),
-                         bool(b.get("HintSystem")), first)
-
-    for path, ifaces in (managed(UDISKS, "/org/freedesktop/UDisks2") or {}).items():
-        if UDISKS + ".Filesystem" in ifaces:
-            blocks[path] = {**ifaces.get(UDISKS + ".Block", {}), **ifaces[UDISKS + ".Filesystem"]}
-            fs(path, first=True)
-
-    def on_udisks_props(path, args):
-        if args[0] == UDISKS + ".Filesystem" or (args[0] == UDISKS + ".Block" and path in blocks):
-            blocks.setdefault(path, {}).update(args[1])
-            if "MountPoints" in args[1]:
-                fs(path)
-
-    def on_udisks_added(_path, args):
-        obj, ifaces = args
-        if UDISKS + ".Filesystem" in ifaces:
-            blocks[obj] = {**ifaces.get(UDISKS + ".Block", {}), **ifaces[UDISKS + ".Filesystem"]}
-            fs(obj)
-
-    def on_udisks_removed(_path, args):
-        obj, ifaces = args
-        if UDISKS + ".Filesystem" in ifaces and obj in blocks:
-            blocks.pop(obj)
-            disks.removed(obj)
-
-    subscribe(UDISKS, PROPS, "PropertiesChanged", None, on_udisks_props)
-    subscribe(UDISKS, OBJMGR, "InterfacesAdded", "/org/freedesktop/UDisks2", on_udisks_added)
-    subscribe(UDISKS, OBJMGR, "InterfacesRemoved", "/org/freedesktop/UDisks2", on_udisks_removed)
+    # --- BlueZ and UDisks2: dev_bus.py, apart so the tests drive it with a fake bus ---
+    dbus = types.SimpleNamespace(managed=managed, get_all=get_all, subscribe=subscribe)
+    dev_bus.bluez(send, dbus)
+    dev_bus.udisks(send, dbus)
 
     # --- udev: USB ---
     usb = dev_links.Usb(send)
@@ -230,32 +182,36 @@ def run(directory):
 
     def follow_pactl():
         try:
-            proc = subprocess.Popen(["pactl", "subscribe"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                    text=True)
+            proc = subprocess.Popen(["pactl", "subscribe"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         except OSError as e:
             print(f"devices: no pactl: {e}", flush=True)
             return False
         read_audio()
+        reader = dev_audio.Lines(proc.stdout.fileno())
 
-        def on_line(src, cond):
-            line = src.readline() if cond & GLib.IO_IN else ""
-            if not line:
+        def on_lines(_fd, _cond):
+            # Every line that came, not one a wake-up: a burst's later lines would wait in a buffer (#4682)
+            lines = reader.read()
+            if lines is None:
+                proc.stdout.close()
                 proc.wait()
                 GLib.timeout_add_seconds(PACTL_RETRY_S, follow_pactl)
                 return False
-            if dev_audio.relevant(line) and not pending["id"]:
+            if any(dev_audio.relevant(line) for line in lines) and not pending["id"]:
                 pending["id"] = GLib.timeout_add(AUDIO_SETTLE_MS, read_audio)
             return True
 
-        GLib.io_add_watch(proc.stdout, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP, on_line)
+        GLib.io_add_watch(proc.stdout.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP, on_lines)
         return False
 
     follow_pactl()
 
     # --- disk space: disk.low, every CHECK_S in this loop (no timer or process of its own) ---
-    disks = dev_disk.Disks(send)
-    disks.check()
-    GLib.timeout_add_seconds(dev_disk.CHECK_S, lambda: disks.check() or True)
+    # Its own name: run()'s locals live as long as its closures, and one bound twice gave UDisks2's handlers this
+    # object instead of dev_links.Storage, so storage.* never went (#4682; devices_test.py checks no name is reused)
+    space = dev_disk.Disks(send)
+    space.check()
+    GLib.timeout_add_seconds(dev_disk.CHECK_S, lambda: space.check() or True)
     # --- sunrise and sunset: the wall clock once a minute (dev_sun.py), in the zone timedated tells ---
     sun = dev_sun.Sun(send, lambda: tz["zone"])
     GLib.timeout_add_seconds(60, lambda: sun.tick(time.time()) or True)
