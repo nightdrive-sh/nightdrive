@@ -13,6 +13,10 @@ import testhub  # noqa: E402
 from inbox_sync_test import M1, Inbox  # noqa: E402
 from notes_sync_test import Notes  # noqa: E402
 
+FILES_LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../plugins/files/lib")
+sys.path.insert(0, FILES_LIB)
+import trash  # noqa: E402
+
 ROOT = os.geteuid() == 0
 NEEDS_USER = "root reads every file, whatever its permissions"
 M2 = "20261202-130000-bbbb"
@@ -63,12 +67,20 @@ class TroubleTest(unittest.TestCase):
         self.assertEqual(sorted(self.nb.files()), sorted(names + ["Plan.md"]))
         self.assertIsNotNone(self.ib.msg(M1))
         self.assertEqual(self.b.status()["collections"]["notes"]["skipped"], {})
-        # Deleted there: too long a name for the freedesktop trash's .trashinfo, so it goes to the Hub's own
+        # Deleted there: to the freedesktop trash, its name there cut to leave room for ".trashinfo" (#4720) while
+        # Path= keeps the whole one, so Files' restore puts it back under its own name
         self.na.remove(names[1])
         self.a.sync()
         self.b.sync()
         self.assertNotIn(names[1], self.nb.files())
-        self.assertEqual(os.listdir(os.path.join(self.b.home, ".local/state/nightdrive/hub/trash/notes")), [names[1]])
+        self.assertFalse(os.path.exists(os.path.join(self.b.home, ".local/state/nightdrive/hub/trash")))
+        info_dir = os.path.join(self.b.home, ".local/share/Trash/info")
+        infos = os.listdir(info_dir)
+        self.assertEqual(len(infos), 1)
+        info = os.path.join(info_dir, infos[0])
+        self.assertEqual(trash.read_info(info)[0], os.path.join(self.nb.root, names[1]))
+        self.assertEqual(trash.restore([info])["restored"], [os.path.join(self.nb.root, names[1])])
+        self.assertEqual(self.nb.files()[names[1]], "long\n")
 
     def test_a_name_that_isnt_utf8(self):
         self.join()

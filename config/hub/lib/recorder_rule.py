@@ -112,5 +112,5 @@ class RecorderRule(apps.Rule):
     def put_away(self, path):
         try:
             trash.trash_one(self.full(path))
-        except (trash.Refused, OSError):        # OSError: a name too long for the trash's own file of it
+        except (trash.Refused, OSError):        # OSError: a trash that can't be written (a long name fits, #4720)
             super().put_away(path)      # the Hub's own trash folder, as any app's
