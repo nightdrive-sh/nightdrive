@@ -105,39 +105,15 @@ Rectangle {
     property string editing: ""        // the queued message's words being changed, "" when none
     signal edit(string old, string text)
     property string where: ""          // whose thread (a task's id, a project's): another's ends the change
-    // What is written stays with its thread (#4764): the page has one field, and the words and pictures written for
-    // one task went with the next one opened, where ⏎ sent them to its session. Another where keeps the field's under
-    // the one left (drafts) and puts back its own. A queued line being changed isn't a draft: it is in the queue still.
-    property var drafts: ({})          // where => { text, files }, every thread's but the one on show
-    property string draftWhere: ""     // whose the field's words are
+    // What is written stays with its thread (#4764, ClaudeDrafts): a queued line being changed isn't a draft, it is in
+    // the queue still. allDrafts and keepDrafts: every thread's, kept over a reload (Tasks' ViewKeep)
     onWhereChanged: {
         if (editing) { stopEditing(); field.text = "" }
-        const d = Object.assign({}, drafts)
-        if (field.text !== "" || pastes.files.length) d[draftWhere] = { text: field.text, files: pastes.files }
-        else delete d[draftWhere]
-        const next = d[where] || null
-        delete d[where]
-        drafts = d
-        draftWhere = where
-        pastes.files = next ? next.files || [] : []
-        field.text = next ? next.text || "" : ""
-        field.cursorPosition = field.length
+        keeper.moveTo(where)
     }
-    // Every thread's, the one on show too, kept over a reload (ViewKeep); keepDrafts() puts them back, the one on
-    // show's into the field
-    readonly property var allDrafts: {
-        const d = Object.assign({}, drafts)
-        if (field.text !== "" || pastes.files.length) d[draftWhere] = { text: field.text, files: pastes.files }
-        return d
-    }
-    function keepDrafts(all) {
-        const d = Object.assign({}, all || {}), mine = d[where] || null
-        delete d[where]
-        drafts = d
-        draftWhere = where
-        pastes.files = mine ? mine.files || [] : []
-        field.text = mine ? mine.text || "" : ""
-    }
+    readonly property var allDrafts: keeper.all
+    function keepDrafts(all) { keeper.keep(all, where) }
+    ClaudeDrafts { id: keeper; field: field; pastes: pastes }
     function queuedAt(text, before) {
         for (let i = (before < 0 ? lines.length : before) - 1; i >= 0; i--) {
             const l = lines[i]

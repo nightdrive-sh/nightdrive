@@ -70,6 +70,7 @@ font chosen in Settings › Theme › Font gets a scale and a weight shift with 
 | `ClaudePermit` | What Claude's turn waits for over the field: a tool to Allow or Deny (Space), or an AskUserQuestion's options as buttons, the keys among them (`takeKeys()`) |
 | `ClaudeOutbox` | What the window sent and the thread doesn't show yet, by key: `add`, `set(key, id, sent \| queued \| failed)`, `merged(key, lines)` for the thread's `lines`, `answer`, `again`, `edit` (Tasks' `lib/pending.py` has the session's side) |
 | `ClaudeWorking` | "Working" with Tasks' turning mark |
+| `ClaudeDrafts` | ClaudeThread's field and pictures kept per `where` (a task, a project): another thread opened keeps them and brings its own; `allDrafts` / `keepDrafts` over a reload |
 | `ClaudePaste` | Pictures pasted (⌘V) and files dropped into the field, as thumbnails and file chips under it until sent, then lines Claude reads (`ClaudePasted.js`); kept through Tasks' `paste` (`cli`, `where`) |
 | `AppFileRefs` | The pictures a text names (a reply's `/tmp/…png`), as thumbnails under it; a click shows them big (`AppImagePreview`: over the screen, ← → through them, Esc). Files given with `image: false` show as `AppFileChip`s |
 | `AppFileChip` | A file by its glyph and name, a click opens it in its own app (a file dropped into a message) |
