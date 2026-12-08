@@ -103,3 +103,4 @@ button.tp-pick:active { background: var(--hover); }
 .tk-app.narrow .tp-btns .pill span { display: none; }
 .tk-sheet .tk-f-note { min-height: 240px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
                        font-size: 16px; line-height: 1.45; }
+.tk-sheet .tk-f-say { color: var(--caution, #e0af68); font-size: var(--fs-small); }

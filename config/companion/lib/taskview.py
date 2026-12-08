@@ -53,6 +53,15 @@ NOTE_MAX = 100_000
 PICTURE_MAX = 8 * 1024 * 1024
 
 
+class Conflict(Exception):
+    """The note's lines the page changed were changed elsewhere too since it read them (#4778): nothing was written.
+    note: it as it is now; merged: both versions in it, for the page's editor to go on from, as the window's does"""
+
+    def __init__(self, note, merged):
+        super().__init__("The note changed meanwhile, in the same lines: it wasn't written over.")
+        self.note, self.merged = note, merged
+
+
 def priority(task):
     """high, low or "" (normal), as Tasks' rows have it"""
     p = task.get("PRIORITY", "0")
@@ -286,10 +295,14 @@ class Computer(Files):
             v = text(body, name, most, need=name == "title" and "title" in body)
             if v is not None:
                 change[name] = v
+        if "note" in change and (base := text(body, "note_base", NOTE_MAX)) is not None:
+            change["note_base"] = base
         if "due" in body:
             change.update(due_fields(body["due"]))
         if len(change) > 1:
-            call(["edit", "--json", "--stdin"], json.dumps(change))
+            got = call(["edit", "--json", "--stdin"], json.dumps(change))
+            if got.get("clash"):
+                raise Conflict(got["note"], got["merged"])
         if "done" in body:
             now = self.one(uid)
             if bool(body["done"]) != now["done"]:

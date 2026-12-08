@@ -119,6 +119,20 @@ class Read(unittest.TestCase):
             taskview.due_fields("tomorrow; rm -rf")
 
 
+def merges(case, view, uid):
+    """A note written from an old copy (#4778): an addition made meanwhile stays, the same line changed on both sides
+    writes nothing, the title sent with it neither"""
+    base = "- [ ] one\n- [ ] two"
+    view.edit({"uid": uid, "note": base + "\n\nlog"})
+    got = view.edit({"uid": uid, "note": "- [ ] one\n- [x] two", "note_base": base})["task"]
+    case.assertEqual(got["note"], "- [ ] one\n- [x] two\n\nlog")
+    with case.assertRaises(taskview.Conflict) as c:
+        view.edit({"uid": uid, "title": "Lost", "note": "- [ ] one\n- [ ] three", "note_base": base})
+    case.assertEqual((c.exception.note, c.exception.merged),
+                     ("- [ ] one\n- [x] two\n\nlog", "- [ ] one\n- [ ] three\n- [x] two\n\nlog"))
+    case.assertEqual((view.one(uid)["title"], view.one(uid)["note"]), ("Note", "- [ ] one\n- [x] two\n\nlog"))
+
+
 class Demo(unittest.TestCase):
     def test_add_edit_done_with_the_tasks_inside(self):
         demo = taskview_demo.Demo(today=date(2026, 12, 2))
@@ -134,6 +148,10 @@ class Demo(unittest.TestCase):
             demo.add({"title": " "})
         with self.assertRaises(ValueError):
             demo.edit({"uid": "../x"})
+
+    def test_a_note_keeps_what_came_meanwhile(self):
+        demo = taskview_demo.Demo(today=date(2026, 12, 2))
+        merges(self, demo, demo.add({"title": "Note", "list": "home"})["task"]["uid"])
 
     def test_a_picture_into_the_tasks_files_folder(self):
         demo = taskview_demo.Demo(today=date(2026, 12, 2))
@@ -186,6 +204,10 @@ class Computer(unittest.TestCase):
         self.assertFalse(view.edit({"uid": got["uid"], "done": False})["task"]["done"])
         with self.assertRaises(ValueError):
             view.edit({"uid": got["uid"], "title": ""})
+
+    def test_a_note_keeps_what_came_meanwhile(self):
+        view = taskview.Computer()
+        merges(self, view, view.add({"title": "Note", "list": "Home"})["task"]["uid"])
 
     def test_a_picture_through_tasks_attach(self):
         view = taskview.Computer()

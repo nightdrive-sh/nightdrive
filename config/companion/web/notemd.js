@@ -1,16 +1,17 @@
 // A note as HTML for the Notes view (#4074): its Markdown (markdown.js) under the title the pane shows, so without its
-// heading line; its task boxes as buttons to tick (data-box, counted as tasknote.js's toggledBox counts them), its
+// heading line; its task boxes as buttons to tick (notebox.js), its
 // #tags as buttons that pick the tag (data-tag; tags.py's pattern: not in code or a link), and its pictures, which are
 // files beside it in the notes (`![](plan.png)`, relative to its folder), from /api/notes/file. A picture elsewhere on
 // the web isn't loaded (the page's Content-Security-Policy): its words stand in.
 import { esc } from "./api.js";
-import { glyph } from "./glyph.js";
 import { markdown } from "./markdown.js";
+import { boxed } from "./notebox.js";
 import { fileUrl } from "./notedata.js";
 
 const L = "A-Za-zÀ-ÖØ-öø-ɏͰ-ϿЀ-ӿ";
 const TAG = new RegExp(`(^|[\\s(\\[])#([${L}][${L}0-9_/-]*[${L}0-9_]|[${L}])`, "g");
-const PICTURE = /!\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)/g;
+// On one line: a match over a line break would move the boxes' lines after it
+const PICTURE = /!\[([^\]\n]*)\]\(<?([^)\s>]+)>?(?:[ \t]+"[^"\n]*")?\)/g;
 const HEADING = /^#{1,6}[ \t]+.*$/;
 
 // The text after its heading line (rename.py split_head): what the pane shows under the title
@@ -38,12 +39,9 @@ export function noteHtml(text, folder) {
     if (/^[a-z]+:/i.test(link)) return alt || link;
     return `\u0002${pics.push({ alt, path: picturePath(folder, link) }) - 1}\u0002`;
   });
-  let k = 0;
-  let html = markdown(src).replace(/<li>\[([ xX])\](\s)/g, (_, x, sp) => {
-    const on = x !== " ";
-    return `<li class="tp-boxed${on ? " on" : ""}"><button class="tp-box" data-box="${k++}" aria-label="${on ? "Untick" : "Tick"}">${glyph(on ? "square-check" : "square")}</button>${sp}`;
-  });
-  // The heading's boxes come first in the count (none: a heading isn't a list item), so k matches toggledBox's
+  // A box says its line in the whole text, heading and all
+  const head = String(text || "").split("\n").length - body(text).split("\n").length;
+  let html = boxed(markdown(src, head));
   let skip = 0;
   html = html.split(/(<[^>]+>)/).map(part => {
     if (part.startsWith("<")) {

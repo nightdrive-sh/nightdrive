@@ -169,7 +169,7 @@ its own). The JSON is the same both ways.
 | --- | --- | --- |
 | `GET /api/tasks[?since=V]` | | `{ version, today, lists, tasks, source, sync }`; `{ version, same: true }` while V is still the version |
 | `POST /api/tasks/add` | `{ title, list, due?, kind?, parent? }` | `{ task }`; in a task (`parent`) it goes in that one's list |
-| `POST /api/tasks/edit` | `{ uid, title?, due?, note?, done?, steps_done?, anyway? }` | `{ task }`; only the keys given change, `due` `""`/null takes it away; `steps_done` ticks the steps the page asked about with the Done; `anyway`: Done though its run's files are uncommitted or it waits, which the page asked about (#4303) |
+| `POST /api/tasks/edit` | `{ uid, title?, due?, note?, note_base?, done?, steps_done?, anyway? }` | `{ task }`; only the keys given change, `note` with `note_base`, the note it was written from (the page always gives it, #4778): what changed since is merged in by lines, and lines both changed write nothing: `409 { error, conflict: true, note, merged }`, the note now and one with both versions, which the page's sheet goes on from; `due` `""`/null takes it away; `steps_done` ticks the steps the page asked about with the Done; `anyway`: Done though its run's files are uncommitted or it waits, which the page asked about (#4303) |
 | `POST /api/tasks/attach` | `{ uid, name, data }` | `{ task, name }`: a picture (`data` its bytes in base64, at most 8 MB; `name`'s suffix a picture's, Tasks' `attach.IMAGES`) into the task's attachments, `<list>/<task>.files/` beside its file, which the Hub carries with it; `name` what it was given there (" 2" before the suffix when taken). The page's New task sheet sends each picture once the task is added, a photo scaled to 2560 px as JPEG first (`web/taskpics.js`, #4416); the computer through `tasks attach`, the app into its copy |
 | `GET /api/tasks/live` | | `{ sessions, runs, seen, last, last_before, lands, uncommitted, quick }` (`uncommitted`: by uid, a run's files waiting for a commit, #4303; `quick`: the quick tasks, below): the computer's alone (the app never answers it) |
 | `POST /api/tasks/quick/ID/done` | | the Quick tasks view's ✓ (#4493): `tasks quick done ID`, what it answered (a step's tick is its task's); the computer's alone |
@@ -235,7 +235,7 @@ signals. The JSON is the same both ways.
 | `GET /api/notes/search?q=WORDS` | | `{ query, notes }`: those with every word in the title or text, each with `lines`, the first 3 that have one |
 | `GET /api/notes/note?id=ID` | | `{ note }`: its row with `text` (the file as it is, `\r\n` and all) and `md5` (of the text's UTF-8); 404 |
 | `GET /api/notes/file?id=PATH` | | a picture in the notes (Notes' kinds: `.png`, `.jpg`, …), for a note's `![](…)`; 404 |
-| `POST /api/notes/save` | `{ id, text, expect }` | `{ note }` with its new `md5`; only while the file is still the text of `expect`, else `409 { error, conflict: true, note }`, the note as it is now (with `text` and `md5`) |
+| `POST /api/notes/save` | `{ id, text, expect }` | `{ note }` with its new `md5`; only while the file is still the text of `expect`, else `409 { error, conflict: true, note }`, the note as it is now (with `text` and `md5`); 400 without `expect` |
 | `POST /api/notes/save` | `{ folder, text }` | `{ note }`: a new note in `folder` (`""` the top), named after its heading as Notes names one (`Title.md`, `Title 2.md`; `Untitled.md` without one); 400 when it has no words |
 | `POST /api/notes/refile` | `{ id, was }` | `{ note, renamed, old_id }`: its file named after its title, if it was named after `was`, the title it had when the page opened it (Notes' refile, on leaving a note written in) |
 | `POST /api/notes/trash` | `{ id }` | `{ id, trashed: true }`: to the computer's trash; in the app, deleted from its copy, which a computer's sync puts in its trash |
@@ -254,6 +254,10 @@ signals. The JSON is the same both ways.
 - The page saves a moment after typing stops and when the note is left, then refiles it. A 409 shows *Keep theirs*
   (its text in place) and *Keep mine* (saved again with the note's new `md5` as `expect`); the note left unpicked,
   the page saves its text as a new note, "Title (not saved)", as the window does.
+- What isn't saved yet is kept on the device (localStorage, `web/drafts.js`, `web/notedraft.js`, #4778): the page saves
+  as it goes out of sight, tries again every 5 s and as the network is back, and a page that was reloaded or ended
+  before its save leaves the text for the next one, which saves it the same way (a conflict: "Title (not saved)"). A
+  task's note sheet keeps its text so too, and opens with it.
 
 ## Inbox
 

@@ -78,6 +78,23 @@ class View(unittest.TestCase):
         self.assertEqual(body["note"]["text"], "# Plan\n\nEdited\n")
         self.assertEqual((self.root / "Plan.md").read_text(), "# Plan\n\nEdited\n")
 
+    def test_a_save_says_what_it_began_from(self):
+        status, body = noteview.post(self.view, "save", {"id": "Plan.md", "text": "blind"})
+        self.assertEqual((status, (self.root / "Plan.md").read_text()), (400, "# Plan\n\nFirst #idea\n"))
+
+    def test_a_new_note_that_isnt_written_leaves_none(self):
+        real, fail = self.view.run, "write"
+
+        def run(*args, **kw):
+            if args[0] == fail:
+                raise noteview.NotFound("No space left")
+            return real(*args, **kw)
+        self.view.run = run
+        self.assertEqual(noteview.post(self.view, "save", {"text": "# Trip\n"})[0], 400)
+        self.assertEqual(sorted(p.name for p in self.root.glob("*.md")), [".hidden.md", "Plan.md"])
+        fail = "refile"         # written, only not named: saved all the same, or the page would make it again
+        self.assertEqual(self.view.save({"text": "# Trip\n"})["note"]["id"], "Untitled.md")
+
     def test_new_note_and_refile(self):
         got = self.view.save({"folder": "Work", "text": "# Trip\n\nBags\n"})["note"]
         self.assertEqual(got["id"], "Work/Trip.md")

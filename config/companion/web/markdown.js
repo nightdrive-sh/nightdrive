@@ -35,7 +35,8 @@ function table(rows) {
 }
 
 // One list, its items by their own marker; a deeper indent goes into the item above it
-function list(lines, at) {
+// base: the source line of lines[0], written on each item (data-line) when given (markdown's base)
+function list(lines, at, base) {
   const own = BULLET.test(lines[at]) ? BULLET : NUMBERED;    // a list of the other kind next to it is a list of its own
   const first = lines[at].match(own);
   const tag = own === BULLET ? "ul" : "ol";
@@ -46,16 +47,16 @@ function list(lines, at) {
     const m = lines[i].match(BULLET) || lines[i].match(NUMBERED);
     if (!m) break;
     if (m[1].length > indent && items.length) {
-      const [html, next] = list(lines, i);
-      items[items.length - 1] += html;
+      const [html, next] = list(lines, i, base);
+      items[items.length - 1].html += html;
       i = next;
       continue;
     }
     if (m[1].length < indent || !own.test(lines[i])) break;
-    items.push(inline(m[2]));
+    items.push({ html: inline(m[2]), line: i });
     i++;
   }
-  return [`<${tag}>${items.map(t => `<li>${t}</li>`).join("")}</${tag}>`, i];
+  return [`<${tag}>${items.map(t => `<li${base === null ? "" : ` data-line="${base + t.line}"`}>${t.html}</li>`).join("")}</${tag}>`, i];
 }
 
 // A command written inline (`sudo rpm -e …`) as a fenced block of its own, so it gets its copy button: a question
@@ -74,7 +75,9 @@ export function liftCommands(md) {
   }).join("\n");
 }
 
-export function markdown(text) {
+// base: for a note whose boxes are ticked (notebox.js), the line its text starts at in the source: each list item then
+// says which line it is of, so nothing else has to find it again
+export function markdown(text, base = null) {
   const lines = String(text ?? "").replace(/\r/g, "").split("\n");
   const out = [];
   let i = 0;
@@ -98,15 +101,15 @@ export function markdown(text) {
       continue;
     }
     if (BULLET.test(line) || NUMBERED.test(line)) {
-      const [html, next] = list(lines, i);
+      const [html, next] = list(lines, i, base);
       out.push(html);
       i = next;
       continue;
     }
     if (/^\s*>/.test(line)) {
-      const quote = [];
+      const quote = [], from = base === null ? null : base + i;
       for (; i < lines.length && /^\s*>/.test(lines[i]); i++) quote.push(lines[i].replace(/^\s*>\s?/, ""));
-      out.push(`<blockquote>${markdown(quote.join("\n"))}</blockquote>`);
+      out.push(`<blockquote>${markdown(quote.join("\n"), from)}</blockquote>`);
       continue;
     }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { out.push("<hr>"); i++; continue; }

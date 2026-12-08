@@ -41,6 +41,7 @@ FRESH_WAIT = 5      # seconds a page opening the stream waits for a look made af
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "web")
 MAX_BODY = 64 * 1024  # bytes a request's body may have: a send is at most control.MAX_TEXT characters
 NOTE_BODY = 4 * 1024 * 1024     # a note's save: its whole text (noteview.TEXT_MAX characters)
+EDIT_BODY = 1024 * 1024         # a task's note and the one it was written from (taskview.NOTE_MAX characters each)
 ATTACH_BODY = 12 * 1024 * 1024  # a new task's picture in base64 (taskview.PICTURE_MAX, #4416)
 # The page's own files and nothing else: a text that got into the page as markup can't load or send anywhere, and no
 # other page can frame it to catch a tap. blob: images are the page's own (a new task's pictures before they are sent,
@@ -267,7 +268,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             n = int(self.headers.get("Content-Length") or 0)
             most = (NOTE_BODY if self.path.startswith("/api/notes/") else
-                    ATTACH_BODY if self.path.split("?")[0] == "/api/tasks/attach" else MAX_BODY)
+                    ATTACH_BODY if self.path.split("?")[0] == "/api/tasks/attach" else
+                    EDIT_BODY if self.path.split("?")[0] == "/api/tasks/edit" else MAX_BODY)
             if not 0 <= n <= most:
                 return self._send(413, {"error": "Too long"})
             body = json.loads(self.rfile.read(n) or b"null") if n else None
@@ -344,6 +346,8 @@ class Handler(BaseHTTPRequestHandler):
         """The Tasks view's add, edit and attach (taskview.py): the task as it is now, for the page to show at once"""
         try:
             return self._send(200, getattr(self.state.taskview, what)(body))
+        except taskview.Conflict as e:
+            return self._send(409, {"error": str(e), "conflict": True, "note": e.note, "merged": e.merged})
         except (ValueError, KeyError, LookupError, taskview.store.NotFound) as e:
             return self._send(400, {"error": str(e)})
         except (OSError, subprocess.SubprocessError) as e:

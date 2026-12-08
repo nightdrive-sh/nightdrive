@@ -18,6 +18,7 @@ import { presenceButton, togglePresence } from "./presence.js";
 import "./viewhead.js";
 import { appInfo, keptState } from "./off.js";
 import { setRegion } from "./region.js";
+import { beforeReload } from "./notepage.js";
 import { reloadPage } from "./reload.js";
 
 const top = document.querySelector(".top");
@@ -40,7 +41,7 @@ const update = document.createElement("button");
 update.className = "update";
 update.innerHTML = '<span>New version<span class="long"> available</span></span><b>Reload</b>';
 update.hidden = true;
-update.addEventListener("click", () => reloadPage(computerWeb));
+update.addEventListener("click", async () => { await beforeReload(); reloadPage(computerWeb); });
 document.body.append(update);
 const ROLES = ["primary", "accent", "sel", "hover", "card", "border", "text", "muted", "dim", "soft"];
 

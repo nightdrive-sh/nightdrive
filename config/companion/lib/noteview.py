@@ -145,12 +145,24 @@ class Computer:
             if not text.strip() or not text.strip().lstrip("#").strip():
                 raise ValueError("The new note is empty")
             made = self.run("create", "--json", "--folder", str(body.get("folder") or ""), "--untitled")
-            self.run("write", "--json", "--expect", md5(made["text"]), made["id"], text=text)
-            done = self.run("refile", "--json", "--", made["id"], UNTITLED)
+            empty = md5(made["text"])
+            try:
+                self.run("write", "--json", "--expect", empty, made["id"], text=text)
+            except (NotFound, OSError, subprocess.SubprocessError):
+                try:        # no empty Untitled left behind; discard keeps one that has words by now
+                    self.run("discard", "--json", "--expect", empty, made["id"])
+                except (NotFound, OSError, subprocess.SubprocessError):
+                    pass    # what went wrong first is what the page hears
+                raise
+            try:
+                done = self.run("refile", "--json", "--", made["id"], UNTITLED)
+            except NotFound:        # saved, only not named: an error here would have the page make it again
+                done = self.run("read", "--json", made["id"])
             return {"note": dict(brief(done), md5=md5(text))}
         self.path(nid)
-        args = ["write", "--json"] + (["--expect", str(body["expect"])] if body.get("expect") else []) + [nid]
-        got = self.run(*args, text=text, ok=(0, 3))
+        if not body.get("expect"):
+            raise ValueError("A save needs expect, the MD5 of the text it began from")
+        got = self.run("write", "--json", "--expect", str(body["expect"]), nid, text=text, ok=(0, 3))
         if isinstance(got, tuple):
             raise Conflict(got[1], self.note(nid)["note"])
         return {"note": dict(brief(got), md5=md5(text))}

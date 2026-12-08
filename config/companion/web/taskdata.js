@@ -18,7 +18,8 @@ async function call(path, body) {
   const r = await fetch(path, body === undefined ? {} : {
     method: "POST", headers: { "Content-Type": "application/json", "X-Companion": "1" }, body: JSON.stringify(body) });
   const answer = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(answer.error || `It didn't work (${r.status})`);
+  if (!r.ok) throw Object.assign(new Error(answer.error || `It didn't work (${r.status})`),
+                                 { clash: answer.conflict ? { note: answer.note, merged: answer.merged } : null });
   return answer;
 }
 
@@ -55,13 +56,23 @@ export async function attach(uid, { name, data: picture }) {
   return got.name;
 }
 
-// A change shown at once, and taken back when the answer says no
+// A change shown at once, and taken back when the answer says no. Notes go one at a time, as a second box's is written
+// from the first's. A note goes with note_base, the one it was written from, and what changed elsewhere since is merged in; lines
+// both changed save nothing, and the error's clash has the note now and both versions as one (#4778)
+let turn = Promise.resolve();
 export async function edit(uid, change) {
   const t = data.tasks.find(x => x.uid === uid);
   const before = t && { ...t };
-  if (t) { Object.assign(t, change); changed(); }
+  if (t) {
+    const { note_base: _, ...shown } = change;
+    Object.assign(t, shown);
+    changed();
+  }
+  const send = () => call("/api/tasks/edit", { uid, ...change });
+  const sent = "note" in change ? turn.then(send) : send();
+  if ("note" in change) turn = sent.catch(() => {});
   try {
-    const { task } = await call("/api/tasks/edit", { uid, ...change });
+    const { task } = await sent;
     put(task);
     return task;
   } catch (e) {

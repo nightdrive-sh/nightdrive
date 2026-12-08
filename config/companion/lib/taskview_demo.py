@@ -7,6 +7,7 @@ import uuid
 from datetime import date, datetime, timedelta
 
 import taskview
+import note_edit     # Tasks' library, whose path taskview adds
 from taskview import Files, attach, due_fields, ics, kind, picture, store, text, uid_of
 
 LISTS = {"nightdrive": "Nightdrive", "home": "Home"}
@@ -120,10 +121,16 @@ class Demo(Files):
         uid = uid_of(body)
         f = self.path(uid)
         task = ics.Task(f.read_text(encoding="utf-8"))
+        note = text(body, "note", taskview.NOTE_MAX)
+        if note is not None and (base := text(body, "note_base", taskview.NOTE_MAX)) is not None:
+            now = task.get("DESCRIPTION")
+            note, clash = note_edit.merge(base, note, now)
+            if clash:
+                raise taskview.Conflict(note_edit.plain(now), note)
         if "title" in body:
             task.set("SUMMARY", text(body, "title", taskview.TITLE_MAX, need=True))
         if "note" in body:
-            task.set("DESCRIPTION", text(body, "note", taskview.NOTE_MAX) or "")
+            task.set("DESCRIPTION", note or "")
         if "due" in body:
             set_due(task, body["due"])
         if "done" in body and bool(body["done"]) != store.is_done(task):

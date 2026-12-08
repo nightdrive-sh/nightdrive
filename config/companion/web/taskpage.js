@@ -10,7 +10,8 @@ import { data, edit } from "./taskdata.js";
 import { Kinds, Status } from "./taskstatus.js";
 import { projectTag } from "./taskrow.js";
 import { openAdd, openDue, openEdit, openNote, openTitle } from "./tasksheet.js";
-import { noteSide, toggledBox } from "./tasknote.js";
+import { toggledBox } from "./notebox.js";
+import { noteSide } from "./tasknote.js";
 import { threadView } from "./taskthread.js";
 import { openDetail } from "./detail.js";
 import { linkMark } from "./viewhead.js";
@@ -174,7 +175,10 @@ export function taskPage(box, on) {
     if (e.target.closest(".tp-answer")) return openDetail(sessionId(row));
     if (e.target.closest(".tp-stop")) return post(`/api/sessions/${encodeURIComponent(sessionId(row))}/stop`, {});
     const b = e.target.closest(".tp-box");
-    if (b) return edit(t.uid, { note: toggledBox(t.note, +b.dataset.box) }).catch(() => {});
+    if (b) {
+      const note = row.note || "";      // as drawn: the box's line is this one's
+      return edit(t.uid, { note: toggledBox(note, +b.dataset.box), note_base: note }).catch(err => toast(err.message, true));
+    }
     const n = e.target.closest("[data-number]");
     if (n) {
       const to = data.tasks.find(x => Number(x.number) === Number(n.dataset.number));

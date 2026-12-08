@@ -3,6 +3,7 @@
 // synced through the Hub, so they work with the computer off and with no network; in a browser the computer answers
 // them through the `notes` command. Either way the same JSON, so this file doesn't know which.
 
+import { inApp } from "./off.js";
 import { clock } from "./region.js";
 export const data = { notes: [], folders: [], tags: [], version: "", sync: null, source: "", error: "", loaded: false };
 const listeners = [];
@@ -11,9 +12,9 @@ const changed = () => { for (const fn of listeners) fn(data); };
 
 // An answer that isn't 2xx throws an Error with its words and, for a save that lost to another (409), the note as it
 // is now (e.note)
-async function call(path, body) {
+async function call(path, body, more = {}) {
   const r = await fetch(path, body === undefined ? {} : {
-    method: "POST", headers: { "Content-Type": "application/json", "X-Companion": "1" }, body: JSON.stringify(body) });
+    method: "POST", headers: { "Content-Type": "application/json", "X-Companion": "1" }, body: JSON.stringify(body), ...more });
   const answer = await r.json().catch(() => ({}));
   if (!r.ok) {
     const e = new Error(answer.error || `It didn't work (${r.status})`);
@@ -43,9 +44,13 @@ export const search = q => call(`/api/notes/search?q=${encodeURIComponent(q)}`);
 export const readNote = id => call(`/api/notes/note?id=${encodeURIComponent(id)}`).then(r => r.note);
 export const fileUrl = id => `/api/notes/file?id=${encodeURIComponent(id)}`;
 
-// {id, text, expect} a note's whole text, while it is still the text of expect; {folder, text} a new one
-export async function save(fields) {
-  const { note } = await call("/api/notes/save", fields);
+// {id, text, expect} a note's whole text, while it is still the text of expect; {folder, text} a new one. It gives up
+// after SAVE_MAX_MS, as the next save waits for it. last: the page is going, so the browser is asked to send it anyway
+// (keepalive: at most 64 KiB, and not in the app, whose own answerer it would go past)
+const SAVE_MAX_MS = 20000, KEEPALIVE_MAX = 60000;
+export async function save(fields, last = false) {
+  const keepalive = last && !inApp && new Blob([JSON.stringify(fields)]).size < KEEPALIVE_MAX;
+  const { note } = await call("/api/notes/save", fields, { keepalive, signal: AbortSignal.timeout?.(SAVE_MAX_MS) });
   stale();
   return note;
 }
