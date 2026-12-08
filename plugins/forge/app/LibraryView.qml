@@ -81,6 +81,6 @@ Item {
         danger: view.store.error !== "" && !view.store.loaded
         title: danger ? "" : view.empty ? "Nothing to print yet." : "No print by that name."
         text: danger ? view.store.clean(view.store.error)
-            : view.empty ? "Drop a model here, or press n: an STL, 3MF, OBJ or STEP file, or the zip it came in." : ""
+            : view.empty ? "Drop a model here, or press n: an STL, 3MF, OBJ or STEP file, or the zip it came in. Or press t and make one from a template." : ""
     }
 }

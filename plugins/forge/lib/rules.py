@@ -145,8 +145,9 @@ def hanging(mesh):
     return float(total)
 
 
-def settings(mesh, bed, designer):
-    """(the slicer's settings for it, lines). The designer's own choices win over the rules."""
+def settings(mesh, bed, designer, brim=0):
+    """(the slicer's settings for it, lines). The designer's own choices win over the rules. brim: mm of one it has
+    whatever its base (a template's own: templates.py)."""
     chosen, lines = dict(designer), []
     size = mesh.size()
     if "support_material" not in chosen and hanging(mesh) > 0:
@@ -156,10 +157,10 @@ def settings(mesh, bed, designer):
     if "brim_width" not in chosen:
         normals, areas = orient.faces(mesh)
         base = areas[orient.lying(mesh, normals)[0]].sum()
-        width = min(BRIM, np.floor(room))
-        if base < orient.base_wanted(size[2]) and width >= MIN_BRIM:
+        width = min(brim or BRIM, np.floor(room))
+        if (brim or base < orient.base_wanted(size[2])) and width >= MIN_BRIM:
             chosen["brim_width"] = "%g" % width
-            lines.append("Brim: it stands on a small base")
+            lines.append("Brim: it holds it to the bed" if brim else "Brim: it stands on a small base")
     if room + BARE < SKIRT + float(chosen.get("brim_width", 0)):
         chosen["skirts"] = "0"          # no room for it; the purge line at the bed's edge does the same
     return chosen, lines

@@ -13,6 +13,7 @@ Item {
     required property var actions
     property string leftOver: ""                // of a plate just made: the models that had no room on it
     signal back()
+    signal change()                             // the fields of one made from a template
     readonly property bool several: item !== null && !!item.parts && item.parts.length > 0      // a plate of them (#4585)
     readonly property var item: draft.item
     readonly property var row: store.find(draft.printId)        // its name, which may change under the page
@@ -25,7 +26,7 @@ Item {
         models.open(modelButton, item.models.map(m => ({ text: m, glyph: "box", detail: m === draft.model ? "chosen" : "" })))
     }
 
-    function lookAgain() { if (view.item) view.item.reset() }
+    function lookAgain() { stage.reset() }
 
     AppPageHeader {
         id: head
@@ -44,35 +45,23 @@ Item {
     }
 
     // --- The bed ---
-    Item {
+    Stage {
         id: stage
         anchors.left: parent.left; anchors.top: head.bottom; anchors.topMargin: 12
         width: page.stacked ? parent.width : parent.width - page.sideWidth
         height: page.stacked ? Math.max(150, (parent.height - y) * 0.36) : parent.height - y
-        clip: true
-        Loader {
-            id: view
-            anchors.fill: parent
-            Component.onCompleted: setSource("ModelView.qml", { c: page.c })
-        }
-        Binding { target: view.item; when: view.status === Loader.Ready; property: "mesh"; value: page.item && page.item.mesh || "" }
-        Binding { target: view.item; when: view.status === Loader.Ready; property: "size"; value: page.item ? page.item.size : [0, 0, 0] }
-        Binding { target: view.item; when: view.status === Loader.Ready; property: "layout"; value: page.draft.layout }
-        // Without QtQuick3D, or a model it can't read: the library's picture
-        Image {
-            anchors.centerIn: parent
-            width: Math.min(parent.width, parent.height) * 0.7; height: width
-            visible: view.status === Loader.Error || view.item && view.item.failed
-            source: visible && page.item && page.item.picture ? "file://" + page.item.picture : ""
-            fillMode: Image.PreserveAspectFit; asynchronous: true
-        }
+        c: page.c
+        mesh: page.item && page.item.mesh || ""
+        size: page.item ? page.item.size : [0, 0, 0]
+        layout: page.draft.layout
+        picture: page.item && page.item.picture || ""
         Text {
             anchors.left: parent.left; anchors.leftMargin: page.c.pad + 16
             anchors.bottom: parent.bottom; anchors.bottomMargin: page.stacked ? 4 : 20
             width: parent.width - 2 * x
             elide: Text.ElideRight
             text: page.draft.layout ? [page.store.amount(page.item, page.draft.copies) + " on the bed"]
-                .concat(page.stacked || view.status !== Loader.Ready ? [] : ["drag to turn, scroll to zoom"]).join("  ·  ") : ""
+                .concat(page.stacked || !stage.in3d ? [] : ["drag to turn, scroll to zoom"]).join("  ·  ") : ""
             font.family: page.c.font; font.pixelSize: Theme.size.small
             color: page.c.faint
         }
@@ -147,6 +136,16 @@ Item {
                     c: page.c; glyph: "box"; label: page.draft.model; maxWidth: choices.width
                     tip: "Another of its models"; keys: "m"; tipAlign: "left"
                     onClicked: page.pickModel()
+                }
+                // Made from a template: its text and sizes can be changed
+                Item { width: 1; height: 4; visible: templateButton.visible }
+                Head { visible: templateButton.visible; text: "Made from a template" }
+                AppButton {
+                    id: templateButton
+                    visible: page.item !== null && !!page.item.template
+                    c: page.c; glyph: "sliders-horizontal"; label: "Change its text or sizes"; maxWidth: choices.width
+                    tip: "Back to its fields"; keys: "e"; tipAlign: "left"
+                    onClicked: page.change()
                 }
                 // What was done to make it print, and what the slicer says of it
                 Item { width: 1; height: 4; visible: notes.count > 0 }

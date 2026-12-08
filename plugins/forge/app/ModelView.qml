@@ -16,6 +16,7 @@ Item {
     readonly property var parts: layout && layout.parts ? layout.parts
                                : [{ mesh: mesh, size: size, brim: layout ? layout.brim : 0, places: layout ? layout.places : [] }]
     property bool failed: false
+    property bool steady: false             // another mesh is the same thing changed: the eye stays (TemplatePage)
     readonly property string meshes: parts.map(p => p.mesh || "").join("\n")
 
     // Near enough to see the copies, far enough to see they are on a bed: half of what is in sight, mm
@@ -30,7 +31,7 @@ Item {
     property real pitch: 52
     function reset() { zoom = 1; yaw = -32; pitch = 52 }
     // Another print is looked at from the start; more copies of this one only move the camera back
-    onMeshesChanged: { failed = false; reset() }
+    onMeshesChanged: { failed = false; if (!steady) reset() }
 
     Component { id: entry; InstanceListEntry {} }
     function fill(table, places, z, scale) {

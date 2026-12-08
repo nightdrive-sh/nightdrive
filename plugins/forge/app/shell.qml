@@ -23,6 +23,7 @@ ShellRoot {
         readonly property QtObject look: c
         Store { id: store; onFailed: text => { if (!settingsPanel.saving) toast.show(text, { danger: true }) } }    // the panel says its own
         Draft { id: draft; store: store }
+        Form { id: form; store: store }
         Actions { id: actions; app: win; store: store; toast: toast; prompt: namePanel; stopper: stopPanel }
         LibraryMarks { id: marks; store: store }
         Together { id: together; c: win.look; app: win; store: store; marks: marks; actions: actions; toast: toast }
@@ -32,15 +33,43 @@ ShellRoot {
         readonly property bool atEase: content.activeFocus
         onAtEaseChanged: Qt.callLater(actions.lookForFinished)
         KeyHelp { id: keyHelp }
-        WindowKeys { id: keys; app: win; store: store; draft: draft; actions: actions; marks: marks; library: library; page: page }
+        WindowKeys { id: keys; app: win; store: store; draft: draft; actions: actions; marks: marks; library: library; page: page; templates: templates; templatePage: templatePage }
 
         // --- What shows: a view of the sidebar, and over the library one print's page ---
-        readonly property var views: [{ id: "library", label: "Library", glyph: "library" }]
+        readonly property var views: [{ id: "library", label: "Library", glyph: "library" }, { id: "templates", label: "Templates", glyph: "shapes" }]
             .concat(store.printing ? [{ id: "printing", label: "Printing", glyph: "printer" }] : [])
         property string view: "library"
         property bool pageOpen: false
         Connections { target: store; function onPrintingChanged() { if (!store.printing) actions.stopping = false; if (!store.printing && win.view === "printing") win.view = "library" } }
-        function show(id) { view = id; pageOpen = false; toList() }
+        function show(id) { view = id; pageOpen = false; templateOpen = false; toList() }
+        onViewChanged: if (view === "templates") form.read()      // OpenSCAD may be there by now
+
+        // A template's page, over the templates; p: the print whose fields they are, and which is gone back to
+        property bool templateOpen: false
+        function openTemplate(id, p) {
+            if (!form.open(id, p)) return
+            view = "templates"; pageOpen = false; templateOpen = true
+            toList()
+            templatePage.focusFirst()
+        }
+        function changeFields(p) {
+            if (p && p.template) form.read(() => { if (pageOpen && draft.printId === p.id) openTemplate(p.template.id, p) })
+        }
+        function closeTemplate() {
+            const id = form.printId
+            templateOpen = false
+            if (id && store.find(id)) openPrint(id); else toList()
+        }
+        // Its print is in the library: on to its page, and to the question about the bed when it is to be printed
+        function templateDone(p, printIt) {
+            const changed = form.printId !== ""
+            store.search("")
+            store.keepRow(p)
+            templateOpen = false
+            openPrint(p.id)
+            if (printIt) actions.printIt(store.find(p.id), draft)
+            else toast.show(changed ? (p.changed ? "Changed " + p.name : "Nothing to change") : p.new ? "Added " + p.name : p.name + " was in the library already")
+        }
         function openPrint(id) { store.picked = id; draft.open(id); view = "library"; pageOpen = true; toList() }
         function closePage() { pageOpen = false; toList() }
         // A print went to the trash: its page goes too, and the list picks the next
@@ -129,6 +158,25 @@ ShellRoot {
                     actions: actions
                     leftOver: together.leftOver && together.leftOver.id === draft.printId ? together.leftOver.text : ""
                     onBack: win.closePage()
+                    onChange: win.changeFields(store.find(draft.printId))
+                }
+                TemplatesView {
+                    id: templates
+                    visible: win.view === "templates" && !win.templateOpen
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: bar.top
+                    c: win.look
+                    app: win
+                    form: form
+                }
+                TemplatePage {
+                    id: templatePage
+                    visible: win.view === "templates" && win.templateOpen
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: bar.top
+                    c: win.look
+                    store: store
+                    form: form
+                    onBack: win.closeTemplate()
+                    onDone: (p, printIt) => win.templateDone(p, printIt)
                 }
                 PrintingView {
                     id: printingView

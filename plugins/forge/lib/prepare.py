@@ -37,7 +37,7 @@ def lay_out(project, model, copies):
     os.replace(tmp, project.path("plate.3mf"))
 
 
-def make_printable(project, name):
+def make_printable(project, name, brim=0):
     """Reads source/<name>, repairs it, turns it the best way up, applies the rules, and writes plate.3mf and what was
     changed to the project (not saved here)."""
     d = project.data
@@ -48,8 +48,8 @@ def make_printable(project, name):
         changes.append("Repaired: %d hole%s closed" % (fixed["filled"], "" if fixed["filled"] == 1 else "s"))
     if fixed["open"]:
         changes.append("The model isn't quite whole: check the result")
-    # Saved in a slicer: its designer chose the way up
-    turned = None if designer else orient.best(model)
+    # Saved in a slicer: its designer chose the way up. A template's lies the way it is meant to (templates.py)
+    turned = None if designer or d.get("template") else orient.best(model)
     if turned is not None:
         model = turned
         changes.append("Turned to print with less hanging in the air")
@@ -57,7 +57,7 @@ def make_printable(project, name):
     model, lines = rules.fit(model, bed)
     changes += lines
     model = model.on_bed()
-    settings, lines = rules.settings(model, bed, designer)
+    settings, lines = rules.settings(model, bed, designer, brim)
     size = [round(float(x), 2) for x in model.size()]
     d.update(model=name, size=size, settings=settings, changes=changes + lines, from_designer=bool(designer),
              max_copies=plate.most(size, bed, float(settings.get("brim_width", 0))), slice=None)

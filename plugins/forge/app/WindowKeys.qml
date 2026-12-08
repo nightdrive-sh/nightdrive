@@ -11,6 +11,8 @@ QtObject {
     required property var marks             // LibraryMarks
     required property var library           // LibraryView
     required property var page              // ModelPage
+    required property var templates         // TemplatesView
+    required property var templatePage      // TemplatePage
 
     property bool gPending: false           // g starts a pair, as in every app: gg the first
     property Timer gTimer: Timer { interval: 800; onTriggered: keys.gPending = false }
@@ -41,8 +43,10 @@ QtObject {
         if (t.length === 1 && t >= "1" && t <= "9") { const v = app.views[Number(t) - 1]; if (v) app.show(v.id) }
         else if (t === "n") actions.choose()
         else if (t === "/") app.toSearch()
+        else if (t === "t") app.show("templates")
         else if (app.inSidebar) sidebar(d, on, back)
         else if (app.view === "printing") onPrinting(e, back)
+        else if (app.view === "templates") onTemplates(e, d, gg, enter, on, back)
         else if (marked && (t === "d" || k === Qt.Key_Delete)) actions.trashAll(marks.prints)
         else if (marked && t === "p") { if (!e.isAutoRepeat) library.printMarked() }
         else if (marked && k === Qt.Key_Escape) marks.clear()
@@ -73,6 +77,24 @@ QtObject {
         else if (e.text === "S") actions.askStop()
         else e.accepted = false
     }
+    // On a template's page the keys are in its fields (TemplatePage): these are for when they were taken out of them
+    function onTemplates(e, d, gg, enter, on, back) {
+        if (app.templateOpen) {
+            if (enter) { if (!e.isAutoRepeat) templatePage.go() }
+            else if (back) app.closeTemplate()
+            else if (d) templatePage.focusFirst()
+            else if (e.text === "0") templatePage.lookAgain()
+            else e.accepted = false
+        }
+        else if (d) templates.pickAt(app.look.stepFrom(templates.list, templates.index, d))
+        else if (gg || e.key === Qt.Key_Home) templates.pickAt(0)
+        else if (e.text === "g") { gPending = true; gTimer.restart() }
+        else if (e.text === "G" || e.key === Qt.Key_End) templates.pickAt(templates.list.count - 1)
+        else if (on) { if (!e.isAutoRepeat) templates.openPicked() }
+        else if (e.key === Qt.Key_Escape) app.show("library")
+        else if (back) app.toSidebar()
+        else e.accepted = false
+    }
     function onPage(e, d, enter, back) {
         if (enter) { if (!e.isAutoRepeat) actions.printIt(store.find(draft.printId), draft) }
         else if (back) app.closePage()
@@ -80,6 +102,7 @@ QtObject {
         else if (e.text === "+" || e.text === "=") draft.setCopies(draft.copies + 1)        // = is + without Shift (US)
         else if (e.text === "-") draft.setCopies(draft.copies - 1)
         else if (e.text === "m") page.pickModel()
+        else if (e.text === "e") app.changeFields(store.find(draft.printId))
         else if (e.text === "0") page.lookAgain()
         else e.accepted = false
     }

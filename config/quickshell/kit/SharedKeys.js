@@ -72,6 +72,8 @@ const DATA = (
     { "app": "garage",   "key": "⏎",  "what": "In the snapshots: restore one", "why": "a snapshot has nothing to open: restoring is what it is for" },
     { "app": "forge",    "key": "p",  "what": "Print again, with the same settings", "why": "nothing is pasted in a library of prints" },
     { "app": "forge",    "key": "⏎",  "what": "On a print's page: print it", "why": "the page is open already: ⏎ is its strong button" },
+    { "app": "forge",    "key": "↑",  "what": "In a template's number: a step up", "why": "the keyboard is in the field then; Tab goes to the next" },
+    { "app": "forge",    "key": "↓",  "what": "In a template's number: a step down", "why": "the keyboard is in the field then; Tab goes to the next" },
     { "app": "story",    "key": "s",  "what": "The story's menu",        "why": "nothing is selected there" },
     { "app": "story",    "key": "c",  "what": "To Claude's field",       "why": "the tree copies nothing; ⌘C is the text's while writing" },
     { "app": "story",    "key": "Esc", "what": "In the tree: write in the file", "why": "Esc goes between the tree and the text, both ways" },

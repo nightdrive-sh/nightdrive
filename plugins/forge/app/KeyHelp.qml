@@ -13,6 +13,7 @@ QtObject {
             Shared.line("select", "Mark, and on to the next; on the way; all (Ctrl-click one, ⇧-click a span, Esc lets go)"),
             ["p", "With several marked: print them together, on one plate"],
             Shared.line("new", "Add a model (or drop it on the window)"),
+            ["t", "The templates: a name tag, a box, a hook …, made from a few fields"],
             Shared.line("rename"),
             Shared.line("delete", "To the trash (the marked ones)"),
             Shared.line("undo", "Undo a rename or the trash"),
@@ -23,8 +24,15 @@ QtObject {
             Shared.line("move", "Material"),
             ["+  −", "Copies"],
             ["m", "Another model of a zip"],
+            ["e", "Change the text or sizes of one made from a template"],
             ["0", "Look at the whole bed again"],
             Shared.like(["back", "close"], "h  ←  Esc", "Back to the library")] },
+        { title: "A template's page", keys: [
+            ["Tab", "The next field"],
+            ["↑ ↓", "In a number: a step up or down"],
+            ["⏎", "Print it, or save its fields when it is in the library already"],
+            ["⌘⏎", "Only to the library"],
+            Shared.line("close", "Back")] },
         { title: "Before it prints", keys: [
             Shared.like("open", "⏎", "The bed is empty, the filament is right: print"),
             ["f", "Print with another filament"],
@@ -34,7 +42,7 @@ QtObject {
             ["⇧S", "Stop it for good (asks first)"],
             Shared.line("back", "To the sidebar")] },
         { title: "Window", keys: [
-            Shared.line("views", "Library, Printing"),
+            Shared.line("views", "Library, Templates, Printing"),
             ["⌘B", "Show or hide the sidebar"],
             ["⌘,", "Settings: the printer and the library's folder"],
             Shared.line("help"),

@@ -23,6 +23,7 @@ AppSidebar {
             glyph: modelData.glyph
             label: modelData.label
             count: modelData.id === "printing" ? Math.round(root.store.printer.progress || 0) + " %"
+                 : modelData.id === "templates" ? ""
                  : root.store.prints.length ? root.store.prints.length : ""
             countColor: modelData.id === "printing" ? root.c.primary : root.c.faint
             selected: root.app.view === modelData.id

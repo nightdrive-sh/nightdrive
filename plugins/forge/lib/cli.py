@@ -64,6 +64,7 @@ def public(p, drawn=None):
             "model": d["model"], "models": d["models"], "material": d["material"], "copies": d["copies"],
             "max_copies": d["max_copies"], "size": d["size"], "settings": d["settings"], "changes": d["changes"],
             "parts": [{k: part[k] for k in ("id", "name", "copies")} for part in d.get("parts", [])],
+            "template": d.get("template"),          # { id, values } when it is made from one (templates.py)
             "estimate": {k: s[k] for k in ("seconds", "grams", "layers", "warnings")} if s else None,
             "plate": p.path("plate.3mf"), "picture": picture(p) or drawn,
             "prints": len(history), "last": history[-1] if history else None}
@@ -108,6 +109,38 @@ def plate(args):
     out(args, {**drawn(engine(), p), "new": new, "left": left},
         about(p) + ([] if new else ["  It was in the library already."])
         + (["  Left for the next plate: " + rest] if left else []))
+
+
+def field_line(f, value):
+    limits = "at most %d letters" % f["most"] if f["kind"] == "text" else "%g to %g" % (f["min"], f["max"])
+    return "  %-10s %-24s %-10s %s" % (f["id"], f["label"] + (" (%s)" % f["hint"] if f["hint"] else ""), value, limits)
+
+
+def templates_(args):
+    import templates
+    found = templates.all_templates()
+    out(args, {"ready": bool(templates.command()), "templates": found},
+        [line for t in found for line in ["%s  (%s)" % (t["name"], t["id"]), "  %s" % t["about"],
+                                          *(field_line(f, f["default"]) for f in t["fields"])]])
+
+
+def make(args):
+    prepare = engine()
+    import making
+    given = making.templates.pairs(args.fields)
+    if args.preview:
+        d = making.preview(args.template, given)
+        return out(args, d, ["%s: %g × %g × %g mm" % (d["name"], *d["size"]), "  " + d["mesh"]])
+    p, new = making.make(args.template, given, args.name)
+    out(args, {**drawn(prepare, p), "new": new}, about(p) + ([] if new else ["  It was in the library already."]))
+
+
+def change(args):
+    prepare = engine()
+    import making
+    p = library.find(args.print)
+    changed = making.change(p, making.templates.pairs(args.fields))
+    out(args, {**drawn(prepare, p), "changed": changed}, about(p) + ([] if changed else ["  It had these already."]))
 
 
 def list_(args):
@@ -375,6 +408,13 @@ def parser():
     c.add_argument("prints", nargs="+", metavar="print")
     c.add_argument("--material", type=str.lower, help="for them all, when they have different ones")
     c.add_argument("--name")
+    command("templates", templates_, "models made from a few fields: the templates and their fields")
+    c = command("make", make, "a print from a template, its fields as NAME=VALUE", "template")
+    c.add_argument("fields", nargs="*", metavar="FIELD=VALUE")
+    c.add_argument("--name")
+    c.add_argument("--preview", action="store_true", help="only the model, for the window: nothing in the library")
+    c = command("change", change, "other fields for a print made from a template", "print")
+    c.add_argument("fields", nargs="+", metavar="FIELD=VALUE")
     command("list", list_, "the library, the latest added first")
     c = command("show", show, "one print: its size, what was changed, its history", "print")
     c.add_argument("--copies", type=int, help="with --json: where this many would lie, without choosing them")
@@ -409,7 +449,7 @@ def errors():
     """What is told in a line, not as a traceback. mesh's only when it is loaded: see engine()."""
     kinds = [Stop, library.LibraryError, printer.PrinterError, OSError]
     for module, names in (("mesh", ["ModelError"]), ("slicer", ["SliceError"]), ("prepare", ["PlateError"]),
-                          ("together", ["TogetherError"])):
+                          ("together", ["TogetherError"]), ("templates", ["TemplateError"])):
         if module in sys.modules:
             kinds += [getattr(sys.modules[module], n) for n in names if hasattr(sys.modules[module], n)]
     return tuple(kinds)

@@ -23,8 +23,8 @@ Item {
     property string picked: ""                  // a print's id (its folder)
     readonly property int index: shown.findIndex(p => p.id === picked)
     readonly property var current: index >= 0 ? shown[index] : null
-    // A print just added, before the library is read again: its page opens on it at once
-    function keepRow(p) { if (!find(p.id)) prints = [p].concat(prints) }
+    // A print just added or changed, before the library is read again: its page opens on it at once
+    function keepRow(p) { prints = find(p.id) ? prints.map(x => x.id === p.id ? Object.assign({}, x, p) : x) : [p].concat(prints) }
     function find(id) { return prints.find(p => p.id === id) || null }
     function pickAt(i) { if (shown.length) picked = shown[Math.max(0, Math.min(shown.length - 1, i))].id }
     // The picked one gone from the list (trashed, or not of the search): the one in its place, a search's first. By
