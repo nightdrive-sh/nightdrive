@@ -107,7 +107,7 @@ def main():
         if result.get("error") or not moved:
             continue
         # Only what moved (#4713): a message whose file couldn't be moved stays in the inbox, to be announced there
-        sorting.tag(["-inbox", "+notified"], ids.messages(moved))
+        sorting.tag_moved(moved)
         done[f"{top}/{folder}"] = len(moved)
         filed += [(heads[m][0], folder, m, heads[m][1], heads[m][2]) for m in moved]
     filed_signal.send(filed)

@@ -13,7 +13,7 @@ Column {
     spacing: 28
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
-        text: win.picked.length + " threads selected"
+        text: win.picked.length + (win.picked.length === 1 ? " thread selected" : " threads selected")
         color: c.title; font.family: c.font; font.pixelSize: c.titleSize; font.weight: Theme.weight.demibold; font.letterSpacing: -0.4
     }
     Column {

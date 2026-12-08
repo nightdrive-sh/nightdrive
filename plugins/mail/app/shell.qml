@@ -6,13 +6,12 @@ import qs
 import qs.kit
 import "sender.js" as Sender
 import "links.js" as Links
-import "fresh.js" as Fresh
 import "mailto.js" as Mailto
 import "kit/SharedKeys.js" as Shared
 
 // Nightdrive Mail: folders, thread list and the open thread, over notmuch.
-// This file holds the window's state (account, folder, threads, the open and picked ones), reading them over notmuch
-// and laying the parts out. The parts are files of their own: FolderSidebar, ThreadList (ThreadRow, ListKeys),
+// This file holds the window's state (account, folder, threads, the open and picked ones); Reading.qml reads them,
+// and this lays the parts out. The parts are files of their own: FolderSidebar, ThreadList (ThreadRow, ListKeys),
 // PickedPane, the panels (SettingsPanel, ConfirmPanel, SetupPanel), ComposeWindow and MessageWindow; acting on threads
 // is Actions.qml, writing Writing.qml, IPC MailIpc.qml.
 ShellRoot {
@@ -59,6 +58,7 @@ ShellRoot {
         readonly property ContactBook book: ContactBook {}
         // The calendar an invitation goes in (Invitation.qml): the one picked last, for the next one
         property string inviteCalendar: ""
+        readonly property Invites invites: Invites { win: win }     // the cards' state and answers, by message
         // For components in their own files, which don't see this file's ids.
         readonly property QtObject look: c
         readonly property QtObject option: optionKeys      // ⌥ + a character with a Mac layout (Search.optionKey)
@@ -139,7 +139,11 @@ ShellRoot {
         // read; Enter, → or a click opens it
         readonly property bool listOnly: onePane && !readerOpen
         function openReader() { if (onePane && current >= 0) { readerOpen = true; reader.contentY = 0; open(current) } }
-        onOnePaneChanged: readerOpen = false
+        // Wide again: the list may have moved on from the thread on show
+        onOnePaneChanged: {
+            readerOpen = false
+            if (!onePane && current >= 0 && !picked.length && !reading.isCurrent(reading.shown)) reading.open(current, null, { quiet: true })
+        }
         property int htmlMode: 0            // h cycles: 0 text, 1 HTML on the dark page, 2 HTML on light paper; each thread opens in settings.view
         // The accounts (compose.py accounts: { id, name, address, maildir, signature }), each with its own folders: Mail
         // shows one at a time, its mail being what lies under its folder in ~/Mail. Tab changes it.
@@ -192,89 +196,14 @@ ShellRoot {
                                      Math.min(y, list.originY + list.contentHeight + list.bottomMargin - list.height))
         }
 
-        // keep: the open thread stays open; at: where to open one when it has gone (the one after a moved thread)
-        // After each reload's list: the message windows look whether their thread has grown (MessageWindow.qml)
+        // Reading the list and the open thread (Reading.qml, #4714). After each list: the message windows look whether
+        // their thread has grown (MessageWindow.qml)
         signal reloaded()
-        function reload(keep, at) {
-            const was = keep && current >= 0 ? threads[current] : undefined
-            // The first read after a reload on save opens the thread that was open (MailKeep)
-            const id = was ? was.thread : mailKeep.takeThread()
-            finder.threads(list => {
-                win.reloaded()
-                setThreads(list, keep || at !== undefined)
-                let i = list.findIndex(t => t.thread === id)
-                if (i < 0) i = list.length > 0 ? Math.min(at || 0, list.length - 1) : -1
-                // Threads picked stay picked through the sync's reload, and nothing opens (it would mark one read)
-                if (keep && picked.length) {
-                    picked = picked.filter(p => list.some(t => t.thread === p))
-                    if (picked.length > 1) { current = i; return }
-                    open(i); return
-                }
-                if (!keep || i !== current) open(i)
-                else if (Fresh.changed(was, list[i])) refresh(i)
-            })
-            for (let f = 0; f < folders.length; f++) {
-                const n = f
-                nm.run(["count", "--output=threads", "(" + folderQuery(f) + ") and tag:unread"], t => {
-                    const u = Object.assign({}, unreadCounts); u[n] = parseInt(t) || 0; unreadCounts = u
-                })
-                // Messages, not threads: a draft is one message, and two replies drafted in one thread are two
-                if (folders[f].all)
-                    nm.run(["count", "--output=messages", folderQuery(f)], t => {
-                        const u = Object.assign({}, allCounts); u[n] = parseInt(t) || 0; allCounts = u
-                    })
-            }
-            for (const a of accounts) {
-                nm.run(["count", "--output=threads", "(" + folderQuery(0, a) + ") and tag:unread"], t => {
-                    const u = Object.assign({}, inboxUnread); u[a.id] = parseInt(t) || 0; inboxUnread = u
-                })
-            }
-        }
-
-        // again: the second try, after the list was read anew
-        function open(i, then, again) {
-            // Something to do on the thread (a notification's Reply) needs it on show
-            if (then && onePane) readerOpen = true
-            current = i
-            picked = []; anchorId = ""; marking = false
-            seen.forget()
-            if (listOnly) return
-            htmlMode = settings.view
-            if (i < 0) { messages = []; return }
-            const t = threads[i]
-            // By id: marking it read reloads the list (new objects) before a long thread has come back
-            nm.show(t.thread, m => {
-                if (!threads[current] || threads[current].thread !== t.thread) return
-                // Nothing in it: indexing a sync has joined the thread to another one under a new id since the list was
-                // read. The list is read again, and the thread with the same subject and date opens.
-                if (m.length === 0 && !again) {
-                    finder.threads(list => {
-                        setThreads(list, true)
-                        const j =list.findIndex(x => x.subject === t.subject && x.timestamp === t.timestamp)
-                        open(j >= 0 ? j : Math.min(i, list.length - 1), then, true)
-                    })
-                    return
-                }
-                messages = m
-                if (then) then()
-            })
-            if (t.tags.indexOf("unread") >= 0)
-                nm.tag(["-unread"], "thread:" + t.thread, () => reload(true))
-        }
-
-
-        // The open thread's messages read again where it stays open (a reply sent, a message a sync brought: fresh.js),
-        // without open()'s marking read and view reset.
-        function refresh(i) {
-            if (listOnly || i < 0) return
-            const id = threads[i].thread
-            nm.show(id, m => {
-                if (!m.length || !threads[current] || threads[current].thread !== id) return
-                const was = messages
-                messages = m
-                seen.arrived(was, m)
-            })
-        }
+        Reading { id: reading; win: win; finder: finder; seen: seen; keeper: mailKeep }
+        readonly property QtObject mailReading: reading
+        function reload(keep) { reading.reload(keep) }
+        function open(i, then) { reading.open(i, then) }
+        function openMessage(id, then) { reading.openMessage(id, then) }
         // What a refresh brought is marked read once the thread can be seen in the active window (SeenOnShow.qml)
         SeenOnShow { id: seen; nm: nm; shown: reader.visible && reader.Window.active; onMarked: win.reload(true) }
 
@@ -303,7 +232,8 @@ ShellRoot {
         }
         // The newest message with HTML, as a page in the browser (lib/parts.py html)
         function openBrowser(msgs) {
-            const m = (msgs || win.messages).slice().reverse().find(x => x.html !== "")
+            if (!msgs) { writer.withThread(m => openBrowser(m)); return }
+            const m = msgs.slice().reverse().find(x => x.html !== "")
             if (!m) { say("This thread has no HTML version"); return }
             nm.page(m.id, r => {
                 if (r.error) { say(r.error); return }
@@ -337,12 +267,12 @@ ShellRoot {
         }
 
         // Several threads picked (⇧-click, Ctrl-click, ⇧↑ ⇧↓, ⌘A): archive, delete, spam, u and a drag act on them all,
-        // and the reading pane says how many. Without any, they act on the open thread. current is then where the
+        // and the reading pane says how many. Without any, they act on the open thread (while another folder is being read, on none). current is then where the
         // keyboard is, and the open thread's messages stay as they were (opening one would mark it read).
         property var picked: []             // the picked threads' ids; empty: only the open thread
         property string anchorId: ""        // the thread a ⇧ range starts from
         function isPicked(t) { return picked.indexOf(t.thread) >= 0 }
-        function targets() { return picked.length ? threads.filter(isPicked) : threads[current] ? [threads[current]] : [] }
+        function targets() { return reading.turning ? [] : picked.length ? threads.filter(isPicked) : threads[current] ? [threads[current]] : [] }
         function pickRange(i) {
             if (i < 0 || i >= threads.length) return
             let a = threads.findIndex(t => t.thread === anchorId)
@@ -378,7 +308,7 @@ ShellRoot {
         }
 
         // Moving, deleting, read and unread, ⌘Z and dragging to a folder (Actions.qml)
-        Actions { id: ops; win: win; sidebar: sidebar; outDrag: outDrag }
+        Actions { id: ops; win: win; sidebar: sidebar; outDrag: outDrag; onIdle: writer.composeEnded() }
         // Your own folders' menu (m) and a new folder's name (SortMenus.qml)
         SortMenus { id: sortMenus; win: win; ops: ops; menu: sortMenu; prompt: folderPrompt }
         readonly property QtObject menus: sortMenus
@@ -389,7 +319,7 @@ ShellRoot {
         // In one of your own folders: the rule that brought the open thread there, for its Stop (RuleLine.qml)
         readonly property var openRule: {
             const t = threads[current], f = t ? folders[homeOf(t)] : null
-            if (!f || !f.own || !messages.length) return null
+            if (!f || !f.own || !messages.length || reading.shown !== t.thread) return null
             const a = sortMenus.senderOf(messages), r = a ? sorter.ruleFor(account.id, a) : null
             return r && r.folder === f.dir ? r : null
         }
@@ -400,43 +330,6 @@ ShellRoot {
         // What just happened, in the kit's toast at the top of the window (a line under the list went unnoticed);
         // say("") takes it away; opts are AppToast.show's (danger: a failure, which stays longer)
         function say(t, opts) { toast.show(t, opts) }
-
-        // Opens the thread of a message in the inbox (or wherever it is now, if it has left it), then calls then().
-        function openMessage(id, then) {
-            const q = "id:\"" + id + "\""
-            nm.run(["search", "--output=files", "--exclude=false", q], files => {
-                // …/<account>/<folder>/cur/<file>: the account shown becomes the message's (the one whose inbox has it,
-                // when it was mailed between two of your accounts)
-                // (paths, not list: that name is the thread list's id, which forceActiveFocus() below needs)
-                const paths = files.split("\n").filter(f => f !== "")
-                const m = (paths.find(f => /\/INBOX\/(cur|new)\//.test(f)) || paths[0] || "").match(/([^\/]+)\/([^\/]+)\/(cur|new)\/[^\/]+$/)
-                if (!m) { say("That message is gone"); return }
-                const a = accounts.findIndex(x => x.maildir === m[1])
-                if (a >= 0 && a !== acct) { acct = a; setting("account", accounts[a].id) }
-                nm.run(["search", "--output=threads", "--exclude=false", q], t => {
-                    const thread = t.trim().replace(/^thread:/, "")
-                    folder = 0
-                    search.text = ""
-                    finder.threads(list => {
-                        let i = list.findIndex(x => x.thread === thread)
-                        if (i < 0) {
-                            // Not in the inbox any more: its thread, searched for in the folder the message is in now
-                            // (the inbox's folder without the inbox tag is Archive).
-                            const f = folders.findIndex((x, n) => n > 0 && x.dir === (m[2] === "INBOX" ? "Archive" : m[2]))
-                            folder = f >= 0 ? f : folders.findIndex(x => x.name === "Archive")
-                            // in that folder alone, as Spam and Trash aren't in a search of all folders
-                            search.text = "thread:" + thread
-                            finder.all = false
-                            finder.threads(l2 => { threads = l2; open(l2.length ? 0 : -1, then) })
-                            return
-                        }
-                        threads = list
-                        open(i, then)
-                    })
-                    list.forceActiveFocus()
-                })
-            })
-        }
 
         // stay: picked from the keyboard in the folders (Panes.qml), which keep it; a click goes back to the list
         function pickFolder(i, stay) { folder = i; search.text = ""; reload(false); if (!stay) panes.pane = "list"; list.forceActiveFocus() }
@@ -542,8 +435,8 @@ ShellRoot {
                     messages: win.messages
                     htmlMode: win.htmlMode
                     onCycleHtml: win.htmlMode = (win.htmlMode + 1) % 3
-                    onOpenBrowser: win.openBrowser()
-                    onResumeDraft: draftId => win.compose("resume", null, { id: draftId })
+                    onOpenBrowser: win.openBrowser(win.messages)
+                    onResumeDraft: draftId => win.compose("resume", win.messages, { id: draftId })
                     onTrashDraft: draftId => ops.trashDraft(draftId)
                     actions: ops.readerActions
                     onAct: id => ops.act(id)

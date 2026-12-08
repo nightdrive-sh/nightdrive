@@ -1,4 +1,4 @@
-"""Mail itself, run offscreen for writing_test.py (#4711): a copy of the app with a way in over IPC, a throwaway home
+"""Mail itself, run offscreen for writing_test.py (#4711) and acting_test.py (#4714): a copy of the app with a way in over IPC, a throwaway home
 with two accounts and a notmuch database, an SMTP server on this machine, and stand-ins for the commands that would
 reach the desktop. Nothing here sees the user's mail, bus, windows or Mail."""
 
@@ -164,7 +164,7 @@ class Mail:
         return subprocess.run(["notmuch", *args], env=self.env, check=True, capture_output=True, input=data).stdout
 
     def insert(self, folder, text, *tags):
-        self.notmuch("insert", f"--folder={folder}", *tags, data=text.encode())
+        self.notmuch("insert", "--create-folder", f"--folder={folder}", *tags, data=text.encode())
 
     def start(self, compose_only=False):
         env = dict(self.env, NIGHTMAIL_COMPOSE_ONLY="1") if compose_only else self.env
@@ -213,7 +213,12 @@ class Mail:
         self.wait(lambda: self.proc.poll() is not None, "Mail didn't quit")
 
     def tail(self):
-        return (self.dir / "log").read_text(errors="replace")[-3000:] if (self.dir / "log").exists() else ""
+        log = (self.dir / "log").read_text(errors="replace") if (self.dir / "log").exists() else ""
+        return "\n".join(x for x in log.split("\n") if "Qt.atob" not in x)[-3000:]        # the door's own
+
+    @staticmethod
+    def parse(path):
+        return message_from_bytes(path.read_bytes(), policy=policy.default)
 
     def mail(self, folder):
         """The messages in a folder of either account, as (account, message)."""

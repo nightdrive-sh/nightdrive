@@ -37,7 +37,7 @@ AppRow {
     TapHandler {
         acceptedModifiers: Qt.NoModifier
         onTapped: { win.open(row.index); panes.pane = "list"; win.list.forceActiveFocus(); win.openReader() }   // in one pane: point, then open
-        onDoubleTapped: if (writer.draft()) win.compose("resume"); else win.openWindow(row.index)
+        onDoubleTapped: writer.enter(() => win.openWindow(win.current))
     }
     // A right click: Copy Message ID and the list's actions (RowMenu.qml, #4296)
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => win.threadMenu.at(row, row.index, point.position) }

@@ -98,7 +98,7 @@ QtObject {
         else if (k === Qt.Key_N && !ctrl) win.compose("new")
         else if (k === Qt.Key_F) win.compose("forward")
         // Enter opens the thread in a window of its own; in one pane, first in the window. o and l (Files' open) too.
-        else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_O || k === Qt.Key_L) { if (writer.draft()) win.compose("resume"); else if (win.onePane && !win.readerOpen) win.openReader(); else win.openWindow(win.current) }
+        else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_O || k === Qt.Key_L) writer.enter(() => { if (win.onePane && !win.readerOpen) win.openReader(); else win.openWindow(win.current) })
         // r answers everyone, ⇧R only the sender; ⌘⇧C (Ctrl+Shift+C) has Claude write the reply.
         else if (k === Qt.Key_R && !alt) win.compose(e.modifiers & Qt.ShiftModifier ? "reply" : "all")
         else if (k === Qt.Key_A || k === Qt.Key_E) ops.archive()

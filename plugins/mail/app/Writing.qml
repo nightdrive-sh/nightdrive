@@ -35,11 +35,10 @@ QtObject {
     function oneAtATime() { composer.failed = true; composer.status = "Mail writes one message at a time: send or close this one first" }
 
     // Writing: mode "new", "reply" (to the sender), "all", "claude" (a reply Claude drafts) or "forward", all on the
-    // thread's last message, or "resume" to write on the thread's draft. The thread is the open one, or msgs (a
-    // message window's).
+    // thread's last message, or "resume" to write on the thread's draft. The thread is msgs (a
+    // message window's), or the one the list stands on.
     function compose(mode, msgs, fields) {
         if (!known) { queue = queue.concat([() => compose(mode, msgs, fields)]); return }
-        const all = msgs || win.messages
         if (composeWin.visible) { oneAtATime(); return }
         if (mode === "new") {
             // From the account shown, with its signature under the text
@@ -47,6 +46,8 @@ QtObject {
             if (win.account.signature) f.body = (f.body || "") + "\n\n" + win.account.signature
             composer.start(newTitle, f); showCompose(); return
         }
+        if (!msgs) { withThread(m => compose(mode, m, fields)); return }
+        const all = msgs
         if (mode === "resume") {
             const d = draft(all, fields && fields.id)
             if (!d) return
@@ -78,6 +79,20 @@ QtObject {
             if (mode === "claude") composer.rewrite()
         })
     }
+    // The messages of the thread the keys act on (the one selected, or the one the list stands on), which needn't be the
+    // ones on show (Reading.messagesOf); then isn't called if something else was asked for before they came
+    function withThread(then) {
+        if (win.operations.busy()) return
+        const ts = win.targets()
+        if (ts.length > 1) { win.say("Select one thread for that"); return }
+        if (!ts.length) return
+        const mine = ++asked
+        win.mailReading.messagesOf(ts[0], m => {
+            if (mine !== asked) return
+            if (!m.length) { win.say("That thread has changed: try again in a moment"); win.reload(true); return }
+            then(m)
+        })
+    }
     // A reply whose message has another draft answering it, or a reply already sent, says so in the writing window
     // before it goes (twins.js, #3625): two versions once reached the sender that way.
     function warnTwins(all, answers, self) {
@@ -103,12 +118,21 @@ QtObject {
         win.book.load()
         nm.addresses(list => composer.book = win.book.merge(list.filter(a => !win.accounts.some(x => x.address === a.address))))
     }
-    // The open thread's draft (the one with id, else the newest), if it has one.
+    // The thread's draft (the one with id, else the newest), if it has one.
     function draft(msgs, id) {
-        const ds = (msgs || win.messages).filter(m => m.draft)
-        return ds.find(m => m.id === id) || ds.pop()
+        const ds = msgs.filter(m => m.draft)
+        return id ? ds.find(m => m.id === id) : ds.pop()
     }
-
+    // Enter in the list, a double click: the thread's draft written on, or the thread opened, by then()
+    function enter(then) {
+        const t = win.threads[win.current]
+        if (!t || win.mailReading.turning) return
+        const mine = ++asked
+        win.mailReading.messagesOf(t, m => {
+            if (mine !== asked || !win.mailReading.isCurrent(t.thread)) return
+            if (draft(m)) compose("resume", m); else then()
+        })
+    }
 
     // Claude writes the reply (Compose.qml asks): the desktop's Claude writes card opens in the middle of the writing
     // window and runs compose.py through `nightmail claude-draft`: the thread up to the message answered with the
@@ -189,11 +213,11 @@ QtObject {
         used = true
         composeEnded()
     }
-    // Without its windows Mail quits, once what it saves, sends and throws away is done (or failed, and waits in Drafts
+    // Without its windows Mail quits, once what it saves, sends, moves and throws away is done (or failed, and waits in Drafts
     // or the outbox). Not before a window has been in use: started for a message alone, it has none until it is asked.
     property bool used: false
     function composeEnded() {
-        if (used && !win.visible && !composeWin.visible && autosave.idle && !discarding && !outbox.busy && !queue.length) Qt.quit()
+        if (used && !win.visible && !composeWin.visible && autosave.idle && !discarding && !outbox.busy && !win.operations.steps.working && !queue.length) Qt.quit()
     }
     // Asked for nothing (a reload while the last message went): no process is left without a window
     readonly property Timer unused: Timer {

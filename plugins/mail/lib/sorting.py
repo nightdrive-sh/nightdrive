@@ -83,7 +83,15 @@ def move(ids_, m, to, back=False):
     if result.get("error"):
         raise RuntimeError(result["error"])
     if result.get("ids"):           # only what moved (#4713): a file that couldn't be moved stays shown where it is
-        tag(["+inbox" if back else "-inbox", "+notified"], ids.messages(result["ids"]))
+        tag_moved(result["ids"], back)
+
+
+def tag_moved(ids_, back=False):
+    """The inbox tag of messages that moved, and no notification. One with a copy in another account's inbox keeps the
+    tag, which is what shows it there (#4714)."""
+    exact = ids.messages(ids_)
+    tag(["+inbox"] if back else ["-inbox"], exact if back else f'(and {exact} (not (folder (rx "INBOX$"))))')
+    tag(["+notified"], exact)
 
 
 def account_dir(account):

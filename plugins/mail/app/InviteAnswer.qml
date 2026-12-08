@@ -11,12 +11,11 @@ import qs.kit
 Column {
     id: root
     required property QtObject c
-    required property var card            // Invitation.qml: info, busy, narrow, act(), app.inviteCalendar
+    required property var card            // Invitation.qml: info, busy, card, narrow, act(), app.inviteCalendar
     readonly property var reply: card.info && card.info.reply ? card.info.reply : null
     // The calendar's copy has the answer; a declined one that never went in a calendar has only the one sent from here
-    readonly property string answer: given || (reply && reply.answer ? reply.answer : "")
-    property string given: ""
-    property string sending: ""           // the answer on its way, for the button's "Sending…"
+    readonly property string answer: card.card.given || (reply && reply.answer ? reply.answer : "")
+    readonly property string sending: card.card.sending     // the answer on its way, for the button's "Sending…"
 
     visible: reply !== null && reply.can === true && card.info.state !== "older"
     spacing: 6
@@ -29,17 +28,11 @@ Column {
 
     function send(a) {
         if (card.busy) return
-        sending = a.key
         const args = ["--reply", a.key]
         // A new one goes in a calendar with a yes or a maybe, the one the card's chips picked
         if (card.info.state === "new" && a.key !== "decline" && card.app.inviteCalendar)
             args.push("--calendar", card.app.inviteCalendar)
-        card.act(args, "Sending your answer…", r => { if (!r.error) given = a.partstat })
-    }
-    Connections {
-        target: root.card
-        function onBusyChanged() { if (!root.card.busy) root.sending = "" }
-        function onMsgChanged() { root.given = "" }
+        card.act(args, "Sending your answer…", a)
     }
 
     Text {

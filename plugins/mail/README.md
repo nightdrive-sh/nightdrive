@@ -23,19 +23,20 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 | `a` `d` (⌘⌫) `!` | Archive, Trash, spam (in Spam: not spam) |
 | `m` | Move to one of your own folders (or a new one), which sorts the sender there from now on (below) |
 | `x` `v` | Cut the thread (or the selected ones), then `v` (or `p`) in another folder moves them there, as `m` or a drag does; ⌘Z takes it back, `Esc` lets the cut go |
-| ⌘Z | Undo |
+| ⌘Z | Undo; what can't be undone says so, and a second ⌘Z tries it once more |
 | `s` | Select the thread and go on to the next, as in Files; `j` `k` then keep what is selected. `Esc` lets go |
 | ⇧↑ ⇧↓ ⌘A | Select several threads (Ctrl-click adds one) |
 | ⌘⇧N | New folder of your own in the account shown (New folder under the folders too) |
-| ⌘⇧⌫ | Empty Trash, or in Spam empty Spam: asks first, and can't be undone (`d` in Trash deletes one for good) |
+| ⌘⇧⌫ | Empty Trash, or in Spam empty Spam: asks first, and can't be undone (`d` in Trash deletes one for good). Mail that comes while it asks stays |
 
 - The next sync makes every move on the server too, so your phone sees it.
 - A thread dragged out of the window (or a message by its header) goes as a line of text: its subject, sender, date and id. Dropped in a Claude Code terminal, it tells Claude which mail you mean, and Claude reads it with its mail tools, as Access allows. Picked threads go a line each.
 - A right click on a thread (or the Menu key, ⇧F10): Copy Message ID puts that same line on the clipboard, to paste into Ask Claude or a task ("remind me of this on Friday"), and Reply, Forward, Archive, Trash, Spam, read or unread, and Move to Folder, as their keys do; with several selected, it acts on them all. ⌘C in the list copies the same line (a line each for the selected threads) when no text in the message is selected.
 - While the folders hide (a narrow window, ⌘B), the list's head has Mail's logo with a search button (`/`, ⌘F) and one for the folders.
-- In a narrow window the list and the thread take turns: `Enter` or → opens the thread, `Esc` or ← goes back. Moving in the list marks nothing read.
+- In a narrow window the list and the thread take turns: `Enter` or → opens the thread, `Esc` or ← goes back. Moving in the list marks nothing read, and `r` or `f` there answers the thread the list is on.
 - A paperclip after a thread's date: a file is attached to a message in it. An invitation's own `.ics` doesn't count, nor do pictures in the text (a signature's logo).
 - A thread reads by date, oldest first, with the newest message open at the end, even when it answers an earlier one. A draft you deleted isn't in it.
+- When the open thread goes elsewhere (archived on your phone), the next one opens in its place, and it too is marked read only once Mail is in front.
 - A message that arrives in the thread you are reading, in the main window or a thread's own, shows in it at once, and is marked read when that window is in front (or once it is).
 - Under a message's sender: whom it went to (To, Cc, and Bcc when your sent copy kept it), by name, many as "Anna, Pekka and 3 more". A click opens each with their address and the Contacts button; a click on a name closes it.
 - A right click on the sender or a recipient: Copy Email Address, Copy Name and Address, New Message to them (and Open in or Add to Contacts); on a closed To or Cc line of several, the same for them all, the new message to all but you.

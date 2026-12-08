@@ -8,8 +8,8 @@ QtObject {
     id: cut
     required property var win
     required property var ops           // Actions.qml
-    // The cut threads, each a copy carrying the folder it was cut from (cutFrom): the list they came from is gone once
-    // another folder shows, and Actions.homeOf reads it there
+    // The cut threads, each knowing the folder it was cut from (home, Search.qml): the list they came from is gone once
+    // another folder shows
     property var threads: []
     property string account: ""         // folders are each account's own: a cut pastes in its own account only
     readonly property var ids: threads.map(t => t.thread)
@@ -18,7 +18,7 @@ QtObject {
     function take() {
         const ts = win.targets()
         if (!ts.length) return
-        threads = ts.map(t => Object.assign({}, t, { cutFrom: win.homeOf(t) }))
+        threads = ts
         account = win.account.id
         const n = ts.length
         win.say("Cut " + (n === 1 ? "1 thread" : n + " threads") + " — p in a folder moves " + (n === 1 ? "it" : "them"))
@@ -33,7 +33,7 @@ QtObject {
         const i = win.folder, f = win.folders[i]
         // As a drag: Inbox, Archive, Spam, Trash and your own folders take mail; Sent and Drafts hold what you wrote
         if (!f.own && ["INBOX", "Archive", "Spam", "Trash"].indexOf(f.dir) < 0) { win.say("Mail can't be moved into " + f.name); return }
-        const ts = threads.filter(t => t.cutFrom !== i)
+        const ts = threads.filter(t => win.homeOf(t) !== i)
         if (!ts.length) { win.say((threads.length === 1 ? "It is" : "They are") + " in " + f.name + " already"); return }
         clear()
         ops.moveInto(i, ts)

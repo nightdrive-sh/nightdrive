@@ -32,11 +32,16 @@ Item {
     function show(row, pos) {
         const ts = win.targets()
         if (!ts.length) return
+        about = ids(ts)
         spot.parent = row
         spot.x = pos.x - 24                  // AppMenu shows 24 px right of its anchor: the corner at the pointer
         spot.y = pos.y
         menu.open(spot, items(ts))
     }
+    // The threads the menu was opened on: a read of the list while it is open may take one away, and then no row acts on
+    // the one that came in its place
+    property string about: ""
+    function ids(ts) { return ts.map(t => t.thread).join(" ") }
     function items(ts) {
         const unread = ts.every(t => t.tags.indexOf("unread") >= 0)
         const many = ts.length > 1
@@ -79,6 +84,6 @@ Item {
         c: win.look
         search: false
         menuWidth: 260
-        onPicked: item => item.run()
+        onPicked: item => { if (root.ids(win.targets()) === root.about) item.run(); else win.say("The list changed: nothing was done") }
     }
 }

@@ -61,10 +61,11 @@ QtObject {
     }
 
     // Threads matching the query, newest first, each with attachments: true when a message in it has a file attached.
+    // null when notmuch couldn't answer: a list that failed to come isn't an empty one.
     function search(query, done) {
         json(["search", "--format=json", "--limit=500", query],
              t => JSON.parse(t).map(x => Object.assign(x, { subject: oneLine(x.subject), authors: authors(x.authors) })),
-             [], rows => attachments(rows, done))
+             null, rows => { if (rows) attachments(rows, done); else done(null) })
     }
 
     // notmuch tags a message "attachment" when a part of it is sent as one (signature and other inline pictures
@@ -227,8 +228,10 @@ QtObject {
         })
     }
 
+    // done(ok): whether notmuch took them (it prints nothing itself, and a Process gives only its output here)
     function tag(changes, query, done) {
-        run(["tag"].concat(changes, ["--", query]), () => { if (done) done() })
+        proc.createObject(nm, { command: ["sh", "-c", "notmuch tag \"$@\" && echo ok", "tag"].concat(changes, ["--", query]),
+                                done: t => { if (done) done(t.trim() === "ok") } })
     }
 
     // notmuch nests a thread as [[message, [replies]]]; walk it in the tree's order (show() then sorts it by date).

@@ -77,6 +77,19 @@ class Moves(unittest.TestCase):
             self.assertEqual(self.inbox("archive", bad, ok=False).returncode, 1, bad)
         self.assertEqual(self.folder_of("n1@shop.fi"), ["INBOX"])
 
+    def test_sorted_in_one_account_stays_in_the_other(self):
+        # Mailed to two of your accounts: sorted away in one, it is still in the other's inbox (#4714)
+        other = self.root / "other/INBOX/cur"
+        for sub in ("cur", "new", "tmp"):
+            (other.parent / sub).mkdir(parents=True)
+        src = Path(self.notmuch("search", "--output=files", "id:a1@b.c").split()[0])
+        (other / "copy:2,S").write_bytes(src.read_bytes())
+        self.notmuch("new", "--quiet")
+        (self.root / "acc/Offers/cur").mkdir(parents=True, exist_ok=True)
+        self.run_lib("sorting.py", "learn", "acc", "Offers", "a1@b.c")
+        self.assertEqual(sorted(self.folder_of("a1@b.c")), ["INBOX", "Offers"])
+        self.assertEqual(self.notmuch("count", 'path:"other/INBOX/**" and tag:inbox').strip(), "1")
+
     def test_unread_is_the_inboxes(self):
         # The server's filter put one in Spam: notmuch's new.tags gave it inbox all the same
         self.deliver("s1@spam.biz", "Spam <win@spam.biz>", "You won", folder="Spam")

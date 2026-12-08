@@ -5,7 +5,7 @@ import QtQuick
 // search, keeps it to the folder picked, as before, which is also how Spam and Trash are searched. Picking a folder
 // clears the search and sets it back to all folders.
 //
-// Each thread found in all folders gets home: the index in win.folders of the folder its matched messages are in, which
+// Each thread found in all folders gets home: the folder (its dir) its matched messages are in, which
 // the list shows by the subject and which the keys act on (Actions.qml), as if that folder were picked. Apart from
 // shell.qml, which holds the rest of the window's state.
 QtObject {
@@ -45,23 +45,27 @@ QtObject {
         return true
     }
 
-    // The threads of query(), each with its home when the search is wide. One count per folder (4 more notmuch runs,
+    // The threads of query(), each with its home: the folder's name, as the folder picked and the scope may have changed
+    // by the time a key acts on it. null when notmuch couldn't answer. In a wide search, one count per folder (4 more notmuch runs,
     // each only the threads' ids), so a list of hundreds costs the same as one of ten. A thread none of them names (a sync
     // moved it in between) keeps the folder picked: the next reload puts it right.
     function threads(done) {
-        const q = query()
+        // As they are now: the answer is this query's, whatever is picked when it comes
+        const q = query(), many = wide, where = homes, dirs = win.folders.map(f => f.dir), here = dirs[win.folder]
+        const terms = win.folders.map((f, i) => win.folderQuery(i))
         nm.search(q, list => {
-            if (!wide || !list.length) { done(list); return }
+            if (!list) { done(null); return }
+            if (!many || !list.length) { for (const t of list) t.home = here; done(list); return }
             const found = {}
-            let left = homes.length
-            for (const i of homes) {
+            let left = where.length
+            for (const i of where) {
                 const f = i
-                nm.run(["search", "--output=threads", "(" + q + ") and " + win.folderQuery(f)], out => {
+                nm.run(["search", "--output=threads", "(" + q + ") and " + terms[f]], out => {
                     found[f] = out.split("\n").filter(x => x).map(x => x.replace(/^thread:/, ""))
                     if (--left) return
                     for (const t of list) {
-                        const h = homes.find(n => found[n].indexOf(t.thread) >= 0)
-                        t.home = h === undefined ? win.folder : h
+                        const h = where.find(n => found[n].indexOf(t.thread) >= 0)
+                        t.home = h === undefined ? here : dirs[h]
                     }
                     done(list)
                 })
@@ -69,6 +73,9 @@ QtObject {
         })
     }
 
-    // The folder a thread in the list is in: its home in a wide search, else the one picked
-    function homeOf(t) { return wide && t && t.home !== undefined ? t.home : win.folder }
+    // The folder a thread in the list is in, by its index now; the one picked if its own has gone or been renamed
+    function homeOf(t) {
+        const i = t ? win.folders.findIndex(f => f.dir === t.home) : -1
+        return i >= 0 ? i : win.folder
+    }
 }

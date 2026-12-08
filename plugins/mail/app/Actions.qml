@@ -12,102 +12,167 @@ QtObject {
     readonly property var folders: win.folders
     readonly property var sorter: win.sorter    // Sorting.qml: your own folders and their rules
 
-    // The folder a thread is in: the one picked, or in a search of all folders the one it was found in (Search.qml).
-    // What the keys and buttons do follows it: a thread found in Archive has no Archive button.
-    // A cut thread (Cut.qml) keeps the folder it was cut from, as another folder shows by the time it is pasted
-    function homeOf(t) { return t.cutFrom !== undefined ? t.cutFrom : win.homeOf(t) }
+    // What is done goes through one queue, with ⌘Z's steps (Steps.qml)
+    readonly property Steps steps: Steps { win: ops.win; onWorkingChanged: if (!working) ops.idle() }
+    signal idle()
+
+    // The folder a thread is in: the one its list was read from, or in a search of all folders the one it was found in
+    // (Search.qml). What the keys and buttons do follows it: a thread found in Archive has no Archive button.
+    function homeOf(t) { return win.homeOf(t) }
     function dirOf(t) { return folders[homeOf(t)].dir }
     // The open thread's (or the first picked one's), for the buttons and d ! in Trash and Spam
     function hereDir() { const ts = win.targets(); return ts.length ? dirOf(ts[0]) : folders[win.folder].dir }
+
+    // Another folder is being read and the rows on show aren't its: no key acts on them (win.targets), and says so
+    function busy() {
+        if (!win.mailReading.turning) return false
+        win.say("Still reading the mail: try again in a moment")
+        return true
+    }
 
     // Delete, archive and spam move the open thread (or the picked ones) to the account's Trash, Archive or Spam
     // folder (on the server too, at the next sync, so a phone sees it the same way and the server's spam filter
     // learns from it) and open the next one. Not spam moves it back to the inbox. Threads a search found in several
     // folders move a folder at a time, and one ⌘Z takes them all back.
     // then(finish): more to do once they have moved (sortInto's rules); finish({ text, undo }) or finish(null)
+    property var leaving: []            // the threads (ids) on their way: a second press doesn't move them again
     function moveThread(to, text, which, then) {
-        const ts = (which || win.targets()).filter(t => dirOf(t) !== to)
+        if (!which && busy()) return
+        const asked = which || win.targets(), free = asked.filter(t => leaving.indexOf(t.thread) < 0)
+        if (asked.length && !free.length) return
+        const ts = free.filter(t => dirOf(t) !== to)
         if (!ts.length) {
-            if (then) then(more => { if (more && more.undo) done(more); win.reload(true) })
+            if (then) steps.queue(next => then(more => { if (more && more.undo) steps.done(more); win.reload(true); next() }))
             return
         }
-        // Other threads than the open one (dragged to a folder): the open one stays open
-        const openId = win.threads[win.current] ? win.threads[win.current].thread : ""
-        const keep = !ts.some(t => t.thread === openId)
-        // (none of them in the list: pasted from another folder, Cut.qml, so the first opens if none is open)
-        const at = Math.max(0, Math.min.apply(null, ts.map(t => win.threads.findIndex(x => x.thread === t.thread))))
-        if (ts.length > 1) text += ": " + ts.length + " threads"
+        // All that tells where from and where to, as it is now: the queue may come to it when another folder or account shows
         const groups = []
         for (const t of ts) {
             const h = homeOf(t), g = groups.find(x => x.home === h)
             if (g) g.threads.push(t); else groups.push({ home: h, threads: [t] })
         }
-        const undos = []
-        let left = groups.length
-        const moved = () => {
-            if (--left) return
-            const finish = more => {
-                if (more) { text = more.text || text; if (more.undo) undos.push(more.undo) }
-                if (undos.length) done({ text: text, undo: () => undos.forEach(u => u()) })
-                win.reload(keep, at)
-            }
-            if (then) then(finish); else finish(null)
+        for (const g of groups) {
+            // Only the messages in the thread's folder: your own replies stay in Sent.
+            g.query = "(" + g.threads.map(t => "thread:" + t.thread).join(" or ") + ") and (" + win.folderQuery(g.home) + ")"
+            g.back = folders[g.home].dir
+            g.from = win.sources(g.home)
         }
-        for (const g of groups) moveGroup(to, g, undos, moved)
+        const there = [win.account.maildir ? win.account.maildir + "/" + to : to]
+        const ids = ts.map(t => t.thread)
+        leaving = leaving.concat(ids)
+        // Out of the list at once, so the next key acts on the next thread. A search of all folders still finds one that
+        // goes to a folder it looks in: that stays, and so does the keyboard on it
+        const stays = win.searcher.wide && to !== "Trash" && to !== "Spam"
+        const back = stays ? () => {} : win.mailReading.take(ts)
+        steps.queue(next => {
+            const undos = [], failed = []
+            let count = 0
+            const end = () => {
+                leaving = leaving.filter(i => ids.indexOf(i) < 0)
+                back()
+                win.reload(true)
+                next()
+            }
+            const finish = more => {
+                if (more && more.undo) undos.push(more.undo)
+                const said = (more && more.text) || text + (count > 1 ? ": " + count + " threads" : "")
+                if (undos.length) steps.push({ text: said, undo: steps.all(undos) })
+                // One folder's failure is said with what did move, not hidden under it
+                if (failed.length) win.say((undos.length ? said + ", but not all: " : "") + failed[0], { danger: true })
+                else if (undos.length) win.say(said + "   ⌘Z undoes")
+                end()
+            }
+            const go = i => {
+                if (i < groups.length) {
+                    moveGroup(to, groups[i], there, undos, why => {
+                        if (why) failed.push(why); else count += groups[i].threads.length
+                        go(i + 1)
+                    })
+                }
+                else if (then && count) then(finish)
+                else finish(null)
+            }
+            go(0)
+        })
     }
-    // In the inbox's folder a message shows in Inbox by its inbox tag; anywhere else it loses the tag.
-    function inboxTag(dir) { return [dir === "INBOX" ? "+inbox" : "-inbox"] }
-    function moveGroup(to, g, undos, moved) {
-        const tq = g.threads.map(t => "thread:" + t.thread).join(" or ")
-        // Only the messages in the thread's folder: your own replies stay in Sent.
-        const q = "(" + tq + ") and (" + win.folderQuery(g.home) + ")"
-        const back = folders[g.home].dir
-        const from = win.sources(g.home), there = [win.account.maildir ? win.account.maildir + "/" + to : to]
-        nm.move(to, q, from, r => {
-            if (r.error) { win.say(r.error); moved(); return }
-            // Only the messages that moved get the tag (#4713): one whose file couldn't be moved stays where it shows
+    // In the inbox's folder a message shows in Inbox by its inbox tag, and anywhere else it loses the tag: but not while
+    // it has a copy in an inbox (one you sent yourself, or from one of your accounts to another), which would go from
+    // there too, though its file stays.
+    function tagMoved(dir, ids, done) {
+        if (dir === "INBOX") nm.tag(["+inbox"], ids, done)
+        else nm.tag(["-inbox"], "(" + ids + ") and not folder:/INBOX$/", done)
+    }
+    readonly property string untagged: "the mail index didn't take the change"
+    // done(why): "" once it has moved, else why it didn't
+    function moveGroup(to, g, there, undos, done) {
+        moveIds(to, g.query, g.from, (why, ids) => {
+            if (ids) undos.push(end => moveIds(g.back, ids, there, why => end(why)))
+            done(why)
+        })
+    }
+    // done(why, ids): ids is the query of the messages that did move (#4713): only they get the tag, and come back with
+    // ⌘Z. One whose file couldn't be moved stays where it shows
+    function moveIds(to, query, from, done) {
+        nm.move(to, query, from, r => {
+            if (r.error !== undefined) { done(r.error || "no answer from move.py", ""); return }
             const ids = (r.ids || []).map(i => "id:\"" + i.replace(/"/g, "\"\"") + "\"").join(" or ")
-            if (!ids) { win.say("Nothing was moved: try again after the next sync"); moved(); return }
-            undos.push(() => nm.move(back, ids, there, () => nm.tag(inboxTag(back), ids, () => win.reload(true))))
-            nm.tag(inboxTag(to), ids, moved)
+            if (!ids) { done("nothing was there to move. Try again after the next sync", ""); return }
+            tagMoved(to, ids, ok => done(ok ? "" : untagged, ids))
         })
     }
     // d: to Trash, and in Trash deleted for good (after asking)
-    function trash() { if (hereDir() === "Trash") eraseThreads(); else moveThread("Trash", "Moved to Trash") }
+    function trash() {
+        if (busy()) return
+        if (hereDir() === "Trash") eraseThreads(); else moveThread("Trash", "Moved to Trash")
+    }
 
     // Deleting for good, in Trash (or Spam, emptied): the files go, and the next sync deletes them on the server. There
-    // is no ⌘Z, so it asks first (the confirm panel: Enter deletes, Esc doesn't).
-    function erase(query, n, dir) {
-        const d = dir || "Trash"
-        nm.erase(query, win.sources(folders.findIndex(f => f.dir === d)), r => {
-            if (r.error) { win.say(r.error); return }
-            win.say(r.erased ? "Deleted for good: " + n + (n === 1 ? " thread" : " threads") : "Nothing deleted")
-            win.reload(false, win.current)
-        }, d)
+    // is no ⌘Z, so it asks first (the confirm panel: Enter deletes, Esc doesn't). Only what was there when it asked goes:
+    // mail that came into the folder meanwhile is newer in the index (lastmod) and stays. ts: rows that leave the list.
+    function askErase(query, dir, ts, card) {
+        const from = win.sources(folders.findIndex(f => f.dir === dir))
+        nm.run(["count", "--output=threads", "--exclude=false", "--lastmod", query], out => {
+            const w = out.trim().split(/\s+/), n = parseInt(w[0]) || 0, upTo = parseInt(w[2])
+            if (isNaN(upTo)) { win.say("The mail index didn't answer: try again", { danger: true }); return }
+            if (!n) { win.say(ts.length ? "Nothing there to delete" : dir + " is empty"); return }
+            win.confirm = Object.assign(card(n), { run: () => {
+                const back = win.mailReading.take(ts)
+                steps.queue(next => nm.erase("(" + query + ") and lastmod:0.." + upTo, from, r => {
+                    if (r.error) win.say(r.error, { danger: true })
+                    nm.run(["count", "--output=threads", "--exclude=false", query], t => {
+                        const left = parseInt(t) || 0
+                        if (!r.error) win.say(!r.erased ? "Nothing deleted" : "Deleted for good: " + n + (n === 1 ? " thread" : " threads")
+                                              + (left ? ". Mail that came meanwhile is still in " + dir : ""))
+                        back()
+                        win.reload(true)
+                        next()
+                    })
+                }, dir))
+            } })
+        })
     }
     function eraseThreads() {
         const ts = win.targets()
         if (!ts.length) return
-        const n = ts.length
-        const q = "(" + ts.map(t => "thread:" + t.thread).join(" or ") + ") and (" + win.folderQuery(win.folder) + ")"
-        win.confirm = { title: n === 1 ? "Delete this thread for good?" : "Delete " + n + " threads for good?",
-                    detail: (n === 1 ? "It is" : "They are") + " deleted here and, at the next sync, on the server. This can't be undone.",
-                    action: "Delete", run: () => erase(q, n) }
+        const q = "(" + ts.map(t => "thread:" + t.thread).join(" or ") + ") and (" + win.folderQuery(homeOf(ts[0])) + ")"
+        askErase(q, "Trash", ts, n => ({
+            title: n === 1 ? "Delete this thread for good?" : "Delete " + n + " threads for good?",
+            detail: (n === 1 ? "It is" : "They are") + " deleted here and, at the next sync, on the server. This can't be undone.",
+            action: "Delete" }))
     }
     // ⌘⇧⌫: in Spam it empties Spam, anywhere else Trash. Both ask first, with the count.
     function emptyFolder() { emptyDir(folders[win.folder].dir === "Spam" ? "Spam" : "Trash") }
     function emptyDir(dir) {
-        const t = folders.findIndex(f => f.dir === dir), q = win.folderQuery(t)
-        nm.run(["count", "--output=threads", "--exclude=false", q], out => {
-            const n = parseInt(out) || 0
-            if (!n) { win.say(dir + " is empty"); return }
-            win.confirm = { title: "Empty " + dir + "?", detail: (n === 1 ? "The thread" : "All " + n + " threads") + " in " + dir + " (" + win.account.address
-                            + (n === 1 ? ") is" : ") are") + " deleted here and, at the next sync, on the server. This can't be undone.",
-                        action: "Empty " + dir, run: () => erase(q, n, dir) }
-        })
+        const address = win.account.address
+        askErase(win.folderQuery(folders.findIndex(f => f.dir === dir)), dir, [], n => ({
+            title: "Empty " + dir + "?",
+            detail: (n === 1 ? "The thread" : "All " + n + " threads") + " in " + dir + " (" + address
+                    + (n === 1 ? ") is" : ") are") + " deleted here and, at the next sync, on the server. This can't be undone.",
+            action: "Empty " + dir }))
     }
     // u: read threads (or a mix) become unread, and unread ones read
     function toggleRead() {
+        if (busy()) return
         const ts = win.targets()
         if (!ts.length) return
         const read = ts.every(t => t.tags.indexOf("unread") >= 0)
@@ -120,16 +185,18 @@ QtObject {
     readonly property string undoTag: "nightmail-read-"
     function markAllRead(i, here) {
         const q = "(" + (here ? win.query() : win.folderQuery(i)) + ") and tag:unread"
-        nm.run(["count", "--output=threads", q], t => {
+        steps.queue(next => nm.run(["count", "--output=threads", q], t => {
             const n = parseInt(t) || 0
-            if (!n) { win.say("Nothing unread here"); return }
+            if (!n) { win.say("Nothing unread here"); next(); return }
             const mark = undoTag + Date.now()
-            nm.tag(["-unread", "+" + mark], q, () => {
-                done({ text: "Marked " + n + (n === 1 ? " thread" : " threads") + " read",
-                       undo: () => nm.tag(["+unread", "-" + mark], "tag:" + mark, () => win.reload(true)) })
+            nm.tag(["-unread", "+" + mark], q, ok => {
+                if (ok) steps.done({ text: "Marked " + n + (n === 1 ? " thread" : " threads") + " read",
+                                     undo: end => nm.tag(["+unread", "-" + mark], "tag:" + mark, ok => end(ok ? "" : untagged)) })
+                else win.say("Not marked read: " + untagged, { danger: true })
                 win.reload(true)
+                next()
             })
-        })
+        }))
     }
 
     // Threads dragged from the list onto a folder move there, as the keys move them (⌘Z too). Inbox, Archive, Spam,
@@ -170,7 +237,8 @@ QtObject {
     // The desktop's drag ended anywhere else (another app, or nowhere)
     function outEnded() { if (outThreads) { outThreads = null; dropFolder = -1 } }
     function startDrag(t, row) {
-        dragged = win.isPicked(t) ? win.targets() : [t]
+        const all = win.isPicked(t) ? win.targets() : []
+        dragged = all.length ? all : [t]
         dragFrom = row
         outDrag.prepare(dragged.length > 1 ? dragged.length + " threads" : dragged[0].subject, dragged.length > 1)
     }
@@ -212,21 +280,23 @@ QtObject {
                                : r.senders.length === 1 ? r.senders[0] : r.senders.length + " senders"
             const more = r.moved.length ? " (" + r.moved.length + " from the inbox too)" : ""
             finish({ text: "Mail from " + who + " goes to " + to + " from now on" + more,
-                     undo: () => sorter.undo(r, () => win.reload(true)) })
+                     undo: end => sorter.undo(r, u => end(u.error || "")) })
         }))
     }
     function unsort(ts) {
-        moveThread("INBOX", "Moved to Inbox", ts, finish => sorter.forget(win.account.id, ts.map(t => "thread:" + t.thread), r => {
+        const acc = win.account.id
+        moveThread("INBOX", "Moved to Inbox", ts, finish => sorter.forget(acc, ts.map(t => "thread:" + t.thread), r => {
             if (r.error || !r.removed.length) { finish(null); return }
             finish({ text: "Moved to Inbox: mail from " + r.removed.map(x => sorter.describe(x)).join(", ") + " comes to the inbox again",
-                     undo: () => sorter.undo(r) })
+                     undo: end => sorter.undo(r, u => end(u.error || "")) })
         }))
     }
     // The open thread's sender stops being sorted (the thread's Stop, the menu): the mail stays where it is
     function stopSorting(rule) {
         sorter.removeRule(rule, r => {
             if (r.error) { win.say(r.error, { danger: true }); return }
-            done({ text: "Mail from " + sorter.describe(rule) + " comes to the inbox again", undo: () => sorter.undo({ added: [], removed: r.removed }) })
+            steps.done({ text: "Mail from " + sorter.describe(rule) + " comes to the inbox again",
+                         undo: end => sorter.undo({ added: [], removed: r.removed }, u => end(u.error || "")) })
         })
     }
     // The reading pane's buttons, for the mouse: what the keys do (a archive, d delete, ! spam, r reply …)
@@ -255,6 +325,7 @@ QtObject {
     }
     // ! marks the thread as spam, or in Spam as not spam.
     function spam() {
+        if (busy()) return
         if (hereDir() === "Spam") moveThread("INBOX", "Not spam: moved to Inbox")
         else moveThread("Spam", "Marked as spam")
     }
@@ -264,22 +335,16 @@ QtObject {
     // own update (a message window's thread is its own copy).
     function trashDraft(draftId, after) {
         const q = "id:\"" + draftId.replace(/"/g, "\"\"") + "\""
-        nm.move("Trash", q, [], r => {
-            if (r.error) { win.say(r.error); return }
-            done({ text: "Draft moved to Trash", undo: () => nm.move("Drafts", q, ["Trash"], () => win.reload(true)) })
+        steps.queue(next => nm.move("Trash", q, [], r => {
+            if (r.error !== undefined || !(r.ids || []).length) win.say(r.error || "The draft isn't there any more", { danger: true })
+            else {
+                steps.done({ text: "Draft moved to Trash", undo: end => moveIds("Drafts", q, ["Trash"], why => end(why)) })
+                if (after) after()
+            }
             win.reload(true)
-            if (after) after()
-        })
+            next()
+        }))
     }
 
-    // ⌘Z (Ctrl+Z) takes back archive, delete and spam, newest first.
-    property var undoStack: []
-    function done(step) { undoStack = undoStack.concat([step]).slice(-win.undoDepth); win.say(step.text + "   ⌘Z undoes") }
-    function undo() {
-        if (undoStack.length === 0) { win.say("Nothing to undo"); return }
-        const step = undoStack[undoStack.length - 1]
-        undoStack = undoStack.slice(0, -1)
-        step.undo()
-        win.say("Undone: " + step.text.toLowerCase())
-    }
+    function undo() { steps.undo() }
 }

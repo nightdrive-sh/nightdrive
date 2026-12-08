@@ -7,7 +7,7 @@ import qs.kit
 // when Nightdrive Calendar is installed: what it is, when (the region's way), where and from whom, and what it does to
 // the calendar. A new one goes in with Add to calendar into the calendar picked; one already there opens in Calendar,
 // an update (a newer version, METHOD:REQUEST) waits for Update, a cancellation (METHOD:CANCEL) for Remove: nothing
-// changes in a calendar without a press. Reading and writing are `nightmail invitation` (lib/invitation.py), by
+// changes in a calendar without a press. What it shows and does is Invites.qml's, which outlives the card, by
 // `calendar invite`, which reads the stranger's file as data; its texts show here as plain text. Answering the
 // organiser is InviteAnswer.qml's.
 Rectangle {
@@ -15,13 +15,11 @@ Rectangle {
     required property QtObject c
     required property var app
     required property var msg            // the message: { id, invite (it has a calendar part) … }
-    property var info: null              // `calendar invite --json`: title, start, end, state, existing, calendars …
-    property bool busy: false
-    property string failed: ""
-    // What the last press ended with when it wasn't plain success: its error, or a note (the mail went, the calendar
-    // didn't take it). It stays on the card until the next press or message, as the toast goes before it can be read
-    // (#3310); notice.danger is for an error
-    property var notice: null
+    readonly property var card: app.invites.of(msg.id)      // Invites.qml: its state, kept by message
+    readonly property var info: card.info
+    readonly property bool busy: card.busy
+    readonly property string failed: card.failed
+    readonly property var notice: card.notice
     // In a narrow pane the buttons keep their glyphs, and say what they do as a tip
     readonly property bool narrow: width < 400
     readonly property string calendarCommand: Quickshell.shellDir + "/../../calendar/bin/calendar"
@@ -39,39 +37,10 @@ Rectangle {
     color: "transparent"
     border.color: c.line
 
-    function load() {
-        if (!msg.invite) return
-        app.mailer.nightmail(["invitation", msg.id], t => {
-            let r
-            try { r = JSON.parse(t) } catch (e) { r = { error: "No answer from Calendar" } }
-            // No Calendar, or no invitation after all: no card. Another failure shows in it.
-            if (r.calendar === false || r.invitation === false) { info = null; return }
-            if (r.error) { failed = r.error; if (!info) info = { state: "error", title: "Invitation", calendars: [] }; return }
-            failed = ""
-            info = r
-            const ids = r.calendars.map(x => x.id)
-            if (ids.indexOf(app.inviteCalendar) < 0) app.inviteCalendar = ids.length ? ids[0] : ""
-        })
-    }
+    function load() { if (msg.invite) app.invites.load(msg.id) }
     Component.onCompleted: load()
-    onMsgChanged: { info = null; failed = ""; notice = null; load() }
-
-    // done(r): the caller's look at the answer (InviteAnswer keeps the one sent), before the card reads it again
-    function act(args, doing, done) {
-        busy = true
-        notice = null
-        app.say(doing, { sticky: true })
-        app.mailer.nightmail(["invitation", msg.id].concat(args), t => {
-            busy = false
-            let r
-            try { r = JSON.parse(t) } catch (e) { r = { error: "No answer from Calendar" } }
-            // A failure, or a success with a note, is a danger toast, which stays longer; the card keeps its words
-            app.say(r.error || r.said + (r.note ? ". " + r.note : ""), { danger: !!(r.error || r.note) })
-            if (r.error || r.note) notice = { text: r.error || r.note, danger: !!r.error }
-            if (done) done(r)
-            load()
-        })
-    }
+    onMsgChanged: load()
+    function act(args, doing, answer) { app.invites.act(msg.id, args, doing, answer) }
     function openInCalendar() {
         Quickshell.execDetached([calendarCommand, "open-event", ex.calendar, info.uid, (info.occurrence || ex.start).slice(0, 10)])
     }
