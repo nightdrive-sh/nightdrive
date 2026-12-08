@@ -494,7 +494,9 @@ def answer(result, paths):
     if isinstance(data, dict):
         apply(data, paths)
         # dict(result, …): run.CUT stays, so run.finish still cuts an output past OUTPUT_MAX (#4462)
-        return dict(result, content=[{"type": "text", "text": json.dumps(data, ensure_ascii=False)}],
+        # Without the spaces: tasks_list's brief is a big list's overview, its size what matters (#4717)
+        text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        return dict(result, content=[{"type": "text", "text": text}],
                     structuredContent=data)
     content = [dict(c, text=mask(c["text"])) if c.get("type") == "text" else c for c in result.get("content", [])]
     return dict(result, content=content)

@@ -3,7 +3,7 @@
 
     cli.py lists [--json]
     cli.py list [--json] [--list NAME] [--view open|today|upcoming|done|all] [--query TEXT] [--since WHEN]
-                [--note-chars N] [--kind bug|feature|idea|none]
+                [--note-chars N] [--last-chars N] [--kind bug|feature|idea|none] [--brief]
     cli.py add [--json] [--list NAME] [--due WHEN] [--note TEXT] [--priority high|normal|low] [--waiting WHY]
                [--kind bug|feature|idea] [--repeat RULE] TITLE
     cli.py add --json --stdin       the same as JSON on stdin: {title, list, day, time, note, priority, kind, repeat}
@@ -37,7 +37,9 @@ A task is named by its UID (or the start of one) or by its number (#42 or 42, nu
 --parent ID: the task it goes in (work.py), after those already in it (inside.py); edit --note-file FILE (- for stdin) takes a long note, a plan.
 --waiting WHY says why a task waits for the user ("" when it no longer does; set from another task's session, the
 row's waiting_by names that task, whose thread has the question), --note-append adds to the end of the note,
-list --since keeps the tasks done since then and --note-chars cuts the notes (track.py: what sessions track, #3878).
+list --since keeps the tasks done since then and --note-chars cuts the notes (track.py: what sessions track, #3878;
+0: none), --last-chars the session's last lines. list --json --brief gives each task's short form, for a big list
+(brief.py, #4717).
 --kind is the task's type, bug, feature or idea (kind.py, #3898); list --kind keeps that type's ("none": the untyped).
 --repeat makes it repeat (repeat.py, #4181): monthly:1, weekly:mon, yearly:12-24 ("" stops it); its Done adds the next.
 
@@ -54,6 +56,7 @@ import added
 import archive
 import ask
 import attach
+import brief
 import build
 import carry
 import chat
@@ -90,6 +93,10 @@ import work_cli
 VIEWS = ("open", "today", "upcoming", "scheduled", "done", "all")   # scheduled: upcoming's name until #2023
 DONE_MAX = 50   # the done view's newest: a list someone keeps for years would be long
 PRIORITY = {"high": "1", "normal": "", "low": "9"}
+
+
+class Compact(dict):
+    """An answer printed on one line, without the indent: what list --brief gives (#4717)"""
 
 
 def priority(task):
@@ -188,9 +195,18 @@ def cmd_list(a):
     if a.note_chars is not None:
         for r in rows:
             r["note"] = track.cut(r["note"], max(0, a.note_chars))
+    if a.last_chars is not None:
+        for r in rows:
+            r["last"], r["last_before"] = (track.cut(r[k], max(0, a.last_chars)) for k in ("last", "last_before"))
     if lst and a.view in ("open", "all") and not a.since:
         # One list's own, as the window shows it: by due, then in the user's order (order.py), the done ones after
         rows.sort(key=lambda r: (r["done"],) + by_due(r))
+    if a.json and a.brief:
+        # One line, without the indent: a big list's overview (#4717), its size what matters
+        return Compact(now=now.strftime("%Y-%m-%dT%H:%M"), view=a.view, list=lst["name"] if lst else None,
+                       lists=[{"name": l["name"], "open": l["open"]} for l in lists_json(None if lst else loaded)],
+                       count=len(rows), tasks=brief.rows(rows, loaded, brief.states_of(rows), a.last_chars,
+                                             not lst))
     if a.json:
         return {"now": now.strftime("%Y-%m-%dT%H:%M"), "view": a.view, "list": lst["name"] if lst else None,
                 "lists": lists_json(None if lst else loaded), "count": len(rows), "tasks": rows}
@@ -531,7 +547,9 @@ def parser():
     c.add_argument("--view", choices=VIEWS, default="open")
     c.add_argument("--query")
     c.add_argument("--since", help="the tasks done since then: YYYY-MM-DD or YYYY-MM-DDTHH:MM, the newest first")
-    c.add_argument("--note-chars", type=int, help="each note cut to this many characters")
+    c.add_argument("--note-chars", type=int, help="each note cut to this many characters (0: none)")
+    c.add_argument("--last-chars", type=int, help="the session's last lines (last, last_before) cut so")
+    c.add_argument("--brief", action="store_true", help="with --json, each task's short form, for a big list (#4717)")
     c.add_argument("--kind", help="only this type's: bug, feature, idea, or none for the untyped")
     c = command("add", cmd_add)
     c.add_argument("--list")
@@ -606,7 +624,10 @@ def main(argv):
         out = a.fn(a)
     except (ValueError, store.NotFound) as e:
         sys.exit(str(e))
-    print(json.dumps(out, ensure_ascii=False, indent=1) if a.json else out)
+    if a.json and isinstance(out, Compact):
+        print(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+    else:
+        print(json.dumps(out, ensure_ascii=False, indent=1) if a.json else out)
 
 
 if __name__ == "__main__":

@@ -150,5 +150,7 @@ def done_since(rows, moment):
 
 
 def cut(note, chars):
-    """The note's start, for a list of many tasks; tasks show gives it whole"""
+    """The note's start, for a list of many tasks; tasks show gives it whole. 0 is no note at all, not "…" (#4717)"""
+    if chars is not None and chars <= 0:
+        return ""
     return note if chars is None or len(note) <= chars else note[:chars].rstrip() + "…"

@@ -70,7 +70,7 @@ OPENING = ("Start with a short review of where the project stands: what runs, wh
 PROMPT = """You are the project manager of {name}, a project of Nightdrive Tasks. The user sees this conversation \
 beside the project's task list in the Tasks window and writes to you there.
 
-Its tasks: tasks_list with list {quoted} (the open ones), tasks_get N (one whole, with the tasks inside it).
+Its tasks: tasks_list with list {quoted} and brief true (the open ones, short), tasks_get N (one whole, with the tasks inside it).
 The rules:
 1. Plan first. A new piece of work: ask the user what you need to know, one question at a time. The plan goes in a
    task's note (tasks_edit note), and each piece becomes a task inside it (tasks_add with parent, and what done looks
