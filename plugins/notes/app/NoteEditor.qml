@@ -79,14 +79,13 @@ Item {
     // The editor emptied for another note: what is still unsaved saved first, or with a conflict kept aside
     function close() {
         if (!open) return
-        if (ed.dirty) { if (ed.conflicted) ed.aside(); else ed.flush() }
-        ed.clear(); fresh = ""
+        ed.flush(); ed.clear(); fresh = ""
     }
     // Out of the list at once (which shows another note), the list read again once the file is gone, or kept (saved
     // elsewhere meanwhile). The editor is emptied first: nothing of it is saved after.
     function discard() {
         const id = noteId, base = ed.base
-        ed.stopSaving(); ed.clear(); fresh = ""
+        ed.stopSaving(); ed.clear(true); fresh = ""
         ed.saver.discard(id, base)
         store.drop(id)
     }
@@ -112,7 +111,11 @@ Item {
         tagLinks: true
         // Its pictures beside it, in its folder (#4141)
         filePath: fileId ? root.store.root + "/" + fileId : ""
-        asideTitle: root.store.note ? root.store.note.title : root.noteId
+        // The note's title as notes.py has it: its heading, else its file's name
+        asideTitle: (id, text) => {
+            const m = text.trim().split("\n")[0].match(/^#{1,6}\s+(.+?)\s*#*\s*$/)
+            return m ? m[1] : id.replace(/^.*\//, "").replace(/\.md$/, "")
+        }
         onDone: root.done()
         onMessage: (text, danger) => root.message(text, danger)
         onTagClicked: tag => root.tagClicked(tag)

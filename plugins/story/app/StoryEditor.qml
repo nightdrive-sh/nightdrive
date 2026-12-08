@@ -62,7 +62,7 @@ Item {
         return true
     }
 
-    // Another file picked: what was written saved, the field empty until the new one has been read (FileView)
+    // Another file picked: what was written saved (a conflict's kept aside, by clear), the field empty until the new one has been read (FileView)
     onWantChanged: {
         if (ed.fileId === want) return
         focusNext = focusNext || ed.focused      // writing on in the next one: a rename or move of this one
@@ -173,7 +173,6 @@ Item {
             c: root.c
             command: root.store.inProject
             margin: root.margin
-            asideTitle: root.file ? root.file.title : fileId
             // Pictures put in the text go in the story's Images folder, linked from the story's folder, so a text
             // keeps them as it moves in the tree (#4141)
             filePath: fileId && root.store.path ? root.store.path + "/" + fileId : ""

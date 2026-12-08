@@ -45,6 +45,14 @@ class StoryTest(unittest.TestCase):
     def p(self, *args, stdin=""):
         return run("-p", self.name, *args, stdin=stdin)
 
+    def test_create_takes_a_text_only_whole(self):
+        md5 = hashlib.md5("what I wrote\n".encode()).hexdigest()
+        code, r, err = self.p("create", "--json", "--md5", md5, "Scene (not saved)", stdin="what I wrote\n")
+        self.assertEqual(code, 0, err)
+        self.assertEqual((self.root / r["id"]).read_text(), "# Scene (not saved)\n\nwhat I wrote\n")
+        self.assertEqual(self.p("create", "--md5", md5, "Cut", stdin="what I")[0], 1)
+        self.assertFalse((self.root / "Cut.md").exists())
+
     def test_a_new_story_has_its_overview_and_characters(self):
         self.assertTrue((self.root / "Overview.md").is_file())
         self.assertTrue((self.root / "Characters").is_dir())

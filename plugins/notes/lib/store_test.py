@@ -135,14 +135,22 @@ class Discard(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_notes(self, *args):
-        return subprocess.run([sys.executable, str(HERE / "notes.py"), *args], input=b"", env=self.env,
+    def run_notes(self, *args, text=b""):
+        return subprocess.run([sys.executable, str(HERE / "notes.py"), *args], input=text, env=self.env,
                               capture_output=True, timeout=30)
 
     def created(self):
         out = self.run_notes("create", "--json", "Idea")
         self.assertEqual(out.returncode, 0, out.stderr)
         return json.loads(out.stdout)
+
+    def test_create_with_md5_takes_only_the_whole_text(self):
+        md5 = hashlib.md5(b"what I wrote").hexdigest()      # the window's text kept aside (#4772)
+        out = self.run_notes("create", "--json", "--md5", md5, "Idea (not saved)", text=b"what I wrote")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual((self.notes / "Idea (not saved).md").read_text(), "# Idea (not saved)\n\nwhat I wrote\n")
+        self.assertNotEqual(self.run_notes("create", "--md5", md5, "Cut", text=b"what I").returncode, 0)
+        self.assertFalse((self.notes / "Cut.md").exists())
 
     def test_create_gives_its_text(self):
         note = self.created()

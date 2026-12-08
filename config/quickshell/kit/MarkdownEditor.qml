@@ -13,8 +13,9 @@ import "ListEdit.js" as ListEdit
 // through MarkdownSaver and the app's command (its `write`). base is the text the file had when the editor last read or
 // wrote it: while the field still holds it nothing needs saving, and a save is only written over that text. A change
 // made elsewhere meanwhile (Apostrophe, Claude) comes in through outside(): taken in when nothing here is unsaved, and
-// otherwise held as a conflict for the user to settle, keepMine() or keepTheirs(). A window closing with a conflict
-// unsettled keeps what was written in a file of its own (aside(), named after asideTitle), so nothing is lost.
+// otherwise held as a conflict for the user to settle, keepMine() or keepTheirs(). A conflict left unsettled (the window
+// closing, another file opened) keeps what was written in a file of its own (aside(), named by asideTitle), so nothing
+// is lost.
 //
 // What the app adds stays in the app: Notes' new note left empty and its file named after its title (NoteEditor.qml).
 // The app goes through the properties and functions here (text, cursor, focused, focusText, insert, edit, moveTo),
@@ -41,7 +42,9 @@ Item {
     // back as it is; the places the editor's functions take and give count in the whole file all the same.
     property var split: null
     property string head: ""
-    property string asideTitle: fileId          // what aside() names the file it keeps a conflicted text in
+    // What the file a conflicted text is kept in is named after: a function (id, text), as the file may no longer be the
+    // one open, nor the app's own idea of it be about this one
+    property var asideTitle: (id, text) => id.replace(/^.*\//, "").replace(/\.md$/, "")
     property var words: []                      // a search's words, lower case, marked in the text (Notes' search)
     // A line that is only an HTML comment shown as an empty line but with the cursor on it (Story's draft markers,
     // which its overlay marks instead, #4208)
@@ -58,6 +61,7 @@ Item {
     signal saved(string id, string text, var answer)    // the command's answer to a save of this file
 
     property string fileId: ""                  // the file being written, fixed until load() or clear()
+    property var fileCommand: command           // the command it was opened with: Story's has its story in it
     property string base: ""
     property bool conflicted: false
     property bool closing: false                // the window is going: flush() keeps a conflicted text aside
@@ -122,8 +126,13 @@ Item {
     // the keyboard in it unless focus is false (Story's tree opens files as its keys move)
     function load(id, text, cursor, focus) {
         autosave.stop()
+        fileCommand = command
         fileId = id
-        base = text
+        // Back in a file whose save hasn't answered (another was looked at meanwhile): what was written goes on from
+        // there, saved or a conflict as if it had stayed open, not from the file as it was before it (#4772)
+        const job = saver.unanswered(id)
+        base = job && job.base !== null ? job.base : text
+        if (job) text = job.text
         conflicted = false
         images.forget()
         const n = cut(text)
@@ -143,9 +152,11 @@ Item {
         doc.reset(text.slice(head.length), Math.max(0, Math.min(cursor, text.length) - head.length))
         doc.cursorMoved()
     }
-    // No file: the field empty, nothing to save (flush() first, when what was written should be kept)
-    function clear() {
+    // No file: the field empty, nothing to save (flush() first, when what was written should be kept). A conflict's
+    // text, which flush() can't save, is kept aside, unless drop.
+    function clear(drop) {
         autosave.stop()
+        if (!drop && dirty && conflicted) aside()
         fileId = ""; base = ""; conflicted = false; head = ""
         doc.reset("", 0)
     }
@@ -156,7 +167,8 @@ Item {
         else if (dirty && !conflicted) saver.save(fileId, text, base)
     }
     function stopSaving() { autosave.stop() }
-    function aside() { saver.keepAside(fileId, asideTitle, text) }
+    function aside() { keepAside(fileId, text) }
+    function keepAside(id, text) { saver.keepAside(id, asideTitle(id, text), text) }
 
     // The conflict's two ways out: theirs is the file's text as it is now
     function keepMine() { conflicted = false; saver.save(fileId, text, null) }
@@ -185,22 +197,23 @@ Item {
 
     MarkdownSaver {
         id: saver
-        command: root.command
+        command: root.open ? root.fileCommand : root.command
         onSaved: (id, text, answer) => {
             if (id !== root.fileId) return
             root.base = text
             root.saved(id, text, answer)
         }
         onConflict: (id, text) => {
-            if (id !== root.fileId) {
-                root.message("Not saved: " + id + " was changed elsewhere meanwhile", true)
-                return
-            }
+            if (id !== root.fileId) { root.keepAside(id, text); return }      // no longer open: no one to settle it
             root.conflicted = true
             if (root.closing) root.aside()
         }
-        onSetAside: (id, answer) => root.message("Changed elsewhere: what you wrote is in " + answer.id, false)
-        onFailed: (id, message) => root.message(message, true)
+        onSetAside: (id, answer) => root.message("Not saved in " + id + ": what you wrote is in " + answer.id, false)
+        onFailed: (id, message, text) => {
+            root.message(message, true)
+            // Nowhere else by now (the file gone, say): tried once in a file of its own
+            if (text !== null && (id !== root.fileId || root.closing)) root.keepAside(id, text)
+        }
     }
 
     // The Markdown, drawn in the field; and its formats, whose keys go first

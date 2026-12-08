@@ -8,8 +8,9 @@ terminal and Claude's tools (mcp.json), and the three changes Claude can make, e
                                                  every folder and tag and their counts (folders.py)
     notes.py search [--json] [--limit N] WORDS…  the notes that have every word, in the title or the text
     notes.py read [--json] NOTE                  one note's whole text: NOTE is an id, or a title
-    notes.py create [--json] [--folder F] TITLE  a new note: "# TITLE", then the text on stdin (in folder F, made
-                                                 if it isn't there)
+    notes.py create [--json] [--folder F] [--md5 MD5] TITLE
+                                                 a new note: "# TITLE", then the text on stdin (in folder F, made
+                                                 if it isn't there; with --md5 only if stdin is that text, all of it)
     notes.py create [--json] [--folder F] --untitled
                                                  a new note to write its title in: "Untitled.md", its text "# "
     notes.py append [--json] NOTE                the text on stdin added to the end of the note
@@ -323,6 +324,7 @@ def main(argv):
     # list's filters and create's folder: taken out before the rest is read as the note or its title
     rest = list(rest)
     folder, tag = (valued(rest, "--folder"), valued(rest, "--tag")) if command in ("list", "create") else ("", "")
+    md5 = valued(rest, "--md5") if command == "create" else ""
     as_json, limit, arg = options(rest, SEARCH_LIMIT if command == "search" else LIST_LIMIT)
     if command == "list":
         out(list_notes(limit, folder, tag), as_json, text_list)
@@ -339,7 +341,10 @@ def main(argv):
     elif command == "read":
         out(read(arg), as_json, lambda n: n["text"].rstrip("\n"))
     elif command == "create":
-        out(create(arg, stdin_text(), folder=folder), as_json, lambda n: f"Created {n['path']}")
+        text = stdin_text(exact=bool(md5))
+        if md5 and digest(text) != md5:
+            raise NoteError(f"{arg} wasn't made: its text didn't arrive whole.")
+        out(create(arg, text, folder=folder), as_json, lambda n: f"Created {n['path']}")
     elif command == "append":
         out(append(arg, stdin_text()), as_json, lambda n: f"Added to {n['id']}")
     elif command == "unappend":

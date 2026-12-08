@@ -176,9 +176,9 @@ ShellRoot {
 
         // What was written is saved before Notes goes: the note left as Esc leaves it (saved, refiled, or gone if
         // a new one is empty), or with a conflict unsettled, its text kept aside (NoteEditor.flush); then what is
-        // still running or waiting (next)
+        // still running or waiting (next). flush(true) after leave too: a conflict its save runs into is then kept aside.
         property bool quitting: false
-        function quit() { quitting = true; if (!view.leave()) view.flush(true); next() }
+        function quit() { quitting = true; view.leave(); view.flush(true); next() }
         Connections { target: view; function onBusyChanged() { win.next() } }
         Connections { target: actions; function onRunningChanged() { win.next() } }
         // A save that never answers (notes.py stuck): gone after a moment all the same; --md5 keeps a cut one out

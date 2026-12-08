@@ -5,7 +5,8 @@ reading and writing its files, as the window's editor saves them (MarkdownSaver:
     story.py projects [--json]
     story.py new NAME [--json]
     story.py [-p PROJECT] tree [--json]
-    story.py [-p PROJECT] create TITLE [--under ID | --after ID] [--group] [--json]
+    story.py [-p PROJECT] create TITLE [--under ID | --after ID] [--group] [--md5 MD5] [--json]
+                              with --md5 the text on stdin under its heading, only if it is that text, whole
     story.py [-p PROJECT] note ID [--json]                  a group's own text, made to write in
     story.py [-p PROJECT] rename ID TITLE [--json]
     story.py [-p PROJECT] move ID (--up | --down | --in | --out | --under ID [--index N]) [--json]
@@ -133,7 +134,7 @@ def parser():
         sub.add_parser(name).add_argument("--json", action="store_true")
     s = sub.add_parser("new"); s.add_argument("name"); s.add_argument("--json", action="store_true")
     s = sub.add_parser("create"); s.add_argument("title"); s.add_argument("--json", action="store_true")
-    s.add_argument("--group", action="store_true")
+    s.add_argument("--group", action="store_true"); s.add_argument("--md5")
     g = s.add_mutually_exclusive_group(); g.add_argument("--under"); g.add_argument("--after")
     s = sub.add_parser("rename"); s.add_argument("id"); s.add_argument("title"); s.add_argument("--json", action="store_true")
     s = sub.add_parser("move"); s.add_argument("id"); s.add_argument("--json", action="store_true")
@@ -199,7 +200,11 @@ def run(args):
     if args.command == "images":
         return images.run(tree, args)
     if args.command == "create":
-        nid = tree.create(args.title, args.under, args.after, args.group)
+        # stdin only with --md5 (the window's text kept aside): create is run without one elsewhere, and would wait for it
+        text = stdin_text() if args.md5 else ""
+        if args.md5 and digest(text) != args.md5:
+            raise StoryError(f"{args.title} wasn't made: its text didn't arrive whole.")
+        nid = tree.create(args.title, args.under, args.after, args.group, text)
         doc = tree.doc(nid)
         return dict(brief(name, root, nid, (root / doc).read_text(encoding="utf-8")), doc=doc), f"Made {nid}"
     if args.command == "note":

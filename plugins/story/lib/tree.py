@@ -203,9 +203,9 @@ class Tree:
 
     # Changes -------------------------------------------------------------------------------------------------------
 
-    def create(self, title, under=None, after=None, group=False):
+    def create(self, title, under=None, after=None, group=False, text=""):
         """A new file titled so (a group with group): the last under `under` (a file there becomes a group), right
-        after `after`, or last at the top. Its text is its heading."""
+        after `after`, or last at the top. Its text is its heading, then text."""
         title = clean_name(title, "title")
         if under:
             parent = self.node(under)[0]
@@ -223,8 +223,9 @@ class Tree:
         else:
             rel = self.free(folder, title)
             doc, kind = rel, "file"
+        body = text.strip("\n")
         with open(self.path / doc, "x", encoding="utf-8") as f:
-            f.write(f"# {title}\n\n")
+            f.write(f"# {title}\n\n" + (f"{body}\n" if body else ""))
         self.kinds[rel] = kind
         siblings.insert(at, {"id": rel, "children": []})
         self.save()
