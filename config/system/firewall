@@ -3,7 +3,8 @@
 # 1024 open for LocalSend and AirPlay, below them only SSH and Samba's client), which Remote login's zone is a copy of.
 # Fedora 44 Minimal's disk image has none at all, and SSH was then open on every network (#4543). install.sh turns it on
 # where there is none. One of the user's own (ufw, nftables rules) is never touched, nor a firewalld they turned off.
-#   firewall status   firewalld | off (installed, turned off) | other NAME | none. No root
+#   firewall status   firewalld | off (installed, turned off) | other NAME | none (also a firewalld that `on` installed
+#                     but never got started: it was cut short, #4727). No root
 #   firewall in-use   the ports below 1025 something here listens on for others: "80/tcp 443/tcp"
 #   firewall on       installs firewalld, sets it up and starts it. The ports in use stay open: a web server, or the sshd
 #                     on port 222 this is run over, goes on as it did. Asks for sudo. Exit 3 when there is another
@@ -15,13 +16,16 @@ set -euo pipefail
 ETC=/etc/firewalld
 ZONE=FedoraWorkstation
 OTHERS=(ufw nftables iptables ip6tables shorewall)
+# Written before `on` installs anything, removed once firewalld runs: while it is there, an installed firewalld that is off
+# wasn't turned off by the user, and install.sh and nightdrive update go on treating it as none (#4727)
+PENDING=${XDG_STATE_HOME:-$HOME/.local/state}/nightdrive/firewall-pending
 on() { systemctl -q is-active "$1.service" 2>/dev/null || systemctl -q is-enabled "$1.service" 2>/dev/null; }
 
 status() {
   local o
   if on firewalld; then echo firewalld; return; fi
   for o in "${OTHERS[@]}"; do if on "$o"; then echo "other $o"; return; fi; done
-  if [[ -n $(systemctl list-unit-files --no-legend firewalld.service 2>/dev/null) ]]; then echo off; else echo none; fi
+  if [[ -n $(systemctl list-unit-files --no-legend firewalld.service 2>/dev/null) && ! -e $PENDING ]]; then echo off; else echo none; fi
 }
 
 in_use() {
@@ -72,15 +76,17 @@ desktop() {
 turn_on() {
   local p ports; ports=$(in_use)
   case $(status) in
-    firewalld) echo "     firewalld is on already"; return ;;
+    firewalld) echo "     firewalld is on already"; rm -f "$PENDING"; return ;;
     other*) echo "     there is another firewall ($(status | cut -d' ' -f2)): left as it is"; return 3 ;;
   esac
   if own_rules; then echo "     the kernel has firewall rules of yours (sudo nft list ruleset): left as they are"; return 3; fi
+  mkdir -p "${PENDING%/*}"; : > "$PENDING"
   rpm -q firewalld >/dev/null 2>&1 || sudo dnf install -y firewalld
   desktop
   # Before it starts, so nothing is closed even for a moment. Remote login's zone is copied from this one later
   for p in $ports; do sudo firewall-offline-cmd -q --zone=$ZONE --add-port="$p"; done
   sudo systemctl enable --now firewalld.service
+  rm -f "$PENDING"
 }
 
 case ${1:-} in

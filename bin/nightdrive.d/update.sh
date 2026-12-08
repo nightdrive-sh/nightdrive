@@ -7,7 +7,8 @@
 # work or its own commits is skipped with a note. Whatever was skipped or failed is listed at the end with what to run
 # by hand, and the exit status is then 1: "up to date" only when every step ran.
 update() {
-  local missed=() can_sudo=1
+  local missed=() can_sudo=1 update_lockfd
+  update_lock || return 1
   # sudo asks for the password only on a terminal. Without one (an agent, ssh with a command) it would fail or wait, so
   # the steps that need it are skipped and listed, unless sudo works without asking (a cached password, NOPASSWD).
   [[ -t 0 ]] || sudo -n true 2>/dev/null || can_sudo=0
@@ -18,23 +19,7 @@ update() {
   # showed "config has errors" (cannot open hyprland.lua) until the end. Off for the update; the reload below turns it
   # back on (a failed update leaves it off until the next reload or login).
   [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && hyprctl eval 'hl.config({ misc = { disable_autoreload = true } })' >/dev/null 2>&1
-  while read -r r; do
-    name=$(basename "$r")
-    echo "==> $name"
-    git -C "$r" fetch -q || { echo "    couldn't fetch, skipping"; missed+=("$name: couldn't fetch, not updated"); continue; }
-    n=$(behind "$r")
-    if (( n == 0 )); then echo "    up to date"; continue; fi
-    if [[ -n $(git -C "$r" status --porcelain --untracked-files=no) ]]; then
-      echo "    $n new, but it has uncommitted changes: skipped (commit or stash them, then run this again)"
-      missed+=("$name: $n new, not pulled over uncommitted changes (commit or stash them in $r)"); continue
-    fi
-    u=$(upstream "$r")
-    git -C "$r" --no-pager log --format='    %s' "HEAD..$u"
-    git -C "$r" merge -q --ff-only "$u" || {
-      echo "    has its own commits: skipped (rebase it by hand)"; missed+=("$name: has its own commits, not pulled: git -C $r pull --rebase"); continue
-    }
-    [[ $r == "$(readlink -f "${DECK_SRC:-$HOME/.local/src/deck}")" ]] && deck=1
-  done < <(repos | sort -u)
+  pull_repos
 
   # This function was read before the pull: when the pull changed this command, the rest of the update goes on in the
   # new version, or its new steps would run only next time while the files they belong with are new already (the
@@ -42,7 +27,7 @@ update() {
   # Its parts in bin/nightdrive.d were read before the pull too, so a change there counts as well.
   if [[ -z ${ND_UPDATE_AGAIN:-} ]] && ! git -C "$repo" diff --quiet "$was" HEAD -- bin/nightdrive bin/nightdrive.d; then
     echo "==> nightdrive itself was updated: going on with the new version"
-    ND_UPDATE_AGAIN=1 ND_UPDATE_DECK=$deck ND_UPDATE_WAS=$was exec "$repo/bin/nightdrive" update
+    ND_UPDATE_AGAIN=1 ND_UPDATE_DECK=$deck ND_UPDATE_WAS=$was ND_UPDATE_LOCK_FD=$update_lockfd exec "$repo/bin/nightdrive" update
   fi
 
   # The installed plugins' packages (New packages, below), gathered before the first sudo: it runs each plugin's installed
@@ -90,6 +75,12 @@ update() {
   # The installed plugins' packages likewise (plugin.conf's packages=, marked by plugins install since 25.10.2026)
   deps=$(dnf -q -C repoquery --installed --qf '%{name} %{reason}\n' -- $want $plugin_pk 2>/dev/null | awk '/Dependency$/ { print $1 }' | sort -u)
   [[ -z $deps ]] || as_root "New packages" sudo dnf mark user -y -- $deps >/dev/null
+  # Under QEMU/KVM its guest agent, as install.sh adds it: a VM installed before that (0.6.1) had none, so Garage's Stop
+  # and the clock's sync didn't reach it (#4727)
+  if [[ $(systemd-detect-virt --vm 2>/dev/null) == @(qemu|kvm) ]] && ! rpm -q qemu-guest-agent >/dev/null 2>&1; then
+    echo "    qemu-guest-agent (the host shuts this VM down and sets its clock through it)"
+    as_root "QEMU guest agent" sudo dnf install -y qemu-guest-agent && { sudo systemctl start qemu-guest-agent.service 2>/dev/null || true; }
+  fi
   # nwg-panel came with Hyprland (Fedora's package supplements it) until config/system/dnf-excludes.conf, put in place
   # under System files below. One installed on purpose stays.
   if [[ $(dnf -q -C repoquery --installed --setopt=disable_excludes='*' --qf '%{reason}' nwg-panel 2>/dev/null) == *Dependency ]]; then
@@ -210,11 +201,11 @@ update() {
   if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
     echo "==> Reloading the desktop"
     hyprctl reload >/dev/null
-    "$repo/config/hypr/scripts/theme" apply >/dev/null 2>&1
+    "$repo/config/hypr/scripts/theme" apply >/dev/null 2>&1 {update_lockfd}>&-
     # Restarted: Quickshell doesn't watch a file that was missing when it started (e.g. the top bar's files before
     # this update linked them), and new QML types need a fresh start. Through its supervisor (an older session's
     # plain qs gets one), which stops it on any display: over SSH a plain `qs kill` missed the bar and left two
-    "$repo/config/hypr/scripts/desktop-shell" restart
+    "$repo/config/hypr/scripts/desktop-shell" restart {update_lockfd}>&-   # its qs outlives the update (update_lock)
     # hypridle reads its config only at start: restarted through hypr/scripts/idle, which writes it from the current
     # template (before 14.10.2026 Hyprland ran plain hypridle, whose screensaver closed right away)
     pkill -x hypridle || true; hyprctl dispatch "hl.dsp.exec_cmd(\"$HOME/.config/hypr/scripts/idle start\")" >/dev/null
@@ -244,9 +235,10 @@ update() {
   fi
   echo "Nightdrive is up to date."
   # An install from before #4543 on Fedora Minimal has no firewall. A new one gets it with the installer's word; here
-  # nobody asked, so it is only told, once
+  # nobody asked, so it is only told, once; again while a `firewall on` was cut short (its firewall-pending, #4727)
   local told=$HOME/.local/state/nightdrive/firewall-told
-  if [[ ! -e $told && $("$repo/config/system/firewall" status) == none ]]; then
+  if [[ ( ! -e $told || -e ${XDG_STATE_HOME:-$HOME/.local/state}/nightdrive/firewall-pending ) &&
+        $("$repo/config/system/firewall" status) == none ]]; then
     echo
     echo "This computer has no firewall: with Remote login on, SSH is open on every network. To turn one on (firewalld,"
     echo "with LocalSend, AirPlay and the ports in use open):"

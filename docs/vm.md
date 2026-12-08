@@ -40,6 +40,6 @@ machines, makes the VM for you: ⌘N and a
 ready-made Fedora 44 image, with no installer to click through. Start it, `ssh NAME` into it and install as above.
 Snapshots let you go back and try again.
 
-In a QEMU/KVM virtual machine (Garage, GNOME Boxes, virt-manager, UTM) the installer adds `qemu-guest-agent`, through
-which the host shuts the VM down and sets its clock (and Garage its scale). A VM without Nightdrive needs it too for Garage's Stop and clock:
+In a QEMU/KVM virtual machine (Garage, GNOME Boxes, virt-manager, UTM) the installer adds `qemu-guest-agent` (and
+`nightdrive update` to one installed without it), through which the host shuts the VM down and sets its clock (and Garage its scale). A VM without Nightdrive needs it too for Garage's Stop and clock:
 `sudo dnf install qemu-guest-agent`.

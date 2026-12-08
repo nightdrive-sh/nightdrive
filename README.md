@@ -222,7 +222,8 @@ can also update from the Launcher (**Update**) or a terminal:
 nightdrive update
 ```
 
-- **Your own edits stay.** A repo with uncommitted changes is skipped with a note.
+- **Your own edits stay.** A repo with uncommitted changes or commits of its own is skipped, and the end of the update
+  says why and what to run. One update runs at a time.
 - **Stable** (the `main` branch) gets tested releases, each with notes on what's new ([changelog](CHANGELOG.md)).
   **Development** (`dev`) gets every change first. Launcher › Settings › Update channel switches.
 - **A new app** of Nightdrive's comes with an update, once. Remove it, and it stays removed.
