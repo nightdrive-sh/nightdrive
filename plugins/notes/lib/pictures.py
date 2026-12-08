@@ -65,12 +65,17 @@ def own(note, text, skip=()):
 
 
 def free(folder, src):
-    """Where src goes in folder: its own name, or "name 2.ext" … when another picture has it. A file there with the
-    same bytes is the place: nothing to copy."""
+    """Where src goes in folder: its own name, or "name 2.ext" … when another file has it (case aside, as
+    store.names_in says). A file there with the same bytes is the place: nothing to copy. A link never is, as it may
+    lead to src itself, which carry then deletes."""
     stem, ext = os.path.splitext(src.name)
+    taken = store.names_in(folder)
     for n in range(1, 10000):
         p = folder / (src.name if n == 1 else f"{stem} {n}{ext}")
-        if not os.path.lexists(p) or (p.is_file() and filecmp.cmp(p, src, shallow=False)):
+        if os.path.lexists(p):
+            if not p.is_symlink() and p.is_file() and filecmp.cmp(p, src, shallow=False):
+                return p
+        elif p.name.casefold() not in taken:
             return p
     raise store.NoteError(f"No free name for {src.name} in {folder}.")
 
@@ -86,7 +91,10 @@ def carry(old, new, text):
     for pic in sorted(mine):
         dst = free(new.parent, pic)
         if os.path.lexists(dst):
-            pic.unlink()            # the same bytes are there already: one copy of them is enough
+            # The same bytes are there already: one copy is enough, unless it is this very file (the note was reached
+            # through a link to its folder)
+            if not os.path.samefile(pic, dst):
+                pic.unlink()
         else:
             os.rename(pic, dst)
         where[pic] = dst

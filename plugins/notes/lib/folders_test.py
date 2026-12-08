@@ -110,6 +110,31 @@ class Folders(unittest.TestCase):
             self.assertNotEqual(self.notes_cmd("move", "--json", "--", "Top.md", bad)[0], 0, bad)
         self.assertTrue((self.notes / "Top.md").exists())
 
+    def test_a_linked_folder_leads_nowhere(self):
+        # "Link/sub" isn't there yet, so its parent is what must be refused (#4783)
+        outside = Path(self.tmp.name) / "outside"
+        (outside / "there").mkdir(parents=True)
+        (self.notes / "Link").symlink_to(outside)
+        (self.notes / "Work/Inner").symlink_to(self.notes / "Empty")
+        for bad in ("Link", "Link/sub", "Link/sub/deeper", "Link/there", "Work/Inner/sub"):
+            self.assertEqual(self.notes_cmd("create", "--json", "--folder", bad, "Secret")[0], 1, bad)
+            self.assertEqual(self.notes_cmd("move", "--json", "--", "Top.md", bad)[0], 1, bad)
+            self.assertEqual(self.notes_cmd("mkdir", "--json", "--", bad)[0], 1, bad)
+        self.assertEqual(list(outside.rglob("*")), [outside / "there"])
+        self.assertEqual(list((self.notes / "Empty").iterdir()), [])
+        self.assertTrue((self.notes / "Top.md").exists())
+        self.assertEqual([f["path"] for f in self.notes_cmd("folders", "--json")[1]["folders"]],
+                         ["Empty", "Work", "Work/Plans"])
+
+    def test_the_notes_folder_itself_may_be_a_link(self):
+        real = self.notes.rename(Path(self.tmp.name) / "Real")
+        self.notes.symlink_to(real)
+        self.assertEqual(self.notes_cmd("move", "--json", "--", "Top.md", "Work/New")[1]["id"], "Work/New/Top.md")
+
+    def test_move_numbers_a_name_that_differs_by_case(self):
+        (self.notes / "plan.md").write_text("# plan\n")
+        self.assertEqual(self.notes_cmd("move", "--json", "--", "plan.md", "Work")[1]["id"], "Work/plan 2.md")
+
     def test_mkdir_and_rmdir(self):
         self.assertEqual(self.notes_cmd("mkdir", "--json", "--", "Ideas/Small")[0], 0)
         self.assertTrue((self.notes / "Ideas/Small").is_dir())

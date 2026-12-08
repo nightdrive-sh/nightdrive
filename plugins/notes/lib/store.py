@@ -149,19 +149,26 @@ def new_path(title, folder=None, keep=None):
     """Where a note titled so goes, in folder (the notes' own by default): its title as the file name ("Shopping
     list.md"), with a number after it when that is taken ("Shopping list 2.md"). keep is a renamed note's own file,
     which doesn't count as taken: its name is free for it."""
-    name = file_name(title)
-    folder = ROOT if folder is None else folder
-    # A name that differs only by case is taken too: two such notes are two files here but one on the phone, whose
-    # disk ignores case (the Hub's protocol.md › Path, #3399)
+    return free_path(ROOT if folder is None else folder, file_name(title), SUFFIX, keep)
+
+
+def names_in(folder, keep=None):
+    """The names taken in folder, case aside: two files whose names differ only by case are two here but one on the
+    phone, whose disk ignores case (the Hub's protocol.md › Path, #3399)."""
     try:
-        taken = {n.casefold() for n in os.listdir(folder) if keep is None or n != keep.name}
+        return {n.casefold() for n in os.listdir(folder) if keep is None or n != keep.name}
     except OSError:
-        taken = set()
-    path, n = folder / f"{name}{SUFFIX}", 2
+        return set()
+
+
+def free_path(folder, stem, suffix, keep=None):
+    """The first free name in folder: "stem.md", "stem 2.md" … (keep as in new_path)."""
+    taken = names_in(folder, keep)
+    path, n = folder / f"{stem}{suffix}", 2
     # lexists, not exists: a dangling symlink there is taken too, so writing the new note can't follow it out of the
     # folder (create() opens with "x" as well, which refuses any name that is there by then)
     while (os.path.lexists(path) or path.name.casefold() in taken) and path != keep:
-        path, n = folder / f"{name} {n}{SUFFIX}", n + 1
+        path, n = folder / f"{stem} {n}{suffix}", n + 1
     return path
 
 

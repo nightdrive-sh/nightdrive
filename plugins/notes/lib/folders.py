@@ -35,13 +35,14 @@ def under(folder, sub):
 
 
 def all_folders():
-    """Every folder in the notes' folder, by path: what os.walk sees (links to folders aren't followed, so none leads out),
-    nothing hidden."""
+    """Every folder in the notes' folder, by path: no links to folders (os.walk lists them, though it doesn't
+    follow them; checked refuses them), nothing hidden."""
     if not store.ROOT.is_dir():
         return []
     found = []
     for dirpath, dirnames, _ in os.walk(store.ROOT):
-        dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith(".")
+                             and not os.path.islink(os.path.join(dirpath, d)))
         found += [(Path(dirpath) / d).relative_to(store.ROOT).as_posix() for d in dirnames]
     return sorted(found, key=str.lower)
 
@@ -56,8 +57,12 @@ def checked(folder, must_exist=True):
         raise NoteError(f"{folder!r} can't be a folder of notes: a path inside {store.home(store.ROOT)}, no part "
                         f"starting with a dot, each name at most {FOLDER_MAX} characters.")
     path = store.ROOT / rel
-    if path.is_symlink() or (path.exists() and not path.resolve().is_relative_to(store.ROOT.resolve())):
-        raise NoteError(f"{folder} is a link, not a folder of notes.")
+    # Every part, not only the last: with Link -> /elsewhere, "Link/new" isn't there yet and mkdir would make it outside
+    for part in [path, *path.parents][:len(rel.parts)]:
+        if part.is_symlink():
+            raise NoteError(f"{store.note_id(part)} is a link, not a folder of notes.")
+    if not path.resolve().is_relative_to(store.ROOT.resolve()):
+        raise NoteError(f"{folder} leads out of {store.home(store.ROOT)}.")
     if must_exist and not path.is_dir():
         raise NoteError(f"There's no folder {folder} in {store.home(store.ROOT)} (notes folders lists them).")
     return rel.as_posix()
@@ -98,10 +103,10 @@ def rmdir(folder):
 
 
 def move(who, folder):
-    """The note's file into the folder, its name kept: os.rename on the same disk, so nothing is copied or half-moved. A
-    name taken there gets a number, as a new note's does; the folder is made when it isn't there yet (the window's move
-    panel makes one by its name). Its pictures go along, or its links are written to reach them (pictures.carry,
-    #4162). The answer has what puts it back: a move of id to old_folder."""
+    """The note's file into the folder, its name kept: os.rename on the same disk, so nothing is copied or half-moved.
+    A name taken there (case aside) gets a number, as a new note's does; the folder is made when it isn't there yet
+    (the window's move panel makes one by its name). Its pictures go along, or its links are written to reach them
+    (pictures.carry, #4162). The answer has what puts it back: a move of id to old_folder."""
     p = store.find(who)
     folder = checked(folder, must_exist=False)
     old = store.note_id(p)
@@ -110,9 +115,7 @@ def move(who, folder):
     target_dir = store.ROOT / folder
     made = not target_dir.exists()
     target_dir.mkdir(parents=True, exist_ok=True)
-    target, n = target_dir / p.name, 2
-    while os.path.lexists(target):
-        target, n = target_dir / f"{p.stem} {n}{store.SUFFIX}", n + 1
+    target = store.free_path(target_dir, p.stem, p.suffix)
     text = pictures.text_of(p)
     os.rename(p, target)
     carried = pictures.carry(p, target, text)

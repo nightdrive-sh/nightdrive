@@ -81,6 +81,28 @@ class Pictures(unittest.TestCase):
         self.assertEqual((self.notes / "Done/cat 2.png").read_bytes(), b"cat")
         self.assertFalse((self.notes / "Work/my dog.png").exists())
 
+    def test_a_link_to_the_picture_isnt_its_copy(self):
+        # Taken for the same bytes, the link was kept and the only picture deleted (#4783)
+        (self.notes / "Done").mkdir()
+        (self.notes / "Done/cat.png").symlink_to("../Work/cat.png")
+        r = self.notes_cmd("move", "--json", "--", "Work/Plan.md", "Done")
+        self.assertIn("![](cat%202.png)", (self.notes / "Done/Plan.md").read_text())
+        self.assertEqual((self.notes / "Done/cat 2.png").read_bytes(), b"cat")
+        self.notes_cmd("move", "--json", "--", r["id"], "Work")
+        self.assertEqual((self.notes / "Work/cat 2.png").read_bytes(), b"cat")
+
+    def test_a_note_reached_through_a_linked_folder_keeps_its_picture(self):
+        (self.notes / "Link").symlink_to("Work")
+        self.notes_cmd("move", "--json", "--", "Link/Plan.md", "Work")
+        self.assertEqual((self.notes / "Work/cat.png").read_bytes(), b"cat")
+
+    def test_a_picture_name_that_differs_by_case_is_taken(self):
+        (self.notes / "Done").mkdir()
+        (self.notes / "Done/Cat.png").write_bytes(b"another cat")
+        self.notes_cmd("move", "--json", "--", "Work/Plan.md", "Done")
+        self.assertEqual(sorted(p.name for p in (self.notes / "Done").glob("*.png")),
+                         ["Cat.png", "cat 2.png", "my dog.png"])
+
     def test_trash_takes_its_own_and_restore_brings_them_back(self):
         r = self.notes_cmd("trash", "--json", "Work/Plan.md")
         self.assertEqual(sorted(r["pictures"]), ["Work/cat.png", "Work/my dog.png"])
