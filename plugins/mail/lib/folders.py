@@ -6,7 +6,8 @@ are real IMAP folders, so a phone sees them.
     folders.py list                    {"folders": {ACCOUNT: ["Offers", …]}}, by name
     folders.py create ACCOUNT NAME     {"folder": NAME, "channel": the mbsync channel added (isync.py), or null}
     folders.py delete ACCOUNT NAME     its mail back to the inbox, its rules gone, then the folder here, on the server
-                                       and its channel: {"moved": N, "rules": [removed], "server": true|false}
+                                       and its channel: {"moved": N, "rules": [removed], "server": true|false}. Only
+                                       once every message is back (folder_delete.py): else an error, nothing deleted
     folders.py rename ACCOUNT OLD NEW  on the server, here (its mail and sync state along), its channel and its rules:
                                        {"folder": NEW, "was": OLD, "rules": N, "server": true|false, "channel": name|null}
 
@@ -14,20 +15,18 @@ A folder is a maildir at ~/Mail/<account>/<NAME>, at the top: nested ones (Work/
 move.py moves only between an account's top folders. Failures print {"error": "..."} with exit status 1.
 """
 
+import base64
 import fcntl
 import imaplib
 import json
 import os
-import shutil
 import subprocess
 import sys
 import unicodedata
 
 import compose
-import ids
 import isync
 import rules
-import sorting
 
 MAILS = {"inbox", "sent", "drafts", "archive", "spam", "trash"}
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -88,7 +87,28 @@ def create(account, name, root):
     return {"folder": name, "channel": isync.ensure(m, name, root=root)}
 
 
+def utf7(name):
+    """A mailbox name in IMAP's modified UTF-7 (RFC 3501 5.1.3): imaplib takes only ASCII, and a server reads Löydöt as
+    L&APY-yd&APY-t (#4713)."""
+    out, run = [], []
+
+    def flush():
+        if run:
+            b64 = base64.b64encode("".join(run).encode("utf-16-be")).decode().rstrip("=").replace("/", ",")
+            out.append(f"&{b64}-")
+            run.clear()
+    for ch in name:
+        if " " <= ch <= "~":
+            flush()
+            out.append("&-" if ch == "&" else ch)
+        else:
+            run.append(ch)
+    flush()
+    return "".join(out)
+
+
 def quoted(box):
+    box = utf7(box)
     return '"' + box.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
@@ -110,12 +130,8 @@ def exists(imap, box):
     return typ == "OK" and bool([f for f in found if f])
 
 
-def server_delete(m, name, root):
-    """Deletes the folder on the server (IMAP DELETE), its account's login as mbsync's. True if it went, False if
-    there was none; an error raises."""
-    box, account = isync.far_box(m, name, root=root)
-    if not box or not account:
-        return False
+def server_delete_box(box, account):
+    """Deletes the folder on the server (IMAP DELETE). True if it went, False if there was none; an error raises."""
     imap = connect(account)
     try:
         if not exists(imap, box):
@@ -150,39 +166,8 @@ def server_rename(m, old, new, root):
 
 
 def delete(account, name, root):
-    m = maildirs().get(account)
-    if not m or name not in own(os.path.join(root, m)):
-        raise ValueError(f"No folder {name} in {account}")
-    os.makedirs(os.path.dirname(FETCH_LOCK), exist_ok=True)
-    with open(FETCH_LOCK, "a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        # Its mail first, back to the inbox (move.py: uploaded there at the next sync), announced as old
-        where = f"{m}/{name}"
-        query = f'(path "{where}/**")'
-        found = notmuch("search", "--output=messages", "--exclude=false", "--query=sexp", query).split()
-        moved = 0
-        if found:
-            out = subprocess.run([sys.executable, os.path.join(HERE, "move.py"), "--sexp", "INBOX", query, where],
-                                 capture_output=True, text=True, check=True).stdout
-            result = json.loads(out)
-            if result.get("error"):
-                raise RuntimeError(result["error"])
-            moved = result.get("moved", 0)
-            sorting.tag(["+inbox", "+notified"], ids.messages([i.removeprefix("id:") for i in found]))
-        gone = rules.remove_where(lambda r: r["account"] == account and r["folder"] == name)
-        try:
-            on_server = server_delete(m, name, root)
-        except (OSError, imaplib.IMAP4.error, RuntimeError) as e:
-            raise RuntimeError(f"Its mail is back in the inbox, but the server's {name} stays: {e or type(e).__name__}."
-                               " Delete it again once the server can be reached.")
-        shutil.rmtree(os.path.join(root, m, name))
-        isync.remove(m, name)
-        notmuch("new", "--quiet", "--no-hooks")
-    # The inbox's new files go up now, not at the timer's round (not from the tests' throwaway mail)
-    if not os.environ.get("NIGHTMAIL_NO_SYNC"):
-            subprocess.Popen([NIGHTMAIL, "sync"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, start_new_session=True)
-    return {"moved": moved, "rules": gone, "server": on_server}
+    import folder_delete            # beside: it uses this file's server and folder helpers
+    return folder_delete.delete(account, name, root)
 
 
 def rename(account, old, new, root):

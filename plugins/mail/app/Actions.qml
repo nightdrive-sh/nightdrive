@@ -65,9 +65,11 @@ QtObject {
         const from = win.sources(g.home), there = [win.account.maildir ? win.account.maildir + "/" + to : to]
         nm.move(to, q, from, r => {
             if (r.error) { win.say(r.error); moved(); return }
-            const ids = (r.ids || []).map(i => "id:\"" + i + "\"").join(" or ")
-            if (ids) undos.push(() => nm.move(back, ids, there, () => nm.tag(inboxTag(back), ids, () => win.reload(true))))
-            nm.tag(inboxTag(to), to === "INBOX" && ids ? ids : tq, moved)
+            // Only the messages that moved get the tag (#4713): one whose file couldn't be moved stays where it shows
+            const ids = (r.ids || []).map(i => "id:\"" + i.replace(/"/g, "\"\"") + "\"").join(" or ")
+            if (!ids) { win.say("Nothing was moved: try again after the next sync"); moved(); return }
+            undos.push(() => nm.move(back, ids, there, () => nm.tag(inboxTag(back), ids, () => win.reload(true))))
+            nm.tag(inboxTag(to), ids, moved)
         })
     }
     // d: to Trash, and in Trash deleted for good (after asking)

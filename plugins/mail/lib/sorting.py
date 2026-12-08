@@ -82,7 +82,8 @@ def move(ids_, m, to, back=False):
     result = json.loads(out)
     if result.get("error"):
         raise RuntimeError(result["error"])
-    tag(["+inbox" if back else "-inbox", "+notified"], exact)
+    if result.get("ids"):           # only what moved (#4713): a file that couldn't be moved stays shown where it is
+        tag(["+inbox" if back else "-inbox", "+notified"], ids.messages(result["ids"]))
 
 
 def account_dir(account):
@@ -132,12 +133,8 @@ def forget(account, idents):
     account_dir(account)
     mine = yours()
     senders = list(dict.fromkeys(filter(None, (sender(ids.one(i), mine) for i in idents))))
-    current = rules.load()
-    gone = []
-    for s in senders:
-        gone += [r for r in rules.covering(current, account, s) if r not in gone]
-    if gone:
-        rules.save([r for r in current if r not in gone])
+    # Read, changed and written under the rules' lock (rules.py)
+    gone = rules.remove_where(lambda r: any(rules.covering([r], account, s) for s in senders))
     return {"account": account, "folder": "", "senders": senders, "added": [], "removed": gone, "moved": []}
 
 

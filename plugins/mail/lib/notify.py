@@ -139,7 +139,12 @@ def wait(msgid):
     elif out == "claude":
         subprocess.run([NIGHTMAIL, "claude", msgid])
     elif out in ("archive", "delete"):
-        subprocess.run([NIGHTMAIL, out, msgid])
+        p = subprocess.run([NIGHTMAIL, out, msgid], capture_output=True, text=True)
+        if p.returncode:
+            # A button's failure would show nowhere (#4713): say it where the button was
+            why = (p.stderr.strip().splitlines() or [f"exit status {p.returncode}"])[-1]
+            subprocess.run(["notify-send", "--app-name=" + APP, "--icon=" + ICON, GLYPH,
+                            f"Couldn't {out} the message", why])
 
 
 def many(n):

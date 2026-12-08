@@ -19,7 +19,8 @@ a message that has a file in FOLDER already only leaves the other folders (no se
 An account with `all-mail = yes` in account.conf (Gmail, whose Archive is All Mail) holds every message in Archive,
 and a message deleted there is deleted for good. Its Archive files are never moved or removed: a message found only
 there is copied to FOLDER instead, and archiving is leaving the inbox (Gmail keeps the message in All Mail).
-Prints {"moved": N, "ids": [the query's message ids]} (for undo) or {"error": "..."}.
+Prints {"moved": N files, "ids": [the messages that moved]} (for their tags and undo) or {"error": "..."}. A file
+notmuch knows by a name mbsync has since changed is found again (notmuch new) rather than passed by.
 """
 
 import json
@@ -65,6 +66,37 @@ def target(path, dest, unread=False):
     return os.path.join(d, name)
 
 
+def files_of(mid):
+    """A message's files, as notmuch has them (some may be gone from the disk)."""
+    # Its own id, quoted: a Message-ID with a quote in it can't widen the search to other mail
+    found = notmuch("search", "--output=files", "--exclude=false", "--query=sexp", ids.message(mid)).split("\n")
+    return [f for f in found if f]
+
+
+def move_one(files, dest, unread, source, kept):
+    """One message's files out of the source folders into dest; how many files moved (0: none was there to move)."""
+    moved = 0
+    for acc in {account_dir(f) for f in files}:
+        mine = [f for f in files if account_dir(f) == acc]
+        src = [f for f in mine if source(f)]
+        if not src:
+            continue
+        protected = [f for f in src if folder(f) == ARCHIVE and os.path.basename(acc) in kept]
+        movable = [f for f in src if folder(f) != dest and f not in protected]
+        if any(folder(f) == dest for f in mine):
+            for f in movable:
+                os.remove(f)
+            moved += len(movable)
+        elif movable:
+            for f in movable:
+                os.rename(f, target(f, dest, unread))
+            moved += len(movable)
+        elif protected:
+            shutil.copy2(protected[0], target(protected[0], dest, unread))
+            moved += 1
+    return moved
+
+
 def main():
     args = sys.argv[1:]
     unread = "--unread" in args
@@ -79,32 +111,23 @@ def main():
 
     found_ids = notmuch("search", "--output=messages", "--exclude=false", *syntax, "--", query).split()
     kept = all_mail_dirs()
-    moved = 0
+    moved, done, rescanned = 0, [], False
     for mid in found_ids:
-        # Its own id, quoted: a Message-ID with a quote in it can't widen the search to other mail
-        found = notmuch("search", "--output=files", "--exclude=false", "--query=sexp", ids.message(mid)).split("\n")
-        files = [f for f in found if f and os.path.exists(f)]
-        for acc in {account_dir(f) for f in files}:
-            mine = [f for f in files if account_dir(f) == acc]
-            src = [f for f in mine if source(f)]
-            if not src:
-                continue
-            protected = [f for f in src if folder(f) == ARCHIVE and os.path.basename(acc) in kept]
-            movable = [f for f in src if folder(f) != dest and f not in protected]
-            if any(folder(f) == dest for f in mine):
-                for f in movable:
-                    os.remove(f)
-                moved += len(movable)
-            elif movable:
-                for f in movable:
-                    os.rename(f, target(f, dest, unread))
-                moved += len(movable)
-            elif protected:
-                shutil.copy2(protected[0], target(protected[0], dest, unread))
-                moved += 1
+        files = files_of(mid)
+        if not rescanned and any(source(f) and not os.path.exists(f) for f in files):
+            # A file mbsync renamed (a flag changed by a sync, or on a phone) and notmuch hasn't seen yet: read the
+            # folders again once, so the message moves by its new name instead of being passed by (#4713)
+            notmuch("new", "--quiet", "--no-hooks")
+            rescanned = True
+            files = files_of(mid)
+        n = move_one([f for f in files if os.path.exists(f)], dest, unread, source, kept)
+        if n:
+            moved += n
+            done.append(mid.removeprefix("id:"))
     if moved:
         notmuch("new", "--quiet", "--no-hooks")
-    print(json.dumps({"moved": moved, "ids": [i.removeprefix("id:") for i in found_ids]}))
+    # Only the messages that did move: a caller tags (and undoes) those, not what the query asked for
+    print(json.dumps({"moved": moved, "ids": done}))
 
 
 if __name__ == "__main__":

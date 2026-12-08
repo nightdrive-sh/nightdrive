@@ -13,7 +13,9 @@ add and remove print {"added": [rules], "removed": [rules]}, which is also their
 ACCOUNT is the account's id (`nightmail accounts`): rules belong to one account, as its folders do.
 """
 
+import contextlib
 import datetime
+import fcntl
 import json
 import os
 import sys
@@ -33,12 +35,31 @@ PUBLIC_DOMAINS = {
 
 
 def load():
+    """The rules; [] when there is no file yet. A file that can't be read is ValueError, never an empty list: the next
+    change would write over every rule in it (#4713)."""
     try:
         with open(PATH, encoding="utf-8") as f:
-            rules = json.load(f).get("rules", [])
-    except (OSError, ValueError, AttributeError):
+            text = f.read()
+    except FileNotFoundError:
         return []
+    try:
+        rules = json.loads(text)["rules"] if text.strip() else []
+        if not isinstance(rules, list):
+            raise TypeError
+    except (ValueError, KeyError, TypeError):
+        raise ValueError(f"{PATH} can't be read: fix or remove it (no rule was changed)") from None
     return [r for r in rules if isinstance(r, dict) and r.get("account") and r.get("folder") and kind_of(r)]
+
+
+@contextlib.contextmanager
+def locked():
+    """One change at a time: Mail's window, Claude and a folder's deletion read, change and write the whole list, and
+    two at once would each write over the other's rule (#4713). Reading alone (the sync's hook) needs no lock: save()
+    moves a whole file in place."""
+    os.makedirs(os.path.dirname(PATH), exist_ok=True)
+    with open(PATH + ".lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
 
 
 def save(rules):
@@ -103,49 +124,49 @@ def covering(rules, account, addr):
 def add(account, folder, kind, value):
     """Adds a rule, the same sender's (or domain's) old one in the account replaced: {added, removed}."""
     value = clean(kind, value)
-    rules = load()
-    old = [r for r in rules if r["account"] == account and r.get(kind) == value]
-    rule = {"account": account, "folder": folder, kind: value, "added": datetime.date.today().isoformat()}
-    if any(o["folder"] == folder for o in old):
-        return {"added": [], "removed": []}          # already so
-    save([r for r in rules if r not in old] + [rule])
+    with locked():
+        rules = load()
+        old = [r for r in rules if r["account"] == account and r.get(kind) == value]
+        rule = {"account": account, "folder": folder, kind: value, "added": datetime.date.today().isoformat()}
+        if any(o["folder"] == folder for o in old):
+            return {"added": [], "removed": []}          # already so
+        save([r for r in rules if r not in old] + [rule])
     return {"added": [rule], "removed": old}
 
 
 def remove(account, kind, value):
     value = value.strip().lower().lstrip("@")
-    rules = load()
-    gone = [r for r in rules if r["account"] == account and r.get(kind) == value]
-    if gone:
-        save([r for r in rules if r not in gone])
-    return {"added": [], "removed": gone}
+    return {"added": [], "removed": remove_where(lambda r: r["account"] == account and r.get(kind) == value)}
 
 
 def remove_where(test):
-    rules = load()
-    gone = [r for r in rules if test(r)]
-    if gone:
-        save([r for r in rules if r not in gone])
+    with locked():
+        rules = load()
+        gone = [r for r in rules if test(r)]
+        if gone:
+            save([r for r in rules if r not in gone])
     return gone
 
 
 def rename_folder(account, old, new):
     """The folder's rules follow its new name, each kept where it was in the list. How many there were."""
-    rules = load()
-    n = 0
-    for r in rules:
-        if r["account"] == account and r["folder"] == old:
-            r["folder"], n = new, n + 1
-    if n:
-        save(rules)
+    with locked():
+        rules = load()
+        n = 0
+        for r in rules:
+            if r["account"] == account and r["folder"] == old:
+                r["folder"], n = new, n + 1
+        if n:
+            save(rules)
     return n
 
 
 def restore(added, removed):
     """Takes back a change: the rules it added go, the ones it removed come back."""
     keys = [(r["account"], kind_of(r), r[kind_of(r)]) for r in added + removed]
-    rules = [r for r in load() if (r["account"], kind_of(r), r[kind_of(r)]) not in keys]
-    save(rules + removed)
+    with locked():
+        rules = [r for r in load() if (r["account"], kind_of(r), r[kind_of(r)]) not in keys]
+        save(rules + removed)
 
 
 def main():

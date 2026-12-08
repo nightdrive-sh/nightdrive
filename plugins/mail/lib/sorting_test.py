@@ -171,14 +171,13 @@ class Sorting(unittest.TestCase):
     def test_delete_folder(self):
         self.run_lib("folders.py", "create", "acc", "Offers")
         self.run_lib("sorting.py", "learn", "acc", "Offers", "n1@shop.fi")
-        # The server can't be reached (a closed port): the mail is back, the folder stays to be deleted again
+        # The server can't be reached (a closed port): nothing moves, nothing is deleted (folder_delete_test.py)
         failed = self.run_lib("folders.py", "delete", "acc", "Offers", ok=False)
-        self.assertIn("back in the inbox", failed["error"])
-        self.assertEqual(self.folder_of("n1@shop.fi"), ["INBOX"])
+        self.assertIn("Nothing was deleted", failed["error"])
+        self.assertEqual(self.folder_of("n1@shop.fi"), ["Offers"])
         self.assertTrue((self.root / "acc" / "Offers").is_dir())
         # Without a server account in isyncrc there is nothing to delete there
         (self.dir / "config" / "isyncrc").unlink()
-        self.run_lib("sorting.py", "learn", "acc", "Offers", "n1@shop.fi")
         done = self.run_lib("folders.py", "delete", "acc", "Offers")
         self.assertEqual((done["moved"], done["server"]), (2, False))
         self.assertFalse((self.root / "acc" / "Offers").exists())

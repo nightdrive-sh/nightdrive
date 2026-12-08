@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Moves and fetches that passed mail by (#4713): `.github/ci/check.py --test plugins/mail/lib/moves_test.py`. The
+throwaway notmuch database and account of sorting_test.py; a file renamed by mbsync behind notmuch's back still moves,
+and what didn't move keeps its inbox tag; an id without an @ archives; unread leaves out the server's Spam; one
+account's failed mbsync still indexes the rest. Reaches no server: mbsync and qs are stand-ins on PATH."""
+
+import os
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import sorting_test  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+
+
+@unittest.skipUnless(sorting_test.shutil.which("notmuch"), "needs notmuch")
+class Moves(unittest.TestCase):
+    S = sorting_test.Sorting
+    setUp, deliver, notmuch, run_lib, folder_of, tags = S.setUp, S.deliver, S.notmuch, S.run_lib, S.folder_of, S.tags
+    del S
+
+    def files(self, folder):
+        return sorted(p.name for sub in ("cur", "new") for p in (self.root / "acc" / folder / sub).iterdir())
+
+    def renamed_behind(self, mid):
+        """The message's file renamed as mbsync does when a flag changes (read on a phone): notmuch has the old name."""
+        old = Path(self.notmuch("search", "--output=files", f"id:{mid}").split()[0])
+        new = old.parent.parent / "cur" / (old.name.split(":")[0] + ":2,S")
+        old.rename(new)
+        return new
+
+    def inbox(self, *args, ok=True):
+        p = subprocess.run([sys.executable, str(HERE / "inbox.py"), *args], env=self.env, capture_output=True,
+                           text=True)
+        if ok:
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        return p
+
+    def test_renamed_file_moves(self):
+        self.renamed_behind("a1@b.c")
+        out = self.run_lib("move.py", "Trash", "id:a1@b.c", "acc/INBOX")
+        self.assertEqual(out, {"moved": 1, "ids": ["a1@b.c"]})
+        self.assertEqual(self.folder_of("a1@b.c"), ["Trash"])
+        self.assertNotIn("a1@b.c", "".join(self.files("INBOX")))      # nothing left behind in INBOX
+
+    def test_delete_of_a_renamed_file(self):
+        self.renamed_behind("a1@b.c")
+        self.inbox("delete", "a1@b.c")
+        self.assertEqual(self.folder_of("a1@b.c"), ["Trash"])
+        self.assertEqual(len(self.files("INBOX")), 3)
+
+    def test_a_file_gone_moves_nothing(self):
+        # A file gone for good (another client took it) can't move: it isn't said to have, nor untagged
+        Path(self.notmuch("search", "--output=files", "id:a1@b.c").split()[0]).unlink()
+        self.assertEqual(self.run_lib("move.py", "Trash", "id:a1@b.c", "acc/INBOX"), {"moved": 0, "ids": []})
+        p = self.inbox("archive", "a1@b.c", ok=False)
+        self.assertEqual(p.returncode, 1)
+        # (notmuch new found the file gone: the message is no more, so nothing shows a false inbox either)
+        self.assertEqual(self.notmuch("count", "id:a1@b.c").strip(), "0")
+
+    def test_ids_as_the_database_has_them(self):
+        # A notification's Message-ID without an @, or with a * or parentheses, archives and deletes
+        for mid in ("noatid", "odd*(id)"):
+            self.deliver(mid, "Anna <anna@b.c>", f"Odd {mid}")
+        self.notmuch("new", "--quiet")
+        self.inbox("archive", "noatid")
+        self.assertEqual(self.folder_of("noatid"), ["Archive"])
+        self.inbox("delete", "odd*(id)")
+        files = self.notmuch("search", "--output=files", "--query=sexp", '(id "odd*(id)")').split()
+        self.assertEqual([Path(f).parent.parent.name for f in files], ["Trash"])
+        # Still never a query: one that finds nothing, or a query, moves nothing
+        for bad in ("tag:inbox", "thread:0 or tag:inbox", "*"):
+            self.assertEqual(self.inbox("archive", bad, ok=False).returncode, 1, bad)
+        self.assertEqual(self.folder_of("n1@shop.fi"), ["INBOX"])
+
+    def test_unread_is_the_inboxes(self):
+        # The server's filter put one in Spam: notmuch's new.tags gave it inbox all the same
+        self.deliver("s1@spam.biz", "Spam <win@spam.biz>", "You won", folder="Spam")
+        self.notmuch("new", "--quiet")
+        self.notmuch("tag", "+unread", "+inbox", "--", "id:s1@spam.biz")
+        out = self.run_lib("browse.py", "unread")
+        subjects = {t["subject"] for t in out["threads"]}
+        self.assertIn("Lunch?", subjects)
+        self.assertNotIn("You won", subjects)
+
+    def test_fetch_indexes_after_a_failed_account(self):
+        fake = self.dir / "fakebin"
+        fake.mkdir()
+        # One account's mail came, the other's server refused: mbsync exits 1 after delivering what it could
+        (fake / "mbsync").write_text(f"""#!/bin/sh
+printf 'From: Bo <bo@b.c>\\nSubject: Works\\nMessage-ID: <w1@b.c>\\n\\nHi\\n' > "{self.root}/acc/INBOX/new/99.fetched"
+echo "IMAP error: other account: login failed" >&2
+exit 1
+""")
+        (fake / "qs").write_text("#!/bin/sh\nexit 1\n")          # no Mail open (never the desktop's)
+        for f in ("mbsync", "qs"):
+            (fake / f).chmod(0o755)
+        env = {**self.env, "PATH": f"{fake}:{os.environ['PATH']}"}
+        p = subprocess.run([str(HERE.parent / "bin" / "nightmail"), "fetch"], env=env, capture_output=True,
+                           text=True, stdin=subprocess.DEVNULL)
+        self.assertEqual(p.returncode, 1, p.stderr)                  # mbsync's failure is still the status
+        self.assertEqual(self.folder_of("w1@b.c"), ["INBOX"])        # but the working account's mail is in Mail
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -6,10 +6,10 @@ tools (mcp.json).
     inbox.py unarchive ID…           back to the inbox (archive's undo: the ids it printed, whatever they hold)
     inbox.py delete [--check] ID…    the inbox's copies to Trash, as Mail's d does
 
-An ID is a message's id, or a thread ("thread:0000000000000005"): then its messages in the inbox. Each must have
-exactly that form and find one message or thread (ids.py), or nothing moves: an id is never a query. Only what is in the
-inbox moves, so your own replies stay in Sent, and the moves are move.py's (Gmail's All Mail is kept). Prints
-{"moved": N, "ids": [the messages moved], "subjects": "…"}; nothing to move is an error.
+An ID is a message's id as the database has it (a stranger's may lack an @ or hold a quote), or a thread
+("thread:0000000000000005"): then its messages in the inbox. Each must find exactly one message or thread (ids.exact),
+or nothing moves: an id is never a query. Only what is in the inbox moves, so your own replies stay in Sent, and the moves are move.py's (Gmail's All Mail is kept). Prints
+{"moved": N, "ids": [the messages moved], "subjects": "…"}; nothing moved is an error.
 
 delete --check reads {"subjects": […]} on stdin, one for each ID in order, as `nightmail search` or `thread` gave them
 (Claude's confirmation card shows them, since an id says nothing to the user), and deletes nothing if one isn't the
@@ -58,21 +58,22 @@ def check(idents, terms, shown):
 
 
 def move(to, query, source, tag):
-    """The s-expression query's messages to the folder `to` from `source`; their ids and subjects."""
+    """The s-expression query's messages to the folder `to` from `source`; the ids and subjects of those that moved."""
     found = [i.removeprefix("id:") for i in notmuch("search", "--output=messages", "--exclude=false", "--query=sexp",
                                                     query).split()]
     if not found:
         return [], []
     # Each message by its own id, quoted: a Message-ID with a quote in it stays one id
-    exact = ids.messages(found)
-    subjects = [subject(ids.message(i)) for i in found]
-    out = subprocess.run([sys.executable, os.path.join(HERE, "move.py"), "--sexp", to, exact, source],
+    out = subprocess.run([sys.executable, os.path.join(HERE, "move.py"), "--sexp", to, ids.messages(found), source],
                          capture_output=True, text=True, check=True).stdout
     result = json.loads(out)
     if result.get("error"):
         raise RuntimeError(result["error"])
-    notmuch("tag", "--query=sexp", tag, "--", exact)
-    return found, subjects
+    # Only what did move loses (or gets) its inbox tag: one whose file couldn't be moved stays where Mail shows it
+    done = result.get("ids", [])
+    if done:
+        notmuch("tag", "--query=sexp", tag, "--", ids.messages(done))
+    return done, [subject(ids.message(i)) for i in done]
 
 
 def summary(subjects):
@@ -85,9 +86,10 @@ def main():
     idents = [a for a in args if a != "--check"]
     if cmd not in ("archive", "unarchive", "delete") or not idents or ("--check" in args and cmd != "delete"):
         sys.exit("usage: inbox.py archive ID… | unarchive ID… | delete [--check] ID…")
-    # Before anything else: an id that isn't one stops it all. unarchive is archive's undo, given the ids archive
-    # printed, as the database has them (ids.exact)
-    terms = [ids.exact(i) if cmd == "unarchive" else ids.one(i) for i in idents]
+    # Before anything else: an id that finds no message (or more than one) stops it all. Ids go as the database has
+    # them (ids.exact): a notification's or archive's own may hold a `*`, a quote or no @ (#4713), and quoted they are
+    # never a query
+    terms = [ids.exact(i) for i in idents]
     if "--check" in args:
         check(idents, terms, json.loads(sys.stdin.read() or "{}").get("subjects") or [])
     asked = f"(or {' '.join(terms)})"

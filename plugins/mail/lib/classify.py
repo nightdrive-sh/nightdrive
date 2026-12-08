@@ -102,11 +102,14 @@ def main():
         exact = ids.messages(mids)
         out = subprocess.run([sys.executable, os.path.join(HERE, "move.py"), "--sexp", "--unread", folder, exact, f"{top}/INBOX"],
                              capture_output=True, text=True, check=True).stdout
-        if json.loads(out).get("error"):
+        result = json.loads(out)
+        moved = [m for m in mids if m in set(result.get("ids") or [])]
+        if result.get("error") or not moved:
             continue
-        sorting.tag(["-inbox", "+notified"], exact)
-        done[f"{top}/{folder}"] = len(mids)
-        filed += [(heads[m][0], folder, m, heads[m][1], heads[m][2]) for m in mids]
+        # Only what moved (#4713): a message whose file couldn't be moved stays in the inbox, to be announced there
+        sorting.tag(["-inbox", "+notified"], ids.messages(moved))
+        done[f"{top}/{folder}"] = len(moved)
+        filed += [(heads[m][0], folder, m, heads[m][1], heads[m][2]) for m in moved]
     filed_signal.send(filed)
     if done:
         sync_now({(k.split("/")[0], box) for k in done for box in ("INBOX", k.split("/", 1)[1])})

@@ -2,10 +2,12 @@
 """The sorting rules (#3733): `python3 plugins/mail/lib/rules_test.py`. Which folder a sender's mail goes to, which
 rule wins, what can't be a rule, and that a change can be taken back."""
 
+import multiprocessing
 import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -76,8 +78,45 @@ class Rules(unittest.TestCase):
         self.assertEqual(rules.rename_folder("acc", "Nothing", "X"), 0)
 
     def test_broken_file(self):
-        Path(rules.PATH).write_text("{not json")
+        # Unreadable is an error, never no rules: the next add wrote over every rule in it (#4713)
+        for broken in ("{not json", '{"rules": 5}', "[]"):
+            Path(rules.PATH).write_text(broken)
+            with self.assertRaises(ValueError):
+                rules.load()
+            with self.assertRaises(ValueError):
+                rules.add("home", "Offers", "sender", "news@shop.fi")
+            self.assertEqual(Path(rules.PATH).read_text(), broken)
+        Path(rules.PATH).write_text("")
         self.assertEqual(rules.load(), [])
+
+    def test_two_at_once(self):
+        """The window's add and Claude's at the same moment both stay (#4713): the first is slow to write, and the
+        second waits for it instead of reading the list before and writing over its rule."""
+        ctx = multiprocessing.get_context("fork")
+        loaded = ctx.Event()
+
+        def slow():
+            real_load, real_save = rules.load, rules.save
+
+            def load():
+                out = real_load()
+                loaded.set()
+                return out
+
+            def save(r):
+                time.sleep(0.5)
+                real_save(r)
+            rules.load, rules.save = load, save
+            rules.add("home", "Offers", "sender", "a@shop.fi")
+
+        first = ctx.Process(target=slow)
+        first.start()
+        self.assertTrue(loaded.wait(5))
+        second = ctx.Process(target=rules.add, args=("home", "Receipts", "sender", "b@shop.fi"))
+        second.start()
+        first.join(10)
+        second.join(10)
+        self.assertEqual(sorted(r["sender"] for r in rules.load()), ["a@shop.fi", "b@shop.fi"])
 
 
 if __name__ == "__main__":
