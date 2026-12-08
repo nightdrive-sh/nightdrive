@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
 """Files' changes and their undo: `python3 plugins/files/lib/fsops_test.py`. A copy or move never writes over a name
 (" (2)" instead), a folder can't go into itself, a rename to a taken name is refused, each change's undo (cli.py's
-"undo") takes it back, and a copy stopped midway leaves no half-written file."""
+"undo") takes it back, and a copy stopped midway leaves no half-written file. Nothing cut short or failed leaves
+anything under its own name, what was done before a failure has its undo, a move goes across disks with a read-only
+folder in it, a link isn't renamed over its target, and a copy goes on when the window kills its helper (#4718)."""
 
+import errno
 import json
 import os
+import signal
+import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -109,6 +116,13 @@ class Cli(unittest.TestCase):
         self.cli(*d["undo"])
         self.assertFalse((self.b / "empty.txt").exists())
 
+    def test_a_copy_failing_partway_has_its_error_and_undo(self):
+        os.mkfifo(self.a / "sub" / "pipe")
+        d = self.cli("copy", "--into", self.b, self.a / "note.txt", self.a / "sub")
+        self.assertIn("pipe", d["error"])
+        self.assertEqual(d["undo"], ["trash", "--", str(self.b / "note.txt")])
+        self.assertEqual(sorted(p.name for p in self.b.iterdir()), ["note.txt"])
+
     def test_links_are_copied_as_links(self):
         os.symlink("note.txt", self.a / "link")
         self.cli("copy", "--into", self.b, self.a / "link")
@@ -138,6 +152,201 @@ class Stop(unittest.TestCase):
             self.assertTrue(d["stopped"])
             self.assertEqual(d["made"], [])
             self.assertEqual(list((t / "dst").iterdir()), [])
+
+
+def other_disk(*folders):
+    """os.rename as if each of folders were on another disk than the rest (EXDEV), so moves from or into them copy"""
+    real = os.rename
+    folders = [Path(f) for f in folders]
+
+    def fake(src, dst, *a, **k):
+        def on(p):
+            return any(f == Path(p) or f in Path(p).parents for f in folders)
+        if on(src) != on(dst):
+            raise OSError(errno.EXDEV, "Invalid cross-device link")
+        return real(src, dst, *a, **k)
+    return mock.patch.object(os, "rename", fake)
+
+
+def names(folder):
+    return sorted(p.name for p in Path(folder).iterdir())
+
+
+class Partway(unittest.TestCase):
+    """What fails or is cut short leaves nothing that looks finished, and what was done before it can be undone"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        t = Path(self.tmp.name).resolve()
+        self.src, self.dst = t / "src", t / "dst"
+        self.src.mkdir(); self.dst.mkdir()
+        (self.src / "first.txt").write_text("first")
+        fsops._stop = False
+
+    def tearDown(self):
+        for root, dirs, _ in os.walk(self.tmp.name):      # read-only folders the tests made
+            for d in dirs:
+                p = os.path.join(root, d)
+                if not os.path.islink(p):
+                    os.chmod(p, 0o755)
+        self.tmp.cleanup()
+
+    def test_a_link_renamed_to_its_targets_name_is_refused(self):
+        (self.src / "report-v1.txt").write_text("the only copy")
+        os.symlink("report-v1.txt", self.src / "report.txt")
+        with self.assertRaises(fsops.Refused):
+            fsops.rename(self.src / "report.txt", "report-v1.txt")
+        # Its case alone differing from the target's isn't a change of case either
+        os.symlink("report-v1.txt", self.src / "Report-V1.txt")
+        with self.assertRaises(fsops.Refused):
+            fsops.rename(self.src / "Report-V1.txt", "report-v1.txt")
+        self.assertEqual((self.src / "report-v1.txt").read_text(), "the only copy")
+        self.assertFalse((self.src / "report-v1.txt").is_symlink())
+
+    def test_a_folder_with_a_fifo_leaves_nothing_and_what_was_copied_has_undo(self):
+        d = self.src / "d"
+        d.mkdir(); (d / "a").write_text("a"); os.mkfifo(d / "pipe"); (d / "z").write_text("z")
+        r = fsops.copy([self.src / "first.txt", d], self.dst)
+        self.assertEqual(r["made"], [str(self.dst / "first.txt")])
+        self.assertIn("pipe", r["error"])
+        self.assertEqual(names(self.dst), ["first.txt"])          # no d, no hidden part
+        # Nothing made at all: refused, as before
+        with self.assertRaises(fsops.Refused):
+            fsops.copy([d], self.dst)
+        self.assertEqual(names(self.dst), ["first.txt"])
+
+    def test_a_full_disk_on_a_move_across_disks_keeps_the_first_and_its_undo(self):
+        big = self.src / "big"
+        big.mkdir(); (big / "one").write_text("1"); (big / "two").write_text("2")
+        real = fsops._copy_file
+
+        def full(src, dst, prog, fo=None):
+            if src.name == "two":
+                if fo:
+                    fo.close()
+                if os.path.lexists(dst):
+                    os.unlink(dst)
+                raise OSError(errno.ENOSPC, "No space left on device")
+            return real(src, dst, prog, fo)
+        with other_disk(self.dst), mock.patch.object(fsops, "_copy_file", full):
+            r = fsops.move([self.src / "first.txt", big], self.dst)
+            self.assertEqual(r["moved"], [[str(self.dst / "first.txt"), str(self.src / "first.txt")]])
+            self.assertIn("No space", r["error"])
+            self.assertEqual(names(self.dst), ["first.txt"])
+            self.assertEqual(names(big), ["one", "two"])          # the original that failed is whole
+            back = fsops.move_back(r["moved"])
+        self.assertEqual(back["left"], [])
+        self.assertEqual((self.src / "first.txt").read_text(), "first")
+        self.assertEqual(names(self.dst), [])
+
+    @unittest.skipIf(os.geteuid() == 0, "root writes anywhere")
+    def test_a_refused_second_on_one_disk_keeps_the_first_and_its_undo(self):
+        locked = self.src / "locked"
+        locked.mkdir(); (locked / "x.txt").write_text("x"); os.chmod(locked, 0o555)
+        r = fsops.move([self.src / "first.txt", locked / "x.txt"], self.dst)
+        self.assertEqual(len(r["moved"]), 1)
+        self.assertIn("Permission denied", r["error"])
+        fsops.move_back(r["moved"])
+        self.assertTrue((self.src / "first.txt").exists())
+
+    def test_a_move_across_disks_with_a_read_only_folder_goes_whole_and_back(self):
+        mod = self.src / "mod"
+        (mod / "ro").mkdir(parents=True); (mod / "ro" / "go.mod").write_text("module x")
+        os.chmod(mod / "ro", 0o555)
+        with other_disk(self.dst):
+            r = fsops.move([mod], self.dst)
+            self.assertNotIn("error", r)
+            self.assertFalse(os.path.lexists(mod))
+            self.assertEqual((self.dst / "mod" / "ro" / "go.mod").read_text(), "module x")
+            back = fsops.move_back(r["moved"])
+        self.assertEqual(back["left"], [])
+        self.assertEqual((mod / "ro" / "go.mod").read_text(), "module x")
+        self.assertEqual(names(self.dst), [])
+
+    def test_a_failed_move_back_across_disks_leaves_nothing_at_the_old_place(self):
+        with other_disk(self.dst):
+            r = fsops.move([self.src / "first.txt"], self.dst)
+
+            def broken(src, dst, prog, fo=None):
+                if fo:
+                    fo.close()
+                if os.path.lexists(dst):
+                    os.unlink(dst)
+                raise OSError(errno.EIO, "Input/output error")
+            with mock.patch.object(fsops, "_copy_file", broken):
+                back = fsops.move_back(r["moved"])
+        self.assertEqual(back["left"], ["first.txt"])
+        self.assertEqual(names(self.src), [])
+        self.assertEqual((self.dst / "first.txt").read_text(), "first")
+
+    def test_remove_takes_read_only_folders(self):
+        t = self.src / "t"
+        (t / "a" / "b").mkdir(parents=True); (t / "a" / "b" / "f").write_text("f")
+        os.symlink(self.src, t / "a" / "out")                    # a link out isn't followed, nor made writable
+        os.chmod(t / "a" / "b", 0o500); os.chmod(t / "a", 0o500)
+        mode = stat.S_IMODE(self.src.stat().st_mode)
+        fsops.remove(t)
+        self.assertFalse(os.path.lexists(t))
+        self.assertEqual(stat.S_IMODE(self.src.stat().st_mode), mode)
+
+
+SLOW = """import sys, time
+sys.path.insert(0, {lib!r})
+import fsops
+fsops.CHUNK = 4096
+add = fsops.Progress.add
+def slow(self, n, name):
+    time.sleep(0.01)
+    add(self, n, name)
+fsops.Progress.add = slow
+import runpy
+sys.argv = [{cli!r}] + sys.argv[1:]
+runpy.run_path({cli!r}, run_name="__main__")
+"""
+
+
+class Killed(unittest.TestCase):
+    def test_a_copy_under_way_has_only_a_hidden_part_and_outlives_its_window(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            (t / "src").mkdir(); (t / "dst").mkdir()
+            data = os.urandom(4096 * 150)                       # 150 slow chunks: ~1.5 s
+            (t / "src" / "video.mkv").write_bytes(data)
+            (t / "slow.py").write_text(SLOW.format(lib=str(HERE), cli=str(HERE / "cli.py")))
+            env = {k: v for k, v in os.environ.items() if not k.startswith("XDG_")}
+            env["HOME"] = str(t)
+            p = subprocess.Popen([sys.executable, "-I", str(t / "slow.py"), "copy", "--into", str(t / "dst"),
+                                  str(t / "src" / "video.mkv")], stdout=subprocess.PIPE, env=env)
+            self.assertIn(b"progress", p.stdout.readline())
+            under_way = names(t / "dst")
+            self.assertEqual(len(under_way), 1)
+            self.assertTrue(under_way[0].startswith(".video.mkv.") and under_way[0].endswith(".part"), under_way)
+            # The window closes: its Process kills the helper, and its end of the pipe goes
+            p.send_signal(signal.SIGKILL)
+            p.stdout.close()
+            p.wait()
+            deadline = time.monotonic() + 20
+            while names(t / "dst") != ["video.mkv"] and time.monotonic() < deadline:
+                time.sleep(0.05)
+            self.assertEqual(names(t / "dst"), ["video.mkv"])
+            self.assertEqual((t / "dst" / "video.mkv").read_bytes(), data)
+
+    def test_stop_reaches_the_detached_copy(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            (t / "src").mkdir(); (t / "dst").mkdir()
+            (t / "src" / "video.mkv").write_bytes(b"x" * 4096 * 300)
+            (t / "slow.py").write_text(SLOW.format(lib=str(HERE), cli=str(HERE / "cli.py")))
+            env = {k: v for k, v in os.environ.items() if not k.startswith("XDG_")}
+            env["HOME"] = str(t)
+            p = subprocess.Popen([sys.executable, "-I", str(t / "slow.py"), "copy", "--into", str(t / "dst"),
+                                  str(t / "src" / "video.mkv")], stdout=subprocess.PIPE, env=env, text=True)
+            self.assertIn("progress", p.stdout.readline())
+            p.send_signal(signal.SIGTERM)
+            out, _ = p.communicate(timeout=20)
+            self.assertEqual(p.returncode, 0)
+            self.assertTrue(json.loads(out.strip().splitlines()[-1])["stopped"])
+            self.assertEqual(names(t / "dst"), [])
 
 
 if __name__ == "__main__":

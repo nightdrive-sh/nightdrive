@@ -353,7 +353,7 @@ FloatingWindow {
 
     function tilde(p) { return p === home ? "~" : p.startsWith(home + "/") ? "~" + p.slice(home.length) : p }
     function say(t, danger) { toast.show(t, { danger: !!danger }) }
-    function offer(t, undo) { toast.show(t, { action: "Undo", run: undo }) }
+    function offer(t, undo, danger) { toast.show(t, { action: "Undo", run: undo, danger: !!danger }) }
 
     Ops { id: ops; app: win }
     OpenWith { id: openWith; app: win }

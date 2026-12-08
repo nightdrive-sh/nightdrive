@@ -53,15 +53,17 @@ QtObject {
             if (!d) { app.say(why, true); app.changed(null); return }
             // Stopped before anything was done: there is nothing to say done, nor to undo
             const s = d.stopped && !d.undo ? "Stopped" : typeof said === "function" ? said(d) : said
-            if (d.error) app.say(d.error, true)
+            // Failed partway (fsops.copy, move, trash): the error is said, with Undo for what was done before it
+            if (d.error && d.undo) remember({ undo: d.undo }, d.error, true)
+            else if (d.error) app.say(d.error, true)
             else if (d.undo) remember({ undo: d.undo }, d.stopped ? "Stopped: " + s : s)
             else app.say(s)
             app.changed(d)
         }, label)
     }
-    function remember(step, said) {
+    function remember(step, said, danger) {
         undos = undos.concat([step]).slice(-undoDepth)
-        app.offer(said, () => undo(step))
+        app.offer(said, () => undo(step), danger)
     }
     function undo(which) {
         const step = which || undos[undos.length - 1]

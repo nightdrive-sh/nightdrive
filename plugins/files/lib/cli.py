@@ -3,7 +3,8 @@
 line. A copy, move, compress or extract prints {"progress": bytes, "total": bytes, "name": …} as it goes; the last
 line is the result.
 A change's result carries "undo": the command that takes it back, as the window runs it for Undo and ⌘Z. What can't be
-done exits 1 with the reason on stderr, in words for the toast.
+done exits 1 with the reason on stderr, in words for the toast. A copy or move runs on in a session of its own when
+the window closes (detached), and one that fails partway has "error" beside what it did, and its undo.
 
   copy --into FOLDER PATH…     copies, " (2)" when a name is taken           undo: trash the copies
   move --into FOLDER PATH…     moves (a rename on the same disk)             undo: move-back
@@ -30,7 +31,7 @@ done exits 1 with the reason on stderr, in words for the toast.
   executable PATH on|off       the execute bit (x wherever r is; off: for no one)   undo: set-mode
   set-mode PATH MODE           a file's mode back as it was (octal)
 """
-import argparse, json, os, sys, time
+import argparse, json, os, signal, sys, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I leaves the script's folder out
@@ -38,8 +39,20 @@ import fsops, info, members, pack, peek, pinned, places, trash, trash_signal, tr
 from fsops import Refused                                  # noqa: E402
 
 
+_gone = False      # the window's end of the pipe closed (it was shut mid-copy): the copy goes on, untold
+
+
 def emit(obj):
-    print(json.dumps(obj, ensure_ascii=False), flush=True)
+    global _gone
+    if _gone:
+        return
+    try:
+        print(json.dumps(obj, ensure_ascii=False), flush=True)
+    except BrokenPipeError:
+        _gone = True
+        null = os.open(os.devnull, os.O_WRONLY)  # so that nothing more written there, an error line too, fails
+        os.dup2(null, 1)
+        os.dup2(null, 2)
 
 
 def progress(done, total, name):
@@ -66,8 +79,43 @@ def transfer(op, a):
     except (Refused, OSError):
         transfer_signal.told(op, a.into, started, {}, failed=True)
         raise
-    transfer_signal.told(op, a.into, started, result)
+    transfer_signal.told(op, a.into, started, result, failed=bool(result.get("error")))
     return with_undo(result)
+
+
+def detached(work):
+    """work() run in a child in a session of its own, this process waiting for it and passing SIGTERM (the toast's
+    Stop) on. The window kills its helper when it closes, and a copy or move cut there is work lost: the child goes on
+    to the end and stops telling once nobody reads (emit). Its exit code is this one's."""
+    parent = os.getpid()
+    child = [None, False]                      # its pid, and a SIGTERM that came before it was known
+
+    def on_term(*_):
+        if os.getpid() != parent:              # the child, before it set its own: a Stop all the same
+            fsops._stop = True
+        elif child[0]:
+            os.kill(child[0], signal.SIGTERM)
+        else:
+            child[1] = True
+    signal.signal(signal.SIGTERM, on_term)
+    pid = os.fork()
+    if pid == 0:
+        code = 1
+        try:
+            os.setsid()
+            fsops.watch_stop()
+            code = work()
+        finally:
+            try:
+                sys.stdout.flush()
+            except OSError:
+                pass
+            os._exit(code)
+    child[0] = pid
+    if child[1]:
+        os.kill(pid, signal.SIGTERM)
+    _, status = os.waitpid(pid, 0)
+    return os.waitstatus_to_exitcode(status)
 
 
 def pairs(flat):
@@ -182,6 +230,13 @@ def parser():
 
 def main(argv=None):
     a = parser().parse_args(argv)
+    if a.verb in ("copy", "move"):
+        return detached(lambda: answer(a))
+    return answer(a)
+
+
+def answer(a):
+    """The command run, its result printed; the exit code"""
     try:
         emit(run(a))
     except Refused as e:
