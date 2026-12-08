@@ -1,5 +1,5 @@
 #!/bin/bash
-# nightforge [open [FILE…] | view NAME | again NAME | add FILE | plate NAME… | templates | make TEMPLATE | change NAME | list | show | rename | trash | restore | materials | slice | print NAME | cancel | quiet [HOURS] | status | pause | resume | stop | camera FILE | result NAME |
+# nightforge [open [FILE…] | view NAME | again NAME | add FILE | plate NAME… | templates | design COMMAND | make TEMPLATE | change NAME | list | show | rename | trash | restore | materials | slice | print NAME | cancel | quiet [HOURS] | status | pause | resume | stop | camera FILE | result NAME |
 # rate NAME ANSWER | watch | keep-awake | printer [ADDRESS] | library [FOLDER] | config |
 # install | uninstall | restart | quit | log | settings]: Forge, 3D printing. The library, the slicer
 # and the printer are lib/cli.py's, with --json for the window (app/, a Quickshell config of its own), the top bar and
@@ -85,6 +85,7 @@ nightforge add FILE [--name NAME] [--url URL] [--model FILE]    a model into the
 nightforge plate NAME NAME… [--material pla|petg] [--name NAME]    several on one plate, as a print of its own
 nightforge templates                     models made from a few fields, and their fields
 nightforge make TEMPLATE [FIELD=VALUE…] [--name NAME]    a print from one: nightforge make name-tag text=Anna
+nightforge design new|check|versions|back|rename|trash|chat …    a template of your own, as the window designs it with Claude (design -h)
 nightforge change NAME FIELD=VALUE…      other fields for a print made from a template
 nightforge list                          the library
 nightforge show NAME                     one print: its size, what was changed to print it, its history
@@ -116,6 +117,7 @@ EOF2
 case ${1:-open} in
   add|plate|templates|make|change|list|show|rename|trash|restore|materials|slice|print|cancel|quiet|rate|watch|keep-awake|status|pause|resume|stop|camera|printer|library|config)
     exec python3 -I "$APP_DIR/lib/cli.py" "$@" ;;
+  design) exec python3 -I "$APP_DIR/lib/design_cli.py" "${@:2}" ;;
   view)   open_print open "${2:-}" ;;
   again)  open_print again "${2:-}" ;;
   result) open_print result "${2:-}" ;;         # the notification's and Inbox's button

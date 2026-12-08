@@ -26,6 +26,7 @@ from scad import TemplateError, command, literal  # noqa: F401  (the commands an
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "templates")
 OWN = "Templates"           # in the library. A print's folder is in small letters (library.slug), so none can be this one
 FILE = "template.scad"
+ASKED = "asked.txt"         # beside it: what the user asked Claude for, in a line
 HIDDEN = "/* [Hidden] */"
 KEPT = 24                   # models in the cache: one is made for every pause in the typing
 FIELD = re.compile(r'(\w+) = ("[^"\\]*"|-?[\d.]+);\s*//\s*(?:\[([\d.]+):([\d.]+):([\d.]+)\]|(\d+))\s*$')
@@ -98,6 +99,13 @@ def own_folder():
     return os.path.join(library.root(), OWN)
 
 
+def called(folder):
+    """What one without a template.scad is called: what was asked for (design.new), else its folder's name."""
+    with contextlib.suppress(OSError, UnicodeDecodeError), open(os.path.join(folder, ASKED), encoding="utf-8") as f:
+        return f.readline().strip() or "New"
+    return os.path.basename(folder).replace("-", " ").capitalize()
+
+
 def own_templates():
     """The user's. One being designed has no template.scad yet, and one changed by hand may be broken: both are listed, as
     they are opened to go on with them, with no fields and an `error` of what is wrong."""
@@ -107,7 +115,7 @@ def own_templates():
             path = os.path.join(own_folder(), name, FILE)
             if name.startswith(".") or not os.path.isdir(os.path.dirname(path)):
                 continue
-            blank = {"id": name, "name": name.replace("-", " ").capitalize(), "about": "", "icon": "shapes", "print": "", "brim": 0,
+            blank = {"id": name, "name": called(os.path.dirname(path)), "about": "", "icon": "shapes", "print": "", "brim": 0,
                      "fields": [], "own": True, "path": path}
             try:
                 found.append(read(path, name))

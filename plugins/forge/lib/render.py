@@ -19,9 +19,9 @@ GREY = np.array([205.0, 208.0, 214.0])
 CHUNK = 1 << 21             # points at a time: a big model must not take the memory
 
 
-def camera():
+def camera(side=-30, above=28):
     """The rows right, up and towards the viewer: from the front left, a little above."""
-    side, above = np.radians(-30), np.radians(28)
+    side, above = np.radians(side), np.radians(above)
     to = np.array([np.sin(side) * np.cos(above), -np.cos(side) * np.cos(above), np.sin(above)])
     right = np.cross([0, 0, 1], to)
     right /= np.linalg.norm(right)
@@ -38,10 +38,10 @@ def close(hit, colour):
     return hit, colour
 
 
-def draw(mesh, size=SIZE):
+def draw(mesh, size=SIZE, cam=None):
     """size x size x 4 bytes"""
     n = size * OVER
-    cam = camera()
+    cam = camera() if cam is None else cam
     cross = mesh.cross()
     normals = cross / np.maximum(np.linalg.norm(cross, axis=1), 1e-12)[:, None]
     shade = 0.38 + 0.62 * np.clip(normals @ LIGHT, 0, 1)
@@ -91,9 +91,23 @@ def png(pixels):
             + chunk(b"IDAT", zlib.compress(rows, 6)) + chunk(b"IEND", b""))
 
 
-def picture(mesh, path):
+def write(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".tmp-")
     with os.fdopen(fd, "wb") as f:
-        f.write(png(draw(mesh)))
+        f.write(data)
     os.replace(tmp, path)
+
+
+def sheet(mesh, path, views, size=SIZE):
+    """Several views in one picture on white, two in a row: what Claude looks at (design_check.py). The light is from above
+    the model, so one from below is dark."""
+    tiles = [draw(mesh, size, camera(*v)) for v in views]
+    rows = [np.concatenate(tiles[i:i + 2], axis=1) for i in range(0, len(tiles), 2)]
+    whole = np.concatenate(rows, axis=0).astype(float)
+    cover = whole[:, :, 3:] / 255
+    write(path, png(np.dstack([whole[:, :, :3] * cover + 255 * (1 - cover), np.full(whole.shape[:2], 255.0)]).round().astype(np.uint8)))
+
+
+def picture(mesh, path):
+    write(path, png(draw(mesh)))

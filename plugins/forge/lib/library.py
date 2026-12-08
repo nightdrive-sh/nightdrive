@@ -223,9 +223,13 @@ def files(*args):
     return r.stdout
 
 
+def trash_folder(folder):
+    """To the desktop's trash. Returns its name there, for restore."""
+    return json.loads(files("trash", "--json", "--", folder))["names"][0]
+
+
 def trash(project):
-    """Its folder to the desktop's trash. Returns its name there, for restore."""
-    return json.loads(files("trash", "--json", "--", project.folder))["names"][0]
+    return trash_folder(project.folder)
 
 
 def restore(name):
