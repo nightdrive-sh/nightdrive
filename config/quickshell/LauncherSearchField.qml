@@ -118,6 +118,9 @@ Row {
                 else { const fromField = root.launcher.noSel; root.launcher.step(-1); root.launcher.rowNav = !root.launcher.topFocused && !fromField }
                 event.accepted = true
             } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                // A held Enter's repeat would confirm the row its first press armed (Shut down, an unlock) and flip
+                // Ctrl/Alt+Enter's hidden / start-at-login on every repeat: only a separate press counts (#4753, as #4599)
+                if (event.isAutoRepeat) { event.accepted = true; return }
                 const cur = root.launcher.results[root.launcher.selIndex]
                 if (root.launcher.selApp && ctrl) root.launcher.appState.togglePin(cur)
                 else if (root.launcher.selApp && (event.modifiers & Qt.AltModifier)) root.launcher.appState.toggleAutostart(cur)

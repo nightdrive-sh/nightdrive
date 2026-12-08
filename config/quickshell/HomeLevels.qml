@@ -4,7 +4,7 @@ import Quickshell
 // The launcher's Home level: Home Assistant's pinned devices, then the rooms (HA areas); Enter on a room opens its devices
 // (Home › Olohuone), grouped by kind. Devices without a room are grouped into their own rows (Scenes, Scripts, Automations,
 // Other devices). Searching on Home finds rooms and devices at once.
-// Enter turns a device on/off or runs a scene / script, and the launcher stays open; Shift+Enter pins it to the top bar's
+// Enter turns a device on/off or runs a scene / script, and the launcher stays open (unlock and open ask for a second Enter); Shift+Enter pins it to the top bar's
 // Home menu. A light that's on has a yellow icon; a dimmable one shows its brightness as a ring around it: ←/→ steps 10 %, a sideways drag sets it.
 // Shown only when Home Assistant is set up and on (plugins/home-assistant; nightdrive plugins off hides it). Data: Home.qml.
 // Launcher.qml asks it like its other Levels files (levels, titles, parents, items, activate, footer, entered).
@@ -16,6 +16,7 @@ Item {
     readonly property var levels: ["home", "homeroom", "homeprefs"]
     readonly property var titles: ({ home: "Home", homeroom: "Home › " + room, homeprefs: "Apps › Home Assistant" })
     readonly property var parents: ({ homeroom: "home", homeprefs: "appsettings" })
+    readonly property bool armsItself: true   // a device's armKey is for this file's second Enter (unlock, open), not Shift+Enter
     readonly property bool on: Home.configured && Plugins.has("home-assistant")
     // Settings › Apps › Home Assistant, in Launcher.qml's Settings › Apps while Home Assistant is set up
     readonly property var settingsItems: on ? [{ kind: "nav", name: "Home Assistant", glyph: "house", target: "homeprefs" }] : []
@@ -27,7 +28,9 @@ Item {
         if (cur.kind === "hakind") return "Enter: show / hide in Home  ·  pinned devices show anyway"
         if (cur.kind !== "haent") return ""
         const e = cur.ent
-        const what = Home.canToggle(e) || e.domain === "climate" ? "on/off" : e.domain === "scene" ? "activate" : e.domain.indexOf("button") >= 0 ? "press" : "run now"
+        const ask = Home.asksFirst(e)
+        if (ask !== "" && launcher.armed === cur.armKey) return "Enter again: " + ask
+        const what = ask !== "" ? ask + " (asks first)" : e.domain === "lock" ? "lock" : e.domain === "cover" ? "close" : Home.canToggle(e) || e.domain === "climate" ? "on/off" : e.domain === "scene" ? "activate" : e.domain.indexOf("button") >= 0 ? "press" : "run now"
         return "Enter: " + what + (cur.slider !== undefined ? "  ·  ←/→: brightness" : "") + (level !== "root" ? "  ·  Shift+Enter: " + (e.fav ? "unpin from" : "pin to") + " the top bar" : "")
     }
     function opened() { Home.check() }
@@ -68,12 +71,15 @@ Item {
         // A device that turns on/off gets a switch; "on" / "off" then drop from the text (80 %, open… stay)
         // (also in the root search, where the HOME tag sits left of it)
         const sw = Home.canToggle(e) && e.state !== "unavailable" && e.state !== "unknown"
+        const ask = Home.asksFirst(e)
         const slider = e.dimmable && sw ? Home.bright(e) : undefined
         const detail = slider !== undefined && /%$/.test(Home.detail(e)) ? "" : Home.detail(e)   // the ring shows the brightness
         return { kind: "haent", ent: e, name: o.from && e.area ? e.area + " › " + e.name : e.name, glyph: Home.icon(e), from: o.from,
                  summary: o.from ? undefined : [o.noArea ? "" : e.area, sw && (detail === "on" || detail === "off") ? "" : detail].filter(t => t).join(" · ") || undefined,
                  switchOn: sw ? Home.isOn(e) : undefined, slider: slider,
-                 glyphColor: e.domain === "light" && Home.isOn(e) ? Theme.caution : undefined, badge: e.fav && !o.from ? "pin" : undefined, dimmed: e.state === "unavailable" }
+                 glyphColor: e.domain === "light" && Home.isOn(e) ? Theme.caution : undefined, badge: e.fav && !o.from ? "pin" : undefined, dimmed: e.state === "unavailable",
+                 // unlock / open: the first Enter only arms the row (see activate)
+                 armKey: ask !== "" ? "ha:" + e.id : undefined, armHint: ask !== "" ? "Enter again to " + ask : undefined }
     }
     function searchRow(e, from) {
         return { item: row(e, { from: from }), text: e.name,
@@ -130,9 +136,14 @@ Item {
         if (it.kind === "haroom") { room = it.name; launcher.go("homeroom"); return true }
         if (it.kind !== "haent") return false
         launcher.keepSelection()
+        // A lock to unlock or a cover to open: the first Enter arms the row, a second separate one (a held Enter's repeat
+        // never comes here) within the disarm time does it; the 3 s refresh keeps the same armKey (#4753)
+        if (it.armKey !== undefined && launcher.armed !== it.armKey) { launcher.armed = it.armKey; disarmTimer.restart(); return true }
+        if (it.armKey !== undefined) launcher.armed = ""
         Home.toggle(it.ent)
         return true
     }
+    Timer { id: disarmTimer; interval: 4000; onTriggered: if (x.launcher && x.launcher.armed.indexOf("ha:") === 0) x.launcher.armed = "" }
     // The row's brightness ring (Launcher.qml calls these for rows with `slider`: ←/→ and a sideways drag)
     function slide(it, v) { if (it.kind !== "haent") return; launcher.keepSelection(); Home.setBright(it.ent, v) }
     function stepSlide(it, dir) { if (it.kind !== "haent") return; launcher.keepSelection(); Home.stepBright(it.ent, dir) }

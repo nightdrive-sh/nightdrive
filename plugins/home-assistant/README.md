@@ -4,7 +4,7 @@ Your smart home on the desktop: lights, switches and scenes from the Launcher an
 
 | Keys | |
 | --- | --- |
-| Enter | Turn a device on or off |
+| Enter | Turn a device on or off; unlocking a lock or opening a cover (a garage door) takes a second Enter |
 | ← → | Dim a light |
 | Shift+Enter | Pin a device to the top bar's Home menu |
 
