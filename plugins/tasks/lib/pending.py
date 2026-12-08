@@ -7,8 +7,8 @@ window, `tasks say`, tasks_message, tasks_pm_message):
            shows it, or Claude has answered since its init line), so it never vanishes in between (#4132); and what
            was given to the running turn that Claude hasn't read in yet (SID.sent, #4308): it reads it at its next
            step, and the transcript then has it where it was read, among the turn's lines, not at the end
-- failed   the last turn's prompt when that turn ended (error, or a Stop) before it began: it never got there, and
-           the window offers Retry. Not once the conversation has gone on since (in a terminal): that is older news
+- failed   the last turn's prompt when that turn ended (error, a Stop, its turn.py gone without an end, #4704)
+           before it began: it never got there, and the window offers Retry. Not once the conversation has gone on since (in a terminal): that is older news
 Each is {role: user, kind: text, text, pending, at}, after the conversation's own lines. What the window sends
 shows before the command returns too: that one is the window's own (the kit's ClaudeOutbox.qml)."""
 
@@ -85,8 +85,14 @@ def turn_lines(sid, said, path=""):
     if mine and mine[-1].get("text") == line["text"]:
         return []
     end = next((e for e in events if e.get("type") == "nightdrive_end"), None)
+    if end is None and not runs.running(sid):
+        # Its turn.py gone without an end (a power cut, a crash): failed, with Retry, unless Claude took it (#4704)
+        end = runs.outcome(sid, False) or None
+        end = end if end and end.get("message") == runs.INTERRUPTED and end.get("at") == head.get("at") else None
+        if end is None:
+            return []
     if end is None:
-        state = "sent" if runs.running(sid) else ""
+        state = "sent"
     else:
         state = "failed" if end.get("status") in ("error", "cancelled") and changed_at(path) <= end.get("at", 0) else ""
     if not state:      # ended well without an init line (a fake Claude, an old turn): nothing is known to be lost

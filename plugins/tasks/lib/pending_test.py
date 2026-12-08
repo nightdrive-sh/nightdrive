@@ -3,9 +3,10 @@
 failed when the turn ended before it began, and nothing once its conversation has it."""
 
 import json
-import os
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -13,6 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import pending  # noqa: E402
+import pid_check  # noqa: E402
 import runs  # noqa: E402
 
 SID = "0b4b88fe-0000-4000-8000-000000000000"
@@ -25,8 +27,13 @@ class Pending(unittest.TestCase):
         self.kept = runs.RUNS
         runs.RUNS = Path(self.tmp.name)
 
+        self.turn_py = None
+
     def tearDown(self):
         runs.RUNS = self.kept
+        if self.turn_py:
+            self.turn_py.kill()
+            self.turn_py.wait()
         self.tmp.cleanup()
 
     def events(self, *lines):
@@ -38,11 +45,25 @@ class Pending(unittest.TestCase):
         self.events({"type": "nightdrive_turn", "prompt": prompt, "mode": "do", "at": at})
 
     def running(self, on=True):
+        """A turn runs: a process that reads as its turn.py (runs.pid_of takes only that, #4704)"""
         pid = runs.files(SID)["pid"]
-        pid.write_text(f"{os.getpid()}\n") if on else pid.unlink(missing_ok=True)
+        if on and not self.turn_py:
+            self.turn_py = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "turn.py", SID])
+            for _ in range(100):        # its command line reads empty for a moment as it starts
+                if pid_check.ours(self.turn_py.pid, SID):
+                    break
+                time.sleep(0.01)
+        pid.write_text(f"{self.turn_py.pid}\n") if on else pid.unlink(missing_ok=True)
 
     def mine(self):
         return [(l["text"], l["pending"], l.get("error", "")) for l in pending.lines(SID, SAID) if l.get("pending")]
+
+    def test_failed_when_its_turn_py_is_gone(self):
+        # A power cut or a crash ended turn.py before the turn's end (#4704): failed, with Retry, not lost
+        self.turn("Next, please", at=5)
+        self.assertEqual(self.mine(), [("Next, please", "failed", "Interrupted")])
+        self.running()
+        self.assertEqual(self.mine(), [("Next, please", "sent", "")])
 
     def test_nothing_without_runs(self):
         self.assertEqual(pending.lines(SID, SAID), SAID)

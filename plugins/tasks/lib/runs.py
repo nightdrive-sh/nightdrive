@@ -8,7 +8,7 @@ Per session, in Tasks' state folder (runs/):
 - SID.json     how to run it: the task's number and name, its folder, do, plan or ask, and the environment to pass on
 - SID.jsonl    Claude's stream-json events, with Nightdrive's own line before each turn ({"type": "nightdrive_turn"})
                and after it ({"type": "nightdrive_end", "status": done|error|cancelled})
-- SID.pid      turn.py's pid while a turn runs
+- SID.pid      turn.py's pid while a turn runs; counted only while that pid is turn.py for this session (pid_check)
 - SID.hold     {pid, tasks} while no turn runs but Claude is kept for the commands it left in the background (#4009):
                the next message goes to it (launch), and the page shows what still runs
 - SID.queue    what was written, one JSON string a line, until turn.py takes it: at once while a turn runs here
@@ -37,6 +37,7 @@ import time
 from pathlib import Path
 
 import message_queue
+import pid_check
 import sent
 import store
 
@@ -67,20 +68,24 @@ def systemd_here():
     return bool(run) and os.path.exists(os.path.join(run, "systemd/private")) and shutil.which("systemd-run")
 
 
+def remote_run(sid):
+    return files(sid)["pid"].with_suffix(".remote").exists()
+
+
 def pid_of(sid):
-    try:
-        pid = int(files(sid)["pid"].read_text().strip())
-    except (OSError, ValueError):
+    """turn.py's pid (a run on another computer: its mirror's) while a turn runs, else 0. Only a process that is that
+    script for this session counts (pid_check, #4704): a file left by a power cut may name anyone's by now"""
+    path = files(sid)["pid"]
+    if not path.exists():
         return 0
-    try:
-        os.kill(pid, 0)
-        return pid
-    except OSError:
-        # A run on another computer whose mirror ended mid-turn (this computer restarted): a new one picks it up
-        if files(sid)["pid"].with_suffix(".remote").exists():
-            import remote
-            remote.revive(sid)
-        return 0
+    remote = remote_run(sid)
+    # A run on another computer keeps its file: it tells revive that its mirror ended mid-turn
+    pid = pid_check.pid(path, sid, clean=not remote)
+    if not pid and remote and path.exists():
+        # Its mirror ended mid-turn (this computer restarted): a new one picks it up
+        import remote as remote_mod
+        remote_mod.revive(sid)
+    return pid
 
 
 def running(sid):
@@ -89,12 +94,7 @@ def running(sid):
 
 def held(sid):
     """{pid, tasks} of a turn.py that holds Claude for its background commands between turns (#4009), else None"""
-    try:
-        h = json.loads(files(sid)["hold"].read_text(encoding="utf-8"))
-        os.kill(int(h["pid"]), 0)
-        return h
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
+    return pid_check.read(files(sid)["hold"], sid, clean=not remote_run(sid))
 
 
 def background(sid):
@@ -302,7 +302,7 @@ def take_left(sid):
     if running(sid):
         return []
     f = files(sid)
-    if not f["pid"].with_suffix(".remote").exists():
+    if not remote_run(sid):
         sent.recover(f["sent"], f["queue"])
     return message_queue.take(f["queue"])
 
@@ -320,6 +320,7 @@ def stop(sid):
         subprocess.run(["systemctl", "--user", "stop", unit(sid)], stdin=subprocess.DEVNULL,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
         return
+    # Only our own turn.py: a pid file left by a crash may name another process by now (#4704)
     pid = pid_of(sid) or int((held(sid) or {}).get("pid") or 0)
     if pid:
         os.kill(pid, signal.SIGTERM)
@@ -345,7 +346,7 @@ def waited_for(sid, ask):
     if ask.get("at") and time.time() * 1000 > until:
         return False
     pid = ask.get("pid")
-    if not pid or files(sid)["pid"].with_suffix(".remote").exists():
+    if not pid or remote_run(sid):
         return True
     try:
         os.kill(int(pid), 0)
@@ -396,11 +397,13 @@ def answer(sid, allow, chosen=(), said=""):
 # 0.7 s of CPU, every 2 s while Tasks showed (#3989). The end is a line of ours, written last, so it is looked for
 # from the file's end backwards, a block at a time, and only lines that name it are parsed.
 END_MARK = b'"nightdrive_end"'
+TURN_MARK = b'"nightdrive_turn"'
 BLOCK = 65536
+INTERRUPTED = "Interrupted"
 
 
-def last_end(sid):
-    """The last turn's nightdrive_end event, {} before one ended"""
+def _last_mark(sid, marks):
+    """The last of our own lines whose type is one of marks ({type: …}), {} when none"""
     try:
         f = open(files(sid)["events"], "rb")
     except OSError:
@@ -415,15 +418,33 @@ def last_end(sid):
             lines = (f.read(step) + head).split(b"\n")
             head = lines.pop(0) if pos > 0 else b""
             for line in reversed(lines):
-                if END_MARK not in line:
+                if not any(m in line for m in marks):
                     continue
                 try:
                     e = json.loads(line)
                 except ValueError:
                     continue
-                if isinstance(e, dict) and e.get("type") == "nightdrive_end":
+                if isinstance(e, dict) and e.get("type", "").encode() in (m.strip(b'"') for m in marks):
                     return e
     return {}
+
+
+def last_end(sid):
+    """The last turn's nightdrive_end event, {} before one ended"""
+    return _last_mark(sid, (END_MARK,))
+
+
+def outcome(sid, now=None):
+    """How the last turn ended: its nightdrive_end, {} before one. A turn that began and never ended while its turn.py
+    has gone (a power cut, a crash, a kill -9) ended in error, "Interrupted", at its own start (#4704): read as the
+    turn before's end it showed done, its reply long read, and a first turn showed nothing at all. Not for a run on
+    another computer, whose mirror is revived (pid_of) and brings the host's own end"""
+    e = _last_mark(sid, (END_MARK, TURN_MARK))
+    if e.get("type") != "nightdrive_turn":
+        return e
+    if (running(sid) if now is None else now) or held(sid) or remote_run(sid):
+        return last_end(sid)
+    return {"type": "nightdrive_end", "status": "error", "message": INTERRUPTED, "at": e.get("at", 0)}
 
 
 def ended_since(sid, at):
@@ -444,11 +465,12 @@ def started(sid):
 def state(sid):
     """{running, queued, status (the last turn's: done, error, cancelled, "" before one ended), message, at, started
     (the running turn's start, ms), background (what a session between turns still runs, held())}"""
-    last = last_end(sid)
+    now = running(sid)
+    last = outcome(sid, now)
     queued = len(message_queue.texts(files(sid)["queue"]))
     if queued and taking(sid):
         queued = 0          # the running turn takes it within a moment (#4308): sent, not waiting
-    return {"running": running(sid), "queued": queued, "status": last.get("status", ""),
+    return {"running": now, "queued": queued, "status": last.get("status", ""),
             "message": last.get("message", ""), "at": last.get("at", 0), "ask": asking(sid),
             "started": started(sid), "background": background(sid)}
 

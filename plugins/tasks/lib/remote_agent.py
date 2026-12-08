@@ -40,6 +40,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import message_queue  # noqa: E402
+import pid_check  # noqa: E402
 import sent  # noqa: E402  (beside it in the bundle, as turn.py)
 TURN = HERE / "turn.py"
 RUNS = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "nightdrive/remote-runs"
@@ -105,14 +106,9 @@ def full(d):
 
 
 def alive(file):
-    """The pid in a pid file when it runs, else 0"""
-    try:
-        pid = int(json.loads(file.read_text(encoding="utf-8"))["pid"]) if file.suffix == ".hold" \
-            else int(file.read_text().strip())
-        os.kill(pid, 0)
-        return pid
-    except (OSError, ValueError, KeyError, TypeError):
-        return 0
+    """The pid in a pid file while it is turn.py's for its session, else 0 (pid_check, #4704: a file a crash left
+    may name another process by now, which Stop would have ended)"""
+    return pid_check.pid(file, file.name.split(".")[0], ("turn.py",))
 
 
 def read_json(file):

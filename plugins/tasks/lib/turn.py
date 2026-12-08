@@ -225,7 +225,7 @@ def main(sid):
 
     def begin(prompt, by=""):
         """A turn starts: the pid file says it runs (its mtime, since when), the hold file goes"""
-        pid_path.write_text(f"{os.getpid()}\n")
+        store_write(pid_path, f"{os.getpid()}\n")       # whole at once: a reader never sees it empty (#4704)
         hold_path.unlink(missing_ok=True)
         line = {"type": "nightdrive_turn", "prompt": prompt, "mode": spec["mode"], "at": now_ms()}
         append(ev, dict(line, by=by) if by else line)
