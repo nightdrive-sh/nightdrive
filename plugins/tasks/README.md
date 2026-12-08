@@ -172,8 +172,9 @@ them; a task's session reports back to it once done (`tasks_pm_message`), and wi
 there too (what was done, screenshots, commits, buttons). What you do to the project's tasks meanwhile (Done, Undone,
 Land, Accept plan, and a task back in Needs you as the one it waited for is done) starts no turn of its own: it waits, and the PM's
 next turn, whatever starts it, begins with it as one line ("Since your last turn: #4352 done; #4368 landed in dev"),
-which the conversation doesn't show. It is this computer's, as the folder is. Its
-rules come with it; the project's own (a `CLAUDE.md` in the folder) are read too. It starts on the project's Claude account, or one
+which the conversation doesn't show. It is this computer's, as the folder is.
+The rules of Tasks itself (what belongs in Needs you, how tasks are started, reports) come with Nightdrive to every
+project's PM on each turn, on another computer too; a project's own go in the `CLAUDE.md` of its folder. It starts on the project's Claude account, or one
 picked by its heading before the first line (`tasks pm --account NAME say|start`), and stays on it. To move it to
 another account (when one's limit is reached), **⋯ › New session** ends its session and empties the pane: pick the account
 there, and your next line starts a new one, told where the project stands (what runs, what waits for you, what is due)

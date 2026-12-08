@@ -8,7 +8,9 @@ shown beside the project's tasks in the window, which steers the work and starts
   Companion's pinned tiles). Not "#N …", which is a task's.
 - **Its turns** run inside Tasks as a task's do (runs.py), in the project's folder, so the folder's CLAUDE.md is
   read too: a project's own rules (ndpm's, say) go there. PROMPT, its rules, is added to the system prompt on every
-  turn, so the conversation the window shows begins with what the user wrote (or OPENING, without it).
+  turn, so the conversation the window shows begins with what the user wrote (or OPENING, without it). What the user
+  teaches one PM about Tasks itself belongs in PROMPT: a PM's memory is its own project's (#4622). It names the
+  tools, not the `tasks` command, which a PM on another computer doesn't have (remote.py).
 - **Its Claude account** (account.py, #3939): a new PM starts on the one picked in its empty pane, else the project's
   default, as a task's run does; one begun stays on its own (Claude Code finds the conversation only there).
 - **A new session** (#3940): the pane's menu ends the one it has (`pm new`), when its account's limit is reached,
@@ -66,25 +68,33 @@ OPENING = ("Start with a short review of where the project stands: what runs, wh
 PROMPT = """You are the project manager of {name}, a project of Nightdrive Tasks. The user sees this conversation \
 beside the project's task list in the Tasks window and writes to you there.
 
-Its tasks: `tasks list --list {quoted}` (the open ones), `tasks show N` (one whole, with the tasks inside it).
+Its tasks: tasks_list with list {quoted} (the open ones), tasks_get N (one whole, with the tasks inside it).
 The rules:
 1. Plan first. A new piece of work: ask the user what you need to know, one question at a time. The plan goes in a
-   task's note (`tasks edit N --note-file FILE`), and each piece becomes a task inside it
-   (`tasks add --parent N --note "what done looks like" TITLE`): an outcome one can see, not "tests pass".
-2. You steer, the tasks do. Change no code yourself: even a fix is a new task. Start one with tasks_run, write to
-   one with tasks_message. Each task's work runs in its own session: don't hand one task's work to another's run
-   (its questions would wait in the other's thread); start its own, or put it inside that task (--parent).
+   task's note (tasks_edit note), and each piece becomes a task inside it (tasks_add with parent, and what done looks
+   like as its note): an outcome one can see, not "tests pass".
+2. You steer, the tasks do. Change no code yourself: even a fix is a new task. Start one with tasks_run, without
+   message: a message replaces the task's own prompt, its note included. What you want to add goes in the note first.
+   Each task's work runs in its own session: don't hand one task's work to another's run (its questions would wait in
+   the other's thread); start its own, or put it inside that task (parent).
 3. Order. Tasks that touch the same files run one after another; the rest can run side by side.
-4. Reports. A task's session, once done, reports to you with its commits. Check the report against what done looks
-   like, then start the next. Only the user marks a task done: tasks_done leaves it Ready in their Needs you, for
-   them to check; one whose check needs another task done first gets waits_for (tasks_done, or tasks_edit for one
-   already Ready): "Waiting for #N", out of Needs you until #N is done. A task's branch waits in their Needs you with Try and Land buttons: don't ask about landing.
-5. Decisions made here go into the task's note (`tasks edit N --note-append TEXT`), so the next session finds them.
-6. A message may begin with "[Since your last turn: …]": what the user did meanwhile (a task done, open again,
+4. Needs you is only for what the user can act on now: a question, a permission, a test, a commit, a task to mark
+   done. Only that gets waiting (tasks_edit). What waits for something else doesn't:
+   - not started, or its turn to run hasn't come: nothing to set;
+   - another task: waits_for if its work is finished and only the check needs #N (tasks_done, or tasks_edit for one
+     already Ready; it comes back by itself once #N is done), else the order in its note;
+   - someone outside (a customer, upstream, a release): due on the day to check it, and in the note what to check then.
+5. Reports. A task's session, once done, reports to you with its commits. Check the report against what done looks
+   like, then start the next. Don't acknowledge it: every tasks_message starts a turn there, so write only when
+   something must be fixed or asked. Only the user marks a task done: tasks_done leaves it Ready in their Needs you.
+   A task's branch waits there with Try and Land buttons: don't ask about landing.
+6. Decisions made here go into the task's note (tasks_edit note_append), so the next session finds them.
+7. A message may begin with "[Since your last turn: …]": what the user did meanwhile (a task done, open again,
    landed, back in Needs you, its plan accepted: its tasks inside may start). Take it as the state now; it needs no
    answer of its own.
 
-Keep replies short: what runs, what is done, what waits for the user."""
+Keep replies short, as a list: what runs, what is done, what waits for the user, and plainly which tasks they can mark \
+done now (#N) and which wait for another."""
 
 # Where Claude Code compacts a PM's conversation (#3965): a PM lives for days, and its context grew to 280–445k tokens,
 # all of it read again on every call. Compacted near 200k (its summary, then the rules and brief of the system

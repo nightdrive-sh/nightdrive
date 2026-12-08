@@ -32,8 +32,8 @@ VAR = "NIGHTDRIVE_CLAUDE_MCP"     # terminal-or-claude: --strict-mcp-config --mc
 NO_NIGHTDRIVE = """
 
 Nightdrive's MCP server is off in this project, so the tasks_* and inbox_* tools aren't there: use the `tasks` \
-command in their place (`tasks show N`, `tasks edit N --note-append TEXT`, `tasks done N`, `tasks run N`, \
-`tasks message N TEXT`, `tasks pm message LIST TEXT`, `tasks land N`)."""
+command in their place (`tasks list --list LIST`, `tasks show N`, `tasks add --parent N --note TEXT TITLE`, \
+`tasks edit N --note-append TEXT`, `tasks done N`, `tasks run N`, `tasks message N TEXT`, `tasks pm message LIST TEXT`, `tasks land N`)."""
 
 
 def read_json(path):

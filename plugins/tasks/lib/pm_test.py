@@ -5,6 +5,7 @@ named "NAME PM"; later ones resume it; it shows in the sessions bar as its proje
 report says who wrote, and the PM's own messages say they are its. Claude Code and the terminals are fakes
 (work_test.py's, handoff_test.py's)."""
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -159,6 +160,19 @@ class Pm(unittest.TestCase):
         self.assertIn("no project manager", self.tasks("pm", "end", "Nightdrive", ok=False).stderr)
         self.tasks("pm", "back", "Nightdrive", sid)
         self.assertEqual(self.tasks("pm", "--json", "show", "Nightdrive")["session"], sid)
+
+    def test_rules_name_only_tools_a_host_has(self):
+        """#4622: a PM on another computer gets the same rules, and has no `tasks` command there, only
+        remote_calls.TOOLS"""
+        import pm
+        import remote
+        import remote_calls
+        rules = pm.PROMPT.format(name="App", quoted="App")
+        self.assertNotIn("`tasks ", rules)
+        named = set(re.findall(r"\btasks_[a-z_]+", rules))
+        self.assertIn("tasks_run", named)
+        self.assertEqual(named - set(remote_calls.TOOLS), set())
+        self.assertEqual(remote.remote_spec({"dir": "h:/srv/app", "system": rules})["system"], rules)
 
 
 if __name__ == "__main__":
